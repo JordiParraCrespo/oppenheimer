@@ -99,9 +99,8 @@ Decisions worth knowing before you argue with them:
 > **Enforced by** `pnpm check:api-structure` (where a file lives, its name, the
 > caps) and `pnpm --filter @oppenheimer/api arch` (what it may import).
 > **Status:** shipped. Left over: nine cursor policies still load the ddd root,
-> because the paging helpers are not exported from `./domain`; two `authz`
-> files still inject TypeORM repositories. Both are listed in
-> [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs).
+> because the paging helpers are not exported from `./domain`. They are listed
+> in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs).
 > Rules: [`nestjs-architecture.md`](../../.agents/rules/nestjs-architecture.md),
 > [`nestjs-di.md`](../../.agents/rules/nestjs-di.md).
 
@@ -110,7 +109,8 @@ Decisions worth knowing before you argue with them:
 [`module-graph.json`](./module-graph.json) lists which module may import from
 which. The key is the importer: `"tasks": ["projects", "sessions"]` lets
 `src/tasks` import from those two. An import with no entry fails, and so does
-an entry nothing uses, so a new coupling is always a visible line in the diff.
+an entry nothing uses, so a new coupling is always a visible line in the diff. Modules never
+form a cycle, listed or not, and a type-only import counts.
 
 What another module may import is its public surface: `domain/`, `dtos/`, its
 ports, DI tokens, `*.command.ts` and `*.query.ts`, guards, decorators,
@@ -140,21 +140,29 @@ flowchart LR
 
 The contributor spreads `contributeUsage([...])` into its own `providers`, so
 the class is built in the injector that has its ports. With nobody registered
-the registry refuses (`PROJECTS_003`) and never assumes there is nothing open. The same shape carries credential kinds
-(`AuthModule.contributeCredentials`), account erasure, host usage, inbound
-event sources, automation run targets and bot copies.
+the registry refuses (`PROJECTS_003`) and never assumes there is nothing open.
+The same shape carries credential kinds (`AuthModule.contributeCredentials`),
+account erasure, host usage, inbound event sources, the subjects routines watch
+(`InboundEventsModule.contributeWatchedSubjects`), automation run targets and
+bot copies.
+
+**An adapter lives with the port it implements**, not with the transport it
+uses. The 17 adapters that reach a host over its link are in their owners'
+`infrastructure/` (`relay-*.adapter.ts`), so `links/` imports no module. To
+read one fact of another module, take a narrow port of its own, as `USER_LOOKUP`
+is for an account, and not its whole repository.
 
 `auth` is a kernel: its production code imports only itself and `src/config`,
 apart from the one sign-up handler that dispatches two commands. What it needs
 from a feature it declares as a token that the feature binds, as `roles` binds
 `ABILITY`.
 
-> **Enforced by** `pnpm check:api-structure` (the graph) and `arch`
-> (`no-cross-module-internals`, `auth-is-a-kernel`, `no-circular`).
-> **Status:** shipped, and limited: the graph is an allow-list, not a layering.
-> Pairs of modules that import each other are allowed today (`hosts` and
-> `sessions`, `roles` and `users`, `links` and `bots-chat`, among others);
-> only cycles between *files* fail. **Pending:** REF-075 owns module edges.
+> **Enforced by** `pnpm check:api-structure` (the graph, and cycles) and `arch`
+> (`no-cross-module-internals`, `only-wiring-imports-a-module`,
+> `auth-is-a-kernel`, `no-circular`).
+> **Status:** shipped: 125 edges and no cycle between modules. The kernel
+> (`auth`, `authz`) is outside the graph and still forms cycles with some
+> features, and some modules still take another's whole repository port.
 
 ## 3. Query boundaries
 
@@ -200,7 +208,7 @@ Three details that break quietly:
 > **Status:** partial. 22 list routes still answer an unbounded array
 > ([inventory](./ARCHITECTURE.md#lists-that-are-not-paged-yet)), and two
 > cursors (the host timeline, the session transcript) are still encoded by
-> hand. **Pending:** REF-062 owns the list contracts, REF-073 the SQL.
+> hand. **Pending:** REF-062 owns the list contracts.
 
 ## 4. Insert and update boundaries
 
@@ -241,7 +249,7 @@ events to stage. A write of several statements that may carry none uses
 > their rows with their own SQL, most others write targeted SQL, and about
 > nine (roles, users, API tokens, feature flags…) still use a blind `save`.
 > `TypeOrmRepositoryBase.saveIf` and `saveVersioned` exist and no API
-> repository calls them. **Pending:** REF-073 owns the SQL.
+> repository calls them. No assignment owns moving them.
 > Rules: [`nestjs-architecture.md`](../../.agents/rules/nestjs-architecture.md)
 > ("Writing an existing aggregate", "A limit, a side effect or a loop is part
 > of the write").
@@ -320,6 +328,7 @@ sequenceDiagram
 | --- | --- | --- |
 | a reaction other modules may add to | the aggregate's event, `stageEvents` | the outbox: 8 attempts, from 5 s up to about 5 min apart, about 10 min in all |
 | one piece of work on a queue | `stageJob` | the queue's own options once it is added |
+| a job for each row a sweep claimed | `stageJobs`, one insert per 500, all in the sweep's transaction | the same |
 
 Rules that are easy to miss:
 
@@ -351,8 +360,8 @@ Rules that are easy to miss:
 > and [`queue-registration.spec.ts`](./src/queue/__tests__/queue-registration.spec.ts).
 > **Status:** the outbox is shipped. Listener retry is partial: 33 of the 58
 > `@OnEvent` handlers do not set `suppressErrors: false`, so their failures are
-> logged and not retried, and nothing checks for it. Which of the 33 may drop a
-> failure has not been decided.
+> logged and not retried, and nothing checks for it. They are
+> [residual work of their own](./SCORECARD.md#residual-the-33-listeners).
 
 ## 7. DTOs and mappers
 
@@ -400,13 +409,12 @@ No CI step notices when you forget.
 > **Enforced by** `check:api-structure` (`response-dto-outside-mapper`,
 > `mapper-over-cap`, `mapper-imports-domain-event`) and
 > [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts).
-> **Status:** mapper limits shipped with no exceptions. Four controllers still
-> build a response themselves (three GitHub token routes, the Telegram owner
-> link). The rule is that a command answers an id or nothing,
-> and what no query can read back. About two thirds of the handlers answer an
-> id or nothing, about a quarter a result object, and four an entity (create,
-> update and archive a project, react to a bot message): do not copy the four. **Pending:** REF-061 owns the
-> four response DTOs, REF-062 the generated clients, REF-067 Zod.
+> **Status:** shipped with no exceptions: no mapper is over the cap and no
+> controller builds a response. The rule is that a command answers an id or
+> nothing, and what no query can read back. About two thirds of the handlers
+> answer an id or nothing, about a quarter a result object, and four an entity
+> (create, update and archive a project, react to a bot message): do not copy
+> the four. **Pending:** REF-062 owns the generated clients, REF-067 Zod.
 
 ## 8. Errors
 
@@ -790,6 +798,7 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | directories, file names, slices, caps | `pnpm check:api-structure` | `LEDGER` in [`check-api-structure.mjs`](../../scripts/check-api-structure.mjs) |
 | response DTOs built in mappers, bounded lists | `pnpm check:api-structure` | the same |
 | which module may import which | `pnpm check:api-structure` | [`module-graph.json`](./module-graph.json) |
+| no cycle between modules, kernel aside | `pnpm check:api-structure` | none |
 | layers, ports, purity, kernel, no tests in production | `pnpm --filter @oppenheimer/api arch` | entries commented "Ledger" in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs) |
 | what a backend package's types expose | `pnpm check:public-api` | `ALLOWED` in [`check-backend-public-api.mjs`](../../scripts/check-backend-public-api.mjs) |
 | copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/duplication-budget.json) |

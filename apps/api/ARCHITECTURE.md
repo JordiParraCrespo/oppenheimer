@@ -537,7 +537,8 @@ graph can still be unnavigable.
   module that starts importing from one it is not listed against fails, so a
   new coupling between features is a reviewed edit to that file; a listed
   edge nothing uses any more fails until it is deleted, so the graph only
-  shrinks on its own. Run `pnpm check:api-structure`.
+  shrinks on its own. A cycle between modules fails too, listed or not. Run
+  `pnpm check:api-structure`.
 - **`.dependency-cruiser.cjs`** encodes the boundaries (domain purity, no
   outward domain imports, handlers use ports not adapters, controllers go
   through the bus, TypeORM and Better Auth stay behind adapters, no cross-slice

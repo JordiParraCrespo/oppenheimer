@@ -7,16 +7,16 @@ and after the architecture refactor. How to work inside the contract is
 | | Commit | What it is |
 | --- | --- | --- |
 | Before | `04cacce07` | the last commit before the refactor, with 38 known exceptions |
-| After | `d031e7219` | `api-arch-refactor`, with the refactor's pull requests up to #1461 merged |
+| After | `3d7776b3a` | `api-arch-refactor`, with #1462, #1468, #1473 and #1474 merged since this page was first written at `d031e7219` |
 
 The numbers below come from the commands at [the end of this
-page](#how-to-measure). This is a snapshot: it is refreshed when the remaining
-workflows merge.
+page](#how-to-measure). This is a snapshot: it is refreshed again when the
+remaining workflows merge.
 
 ## The 38 exceptions
 
 The structure check keeps a ledger: each place that breaks the contract, with
-the reason it is still there. It went **from 38 to 26**. The checker itself
+the reason it is still there. It went **from 38 to 22**. The checker itself
 fails on an entry that no longer matches, so an entry leaves only when the code
 is fixed.
 
@@ -24,12 +24,12 @@ is fixed.
 | --- | ---: | ---: | --- |
 | A mapper over 300 lines | 7 | **0** | shipped |
 | A mapper that builds a domain event | 1 | **0** | shipped |
-| A response DTO built outside a mapper | 8 | **4** | pending, REF-061 |
+| A response DTO built outside a mapper | 8 | **0** | shipped |
 | A list route with no page and no bound | 22 | **22** | pending, REF-062, issue #1383 |
-| **Total** | **38** | **26** | |
+| **Total** | **38** | **22** | |
 
-**22 of the 26 that remain are the lists, and none of those has moved.** What
-the refactor has finished so far is the mappers.
+**All 22 that remain are lists, and none of those has moved.** What the
+refactor has finished so far is the mappers and the responses they build.
 
 ### Which change closed what
 
@@ -37,6 +37,7 @@ the refactor has finished so far is the mappers.
 | --- | --- | --- |
 | #1457 | 38 → 35 | `pull-request.mapper` and `host.mapper` over the cap; the domain event in `host.mapper` |
 | #1461 | 35 → 26 | `automation`, `automation-run`, `bot-github-tool`, `bot-message` and `bot-session-tool` mappers over the cap; the response DTOs of `find-bot-goal`, `find-bot-loop`, `find-bot-suggestion` and `find-pending-bot-question` |
+| #1462 | 26 → 22 | the response DTOs of `add-github-token`, `check-github-token`, `rename-github-token` and `open-telegram-owner-link` |
 
 The other pull requests in the range changed no ledger entry.
 
@@ -52,12 +53,6 @@ The other pull requests in the range changed no ledger entry.
 | `automations/automation-run` | 421 | 279 |
 | `pull-requests/pull-request` | 403 | 176 |
 
-### The four response DTOs left
-
-`github`: `add-github-token`, `check-github-token`, `rename-github-token`.
-`telegram`: `open-telegram-owner-link`. Pull request #1462 is open against
-them and is not counted here.
-
 ## Adoption of the shared patterns
 
 A pattern that exists is not a pattern that is used. "Out of" is what the
@@ -71,26 +66,37 @@ number could reach, where that is known.
 | Typed log builders | 0 | 12 | 238 logger calls, not all worth one | REF-070 |
 | Files using `Time` or `Duration` | 0 | 10 | 43 files still call `Date.now()` | REF-065 |
 | Files using `@oppenheimer/math` | 0 | 1 | — | REF-066 |
-| Port fakes cast with `as unknown as …Port` (lines in specs) | 372 | 290 | 0 is the goal | REF-068 |
-| Boundary rules in the API's dependency-cruiser config | 12 | 14 | — | |
+| Port fakes cast with `as unknown as …Port` (lines in specs) | 372 | 293 | 0 is the goal | REF-068 |
+| Boundary rules in the API's dependency-cruiser config | 12 | 16 | — | |
 
-The two new boundary rules are `production-imports-no-tests` and
-`domain-loads-ddd-domain`.
+The four new boundary rules are `production-imports-no-tests`,
+`domain-loads-ddd-domain`, `only-wiring-imports-a-module` and
+`config-imports-no-module`.
+
+## Dependencies between modules
+
+| Measure | Before | After | |
+| --- | ---: | ---: | --- |
+| Edges between modules | 134 | **125** | #1473: 9 removed, none added |
+| Modules inside a cycle | 16 | **0** | #1473. A new cycle now fails `check:api-structure` |
+| Files excused from the TypeORM boundary | 3 | **0** | #1473. One of the three no longer existed |
+
+`auth` and `authz`, the kernel, are outside all three: the check leaves them
+out of the graph, and they still form cycles with some features.
 
 ## What did not improve
 
 | Measure | Before | After | Reading |
 | --- | ---: | ---: | --- |
-| Production files, API | 3,368 | 3,402 | up 34: the split mappers became more files |
-| Production lines, API | 243,342 | 244,427 | up 0.4 %. The rules moved, they did not shrink |
-| Mapper lines | 14,406 | 12,876 | down 11 %, while the total above rose |
-| Edges between modules | 134 | 134 | unchanged. REF-075 |
+| Production files, API | 3,368 | 3,409 | up 41: the split mappers became more files |
+| Production lines, API | 243,342 | 244,803 | up 0.6 %. The rules moved, they did not shrink |
+| Mapper lines | 14,406 | 12,891 | down 11 %, while the total above rose |
 | Duplicated production code | 0.83 % | 0.83 % | unchanged, budget 0.85 % |
 | Duplicated test code | 2.38 % | 2.43 % | **slightly worse**, budget 2.64 % |
-| `as never` in specs | 162 | 165 | **slightly worse** |
-| Listeners whose failure is not retried | 33 of 58 | 33 of 58 | unchanged. No assignment owns it |
+| `as never` in specs | 162 | 164 | **slightly worse** |
+| Listeners whose failure is not retried | 33 of 58 | 33 of 58 | unchanged. [Tracked on its own](#residual-the-33-listeners) |
 | Bare Nest exceptions | 2 | 2 | unchanged, both on the metrics probe |
-| `new Date()` in production | 262 | 262 | unchanged |
+| `new Date()` in production | 262 | 263 | one more |
 
 Three mappers sit just under the cap: `bot-product-offer` (298),
 `bot-peer-tool` (295) and `bot-plan-tool` (293). The next field added to one
@@ -98,63 +104,108 @@ of them means moving a rule out first.
 
 ## Shipped and pending
 
-**Shipped on this branch**: the mapper limits with no exceptions, the pure ddd
-entrypoint, the guard that keeps test code out of production, the batched
+**Shipped on this branch**: the mapper limits and the response DTOs with no
+exceptions, module boundaries without cycles, the pure ddd entrypoint, the guard that keeps test code out of production, the batched
 inbound-event insert, the owner-local task filters, bounded voice transport,
-the typed fakes in `projects`, `sessions`, `bots-chat` and `update-bot`, and
+the reads and writes of #1468, the typed fakes in `projects`, `sessions`, `bots-chat` and `update-bot`, and
 the engine's written contract.
 
 **Pending**, by the assignment that owns it:
 
 | Area | Owner | State on this branch |
 | --- | --- | --- |
-| Provider response DTOs | REF-061 | 4 ledger entries |
-| List contracts, generated clients | REF-062 | 22 ledger entries |
-| Portable bot SDK | REF-063 | the engine and its contract; no consumer outside the API. Pull request #1463 is open and not counted here |
-| Time | REF-065 | 10 files; `Clock` is not bound |
-| Monetary arithmetic | REF-066 | 1 file, a rate; `Money` has no consumer |
-| Zod | REF-067 | not measured here |
-| Test doubles | REF-068 | 290 casts |
-| Errors | REF-069 | 4 of 28 modules |
-| Logs | REF-070 | 4 modules, 12 builders |
-| Cache | REF-071 | the contract is shipped; see the guide |
-| Transport | REF-072 | 4 private bounded readers, no shared one |
-| SQL | REF-073 | `writeVersioned` has 1 caller, `saveIf` none |
-| Cleanup | REF-074 | not measured here |
-| Module edges | REF-075 | 134 edges, mutual pairs allowed |
+| List contracts, generated clients | REF-062 | 22 ledger entries. #1472 |
+| Portable bot SDK | REF-063 | the engine and its contract; no consumer outside the API. #1463 |
+| Time | REF-065 | 10 files; `Clock` is not bound. #1469 |
+| Monetary arithmetic | REF-066 | 1 file, a rate; `Money` has no consumer. #1470 |
+| Zod | REF-067 | not measured here. #1476 |
+| Test doubles | REF-068 | 293 casts. #1482 |
+| Errors | REF-069 | 4 of 28 modules. #1466 |
+| Logs | REF-070 | 4 modules, 12 builders. #1464 |
+| Cache | REF-071 | the contract is shipped; see the guide. #1465 |
+| Transport | REF-072 | 4 private bounded readers, no shared one. #1475 |
+| Cleanup | REF-074 | not measured here. #1471 |
+
+Each number is that assignment's open pull request; none of them is counted on
+this page.
+
+**Landed since the first version of this page**: REF-061 (#1462), REF-073
+(#1468) and REF-075 (#1473). What each left behind:
+
+- **REF-073** changed the hottest reads and writes and added two indexes; its
+  measurements are in #1468. It did not move writes onto the shared helpers:
+  `writeVersioned` still has one caller and the base's `saveIf` none.
+- **REF-075** left the kernel's cycles, and some modules still take another's
+  whole repository port.
+
+## Residual: the 33 listeners
+
+**Residual work of its own, with no assignment.** Nothing here changes runtime
+behavior, and no open pull request does either.
+
+33 of the 58 `@OnEvent` listeners do not set `suppressErrors: false`. When one
+fails, Nest logs the error, the outbox marks the row delivered, and nothing
+runs it again. The table says what a lost failure costs today, worst first.
+"Repaired by" is what puts it right without a retry.
+
+| Module | Listener on | Lost when it fails | Repaired by |
+| --- | --- | --- | --- |
+| `hosts` | `HostRegistered` | the security email that a machine was paired | nothing |
+| `hosts` | `HostNetworkChanged` | the security email that a host moved network | nothing |
+| `sessions` | `HostUnpaired` (stop) | sessions of a removed host stay shown as running | nothing found |
+| `sessions` | `HostUnpaired` (wipe) | sessions of a wiped host stay open | nothing found |
+| `automations` | `ExternalEventReceived` | the runs that event should start | nothing found |
+| `automations` | `SlackAccessLost` | a routine that can no longer run looks healthy | nothing found |
+| `bots-chat` | `BotRoutineChanged` | the line in the bot's chat | nothing |
+| `bots-chat` | `AutomationRunChanged` | the line saying a routine's run failed | nothing |
+| `automations` | `HostUnpaired` | its automations are not paused at once | each is paused when it next fails to dispatch |
+| `automations` | `ProjectArchived` | the same, for a retired project | the same |
+| `pull-requests` | `PullRequestTouched` | the queue shows an old state | the periodic sync |
+| `hosts` | `ClaudeRemoteControlChanged` | online hosts keep the old setting | the next time each host connects |
+| `projects` | `OrganizationCreated` | the workspace's Unassigned project | created on first use |
+| `projects` | `PersonalWorkspaceProvisioned` | the same | the same |
+| `relay` | `HostUnpaired` | the link is not closed at once | the next heartbeat, without the request to wipe |
+| `api-tokens` | `ApiTokenRevoked` | a cached session is not cleared; the token is already refused | the cache entry expires, within 9 minutes |
+| `users` | `UserDeleted` | a log line: this listener only logs | not needed |
+| `workspace-events` | 16 listeners, below | open consoles are not told to refresh | the next event, or a reload |
+
+The 16 in `workspace-events`: `ArtifactChanged`, `AutomationRunChanged`,
+`SessionUpdated` (twice), `BotApprovalChanged`, `BotNoticeChanged`,
+`BotTurnChanged`, `HostRegistered`, `HostRenamed`, `HostUnpaired`,
+`InboxMarkChanged`, `InboxReportChanged`, `TaskChanged`, `MilestoneChanged`,
+`ProjectChanged` and `ProjectArchived`. The bus they publish on,
+`redis-workspace-events.adapter.ts`, says a refused publish is delivered again
+by the outbox. For these 16 it is not.
+
+**Before turning the retry on for one:** a retried row runs *every* listener of
+that event again, so each of them has to be safe to repeat.
+
+**Done when** each of the 33 either sets `suppressErrors: false` or says why it
+may drop a failure, and a check refuses a listener that does neither.
 
 ## Gaps no assignment names
 
 Found while writing the guide, and left as they are: this change is
 documentation only.
 
-1. **33 event listeners lose a failure.** They do not set
-   `suppressErrors: false`, so Nest logs the error and the outbox marks the
-   row delivered. Decide each one, then hold it with a check.
-2. **CI never type-checks an API spec.** A fake can drift from its port
+1. **CI never type-checks an API spec.** A fake can drift from its port
    unnoticed.
-3. **CI does not check that `openapi.json` and the generated client are
+2. **CI does not check that `openapi.json` and the generated client are
    current.** Forgetting `pnpm generate:api-client` passes.
-4. **`@ApiProblemResponse` is not checked** against what a route can raise.
-5. **A dead ledger entry.** `.dependency-cruiser.cjs` still excuses
-   `active-organization.resolver.ts`, which no longer exists; unlike the
-   structure check, that file does not fail on a stale entry.
-6. **Two `authz` files inject TypeORM repositories** and wait for a port:
-   `principal-residency.policy.ts` and `scope.resolver.ts`.
-7. **The engine's purity is a written rule.** Nothing fails if
+3. **`@ApiProblemResponse` is not checked** against what a route can raise.
+4. **The engine's purity is a written rule.** Nothing fails if
    `backend-engine` imports NestJS.
-8. **Bull Board shows 10 queues from a list in `main.ts`.** Registering a queue
+5. **Bull Board shows 10 queues from a list in `main.ts`.** Registering a queue
    does not add it.
-9. **`scripts/evals/README.md` says `writeReport` records a green eval.**
+6. **`scripts/evals/README.md` says `writeReport` records a green eval.**
    Importing `bot-turn.ts` does. The file is outside this change's paths.
-
-10. **A forged inbox cursor answers a 500.** `inbox-report-cursor.policy.ts`
-    builds its cursor without `key: isPrintedTimestamptz`, so a key that is no
-    instant reaches Postgres's cast instead of being refused with a 400.
-11. **Five files outside this change's paths describe a persistence deny-list
-    that no longer exists**: `packages/frontend/core/AGENTS.md`,
-    `packages/frontend/mobile/{AGENTS,README,ARCHITECTURE}.md` and
-    `apps/web/ARCHITECTURE.md`. The `scaffold-feature` skill does too.
+7. **A forged inbox cursor answers a 500.** `inbox-report-cursor.policy.ts`
+   builds its cursor without `key: isPrintedTimestamptz`, so a key that is no
+   instant reaches Postgres's cast instead of being refused with a 400.
+8. **Five files outside this change's paths describe a persistence deny-list
+   that no longer exists**: `packages/frontend/core/AGENTS.md`,
+   `packages/frontend/mobile/{AGENTS,README,ARCHITECTURE}.md` and
+   `apps/web/ARCHITECTURE.md`. The `scaffold-feature` skill does too.
 
 ## How to measure
 
@@ -175,7 +226,7 @@ grep -oE "kind: '[a-z-]+'" scripts/check-api-structure.mjs | sort | uniq -c
 prod | wc -l; prod | xargs cat | wc -l
 find $A -maxdepth 2 -name '*.mapper.ts' | xargs wc -l | sort -rn | head
 
-# Edges between modules
+# Edges between modules. The check above fails on a cycle
 node -p "Object.values(require('./apps/api/module-graph.json').modules).flat().length"
 
 # Adoption
