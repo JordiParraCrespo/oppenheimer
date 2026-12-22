@@ -44,7 +44,7 @@ const BEFORE_TIME = [
 ];
 
 /** Runtime exports added after the time primitives, each named here when it lands. */
-const AFTER_TIME = ['namedErrorClass'];
+const AFTER_TIME = ['fetchUpstream', 'namedErrorClass'];
 
 describe('the package surface', () => {
   it('keeps every earlier export and adds only the time primitives and those after them', () => {

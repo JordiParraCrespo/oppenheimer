@@ -1,0 +1,104 @@
+import type { ExchangedResponse } from './upstream-limiter';
+
+export interface UpstreamFetchLimits {
+  /** The whole call: the connection, the headers and the last byte of the body. */
+  timeoutMs: number;
+  /** The most of a body that is kept; one that is longer is refused whole. */
+  maxBytes: number;
+  /** The caller's own cancellation, beside the deadline. */
+  signal?: AbortSignal;
+  /** The `fetch` to send with, for an adapter that takes one; the platform's otherwise. */
+  fetch?: typeof globalThis.fetch;
+}
+
+/** What became of a body: read whole, past its cap, or lost on the way. */
+type Body =
+  | { kind: 'read'; bytes: Buffer }
+  | { kind: 'too_large'; maxBytes: number }
+  | { kind: 'failed'; error: unknown };
+
+/**
+ * An answer whose body is already in memory, or already known not to be.
+ * The status and the headers stand either way, so a limiter still reads the
+ * rate they name; a body that never came whole throws only when it is read.
+ */
+export class UpstreamAnswer implements ExchangedResponse {
+  constructor(
+    readonly status: number,
+    readonly headers: Headers,
+    private readonly body: Body,
+  ) {}
+
+  get ok(): boolean {
+    return this.status >= 200 && this.status < 300;
+  }
+
+  /** Whether the body passed its cap, for an adapter that says so in its own words. */
+  get tooLarge(): boolean {
+    return this.body.kind === 'too_large';
+  }
+
+  /** The body; throws what cut it off (a deadline, a cancellation, a dropped connection) or its size. */
+  bytes(): Buffer {
+    switch (this.body.kind) {
+      case 'read':
+        return this.body.bytes;
+      case 'too_large':
+        throw new Error(`the answer is over ${this.body.maxBytes} bytes`);
+      case 'failed':
+        throw this.body.error;
+    }
+  }
+
+  /** {@link bytes} as UTF-8, a byte-order mark dropped, as `Response.text()` reads it. */
+  async text(): Promise<string> {
+    return new TextDecoder().decode(this.bytes());
+  }
+}
+
+/**
+ * How an adapter sends inside `UpstreamLimiter.exchange`: one `fetch`, its
+ * body read before it answers. That is what makes the limiter's slot cover
+ * the whole call and `timeoutMs` a total deadline, and what bounds the
+ * memory an answer takes. It rejects only when no answer came; what a status
+ * or a body means stays with the adapter. Nothing is sent twice.
+ */
+export async function fetchUpstream(
+  url: string | URL,
+  init: Omit<RequestInit, 'signal'>,
+  limits: UpstreamFetchLimits,
+): Promise<UpstreamAnswer> {
+  const deadline = AbortSignal.timeout(limits.timeoutMs);
+  const signal = limits.signal ? AbortSignal.any([limits.signal, deadline]) : deadline;
+  const send = limits.fetch ?? globalThis.fetch;
+  const response = await send(url, { ...init, signal });
+  return new UpstreamAnswer(
+    response.status,
+    response.headers,
+    await readBody(response, limits.maxBytes),
+  );
+}
+
+/** The body up to `maxBytes`; past it, or announced past it, the rest is cancelled, which frees the connection. */
+async function readBody(response: Response, maxBytes: number): Promise<Body> {
+  if (!response.body) return { kind: 'read', bytes: Buffer.alloc(0) };
+  const reader = response.body.getReader();
+  const refuse = async (): Promise<Body> => {
+    await reader.cancel().catch(() => undefined);
+    return { kind: 'too_large', maxBytes };
+  };
+  try {
+    if (Number(response.headers.get('content-length')) > maxBytes) return await refuse();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return { kind: 'read', bytes: Buffer.concat(chunks, size) };
+      size += value.byteLength;
+      if (size > maxBytes) return await refuse();
+      chunks.push(value);
+    }
+  } catch (error) {
+    return { kind: 'failed', error };
+  }
+}
