@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
-import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
+import type { CommandBus } from '@nestjs/cqrs';
+import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
 import { GmailCallResolver } from '../../../application/gmail-call.resolver';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
@@ -134,7 +134,7 @@ function subject(read: GmailConnectionEntity, tracked: WatchedSubject['tracked']
   return { organizationId: 'org-1', subjectRef: read.id, filters: [null], tracked };
 }
 
-/** The poll over the real reads; the buses are Nest's classes, not ports. */
+/** The poll over the real reads; the bus is Nest's class, not a port. */
 function poller(
   provider: GmailProviderPort,
   rows: GmailConnectionRepositoryPort,
@@ -143,7 +143,7 @@ function poller(
   const calls = new GmailCallResolver(provider, sealer, rows);
   const hub = { execute: unexpected('commandBus.execute') } as unknown as CommandBus;
   return new PollWatchedMailCommandHandler(
-    { execute: async () => watched } as unknown as QueryBus,
+    { findWatchedSubjects: async () => watched },
     hub,
     new MailWatchResolver(calls),
     new MailTrackResolver(calls, hub, ledger()),
