@@ -322,6 +322,12 @@ it('refuses a Slack file over the size its caller allows', async () => {
     slack.download(access, 'https://files.slack.com/files-pri/T1-F1/a.txt', maxBytes);
   await expect(download(2)).resolves.toHaveLength(2);
   await expect(download(1)).rejects.toMatchObject({ code: 'SLACK_006' });
+
+  mode = 'cut';
+  await expect(download(64)).rejects.toMatchObject({
+    code: 'SLACK_006',
+    cause: expect.any(TypeError),
+  });
 });
 
 // What breaks this: a proxy's page under a 200 read as an empty answer, so a key looks accepted.

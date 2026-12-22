@@ -64,7 +64,7 @@ export class GmailCallResolver {
       if (error instanceof GmailNotFoundError) {
         throw new AppError(MailErrors.GMAIL_ITEM_NOT_FOUND);
       }
-      throw new AppError(MailErrors.GMAIL_UNAVAILABLE);
+      throw new AppError(MailErrors.GMAIL_UNAVAILABLE, { cause: error });
     }
   }
 
