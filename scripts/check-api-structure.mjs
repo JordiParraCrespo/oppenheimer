@@ -404,12 +404,6 @@ const LEDGER = [
     reason: `one Slack account per bot, and bots are not capped${LIST_DEBT}`,
   },
   {
-    path: 'apps/api/src/bots-chat/bot-github-tool.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'a bag of describe* functions that render GitHub reads as the bot reads them, with the limits beside them; a renderer, not a mapper, and wants a name and a layer of its own',
-  },
-  {
     path: 'apps/api/src/bots-chat/bot-message.mapper.ts',
     kind: 'mapper-over-cap',
     reason:

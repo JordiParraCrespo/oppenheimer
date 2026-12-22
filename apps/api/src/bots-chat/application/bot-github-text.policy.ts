@@ -1,0 +1,59 @@
+import type { GithubInstallationEntity } from '../../github/domain/github-installation.entity';
+import { promptText } from '../domain/bot-prompt-text.policy';
+import { cut, fenceUntrusted, formatToolTime } from '../domain/bot-tool-text.policy';
+import type { BotToolCallContext } from './bot-tool.factory';
+
+/**
+ * What every GitHub tool writes alike: a repository's line, a pull request or
+ * an issue as a card names it, how much of GitHub's text an answer holds, and
+ * that text fenced as data. Pure. What each read says is
+ * `bot-pull-request-text.policy.ts`, `bot-pull-request-conversation.policy.ts`
+ * and `bot-issue-text.policy.ts`.
+ */
+
+/** A repository as `ListInstallationRepositoriesQuery` answers it, the part a tool writes. */
+export interface RepositoryView {
+  githubRepoId: number;
+  fullName: string;
+  defaultBranch: string;
+  private: boolean;
+  archived: boolean;
+  pushedAt: string | null;
+}
+
+/** The most repositories one `list_repositories` call returns. */
+export const REPOSITORIES_LIMIT_MAX = 100;
+/** How much of a title, a description and a comment an answer shows. */
+export const TITLE_MAX = 200;
+export const BODY_MAX = 3_000;
+export const COMMENT_MAX = 600;
+
+export const NOT_CONNECTED = promptText('github/tools.not-connected');
+export const NONE_USABLE = promptText('github/tools.none-usable');
+
+export const UNTRUSTED_NOTE = promptText('github/tools.untrusted-note');
+
+export function describeRepository(
+  installation: GithubInstallationEntity,
+  repository: RepositoryView,
+  context: BotToolCallContext,
+): string {
+  const parts = [
+    `installation ${installation.id}`,
+    repository.private ? 'private' : 'public',
+    `default branch ${repository.defaultBranch}`,
+    `last push ${formatToolTime(repository.pushedAt, context.timeZone)}`,
+  ];
+  if (repository.archived) parts.push('archived');
+  return `${repository.githubRepoId} ${repository.fullName} [${parts.join('; ')}]`;
+}
+
+/** A pull request or issue as a card names it: `acme/api#412 "Fix the thing"`. */
+export function describeTarget(repository: string, number: number, title: string | null): string {
+  return `${repository}#${number}${title ? ` "${cut(title, 80)}"` : ''}`;
+}
+
+/** GitHub's text, fenced so the model reads it as data. */
+export function untrusted(text: string): string {
+  return fenceUntrusted('github_content', text);
+}

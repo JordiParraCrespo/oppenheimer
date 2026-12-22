@@ -11,21 +11,19 @@ import { FindIssueQuery } from '../../github/queries/find-issue/find-issue.query
 import { FindIssueCommentsQuery } from '../../github/queries/find-issue-comments/find-issue-comments.query';
 import { FindIssuesQuery } from '../../github/queries/find-issues/find-issues.query';
 import { ListInstallationRepositoriesQuery } from '../../github/queries/list-installation-repositories/list-installation-repositories.query';
+import { NOT_ON_A_GITHUB_ASK } from '../domain/bot-github-ask.policy';
+import { promptText } from '../domain/bot-prompt-text.policy';
+import { cut, formatToolList } from '../domain/bot-tool-text.policy';
+import { describeTarget, type RepositoryView, UNTRUSTED_NOTE } from './bot-github-text.policy';
 import {
   describeIssue,
   describeIssueComments,
   describeIssueRow,
-  describeTarget,
   ISSUE_COMMENTS_SHOWN,
   ISSUES_LIMIT_MAX,
   type IssueCommentView,
   type IssueView,
-  type RepositoryView,
-  UNTRUSTED_NOTE,
-} from '../bot-github-tool.mapper';
-import { NOT_ON_A_GITHUB_ASK } from '../domain/bot-github-ask.policy';
-import { promptText } from '../domain/bot-prompt-text.policy';
-import { cut, formatToolList } from '../domain/bot-tool-text.policy';
+} from './bot-issue-text.policy';
 import {
   type BotToolArea,
   type BotToolCallContext,
