@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Milestone canvas</title>
+<meta name="claude:search" content="A pan-and-zoom planning canvas. Create milestones, split each one into tasks drawn beneath it, drag tasks between milestones, tick them off and watch progress fill. Quiet neutral cards on a dotted ground, light and dark. Also known as a goal map, strategy map or roadmap tree.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="canvas.css">
+</head>
+<body>
+<header id="bar">
+  <h1>Milestones</h1>
+  <span id="sum"></span>
+  <span class="grow"></span>
+  <button type="button" id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl Z)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button type="button" id="redo" class="icon" aria-label="Redo" title="Redo (Ctrl Shift Z)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <button type="button" id="tidy">Tidy up</button>
+  <button type="button" id="new" class="primary">New milestone</button>
+</header>
+<main id="stage" aria-label="Milestone canvas">
+  <div id="world"></div>
+  <section id="empty" hidden>
+    <h2>No milestones yet</h2>
+    <p>A milestone is an outcome with an end date. Split it into tasks and its progress is the share of them that are done.</p>
+    <div><button type="button" class="primary" id="first">New milestone</button><button type="button" id="example">Load an example</button></div>
+  </section>
+  <div id="zoom">
+    <button type="button" class="icon" id="zout" aria-label="Zoom out" title="Zoom out (−)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button type="button" id="zfit" title="Fit everything (0)">100%</button>
+    <button type="button" class="icon" id="zin" aria-label="Zoom in" title="Zoom in (+)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+  </div>
+  <div id="note" role="status" hidden></div>
+</main>
+<aside id="panel" hidden></aside>
+<script src="canvas.js"></script>
+</body>
+</html>
