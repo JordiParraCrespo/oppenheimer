@@ -17,7 +17,9 @@ rules.
   `DomainPrimitive`, `Primitives`).
 - **CQRS bases**: `CommandBase`, `QueryBase`, `DomainEvent` (+ their metadata/props types).
 - **Ports**: `RepositoryPort` (`insert`, `save`, `findOneById`, `delete`),
-  `Paginated`, and the `Mapper` interface.
+  `Paginated`.
+- **Mappers**: `PersistenceMapper`, `ResponseMapper` and `Mapper`, which is
+  both ([which one](#which-mapper-contract)).
 - **Repository base**: `TypeOrmRepositoryBase`, the port's four methods for a
   non-tenant TypeORM adapter (map, write through `writeWithEvents`, map back;
   `idColumn` for a table keyed by something other than `id`). Tenant-scoped
@@ -69,9 +71,9 @@ with):
 
 | Entrypoint | Holds | Loads |
 | --- | --- | --- |
-| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `RequestContextService` | Node built-ins only |
+| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService` | Node built-ins only |
 | `@oppenheimer/backend-ddd/paging` | the cursor contract: `CursorCodec`, `keysetCursorOf`, `listCursorOf`, `isPrintedTimestamptz`, `KeysetCursor` and the policy types | Node built-ins only |
-| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `writeVersioned`, `retryOnVersionConflict`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
+| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `PersistenceMapper`, `writeVersioned`, `retryOnVersionConflict`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
 | `@oppenheimer/backend-ddd` | `./domain` and `./persistence`, so everything | TypeORM |
 
 A domain layer imports `/domain`, and `/paging` in a cursor policy; so does a
@@ -79,6 +81,28 @@ package that needs no TypeORM of its own. The root is `export *`, so a class is 
 entrypoint it came from and `instanceof` holds across them.
 `src/__tests__/entrypoints.spec.ts` holds the split, and
 `built-entrypoints.spec.ts` what each built entrypoint loads.
+
+### Which mapper contract
+
+| The mapper | Implements | From |
+| --- | --- | --- |
+| stores and loads an aggregate, and answers no client from it alone | `PersistenceMapper<Entity, Row>`: `toPersistence`, `toDomain` | `./persistence` |
+| only answers a client | `ResponseMapper<Entity, Response>`: `toResponse` | `./domain` |
+| does all three | `Mapper<Entity, Row, Response>`, which extends both | `./domain` |
+
+`TypeOrmRepositoryBase` asks for a `PersistenceMapper`, so a repository takes
+a mapper with no `toResponse`, and a whole `Mapper` still fits. The three are
+types: none loads anything. A class that already implements `Mapper` stays as
+it is, and none is split in two to use the narrower ones.
+
+```ts
+import type { PersistenceMapper } from "@oppenheimer/backend-ddd/persistence";
+
+export class RunMapper implements PersistenceMapper<RunEntity, RunOrmEntity> {
+  toPersistence(run: RunEntity): RunOrmEntity { /* … */ }
+  toDomain(row: RunOrmEntity): RunEntity { /* … */ }
+}
+```
 
 ## Scripts
 
