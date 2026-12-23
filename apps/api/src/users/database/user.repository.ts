@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService, Paginated, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
-import type { Option } from 'oxide.ts';
+import { None, type Option, Some } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, type Repository } from 'typeorm';
 import { UserUsernameTakenError } from '../application/user-errors.factory';
 import type { UserEntity } from '../domain/user.entity';
@@ -28,9 +28,24 @@ export class UserRepository
     super();
   }
 
-  override async save(entity: UserEntity): Promise<UserEntity> {
+  async edit(id: string, change: (user: UserEntity) => void): Promise<Option<UserEntity>> {
     try {
-      return await super.save(entity);
+      return await this.outbox.transaction(async (manager) => {
+        const repository = manager.getRepository(UserOrmEntity);
+        // Not `FOR UPDATE`: rows that reference the account may still be inserted.
+        const record = await repository.findOne({
+          where: { id },
+          lock: { mode: 'for_no_key_update' },
+        });
+        if (!record) return None;
+        const user = this.mapper.toDomain(record);
+        change(user);
+        // `save` writes the columns that differ from the locked row, and no others.
+        await repository.save(this.mapper.toPersistence(user));
+        await this.outbox.stageEvents(manager, user.domainEvents);
+        user.clearEvents();
+        return Some(user);
+      });
     } catch (error) {
       // The constraint is the rule; this is where a taken handle becomes the
       // catalog's answer rather than a 500.

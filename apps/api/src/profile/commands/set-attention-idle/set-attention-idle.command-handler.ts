@@ -2,7 +2,6 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { UserSettingsRepositoryPort } from '../../database/user-settings.repository.port';
-import { UserSettingsEntity } from '../../domain/user-settings.entity';
 import { USER_SETTINGS_REPOSITORY } from '../../profile.di-tokens';
 import { SetAttentionIdleCommand } from './set-attention-idle.command';
 
@@ -17,10 +16,9 @@ export class SetAttentionIdleCommandHandler
   ) {}
 
   async execute(command: SetAttentionIdleCommand): Promise<AggregateID> {
-    const found = await this.settingsRepository.findOneById(command.userId);
-    const settings = found.unwrapOr(UserSettingsEntity.createDefault(command.userId));
-    settings.setAttentionIdleSeconds(command.seconds);
-    await this.settingsRepository.save(settings);
-    return settings.id;
+    const edited = await this.settingsRepository.edit(command.userId, (settings) =>
+      settings.setAttentionIdleSeconds(command.seconds),
+    );
+    return edited.id;
   }
 }

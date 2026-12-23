@@ -26,15 +26,14 @@ export class UpdateUserCommandHandler implements ICommandHandler<UpdateUserComma
   ) {}
 
   async execute(command: UpdateUserCommand): Promise<AggregateID> {
-    const found = await this.userRepository.findOneById(command.userId);
+    const found = await this.userRepository.edit(command.userId, (account) =>
+      account.updateProfile({
+        firstName: command.firstName,
+        lastName: command.lastName,
+        isActive: command.isActive,
+      }),
+    );
     const user = requireFound(found, UserNotFoundError);
-    user.updateProfile({
-      firstName: command.firstName,
-      lastName: command.lastName,
-      isActive: command.isActive,
-    });
-
-    await this.userRepository.save(user);
     await this.sessionCache.refreshUser(user.id);
     return user.id;
   }

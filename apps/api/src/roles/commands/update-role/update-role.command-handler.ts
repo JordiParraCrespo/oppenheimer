@@ -27,14 +27,11 @@ export class UpdateRoleCommandHandler implements ICommandHandler<UpdateRoleComma
     const role = requireFound(found, RoleNotFoundError);
     await this.grantPolicy.assertCanModify(actor, role);
 
-    if (command.description !== undefined) {
-      role.updateDescription(command.description);
-    }
-    if (command.permissions !== undefined) {
-      replaceRolePermissions(role, command.permissions);
-    }
-
-    await this.roleRepository.save(role);
-    return role.id;
+    const { description, permissions } = command;
+    const edited = await this.roleRepository.edit(role.id, (current) => {
+      if (description !== undefined) current.updateDescription(description);
+      if (permissions !== undefined) replaceRolePermissions(current, permissions);
+    });
+    return requireFound(edited, RoleNotFoundError).id;
   }
 }

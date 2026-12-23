@@ -52,7 +52,7 @@ export function roleRepositoryFake(answers: Partial<RoleRepositoryPort> = {}): R
     findGlobal: vi.fn(answers.findGlobal ?? fake.unexpected('findGlobal')),
     findRoles: vi.fn(answers.findRoles ?? fake.unexpected('findRoles')),
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
-    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    edit: vi.fn(answers.edit ?? fake.unexpected('edit')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
   });
 }

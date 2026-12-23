@@ -2,8 +2,17 @@ import type { RepositoryPort } from '@oppenheimer/backend-ddd';
 import type { UserSettingsEntity } from '../domain/user-settings.entity';
 
 /**
- * The base port's `save` is enough: the aggregate is keyed by the user id, so a
- * save is an upsert whether or not a row exists yet, and the command handler
- * never has to know which case it is in.
+ * No `save`: three commands write this one row, so a copy loaded earlier may
+ * not be written back over it. An edit is `edit`.
  */
-export type UserSettingsRepositoryPort = RepositoryPort<UserSettingsEntity>;
+export interface UserSettingsRepositoryPort
+  extends Omit<RepositoryPort<UserSettingsEntity>, 'save'> {
+  /**
+   * Applies `change` to the settings as they are now, starting from the
+   * defaults when the account has none, and holds the row until the result and
+   * the events it raised are committed. Two edits at once are made one after
+   * the other, a first save included; when `change` throws, nothing is written
+   * and no row is made.
+   */
+  edit(userId: string, change: (settings: UserSettingsEntity) => void): Promise<UserSettingsEntity>;
+}

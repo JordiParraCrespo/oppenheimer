@@ -67,11 +67,9 @@ if (!readFileSync(p12, 'utf8').includes('NotFoundException')) {
 edit(
   'P1',
   api('users/commands/update-user/update-user.command-handler.ts'),
-  `    await this.userRepository.save(user);
-    await this.sessionCache.refreshUser(user.id);
+  `    await this.sessionCache.refreshUser(user.id);
     return user.id;`,
-  `    await this.userRepository.save(user);
-    await this.sessionCache.refreshUser(user.id);
+  `    await this.sessionCache.refreshUser(user.id);
     // Return the saved user so the controller can skip the follow-up query.
     return user;`,
 );
