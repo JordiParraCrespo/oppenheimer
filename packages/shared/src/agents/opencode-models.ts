@@ -62,11 +62,6 @@ export const OPENCODE_MODELS: readonly CodingAgentModel[] = Object.freeze([
   Object.freeze({
     id: 'anthropic/claude-opus-5-6',
     label: 'Opus 5.6',
-    effort: levels(CLAUDE_LEVELS, 'high'),
-  }),
-  Object.freeze({
-    id: 'anthropic/claude-opus-5-5',
-    label: 'Opus 5.5',
     default: true as const,
     effort: levels(CLAUDE_LEVELS, 'high'),
   }),
@@ -161,8 +156,14 @@ export const OPENCODE_MODELS: readonly CodingAgentModel[] = Object.freeze([
     label: 'MiniMax M3.1 Flash',
     effort: levels(CLAUDE_LEVELS, 'high'),
   }),
-  // Behind "More models": sessions and automations saved on it keep their
+  // Behind "More models": sessions and automations saved on these keep their
   // effort, which a model missing from this list would lose.
+  Object.freeze({
+    id: 'anthropic/claude-opus-5-5',
+    label: 'Opus 5.5',
+    legacy: true as const,
+    effort: levels(CLAUDE_LEVELS, 'high'),
+  }),
   Object.freeze({
     id: 'anthropic/claude-sonnet-5-5',
     label: 'Sonnet 5.5',

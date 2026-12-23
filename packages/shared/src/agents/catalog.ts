@@ -522,10 +522,9 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     // A pinned id can only go stale in the open.
     //
     // The newest of each line, in the order Claude's own model picker lists
-    // them, with Opus 5.5 kept beside Opus 5.6 because it is the default: 5.6
-    // needs 30-day data retention, which not every account has. Then,
-    // marked `legacy`, the earlier generations the picker keeps under "More
-    // models", in its order.
+    // them. Then, marked `legacy`, the earlier generations the picker keeps
+    // under "More models", in its order. Opus 5.6, the default, is refused to
+    // an account on zero data retention, which picks Opus 5.5 there.
     //
     // Each effort default is what claude runs the model at unasked. Opus 4.6
     // and Sonnet 4.6 stop short of `xhigh`, which arrived with Opus 4.7, and
@@ -535,11 +534,6 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
       Object.freeze({
         id: 'claude-opus-5-6',
         label: 'Opus 5.6',
-        effort: levels(CLAUDE_LEVELS, 'medium'),
-      }),
-      Object.freeze({
-        id: 'claude-opus-5-5',
-        label: 'Opus 5.5',
         default: true as const,
         effort: levels(CLAUDE_LEVELS, 'medium'),
       }),
@@ -556,6 +550,12 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
       Object.freeze({
         id: 'claude-haiku-5-5',
         label: 'Haiku 5.5',
+        effort: levels(CLAUDE_LEVELS, 'medium'),
+      }),
+      Object.freeze({
+        id: 'claude-opus-5-5',
+        label: 'Opus 5.5',
+        legacy: true as const,
         effort: levels(CLAUDE_LEVELS, 'medium'),
       }),
       Object.freeze({
