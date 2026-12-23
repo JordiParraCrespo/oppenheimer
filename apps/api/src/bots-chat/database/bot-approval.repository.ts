@@ -12,7 +12,7 @@ import {
 import { type BotApprovalStatus, QUEUE_NAMES } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager } from 'typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { BotResource } from '../../bots/bots.resource';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
@@ -196,6 +196,20 @@ export class BotApprovalRepository
       .addOrderBy('approval.id', 'DESC')
       .getRawMany();
     return rows.map((row) => row.botId);
+  }
+
+  async startCall(approval: BotApprovalEntity, at: Date): Promise<boolean> {
+    const result = await this.repository.update(
+      {
+        id: approval.id,
+        organizationId: approval.organizationId,
+        status: 'approved',
+        result: IsNull(),
+        callStartedAt: IsNull(),
+      },
+      { callStartedAt: at },
+    );
+    return result.affected === 1;
   }
 
   saveTransition(

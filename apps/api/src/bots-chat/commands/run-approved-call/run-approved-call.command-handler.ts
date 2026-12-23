@@ -13,7 +13,10 @@ import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repo
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { approvalFinishedTurn, intersectScopes } from '../../domain/bot-approval.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-import { RunApprovedCallCommand } from './run-approved-call.command';
+import { RunApprovedCallCommand, type RunApprovedCallOutcome } from './run-approved-call.command';
+
+/** Nothing is left for this job to do. */
+const OVER: RunApprovedCallOutcome = { comeBackAt: null };
 
 /**
  * Carries out an approved call, from the job the yes staged.
@@ -24,11 +27,12 @@ import { RunApprovedCallCommand } from './run-approved-call.command';
  * queued to say the bot is on it) are written together, conditioned on no
  * result yet, so a second run of the job never reports twice. The call
  * itself is keyed by the approval, so a job that died after running it and
- * before the write runs it again to no new effect.
+ * before the write runs it again to no new effect; a call that takes no key
+ * is claimed first and never sent again (`BotApprovedCallResolver`).
  */
 @CommandHandler(RunApprovedCallCommand)
 export class RunApprovedCallCommandHandler
-  implements ICommandHandler<RunApprovedCallCommand, void>
+  implements ICommandHandler<RunApprovedCallCommand, RunApprovedCallOutcome>
 {
   constructor(
     @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
@@ -38,12 +42,16 @@ export class RunApprovedCallCommandHandler
     private readonly calls: BotApprovedCallResolver,
   ) {}
 
-  async execute({ approvalId, by, metadata }: RunApprovedCallCommand): Promise<void> {
+  async execute({
+    approvalId,
+    by,
+    metadata,
+  }: RunApprovedCallCommand): Promise<RunApprovedCallOutcome> {
     const found = await this.approvals.findForRun(approvalId);
-    if (found.isNone() || !found.unwrap().running) return;
+    if (found.isNone() || !found.unwrap().running) return OVER;
     const approval = found.unwrap();
     const bot = await this.bots.findForTurn(approval.organizationId, approval.botId);
-    if (bot.isNone()) return;
+    if (bot.isNone()) return OVER;
     const askedFound = await this.turns.findForRun(approval.turnId);
     const asked = askedFound.isSome() ? askedFound.unwrap() : null;
     // No asking turn left means no scopes to run under: nothing runs.
@@ -57,6 +65,7 @@ export class RunApprovedCallCommandHandler
       granted,
       asked?.timeZone ?? null,
     );
+    if ('comeBackAt' in answer) return answer;
     approval.recordResult(answer.content, answer.isError, answer.sessionId ?? null);
     const owner = bot.unwrap();
     // An approver whose account is gone gets no report: there is nobody to send it as.
@@ -79,7 +88,7 @@ export class RunApprovedCallCommandHandler
     if (
       !(await this.approvals.saveTransition(approval, { continuation }, metadata.correlationId))
     ) {
-      return;
+      return OVER;
     }
     await this.stream.publish(approval.botId, {
       type: 'approval',
@@ -93,5 +102,6 @@ export class RunApprovedCallCommandHandler
         status: 'queued',
       });
     }
+    return OVER;
   }
 }

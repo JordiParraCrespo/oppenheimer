@@ -85,6 +85,13 @@ export interface BotApprovalRepositoryPort {
   ): Promise<ListPage<NamedBotApproval>>;
 
   /**
+   * Claims the one outside write of an approved call, committed before it is
+   * sent. True for one caller only, ever: `false` means a worker already began
+   * it (or the call ended), and it must not be sent again.
+   */
+  startCall(approval: BotApprovalEntity, at: Date): Promise<boolean>;
+
+  /**
    * Stores a move, conditioned on the status the approval was loaded in (and,
    * for a result, on there being none yet), with what it owes in the same
    * transaction: the turn that reports back, or the job that runs the call,

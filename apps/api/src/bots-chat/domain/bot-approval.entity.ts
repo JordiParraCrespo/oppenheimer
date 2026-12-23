@@ -51,6 +51,12 @@ export interface BotApprovalProps {
   /** The deciding credential's scopes; null for a browser session (or while pending). */
   decidedWithScopes: readonly Scope[] | null;
   decidedAt: Date | null;
+  /**
+   * When a worker began a write outside Oppenheimer that cannot be sent twice
+   * (`BotApprovalRepositoryPort.startCall`). Null for a call that has not got
+   * there, and for every call that is safe to run again.
+   */
+  callStartedAt: Date | null;
 }
 
 /** How long a card's summary may be: a sentence or two, never the whole task. */
@@ -111,6 +117,7 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
         decidedByUserId: null,
         decidedWithScopes: null,
         decidedAt: null,
+        callStartedAt: null,
       },
     });
     approval.validate();
@@ -189,6 +196,9 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
   }
   get decidedAt(): Date | null {
     return this.props.decidedAt;
+  }
+  get callStartedAt(): Date | null {
+    return this.props.callStartedAt;
   }
 
   /**
