@@ -13,7 +13,9 @@ import { continueHost, continueOnHost } from '../lib/cloud-continue';
  * session there whose agent opens the cloud session's branch and history
  * (`claude --teleport`), so the work goes on in a terminal of ours. The chip
  * starts on the host that started it while it is online, else the first
- * online one; picking another is the chip's. A press opens the new session.
+ * online one; picking another is the chip's, and a pick that goes offline
+ * falls back the same way: the chip always names the host a press goes to. A
+ * press opens the new session.
  *
  * The idempotency key belongs to one host's attempt, as New session's does,
  * and outlives a failure: a second press after a lost answer returns the
@@ -33,10 +35,7 @@ export function SessionCloudContinue({ session }: { session: SessionEntity }) {
     },
   });
   const list = hosts.data ?? [];
-  const hostId =
-    (picked && list.some((host) => host.id === picked) ? picked : null) ??
-    continueHost(list, session.hostId)?.id ??
-    null;
+  const hostId = continueHost(list, session.hostId, picked)?.id ?? null;
 
   const start = () => {
     const input = hostId ? continueOnHost(session, hostId) : null;
@@ -57,11 +56,21 @@ export function SessionCloudContinue({ session }: { session: SessionEntity }) {
       </p>
       <ErrorAlert
         className="mt-3"
+        error={hosts.error}
+        fallback={t('sessions.new.host.failed')}
+        action={
+          <Button variant="ghost" size="sm" onClick={() => void hosts.refetch()}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
+      <ErrorAlert
+        className="mt-3"
         error={create.error}
         fallback={t('sessions.cloud.continue.failed')}
       />
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {list.length > 0 ? (
+        {hosts.isPending || list.length > 0 ? (
           <ChipSelect
             value={hostId}
             onValueChange={setPicked}
@@ -76,8 +85,11 @@ export function SessionCloudContinue({ session }: { session: SessionEntity }) {
             }))}
             icon={<Cpu />}
             loading={hosts.isPending}
+            loadingText={t('sessions.new.host.loading')}
             aria-label={t('sessions.cloud.continue.host')}
-            placeholder={t('sessions.cloud.continue.host')}
+            placeholder={t(
+              hosts.isPending ? 'sessions.new.host.loading' : 'sessions.cloud.continue.host',
+            )}
             searchPlaceholder={t('sessions.cloud.continue.search')}
             emptyText={t('sessions.cloud.continue.empty')}
           />
