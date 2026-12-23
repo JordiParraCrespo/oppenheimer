@@ -136,20 +136,48 @@ describe('SessionCloudContinue', () => {
     expect(create.mock.calls[0]?.[0].hostId).toBe('laptop');
   });
 
-  it('falls back from a picked host that went offline to the one the chip then names', async () => {
+  it('holds a picked host that went offline, says so, and sends nothing until another is picked', async () => {
     findAll
       .mockResolvedValueOnce([host('studio'), host('laptop')])
       .mockResolvedValue([host('studio'), host('laptop', false)]);
     draw();
     await waitFor(() => expect(go().disabled).toBe(false));
     await pick('laptop');
-    expect(chip().textContent).toBe('laptop');
 
     await refresh();
-    await waitFor(() => expect(chip().textContent).toBe('studio'));
+    expect(await screen.findByText('sessions.cloud.continue.pickedOffline')).toBeTruthy();
+    expect(chip().textContent).toBe('laptop');
+    expect(go().disabled).toBe(true);
+    fireEvent.click(go());
+    expect(create).not.toHaveBeenCalled();
+
+    await pick('studio');
+    expect(screen.queryByText('sessions.cloud.continue.pickedOffline')).toBeNull();
     fireEvent.click(go());
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(create.mock.calls[0]?.[0].hostId).toBe('studio');
+  });
+
+  it('holds the host of a press whose answer was lost when that host goes offline', async () => {
+    findAll
+      .mockResolvedValueOnce([host('studio'), host('laptop')])
+      .mockResolvedValueOnce([host('studio', false), host('laptop')])
+      .mockResolvedValue([host('studio'), host('laptop')]);
+    create.mockRejectedValue(refused());
+    draw();
+    await waitFor(() => expect(go().disabled).toBe(false));
+    fireEvent.click(go());
+    await screen.findByText('sessions.cloud.continue.failed');
+
+    await refresh();
+    await waitFor(() => expect(go().disabled).toBe(true));
+    expect(chip().textContent).toBe('studio');
+
+    await refresh();
+    await waitFor(() => expect(go().disabled).toBe(false));
+    fireEvent.click(go());
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    expect(create.mock.calls[1]?.[1]).toBe(create.mock.calls[0]?.[1]);
   });
 
   it('sends nothing when the picked host went offline and no other is online', async () => {
