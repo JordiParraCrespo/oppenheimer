@@ -67,13 +67,15 @@ export { Time } from './time/time';
 export {
   type GoogleAccessToken,
   type GoogleAnswer,
-  type GoogleBucket,
   type GoogleCodeGrant,
   GoogleOAuthClient,
   type GoogleOAuthClientOptions,
+} from './upstream/google/google-oauth.client';
+export {
+  type GoogleBucket,
   type GoogleQuota,
   googleBucketsOf,
-} from './upstream/google-oauth.client';
+} from './upstream/google/google-quota';
 export type { UpstreamBudgetOptions } from './upstream/upstream-budget';
 export {
   fetchUpstream,

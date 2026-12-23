@@ -111,6 +111,20 @@ know. These calls do not go through it, each for a reason:
 | Resend, S3, SMTP, Sentry | The vendor's SDK owns the transport |
 | `@oppenheimer/http-client` | Our own API, called from `opp` and the MCP server, neither of which loads Nest |
 
+Who owns what under `src/upstream/`:
+
+| Where | Owns | Never |
+| --- | --- | --- |
+| `src/upstream/*.ts` | What every system shares: the bounded fetch, the rate headers, the pause, the cap and the budget | Imports a provider's directory; what only a provider's body says comes in as the call's `RefusalReader` |
+| `src/upstream/google/google-oauth.client.ts` | A Google grant: its config keys, the consent URL, the tokens, and the call that carries them | Decides what a quota refusal means |
+| `src/upstream/google/google-quota.ts` | Google's buckets, its reasons for a quota refusal, and which bucket each one pauses | Sends a call |
+| `src/upstream/google/google-json.ts` | Reading a Google body whose shape is not certain | Knows what a field means |
+
+What Gmail and the calendar do not share stays in their gateways in `apps/api`:
+the unit price of a call, the limiter's numbers, the API's own endpoints and
+the error codes. `src/upstream/__tests__/generic-transport.spec.ts` fails when
+the shared files reach a provider's.
+
 Metrics are declared next to what they measure and registered on the one
 registry `MetricsModule.forRoot` binds:
 
