@@ -14,7 +14,7 @@ import {
   type BotTurnStatus,
 } from '@oppenheimer/shared';
 import type { AutomationRunStatus, AutomationSkipReason } from '@oppenheimer/shared/automations';
-import { costOf } from '@oppenheimer/shared/pricing';
+import { CostTally } from '@oppenheimer/shared/pricing';
 
 /**
  * The Bots tab, computed on read from the bots' ledger (spend by hour, tool
@@ -151,7 +151,7 @@ interface Spend {
   cancelled: number;
   failed: number;
   tokens: number;
-  costUsd: number | null;
+  cost: CostTally;
   unpricedTokens: number;
 }
 
@@ -161,20 +161,21 @@ const noSpend = (): Spend => ({
   cancelled: 0,
   failed: 0,
   tokens: 0,
-  costUsd: null,
+  cost: new CostTally(),
   unpricedTokens: 0,
 });
 
-/** Adds an hour's turns and tokens into a sum; its cost at the model's price, if it has one. */
-function addSpend(spend: Spend, row: BotTabUsage, cost: number | null): void {
+/** Adds an hour's turns and tokens into a sum; its cost at the model's price, false when it has none. */
+function addSpend(spend: Spend, row: BotTabUsage): boolean {
   spend.turns += row.turns;
   if (row.status === 'completed') spend.completed += row.turns;
   if (row.status === 'cancelled') spend.cancelled += row.turns;
   if (row.status === 'failed') spend.failed += row.turns;
   const tokens = tokensOf(row);
   spend.tokens += tokens;
-  if (cost === null) spend.unpricedTokens += tokens;
-  else spend.costUsd = (spend.costUsd ?? 0) + cost;
+  const priced = spend.cost.add(row.model, row);
+  if (!priced) spend.unpricedTokens += tokens;
+  return priced;
 }
 
 /**
@@ -192,11 +193,10 @@ export function botTab(sources: BotTabSources): BotAnalyticsReport {
   const woke = new Map<BotTurnOrigin, number[]>();
   const endings = new Map<string, BotAnalyticsEnding>();
   for (const row of sources.usage) {
-    const cost = costOf({ model: row.model, tokens: row });
-    if (cost === null && tokensOf(row) > 0) unpricedModels.add(row.model);
-    addSpend(whole, row, cost);
+    const priced = addSpend(whole, row);
+    if (!priced && tokensOf(row) > 0) unpricedModels.add(row.model);
     const bot = perBot.get(row.botId) ?? noSpend();
-    addSpend(bot, row, cost);
+    addSpend(bot, row);
     perBot.set(row.botId, bot);
     if (row.turns === 0 || row.origin === 'background') continue;
 
@@ -276,7 +276,7 @@ export function botTab(sources: BotTabSources): BotAnalyticsReport {
       completed: spend.completed,
       endedWell: endedWellShare(spend),
       tokens: spend.tokens,
-      costUsd: spend.costUsd,
+      costUsd: spend.cost.usd(),
       unpricedTokens: spend.unpricedTokens,
       toolCalls: toolsOf.get(botId) ?? 0,
       asked: askedOf.get(botId) ?? 0,
@@ -304,7 +304,7 @@ export function botTab(sources: BotTabSources): BotAnalyticsReport {
       failed: whole.failed,
       endedWell: endedWellShare(whole),
       tokens: whole.tokens,
-      costUsd: whole.costUsd,
+      costUsd: whole.cost.usd(),
       unpricedTokens: whole.unpricedTokens,
       unpricedModels: [...unpricedModels].sort(),
       toolCalls,

@@ -173,6 +173,22 @@ describe('the turn fold (headless)', () => {
     });
   });
 
+  // What breaks this: a limit compared with the cost as sent, not as it is
+  // stored, which lets a cost through that rounds up to one too many digits.
+  it.each([
+    [999_999.9999994, 999_999.9999994],
+    [999_999.9999995, null],
+    [999_999.9999999, null],
+    [1_000_000, null],
+    [1e21, null],
+  ])(
+    'ends the turn on a reported cost of %d, kept only when its column holds it',
+    (costUsd, kept) => {
+      const turn = replay([prompt, entry(TURN_EVENT_KINDS.ENDED, { exitCode: 0, costUsd })]);
+      expect(turn).toMatchObject({ state: 'completed', costUsd: kept });
+    },
+  );
+
   it('reads usage an older runner never sent as not measured, never as zero', () => {
     const turn = replay([prompt, entry(TURN_EVENT_KINDS.ENDED, { exitCode: 0, costUsd: 0.1 })]);
     expect(turn).toMatchObject({

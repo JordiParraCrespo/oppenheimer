@@ -1,3 +1,4 @@
+import { toFixedExact } from '@oppenheimer/shared/decimal';
 import { SessionTurnOrmEntity } from './database/session-turn.orm-entity';
 import {
   type SessionTurnFold,
@@ -31,7 +32,7 @@ export class SessionTurnMapper {
     record.agentSessionId = turn.agentSessionId;
     record.result = turn.result;
     record.failureDetail = turn.failureDetail;
-    record.costUsd = turn.costUsd === null ? null : turn.costUsd.toFixed(6);
+    record.costUsd = turn.costUsd === null ? null : toFixedExact(turn.costUsd, 6);
     record.permissionDenials = turn.permissionDenials;
     record.outputRef = turn.outputRef;
     record.model = turn.model;

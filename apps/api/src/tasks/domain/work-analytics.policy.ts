@@ -1,5 +1,6 @@
 import { TASK_STATUSES, type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
-import { costOf } from '@oppenheimer/shared/pricing';
+import { divideExact, sumExact } from '@oppenheimer/shared/decimal';
+import { CostTally } from '@oppenheimer/shared/pricing';
 import { Duration } from '@oppenheimer/shared/time';
 
 /**
@@ -442,6 +443,7 @@ export function sessionMeasures(
   }[],
 ): Map<string, WorkSessionMeasure> {
   const out = new Map<string, WorkSessionMeasure>();
+  const costs = new Map<string, CostTally>();
   const of = (sessionId: string, projectId: string) => {
     let row = out.get(sessionId);
     if (!row) {
@@ -455,11 +457,12 @@ export function sessionMeasures(
   for (const row of tokens) {
     const measure = of(row.sessionId, row.projectId);
     const count = row.inputTokens + row.outputTokens + row.cacheReadTokens + row.cacheWriteTokens;
-    const cost = costOf({ model: row.model, tokens: row });
     measure.tokens += count;
-    if (cost === null) measure.unpricedTokens += count;
-    else measure.costUsd += cost;
+    const cost = costs.get(row.sessionId) ?? new CostTally();
+    costs.set(row.sessionId, cost);
+    if (!cost.add(row.model, row)) measure.unpricedTokens += count;
   }
+  for (const [sessionId, measure] of out) measure.costUsd = costs.get(sessionId)?.usd() ?? 0;
   return out;
 }
 
@@ -473,16 +476,17 @@ export interface WorkCost {
 function costOfSessions(measures: Iterable<WorkSessionMeasure | undefined>): WorkCost {
   let tokens = 0;
   let unpriced = 0;
-  let cost = 0;
+  const costs: number[] = [];
   let attendedSeconds = 0;
   for (const measure of measures) {
     if (!measure) continue;
     tokens += measure.tokens;
     unpriced += measure.unpricedTokens;
-    cost += measure.costUsd;
+    costs.push(measure.costUsd);
     attendedSeconds += measure.attendedSeconds;
   }
-  return { costUsd: tokens > 0 && unpriced < tokens ? cost : null, tokens, attendedSeconds };
+  const costUsd = tokens > 0 && unpriced < tokens ? sumExact(costs) : null;
+  return { costUsd, tokens, attendedSeconds };
 }
 
 export interface WorkRow extends WorkCost {
@@ -665,7 +669,7 @@ function perCompleted(completed: number, cost: WorkCost): WorkReport['costPerCom
   if (completed === 0) return { costUsd: null, reason: 'none_completed' };
   if (cost.tokens === 0) return { costUsd: null, reason: 'not_measured' };
   if (cost.costUsd === null) return { costUsd: null, reason: 'no_price' };
-  return { costUsd: cost.costUsd / completed, reason: null };
+  return { costUsd: divideExact(cost.costUsd, completed), reason: null };
 }
 
 function cycleHoursOf(completions: readonly WorkCompletion[]): number[] {
@@ -716,7 +720,9 @@ function rows(
         slipped: slipped.get(id)?.length ?? 0,
         ...cost,
         costPerCompletedUsd:
-          completed.length > 0 && cost.costUsd !== null ? cost.costUsd / completed.length : null,
+          completed.length > 0 && cost.costUsd !== null
+            ? divideExact(cost.costUsd, completed.length)
+            : null,
       };
     })
     .sort((a, b) => b.completed - a.completed || b.attendedSeconds - a.attendedSeconds);
