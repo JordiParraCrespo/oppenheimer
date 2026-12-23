@@ -3,6 +3,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { PAGINATION } from '@oppenheimer/shared';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { ArchiveProjectCommand } from '../../../projects/commands/archive-project/archive-project.command';
 import { CreateProjectCommand } from '../../../projects/commands/create-project/create-project.command';
 import { RestoreProjectCommand } from '../../../projects/commands/restore-project/restore-project.command';
@@ -16,12 +17,15 @@ import type { WorkSessionEntity } from '../../../sessions/domain/work-session.en
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
 import { FindSessionsQuery } from '../../../sessions/queries/find-sessions/find-sessions.query';
 import { projectOf, sessionOf } from '../../__tests__/bot-entities.spec-support';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { projectPageOf } from '../../__tests__/project-page.spec-support';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import { PROJECT_WALK_PAGES_MAX } from '../bot-project-reads.resolver';
 import { BotProjectToolsFactory } from '../bot-project-tools.factory';
 import type { BotToolContext } from '../bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * How a bot manages projects (issue #647): it makes, changes and archives
@@ -105,7 +109,7 @@ function setup(
   const runApproved = (name: string, input: Record<string, unknown>) =>
     definition(name).runApproved(
       input,
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       new AbortController().signal,
     );
   return { queryBus, commandBus, context, call, runApproved };

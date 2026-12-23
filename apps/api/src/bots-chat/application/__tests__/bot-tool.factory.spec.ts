@@ -1,7 +1,9 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { z } from 'zod';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { MailErrors } from '../../../mail/domain/mail.errors';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotAutoVerdict } from '../../domain/bot-auto-review.policy';
 import { BotPermissionRuleEntity } from '../../domain/bot-permission-rule.entity';
 import type { BotRuleVerdict } from '../../domain/bot-rule-review.policy';
@@ -9,7 +11,10 @@ import { BotToolPermissionEntity } from '../../domain/bot-tool-permission.entity
 import { NO_PERMISSIONS, permissionsOf } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { type BotToolContext, defineBotTool } from '../bot-tool.factory';
+import type { BotAutoReviewer } from '../bot-auto-reviewer.factory';
+import { type BotToolCallContext, type BotToolContext, defineBotTool } from '../bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * How an asking tool asks: under Ask for approval its call is
@@ -29,7 +34,10 @@ function setup(
     pins?: string;
   } = {},
 ) {
-  const run = vi.fn(async (input: { task: string; host?: string }) => `Started ${input.task}`);
+  const run = vi.fn(
+    async (input: { task: string; host?: string }, _context: BotToolCallContext) =>
+      `Started ${input.task}`,
+  );
   const tool = defineBotTool({
     name: 'start_thing',
     asks: options.asks ?? true,
@@ -56,12 +64,14 @@ function setup(
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',
     permission: 'ask',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
     approvals,
     ...extra,
   });
@@ -162,13 +172,15 @@ describe('defineBotTool, an asking tool', () => {
         owner: emptyScope('owner-1', 'org-1'),
         organizationId: 'org-1',
         botId: 'bot-1',
+        conversationId: 'bot-1',
         turnId: 'turn-1',
         homeHostId: null,
         timeZone: 'UTC',
         permission: 'auto',
-        permissions: NO_PERMISSIONS,
         budget: new BotTurnBudget(),
+        credentialScopes: null,
         approvalId: 'approval-1',
+        ...watch(approvedWriteFake()),
       },
       new AbortController().signal,
     );
@@ -190,12 +202,14 @@ describe('defineBotTool, a call that starts a session', () => {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',
     permission: 'full' as const,
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
   };
 
   it('hands the engine the session as data, apart from the words the model reads', async () => {
@@ -213,7 +227,7 @@ describe('defineBotTool, a call that starts a session', () => {
   it('answers an approved call with the session it started', async () => {
     const answer = await tool.runApproved(
       {},
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       new AbortController().signal,
     );
     expect(answer).toEqual({ content: 'The agent is on it.', isError: false, sessionId: 's-1' });
@@ -361,7 +375,9 @@ describe('defineBotTool, Auto’s reviewer', () => {
     authorization: 'none',
     reason: 'Nothing you said asks for this.',
   };
-  const reviewer = (verdict: () => Promise<BotAutoVerdict>) => ({ review: vi.fn(verdict) });
+  const reviewer = (verdict: () => Promise<BotAutoVerdict>) => ({
+    review: vi.fn<BotAutoReviewer['review']>(verdict),
+  });
 
   it('runs a call the reviewer clears, without a card, saying why on its line', async () => {
     const { run, approvals, call } = setup();
@@ -560,12 +576,14 @@ describe('defineBotTool, a call a system’s rate limit stopped', () => {
         owner: emptyScope('owner-1', 'org-1'),
         organizationId: 'org-1',
         botId: 'bot-1',
+        conversationId: 'bot-1',
         turnId: 'turn-1',
         homeHostId: null,
         timeZone: 'UTC',
         permission: 'full',
         permissions: NO_PERMISSIONS,
         budget: new BotTurnBudget(),
+        credentialScopes: null,
         approvals: { request: vi.fn<BotApprovalRequesterPort['request']>() },
       })
       .run({}, { signal: new AbortController().signal });

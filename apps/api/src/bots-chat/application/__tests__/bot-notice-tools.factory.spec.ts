@@ -38,6 +38,7 @@ function setup(urgentOutcome: BotUrgentNoticeOutcome = { kind: 'off' }) {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',

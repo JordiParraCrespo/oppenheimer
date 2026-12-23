@@ -2251,7 +2251,7 @@ describe('bots chat (integration)', () => {
       summary: `Card ${index + 1}`,
       createdAt: new Date(Date.UTC(2026, 10, 1, 9, 0, 0, Math.floor(index / 2))),
     }));
-    await dataSource.getRepository(BotApprovalOrmEntity).insert(copies);
+    await dataSource.getRepository(BotApprovalOrmEntity).save(copies);
     expect(await approvals.insertPending(await asked(bot, 'Waiting'))).toBe('inserted');
 
     const walk = async (status: 'denied' | undefined) => {
@@ -3421,7 +3421,14 @@ describe('bots chat (integration)', () => {
       const stored = await subscriptions.subscribe(watching(bot));
       const at = new Date(Date.now() + 5 * 60_000);
       await new OutboxBotStallChecksAdapter(new OutboxService(dataSource)).schedule(
-        { subscriptionId: stored.id, botId: bot.id, sessionId: SESSION, turn: 1 },
+        {
+          subscriptionId: stored.id,
+          botId: bot.id,
+          sessionId: SESSION,
+          turn: 1,
+          check: 1,
+          look: null,
+        },
         at,
         'corr-1',
       );

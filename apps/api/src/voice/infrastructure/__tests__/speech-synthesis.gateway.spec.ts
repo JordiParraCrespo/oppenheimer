@@ -14,7 +14,10 @@ function config(values: Record<string, string>): ConfigService {
   return new ConfigService(values);
 }
 
-function audio(status = 200, body: BodyInit = new Uint8Array([0x4f, 0x67, 0x67, 0x53])): Response {
+function audio(
+  status = 200,
+  body: ConstructorParameters<typeof Response>[0] = new Uint8Array([0x4f, 0x67, 0x67, 0x53]),
+): Response {
   return new Response(body, { status, headers: { 'content-type': 'audio/ogg' } });
 }
 

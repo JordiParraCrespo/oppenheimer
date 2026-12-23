@@ -44,6 +44,7 @@ function storedBy(botId: string | null, shareSlug: string | null = null): Artifa
       content: '<p>old</p>',
       shareSlug,
       sharedAt: shareSlug ? new Date() : null,
+      shareApprovalIds: [],
     },
   });
 }

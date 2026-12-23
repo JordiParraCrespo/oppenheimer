@@ -35,6 +35,7 @@ const context: BotToolContext = {
   owner,
   organizationId: 'org-1',
   botId: BOT_ID,
+  conversationId: BOT_ID,
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'UTC',

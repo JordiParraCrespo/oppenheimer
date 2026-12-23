@@ -17,6 +17,7 @@ import type { BotToolPermissionRepositoryPort } from '../database/bot-tool-permi
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
 import type { BotUsageRepositoryPort } from '../database/bot-usage.repository.port';
 import type { BotAttachmentFilesPort } from '../infrastructure/bot-attachment-files.port';
+import type { BotSkillReviewsPort } from '../infrastructure/bot-skill-reviews.port';
 import type { BotStallChecksPort } from '../infrastructure/bot-stall-checks.port';
 import type { BotStreamPort } from '../infrastructure/bot-stream.port';
 
@@ -367,4 +368,13 @@ export function botMemoryDreamRepositoryFake(
     requestDream: vi.fn(answers.requestDream ?? fake.unexpected('requestDream')),
     settle: vi.fn(answers.settle ?? fake.unexpected('settle')),
   });
+}
+
+export type BotSkillReviewsFake = PortFake<BotSkillReviewsPort>;
+
+export function botSkillReviewsFake(
+  answers: Partial<BotSkillReviewsPort> = {},
+): BotSkillReviewsFake {
+  const fake = fakeOf<BotSkillReviewsPort>('BotSkillReviewsPort');
+  return fake.track({ stage: vi.fn(answers.stage ?? fake.unexpected('stage')) });
 }

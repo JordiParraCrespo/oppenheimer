@@ -47,7 +47,7 @@ function setup(mailAccount: () => Promise<unknown> = async () => ({ isActive: tr
     findOneById: vi.fn(async () => Some(routine)),
     save,
   });
-  const execute = vi.fn(mailAccount);
+  const execute = vi.fn((_query: unknown) => mailAccount());
   const queryBus = queryBusFake(execute);
   const handler = new SaveBotRoutineCommandHandler(
     automations,
@@ -252,7 +252,7 @@ describe('SaveBotRoutineCommandHandler', () => {
         findOneById: vi.fn(async () => Some(routine)),
         save,
       });
-      const execute = vi.fn(check);
+      const execute = vi.fn((_query: unknown) => check());
       const handler = new SaveBotRoutineCommandHandler(
         automations,
         new AutomationPlanFactory(

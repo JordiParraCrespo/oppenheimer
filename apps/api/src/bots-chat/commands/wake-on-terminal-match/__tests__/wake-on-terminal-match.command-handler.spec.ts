@@ -93,7 +93,7 @@ function setup(stored: BotSubscriptionEntity | null = subscription()) {
     queryBusFake(async () => session()),
   );
   const watches = { release: vi.fn(async () => undefined) };
-  const commands = { execute: vi.fn(async () => true) };
+  const commands = { execute: vi.fn(async (_command: unknown) => true) };
   const handler = new WakeOnTerminalMatchCommandHandler(
     subscriptions,
     subjects,

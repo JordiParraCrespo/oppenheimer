@@ -574,6 +574,7 @@ describe('whatsapp (integration)', () => {
           startsHere: place.startsAt === stored.seq,
           command: 'message',
           text: stored.text,
+          image: false,
           voiceNote: false,
         }),
     });
@@ -626,6 +627,7 @@ describe('whatsapp (integration)', () => {
                 seq: stored.seq,
                 botId: defaultBot,
                 text: stored.text,
+                image: false,
               })
             : null,
       });
@@ -694,7 +696,7 @@ describe('whatsapp (integration)', () => {
         brazil(),
       );
 
-      expect(after?.place.startsAt).toBe(renewed?.seq);
+      expect(after?.place?.startsAt).toBe(renewed?.seq);
     });
 
     // What breaks this: a "Name: …" for the bot already answering counted as a switch, so an

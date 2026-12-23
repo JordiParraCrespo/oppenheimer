@@ -6,6 +6,7 @@ import { botLookupFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../bots/domain/bot.entity';
 import {
   botFormRepositoryFake,
+  botStreamFake,
   botTurnRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import { DismissBotFormCommand } from '../../commands/dismiss-bot-form/dismiss-bot-form.command';
@@ -16,7 +17,6 @@ import type { BotFormRepositoryPort } from '../../database/bot-form.repository.p
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import { BotFormEntity } from '../../domain/bot-form.entity';
 import { BotTurnEntity } from '../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { BotFormDecisionResolver } from '../bot-form-decision.resolver';
 
 /**
@@ -78,7 +78,7 @@ function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[
   const turns = {
     findOne: vi.fn(async () => Some(asked)),
   } satisfies Partial<BotTurnRepositoryPort>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const stream = botStreamFake({ publish: async () => undefined });
   const decisions = new BotFormDecisionResolver(
     botLookupFake({ bot: async () => bot }),
     botFormRepositoryFake(forms),
