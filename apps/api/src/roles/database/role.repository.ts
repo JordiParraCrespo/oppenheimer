@@ -110,14 +110,21 @@ export class RoleRepository implements RoleRepositoryPort {
   }
 
   async delete(entity: RoleEntity): Promise<boolean> {
-    const result = await this.outbox.writeWithEvents([entity], async (manager) => {
+    const id = entity.id as AggregateID;
+    // Not `writeWithEvents`: the lock needs a transaction, events or none.
+    const result = await this.outbox.transaction(async (manager) => {
+      const repository = manager.getRepository(RoleOrmEntity);
+      // The role before its version, the order `edit` takes them in: the other
+      // way round, a deletion and an edit at once deadlock.
+      await repository.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       // Before the delete: the bump finds the role's holders through the
       // `user_role` rows the delete cascades away.
       await bumpForRole(manager, versioned(entity));
-      return manager.getRepository(RoleOrmEntity).delete({
-        id: entity.id as AggregateID,
-      });
+      const deleted = await repository.delete({ id });
+      await this.outbox.stageEvents(manager, entity.domainEvents);
+      return deleted;
     });
+    entity.clearEvents();
     return result.affected ? result.affected > 0 : false;
   }
 }

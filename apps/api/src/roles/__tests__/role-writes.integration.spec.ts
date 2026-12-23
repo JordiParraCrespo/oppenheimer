@@ -152,6 +152,22 @@ describe('writes to a role (integration)', () => {
     expect(await bumpsSince(before)).toBe(1);
   });
 
+  it('lets an edit under way finish before the role is deleted', async () => {
+    const before = (await versions()).organization;
+
+    // Past the unlocked read, so the deletion arrives while the edit holds the
+    // role and has yet to bump: a deletion that bumped first would deadlock it.
+    await writes.during(() => subject().setPermissions([READ_SESSIONS]), {
+      after: READ,
+      skip: 1,
+      write: () => rival().remove(),
+    });
+
+    expect(await row()).toBeUndefined();
+    expect(await writes.eventsOf(roleId)).toEqual(['RoleDeletedDomainEvent']);
+    expect(await bumpsSince(before)).toBe(2);
+  });
+
   it('judges the admin lockout on the role as it is, not as it was read', async () => {
     roleId = await seedRole({ isSystem: true, permissions: [READ_SESSIONS] });
     const { catalog } = await versions();
