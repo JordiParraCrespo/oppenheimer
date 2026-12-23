@@ -72,6 +72,8 @@ Picking a project leaves the bots out, as they have none, and the page says so.
 
 A bot's cost is priced like a session's, cache reads and writes apart, from the bots' own record, so clearing a bot's chat does not remove its spend.
 
+**Cost at API prices** is an estimate from each provider's published list prices: Anthropic, OpenAI, Google Gemini, xAI, Z.ai, DeepSeek, Moonshot and Meta. It uses the standard rate for short requests, DeepSeek's off-peak rate, and no fast mode or discounts. A model whose provider publishes no price, such as Grok Build 0.1, shows **No price**; its tokens still count. Only Claude Code and Codex sessions, and your bots, report tokens, so an Antigravity session shows no cost yet.
+
 ### Models
 
 Each model's tokens and cost per day, the cache hit rate per day of the three busiest models, and a row per model: who ran it (the session agents and how many bots), the sessions' and the bots' tokens apart, messages, cache hit rate and cost.

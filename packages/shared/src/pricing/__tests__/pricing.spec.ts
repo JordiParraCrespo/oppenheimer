@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { ANTIGRAVITY_AGENT } from '../../agents/antigravity';
+import { CODEX_MODELS } from '../../agents/codex-models';
+import { BOT_PROVIDER_CATALOG } from '../../schemas/bot.schema';
 import { costOf, priceOf } from '../index';
 
 const tokens = (over: Partial<Parameters<typeof costOf>[0]['tokens']> = {}) => ({
@@ -41,7 +44,9 @@ describe('costOf', () => {
   // A model the table does not list has no price, never zero or a neighbour's.
   // Regression: a Codex model shown as costing nothing.
   it('answers null for a model with no row', () => {
-    expect(costOf({ model: 'gpt-5.3-codex', tokens: tokens({ outputTokens: 1000 }) })).toBeNull();
+    expect(
+      costOf({ model: 'gpt-5.3-codex-spark', tokens: tokens({ outputTokens: 1000 }) }),
+    ).toBeNull();
     expect(costOf({ model: null, tokens: tokens({ outputTokens: 1000 }) })).toBeNull();
   });
 });
@@ -57,5 +62,18 @@ describe('priceOf', () => {
   it('finds nothing for a name that is not a row', () => {
     expect(priceOf('constructor')).toBeNull();
     expect(priceOf('claude-opus')).toBeNull();
+  });
+
+  // A model a bot, Codex or Antigravity offers is priced, or known to have no
+  // published price. Regression: a model added to a picker without its price,
+  // so everything it did dropped out of the cost.
+  it('prices every model the pickers offer, but for those with no published price', () => {
+    const offered = [
+      ...Object.values(BOT_PROVIDER_CATALOG).flatMap((provider) => provider.models),
+      ...CODEX_MODELS,
+      ...ANTIGRAVITY_AGENT.models,
+    ].map((model) => model.id);
+    const unpriced = [...new Set(offered)].filter((id) => priceOf(id) === null);
+    expect(unpriced).toEqual(['grok-build-0.1']);
   });
 });

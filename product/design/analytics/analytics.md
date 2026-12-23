@@ -249,7 +249,13 @@ cache read and cache write (5 minutes) per million tokens, each row with
 its source and the date it was read. It lives at
 `@oppenheimer/shared/pricing`, keyed by the undated, lowercased id
 (`claude-sonnet-4-5-20250929` reads `claude-sonnet-4-5`); a model priced in
-tiers by context length takes its lower tier, as Haiku 5.5 does.
+tiers by context length takes its lower tier, as Haiku 5.5 does. Since
+2026-12-23 the table covers every model the bots, Codex and Antigravity
+offer, read off each provider's own page: OpenAI, Google (Gemini 4 Neon
+among them), xAI, Z.ai, DeepSeek, Moonshot and Meta beside Anthropic. A test
+fails when a picker gains a model with neither a row nor a place on the
+list of those with no published price (Grok Build 0.1 today). DeepSeek is
+at its off-peak rate, and a price on offer until a date is the one after it.
 
 - A model missing from the table has no price. Its tokens are counted,
   and its cost is shown as "no price" rather than guessed. The screen
