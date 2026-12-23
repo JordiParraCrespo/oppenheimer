@@ -7,8 +7,10 @@ import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { type Job, type Queue, Worker } from 'bullmq';
 import type { LocaleResolverPort } from '../../profile/application/locale-resolver.port';
 import { LOCALE_RESOLVER } from '../../profile/profile.di-tokens';
-import { EmailJobMapper, type EmailLocaleTarget } from '../email-job.mapper';
-import { emailQueueHeldLog, unknownEmailJobLog } from './email-log.util';
+import { EmailJobMapper } from '../email-job.mapper';
+import type { EmailRecipient } from './email-job.types';
+import { EmailJobRefusedError, readEmailJob } from './email-job.util';
+import { emailJobRefusedLog, emailQueueHeldLog } from './email-log.util';
 
 /**
  * A ceiling, not a pace: BullMQ honours a manual rate limit
@@ -26,6 +28,10 @@ const SENDS_PER_SECOND = 50;
  * whole queue until it said it will take mail again, and the job goes back to
  * waiting without spending an attempt: retrying each job on its own backoff
  * would spend all five against the same refusal and drop the mail.
+ *
+ * A job it cannot read (`EmailJobRefusedError`) fails like any other, so it is
+ * kept and reported instead of passing for sent. It takes the queue's ordinary
+ * retries: during a rollout a newer replica may know the job this one does not.
  */
 @Processor(QUEUE_NAMES.EMAIL, { limiter: { max: SENDS_PER_SECOND, duration: 1_000 } })
 export class EmailProcessor extends WorkerHost {
@@ -49,6 +55,7 @@ export class EmailProcessor extends WorkerHost {
       await this.send(job);
     } catch (error) {
       if (error instanceof EmailRateLimitedError) await this.holdQueue(job, error.resetAt);
+      if (error instanceof EmailJobRefusedError) this.logIfFinal(job, error);
       throw error;
     }
   }
@@ -64,56 +71,18 @@ export class EmailProcessor extends WorkerHost {
     throw Worker.RateLimitError();
   }
 
+  /** Says once, when the retries are spent, that this job will never be an email. */
+  private logIfFinal(job: Job, refusal: EmailJobRefusedError): void {
+    if (job.attemptsMade + 1 < (job.opts.attempts ?? 1)) return;
+    this.logger.error(
+      emailJobRefusedLog({ jobId: job.id, jobName: job.name, reason: refusal.reason }),
+    );
+  }
+
   private async send(job: Job): Promise<void> {
-    switch (job.name) {
-      case 'password-reset': {
-        const target = this.mapper.toLocaleTarget(job.data);
-        const t = await this.formatter(target);
-        await this.emailService.sendPasswordReset(
-          target.to,
-          this.mapper.toPasswordReset(job.data, t),
-        );
-        break;
-      }
-      case 'email-verification': {
-        const target = this.mapper.toLocaleTarget(job.data);
-        const t = await this.formatter(target);
-        await this.emailService.sendEmailVerification(
-          target.to,
-          this.mapper.toEmailVerification(job.data, t),
-        );
-        break;
-      }
-      case 'welcome': {
-        const target = this.mapper.toLocaleTarget(job.data);
-        const t = await this.formatter(target);
-        await this.emailService.sendWelcome(target.to, this.mapper.toWelcome(job.data, t));
-        break;
-      }
-      case 'invitation': {
-        const target = this.mapper.toLocaleTarget(job.data);
-        const t = await this.formatter(target);
-        await this.emailService.sendInvitation(target.to, this.mapper.toInvitation(job.data, t));
-        break;
-      }
-      case 'host-paired': {
-        const target = this.mapper.toLocaleTarget(job.data);
-        const t = await this.formatter(target);
-        await this.emailService.sendAction(target.to, this.mapper.toHostPaired(job.data, t));
-        break;
-      }
-      case 'host-network-changed': {
-        const target = this.mapper.toLocaleTarget(job.data);
-        const t = await this.formatter(target);
-        await this.emailService.sendAction(
-          target.to,
-          this.mapper.toHostNetworkChanged(job.data, t),
-        );
-        break;
-      }
-      default:
-        this.logger.warn(unknownEmailJobLog({ jobId: job.id, jobName: job.name }));
-    }
+    const email = readEmailJob(job.name, job.data);
+    const t = await this.formatter(email.recipient);
+    await email.send({ emails: this.emailService, mapper: this.mapper }, t);
   }
 
   /**
@@ -121,10 +90,10 @@ export class EmailProcessor extends WorkerHost {
    * their saved preference; one that only has an address (an invitation) is
    * matched to an account by that address, and a stranger gets the default.
    */
-  private async formatter(target: EmailLocaleTarget): Promise<LocalizedFormatter> {
-    const resolved = target.userId
-      ? await this.locales.resolveForRecipient(target.userId)
-      : await this.locales.resolveForEmailRecipient(target.to);
+  private async formatter(recipient: EmailRecipient): Promise<LocalizedFormatter> {
+    const resolved = recipient.userId
+      ? await this.locales.resolveForRecipient(recipient.userId)
+      : await this.locales.resolveForEmailRecipient(recipient.to);
     return this.i18n.for(resolved.locale, resolved.timeZone);
   }
 }

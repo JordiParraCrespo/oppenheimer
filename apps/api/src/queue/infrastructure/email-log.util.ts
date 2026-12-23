@@ -28,15 +28,23 @@ export function emailQueueHeldLog(fields: {
   };
 }
 
-export interface UnknownEmailJobLog {
-  message: 'Unknown email job';
+export interface EmailJobRefusedLog {
+  message: 'Email job refused';
   jobId: string | undefined;
   jobName: string;
+  reason: string;
 }
 
-export function unknownEmailJobLog(fields: {
+/** `reason` names the fields at fault, never what they hold. */
+export function emailJobRefusedLog(fields: {
   jobId: string | undefined;
   jobName: string;
-}): UnknownEmailJobLog {
-  return { message: 'Unknown email job', jobId: fields.jobId, jobName: fields.jobName };
+  reason: string;
+}): EmailJobRefusedLog {
+  return {
+    message: 'Email job refused',
+    jobId: fields.jobId,
+    jobName: fields.jobName,
+    reason: fields.reason,
+  };
 }
