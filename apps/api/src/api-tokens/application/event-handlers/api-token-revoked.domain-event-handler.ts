@@ -24,7 +24,8 @@ export class ApiTokenRevokedDomainEventHandler {
     private readonly delegatedSessions: DelegatedSessionPort,
   ) {}
 
-  @OnEvent(ApiTokenRevokedDomainEvent.name)
+  // `suppressErrors: true`: the token is already refused, and what stays cached expires.
+  @OnEvent(ApiTokenRevokedDomainEvent.name, { suppressErrors: true })
   async handle(event: ApiTokenRevokedDomainEvent): Promise<void> {
     await this.delegatedSessions.invalidate(event.aggregateId, event.userId);
     this.logger.log(apiTokenRevokedLog({ tokenId: event.aggregateId }));

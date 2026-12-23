@@ -36,7 +36,8 @@ export class HostNetworkChangedDomainEventHandler {
     private readonly configService: ConfigService,
   ) {}
 
-  @OnEvent(HostNetworkChangedDomainEvent.name)
+  // `suppressErrors: false`: nothing else tells the owner, so a refused add is tried again.
+  @OnEvent(HostNetworkChangedDomainEvent.name, { suppressErrors: false })
   async handle(event: ChangedNetwork): Promise<void> {
     const url = this.frontendUrl;
     if (!url) {

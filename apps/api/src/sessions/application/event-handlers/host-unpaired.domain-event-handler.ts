@@ -20,6 +20,9 @@ import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
  *
  * Delivery is at least once, so the entry is keyed by the domain event's id. Nothing
  * is dispatched: the host was just told, terminally, that it is no longer one.
+ *
+ * One session that cannot be stopped does not hold back the rest; its failure is
+ * thrown after them, and the next delivery finds only what still runs.
  */
 @Injectable()
 export class HostUnpairedStopsSessionsDomainEventHandler {
@@ -30,29 +33,36 @@ export class HostUnpairedStopsSessionsDomainEventHandler {
     private readonly sessions: WorkSessionRepositoryPort,
   ) {}
 
-  @OnEvent(HostUnpairedDomainEvent.name)
+  @OnEvent(HostUnpairedDomainEvent.name, { suppressErrors: false })
   async handle(event: Pick<HostUnpairedDomainEvent, 'id' | 'aggregateId' | 'wipe'>): Promise<void> {
     if (event.wipe) return;
     const running = await this.sessions.findRunningOnHostForSystem(event.aggregateId);
+    const failures: unknown[] = [];
     for (const session of running) {
-      await this.sessions.appendEvents(session, [
-        {
-          idempotencyKey: WorkSessionEntity.apiIdempotencyKey(
-            event.id,
-            SESSION_EVENT_KINDS.STOPPED,
-          ),
-          source: 'api',
-          kind: SESSION_EVENT_KINDS.STOPPED,
-          payload: { requestedBy: 'host.unpaired' },
-        },
-      ]);
+      try {
+        await this.sessions.appendEvents(session, [
+          {
+            idempotencyKey: WorkSessionEntity.apiIdempotencyKey(
+              event.id,
+              SESSION_EVENT_KINDS.STOPPED,
+            ),
+            source: 'api',
+            kind: SESSION_EVENT_KINDS.STOPPED,
+            payload: { requestedBy: 'host.unpaired' },
+          },
+        ]);
+      } catch (error) {
+        failures.push(error);
+      }
     }
-    if (running.length > 0) {
+    const stopped = running.length - failures.length;
+    if (stopped > 0) {
       this.logger.log({
         message: 'stopped the sessions of a removed host',
         hostId: event.aggregateId,
-        stopped: running.length,
+        stopped,
       });
     }
+    if (failures.length > 0) throw failures[0];
   }
 }

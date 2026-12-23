@@ -36,7 +36,8 @@ export class HostRegisteredDomainEventHandler {
     private readonly configService: ConfigService,
   ) {}
 
-  @OnEvent(HostRegisteredDomainEvent.name)
+  // `suppressErrors: false`: nothing else tells the owner, so a refused add is tried again.
+  @OnEvent(HostRegisteredDomainEvent.name, { suppressErrors: false })
   async handle(event: RegisteredHost): Promise<void> {
     // Fail closed: a security notice whose button goes nowhere is worse than
     // none, and the log says why it was not sent.

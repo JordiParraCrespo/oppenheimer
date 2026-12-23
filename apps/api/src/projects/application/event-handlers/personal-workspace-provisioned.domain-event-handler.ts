@@ -21,7 +21,7 @@ export class PersonalWorkspaceProvisionedDomainEventHandler {
     private readonly projects: ProjectRepositoryPort,
   ) {}
 
-  @OnEvent(PersonalWorkspaceProvisionedDomainEvent.name)
+  @OnEvent(PersonalWorkspaceProvisionedDomainEvent.name, { suppressErrors: false })
   async handle(event: Pick<PersonalWorkspaceProvisionedDomainEvent, 'aggregateId'>): Promise<void> {
     await this.projects.provisionUnassigned(event.aggregateId);
   }

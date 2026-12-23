@@ -11,7 +11,7 @@ import { watchesLostSlackAccess } from '../../domain/fire-guard.policy';
  * `slack_access_lost`, which the Routines tab and the bot's chat say: Slack
  * sends nothing from a channel the app cannot read, so a routine left on
  * would look healthy and never run. Idempotent: a routine already paused
- * keeps its reason.
+ * keeps its reason. One that cannot be saved does not hold back the others.
  */
 @Injectable()
 export class SlackAccessLostPausesRoutinesDomainEventHandler {
@@ -22,7 +22,10 @@ export class SlackAccessLostPausesRoutinesDomainEventHandler {
     private readonly automations: AutomationRepositoryPort,
   ) {}
 
-  @OnEvent(SlackAccessLostDomainEvent.name)
+  // `suppressErrors: true`, not settled: delivered again after the owner reconnected
+  // the app and resumed a routine, this would pause it again, and nothing stored says
+  // whether the app reads a channel now. Until something does, a failure is only logged.
+  @OnEvent(SlackAccessLostDomainEvent.name, { suppressErrors: true })
   async handle(
     event: Pick<
       SlackAccessLostDomainEvent,
@@ -35,12 +38,17 @@ export class SlackAccessLostPausesRoutinesDomainEventHandler {
       event.botId,
     );
     let paused = 0;
+    const failures: unknown[] = [];
     for (const routine of routines) {
       if (routine.isPaused) continue;
       if (!watchesLostSlackAccess(routine.triggers, event.aggregateId, event.channel)) continue;
       routine.pause('slack_access_lost', now);
-      await this.automations.saveForSystem(routine);
-      paused += 1;
+      try {
+        await this.automations.saveForSystem(routine);
+        paused += 1;
+      } catch (error) {
+        failures.push(error);
+      }
     }
     if (paused > 0) {
       this.logger.log({
@@ -50,5 +58,6 @@ export class SlackAccessLostPausesRoutinesDomainEventHandler {
         paused,
       });
     }
+    if (failures.length > 0) throw failures[0];
   }
 }
