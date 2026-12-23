@@ -444,6 +444,15 @@ export class AutomationRunRepository
     return started ? Some(started) : None;
   }
 
+  async findClaimedAtForSystem(runId: string): Promise<Option<Date>> {
+    const [claimed]: { claimedAt: Date }[] = await this.dataSource.query(
+      `SELECT "claimedAt" FROM "automation_run"
+        WHERE "id" = $1 AND "outcome" = 'pending' AND "claimedAt" IS NOT NULL`,
+      [runId],
+    );
+    return claimed ? Some(claimed.claimedAt) : None;
+  }
+
   async save(run: AutomationRunEntity, correlationId: string): Promise<void> {
     const record = this.mapper.toRecord(run);
     await this.outbox.transaction(async (manager) => {

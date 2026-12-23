@@ -37,6 +37,17 @@ const repository = readFileSync(
   'utf8',
 );
 
+const LIMITS = {
+  maxRunsPerAutomationHour: 4,
+  maxRunsPerWorkspaceHour: 40,
+  liveRunsPerHost: 4,
+  overlap: 'skip' as const,
+  staleTtlSeconds: 3_600,
+  missedGraceSeconds: 600,
+  maxRunSeconds: 3_600,
+  diskFloorBytes: 0,
+};
+
 function firedRun(automationId: string, now: Date): AutomationRunEntity {
   return AutomationRunEntity.fire(
     {
@@ -97,16 +108,7 @@ describe('reserving an automation run’s slot', () => {
       run: firedRun(automation.id, now),
       automation,
       scope: emptyScope('user-1', 'org-1'),
-      limits: {
-        maxRunsPerAutomationHour: 4,
-        maxRunsPerWorkspaceHour: 40,
-        liveRunsPerHost: 4,
-        overlap: 'skip',
-        staleTtlSeconds: 3_600,
-        missedGraceSeconds: 600,
-        maxRunSeconds: 3_600,
-        diskFloorBytes: 0,
-      },
+      limits: LIMITS,
       event: null,
       now,
     });
@@ -122,34 +124,37 @@ describe('reserving an automation run’s slot', () => {
     expect(decision).toEqual({ kind: 'defer', until: new Date('2028-02-29T00:01:05.000Z') });
   });
 
-  // What breaks this: a paused automation's run starting on a host because it once held a slot.
-  it.each([
-    ['host', false],
-    ['claude-cloud', false],
-    ['cursor', true],
-  ] as const)('a claim to launch on %s may have launched unseen: %s', async (place, unseen) => {
-    const vendor = place === 'cursor';
-    const claimed = sessionAutomation({
-      target: {
-        kind: 'session',
-        projectId: 'project-1',
-        revision: {
-          ...sessionRevision(),
-          place,
-          hostId: vendor ? null : 'host-1',
-          agent: vendor ? 'cursor' : 'claude-code',
+  // What breaks this: a stopped automation's run creating a host session because it once held a slot.
+  it.each(['host', 'claude-cloud'] as const)(
+    'recovers nothing, and asks for nothing, for a claim to launch on %s',
+    async (place) => {
+      const claimed = sessionAutomation({
+        target: {
+          kind: 'session',
+          projectId: 'project-1',
+          revision: { ...sessionRevision(), place, hostId: 'host-1', agent: 'claude-code' },
         },
-      },
-    });
-    const target = new SessionRunTarget(
-      automationRunRepositoryFake(),
-      automationRepositoryFake({ findOneClaimedByRunForSystem: async () => Some(claimed) }),
-      hostVitalsFake(),
-      commandBusFake(),
-    );
+      });
+      const now = new Date();
+      const target = new SessionRunTarget(
+        automationRunRepositoryFake(),
+        automationRepositoryFake({ findOneClaimedByRunForSystem: async () => Some(claimed) }),
+        hostVitalsFake(),
+        commandBusFake(),
+      );
 
-    await expect(target.mayHaveLaunched(firedRun(claimed.id, new Date()))).resolves.toBe(unseen);
-  });
+      await expect(
+        target.recover({
+          run: firedRun(claimed.id, now),
+          automation: claimed,
+          scope: emptyScope('user-1', 'org-1'),
+          limits: LIMITS,
+          event: null,
+          now,
+        }),
+      ).resolves.toBeNull();
+    },
+  );
 
   it('is namespaced per host, so other hosts dispatch in parallel', () => {
     expect(repository).toContain(`hashtext('automation-dispatch:' || $1::text)`);

@@ -35,6 +35,7 @@ export function cloudAgentProviderFake(
     identify: vi.fn(answers.identify ?? fake.unexpected('identify')),
     grantFor: vi.fn(answers.grantFor ?? fake.unexpected('grantFor')),
     launch: vi.fn(answers.launch ?? fake.unexpected('launch')),
+    find: vi.fn(answers.find ?? fake.unexpected('find')),
     read: vi.fn(answers.read ?? fake.unexpected('read')),
     followUp: vi.fn(answers.followUp ?? fake.unexpected('followUp')),
     models: vi.fn(answers.models ?? fake.unexpected('models')),

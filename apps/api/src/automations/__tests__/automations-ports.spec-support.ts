@@ -22,6 +22,9 @@ export function automationRunRepositoryFake(
     findOneBySessionForSystem: vi.fn(
       answers.findOneBySessionForSystem ?? fake.unexpected('findOneBySessionForSystem'),
     ),
+    findClaimedAtForSystem: vi.fn(
+      answers.findClaimedAtForSystem ?? fake.unexpected('findClaimedAtForSystem'),
+    ),
     findStartedSessionForSystem: vi.fn(
       answers.findStartedSessionForSystem ?? fake.unexpected('findStartedSessionForSystem'),
     ),

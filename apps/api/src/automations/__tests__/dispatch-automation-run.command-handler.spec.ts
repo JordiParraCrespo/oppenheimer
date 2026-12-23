@@ -192,23 +192,37 @@ describe('dispatching a run through its target', () => {
     });
   });
 
-  it('carries a launch that may be under way through a pause, under the target’s own guards', async () => {
+  // What breaks this: a paused automation's run reaching the target's launch, whatever recovery says.
+  it.each([
+    [
+      'records what it finds',
+      {
+        kind: 'launched' as const,
+        ref: { kind: 'session' as const, sessionId: 'session-earlier' },
+        revisionId: 'r-earlier',
+      },
+      { outcome: 'dispatched', sessionId: 'session-earlier', revisionId: 'r-earlier' },
+    ],
+    [
+      'waits when it is too early to say',
+      { kind: 'defer' as const, until: new Date('2028-03-01T00:00:00.000Z') },
+      { outcome: 'pending', availableAt: new Date('2028-03-01T00:00:00.000Z') },
+    ],
+    ['settles when there is nothing', null, { outcome: 'skipped', skipReason: 'paused' }],
+  ])('only recovers a paused automation’s run, and %s', async (_, recovered, settled) => {
     const entity = automation(false);
     const run = pendingRun(entity.id);
-    const until = new Date(Date.now() + 5_000);
     const { dispatch, target } = setup(
       entity,
       run,
-      stubTarget({
-        mayHaveLaunched: vi.fn(async () => true),
-        decide: vi.fn(async () => ({ kind: 'defer' as const, until })),
-      }),
+      stubTarget({ recover: vi.fn(async () => recovered) }),
     );
 
-    await expect(dispatch()).resolves.toBe('deferred');
+    await dispatch();
 
+    expect(target.decide).not.toHaveBeenCalled();
     expect(target.launch).not.toHaveBeenCalled();
-    expect(run).toMatchObject({ outcome: 'pending', availableAt: until });
+    expect(run).toMatchObject(settled);
   });
 
   it('keeps a deferral the target asks for, and launches nothing', async () => {

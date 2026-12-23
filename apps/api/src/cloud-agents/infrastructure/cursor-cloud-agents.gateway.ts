@@ -85,7 +85,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
   }
 
   async launch(access: CursorAccess, launch: CursorLaunch): Promise<CursorAgentRun> {
-    const wanted = `bc-${launch.agentId}`;
+    const wanted = agentIdOf(launch.agentId);
     const body = await this.call(access, 'POST', '/v1/agents', {
       agentId: wanted,
       prompt: { text: launch.prompt },
@@ -104,27 +104,26 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
       }
       throw error;
     });
-    const agent = recordOf(body.agent);
-    const run = recordOf(body.run);
-    const agentId = stringOf(agent.id);
-    const runId = stringOf(run.id) ?? stringOf(agent.latestRunId);
-    if (!agentId || !runId) {
-      throw new CloudAgentProviderUnavailableError({
-        detail: 'Cursor answered a launch with no agent or run id',
-      });
+    return agentRunOf(body, launch.prompt.slice(0, 80));
+  }
+
+  async find(access: CursorAccess, launchId: string): Promise<CursorAgentRun | null> {
+    const agentId = agentIdOf(launchId);
+    try {
+      return agentRunOf(await this.launched(access, agentId), agentId);
+    } catch (error) {
+      // Cursor's own "no such agent" only: any other failure says nothing about it.
+      if (error instanceof AppError && error.extensions.upstreamCode === 'agent_not_found') {
+        return null;
+      }
+      throw error;
     }
-    return {
-      agentId,
-      name: stringOf(agent.name) ?? launch.prompt.slice(0, 80),
-      url: stringOf(agent.url),
-      ...cursorRunState(run, runId),
-    };
   }
 
   /**
    * The agent an earlier launch under this id started, its answer lost on the
-   * way: Cursor refuses a second one with `409 agent_id_conflict`. Read in
-   * the shape a launch answers.
+   * way: Cursor refuses a second one with `409 agent_id_conflict`, and answers
+   * `404 agent_not_found` when there is none. Read in the shape a launch answers.
    */
   private async launched(access: CursorAccess, agentId: string): Promise<Record<string, unknown>> {
     const path = `/v1/agents/${encodeURIComponent(agentId)}`;
@@ -258,6 +257,30 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
   private get baseUrl(): string {
     return this.configService.getOrThrow<string>('cloudAgents.cursorApiUrl').replace(/\/+$/, '');
   }
+}
+
+/** Cursor's id for the agent a launch under our id starts. */
+function agentIdOf(launchId: string): string {
+  return `bc-${launchId}`;
+}
+
+/** An agent and its run, as a launch answers them. */
+function agentRunOf(body: Record<string, unknown>, unnamed: string): CursorAgentRun {
+  const agent = recordOf(body.agent);
+  const run = recordOf(body.run);
+  const agentId = stringOf(agent.id);
+  const runId = stringOf(run.id) ?? stringOf(agent.latestRunId);
+  if (!agentId || !runId) {
+    throw new CloudAgentProviderUnavailableError({
+      detail: 'Cursor answered a launch with no agent or run id',
+    });
+  }
+  return {
+    agentId,
+    name: stringOf(agent.name) ?? unnamed,
+    url: stringOf(agent.url),
+    ...cursorRunState(run, runId),
+  };
 }
 
 /** The bucket of a key whose owner is not known yet: a digest, never the key. */

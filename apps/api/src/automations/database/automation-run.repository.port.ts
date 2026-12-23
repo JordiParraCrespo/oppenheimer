@@ -85,6 +85,9 @@ export interface AutomationRunRepositoryPort {
     idempotencyKey: string,
   ): Promise<Option<StartedSession>>;
 
+  /** When a run still pending last claimed its slot, just before its launch; None when it never did. */
+  findClaimedAtForSystem(runId: string): Promise<Option<Date>>;
+
   /**
    * The sweep: re-stage the dispatch of runs still pending since before
    * `staleBefore` — their job ran out of retries, or Redis lost it — and move

@@ -35,6 +35,12 @@ export interface EarlierLaunch {
   revisionId: string;
 }
 
+/** What `recover` found: the launch, too early to say, or nothing (null), so the run can be settled. */
+export type RunRecovery =
+  | ({ kind: 'launched' } & EarlierLaunch)
+  | { kind: 'defer'; until: Date }
+  | null;
+
 /**
  * How a run of one kind of automation is carried out. The dispatcher runs the
  * guards every run shares and then hands the run to the target its automation
@@ -53,11 +59,11 @@ export interface AutomationRunTargetPort<TInput = unknown> {
    */
   findLaunched?(run: AutomationRunEntity): Promise<EarlierLaunch | null>;
   /**
-   * Whether an earlier attempt may have launched something only a repeated
-   * `launch` can find. Such a run is carried through a pause or a deletion
-   * until it is stale: settled there, what it started would belong to nobody.
+   * For a run whose automation was since paused or deleted: finds and records
+   * what an earlier attempt started but no record here shows, which would
+   * belong to nobody once the run is settled. It never starts anything.
    */
-  mayHaveLaunched?(run: AutomationRunEntity): Promise<boolean>;
+  recover?(context: RunTargetContext): Promise<RunRecovery>;
   /** Its own guards, then what to launch; reads the world but changes nothing but a slot claim. */
   decide(context: RunTargetContext): Promise<RunTargetDecision<TInput>>;
   /** Carry the run out; idempotent on the run's id, since a queue job can run twice. */

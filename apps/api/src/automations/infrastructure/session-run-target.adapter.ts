@@ -4,14 +4,21 @@ import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { hostHeldBy, isVendorPlace } from '@oppenheimer/shared/automations';
 import type { HostVitalsPort } from '../../hosts/application/host-vitals.port';
 import { HOST_VITALS } from '../../hosts/hosts.di-tokens';
+import type { StartCloudSessionCommand } from '../../sessions/commands/start-cloud-session/start-cloud-session.command';
 import type { SessionCommandResult } from '../../sessions/domain/session-command.types';
+import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import type {
   AutomationRunTargetPort,
   EarlierLaunch,
+  RunRecovery,
   RunTargetContext,
   RunTargetDecision,
 } from '../application/automation-run-target.port';
-import { toLaunchCommand, toSessionLaunch } from '../application/run-session-launch.factory';
+import {
+  toLaunchCommand,
+  toRecoveryCommand,
+  toSessionLaunch,
+} from '../application/run-session-launch.factory';
 import { sessionTargetOf } from '../application/session-target.policy';
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../database/automation.repository.port';
@@ -37,6 +44,13 @@ const CLAIM_LOST_DELAY_MS = 5_000;
  */
 const CLAIM_TTL = Duration.minutes(2);
 
+/** The run's key already names a session that is not the run's own, so it can start none. */
+class RunKeyTakenError extends Error {
+  constructor(runId: string) {
+    super(`The session under run ${runId}'s key is not the run's own`);
+  }
+}
+
 /**
  * A run that starts a session where the automation runs: on its host,
  * in Claude Code's cloud from that host, or at a vendor with no host
@@ -51,8 +65,9 @@ const CLAIM_TTL = Duration.minutes(2);
  *
  * A vendor's agent may be running though its answer never came, so a run that
  * already asked a vendor is launched again as it was then: an automation
- * edited or moved to a host in between changes the next run, not this one,
- * and one paused or deleted stops the next run, not this one.
+ * edited or moved to a host in between changes the next run, not this one.
+ * One paused or deleted in between starts nothing more: its run only looks
+ * for the agent it may already have (`recover`).
  */
 @Injectable()
 export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunch> {
@@ -78,10 +93,25 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
   /**
    * A vendor is asked before its session is written, so its agent can be
    * running with no session to find. A host's session is written first, so
-   * `findLaunched` is the whole answer there.
+   * `findLaunched` is the whole answer there. The slot claim says only that
+   * the vendor was about to be asked; whether it was, the vendor says.
    */
-  async mayHaveLaunched(run: AutomationRunEntity): Promise<boolean> {
-    return (await this.askedOfVendor(run)) !== null;
+  async recover(context: RunTargetContext): Promise<RunRecovery> {
+    const asked = await this.askedOfVendor(context.run);
+    const launch = asked && this.sessionOf(asked, context.event);
+    if (launch?.kind !== 'launch') return null;
+    const command = toRecoveryCommand(launch.input, this.commandProps(context));
+    if (!command) return null;
+    try {
+      const ref = await this.ownSession(context.run, command);
+      return { kind: 'launched', ref, revisionId: launch.revisionId };
+    } catch (error) {
+      if (error instanceof AppError && error.code === SessionErrors.NOT_FOUND.code) {
+        return this.untilAnswered(context);
+      }
+      if (this.refusalOf(error)) return null;
+      throw error;
+    }
   }
 
   async decide(context: RunTargetContext): Promise<RunTargetDecision<RunSessionLaunch>> {
@@ -139,20 +169,46 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
   }
 
   async launch(context: RunTargetContext, launch: RunSessionLaunch): Promise<RunDispatchRef> {
-    const { run, automation, scope } = context;
-    const result = await this.commandBus.execute<ICommand, SessionCommandResult>(
-      toLaunchCommand(launch, {
-        scope,
-        userId: automation.ownerUserId,
-        idempotencyKey: runSessionKey(run.id),
-        origin: 'automation',
-      }),
-    );
-    return { kind: 'session', sessionId: result.sessionId };
+    return this.ownSession(context.run, toLaunchCommand(launch, this.commandProps(context)));
   }
 
   refusalOf(error: unknown): RunRefusal | null {
+    if (error instanceof RunKeyTakenError) return { reason: 'not_launchable', pause: null };
     return runRefusalOf(error instanceof AppError ? error.code : undefined);
+  }
+
+  private commandProps({ run, automation, scope }: RunTargetContext) {
+    return {
+      scope,
+      userId: automation.ownerUserId,
+      idempotencyKey: runSessionKey(run.id),
+      origin: 'automation' as const,
+    };
+  }
+
+  /**
+   * The session a command answered, once it is known to be this run's own: a
+   * create answers whatever session holds its key, a person's included.
+   */
+  private async ownSession(
+    run: AutomationRunEntity,
+    command: ReturnType<typeof toLaunchCommand> | StartCloudSessionCommand,
+  ): Promise<RunDispatchRef> {
+    const { sessionId } = await this.commandBus.execute<ICommand, SessionCommandResult>(command);
+    const own = await this.runs.findStartedSessionForSystem(run.id, runSessionKey(run.id));
+    if (own.isNone() || own.unwrap().sessionId !== sessionId) throw new RunKeyTakenError(run.id);
+    return { kind: 'session', sessionId };
+  }
+
+  /**
+   * The vendor has no agent yet, which is final only once no request can still
+   * be on its way to it: until the claim lapses, the run is looked at again.
+   */
+  private async untilAnswered({ run, now }: RunTargetContext): Promise<RunRecovery> {
+    const claimedAt = await this.runs.findClaimedAtForSystem(run.id);
+    if (claimedAt.isNone()) return null;
+    const until = Time.fromDate(claimedAt.unwrap()).add(CLAIM_TTL);
+    return until.isAfter(Time.fromDate(now)) ? { kind: 'defer', until: until.toDate() } : null;
   }
 
   /** The automation as this run launches it: as it is now, unless a vendor was already asked. */
