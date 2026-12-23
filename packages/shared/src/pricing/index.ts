@@ -20,7 +20,7 @@ export interface ModelPrice {
 }
 
 const ANTHROPIC = 'https://platform.claude.com/docs/en/about-claude/pricing';
-const READ_ON = '2026-12-04';
+const READ_ON = '2026-12-22';
 
 const anthropic = (input: number, cacheWrite: number, cacheRead: number, output: number) => ({
   input,
@@ -46,6 +46,7 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   'claude-mythos-5-1': anthropic(10, 12.5, 0.25, 50),
   'claude-fable-5': anthropic(10, 12.5, 1, 50),
   'claude-mythos-5': anthropic(10, 12.5, 1, 50),
+  'claude-opus-5-6': anthropic(4, 5, 0.2, 20),
   'claude-opus-5-5': anthropic(4, 5, 0.2, 20),
   'claude-opus-5': anthropic(5, 6.25, 0.5, 25),
   'claude-opus-4-8': anthropic(5, 6.25, 0.5, 25),
@@ -54,6 +55,7 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   'claude-opus-4-5': anthropic(5, 6.25, 0.5, 25),
   'claude-opus-4-1': anthropic(15, 18.75, 1.5, 75),
   'claude-opus-4': anthropic(15, 18.75, 1.5, 75),
+  'claude-sonnet-5-6': anthropic(2, 2.5, 0.1, 10),
   'claude-sonnet-5-5': anthropic(2, 2.5, 0.1, 10),
   'claude-sonnet-5': anthropic(2, 2.5, 0.2, 10),
   'claude-sonnet-4-6': anthropic(3, 3.75, 0.3, 15),

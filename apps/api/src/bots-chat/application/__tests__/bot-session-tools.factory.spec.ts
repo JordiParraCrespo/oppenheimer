@@ -1082,7 +1082,7 @@ describe('BotSessionToolsFactory', () => {
       };
       await asked.call('sessions_start', input);
       expect(asked.approvals.request.mock.calls[0][0].summary).toBe(
-        'Start a Claude Code cloud session from build-02 in acme/xrp-mobile (Opus 5.5, high effort, auto), branch develop: Fix the test',
+        'Start a Claude Code cloud session from build-02 in acme/xrp-mobile (Opus 5.6, high effort, auto), branch develop: Fix the test',
       );
 
       const { commandBus, queryBus, call } = setup('full');
@@ -1090,7 +1090,7 @@ describe('BotSessionToolsFactory', () => {
       await call('sessions_start', input);
       expect((commandBus.execute.mock.calls[0][0] as CreateSessionCommand).input).toMatchObject({
         cloud: true,
-        launch: { model: 'claude-opus-5-5', effort: 'high', permission: 'auto' },
+        launch: { model: 'claude-opus-5-6', effort: 'high', permission: 'auto' },
         checkouts: [{ installationId: INSTALLATION, githubRepoId: 42, baseBranch: 'develop' }],
       });
     });
@@ -1200,7 +1200,7 @@ describe('BotSessionToolsFactory', () => {
       expect(bodies).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            launch: { model: 'claude-sonnet-5-5', permission: 'auto' },
+            launch: { model: 'claude-sonnet-5-6', permission: 'auto' },
             checkouts: [expect.objectContaining({ baseBranch: 'develop' })],
           }),
           expect.objectContaining({ launch: { effort: 'max' } }),

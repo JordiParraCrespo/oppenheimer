@@ -84,7 +84,16 @@ describe('coding agent catalog', () => {
     const levelsOf = (agent: CodingAgentId, model: string | null) =>
       effortFor(agent, model)?.levels;
     expect(levelsOf('claude-code', null)).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+    expect(levelsOf('claude-code', 'claude-opus-5-6')).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+    ]);
+    expect(effortFor('claude-code', 'claude-opus-5-6')?.default).toBe('medium');
     expect(effortFor('claude-code', 'claude-opus-5-5')?.default).toBe('medium');
+    expect(effortFor('claude-code', 'claude-sonnet-5-6')?.default).toBe('medium');
     expect(effortFor('claude-code', 'claude-fable-5-2')?.default).toBe('high');
     expect(effortFor('claude-code', 'claude-fable-5-1')?.default).toBe('high');
     expect(effortFor('claude-code', 'claude-haiku-4-5')).toBeUndefined();
@@ -122,8 +131,10 @@ describe('coding agent catalog', () => {
       'max',
     ]);
     expect(effortFor('opencode', 'anthropic/claude-haiku-5-5')?.default).toBe('none');
+    expect(effortFor('opencode', 'anthropic/claude-sonnet-5-6')?.default).toBe('medium');
     // A model that left the current list keeps its levels for what was saved on it.
     expect(effortLevelFor('opencode', 'anthropic/claude-fable-5-1', 'xhigh')).toBe('xhigh');
+    expect(effortLevelFor('opencode', 'anthropic/claude-sonnet-5-5', 'xhigh')).toBe('xhigh');
     // Each provider's variants, not one list for every model OpenCode reaches.
     expect(levelsOf('opencode', 'xai/grok-4.7')).toEqual(['low', 'medium', 'high', 'xhigh']);
     // Grok's CLI only takes the levels on the model's own menu, so `minimal`
