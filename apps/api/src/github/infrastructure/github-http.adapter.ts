@@ -68,6 +68,12 @@ export interface GithubRequest {
   onUnauthorized?: () => Promise<void>;
 }
 
+/** One page of a list GitHub wraps in an object: its items, and how many it says there are in all. */
+export interface GithubListPage<T> {
+  items: T[] | undefined;
+  total: number | undefined;
+}
+
 /**
  * The only thing in this module that sends a request to GitHub. Both adapters
  * call it, so there is one `request()` and every call takes the same path
@@ -203,6 +209,55 @@ export class GithubHttp {
     maxPages: number,
     enough = Number.POSITIVE_INFINITY,
   ): Promise<T[]> {
+    return (await this.walk(url, options, pick, maxPages, enough)).items;
+  }
+
+  /**
+   * The whole list or a refusal, for a reader that would take part of it for
+   * all of it. `GITHUB_009` when `maxPages` did not reach its end, when GitHub
+   * counts more than its pages gave, or when a page came without its list. Items
+   * are counted by `id`: one that moved between two pages' reads repeats a
+   * neighbour and is itself missed, with as many items as GitHub counts. A first
+   * page that already counts past `maxPages` is refused there, so a list
+   * that can never be read whole costs one request a try and not all of them.
+   */
+  async paginateWhole<T extends { id?: number }>(
+    url: string,
+    options: GithubRequest,
+    read: (body: unknown) => GithubListPage<T>,
+    maxPages: number,
+  ): Promise<T[]> {
+    let total = 0;
+    const { items, next } = await this.walk(
+      url,
+      options,
+      (body) => {
+        const page = read(body);
+        if (!Array.isArray(page.items)) throw this.incomplete(url, 'a page without its list');
+        total = page.total ?? total;
+        if (total > maxPages * PAGE_SIZE) {
+          throw this.incomplete(url, `${total} items, more than are read`);
+        }
+        return page.items;
+      },
+      maxPages,
+    );
+    if (next) throw this.incomplete(url, `more than ${maxPages} pages`);
+    const distinct = [...new Map(items.map((item) => [item.id ?? item, item])).values()];
+    if (distinct.length < total) {
+      throw this.incomplete(url, `${distinct.length} of ${total} items`);
+    }
+    return distinct;
+  }
+
+  /** Follows `Link` for at most `maxPages`; `next` is the page it stopped short of, if any. */
+  private async walk<T>(
+    url: string,
+    options: GithubRequest,
+    pick: (body: unknown) => T[],
+    maxPages: number,
+    enough = Number.POSITIVE_INFINITY,
+  ): Promise<{ items: T[]; next: string | undefined }> {
     const items: T[] = [];
     let next: string | undefined = `${url}${url.includes('?') ? '&' : '?'}per_page=${PAGE_SIZE}`;
     for (let page = 0; page < maxPages && next && items.length < enough; page += 1) {
@@ -210,7 +265,15 @@ export class GithubHttp {
       items.push(...pick(body));
       next = nextPageUrl(link);
     }
-    return items;
+    return { items, next };
+  }
+
+  private incomplete(url: string, what: string): AppError {
+    this.logger.warn({ message: 'GitHub did not give a whole list', url: pathOf(url), what });
+    return new GithubUpstreamFailedError({
+      detail: `GitHub did not give the whole list: ${what}.`,
+      extensions: { upstreamStatus: 200 },
+    });
   }
 }
 

@@ -69,6 +69,13 @@ const ENABLE_AUTO_MERGE = `mutation($id: ID!, $method: PullRequestMergeMethod!, 
 /** A conversation's timeline, a hundred entries a page: a thousand covers the longest-lived. */
 const TIMELINE_PAGES = 10;
 
+/**
+ * A head's check runs, and its commit statuses, a hundred a page. Nearly every
+ * head is one page of each; ten bounds what one pull request can spend at
+ * twenty requests, and a head with more is refused rather than read in part.
+ */
+const CHECK_PAGES = 10;
+
 interface RawUser {
   login: string;
   type?: string;
@@ -127,6 +134,7 @@ interface RawComment {
 }
 
 interface RawCheckRun {
+  id?: number;
   name?: string;
   status: string;
   conclusion: string | null;
@@ -135,13 +143,12 @@ interface RawCheckRun {
   output?: { title?: string | null; summary?: string | null } | null;
 }
 
-interface RawCombinedStatus {
-  statuses?: {
-    state: string;
-    context?: string;
-    target_url?: string | null;
-    description?: string | null;
-  }[];
+interface RawCommitStatus {
+  id?: number;
+  state: string;
+  context?: string;
+  target_url?: string | null;
+  description?: string | null;
 }
 
 /** How much of a failing check's summary a read keeps. */
@@ -333,26 +340,24 @@ export class GithubPullsAdapter implements GithubPullsPort {
       .filter((item): item is GithubTimelineItem => item !== null);
   }
 
-  /** Check runs and the older commit statuses together: a repository may use either. */
+  /**
+   * Check runs and the older commit statuses together: a repository may use
+   * either. Every one of both or a refusal, since a failure left on a page
+   * nobody read would pass for a head whose checks pass.
+   */
   async readChecks(
     credential: GithubCredential,
     fullName: string,
     sha: string,
   ): Promise<GithubChecks> {
-    const [{ body: runs }, { body: combined }] = await Promise.all([
-      this.request<{ check_runs?: RawCheckRun[] }>(
-        `${this.repo(fullName)}/commits/${sha}/check-runs?per_page=100`,
-        {
-          credential,
-        },
-      ),
-      this.request<RawCombinedStatus>(`${this.repo(fullName)}/commits/${sha}/status`, {
-        credential,
-      }),
+    const commit = `${this.repo(fullName)}/commits/${sha}`;
+    const [runs, statuses] = await Promise.all([
+      this.wholeList<RawCheckRun>(`${commit}/check-runs`, 'check_runs', credential),
+      this.wholeList<RawCommitStatus>(`${commit}/status`, 'statuses', credential),
     ]);
     // One pass: each check's outcome, and what a failing one said.
     const read: { outcome: CheckOutcome; failing: GithubFailingCheck }[] = [
-      ...(runs.check_runs ?? []).map((run) => ({
+      ...runs.map((run) => ({
         outcome: checkRunOutcome(run.status, run.conclusion),
         failing: {
           name: run.name ?? 'check',
@@ -361,7 +366,7 @@ export class GithubPullsAdapter implements GithubPullsPort {
           summary: run.output?.summary ? run.output.summary.slice(0, FAILING_SUMMARY_MAX) : null,
         },
       })),
-      ...(combined.statuses ?? []).map((status) => ({
+      ...statuses.map((status) => ({
         outcome: commitStatusOutcome(status.state),
         failing: {
           name: status.context ?? 'status',
@@ -478,6 +483,28 @@ export class GithubPullsAdapter implements GithubPullsPort {
       },
       (body) => (Array.isArray(body) ? (body as T[]) : []),
       maxPages,
+    );
+  }
+
+  /** A list GitHub wraps in an object under `key`, beside its `total_count`. */
+  private wholeList<T extends { id?: number }>(
+    url: string,
+    key: string,
+    credential: GithubCredential,
+  ): Promise<T[]> {
+    return this.http.paginateWhole<T>(
+      url,
+      {
+        bucket: credential.bucket,
+        token: credential.token,
+        onUnauthorized: credential.onUnauthorized,
+        unauthorized: GithubErrors.USER_NOT_CONNECTED,
+      },
+      (body) => {
+        const page = body as { total_count?: number; [list: string]: unknown } | null;
+        return { items: page?.[key] as T[] | undefined, total: page?.total_count };
+      },
+      CHECK_PAGES,
     );
   }
 
