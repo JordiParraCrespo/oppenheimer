@@ -26,6 +26,7 @@ export function slackAccountRepositoryFake(
     saveOwner: vi.fn(answers.saveOwner ?? fake.unexpected('saveOwner')),
     publish: vi.fn(answers.publish ?? fake.unexpected('publish')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
+    findOwnPage: vi.fn(answers.findOwnPage ?? fake.unexpected('findOwnPage')),
   });
 }
 

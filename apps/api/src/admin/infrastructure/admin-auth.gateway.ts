@@ -187,6 +187,10 @@ export class AdminAuthGateway implements AdminAuthPort {
     return AdminUserMapper.toSessionsResponse(rows);
   }
 
+  assertMayListSessions(headers: IncomingHttpHeaders): Promise<void> {
+    return this.assertMay(headers, 'list');
+  }
+
   /**
    * The row is found by its id and its owner, straight from the table — so a
    * session the cache index never listed can be revoked, and no list stands

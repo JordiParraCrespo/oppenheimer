@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type {
   GithubTokenRecord,
   GithubTokenRepositoryPort,
@@ -42,6 +43,10 @@ export class GithubTokenResolver {
 
   async findOwn(userId: string): Promise<GithubTokenRecord[]> {
     return this.tokens.findOwn(userId);
+  }
+
+  findOwnPage(userId: string, page: ListPageRequest): Promise<ListPage<GithubTokenRecord>> {
+    return this.tokens.findOwnPage(userId, page);
   }
 
   /** Asks GitHub about the token first; nothing is kept from one GitHub refuses. */

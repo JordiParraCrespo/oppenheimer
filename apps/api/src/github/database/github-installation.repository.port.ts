@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { Option } from 'oxide.ts';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 
 /** What a webhook delivery changes about an installation nobody asked us about. */
@@ -41,6 +42,8 @@ export interface GithubInstallationRepositoryPort {
   save(entity: GithubInstallationEntity): Promise<GithubInstallationEntity>;
   /** Live installations the caller can reach, newest first. */
   findAll(scope: AccessScope): Promise<GithubInstallationEntity[]>;
+  /** One page of them, and how many there are in all. */
+  findPage(scope: AccessScope, page: ListPageRequest): Promise<ListPage<GithubInstallationEntity>>;
   /** `None` for a missing, disconnected, or out-of-scope installation. */
   findOneById(scope: AccessScope, id: string): Promise<Option<GithubInstallationEntity>>;
   /**

@@ -184,7 +184,7 @@ needs a name no other module uses (`FindThingsHttpController`, never
   (`type: [FooResponseDto]`) names what keeps it small on a
   `// Bounded: <why>` line among its decorators (a cap enforced on write, a
   catalog in code, a vendor's own page). `pnpm check:api-structure` fails one
-  that does not; its `LEDGER` holds the routes still owed a page
+  that does not; its `LEDGER` holds the arrays kept beside their page
 
 ## Rate limiting
 

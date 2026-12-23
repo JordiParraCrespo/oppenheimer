@@ -39,6 +39,9 @@ export function hostRepositoryFake(answers: Partial<HostRepositoryPort> = {}): H
     ),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     redeemAndRegister: vi.fn(answers.redeemAndRegister ?? fake.unexpected('redeemAndRegister')),
+    findPageWithPresence: vi.fn(
+      answers.findPageWithPresence ?? fake.unexpected('findPageWithPresence'),
+    ),
   });
 }
 
@@ -99,6 +102,7 @@ export function hostPairingTokenRepositoryFake(
     revokeUnspentIssuedUnverified: vi.fn(
       answers.revokeUnspentIssuedUnverified ?? fake.unexpected('revokeUnspentIssuedUnverified'),
     ),
+    findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
   });
 }
 

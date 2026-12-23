@@ -10,6 +10,7 @@ import {
 } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, Repository, type SelectQueryBuilder } from 'typeorm';
+import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
 import { BotMemoryFactMapper } from '../bot-memory-fact.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotMemoryFactEntity } from '../domain/bot-memory-fact.entity';
@@ -38,8 +39,8 @@ const CALLERS_BOTS = `SELECT mine.id FROM bot mine
 /** A fact about the caller is theirs when one of their bots keeps it in the `person` scope. */
 const ABOUT_CALLER = `fact."scope" = 'person' AND fact."botId" IN (${CALLERS_BOTS})`;
 
-/** Settings → Memory, newest first across the caller's bots. */
-const PERSON_ORDER: KeysetOrder = {
+/** Facts newest first, whichever bots keep them. */
+const FACT_ORDER: KeysetOrder = {
   key: '"fact"."createdAt"',
   keyType: 'timestamptz',
   id: '"fact"."id"',
@@ -68,6 +69,15 @@ export class BotMemoryFactRepository
     return this.newestFirst(this.scopedQuery(scope).andWhere(KEPT_BY_OR_SHARED_WITH, { botId }));
   }
 
+  findPageForBot(
+    scope: AccessScope,
+    botId: string,
+    page: ListPageRequest,
+  ): Promise<ListPage<BotMemoryFactEntity>> {
+    const query = this.scopedQuery(scope).andWhere(KEPT_BY_OR_SHARED_WITH, { botId });
+    return readListPage(query, FACT_ORDER, page, (record) => this.mapper.toDomain(record));
+  }
+
   async findAboutPerson(
     scope: AccessScope,
     limit: number,
@@ -77,13 +87,13 @@ export class BotMemoryFactRepository
     // each bot's range read backwards from the cursor.
     const query = this.scopedQuery(scope)
       .andWhere(ABOUT_CALLER, { userId: scope.userId })
-      .addSelect(`(${PERSON_ORDER.key})::text`, 'sortKey')
-      .orderBy(PERSON_ORDER.key, 'DESC')
-      .addOrderBy(PERSON_ORDER.id, 'DESC')
+      .addSelect(`(${FACT_ORDER.key})::text`, 'sortKey')
+      .orderBy(FACT_ORDER.key, 'DESC')
+      .addOrderBy(FACT_ORDER.id, 'DESC')
       // One more than asked for, so "is there another page" needs no count.
       .limit(limit + 1);
     if (after) {
-      const predicate = keysetAfter(PERSON_ORDER, after);
+      const predicate = keysetAfter(FACT_ORDER, after);
       query.andWhere(predicate.sql, predicate.params);
     }
     const { entities, raw } = await query.getRawAndEntities<{ sortKey: string }>();

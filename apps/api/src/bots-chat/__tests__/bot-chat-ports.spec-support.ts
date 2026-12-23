@@ -319,6 +319,7 @@ export function botApprovalRepositoryFake(
     findInWorkspace: vi.fn(answers.findInWorkspace ?? fake.unexpected('findInWorkspace')),
     findPendingBotIds: vi.fn(answers.findPendingBotIds ?? fake.unexpected('findPendingBotIds')),
     saveTransition: vi.fn(answers.saveTransition ?? fake.unexpected('saveTransition')),
+    findWorkspacePage: vi.fn(answers.findWorkspacePage ?? fake.unexpected('findWorkspacePage')),
   });
 }
 
@@ -344,6 +345,7 @@ export function botNoticeRepositoryFake(
   return fake.track({
     put: vi.fn(answers.put ?? fake.unexpected('put')),
     findInWorkspace: vi.fn(answers.findInWorkspace ?? fake.unexpected('findInWorkspace')),
+    findWorkspacePage: vi.fn(answers.findWorkspacePage ?? fake.unexpected('findWorkspacePage')),
   });
 }
 

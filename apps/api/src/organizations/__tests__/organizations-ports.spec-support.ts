@@ -105,6 +105,12 @@ export function invitationRepositoryFake(
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     reopen: vi.fn(answers.reopen ?? fake.unexpected('reopen')),
     markAccepted: vi.fn(answers.markAccepted ?? fake.unexpected('markAccepted')),
+    findPendingForEmail: vi.fn(
+      answers.findPendingForEmail ?? fake.unexpected('findPendingForEmail'),
+    ),
+    findPendingForOrganization: vi.fn(
+      answers.findPendingForOrganization ?? fake.unexpected('findPendingForOrganization'),
+    ),
   });
 }
 

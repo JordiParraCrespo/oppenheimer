@@ -8,6 +8,7 @@ import {
   type HostPreferenceSwitch,
   type HostReleaseChannel,
 } from '../protocol/host-preferences.js';
+import { listPageSchema } from './pagination.schema.js';
 import { hostFactsSchema, hostNameSchema, hostPathSchema } from './primitives.js';
 import { uuidSchema } from './scalars.js';
 
@@ -93,6 +94,11 @@ export const listHostsQuerySchema = z.object({
 });
 
 export type ListHostsQueryDto = z.infer<typeof listHostsQuerySchema>;
+
+/** `GET /hosts/page`: the same hosts, walked by cursor. */
+export const listHostsPageQuerySchema = listHostsQuerySchema.extend(listPageSchema.shape);
+
+export type ListHostsPageQueryDto = z.infer<typeof listHostsPageQuerySchema>;
 
 /**
  * `GET /hosts/{id}/timeline`: newest first, keyset-paginated. `before` is the

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 
 /** An event as the month view draws it: wall-clock, on one day. */
 export class CalendarEventResponseDto {
@@ -47,3 +48,6 @@ export class CalendarEventResponseDto {
   })
   meetingUrl!: string | null;
 }
+
+/** One page of the workspace’s events between two days, in the order they happen. */
+export class CalendarEventPageResponseDto extends ListPageResponseDto(CalendarEventResponseDto) {}

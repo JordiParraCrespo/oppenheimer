@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ArgumentInvalidException, type Mapper } from '@oppenheimer/backend-ddd';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
+import { installationCursor } from './application/github-list-cursor.policy';
 import { GithubInstallationOrmEntity } from './database/github-installation.orm-entity';
 import {
   type AccountType,
@@ -8,6 +11,7 @@ import {
   type RepositorySelection,
 } from './domain/github-installation.entity';
 import { defaultBranchFirst, listingPageOf } from './domain/listing-page.policy';
+import type { InstallationPageResponseDto } from './dtos/installation.response.dto';
 import { InstallationResponseDto } from './dtos/installation.response.dto';
 import {
   RepositoryBranchPageResponseDto,
@@ -159,6 +163,15 @@ export class GithubInstallationMapper
       data: found.items.map((branch) => this.toBranchResponse(branch, listing.defaultBranch)),
       meta: listMetaOf(found.total, query),
     };
+  }
+
+  toPageResponse(
+    page: ListPage<GithubInstallationEntity>,
+    limit: number,
+  ): InstallationPageResponseDto {
+    return toListPageResponse(page, limit, installationCursor.encode, (row) =>
+      this.toResponse(row),
+    );
   }
 }
 

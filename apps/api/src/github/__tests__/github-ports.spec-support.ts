@@ -39,6 +39,7 @@ export function githubInstallationRepositoryFake(
       answers.findOneByIdForTokenMint ?? fake.unexpected('findOneByIdForTokenMint'),
     ),
     applyStatusChange: vi.fn(answers.applyStatusChange ?? fake.unexpected('applyStatusChange')),
+    findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
   });
 }
 
@@ -145,6 +146,7 @@ export function githubTokenRepositoryFake(
     findPins: vi.fn(answers.findPins ?? fake.unexpected('findPins')),
     pin: vi.fn(answers.pin ?? fake.unexpected('pin')),
     unpin: vi.fn(answers.unpin ?? fake.unexpected('unpin')),
+    findOwnPage: vi.fn(answers.findOwnPage ?? fake.unexpected('findOwnPage')),
   });
 }
 

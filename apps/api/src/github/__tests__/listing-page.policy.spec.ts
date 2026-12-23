@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GithubInstallationMapper } from '../github-installation.mapper';
+import { GithubTokenMapper } from '../github-token.mapper';
 import type { GithubBranch, GithubRepository } from '../infrastructure/github-app.port';
 
 /**
@@ -88,5 +89,24 @@ describe('a page of a repository branch listing', () => {
     );
 
     expect(page.data.map((row) => row.name)).toEqual(['feat/Login', 'fix/login-race']);
+  });
+});
+
+describe('a page of the repositories a person’s tokens read', () => {
+  // Read from two tokens' stored lists, joined in no order. Regression: pages
+  // that repeat a repository or lose one, or a total that counts the page.
+  it('walks every repository once, by name, and counts them all', () => {
+    const stored = Array.from({ length: 250 }, (_, index) => ({
+      ...repository(index + 1, `acme/repo-${String(249 - index).padStart(3, '0')}`),
+      tokenId: 'token-1',
+      pinned: false,
+    }));
+    const tokens = new GithubTokenMapper();
+
+    const pages = [1, 2, 3].map((page) => tokens.toReadsPage(stored, { page, limit: 100 }));
+
+    const walked = pages.flatMap((page) => page.data.map((row) => row.fullName));
+    expect(walked).toEqual(stored.map((row) => row.fullName).reverse());
+    expect(pages[0].meta).toMatchObject({ total: 250, totalPages: 3 });
   });
 });

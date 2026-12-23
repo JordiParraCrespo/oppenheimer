@@ -96,6 +96,21 @@ describe('PullRequestsRepository.queue', () => {
     ]);
   });
 
+  it('reads a row nothing holds: no blocker and no refusal is null, as the API answers it', async () => {
+    const clear: PullRequestRowDto = {
+      ...row(1),
+      checks: 'passing',
+      mergeable: true,
+      blocker: null,
+      checksRefusal: null,
+    };
+    vi.mocked(heyApiSdk.findPullRequests).mockResolvedValueOnce(page([], 1, 1, { data: [clear] }));
+
+    const [pull] = (await repository.queue('requested')).items;
+
+    expect(pull).toMatchObject({ blocker: null, checksRefusal: null });
+  });
+
   it('keeps the rows it read when a later page fails, and says it stopped short', async () => {
     vi.mocked(heyApiSdk.findPullRequests)
       .mockResolvedValueOnce(page([1, 2], 1, 2))
