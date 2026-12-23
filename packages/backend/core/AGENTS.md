@@ -33,6 +33,9 @@ src/
 
 - Ships **CommonJS** (see `backend-packages.md`). Keep exports CJS-compatible.
 - This is a **library** package (imported directly), not a pluggable service.
+- **What it takes from ddd comes from `@oppenheimer/backend-ddd/domain`.** The
+  root also loads TypeORM, which every consumer of this package
+  would then load; `src/__tests__/loads-no-persistence.spec.ts` fails on it.
 - Only export from `index.ts`; keep internal modules out of the public surface.
 - **Errors are RFC 7807 problem documents.** `AllExceptionsFilter` renders every
   exception as `application/problem+json`; the wire type lives in

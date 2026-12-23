@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { loggedError } from '@oppenheimer/backend-ddd';
+import { loggedError } from '@oppenheimer/backend-ddd/domain';
 import { Duration } from '../time/duration';
 
 /**

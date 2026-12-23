@@ -35,8 +35,8 @@ what is described here. When they disagree, fix the code or update both together
   `domain/` and node core. No NestJS, no TypeORM, no `oxide.ts`, no `express`.
   (`backend-authz` is in that list because the resource declaration a module's
   domain owns is written against it. The ddd package's root also loads its
-  TypeORM half, so a domain imports the `/domain` entrypoint; a type-only
-  import of the root is allowed. `domain-stays-pure` and
+  TypeORM half, so a domain imports the `/domain` entrypoint, and a cursor
+  policy `/paging`; a type-only import of the root is allowed. `domain-stays-pure` and
   `domain-loads-ddd-domain` in `.dependency-cruiser.cjs` are the enforced
   statement of this.)
 - **Application** (handlers) depends on the domain and on **repository ports**,
@@ -346,7 +346,7 @@ check's `LEDGER`, inventoried below, each served a page at a time beside it.
 | Shape | In | Out | Built from | Model |
 | --- | --- | --- | --- | --- |
 | Offset page | `paginationSchema` (`page` up to `PAGINATION.MAX_PAGE`, `limit` up to `PAGINATION.MAX_LIMIT`, 100) | `{ data, meta: { total, page, limit, totalPages } }` | a port answering `Paginated<T>` (`@oppenheimer/backend-ddd`), `toPageMeta` and `PaginatedResponseDto(Item, Meta)` (`@oppenheimer/backend-core`) | `users/queries/find-users` |
-| Keyset page | `limit`, `cursor` | `{ data, meta: { limit, nextCursor, total? } }` | `keysetAfter` and `keysetPage` on a unique `(key, id)` order (`@oppenheimer/backend-ddd`, `paging/keyset.ts`), the cursor text from `listCursorOf(name)` or `keysetCursorOf(scopes, label)` in a `*-cursor.policy.ts`, with `isPrintedTimestamptz` for a key that is an instant | `inbox/queries/find-inbox-reports` with `inbox/domain/inbox-report-cursor.policy.ts` |
+| Keyset page | `limit`, `cursor` | `{ data, meta: { limit, nextCursor, total? } }` | `keysetAfter` and `keysetPage` on a unique `(key, id)` order (`@oppenheimer/backend-ddd`, `paging/keyset.ts`), the cursor text from `listCursorOf(name)` or `keysetCursorOf(scopes, label)` (`@oppenheimer/backend-ddd/paging`) in a `*-cursor.policy.ts`, with `isPrintedTimestamptz` for a key that is an instant | `inbox/queries/find-inbox-reports` with `inbox/domain/inbox-report-cursor.policy.ts` |
 | Keyset page of one query | `ApiListPageQuery()` and a DTO over `listPageSchema` (`limit`, `cursor`) | `{ data, meta: { limit, nextCursor, total } }` | `readListPage(query, order, page, toItem)`, `listPageRequestOf` and `byInstant` (`src/config/list-page.ts`), `ListPageResponseDto` and `toListPageResponse` (`src/config/list-page.dto.ts`) | `inbox/queries/find-inbox-marks-page` with `inbox/application/inbox-mark-cursor.policy.ts` |
 | A vendor's list, paged by us | `page`, `limit` | an offset page | our cached copy of the vendor's whole answer, cut by the API | `github/queries/list-installation-repositories` |
 

@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { boundLogText, LOGGED_STACK_MAX } from '@oppenheimer/backend-ddd';
+import { boundLogText, LOGGED_STACK_MAX } from '@oppenheimer/backend-ddd/domain';
 import type { Options } from 'pino-http';
 import { CORRELATION_HEADER, resolveCorrelationId } from './correlation-id';
 

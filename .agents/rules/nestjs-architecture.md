@@ -52,8 +52,9 @@ each of them and the question to ask instead. The command handler is
 
 This is the part that is local to writing code, rather than to laying it out:
 
-- `domain/` imports **only** `@oppenheimer/backend-ddd/domain` (the package root
-  for types alone: it loads TypeORM), `@oppenheimer/backend-authz`,
+- `domain/` imports **only** `@oppenheimer/backend-ddd/domain` and, in a cursor
+  policy, `@oppenheimer/backend-ddd/paging` (the package root for types alone:
+  it loads TypeORM), `@oppenheimer/backend-authz`,
   `@oppenheimer/shared`, another module's `domain/` and node core. No
   `@nestjs/*`, no `typeorm`, no `oxide.ts`, no `express`.
 - Handlers (`commands/`, `queries/`, `application/`) inject the **port** via

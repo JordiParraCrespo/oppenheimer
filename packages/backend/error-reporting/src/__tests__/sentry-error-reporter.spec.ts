@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Test } from '@nestjs/testing';
-import { RequestContextService } from '@oppenheimer/backend-ddd';
+import { RequestContextService } from '@oppenheimer/backend-ddd/domain';
 import * as Sentry from '@sentry/nestjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ErrorReporter } from '../error-reporter.service';
