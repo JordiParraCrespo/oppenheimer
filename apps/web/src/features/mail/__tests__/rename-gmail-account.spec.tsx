@@ -1,4 +1,5 @@
 import type { GmailConnectionEntity } from '@oppenheimer/frontend-consumer';
+import { useGmailConnections } from '@oppenheimer/frontend-consumer/react';
 import type { OppenheimerApp } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -28,25 +29,35 @@ const WORK = {
   needsReconnect: false,
 } as GmailConnectionEntity;
 
-function openRow() {
+/** The row as the settings list draws it: from the cache the rename writes to. */
+function Row() {
+  const { data } = useGmailConnections({ enabled: true });
+  return data?.[0] ? <GmailAccountRow connection={data[0]} /> : null;
+}
+
+async function openRow() {
   const answers: { resolve: (row: GmailConnectionEntity) => void; reject: (e: Error) => void }[] =
     [];
   const rename = vi.fn(
-    () =>
+    (_id: string, _label: string) =>
       new Promise<GmailConnectionEntity>((resolve, reject) => answers.push({ resolve, reject })),
   );
   const app = {
     container: {
-      get: (token: symbol) => (token.description === 'MailRepository' ? { rename } : undefined),
+      get: (token: symbol) =>
+        token.description === 'MailRepository'
+          ? { rename, findConnections: async () => [WORK] }
+          : undefined,
     },
   } as unknown as OppenheimerApp;
   render(
     <QueryClientProvider client={new QueryClient()}>
       <OppenheimerProvider app={app}>
-        <GmailAccountRow connection={WORK} />
+        <Row />
       </OppenheimerProvider>
     </QueryClientProvider>,
   );
+  await screen.findByText('settings.mail.rename');
   return { rename, answers };
 }
 
@@ -61,7 +72,7 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20))
 
 describe('renaming a Gmail account', () => {
   it('keeps the dialog while its rename is pending, then closes it', async () => {
-    const { rename, answers } = openRow();
+    const { rename, answers } = await openRow();
     openRename();
     type('Personal');
     pressSave();
@@ -78,7 +89,7 @@ describe('renaming a Gmail account', () => {
   });
 
   it('leaves a dialog opened since alone when an earlier rename answers', async () => {
-    const { rename, answers } = openRow();
+    const { rename, answers } = await openRow();
     openRename();
     type('Personal');
     pressSave();
@@ -93,10 +104,13 @@ describe('renaming a Gmail account', () => {
     await settle();
 
     expect(label()?.value).toBe('Second draft');
+    pressSave();
+    await waitFor(() => expect(rename).toHaveBeenCalledTimes(2));
+    expect(rename).toHaveBeenLastCalledWith('gmail-1', 'Second draft');
   });
 
   it('keeps the typed name and can be dismissed once the rename fails', async () => {
-    const { answers } = openRow();
+    const { answers } = await openRow();
     openRename();
     type('Personal');
     pressSave();
