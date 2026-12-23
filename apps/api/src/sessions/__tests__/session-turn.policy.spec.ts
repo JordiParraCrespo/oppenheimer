@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { SessionTurnOrmEntity } from '../database/session-turn.orm-entity';
 import { SESSION_EVENT_KINDS, type SessionLogEntry } from '../domain/session-state.policy';
 import {
   foldTurnEvent,
   isLiveTurn,
   type SessionTurnFold,
+  sameTurn,
   TURN_EVENT_KINDS,
 } from '../domain/session-turn.policy';
+import { SessionTurnMapper } from '../session-turn.mapper';
 
 let seq = 0;
 function entry(kind: string, payload: unknown = {}, at = new Date()): SessionLogEntry {
@@ -147,7 +150,7 @@ describe('the turn fold (headless)', () => {
       exitCode: 1,
       agentSessionId: 'c0ffee',
       result: 'tests failed',
-      costUsd: 0.42,
+      costUsd: '0.42',
     });
   });
 
@@ -176,7 +179,7 @@ describe('the turn fold (headless)', () => {
   // What breaks this: a limit compared with the cost as sent, not as it is
   // stored, which lets a cost through that rounds up to one too many digits.
   it.each([
-    [999_999.9999994, 999_999.9999994],
+    [999_999.9999994, '999999.9999994'],
     [999_999.9999995, null],
     [999_999.9999999, null],
     [1_000_000, null],
@@ -188,6 +191,15 @@ describe('the turn fold (headless)', () => {
       expect(turn).toMatchObject({ state: 'completed', costUsd: kept });
     },
   );
+
+  // Regression: '0.420000' beside '0.42' is a turn that changed, so a session
+  // whose log is read again writes the row it already has.
+  it('finds a turn whose cost was read back from its row the same as the one its log folds to', () => {
+    const turn = replay([prompt, entry(TURN_EVENT_KINDS.ENDED, { exitCode: 0, costUsd: 0.42 })]);
+    const row = Object.assign(new SessionTurnOrmEntity(), { costUsd: '0.420000' });
+    const { costUsd } = SessionTurnMapper.toDomain(row);
+    expect(sameTurn(turn && { ...turn, costUsd }, turn)).toBe(true);
+  });
 
   it('reads usage an older runner never sent as not measured, never as zero', () => {
     const turn = replay([prompt, entry(TURN_EVENT_KINDS.ENDED, { exitCode: 0, costUsd: 0.1 })]);

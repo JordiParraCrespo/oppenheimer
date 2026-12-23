@@ -280,13 +280,13 @@ describe('the report', () => {
             projectId: PROJECT,
             attendedSeconds: 60,
             tokens: 100,
-            costUsd: 3,
+            costUsd: '3',
             unpricedTokens: 0,
           },
         ],
       ]),
     });
-    expect(priced.costPerCompleted).toEqual({ costUsd: 3, reason: null });
+    expect(priced.costPerCompleted).toEqual({ costUsd: '3', reason: null });
 
     const unmeasured = workReport({ ...base, events, sessions: new Map() });
     expect(unmeasured.costPerCompleted).toEqual({ costUsd: null, reason: 'not_measured' });
@@ -303,7 +303,7 @@ describe('the report', () => {
             projectId: PROJECT,
             attendedSeconds: 0,
             tokens: 100,
-            costUsd: 0,
+            costUsd: '0',
             unpricedTokens: 100,
           },
         ],
@@ -328,7 +328,7 @@ describe('the report', () => {
         milestoneId: null,
       })),
       sessions: new Map(
-        [0.05, 0.05, 0.005].map((costUsd, i) => {
+        ['0.05', '0.05', '0.005'].map((costUsd, i) => {
           const sessionId = `of-${tasks[i]}`;
           const spent = { attendedSeconds: 0, tokens: 1, costUsd, unpricedTokens: 0 };
           return [sessionId, { sessionId, projectId: PROJECT, ...spent }];
@@ -336,8 +336,8 @@ describe('the report', () => {
       ),
     });
     expect(report.completed).toBe(3);
-    expect(report.costPerCompleted).toEqual({ costUsd: 0.035, reason: null });
-    expect(report.projects[0]).toMatchObject({ costUsd: 0.105, costPerCompletedUsd: 0.035 });
+    expect(report.costPerCompleted).toEqual({ costUsd: '0.035', reason: null });
+    expect(report.projects[0]).toMatchObject({ costUsd: '0.105', costPerCompletedUsd: '0.035' });
   });
 
   it('counts only the project asked for, by where the task was filed when it happened', () => {

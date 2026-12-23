@@ -71,6 +71,17 @@ describe('exact costs', () => {
   });
 
   // No price is not a price of zero, and no tokens of a priced model is.
+  // $134,217,728.00499999 is a digit more than a number holds. What breaks
+  // this: the decimal read back off the number instead of summed.
+  it('hands on every digit as a decimal, where the number has fewer', () => {
+    const tally = new CostTally();
+    expect(tally.usdDecimal()).toBeNull();
+    tally.add('claude-opus-4-5', tokens({ outputTokens: 5_368_709_120_199 }));
+    tally.add('claude-haiku-5-5', tokens({ cacheReadTokens: 2_499 }));
+    expect(tally.usdDecimal()).toBe('134217728.00499999');
+    expect(tally.usd()).toBe(134217728.005);
+  });
+
   it('tells nothing priced from a cost of zero, and leaves the caller its counts', () => {
     const tally = new CostTally();
     expect(tally.add('some-new-model', tokens({ outputTokens: 5 }))).toBe(false);

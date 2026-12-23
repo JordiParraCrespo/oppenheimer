@@ -1,7 +1,7 @@
 import { TASK_STATUSES, type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
-import { divideExact, sumExact } from '@oppenheimer/shared/decimal';
 import { CostTally } from '@oppenheimer/shared/pricing';
 import { Duration } from '@oppenheimer/shared/time';
+import { shareCost, sumCosts } from '../../sessions/domain/session-cost.policy';
 
 /**
  * Analytics' Work tab, from Plan's event log: what was completed and how long
@@ -57,8 +57,8 @@ export interface WorkSessionMeasure {
   projectId: string;
   attendedSeconds: number;
   tokens: number;
-  /** What the priced tokens cost; tokens of a model with no price add nothing. */
-  costUsd: number;
+  /** What the priced tokens cost, in exact dollars; tokens of a model with no price add nothing. */
+  costUsd: string;
   unpricedTokens: number;
 }
 
@@ -447,7 +447,14 @@ export function sessionMeasures(
   const of = (sessionId: string, projectId: string) => {
     let row = out.get(sessionId);
     if (!row) {
-      row = { sessionId, projectId, attendedSeconds: 0, tokens: 0, costUsd: 0, unpricedTokens: 0 };
+      row = {
+        sessionId,
+        projectId,
+        attendedSeconds: 0,
+        tokens: 0,
+        costUsd: '0',
+        unpricedTokens: 0,
+      };
       out.set(sessionId, row);
     }
     return row;
@@ -462,13 +469,14 @@ export function sessionMeasures(
     costs.set(row.sessionId, cost);
     if (!cost.add(row.model, row)) measure.unpricedTokens += count;
   }
-  for (const [sessionId, measure] of out) measure.costUsd = costs.get(sessionId)?.usd() ?? 0;
+  for (const [sessionId, measure] of out)
+    measure.costUsd = costs.get(sessionId)?.usdDecimal() ?? '0';
   return out;
 }
 
-/** What a set of sessions cost: null when nothing was measured or none of it had a price. */
+/** What a set of sessions cost, in exact dollars: null when nothing was measured or none of it had a price. */
 export interface WorkCost {
-  costUsd: number | null;
+  costUsd: string | null;
   tokens: number;
   attendedSeconds: number;
 }
@@ -476,7 +484,7 @@ export interface WorkCost {
 function costOfSessions(measures: Iterable<WorkSessionMeasure | undefined>): WorkCost {
   let tokens = 0;
   let unpriced = 0;
-  const costs: number[] = [];
+  const costs: string[] = [];
   let attendedSeconds = 0;
   for (const measure of measures) {
     if (!measure) continue;
@@ -485,7 +493,7 @@ function costOfSessions(measures: Iterable<WorkSessionMeasure | undefined>): Wor
     costs.push(measure.costUsd);
     attendedSeconds += measure.attendedSeconds;
   }
-  const costUsd = tokens > 0 && unpriced < tokens ? sumExact(costs) : null;
+  const costUsd = tokens > 0 && unpriced < tokens ? sumCosts(costs) : null;
   return { costUsd, tokens, attendedSeconds };
 }
 
@@ -496,7 +504,7 @@ export interface WorkRow extends WorkCost {
   cycleTime: DurationSummary;
   reopened: number;
   slipped: number;
-  costPerCompletedUsd: number | null;
+  costPerCompletedUsd: string | null;
 }
 
 export interface WorkSources {
@@ -536,7 +544,7 @@ export interface WorkReport {
   doneByAgents: number;
   /** The range's cost of the sessions on the tasks it completed, per task completed. */
   costPerCompleted: {
-    costUsd: number | null;
+    costUsd: string | null;
     reason: 'none_completed' | 'not_measured' | 'no_price' | null;
   };
   createdByDay: number[];
@@ -669,7 +677,7 @@ function perCompleted(completed: number, cost: WorkCost): WorkReport['costPerCom
   if (completed === 0) return { costUsd: null, reason: 'none_completed' };
   if (cost.tokens === 0) return { costUsd: null, reason: 'not_measured' };
   if (cost.costUsd === null) return { costUsd: null, reason: 'no_price' };
-  return { costUsd: divideExact(cost.costUsd, completed), reason: null };
+  return { costUsd: shareCost(cost.costUsd, completed), reason: null };
 }
 
 function cycleHoursOf(completions: readonly WorkCompletion[]): number[] {
@@ -721,7 +729,7 @@ function rows(
         ...cost,
         costPerCompletedUsd:
           completed.length > 0 && cost.costUsd !== null
-            ? divideExact(cost.costUsd, completed.length)
+            ? shareCost(cost.costUsd, completed.length)
             : null,
       };
     })

@@ -106,7 +106,7 @@ describe('a row of the runs read model', () => {
         exitCode: 1,
         result: 'Tests fail',
         failureDetail: 'exit 1',
-        costUsd: 0.42,
+        costUsd: '0.42',
         permissionDenials: 2,
         prompt: 'Audit the manifests.',
       },

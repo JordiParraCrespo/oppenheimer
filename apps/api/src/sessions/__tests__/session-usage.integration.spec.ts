@@ -3,7 +3,6 @@ import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { SessionTurnOrmEntity } from '../database/session-turn.orm-entity';
 import { SessionUsageRepository } from '../database/session-usage.repository';
-import type { SessionUsageWeek } from '../database/session-usage.repository.port';
 
 /**
  * `SessionUsageReader.weeklyUsage` against the schema the migrations build: the
@@ -167,11 +166,6 @@ describe('sessions: weekly turn usage (integration)', () => {
     await dataSource?.destroy();
   });
 
-  const week = (row: Omit<SessionUsageWeek, 'costUsd'> & { costUsd: number }) => ({
-    ...row,
-    costUsd: expect.closeTo(row.costUsd, 6),
-  });
-
   it('buckets each turn in its Monday-to-Sunday week in the zone, across a DST change', async () => {
     const rows = await reader.weeklyUsage({
       organizationId,
@@ -181,7 +175,7 @@ describe('sessions: weekly turn usage (integration)', () => {
     });
 
     expect(rows).toEqual([
-      week({
+      {
         weekStart: '2026-10-19',
         projectId: firstProjectId,
         model: null,
@@ -189,11 +183,11 @@ describe('sessions: weekly turn usage (integration)', () => {
         outputTokens: 0,
         cacheReadTokens: 0,
         cacheWriteTokens: 0,
-        costUsd: 0,
+        costUsd: '0',
         turns: 1,
         unreported: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
-      }),
-      week({
+      },
+      {
         weekStart: '2026-10-19',
         projectId: firstProjectId,
         model: 'claude-sonnet-4-5',
@@ -201,11 +195,11 @@ describe('sessions: weekly turn usage (integration)', () => {
         outputTokens: 30,
         cacheReadTokens: 3000,
         cacheWriteTokens: 150,
-        costUsd: 0.3,
+        costUsd: '0.3',
         turns: 2,
         unreported: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
-      }),
-      week({
+      },
+      {
         weekStart: '2026-10-19',
         projectId: secondProjectId,
         model: 'claude-opus-4-1',
@@ -213,11 +207,11 @@ describe('sessions: weekly turn usage (integration)', () => {
         outputTokens: 9,
         cacheReadTokens: 11,
         cacheWriteTokens: 13,
-        costUsd: 1.5,
+        costUsd: '1.5',
         turns: 2,
         unreported: { inputTokens: 2, outputTokens: 3, cacheReadTokens: 4, cacheWriteTokens: 5 },
-      }),
-      week({
+      },
+      {
         weekStart: '2026-10-26',
         projectId: firstProjectId,
         model: 'claude-sonnet-4-5',
@@ -225,10 +219,10 @@ describe('sessions: weekly turn usage (integration)', () => {
         outputTokens: 12,
         cacheReadTokens: 13,
         cacheWriteTokens: 14,
-        costUsd: 0.06,
+        costUsd: '0.06',
         turns: 2,
         unreported: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
-      }),
+      },
     ]);
   });
 

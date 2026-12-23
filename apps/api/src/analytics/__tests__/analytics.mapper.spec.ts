@@ -9,7 +9,7 @@ const row = (over: Partial<AnalyticsBreakdownRow>): AnalyticsBreakdownRow => ({
   attendedSeconds: 0,
   openSeconds: 0,
   tokens: 1,
-  costUsd: 0,
+  costUsd: '0',
   unpricedTokens: 0,
   fiveHourPercent: null,
   sevenDayPercent: null,
@@ -17,7 +17,7 @@ const row = (over: Partial<AnalyticsBreakdownRow>): AnalyticsBreakdownRow => ({
   ...over,
 });
 
-const costs = (values: (number | null)[]) =>
+const costs = (values: (string | null)[]) =>
   new AnalyticsMapper()
     .toBreakdownResponse({
       group: 'projects',
@@ -31,6 +31,13 @@ describe('AnalyticsMapper, cents', () => {
   // The wire keeps a number of cents, or null for no price. Regression: 1.005
   // times 100 is 100.49999999999999, so a half cent went down.
   it('rounds a half cent up, and keeps no price apart from zero', () => {
-    expect(costs([1.005, 1.004999, 0.004, 1e-9, 0, null])).toEqual([1.01, 1, 0, 0, 0, null]);
+    expect(costs(['1.005', '1.004999', '0.004', '0.000000001', '0', null])).toEqual([
+      1.01,
+      1,
+      0,
+      0,
+      0,
+      null,
+    ]);
   });
 });
