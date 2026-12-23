@@ -9,7 +9,9 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * conversation's file opens with its parent's history, which was counted in
  * both. Each row now says which way it was counted; the write replaces a row
  * counted an older way, drops it when the newer count is zero, keeps the
- * greatest within one way, and ignores an older way's late report.
+ * greatest within one way, and leaves a corrected row alone when an older
+ * way's report arrives late. A dropped row leaves no trace, so only an older
+ * runner put back in place could write it again, until the newer one returns.
  *
  * Every existing row was counted the first way, so the default is the
  * backfill, and a constant default adds the column without rewriting the
