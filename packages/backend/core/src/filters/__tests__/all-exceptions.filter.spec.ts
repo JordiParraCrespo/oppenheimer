@@ -544,6 +544,22 @@ describe('AllExceptionsFilter', () => {
       });
     });
 
+    // Writing a document then throws, and Nest hands that throw back to the
+    // filter: one failure was logged and reported twice.
+    it('cuts off a response already under way instead of throwing over it', () => {
+      const { host, response, status } = capture();
+      vi.spyOn(response, 'headersSent', 'get').mockReturnValue(true);
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      new AllExceptionsFilter().catch(new Error('source lost'), host);
+
+      expect(error).toHaveBeenCalledTimes(1);
+      error.mockRestore();
+      expect(response.destroyed).toBe(true);
+      expect(response.statusCode).toBe(500);
+      expect(status).not.toHaveBeenCalled();
+    });
+
     it('says nothing below 500: the request’s own line has the status', () => {
       expect(logged(new AppError(USER_NOT_FOUND), { originalUrl: '/api/v1/users/42' })).toEqual([]);
     });

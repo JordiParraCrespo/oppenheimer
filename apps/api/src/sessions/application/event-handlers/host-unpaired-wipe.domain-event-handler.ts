@@ -14,7 +14,8 @@ import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
  * console offers no restart into one. A plain removal is
  * `HostUnpairedStopsSessionsDomainEventHandler`'s.
  *
- * Delivery is at least once, so the entry is keyed by the domain event's id.
+ * Delivery is at least once, so the entry is keyed by the domain event's id. One session
+ * that cannot be closed does not hold back the rest; its failure is thrown after them.
  */
 @Injectable()
 export class HostUnpairedClosesSessionsDomainEventHandler {
@@ -25,26 +26,36 @@ export class HostUnpairedClosesSessionsDomainEventHandler {
     private readonly sessions: WorkSessionRepositoryPort,
   ) {}
 
-  @OnEvent(HostUnpairedDomainEvent.name)
+  @OnEvent(HostUnpairedDomainEvent.name, { suppressErrors: false })
   async handle(event: Pick<HostUnpairedDomainEvent, 'id' | 'aggregateId' | 'wipe'>): Promise<void> {
     if (!event.wipe) return;
     const unresolved = await this.sessions.findUnresolvedOnHostForSystem(event.aggregateId);
+    const failures: unknown[] = [];
     for (const session of unresolved) {
-      await this.sessions.appendEvents(session, [
-        {
-          idempotencyKey: WorkSessionEntity.apiIdempotencyKey(event.id, SESSION_EVENT_KINDS.CLOSED),
-          source: 'api',
-          kind: SESSION_EVENT_KINDS.CLOSED,
-          payload: { requestedBy: 'host.unpaired.wipe' },
-        },
-      ]);
+      try {
+        await this.sessions.appendEvents(session, [
+          {
+            idempotencyKey: WorkSessionEntity.apiIdempotencyKey(
+              event.id,
+              SESSION_EVENT_KINDS.CLOSED,
+            ),
+            source: 'api',
+            kind: SESSION_EVENT_KINDS.CLOSED,
+            payload: { requestedBy: 'host.unpaired.wipe' },
+          },
+        ]);
+      } catch (error) {
+        failures.push(error);
+      }
     }
-    if (unresolved.length > 0) {
+    const closed = unresolved.length - failures.length;
+    if (closed > 0) {
       this.logger.log({
         message: 'closed the sessions of a removed host it was told to clean up',
         hostId: event.aggregateId,
-        closed: unresolved.length,
+        closed,
       });
     }
+    if (failures.length > 0) throw failures[0];
   }
 }
