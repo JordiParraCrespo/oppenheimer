@@ -75,7 +75,8 @@ A pattern that exists is not a pattern that is used, so this counts the uses.
 | Bare `fetch` calls to a vendor | 7 | **0** | 7 files use the shared `fetchUpstream`; Gmail and Calendar reach it through `GoogleOAuthClient` |
 | Files that build a cache key with `cacheKey` | 0 | 22 | a spec holds one owner for each namespace. The command answers 1 on the before commit: a private method of the same name |
 | Files using `Time` or `Duration` | 0 | 122 | 25 files still call `Date.now()`; #1469 says which raw time stays, and why |
-| Files that compute with `@oppenheimer/math` or `shared/decimal` | 0 | 11 | costs are still numbers on the wire |
+| Files that compute with `@oppenheimer/math` or `shared/decimal` | 0 | 11 | costs stay numbers on the wire for now, for compatibility |
+| Nullable enums the generated client typed as never null | 16 | **0** | of 49, #1472; `openapi-document.spec.ts` refuses a new one |
 | Zod versions in the lockfile | 2 | **1** | #1476 |
 | Boundary rules in the API's dependency-cruiser config | 12 | 16 | |
 
@@ -118,7 +119,9 @@ field added to one of them means moving a rule out first.
 
 **Pending: one assignment.** REF-063, the portable bot SDK, is #1463 and still
 open. On this branch there is the engine and its written contract, and no
-consumer outside the API. Nothing on this page counts it.
+consumer outside the API. Nothing on this page counts it. Its live eval is also
+open: #1463 reports that the own loop has not been evaluated on a live model,
+because its one run had no provider key and was refused.
 
 **Shipped**, and what each left behind:
 
@@ -127,7 +130,7 @@ consumer outside the API. Nothing on this page counts it.
 | REF-061 response DTOs | #1462 | nothing in the ledger |
 | REF-062 list pages, nullable enums in the client | #1472 | the 22 arrays; the page of a token's repositories bounds its answer, not its read |
 | REF-065 time | #1469 | `Clock` is bound nowhere in the API, and nothing rejects new raw time arithmetic |
-| REF-066 money | #1470 | costs are numbers on the wire; a six-stage plan to end that is written and not started |
+| REF-066 money | #1470 | costs are numbers on the wire, a temporary compatibility measure. The [six-stage move to decimal strings](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) is planned and not started; its first stage has to add whole-response parity specs, which do not exist |
 | REF-067 one Zod | #1476 | text limits now count code points, so an emoji counts as one |
 | REF-068 test doubles | #1482 | some small ports still listed by hand; the specs' type errors, gap 1 |
 | REF-069 named errors | #1466 | typed error arguments, and raises without a `cause`, gap 9 |
@@ -268,6 +271,9 @@ prod | xargs grep -hA1 -E '^\s*@OnEvent\(' | grep -c suppressErrors
 ls $A/*/domain/*.errors.ts | cut -d/ -f4 | sort -u | wc -l
 prod | xargs grep -nE 'new (NotFound|Forbidden|Unauthorized|BadRequest|Conflict|Http)Exception\(' | wc -l
 node -p "require('./apps/api/.dependency-cruiser.cjs').forbidden.length"   # needs pnpm install
+
+# Nullable enums in the OpenAPI document that leave out null
+node -p "let n = 0; (function w(x) { if (x && typeof x === 'object') { if (x.nullable && Array.isArray(x.enum) && !x.enum.includes(null)) n++; Object.values(x).forEach(w); } })(require('./apps/api/openapi.json')); n"
 
 # Tests, and duplication
 find $A -name '*.spec.ts' | xargs grep -hE 'as unknown as \w+Port\b' | wc -l

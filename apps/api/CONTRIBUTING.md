@@ -415,6 +415,10 @@ first. If it is still too long, split it by shape and inject one into the
 other, as [`automation.mapper.ts`](./src/automations/automation.mapper.ts)
 takes `AutomationRunMapper`.
 
+A nullable enum needs no special care: `withNullInEnums`
+([`openapi-document.ts`](./src/openapi-document.ts)) adds the `null` the
+generated client would otherwise leave out of its type.
+
 **After changing a route, a DTO or an error on a route**, run
 `pnpm generate:api-client` and commit `openapi.json` and the generated client.
 No CI step notices when you forget.
@@ -574,8 +578,8 @@ to end it, is in the [package README](../../packages/math/README.md).
 > **Status:** time is shipped: 122 production files use `Time` or `Duration`.
 > 25 still call `Date.now()`, and `Clock` is not bound in the API. Money is
 > shipped: 12 production files compute or price through the shared helpers.
-> Costs are still JavaScript numbers on the wire; moving them to decimal strings
-> is planned and not started.
+> Costs are still JavaScript numbers on the wire. That is temporary, for
+> compatibility: moving them to decimal strings is planned and not started.
 
 ## 11. Cache and shared state
 
