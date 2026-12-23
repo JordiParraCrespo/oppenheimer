@@ -45,13 +45,16 @@ type RawItem = {
   content?: unknown;
 };
 
-/** The cached share of a response's input, from its details: one record, or one per request. */
-function cachedTokensOf(details: TokenDetails | TokenDetails[] | undefined): number {
+/** One kind of a response's input, from its details: one record, or one per request. */
+function inputTokensOf(
+  kind: 'cached_tokens' | 'cache_write_tokens',
+  details: TokenDetails | TokenDetails[] | undefined,
+): number {
   const records = Array.isArray(details) ? details : details ? [details] : [];
-  return records.reduce(
-    (sum, record) => sum + (typeof record.cached_tokens === 'number' ? record.cached_tokens : 0),
-    0,
-  );
+  return records.reduce((sum, record) => {
+    const count = record[kind];
+    return sum + (typeof count === 'number' ? count : 0);
+  }, 0);
 }
 
 function parseArguments(text: string | undefined): unknown {
@@ -103,6 +106,7 @@ export class OpenAiEventTranslator {
   private inputTokens = 0;
   private outputTokens = 0;
   private cachedTokens = 0;
+  private writtenTokens = 0;
   private sawUsage = false;
   private lastInput = 0;
   /**
@@ -128,7 +132,11 @@ export class OpenAiEventTranslator {
         this.lastInput = data.response.usage.inputTokens ?? 0;
         this.inputTokens += this.lastInput;
         this.outputTokens += data.response.usage.outputTokens ?? 0;
-        this.cachedTokens += cachedTokensOf(data.response.usage.inputTokensDetails);
+        this.cachedTokens += inputTokensOf('cached_tokens', data.response.usage.inputTokensDetails);
+        this.writtenTokens += inputTokensOf(
+          'cache_write_tokens',
+          data.response.usage.inputTokensDetails,
+        );
       }
       return [];
     }
@@ -178,6 +186,7 @@ export class OpenAiEventTranslator {
         inputTokens: this.inputTokens,
         outputTokens: this.outputTokens,
         cacheReadTokens: this.cachedTokens,
+        ...(this.writtenTokens > 0 ? { cacheWriteTokens: this.writtenTokens } : {}),
         ...(this.lastInput > 0 ? { context: { tokens: this.lastInput, window: null } } : {}),
         ...(limits ? { limits } : {}),
       });

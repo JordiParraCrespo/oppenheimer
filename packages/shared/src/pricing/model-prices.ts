@@ -48,7 +48,8 @@ const meta = from('https://dev.meta.ai/docs/pricing-rate-limits', '2026-12-23');
  *
  * A model missing here has no price, and is never given a guessed one: a row
  * needs the provider's own page. `gpt-5.3-codex-spark`, `grok-build-0.1`,
- * `glm-5.3-highspeed` and Qwen's cached input had none on 2026-12-23.
+ * `glm-5.3-highspeed` and an exact figure for Qwen's cached input were on none
+ * on 2026-12-23.
  */
 export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   'claude-fable-5-2': anthropic(8, 0.2, 40, 10),
@@ -89,6 +90,7 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   'gpt-5.5': openai(5, 0.5, 30),
   'gpt-5.3-codex': openai(1.75, 0.175, 14),
 
+  // From 2027-01-12 Google charges 1.25x input for a cache write.
   'gemini-4-neon': google(3, 0.15, 15),
   'gemini-4-carbon': google(4, 0.2, 20),
   // Retired: Google answers it with Carbon, at Carbon's rates.
