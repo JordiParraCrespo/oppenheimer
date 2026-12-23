@@ -20,8 +20,8 @@ const CACHE_TTL_SECONDS = SESSION_TTL_SECONDS - 60;
  * after an invalidation, through a Redis outage) and each mints a session.
  * Without this window each sweep would delete the other's row, and if both
  * list before either deletes, both go while the cache still serves one of the
- * tokens: every façade call through it fails until the entry expires. The
- * cache offers no atomic primitive to build a lock from.
+ * tokens: every façade call through it fails until the entry expires. A
+ * window and not a lock, because it has to hold with Redis down too.
  *
  * A superseded row is {@link CACHE_TTL_SECONDS} old when replaced; a concurrent
  * sibling or an in-flight row is milliseconds old, and a minute sits far from

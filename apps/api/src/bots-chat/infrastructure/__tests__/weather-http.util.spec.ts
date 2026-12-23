@@ -9,11 +9,11 @@ import { BotsChatWeatherRateLimitedError } from '../../application/bots-chat-err
 import { fetchWeatherBytes } from '../weather-http.util';
 
 /**
- * A weather answer reaches its reader whole, though the limiter may write to
- * Redis between the headers and the body. What breaks this: nothing holding
- * the `Response` meanwhile. Node then cancels the body it collects, which
- * reads as an empty one, and an empty feed is cached as if it were the
- * provider's. Only a real `fetch` and a real collection show it.
+ * A weather answer reaches its reader whole, though the limiter writes to
+ * Redis before handing it over. What breaks this: leaving the body unread
+ * until then with nothing holding the `Response`. Node cancels the body of one
+ * it collects, which reads as empty, and an empty feed is cached as if it were
+ * the provider's. Only a real `fetch` and a real collection show it.
  */
 it('reads the whole body of an answer that spent the last call, however long the pause takes to store', async () => {
   setFlagsFromString('--expose-gc');
