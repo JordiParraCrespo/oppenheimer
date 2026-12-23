@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { whatsappContactAction, whatsappInboundAction } from '../domain/whatsapp-inbound.policy';
-import type { WhatsappChat, WhatsappMessage } from '../domain/whatsapp-message.types';
+import type {
+  WhatsappChat,
+  WhatsappMessage,
+  WhatsappMessageDraft,
+} from '../domain/whatsapp-message.types';
 import { pickWhatsappChat, whatsappSendRefusal } from '../domain/whatsapp-send.policy';
 
 const account = () =>
@@ -214,7 +218,11 @@ describe('whatsappContactAction', () => {
   const linked = { phone: number, ownerPhone: '34622000000@s.whatsapp.net' };
   const group = '120363000000000001@g.us';
   const marta = '34600999888@s.whatsapp.net';
-  const inGroup = (overrides: Partial<Parameters<typeof whatsappContactAction>[2]> = {}) => ({
+  const inGroup = (
+    overrides: Partial<
+      Parameters<typeof whatsappContactAction>[2] & Pick<WhatsappMessageDraft, 'mentions'>
+    > = {},
+  ) => ({
     chatId: group,
     chatKind: 'group' as const,
     fromMe: false,

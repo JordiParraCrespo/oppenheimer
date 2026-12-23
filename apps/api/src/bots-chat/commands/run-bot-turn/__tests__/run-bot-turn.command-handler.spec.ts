@@ -14,10 +14,12 @@ import {
   botMessageRepositoryFake,
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
-import { botChannelReplyResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import {
+  botChannelReplyResolverFake,
+  botTurnAftermathPolicyFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotChannelAsItGoesFactory } from '../../../application/bot-channel-as-it-goes.factory';
 import { BotSteeringFactory } from '../../../application/bot-steering.factory';
-import type { BotTurnAftermathPolicy } from '../../../application/bot-turn-aftermath.policy';
 import type { BotTurnContextResolver } from '../../../application/bot-turn-context.resolver';
 import { BotTurnFailureReportPolicy } from '../../../application/bot-turn-failure-report.policy';
 import { BotTurnKeyFailoverResolver } from '../../../application/bot-turn-key-failover.resolver';
@@ -119,7 +121,7 @@ function setup(
     ),
   } satisfies Partial<BotTurnRepositoryPort>;
   const messages = {
-    insert: vi.fn(async () => undefined),
+    insert: vi.fn<BotMessageRepositoryPort['insert']>(async () => undefined),
     saveSteps: vi.fn(async () => undefined),
     placeSteer: vi.fn(async () => undefined),
   } satisfies Partial<BotMessageRepositoryPort>;
@@ -161,10 +163,7 @@ function setup(
       };
     }),
   };
-  const summaries = { afterTurn: vi.fn(async () => undefined) } satisfies Pick<
-    BotTurnAftermathPolicy,
-    'afterTurn'
-  >;
+  const summaries = botTurnAftermathPolicyFake({ afterTurn: async () => undefined });
   // An exception: the real resolver reads through some twenty collaborators, none of them in play here.
   const contexts = context as unknown as BotTurnContextResolver;
   const reporter = new RecordingReporter();
@@ -235,9 +234,9 @@ describe('RunBotTurnCommandHandler', () => {
     const turn = queued();
     const { handler, context } = setup(
       turn,
-      (request) =>
+      (request): FakeScriptEvent[] =>
         request.apiKey === 'spent'
-          ? [{ type: 'retrying', reason: 'unavailable' }, outOfCredit]
+          ? [{ type: 'retrying', reason: 'unavailable', delayMs: null }, outOfCredit]
           : [
               { type: 'text.done', text: 'Hello' },
               { type: 'done', reason: 'completed' },

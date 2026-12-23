@@ -81,6 +81,7 @@ describe('BotPullRequestWakeDomainEventHandler', () => {
       if ((command as WakeOnPullRequestCommand).subscriptionId === 'sub-1') {
         throw new Error('database down');
       }
+      return undefined;
     });
     const { handler } = harness(['sub-1', 'sub-2'], execute);
     await expect(handler.handle(event())).rejects.toThrow('database down');

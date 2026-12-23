@@ -1,6 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { cloudRunsFake } from '../../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
@@ -51,12 +52,7 @@ function setup(launch: CloudRunsPort['launch'], existing?: WorkSessionEntity) {
     findOneByIdempotencyKey: async () => (existing ? Some(existing) : None),
     createIfUnclaimed: async (session) => ({ session, created: true, refused: null }),
   });
-  const runs: CloudRunsPort = {
-    launch: vi.fn(launch),
-    find: vi.fn(async () => null),
-    read: vi.fn(),
-    followUp: vi.fn(),
-  };
+  const runs = cloudRunsFake({ launch, find: async () => null });
   const plan = sessionPlanFactoryFake({
     resolveProject: vi.fn().mockResolvedValue(project),
     cloudSourceOf: vi.fn().mockResolvedValue({

@@ -14,6 +14,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotTurnOrigin } from '@oppenheimer/shared';
 import {
   botMessageRepositoryFake,
+  botStreamFake,
   botTurnRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import { FollowUpStore } from '../../__tests__/follow-up-store.spec-support';
@@ -24,7 +25,6 @@ import { BotMessageEntity } from '../../domain/bot-message.entity';
 import { QUIET_DATA_KEY } from '../../domain/bot-routine.policy';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import { BotCheckBackToolsFactory } from '../bot-check-back-tools.factory';
 import { BotFollowUpResolver } from '../bot-follow-up.resolver';
@@ -68,7 +68,7 @@ function setup() {
     finish: vi.fn<BotTurnRepositoryPort['finish']>(async () => true),
     requestCancel: vi.fn<BotTurnRepositoryPort['requestCancel']>(async () => true),
   } satisfies Partial<BotTurnRepositoryPort>;
-  const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
+  const stream = botStreamFake({ publish: async () => undefined });
   const factory = new BotCheckBackToolsFactory(
     botMessageRepositoryFake(messages),
     store,
@@ -120,7 +120,7 @@ function setup() {
 describe('BotCheckBackToolsFactory', () => {
   it('never asks: the tools only wake the bot and record what it found', () => {
     const { tools } = setup();
-    for (const tool of tools.values()) expect(tool.asks).toBeFalsy();
+    for (const tool of tools.values()) expect(tool.traits.asks).toBe(false);
   });
 
   // What breaks this: a check is a turn of its own origin, so a GitHub ask's

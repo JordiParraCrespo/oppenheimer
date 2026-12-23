@@ -77,14 +77,14 @@ describe('channelReplyOf', () => {
     expect(
       waitingCardNoticeOf(
         turn,
-        { approval: null, form: { turnId: 't1', questions: null } },
+        { approval: null, form: { turnId: 't1' }, questions: null },
         origin,
       ),
     ).toBe('Waiting for your answers in Oppenheimer: https://console.example/bots/b1');
     expect(
       waitingCardNoticeOf(
         turn,
-        { approval: null, form: { turnId: 'another', questions: null } },
+        { approval: null, form: { turnId: 'another' }, questions: null },
         origin,
       ),
     ).toBeNull();
@@ -238,7 +238,7 @@ describe('sendsAsItGoes', () => {
     expect(sendsAsItGoes({ origin: 'whatsapp', lane: 'owner', contact: 'group' })).toBe(false);
     expect(sendsAsItGoes({ origin: 'whatsapp', lane: 'owner', contact: 'direct' })).toBe(false);
     expect(sendsAsItGoes({ origin: 'whatsapp', lane: 'bots' })).toBe(false);
-    expect(sendsAsItGoes({ origin: 'console', lane: 'owner' })).toBe(false);
+    expect(sendsAsItGoes({ origin: 'message', lane: 'owner' })).toBe(false);
   });
 });
 

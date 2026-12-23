@@ -33,12 +33,14 @@ const context = (): BotToolContext => ({
   owner: emptyScope('owner-1', 'org-1'),
   organizationId: 'org-1',
   botId: 'bot-1',
+  conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'UTC',
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 });
 
@@ -54,7 +56,7 @@ const file = (overrides: Partial<SessionSharedFile> = {}): SessionSharedFile => 
 });
 
 function setup(read: SessionSharedPreviewRead) {
-  const queryBus = { execute: vi.fn(async () => read) };
+  const queryBus = { execute: vi.fn(async (_query: unknown) => read) };
   const attachments = { insert: vi.fn<BotAttachmentRepositoryPort['insert']>(async () => {}) };
   const files = {
     store: vi.fn<BotAttachmentFilesPort['store']>(async () => {}),
@@ -85,7 +87,7 @@ describe('show_session_file', () => {
       .bind(context())
       .run({ session_id: SESSION, file_id: shared.id }, { signal });
 
-    const asked = queryBus.execute.mock.calls[0]?.[0] as unknown;
+    const asked = queryBus.execute.mock.calls[0]?.[0];
     expect(asked).toBeInstanceOf(FindSessionSharedPreviewQuery);
     expect(asked).toMatchObject({ sessionId: SESSION, fileId: shared.id });
     expect(result.isError).toBeFalsy();

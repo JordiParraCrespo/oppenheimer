@@ -1,5 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { z } from 'zod';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import {
   routine as storedRoutine,
   triggers,
@@ -8,6 +10,7 @@ import { SaveBotRoutineCommand } from '../../../automations/commands/save-bot-ro
 import { AutomationEntity } from '../../../automations/domain/automation.entity';
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { routineTriggers } from '../../bot-routine-tool.mapper';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
@@ -15,6 +18,24 @@ import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
 import { BotRoutineToolsFactory } from '../bot-routine-tools.factory';
 import type { BotToolContext } from '../bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
+
+/** The stored triggers of a card that watches mail, as `routineTriggers` takes them. */
+const MAIL_TRIGGERS = z.array(
+  z.strictObject({
+    source: z.literal('gmail'),
+    account: z.string(),
+    query: z.string().optional(),
+    track: z
+      .strictObject({
+        key_after: z.string(),
+        states: z.array(z.string()),
+        reconcile_days: z.number().optional(),
+      })
+      .optional(),
+  }),
+);
 
 /**
  * `update_routine`, as Grok Bot's one routine tool: what it asks for and what
@@ -163,7 +184,7 @@ describe('update_routine', () => {
     const [request] = approvals.request.mock.calls[0];
     expect(request.summary).toContain('the state of each Shipment in');
     expect(request.summary).toContain('(delivered, shipped)');
-    expect(routineTriggers(request.input.triggers, 'Europe/Madrid')).toEqual({
+    expect(routineTriggers(MAIL_TRIGGERS.parse(request.input.triggers), 'Europe/Madrid')).toEqual({
       triggers: [
         {
           source: 'gmail',
@@ -222,14 +243,15 @@ describe('update_routine', () => {
         owner: emptyScope('owner-1', 'org-1'),
         organizationId: 'org-1',
         botId: 'bot-1',
+        conversationId: 'bot-1',
         turnId: 'turn-1',
         homeHostId: null,
         timeZone: 'Europe/Madrid',
         permission: 'auto',
-        permissions: NO_PERMISSIONS,
         budget: new BotTurnBudget(),
         credentialScopes: ['automations:write'],
         approvalId: 'approval-1',
+        ...watch(approvedWriteFake()),
       },
       new AbortController().signal,
     );

@@ -77,7 +77,7 @@ function setup(
         : answer(query),
     ),
   };
-  const commandBus = { execute: vi.fn(async () => undefined) };
+  const commandBus = { execute: vi.fn(async (_command: unknown): Promise<unknown> => undefined) };
   const approvals = {
     request: vi.fn<BotApprovalRequesterPort['request']>(async () => ({
       status: 'requested',

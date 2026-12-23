@@ -15,6 +15,7 @@ const SCOPE: AccessScope = {
 };
 
 const repository = (githubRepoId: number, fullName: string): WorkspaceRepository => ({
+  kind: 'installation',
   installationId: 'installation-1',
   githubRepoId,
   name: fullName.split('/')[1] as string,
@@ -46,7 +47,9 @@ describe('WatchedRepositoriesResolver', () => {
   });
 
   it('watches exactly the repositories with a watch row', async () => {
-    const resolver = resolverWith([{ installationId: 'installation-1', githubRepoId: 2 }]);
+    const resolver = resolverWith([
+      { kind: 'installation', installationId: 'installation-1', githubRepoId: 2 },
+    ]);
 
     expect(await resolver.watched(SCOPE)).toEqual([WEB]);
   });
@@ -66,7 +69,9 @@ describe('WatchedRepositoriesResolver', () => {
   });
 
   it('sees a watch row as something watched', async () => {
-    const resolver = resolverWith([{ installationId: 'installation-1', githubRepoId: 2 }]);
+    const resolver = resolverWith([
+      { kind: 'installation', installationId: 'installation-1', githubRepoId: 2 },
+    ]);
 
     expect(await resolver.anyWatched(SCOPE)).toBe(true);
   });
