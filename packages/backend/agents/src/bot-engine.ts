@@ -243,9 +243,6 @@ export interface BotTurnContext {
   window: number | null;
 }
 
-/** How often an engine says `working` while the model streams what the chat does not show. */
-export const BOT_ENGINE_WORKING_EVERY_MS = 10_000;
-
 export type BotEngineEvent =
   | { type: 'text.delta'; text: string }
   | { type: 'text.done'; text: string }

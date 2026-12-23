@@ -3,8 +3,9 @@
 The bots' own agent loop, in TypeScript, with no server-only dependency
 (`product/design/bots/engine.md`). This first layer is **talking to
 models**: one `ModelProvider` port, an adapter per wire format, a
-`Transport` port under them, one error list and a registry. Nothing in the
-API uses it yet; the turn (layer 3) plugs it in behind `BotEngine`.
+`Transport` port under them, one error list and a registry. The turn
+(`runTurn`) runs over it, and `@oppenheimer/backend-agents/sdk` is how a host
+runs a bot's turn on both.
 
 It depends on nothing but Node 22: no NestJS, no vendor SDK. `fetch` is the
 platform's, so the package can later run on a host as a plain Node process.

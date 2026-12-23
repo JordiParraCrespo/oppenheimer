@@ -313,6 +313,7 @@ import {
 } from './infrastructure/metered-bot-engine.adapter';
 import { OutboxBotSkillReviewsAdapter } from './infrastructure/outbox-bot-skill-reviews.adapter';
 import { OutboxBotStallChecksAdapter } from './infrastructure/outbox-bot-stall-checks.adapter';
+import { OwnLoopBotEngine } from './infrastructure/own-loop-bot-engine.adapter';
 import { QueryBusOwnerHostsAdapter } from './infrastructure/query-bus-owner-hosts.adapter';
 import { RedisBotStreamAdapter } from './infrastructure/redis-bot-stream.adapter';
 import { RelayBotTurnAdapter } from './infrastructure/relay-bot-turn.adapter';
@@ -747,9 +748,10 @@ const queryHandlers: Provider[] = [
     { provide: BOT_HOST_TURNS, useClass: RelayBotTurnAdapter },
     {
       provide: INNER_BOT_ENGINE,
-      useFactory: (hosts: HostTurnTransport) => createBotEngine(hosts),
-      inject: [BOT_HOST_TURNS],
+      useFactory: (hosts: HostTurnTransport, own: OwnLoopBotEngine) => createBotEngine(hosts, own),
+      inject: [BOT_HOST_TURNS, OwnLoopBotEngine],
     },
+    OwnLoopBotEngine,
     ...createMetricsProvider(BotEngineMetrics),
     { provide: BOT_ENGINE, useClass: MeteredBotEngine },
   ],

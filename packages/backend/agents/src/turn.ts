@@ -18,6 +18,9 @@ type DoneEvent = Extract<BotEngineEvent, { type: 'done' }>;
 const CANCELLED: DoneEvent = { type: 'done', reason: 'cancelled' };
 const MAX_ERROR_LENGTH = 2_000;
 
+/** How often an engine says `working` while the model streams what the chat does not show. */
+export const BOT_ENGINE_WORKING_EVERY_MS = 10_000;
+
 /** One part of a turn's message, before an engine puts it in its SDK's shape. */
 export type MessagePart = ({ type: 'image' } & BotTurnImage) | { type: 'text'; text: string };
 
@@ -55,8 +58,11 @@ export function redactPath(text: string, path: string | undefined): string {
   return path && path.length >= 4 ? text.split(path).join('[workspace]') : text;
 }
 
+/** What no event of a turn may carry. */
+type TurnSecrets = Pick<BotTurnRequest, 'apiKey' | 'scratchDir'>;
+
 /** What a turn's events may carry: the key and the scratch directory, both redacted. */
-function scrubTurnText(text: string, request: Pick<BotTurnRequest, 'apiKey' | 'scratchDir'>) {
+function scrubTurnText(text: string, request: TurnSecrets) {
   return redactPath(redactSecret(text, request.apiKey), request.scratchDir);
 }
 
@@ -70,7 +76,7 @@ class DeltaScrubber {
   private held = '';
   private readonly secrets: string[];
 
-  constructor(private readonly request: Pick<BotTurnRequest, 'apiKey' | 'scratchDir'>) {
+  constructor(private readonly request: TurnSecrets) {
     this.secrets = [request.apiKey, request.scratchDir].filter(
       (secret): secret is string => secret !== undefined && secret.length >= 4,
     );
@@ -107,7 +113,7 @@ class DeltaScrubber {
 }
 
 /** A tool's input with the key and the scratch directory taken out of every string in it. */
-function scrubInput(input: unknown, request: BotTurnRequest): unknown {
+function scrubInput(input: unknown, request: TurnSecrets): unknown {
   if (typeof input === 'string') return scrubTurnText(input, request);
   if (Array.isArray(input)) return input.map((item) => scrubInput(item, request));
   if (input && typeof input === 'object') {
@@ -132,7 +138,7 @@ export function toAsync<T>(source: AsyncIterable<T> | Iterable<T>): AsyncIterabl
 }
 
 /** An event with the key and the scratch directory taken out of every text it carries. */
-function scrubEvent(event: BotEngineEvent, request: BotTurnRequest): BotEngineEvent {
+function scrubEvent(event: BotEngineEvent, request: TurnSecrets): BotEngineEvent {
   switch (event.type) {
     case 'text.done':
       return { ...event, text: scrubTurnText(event.text, request) };
@@ -425,7 +431,7 @@ export async function deliverSteers(
  * text included, however the engine splits it into deltas.
  */
 export async function* guardTurn(
-  request: BotTurnRequest,
+  request: TurnSecrets & Pick<BotTurnRequest, 'signal'>,
   open: () => AsyncIterable<BotEngineEvent> | Iterable<BotEngineEvent>,
 ): AsyncGenerator<BotEngineEvent, void, undefined> {
   const { signal } = request;
