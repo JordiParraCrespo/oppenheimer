@@ -3,7 +3,7 @@ import {
   type KeysetCursor,
   type KeysetCursorPolicy,
   keysetCursorOf,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/paging';
 import {
   BOT_APPROVAL_STATUSES,
   BOT_FOLLOW_UP_STATUSES,

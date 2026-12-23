@@ -4,7 +4,7 @@ import {
   type RepositoryBranchResponseDto,
   type RepositoryResponseDto,
 } from '@oppenheimer/api-client';
-import { callApi, searchQueryOf } from '@oppenheimer/frontend-core';
+import { callApi, searchQueryOf } from '@oppenheimer/frontend-core/kernel';
 import { INSTALLATION_REPOSITORIES_QUERY_MAX } from '@oppenheimer/shared/schemas/github';
 import { injectable } from 'inversify';
 import { readEvery } from '../read-every';

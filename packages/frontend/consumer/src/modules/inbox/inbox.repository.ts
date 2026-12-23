@@ -3,7 +3,7 @@ import {
   type InboxMarkResponseDto,
   type InboxReportResponseDto,
 } from '@oppenheimer/api-client';
-import { callApi, type WalkedPage, walkPages } from '@oppenheimer/frontend-core';
+import { callApi, type WalkedPage, walkPages } from '@oppenheimer/frontend-core/kernel';
 import { INBOX_MARKS_LOOKUP_MAX, INBOX_REPORTS_PAGE_MAX } from '@oppenheimer/shared/schemas/inbox';
 import { injectable } from 'inversify';
 import { InboxErrors } from './inbox.errors';

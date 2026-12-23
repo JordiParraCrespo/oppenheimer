@@ -6,7 +6,7 @@ import {
   heyApiSdk,
   type UpdateAutomationRequest,
 } from '@oppenheimer/api-client';
-import { callApi, walkPages } from '@oppenheimer/frontend-core';
+import { callApi, walkPages } from '@oppenheimer/frontend-core/kernel';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import type { TriggerFilter } from '@oppenheimer/shared/automations';
 import { nextNumberedPage } from '@oppenheimer/shared/paging';

@@ -85,22 +85,9 @@ module.exports = {
     {
       name: 'domain-loads-ddd-domain',
       comment:
-        'A domain loads @oppenheimer/backend-ddd/domain, the pure building blocks. The package root re-exports ./persistence, which loads TypeORM, so a runtime import of the root or of ./persistence brings TypeORM into the domain; a type-only import loads nothing and is allowed. The ledger below is the cursor policies that call the keyset paging helpers (CursorCodec, keysetCursorOf, listCursorOf, isPrintedTimestamptz), which only ./persistence exports today; each leaves it once ./domain exports them.',
+        'A domain loads @oppenheimer/backend-ddd/domain, the pure building blocks, and ./paging. The package root re-exports ./persistence, which loads TypeORM, so a runtime import of the root or of ./persistence brings TypeORM into the domain; a type-only import loads nothing and is allowed. A cursor policy takes the cursor contract (CursorCodec, keysetCursorOf, listCursorOf, isPrintedTimestamptz) from ./paging, which loads nothing either.',
       severity: 'error',
-      from: {
-        path: '^src/[^/]+/domain/',
-        pathNot: [
-          '^src/bots-chat/domain/bot-list-cursor\\.policy\\.ts$',
-          '^src/bots/domain/bot-revision-cursor\\.policy\\.ts$',
-          '^src/bots/domain/person-fact-cursor\\.policy\\.ts$',
-          '^src/inbox/domain/inbox-report-cursor\\.policy\\.ts$',
-          '^src/mail/domain/scheduled-mail-cursor\\.policy\\.ts$',
-          '^src/projects/domain/project-list-cursor\\.policy\\.ts$',
-          '^src/sessions/domain/session-list-cursor\\.policy\\.ts$',
-          '^src/tasks/domain/milestone-list-cursor\\.policy\\.ts$',
-          '^src/tasks/domain/task-column-cursor\\.policy\\.ts$',
-        ],
-      },
+      from: { path: '^src/[^/]+/domain/' },
       to: {
         path: 'packages/backend/ddd/(dist|src)/(index|persistence)(\\.d)?\\.(js|ts)$',
         dependencyTypesNot: ['type-only'],

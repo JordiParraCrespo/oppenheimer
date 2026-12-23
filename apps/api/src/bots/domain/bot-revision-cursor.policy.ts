@@ -1,5 +1,5 @@
-import { CursorCodec } from '@oppenheimer/backend-ddd';
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
+import { CursorCodec } from '@oppenheimer/backend-ddd/paging';
 import { BOT_DOCUMENT_NAMES, type BotDocumentName } from '@oppenheimer/shared';
 
 /** The largest revision number the column holds (`integer`). */

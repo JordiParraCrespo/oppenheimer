@@ -13,6 +13,7 @@ this package, not the other way around.
 src/
 ├── index.ts                    # `.`: export * from ./domain and ./persistence
 ├── domain.ts                   # `./domain`: the pure bases, no runtime package
+├── paging.ts                   # `./paging`: the cursor contract, no runtime package
 ├── persistence.ts              # `./persistence`: TypeORM, outbox, paging
 ├── aggregate-root.base.ts      # AggregateRoot base (emits domain events)
 ├── entity.base.ts              # Entity base
@@ -44,11 +45,17 @@ src/
 ## Conventions
 
 - Ships **CommonJS**. Library package (no runtime services to plug in).
-- Three entrypoints: `./domain` (`src/domain.ts`, the pure bases; it may load
-  nothing but `node:` built-ins, type-only imports aside), `./persistence`
-  (`src/persistence.ts`, TypeORM, the outbox, paging) and `.` (`src/index.ts`,
-  `export *` of both). A new export goes in one of the two, never straight in
-  `index.ts`; `src/__tests__/entrypoints.spec.ts` fails otherwise.
+- Four entrypoints: `./domain` (`src/domain.ts`, the pure bases), `./paging`
+  (`src/paging.ts`, the cursor contract a domain's cursor policy uses),
+  `./persistence` (`src/persistence.ts`, TypeORM, the outbox, all of paging)
+  and `.` (`src/index.ts`, `export *` of `./domain` and `./persistence`).
+  `./domain` and `./paging` load nothing but `node:` built-ins, type-only
+  imports aside. A new export goes in `./domain` or `./persistence`, never
+  straight in `index.ts`; one that is part of the cursor contract goes in
+  `./paging`, which `./persistence` re-exports whole. SQL (`keysetAfter`) and
+  the page of rows (`keysetPage`) stay out of `./paging`.
+  `src/__tests__/entrypoints.spec.ts` holds the split on the source, and
+  `built-entrypoints.spec.ts` what each one loads once built.
 - These base classes define the contracts every `apps/api` module extends:
   aggregates, entities, value objects, commands/queries, ports, and mappers.
 - Prefer changing a base here over duplicating patterns in modules — but treat

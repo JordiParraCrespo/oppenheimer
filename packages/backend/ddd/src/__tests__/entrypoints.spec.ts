@@ -1,10 +1,11 @@
 /**
- * The package's three entrypoints: `.` (everything, as before), `./domain`
- * (the pure building blocks) and `./persistence` (TypeORM, the outbox and
- * paging). Proves that `./domain` reaches no runtime package but Node's own,
- * so a domain file can load `Entity` or `ValueObject` without TypeORM; that
- * the two subpaths split the root barrel with no name lost, added or shared
- * and every export is the same binding the root hands out, so `instanceof`
+ * The package's entrypoints: `.` (everything, as before), `./domain` (the
+ * pure building blocks), `./paging` (the cursor contract) and `./persistence`
+ * (TypeORM, the outbox and paging). Proves that `./domain` and `./paging`
+ * reach no runtime package but Node's own, so a domain file can load `Entity`
+ * or `listCursorOf` without TypeORM; that `./domain` and `./persistence` split
+ * the root barrel with no name lost, added or shared, `./paging` naming a part
+ * of `./persistence`; that every export is the same binding the root hands out, so `instanceof`
  * holds across entrypoints; and that package.json declares each subpath for
  * `require`, `import` and the types, including under the `node` resolution
  * the API compiles with, which reads `typesVersions` and not `exports`.
@@ -17,6 +18,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import * as domain from '../domain';
 import * as root from '../index';
+import * as paging from '../paging';
 import * as persistence from '../persistence';
 
 const SRC = resolve(__dirname, '..');
@@ -102,6 +104,29 @@ describe('the ./domain entrypoint', () => {
   });
 });
 
+describe('the ./paging entrypoint', () => {
+  it('loads no package but Node built-ins, so a cursor policy brings no TypeORM', () => {
+    const packages = [...runtimePackagesOf(join(SRC, 'paging.ts'))];
+    expect(packages.filter((name) => !name.startsWith('node:'))).toEqual([]);
+  });
+
+  it('is the cursor contract alone: no SQL and no page of rows', () => {
+    expect(Object.keys(paging).sort()).toEqual([
+      'CursorCodec',
+      'isPrintedTimestamptz',
+      'keysetCursorOf',
+      'listCursorOf',
+    ]);
+  });
+
+  it('names only what ./persistence still exports, as the same binding', () => {
+    const persistenceByName = new Map<string, unknown>(Object.entries(persistence));
+    for (const [name, value] of Object.entries(paging)) {
+      expect(persistenceByName.get(name), name).toBe(value);
+    }
+  });
+});
+
 describe('the root barrel', () => {
   it('is exactly ./domain and ./persistence, with no name in both', () => {
     const domainNames = Object.keys(domain);
@@ -122,6 +147,7 @@ describe('package.json', () => {
   it.each([
     ['.', 'index'],
     ['./domain', 'domain'],
+    ['./paging', 'paging'],
     ['./persistence', 'persistence'],
   ])('exports %s for types, import and require', (subpath, file) => {
     expect(PACKAGE_JSON.exports[subpath]).toEqual({
@@ -134,6 +160,7 @@ describe('package.json', () => {
   it('maps the subpaths for TypeScript under node resolution, which ignores exports', () => {
     expect(PACKAGE_JSON.typesVersions?.['*']).toEqual({
       domain: ['./dist/domain.d.ts'],
+      paging: ['./dist/paging.d.ts'],
       persistence: ['./dist/persistence.d.ts'],
     });
   });

@@ -136,6 +136,20 @@ test("the extension's suite runs in Playwright's image where CI asks for it", ()
   assert.match(docker.args.join(' '), /mcr\.microsoft\.com\/playwright:v\d+\.\d+\.\d+-noble/);
 });
 
+test('a change to the agents SDK is packed, run in Chromium and held to its public API', () => {
+  const steps = plan(affected('@oppenheimer/agents-sdk'), { env: {} });
+  const ids = names(steps);
+  const build = ids.indexOf('test/turbo build');
+  for (const id of [
+    'test/Backend public API',
+    'test/Agents SDK, packed',
+    'test/Agents SDK in Chromium',
+  ]) {
+    assert.ok(ids.indexOf(id) > build, id);
+  }
+  assert.ok(!names(plan(affected('@oppenheimer/web'))).some((id) => id.includes('Agents SDK')));
+});
+
 test('Go waits for every step that rewrites the generated Go files', () => {
   const steps = plan(affected('@oppenheimer/shared', '@oppenheimer/runner'));
   assert.deepEqual(step(steps, 'go/go vet').after, [

@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/frontend-core';
+import { AppError } from '@oppenheimer/frontend-core/kernel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   AutomationEntity,

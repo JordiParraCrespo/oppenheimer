@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/frontend-core';
+import type { ErrorDefinition } from '@oppenheimer/frontend-core/kernel';
 
 /** Client-side fallbacks, used only when the API answered with no problem document. */
 export const TasksErrors = {

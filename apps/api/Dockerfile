@@ -24,7 +24,7 @@ COPY packages/backend/error-reporting/package.json ./packages/backend/error-repo
 COPY packages/backend/i18n/package.json ./packages/backend/i18n/
 COPY packages/backend/llm/package.json ./packages/backend/llm/
 COPY packages/backend/agents/package.json ./packages/backend/agents/
-COPY packages/backend/engine/package.json ./packages/backend/engine/
+COPY packages/agents-sdk/package.json ./packages/agents-sdk/
 COPY packages/backend/storage/package.json ./packages/backend/storage/
 
 # Everything the build needs, devDependencies included.

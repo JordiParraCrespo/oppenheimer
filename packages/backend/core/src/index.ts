@@ -1,4 +1,4 @@
-export { type LogTextSource, loggedError, loggedStack } from '@oppenheimer/backend-ddd';
+export { type LogTextSource, loggedError, loggedStack } from '@oppenheimer/backend-ddd/domain';
 export type { Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
 export {
   type ConfigKeySealerOptions,

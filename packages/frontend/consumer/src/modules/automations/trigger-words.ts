@@ -1,5 +1,10 @@
-import type { TFunction } from '@oppenheimer/frontend-core';
-import { dateFormatter, viewerTimeZone, wallClock, weekdayDate } from '@oppenheimer/frontend-core';
+import type { TFunction } from '@oppenheimer/frontend-core/kernel';
+import {
+  dateFormatter,
+  viewerTimeZone,
+  wallClock,
+  weekdayDate,
+} from '@oppenheimer/frontend-core/kernel';
 import {
   type CronClock,
   type CronDayWords,
