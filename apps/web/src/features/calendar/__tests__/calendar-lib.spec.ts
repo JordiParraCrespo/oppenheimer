@@ -1,4 +1,8 @@
-import { AutomationEntity, CalendarEventEntity } from '@oppenheimer/frontend-consumer';
+import {
+  AutomationEntity,
+  type AutomationTrigger,
+  CalendarEventEntity,
+} from '@oppenheimer/frontend-consumer';
 import { projectIdsOfSlugs } from '@oppenheimer/frontend-web';
 import { describe, expect, it } from 'vitest';
 import { automationItems, eventItems, toEntry } from '../lib/calendar-items';
@@ -17,10 +21,28 @@ import {
 /** The rule is set in the reader's own zone, so its wall-clock time is the grid's. */
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+function schedule(
+  id: string | null,
+  frequency: 'daily' | 'hourly' | 'weekly',
+  days?: number[],
+): AutomationTrigger {
+  return {
+    source: 'schedule',
+    id,
+    frequency,
+    hour: 9,
+    minute: 30,
+    days,
+    timezone: zone,
+    nextFireAt: null,
+  };
+}
+
 function automation(
   status: 'active' | 'paused',
   frequency: 'daily' | 'hourly' | 'weekly',
   days?: number[],
+  triggers: AutomationTrigger[] = [schedule('t-1', frequency, days)],
 ) {
   return new AutomationEntity(
     'a-1',
@@ -44,18 +66,7 @@ function automation(
       repositories: [],
       createdAt: new Date('2026-10-01T00:00:00Z'),
     },
-    [
-      {
-        source: 'schedule',
-        id: 't-1',
-        frequency,
-        hour: 9,
-        minute: 30,
-        days,
-        timezone: zone,
-        nextFireAt: null,
-      },
-    ],
+    triggers,
     null,
     null,
     3,
@@ -153,6 +164,46 @@ describe('automation runs on the month', () => {
     expect(automationItems([automation('active', 'hourly')], '2026-10-05', '2026-10-07')).toEqual(
       [],
     );
+  });
+});
+
+describe('two schedules of one automation that fall at one time', () => {
+  // Both fire on Monday 2026-10-05 at 09:30; only the daily one on the 6th.
+  // One key for both dropped a run from the map a click and React's lists read.
+  const runs = (ids: [string | null, string | null], reversed = false) => {
+    const triggers = [schedule(ids[0], 'daily'), schedule(ids[1], 'weekly', [1])];
+    if (reversed) triggers.reverse();
+    return automationItems(
+      [automation('active', 'daily', undefined, triggers)],
+      '2026-10-05',
+      '2026-10-06',
+    );
+  };
+
+  it('draws each as its own entry, and each opens the automation', () => {
+    const items = runs(['t-1', 't-2']);
+    expect(items.map((item) => item.day).sort()).toEqual([
+      '2026-10-05',
+      '2026-10-05',
+      '2026-10-06',
+    ]);
+    expect(new Set(items.map((item) => toEntry(item).id)).size).toBe(3);
+    expect(items.map((item) => item.id)).toEqual(['a-1', 'a-1', 'a-1']);
+  });
+
+  it('keeps each entry’s id when the triggers are listed in another order', () => {
+    const ids = (reversed: boolean) =>
+      runs(['t-1', 't-2'], reversed)
+        .map((item) => item.key)
+        .sort();
+    expect(new Set(ids(false)).size).toBe(3);
+    expect(ids(true)).toEqual(ids(false));
+  });
+
+  it('tells apart triggers that carry no id, the same way on every read', () => {
+    const keys = runs([null, null]).map((item) => item.key);
+    expect(new Set(keys).size).toBe(3);
+    expect(runs([null, null]).map((item) => item.key)).toEqual(keys);
   });
 });
 

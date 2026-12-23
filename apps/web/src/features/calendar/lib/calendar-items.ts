@@ -121,8 +121,11 @@ export function automationItems(
   const end = new Date(`${to}T23:59:59`);
   return automations.flatMap((automation) => {
     if (automation.status === 'paused') return [];
-    return automation.triggers.flatMap((trigger) => {
+    return automation.triggers.flatMap((trigger, index) => {
       if (trigger.source !== 'schedule' || trigger.frequency === 'hourly') return [];
+      // Two schedules can fire at one instant, each a run of its own, so the
+      // trigger is part of the key; one with no id goes by its place.
+      const triggerKey = trigger.id ?? index;
       const items: CalendarItem[] = [];
       let after = new Date(start.getTime() - 1);
       for (let count = 0; count < MAX_RUNS; count += 1) {
@@ -130,7 +133,7 @@ export function automationItems(
         if (!next || next > end) break;
         const time = `${pad(next.getHours())}:${pad(next.getMinutes())}`;
         items.push({
-          key: `automations:${automation.id}:${next.getTime()}`,
+          key: `automations:${automation.id}:${triggerKey}:${next.getTime()}`,
           layer: 'automations',
           id: automation.id,
           day: todayIn(next.getTime()),
