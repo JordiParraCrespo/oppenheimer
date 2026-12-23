@@ -17,7 +17,9 @@ export class OrganizationCreatedDomainEventHandler {
     private readonly projects: ProjectRepositoryPort,
   ) {}
 
-  @OnEvent(OrganizationCreatedDomainEvent.name, { suppressErrors: false })
+  // `suppressErrors: true`: emitted in process, so nothing delivers it again; the project is
+  // provisioned when a session or a task first needs it.
+  @OnEvent(OrganizationCreatedDomainEvent.name, { suppressErrors: true })
   async handle(event: Pick<OrganizationCreatedDomainEvent, 'aggregateId'>): Promise<void> {
     await this.projects.provisionUnassigned(event.aggregateId);
   }

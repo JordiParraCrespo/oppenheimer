@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
  *
  * - `{ suppressErrors: false }`: the outbox delivers the event again. One row is one
  *   delivery to every listener of the event, so all of them have to be safe to repeat.
+ *   An event emitted in process has no row: there the error reaches whoever emitted it.
  * - `{ suppressErrors: true }`: the loss is accepted, and `NOT_RETRIED` says why.
  * - An open case is in `NOT_RETRIED` with who has to settle it. It is not an accepted loss.
  */
@@ -27,9 +28,13 @@ const NOT_RETRIED: Readonly<Record<string, NotRetried>> = {
     loss: 'accepted',
     why: 'The token is refused from its row on every request. The cached session it leaves behind expires within minutes, and the adapter already handles a failed eviction itself.',
   },
+  'OrganizationCreatedDomainEventHandler.handle:OrganizationCreatedDomainEvent': {
+    loss: 'accepted',
+    why: 'The event is emitted in process after the organization is committed, so nothing can deliver it again. `ProjectLookupResolver.unassigned` provisions the project when a session or a task first needs it.',
+  },
   'PullRequestTouchedDomainEventHandler.handle:PullRequestTouchedDomainEvent': {
     loss: 'accepted',
-    why: 'Every watched repository is reconciled with GitHub each `RECONCILE_INTERVAL_MS`, which exists to bring back what a webhook missed and is sooner than the last redelivery.',
+    why: 'Every watched repository is reconciled with GitHub each `RECONCILE_INTERVAL_MS`, which exists to bring back what a webhook missed. The event is emitted in process, so an error would fail the webhook request instead of delivering it again.',
   },
   'UserDeletedDomainEventHandler.handle:UserDeletedDomainEvent': {
     loss: 'accepted',
