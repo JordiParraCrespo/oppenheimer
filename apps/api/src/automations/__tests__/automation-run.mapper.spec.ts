@@ -370,6 +370,23 @@ describe('what the console reads of a run', () => {
     `);
   });
 
+  // The column's own text, to the number `v1` has always sent: six decimals,
+  // rounded no further. Regression: the text itself sent, or none sent as 0.
+  it.each([
+    ['0.420000', '0.42'],
+    ['0.000001', '0.000001'],
+    ['999999.999999', '999999.999999'],
+    ['0.000000', '0'],
+    [null, 'null'],
+    [undefined, 'null'],
+  ])('sends a stored cost of %s as the number %s, the rest of the run unmoved', (stored, sent) => {
+    const response = wire(
+      mapper().toResponse(mapper().readModelOf({ ...fullRow(), turnCostUsd: stored })),
+    );
+    const usual = wire(mapper().toResponse(mapper().readModelOf(fullRow())));
+    expect(response).toBe(usual.replace('"costUsd": 0.42,', `"costUsd": ${sent},`));
+  });
+
   it('answers no duration while its turn runs', () => {
     const { turn } = fullRun();
     if (!turn) throw new Error('the fixture has a turn');
