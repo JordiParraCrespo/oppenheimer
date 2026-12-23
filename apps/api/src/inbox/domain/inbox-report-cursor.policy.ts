@@ -1,4 +1,8 @@
-import { isPrintedTimestamptz, type KeysetCursor, keysetCursorOf } from '@oppenheimer/backend-ddd';
+import {
+  isPrintedTimestamptz,
+  type KeysetCursor,
+  keysetCursorOf,
+} from '@oppenheimer/backend-ddd/paging';
 import { INBOX_REPORT_STATUSES, type InboxReportStatus } from '@oppenheimer/shared';
 
 /**

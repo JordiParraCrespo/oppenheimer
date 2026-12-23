@@ -4,6 +4,7 @@
  * outbox and keyset paging. It loads TypeORM. The root entrypoint re-exports
  * every name here as the same binding.
  */
+export type { PersistenceMapper } from './mapper.interface';
 export {
   type ClaimOptions,
   type EventfulAggregate,
@@ -24,21 +25,7 @@ export {
   OutboxRelay,
   type OutboxRelayOptions,
 } from './outbox/outbox-relay';
-export { CursorCodec } from './paging/cursor-codec';
-export {
-  isPrintedTimestamptz,
-  type KeysetCursor,
-  type KeysetOrder,
-  type KeysetPage,
-  keysetAfter,
-  keysetPage,
-} from './paging/keyset';
-export {
-  type KeysetCursorOptions,
-  type KeysetCursorPolicy,
-  keysetCursorOf,
-  type ListCursorPolicy,
-  listCursorOf,
-} from './paging/keyset-cursor';
+export * from './paging';
+export { type KeysetOrder, type KeysetPage, keysetAfter, keysetPage } from './paging/keyset';
 export { type PersistenceTracked, TypeOrmRepositoryBase } from './typeorm-repository.base';
 export { retryOnVersionConflict, type Versioned, writeVersioned } from './versioned-write';

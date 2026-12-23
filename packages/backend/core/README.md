@@ -148,6 +148,20 @@ Responses look like this (see the [error reference](https://oppenheimer.dev/erro
 }
 ```
 
+A failed request is answered in two steps, each in its own file under
+`src/filters/`, so what the client reads can be changed or tested without a
+response, and what a failure does to the connection without the translation:
+
+| File | Decides | Never |
+| --- | --- | --- |
+| `problem-details-of.ts` | Which document an exception becomes: its status, type, title, what of its message is safe to show, and the fields a schema refused | Touches a request, a response, a log or a report |
+| `all-exceptions.filter.ts` | What happens to the request: the instance and correlation id, one log line and one report for a 5xx, `Retry-After`, sending the document, or cutting a stream whose headers are out | Reads an exception's message or body to build the document |
+
+`AllExceptionsFilter.toProblemDetails(exception, context)` is the public way
+in, for code outside Nest's router that writes the document itself. It answers
+for the exception as given; only `catch` first takes out what a schema threw
+from the pipe's exception, because it logs and reports that error too.
+
 ## Scripts
 
 ```bash

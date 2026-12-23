@@ -4,7 +4,7 @@ import {
   type GoogleCalendarEventResponseDto,
   heyApiSdk,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import { injectable } from 'inversify';
 import { readEvery } from '../read-every';
 import { CalendarErrors } from './calendar.errors';

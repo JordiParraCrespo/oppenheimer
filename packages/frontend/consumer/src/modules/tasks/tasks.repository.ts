@@ -16,7 +16,7 @@ import {
   searchQueryOf,
   type WalkedPage,
   walkPages,
-} from '@oppenheimer/frontend-core';
+} from '@oppenheimer/frontend-core/kernel';
 import { PAGINATION } from '@oppenheimer/shared/constants';
 import {
   MILESTONES_QUERY_MAX,

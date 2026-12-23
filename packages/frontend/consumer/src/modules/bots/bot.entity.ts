@@ -1,4 +1,4 @@
-import type { AppError } from '@oppenheimer/frontend-core';
+import type { AppError } from '@oppenheimer/frontend-core/kernel';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type {
   AutomationPausedReason,

@@ -13,6 +13,7 @@ this package, not the other way around.
 src/
 ├── index.ts                    # `.`: export * from ./domain and ./persistence
 ├── domain.ts                   # `./domain`: the pure bases, no runtime package
+├── paging.ts                   # `./paging`: the cursor contract, no runtime package
 ├── persistence.ts              # `./persistence`: TypeORM, outbox, paging
 ├── aggregate-root.base.ts      # AggregateRoot base (emits domain events)
 ├── entity.base.ts              # Entity base
@@ -24,7 +25,7 @@ src/
 ├── typeorm-repository.base.ts  # non-tenant TypeORM adapter base: the port's four methods over writeWithEvents, saveVersioned (the default), saveIf (conditional write)
 ├── versioned-aggregate-root.base.ts # VersionedAggregateRoot: the aggregate carries the version its row was loaded at
 ├── versioned-write.ts          # writeVersioned (UPDATE … WHERE id AND version, else VersionConflictException), retryOnVersionConflict
-├── mapper.interface.ts         # domain <-> persistence mapper contract
+├── mapper.interface.ts         # PersistenceMapper (toPersistence, toDomain), ResponseMapper (toResponse), and Mapper, which is both
 ├── outbox/
 │   ├── outbox-message.ts       # outbox row types + EntitySchema (outbox_message), TIMESTAMP_COLUMN_TYPE
 │   ├── outbox.service.ts       # transaction() + staging (wakes after commit), SKIP LOCKED leasing, retention delete
@@ -44,13 +45,24 @@ src/
 ## Conventions
 
 - Ships **CommonJS**. Library package (no runtime services to plug in).
-- Three entrypoints: `./domain` (`src/domain.ts`, the pure bases; it may load
-  nothing but `node:` built-ins, type-only imports aside), `./persistence`
-  (`src/persistence.ts`, TypeORM, the outbox, paging) and `.` (`src/index.ts`,
-  `export *` of both). A new export goes in one of the two, never straight in
-  `index.ts`; `src/__tests__/entrypoints.spec.ts` fails otherwise.
+- Four entrypoints: `./domain` (`src/domain.ts`, the pure bases), `./paging`
+  (`src/paging.ts`, the cursor contract a domain's cursor policy uses),
+  `./persistence` (`src/persistence.ts`, TypeORM, the outbox, all of paging)
+  and `.` (`src/index.ts`, `export *` of `./domain` and `./persistence`).
+  `./domain` and `./paging` load nothing but `node:` built-ins, type-only
+  imports aside. A new export goes in `./domain` or `./persistence`, never
+  straight in `index.ts`; one that is part of the cursor contract goes in
+  `./paging`, which `./persistence` re-exports whole. SQL (`keysetAfter`) and
+  the page of rows (`keysetPage`) stay out of `./paging`.
+  `src/__tests__/entrypoints.spec.ts` holds the split on the source, and
+  `built-entrypoints.spec.ts` what each one loads once built.
 - These base classes define the contracts every `apps/api` module extends:
   aggregates, entities, value objects, commands/queries, ports, and mappers.
+- A mapper declares the contract it honours: `PersistenceMapper` when it only
+  stores and loads, `ResponseMapper` when it only answers a client, `Mapper`
+  when it does both. `TypeOrmRepositoryBase` asks for `PersistenceMapper` and
+  nothing more; keep it so. A mapper is not split in two files to fit a
+  contract. `built-entrypoints.spec.ts` compiles a consumer of each.
 - Prefer changing a base here over duplicating patterns in modules — but treat
   the public surface as stable; many modules depend on it.
 - The transactional outbox (`outbox/`) is the durability layer for domain

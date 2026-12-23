@@ -260,6 +260,7 @@ export interface GithubPullsPort {
     fullName: string,
     number: number,
   ): Promise<GithubTimelineItem[]>;
+  /** Every check on the head; rejects when GitHub did not give them all, never answers with some. */
   readChecks(credential: GithubCredential, fullName: string, sha: string): Promise<GithubChecks>;
   createReview(
     credential: GithubCredential,

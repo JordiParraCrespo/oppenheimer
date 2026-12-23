@@ -86,7 +86,10 @@ Decisions worth knowing before you argue with them:
   of the five answers above to use.
 - **A domain file loads `@oppenheimer/backend-ddd/domain`, not the package
   root.** The root re-exports the persistence half, so importing it loads
-  TypeORM into the domain. A type-only import of the root is fine.
+  TypeORM into the domain. A cursor policy takes `listCursorOf` or
+  `keysetCursorOf` from `@oppenheimer/backend-ddd/paging`, as
+  [`project-list-cursor.policy.ts`](./src/projects/domain/project-list-cursor.policy.ts)
+  does. A type-only import of the root is fine.
 - **A wide aggregate keeps one port and splits its adapter.**
   [`work-session.repository.ts`](./src/sessions/database/work-session.repository.ts)
   constructs one plain class per member table, each on the transaction the
@@ -98,9 +101,9 @@ Decisions worth knowing before you argue with them:
 
 > **Enforced by** `pnpm check:api-structure` (where a file lives, its name, the
 > caps) and `pnpm --filter @oppenheimer/api arch` (what it may import).
-> **Status:** shipped. Left over: nine cursor policies still load the ddd root,
-> because the paging helpers are not exported from `./domain`. They are listed
-> in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs).
+> **Status:** shipped. No domain file loads the ddd root, and
+> `domain-loads-ddd-domain` in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs)
+> excuses none.
 > Rules: [`nestjs-architecture.md`](../../.agents/rules/nestjs-architecture.md),
 > [`nestjs-di.md`](../../.agents/rules/nestjs-di.md).
 

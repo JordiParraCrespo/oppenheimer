@@ -1,6 +1,6 @@
 import { None, type Option, Some } from 'oxide.ts';
 import type { FindOptionsWhere, ObjectLiteral, Repository } from 'typeorm';
-import type { Mapper } from './mapper.interface';
+import type { PersistenceMapper } from './mapper.interface';
 import type { EventfulAggregate, OutboxService } from './outbox/outbox.service';
 import type { RepositoryPort } from './repository.port';
 import { type Versioned, writeVersioned } from './versioned-write';
@@ -54,7 +54,7 @@ export abstract class TypeOrmRepositoryBase<
 > implements RepositoryPort<Aggregate>
 {
   protected abstract readonly repository: Repository<Orm>;
-  protected abstract readonly mapper: Pick<Mapper<Aggregate, Orm>, 'toDomain' | 'toPersistence'>;
+  protected abstract readonly mapper: PersistenceMapper<Aggregate, Orm>;
   protected abstract readonly outbox: OutboxService;
   /** The primary-key column the aggregate's `id` is stored in. */
   protected readonly idColumn: string = 'id';

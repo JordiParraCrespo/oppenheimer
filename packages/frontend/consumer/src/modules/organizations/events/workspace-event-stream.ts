@@ -3,7 +3,7 @@ import {
   type EventSourceLike,
   ServerEventStream,
   type ServerEventStreamStatus,
-} from '@oppenheimer/frontend-core';
+} from '@oppenheimer/frontend-core/kernel';
 import {
   isWorkspaceEvent,
   WORKSPACE_STREAM_EVENT,
