@@ -222,6 +222,44 @@ describe('CheckStalledSessionCommandHandler', () => {
     expect(subscriptions.recordWake).not.toHaveBeenCalled();
   });
 
+  describe('how long the task has run', () => {
+    const NOW = Date.parse('2026-12-23T12:00:00.000Z');
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // What breaks this: the minutes floored, read in another unit, a hand-off
+    // at the epoch taken for none, or a clock set back since the hand-off
+    // telling the bot of a task that has run for minus three minutes.
+    it.each([
+      ['rounds down under half a minute', NOW - 15 * 60_000 - 29_999, 15],
+      ['rounds up from half a minute', NOW - 15 * 60_000 - 30_000, 16],
+      ['is zero at the hand-off', NOW, 0],
+      ['counts from a hand-off at the epoch', 0, NOW / 60_000],
+      ['is zero when the clock was set back since', NOW + 3 * 60_000, 0],
+    ])('%s', async (_, handedOffAt, minutes) => {
+      const look = { seen: 'before', since: handedOffAt, step: 0, handedOffAt };
+      const { turns, checks, run } = setup({
+        read: session('in_progress', true),
+        check: 2,
+        look,
+      });
+      await run();
+      expect(turns.enqueueOnce.mock.calls[0][1].content).toContain(
+        `is still running, about ${minutes} minutes after you started following it`,
+      );
+      // The job carries its instants as the epoch milliseconds a queued one already holds.
+      const [next, at] = checks.schedule.mock.calls[0];
+      expect(next.look).toMatchObject({ since: NOW, step: 0, handedOffAt });
+      expect(at).toEqual(new Date(NOW + 10 * 60_000));
+    });
+  });
+
   // What breaks this: two chains of looks on one task (a second follow, a
   // watch) each waking the bot for the same change.
   it('keys a look by what it saw, so two chains wake the bot once for one change', async () => {
