@@ -33,9 +33,9 @@ const OMP_LEVELS = [...PI_LEVELS, 'max'] as const;
 const PI_PROVIDERS = ['anthropic/', 'openai/', 'xai/', 'google/'] as const;
 
 /**
- * Pi's and omp's `models`: OpenCode's seed for the providers above, current
- * generations only, each row's levels cut to the ones this CLI's
- * `--thinking` takes. Both CLIs apply one thinking level to whichever model
+ * Pi's and omp's `models`: OpenCode's seed for the providers above, its
+ * earlier generations behind "More models" as there, each row's levels cut
+ * to the ones this CLI's `--thinking` takes. Both CLIs apply one thinking level to whichever model
  * runs, defaulting to their `defaultThinkingLevel` setting (`medium` in pi,
  * `high` in omp), so that is where every row's slider starts.
  *
@@ -49,14 +49,15 @@ function piFamilyModels(
   defaultLevel: SessionEffort,
 ): readonly CodingAgentModel[] {
   return Object.freeze(
-    OPENCODE_MODELS.filter(
-      (model) => !model.legacy && PI_PROVIDERS.some((provider) => model.id.startsWith(provider)),
+    OPENCODE_MODELS.filter((model) =>
+      PI_PROVIDERS.some((provider) => model.id.startsWith(provider)),
     ).map((model) => {
       const offered = names.filter((level) => model.effort?.levels.includes(level));
       return Object.freeze({
         id: model.id,
         label: model.label,
         ...(model.default ? { default: true as const } : {}),
+        ...(model.legacy ? { legacy: true as const } : {}),
         ...(offered.includes(defaultLevel) ? { effort: levels(offered, defaultLevel) } : {}),
       });
     }),
