@@ -69,8 +69,6 @@ describe('authorization cache (integration)', () => {
 
   afterAll(async () => {
     await app?.close();
-    const { emailQueue } = await import('../../auth/infrastructure/email-queue.util');
-    await emailQueue.close().catch(() => {});
   });
 
   /** Sign up, then wait for sign-up's personal workspace to reach the session. */

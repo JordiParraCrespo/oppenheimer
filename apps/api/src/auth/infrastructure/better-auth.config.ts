@@ -584,14 +584,12 @@ export const auth = betterAuth({
 export type Auth = typeof auth;
 
 /**
- * Release everything importing this module holds open.
- *
- * Configuring `auth` is a side effect of the import: it opens its own `pg` pool,
- * and `./email-queue.util` constructs a BullMQ `Queue`, whose Redis client
- * connects eagerly. Both keep the Node event loop alive, so a **short-lived
- * script** that imports `auth` — the seed — finishes its work and then hangs
- * forever instead of exiting. Long-running processes never need this: the API
- * holds both connections for its whole life and they die with it.
+ * Release the connections the auth instance opened: its own `pg` pool, and the
+ * email queue's Redis connection once an email was queued. Either keeps the
+ * Node event loop alive, so a **short-lived script** that uses `auth` — the
+ * seed — finishes its work and then hangs forever instead of exiting. The API
+ * does not call this: Nest closes the email queue with the application
+ * (`AuthEmailQueue`), and the pool lives as long as the process.
  */
 export async function closeAuthConnections(): Promise<void> {
   await Promise.all([pool.end(), emailQueue.close()]);
