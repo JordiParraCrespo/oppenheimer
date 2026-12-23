@@ -33,6 +33,9 @@ SDK must keep of them:
   adapter sends, including the effort it picks (§4).
 - `agents/src/__tests__/bot-engine.complete.spec.ts`: `complete` and
   `completeWithUsage` (§3).
+- `agents/src/sdk/__tests__/run-bot-turn.spec.ts`: the SDK's own ports (§7).
+- `apps/api/src/bots-chat/infrastructure/__tests__/own-loop-bot-engine.adapter.spec.ts`:
+  the same turns in the API and in a standalone process, event for event (§7).
 
 These are read from the source and not pinned:
 - the mapping of `overloaded` and `network` to `unavailable` (§2): a turn
@@ -51,10 +54,10 @@ These are read from the source and not pinned:
 - the absences in §4's "Not on the own loop yet" list, apart from
   `engineCapabilities`. A test cannot pin a feature that is not there.
 
-§5 describes the host as the API is today. These specs do not test the
-API, so §5 is not pinned by them.
+§5 describes the host as the API is today. Only the last spec above runs
+the API's engine, and none tests the rest of the host, so §5 is not pinned.
 
-It describes the code as it stands at REF-054. It decides nothing:
+It describes the code as it stands at REF-063. It decides nothing:
 `product/design/bots/engine.md` is where the engine's design is decided.
 
 ## 1. Event ordering
@@ -252,5 +255,28 @@ Today the host is the API.
    same diff.
 7. **`guardTurn` is not exported.** An engine written against the bare
    `BotEngine` class gets none of 1 or 4, and `complete` then trusts its
-   stream: one with no `done` resolves with whatever text came. A portable
-   SDK either exports the guard or applies it in the base class.
+   stream: one with no `done` resolves with whatever text came. The SDK
+   (§7) applies the guard to every turn itself, and does not export it.
+
+## 7. The SDK
+
+`runBotTurn(turn, host, signal)` in `@oppenheimer/backend-agents/sdk` is one
+port turn (§1) on `runTurn`, in the host's process. `OwnBotEngine` and the
+API's `OwnLoopBotEngine` are both that call behind the `BotEngine` port, so
+there is one loop and one mapping. How to use it is the agents package's
+README, "The bot turn SDK".
+
+| §5's responsibility | The host hands in                                             |
+| ------------------- | ------------------------------------------------------------- |
+| Provider account    | `host.account`: resolved, checked and refreshed by the host    |
+| Reaching the model  | `host.models`, or the account's provider over HTTP            |
+| Execution, policy   | `host.tools`: `run` is the host's, with its approvals inside   |
+| Retry policy        | `host.failover`, or `RetryFailoverPolicy`                     |
+| Steering            | `host.steering`                                               |
+| Storage             | nothing: `turn.history` comes in, events go out               |
+
+- A `Transport` of the host's reports `content-type: text/event-stream` on a
+  streamed answer. Without it the adapters read a 200 as an error body.
+- A `models.open` that throws ends the turn `failed` with `credential`.
+- §1 to §4 hold as they are, gaps included: a cancelled turn reports no
+  `usage`, and a retry reads as `working`.
