@@ -9,6 +9,7 @@ import {
   type TriggerInput,
   type UpdateAutomationInput,
 } from '@oppenheimer/frontend-consumer';
+import { addDays } from '@oppenheimer/frontend-web';
 import { CODING_AGENTS, type CodingAgentId } from '@oppenheimer/shared/agents';
 import {
   AUTOMATION_PLACE_RULES,
@@ -163,7 +164,7 @@ export function withFrequency(
   if (frequency === 'weekly') return { ...base, days: card.days?.length ? card.days : [1] };
   if (frequency === 'monthly') return { ...base, dayOfMonth: card.dayOfMonth ?? 1 };
   if (frequency === 'once') {
-    return { ...base, date: card.date ?? localDate(now + 86_400_000, card.timezone) };
+    return { ...base, date: card.date ?? addDays(localDate(now, card.timezone), 1) };
   }
   return base;
 }
