@@ -8,7 +8,6 @@ import {
   SCHEDULE_MAX_DAY_OF_MONTH,
   timeZoneAbbreviation,
 } from '@oppenheimer/shared/automations';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ScheduleCard, withFrequency } from '../lib/automation-draft';
 import { localDate, pad2 } from '../lib/time';
@@ -43,8 +42,6 @@ export function ScheduleTriggerCard({
   const locale = useLocale();
   // What "tomorrow" and "past" are measured from.
   const now = useNow(CORE_CONFIG.clock.everyMinuteMs);
-  // The date a one-time schedule had: no other frequency's rule may carry one.
-  const [lastDate, setLastDate] = useState(card.date);
   const patch = (fields: Partial<ScheduleCard>) => onChange({ ...card, ...fields });
   const minutes = QUARTERS.includes(card.minute)
     ? QUARTERS
@@ -79,11 +76,9 @@ export function ScheduleTriggerCard({
             label: t(`automations.frequency.${frequency}.label`),
             description: t(`automations.frequency.${frequency}.desc`),
           }))}
-          onValueChange={(frequency) => {
-            const date = card.date ?? lastDate;
-            setLastDate(date);
-            onChange(withFrequency({ ...card, date }, frequency as ScheduleCard['frequency'], now));
-          }}
+          onValueChange={(frequency) =>
+            onChange(withFrequency(card, frequency as ScheduleCard['frequency'], now))
+          }
         />
         {card.frequency === 'once' ? (
           <>

@@ -26,10 +26,19 @@ vi.mock('react-i18next', () => ({
 const ZONE = 'America/New_York';
 let current: ScheduleCard;
 
+/** The editor's Trigger step: the draft outlives the card, which another step unmounts. */
 function Harness({ initial }: { initial: ScheduleCard }) {
   const [card, setCard] = useState(initial);
+  const [away, setAway] = useState(false);
   current = card;
-  return <ScheduleTriggerCard card={card} onChange={setCard} onRemove={() => {}} />;
+  return (
+    <>
+      <button type="button" onClick={() => setAway(!away)}>
+        other step
+      </button>
+      {away ? null : <ScheduleTriggerCard card={card} onChange={setCard} onRemove={() => {}} />}
+    </>
+  );
 }
 
 async function switchTo(from: string, to: string) {
@@ -72,6 +81,9 @@ describe('ScheduleTriggerCard', () => {
 
     await switchTo('once', 'daily');
     expect(submitted()).not.toHaveProperty('date');
+    expect(submitted()).not.toHaveProperty('lastDate');
+    fireEvent.click(screen.getByText('other step'));
+    fireEvent.click(screen.getByText('other step'));
     await switchTo('daily', 'monthly');
     await switchTo('monthly', 'once');
     expect(screen.getByRole('button', { name: /Mar 20/ })).toBeTruthy();

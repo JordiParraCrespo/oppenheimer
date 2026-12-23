@@ -23,7 +23,14 @@ import {
 } from '@oppenheimer/shared/automations';
 import { localDate } from './time';
 
-export type ScheduleCard = Extract<TriggerInput, { source: 'schedule' }> & { key: string };
+/**
+ * `lastDate`, the editor's alone and never sent: the date a one-time schedule
+ * had, kept while another frequency is picked, whose rule may not carry one.
+ */
+export type ScheduleCard = Extract<TriggerInput, { source: 'schedule' }> & {
+  key: string;
+  lastDate?: string;
+};
 /**
  * `onAll`, the editor's alone and never sent: the card listens on every
  * repository the automation has, so it follows that set as it changes.
@@ -146,13 +153,14 @@ export function draftOf(automation: AutomationEntity): AutomationDraft {
 /**
  * A schedule card of a frequency, carrying only the fields that frequency
  * reads — the API refuses the others, so a stored rule says exactly what it
- * does. Switching frequency keeps the time.
+ * does. Switching frequency keeps the time, and the date for a switch back.
  */
 export function withFrequency(
   card: Pick<ScheduleCard, 'hour' | 'minute' | 'timezone' | 'key'> & Partial<ScheduleCard>,
   frequency: ScheduleFrequency,
   now: number,
 ): ScheduleCard {
+  const lastDate = card.date ?? card.lastDate;
   const base = {
     source: 'schedule' as const,
     frequency,
@@ -160,11 +168,12 @@ export function withFrequency(
     minute: card.minute,
     timezone: card.timezone,
     key: card.key,
+    ...(lastDate ? { lastDate } : {}),
   };
   if (frequency === 'weekly') return { ...base, days: card.days?.length ? card.days : [1] };
   if (frequency === 'monthly') return { ...base, dayOfMonth: card.dayOfMonth ?? 1 };
   if (frequency === 'once') {
-    return { ...base, date: card.date ?? addDays(localDate(now, card.timezone), 1) };
+    return { ...base, date: lastDate ?? addDays(localDate(now, card.timezone), 1) };
   }
   return base;
 }
@@ -294,7 +303,7 @@ function stripKey(card: TriggerCard): TriggerInput {
     const { key: _key, onAll: _onAll, ...trigger } = card;
     return trigger;
   }
-  const { key: _key, ...trigger } = card;
+  const { key: _key, lastDate: _lastDate, ...trigger } = card;
   return trigger;
 }
 
