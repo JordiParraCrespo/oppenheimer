@@ -106,7 +106,7 @@ know. These calls do not go through it, each for a reason:
 | Call | Why |
 | --- | --- |
 | `backend-llm`'s `postJson` | A package with no workspace dependency; it keeps the same deadline and cap itself |
-| `backend-engine`, `backend-agents` | A turn's answer is a stream read as it comes, and the turn owns its cancellation |
+| `agents-sdk`, `backend-agents` | A turn's answer is a stream read as it comes, and the turn owns its cancellation |
 | `web_fetch` (`GuardedWebPageAdapter`) | Pins the connection to an address it checked, which `fetch` cannot; bounded by its own deadline and cap, and cuts a long page instead of refusing it |
 | Resend, S3, SMTP, Sentry | The vendor's SDK owns the transport |
 | `@oppenheimer/http-client` | Our own API, called from `opp` and the MCP server, neither of which loads Nest |

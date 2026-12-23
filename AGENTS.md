@@ -52,7 +52,8 @@ apps/        api (NestJS control plane) · web (Vite + TanStack Router console)
              runner (Go host agent) · docs (Docusaurus) · extension (Chrome)
              web-showcase (Next.js gallery of the design system) · mobile (Expo)
              cli (`opp`, commander) · mcp (MCP server, stdio + Streamable HTTP)
-packages/    shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
+packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on nothing)
+             shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
              translations (i18n JSON)
@@ -68,7 +69,7 @@ Who uses whom:
 
 ```
 tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/*
-backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
+agents-sdk → backend/agents, backend/engine (a re-export) · backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
 translations → web, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web

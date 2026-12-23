@@ -162,7 +162,7 @@ What each one left behind:
 | --- | --- | --- |
 | REF-061 response DTOs | #1462 | nothing in the ledger |
 | REF-062 list pages, nullable enums in the client | #1472 | the 22 arrays; the page of a token's repositories bounds its answer, not its read |
-| REF-063 bot SDK | #1463 | [the live eval](#required-before-main); no product outside the API uses the SDK yet, only a spec's standalone process; gap 13 |
+| REF-063 bot SDK | #1463 | [the live eval](#required-before-main); no product outside the API uses the SDK yet. It is `packages/agents-sdk` now, and its specs, its browser suite and a packed consumer do |
 | REF-064 this guide | #1467 | what this page lists |
 | REF-065 time | #1469 | `Clock` is bound nowhere in the API, and nothing rejects new raw time arithmetic |
 | REF-066 money | #1470 | costs are numbers on the wire, a temporary compatibility measure. The [six-stage move to decimal strings](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) is planned and not started; its first stage has to add whole-response parity specs, which do not exist |
@@ -232,10 +232,10 @@ documentation only.
 2. **CI does not check that `openapi.json` and the generated client are
    current.** Forgetting `pnpm generate:api-client` passes.
 3. **`@ApiProblemResponse` is not checked** against what a route can raise.
-4. **The engine's purity has no rule of its own.** Since #1463 a spec fails if
-   a turn in a standalone process loads anything but the `agents` and `engine`
-   packages, which would catch NestJS there. A type-only import, or a file that
-   turn does not load, would pass.
+4. **Closed: the engine's purity has rules of its own.** The engine is
+   `packages/agents-sdk`, which builds with no Node types and whose `arch`,
+   `smoke` and public API checks refuse any import but its own files, type-only
+   ones included.
 5. **Bull Board shows 10 queues from a list in `main.ts`.** Registering a queue
    does not add it.
 6. **`scripts/evals/README.md` says `writeReport` records a green eval.**
@@ -263,10 +263,9 @@ documentation only.
 12. **A bot's warning that a session is stuck on a prompt can never fire.**
     `stallReasonOf` in `bot-subscription.policy.ts` asks for the place `host`,
     and a session's place is `worktree`, `folder` or `cloud`. Found by #1482.
-13. **`pnpm check:public-api` does not read the SDK's entry.** It checks each
-    package's `index.ts`, and the SDK is `@oppenheimer/backend-agents/sdk`. The
-    rule `sdk-reaches-no-vendor` keeps agent SDKs out of it; no check covers
-    other libraries in its types.
+13. **Closed: `pnpm check:public-api` reads the SDK's entries**, every one its
+    `exports` map serves and `@oppenheimer/backend-agents/sdk`, and allows no
+    library in any of them.
 
 ## How to measure
 

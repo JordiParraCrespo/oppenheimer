@@ -1,3 +1,4 @@
+export { LOOP_GUARD_DATA_KEY } from '@oppenheimer/agents-sdk';
 export {
   BOT_ENGINE_FAILURES,
   type BotCompletion,
@@ -38,4 +39,3 @@ export type { ToolAnswer } from './claude/claude-tool-call';
 export { type CompletionFailure, completionFailureOf } from './completion-failure';
 export { type EngineLlmBinding, engineLlm } from './engine-llm';
 export { FakeBotEngine, type FakeScriptEvent, type FakeToolCall } from './fake-bot-engine';
-export { LOOP_GUARD_DATA_KEY } from './tool-loop-guard';
