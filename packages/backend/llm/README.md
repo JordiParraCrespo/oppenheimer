@@ -84,4 +84,5 @@ pnpm test    # vitest, against a real local HTTP server
 
 ## Consumed by
 
-`apps/api` (session naming).
+`apps/api` (session naming, the voice polish) and `@oppenheimer/backend-agents`
+(`LlmService`, `LlmRateLimitError`).

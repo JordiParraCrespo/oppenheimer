@@ -14,12 +14,15 @@ behind one port.
 | `deepseek`  | Claude Agent SDK, without web search       | DeepSeek's Anthropic-compatible endpoint, `https://api.deepseek.com/anthropic` (`ANTHROPIC_AUTH_TOKEN`), or `baseUrl` |
 | `openai`    | OpenAI Agents SDK, Responses API           | OpenAI's API, or `baseUrl` when given                                    |
 | `chatgpt`   | OpenAI Agents SDK, Responses API           | ChatGPT's Codex backend, `https://chatgpt.com/backend-api/codex`, on a ChatGPT sign-in (`apiKey` is its access token, `accountId` its account), or `baseUrl` |
+| `xai`       | OpenAI Agents SDK, Responses API           | xAI's API, or `baseUrl` when given                                       |
+| `gemini`    | OpenAI Agents SDK, Chat Completions        | the Gemini API's OpenAI-compatible endpoint, or `baseUrl` when given     |
 
 A request with `engine: 'own'` runs on Oppenheimer's own loop instead
 (`@oppenheimer/backend-engine`, `own/own-bot-engine.ts`), through the same
 contract: our tools through `runTool`, the stream through `guardTurn`. A
-Claude subscription's token, a ChatGPT sign-in and a turn on the bot's host
-never do (`runsOnOwnLoop`). The API sets it from the `bot_engine` flag.
+Claude subscription's token and a ChatGPT sign-in never do (`runsOnOwnLoop`),
+nor does a turn on the bot's host, which `createBotEngine` routes away before
+it asks. The API sets it from the `bot_engine` flag.
 
 No model id is written in the package: the bot's model comes in on every
 request. `effort` goes to Claude Code's `effort` option and to OpenAI's
@@ -123,6 +126,9 @@ reverting the change needs no migration.
 | `text.done { text }`                               | One assistant text block complete                                      |
 | `tool.started { callId, name, input }`             | The model called a tool; `name` is ours, without Claude's `mcp__` prefix |
 | `tool.finished { callId, name, output, isError }`  | Its result, as the model read it                                       |
+| `steered { callId, steers }`                       | What the person sent meanwhile reached the model with that call's result |
+| `retrying { reason, delayMs }`                     | The provider refused a call and the engine waits to try it again         |
+| `working`                                          | The model is producing what the chat does not show; at most once every 10 s |
 | `usage { inputTokens, outputTokens }`              | What calls spent, added up by the caller (input includes cached tokens); a summary's own call is one |
 | `compacted { tokensBefore, tokensAfter }`          | What the turn read was folded into a summary mid-turn (estimates)       |
 | `done { reason, error? }`                          | `completed`, `cancelled`, `max_steps` or `failed` with a reason        |
@@ -144,7 +150,7 @@ reverting the change needs no migration.
   retry wait; the OpenAI engine reads a `429` and its `Retry-After`.
   `complete` throws it as `LlmRateLimitError` from `@oppenheimer/backend-llm`,
   the one rate-limit type both model stacks raise. This package depends on
-  nothing in the workspace but that one, so it cannot hold a shared pause itself
+  nothing in the workspace but that one and `@oppenheimer/backend-engine`, so it cannot hold a shared pause itself
   (`.agents/rules/integrations.md`): the caller must not call the provider
   again with that key before `resetAt`, and a queued job is moved to delayed
   until then rather than retried on its own schedule.
@@ -156,7 +162,8 @@ reverting the change needs no migration.
 - `maxSteps` caps model round trips when given: Claude Code's `maxTurns`,
   the Agents SDK's `maxTurns`; reaching it ends with `max_steps`. Absent,
   a turn has no limit (`product/design/bots/bots.md` §2, 2026-11-09).
-- **Every turn compacts mid-turn** past `compactionThreshold(contextWindow)`,
+- **Every turn on an SDK engine compacts mid-turn** (the own loop does not
+  compact yet) past `compactionThreshold(contextWindow)`,
   70% of `contextWindow` (200,000 when unknown, `BOT_FALLBACK_WINDOW`), never
   past `BOT_COMPACTION_MAX_TOKENS` (400,000): Claude Code by itself, told that
   cap and share and, for GLM and DeepSeek, the window (`CLAUDE_CODE_MAX_CONTEXT_TOKENS`); the OpenAI engines through `TurnCompactor`
@@ -181,7 +188,9 @@ gaps between them (usage `engineLlm` drops, failures it throws outside
 Claude Code runs as a subprocess per turn, with:
 
 - **No shell, no files, no fetch, no subagents.** Only `WebSearch` (run on
-  the provider's side) and `TodoWrite` are offered; everything else that
+  the provider's side, and not offered on DeepSeek) and `TodoWrite` are
+  offered, with `ToolSearch` when our own tools are many enough to be read on
+  demand; everything else that
   runs on the control plane is disallowed (`BUILT_IN_TOOLS` and
   `DISALLOWED_TOOLS` in `claude/claude-options.ts`), and
   `permissionMode: 'dontAsk'` denies anything not on the allowlist without
@@ -195,8 +204,9 @@ Claude Code runs as a subprocess per turn, with:
   Claude Code would pick on its own (the small model, a subagent's) is set to
   the bot's model.
 - **No state between turns.** `settingSources: []`, `persistSession: false`;
-  earlier turns are rendered into the system prompt as a delimited
-  transcript, because the SDK takes only user prompts as input.
+  earlier turns open the turn's message as a delimited transcript, because the
+  SDK takes only user prompts as input. They stay out of the system prompt so
+  the provider's prompt cache still hits on it.
 
 The SDK ships its Claude Code binary as a per-platform optional dependency
 (`@anthropic-ai/claude-agent-sdk-linux-x64`, `-linux-x64-musl`, …); the API
@@ -239,14 +249,15 @@ it afterwards.
 
 ```bash
 pnpm build   # tsc -> dist (CommonJS)
-pnpm test    # vitest; the live GLM spec runs only when GLM_API_KEY is set
+pnpm test    # vitest; a live spec runs only when its key is set: GLM_API_KEY, XAI_API_KEY
 ```
 
-The live spec (`src/__tests__/glm.live.spec.ts`) runs one real turn on
+The GLM one (`src/__tests__/glm.live.spec.ts`) runs one real turn on
 z.ai, model `GLM_MODEL` or `glm-5.4`. Put the key in the test command's
 environment only, for example
 `node --env-file=<file with GLM_API_KEY> node_modules/vitest/vitest.mjs run`.
 
 ## Consumed by
 
-`apps/api` (bots, from slice 2: the turn worker).
+`apps/api`: the bots' turns and completions, the voice polish, and the utility
+model that names sessions.

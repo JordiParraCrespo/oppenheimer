@@ -52,9 +52,10 @@ each of them and the question to ask instead. The command handler is
 
 This is the part that is local to writing code, rather than to laying it out:
 
-- `domain/` imports **only** `@oppenheimer/backend-ddd`, `@oppenheimer/backend-authz`,
-  `@oppenheimer/shared` and node core. No `@nestjs/*`, no `typeorm`, no `oxide.ts`,
-  no `express`.
+- `domain/` imports **only** `@oppenheimer/backend-ddd/domain` (the package root
+  for types alone: it loads TypeORM), `@oppenheimer/backend-authz`,
+  `@oppenheimer/shared`, another module's `domain/` and node core. No
+  `@nestjs/*`, no `typeorm`, no `oxide.ts`, no `express`.
 - Handlers (`commands/`, `queries/`, `application/`) inject the **port** via
   its DI token — never a `*.repository.ts`, `*.adapter.ts` or `*.gateway.ts`.
 - Only `database/` and `infrastructure/` name TypeORM; only `infrastructure/`
@@ -223,18 +224,15 @@ Use the `Mapper<DomainEntity, OrmEntity, ResponseDto>` interface from
 
 **Shape-to-shape translation belongs in the mapper, not in handlers.** Any
 "copy these fields from representation A into representation B" logic — including
-mapping an external adapter's normalized shape into domain input props (e.g. a
-payment gateway's `NormalizedSubscription` → the aggregate's `SyncSubscriptionProps`)
-— is a mapper method (`toSyncProps(...)`), injected into the handler. Handlers
-orchestrate; they don't hand-assemble object literals field by field. A mapper
-may add methods beyond the three interface ones for these cross-boundary shapes.
+turning a vendor's answer into our own shape, as `OrganizationMapper` does with
+Better Auth's — is a mapper method. Handlers orchestrate; they don't
+hand-assemble object literals field by field. A mapper may add methods beyond the three interface ones for these cross-boundary shapes.
 
 **A mapper builds nothing the domain decides.** The events an aggregate raises,
 the entries a request owes its log, a default the domain picks: those are an
 entity method, a `domain/*.policy.ts` or a `domain/*.factory.ts`. A mapper
 imports no `*.domain-event.ts` and stays under 300 lines; `pnpm
-check:api-structure` holds both, and its `LEDGER` names the mappers still past
-them, each with its reason.
+check:api-structure` holds both, and no mapper is excused from either.
 
 ## Pluggable service pattern (backend packages)
 
@@ -254,14 +252,15 @@ see `backend-packages.md`.)
 
 Every error response is a **problem document** (`application/problem+json`,
 [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807)) produced by the
-global `AllExceptionsFilter`. Use `AppError` from `@oppenheimer/backend-core` with an
-error catalog per module in `domain/<module>.errors.ts`:
+global `AllExceptionsFilter`. Each module has an error catalog in
+`domain/<module>.errors.ts`, and raises its entries as the named classes its
+`application/<module>-errors.factory.ts` builds with `namedCatalogErrors`
+(`@oppenheimer/backend-core`). Each is an `AppError`:
 
 ```typescript
-import { AppError } from "@oppenheimer/backend-core";
-import { UserErrors } from "../../domain/user.errors";
+import { UserNotFoundError } from "../../application/user-errors.factory";
 
-throw new AppError(UserErrors.NOT_FOUND, {
+throw new UserNotFoundError({
   detail: `No user with id ${id}`, // specific to THIS request
   extensions: { userId: id }, // extra members on the problem document
 });
@@ -301,9 +300,15 @@ throw new ForbiddenException('No user found in request');
 // WRONG — the `code` is dropped; the filter does not read it off the body
 throw new HttpException({ message: 'Slug taken', code: 'SLUG_TAKEN' }, 409);
 
-// CORRECT
+// CORRECT: this module's own entry
+throw new UserNotFoundError({ detail });
+
+// CORRECT: another module's entry, whose factory may not be imported
 throw new AppError(AuthErrors.FORBIDDEN);
 ```
+
+`src/__tests__/named-errors.spec.ts` fails a module that raises its own entry
+plainly.
 
 A guard that returns `false` also yields Nest's own codeless 403 — throw the
 catalog error instead of returning `false`.
@@ -385,10 +390,15 @@ what makes the pattern safe under horizontal scaling — and delivers them:
 - `channel: 'queue'` rows (staged with `OutboxService.stageJob`) → added to the
   BullMQ queue named by `topic`.
 
+**A listener whose failure must be retried is declared
+`@OnEvent(X.name, { suppressErrors: false })`.** Nest's default logs a
+listener's rejection and swallows it, so the relay sees a delivered row and
+retries nothing. `user-deactivated.domain-event-handler.ts` is the model.
+
 Delivery is at least once, so **listeners must be idempotent**: an event row
 is one delivery to every `@OnEvent` listener of that event, so when one
-listener throws, the retry runs all of them again; a process that stalls past
-the 30 s lease (a slow listener alone does not: the relay renews the lease
+listener throws (with that option), the retry runs all of them again; a
+process that stalls past the 30 s lease (a slow listener alone does not: the relay renews the lease
 while it delivers) lets another replica claim and run the row a second time;
 and a process that dies after publishing a batch but before marking it
 processed redelivers that batch.

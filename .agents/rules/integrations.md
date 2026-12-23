@@ -45,7 +45,7 @@ when it has one. A reviewer should not have to look them up.
 
 Every call to the system goes through **one `UpstreamLimiter`**
 (`@oppenheimer/backend-core`, `src/upstream/`), built once in the adapter that
-owns the system's HTTP. `exchange(buckets, send, readRefusal, cost)` does every step,
+owns the system's HTTP. `exchange(buckets, send, readRefusal, cost, signal)` does every step,
 in order, so no call site can skip one:
 
 1. it waits for a slot under the in-flight cap, or refuses at once when too
@@ -64,6 +64,12 @@ in order, so no call site can skip one:
    another replica holds) and throws the system's own rate-limit code, a `429`
    with `Retry-After`; on a success that spent the last call, it pauses the
    bucket and returns.
+
+`send` is `fetchUpstream(url, init, { timeoutMs, maxBytes, signal })`, from the
+same directory: one deadline over the whole call, body included, a cap on what
+is read, and the caller's cancellation. The slot of step 1 is held until the
+last byte. It never retries. The calls that do not go through it, and why, are
+in `packages/backend/core/README.md`.
 
 The adapter maps everything else as before. The worked examples are
 `github/infrastructure/github-http.adapter.ts` (the one client both GitHub

@@ -4,7 +4,7 @@ sidebar_position: 2
 
 # Backend Packages
 
-The backend is split into reusable packages under `packages/backend/`. Each follows a **pluggable service pattern**: an abstract class defines the interface, concrete implementations provide behavior, and a `@Global` DynamicModule with a factory reads config to select the active implementation at runtime.
+The backend is split into reusable packages under `packages/backend/`. There are two kinds. Some are libraries (`core`, `ddd`, `authz`…): they export building blocks. The others (`email`, `storage`, `cache`, `llm`) follow a **pluggable service pattern**: an abstract class defines the interface, concrete implementations provide behavior, and a `@Global` DynamicModule with a factory reads config to select the active implementation at runtime.
 
 ## `@oppenheimer/backend-core`
 
@@ -13,7 +13,10 @@ Cross-cutting concerns shared across all NestJS apps.
 | Export                                     | Purpose                                                                                                              |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | `AppError`                                 | Catalog error — an `HttpException` carrying a `code`, a stable title and a per-occurrence `detail`                   |
-| `requireFound`                             | The value in an `Option` lookup, or an `AppError` from the given catalog entry when there is none                    |
+| `requireFound`                             | The value in an `Option` lookup, or its named class or catalog entry raised when there is none                       |
+| `namedCatalogErrors`                       | A named class for every entry of a catalog, and `raise` for an entry chosen while running                             |
+| `loggedError`, `loggedStack`               | What a log says of a caught error: capped, without what a database or a model provider quoted                         |
+| `UpstreamLimiter`, `fetchUpstream`         | One exchange per system we call, and the one bounded `fetch` inside it                                                |
 | `AllExceptionsFilter`                      | Global filter rendering every exception as an [RFC 7807 problem document](../errors.md) (`application/problem+json`) |
 | `ProblemDetailsDto` / `ApiProblemResponse` | Swagger model + decorator for documenting error responses                                                            |
 | `RequestContextMiddleware`                 | Opens the request's correlation ID (`RequestContextService`, from `@oppenheimer/backend-ddd`) before guards run, echoed as `x-correlation-id` |
@@ -85,19 +88,18 @@ Redis cache abstraction. Values are JSON, and every key is written under a
 prefix (`cache:` by default) so the cache never mixes with BullMQ's `bull:*` or
 the rate limiter's `throttle:*` in the same database.
 
-| Method        | Signature                                                                     |
-| ------------- | ----------------------------------------------------------------------------- |
-| `get`         | `get<T>(key: string): Promise<T \| undefined>`                                |
-| `mget`        | `mget<T>(keys: string[]): Promise<(T \| undefined)[]>`                        |
-| `set`         | `set<T>(key: string, value: T, ttl?: number): Promise<void>`                  |
-| `del`         | `del(key: string): Promise<void>`                                             |
-| `getOrSet`    | `getOrSet<T>(key: string, ttlSeconds: number, load: () => Promise<T>): Promise<T>` |
-| `setIfAbsent` | `setIfAbsent<T>(key: string, value: T, ttlSeconds: number): Promise<boolean>` |
-| `take`        | `take<T>(key: string): Promise<T \| undefined>`                               |
+| Method                                    | For                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------- |
+| `get`, `mget`, `set`, `del`, `getOrSet`   | Cache-aside: a value computed on a miss                                |
+| `setIfAbsent`, `take`, `delIfEqual`       | Claims: something that happens once, a ticket, a lock (`acquireLock`)  |
+| `setMax`, `incrementBy`, `setWithinLimit` | Counters and caps every replica shares                                 |
 
-`getOrSet` is single-flight per process: concurrent callers for one key share
-one `load`. There is no flush: the database also holds queued jobs and
-rate-limit counters.
+Build a key with `cacheKey<T>(namespace, ...parts)`, which ties it to what it
+holds. Every write takes a lifetime in seconds. `getOrSet` is single-flight per
+process: concurrent callers for one key share one `load`, and a `del` on any
+replica keeps a load that was already running from being stored. There is no
+flush: the database also holds queued jobs and rate-limit counters. The
+signatures are in the package's `cache.service.ts`.
 
 The module never owns a connection; it is handed the API's shared
 `REDIS_CLIENT` (`apps/api/src/redis/`), which is closed on shutdown:
@@ -126,7 +128,12 @@ short, best-effort calls such as naming a session. See the package README
 
 The engines a bot's turn runs on: one `BotEngine` port, with the Claude Agent
 SDK behind providers `anthropic`, `glm` and `deepseek` and the OpenAI Agents SDK behind
-`openai`. `createBotEngine().run(request)` streams the turn as plain events
+`openai`, `chatgpt`, `xai` and `gemini`. A turn that asks for `engine: 'own'`
+runs on Oppenheimer's own loop (`@oppenheimer/backend-engine`) instead. That
+loop is also an entry of its own, `@oppenheimer/backend-agents/sdk`:
+`runBotTurn(turn, host, signal)` runs one turn in any Node process, with no
+agent SDK and no NestJS loaded. The API is one host of it.
+`createBotEngine().run(request)` streams the turn as plain events
 (text, tool steps, usage, one `done`); the key is passed per call and never
 read from the environment. `FakeBotEngine` replays scripted turns for tests.
 See the package README (`packages/backend/agents/README.md`) and
@@ -139,12 +146,15 @@ File storage abstraction with local filesystem and S3 implementations.
 | Method   | Signature                                                              |
 | -------- | ---------------------------------------------------------------------- |
 | `upload` | `upload(file: Buffer, key: string, mimeType: string): Promise<string>` |
+| `download` | `download(key: string): Promise<Buffer>`                             |
 | `delete` | `delete(key: string): Promise<void>`                                   |
 | `getUrl` | `getUrl(key: string, expiresIn?: number): Promise<string>`             |
 
 `upload` resolves to the key on every back-end. Persist the key, never a URL,
 and resolve it with `getUrl` when responding: S3 signs the URL for `expiresIn`
-seconds, the local back-end serves `<publicUrl>/uploads/<key>`.
+seconds, the local back-end answers `<publicUrl>/uploads/<key>`. The API serves only
+`avatars/` there; any other local file is read with `download` behind a
+guarded route.
 
 Set `STORAGE_PROVIDER` to `local` or `s3`.
 

@@ -98,8 +98,10 @@ number back. That is exact up to 15 significant digits.
 
 ### Moving the cost bridges to decimal strings
 
-A plan, not started. Every stage adds before it removes, and each is a pull
-request that can be reverted alone. A string arrives in a new optional field
+Planned, not started. The numbers above stay on the wire for compatibility and
+are temporary: this is how they end. Every stage adds before it removes, and
+each is its own pull request. **Undo them in the order the Rollback column
+gives**: stage 3 before stage 2, and stage 5 before stage 4. A string arrives in a new optional field
 beside the number (`costUsdDecimal` beside `costUsd`), so a reader that does not
 know it is never broken, and no writer drops a number before every reader has
 moved. No existing field changes type. For the runner that is the link's rule
@@ -109,7 +111,7 @@ stage 2 starts by adding one that does.
 
 | Stage | What changes | Who still works | Rollback |
 | --- | --- | --- | --- |
-| 1. Inside the API | `SessionTurnMapper`, `SessionUsageMapper` and `CostTally` hand on the decimal text that Postgres and `SafeMath` already hold; it becomes a number only in the response mappers. | Everyone: responses are byte for byte the same, which the parity specs hold. | Revert. No data changes: the column is `numeric` already. |
+| 1. Inside the API | `SessionTurnMapper`, `SessionUsageMapper` and `CostTally` hand on the decimal text that Postgres and `SafeMath` already hold; it becomes a number only in the response mappers. It adds specs that compare whole responses before and after: none exists today. | Everyone: responses must stay byte for byte the same, which those new specs have to prove. | Revert. No data changes: the column is `numeric` already. |
 | 2. The API reads both from a runner | `turn.ended` gains an optional `costUsdDecimal`. The API prefers it, and falls back to `costUsd`. | A runner that sends only the number. | Revert, as long as stage 3 has not shipped. |
 | 3. The runner writes both | It sends the string and the number. | An older control plane, which ignores the field it does not know. | Ship the previous runner release; the API still reads the number. |
 | 4. The API writes both | Each cost field of the Analytics, Stats, Work and automation run responses gains its string, and the client is regenerated. | A client that reads only the number: an open console tab, an installed phone app or `opp`, an MCP host. | Revert the API once stage 5 is reverted. |

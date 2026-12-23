@@ -11,7 +11,7 @@ Authorization answers four separate questions, and all of them have to pass:
 
 | #      | Question                     | Mechanism                                        |
 | ------ | ---------------------------- | ------------------------------------------------ |
-| **Q0** | Is this a platform operator? | Better Auth admin role — skips Q2, never Q1      |
+| **Q0** | Is this a platform operator? | Better Auth admin role — skips Q2; held to Q1 only while an organization is active |
 | **Q1** | Which tenant's data?         | `organizationId` + the active-org context        |
 | **Q2** | Which slice within it?       | `AccessScope`: team membership ∪ explicit grants |
 | **Q3** | What may you do to it?       | Dynamic CASL RBAC, org-scoped roles              |
@@ -54,6 +54,13 @@ CASL condition and the SQL predicate from one place, so a query and an
 export class LeadRepository extends ScopedRepositoryBase<LeadOrmEntity> {
   protected readonly resource = LeadResource;
   protected readonly alias = "lead";
+
+  constructor(
+    @InjectRepository(LeadOrmEntity)
+    protected readonly repository: Repository<LeadOrmEntity>,
+  ) {
+    super();
+  }
 
   findAll(scope: AccessScope) {
     return this.scopedQuery(scope).getMany();
@@ -135,4 +142,6 @@ imports `./testing` with `require`, a Node ESM `import` and `tsc` under `node10`
 Ability _building_ lives in `@oppenheimer/shared`, not in this package: the scope
 catalog there consumes `AppAbility`, so moving the builder here would make the
 two packages mutually dependent. This package owns everything around the
-engine — the registry, scope resolution, guards, containment and the harness.
+engine — the registry, scope resolution, the policy decorators, containment and
+the harness. The guards that read those decorators live in
+`apps/api/src/auth/guards/`.

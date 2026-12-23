@@ -54,7 +54,8 @@ src/
   subprocess: `claudeEnv` builds it from an allowlist.
 - **No model ids in code.** Tests use placeholders; the live spec passes
   its model from the test.
-- **No test seam in the adapters.** Their constructors take nothing; the
+- **No test seam in the adapters.** Their constructors take nothing but
+  `ClaudeHostBotEngine`'s way to the host, a production dependency; the
   adapter specs `vi.mock` the SDK module (`@anthropic-ai/claude-agent-sdk`,
   `@openai/agents`), which also catches the lazy `import()`, and script the
   stream through the mock. `openai-responses.spec.ts` runs the real Agents
