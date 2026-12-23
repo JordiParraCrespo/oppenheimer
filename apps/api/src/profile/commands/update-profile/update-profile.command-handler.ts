@@ -25,17 +25,16 @@ export class UpdateProfileCommandHandler
   ) {}
 
   async execute(command: UpdateProfileCommand): Promise<AggregateID> {
-    const found = await this.userRepository.findOneById(command.userId);
-    const user = requireFound(found, ProfileNotFoundError);
-    user.updateProfile({
-      firstName: command.firstName,
-      lastName: command.lastName,
-      phone: command.phone,
-      jobTitle: command.jobTitle,
-      username: command.username,
-    });
-
-    await this.userRepository.save(user);
+    const edited = await this.userRepository.edit(command.userId, (account) =>
+      account.updateProfile({
+        firstName: command.firstName,
+        lastName: command.lastName,
+        phone: command.phone,
+        jobTitle: command.jobTitle,
+        username: command.username,
+      }),
+    );
+    const user = requireFound(edited, ProfileNotFoundError);
     await this.sessionCache.refreshUser(user.id);
     return user.id;
   }

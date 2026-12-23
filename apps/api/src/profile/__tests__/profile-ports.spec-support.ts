@@ -17,7 +17,7 @@ export function userSettingsRepositoryFake(
   const fake = fakeOf<UserSettingsRepositoryPort>('UserSettingsRepositoryPort');
   return fake.track({
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
-    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    edit: vi.fn(answers.edit ?? fake.unexpected('edit')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
   });

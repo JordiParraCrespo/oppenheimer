@@ -30,20 +30,23 @@ function user(): UserEntity {
 }
 
 function repositoryWhoseSaveFails(error: unknown): UserRepository {
-  const orm = ormRepositoryFake(UserOrmEntity, { save: vi.fn().mockRejectedValue(error) });
+  const orm = ormRepositoryFake(UserOrmEntity, {
+    findOne: vi.fn().mockResolvedValue(new UserMapper().toPersistence(user())),
+    save: vi.fn().mockRejectedValue(error),
+  });
   const manager = entityManagerFake({ getRepository: () => orm });
   return new UserRepository(
     orm,
     new UserMapper(),
-    outboxServiceFake({ writeWithEvents: (_entities, write) => write(manager) }),
+    outboxServiceFake({ transaction: (work) => work(manager) }),
   );
 }
 
-describe('UserRepository.save', () => {
+describe('UserRepository.edit', () => {
   it('turns the username unique violation into the catalog error', async () => {
     const repository = repositoryWhoseSaveFails({ code: '23505', constraint: 'UQ_user_username' });
 
-    const saving = repository.save(user());
+    const saving = repository.edit('user-1', () => undefined);
 
     await expect(saving).rejects.toBeInstanceOf(AppError);
     await expect(saving).rejects.toMatchObject({ code: UserErrors.USERNAME_TAKEN.code });
@@ -53,6 +56,6 @@ describe('UserRepository.save', () => {
     const failure = { code: '23505', constraint: 'UQ_user_email' };
     const repository = repositoryWhoseSaveFails(failure);
 
-    await expect(repository.save(user())).rejects.toBe(failure);
+    await expect(repository.edit('user-1', () => undefined)).rejects.toBe(failure);
   });
 });

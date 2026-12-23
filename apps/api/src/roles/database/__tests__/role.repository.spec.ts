@@ -26,13 +26,14 @@ function roleIn(organizationId: string | null): RoleEntity {
  * statement, in order, so a bump can be shown to run inside the write's
  * transaction and before or after the write itself.
  */
-function repositoryWith() {
+function repositoryWith(stored: RoleEntity | null = null) {
   const log: string[] = [];
   const roles = ormRepositoryFake(RoleOrmEntity, {
     insert: vi.fn(async () => {
       log.push('insert');
       return {};
     }),
+    findOne: vi.fn(async () => stored && new RoleMapper().toPersistence(stored)),
     save: vi.fn(async (record: RoleOrmEntity) => {
       log.push('save');
       return { ...record, createdAt: new Date(), updatedAt: new Date() };
@@ -48,8 +49,13 @@ function repositoryWith() {
       log.push(sql.includes('user_role_version') ? 'bump:users' : sql);
     }),
   });
-  const outbox = outboxServiceFake({ writeWithEvents: (_entities, work) => work(manager) });
+  const outbox = outboxServiceFake({
+    writeWithEvents: (_entities, work) => work(manager),
+    transaction: (work) => work(manager),
+    stageEvents: async () => undefined,
+  });
   vi.spyOn(outbox, 'writeWithEvents');
+  vi.spyOn(outbox, 'transaction');
   const find = vi.fn().mockResolvedValue([]);
   const repository = new RoleRepository(
     ormRepositoryFake(RoleOrmEntity, { find }),
@@ -64,20 +70,20 @@ const CATALOG_BUMP = 'UPDATE "role_catalog_version" SET "version" = "version" + 
 
 describe('RoleRepository: version bumps', () => {
   describe.each([
-    ['insert', (r: RoleRepository, e: RoleEntity) => r.insert(e), ['insert']],
-    ['save', (r: RoleRepository, e: RoleEntity) => r.save(e), ['save']],
-  ] as const)('%s', (_name, write, [statement]) => {
+    ['insert', (r: RoleRepository, e: RoleEntity) => r.insert(e), 'insert', 'writeWithEvents'],
+    ['edit', (r: RoleRepository) => r.edit('role-1', () => undefined), 'save', 'transaction'],
+  ] as const)('%s', (_name, write, statement, unit) => {
     it('of a global role bumps the role catalog, in the write’s transaction', async () => {
-      const { repository, log, outbox } = repositoryWith();
+      const { repository, log, outbox } = repositoryWith(roleIn(null));
 
       await write(repository, roleIn(null));
 
-      expect(outbox.writeWithEvents).toHaveBeenCalledTimes(1);
+      expect(outbox[unit]).toHaveBeenCalledTimes(1);
       expect(log).toEqual([statement, CATALOG_BUMP]);
     });
 
     it('of an organization’s role bumps that organization and its holders elsewhere', async () => {
-      const { repository, log, manager } = repositoryWith();
+      const { repository, log, manager } = repositoryWith(roleIn('org-1'));
 
       await write(repository, roleIn('org-1'));
 
