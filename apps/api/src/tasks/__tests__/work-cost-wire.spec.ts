@@ -201,4 +201,46 @@ describe('GET /plan/analytics/work, its costs on the wire', () => {
       milestoneRows: []"
     `);
   });
+
+  // Two sessions of exactly $26,305,960.765 together, a half cent the numbers
+  // they are read as miss: the answer stays the cents of those numbers.
+  it('answers a sum past what a double holds with the cents of the doubles', () => {
+    const haiku = (sessionId: string, outputTokens: number, cacheReadTokens: number) =>
+      spent(sessionId, 'web', 'claude-haiku-5-5', {
+        outputTokens,
+        cacheReadTokens,
+        cacheWriteTokens: 1,
+      });
+    expect(
+      respond({
+        events: [completed('task-1', 'web')],
+        tokens: [haiku('s1', 39_800_258_613_082, 23), haiku('s2', 12_811_662_916_917, 2)],
+        links: [
+          { taskId: 'task-1', sessionId: 's1', milestoneId: null },
+          { taskId: 'task-1', sessionId: 's2', milestoneId: null },
+        ],
+      }),
+    ).toMatchInlineSnapshot(`
+      "from: "2026-12-04"
+      to: "2026-12-05"
+      timeZone: "UTC"
+      projectId: null
+      days: ["2026-12-04","2026-12-05"]
+      weeks: ["2026-11-30"]
+      openMilestones: 1
+      tiles: {"completed":1,"created":1,"cycleTime":{"medianHours":2,"p75Hours":2,"count":1},"reopened":0,"blockedNow":0,"onTime":{"onTime":0,"withDueDate":0},"doneByAgents":0,"costPerCompleted":{"costUsd":26305960.76,"reason":null}}
+      createdByDay: [1,0]
+      completedByPersonByDay: [1,0]
+      completedByAgentByDay: [0,0]
+      stages:
+        {"weekStart":"2026-11-30","todo":2,"doing":null,"review":null,"moves":1}
+      todoMeasuredFrom: null
+      todo:
+        {"day":"2026-12-04","planned":null,"done":null}
+        {"day":"2026-12-05","planned":null,"done":null}
+      projects:
+        {"id":"web","name":null,"projectId":null,"completed":1,"cycleTime":{"medianHours":2,"p75Hours":2,"count":1},"reopened":0,"slipped":0,"attendedSeconds":0,"tokens":52611921530026,"costUsd":26305960.76,"costPerCompletedUsd":26305960.76}
+      milestoneRows: []"
+    `);
+  });
 });

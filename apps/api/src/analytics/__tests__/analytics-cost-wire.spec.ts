@@ -40,6 +40,9 @@ const MIXED = inProject('mixed', 'mobile');
 const UNPRICED = inProject('unpriced', 'docs');
 const IDLE = inProject('idle', 'docs');
 const LARGE = inProject('large', 'big');
+const LARGER = inProject('large-too', 'big');
+const TIED_A = inProject('tied-a', 'tied');
+const TIED_B = inProject('tied-b', 'tied');
 
 const spent = (
   session: typeof HALF,
@@ -120,6 +123,28 @@ const PAST_DOUBLE = sources({
     spent(LARGE, 'claude-opus-4-5', { outputTokens: 5_368_709_120_199 }),
     spent(LARGE, 'claude-haiku-5-5', { cacheReadTokens: 2_499 }),
     spent(HALF, 'claude-haiku-5-5', { cacheReadTokens: 2 ** 53 }, '2026-12-05'),
+  ],
+});
+
+/**
+ * $19,900,129.306541355 and $6,405,831.458458645: exactly $26,305,960.765, a
+ * half cent, but the first is a digit longer than a double keeps. Beside them,
+ * two sessions a hundred-millionth of a dollar apart that are one double.
+ */
+const SUMS_PAST_DOUBLE = sources({
+  tokens: [
+    spent(LARGE, 'claude-haiku-5-5', {
+      outputTokens: 39_800_258_613_082,
+      cacheReadTokens: 23,
+      cacheWriteTokens: 1,
+    }),
+    spent(LARGER, 'claude-haiku-5-5', {
+      outputTokens: 12_811_662_916_917,
+      cacheReadTokens: 2,
+      cacheWriteTokens: 1,
+    }),
+    spent(TIED_A, 'claude-haiku-5-5', { cacheReadTokens: 9_007_199_254_740_984 }),
+    spent(TIED_B, 'claude-haiku-5-5', { cacheReadTokens: 9_007_199_254_740_985 }),
   ],
 });
 
@@ -312,6 +337,32 @@ describe('GET /analytics/breakdown, its costs on the wire', () => {
         {"attendedSeconds":60,"openSeconds":60,"tokens":150,"costUsd":null,"unpricedTokens":150,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":0,"id":"task-3","name":"Three","projectId":null,"sessions":1}
         {"attendedSeconds":0,"openSeconds":0,"tokens":97015,"costUsd":1.16,"unpricedTokens":15,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":0,"id":"task-2","name":"Two","projectId":null,"sessions":2}
         {"attendedSeconds":0,"openSeconds":0,"tokens":30000,"costUsd":0.15,"unpricedTokens":0,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":0,"id":"task-1","name":"One","projectId":null,"sessions":1}
+      meta: {"total":3,"page":1,"limit":25,"totalPages":1}"
+    `);
+  });
+
+  // Summed and ordered as decimals, the project would be a cent more and
+  // tied-b would come before tied-a. A v1 figure does not move.
+  it('answers sums and an order past what a double holds as it always has', () => {
+    expect(breakdown('projects', SUMS_PAST_DOUBLE)).toMatchInlineSnapshot(`
+      "data:
+        {"attendedSeconds":0,"openSeconds":0,"tokens":0,"costUsd":180143985.09,"unpricedTokens":0,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":0,"id":"tied","name":null,"projectId":"tied","sessions":2}
+        {"attendedSeconds":0,"openSeconds":0,"tokens":52611921529999,"costUsd":26305960.76,"unpricedTokens":0,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":0,"id":"big","name":null,"projectId":"big","sessions":2}
+      meta: {"total":2,"page":1,"limit":25,"totalPages":1}"
+    `);
+    expect(breakdown('sessions', SUMS_PAST_DOUBLE)).toMatchInlineSnapshot(`
+      "data:
+        {"attendedSeconds":0,"openSeconds":0,"tokens":0,"costUsd":90071992.55,"unpricedTokens":0,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":0,"id":"tied-a","name":"","projectId":"tied","sessions":1}
+        {"attendedSeconds":0,"openSeconds":0,"tokens":0,"costUsd":90071992.55,"unpricedTokens":0,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":0,"id":"tied-b","name":"","projectId":"tied","sessions":1}
+        {"attendedSeconds":0,"openSeconds":0,"tokens":39800258613082,"costUsd":19900129.31,"unpricedTokens":0,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":0,"id":"large","name":"","projectId":"big","sessions":1}
+        {"attendedSeconds":0,"openSeconds":0,"tokens":12811662916917,"costUsd":6405831.46,"unpricedTokens":0,"fiveHourPercent":null,"sevenDayPercent":null,"toolCalls":0,"id":"large-too","name":"","projectId":"big","sessions":1}
+      meta: {"total":4,"page":1,"limit":25,"totalPages":1}"
+    `);
+    expect(sessionsTable('projects', SUMS_PAST_DOUBLE)).toMatchInlineSnapshot(`
+      "data:
+        {"durationSeconds":120,"workingSeconds":20,"blockedSeconds":10,"restarts":0,"pullsFollowed":0,"attendedSeconds":0,"costUsd":26305960.76,"id":"big","name":null,"projectId":"big","sessions":2}
+        {"durationSeconds":120,"workingSeconds":20,"blockedSeconds":10,"restarts":0,"pullsFollowed":0,"attendedSeconds":0,"costUsd":null,"id":"tied","name":null,"projectId":"tied","sessions":2}
+        {"durationSeconds":60,"workingSeconds":10,"blockedSeconds":5,"restarts":0,"pullsFollowed":0,"attendedSeconds":0,"costUsd":null,"id":"cloud","name":null,"projectId":"cloud","sessions":1}
       meta: {"total":3,"page":1,"limit":25,"totalPages":1}"
     `);
   });
