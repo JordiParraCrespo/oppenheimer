@@ -32,7 +32,7 @@ import {
   type EventSourceFactory,
   searchQueryOf,
   walkPages,
-} from '@oppenheimer/frontend-core';
+} from '@oppenheimer/frontend-core/kernel';
 import { PAGINATION } from '@oppenheimer/shared/constants';
 import type { BotRoutineOrder } from '@oppenheimer/shared/schemas/automation';
 import {

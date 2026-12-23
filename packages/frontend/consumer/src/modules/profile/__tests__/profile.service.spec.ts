@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/frontend-core';
+import { AppError } from '@oppenheimer/frontend-core/kernel';
 import { AVATAR_MAX_BYTES } from '@oppenheimer/shared/schemas/profile';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { ProfileEntity } from '../profile.entity';

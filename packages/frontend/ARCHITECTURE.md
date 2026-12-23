@@ -90,6 +90,9 @@ that needed both composes them.
   its package name.
 - Inside a domain package, `modules/` never imports `react/`; the React
   bindings sit on top of the domain and read it through the container.
+- A product's `modules/` and `di/` import the kernel as
+  `@oppenheimer/frontend-core/kernel`, the entry that loads without React. The
+  root is that entry plus `/react`.
 
 ## How an app assembles itself
 

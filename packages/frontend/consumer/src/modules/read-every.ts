@@ -1,4 +1,4 @@
-import type { ApiCall } from '@oppenheimer/frontend-core';
+import type { ApiCall } from '@oppenheimer/frontend-core/kernel';
 import { PAGINATION } from '@oppenheimer/shared/constants';
 import { readEveryPage } from '@oppenheimer/shared/paging';
 

@@ -1,4 +1,4 @@
-import { assignProps, type PageWalk } from '@oppenheimer/frontend-core';
+import { assignProps, type PageWalk } from '@oppenheimer/frontend-core/kernel';
 import type { CodingAgentId } from '@oppenheimer/shared/agents';
 import type {
   AutomationOverlapPolicy,

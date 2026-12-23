@@ -17,6 +17,10 @@
       "types": "./dist/di/index.d.ts",
       "import": "./dist/di/index.js"
     },
+    "./kernel": {
+      "types": "./dist/kernel.d.ts",
+      "import": "./dist/kernel.js"
+    },
     "./react": {
       "types": "./dist/react/index.d.ts",
       "import": "./dist/react/index.js"
