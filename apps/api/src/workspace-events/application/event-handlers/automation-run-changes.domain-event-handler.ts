@@ -22,7 +22,7 @@ export class AutomationRunChangesDomainEventHandler {
     private readonly runs: AutomationRunRepositoryPort,
   ) {}
 
-  @OnEvent(AutomationRunChangedDomainEvent.name)
+  @OnEvent(AutomationRunChangedDomainEvent.name, { suppressErrors: false })
   async onRun(
     event: Pick<AutomationRunChangedDomainEvent, 'aggregateId' | 'organizationId' | 'automationId'>,
   ): Promise<void> {
@@ -32,7 +32,7 @@ export class AutomationRunChangesDomainEventHandler {
     );
   }
 
-  @OnEvent(SessionUpdatedDomainEvent.name)
+  @OnEvent(SessionUpdatedDomainEvent.name, { suppressErrors: false })
   async onSession(event: Pick<SessionUpdatedDomainEvent, 'aggregateId' | 'origin'>): Promise<void> {
     if (event.origin !== 'automation') return;
     const run = await this.runs.findOneBySessionForSystem(event.aggregateId);

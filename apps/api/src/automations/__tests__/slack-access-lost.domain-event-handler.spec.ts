@@ -96,4 +96,14 @@ describe('SlackAccessLostPausesRoutinesDomainEventHandler', () => {
     expect(alerts.pausedReason).toBe('user');
     expect(saveForSystem).not.toHaveBeenCalled();
   });
+
+  it('pauses the other routines when one cannot be saved, and still fails', async () => {
+    const alerts = routine('alerts', slack(['C0ALERTS']));
+    const deploys = routine('deploys', slack(['C0DEPLOYS']));
+    const { handler, saveForSystem } = setup([alerts, deploys]);
+    saveForSystem.mockRejectedValueOnce(new Error('changed underneath'));
+
+    await expect(handler.handle(event('revoked', null))).rejects.toThrow('changed underneath');
+    expect(saveForSystem).toHaveBeenCalledTimes(2);
+  });
 });

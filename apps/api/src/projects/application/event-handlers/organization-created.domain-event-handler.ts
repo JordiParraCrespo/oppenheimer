@@ -17,7 +17,7 @@ export class OrganizationCreatedDomainEventHandler {
     private readonly projects: ProjectRepositoryPort,
   ) {}
 
-  @OnEvent(OrganizationCreatedDomainEvent.name)
+  @OnEvent(OrganizationCreatedDomainEvent.name, { suppressErrors: false })
   async handle(event: Pick<OrganizationCreatedDomainEvent, 'aggregateId'>): Promise<void> {
     await this.projects.provisionUnassigned(event.aggregateId);
   }
