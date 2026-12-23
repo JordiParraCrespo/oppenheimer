@@ -69,6 +69,8 @@ export interface CloudAgentProvider<G = unknown> {
   identify(apiKey: string): Promise<CloudAgentKeyOwner>;
   grantFor(organizationId: string, userId: string): Promise<G>;
   launch(grant: G, launch: CloudAgentLaunch): Promise<LaunchedCloudAgent>;
+  /** The agent already started under a launch's `id`, or null when there is none. Starts nothing. */
+  find(grant: G, id: string): Promise<LaunchedCloudAgent | null>;
   read(grant: G, externalId: string, runId: string): Promise<CloudAgentRunState>;
   /** A next instruction as a new run; `CLOUD_AGENTS_012` while the agent is on one. */
   followUp(grant: G, externalId: string, prompt: string): Promise<CloudAgentRunState>;

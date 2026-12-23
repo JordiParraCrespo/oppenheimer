@@ -4,12 +4,17 @@ import type { InboundEventLookupPort } from '../../inbound-events/application/in
 import { INBOUND_EVENT_LOOKUP } from '../../inbound-events/inbound-events.di-tokens';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRunTargetKind, RunDispatchRef } from '../domain/automation.types';
+import type { AutomationLimits } from '../domain/automation-limits.policy';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
-import { firstRefusal, pausedGuard, staleGuard } from '../domain/fire-guard.policy';
+import { pausedGuard, staleGuard } from '../domain/fire-guard.policy';
 import { eventViewOf, type RunEventView, webhookEventViewOf } from '../domain/run-launch.policy';
 import type { RunRefusal } from '../domain/run-refusal.policy';
 import { AutomationLimitsResolver } from './automation-limits.resolver';
-import type { AutomationRunTargetPort, RunTargetContext } from './automation-run-target.port';
+import type {
+  AutomationRunTargetPort,
+  EarlierLaunch,
+  RunTargetContext,
+} from './automation-run-target.port';
 import { AutomationRunTargetRegistry } from './automation-run-target.registry';
 import { OwnerScopeResolver } from './owner-scope.resolver';
 
@@ -17,6 +22,8 @@ export type DispatchDecision =
   | { kind: 'skip'; reason: AutomationSkipReason; pause: AutomationPausedReason | null }
   | { kind: 'defer'; until: Date }
   | { kind: 'expire' }
+  /** An earlier attempt launched it; only the record is owed. */
+  | ({ kind: 'launched' } & EarlierLaunch)
   | {
       kind: 'launch';
       target: AutomationRunTargetKind;
@@ -28,10 +35,13 @@ export type DispatchDecision =
     };
 
 /**
- * What the dispatcher does with a pending run at dispatch, in two
+ * What the dispatcher does with a pending run at dispatch. First, whether an
+ * earlier attempt already launched it, which no guard can undo. Then two
  * steps: the guards every run shares — deleted, paused, stale, an owner who
  * can still act in the workspace — and then the run's target, which runs the
- * guards only it needs and says what it would launch. A run a guard turns away never reaches its target.
+ * guards only it needs and says what it would launch. A run a guard
+ * turns away never starts anything: one its automation's stop turned away may
+ * only recover what it had already started.
  */
 @Injectable()
 export class RunDispatchResolver {
@@ -48,16 +58,39 @@ export class RunDispatchResolver {
     automation: AutomationEntity,
     now: Date,
   ): Promise<DispatchDecision> {
-    if (automation.isDeleted) return { kind: 'skip', reason: 'deleted', pause: null };
+    const target = this.targets.get(automation.runTarget);
+    const launched = await target.findLaunched?.(run);
+    if (launched) return { kind: 'launched', ...launched };
+
     const limits = await this.limits.resolve(automation.organizationId, automation);
+    const stale = staleGuard(run.createdAt, now, limits);
+    const stopped = automation.isDeleted
+      ? ({ kind: 'skip', reason: 'deleted' } as const)
+      : pausedGuard(automation.isPaused, run.cause === 'manual');
+    if (stopped.kind === 'skip') {
+      // A stopped automation starts nothing, but what it already started is kept.
+      if (target.recover && stale.kind === 'allow') {
+        const context = await this.contextOf(run, automation, limits, now);
+        const recovered = context.kind === 'context' && (await target.recover(context));
+        if (recovered) return recovered;
+      }
+      return { kind: 'skip', reason: stopped.reason, pause: null };
+    }
+    if (stale.kind === 'expire') return { kind: 'expire' };
 
-    const early = firstRefusal(
-      () => pausedGuard(automation.isPaused, run.cause === 'manual'),
-      () => staleGuard(run.createdAt, now, limits),
-    );
-    if (early.kind === 'expire') return { kind: 'expire' };
-    if (early.kind === 'skip') return { kind: 'skip', reason: early.reason, pause: null };
+    const context = await this.contextOf(run, automation, limits, now);
+    return context.kind === 'skip' ? context : decideWith(target, context);
+  }
 
+  /** What a target is handed about the run, or why no target can act on it. */
+  private async contextOf(
+    run: AutomationRunEntity,
+    automation: AutomationEntity,
+    limits: AutomationLimits,
+    now: Date,
+  ): Promise<
+    ({ kind: 'context' } & RunTargetContext) | Extract<DispatchDecision, { kind: 'skip' }>
+  > {
     const scope = await this.owners.resolve(automation.organizationId, automation.ownerUserId);
     if (!scope) return { kind: 'skip', reason: 'not_launchable', pause: 'owner_lost_access' };
 
@@ -68,8 +101,7 @@ export class RunDispatchResolver {
       return { kind: 'skip', reason: 'not_launchable', pause: null };
     }
 
-    const context: RunTargetContext = { run, automation, scope, limits, event, now };
-    return decideWith(this.targets.get(automation.runTarget), context);
+    return { kind: 'context', run, automation, scope, limits, event, now };
   }
 
   private async eventOf(

@@ -4,7 +4,10 @@ import { CLOUD_PROVIDER_AGENT } from '@oppenheimer/shared';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CLOUD_RUNS } from '../../../cloud-agents/cloud-agents.di-tokens';
 import { throwIfRefused } from '../../application/session-create-refusal.policy';
-import { SessionNoActiveOrganizationError } from '../../application/session-errors.factory';
+import {
+  SessionNoActiveOrganizationError,
+  SessionNotFoundError,
+} from '../../application/session-errors.factory';
 import { SessionNamingResolver } from '../../application/session-naming.resolver';
 import { SessionPlanFactory } from '../../application/session-plan.factory';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
@@ -33,7 +36,8 @@ import { StartCloudSessionCommand } from './start-cloud-session.command';
  * what the vendor said about the run it started — then commit together. A
  * retry with the same `Idempotency-Key` returns the session already there, and
  * the same request after a launch whose answer was lost asks for that agent again, so the
- * vendor never runs the task twice.
+ * vendor never runs the task twice. A `recoverOnly` request looks that agent
+ * up instead and can never start one.
  */
 @CommandHandler(StartCloudSessionCommand)
 export class StartCloudSessionCommandHandler
@@ -65,11 +69,11 @@ export class StartCloudSessionCommandHandler
       command.idempotencyKey,
       command.origin === 'automation' ? null : input,
     );
-    const launched = await this.runs.launch(
-      owner,
-      input.provider,
-      SessionCloudRunMapper.toLaunch(id, input, source),
-    );
+    const launch = SessionCloudRunMapper.toLaunch(id, input, source);
+    const launched = command.recoverOnly
+      ? await this.runs.find(owner, input.provider, id)
+      : await this.runs.launch(owner, input.provider, launch);
+    if (!launched) throw new SessionNotFoundError({ detail: 'The vendor has no such agent' });
 
     const now = new Date();
     const agent = CLOUD_PROVIDER_AGENT[input.provider];
