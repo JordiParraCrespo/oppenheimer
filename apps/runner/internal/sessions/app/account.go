@@ -288,3 +288,6 @@ func (s *Service) Claim(owner func(domain.Session) string) []string {
 	}
 	return claimed
 }
+
+// UsageLinkUp is Service.UsageLinkUp: a new link, of whichever account.
+func (v *AccountSessions) UsageLinkUp() { v.svc.UsageLinkUp() }

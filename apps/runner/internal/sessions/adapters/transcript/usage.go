@@ -77,6 +77,8 @@ type meteredFile struct {
 	offset  int64
 	partial []byte
 	lines   lineMeter
+	// whole is whether the file was read to its end at least once.
+	whole bool
 }
 
 // heldSource is an agent whose finder follows the conversation the agent
@@ -153,6 +155,7 @@ func (r *Reader) Usage(session domain.Session) domain.UsageTotals {
 	totals := meter.totals()
 	if session.Agent == domain.AgentCodex {
 		totals.Counting = codexCounting
+		totals = meter.wholeOnly(totals)
 	}
 	return totals
 }
@@ -186,6 +189,7 @@ func (m *usageMeter) read(path string, newLines func() lineMeter) {
 		file.offset, file.partial = 0, nil
 	}
 	if info.Size() == file.offset {
+		file.whole = true
 		return
 	}
 	f, err := os.Open(path) //nolint:gosec // the agent's own transcript, found by its finder
@@ -201,6 +205,7 @@ func (m *usageMeter) read(path string, newLines func() lineMeter) {
 		return
 	}
 	file.offset += int64(len(chunk))
+	file.whole = file.whole || file.offset >= info.Size()
 	data := slices.Concat(file.partial, chunk)
 	last := bytes.LastIndexByte(data, '\n')
 	if last < 0 {
@@ -338,6 +343,21 @@ func (m *usageMeter) readStatus(dir, conversation string) {
 	if w := status.RateLimits.SevenDay; w != nil {
 		m.sample(domain.UsageWindowSevenDay, w.UsedPercentage, w.ResetsAt, at)
 	}
+}
+
+// wholeOnly is totals without the files still being read for the first time:
+// a newer counting replaces what is stored, so half a file's would lose the
+// rest of a session that is not read again.
+func (m *usageMeter) wholeOnly(totals domain.UsageTotals) domain.UsageTotals {
+	partial := map[string]bool{}
+	for _, file := range m.files {
+		if !file.whole {
+			partial[file.source] = true
+		}
+	}
+	totals.Tokens = slices.DeleteFunc(totals.Tokens, func(b domain.UsageTokens) bool { return partial[b.Source] })
+	totals.Tools = slices.DeleteFunc(totals.Tools, func(b domain.UsageTool) bool { return partial[b.Source] })
+	return totals
 }
 
 // totals is every bucket so far, in a stable order.

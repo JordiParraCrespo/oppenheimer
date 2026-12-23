@@ -184,3 +184,50 @@ func TestAClosedSessionsLastUsageIsStillReported(t *testing.T) {
 		t.Fatalf("a session closed long ago was still measured: %+v", got)
 	}
 }
+
+// Once a new link is up, the totals are sent whole again: the control plane
+// may have been updated, and the one before could not correct a bucket it
+// acknowledged. A link that keeps dropping has them sent once an hour.
+// Regression: a runner updated before the control plane never corrected what
+// it had already reported.
+func TestUsageIsSentWholeAgainOnANewLink(t *testing.T) {
+	now := time.Date(2026, 12, 4, 10, 30, 0, 0, time.UTC)
+	transcripts := &meteredTranscripts{typedTranscripts: typedTranscripts{typed: map[string]string{}}, totals: map[string]domain.UsageTotals{}}
+	link := &usageRecorder{}
+	svc, err := app.New(app.Options{
+		Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+		Store: state.New(t.TempDir()), Publisher: link, Transcripts: transcripts,
+		Places: fake.NewPlaces(), Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
+		Now: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := svc.Create(context.Background(), app.CreateInput{
+		Repo: "jordi/oppenheimer", BaseBranch: "main", Agent: domain.AgentCodex,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bucket := domain.UsageTokens{Source: "fork", Hour: now.Truncate(time.Hour).Unix(), Model: "gpt-6.1-sol", Messages: 1}
+	transcripts.set(session.ID, domain.UsageTotals{Counting: 2, Tokens: []domain.UsageTokens{bucket}})
+	pass := func(after time.Duration) int {
+		now = now.Add(after)
+		svc.ReportUsage()
+		link.ackUsage()
+		return len(link.taken())
+	}
+
+	svc.UsageLinkUp()
+	if first, quiet := pass(0), pass(2*time.Hour); first != 1 || quiet != 0 {
+		t.Fatalf("reports = %d, then %d, want 1 and nothing while the link stays", first, quiet)
+	}
+	svc.UsageLinkUp()
+	if again := pass(time.Minute); again != 1 {
+		t.Fatalf("reports on a new link = %d, want the totals again", again)
+	}
+	svc.UsageLinkUp()
+	if soon, later := pass(time.Minute), pass(time.Hour); soon != 0 || later != 1 {
+		t.Fatalf("reports after another drop = %d, then %d an hour on, want 0 and 1", soon, later)
+	}
+}

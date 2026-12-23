@@ -84,7 +84,11 @@ reads the transcripts again from the start and sends the same totals.
 which keeping the greatest would refuse. A report says which way it was
 counted (`counting`, 1 when absent): a bucket counted a newer way replaces
 the stored one, a bucket the newer way leaves empty is sent as zero and
-removed, and an older way's late report is ignored. Codex's is 2. Only what
+removed, and an older way's late report is ignored. Codex's is 2. A file is
+reported only once it was read to its end, so half of a long one never
+replaces a whole count, and a new link has the totals sent whole again (at
+most once an hour), so a runner updated before the control plane still
+corrects what the older one acknowledged. Only what
 a runner still reads is corrected: a session closed before the update keeps
 the figures it had.
 

@@ -2,6 +2,7 @@ package transcript_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -166,5 +167,27 @@ func TestTheMeterCountsOnAfterCodexFillsItsContext(t *testing.T) {
 	sum, _ := spent(meterCodex(t, sessions, worktree))
 	if want := (domain.UsageTokens{Messages: 2, InputTokens: 600, CacheReadTokens: 300, CacheWriteTokens: 600, OutputTokens: 110}); sum != want {
 		t.Fatalf("spent = %+v, want %+v", sum, want)
+	}
+}
+
+// A rollout longer than one pass reads is reported once it was read to its
+// end. Regression: a corrected count replaces the stored one, so the first
+// pass's half would have stood for a session that closed before the next.
+func TestTheMeterReportsALongCodexRolloutOnlyOnceItIsRead(t *testing.T) {
+	sessions, worktree := t.TempDir(), t.TempDir()
+	filler := lineAt(0, "response_item", map[string]any{"type": "message", "text": strings.Repeat("x", 6<<20)})
+	writeRollout(t, sessions, "long", time.Now(),
+		lineAt(0, "session_meta", map[string]any{"id": "long", "cwd": worktree}),
+		tokenCount(0, codexUsage(100, 0, 0, 10), codexUsage(100, 0, 0, 10)),
+		filler, filler, filler,
+		tokenCount(0, codexUsage(300, 0, 0, 30), codexUsage(200, 0, 0, 20)),
+	)
+	reader := transcript.New(transcript.Options{CodexSessions: sessions})
+	session := domain.Session{ID: "s1", Agent: domain.AgentCodex, Worktree: worktree, Created: time.Now().Add(-time.Minute)}
+	if got := reader.Usage(session); len(got.Tokens) != 0 {
+		t.Fatalf("half a rollout was reported: %+v", got.Tokens)
+	}
+	if sum, _ := spent(reader.Usage(session)); sum.Messages != 2 || sum.InputTokens != 300 {
+		t.Fatalf("spent = %+v, want both messages", sum)
 	}
 }
