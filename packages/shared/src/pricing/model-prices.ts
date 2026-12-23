@@ -47,9 +47,8 @@ const meta = from('https://dev.meta.ai/docs/pricing-rate-limits', '2026-12-23');
  * table has no dates. Fast and batch modes are not told apart.
  *
  * A model missing here has no price, and is never given a guessed one: a row
- * needs the provider's own page. `gpt-5.3-codex-spark`, `grok-build-0.1`,
- * `glm-5.3-highspeed` and an exact figure for Qwen's cached input were on none
- * on 2026-12-23.
+ * needs the provider's own page. `gpt-5.3-codex-spark`, `grok-build-0.1` and
+ * `glm-5.3-highspeed` are on none, nor is an exact rate for Qwen's cached input.
  */
 export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   'claude-fable-5-2': anthropic(8, 0.2, 40, 10),
