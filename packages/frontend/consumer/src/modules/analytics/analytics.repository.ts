@@ -11,7 +11,7 @@ import {
   type ToolAnalyticsResponseDto,
   type ToolAnalyticsToolDto,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import { injectable } from 'inversify';
 import type {
   LimitAnalytics,

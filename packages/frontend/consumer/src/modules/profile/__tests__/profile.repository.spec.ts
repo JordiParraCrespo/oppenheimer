@@ -1,5 +1,5 @@
 import { heyApiSdk, type UserSessionPageResponseDto } from '@oppenheimer/api-client';
-import { AppError, type SdkResult } from '@oppenheimer/frontend-core';
+import { AppError, type SdkResult } from '@oppenheimer/frontend-core/kernel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok, refused } from '../../../__tests__/sdk-answers';
 import { ProfileRepository } from '../profile.repository';

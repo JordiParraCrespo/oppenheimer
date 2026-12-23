@@ -4,7 +4,7 @@ import {
   type ProjectResponseDto,
   type UpdateProjectRequest,
 } from '@oppenheimer/api-client';
-import { callApi, searchQueryOf, walkPages } from '@oppenheimer/frontend-core';
+import { callApi, searchQueryOf, walkPages } from '@oppenheimer/frontend-core/kernel';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import { PAGINATION } from '@oppenheimer/shared/constants';
 import { PROJECT_IDS_MAX, PROJECTS_QUERY_MAX } from '@oppenheimer/shared/schemas/project';

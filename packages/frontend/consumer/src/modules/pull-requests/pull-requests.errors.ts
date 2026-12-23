@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/frontend-core';
+import type { ErrorDefinition } from '@oppenheimer/frontend-core/kernel';
 
 /**
  * Client-side fallbacks for the pull requests module, used only when the API

@@ -4,7 +4,7 @@ import {
   type PullRequestQueueResponseDto,
   type PullRequestRowDto,
 } from '@oppenheimer/api-client';
-import { callApi, type WalkedPage, walkPages } from '@oppenheimer/frontend-core';
+import { callApi, type WalkedPage, walkPages } from '@oppenheimer/frontend-core/kernel';
 import { nextNumberedPage } from '@oppenheimer/shared/paging';
 import { injectable } from 'inversify';
 import {

@@ -25,6 +25,10 @@ The layer model is [`../ARCHITECTURE.md`](../ARCHITECTURE.md).
   `withCacheOnSuccess(options, update)` — never a hand-written `onSuccess`
   beside `...options`: spread in the wrong order, a caller's `onSuccess`
   replaces it.
+- An export code without React needs → `src/di/` or `src/modules/`, which
+  `src/kernel.ts` (`/kernel`) carries. `src/react/` reaches only `/react` and
+  the root. The consumer's `without-react.spec.mjs` loads the built `/kernel`
+  with the peers absent.
 - A key that is a kernel contract, one a product must name without the
   kernel importing it → `src/react/query-keys.ts`, not a product package.
 - A feature whose responses must never reach storage → add its key prefix to
