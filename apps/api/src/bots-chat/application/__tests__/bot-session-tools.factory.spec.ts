@@ -3,6 +3,7 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { FindHostQuery } from '../../../hosts/queries/find-host/find-host.query';
 import { AnswerSessionDecisionCommand } from '../../../sessions/commands/answer-session-decision/answer-session-decision.command';
 import { CloseSessionCommand } from '../../../sessions/commands/close-session/close-session.command';
@@ -18,7 +19,10 @@ import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity'
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
 import { LinkTaskSessionCommand } from '../../../tasks/commands/link-task-session/link-task-session.command';
 import { FindTaskQuery } from '../../../tasks/queries/find-task/find-task.query';
-import { botSessionWatchResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import {
+  approvedWriteFake,
+  botSessionWatchResolverFake,
+} from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BOT_APPROVAL_RESULT_MAX } from '../../domain/bot-approval.entity';
 import { BotToolPermissionEntity } from '../../domain/bot-tool-permission.entity';
 import { NO_PERMISSIONS, permissionsOf } from '../../domain/bot-tool-permission.policy';
@@ -30,6 +34,8 @@ import { BotSessionToolsFactory } from '../bot-session-tools.factory';
 import { BotSessionWaitResolver } from '../bot-session-wait.resolver';
 import type { BotSessionWatchResolver } from '../bot-session-watch.resolver';
 import type { BotToolContext } from '../bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * Starting, prompting, answering and stopping sessions reach the owner's
@@ -705,6 +711,7 @@ describe('BotSessionToolsFactory', () => {
             ...context('auto', started.approvals),
             credentialScopes,
             approvalId: 'approval-1',
+            ...watch(approvedWriteFake()),
           },
           new AbortController().signal,
         );
@@ -1255,7 +1262,11 @@ describe('BotSessionToolsFactory', () => {
       const same = { task: 'Same brief', project_id: PROJECT };
       await definition.runApproved(
         { sessions: [same, same], wait_seconds: 0 },
-        { ...context('auto', started.approvals), approvalId: 'approval-9' },
+        {
+          ...context('auto', started.approvals),
+          approvalId: 'approval-9',
+          ...watch(approvedWriteFake()),
+        },
         new AbortController().signal,
       );
       const keys = started.commandBus.execute.mock.calls.map(

@@ -32,6 +32,7 @@ import { promptText } from '../domain/bot-prompt-text.policy';
 import { idempotencyKeyOf } from '../domain/bot-tool-idempotency.policy';
 import type { BotToolSubject } from '../domain/bot-tool-permission.entity';
 import { cut } from '../domain/bot-tool-text.policy';
+import { postGithubComment } from './bot-github-comment.policy';
 import { describeTarget } from './bot-github-text.policy';
 import type { PullRequestDetailView } from './bot-pull-request-text.policy';
 import { BotSessionWatchResolver } from './bot-session-watch.resolver';
@@ -261,29 +262,31 @@ export class BotPullRequestToolsFactory implements BotToolArea {
       },
       run: async (input, context) => {
         const target = addressOf(input);
-        if (input.path !== undefined && input.line !== undefined) {
-          await this.commandBus.execute(
-            new AddPullRequestCommentCommand({
-              scope: context.owner,
-              address: target,
-              comment: { path: input.path, line: input.line, side: input.side, body: input.body },
-            }),
+        const { path, line, side, body } = input;
+        if (path !== undefined && line !== undefined) {
+          await postGithubComment(context, () =>
+            this.commandBus.execute(
+              new AddPullRequestCommentCommand({
+                scope: context.owner,
+                address: target,
+                comment: { path, line, side, body },
+              }),
+            ),
           );
           return promptText('github/tools-pull-request.comment-on-line-done', {
-            path: input.path,
-            line: String(input.line),
+            path,
+            line: String(line),
             number: String(input.number),
           });
         }
-        const posted = await this.commandBus.execute<
-          AddPullRequestConversationCommentCommand,
-          { htmlUrl: string }
-        >(
-          new AddPullRequestConversationCommentCommand({
-            scope: context.owner,
-            address: target,
-            body: input.body,
-          }),
+        const posted = await postGithubComment(context, () =>
+          this.commandBus.execute<AddPullRequestConversationCommentCommand, { htmlUrl: string }>(
+            new AddPullRequestConversationCommentCommand({
+              scope: context.owner,
+              address: target,
+              body,
+            }),
+          ),
         );
         return promptText('github/tools-pull-request.comment-done', {
           number: String(input.number),

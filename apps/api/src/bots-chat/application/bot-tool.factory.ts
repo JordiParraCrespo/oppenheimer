@@ -183,7 +183,17 @@ export interface BotToolContext extends BotToolCallContext {
  */
 export interface ApprovedCallContext extends BotToolCallContext {
   approvalId: string;
+  /**
+   * Claims the call's one outside write. A tool whose write takes no key a
+   * second attempt could repeat awaits it right before sending; it throws when
+   * the write was begun before, and nothing may be sent then.
+   */
+  startWrite: () => Promise<void>;
 }
+
+/** What a tool's `run` is given beside the turn's own context. */
+export type BotToolRunContext = BotToolCallContext &
+  Partial<Pick<ApprovedCallContext, 'approvalId' | 'startWrite'>> & { callId?: string };
 
 /**
  * A tool's answer with the session its call started, apart from its words:
@@ -342,7 +352,7 @@ export interface BotToolSpec<Input extends z.ZodType> {
    */
   run(
     input: z.output<Input>,
-    context: BotToolCallContext & { approvalId?: string; callId?: string },
+    context: BotToolRunContext,
     signal: AbortSignal,
   ): Promise<string | BotToolAnswer>;
 }
@@ -463,7 +473,7 @@ export function defineBotTool<Input extends z.ZodType>(
   });
   const call = async (
     input: z.output<Input>,
-    context: BotToolCallContext & { approvalId?: string; callId?: string },
+    context: BotToolRunContext,
     signal: AbortSignal,
   ): Promise<BotToolResult> => {
     try {
@@ -778,6 +788,12 @@ function describeIssues(error: z.ZodError): string {
 export class BotToolRefusal extends Error {}
 
 /**
+ * An outside write that may have been made: it was sent and no answer said
+ * either way. The words say so; unlike a refusal, never that nothing was done.
+ */
+export class BotToolUnconfirmed extends Error {}
+
+/**
  * A call's result as the engine takes it: the words, and everything the chat
  * or the turn reads apart from them (the session, the children, the images,
  * the draft, the limit) as the call's data. Every path a call ends on, run,
@@ -823,7 +839,7 @@ function failureOf(error: unknown): BotToolResult {
  * can name our cloud project), or our catalog's code, title and detail.
  */
 export function describeToolFailure(error: unknown, now: Date = new Date()): string {
-  if (error instanceof BotToolRefusal) return error.message;
+  if (error instanceof BotToolRefusal || error instanceof BotToolUnconfirmed) return error.message;
   const rateLimit = upstreamRateLimitOf(error);
   if (rateLimit && error instanceof AppError) return rateLimitedLine(error.code, rateLimit, now);
   if (error instanceof AppError) {

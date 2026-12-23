@@ -7,6 +7,7 @@ import {
 import type { CloudAgentCredentialRepositoryPort } from '../database/cloud-agent-credential.repository.port';
 import type {
   CursorAccess,
+  CursorAgentRun,
   CursorCloudAgentsPort,
 } from '../infrastructure/cursor-cloud-agents.port';
 import type { KeySealerPort } from '../infrastructure/key-sealer.port';
@@ -68,14 +69,19 @@ export class CursorCloudAgentResolver implements CloudAgentProvider<CursorAccess
   }
 
   async launch(access: CursorAccess, launch: CloudAgentLaunch): Promise<LaunchedCloudAgent> {
-    const { agentId, name, url, ...run } = await this.cursor.launch(access, {
+    const agent = await this.cursor.launch(access, {
       agentId: launch.id,
       prompt: launch.prompt,
       repositoryUrl: launch.repositoryUrl,
       startingRef: launch.startingRef,
       model: launch.model,
     });
-    return { externalId: agentId, name, url, run };
+    return launchedOf(agent);
+  }
+
+  async find(access: CursorAccess, id: string): Promise<LaunchedCloudAgent | null> {
+    const agent = await this.cursor.find(access, id);
+    return agent && launchedOf(agent);
   }
 
   read(access: CursorAccess, externalId: string, runId: string): Promise<CloudAgentRunState> {
@@ -93,4 +99,8 @@ export class CursorCloudAgentResolver implements CloudAgentProvider<CursorAccess
   repositories(access: CursorAccess): Promise<string[]> {
     return this.cursor.repositories(access);
   }
+}
+
+function launchedOf({ agentId, name, url, ...run }: CursorAgentRun): LaunchedCloudAgent {
+  return { externalId: agentId, name, url, run };
 }

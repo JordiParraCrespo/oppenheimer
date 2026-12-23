@@ -10,6 +10,7 @@ import {
   expandScopes,
   type Scope,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import type { BotApprovalEntity } from './bot-approval.entity';
 import { BotMessageEntity } from './bot-message.entity';
 import { promptText } from './bot-prompt-text.policy';
@@ -83,6 +84,23 @@ export function approvalFinishedWords(approval: BotApprovalEntity, by: string): 
     ),
     result: approval.result ?? '',
   });
+}
+
+/**
+ * How long after a call's outside write began its worker may still be waiting
+ * on the answer. Past it the worker is taken for dead. It decides only what is
+ * reported: no write is sent twice, however long the first one takes.
+ */
+const CALL_SETTLES_AFTER = Duration.minutes(2);
+
+/** When a write begun at `startedAt` no longer has a worker waiting on it. */
+export function callSettlesAt(startedAt: Date): Date {
+  return Time.fromDate(startedAt).add(CALL_SETTLES_AFTER).toDate();
+}
+
+/** When a call another worker claimed can be settled; null when it has ended, or nobody claimed it. */
+export function claimSettlesAt(approval: BotApprovalEntity): Date | null {
+  return approval.running && approval.callStartedAt ? callSettlesAt(approval.callStartedAt) : null;
 }
 
 /** The words that open the turn a no gives the bot: what was refused, and the note. */

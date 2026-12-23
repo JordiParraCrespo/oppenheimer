@@ -131,6 +131,11 @@ export function manualFiring(
   };
 }
 
+/** The key a run's session is created under: one session per run, and how a run finds its own. */
+export function runSessionKey(runId: string): string {
+  return `automation-run:${runId}`;
+}
+
 export interface RunCheckout {
   repository: AutomationRepository;
   /** What the session's branch is cut from; absent is the repository's default branch. */

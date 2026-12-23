@@ -48,6 +48,7 @@ export class BotApprovalMapper
     record.decidedByUserId = entity.decidedByUserId;
     record.decidedWithScopes = entity.decidedWithScopes ? [...entity.decidedWithScopes] : null;
     record.decidedAt = entity.decidedAt;
+    record.callStartedAt = entity.callStartedAt;
     return record;
   }
 
@@ -78,6 +79,7 @@ export class BotApprovalMapper
         decidedByUserId: record.decidedByUserId,
         decidedWithScopes: asScopes(record.decidedWithScopes),
         decidedAt: record.decidedAt,
+        callStartedAt: record.callStartedAt,
       },
     });
   }

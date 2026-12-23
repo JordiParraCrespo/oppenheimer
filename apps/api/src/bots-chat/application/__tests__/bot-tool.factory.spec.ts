@@ -1,7 +1,9 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { z } from 'zod';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { MailErrors } from '../../../mail/domain/mail.errors';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotAutoVerdict } from '../../domain/bot-auto-review.policy';
 import { BotPermissionRuleEntity } from '../../domain/bot-permission-rule.entity';
 import type { BotRuleVerdict } from '../../domain/bot-rule-review.policy';
@@ -11,6 +13,8 @@ import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import type { BotAutoReviewer } from '../bot-auto-reviewer.factory';
 import { type BotToolCallContext, type BotToolContext, defineBotTool } from '../bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * How an asking tool asks: under Ask for approval its call is
@@ -176,6 +180,7 @@ describe('defineBotTool, an asking tool', () => {
         budget: new BotTurnBudget(),
         credentialScopes: null,
         approvalId: 'approval-1',
+        ...watch(approvedWriteFake()),
       },
       new AbortController().signal,
     );
@@ -222,7 +227,7 @@ describe('defineBotTool, a call that starts a session', () => {
   it('answers an approved call with the session it started', async () => {
     const answer = await tool.runApproved(
       {},
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       new AbortController().signal,
     );
     expect(answer).toEqual({ content: 'The agent is on it.', isError: false, sessionId: 's-1' });

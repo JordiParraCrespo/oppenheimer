@@ -1491,7 +1491,24 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         edited.reviseSession({ revision: change() }, userId, new Date());
         expect(await automations.save(edited, edited.version)).toBe('saved');
 
-        const execute = vi.fn().mockResolvedValue({ sessionId: randomUUID() });
+        const execute = vi.fn(async () => {
+          const sessionId = randomUUID();
+          await dataSource.query(
+            `INSERT INTO "work_session"
+               ("id", "organizationId", "projectId", "createdByUserId", "name", "slug", "agent",
+                "state", "place", "origin", "idempotencyKey")
+             VALUES ($1, $2, $3, $4, 'run', $5, 'cursor', 'open', 'cloud', 'automation', $6)`,
+            [
+              sessionId,
+              organizationId,
+              projectId,
+              userId,
+              `run-${sessionId.slice(0, 8)}`,
+              `automation-run:${id}`,
+            ],
+          );
+          return { sessionId };
+        });
         const target = new SessionRunTarget(
           runs,
           automations,

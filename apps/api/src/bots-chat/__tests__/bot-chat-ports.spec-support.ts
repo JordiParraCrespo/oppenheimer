@@ -319,6 +319,7 @@ export function botApprovalRepositoryFake(
     findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
     findInWorkspace: vi.fn(answers.findInWorkspace ?? fake.unexpected('findInWorkspace')),
     findPendingBotIds: vi.fn(answers.findPendingBotIds ?? fake.unexpected('findPendingBotIds')),
+    startCall: vi.fn(answers.startCall ?? fake.unexpected('startCall')),
     saveTransition: vi.fn(answers.saveTransition ?? fake.unexpected('saveTransition')),
     findWorkspacePage: vi.fn(answers.findWorkspacePage ?? fake.unexpected('findWorkspacePage')),
   });

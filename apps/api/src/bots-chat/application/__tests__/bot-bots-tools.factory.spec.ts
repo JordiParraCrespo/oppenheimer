@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_AVATAR_COLORS } from '@oppenheimer/shared';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { botGroupPageOf, botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import { CreateBotCommand } from '../../../bots/commands/create-bot/create-bot.command';
 import { UpdateBotCommand } from '../../../bots/commands/update-bot/update-bot.command';
@@ -11,6 +12,7 @@ import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { FindBotGroupsQuery } from '../../../bots/queries/find-bot-groups/find-bot-groups.query';
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
 import { FindModelProviderCredentialsQuery } from '../../../bots/queries/find-model-provider-credentials/find-model-provider-credentials.query';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import {
   SendBotPeerMessageCommand,
   type SendBotPeerMessageResult,
@@ -20,6 +22,8 @@ import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
 import { BotPeerToolsFactory } from '../bot-bots-tools.factory';
 import type { BotToolContext } from '../bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * The tools a bot reaches the workspace's other bots through: the reads
@@ -259,7 +263,7 @@ describe('create_bot', () => {
     const approved = (input: Record<string, unknown>, approvalId: string) =>
       definition.runApproved(
         input,
-        { ...context, permission, approvalId },
+        { ...context, permission, approvalId, ...watch(approvedWriteFake()) },
         new AbortController().signal,
       );
     const command = (index = 0) => commandBus.execute.mock.calls[index][0] as CreateBotCommand;

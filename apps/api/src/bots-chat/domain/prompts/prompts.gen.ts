@@ -584,6 +584,7 @@ export type PromptId =
   | "github/tools-pull-request.review-session-host-offline"
   | "github/tools-pull-request.review-session-not-watched"
   | "github/tools-pull-request.start-review-session-content"
+  | "github/tools.comment-unconfirmed"
   | "github/tools.list-repositories"
   | "github/tools.list-repositories-installation-id"
   | "github/tools.list-repositories-name-contains"
@@ -3008,6 +3009,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "github/tools-pull-request.review-session-host-offline": "The host is offline: the session is queued and starts when it comes back.",
   "github/tools-pull-request.review-session-not-watched": "You are not watching it; read it later with get_session.",
   "github/tools-pull-request.start-review-session-content": "Started review session {{sessionId}} for pull request #{{number}} on host {{hostId}}.{{offline}} {{watched}}",
+  "github/tools.comment-unconfirmed": "Not confirmed: the comment may already be on GitHub. Its sending began and no answer came back, so Oppenheimer did not send it again. Do not post it again on your own. Read the comments on GitHub first: if it is there, say so; if it is not, tell the person and ask before you post it.",
   "github/tools.list-repositories": "Lists the GitHub repositories the workspace can read, with the ids the other GitHub tools take.\n\nLists the repositories the workspace's GitHub installations cover (an installation is the GitHub App installed on an account or an organization), each with its installation id and repository id. Narrow by installation or by part of the name. An empty answer says whether GitHub is not connected or nothing matched. For a repository's pull requests use list_pull_requests; for its issues, list_issues.\n\nLimits: at most {{repositoriesLimitMax}} repositories per call.",
   "github/tools.list-repositories-installation-id": "Only this installation's repositories, an id from an earlier answer. Default: every installation.",
   "github/tools.list-repositories-name-contains": "Only repositories whose owner/name contains this, ignoring case. Default: no filter.",

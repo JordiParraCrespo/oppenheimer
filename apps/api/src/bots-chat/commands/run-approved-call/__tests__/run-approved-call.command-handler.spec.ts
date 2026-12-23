@@ -131,6 +131,7 @@ function setup(
       botPermissionsResolverFake({
         forBot: async () => NO_PERMISSIONS,
       }),
+      approvals,
     ),
   );
   const execute = () =>

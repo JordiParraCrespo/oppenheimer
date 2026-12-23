@@ -77,3 +77,13 @@ export function toLaunchCommand(
     ? new StartCloudSessionCommand({ ...props, input: launch.input })
     : new CreateSessionCommand({ ...props, input: launch.input });
 }
+
+/** The command that records what a vendor launch already started; null for a host's, which is never lost. */
+export function toRecoveryCommand(
+  launch: RunSessionLaunch,
+  props: Omit<CommandProps<CreateSessionCommand>, 'input'>,
+): StartCloudSessionCommand | null {
+  return launch.kind === 'vendor'
+    ? new StartCloudSessionCommand({ ...props, input: launch.input, recoverOnly: true })
+    : null;
+}

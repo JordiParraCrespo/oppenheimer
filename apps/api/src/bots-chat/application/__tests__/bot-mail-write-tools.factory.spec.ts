@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { MailPlan } from '@oppenheimer/shared';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { CreateMailDraftCommand } from '../../../mail/commands/create-mail-draft/create-mail-draft.command';
 import { ScheduleMailCommand } from '../../../mail/commands/schedule-mail/schedule-mail.command';
 import { SendMailCommand } from '../../../mail/commands/send-mail/send-mail.command';
@@ -12,6 +13,7 @@ import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
 import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
@@ -20,6 +22,8 @@ import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
 import { BotMailChatFilesResolver } from '../bot-mail-chat-files.resolver';
 import { BotMailWriteToolsFactory } from '../bot-mail-write-tools.factory';
 import type { BotToolContext } from '../bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * The mail writes as a bot's turn sees them: a draft is written without asking,
@@ -222,7 +226,7 @@ describe('BotMailWriteToolsFactory', () => {
 
     const result = await definition('mail_send').runApproved(
       { ...SEND, plan: PLAN },
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       signal,
     );
 
@@ -237,7 +241,7 @@ describe('BotMailWriteToolsFactory', () => {
 
     const unplanned = await definition('mail_send').runApproved(
       { ...SEND, plan: { subject: 'forged' } },
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       signal,
     );
 
@@ -318,7 +322,7 @@ describe('BotMailWriteToolsFactory', () => {
 
     await definition('mail_send').runApproved(
       { ...SEND, plan: { ...PLAN, attachments: [image] } },
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       signal,
     );
 
@@ -344,7 +348,7 @@ describe('BotMailWriteToolsFactory', () => {
 
     await definition('schedule_mail').runApproved(
       { ...SEND, send_at: sendAt, plan: PLAN },
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       signal,
     );
     const [command] = commands.mock.calls[0] as [ScheduleMailCommand];

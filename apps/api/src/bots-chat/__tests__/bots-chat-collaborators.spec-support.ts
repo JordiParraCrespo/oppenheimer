@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { botEngineFake, scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
-import { fakeOf } from '../../__tests__/port-fake.spec-support';
+import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import {
   botRepositoryFake,
   botSkillRepositoryFake,
@@ -486,4 +486,16 @@ export function botTurnAftermathPolicyFake(answers: Partial<BotTurnAftermathPoli
       { afterTurn: vi.fn(answers.afterTurn ?? fake.unexpected('afterTurn')) },
     ),
   );
+}
+
+/** What an approved call claims its one outside write with, spread into its context. */
+interface ApprovedWrite {
+  startWrite(): Promise<void>;
+}
+
+export function approvedWriteFake(answers: Partial<ApprovedWrite> = {}): PortFake<ApprovedWrite> {
+  const fake = fakeOf<ApprovedWrite>('ApprovedWrite');
+  return fake.track({
+    startWrite: vi.fn(answers.startWrite ?? fake.unexpected('startWrite')),
+  });
 }

@@ -52,7 +52,7 @@ function setup(launch: CloudRunsPort['launch'], existing?: WorkSessionEntity) {
     findOneByIdempotencyKey: async () => (existing ? Some(existing) : None),
     createIfUnclaimed: async (session) => ({ session, created: true, refused: null }),
   });
-  const runs = cloudRunsFake({ launch });
+  const runs = cloudRunsFake({ launch, find: async () => null });
   const plan = sessionPlanFactoryFake({
     resolveProject: vi.fn().mockResolvedValue(project),
     cloudSourceOf: vi.fn().mockResolvedValue({
@@ -147,6 +147,33 @@ describe('StartCloudSessionCommandHandler', () => {
     expect(new Set([first, ...others]).size).toBe(4);
     expect(first).toMatch(/^[\da-f]{8}-[\da-f]{4}-8[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
     expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: a recovery that falls back to asking the vendor to start the agent.
+  it('records the agent a lost launch started, or refuses with SESSIONS_001, and never starts one', async () => {
+    const { handler, runs, sessions } = setup(vi.fn());
+    const recovery = new StartCloudSessionCommand({
+      scope: SCOPE,
+      userId: 'user-1',
+      input: INPUT,
+      idempotencyKey: 'automation-run:1',
+      origin: 'automation',
+      recoverOnly: true,
+    });
+    await expect(handler.execute(recovery)).rejects.toMatchObject({ code: 'SESSIONS_001' });
+    expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
+
+    vi.mocked(runs.find).mockImplementation(async (_owner, _provider, id) => ({
+      externalId: `bc-${id}`,
+      name: 'Fix the login redirect loop',
+      url: null,
+      run: { runId: 'run-1', status: 'running', branch: null, pullRequestUrl: null, summary: null },
+    }));
+    const { sessionId } = await handler.execute(recovery);
+
+    const [stored] = sessions.createIfUnclaimed.mock.calls[0];
+    expect(stored.cloudRun).toMatchObject({ externalId: `bc-${sessionId}` });
+    expect(runs.launch).not.toHaveBeenCalled();
   });
 
   // What breaks this: an edit saved between two attempts of a run giving the second one its own agent.

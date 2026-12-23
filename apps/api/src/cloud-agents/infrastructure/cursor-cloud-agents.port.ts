@@ -46,6 +46,8 @@ export interface CursorCloudAgentsPort {
   me(apiKey: string): Promise<CursorKeyOwner>;
   /** Starts the agent, or answers the one an earlier launch under the same id already started. */
   launch(access: CursorAccess, launch: CursorLaunch): Promise<CursorAgentRun>;
+  /** The agent a launch under this id started, or null when Cursor has none. Starts nothing. */
+  find(access: CursorAccess, launchId: string): Promise<CursorAgentRun | null>;
   read(access: CursorAccess, agentId: string, runId: string): Promise<CloudAgentRunState>;
   /**
    * A next instruction to an agent that is not on a run: a new run

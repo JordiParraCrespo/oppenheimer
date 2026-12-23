@@ -12,7 +12,7 @@ import {
 import { type BotApprovalStatus, QUEUE_NAMES } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager } from 'typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { BotResource } from '../../bots/bots.resource';
 import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
@@ -198,6 +198,22 @@ export class BotApprovalRepository
     return rows.map((row) => row.botId);
   }
 
+  async startCall(approval: BotApprovalEntity, at: Date): Promise<boolean> {
+    const result = await this.repository.update(
+      {
+        id: approval.id,
+        organizationId: approval.organizationId,
+        status: 'approved',
+        result: IsNull(),
+        callStartedAt: IsNull(),
+      },
+      { callStartedAt: at },
+    );
+    if (result.affected !== 1) return false;
+    approval.holdCall(at);
+    return true;
+  }
+
   saveTransition(
     approval: BotApprovalEntity,
     effects: BotApprovalEffects = {},
@@ -224,7 +240,12 @@ export class BotApprovalRepository
           at: approval.statusAtLoad,
         });
       // An approved call's result is written once: a retried job finds it there and stops.
-      if (approval.statusAtLoad === 'approved') update.andWhere('"result" IS NULL');
+      // Nor by a worker that does not hold the claim on its write: the one that does may have sent it.
+      if (approval.statusAtLoad === 'approved') {
+        update
+          .andWhere('"result" IS NULL')
+          .andWhere('"callStartedAt" IS NOT DISTINCT FROM :held', { held: approval.callStartedAt });
+      }
       const result = await update.execute();
       if (result.affected !== 1) return false;
       // The ledger keeps how it ended, with the move, past a cleared chat.
