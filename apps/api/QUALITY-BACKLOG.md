@@ -1,7 +1,8 @@
 # API quality backlog
 
 What is still wrong with the API's code, module by module, and in what order to
-fix it. Audited at `e2e50a119` of `api-arch-refactor` (23 December 2026), against
+fix it. Audited at `e2e50a119` of `api-arch-refactor` (23 December 2026) and
+rechecked at `ff967f06b`, which adds #1490, #1495 and #1497, against
 the refactor's [design](../../.agents/skills/refactor/references/design.md),
 [decisions D1–D9](../../.agents/skills/refactor/references/decisions.md),
 [acceptance criteria](../../.agents/skills/refactor/references/acceptance-criteria.md),
@@ -41,12 +42,13 @@ debt. The scorecard and the guide still describe some as open ([A-24](#findings)
 | Gap 10, a 5xx logged twice | closed by #1485 |
 | Gap 11, repeated comment and orphaned cloud launch | closed by #1487 and #1488 |
 | Gap 12, the stall warning that never fired | closed by #1486 |
-| The 33 listeners without a retry decision | closed by #1489; two product questions remain ([A-22](#findings)) |
-| Gaps 4 and 13, engine purity and the SDK's public API | in #1490, open at this revision: do not assign them again |
+| The 33 listeners without a retry decision | 31 decided by #1489; 2 still open ([A-22](#findings)) |
+| Gaps 4 and 13, engine purity and the SDK's public API | closed by #1490 |
 | Gaps 3, 5 and 9 | open: [A-19](#findings), [A-13](#findings), [A-17](#findings) |
 | Gaps 6 and 8 | outside `apps/api`; not rechecked |
 
-#1492 only corrected documentation.
+#1492 only corrected documentation. #1495 removed TypeORM from the last nine cursor
+policies.
 
 ## Findings
 
@@ -280,11 +282,19 @@ façade or an end-to-end test may cover some.
 `stop-session-share`, `delete-model-provider-credential`. Each test names the
 behavior it protects. A handler that only forwards needs none.
 
-**A-22 · Two listeners wait on a product answer.** D8. *Read.* A lost Slack
-access that fails to pause its routines (`slack` with `automations`), and a bot
-approval change (`bots-chat`), are recorded as undecided in
-`__tests__/event-listener-retry.spec.ts`.
-*Accept:* the owner decides, and the spec's entry changes with the code.
+**A-22 · Two listeners still have no retry decision.** D8. *Read.*
+Both are `unresolved` in `__tests__/event-listener-retry.spec.ts`. The other
+listeners are decided, and the ones that spec records as `accepted` are finished
+work, not debt.
+
+| Listener | Code lives in | Who decides | What is open |
+| --- | --- | --- | --- |
+| `BotApprovalChangesDomainEventHandler` | `workspace-events/application/event-handlers/bot-approval-changes.domain-event-handler.ts`, line 19: a bare `@OnEvent`, so a failure is dropped by default, not by choice | `bots-chat` approvals | whether an open Inbox may keep an old approval until its next read, or the refresh is retried as its siblings' are |
+| `SlackAccessLostPausesRoutinesDomainEventHandler` | `automations/application/event-handlers/slack-access-lost.domain-event-handler.ts` | `slack`, with `automations` | whether a lost pause is worse than a late one that pauses a routine its owner has resumed |
+
+*Accept:* each owner answers, and the listener and its entry in the spec change
+together: a stated `suppressErrors`, or an `accepted` loss with its reason. This
+file does not pick the answer.
 
 **A-23 · Leftover casts and names.** D4. *Measured.* Six double casts in production:
 `auth/infrastructure/better-auth-credential-verifier.adapter.ts`,
@@ -303,8 +313,37 @@ naming the library type at fault. Every move keeps its fixtures' output.
 *Read.* `SCORECARD.md` still lists gaps 1, 2, 7, 10, 11 and 12 and the 33
 listeners, `CONTRIBUTING.md` repeats several of them, and
 `.agents/rules/testing-backend.md` says specs are not type-checked.
-*Accept:* each claim matches the merged code, after #1490 settles since it edits
-the same two files.
+*Accept:* each claim matches the merged code.
+
+**A-25 · Clock adoption is unfinished, and nothing holds it.** D5. *Measured:*
+35 `Date.now()` calls in 25 production files. #1469 says which raw time may stay,
+and most of these fit it. Six files do not.
+
+| Use | Files | Verdict |
+| --- | --- | --- |
+| A lifetime, margin or age worked out by hand | `github/application/github-access.resolver.ts`, `relay/infrastructure/preview-proxy.gateway.ts` (the cookie's expiry), `bots-chat/commands/check-stalled-session/check-stalled-session.command-handler.ts` | outstanding: `Time` and `Duration` |
+| Elapsed time read from the wall clock, which a clock change makes wrong | `bots-chat/application/bot-subagent-runner.factory.ts`, `sessions/application/session-naming.resolver.ts`, `relay/infrastructure/runner-link.gateway.ts` (round trip) | outstanding: a monotonic clock |
+| One instant read at the edge and handed on | `analytics/application/session-tab-sources.resolver.ts`, `analytics/queries/find-limit-analytics`, `bots/infrastructure/openai-chatgpt-auth.adapter.ts`, `bots-chat/application/bot-session-watch.resolver.ts`, `auth/infrastructure/better-auth-session-cache.adapter.ts`, `queue/infrastructure/bull-board.util.ts`, `sessions/application/event-handlers/session-wake-requested.domain-event-handler.ts`, `relay/infrastructure/{telegram-link,whatsapp-link}.processor.ts`, `feature-flags/application/event-handlers/flag-configuration-changed.domain-event-handler.ts`, `database/new-migration.ts` | legitimate |
+| A plain "has it expired" comparison | `auth/infrastructure/device-sessions.adapter.ts`, `github/application/github-user-grant.resolver.ts` | legitimate |
+| Bookkeeping in memory | `sessions/application/session-interaction.resolver.ts`, `relay/infrastructure/{browser-attach.gateway,coalescing-sender.util}.ts`, `throttling/infrastructure/redis-auth-failure-limiter.adapter.ts`, and the rest of `preview-proxy` | legitimate |
+| Seconds a protocol asks for | `github/infrastructure/github-rest.adapter.ts`, `outbox/infrastructure/backlog-metrics.adapter.ts` | legitimate |
+
+`Clock` is bound nowhere in the API, and no check rejects new raw time arithmetic.
+*Accept:* the six files change, with specs at the exact expiry and across a wall
+clock step. A check, with a passing and a failing fixture, rejects new arithmetic
+on `Date.now()` and lists the legitimate uses with their reason. `Clock` is bound
+where a spec needs a fixed time, or the guide says that passing `now` is the way.
+
+## Tracked elsewhere
+
+Open work on D6 and D7 that has an owner already. It is linked so that it stays
+visible; do not open a second assignment for it from here.
+
+| Decision | What is open | Where it is tracked | What the API side is |
+| --- | --- | --- | --- |
+| D6, exact money | Costs are still numbers on the wire. The six-stage move to decimal strings has not started, and its first stage needs whole-response parity specs that do not exist | [`packages/math`](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings); REF-066 in the [scorecard](./SCORECARD.md#shipped-and-pending) | the numeric costs in `analytics/dtos/`, `automations/dtos/` and `tasks/dtos/`, held [below](#compatibility-holds) |
+| D7, the bot SDK | The bot-memory eval on our own loop with a live z.ai model has never run on a working key. It is **required before `main`** | [scorecard, "Required before `main`"](./SCORECARD.md#required-before-main); REF-063 | none in code: run it on the final candidate |
+| D7, the bot SDK | No product outside the API uses `packages/agents-sdk`. The API imports it through the older `@oppenheimer/backend-agents/sdk` name, which is kept for compatibility | REF-063 in the [scorecard](./SCORECARD.md#shipped-and-pending); [the SDK's README](../../packages/agents-sdk/README.md) | none until the package owner retires the older name |
 
 ## Compatibility holds
 
@@ -334,8 +373,8 @@ someone approved.
   | `roles` | `find-user-roles` |
   | `slack` | `find-slack-accounts` |
 
-- **Money sent as numbers.** The remaining numeric cost fields move readers first
-  (D6).
+- **Money sent as numbers.** The numeric cost fields change only through the staged
+  move [above](#tracked-elsewhere), readers first (D6).
 - **Published names.** Error codes, operation ids, schema names, scopes, queue
   names, job names and payloads already in Redis, and stored event class names.
 - **Impersonating an administrator answers `SELF_TARGET_FORBIDDEN`**
@@ -356,14 +395,14 @@ module is perfect. Paths are the module's own directory unless a finding says mo
 | `artifacts` | A-21. Writes are conditional already: keep | P3 | 7 |
 | `auth` | A-12, A-14, A-23 | P2 | 3 |
 | `authz` | A-21 | P3 | 3 |
-| `automations` | A-16, A-18, A-20, A-22. Claiming runs one by one under the lock is deliberate | P3 | 7 |
+| `automations` | A-16, A-18, A-20, A-22 (the Slack listener). Claiming runs one by one under the lock is deliberate | P3 | 7 |
 | `bots` | A-10, A-12, A-16, A-17, A-18, A-21 | P2 | 6 |
-| `bots-chat` | A-12, A-19, A-20, A-21, A-22, A-23 | P2 | 6 |
+| `bots-chat` | A-12, A-19, A-20, A-21, A-23, A-25; decides the approval half of A-22 | P2 | 6 |
 | `calendar` | A-04, A-06, A-17, A-19, A-23 | P2 | 2 |
 | `capabilities` | Keep | – | – |
 | `cloud-agents` | A-06, A-17 | P2 | 2 |
 | `feature-flags` | A-04, A-12 | P2 | 7 |
-| `github` | A-04, A-05, A-06, A-12, A-17, A-18 | P2 | 2 |
+| `github` | A-04, A-05, A-06, A-12, A-17, A-18, A-25 | P2 | 2 |
 | `health` | A-23 | P3 | 5 |
 | `hosts` | A-04 (pairing token). `host.repository.ts` is the model for versioned writes | P2 | 8 |
 | `inbound-events` | Keep: arrivals are batched | – | – |
@@ -377,24 +416,25 @@ module is perfect. Paths are the module's own directory unless a finding says mo
 | `pull-requests` | A-19, A-23; reads the signal A-05 adds | P3 | 2 |
 | `queue` | A-08 | P2 | 5 |
 | `redis` | A-09 | P2 | 5 |
-| `relay` | No defect found. `browser-attach.gateway.ts` (713 lines) and `runner-link.gateway.ts` (593) are worth a split only with a protocol change | – | – |
+| `relay` | A-25. `browser-attach.gateway.ts` (713 lines) and `runner-link.gateway.ts` (593) are worth a split only with a protocol change | P3 | 8 |
 | `roles` | A-02, A-12, A-19 | P1 | 1 |
-| `sessions` | A-10, A-16, A-19, A-20, A-21 | P2 | 8 |
-| `slack` | A-12, A-19. Owner linking is conditional already | P2 | 4 |
+| `sessions` | A-10, A-16, A-19, A-20, A-21, A-25 | P2 | 8 |
+| `slack` | A-12, A-19; decides the other half of A-22 with `automations`. Owner linking is conditional already | P2 | 4 |
 | `tasks` | A-16, A-18, A-19, A-21 | P3 | 7 |
 | `telegram` | A-10, A-11, A-18, A-19 | P2 | 4 |
 | `throttling` | A-23 (one cast) | P3 | 5 |
 | `users` | A-01, A-17, A-18 | P1 | 1 |
 | `voice` | A-12 (settings). Its provider list is the model for a new vendor | P3 | 7 |
 | `whatsapp` | A-04, A-10, A-11, A-15, A-18, A-19 | P2 | 4 |
-| `workspace-events` | Keep: retry decisions made in #1489, timers cleared | – | – |
+| `workspace-events` | A-22: the bot approval listener has no retry decision. The other retry decisions are finished (#1489), and the timers are cleared | P3 | 7 |
 
 | Outside the modules | Remaining work | Priority | Batch |
 | --- | --- | --- | --- |
-| Bootstrap: `main.ts`, `app.module.ts`, `openapi-document.ts`, `generate-openapi.ts`, `openapi-env.ts` | A-13; the A-19 check | P3 | 5 |
+| Bootstrap: `main.ts`, `app.module.ts`, `openapi-document.ts`, `generate-openapi.ts`, `openapi-env.ts` | A-13; the A-19 and A-25 checks | P3 | 5 |
 | `config/` | Keep: sections are parsed once, and durations and pages have specs. 37 files in one directory is not a problem yet | – | – |
 | `database/` (seed, shared migrations) | Keep. Module migrations stay with their module | – | – |
-| `__tests__/` and `apps/api/scripts/` | Keep; a batch adds only the spec its finding names | – | – |
+| `__tests__/event-listener-retry.spec.ts` | A-22: its two `unresolved` entries | P3 | 7 |
+| The rest of `__tests__/`, and `apps/api/scripts/` | Keep; a batch adds only the spec its finding names | – | – |
 
 ## Batches
 
@@ -409,19 +449,19 @@ source path.
 | 2 | Honest provider reads | `github/`, `pull-requests/`, `calendar/`, `cloud-agents/` | A-05, A-06 | every cap has a fixture one past it |
 | 3 | Better Auth boundary | `auth/`, `admin/`, `organizations/`, `api-tokens/`, `authz/` | A-07, A-14 | upstream fixtures keep their valid JSON; importing auth opens nothing |
 | 4 | Messaging and mail | `whatsapp/`, `telegram/`, `slack/`, `mail/` | A-11, A-15 | tied rows and statement counts are proven on Postgres |
-| 5 | Queue, bus and bootstrap | `queue/`, `redis/`, `health/`, `throttling/`, `main.ts`, `app.module.ts`, `openapi-*.ts`, `generate-openapi.ts` | A-08, A-09, A-13 | old jobs still send; a throwing listener stops nobody |
-| 6 | Bots | `bots/`, `bots-chat/` | the A-20 moves | behavior first, moves second; evals pass; starts after #1490 |
-| 7 | Work and settings | `automations/`, `tasks/`, `projects/`, `analytics/`, `artifacts/`, `feature-flags/`, `voice/` | – | measured reads are bounded or explained |
-| 8 | Sessions and hosts | `sessions/`, `hosts/` | – | the token race is proven; the host reads are measured |
+| 5 | Queue, bus and bootstrap | `queue/`, `redis/`, `health/`, `throttling/`, `main.ts`, `app.module.ts`, `openapi-*.ts`, `generate-openapi.ts`, and the new checks of A-19 and A-25 with their step in `scripts/ci/plan.mjs` | A-08, A-09, A-13 | old jobs still send; a throwing listener stops nobody |
+| 6 | Bots | `bots/`, `bots-chat/` | the A-20 moves | behavior first, moves second; evals pass |
+| 7 | Work and settings | `automations/`, `tasks/`, `projects/`, `analytics/`, `artifacts/`, `feature-flags/`, `voice/`, `workspace-events/`, `__tests__/event-listener-retry.spec.ts` | A-22 | measured reads are bounded or explained; both retry questions have their owner's answer |
+| 8 | Sessions, hosts and the relay | `sessions/`, `hosts/`, `relay/` | – | the token race is proven; the host reads are measured |
 | 9 | Documentation | `apps/api/{SCORECARD,CONTRIBUTING,QUALITY-BACKLOG}.md`, `.agents/rules/testing-backend.md` | A-24 | last, or after each batch merges |
 
-- **Findings that cross modules** (A-04, A-10, A-12, A-16 to A-23) are done by each
+- **Findings that cross modules** (A-04, A-10, A-12, A-16 to A-21, A-23, A-25) are done by each
   batch for its own directories, and close when the last one does.
 - **Order:** batch 1 first: it holds the only P1s. Then 2 to 5 in parallel, 8, and
   6 and 7 last. 0 can run beside 1.
 - **What still overlaps:** `openapi.json`, the generated client,
   `apps/docs/docs/errors.md`, `packages/translations` and the shared registries in
-  `__tests__/`. Merge one batch at a time when it touches them, then regenerate. Do
+  `__tests__/` other than the listener spec, which is batch 7's. Merge one batch at a time when it touches them, then regenerate. Do
   not merge generated files by hand.
 - **Size:** a batch is a set of paths, not one pull request. Keep a behavior fix, a
   migration and a file move in separate ones.
@@ -439,6 +479,8 @@ node scripts/check-duplication.mjs --list            # copied code, largest firs
 grep -rln "UNIQUE_VIOLATION = '23505'" apps/api/src  # A-18
 grep -rn "could not be read back" apps/api/src --include='*.controller.ts'   # A-10
 grep -rn "as unknown as" apps/api/src --include='*.ts' | grep -v __tests__   # A-23
+grep -rn "Date\.now()" apps/api/src --include='*.ts' | grep -vE '__tests__|/migrations/'   # A-25
+grep -n -A1 "loss: 'unresolved'" apps/api/src/__tests__/event-listener-retry.spec.ts   # A-22
 ```
 
 **The three reproductions** (A-01 to A-03) were throwaway integration specs and are
