@@ -15,7 +15,7 @@ export interface PersistenceTracked {
 
 /**
  * The write path a non-tenant TypeORM adapter would otherwise copy: map the
- * aggregate to its record, write it through `OutboxService.writeWithEvents`
+ * aggregate to its record, write it through `OutboxService`
  * (so the events it collected are staged in the same transaction), and map
  * the result back, as an `Option` for a lookup. An adapter extends it, keeps
  * its own queries, and overrides what differs (a constraint turned into a
