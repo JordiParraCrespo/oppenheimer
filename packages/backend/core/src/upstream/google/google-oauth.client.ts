@@ -1,29 +1,14 @@
 import { ConfigService } from '@nestjs/config';
-import { AppError } from '../errors/app.error';
-import { fetchUpstream } from './upstream-fetch';
-import type { RefusalReader, UpstreamLimiter } from './upstream-limiter';
-
-/**
- * What a call to Google counts against: one Google account (a connection, so a
- * person with several has a bucket per account, and one paused account does
- * not stop the others), and the project every account shares.
- */
-export type GoogleBucket = 'project' | `connection:${string}`;
-
-/** Google's per-project quota: every connected account draws on it. */
-const GOOGLE_PROJECT_BUCKET: GoogleBucket = 'project';
-
-/** The buckets a call made with a connection's grant counts against. */
-export function googleBucketsOf(connectionId: string): GoogleBucket[] {
-  return [`connection:${connectionId}`, GOOGLE_PROJECT_BUCKET];
-}
-
-/**
- * Which quota a refusal counts against: `either` reads the reason Google
- * named; `person` pauses only the account, as a send does, since Gmail's
- * sending limit is the person's whatever reason it gives.
- */
-export type GoogleQuota = 'person' | 'either';
+import { AppError } from '../../errors/app.error';
+import { fetchUpstream } from '../upstream-fetch';
+import type { UpstreamLimiter } from '../upstream-limiter';
+import { jsonOf } from './google-json';
+import {
+  GOOGLE_PROJECT_BUCKET,
+  type GoogleBucket,
+  type GoogleQuota,
+  readQuotaRefusal,
+} from './google-quota';
 
 /** What the token endpoint gave for an authorization code. */
 export interface GoogleCodeGrant {
@@ -70,10 +55,6 @@ export interface GoogleOAuthClientOptions {
     provider: (message: string, cause?: unknown) => Error;
   };
 }
-
-/** Google's reasons for a per-person quota refusal, and for a per-project one. */
-const PERSON_REASONS = new Set(['userRateLimitExceeded']);
-const PROJECT_REASONS = new Set(['rateLimitExceeded', 'quotaExceeded', 'dailyLimitExceeded']);
 
 /**
  * A grant of Google's, through the same OAuth client as Google sign-in
@@ -215,48 +196,4 @@ export class GoogleOAuthClient {
   private get redirectUri(): string {
     return `${this.configService.getOrThrow<string>('app.frontendUrl')}${this.options.redirectPath}`;
   }
-}
-
-/**
- * Google names a quota refusal in `error.errors[].reason` or `error.status`
- * (`RESOURCE_EXHAUSTED`), and sends it as a 403 as often as a 429. A
- * per-person reason pauses the grant; a per-project one pauses every grant.
- */
-function readQuotaRefusal(personBucket: GoogleBucket, quota: GoogleQuota): RefusalReader {
-  return (errorBody) => {
-    const error = record(jsonOf(errorBody).error);
-    const reasons = list(error.errors).map((entry) => String(record(entry).reason ?? ''));
-    const limited =
-      reasons.some((reason) => PERSON_REASONS.has(reason) || PROJECT_REASONS.has(reason)) ||
-      error.status === 'RESOURCE_EXHAUSTED';
-    if (quota === 'person' && limited) return { limited: true, bucket: personBucket };
-    if (reasons.some((reason) => PERSON_REASONS.has(reason))) {
-      return { limited: true, bucket: personBucket };
-    }
-    if (
-      reasons.some((reason) => PROJECT_REASONS.has(reason)) ||
-      error.status === 'RESOURCE_EXHAUSTED'
-    ) {
-      return { limited: true, bucket: GOOGLE_PROJECT_BUCKET };
-    }
-    return { limited: false };
-  };
-}
-
-function jsonOf(text: string): Record<string, unknown> {
-  try {
-    return record(JSON.parse(text));
-  } catch {
-    return {};
-  }
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function list(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
 }
