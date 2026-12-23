@@ -40,7 +40,9 @@ rules.
   aggregate write; claim with
   `FOR UPDATE SKIP LOCKED`; retries with backoff and expiring leases, renewed
   by `extendLease` while a batch is delivered and fenced on the owner; a
-  fire-and-forget `wake()`; `deleteProcessedBefore` for retention),
+  fire-and-forget `wake()`; `deleteProcessedBefore` for retention;
+  `OutboxService` is the whole API, and the statements on stored rows sit in
+  the internal `OutboxDeliveryRepository`, which no entrypoint exports),
   `OutboxRelay` (a drain loop that runs one drain at a time and folds wakes
   into one more pass, + publisher contract), `OutboxMessageSchema`
   (decorator-free `EntitySchema` for the `outbox_message` table), and
