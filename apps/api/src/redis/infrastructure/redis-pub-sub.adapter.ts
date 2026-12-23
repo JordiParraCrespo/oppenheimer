@@ -5,11 +5,19 @@ import Redis from 'ioredis';
 import { type RedisConfig, redisConnectionOptions } from '../../config/redis.config';
 import { REDIS_CLIENT } from '../redis.di-tokens';
 import type { RedisPubSubPort } from './redis-pub-sub.port';
+import {
+  type SubscriberCallback,
+  subscriberFailedLog,
+  subscriberFailedStack,
+} from './redis-pub-sub-log.util';
 
 /** One `subscribe` call: who hears its channels, and how to tell them they are gone. */
 interface Subscription {
   listener: (payload: unknown) => void;
   onLost: () => void;
+  channels: readonly string[];
+  /** The callbacks whose failure is logged already: a listener can fail on every delta of a turn. */
+  reported: Set<SubscriberCallback>;
 }
 
 /** One channel this replica listens on: its subscriptions, and its `SUBSCRIBE` while in flight. */
@@ -36,6 +44,10 @@ interface Channel {
  * was published while it was down never reached this replica, so each stream
  * ends, the browser dials again, and reads again what the gap may have
  * changed.
+ *
+ * A callback that fails is logged and goes no further: thrown on, it would
+ * leave every later subscription unheard and surface in the socket's own
+ * handler, where nothing catches it.
  */
 @Injectable()
 export class RedisPubSubAdapter implements RedisPubSubPort, OnApplicationShutdown {
@@ -60,7 +72,12 @@ export class RedisPubSubAdapter implements RedisPubSubPort, OnApplicationShutdow
   ): Promise<() => void> {
     const subscriber = this.connection();
     const names = [...new Set(channels)];
-    const subscription: Subscription = { listener, onLost };
+    const subscription: Subscription = {
+      listener,
+      onLost,
+      channels: names,
+      reported: new Set(),
+    };
     const joined = names.map((name) => {
       let channel = this.channels.get(name);
       if (!channel) {
@@ -121,7 +138,9 @@ export class RedisPubSubAdapter implements RedisPubSubPort, OnApplicationShutdow
       } catch {
         return;
       }
-      for (const { listener } of subscriptions) listener(payload);
+      for (const subscription of subscriptions) {
+        this.call(subscription, 'listener', () => subscription.listener(payload));
+      }
     });
     this.subscriber = subscriber;
     return subscriber;
@@ -132,8 +151,31 @@ export class RedisPubSubAdapter implements RedisPubSubPort, OnApplicationShutdow
     const lost = new Set<Subscription>();
     for (const channel of this.channels.values()) {
       for (const subscription of channel.subscriptions) lost.add(subscription);
+      // Ends a delivery still going through them: a lost subscription hears nothing more.
+      channel.subscriptions.clear();
     }
     this.channels.clear();
-    for (const { onLost } of lost) onLost();
+    for (const subscription of lost) {
+      this.call(subscription, 'onLost', () => subscription.onLost());
+    }
+  }
+
+  /** Runs one callback, and keeps its failure, thrown or rejected, from the subscriptions after it. */
+  private call(subscription: Subscription, callback: SubscriberCallback, run: () => void): void {
+    const failed = (error: unknown) => {
+      if (subscription.reported.has(callback)) return;
+      subscription.reported.add(callback);
+      this.logger.error(
+        subscriberFailedLog({ callback, channels: subscription.channels }),
+        subscriberFailedStack(error),
+      );
+    };
+    try {
+      // `() => void` takes an async function too, and nobody else would catch its rejection.
+      const outcome: unknown = run();
+      if (outcome instanceof Promise) outcome.catch(failed);
+    } catch (error) {
+      failed(error);
+    }
   }
 }
