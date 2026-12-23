@@ -17,9 +17,9 @@ reasoning behind each section; each section links its own.
 it stands. *Shipped* means the code does this today and a check or a spec
 holds it. *Partial* means the pattern exists and some of the code uses it:
 copy it in new code, and do not assume the module you are reading has it.
-*Pending* means it is not on this branch; the `REF-` id is the refactor
-assignment that owns it, named in the
-[scorecard's pending table](./SCORECARD.md#shipped-and-pending).
+*Pending* means it is not done yet. The
+[scorecard](./SCORECARD.md#shipped-and-pending) lists what each refactor
+assignment, a `REF-` id, left behind.
 
 Contents: [Structure](#1-module-structure) ·
 [Module edges](#2-dependencies-between-modules) ·
@@ -689,12 +689,16 @@ flowchart TB
   API["apps/api · bots-chat<br/>credentials, prompts, tools, billing, key failover"]
   AG["@oppenheimer/backend-agents<br/>BotEngine port, createBotEngine"]
   SDK["Claude Agent SDK · OpenAI Agents SDK"]
+  RUN["@oppenheimer/backend-agents/sdk<br/>runBotTurn"]
+  HOST["any other Node host"]
   EN["@oppenheimer/backend-engine<br/>runTurn, decide, ModelProvider, Transport"]
   LLM["@oppenheimer/backend-llm<br/>one-shot completions"]
   API --> AG
   API --> LLM
   AG --> SDK
-  AG -->|"OwnBotEngine, flag bot_engine = own"| EN
+  API -->|"OwnLoopBotEngine, flag bot_engine = own"| RUN
+  HOST -.->|"none in the product yet"| RUN
+  RUN --> EN
   AG --> LLM
 ```
 
@@ -703,10 +707,20 @@ flowchart TB
   decision. It has no runtime dependencies. What it promises a host, and what
   the host must do, is
   [`CONTRACT.md`](../../packages/backend/engine/CONTRACT.md).
+- **`backend-agents/sdk`** is one bot turn for any Node process:
+  `runBotTurn(turn, host, signal)`. It loads no agent SDK and no NestJS, stores
+  nothing, never throws, and ends with exactly one `done`. The host hands in
+  `account` and `tools`, and may hand in `steering`, `models` (how a model is
+  reached) and `failover` (whether a failed call is sent again). It is an entry
+  of a private package, not published
+  ([how to use it](../../packages/backend/agents/README.md#the-bot-turn-sdk)).
 - **`backend-agents`** is the port the API speaks, `BotEngine.run(request)`,
   and the only code that imports an agent SDK. `createBotEngine` picks the
   engine; `FakeBotEngine(script)` replays one in a test.
-- **`apps/api`** keeps everything a product decides. The path of a turn is
+- **`apps/api`** is one host of the SDK, through
+  [`own-loop-bot-engine.adapter.ts`](./src/bots-chat/infrastructure/own-loop-bot-engine.adapter.ts),
+  which `BotsChatModule` passes to `createBotEngine(hosts, own)`. It keeps
+  everything a product decides. The path of a turn is
   [`run-bot-turn.command-handler.ts`](./src/bots-chat/commands/run-bot-turn/run-bot-turn.command-handler.ts)
   → [`bot-turn-context.resolver.ts`](./src/bots-chat/application/bot-turn-context.resolver.ts)
   → [`bot-turn-key-failover.resolver.ts`](./src/bots-chat/application/bot-turn-key-failover.resolver.ts)
@@ -719,20 +733,26 @@ Where a change goes:
 | a model provider on a wire format we speak | a case in `createModelProvider`, and the route in `createBotEngine` |
 | a tool for the bot | [`bot-tool.factory.ts`](./src/bots-chat/application/bot-tool.factory.ts) and the module's tools, with a failing eval case first |
 | words the model reads | Markdown in `domain/prompts/`, then `pnpm --filter @oppenheimer/api generate:prompts` ([`AGENTS.md`](./AGENTS.md)) |
-| retry on the same key | the engine's `FailoverPolicy` |
+| what a turn on the own loop does | `run-bot-turn.ts` in the SDK, never the adapter: every host shares it |
+| retry on the same key | the engine's `FailoverPolicy`, which a host can replace with `failover` |
 | moving to the next key | the API, `bot-turn-key-failover.resolver.ts` |
 
 > **Enforced by** `arch` (`agent-sdks-live-in-agents`), `pnpm check:public-api`,
 > `pnpm check:prompt-strings`,
 > [`prompt-files.spec.ts`](./src/__tests__/prompt-files.spec.ts) and the
-> contract specs `CONTRACT.md` lists. That the engine names no NestJS or
-> database driver is a written rule only.
-> **Status:** partial. `OwnBotEngine` runs for a workspace whose `bot_engine`
-> flag is `own`; the default is `sdk`. Not built on the own loop: compaction,
-> the engine's own tools, Claude subscription tokens, ChatGPT sign-ins, host
-> turns. **Pending:** a portable SDK with a consumer outside the API, which
-> REF-063 owns. On this branch there is none, and `guardTurn`, which gives the
-> `BotEngine` port its guarantees, is not exported.
+> contract specs `CONTRACT.md` lists. `sdk-reaches-no-vendor`, in the `agents`
+> package's `arch`, fails if the SDK reaches an agent SDK.
+> [`own-loop-bot-engine.adapter.spec.ts`](./src/bots-chat/infrastructure/__tests__/own-loop-bot-engine.adapter.spec.ts)
+> plays the same nine turns in the API and in a standalone process, and expects
+> the same events. `check:public-api` does not read the SDK's entry.
+> **Status:** partial. The SDK is shipped, and the own loop runs for a workspace
+> whose `bot_engine` flag is `own`; the default is `sdk`. Not built on the own
+> loop: compaction, the engine's own tools, Claude subscription tokens, ChatGPT
+> sign-ins, host turns.
+> **Pending:** the eval on a live z.ai model. The project owner deferred it for
+> the merge into `api-arch-refactor` only; it
+> [must pass before any merge to `main`](./SCORECARD.md#required-before-main).
+> **Undo:** set the workspace's `bot_engine` flag to `sdk`; no deploy is needed.
 
 ## 14. Tests
 
@@ -801,8 +821,9 @@ node scripts/evals/record.mjs --skip "<why no eval can see this>"
 - A green run records itself against a fingerprint of the change; a later edit
   to agentic code asks again.
 - **The default run does not use `createBotEngine`.** The harness has a loop
-  of its own. Changing `backend-engine` or `OwnBotEngine` needs
-  `BOT_EVAL_ENGINE=own`.
+  of its own. Changing `backend-engine` or the bot turn SDK needs
+  `BOT_EVAL_ENGINE=own` and a provider key. **One such run is still owed**, on
+  the final candidate, [before any merge to `main`](./SCORECARD.md#required-before-main).
 - Specs and Markdown outside a `prompts/` folder owe nothing.
 
 > **Enforced by** [`verify-guard.mjs`](../../.agents/hooks/verify-guard.mjs),
@@ -892,6 +913,7 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | no cycle between modules, kernel aside | `pnpm check:api-structure` | none |
 | layers, ports, purity, kernel, no tests in production | `pnpm --filter @oppenheimer/api arch` | entries commented "Ledger" in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs) |
 | what a backend package's types expose | `pnpm check:public-api` | `ALLOWED` in [`check-backend-public-api.mjs`](../../scripts/check-backend-public-api.mjs) |
+| no agent SDK behind the bot turn SDK | `pnpm --filter @oppenheimer/backend-agents arch` | none |
 | copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/duplication-budget.json) |
 | scopes, policies and authentication on every route | `route-scope-coverage`, `route-policy-coverage` and `route-auth-coverage` specs | their inventories |
 | error codes documented and translated | `error-catalog-coverage.spec.ts` | none |
