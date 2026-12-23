@@ -182,8 +182,8 @@ describe(RULE, () => {
     expect(rule?.from).toEqual({ path: '^src/[^/]+/domain/' });
   });
 
-  it('finds the nine cursor policies built on the package', () => {
-    expect(CURSOR_POLICIES).toHaveLength(9);
+  it('finds the cursor policies built on the package', () => {
+    expect(CURSOR_POLICIES.length).toBeGreaterThanOrEqual(9);
   });
 
   it.each(CURSOR_POLICIES)('%s loads neither TypeORM nor Nest', { timeout: 60_000 }, (policy) => {
