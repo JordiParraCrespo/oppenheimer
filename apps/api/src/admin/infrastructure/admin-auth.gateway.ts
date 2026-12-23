@@ -213,10 +213,11 @@ export class AdminAuthGateway implements AdminAuthPort {
       ],
     });
     if (!row) throw new AdminSessionNotFoundError();
+    const sessionToken = AdminUserMapper.toSessionToken(row);
 
     const result = await invokeAdminApi(() =>
       auth.api.revokeUserSession({
-        body: { sessionToken: String(asRecord(row).token) },
+        body: { sessionToken },
         headers: betterAuthHeaders(headers),
       }),
     );

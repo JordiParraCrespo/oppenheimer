@@ -1,4 +1,10 @@
-import { asArray, asRecord, unwrap, unwrapArray } from '../auth/infrastructure/better-auth.util';
+import {
+  asArray,
+  asRecord,
+  betterAuthFields,
+  unwrap,
+  unwrapArray,
+} from '../auth/infrastructure/better-auth.util';
 import type { ListPage } from '../config/list-page';
 import { toListPageResponse } from '../config/list-page.dto';
 import { accountSessionCursor } from './application/account-session-cursor.policy';
@@ -10,13 +16,10 @@ import type {
   AdminUserListResponseDto,
   AdminUserResponseDto,
 } from './dtos/admin-user.response.dto';
+import { AdminUpstreamFailedError } from './infrastructure/admin-error.util';
 
-function toDate(value: unknown): Date {
-  return value instanceof Date ? value : new Date(value as string);
-}
-function toDateOrNull(value: unknown): Date | null {
-  return value == null ? null : toDate(value);
-}
+const fields = betterAuthFields((cause) => new AdminUpstreamFailedError({ cause }));
+
 function toNumberOrNull(value: unknown): number | null {
   return value == null ? null : Number(value);
 }
@@ -31,15 +34,15 @@ export class AdminUserMapper {
   static toResponse(input: unknown): AdminUserResponseDto {
     const u = asRecord(input);
     return {
-      id: String(u.id),
-      email: String(u.email),
+      id: fields.id(u, 'id'),
+      email: fields.text(u, 'email'),
       name: String(u.name ?? ''),
       role: (u.role as string | null) ?? null,
       emailVerified: Boolean(u.emailVerified),
       banned: Boolean(u.banned),
       banReason: (u.banReason as string | null) ?? null,
-      banExpires: toDateOrNull(u.banExpires),
-      createdAt: toDate(u.createdAt),
+      banExpires: fields.dateOrNull(u, 'banExpires'),
+      createdAt: fields.date(u, 'createdAt'),
     };
   }
 
@@ -62,13 +65,18 @@ export class AdminUserMapper {
   static toSessionResponse(input: unknown): AdminSessionResponseDto {
     const s = asRecord(input);
     return {
-      id: String(s.id),
-      userId: String(s.userId),
-      expiresAt: toDate(s.expiresAt),
+      id: fields.id(s, 'id'),
+      userId: fields.id(s, 'userId'),
+      expiresAt: fields.date(s, 'expiresAt'),
       ipAddress: (s.ipAddress as string | null) ?? null,
       userAgent: (s.userAgent as string | null) ?? null,
-      createdAt: toDate(s.createdAt),
+      createdAt: fields.date(s, 'createdAt'),
     };
+  }
+
+  /** The token a session row is revoked by: a credential, for the gateway alone. */
+  static toSessionToken(input: unknown): string {
+    return fields.id(asRecord(input), 'token');
   }
 
   /** Map a `{ sessions }` envelope (or a bare array) to a list of sessions. */
