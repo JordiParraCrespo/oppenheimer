@@ -29,6 +29,12 @@ export type RunTargetDecision<TInput> =
       revisionId: string;
     };
 
+/** What an earlier attempt at a run launched, and the revision it launched. */
+export interface EarlierLaunch {
+  ref: RunDispatchRef;
+  revisionId: string;
+}
+
 /**
  * How a run of one kind of automation is carried out. The dispatcher runs the
  * guards every run shares and then hands the run to the target its automation
@@ -39,6 +45,19 @@ export type RunTargetDecision<TInput> =
  */
 export interface AutomationRunTargetPort<TInput = unknown> {
   readonly kind: AutomationRunTargetKind;
+  /**
+   * What an earlier attempt at this run launched and the run never recorded
+   * (its acknowledgement was lost), or null. Asked before any guard, because
+   * a guard decides what may start and this already did. A target without it
+   * has nothing to find.
+   */
+  findLaunched?(run: AutomationRunEntity): Promise<EarlierLaunch | null>;
+  /**
+   * Whether an earlier attempt may have launched something only a repeated
+   * `launch` can find. Such a run is carried through a pause or a deletion
+   * until it is stale: settled there, what it started would belong to nobody.
+   */
+  mayHaveLaunched?(run: AutomationRunEntity): Promise<boolean>;
   /** Its own guards, then what to launch; reads the world but changes nothing but a slot claim. */
   decide(context: RunTargetContext): Promise<RunTargetDecision<TInput>>;
   /** Carry the run out; idempotent on the run's id, since a queue job can run twice. */

@@ -7,6 +7,7 @@ import { HOST_VITALS } from '../../hosts/hosts.di-tokens';
 import type { SessionCommandResult } from '../../sessions/domain/session-command.types';
 import type {
   AutomationRunTargetPort,
+  EarlierLaunch,
   RunTargetContext,
   RunTargetDecision,
 } from '../application/automation-run-target.port';
@@ -17,8 +18,9 @@ import type { AutomationRepositoryPort } from '../database/automation.repository
 import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { RunDispatchRef, RunSessionLaunch } from '../domain/automation.types';
+import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { capacityGuard, diskGuard, firstRefusal, overlapGuard } from '../domain/fire-guard.policy';
-import { composeRunPrompt, runCheckout } from '../domain/run-launch.policy';
+import { composeRunPrompt, runCheckout, runSessionKey } from '../domain/run-launch.policy';
 import { type RunRefusal, runRefusalOf } from '../domain/run-refusal.policy';
 
 /**
@@ -49,7 +51,8 @@ const CLAIM_TTL = Duration.minutes(2);
  *
  * A vendor's agent may be running though its answer never came, so a run that
  * already asked a vendor is launched again as it was then: an automation
- * edited or moved to a host in between changes the next run, not this one.
+ * edited or moved to a host in between changes the next run, not this one,
+ * and one paused or deleted stops the next run, not this one.
  */
 @Injectable()
 export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunch> {
@@ -64,6 +67,22 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     private readonly vitals: HostVitalsPort,
     private readonly commandBus: CommandBus,
   ) {}
+
+  async findLaunched(run: AutomationRunEntity): Promise<EarlierLaunch | null> {
+    const found = await this.runs.findStartedSessionForSystem(run.id, runSessionKey(run.id));
+    if (found.isNone()) return null;
+    const { sessionId, revisionId } = found.unwrap();
+    return { ref: { kind: 'session', sessionId }, revisionId };
+  }
+
+  /**
+   * A vendor is asked before its session is written, so its agent can be
+   * running with no session to find. A host's session is written first, so
+   * `findLaunched` is the whole answer there.
+   */
+  async mayHaveLaunched(run: AutomationRunEntity): Promise<boolean> {
+    return (await this.askedOfVendor(run)) !== null;
+  }
 
   async decide(context: RunTargetContext): Promise<RunTargetDecision<RunSessionLaunch>> {
     const { run, limits, now } = context;
@@ -125,7 +144,7 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
       toLaunchCommand(launch, {
         scope,
         userId: automation.ownerUserId,
-        idempotencyKey: `automation-run:${run.id}`,
+        idempotencyKey: runSessionKey(run.id),
         origin: 'automation',
       }),
     );
@@ -138,10 +157,15 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
 
   /** The automation as this run launches it: as it is now, unless a vendor was already asked. */
   private async toLaunch({ run, automation }: RunTargetContext): Promise<AutomationEntity> {
+    return (await this.askedOfVendor(run)) ?? automation;
+  }
+
+  /** The automation as this run claimed it to ask a vendor; null when none may have been asked. */
+  private async askedOfVendor(run: AutomationRunEntity): Promise<AutomationEntity | null> {
     const claimed = await this.automations.findOneClaimedByRunForSystem(run.id);
-    if (claimed.isNone()) return automation;
+    if (claimed.isNone()) return null;
     const earlier = claimed.unwrap();
-    return isVendorPlace(sessionTargetOf(earlier).revision.place) ? earlier : automation;
+    return isVendorPlace(sessionTargetOf(earlier).revision.place) ? earlier : null;
   }
 
   /** The session a run that passed every guard starts, or why it cannot. */

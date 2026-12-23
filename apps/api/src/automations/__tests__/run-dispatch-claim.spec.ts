@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { None } from 'oxide.ts';
+import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
@@ -36,6 +36,24 @@ const repository = readFileSync(
   fileURLToPath(new URL('../database/automation-run.repository.ts', import.meta.url)),
   'utf8',
 );
+
+function firedRun(automationId: string, now: Date): AutomationRunEntity {
+  return AutomationRunEntity.fire(
+    {
+      organizationId: 'org-1',
+      automationId,
+      revisionId: 'revision-3',
+      triggerId: null,
+      cause: 'manual',
+      causeKey: 'manual:1',
+      causeSummary: { label: 'Nightly', text: '', eventType: 'manual' },
+      inboundEventId: null,
+      scheduledFor: null,
+      requestedByUserId: 'user-1',
+    },
+    now,
+  );
+}
 
 describe('reserving an automation run’s slot', () => {
   it('counts a fresh claim towards the guards, while the run is still pending', () => {
@@ -76,21 +94,7 @@ describe('reserving an automation run’s slot', () => {
     });
 
     const decision = await target.decide({
-      run: AutomationRunEntity.fire(
-        {
-          organizationId: 'org-1',
-          automationId: automation.id,
-          revisionId: 'revision-3',
-          triggerId: null,
-          cause: 'manual',
-          causeKey: 'manual:1',
-          causeSummary: { label: 'Nightly', text: '', eventType: 'manual' },
-          inboundEventId: null,
-          scheduledFor: null,
-          requestedByUserId: 'user-1',
-        },
-        now,
-      ),
+      run: firedRun(automation.id, now),
       automation,
       scope: emptyScope('user-1', 'org-1'),
       limits: {
@@ -116,6 +120,35 @@ describe('reserving an automation run’s slot', () => {
       }),
     );
     expect(decision).toEqual({ kind: 'defer', until: new Date('2028-02-29T00:01:05.000Z') });
+  });
+
+  // What breaks this: a paused automation's run starting on a host because it once held a slot.
+  it.each([
+    ['host', false],
+    ['claude-cloud', false],
+    ['cursor', true],
+  ] as const)('a claim to launch on %s may have launched unseen: %s', async (place, unseen) => {
+    const vendor = place === 'cursor';
+    const claimed = sessionAutomation({
+      target: {
+        kind: 'session',
+        projectId: 'project-1',
+        revision: {
+          ...sessionRevision(),
+          place,
+          hostId: vendor ? null : 'host-1',
+          agent: vendor ? 'cursor' : 'claude-code',
+        },
+      },
+    });
+    const target = new SessionRunTarget(
+      automationRunRepositoryFake(),
+      automationRepositoryFake({ findOneClaimedByRunForSystem: async () => Some(claimed) }),
+      hostVitalsFake(),
+      commandBusFake(),
+    );
+
+    await expect(target.mayHaveLaunched(firedRun(claimed.id, new Date()))).resolves.toBe(unseen);
   });
 
   it('is namespaced per host, so other hosts dispatch in parallel', () => {

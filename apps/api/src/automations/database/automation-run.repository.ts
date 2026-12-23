@@ -28,6 +28,7 @@ import type {
   LiveRun,
   RunDayRange,
   RunFilters,
+  StartedSession,
 } from './automation-run.repository.port';
 
 /** The job name the runs worker dispatches a pending run under. */
@@ -422,6 +423,25 @@ export class AutomationRunRepository
   async findOneBySessionForSystem(sessionId: string): Promise<Option<AutomationRunEntity>> {
     const record = await this.repository.findOneBy({ sessionId });
     return record ? Some(this.mapper.toDomain(record)) : None;
+  }
+
+  async findStartedSessionForSystem(
+    runId: string,
+    idempotencyKey: string,
+  ): Promise<Option<StartedSession>> {
+    // UQ_work_session_organization_idempotency. The revision is read with the
+    // session, not off a copy of the run another job may have claimed since.
+    const [started]: StartedSession[] = await this.dataSource.query(
+      `SELECT ws."id" AS "sessionId", run."revisionId"
+         FROM "automation_run" run
+         JOIN "automation" a ON a."id" = run."automationId"
+         JOIN "work_session" ws ON ws."organizationId" = run."organizationId"
+          AND ws."idempotencyKey" = $2 AND ws."origin" = 'automation'
+          AND ws."createdByUserId" = a."ownerUserId"
+        WHERE run."id" = $1`,
+      [runId, idempotencyKey],
+    );
+    return started ? Some(started) : None;
   }
 
   async save(run: AutomationRunEntity, correlationId: string): Promise<void> {

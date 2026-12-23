@@ -27,6 +27,12 @@ export interface LiveRun {
   dispatchedAt: Date;
 }
 
+/** The session a run started, and the revision the run claimed to start it. */
+export interface StartedSession {
+  sessionId: string;
+  revisionId: string;
+}
+
 /** The workspace's calendar days from `from` to `to`, both included, cut in `timeZone`. */
 export interface RunDayRange {
   from: string;
@@ -67,6 +73,17 @@ export interface AutomationRunRepositoryPort {
 
   /** The run that started a session, if one did (`UQ_automation_run_session`). */
   findOneBySessionForSystem(sessionId: string): Promise<Option<AutomationRunEntity>>;
+
+  /**
+   * The session this run's own launch made, whether or not the run recorded
+   * it: the one under `idempotencyKey` in the run's workspace, started by an
+   * automation as this automation's owner. A session a person made under the
+   * same key is not it.
+   */
+  findStartedSessionForSystem(
+    runId: string,
+    idempotencyKey: string,
+  ): Promise<Option<StartedSession>>;
 
   /**
    * The sweep: re-stage the dispatch of runs still pending since before

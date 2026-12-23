@@ -22,6 +22,9 @@ export function automationRunRepositoryFake(
     findOneBySessionForSystem: vi.fn(
       answers.findOneBySessionForSystem ?? fake.unexpected('findOneBySessionForSystem'),
     ),
+    findStartedSessionForSystem: vi.fn(
+      answers.findStartedSessionForSystem ?? fake.unexpected('findStartedSessionForSystem'),
+    ),
     restageStalled: vi.fn(answers.restageStalled ?? fake.unexpected('restageStalled')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     fireUnderCaps: vi.fn(answers.fireUnderCaps ?? fake.unexpected('fireUnderCaps')),

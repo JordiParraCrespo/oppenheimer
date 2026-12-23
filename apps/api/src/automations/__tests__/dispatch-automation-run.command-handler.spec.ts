@@ -165,6 +165,52 @@ describe('dispatching a run through its target', () => {
     expect(run).toMatchObject({ outcome: 'skipped', skipReason: 'paused' });
   });
 
+  // What breaks this: a guard weighed before what an earlier attempt launched.
+  it('records what an earlier attempt launched before any guard, at the revision it launched', async () => {
+    const entity = automation(false);
+    const run = pendingRun(entity.id);
+    const { dispatch, target, save } = setup(
+      entity,
+      run,
+      stubTarget({
+        findLaunched: vi.fn(async () => ({
+          ref: { kind: 'session' as const, sessionId: 'session-earlier' },
+          revisionId: 'r-earlier',
+        })),
+      }),
+    );
+
+    await expect(dispatch()).resolves.toBe('dispatched');
+
+    expect(target.decide).not.toHaveBeenCalled();
+    expect(target.launch).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(run).toMatchObject({
+      outcome: 'dispatched',
+      sessionId: 'session-earlier',
+      revisionId: 'r-earlier',
+    });
+  });
+
+  it('carries a launch that may be under way through a pause, under the target’s own guards', async () => {
+    const entity = automation(false);
+    const run = pendingRun(entity.id);
+    const until = new Date(Date.now() + 5_000);
+    const { dispatch, target } = setup(
+      entity,
+      run,
+      stubTarget({
+        mayHaveLaunched: vi.fn(async () => true),
+        decide: vi.fn(async () => ({ kind: 'defer' as const, until })),
+      }),
+    );
+
+    await expect(dispatch()).resolves.toBe('deferred');
+
+    expect(target.launch).not.toHaveBeenCalled();
+    expect(run).toMatchObject({ outcome: 'pending', availableAt: until });
+  });
+
   it('keeps a deferral the target asks for, and launches nothing', async () => {
     const entity = automation();
     const run = pendingRun(entity.id);
