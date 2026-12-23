@@ -1,7 +1,10 @@
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { None, Some } from 'oxide.ts';
-import { botMessageRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botMessageRepositoryFake,
+  botUsageRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
 import { botModelAccessResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotCompletionResolver } from '../../../application/bot-completion.resolver';
 import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
@@ -84,7 +87,10 @@ function setup(
   const handler = new SummarizeBotConversationCommandHandler(
     summaries,
     botMessageRepositoryFake(messages),
-    new BotCompletionResolver(engine, { recordCall: async () => undefined, findForBot: vi.fn() }),
+    new BotCompletionResolver(
+      engine,
+      botUsageRepositoryFake({ recordCall: async () => undefined }),
+    ),
     botModelAccessResolverFake(access),
   );
   const run = () =>

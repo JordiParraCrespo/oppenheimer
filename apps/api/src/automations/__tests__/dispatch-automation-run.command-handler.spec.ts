@@ -165,6 +165,66 @@ describe('dispatching a run through its target', () => {
     expect(run).toMatchObject({ outcome: 'skipped', skipReason: 'paused' });
   });
 
+  // What breaks this: a guard weighed before what an earlier attempt launched.
+  it('records what an earlier attempt launched before any guard, at the revision it launched', async () => {
+    const entity = automation(false);
+    const run = pendingRun(entity.id);
+    const { dispatch, target, save } = setup(
+      entity,
+      run,
+      stubTarget({
+        findLaunched: vi.fn(async () => ({
+          ref: { kind: 'session' as const, sessionId: 'session-earlier' },
+          revisionId: 'r-earlier',
+        })),
+      }),
+    );
+
+    await expect(dispatch()).resolves.toBe('dispatched');
+
+    expect(target.decide).not.toHaveBeenCalled();
+    expect(target.launch).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(run).toMatchObject({
+      outcome: 'dispatched',
+      sessionId: 'session-earlier',
+      revisionId: 'r-earlier',
+    });
+  });
+
+  // What breaks this: a paused automation's run reaching the target's launch, whatever recovery says.
+  it.each([
+    [
+      'records what it finds',
+      {
+        kind: 'launched' as const,
+        ref: { kind: 'session' as const, sessionId: 'session-earlier' },
+        revisionId: 'r-earlier',
+      },
+      { outcome: 'dispatched', sessionId: 'session-earlier', revisionId: 'r-earlier' },
+    ],
+    [
+      'waits when it is too early to say',
+      { kind: 'defer' as const, until: new Date('2028-03-01T00:00:00.000Z') },
+      { outcome: 'pending', availableAt: new Date('2028-03-01T00:00:00.000Z') },
+    ],
+    ['settles when there is nothing', null, { outcome: 'skipped', skipReason: 'paused' }],
+  ])('only recovers a paused automation’s run, and %s', async (_, recovered, settled) => {
+    const entity = automation(false);
+    const run = pendingRun(entity.id);
+    const { dispatch, target } = setup(
+      entity,
+      run,
+      stubTarget({ recover: vi.fn(async () => recovered) }),
+    );
+
+    await dispatch();
+
+    expect(target.decide).not.toHaveBeenCalled();
+    expect(target.launch).not.toHaveBeenCalled();
+    expect(run).toMatchObject(settled);
+  });
+
   it('keeps a deferral the target asks for, and launches nothing', async () => {
     const entity = automation();
     const run = pendingRun(entity.id);

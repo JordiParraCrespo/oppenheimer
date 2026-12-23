@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, type NamedAppErrorClass } from '@oppenheimer/backend-core';
 import { describe, expect, it } from 'vitest';
 import { expectVoiceError, voiceProblemOf } from '../../__tests__/voice-errors.spec-support';
 import { VoiceErrors } from '../../domain/voice.errors';
@@ -12,7 +12,15 @@ import { VoiceSynthesisNotConfiguredError } from '../voice-errors.factory';
  * which.
  */
 
-const NAMED = Object.entries(factory).filter(([name]) => /^Voice\w+Error$/.test(name));
+type FactoryExport = (typeof factory)[keyof typeof factory];
+const isNamedError = (value: FactoryExport): value is NamedAppErrorClass =>
+  value.prototype instanceof AppError;
+
+const NAMED = Object.entries(factory).flatMap(([name, value]): [string, NamedAppErrorClass][] => {
+  if (!/^Voice\w+Error$/.test(name)) return [];
+  if (!isNamedError(value)) throw new Error(`${name} is not an AppError class`);
+  return [[name, value]];
+});
 const ENTRIES = Object.values(VoiceErrors);
 
 describe('the named voice errors', () => {

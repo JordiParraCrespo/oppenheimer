@@ -5,7 +5,7 @@
  * fails taking the call's answer down with it.
  */
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
-import type { BotUsageRepositoryPort } from '../../database/bot-usage.repository.port';
+import { botUsageRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { BotCompletionResolver } from '../bot-completion.resolver';
 
 const REQUEST = {
@@ -37,12 +37,11 @@ function setup(reports: boolean, fails = false) {
         : []),
     ];
   });
-  const usage = {
-    recordCall: vi.fn<BotUsageRepositoryPort['recordCall']>(async () => {
+  const usage = botUsageRepositoryFake({
+    recordCall: async () => {
       if (fails) throw new Error('database down');
-    }),
-    findForBot: vi.fn<BotUsageRepositoryPort['findForBot']>(),
-  };
+    },
+  });
   return { resolver: new BotCompletionResolver(engine, usage), usage, sent };
 }
 

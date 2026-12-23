@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  botAttachmentFilesFake,
   botAttachmentRepositoryFake,
   botMessageRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
@@ -77,7 +78,12 @@ function setup(message: BotMessageEntity, stored: BotAttachmentEntity[], unreada
     files,
     new BotAttachmentMapper(),
     // None of these messages has media pending: no reader is asked.
-    new BotOpeningMediaResolver(botMessageRepositoryFake(messages), []),
+    new BotOpeningMediaResolver(
+      botMessageRepositoryFake(messages),
+      botAttachmentRepositoryFake(),
+      botAttachmentFilesFake(),
+      [],
+    ),
   );
   return { resolver, attachments, files };
 }

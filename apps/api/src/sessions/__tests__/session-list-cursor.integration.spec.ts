@@ -4,8 +4,7 @@ import type { SessionSortDto } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
-import { fakeOf } from '../../__tests__/port-fake.spec-support';
-import type { CloudRunsPort } from '../../cloud-agents/application/cloud-runs.port';
+import { cloudRunsFake } from '../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import { CloudSessionSyncResolver } from '../application/cloud-session-sync.resolver';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-entity';
@@ -49,12 +48,7 @@ describe('sessions: the list cursor (integration)', () => {
     });
     await dataSource.initialize();
     // No session here runs in a vendor's cloud: a sync would throw.
-    const { unexpected } = fakeOf<CloudRunsPort>('CloudRunsPort');
-    const runs: CloudRunsPort = {
-      launch: unexpected('launch'),
-      read: unexpected('read'),
-      followUp: unexpected('followUp'),
-    };
+    const runs = cloudRunsFake();
     handler = new FindSessionsQueryHandler(
       new WorkSessionRepository(
         dataSource.getRepository(WorkSessionOrmEntity),

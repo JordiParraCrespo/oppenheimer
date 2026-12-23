@@ -59,7 +59,7 @@ packages/shared           → every app but docs, auth, http-client, backend/cor
 packages/backend/ddd      → api, backend/core, backend/error-reporting
 packages/backend/authz    → api
 packages/agents-sdk       → backend/agents, backend/engine
-packages/math             → api
+packages/math             → api, shared, backend/i18n
 packages/http-client      → cli, mcp
 packages/backend/core     → api, other backend packages
 packages/backend/email    → api

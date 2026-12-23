@@ -361,7 +361,7 @@ describe('RelayBotTurnAdapter', () => {
     const list = Array.from({ length: 60 }, (_, i) => ({
       name: `tool_${i}`,
       description: long,
-      inputSchema: { type: 'object' },
+      inputSchema: { type: 'object' as const },
       readOnly: false,
       alwaysLoad: i === 0,
     }));
@@ -532,7 +532,9 @@ describe('RelayBotTurnAdapter', () => {
       exitCode: 0,
       stopped: false,
       timedOut: false,
+      outputs: 0,
       stderr: '',
+      durationMs: 1,
     });
     await done;
     expect(seen?.aborted).toBe(true);

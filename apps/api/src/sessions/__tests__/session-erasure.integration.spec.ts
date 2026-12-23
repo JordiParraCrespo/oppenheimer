@@ -188,10 +188,7 @@ describe('sessions: erasing a workspace (integration)', () => {
       await runner.query(`SELECT "id" FROM "project" WHERE "id" = $1 FOR SHARE`, [projectId]);
       const erasing = repository.eraseWorkspace(organizationId);
       await blockedBehind(pid);
-      await runner.manager.insert(
-        WorkSessionOrmEntity,
-        new WorkSessionMapper().toPersistence(work),
-      );
+      await runner.manager.save(new WorkSessionMapper().toPersistence(work));
       await insertEvent(runner, work.id);
       await runner.commitTransaction();
       await expect(erasing).resolves.toBeUndefined();

@@ -9,6 +9,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "lint": "biome check src/",
+    "typecheck": "tsc -p tsconfig.spec.json",
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "generate:prompts": "node scripts/emit-prompts.mjs",
     "test": "vitest run --passWithNoTests",

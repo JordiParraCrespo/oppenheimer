@@ -133,7 +133,11 @@ describe('BotChannelAsItGoesFactory', () => {
     await run([ack, call('c1')]);
     await run([
       done('c1'),
-      { type: 'steered', steers: [{ id: randomUUID(), text: 'Is the deploy one of them?' }] },
+      {
+        type: 'steered',
+        callId: 'c1',
+        steers: [{ id: randomUUID(), text: 'Is the deploy one of them?' }],
+      },
       { type: 'text.done', text: 'Yes, the deploy is one of them.' },
       call('c2'),
       done('c2'),
@@ -151,7 +155,7 @@ describe('BotChannelAsItGoesFactory', () => {
   // acknowledgement twice in one message.
   it('sends a line the turn stored twice only once', async () => {
     const { channel, run } = await setup(owners());
-    await run([ack, { type: 'retrying', reason: 'unavailable' }, ack, call('c1')]);
+    await run([ack, { type: 'retrying', reason: 'unavailable', delayMs: null }, ack, call('c1')]);
     expect(channel.send.mock.calls.map(([, text]) => text)).toEqual([
       'On it, checking your sessions.',
     ]);

@@ -18,7 +18,8 @@ import { DispatchAutomationRunCommand } from './dispatch-automation-run.command'
  * automation's target **as the owner** — a
  * session today. The target's launch is idempotent on the run's id, so a job
  * the queue runs twice — or a crash between the launch and the write below —
- * finds what it launched instead of launching a second.
+ * finds what it launched instead of launching a second, whatever became of
+ * the automation in between.
  */
 @CommandHandler(DispatchAutomationRunCommand)
 export class DispatchAutomationRunCommandHandler
@@ -62,6 +63,10 @@ export class DispatchAutomationRunCommandHandler
         run.defer(decision.until);
         await this.runs.save(run, correlationId);
         return 'deferred';
+      case 'launched':
+        run.dispatched(decision.ref, decision.revisionId, now);
+        await this.runs.save(run, correlationId);
+        return 'dispatched';
       case 'launch':
         return this.launch(run, automation, decision, now, correlationId);
     }

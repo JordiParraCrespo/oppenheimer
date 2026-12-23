@@ -114,6 +114,34 @@ describe('CursorCloudAgentsGateway', () => {
     ]);
   });
 
+  it('finds the agent started under a launch’s id, by reading alone', async () => {
+    const fetch = stubFetch(
+      json(200, { id: `bc-${AGENT_ID}`, name: 'Fix the login page', latestRunId: 'run-1' }),
+      json(200, { id: 'run-1', status: 'RUNNING' }),
+    );
+
+    await expect(gateway().find(ACCESS, AGENT_ID)).resolves.toMatchObject({
+      agentId: `bc-${AGENT_ID}`,
+      name: 'Fix the login page',
+      runId: 'run-1',
+      status: 'running',
+    });
+    expect(fetch.mock.calls.map(([, init]) => init.method)).toEqual(['GET', 'GET']);
+  });
+
+  // What breaks this: a failure read as "no such agent", which settles a run over an agent that is running.
+  it('says there is no agent only when Cursor says so', async () => {
+    stubFetch(
+      json(404, { error: { code: 'agent_not_found', message: 'Agent not found' } }),
+      json(404, { message: 'no route' }),
+      json(500, {}),
+    );
+    const cursor = gateway();
+    await expect(cursor.find(ACCESS, AGENT_ID)).resolves.toBeNull();
+    await expect(cursor.find(ACCESS, AGENT_ID)).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+    await expect(cursor.find(ACCESS, AGENT_ID)).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+  });
+
   it('leaves the model and the starting ref out when none is asked for, so Cursor picks its defaults', async () => {
     const fetch = stubFetch(
       json(201, { agent: { id: 'bc-1' }, run: { id: 'run-1', status: 'CREATING' } }),

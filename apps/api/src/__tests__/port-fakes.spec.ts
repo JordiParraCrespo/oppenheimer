@@ -3,9 +3,9 @@
  * made with `fakeOf`), held to what makes a spec fail when the code reaches a
  * port the test did not plan for: a call no answer was given for throws and
  * names itself, every method of the port is on the fake, and no two tests
- * share one. Nothing in CI compiles the API's specs, so a fake's return type
- * alone would not catch a method added to a port: the methods are read from
- * the port's source instead.
+ * share one. `pnpm typecheck` compiles the specs, which catches a method added
+ * to a port in a run of its own; the methods are read from the port's source
+ * here so the suite says so too.
  */
 import { globSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

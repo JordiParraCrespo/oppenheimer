@@ -1,6 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { cloudRunsFake } from '../../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
 import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
@@ -108,7 +109,7 @@ function harness(
         delivered ? { delivered, hints: [] } : { delivered, hints: ['host_offline'] },
       ),
   });
-  const runs = { launch: vi.fn(), read: vi.fn(), followUp: vi.fn(followUp) };
+  const runs = cloudRunsFake({ followUp });
   const handler = new SendSessionPromptCommandHandler(
     new SessionLoaderResolver(sessions),
     new SessionPromptTyperResolver(sessions, dispatch),

@@ -80,6 +80,10 @@ export function plan(
     touches(AGENTS_SDK) ||
     packages.some((name) => name.startsWith('@oppenheimer/backend-'));
 
+  // `apps/api/openapi.json` and the client generated from it: the API side
+  // and the client side can each go stale alone.
+  const needsApiClient = apiChanged || touches('@oppenheimer/api-client');
+
   // lint — always.
   // `pnpm check` is the contributor's command and writes the fixes it can; a
   // drift Biome could fix would then pass. Check without writing.
@@ -254,7 +258,7 @@ export function plan(
     // never start a build of their own. A full run builds everything already.
     const extra = [];
     if (filters.length && needsPublicApi) extra.push('--filter=./packages/backend/*');
-    if (filters.length && needsStack) extra.push('--filter=@oppenheimer/api');
+    if (filters.length && (needsStack || needsApiClient)) extra.push('--filter=@oppenheimer/api');
     add('test', 'turbo build', 'pnpm', ['turbo', 'run', 'build', ...filters, ...extra]);
     // The backend packages must compile against their dependencies' built
     // declarations, every one of them, whenever any is affected.
@@ -272,6 +276,14 @@ export function plan(
         '--',
         'packages/shared/protocol-schema',
         'apps/runner/internal',
+      ]);
+    }
+    // In this job, so after the build: it reads the API's `dist/`, generates
+    // in a temporary directory and compares, writing nothing here.
+    if (needsApiClient) {
+      add('test', 'API document and client are current', 'sh', [
+        '-c',
+        'node scripts/check-api-client.mjs && node --test scripts/check-api-client.test.mjs',
       ]);
     }
     // The go job runs every Go module's tests once; Turborepo would run them again.

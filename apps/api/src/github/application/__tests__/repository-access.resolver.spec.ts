@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cacheServiceFake } from '../../../__tests__/cache-fake.spec-support';
 import {
   githubAppFake,
   githubInstallationRepositoryFake,
@@ -43,6 +44,8 @@ function build(found: GithubInstallationEntity | null) {
   const resolver = new RepositoryAccessResolver(
     githubInstallationRepositoryFake(installations),
     githubAppFake(github),
+    // A minted token is never cached: any use of the cache throws.
+    cacheServiceFake(),
   );
 
   return { resolver, installations, github };
