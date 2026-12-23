@@ -25,7 +25,7 @@ src/
 ├── responses/      # paginated response helpers (toPageMeta, PaginatedResponseDto)
 ├── services/       # shared base services
 ├── time/           # Time, Duration and Clock, re-exported from @oppenheimer/shared/time, with ddd's exceptions
-├── upstream/       # calling systems we do not run: rate-limit signals, the shared pause, the concurrency cap, the Google OAuth client Gmail and the calendar share
+├── upstream/       # calling systems we do not run: the bounded fetch, rate-limit signals, the shared pause, the concurrency cap, the Google OAuth client Gmail and the calendar share
 └── index.ts        # public surface
 ```
 
@@ -41,6 +41,11 @@ src/
   `AppError`'s `detail`/`extensions`, never interpolated into the message. When
   adding an error code, add a row to `apps/docs/docs/errors.md`: problem `type`
   URIs are anchors on that page.
+- **An adapter sends through `fetchUpstream`, inside `UpstreamLimiter.exchange`.**
+  It reads the body before it answers, so the limiter's slot and the deadline
+  cover the last byte and the memory is bounded. A bare `fetch` there hands the
+  slot back at the headers and lets a stalled body escape as a raw abort. Read
+  `text()` or `bytes()` inside the same `try` that maps the call's failures.
 - **Metric labels are closed sets.** A label value comes from a list the code
   owns (a route group, a queue name, an outcome), never from a request: an id,
   a path or a user turns one series into millions. `HttpMetricsModule` takes

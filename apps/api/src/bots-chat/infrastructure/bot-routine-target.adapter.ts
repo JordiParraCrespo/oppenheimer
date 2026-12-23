@@ -133,6 +133,7 @@ export class BotRoutineTarget implements AutomationRunTargetPort<RoutineLaunch> 
     const trigger = automation.triggers.find((candidate) => candidate.id === run.triggerId);
     return {
       kind: 'launch',
+      revisionId: automation.revision.id,
       input: routineTurn(
         {
           organizationId: automation.organizationId,

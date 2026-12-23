@@ -69,7 +69,7 @@ export class GmailCallResolver {
       if (error instanceof GmailNotFoundError) {
         throw new MailGmailItemNotFoundError();
       }
-      throw new MailGmailUnavailableError();
+      throw new MailGmailUnavailableError({ cause: error });
     }
   }
 

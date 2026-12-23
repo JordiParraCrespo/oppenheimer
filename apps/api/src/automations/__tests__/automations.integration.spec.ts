@@ -5,9 +5,10 @@ import { AUTOMATION_RUN_STATUSES, type AutomationRunStatus } from '@oppenheimer/
 import { Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
-import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
@@ -32,9 +33,11 @@ import { AutomationWebhookOrmEntity } from '../database/automation-webhook.orm-e
 import { AutomationWebhookRepository } from '../database/automation-webhook.repository';
 import { AutomationEntity, type RevisionInput } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
+import { DEFAULT_PLATFORM_LIMITS } from '../domain/automation-limits.policy';
 import { AutomationRunEntity } from '../domain/automation-run.entity';
 import { routineRunReportOf } from '../domain/routine-run-report.policy';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
 import { FindAutomationRunQuery } from '../queries/find-automation-run/find-automation-run.query';
 import { FindAutomationRunQueryHandler } from '../queries/find-automation-run/find-automation-run.query-handler';
 import { storedEvent as anExternalEvent } from './automation-rows.spec-support';
@@ -427,6 +430,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       return runs.claimSlot({
         runId,
         automationId: automation.id,
+        revisionId: automation.revision.id,
         hostId,
         liveRunsPerHost: 2,
         overlap: 'allow',
@@ -1413,6 +1417,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         return runs.claimSlot({
           runId: pending.id,
           automationId: automation.id,
+          revisionId: automation.revision.id,
           hostId: host,
           liveRunsPerHost: 1,
           overlap: 'skip',
@@ -1426,6 +1431,246 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       // With no host, only the automation's own runs are counted.
       expect(await claim(vendor, null)).toBe(true);
     });
+
+    it('launches a host’s run again as the automation is now', async () => {
+      const automation = await createAutomation([hourly(0)]);
+      await run(automation, 0, 'pending');
+      const [{ id }]: { id: string }[] = await dataSource.query(
+        `SELECT "id" FROM "automation_run" WHERE "automationId" = $1`,
+        [automation.id],
+      );
+      const now = new Date();
+      const claim = (revisionId: string, at = now) =>
+        runs.claimSlot({
+          runId: id,
+          automationId: automation.id,
+          revisionId,
+          hostId,
+          liveRunsPerHost: 2,
+          overlap: 'skip',
+          liveSince: new Date(now.getTime() - DAY),
+          claimFloor: new Date(at.getTime() - HOUR),
+          now: at,
+        });
+      expect(await claim(automation.revision.id)).toBe(true);
+      automation.reviseSession({ revision: { prompt: 'Reworded.' } }, userId, now);
+      expect(await automations.save(automation, automation.version)).toBe('saved');
+      expect(await claim(automation.revision.id)).toBe(true);
+
+      // Moved to a vendor, the host's session may still be starting: it waits the claim out.
+      const moved = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+      moved.reviseSession(
+        { revision: { place: 'cursor', hostId: null, agent: 'cursor' } },
+        userId,
+        now,
+      );
+      expect(await automations.save(moved, moved.version)).toBe('saved');
+      expect(await claim(moved.revision.id)).toBe(false);
+      expect(await claim(moved.revision.id, new Date(now.getTime() + 2 * HOUR))).toBe(true);
+    });
+
+    // What breaks this: a claim that replaces the revision another job is already launching.
+    it.each([
+      ['its prompt changed', () => ({ prompt: 'Something else.' })],
+      [
+        'it moved to a host',
+        () => ({ place: 'host' as const, hostId, agent: 'claude-code' as const }),
+      ],
+    ])(
+      'launches once when two jobs for one run claim it at the same moment, though %s',
+      async (_name, change) => {
+        const before = await createAutomation([hourly(0)], {
+          where: { place: 'cursor', hostId: null, agent: 'cursor' },
+        });
+        await run(before, 0, 'pending');
+        const [{ id }]: { id: string }[] = await dataSource.query(
+          `SELECT "id" FROM "automation_run" WHERE "automationId" = $1`,
+          [before.id],
+        );
+        const edited = (await automations.findOneByIdForSystem(before.id)).unwrap();
+        edited.reviseSession({ revision: change() }, userId, new Date());
+        expect(await automations.save(edited, edited.version)).toBe('saved');
+
+        const execute = vi.fn().mockResolvedValue({ sessionId: randomUUID() });
+        const target = new SessionRunTarget(
+          runs,
+          automations,
+          hostVitalsFake({ lastFreeDisk: async () => null }),
+          commandBusFake(execute),
+        );
+        const job = async (automation: AutomationEntity) => {
+          const context = {
+            run: (await runs.findOneForSystem(id)).unwrap(),
+            automation,
+            scope: emptyScope(userId, organizationId),
+            limits: DEFAULT_PLATFORM_LIMITS.defaults,
+            event: null,
+            now: new Date(),
+          };
+          const decision = await target.decide(context);
+          if (decision.kind === 'launch') await target.launch(context, decision.input);
+          return decision;
+        };
+
+        // The run's row is held until Postgres has both claims waiting, so each
+        // job has chosen its revision before either claim is written.
+        const holder = dataSource.createQueryRunner();
+        await holder.startTransaction();
+        let jobs: ReturnType<typeof job>[] = [];
+        try {
+          await holder.query(`SELECT 1 FROM "automation_run" WHERE "id" = $1 FOR UPDATE`, [id]);
+          jobs = [job(before), job(edited)];
+          await expect
+            .poll(
+              async () => {
+                const [{ waiting }]: { waiting: string }[] = await dataSource.query(
+                  `SELECT count(*) AS "waiting" FROM pg_stat_activity
+                  WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+                );
+                return Number(waiting);
+              },
+              { timeout: 10_000 },
+            )
+            .toBe(2);
+        } finally {
+          await holder.rollbackTransaction();
+          await holder.release();
+        }
+        const decisions = await Promise.all(jobs);
+
+        expect(decisions.map((decision) => decision.kind).sort()).toEqual(['defer', 'launch']);
+        expect(execute).toHaveBeenCalledTimes(1);
+        const launched = decisions.find((decision) => decision.kind === 'launch');
+        const [{ revisionId }]: { revisionId: string }[] = await dataSource.query(
+          `SELECT "revisionId" FROM "automation_run" WHERE "id" = $1`,
+          [id],
+        );
+        expect(launched).toMatchObject({ revisionId });
+      },
+    );
+
+    it('keeps what one job settled when another, slower one puts the run off', async () => {
+      const automation = await createAutomation([hourly(0)]);
+      await run(automation, 0, 'pending');
+      const [{ id }]: { id: string }[] = await dataSource.query(
+        `SELECT "id" FROM "automation_run" WHERE "automationId" = $1`,
+        [automation.id],
+      );
+      const [winner, late, launched] = [
+        (await runs.findOneForSystem(id)).unwrap(),
+        (await runs.findOneForSystem(id)).unwrap(),
+        (await runs.findOneForSystem(id)).unwrap(),
+      ];
+      winner.skip('paused');
+      await runs.save(winner, 'correlation');
+      late.defer(new Date());
+      await runs.save(late, 'correlation');
+
+      expect((await runs.findOneForSystem(id)).unwrap()).toMatchObject({
+        outcome: 'skipped',
+        skipReason: 'paused',
+      });
+
+      // A session that started all the same is not lost to the skip.
+      const other = await createAutomation([hourly(0)]);
+      await run(other, 0, 'dispatched');
+      const [[{ sessionId }]]: [{ sessionId: string }[]] = await dataSource.query(
+        `DELETE FROM "automation_run" WHERE "automationId" = $1 RETURNING "sessionId"`,
+        [other.id],
+      );
+      launched.dispatched({ kind: 'session', sessionId }, automation.revision.id, new Date());
+      await runs.save(launched, 'correlation');
+      late.skip('paused');
+      await runs.save(late, 'correlation');
+      expect((await runs.findOneForSystem(id)).unwrap()).toMatchObject({
+        outcome: 'dispatched',
+        sessionId,
+      });
+    });
+
+    it.each([
+      ['its prompt changed', () => ({ prompt: 'Something else.' })],
+      [
+        'its repository changed',
+        () => ({
+          repositories: [
+            { installationId: randomUUID(), githubRepoId: '202', fullName: 'acme/other' },
+          ],
+        }),
+      ],
+      [
+        'it moved to a host',
+        () => ({ place: 'host' as const, hostId, agent: 'claude-code' as const }),
+      ],
+    ])(
+      'launches a vendor’s run again as it was first asked for, though %s',
+      async (_name, change) => {
+        const automation = await createAutomation([hourly(0)], {
+          where: { place: 'cursor', hostId: null, agent: 'cursor' },
+        });
+        await run(automation, 0, 'pending');
+        const [{ id }]: { id: string }[] = await dataSource.query(
+          `SELECT "id" FROM "automation_run" WHERE "automationId" = $1`,
+          [automation.id],
+        );
+        const execute = vi.fn().mockRejectedValue(new Error('the answer was lost'));
+        const target = new SessionRunTarget(
+          runs,
+          automations,
+          hostVitalsFake({ lastFreeDisk: async () => null }),
+          commandBusFake(execute),
+        );
+        const attempt = async () => {
+          const context = {
+            run: (await runs.findOneForSystem(id)).unwrap(),
+            automation: (await automations.findOneByIdForSystem(automation.id)).unwrap(),
+            scope: emptyScope(userId, organizationId),
+            limits: DEFAULT_PLATFORM_LIMITS.defaults,
+            event: null,
+            now: new Date(),
+          };
+          const decision = await target.decide(context);
+          if (decision.kind !== 'launch')
+            throw new Error(`the run was not launched: ${decision.kind}`);
+          await expect(target.launch(context, decision.input)).rejects.toThrow('lost');
+          return decision;
+        };
+
+        const loadedBefore = (await runs.findOneForSystem(id)).unwrap();
+        // The run fired at one revision and is first launched at the next.
+        automation.reviseSession({ revision: { prompt: 'Second wording.' } }, userId, new Date());
+        expect(await automations.save(automation, automation.version)).toBe('saved');
+        const first = await attempt();
+        const edited = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+        edited.reviseSession({ revision: change() }, userId, new Date());
+        expect(await automations.save(edited, edited.version)).toBe('saved');
+
+        // A second job for the run, which weighed it before the first claimed it.
+        const now = new Date();
+        const late = await runs.claimSlot({
+          runId: id,
+          automationId: automation.id,
+          revisionId: edited.revision.id,
+          hostId: edited.revision.kind === 'session' ? edited.revision.hostId : null,
+          liveRunsPerHost: 2,
+          overlap: 'skip',
+          liveSince: new Date(now.getTime() - DAY),
+          claimFloor: new Date(now.getTime() - HOUR),
+          now,
+        });
+        expect(late).toBe(false);
+        await expect(attempt()).resolves.toEqual(first);
+        // Another job, which read the run before it was claimed, puts it off.
+        loadedBefore.defer(new Date());
+        await runs.save(loadedBefore, 'correlation');
+        await expect(attempt()).resolves.toEqual(first);
+        expect(first.revisionId).toBe(automation.revision.id);
+        expect(first.input).toMatchObject({ kind: 'vendor' });
+        // The next run is the edited automation's.
+        const current = (await automations.findOneByIdForSystem(automation.id)).unwrap();
+        expect(current.revision.id).toBe(edited.revision.id);
+      },
+    );
   });
 
   describe('project archive', () => {

@@ -50,7 +50,8 @@ export interface UpstreamLimiterOptions extends UpstreamPauseOptions, Concurrenc
  *    the window cannot hold it pauses the bucket until the window ends and
  *    refuses without calling: a limit we know is kept before the provider
  *    has to refuse (and escalate);
- * 4. sends;
+ * 4. sends, through `fetchUpstream` in every adapter that calls over HTTP, so
+ *    the slot and the deadline cover the body too;
  * 5. reads the answer (headers, and for a refusal the body through the
  *    adapter's {@link RefusalReader});
  * 6. on a refusal for rate, pauses the bucket and throws the system's
@@ -83,17 +84,23 @@ export class UpstreamLimiter {
    * One call. `buckets` are what it counts against; the first is the one a
    * spent budget or an unattributed refusal pauses. `cost` is what the call
    * spends of the budget, in the provider's units (0 for a call the provider
-   * does not count).
+   * does not count). A call whose `signal` aborts before it is sent leaves the
+   * queue at once, spends nothing and rejects with the signal's reason; `send`
+   * takes the same signal for the rest.
    */
   async exchange<R extends ExchangedResponse>(
     buckets: string | readonly string[],
     send: () => Promise<R>,
     readRefusal?: RefusalReader,
     cost = 1,
+    signal?: AbortSignal,
   ): Promise<{ response: R; errorBody: string | null }> {
     const list = typeof buckets === 'string' ? [buckets] : buckets;
     try {
-      return await this.inFlight.run(() => this.once(list, send, readRefusal, cost));
+      return await this.inFlight.run(
+        () => this.once(list, send, readRefusal, cost, signal),
+        signal,
+      );
     } catch (error) {
       if (!(error instanceof ConcurrencyLimitSaturatedError)) throw error;
       this.logger.warn({
@@ -113,11 +120,13 @@ export class UpstreamLimiter {
     send: () => Promise<R>,
     readRefusal: RefusalReader | undefined,
     cost: number,
+    signal: AbortSignal | undefined,
   ): Promise<{ response: R; errorBody: string | null }> {
     for (const bucket of buckets) {
       const until = await this.pauses.pausedUntil(bucket);
       if (until) throw upstreamRateLimited(this.error, { system: this.system, resetAt: until });
     }
+    signal?.throwIfAborted();
     if (this.budget && cost > 0) await this.spend(buckets[0], cost, this.budget);
 
     const response = await send();
@@ -125,11 +134,11 @@ export class UpstreamLimiter {
     // body may (an access token), and is never read here.
     const errorBody = response.status >= 400 ? await response.text().catch(() => '') : null;
     const read = errorBody === null ? undefined : readRefusal?.(errorBody);
-    const signal = readRateLimit(response, { bodyLimited: read?.limited });
+    const rate = readRateLimit(response, { bodyLimited: read?.limited });
 
-    if (signal.limited) {
+    if (rate.limited) {
       const bucket = read?.bucket ?? buckets[0];
-      const resetAt = await this.pauses.pause(bucket, signal.resetAt);
+      const resetAt = await this.pauses.pause(bucket, rate.resetAt);
       this.logger.warn({
         message: `${this.system} rate limit reached; pausing calls`,
         bucket,
@@ -142,7 +151,7 @@ export class UpstreamLimiter {
         detail: messageOf(errorBody),
       });
     }
-    if (signal.remaining === 0) await this.pauses.pause(buckets[0], signal.resetAt);
+    if (rate.remaining === 0) await this.pauses.pause(buckets[0], rate.resetAt);
     return { response, errorBody };
   }
 

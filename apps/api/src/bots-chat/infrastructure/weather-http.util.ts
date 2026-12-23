@@ -1,4 +1,4 @@
-import type { UpstreamLimiter } from '@oppenheimer/backend-core';
+import { fetchUpstream, type UpstreamLimiter } from '@oppenheimer/backend-core';
 import { promptText } from '../domain/bot-prompt-text.policy';
 
 const TIMEOUT_MS = 10_000;
@@ -22,23 +22,19 @@ export async function fetchWeatherBytes(
   headers: Record<string, string>,
   signal: AbortSignal,
 ): Promise<Uint8Array> {
-  const { response } = await limiter.exchange(bucket, () =>
-    fetch(url, {
-      headers,
-      redirect: 'error',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
-    }),
+  const { response } = await limiter.exchange(
+    bucket,
+    () =>
+      fetchUpstream(
+        url,
+        { headers, redirect: 'error' },
+        { timeoutMs: TIMEOUT_MS, maxBytes: BODY_MAX_BYTES, signal },
+      ),
+    undefined,
+    1,
+    signal,
   );
   if (!response.ok) throw new WeatherFetchError(`${provider} answered ${response.status}.`);
-  if (!response.body) return new Uint8Array();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.byteLength;
-    if (size > BODY_MAX_BYTES) {
-      throw new WeatherFetchError(promptText('weather/tools.feed-too-large'));
-    }
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
+  if (response.tooLarge) throw new WeatherFetchError(promptText('weather/tools.feed-too-large'));
+  return response.bytes();
 }

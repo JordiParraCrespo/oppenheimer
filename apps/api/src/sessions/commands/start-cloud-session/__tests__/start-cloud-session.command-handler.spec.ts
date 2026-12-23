@@ -64,7 +64,7 @@ function setup(launch: CloudRunsPort['launch'], existing?: WorkSessionEntity) {
     record: vi.fn(),
   });
   const handler = new StartCloudSessionCommandHandler(sessions, runs, plan, naming);
-  return { handler, sessions, runs };
+  return { handler, sessions, runs, plan };
 }
 
 const command = (idempotencyKey: string | null = null) =>
@@ -129,4 +129,72 @@ describe('StartCloudSessionCommandHandler', () => {
     expect(runs.launch).not.toHaveBeenCalled();
     expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
   });
+
+  // What breaks this: a new id per attempt, so each retry of a lost launch starts another agent on the person's key.
+  it('asks again under the same id after a launch whose answer was lost, and under another for another key', async () => {
+    const { handler, runs, sessions } = setup(async () => {
+      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE);
+    });
+    for (const key of ['automation-run:1', 'automation-run:1', 'automation-run:2', null, null]) {
+      await expect(handler.execute(command(key))).rejects.toMatchObject({
+        code: 'CLOUD_AGENTS_006',
+      });
+    }
+
+    const [first, retry, ...others] = vi.mocked(runs.launch).mock.calls.map(([, , { id }]) => id);
+    expect(retry).toBe(first);
+    expect(new Set([first, ...others]).size).toBe(4);
+    expect(first).toMatch(/^[\da-f]{8}-[\da-f]{4}-8[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
+    expect(sessions.createIfUnclaimed).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: an edit saved between two attempts of a run giving the second one its own agent.
+  it('asks for one agent per automation run, whatever changed between its attempts', async () => {
+    const { handler, runs } = setup(async () => {
+      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE);
+    });
+    for (const prompt of ['Do it', 'Do it differently']) {
+      const attempt = new StartCloudSessionCommand({
+        scope: SCOPE,
+        userId: 'user-1',
+        input: { ...INPUT, prompt },
+        idempotencyKey: 'automation-run:1',
+        origin: 'automation',
+      });
+      await expect(handler.execute(attempt)).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+    }
+
+    const [first, retry] = vi.mocked(runs.launch).mock.calls.map(([, , { id }]) => id);
+    expect(retry).toBe(first);
+  });
+
+  // What breaks this: GitHub's answer in the id, where a renamed repository or default branch starts a second agent.
+  it.each(['person', 'automation'] as const)(
+    'asks a %s’s retry for the same agent when GitHub names another default branch and repository',
+    async (origin) => {
+      const { handler, runs, plan } = setup(async () => {
+        throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE);
+      });
+      const attempt = () =>
+        handler.execute(
+          new StartCloudSessionCommand({
+            scope: SCOPE,
+            userId: 'user-1',
+            input: INPUT,
+            idempotencyKey: 'key-1',
+            origin,
+          }),
+        );
+      await expect(attempt()).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+      vi.mocked(plan.cloudSourceOf).mockResolvedValue({
+        repositoryUrl: 'https://github.com/acme/renamed',
+        startingRef: 'trunk',
+      });
+      await expect(attempt()).rejects.toMatchObject({ code: 'CLOUD_AGENTS_006' });
+
+      const [first, retry] = vi.mocked(runs.launch).mock.calls.map(([, , launch]) => launch);
+      expect(retry.startingRef).toBe('trunk');
+      expect(retry.id).toBe(first.id);
+    },
+  );
 });
