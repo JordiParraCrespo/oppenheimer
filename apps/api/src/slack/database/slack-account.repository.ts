@@ -4,6 +4,12 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { type DomainEvent, OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
+import {
+  byInstant,
+  type ListPage,
+  type ListPageRequest,
+  readListPage,
+} from '../../config/list-page';
 import type { SlackAccountEntity } from '../domain/slack-account.entity';
 import { SlackResource } from '../slack.resource';
 import { SlackAccountMapper } from '../slack-account.mapper';
@@ -11,6 +17,8 @@ import { SlackAccountOrmEntity } from './slack-account.orm-entity';
 import type { SlackAccountRepositoryPort } from './slack-account.repository.port';
 
 const UNIQUE_VIOLATION = '23505';
+
+const ACCOUNTS_ORDER = byInstant('account', 'ASC');
 
 @Injectable()
 export class SlackAccountRepository
@@ -35,6 +43,17 @@ export class SlackAccountRepository
       .addOrderBy('account.id', 'ASC')
       .getMany();
     return records.map((record) => this.mapper.toDomain(record));
+  }
+
+  findOwnPage(
+    scope: AccessScope,
+    filter: { botId?: string },
+    page: ListPageRequest,
+  ): Promise<ListPage<SlackAccountEntity>> {
+    // IDX_slack_account_owner; one bot's app by UQ_slack_account_bot.
+    const query = this.ownQuery(scope);
+    if (filter.botId) query.andWhere('account.botId = :botId', { botId: filter.botId });
+    return readListPage(query, ACCOUNTS_ORDER, page, (record) => this.mapper.toDomain(record));
   }
 
   async findOwnById(scope: AccessScope, id: string): Promise<Option<SlackAccountEntity>> {

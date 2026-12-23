@@ -1,6 +1,7 @@
 import { heyApiSdk } from '@oppenheimer/api-client';
 import { AppError } from '@oppenheimer/frontend-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ok } from '../../../__tests__/sdk-answers';
 import type { MilestoneEntity, MilestonePage } from '../task.entity';
 import { TasksErrors } from '../tasks.errors';
 import { TasksRepository } from '../tasks.repository';
@@ -15,9 +16,6 @@ vi.mock('@oppenheimer/api-client', () => ({
  * for goes to the API, and the pager reads where the answer sits in the whole
  * from its `meta`, so a page past the end draws the one the API answered.
  */
-
-/** What the generated SDK resolves to on success. */
-const ok = (data: unknown) => ({ data, response: { status: 200 } }) as never;
 
 const query = {
   from: '2026-12-01',

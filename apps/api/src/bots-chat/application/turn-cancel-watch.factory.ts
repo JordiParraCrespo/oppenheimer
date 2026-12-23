@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
+import { loggedError } from '@oppenheimer/backend-core';
 import { BOT_TURN_IDLE_LIMIT_MS } from '@oppenheimer/shared';
 import { BOT_TURN_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
@@ -82,7 +83,7 @@ export class TurnCancelWatchFactory {
         this.logger.warn({
           message: 'Could not read whether a bot turn was stopped',
           turnId,
-          error: error instanceof Error ? error.message : String(error),
+          error: loggedError(error),
         });
       }
       next();

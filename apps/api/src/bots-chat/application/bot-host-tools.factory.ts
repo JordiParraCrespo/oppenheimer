@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
   PAGINATION,
+  rfc3339InstantSchema,
   SESSION_GROUPS,
   SESSION_STATES,
   SESSION_TRANSCRIPT_CURSOR_MAX,
@@ -10,7 +11,7 @@ import {
   type SessionGroup,
   type SessionTranscriptPage,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { UpdateHostRunnerCommand } from '../../hosts/commands/update-host-runner/update-host-runner.command';
 import { FindHostQuery } from '../../hosts/queries/find-host/find-host.query';
 import { FindHostsQuery } from '../../hosts/queries/find-hosts/find-hosts.query';
@@ -215,7 +216,7 @@ export class BotHostToolsFactory implements BotToolArea {
           .optional()
           .describe(promptText('sessions/tools-host.search-sessions-query')),
         since: z
-          .union([z.iso.date(), z.iso.datetime({ offset: true })])
+          .union([z.iso.date(), rfc3339InstantSchema])
           .optional()
           .describe(promptText('sessions/tools-host.search-sessions-since')),
         project_id: z

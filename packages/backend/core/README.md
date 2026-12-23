@@ -12,9 +12,12 @@ wired into the API.
 | Export                                                    | Purpose                                                                 |
 | --------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `AppError`, `ErrorDefinition`                             | Catalog error: code, stable title, per-occurrence detail                |
-| `requireFound`                                            | The value in an `Option` lookup, or the catalog error when it is empty  |
+| `requireFound`                                            | The value in an `Option` lookup, or its named class or catalog entry    |
 | `namedErrorClass`, `NamedAppErrorClass`                   | An `AppError` subclass of one catalog entry, named after its key        |
+| `namedCatalogErrors`                                      | A named class for every entry of a catalog, and `raise` for one chosen at run time |
+| `appErrorOf`, `AppErrorSource`                            | The error of a named class or a bare entry, for a helper that raises for its caller |
 | `AllExceptionsFilter`                                     | Global filter rendering every exception as an RFC 7807 problem document, and reporting every 5xx (`@oppenheimer/backend-error-reporting`) |
+| `loggedError`, `loggedStack`                               | What a log says of a caught error: capped, and without what a database or a model provider quoted. An error answers for its own text with `logText()` |
 | `ProblemDetails`, `InvalidParam`                          | The problem-document contract the filter renders                        |
 | `ProblemDetailsDto`, `ApiProblemResponse`                 | Swagger model + decorator for documenting failures                      |
 | `SanitizePipe`, `KeepsMarkup`                             | Input sanitization pipe; `@KeepsMarkup()` on a request DTO whose body carries code or transcript text keeps it as sent |
@@ -28,6 +31,9 @@ wired into the API.
 | `MetricsModule.forRoot`, `METRICS_REGISTRY`               | The application's own Prometheus registry (global), with process metrics |
 | `createMetricsProvider`, `InjectMetric`, `ModuleMetrics`  | Declare a module's counters, gauges and histograms; inject them by name |
 | `HttpMetricsModule.register`, `httpMetricRoute`           | `http_requests_total` / `http_request_duration_seconds` by route group  |
+| `UpstreamLimiter`, `upstreamRateLimitOf`                  | The one exchange per system we call: in-flight cap, shared pause, budget, rate refusals as the module's own 429 (`.agents/rules/integrations.md`) |
+| `fetchUpstream`                                           | The one `fetch` inside that exchange: a total deadline, a body cap and the caller's cancellation, the body read before it answers |
+| `GoogleOAuthClient`                                       | A Google grant (Gmail, the calendar) over both: consent, tokens, and every call made with them |
 | `Time`, `Duration`                                        | Immutable instants and elapsed spans in checked whole milliseconds; a day is 24 elapsed hours |
 | `Clock`, `systemClock`, `FakeClock`                       | Where now comes from: `Clock` is the injection token, `FakeClock` moves only when told |
 
@@ -73,6 +79,37 @@ A `Time` stays inside the `Date` range and a `Duration` inside
 `ArgumentOutOfRangeException`, and a non-finite or fractional-millisecond input
 `ArgumentInvalidException` (both from `@oppenheimer/backend-ddd`), never a
 wrapped or clamped value.
+
+A vendor is called through its limiter, and the bytes come in through
+`fetchUpstream`. What the answer means stays with the adapter:
+
+```ts
+try {
+  const { response, errorBody } = await this.limiter.exchange(
+    bucket,
+    () => fetchUpstream(url, { method: "POST", headers, body }, { timeoutMs, maxBytes, signal }),
+    readRefusal, // only this vendor's words for "too many"
+    cost,
+    signal, // a call cancelled while it waits leaves the queue, unsent
+  );
+  if (errorBody !== null) throw refusalOf(response.status, errorBody);
+  return parse(await response.text()); // rejects here when the body stalled, dropped or passed the cap
+} catch (error) {
+  if (error instanceof AppError) throw error; // the rate limit, or the refusal above
+  throw new VendorUnavailableError({ detail: describeError(error), cause: error }); // the log prints the cause
+}
+```
+
+It never retries: whether a write is safe to send again is the caller's to
+know. These calls do not go through it, each for a reason:
+
+| Call | Why |
+| --- | --- |
+| `backend-llm`'s `postJson` | A package with no workspace dependency; it keeps the same deadline and cap itself |
+| `backend-engine`, `backend-agents` | A turn's answer is a stream read as it comes, and the turn owns its cancellation |
+| `web_fetch` (`GuardedWebPageAdapter`) | Pins the connection to an address it checked, which `fetch` cannot; bounded by its own deadline and cap, and cuts a long page instead of refusing it |
+| Resend, S3, SMTP, Sentry | The vendor's SDK owns the transport |
+| `@oppenheimer/http-client` | Our own API, called from `opp` and the MCP server, neither of which loads Nest |
 
 Metrics are declared next to what they measure and registered on the one
 registry `MetricsModule.forRoot` binds:

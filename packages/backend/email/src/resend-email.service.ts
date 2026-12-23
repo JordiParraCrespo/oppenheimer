@@ -17,6 +17,7 @@ import {
   renderPasswordResetEmail,
   renderWelcomeEmail,
 } from './render';
+import { type EmailKind, resendSendFailedLog, resendSentLog } from './resend-email.log';
 
 /** How long to hold the queue after a per-second refusal that named no wait. */
 const DEFAULT_RATE_PAUSE_MS = 1_000;
@@ -37,26 +38,22 @@ export class ResendEmailService extends EmailService {
    * limit, invalid recipient) would reach the caller as a successful send.
    *
    * A refusal for rate or quota is an {@link EmailRateLimitedError} carrying
-   * when Resend will take mail again, so the queue waits rather than retries.
+   * when Resend will take mail again, so the queue waits rather than retries;
+   * the worker that holds the queue is what logs it.
    */
-  private async send(options: CreateEmailOptions): Promise<void> {
+  private async send(kind: EmailKind, options: CreateEmailOptions): Promise<void> {
     const { data, error, headers } = await this.resend.emails.send(options);
 
     if (error) {
       const resetAt = rateLimitResetOf(error, headers);
       if (resetAt) {
-        this.logger.warn(
-          `Resend refused "${options.subject}" for ${error.name}; holding email until ${resetAt.toISOString()}`,
-        );
         throw new EmailRateLimitedError(`Resend refused to send: ${error.message}`, resetAt);
       }
-      this.logger.error(
-        `Failed to send "${options.subject}" email to ${options.to}: ${error.message}`,
-      );
+      this.logger.error(resendSendFailedLog({ kind, code: error.name, status: error.statusCode }));
       throw new Error(`Resend failed to send email: ${error.message}`);
     }
 
-    this.logger.debug(`Sent "${options.subject}" email to ${options.to} (id: ${data?.id})`);
+    this.logger.debug(resendSentLog({ kind, emailId: data?.id }));
   }
 
   private get from(): string {
@@ -65,7 +62,7 @@ export class ResendEmailService extends EmailService {
 
   async sendPasswordReset(to: string, params: PasswordResetEmailParams): Promise<void> {
     const html = await renderPasswordResetEmail(params);
-    await this.send({
+    await this.send('password-reset', {
       from: this.from,
       to,
       subject: params.subject,
@@ -75,7 +72,7 @@ export class ResendEmailService extends EmailService {
 
   async sendEmailVerification(to: string, params: EmailVerificationEmailParams): Promise<void> {
     const html = await renderEmailVerificationEmail(params);
-    await this.send({
+    await this.send('email-verification', {
       from: this.from,
       to,
       subject: params.subject,
@@ -85,7 +82,7 @@ export class ResendEmailService extends EmailService {
 
   async sendWelcome(to: string, params: WelcomeEmailParams): Promise<void> {
     const html = await renderWelcomeEmail(params);
-    await this.send({
+    await this.send('welcome', {
       from: this.from,
       to,
       subject: params.subject,
@@ -95,7 +92,7 @@ export class ResendEmailService extends EmailService {
 
   async sendInvitation(to: string, params: InvitationEmailParams): Promise<void> {
     const html = await renderInvitationEmail(params);
-    await this.send({
+    await this.send('invitation', {
       from: this.from,
       to,
       subject: params.subject,
@@ -105,7 +102,7 @@ export class ResendEmailService extends EmailService {
 
   async sendAction(to: string, params: ActionEmailParams): Promise<void> {
     const html = await renderActionEmail(params);
-    await this.send({
+    await this.send('action', {
       from: this.from,
       to,
       subject: params.subject,

@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { gmailConnectStateResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
+import {
+  gmailConnectionRepositoryFake,
+  gmailProviderFake,
+  tokenSealerFake,
+} from '../../../__tests__/mail-ports.spec-support';
 import type { GmailConnectStateResolver } from '../../../application/gmail-connect-state.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
@@ -68,10 +74,10 @@ function build(rows: GmailConnectionEntity[], grant: GmailGrant = GRANT) {
     redeem: vi.fn(async () => undefined),
   };
   const handler = new ConnectGmailCommandHandler(
-    provider as GmailProviderPort,
-    sealer as TokenSealerPort,
-    connections as GmailConnectionRepositoryPort,
-    states as GmailConnectStateResolver,
+    gmailProviderFake(provider),
+    tokenSealerFake(sealer),
+    gmailConnectionRepositoryFake(connections),
+    gmailConnectStateResolverFake(states),
   );
   const connect = () =>
     handler.execute(new ConnectGmailCommand({ scope, input: { code: 'c', state: 's' } }));

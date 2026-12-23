@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { AllExceptionsFilter, AppError } from '@oppenheimer/backend-core';
+import { APIError } from 'better-auth/api';
+import { describe, expect, it, vi } from 'vitest';
 import { ProfileErrors } from '../domain/profile.errors';
-import { mapProfileError } from '../profile-error.mapper';
+import { invokeProfileApi, mapProfileError } from '../profile-error.mapper';
 
 describe('mapProfileError', () => {
   it('maps a wrong current password onto its own code', () => {
@@ -53,5 +55,74 @@ describe('mapProfileError', () => {
   it('falls back on the status when there is no code at all', () => {
     expect(mapProfileError({ status: 401 })).toBe(ProfileErrors.INCORRECT_PASSWORD);
     expect(mapProfileError({ status: 502 })).toBe(ProfileErrors.UPSTREAM_FAILURE);
+  });
+});
+
+/** The problem document the filter sends, at a fixed time. */
+function problemOf(exception: unknown) {
+  vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z'), toFake: ['Date'] });
+  try {
+    return new AllExceptionsFilter().toProblemDetails(exception, { instance: '/api/v1/profile' });
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+/**
+ * What a client reads, and what the log keeps, when Better Auth refuses: a code this
+ * module knows, one it has never seen, and a failure that never reached Better Auth.
+ */
+describe('invokeProfileApi', () => {
+  const raised = (failure: unknown) =>
+    invokeProfileApi(() => Promise.reject(failure)).then(
+      () => expect.unreachable('the call was refused'),
+      (error: AppError) => error,
+    );
+
+  it('raises a known code as its entry, keeping the upstream code, message and cause', async () => {
+    const upstream = new APIError('BAD_REQUEST', {
+      code: 'INVALID_PASSWORD',
+      message: 'Better Auth says so',
+    });
+
+    const error = await raised(upstream);
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(error.cause).toBe(upstream);
+    expect(problemOf(error)).toEqual({
+      type: 'https://oppenheimer.dev/errors#profile_002',
+      title: ProfileErrors.INCORRECT_PASSWORD.message,
+      status: ProfileErrors.INCORRECT_PASSWORD.httpStatus,
+      detail: 'Better Auth says so',
+      instance: '/api/v1/profile',
+      code: 'PROFILE_002',
+      upstreamCode: 'INVALID_PASSWORD',
+      timestamp: '2026-01-01T00:00:00.000Z',
+    });
+  });
+
+  it('raises a code it has never seen by its status, still naming it', async () => {
+    const error = await raised(new APIError('NOT_FOUND', { code: 'SOME_FUTURE_CODE' }));
+
+    expect(error.code).toBe(ProfileErrors.NOT_FOUND.code);
+    expect(error.getStatus()).toBe(404);
+    expect(error.extensions).toEqual({ upstreamCode: 'SOME_FUTURE_CODE' });
+  });
+
+  it('raises a transport failure as the upstream entry and tells the client no detail', async () => {
+    const transport = new Error('connect ECONNREFUSED 10.0.0.1');
+
+    const error = await raised(transport);
+
+    expect(error.cause).toBe(transport);
+    expect(error.extensions).toEqual({});
+    expect(problemOf(error)).toEqual({
+      type: 'https://oppenheimer.dev/errors#profile_008',
+      title: ProfileErrors.UPSTREAM_FAILURE.message,
+      status: 502,
+      instance: '/api/v1/profile',
+      code: 'PROFILE_008',
+      timestamp: '2026-01-01T00:00:00.000Z',
+    });
   });
 });

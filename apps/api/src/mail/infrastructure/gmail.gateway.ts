@@ -7,7 +7,7 @@ import {
   UpstreamLimiter,
   upstreamRateLimitOf,
 } from '@oppenheimer/backend-core';
-import { MailErrors } from '../domain/mail.errors';
+import { MailGmailRateLimitedError } from '../application/mail-errors.factory';
 import {
   accountOfIdToken,
   draftOf,
@@ -48,6 +48,8 @@ import {
 } from './gmail-provider.port';
 
 const TIMEOUT_MS = 15_000;
+/** The largest answer read: Gmail takes mail of up to 50 MB, which base64 makes 67 MB of JSON. */
+const MAX_ANSWER_BYTES = 96 * 1024 * 1024;
 /**
  * Gmail counts quota units (`gmailUnitsOf`) per person: 15,000 a minute and
  * 250 a second, and 1.2 million a minute for the project. The costliest thing
@@ -119,12 +121,13 @@ export class GmailGateway implements GmailProviderPort {
     this.google = new GoogleOAuthClient(configService, {
       configPrefix: 'mail',
       redirectPath: '/settings/mail/google',
-      limiter: new UpstreamLimiter('Gmail', MailErrors.GMAIL_RATE_LIMITED, cache, LIMITS),
+      limiter: new UpstreamLimiter('Gmail', MailGmailRateLimitedError, cache, LIMITS),
       timeoutMs: TIMEOUT_MS,
+      maxBytes: MAX_ANSWER_BYTES,
       unreachableMessage: 'Gmail unreachable',
       errors: {
         grantRevoked: (message) => new GmailGrantRevokedError(message),
-        provider: (message) => new GmailProviderError(message),
+        provider: (message, cause) => new GmailProviderError(message, { cause }),
       },
     });
   }
@@ -531,7 +534,7 @@ export class GmailGateway implements GmailProviderPort {
     ): Promise<Record<string, unknown>> => {
       const url = new URL(`${this.config('gmailApiBaseUrl')}/gmail/v1/users/me/${path}`);
       for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-      const { response, errorBody } = await this.google.fetch(
+      const answer = await this.google.fetch(
         url,
         {
           method,
@@ -545,10 +548,12 @@ export class GmailGateway implements GmailProviderPort {
         quota,
         gmailUnitsOf(method, path),
       );
-      if (response.status === 401) throw new GmailGrantRevokedError('Gmail refused the token');
-      if (response.status === 404) throw new GmailNotFoundError(`Gmail has no ${path}`);
-      if (errorBody !== null) throw new GmailProviderError(`Gmail answered ${response.status}`);
-      return response.status === 204 ? {} : jsonOf(await response.text());
+      if (answer.status === 401) throw new GmailGrantRevokedError('Gmail refused the token');
+      if (answer.status === 404) throw new GmailNotFoundError(`Gmail has no ${path}`);
+      if (answer.errorBody !== null) {
+        throw new GmailProviderError(`Gmail answered ${answer.status}`);
+      }
+      return answer.status === 204 ? {} : jsonOf(answer.body);
     };
     return {
       get: (path, params) => call('GET', path, params),

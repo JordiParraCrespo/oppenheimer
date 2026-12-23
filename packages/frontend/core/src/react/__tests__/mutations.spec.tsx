@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { OppenheimerApp } from '../../di/oppenheimer-app';
+import { testKernel } from '../../__tests__/test-kernel';
 import { useLogin, useLogout } from '../auth.queries';
 import { OppenheimerProvider } from '../context';
 import { defineMutation, withCacheOnSuccess } from '../mutations';
@@ -16,11 +16,9 @@ import { usersKeys } from '../users.queries';
 const SAVED = { id: 'user-1', firstName: 'Saved' };
 
 function setup() {
-  const auth = {
-    login: vi.fn().mockResolvedValue(undefined),
-    logout: vi.fn().mockResolvedValue(undefined),
-  };
-  const app = { auth } as unknown as OppenheimerApp;
+  const app = testKernel();
+  vi.spyOn(app.auth, 'login').mockResolvedValue(undefined);
+  vi.spyOn(app.auth, 'logout').mockResolvedValue(null);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
@@ -44,7 +42,10 @@ describe('withCacheOnSuccess', () => {
       },
     );
 
-    await options.onSuccess?.('data', undefined, undefined, {} as never);
+    await options.onSuccess?.('data', undefined, undefined, {
+      client: new QueryClient(),
+      meta: undefined,
+    });
 
     expect(order).toEqual(['update', 'caller']);
   });

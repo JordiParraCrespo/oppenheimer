@@ -1,27 +1,32 @@
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
-import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
+import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import type {
   AutomationRunTargetPort,
   RunTargetDecision,
 } from '../application/automation-run-target.port';
 import { AutomationRunTargetRegistry } from '../application/automation-run-target.registry';
-import type { OwnerScopeResolver } from '../application/owner-scope.resolver';
 import { RunDispatchResolver } from '../application/run-dispatch.resolver';
 import { DispatchAutomationRunCommand } from '../commands/dispatch-automation-run/dispatch-automation-run.command';
 import { DispatchAutomationRunCommandHandler } from '../commands/dispatch-automation-run/dispatch-automation-run.command-handler';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
-import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
-import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import { AutomationRunEntity } from '../domain/automation-run.entity';
 import { runRefusalOf } from '../domain/run-refusal.policy';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import { ownerScopeResolverFake } from './automations-collaborators.spec-support';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+  automationSettingsRepositoryFake,
+} from './automations-ports.spec-support';
+
+const ownerScope = emptyScope('user-1', 'org-1');
 
 /**
  * The dispatcher's seam with what a run starts: the
@@ -83,7 +88,11 @@ function stubTarget(
   return {
     kind: 'session',
     decide: vi.fn(
-      async (): Promise<RunTargetDecision<string>> => ({ kind: 'launch', input: 'the input' }),
+      async ({ automation }): Promise<RunTargetDecision<string>> => ({
+        kind: 'launch',
+        input: 'the input',
+        revisionId: automation.revision.id,
+      }),
     ),
     launch: vi.fn(async () => ({ kind: 'session' as const, sessionId: 'session-1' })),
     refusalOf: (error: unknown) => runRefusalOf(error instanceof AppError ? error.code : undefined),
@@ -93,23 +102,22 @@ function stubTarget(
 
 function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stubTarget()) {
   const save = vi.fn(async () => undefined);
-  const runs = {
+  const runs = automationRunRepositoryFake({
     findOneForSystem: vi.fn(async () => Some(run)),
     save,
-  } as unknown as AutomationRunRepositoryPort;
+  });
   const saveForSystem = vi.fn(async () => undefined);
-  const automations = {
+  const automations = automationRepositoryFake({
     findOneByIdForSystem: vi.fn(async () => Some(entity)),
     saveForSystem,
-  } as unknown as AutomationRepositoryPort;
-  const settings: AutomationSettingsRepositoryPort = {
+  });
+  const settings = automationSettingsRepositoryFake({
     find: vi.fn(async () => ({})),
-    upsert: vi.fn(),
-  };
-  const config = { get: () => undefined } as unknown as ConfigService;
-  const owners = {
-    resolve: vi.fn(async () => ({ userId: 'user-1' })),
-  } as unknown as OwnerScopeResolver;
+  });
+  const config = new ConfigService({});
+  const owners = ownerScopeResolverFake({
+    resolve: vi.fn(async () => ownerScope),
+  });
   const registry = new AutomationRunTargetRegistry();
   registry.registerAll([target]);
   const handler = new DispatchAutomationRunCommandHandler(
@@ -120,7 +128,7 @@ function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stub
       owners,
       registry,
       // These runs fire on a schedule, so no event is ever looked up.
-      { findOne: vi.fn() } as unknown as InboundEventLookupPort,
+      inboundEventLookupFake(),
     ),
   );
   const dispatch = () => handler.execute(new DispatchAutomationRunCommand({ runId: run.id }));
@@ -136,10 +144,14 @@ describe('dispatching a run through its target', () => {
     await expect(dispatch()).resolves.toBe('dispatched');
 
     expect(target.launch).toHaveBeenCalledWith(
-      expect.objectContaining({ run, automation: entity, scope: { userId: 'user-1' } }),
+      expect.objectContaining({ run, automation: entity, scope: ownerScope }),
       'the input',
     );
-    expect(run).toMatchObject({ outcome: 'dispatched', sessionId: 'session-1' });
+    expect(run).toMatchObject({
+      outcome: 'dispatched',
+      sessionId: 'session-1',
+      revisionId: entity.revision.id,
+    });
   });
 
   it('never asks the target about a run the shared guards turned away', async () => {
@@ -184,6 +196,30 @@ describe('dispatching a run through its target', () => {
     expect(run).toMatchObject({ outcome: 'skipped', skipReason: 'not_launchable' });
     expect(entity.isPaused).toBe(true);
     expect(saveForSystem).toHaveBeenCalledWith(entity);
+  });
+
+  // What breaks this: a retry of what an automation used to run pausing it for a key it no longer needs.
+  it('does not pause an automation edited since the revision that was refused', async () => {
+    const entity = automation();
+    const run = pendingRun(entity.id);
+    const { dispatch, saveForSystem } = setup(
+      entity,
+      run,
+      stubTarget({
+        decide: vi.fn(async () => ({
+          kind: 'launch' as const,
+          input: 'the input',
+          revisionId: 'r-earlier',
+        })),
+        launch: vi.fn(async () => Promise.reject(new AppError(HostErrors.NOT_FOUND))),
+      }),
+    );
+
+    await expect(dispatch()).resolves.toBe('not_launchable');
+
+    expect(run).toMatchObject({ outcome: 'skipped', skipReason: 'not_launchable' });
+    expect(entity.isPaused).toBe(false);
+    expect(saveForSystem).not.toHaveBeenCalled();
   });
 
   it('leaves the run pending on a fault the target does not recognise, so the queue retries it', async () => {

@@ -822,11 +822,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     this.setUpdatedAt(new Date());
   }
 
-  /** A checkout of this session, live or retired. */
-  checkoutById(checkoutId: string): SessionCheckoutEntity | undefined {
-    return this.props.checkouts.find((checkout) => checkout.id === checkoutId);
-  }
-
   /** The key the API uses for its own log entries: the command that caused them. */
   static apiIdempotencyKey(commandId: string, kind: string): string {
     return `${kind}:${commandId}`;

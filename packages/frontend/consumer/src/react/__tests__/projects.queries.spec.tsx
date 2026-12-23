@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
-import type { ProjectEntity } from '../../modules/projects/project.entity';
+import { ProjectEntity } from '../../modules/projects/project.entity';
 import { projectsKeys } from '../projects.keys';
 import {
   useArchiveProject,
@@ -25,13 +25,9 @@ import { fakeKernel } from './fake-kernel';
  * every write refreshes it before the caller's own `onSuccess` runs.
  */
 
-class Project {
-  constructor(
-    public readonly id: string,
-    public readonly name: string,
-  ) {}
-}
-const project = (id: string, name = id) => new Project(id, name) as unknown as ProjectEntity;
+const AT = new Date('2026-10-01T09:00:00Z');
+const project = (id: string, name = id) =>
+  new ProjectEntity(id, name, id, false, null, null, [], AT, AT);
 const walkOf = (items: ProjectEntity[], stoppedShort: Error | null = null) => ({
   items,
   stoppedShort,
@@ -181,31 +177,41 @@ describe('useProjectsSnapshot', () => {
 });
 
 describe('project writes', () => {
+  /** What a screen passes a write hook: its own step once the write settled. */
+  interface WriteOptions {
+    onSuccess: () => void;
+  }
   const cases = [
     {
       name: 'create',
       method: 'create',
-      hook: useCreateProject,
-      variables: { name: 'Web' },
-      called: [{ name: 'Web' }],
+      useWrite: (options: WriteOptions) => {
+        const { mutateAsync } = useCreateProject(options);
+        return () => mutateAsync({ name: 'Web', repositories: [] });
+      },
+      called: [{ name: 'Web', repositories: [] }],
     },
     {
       name: 'update',
       method: 'update',
-      hook: useUpdateProject,
-      variables: { id: 'p-1', input: { name: 'Renamed' } },
+      useWrite: (options: WriteOptions) => {
+        const { mutateAsync } = useUpdateProject(options);
+        return () => mutateAsync({ id: 'p-1', input: { name: 'Renamed' } });
+      },
       called: ['p-1', { name: 'Renamed' }],
     },
     {
       name: 'archive',
       method: 'archive',
-      hook: useArchiveProject,
-      variables: 'p-1',
+      useWrite: (options: WriteOptions) => {
+        const { mutateAsync } = useArchiveProject(options);
+        return () => mutateAsync('p-1');
+      },
       called: ['p-1'],
     },
   ] as const;
 
-  for (const { name, method, hook, variables, called } of cases) {
+  for (const { name, method, useWrite, called } of cases) {
     it(`${name} calls the repository, leaves the list stale, then runs the caller's onSuccess`, async () => {
       const service = { [method]: vi.fn().mockResolvedValue(project('p-1')) };
       const { wrapper, queryClient } = setup(service);
@@ -214,12 +220,11 @@ describe('project writes', () => {
       const onSuccess = vi.fn(() => {
         staleWhenCalled = queryClient.getQueryState(projectsKeys.list())?.isInvalidated;
       });
-      const useHook = hook as unknown as (options: { onSuccess: typeof onSuccess }) => {
-        mutateAsync: (variables: unknown) => Promise<unknown>;
-      };
-      const { result } = renderHook(() => useHook({ onSuccess }), { wrapper });
+      const { result } = renderHook(() => useWrite({ onSuccess }), { wrapper });
 
-      await act(() => result.current.mutateAsync(variables));
+      await act(async () => {
+        await result.current();
+      });
 
       expect(service[method]).toHaveBeenCalledWith(...called);
       expect(onSuccess).toHaveBeenCalledTimes(1);

@@ -6,6 +6,7 @@ import { BOT_STREAM_EVENT, BOT_STREAM_READY } from '@oppenheimer/shared/schemas/
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, waitFor } from '@testing-library/react';
 import { expect, vi } from 'vitest';
+import { memoryStorage, signedOutAuthClient } from '@/__tests__/support/kernel';
 import { BotChatScroller } from '../../components/bot-chat-scroller';
 import { BotTranscript } from '../../sections/bot-transcript';
 
@@ -61,29 +62,6 @@ class ReplayedSource {
     }
   }
 }
-
-/** No account behind it: the bot's reads carry no headers, and nothing signs in. */
-const signedOut = {
-  signIn: () => Promise.reject(new Error('replay')),
-  signUp: () => Promise.reject(new Error('replay')),
-  signInSocial: () => Promise.reject(new Error('replay')),
-  signOut: () => Promise.resolve(),
-  forgotPassword: () => Promise.reject(new Error('replay')),
-  resetPassword: () => Promise.reject(new Error('replay')),
-  sendVerificationEmail: () => Promise.reject(new Error('replay')),
-  getSession: () => Promise.resolve(null),
-  getAuthHeaders: () => Promise.resolve({}),
-};
-
-const memory = () => {
-  const items = new Map<string, string>();
-  return {
-    get: async (key: string) => items.get(key) ?? null,
-    set: async (key: string, value: string) => void items.set(key, value),
-    remove: async (key: string) => void items.delete(key),
-    clear: async () => items.clear(),
-  };
-};
 
 /**
  * Renders the chat over `recording`: the frames up to the first stream frame
@@ -155,8 +133,8 @@ export async function replayBotChat(recording: BotRecording) {
 
   const app = OppenheimerApp.create({
     apiBaseUrl: API,
-    storage: memory(),
-    authClient: signedOut,
+    storage: memoryStorage(),
+    authClient: signedOutAuthClient(),
     modules: consumerModules,
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

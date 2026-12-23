@@ -1,11 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { WhatsappChatResolver } from '../../application/whatsapp-chat.resolver';
+import { WhatsappGrantNotFoundError } from '../../application/whatsapp-errors.factory';
 import type { WhatsappChatGrantRepositoryPort } from '../../database/whatsapp-chat-grant.repository.port';
-import { WhatsappErrors } from '../../domain/whatsapp.errors';
 import { WHATSAPP_CHAT_GRANT_REPOSITORY } from '../../whatsapp.di-tokens';
 import { UpdateWhatsappChatGrantCommand } from './update-whatsapp-chat-grant.command';
 
@@ -37,7 +36,7 @@ export class UpdateWhatsappChatGrantCommandHandler
       grantId,
     );
     if (found.isNone()) {
-      throw new AppError(WhatsappErrors.GRANT_NOT_FOUND, { extensions: { grantId } });
+      throw new WhatsappGrantNotFoundError({ extensions: { grantId } });
     }
     if (botId) await this.queryBus.execute(new FindBotQuery({ scope, botId }));
     const grant = found.unwrap();

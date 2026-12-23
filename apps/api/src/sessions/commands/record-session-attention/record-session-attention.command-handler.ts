@@ -1,10 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { SessionNotFoundError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionAttentionRepositoryPort } from '../../database/session-attention.repository.port';
 import { attentionBuckets } from '../../domain/session-attention.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_ATTENTION_REPOSITORY } from '../../sessions.di-tokens';
 import { RecordSessionAttentionCommand } from './record-session-attention.command';
 
@@ -37,7 +36,7 @@ export class RecordSessionAttentionCommandHandler
       buckets,
     );
     if (!recorded) {
-      throw new AppError(SessionErrors.NOT_FOUND, {
+      throw new SessionNotFoundError({
         detail: `No span ${command.spanId} of yours on session ${session.slug}`,
       });
     }

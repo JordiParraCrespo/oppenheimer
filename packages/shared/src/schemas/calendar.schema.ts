@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { listPageSchema } from './pagination.schema.js';
+import { uuidSchema } from './scalars.js';
 import { calendarDateSchema, timeOfDaySchema } from './task.schema.js';
 
 /**
@@ -66,6 +68,11 @@ export const calendarRangeQuerySchema = z.object({
 
 export type CalendarRangeQueryDto = z.infer<typeof calendarRangeQuerySchema>;
 
+/** `GET /calendar/events/page`: the same days, walked by cursor. */
+export const calendarRangePageQuerySchema = calendarRangeQuerySchema.extend(listPageSchema.shape);
+
+export type CalendarRangePageQueryDto = z.infer<typeof calendarRangePageQuerySchema>;
+
 /** `GET /calendar/google/events`: the range, and the zone to read Google's times in. */
 export const googleCalendarEventsQuerySchema = z.object({
   from: calendarDateSchema,
@@ -95,14 +102,14 @@ export const GOOGLE_CALENDAR_ACCOUNTS_MAX = 5;
  * `connectionId`, reconnect that one (Google's account chooser opens on it).
  */
 export const startGoogleCalendarConnectionSchema = z.object({
-  connectionId: z.string().uuid().optional(),
+  connectionId: uuidSchema.optional(),
 });
 
 export type StartGoogleCalendarConnectionDto = z.infer<typeof startGoogleCalendarConnectionSchema>;
 
 /** One of the caller's Google accounts, as the sidebar lists it. */
 export const googleCalendarConnectionSchema = z.object({
-  id: z.string().uuid(),
+  id: uuidSchema,
   accountEmail: z.string(),
   status: z.enum(['active', 'revoked']),
   colorIndex: z

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
-import { Duration, describeError, Time } from '@oppenheimer/backend-core';
+import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
+import { authFaultLog } from './auth-log.util';
 import { auth } from './better-auth.config';
 import type { DelegatedSessionPort, DelegatedSessionRequest } from './delegated-session.port';
 
@@ -19,8 +20,8 @@ const CACHE_TTL_SECONDS = SESSION_TTL_SECONDS - 60;
  * after an invalidation, through a Redis outage) and each mints a session.
  * Without this window each sweep would delete the other's row, and if both
  * list before either deletes, both go while the cache still serves one of the
- * tokens: every façade call through it fails until the entry expires. The
- * cache offers no atomic primitive to build a lock from.
+ * tokens: every façade call through it fails until the entry expires. A
+ * window and not a lock, because it has to hold with Redis down too.
  *
  * A superseded row is {@link CACHE_TTL_SECONDS} old when replaced; a concurrent
  * sibling or an in-flight row is milliseconds old, and a minute sits far from
@@ -74,7 +75,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
   constructor(private readonly cache: CacheService) {}
 
   async resolveSessionToken(options: DelegatedSessionRequest): Promise<string | null> {
-    const key = this.cacheKey(options.credentialId);
+    const key = this.sessionKey(options.credentialId);
     let generation: string;
 
     try {
@@ -91,7 +92,7 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
       // Falling back to the initial stamp could hand back an entry a bump had
       // already retired, so tag the new entry with one nothing is current
       // under: the next read misses and mints again.
-      this.logger.warn(`Delegated session cache read failed: ${describeError(error)}`);
+      this.logger.warn(authFaultLog('Delegated session cache read failed', loggedError(error)));
       generation = randomUUID();
     }
 
@@ -121,16 +122,18 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
       );
 
       await this.cache
-        .set<CachedDelegatedSession>(key, { token: session.token, generation }, CACHE_TTL_SECONDS)
+        .set(key, { token: session.token, generation }, CACHE_TTL_SECONDS)
         .catch((error) =>
-          this.logger.warn(`Delegated session cache write failed: ${describeError(error)}`),
+          this.logger.warn(
+            authFaultLog('Delegated session cache write failed', loggedError(error)),
+          ),
         );
 
       await this.retireSuperseded(options.credentialId, options.userId, session.token);
 
       return session.token;
     } catch (error) {
-      this.logger.error(`Could not mint a delegated session: ${describeError(error)}`);
+      this.logger.error(authFaultLog('Could not mint a delegated session', loggedError(error)));
       return null;
     }
   }
@@ -169,15 +172,17 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
       if (superseded.length === 0) return;
       await context.internalAdapter.deleteSessions(superseded);
     } catch (error) {
-      this.logger.warn(`Superseded delegated sessions were not retired: ${describeError(error)}`);
+      this.logger.warn(
+        authFaultLog('Superseded delegated sessions were not retired', loggedError(error)),
+      );
     }
   }
 
   async invalidate(credentialId: string, _userId: string): Promise<void> {
     await this.cache
-      .del(this.cacheKey(credentialId))
+      .del(this.sessionKey(credentialId))
       .catch((error) =>
-        this.logger.warn(`Delegated session eviction failed: ${describeError(error)}`),
+        this.logger.warn(authFaultLog('Delegated session eviction failed', loggedError(error))),
       );
   }
 
@@ -194,16 +199,18 @@ export class DelegatedSessionAdapter implements DelegatedSessionPort {
     await this.cache
       .set(this.generationKey(userId), randomUUID(), GENERATION_TTL_SECONDS)
       .catch((error) =>
-        this.logger.warn(`Delegated session generation bump failed: ${describeError(error)}`),
+        this.logger.warn(
+          authFaultLog('Delegated session generation bump failed', loggedError(error)),
+        ),
       );
   }
 
-  private cacheKey(credentialId: string): string {
-    return `delegated-session:${credentialId}`;
+  private sessionKey(credentialId: string): CacheKey<CachedDelegatedSession> {
+    return cacheKey('delegated-session', credentialId);
   }
 
-  private generationKey(userId: string): string {
-    return `delegated-session-generation:${userId}`;
+  private generationKey(userId: string): CacheKey<string> {
+    return cacheKey('delegated-session-generation', userId);
   }
 }
 

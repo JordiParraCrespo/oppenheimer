@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { CommandBus } from '@nestjs/cqrs';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
-import type { TurnCredentialsPort } from '../../bots/application/turn-credentials.port';
 import { BotMapper } from '../../bots/bot.mapper';
 import { BotDocumentMapper } from '../../bots/bot-document.mapper';
 import { BotSkillMapper } from '../../bots/bot-skill.mapper';
@@ -107,12 +107,10 @@ describe('waking a bot on WhatsApp (integration)', () => {
       new BotChannelWakeResolver(
         new BotConversationRepository(dataSource, new BotConversationMapper()),
         turns,
-        new BotModelAccessResolver(bots, {} as TurnCredentialsPort),
+        new BotModelAccessResolver(bots, turnCredentialsFake()),
       ),
     );
-    const commands = {
-      execute: (command: WakeOnWhatsappCommand) => wakeOn.execute(command),
-    } as unknown as CommandBus;
+    const commands = commandBusFake((command: WakeOnWhatsappCommand) => wakeOn.execute(command));
     events = new BotWhatsappWakeDomainEventHandler(commands);
   }, 180000);
 
@@ -354,12 +352,12 @@ describe('waking a bot on WhatsApp (integration)', () => {
         new BotChannelWakeResolver(
           new BotConversationRepository(dataSource, new BotConversationMapper()),
           turns,
-          new BotModelAccessResolver(bots, {} as TurnCredentialsPort),
+          new BotModelAccessResolver(bots, turnCredentialsFake()),
         ),
       );
-      contactEvents = new BotWhatsappContactWakeDomainEventHandler({
-        execute: (command: WakeOnWhatsappContactCommand) => wakeOn.execute(command),
-      } as unknown as CommandBus);
+      contactEvents = new BotWhatsappContactWakeDomainEventHandler(
+        commandBusFake((command: WakeOnWhatsappContactCommand) => wakeOn.execute(command)),
+      );
     });
 
     const spoke = (

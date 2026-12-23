@@ -11,6 +11,7 @@ import type {
   UpdateProfileDto,
 } from '@oppenheimer/shared/schemas/profile';
 import { injectable } from 'inversify';
+import { readEvery } from '../read-every';
 import { ProfileEntity, UserSessionEntity } from './profile.entity';
 import { ProfileErrors } from './profile.errors';
 
@@ -94,10 +95,11 @@ export class ProfileRepository {
     });
   }
 
+  /** Every live session, the one seen last first: the API pages them by when they signed in. */
   getSessions(): Promise<UserSessionEntity[]> {
     return callApi(ProfileErrors.FETCH_SESSIONS_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findProfileSessions());
-      return data.map(toSession);
+      const data = await readEvery(api, (query) => heyApiSdk.findProfileSessionsPage({ query }));
+      return data.map(toSession).sort((a, b) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime());
     });
   }
 

@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import {
+  GithubInstallationNotFoundError,
+  GithubInstallationSuspendedError,
+} from '../../application/github-errors.factory';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
-import { GithubErrors } from '../../domain/github.errors';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
 import type { GithubAppPort, GithubBranch } from '../../infrastructure/github-app.port';
 import { ListRepositoryBranchesQuery } from './list-repository-branches.query';
@@ -40,14 +42,14 @@ export class ListRepositoryBranchesQueryHandler
   ): Promise<{ branches: GithubBranch[]; defaultBranch: string }> {
     const found = await this.installations.findOneById(query.scope, query.installationId);
     if (found.isNone()) {
-      throw new AppError(GithubErrors.INSTALLATION_NOT_FOUND, {
+      throw new GithubInstallationNotFoundError({
         detail: `No GitHub installation with id ${query.installationId}`,
       });
     }
 
     const installation = found.unwrap();
     if (!installation.isUsable) {
-      throw new AppError(GithubErrors.INSTALLATION_SUSPENDED, {
+      throw new GithubInstallationSuspendedError({
         detail: `Installation ${installation.accountLogin} is suspended or no longer installed`,
       });
     }
@@ -55,7 +57,11 @@ export class ListRepositoryBranchesQueryHandler
     const repository = `${installation.id}:${query.githubRepoId}`;
     const generation = await this.generation(repository, query.fresh);
     return this.cache.getOrSet(
-      `github:branches:${repository}:${generation}`,
+      cacheKey<{ branches: GithubBranch[]; defaultBranch: string }>(
+        'github:branches',
+        repository,
+        generation,
+      ),
       CACHE_TTL_SECONDS,
       () =>
         this.github.listRepositoryBranches(installation.githubInstallationId, query.githubRepoId),
@@ -76,17 +82,17 @@ export class ListRepositoryBranchesQueryHandler
    * request: it reads GitHub under a token of its own.
    */
   private async generation(repository: string, fresh: boolean): Promise<string> {
-    const key = `github:branches-generation:${repository}`;
+    const key = cacheKey<string>('github:branches-generation', repository);
     const minted = randomUUID();
     try {
       if (fresh) {
         await this.cache.set(key, minted, CACHE_TTL_SECONDS);
         return minted;
       }
-      const current = await this.cache.get<string>(key);
+      const current = await this.cache.get(key);
       if (current) return current;
       if (await this.cache.setIfAbsent(key, minted, CACHE_TTL_SECONDS)) return minted;
-      return (await this.cache.get<string>(key)) ?? minted;
+      return (await this.cache.get(key)) ?? minted;
     } catch {
       return minted;
     }

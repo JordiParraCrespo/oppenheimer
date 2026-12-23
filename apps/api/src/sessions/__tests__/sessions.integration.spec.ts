@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { SESSION_CHILD_MAX_RUNNING, SYSTEM_ROLE_PERMISSIONS } from '@oppenheimer/shared';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { ProjectOrmEntity } from '../../projects/database/project.orm-entity';
 import { ProjectRepository } from '../../projects/database/project.repository';
@@ -11,7 +11,6 @@ import { ProjectMapper } from '../../projects/project.mapper';
 import { SessionLookupResolver } from '../application/session-lookup.resolver';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-entity';
-import type { SessionShareRepositoryPort } from '../database/session-share.repository.port';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
 import { WorkSessionRepository } from '../database/work-session.repository';
 import { WorkSessionEventOrmEntity } from '../database/work-session-event.orm-entity';
@@ -26,6 +25,7 @@ import { mintSessionSlug } from '../domain/session-slug.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { WorkSessionMapper } from '../work-session.mapper';
+import { sessionShareRepositoryFake } from './sessions-ports.spec-support';
 
 /**
  * The log, the fold and the composite keys, against a real Postgres: what the
@@ -62,11 +62,11 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
    * own, staging writes nothing, and there is no relay to wake.
    */
   const outbox = () =>
-    ({
-      transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
+    outboxServiceFake({
+      transaction: <T>(work: (manager: EntityManager) => Promise<T>) =>
         dataSource.transaction(work),
       stageEvents: async () => undefined,
-    }) as unknown as OutboxService;
+    });
 
   function session(
     overrides: Partial<{ idempotencyKey: string | null; slug: string; folder: string }> = {},
@@ -1181,7 +1181,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
     it('answers where a session runs and whether it still does, off its one row', async () => {
       const work = session();
       await repository.createIfUnclaimed(work, requested());
-      const lookup = new SessionLookupResolver(repository, {} as SessionShareRepositoryPort);
+      const lookup = new SessionLookupResolver(repository, sessionShareRepositoryFake());
       const attach = () => lookup.findAttachTarget(work.id);
       const target = { id: work.id, organizationId, hostId };
 
@@ -1671,8 +1671,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       summary: null,
     });
 
-    function cloudSession(report = run()) {
-      const id = randomUUID();
+    function cloudSession(report = run(), id = randomUUID(), idempotencyKey?: string) {
       return WorkSessionEntity.requestCloud({
         id,
         cloudRun: SessionCloudRunEntity.launched(
@@ -1692,6 +1691,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         createdByUserId: userId,
         slug: mintSessionSlug(),
         agent: 'cursor',
+        idempotencyKey,
       });
     }
 
@@ -1700,6 +1700,49 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         ...entry,
         source: 'api' as const,
       }));
+
+    it('answers one session to two requests under one key, which share the id it gives them', async () => {
+      // The insert's conflict target is the key's index, so without the lock the
+      // slower request can fail on the primary key instead of reading the first.
+      for (let round = 0; round < 15; round += 1) {
+        const id = randomUUID();
+        const key = `retry:${id}`;
+        const outcomes = await Promise.all(
+          Array.from({ length: 4 }, () =>
+            repository.createIfUnclaimed(cloudSession(run(), id, key), requested()),
+          ),
+        );
+        expect(outcomes.filter((outcome) => outcome.created)).toHaveLength(1);
+        expect(new Set(outcomes.map((outcome) => outcome.session.id))).toEqual(new Set([id]));
+      }
+    });
+
+    it('waits for the request creating under the same key', async () => {
+      const id = randomUUID();
+      const key = `retry:${id}`;
+      const first = dataSource.createQueryRunner();
+      await first.connect();
+      try {
+        await first.startTransaction();
+        await first.query(
+          `SELECT pg_advisory_xact_lock(hashtext('work_session.create:' || $1 || ':' || $2))`,
+          [organizationId, key],
+        );
+        let settled = false;
+        const second = repository
+          .createIfUnclaimed(cloudSession(run(), id, key), requested())
+          .finally(() => {
+            settled = true;
+          });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(settled).toBe(false);
+        await first.commitTransaction();
+        await expect(second).resolves.toMatchObject({ created: true });
+      } finally {
+        if (first.isTransactionActive) await first.rollbackTransaction();
+        await first.release();
+      }
+    });
 
     it("names the bot whose cloud session pushed a branch, by the run's repository", async () => {
       const botId = randomUUID();

@@ -8,6 +8,10 @@ import {
 } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import {
+  botGroupRepositoryFake,
+  botRepositoryFake,
+} from '../../../__tests__/bots-ports.spec-support';
 import { NewBotProviderResolver } from '../../../application/new-bot-provider.resolver';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotGroupRepositoryPort } from '../../../database/bot-group.repository.port';
@@ -17,7 +21,7 @@ import { BotEntity as Bot } from '../../../domain/bot.entity';
 import type { BotDocumentEntity } from '../../../domain/bot-document.entity';
 import { BotGroupEntity } from '../../../domain/bot-group.entity';
 import { BOT_FIRST_NAMES } from '../../../domain/bot-naming.policy';
-import type { ModelProviderCredentialEntity } from '../../../domain/model-provider-credential.entity';
+import { ModelProviderCredentialEntity } from '../../../domain/model-provider-credential.entity';
 import { defaultBotProvider } from '../../../domain/model-provider-default.policy';
 import { CreateBotCommand } from '../create-bot.command';
 import { CreateBotCommandHandler } from '../create-bot.command-handler';
@@ -59,12 +63,22 @@ function setup(names: string[] = [], keyed: BotProvider[] = []) {
   } satisfies HostAccessPort;
   const credentials = {
     defaultProvider: vi.fn<ModelProviderCredentialRepositoryPort['defaultProvider']>(async () =>
-      defaultBotProvider(keyed.map((provider) => ({ provider }) as ModelProviderCredentialEntity)),
+      defaultBotProvider(
+        keyed.map((provider) =>
+          ModelProviderCredentialEntity.createNew({
+            organizationId,
+            provider,
+            sealedKey: Buffer.from('sealed'),
+            keyHint: 'k3y4',
+            updatedByUserId: userId,
+          }),
+        ),
+      ),
     ),
   } satisfies Pick<ModelProviderCredentialRepositoryPort, 'defaultProvider'>;
   const handler = new CreateBotCommandHandler(
-    bots as unknown as BotRepositoryPort,
-    groups as unknown as BotGroupRepositoryPort,
+    botRepositoryFake(bots),
+    botGroupRepositoryFake(groups),
     hosts,
     new NewBotProviderResolver(credentials),
   );

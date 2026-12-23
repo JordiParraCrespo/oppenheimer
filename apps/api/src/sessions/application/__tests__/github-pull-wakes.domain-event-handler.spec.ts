@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
-import type { WorkSessionEntity } from '../../domain/work-session.entity';
+import { storedSession } from '../../__tests__/session-rows.spec-support';
+import { sessionOwnerGithubResolverFake } from '../../__tests__/sessions-collaborators.spec-support';
+import { sessionWakesFake } from '../../__tests__/sessions-ports.spec-support';
+import { SessionCheckoutEntity } from '../../domain/session-checkout.entity';
 import { GithubPullWakesDomainEventHandler } from '../event-handlers/github-pull-wakes.domain-event-handler';
-import type { SessionOwnerGithubResolver } from '../session-owner-github.resolver';
-import type { SessionWakesPort } from '../session-wakes.port';
 
 /**
  * A GitHub event on a pull request wakes each open session in its workspace
@@ -14,19 +15,29 @@ import type { SessionWakesPort } from '../session-wakes.port';
 function harness(watching: string[], ownerIds: string[] = ['5101']) {
   const sessions = workSessionRepositoryFake({
     findWatchingPullForSystem: async () =>
-      watching.map(
-        (id) =>
-          ({
-            id,
-            createdByUserId: 'user-pau',
-            checkouts: [{ githubRepoId: '821374923', repositoryFullName: 'acme-labs/xrp-mobile' }],
-          }) as unknown as WorkSessionEntity,
+      watching.map((id) =>
+        storedSession(id, {
+          organizationId: 'org-acme',
+          createdByUserId: 'user-pau',
+          checkouts: [
+            SessionCheckoutEntity.createNew({
+              organizationId: 'org-acme',
+              sessionId: id,
+              installationId: 'installation-1',
+              githubRepoId: '821374923',
+              repositoryFullName: 'acme-labs/xrp-mobile',
+              directoryName: 'xrp-mobile',
+              baseBranch: 'main',
+              branch: 'fix/env',
+            }),
+          ],
+        }),
       ),
   });
-  const wakes = { schedule: vi.fn().mockResolvedValue(undefined) } as unknown as SessionWakesPort;
-  const owners = {
+  const wakes = sessionWakesFake({ schedule: vi.fn().mockResolvedValue(undefined) });
+  const owners = sessionOwnerGithubResolverFake({
     idsOf: vi.fn().mockResolvedValue(ownerIds),
-  } as unknown as SessionOwnerGithubResolver;
+  });
   return {
     handler: new GithubPullWakesDomainEventHandler(sessions, wakes, owners),
     sessions,

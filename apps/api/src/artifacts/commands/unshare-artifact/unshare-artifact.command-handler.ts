@@ -1,10 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { ArtifactArtifactNotFoundError } from '../../application/artifact-errors.factory';
 import { ARTIFACT_REPOSITORY } from '../../artifacts.di-tokens';
 import type { ArtifactRepositoryPort } from '../../database/artifact.repository.port';
-import { ArtifactsErrors } from '../../domain/artifacts.errors';
 import { UnshareArtifactCommand } from './unshare-artifact.command';
 
 /**
@@ -19,7 +18,7 @@ export class UnshareArtifactCommandHandler
 
   async execute({ organizationId, artifactId, botId }: UnshareArtifactCommand): Promise<void> {
     requireOrganization(organizationId);
-    const notFound = new AppError(ArtifactsErrors.ARTIFACT_NOT_FOUND, {
+    const notFound = new ArtifactArtifactNotFoundError({
       detail: `No artifact ${artifactId}`,
     });
     const found = await this.artifacts.findOne(organizationId, artifactId);

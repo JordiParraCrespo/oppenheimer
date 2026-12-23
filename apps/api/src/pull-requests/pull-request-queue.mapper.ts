@@ -226,16 +226,6 @@ export class PullRequestQueueMapper {
     };
   }
 
-  /** The queue of a reader who watches nothing: nothing to sync, nothing to read. */
-  toEmptyQueue(filter: Pick<PullRequestQueueFilter, 'page' | 'limit'>, viewerLogin: string | null) {
-    return this.toQueue({
-      page: { rows: [], total: 0, tallies: [], gaps: [] },
-      syncs: [],
-      filter: { ...filter, queue: 'all', githubRepoIds: [], viewerLogin },
-      now: new Date(),
-    });
-  }
-
   /**
    * `syncing` while any watched repository has not been answered for whole
    * (no sync row yet counts as not answered); `syncedAt` is the least recent

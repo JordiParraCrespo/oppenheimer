@@ -40,6 +40,21 @@ const MIN_CHARS = 28;
  */
 export const LEDGER = [
   {
+    file: 'bots-chat/application/bot-skill-curation-log.factory.ts',
+    starts: 'A skill curation write was refused',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
+    file: 'bots-chat/application/bot-suggestion-log.factory.ts',
+    starts: 'No suggestion for the composer',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
+    file: 'sessions/application/cloud-reply-log.factory.ts',
+    starts: 'A host could not send a cloud reply',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
     file: 'bots-chat/domain/weather-places-es.policy.ts',
     why: "Spain's municipality names, data a place is looked up in, not words for a model",
   },
@@ -291,6 +306,23 @@ function isSentence(node) {
 
 const NOT_WORDS_CALLS = /(logger\.|console\.|\.query$|^promptText$)/;
 const NOT_WORDS_NEW = /(Exception$|^Error$|^AppError$|^RegExp$|^Logger$|DomainEvent$)/;
+/** Where a module's named `AppError` classes are built, whatever each is called. */
+const NAMED_ERRORS_MODULE = /-errors\.factory$/;
+
+/** Whether the file imports the class, or the raiser, from a module's error factory. */
+function isFromErrorFactory(name, source) {
+  return source.statements.some((statement) => {
+    if (!ts.isImportDeclaration(statement)) return false;
+    if (!NAMED_ERRORS_MODULE.test(statement.moduleSpecifier.text)) return false;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) return false;
+    return bindings.elements.some((element) => element.name.text === name);
+  });
+}
+
+const isExceptionClass = (name, source) =>
+  NOT_WORDS_NEW.test(name) || isFromErrorFactory(name, source);
+
 const COMPARISONS = new Set([
   ts.SyntaxKind.EqualsEqualsEqualsToken,
   ts.SyntaxKind.ExclamationEqualsEqualsToken,
@@ -347,7 +379,15 @@ const NOT_WORDS = [
     name: "an exception's message, a pattern or a domain event",
     direct: true,
     is: (parent, _child, source) =>
-      ts.isNewExpression(parent) && NOT_WORDS_NEW.test(parent.expression.getText(source)),
+      ts.isNewExpression(parent) && isExceptionClass(parent.expression.getText(source), source),
+  },
+  {
+    name: 'a catalog error chosen while running',
+    direct: true,
+    is: (parent, child, source) =>
+      ts.isCallExpression(parent) &&
+      parent.expression !== child &&
+      isFromErrorFactory(parent.expression.getText(source), source),
   },
   {
     name: "a log line, a query or a prompt's id",

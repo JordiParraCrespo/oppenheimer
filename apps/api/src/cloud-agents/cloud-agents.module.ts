@@ -9,6 +9,7 @@ import { CloudAgentProviderRegistry } from './application/cloud-agent-provider.r
 import { CloudRunsResolver } from './application/cloud-runs.resolver';
 import { CursorCloudAgentResolver } from './application/cursor-cloud-agent.resolver';
 import { CloudAgentCredentialMapper } from './cloud-agent-credential.mapper';
+import { CloudAgentRepositoryMapper } from './cloud-agent-repository.mapper';
 import {
   CLOUD_AGENT_CREDENTIAL_REPOSITORY,
   CLOUD_RUNS,
@@ -28,6 +29,8 @@ import { FindCloudAgentModelsHttpController } from './queries/find-cloud-agent-m
 import { FindCloudAgentModelsQueryHandler } from './queries/find-cloud-agent-models/find-cloud-agent-models.query-handler';
 import { FindCloudAgentRepositoriesHttpController } from './queries/find-cloud-agent-repositories/find-cloud-agent-repositories.http.controller';
 import { FindCloudAgentRepositoriesQueryHandler } from './queries/find-cloud-agent-repositories/find-cloud-agent-repositories.query-handler';
+import { FindCloudAgentRepositoriesPageHttpController } from './queries/find-cloud-agent-repositories-page/find-cloud-agent-repositories-page.http.controller';
+import { FindCloudAgentRepositoriesPageQueryHandler } from './queries/find-cloud-agent-repositories-page/find-cloud-agent-repositories-page.query-handler';
 import { FindCloudAgentStatusHttpController } from './queries/find-cloud-agent-status/find-cloud-agent-status.http.controller';
 import { FindCloudAgentStatusQueryHandler } from './queries/find-cloud-agent-status/find-cloud-agent-status.query-handler';
 
@@ -37,6 +40,7 @@ const httpControllers = [
   RemoveCloudAgentCredentialHttpController,
   FindCloudAgentModelsHttpController,
   FindCloudAgentRepositoriesHttpController,
+  FindCloudAgentRepositoriesPageHttpController,
 ];
 
 const commandHandlers: Provider[] = [
@@ -48,6 +52,7 @@ const queryHandlers: Provider[] = [
   FindCloudAgentStatusQueryHandler,
   FindCloudAgentModelsQueryHandler,
   FindCloudAgentRepositoriesQueryHandler,
+  FindCloudAgentRepositoriesPageQueryHandler,
 ];
 
 /**
@@ -70,6 +75,7 @@ const queryHandlers: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     CloudAgentCredentialMapper,
+    CloudAgentRepositoryMapper,
     CloudAgentResolver,
     CursorCloudAgentResolver,
     // The vendors, in the order the console lists them. A new one is a

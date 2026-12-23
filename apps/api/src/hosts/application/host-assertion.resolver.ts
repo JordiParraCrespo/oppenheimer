@@ -1,11 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
 import type { HostRepositoryPort } from '../database/host.repository.port';
-import { HostErrors } from '../domain/hosts.errors';
 import { HOST_REPOSITORY, LEGACY_REPLAY_MARKER } from '../hosts.di-tokens';
 import {
   assertionIsSignedBy,
@@ -15,6 +14,7 @@ import {
 } from '../infrastructure/host-assertion.util';
 import type { LegacyReplayMarkerPort } from '../infrastructure/legacy-replay-marker.port';
 import type { HostAssertionPort, HostPrincipalIdentity } from './host-assertion.port';
+import { HostAssertionRejectedError } from './host-errors.factory';
 
 /**
  * The longest a boot assertion may live. The runner mints one per dial with a
@@ -28,9 +28,6 @@ import type { HostAssertionPort, HostPrincipalIdentity } from './host-assertion.
 const MAX_LIFETIME_SECONDS = Duration.minutes(5).toSeconds();
 
 const CLOCK_SKEW_SECONDS = 30;
-
-/** Namespace of the burned-`jti` markers in Redis. */
-const REPLAY_KEY_PREFIX = 'host-assertion:jti';
 
 /**
  * Four things about the token must hold, and any failure produces one answer:
@@ -177,7 +174,7 @@ export class HostAssertionResolver implements HostAssertionPort {
         CLOCK_SKEW_SECONDS,
     );
     const claimed = await this.cache.setIfAbsent(
-      `${REPLAY_KEY_PREFIX}:${hostId}:${jti}`,
+      cacheKey<string>('host-assertion:jti', hostId, jti),
       now.toISOString(),
       ttlSeconds,
     );
@@ -190,7 +187,7 @@ export class HostAssertionResolver implements HostAssertionPort {
 
   /** The reason is a `detail` for an operator's log, never a branch a caller can take. */
   private rejected(reason: string): AppError {
-    return new AppError(HostErrors.ASSERTION_REJECTED, { detail: reason });
+    return new HostAssertionRejectedError({ detail: reason });
   }
 }
 

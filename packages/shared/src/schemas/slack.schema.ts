@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { listPageSchema } from './pagination.schema.js';
+import { absoluteUrlSchema, uuidSchema } from './scalars.js';
 
 /**
  * Slack: a Slack app of the bot's own, so it has its own name and face in
@@ -17,6 +19,13 @@ export const SLACK_SIGNING_SECRET_PATTERN = /^[a-f0-9]{32}$/;
 /** How a connected app stands: answering, or its token refused by Slack (revoked, uninstalled). */
 export const SLACK_ACCOUNT_STATUSES = ['connected', 'revoked'] as const;
 export type SlackAccountStatus = (typeof SLACK_ACCOUNT_STATUSES)[number];
+
+/** `GET /slack/accounts/page`: your bots' apps, or only `botId`'s. */
+export const listSlackAccountsPageQuerySchema = listPageSchema.extend({
+  botId: uuidSchema.optional(),
+});
+
+export type ListSlackAccountsPageQueryDto = z.infer<typeof listSlackAccountsPageQuerySchema>;
 
 /**
  * The bot scopes the manifest asks for: read a mention or a DM, answer in its
@@ -79,7 +88,7 @@ export const SLACK_APP_NAME_MAX = 35;
  * signing secret, or hand the app already connected new ones.
  */
 export const connectSlackSchema = z.object({
-  botId: z.string().uuid(),
+  botId: uuidSchema,
   botToken: z.string().trim().max(260).regex(SLACK_BOT_TOKEN_PATTERN),
   signingSecret: z.string().trim().toLowerCase().regex(SLACK_SIGNING_SECRET_PATTERN),
 });
@@ -88,9 +97,9 @@ export type ConnectSlackDto = z.infer<typeof connectSlackSchema>;
 
 /** A bot's connected Slack app, as its settings show it. Never its token or secret. */
 export const slackAccountSchema = z.object({
-  id: z.string().uuid(),
+  id: uuidSchema,
   /** The Oppenheimer bot the app is. */
-  botId: z.string().uuid(),
+  botId: uuidSchema,
   status: z.enum(SLACK_ACCOUNT_STATUSES),
   statusReason: z.string().nullable(),
   /** The Slack workspace it is installed in. */
@@ -117,7 +126,7 @@ export const slackOwnerLinkSchema = z.object({
   /** What to send the app, the code included. */
   message: z.string(),
   /** Opens the app's direct messages in Slack. */
-  url: z.string().url(),
+  url: absoluteUrlSchema,
   expiresAt: z.string(),
 });
 
@@ -129,8 +138,8 @@ export type SlackOwnerLink = z.infer<typeof slackOwnerLinkSchema>;
  * with the manifest filled in.
  */
 export const slackAppSetupSchema = z.object({
-  eventsUrl: z.string().url(),
-  createUrl: z.string().url(),
+  eventsUrl: absoluteUrlSchema,
+  createUrl: absoluteUrlSchema,
   manifest: z.string(),
 });
 

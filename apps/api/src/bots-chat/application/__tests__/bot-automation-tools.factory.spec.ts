@@ -1,5 +1,5 @@
-import type { QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { FindAutomationQuery } from '../../../automations/queries/find-automation/find-automation.query';
 import { FindAutomationRunsQuery } from '../../../automations/queries/find-automation-runs/find-automation-runs.query';
 import { FindAutomationsQuery } from '../../../automations/queries/find-automations/find-automations.query';
@@ -36,7 +36,7 @@ const SESSION = '33333333-3333-4333-8333-333333333333';
 
 function setup(answer: (query: unknown) => unknown) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answer(query)) };
-  const factory = new BotAutomationToolsFactory(queryBus as unknown as QueryBus);
+  const factory = new BotAutomationToolsFactory(queryBusFake(queryBus.execute));
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
     if (!found) throw new Error(`no tool ${name}`);

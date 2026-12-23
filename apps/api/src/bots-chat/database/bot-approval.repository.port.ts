@@ -2,6 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { BotApprovalStatus } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { BotApprovalEntity } from '../domain/bot-approval.entity';
 import type { BotMessageEntity } from '../domain/bot-message.entity';
 import type { BotToolPermissionEntity } from '../domain/bot-tool-permission.entity';
@@ -21,6 +22,12 @@ export interface BotApprovalEffects {
    * `maxGrants` is `BOTS_034`, and the decision is not written either.
    */
   standing?: { permission: BotToolPermissionEntity; maxGrants: number };
+}
+
+/** One approval of the workspace's, with the name of the bot that asked. */
+export interface NamedBotApproval {
+  approval: BotApprovalEntity;
+  botName: string;
 }
 
 export interface BotApprovalRepositoryPort {
@@ -66,6 +73,16 @@ export interface BotApprovalRepositoryPort {
   ): Promise<BotApprovalEntity[]>;
   /** The caller's bots with a card pending, newest card first: what the sidebar asks, no card read. */
   findPendingBotIds(scope: AccessScope): Promise<string[]>;
+
+  /**
+   * One page of the workspace's approvals in one status, newest first, each
+   * with its bot's name, and how many there are in all. No status is capped.
+   */
+  findWorkspacePage(
+    scope: AccessScope,
+    status: BotApprovalStatus,
+    page: ListPageRequest,
+  ): Promise<ListPage<NamedBotApproval>>;
 
   /**
    * Stores a move, conditioned on the status the approval was loaded in (and,

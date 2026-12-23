@@ -1,7 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Duration, Time } from '@oppenheimer/backend-core';
+import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import type { KeysetCursor } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
@@ -83,7 +83,7 @@ export class BotAttachmentRetentionProcessor extends WorkerHost implements OnApp
         this.logger.warn({
           message: 'A chat image could not be deleted from storage',
           attachmentId: attachment.id,
-          error: error instanceof Error ? error.message : String(error),
+          error: loggedError(error),
         });
       }
     }

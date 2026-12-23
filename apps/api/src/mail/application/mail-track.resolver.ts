@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
+import { loggedError } from '@oppenheimer/backend-core';
 import { ReceiveInboundDeliveryCommand } from '../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import type { TrackedWatch } from '../../inbound-events/domain/watched-subject.types';
 import type { MailWatchStateRepositoryPort } from '../database/mail-watch-state.repository.port';
@@ -78,7 +79,7 @@ export class MailTrackResolver {
           trackedMailUnreadableLog({
             connectionId: connection.id,
             triggerId: watch.triggerId,
-            error: error instanceof Error ? error.message : String(error),
+            error: loggedError(error),
           }),
         );
         failure ??= error;

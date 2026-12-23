@@ -6,9 +6,9 @@ import { botFormSpecSchema, type PlanTaskEventKind } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { chatgptCredentialResolverFake } from '../../bots/__tests__/bots-collaborators.spec-support';
+import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
-import type { ChatgptCredentialResolver } from '../../bots/application/chatgpt-credential.resolver';
-import type { TurnCredentialsPort } from '../../bots/application/turn-credentials.port';
 import { TurnCredentialsResolver } from '../../bots/application/turn-credentials.resolver';
 import { BotMapper } from '../../bots/bot.mapper';
 import { BotDocumentMapper } from '../../bots/bot-document.mapper';
@@ -33,25 +33,15 @@ import { BotSkillEntity } from '../../bots/domain/bot-skill.entity';
 import { ModelProviderCredentialEntity } from '../../bots/domain/model-provider-credential.entity';
 import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-key-sealer.port';
 import { ModelProviderCredentialMapper } from '../../bots/model-provider-credential.mapper';
-import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type { BotApprovalRequestFactory } from '../application/bot-approval-request.factory';
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
 import { BotApprovalStartedPolicy } from '../application/bot-approval-started.policy';
-import type { BotAutoReviewerFactory } from '../application/bot-auto-reviewer.factory';
 import { BotChannelWakeResolver } from '../application/bot-channel-wake.resolver';
-import type { BotHeldReplyResolver } from '../application/bot-held-reply.resolver';
 import { BotModelAccessResolver } from '../application/bot-model-access.resolver';
 import { BotOpeningMediaResolver } from '../application/bot-opening-media.resolver';
-import type { BotOwnerPermissionsResolver } from '../application/bot-owner-permissions.resolver';
-import type { BotOwnerScopeResolver } from '../application/bot-owner-scope.resolver';
-import type { BotPermissionsResolver } from '../application/bot-permissions.resolver';
-import type { BotRuleReviewerFactory } from '../application/bot-rule-reviewer.factory';
-import type { BotSubagentRunnerFactory } from '../application/bot-subagent-runner.factory';
-import type { BotToolboxFactory } from '../application/bot-toolbox.factory';
 import { BotTurnChannelPolicy } from '../application/bot-turn-channel.policy';
 import { BotTurnContextResolver } from '../application/bot-turn-context.resolver';
 import { BotTurnHoldPolicy } from '../application/bot-turn-hold.policy';
 import { BotTurnOpeningResolver } from '../application/bot-turn-opening.resolver';
-import type { BotVoiceReplyResolver } from '../application/bot-voice-reply.resolver';
 import { failureKindOf, TurnTranscript } from '../application/turn-transcript.policy';
 import { TurnWriteFactory } from '../application/turn-write.factory';
 import { BotApprovalMapper } from '../bot-approval.mapper';
@@ -125,11 +115,11 @@ import { planSummary, type SummarizableMessage } from '../domain/bot-summary.pol
 import { telegramSourceKey, telegramTurn } from '../domain/bot-telegram-turn.policy';
 import { NO_PERMISSIONS } from '../domain/bot-tool-permission.policy';
 import { BotTurnEntity } from '../domain/bot-turn.entity';
-import type { BotStreamPort } from '../infrastructure/bot-stream.port';
 import { OutboxBotStallChecksAdapter } from '../infrastructure/outbox-bot-stall-checks.adapter';
 import type { OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 import { FindBotTurnQuery } from '../queries/find-bot-turn/find-bot-turn.query';
 import { FindBotTurnQueryHandler } from '../queries/find-bot-turn/find-bot-turn.query-handler';
+import { botStreamFake } from './bot-chat-ports.spec-support';
 import {
   botTurnRepository,
   insertBot,
@@ -137,6 +127,18 @@ import {
   insertOrganization as insertWorkspace,
   sentTurn,
 } from './bot-rows.spec-support';
+import { botToolboxOver } from './bot-toolbox.spec-support';
+import {
+  botApprovalRequestFactoryFake,
+  botAutoReviewerFactoryFake,
+  botHeldReplyResolverFake,
+  botOwnerPermissionsResolverFake,
+  botOwnerScopeResolverFake,
+  botPermissionsResolverFake,
+  botRuleReviewerFactoryFake,
+  botSubagentRunnerFactoryFake,
+  botVoiceReplyResolverFake,
+} from './bots-chat-collaborators.spec-support';
 
 /**
  * A bot's chat against a real Postgres: one running turn per bot and the next
@@ -1001,7 +1003,7 @@ describe('bots chat (integration)', () => {
       bot = await create('Juno');
       accountId = await insertTelegramAccount();
       // The real bot lookup; a wake never reads a credential.
-      const access = new BotModelAccessResolver(bots, {} as TurnCredentialsPort);
+      const access = new BotModelAccessResolver(bots, turnCredentialsFake());
       wakeOn = new WakeOnTelegramCommandHandler(
         new BotChannelWakeResolver(
           new BotConversationRepository(dataSource, new BotConversationMapper()),
@@ -1601,7 +1603,7 @@ describe('bots chat (integration)', () => {
     await turns.enqueue(turn, message, null);
     const transcript = new TurnTranscript(turn);
     const stream = { write: vi.fn(), settle: vi.fn(), publish: vi.fn() };
-    const write = new TurnWriteFactory(messages, stream as unknown as BotStreamPort).writer(turn);
+    const write = new TurnWriteFactory(messages, botStreamFake(stream)).writer(turn);
     const events: BotEngineEvent[] = [
       {
         type: 'tool.started',
@@ -1641,7 +1643,7 @@ describe('bots chat (integration)', () => {
     const turn = await runningTurn(bot);
     const transcript = new TurnTranscript(turn);
     const stream = { write: vi.fn(), settle: vi.fn(), publish: vi.fn() };
-    const write = new TurnWriteFactory(messages, stream as unknown as BotStreamPort).writer(turn);
+    const write = new TurnWriteFactory(messages, botStreamFake(stream)).writer(turn);
     expect(await bots.delete(bot)).toBe('deleted');
 
     let refused: unknown = null;
@@ -1839,9 +1841,9 @@ describe('bots chat (integration)', () => {
       open: (sealed) => sealed.toString().replace(/^sealed:/, ''),
     };
     // A key provider's turn never asks the ChatGPT resolver.
-    const chatgpt = {} as ChatgptCredentialResolver;
+    const chatgpt = chatgptCredentialResolverFake();
     // An owner who is no longer a member: the turn still runs, reading no hosts.
-    const owners = { resolve: async () => null } as unknown as BotOwnerScopeResolver;
+    const owners = botOwnerScopeResolverFake({ resolve: async () => null });
     const files = {
       store: async () => undefined,
       read: async (key: string) => Buffer.from(key),
@@ -1874,9 +1876,9 @@ describe('bots chat (integration)', () => {
       new BotTurnChannelPolicy(
         new BotConversationRepository(dataSource, new BotConversationMapper()),
       ),
-      { tools: () => [], catalog: () => [] } as unknown as BotToolboxFactory,
-      {} as BotApprovalRequestFactory,
-      { heldScopes: async () => new Set() } as unknown as BotOwnerPermissionsResolver,
+      botToolboxOver(),
+      botApprovalRequestFactoryFake(),
+      botOwnerPermissionsResolverFake({ heldScopes: async () => new Set() }),
       new BotTurnOpeningResolver(
         messages,
         attachments,
@@ -1884,26 +1886,36 @@ describe('bots chat (integration)', () => {
         new BotAttachmentMapper(),
         new BotOpeningMediaResolver(messages, attachments, files, []),
       ),
-      { create: () => ({ run: async () => [] }) } as unknown as BotSubagentRunnerFactory,
-      { forBot: async () => NO_PERMISSIONS } as unknown as BotPermissionsResolver,
-      {
+      botSubagentRunnerFactoryFake({ create: () => ({ run: async () => [] }) }),
+      botPermissionsResolverFake({ forBot: async () => NO_PERMISSIONS }),
+      botRuleReviewerFactoryFake({
         create: () => ({ review: async () => ({ effect: 'none' }) }),
-      } as unknown as BotRuleReviewerFactory,
-      {
-        create: () => ({ review: async () => ({ outcome: 'ask', reason: 'unused' }) }),
-      } as unknown as BotAutoReviewerFactory,
+      }),
+      botAutoReviewerFactoryFake({
+        create: () => ({
+          review: async () => ({
+            outcome: 'ask',
+            risk: 'high',
+            authorization: 'none',
+            reason: 'unused',
+          }),
+        }),
+      }),
       new BotApprovalStartedPolicy(approvals),
-      new BotTurnHoldPolicy(turns, {
-        keyLeftAfter: async () => false,
-      } as unknown as TurnCredentialsPort),
+      new BotTurnHoldPolicy(
+        turns,
+        turnCredentialsFake({
+          keyLeftAfter: async () => false,
+        }),
+      ),
       // No turn here is a contact's on WhatsApp, so none is offered a voice reply.
-      { maxChars: async () => null } as unknown as BotVoiceReplyResolver,
+      botVoiceReplyResolverFake({ maxChars: async () => null }),
       // No turn here is on a channel, so none has an answer held before it.
-      { before: async () => null } as unknown as BotHeldReplyResolver,
+      botHeldReplyResolverFake({ before: async () => null }),
       // No bot here runs on its host.
       { find: async () => null, remember: async () => {} },
       // Every turn here runs on the agent SDK, `bot_engine`'s default.
-      { valueOf: () => 'sdk' } as unknown as FlagEvaluatorPort,
+      flagEvaluatorFake({}, { bot_engine: 'sdk' }),
     );
   }
 
@@ -3520,7 +3532,7 @@ describe('bots chat (integration)', () => {
           128,
         ),
       ).toEqual([]);
-      expect(await subscriptions.countForBot(bot.organizationId, bot.id)).toBe(3);
+      expect(await subscriptions.findForBot(bot.organizationId, bot.id, 10)).toHaveLength(3);
 
       expect(
         await subscriptions.unsubscribePullRequest(bot.organizationId, bot.id, {
@@ -3643,7 +3655,7 @@ describe('bots chat (integration)', () => {
       expect(
         await subscriptions.unsubscribePlan(bot.organizationId, bot.id, 'project', project),
       ).toBe(true);
-      expect(await subscriptions.countForBot(bot.organizationId, bot.id)).toBe(0);
+      expect(await subscriptions.findForBot(bot.organizationId, bot.id, 10)).toHaveLength(0);
     });
 
     it('names a terminal watch, answers the one it replaced, finds it by the watch, and keeps the newest count', async () => {

@@ -1,18 +1,21 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import {
   CHANNEL_UNANSWERED_AFTER,
   isChannelUnanswered,
   TELEGRAM_SENDS_PER_DAY,
 } from '@oppenheimer/shared';
-import type {
-  TelegramDevicePort,
-  TelegramSendOutcome,
-} from '../../application/telegram-device.port';
+import type { TelegramDevicePort } from '../../application/telegram-device.port';
+import {
+  TelegramAccountNotFoundError,
+  TelegramChatUnansweredError,
+  TelegramNotConnectedError,
+  TelegramSendLimitReachedError,
+} from '../../application/telegram-errors.factory';
+import { telegramSentOrThrow } from '../../application/telegram-send-outcome.policy';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
 import type { TelegramMessageRepositoryPort } from '../../database/telegram-message.repository.port';
-import { TelegramErrors } from '../../domain/telegram.errors';
 import { telegramSendRefusal } from '../../domain/telegram-send.policy';
 import {
   TELEGRAM_ACCOUNT_REPOSITORY,
@@ -46,7 +49,7 @@ export class SendTelegramMessageCommandHandler
 
   async execute(command: SendTelegramMessageCommand): Promise<string> {
     const found = await this.accounts.findOwnById(command.scope, command.accountId);
-    if (found.isNone()) throw new AppError(TelegramErrors.ACCOUNT_NOT_FOUND);
+    if (found.isNone()) throw new TelegramAccountNotFoundError();
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
     const sentToday = await this.messages.countBotSendsSince(
@@ -55,12 +58,12 @@ export class SendTelegramMessageCommandHandler
     );
     const refusal = telegramSendRefusal(account.status, sentToday, TELEGRAM_SENDS_PER_DAY);
     if (refusal === 'not_connected') {
-      throw new AppError(TelegramErrors.NOT_CONNECTED, {
+      throw new TelegramNotConnectedError({
         detail: `The Telegram bot is ${account.status}.`,
       });
     }
     if (refusal === 'limit_reached') {
-      throw new AppError(TelegramErrors.SEND_LIMIT_REACHED, {
+      throw new TelegramSendLimitReachedError({
         detail: `Bots sent ${sentToday} messages through it in the last day; ${TELEGRAM_SENDS_PER_DAY} is the most.`,
       });
     }
@@ -68,12 +71,12 @@ export class SendTelegramMessageCommandHandler
     const { chatId } = command.chat;
     const last = await this.messages.findInChat(ref, chatId, CHANNEL_UNANSWERED_AFTER, null);
     if (chatId !== account.ownerTelegramId && isChannelUnanswered(last.map((m) => m.fromBot))) {
-      throw new AppError(TelegramErrors.CHAT_UNANSWERED, {
+      throw new TelegramChatUnansweredError({
         detail: `The last ${CHANNEL_UNANSWERED_AFTER} messages there are the bot's own; wait until someone writes.`,
       });
     }
 
-    const sent = sentOrThrow(
+    const sent = telegramSentOrThrow(
       await this.device.send(
         account.hostId,
         command.chat.chatId,
@@ -92,27 +95,5 @@ export class SendTelegramMessageCommandHandler
       }),
     );
     return sent.id;
-  }
-}
-
-/** The host's answer, or the problem a bot is told. */
-function sentOrThrow(outcome: TelegramSendOutcome): { id: string; sentAt: Date } {
-  switch (outcome.kind) {
-    case 'sent':
-      return outcome;
-    case 'host_offline':
-      throw new AppError(TelegramErrors.HOST_OFFLINE);
-    case 'not_supported':
-      throw new AppError(TelegramErrors.HOST_UNSUPPORTED);
-    case 'timed_out':
-      throw new AppError(TelegramErrors.SEND_FAILED, {
-        detail: 'The host did not answer in time; the message may still have gone.',
-      });
-    case 'failed':
-      if (outcome.code === 'TG_003') throw new AppError(TelegramErrors.NOT_CONNECTED);
-      throw new AppError(TelegramErrors.SEND_FAILED, {
-        detail: outcome.detail ?? outcome.code,
-        extensions: { upstreamCode: outcome.code },
-      });
   }
 }

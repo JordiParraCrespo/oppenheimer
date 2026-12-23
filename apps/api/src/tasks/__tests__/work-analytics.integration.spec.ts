@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
-import type { SessionAnalyticsReader } from '../../sessions/database/session-analytics.repository.port';
+import { sessionAnalyticsReaderFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import { WorkTaskLogResolver } from '../application/work-task-log.resolver';
 import { PlanEventOrmEntity } from '../database/plan-event.orm-entity';
 import { WorkAnalyticsRepository } from '../database/work-analytics.repository';
@@ -33,10 +33,10 @@ describe('tasks: the Work tab past one read (integration)', () => {
     bypass: false,
   });
   // The Work tab's own reads are the subject; no session was measured.
-  const sessions = {
+  const sessions = sessionAnalyticsReaderFake({
     attentionByDay: async () => [],
     tokensByHour: async () => [],
-  } as unknown as SessionAnalyticsReader;
+  });
 
   beforeAll(async () => {
     const db = await useTestDatabase();

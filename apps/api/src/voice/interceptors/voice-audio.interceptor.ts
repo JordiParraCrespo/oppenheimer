@@ -1,6 +1,9 @@
 import { VOICE_AUDIO_MAX_BYTES } from '@oppenheimer/shared';
 import { FileUploadInterceptor } from '../../profile/interceptors/file-upload.interceptor';
-import { VoiceErrors } from '../domain/voice.errors';
+import {
+  VoiceAudioMissingError,
+  VoiceAudioTooLargeError,
+} from '../application/voice-errors.factory';
 
 /**
  * A dictation's upload: the `audio` field, the cap, and this module's
@@ -10,6 +13,6 @@ import { VoiceErrors } from '../domain/voice.errors';
 export const VoiceAudioInterceptor = FileUploadInterceptor({
   field: 'audio',
   maxBytes: VOICE_AUDIO_MAX_BYTES,
-  tooLarge: VoiceErrors.AUDIO_TOO_LARGE,
-  missing: VoiceErrors.AUDIO_MISSING,
+  tooLarge: VoiceAudioTooLargeError,
+  missing: VoiceAudioMissingError,
 });

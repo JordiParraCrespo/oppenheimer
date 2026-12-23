@@ -1,12 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { BROWSER_REPLY_LEASE_SECONDS } from '@oppenheimer/shared';
+import { SessionNoActiveOrganizationError } from '../../application/session-errors.factory';
 import type {
   BrowserCloudReply,
   SessionCloudChatRepositoryPort,
 } from '../../database/session-cloud-chat.repository.port';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_CLOUD_CHAT_REPOSITORY } from '../../sessions.di-tokens';
 import { ClaimCloudRepliesCommand } from './claim-cloud-replies.command';
 
@@ -34,7 +34,7 @@ export class ClaimCloudRepliesCommandHandler
 
   async execute(command: ClaimCloudRepliesCommand): Promise<BrowserCloudReply[]> {
     const organizationId = command.scope.organizationId;
-    if (!organizationId) throw new AppError(SessionErrors.NO_ACTIVE_ORGANIZATION);
+    if (!organizationId) throw new SessionNoActiveOrganizationError();
     const until = Time.now().add(Duration.seconds(command.waitSeconds));
     for (;;) {
       const replies = await this.chat.claimRepliesForBrowser(

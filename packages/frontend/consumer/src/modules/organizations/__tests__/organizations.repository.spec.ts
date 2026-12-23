@@ -11,7 +11,7 @@ import { OrganizationsErrors } from '../organizations.errors';
  */
 
 const organizations = vi.hoisted(() => ({
-  listOrganizations: vi.fn(),
+  listOrganizationsPage: vi.fn(),
   createOrganization: vi.fn(),
   updateOrganization: vi.fn(),
 }));
@@ -21,6 +21,11 @@ vi.mock('@oppenheimer/api-client', () => ({ heyApiSdk: organizations }));
 /** A generated SDK call's result: the body, and no error. */
 function ok(data: unknown) {
   return { data, error: undefined, response: new Response(null, { status: 200 }) };
+}
+
+/** One page of the reader's organizations. */
+function page(data: unknown[], meta: { nextCursor?: string; activeOrganizationId?: string } = {}) {
+  return ok({ data, meta: { limit: 100, nextCursor: null, activeOrganizationId: null, ...meta } });
 }
 
 const { OrganizationsRepository } = await import('../organizations.repository');
@@ -47,7 +52,7 @@ describe('OrganizationsRepository', () => {
 
   describe('findAll', () => {
     it('maps the response into entities, parsing the dates', async () => {
-      organizations.listOrganizations.mockResolvedValue(ok([organizationDto()]));
+      organizations.listOrganizationsPage.mockResolvedValue(page([organizationDto()]));
 
       const [organization] = await repository.findAll();
 
@@ -58,7 +63,9 @@ describe('OrganizationsRepository', () => {
     });
 
     it('normalises an absent logo to null', async () => {
-      organizations.listOrganizations.mockResolvedValue(ok([organizationDto({ logo: undefined })]));
+      organizations.listOrganizationsPage.mockResolvedValue(
+        page([organizationDto({ logo: undefined })]),
+      );
 
       expect((await repository.findAll())[0].logo).toBeNull();
     });
@@ -66,13 +73,42 @@ describe('OrganizationsRepository', () => {
     it('returns an empty list for an empty response body', async () => {
       // `[]` from the server genuinely is no organizations, and must not be
       // confused with the failure below.
-      organizations.listOrganizations.mockResolvedValue(ok([]));
+      organizations.listOrganizationsPage.mockResolvedValue(page([]));
 
       await expect(repository.findAll()).resolves.toEqual([]);
     });
 
+    // The console opens the first one as the workspace the reader is in, and
+    // the API pages them oldest first.
+    it('puts the active organization first, from whichever page it is on', async () => {
+      organizations.listOrganizationsPage.mockImplementation(async ({ query }) =>
+        query.cursor
+          ? page([organizationDto({ id: 'org-active' })], { activeOrganizationId: 'org-active' })
+          : page([organizationDto({ id: 'org-old' }), organizationDto({ id: 'org-new' })], {
+              nextCursor: 'next',
+              activeOrganizationId: 'org-active',
+            }),
+      );
+
+      expect((await repository.findAll()).map(({ id }) => id)).toEqual([
+        'org-active',
+        'org-old',
+        'org-new',
+      ]);
+    });
+
+    it('fails when a later page does, rather than answering the pages before it', async () => {
+      organizations.listOrganizationsPage.mockImplementation(async ({ query }) =>
+        query.cursor ? ok(undefined) : page([organizationDto()], { nextCursor: 'next' }),
+      );
+
+      await expect(repository.findAll()).rejects.toMatchObject({
+        code: OrganizationsErrors.FETCH_LIST_FAILED.code,
+      });
+    });
+
     it('treats an absent body as a failed read, not an empty collection', async () => {
-      organizations.listOrganizations.mockResolvedValue(ok(undefined));
+      organizations.listOrganizationsPage.mockResolvedValue(ok(undefined));
 
       const error = await repository.findAll().catch((thrown: AppError) => thrown);
 

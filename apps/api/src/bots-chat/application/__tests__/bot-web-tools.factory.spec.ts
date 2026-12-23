@@ -1,5 +1,9 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import { SHOWN_IMAGES_DATA_KEY, SHOWN_IMAGES_PER_TURN } from '../../domain/bot-shown-image.policy';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
@@ -47,8 +51,8 @@ function setup(result: WebPageResult, image?: (url: string) => WebImageResult) {
   };
   const [definition, showImage] = new BotWebToolsFactory(
     web,
-    attachments as unknown as BotAttachmentRepositoryPort,
-    files as unknown as BotAttachmentFilesPort,
+    botAttachmentRepositoryFake(attachments),
+    botAttachmentFilesFake(files),
   ).definitions();
   return { web, attachments, files, definition, showImage };
 }

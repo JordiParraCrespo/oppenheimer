@@ -28,6 +28,7 @@ src/
 ├── outbox/
 │   ├── outbox-message.ts       # outbox row types + EntitySchema (outbox_message), TIMESTAMP_COLUMN_TYPE
 │   ├── outbox.service.ts       # transaction() + staging (wakes after commit), SKIP LOCKED leasing, retention delete
+│   ├── outbox-log.ts           # what the outbox reports: one typed event per fault, rows named by id
 │   └── outbox-relay.ts         # coalescing drain loop (wake + poll), publisher contract
 ├── paging/
 │   ├── keyset.ts               # keysetAfter (the row comparison) + keysetPage (limit + 1 → page, next cursor)
@@ -35,6 +36,7 @@ src/
 │   └── keyset-cursor.ts        # keysetCursorOf(allowed, label, { key? }): every keyset list's `{ s, k, i }` cursor, uuid id, key and scope checked, its 400s
 ├── request-context.service.ts  # request-scoped context
 ├── exceptions.ts               # domain exceptions
+├── logged-error.ts             # loggedError, loggedStack: what a log line says of a caught value, bounded and without the data a message quotes
 ├── guard.ts                    # invariant guards
 └── utils.ts
 ```

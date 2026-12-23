@@ -1,23 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
-import { GithubErrors } from '../domain/github.errors';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../github.di-tokens';
 import type { GithubAppPort, GithubRepository } from '../infrastructure/github-app.port';
+import {
+  GithubInstallationNotFoundError,
+  GithubInstallationSuspendedError,
+} from './github-errors.factory';
 import type { RepositoryAccessPort, RepositoryToken } from './repository-access.port';
-
-/**
- * How long GitHub's answer about a repository is reused: long enough that a
- * burst of session starts costs one call, short enough that a rename or a new
- * default branch is picked up while someone is still looking at the console.
- */
-const REPOSITORY_TTL_SECONDS = 60;
-
-function repositoryCacheKey(githubInstallationId: string, githubRepoId: number): string {
-  return `github:repository:${githubInstallationId}:${githubRepoId}`;
-}
+import { REPOSITORIES_TTL_SECONDS, repositoryKey } from './repository-cache.policy';
 
 /**
  * It lives in `application/` rather than in a slice because no route reaches it:
@@ -42,13 +34,13 @@ export class RepositoryAccessResolver implements RepositoryAccessPort {
   ): Promise<GithubRepository> {
     const found = await this.installations.findOneById(scope, installationId);
     if (found.isNone()) {
-      throw new AppError(GithubErrors.INSTALLATION_NOT_FOUND, {
+      throw new GithubInstallationNotFoundError({
         detail: `No GitHub installation with id ${installationId}`,
       });
     }
     const installation = found.unwrap();
     if (!installation.isUsable) {
-      throw new AppError(GithubErrors.INSTALLATION_SUSPENDED, {
+      throw new GithubInstallationSuspendedError({
         detail: `Installation ${installation.accountLogin} is suspended or no longer installed`,
       });
     }
@@ -57,8 +49,8 @@ export class RepositoryAccessResolver implements RepositoryAccessPort {
     // installation that may see it. `getOrSet` also collapses concurrent asks
     // for one repository into a single call.
     return this.cache.getOrSet(
-      repositoryCacheKey(String(installation.githubInstallationId), githubRepoId),
-      REPOSITORY_TTL_SECONDS,
+      repositoryKey(installation.githubInstallationId, githubRepoId),
+      REPOSITORIES_TTL_SECONDS,
       () => this.github.readRepository(installation.githubInstallationId, githubRepoId),
     );
   }
@@ -69,7 +61,7 @@ export class RepositoryAccessResolver implements RepositoryAccessPort {
   ): Promise<RepositoryToken> {
     const found = await this.installations.findOneByIdForTokenMint(installationId);
     if (found.isNone()) {
-      throw new AppError(GithubErrors.INSTALLATION_NOT_FOUND, {
+      throw new GithubInstallationNotFoundError({
         detail: `No GitHub installation with id ${installationId}`,
       });
     }
@@ -79,7 +71,7 @@ export class RepositoryAccessResolver implements RepositoryAccessPort {
     // so here is what turns GitHub's opaque refusal into an answer the console
     // and the runner can act on.
     if (!installation.isUsable) {
-      throw new AppError(GithubErrors.INSTALLATION_SUSPENDED, {
+      throw new GithubInstallationSuspendedError({
         detail: `Installation ${installation.accountLogin} is suspended or no longer installed`,
         extensions: { installationId },
       });

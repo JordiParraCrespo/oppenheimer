@@ -1,11 +1,7 @@
 import { CacheService } from '@oppenheimer/backend-cache';
 import { AllExceptionsFilter, AppError, type AppErrorOptions } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
-import { expect, type Mock, vi } from 'vitest';
-import type { CalendarConnectionRepositoryPort } from '../database/calendar-connection.repository.port';
-import type { CalendarEventRepositoryPort } from '../database/calendar-event.repository.port';
-import type { CalendarProviderPort } from '../infrastructure/calendar-provider.port';
-import type { TokenSealerPort } from '../infrastructure/token-sealer.port';
+import { expect, vi } from 'vitest';
 
 /**
  * The problem document `AllExceptionsFilter` sends for an exception on a calendar
@@ -56,63 +52,6 @@ function unexpected(method: string) {
   };
 }
 
-type Fake<Port> = { [K in keyof Port]: Mock<Extract<Port[K], (...args: never[]) => unknown>> };
-
-/**
- * Fresh fakes of the calendar's ports for one test: only the methods a spec passes
- * answer, any other throws naming itself, so a handler that starts reaching a port
- * somewhere new fails its spec instead of reading `undefined`.
- */
-export function calendarEventRepositoryFake(
-  answers: Partial<CalendarEventRepositoryPort> = {},
-): Fake<CalendarEventRepositoryPort> {
-  const name = (method: string) => `CalendarEventRepositoryPort.${method}`;
-  return {
-    findInRange: vi.fn(answers.findInRange ?? unexpected(name('findInRange'))),
-    findOneById: vi.fn(answers.findOneById ?? unexpected(name('findOneById'))),
-    insert: vi.fn(answers.insert ?? unexpected(name('insert'))),
-    save: vi.fn(answers.save ?? unexpected(name('save'))),
-    delete: vi.fn(answers.delete ?? unexpected(name('delete'))),
-  };
-}
-
-export function calendarConnectionRepositoryFake(
-  answers: Partial<CalendarConnectionRepositoryPort> = {},
-): Fake<CalendarConnectionRepositoryPort> {
-  const name = (method: string) => `CalendarConnectionRepositoryPort.${method}`;
-  return {
-    findAllOwn: vi.fn(answers.findAllOwn ?? unexpected(name('findAllOwn'))),
-    findOwnById: vi.fn(answers.findOwnById ?? unexpected(name('findOwnById'))),
-    insert: vi.fn(answers.insert ?? unexpected(name('insert'))),
-    save: vi.fn(answers.save ?? unexpected(name('save'))),
-    markRevoked: vi.fn(answers.markRevoked ?? unexpected(name('markRevoked'))),
-    fillSubject: vi.fn(answers.fillSubject ?? unexpected(name('fillSubject'))),
-    delete: vi.fn(answers.delete ?? unexpected(name('delete'))),
-  };
-}
-
-export function calendarProviderFake(
-  answers: Partial<CalendarProviderPort> = {},
-): Fake<CalendarProviderPort> {
-  const name = (method: string) => `CalendarProviderPort.${method}`;
-  return {
-    isConfigured: vi.fn(answers.isConfigured ?? unexpected(name('isConfigured'))),
-    authorizationUrl: vi.fn(answers.authorizationUrl ?? unexpected(name('authorizationUrl'))),
-    exchange: vi.fn(answers.exchange ?? unexpected(name('exchange'))),
-    listEvents: vi.fn(answers.listEvents ?? unexpected(name('listEvents'))),
-    revoke: vi.fn(answers.revoke ?? unexpected(name('revoke'))),
-  };
-}
-
-export function tokenSealerFake(answers: Partial<TokenSealerPort> = {}): Fake<TokenSealerPort> {
-  const name = (method: string) => `TokenSealerPort.${method}`;
-  return {
-    isConfigured: vi.fn(answers.isConfigured ?? unexpected(name('isConfigured'))),
-    seal: vi.fn(answers.seal ?? unexpected(name('seal'))),
-    open: vi.fn(answers.open ?? unexpected(name('open'))),
-  };
-}
-
 /**
  * A cache that answers only the two calls the connect state makes, as told; every
  * other call throws. `take` is generic over what was stored, so the scripted claim is
@@ -141,7 +80,7 @@ export class ScriptedStateCache extends CacheService {
     return unexpected('CacheService.mget')();
   }
 
-  async set<T>(_key: string, _value: T, _ttl?: number): Promise<void> {
+  async set<T>(_key: string, _value: T, _ttlSeconds: number): Promise<void> {
     return unexpected('CacheService.set')();
   }
 
@@ -159,5 +98,13 @@ export class ScriptedStateCache extends CacheService {
 
   async incrementBy(_key: string, _by: number, _ttlSeconds: number): Promise<number> {
     return unexpected('CacheService.incrementBy')();
+  }
+
+  async delIfEqual<T>(_key: string, _value: T): Promise<boolean> {
+    return unexpected('CacheService.delIfEqual')();
+  }
+
+  async setWithinLimit(_entry: unknown, _value: unknown, _ttlSeconds: number): Promise<boolean> {
+    return unexpected('CacheService.setWithinLimit')();
   }
 }

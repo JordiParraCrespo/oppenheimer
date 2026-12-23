@@ -1,6 +1,6 @@
 import type { HostPreferencesDto } from '@oppenheimer/shared/schemas/host';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { HostPreferences } from '../sections/host-preferences';
 
 /**
@@ -18,9 +18,9 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-const state = vi.hoisted(() => ({
-  data: null as unknown as HostPreferencesDto,
-  mutate: null as unknown as ReturnType<typeof vi.fn>,
+const state = vi.hoisted((): { data: HostPreferencesDto | null; mutate: Mock } => ({
+  data: null,
+  mutate: vi.fn(),
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({

@@ -1,13 +1,26 @@
-import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { CacheService } from '@oppenheimer/backend-cache';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
+import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import {
+  githubAccessResolverFake,
+  githubTokenResolverFake,
+  githubUserGrantResolverFake,
+} from '../../__tests__/github-collaborators.spec-support';
+import {
+  githubAppFake,
+  githubInstallationRepositoryFake,
+  githubPullsFake,
+} from '../../__tests__/github-ports.spec-support';
 import { GithubErrors } from '../../domain/github.errors';
 import { GithubInstallationEntity } from '../../domain/github-installation.entity';
-import type { GithubAppPort } from '../../infrastructure/github-app.port';
-import type { GithubPullsPort } from '../../infrastructure/github-pulls.port';
+import type {
+  GithubCredential,
+  GithubPullRequestDetail,
+  GithubPullRequestFile,
+  GithubPullsPort,
+} from '../../infrastructure/github-pulls.port';
 import { GithubAccessResolver } from '../github-access.resolver';
 import type { GithubTokenResolver } from '../github-token.resolver';
 import type { GithubUserGrantResolver } from '../github-user-grant.resolver';
@@ -25,7 +38,7 @@ import { PullRequestWriteResolver } from '../pull-request-write.resolver';
  * repository costs that repository, and a snapshot missing a part is not kept
  * as if it were whole.
  */
-const SCOPE = { userId: 'ana', organizationId: 'org-acme' } as unknown as AccessScope;
+const SCOPE = emptyScope('ana', 'org-acme');
 
 function installation() {
   return GithubInstallationEntity.connect({
@@ -39,13 +52,15 @@ function installation() {
   });
 }
 
-const PULL = {
+const PULL: GithubPullRequestDetail = {
   number: 12,
+  nodeId: 'PR_12',
   title: 'Store wallet tokens in the Keychain',
   htmlUrl: 'https://github.com/acme-labs/xrp/pull/12',
   authorLogin: 'ana',
+  authorIsBot: false,
   draft: false,
-  state: 'open' as const,
+  state: 'open',
   merged: false,
   mergedAt: null,
   headRef: 'oppenheimer/keychain',
@@ -64,11 +79,20 @@ const PULL = {
   fromFork: false,
 };
 
+const file = (path: string): GithubPullRequestFile => ({
+  path,
+  previousPath: null,
+  status: 'modified',
+  additions: 1,
+  deletions: 0,
+  patch: null,
+});
+
 it('keeps the refusal GitHub gave for a pull request it would not read, beside the ones it did', async () => {
   const { listings, repository } = build({
     ...BY_REST(),
     listPullRequests: vi.fn().mockResolvedValue([PULL, { ...PULL, number: 13 }]),
-    readPullRequest: vi.fn(async (_t: string, _r: string, number: number) => {
+    readPullRequest: vi.fn(async (_t: GithubCredential, _r: string, number: number) => {
       if (number === 13) throw refused(403);
       return PULL;
     }),
@@ -92,27 +116,23 @@ const refused = (status: number) =>
   });
 
 /** The GraphQL read failing, so the queue falls back to the REST read a spec is about. */
-const BY_REST = () => ({ listOpenPullRequests: vi.fn().mockRejectedValue(refused(502)) });
+const BY_REST = () => ({
+  listOpenPullRequests: vi
+    .fn<GithubPullsPort['listOpenPullRequests']>()
+    .mockRejectedValue(refused(502)),
+});
 
 function build(
-  pulls: Partial<Record<keyof GithubPullsPort, unknown>>,
+  pulls: Partial<GithubPullsPort>,
   userGrants: Partial<GithubUserGrantResolver> = {},
   tokens: Partial<GithubTokenResolver> = { isConfigured: () => false },
 ) {
   const connected = installation();
-  const store = new Map<string, { value: unknown; ttl?: number }>();
-  const cache = {
-    get: vi.fn(async (key: string) => store.get(key)?.value),
-    set: vi.fn(
-      async (key: string, value: unknown, ttl?: number) => void store.set(key, { value, ttl }),
-    ),
-    getOrSet: vi.fn(async (_key: string, _ttl: number, load: () => Promise<unknown>) => load()),
-    del: vi.fn(),
-  };
-  const installations = {
+  const cache = memoryCacheFake();
+  const installations = githubInstallationRepositoryFake({
     findOneById: vi.fn().mockResolvedValue(Some(connected)),
-  } as unknown as GithubInstallationRepositoryPort;
-  const app = {
+  });
+  const app = githubAppFake({
     mintInstallationToken: vi
       .fn()
       .mockResolvedValue({ token: 'ghs_read', expiresAt: new Date(Date.now() + 3_600_000) }),
@@ -123,32 +143,32 @@ function build(
         fullName: 'acme-labs/xrp',
         defaultBranch: 'main',
         private: true,
+        archived: false,
+        pushedAt: null,
       },
     ]),
-  } as unknown as GithubAppPort;
-  const grants = userGrants as GithubUserGrantResolver;
+  });
+  const grants = githubUserGrantResolverFake(userGrants);
   // The GraphQL read is the queue's: it answers nothing unless a spec gives it
   // something, and a spec about the REST read says so with `BY_REST`.
   const withGraph = { listOpenPullRequests: vi.fn().mockResolvedValue([]), ...pulls };
-  const port = withGraph as unknown as GithubPullsPort;
-  const redis = cache as unknown as CacheService;
+  const port = githubPullsFake(withGraph);
   const access = new GithubAccessResolver(
     installations,
     app,
     grants,
-    redis,
-    tokens as GithubTokenResolver,
+    cache,
+    githubTokenResolverFake(tokens),
   );
   // One snapshot resolver behind both reads, as the module binds it: the queue
   // and a pull request's own screen share its cache keys and its single flight.
-  const snapshots = new PullRequestSnapshotResolver(port, redis);
+  const snapshots = new PullRequestSnapshotResolver(port, cache);
   const listings = new PullRequestListingResolver(
-    redis,
-    new PullRequestSourceResolver(port, redis, access),
+    new PullRequestSourceResolver(port, cache, access),
     snapshots,
   );
-  const reads = new PullRequestReadResolver(port, redis, access, snapshots);
-  const writes = new PullRequestWriteResolver(port, redis, access);
+  const reads = new PullRequestReadResolver(port, access, snapshots);
+  const writes = new PullRequestWriteResolver(port, cache, access);
   const repository: WorkspaceRepository = {
     kind: 'installation',
     installationId: connected.id,
@@ -158,16 +178,23 @@ function build(
     defaultBranch: 'main',
     private: true,
   };
-  return { listings, reads, writes, repository, store };
+  return { listings, reads, writes, repository, cache };
+}
+
+/** How long each snapshot was kept, in the order they were written. */
+function snapshotTtls(cache: ReturnType<typeof memoryCacheFake>) {
+  return cache.set.mock.calls
+    .filter(([key]) => key.startsWith('github:pulls:snapshot:'))
+    .map((call: readonly unknown[]) => call[2]);
 }
 
 describe('a pull request GitHub answers only in part', () => {
   it('keeps the pull request, its files and reviews when its checks are refused, and says why', async () => {
-    const { listings, repository, store } = build({
+    const { listings, repository, cache } = build({
       ...BY_REST(),
       listPullRequests: vi.fn().mockResolvedValue([PULL]),
       readPullRequest: vi.fn().mockResolvedValue(PULL),
-      listFiles: vi.fn().mockResolvedValue([{ path: 'src/auth/keychain.ts' }]),
+      listFiles: vi.fn().mockResolvedValue([file('src/auth/keychain.ts')]),
       readChecks: vi.fn().mockRejectedValue(refused(403)),
       listReviews: vi.fn().mockResolvedValue([]),
     });
@@ -180,7 +207,7 @@ describe('a pull request GitHub answers only in part', () => {
     expect(snapshot?.checks).toEqual({ value: null, refusal: 'forbidden' });
     expect(read.gaps).toEqual([{ what: 'checks', refusal: 'forbidden' }]);
     // Kept only briefly, so the next read asks GitHub again.
-    expect([...store.values()][0]?.ttl).toBe(15);
+    expect(snapshotTtls(cache)).toEqual([15]);
   });
 
   it('names a repository whose listing GitHub refuses instead of failing the read', async () => {
@@ -189,7 +216,9 @@ describe('a pull request GitHub answers only in part', () => {
       listPullRequests: vi.fn().mockRejectedValue(refused(404)),
     });
 
-    await expect(listings.openPullRequests(SCOPE, repository)).resolves.toMatchObject({
+    await expect(
+      listings.openPullRequests(SCOPE, repository, listings.readBudget()),
+    ).resolves.toMatchObject({
       snapshots: [],
       gaps: [{ what: 'repository', refusal: 'not_found' }],
     });
@@ -205,7 +234,9 @@ describe('a pull request GitHub answers only in part', () => {
         ),
     });
 
-    await expect(listings.openPullRequests(SCOPE, repository)).resolves.toMatchObject({
+    await expect(
+      listings.openPullRequests(SCOPE, repository, listings.readBudget()),
+    ).resolves.toMatchObject({
       gaps: [{ what: 'repository', refusal: 'rate_limited' }],
     });
   });
@@ -227,8 +258,8 @@ describe('the open pull requests read in one request', () => {
   });
 
   it('answers every pull request whole on the first read, asking nothing per pull request', async () => {
-    const readPullRequest = vi.fn();
-    const listFiles = vi.fn();
+    const readPullRequest = vi.fn<GithubPullsPort['readPullRequest']>();
+    const listFiles = vi.fn<GithubPullsPort['listFiles']>();
     const { listings, repository } = build({
       listOpenPullRequests: vi
         .fn()
@@ -247,8 +278,10 @@ describe('the open pull requests read in one request', () => {
   });
 
   it('reads a pull request whose files ran past the page the long way, without re-reading its detail', async () => {
-    const readPullRequest = vi.fn();
-    const listFiles = vi.fn().mockResolvedValue([{ path: 'a.ts' }, { path: 'b.ts' }]);
+    const readPullRequest = vi.fn<GithubPullsPort['readPullRequest']>();
+    const listFiles = vi
+      .fn<GithubPullsPort['listFiles']>()
+      .mockResolvedValue([file('a.ts'), file('b.ts')]);
     const { listings, repository } = build({
       listOpenPullRequests: vi
         .fn()
@@ -271,7 +304,7 @@ describe('the open pull requests read in one request', () => {
   });
 
   it('keeps a part GitHub refused as that part’s gap, and the snapshot only briefly', async () => {
-    const { listings, repository, store } = build({
+    const { listings, repository, cache } = build({
       listOpenPullRequests: vi
         .fn()
         .mockResolvedValue([{ ...whole(12), checks: { value: null, refusal: 'forbidden' } }]),
@@ -281,13 +314,13 @@ describe('the open pull requests read in one request', () => {
 
     expect(read.snapshots).toHaveLength(1);
     expect(read.gaps).toEqual([{ what: 'checks', refusal: 'forbidden' }]);
-    expect([...store.values()][0]?.ttl).toBe(15);
+    expect(snapshotTtls(cache)).toEqual([15]);
   });
 
   // A rate limit is GitHub saying "not now": asking REST instead would spend
   // the same installation's budget on the refusal.
   it('answers a rate limit as the repository’s gap and does not fall back to REST', async () => {
-    const listPullRequests = vi.fn();
+    const listPullRequests = vi.fn<GithubPullsPort['listPullRequests']>();
     const { listings, repository } = build({
       listOpenPullRequests: vi
         .fn()
@@ -320,7 +353,7 @@ describe('the open pull requests read in one request', () => {
 
   // Opening a pull request from the queue used to read all its parts again.
   it('leaves each snapshot where the pull request’s own screen finds it', async () => {
-    const listFiles = vi.fn();
+    const listFiles = vi.fn<GithubPullsPort['listFiles']>();
     const { listings, reads, repository } = build({
       listOpenPullRequests: vi.fn().mockResolvedValue([whole(12)]),
       readPullRequest: vi.fn().mockResolvedValue({ ...PULL, nodeId: 'PR_12' }),
@@ -349,7 +382,7 @@ describe('the closed pull requests Analytics reads', () => {
       closedAt: `2026-10-0${i + 1}T00:00:00Z`,
       updatedAt: `2026-10-0${i + 1}T00:00:00Z`,
     }));
-    const readPullRequest = vi.fn(async (_t: string, _r: string, number: number) => ({
+    const readPullRequest = vi.fn(async (_t: GithubCredential, _r: string, number: number) => ({
       ...PULL,
       number,
     }));
@@ -390,15 +423,15 @@ describe('who the reader is on GitHub', () => {
     tokenLogin: string | null = null,
   ) =>
     new PullRequestDirectoryResolver(
-      {
+      githubInstallationRepositoryFake({
         findAll: vi.fn().mockResolvedValue(installations),
-      } as unknown as GithubInstallationRepositoryPort,
-      {} as GithubAppPort,
-      { loginOf: vi.fn().mockResolvedValue(grantLogin) } as unknown as GithubUserGrantResolver,
-      {} as CacheService,
-      {
+      }),
+      githubAppFake(),
+      githubUserGrantResolverFake({ loginOf: vi.fn().mockResolvedValue(grantLogin) }),
+      memoryCacheFake(),
+      githubAccessResolverFake({
         tokenLogin: vi.fn().mockResolvedValue(tokenLogin),
-      } as unknown as GithubAccessResolver,
+      }),
     );
 
   const personal = (installedByUserId: string) =>
@@ -472,6 +505,7 @@ describe('one repository of the directory, for the reconciling read', () => {
     defaultBranch: 'main',
     private: true,
     archived: false,
+    pushedAt: null,
   };
 
   function directoryWith(options: {
@@ -486,17 +520,15 @@ describe('one repository of the directory, for the reconciling read', () => {
       return options.healthyLists ?? [listed];
     });
     return new PullRequestDirectoryResolver(
-      {
+      githubInstallationRepositoryFake({
         findAll: vi.fn().mockResolvedValue(options.installations),
-      } as unknown as GithubInstallationRepositoryPort,
-      { listInstallationRepositories } as unknown as GithubAppPort,
-      {} as GithubUserGrantResolver,
-      {
-        getOrSet: (_key: string, _ttl: number, read: () => unknown) => read(),
-      } as unknown as CacheService,
-      {
+      }),
+      githubAppFake({ listInstallationRepositories }),
+      githubUserGrantResolverFake(),
+      memoryCacheFake(),
+      githubAccessResolverFake({
         tokenRepositories: vi.fn(options.tokens ?? (async () => [])),
-      } as unknown as GithubAccessResolver,
+      }),
     );
   }
 
@@ -543,12 +575,12 @@ describe('what one read spends', () => {
   const pullNumbered = (number: number) => ({ ...PULL, number });
 
   function budgeted(count: number) {
-    const listFiles = vi.fn().mockResolvedValue([]);
+    const listFiles = vi.fn<GithubPullsPort['listFiles']>().mockResolvedValue([]);
     const readChecks = vi
-      .fn()
+      .fn<GithubPullsPort['readChecks']>()
       .mockResolvedValue({ state: 'passing', total: 1, passed: 1, failed: 0, pending: 0 });
-    const listReviews = vi.fn().mockResolvedValue([]);
-    const readPullRequest = vi.fn(async (_t: string, _r: string, number: number) =>
+    const listReviews = vi.fn<GithubPullsPort['listReviews']>().mockResolvedValue([]);
+    const readPullRequest = vi.fn(async (_t: GithubCredential, _r: string, number: number) =>
       pullNumbered(number),
     );
     const pulls = Array.from({ length: count }, (_, i) => pullNumbered(i + 1));
@@ -669,7 +701,7 @@ describe('what one read spends', () => {
 
 describe('a merge pinned to the head it was decided on', () => {
   function forMerge() {
-    const merge = vi.fn().mockResolvedValue(undefined);
+    const merge = vi.fn<GithubPullsPort['merge']>().mockResolvedValue(undefined);
     const built = build(
       { readPullRequest: vi.fn().mockResolvedValue({ ...PULL, headSha: 'def' }), merge },
       // The write is made with the caller's own token.
@@ -734,7 +766,9 @@ describe('a repository read through the person’s own token', () => {
   const address = { kind: 'tokens' as const, githubRepoId: 99, number: 5 };
 
   it('reads the pull request with the token that opens the repository', async () => {
-    const readPullRequest = vi.fn().mockResolvedValue({ ...PULL, number: 5 });
+    const readPullRequest = vi
+      .fn<GithubPullsPort['readPullRequest']>()
+      .mockResolvedValue({ ...PULL, number: 5 });
     const { reads } = build(
       {
         readPullRequest,
@@ -762,7 +796,7 @@ describe('a repository read through the person’s own token', () => {
   // other read of the repository, even another token of the same GitHub
   // account that cannot see its checks.
   it('never serves one token’s read to another, even of the same GitHub account', async () => {
-    const listFiles = vi.fn().mockResolvedValue([]);
+    const listFiles = vi.fn<GithubPullsPort['listFiles']>().mockResolvedValue([]);
     const credentialFor = vi
       .fn()
       .mockResolvedValueOnce({ token: 'github_pat_a', bucket: 'user:1', cacheScope: 'token:a' })
@@ -781,7 +815,7 @@ describe('a repository read through the person’s own token', () => {
     );
 
     await reads.pullRequest(SCOPE, address);
-    await reads.pullRequest({ ...SCOPE, userId: 'bruno' } as AccessScope, address);
+    await reads.pullRequest({ ...SCOPE, userId: 'bruno' }, address);
 
     expect(listFiles).toHaveBeenCalledTimes(2);
   });
@@ -792,5 +826,48 @@ describe('a repository read through the person’s own token', () => {
     await expect(
       reads.pullRequest(SCOPE, { kind: 'tokens', githubRepoId: 7, number: 1 }),
     ).rejects.toMatchObject({ code: 'GITHUB_023' });
+  });
+});
+
+/**
+ * The cache holds copies of GitHub's answers, so losing it costs a read of
+ * GitHub, never the page; and a write GitHub took is not reported as failed.
+ */
+describe('with Redis down', () => {
+  const down = () => Promise.reject(new Error("Stream isn't writeable"));
+
+  it('reads a pull request and the queue from GitHub', async () => {
+    const { reads, listings, repository, cache } = build({
+      ...BY_REST(),
+      listPullRequests: vi.fn().mockResolvedValue([PULL]),
+      readPullRequest: vi.fn().mockResolvedValue(PULL),
+      listFiles: vi.fn().mockResolvedValue([]),
+      readChecks: vi.fn().mockResolvedValue({ state: 'success', runs: [] }),
+      listReviews: vi.fn().mockResolvedValue([]),
+    });
+    cache.mget.mockImplementation(down);
+    cache.set.mockImplementation(down);
+
+    await expect(
+      reads.pullRequest(SCOPE, { ...repository, number: PULL.number }),
+    ).resolves.toMatchObject({ pull: { number: PULL.number } });
+    const queue = await listings.openPullRequests(SCOPE, repository, listings.readBudget());
+    expect(queue.snapshots).toHaveLength(1);
+    expect(queue.gaps).toEqual([]);
+  });
+
+  it('answers a merge GitHub made, though the listing could not be forgotten', async () => {
+    const merge = vi.fn().mockResolvedValue(undefined);
+    const { writes, repository, cache } = build(
+      { readPullRequest: vi.fn().mockResolvedValue(PULL), merge },
+      { actorFor: vi.fn().mockResolvedValue({ token: 'ghu', login: 'ana', githubUserId: 1 }) },
+    );
+    cache.del.mockImplementation(down);
+    if (repository.kind !== 'installation') throw new Error('the fixture is an installation’s');
+
+    await expect(
+      writes.merge(SCOPE, 'ana', { ...repository, number: PULL.number }, 'squash'),
+    ).resolves.toBeUndefined();
+    expect(merge).toHaveBeenCalledTimes(1);
   });
 });

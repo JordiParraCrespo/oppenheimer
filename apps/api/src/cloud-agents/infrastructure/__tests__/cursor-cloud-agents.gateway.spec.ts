@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CursorCloudAgentsGateway, keyBucket } from '../cursor-cloud-agents.gateway';
 
@@ -18,9 +18,7 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
 }
 
 function gateway(): CursorCloudAgentsGateway {
-  const config = {
-    getOrThrow: () => 'https://cursor.test/',
-  } as unknown as ConfigService;
+  const config = new ConfigService({ 'cloudAgents.cursorApiUrl': 'https://cursor.test/' });
   return new CursorCloudAgentsGateway(config);
 }
 
@@ -79,6 +77,41 @@ describe('CursorCloudAgentsGateway', () => {
       // The session's branch is the product's: no pull request from Cursor.
       autoCreatePR: false,
     });
+  });
+
+  // What breaks this: a launch whose answer was lost failing for good, or starting a second agent, when it is retried.
+  it('answers the agent an earlier launch under the same id started', async () => {
+    const fetch = stubFetch(
+      json(409, { error: { code: 'agent_id_conflict', message: 'Agent id in use' } }),
+      json(200, {
+        id: `bc-${AGENT_ID}`,
+        name: 'Fix the login page',
+        url: 'https://cursor.com/agents/bc-1',
+        latestRunId: 'run-1',
+      }),
+      json(200, { id: 'run-1', status: 'RUNNING' }),
+    );
+
+    await expect(
+      gateway().launch(ACCESS, {
+        agentId: AGENT_ID,
+        prompt: 'Fix the login page',
+        repositoryUrl: 'https://github.com/acme/api',
+        startingRef: 'main',
+        model: null,
+      }),
+    ).resolves.toMatchObject({
+      agentId: `bc-${AGENT_ID}`,
+      name: 'Fix the login page',
+      url: 'https://cursor.com/agents/bc-1',
+      runId: 'run-1',
+      status: 'running',
+    });
+    expect(fetch.mock.calls.map(([url, init]) => `${init.method} ${url}`)).toEqual([
+      'POST https://cursor.test/v1/agents',
+      `GET https://cursor.test/v1/agents/bc-${AGENT_ID}`,
+      `GET https://cursor.test/v1/agents/bc-${AGENT_ID}/runs/run-1`,
+    ]);
   });
 
   it('leaves the model and the starting ref out when none is asked for, so Cursor picks its defaults', async () => {

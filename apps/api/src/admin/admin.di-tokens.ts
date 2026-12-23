@@ -1,1 +1,2 @@
 export const ADMIN_AUTH = Symbol('ADMIN_AUTH');
+export const ACCOUNT_SESSION_REPOSITORY = Symbol('ACCOUNT_SESSION_REPOSITORY');

@@ -17,6 +17,7 @@ src/
 ├── bot-engine.ts          # the port: request, tool, event types, abstract BotEngine (run, complete)
 ├── bot-engine.factory.ts  # createBotEngine: routes by provider
 ├── engine-llm.ts          # engineLlm: a bot engine's completion as backend-llm's LlmService
+├── completion-failure.ts  # completionFailureOf: the kind of a failed completion, what a caller may log of it
 ├── fake-bot-engine.ts     # FakeBotEngine, for the API's tests
 ├── turn.ts                # guardTurn (the stream contract), runTool, key scrubbing
 ├── claude/                # Claude Agent SDK: options + env, MCP tool server, message translation
@@ -32,9 +33,9 @@ src/
   zod schema, a message shape) appears in what `index.ts` exports;
   `pnpm check:public-api` holds it, and its `ALLOWED` list gets nothing for
   this package.
-- **zod 4 is this package's own.** Both SDKs peer-depend on zod ^4 while
-  the rest of the repo is on zod 3; the package depends on `zod@^4` itself
-  and takes no zod value in or out.
+- **No zod value crosses this package.** Both SDKs peer-depend on zod ^4, so
+  the package depends on it itself and takes no zod value in or out: a tool
+  arrives as JSON Schema.
 - **SDKs load lazily.** Each adapter `import()`s its SDK on its first turn,
   so importing the package (and booting the API) starts nothing. The Claude
   SDK is ESM-only; Node 22 loads it from our CommonJS through

@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import {
+  GithubRateLimitedError,
+  GithubUpstreamFailedError,
+} from '../application/github-errors.factory';
 import { GithubErrors } from '../domain/github.errors';
 import { isRepositoryInsider } from '../domain/github-event-actor.policy';
 import { GithubHttp, type StatusMap } from './github-http.adapter';
@@ -48,10 +51,10 @@ function autoMergeEnabled(errors: readonly { type?: string; message?: string }[]
   if (!errors.length) return true;
   const detail = errors.map((error) => error.message ?? error.type ?? 'unknown').join('; ');
   if (errors.some((error) => error.type === 'RATE_LIMITED')) {
-    throw new AppError(GithubErrors.RATE_LIMITED, { detail });
+    throw new GithubRateLimitedError({ detail });
   }
   if (errors.every((error) => error.type === 'UNPROCESSABLE')) return false;
-  throw new AppError(GithubErrors.UPSTREAM_FAILED, {
+  throw new GithubUpstreamFailedError({
     detail: `GitHub did not turn on auto-merge: ${detail}`,
     extensions: { upstreamStatus: 200 },
   });

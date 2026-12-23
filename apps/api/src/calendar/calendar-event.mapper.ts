@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
+import { calendarEventCursor } from './application/calendar-event-cursor.policy';
 import { CalendarEventOrmEntity } from './database/calendar-event.orm-entity';
 import { CalendarEventEntity } from './domain/calendar-event.entity';
+import type { CalendarEventPageResponseDto } from './dtos/calendar-event.response.dto';
 import { CalendarEventResponseDto } from './dtos/calendar-event.response.dto';
 import {
   type GoogleCalendarAccountReadResponseDto,
@@ -102,5 +106,11 @@ export class CalendarEventMapper
     dto.url = event.url;
     dto.meetingUrl = event.meetingUrl;
     return dto;
+  }
+
+  toPageResponse(page: ListPage<CalendarEventEntity>, limit: number): CalendarEventPageResponseDto {
+    return toListPageResponse(page, limit, calendarEventCursor.encode, (row) =>
+      this.toResponse(row),
+    );
   }
 }

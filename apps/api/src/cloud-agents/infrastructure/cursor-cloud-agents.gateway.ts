@@ -1,10 +1,22 @@
 import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, Duration, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
+import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import {
+  AppError,
+  Duration,
+  fetchUpstream,
+  type RefusalReader,
+  UpstreamLimiter,
+} from '@oppenheimer/backend-core';
+import {
+  CloudAgentAgentBusyError,
+  CloudAgentKeyRefusedError,
+  CloudAgentProviderUnavailableError,
+  CloudAgentRateLimitedError,
+  CloudAgentRequestRefusedError,
+} from '../application/cloud-agent-errors.factory';
 import type { CloudAgentRunState } from '../application/cloud-agent-provider.port';
-import { CloudAgentErrors } from '../domain/cloud-agents.errors';
 import type {
   CursorAccess,
   CursorAgentRun,
@@ -16,6 +28,8 @@ import type {
 import { cursorRunState, errorOf, recordOf, stringOf } from './cursor-cloud-agents.util';
 
 const TIMEOUT_MS = 30_000;
+/** The largest answer read: a person's repositories, thousands of URLs, are well under it. */
+const MAX_ANSWER_BYTES = 16 * 1024 * 1024;
 /**
  * A session's read and a list's three syncs a person, and a launch now and
  * then: eight in flight per process is plenty, and a burst past forty
@@ -57,7 +71,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     private readonly configService: ConfigService,
     @Optional() private readonly cache?: CacheService,
   ) {
-    this.limiter = new UpstreamLimiter('Cursor', CloudAgentErrors.RATE_LIMITED, cache, LIMITS);
+    this.limiter = new UpstreamLimiter('Cursor', CloudAgentRateLimitedError, cache, LIMITS);
   }
 
   async me(apiKey: string): Promise<CursorKeyOwner> {
@@ -71,8 +85,9 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
   }
 
   async launch(access: CursorAccess, launch: CursorLaunch): Promise<CursorAgentRun> {
+    const wanted = `bc-${launch.agentId}`;
     const body = await this.call(access, 'POST', '/v1/agents', {
-      agentId: `bc-${launch.agentId}`,
+      agentId: wanted,
       prompt: { text: launch.prompt },
       ...(launch.model ? { model: { id: launch.model } } : {}),
       repos: [
@@ -83,13 +98,18 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
       ],
       // The session's branch is the product's; a pull request is opened from it there.
       autoCreatePR: false,
+    }).catch((error: unknown) => {
+      if (error instanceof AppError && error.extensions.upstreamCode === 'agent_id_conflict') {
+        return this.launched(access, wanted);
+      }
+      throw error;
     });
     const agent = recordOf(body.agent);
     const run = recordOf(body.run);
     const agentId = stringOf(agent.id);
     const runId = stringOf(run.id) ?? stringOf(agent.latestRunId);
     if (!agentId || !runId) {
-      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, {
+      throw new CloudAgentProviderUnavailableError({
         detail: 'Cursor answered a launch with no agent or run id',
       });
     }
@@ -98,6 +118,22 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
       name: stringOf(agent.name) ?? launch.prompt.slice(0, 80),
       url: stringOf(agent.url),
       ...cursorRunState(run, runId),
+    };
+  }
+
+  /**
+   * The agent an earlier launch under this id started, its answer lost on the
+   * way: Cursor refuses a second one with `409 agent_id_conflict`. Read in
+   * the shape a launch answers.
+   */
+  private async launched(access: CursorAccess, agentId: string): Promise<Record<string, unknown>> {
+    const path = `/v1/agents/${encodeURIComponent(agentId)}`;
+    const agent = await this.call(access, 'GET', path);
+    const runId = stringOf(agent.latestRunId);
+    if (!runId) return { agent };
+    return {
+      agent,
+      run: await this.call(access, 'GET', `${path}/runs/${encodeURIComponent(runId)}`),
     };
   }
 
@@ -121,7 +157,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     const run = recordOf(body.run);
     const runId = stringOf(run.id);
     if (!runId) {
-      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, {
+      throw new CloudAgentProviderUnavailableError({
         detail: 'Cursor answered a follow-up with no run id',
       });
     }
@@ -130,7 +166,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
 
   models(access: CursorAccess): Promise<CursorModel[]> {
     return this.cached(
-      `cloud-agents:cursor:models:${access.bucket}`,
+      cacheKey<CursorModel[]>('cloud-agents:cursor:models', access.bucket),
       MODELS_TTL_SECONDS,
       async () => {
         const body = await this.call(access, 'GET', '/v1/models');
@@ -148,7 +184,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
 
   repositories(access: CursorAccess): Promise<string[]> {
     return this.cached(
-      `cloud-agents:cursor:repositories:${access.bucket}`,
+      cacheKey<string[]>('cloud-agents:cursor:repositories', access.bucket),
       REPOSITORIES_TTL_SECONDS,
       async () => {
         const body = await this.call(access, 'GET', '/v1/repositories');
@@ -161,7 +197,7 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     );
   }
 
-  private cached<T>(key: string, ttlSeconds: number, load: () => Promise<T>): Promise<T> {
+  private cached<T>(key: CacheKey<T>, ttlSeconds: number, load: () => Promise<T>): Promise<T> {
     return this.cache ? this.cache.getOrSet(key, ttlSeconds, load) : load();
   }
 
@@ -176,40 +212,45 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     path: string,
     body?: unknown,
   ): Promise<Record<string, unknown>> {
-    let exchanged: { response: Response; errorBody: string | null };
+    let status: number;
+    let text: string;
     try {
-      exchanged = await this.limiter.exchange(
+      const { response, errorBody } = await this.limiter.exchange(
         access.bucket,
         () =>
-          fetch(`${this.baseUrl}${path}`, {
-            method,
-            headers: {
-              authorization: `Basic ${Buffer.from(`${access.apiKey}:`).toString('base64')}`,
-              accept: 'application/json',
-              'user-agent': 'Oppenheimer',
-              ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          fetchUpstream(
+            `${this.baseUrl}${path}`,
+            {
+              method,
+              headers: {
+                authorization: `Basic ${Buffer.from(`${access.apiKey}:`).toString('base64')}`,
+                accept: 'application/json',
+                'user-agent': 'Oppenheimer',
+                ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+              },
+              body: body === undefined ? undefined : JSON.stringify(body),
             },
-            body: body === undefined ? undefined : JSON.stringify(body),
-            signal: AbortSignal.timeout(TIMEOUT_MS),
-          }),
+            { timeoutMs: TIMEOUT_MS, maxBytes: MAX_ANSWER_BYTES },
+          ),
         readRateRefusal,
       );
+      status = response.status;
+      if (errorBody !== null) throw refusalOf(status, errorBody);
+      text = await response.text();
     } catch (error) {
       if (error instanceof AppError) throw error;
-      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, {
+      throw new CloudAgentProviderUnavailableError({
         detail:
           error instanceof Error ? `Cursor unreachable: ${error.message}` : 'Cursor unreachable',
+        cause: error,
       });
     }
-    const { response, errorBody } = exchanged;
-    if (errorBody !== null) throw refusalOf(response.status, errorBody);
-    const text = await response.text();
     if (!text) return {};
     try {
       return recordOf(JSON.parse(text));
     } catch {
-      throw new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, {
-        detail: `Cursor answered ${response.status} with a body that is not JSON`,
+      throw new CloudAgentProviderUnavailableError({
+        detail: `Cursor answered ${status} with a body that is not JSON`,
       });
     }
   }
@@ -241,13 +282,13 @@ function refusalOf(status: number, errorBody: string): AppError {
   const extensions = code ? { upstreamCode: code } : undefined;
   // Checked before the generic 409: the agent is on a run, which is a wait.
   if (code === 'agent_busy') {
-    return new AppError(CloudAgentErrors.AGENT_BUSY, { detail, extensions });
+    return new CloudAgentAgentBusyError({ detail, extensions });
   }
   if (status === 401 || code === 'key_not_supported') {
-    return new AppError(CloudAgentErrors.KEY_REFUSED, { detail, extensions });
+    return new CloudAgentKeyRefusedError({ detail, extensions });
   }
   if (REQUEST_REFUSED_STATUSES.has(status)) {
-    return new AppError(CloudAgentErrors.REQUEST_REFUSED, { detail, extensions });
+    return new CloudAgentRequestRefusedError({ detail, extensions });
   }
-  return new AppError(CloudAgentErrors.PROVIDER_UNAVAILABLE, { detail, extensions });
+  return new CloudAgentProviderUnavailableError({ detail, extensions });
 }

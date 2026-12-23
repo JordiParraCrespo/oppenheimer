@@ -1,3 +1,4 @@
+import { runnerLinkFake } from '../../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
 import { hostExecSchema, type RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,11 +16,11 @@ const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const REQUEST = { argv: ['python3', 'report.py'], home: 'bot-1', timeoutSeconds: 30 };
 
 function harness(withLink: boolean, capabilities: RunnerCapability[] = ['host.exec']) {
-  const link = {
+  const link = runnerLinkFake({
     hostId: HOST,
     capabilities,
     send: vi.fn().mockReturnValue(true),
-  } as unknown as RunnerLink;
+  });
   const links: LinkRegistryPort = {
     register: vi.fn(),
     unregister: vi.fn(),

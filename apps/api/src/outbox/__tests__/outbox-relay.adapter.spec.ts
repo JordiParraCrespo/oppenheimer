@@ -1,7 +1,9 @@
-import type { EventEmitter2 } from '@nestjs/event-emitter';
-import type { OutboxMessageRecord, OutboxService } from '@oppenheimer/backend-ddd';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import type { OutboxMessageRecord } from '@oppenheimer/backend-ddd';
 import type { Queue } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { queueFake } from '../../__tests__/store-fakes.spec-support';
 import { OutboxRelayService } from '../infrastructure/outbox-relay.adapter';
 
 /**
@@ -12,31 +14,58 @@ import { OutboxRelayService } from '../infrastructure/outbox-relay.adapter';
  * retries are `OutboxRelay`'s, proven in `outbox.integration.spec.ts`.
  */
 describe('OutboxRelayService delivery', () => {
+  const ROW: OutboxMessageRecord = {
+    id: 'row-1',
+    channel: 'queue',
+    topic: null,
+    eventName: 'run',
+    aggregateId: null,
+    payload: { a: 1 },
+    reason: 'a job this spec delivers',
+    status: 'pending',
+    attempts: 1,
+    availableAt: new Date(0),
+    lockedBy: null,
+    lockedUntil: null,
+    lastError: null,
+    correlationId: null,
+    createdAt: new Date(0),
+    processedAt: null,
+  };
+
   function relayWith(
     queues: ReadonlyMap<string, Queue>,
     onePending: ReadonlySet<string> = new Set(),
   ) {
-    const emitter = { emitAsync: vi.fn().mockResolvedValue([]) };
-    const relay = new OutboxRelayService(
-      {} as OutboxService,
-      emitter as unknown as EventEmitter2,
-      queues,
-      onePending,
-    );
-    const publish = (message: Partial<OutboxMessageRecord>) =>
-      (relay as unknown as { publish(m: OutboxMessageRecord): Promise<void> }).publish({
-        id: 'row-1',
-        channel: 'queue',
-        eventName: 'run',
-        payload: { a: 1 },
-        ...message,
-      } as OutboxMessageRecord);
+    const emitter = new EventEmitter2();
+    vi.spyOn(emitter, 'emitAsync').mockResolvedValue([]);
+    let drain: (() => Promise<unknown>) | undefined;
+    const claimed: OutboxMessageRecord[] = [];
+    const outbox = outboxServiceFake({
+      registerDrainer: (drainer) => {
+        drain = drainer;
+      },
+      claim: async () => claimed.splice(0),
+      markProcessed: async (ids) => [...ids],
+      markFailed: async () => {},
+    });
+    const relay = new OutboxRelayService(outbox, emitter, queues, onePending);
+    /** Claims `message` and delivers it, rejecting with the reason it was marked failed. */
+    const publish = async (message: Partial<OutboxMessageRecord>) => {
+      claimed.push({ ...ROW, ...message });
+      relay.onApplicationBootstrap();
+      const delivered = await drain?.();
+      await relay.onApplicationShutdown();
+      const failure = outbox.markFailed.mock.lastCall;
+      if (failure) throw new Error(failure[1]);
+      expect(delivered).toBe(1);
+    };
     return { emitter, publish };
   }
 
   it('adds a queue row to the queue its topic names, keyed by the row id', async () => {
-    const queue = { add: vi.fn().mockResolvedValue(undefined) };
-    const { publish } = relayWith(new Map([['bot-turns', queue as unknown as Queue]]));
+    const queue = queueFake({ add: vi.fn(async () => undefined) });
+    const { publish } = relayWith(new Map([['bot-turns', queue]]));
 
     await publish({ topic: 'bot-turns' });
 
@@ -47,11 +76,8 @@ describe('OutboxRelayService delivery', () => {
   // each became its own job, so one rate-limited bot held a pile of delayed
   // summaries that all woke at the reset and were refused again.
   it('adds a row of a one-pending-per-aggregate queue deduplicated on its queue, job and aggregate', async () => {
-    const queue = { add: vi.fn().mockResolvedValue(undefined) };
-    const { publish } = relayWith(
-      new Map([['bot-summaries', queue as unknown as Queue]]),
-      new Set(['bot-summaries']),
-    );
+    const queue = queueFake({ add: vi.fn(async () => undefined) });
+    const { publish } = relayWith(new Map([['bot-summaries', queue]]), new Set(['bot-summaries']));
 
     await publish({ topic: 'bot-summaries', eventName: 'fold', aggregateId: 'bot-1' });
 
@@ -66,12 +92,12 @@ describe('OutboxRelayService delivery', () => {
   });
 
   it('adds a row with no aggregate, or of any other queue, by its row id alone', async () => {
-    const summaries = { add: vi.fn().mockResolvedValue(undefined) };
-    const turns = { add: vi.fn().mockResolvedValue(undefined) };
+    const summaries = queueFake({ add: vi.fn(async () => undefined) });
+    const turns = queueFake({ add: vi.fn(async () => undefined) });
     const { publish } = relayWith(
       new Map([
-        ['bot-summaries', summaries as unknown as Queue],
-        ['bot-turns', turns as unknown as Queue],
+        ['bot-summaries', summaries],
+        ['bot-turns', turns],
       ]),
       new Set(['bot-summaries']),
     );

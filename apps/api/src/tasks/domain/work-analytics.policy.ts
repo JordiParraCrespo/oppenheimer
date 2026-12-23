@@ -353,11 +353,6 @@ export function projectMilestone(
   };
 }
 
-/** The first day pace is read from, for a range ending `today`. */
-export function paceFrom(today: string): string {
-  return addDays(today, -(PACE_DAYS - 1));
-}
-
 export interface WorkTodoDay {
   day: string;
   /** Null before the log of TODO days began: not measured, not none. */

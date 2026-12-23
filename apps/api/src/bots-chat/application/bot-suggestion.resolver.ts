@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { Duration } from '@oppenheimer/backend-core';
 import {
   BOT_SUGGESTER_PROMPT,
@@ -9,6 +9,7 @@ import {
 } from '../domain/bot-suggestion.policy';
 import { BotCompletionResolver } from './bot-completion.resolver';
 import { BotModelAccessResolver } from './bot-model-access.resolver';
+import { noSuggestionLog } from './bot-suggestion-log.factory';
 
 /** A suggestion answers one message of the bot's, which never changes: kept a day. */
 const SUGGESTION_TTL_SECONDS = Duration.days(1).toSeconds();
@@ -39,18 +40,19 @@ export class BotSuggestionResolver {
     messages: readonly SuggestionMessage[],
     anchor: SuggestionMessage,
   ): Promise<string | null> {
-    const key = `bot-suggestion:${bot.organizationId}:${bot.id}:${anchor.id}`;
+    const key = cacheKey<{ text: string | null }>(
+      'bot-suggestion',
+      bot.organizationId,
+      bot.id,
+      anchor.id,
+    );
     try {
       const kept = await this.cache.getOrSet(key, SUGGESTION_TTL_SECONDS, async () => ({
         text: await this.ask(bot, messages),
       }));
       return kept.text;
     } catch (error) {
-      this.logger.warn({
-        message: 'No suggestion for the composer',
-        botId: bot.id,
-        reason: error instanceof Error ? error.message : String(error),
-      });
+      this.logger.warn(noSuggestionLog({ botId: bot.id, error }));
       return null;
     }
   }

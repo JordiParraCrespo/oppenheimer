@@ -2,7 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { GoogleOAuthClient, googleBucketsOf, UpstreamLimiter } from '@oppenheimer/backend-core';
-import { CalendarErrors } from '../domain/calendar.errors';
+import { CalendarGoogleRateLimitedError } from '../application/calendar-errors.factory';
 import {
   type CalendarGrant,
   CalendarGrantRevokedError,
@@ -19,6 +19,8 @@ import { accountOfIdToken, googleEventsToProvider, nextDay } from './google-cale
 const PAGE_SIZE = 2500;
 const MAX_PAGES = 4;
 const TIMEOUT_MS = 10_000;
+/** The largest answer read: a page of 2,500 events, each with a long description and a hundred guests, is under it. */
+const MAX_ANSWER_BYTES = 64 * 1024 * 1024;
 /**
  * A month view is one token refresh and a page or two per connected account,
  * read in parallel: five accounts is ten to fifteen calls. Eight in flight per
@@ -53,15 +55,16 @@ export class GoogleCalendarGateway implements CalendarProviderPort {
       redirectPath: '/plan/calendar/google',
       limiter: new UpstreamLimiter(
         'Google Calendar',
-        CalendarErrors.GOOGLE_RATE_LIMITED,
+        CalendarGoogleRateLimitedError,
         cache,
         LIMITS,
       ),
       timeoutMs: TIMEOUT_MS,
+      maxBytes: MAX_ANSWER_BYTES,
       unreachableMessage: 'Google unreachable',
       errors: {
         grantRevoked: (message) => new CalendarGrantRevokedError(message),
-        provider: (message) => new CalendarProviderError(message),
+        provider: (message, cause) => new CalendarProviderError(message, { cause }),
       },
     });
   }
@@ -104,14 +107,16 @@ export class GoogleCalendarGateway implements CalendarProviderPort {
       url.searchParams.set('orderBy', 'startTime');
       url.searchParams.set('maxResults', String(PAGE_SIZE));
       if (pageToken) url.searchParams.set('pageToken', pageToken);
-      const { response, errorBody } = await this.google.fetch(
+      const answer = await this.google.fetch(
         url,
         { headers: { authorization: `Bearer ${accessToken}` } },
         buckets,
       );
-      if (response.status === 401) throw new CalendarGrantRevokedError('Google refused the token');
-      if (errorBody !== null) throw new CalendarProviderError(`Google answered ${response.status}`);
-      const body = (await response.json()) as { nextPageToken?: unknown };
+      if (answer.status === 401) throw new CalendarGrantRevokedError('Google refused the token');
+      if (answer.errorBody !== null) {
+        throw new CalendarProviderError(`Google answered ${answer.status}`);
+      }
+      const body = pageOf(answer.body);
       events.push(...googleEventsToProvider(body, range));
       pageToken = typeof body.nextPageToken === 'string' ? body.nextPageToken : undefined;
       if (!pageToken) break;
@@ -127,6 +132,15 @@ export class GoogleCalendarGateway implements CalendarProviderPort {
 
   private config(key: 'googleApiBaseUrl'): string {
     return this.configService.getOrThrow<string>(`calendar.${key}`);
+  }
+}
+
+/** A page of events; an answer that is not JSON is Google failing, never an empty month. */
+function pageOf(text: string): { nextPageToken?: unknown } {
+  try {
+    return JSON.parse(text) as { nextPageToken?: unknown };
+  } catch {
+    throw new CalendarProviderError('Google answered the events with a body that is not JSON');
   }
 }
 

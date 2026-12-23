@@ -11,9 +11,8 @@
  * between fields (a value per label, under zero) stay the console's: it parses
  * every spec with the schema itself.
  */
-const { writeFileSync } = require('node:fs');
-const { join, relative } = require('node:path');
 
+const { emit, runnerPath } = require('./emitter.cjs');
 const {
   visualSchema,
   visualBlockTypes,
@@ -21,26 +20,12 @@ const {
   VISUAL_BYTES_MAX,
 } = require('../dist/schemas/visual.schema.js');
 
-const outputPath = join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  'apps',
-  'runner',
-  'internal',
-  'sessions',
-  'adapters',
-  'transcript',
-  'visual_contract.gen.go',
-);
+const outputPath = runnerPath('sessions', 'adapters', 'transcript', 'visual_contract.gen.go');
 
 /** Each block type's fields that are not optional, but `type`, read off its object schema. */
 function requiredFields() {
-  const object = visualSchema._def.schema ?? visualSchema;
-  const blocks = object.shape.blocks._def.type;
   const required = {};
-  for (const option of blocks.options) {
+  for (const option of visualSchema.shape.blocks.element.options) {
     const type = option.shape.type.value;
     required[type] = Object.entries(option.shape)
       .filter(([name, field]) => name !== 'type' && !field.isOptional())
@@ -82,24 +67,8 @@ function render() {
   ].join('\n');
 }
 
-// Only when run: `require()` must not rewrite the committed file, or the spec
-// that compares it with render() would compare a fresh render with itself.
 if (require.main === module) {
-  const check = process.argv.includes('--check');
-  const { readFileSync } = require('node:fs');
-  const next = render();
-  if (check) {
-    const current = readFileSync(outputPath, 'utf8');
-    if (current !== next) {
-      console.error(
-        `${relative(process.cwd(), outputPath)} is stale: run pnpm --filter @oppenheimer/shared build`,
-      );
-      process.exit(1);
-    }
-  } else {
-    writeFileSync(outputPath, next);
-    console.log(`wrote ${relative(process.cwd(), outputPath)}`);
-  }
+  emit('runner visual contract', [[outputPath, render()]]);
 }
 
 module.exports = { outputPath, render };

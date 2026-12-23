@@ -1,10 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { googleConnectStateResolverFake } from '../../../__tests__/calendar-collaborators.spec-support';
 import {
   calendarRejectionOf,
   expectCalendarError,
 } from '../../../__tests__/calendar-errors.spec-support';
+import {
+  calendarConnectionRepositoryFake,
+  calendarProviderFake,
+  tokenSealerFake,
+} from '../../../__tests__/calendar-ports.spec-support';
 import {
   CalendarGoogleAccountLimitReachedError,
   CalendarGoogleGrantRefusedError,
@@ -86,10 +92,10 @@ function build(
     redeem: vi.fn(async () => undefined),
   };
   const handler = new ConnectGoogleCalendarCommandHandler(
-    provider as CalendarProviderPort,
-    sealer as TokenSealerPort,
-    connections as CalendarConnectionRepositoryPort,
-    states as GoogleConnectStateResolver,
+    calendarProviderFake(provider),
+    tokenSealerFake(sealer),
+    calendarConnectionRepositoryFake(connections),
+    googleConnectStateResolverFake(states),
   );
   const connect = () =>
     handler.execute(new ConnectGoogleCalendarCommand({ scope, input: { code: 'c', state: 's' } }));

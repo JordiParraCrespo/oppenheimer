@@ -28,6 +28,25 @@ test.describe('Inbox marks by key', () => {
     const latest = (await (await api.get('/api/v1/inbox/marks')).json()) as Mark[];
     expect(latest.some((mark) => mark.itemKey === 'approval:old')).toBe(false);
 
+    // The page has no such cut: a walk ends at the old mark.
+    const walked: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const read = await api.get('/api/v1/inbox/marks/page', {
+        params: { limit: 100, ...(cursor ? { cursor } : {}) },
+      });
+      expect(read.status()).toBe(200);
+      const page = (await read.json()) as {
+        data: Mark[];
+        meta: { total: number; nextCursor: string | null };
+      };
+      expect(page.meta.total).toBe(1_001);
+      walked.push(...page.data.map((mark) => mark.itemKey));
+      cursor = page.meta.nextCursor;
+    } while (cursor);
+    expect(walked).toHaveLength(1_001);
+    expect(walked.at(-1)).toBe('approval:old');
+
     const lookup = await api.post('/api/v1/inbox/marks/lookup', {
       data: { itemKeys: ['approval:old', 'run:later-0', 'approval:never'] },
     });

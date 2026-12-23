@@ -1,7 +1,8 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RoleGrantPolicy } from '../../../application/role-grant.policy';
+import { roleGrantPolicyFake } from '../../../__tests__/roles-collaborators.spec-support';
+import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../database/role.repository.port';
 import { RoleEntity } from '../../../domain/role.entity';
 import { RoleErrors } from '../../../domain/role.errors';
@@ -33,27 +34,21 @@ function makeRole({
 describe('UpdateRolePermissionsCommandHandler', () => {
   let service: UpdateRolePermissionsCommandHandler;
   let repo: Pick<RoleRepositoryPort, 'findOneById' | 'save'>;
-  let policy: {
-    assertGrantable: ReturnType<typeof vi.fn>;
-    assertCanModify: ReturnType<typeof vi.fn>;
-  };
+  let policy: ReturnType<typeof roleGrantPolicyFake>;
 
   beforeEach(() => {
     repo = {
       findOneById: vi.fn().mockResolvedValue(Some(makeRole())),
       save: vi.fn().mockResolvedValue(undefined),
     };
-    policy = {
-      assertGrantable: vi.fn().mockResolvedValue(undefined),
-      assertCanModify: vi.fn().mockResolvedValue(undefined),
-    };
-    service = new UpdateRolePermissionsCommandHandler(
-      repo as RoleRepositoryPort,
-      policy as unknown as RoleGrantPolicy,
-    );
+    policy = roleGrantPolicyFake({
+      assertGrantable: async () => undefined,
+      assertCanModify: async () => undefined,
+    });
+    service = new UpdateRolePermissionsCommandHandler(roleRepositoryFake(repo), policy);
   });
 
-  const ACTOR = { id: 'actor-1', role: undefined, organizationId: 'org-1' };
+  const ACTOR = { id: 'actor-1', role: 'admin', organizationId: 'org-1' };
 
   function execute() {
     return service.execute(
@@ -61,6 +56,7 @@ describe('UpdateRolePermissionsCommandHandler', () => {
         roleId: 'role-1',
         permissions: [MANAGE_ALL],
         actorId: 'actor-1',
+        actorRole: 'admin',
         organizationId: 'org-1',
       }),
     );

@@ -1,14 +1,61 @@
-import type { ExecutionContext } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { Reflector } from '@nestjs/core';
+import type { ThrottlerStorage } from '@nestjs/throttler';
 import { AppError } from '@oppenheimer/backend-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AuthFailureLimiterPort } from '../../auth/application/auth-failure-limiter.port';
-import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { httpContext } from '../../__tests__/http-context.spec-support';
+import {
+  type AuthFailureLimiterFake,
+  authFailureLimiterFake,
+  type CredentialOwnerFake,
+  type CredentialVerifierFake,
+  credentialOwnerFake,
+  credentialVerifierFake,
+} from '../../auth/__tests__/auth-ports.spec-support';
 import type { CredentialResolverPort } from '../../auth/application/credential-resolver.port';
 import { CredentialResolverRegistry } from '../../auth/application/credential-resolver.registry';
 import { CredentialScopeResolver } from '../../auth/application/credential-scope.resolver';
-import type { CredentialVerifierPort } from '../../auth/infrastructure/credential-verifier.port';
+import type { CredentialCutoffRepositoryPort } from '../../auth/database/credential-cutoff.repository.port';
 import { CredentialThrottlerGuard } from '../guards/credential-throttler.guard';
+
+const PASSED = { totalHits: 1, timeToExpire: 60, isBlocked: false, timeToBlockExpire: 0 };
+
+/** The guard, with the steps Nest's own keeps `protected` callable one at a time. */
+class SteppedGuard extends CredentialThrottlerGuard {
+  constructor(readonly storage: ThrottlerStorage = { increment: vi.fn(async () => PASSED) }) {
+    super({ throttlers: [] }, storage, new Reflector());
+  }
+
+  tracker(request: Record<string, unknown>): Promise<string> {
+    return this.getTracker(request);
+  }
+
+  async handle(request: object): Promise<boolean> {
+    // What Nest calls before the first request; the base guard's settings are read from it.
+    await this.onModuleInit();
+    return this.handleRequest({
+      context: httpContext(request, { response: { header: vi.fn() } }),
+      limit: 100,
+      ttl: 60_000,
+      throttler: { name: 'default', limit: 100, ttl: 60_000 },
+      blockDuration: 0,
+      getTracker: (req) => this.getTracker(req),
+      generateKey: (_context, tracker, name) => `${name}:${tracker}`,
+    });
+  }
+
+  refuse(timeToBlockExpire: number): Promise<void> {
+    return this.throwThrottlingException(httpContext({}), {
+      ttl: 60_000,
+      limit: 100,
+      key: 'default:ip:1.2.3.4',
+      tracker: 'ip:1.2.3.4',
+      totalHits: 101,
+      timeToExpire: 30,
+      isBlocked: true,
+      timeToBlockExpire,
+    });
+  }
+}
 
 /**
  * The tracker decides which requests share a bucket, and getting it wrong is
@@ -18,53 +65,39 @@ import { CredentialThrottlerGuard } from '../guards/credential-throttler.guard';
  * spied on: deriving the bucket must cost no database or identity-provider call.
  */
 describe('CredentialThrottlerGuard', () => {
-  let verifier: { [K in keyof CredentialVerifierPort]: ReturnType<typeof vi.fn> };
-  let owners: { [K in keyof CredentialOwnerPort]: ReturnType<typeof vi.fn> };
+  let verifier: CredentialVerifierFake;
+  let owners: CredentialOwnerFake;
   let registry: CredentialResolverRegistry;
-  let failures: { [K in keyof AuthFailureLimiterPort]: ReturnType<typeof vi.fn> };
-  let apiTokenResolve: ReturnType<typeof vi.fn>;
-  let guard: CredentialThrottlerGuard;
+  let failures: AuthFailureLimiterFake;
+  let findCutoff: Mock<CredentialCutoffRepositoryPort['findCutoff']>;
+  let apiTokenResolve: Mock<CredentialResolverPort['resolve']>;
+  let credentials: CredentialScopeResolver;
+  let guard: SteppedGuard;
 
-  const tracker = (req: Record<string, unknown>) =>
-    (guard as unknown as { getTracker(r: Record<string, unknown>): Promise<string> }).getTracker(
-      req,
-    );
+  const tracker = (request: Record<string, unknown>) => guard.tracker(request);
 
   beforeEach(() => {
-    verifier = {
-      verifyOAuthGrant: vi.fn(),
-      verifySession: vi.fn(),
-      signedSessionCookie: vi.fn(async (headers: Record<string, string>) =>
+    verifier = credentialVerifierFake({
+      signedSessionCookie: async (headers) =>
         headers.cookie === 'better-auth.session_token=signed' ? 'session-token-value' : null,
-      ),
-    };
-    owners = { findActiveOwner: vi.fn(), requireActiveOwner: vi.fn() };
-    failures = {
-      recordFailure: vi.fn(),
-      recordSuccess: vi.fn(),
-      retryAfter: vi.fn().mockResolvedValue(0),
-    };
+    });
+    owners = credentialOwnerFake();
+    failures = authFailureLimiterFake({ retryAfter: async () => 0 });
+    findCutoff = vi.fn();
     registry = new CredentialResolverRegistry();
     apiTokenResolve = vi.fn();
     registry.registerAll([
       {
         kind: 'api-token',
         recognises: (presented) => presented.startsWith('oppenheimer_pat_'),
-        resolve: apiTokenResolve as CredentialResolverPort['resolve'],
+        resolve: apiTokenResolve,
       },
     ]);
 
-    guard = new CredentialThrottlerGuard({ throttlers: [] } as never, {} as never, {} as never);
+    credentials = new CredentialScopeResolver(registry, verifier, owners, { findCutoff }, failures);
+    guard = new SteppedGuard();
     // Property-injected in production; set directly here.
-    Object.assign(guard, {
-      credentials: new CredentialScopeResolver(
-        registry,
-        verifier as unknown as CredentialVerifierPort,
-        owners as unknown as CredentialOwnerPort,
-        failures as unknown as AuthFailureLimiterPort,
-      ),
-      failures,
-    });
+    Object.assign(guard, { credentials, failures });
   });
 
   const expectNoLookups = () => {
@@ -73,10 +106,10 @@ describe('CredentialThrottlerGuard', () => {
     expect(verifier.verifySession).not.toHaveBeenCalled();
     expect(owners.findActiveOwner).not.toHaveBeenCalled();
     expect(owners.requireActiveOwner).not.toHaveBeenCalled();
+    expect(findCutoff).not.toHaveBeenCalled();
   };
 
   it('keys a credential on whatever rateLimitKey returned, without looking it up', async () => {
-    const { credentials } = guard as unknown as { credentials: CredentialScopeResolver };
     const rateLimitKey = vi.spyOn(credentials, 'rateLimitKey');
     const request = {
       ip: '1.2.3.4',
@@ -113,21 +146,7 @@ describe('CredentialThrottlerGuard', () => {
   });
 
   describe('the auth-failure budget', () => {
-    const contextFor = (request: object) =>
-      ({ switchToHttp: () => ({ getRequest: () => request }) }) as unknown as ExecutionContext;
-    const handle = (request: object) =>
-      (
-        guard as unknown as {
-          handleRequest(props: { context: ExecutionContext }): Promise<boolean>;
-        }
-      ).handleRequest({ context: contextFor(request) });
-
-    beforeEach(() => {
-      vi.spyOn(
-        ThrottlerGuard.prototype as unknown as { handleRequest(): Promise<boolean> },
-        'handleRequest',
-      ).mockResolvedValue(true);
-    });
+    const handle = (request: object) => guard.handle(request);
 
     it('refuses a bearer from an address past its budget with RATE_001, before any lookup', async () => {
       failures.retryAfter.mockResolvedValue(45);
@@ -142,6 +161,7 @@ describe('CredentialThrottlerGuard', () => {
         '6.6.6.6',
         expect.stringMatching(/^cred:[0-9a-f]{32}$/),
       );
+      expect(guard.storage.increment).not.toHaveBeenCalled();
       expectNoLookups();
     });
 
@@ -149,6 +169,7 @@ describe('CredentialThrottlerGuard', () => {
       await expect(
         handle({ ip: '6.6.6.6', headers: { authorization: 'Bearer oppenheimer_pat_ok' } }),
       ).resolves.toBe(true);
+      expect(guard.storage.increment).toHaveBeenCalledTimes(1);
     });
 
     it('never holds a browser or an anonymous caller to it', async () => {
@@ -165,20 +186,7 @@ describe('CredentialThrottlerGuard', () => {
 
 describe('CredentialThrottlerGuard – a blocked request', () => {
   it('answers with the RATE_001 catalog error, not a codeless ThrottlerException', async () => {
-    const guard = new CredentialThrottlerGuard(
-      { throttlers: [] } as never,
-      {} as never,
-      {} as never,
-    ) as unknown as {
-      throwThrottlingException(
-        context: unknown,
-        limit: { timeToBlockExpire: number },
-      ): Promise<void>;
-    };
-
-    const error = await guard
-      .throwThrottlingException({}, { timeToBlockExpire: 42 })
-      .catch((e: unknown) => e as AppError);
+    const error = await new SteppedGuard().refuse(42).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(AppError);
     expect((error as AppError).code).toBe('RATE_001');

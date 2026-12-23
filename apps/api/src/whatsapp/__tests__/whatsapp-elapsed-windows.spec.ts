@@ -1,10 +1,16 @@
+import { whatsappAnswerResolverFake } from './whatsapp-collaborators.spec-support';
+import {
+  whatsappAccountRepositoryFake,
+  whatsappChatGrantRepositoryFake,
+  whatsappDeviceFake,
+  whatsappMessageRepositoryFake,
+} from './whatsapp-ports.spec-support';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
-import type { WhatsappDevicePort } from '../application/whatsapp-device.port';
 import { WhatsappSendGuardResolver } from '../application/whatsapp-send-guard.resolver';
 import { ReceiveWhatsappMessagesCommand } from '../commands/receive-whatsapp-messages/receive-whatsapp-messages.command';
 import { ReceiveWhatsappMessagesCommandHandler } from '../commands/receive-whatsapp-messages/receive-whatsapp-messages.command-handler';
@@ -13,7 +19,6 @@ import { RecordWhatsappChatsCommandHandler } from '../commands/record-whatsapp-c
 import { SendWhatsappMessageCommand } from '../commands/send-whatsapp-message/send-whatsapp-message.command';
 import { SendWhatsappMessageCommandHandler } from '../commands/send-whatsapp-message/send-whatsapp-message.command-handler';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
-import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
 import type { WhatsappKnownChatRepositoryPort } from '../database/whatsapp-known-chat.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
 import { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
@@ -74,13 +79,10 @@ function connected(): WhatsappAccountEntity {
 }
 
 function accountsOf(account: WhatsappAccountEntity): WhatsappAccountRepositoryPort {
-  return {
+  return whatsappAccountRepositoryFake({
     findOwnById: async (_scope, id) => (id === account.id ? Some(account) : None),
     findByHostForSystem: async (hostId) => (hostId === account.hostId ? Some(account) : None),
-  } as Pick<
-    WhatsappAccountRepositoryPort,
-    'findOwnById' | 'findByHostForSystem'
-  > as WhatsappAccountRepositoryPort;
+  } as Pick<WhatsappAccountRepositoryPort, 'findOwnById' | 'findByHostForSystem'>);
 }
 
 /** The number's messages in memory, counted and pruned with the SQL's operators. */
@@ -100,20 +102,20 @@ function messagesAt(sentAt: { bot: Date[]; any: Date[] }) {
     recordBotSend: vi.fn(async () => {}),
     findUnanswered: vi.fn(async () => new Set<string>()),
   } satisfies Partial<WhatsappMessageRepositoryPort>;
-  return { messages: messages as unknown as WhatsappMessageRepositoryPort, spies: messages, rows };
+  return { messages: whatsappMessageRepositoryFake(messages), spies: messages, rows };
 }
 
 function sendHandler(account: WhatsappAccountEntity, messages: WhatsappMessageRepositoryPort) {
   const device = {
     send: vi.fn(async () => ({ kind: 'sent' as const, id: '3EB1', sentAt: new Date() })),
   };
-  const grants = {
+  const grants = whatsappChatGrantRepositoryFake({
     findByChat: vi.fn(async () => None),
-  } as unknown as WhatsappChatGrantRepositoryPort;
+  });
   const handler = new SendWhatsappMessageCommandHandler(
     accountsOf(account),
     messages,
-    device as unknown as WhatsappDevicePort,
+    whatsappDeviceFake(device),
     new WhatsappMessageMapper(),
     new WhatsappSendGuardResolver(messages, grants),
   );
@@ -203,7 +205,7 @@ describe.each([
       accountsOf(account),
       messages,
       new WhatsappMessageMapper(),
-      answers as unknown as WhatsappAnswerResolver,
+      whatsappAnswerResolverFake(answers),
     ).execute(new ReceiveWhatsappMessagesCommand({ hostId: HOST, messages: [] }));
   }
 

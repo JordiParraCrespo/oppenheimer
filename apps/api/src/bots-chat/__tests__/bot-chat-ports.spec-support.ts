@@ -1,267 +1,369 @@
-import { afterEach, expect, type Mock, vi } from 'vitest';
+import { vi } from 'vitest';
+import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { BotApprovalRepositoryPort } from '../database/bot-approval.repository.port';
+import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.repository.port';
 import type { BotConversationRepositoryPort } from '../database/bot-conversation.repository.port';
+import type { BotConversationSummaryRepositoryPort } from '../database/bot-conversation-summary.repository.port';
 import type { BotFormRepositoryPort } from '../database/bot-form.repository.port';
+import type { BotGoalRepositoryPort } from '../database/bot-goal.repository.port';
+import type { BotLoopRepositoryPort } from '../database/bot-loop.repository.port';
+import type { BotMemoryDreamRepositoryPort } from '../database/bot-memory-dream.repository.port';
 import type { BotMessageRepositoryPort } from '../database/bot-message.repository.port';
+import { type BotNoticeRepositoryPort } from '../database/bot-notice.repository.port';
+import type { BotPermissionRuleRepositoryPort } from '../database/bot-permission-rule.repository.port';
 import type { BotQuestionRepositoryPort } from '../database/bot-question.repository.port';
 import type { BotSubscriptionRepositoryPort } from '../database/bot-subscription.repository.port';
+import type { BotToolPermissionRepositoryPort } from '../database/bot-tool-permission.repository.port';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
+import type { BotUsageRepositoryPort } from '../database/bot-usage.repository.port';
+import type { BotAttachmentFilesPort } from '../infrastructure/bot-attachment-files.port';
+import type { BotStallChecksPort } from '../infrastructure/bot-stall-checks.port';
 import type { BotStreamPort } from '../infrastructure/bot-stream.port';
 
 /**
- * The bots-chat ports a turn, its delivery, a wake and an approval read and
- * write, each as a fake whose every method is a `vi.fn` of that method's own
- * signature, so a spec reads its calls and steers its answers without a cast.
- *
- * A fake is fresh per call: make one in each test's setup. Only the methods a
- * spec answers do anything; any other throws, naming the port and the method,
- * so a handler that starts reaching somewhere new fails its spec instead of
- * reading `undefined`. Each return type names every method of its port, so a
- * method added there does not compile here until it is listed.
+ * The bots-chat module's ports as typed fakes: fresh per call, every method listed,
+ * and a method no answer was given for throws (`port-fake.spec-support.ts`).
  */
 
-const unanswered = new WeakMap<object, string[]>();
+export type BotUsageRepositoryFake = PortFake<BotUsageRepositoryPort>;
 
-/**
- * The methods no answer was given for that were called on `fakes` anyway, as
- * `Port.method`: a call the code under test swallowed (a `finally`, a
- * best-effort catch) still shows here.
- */
-function unexpectedCallsTo(...fakes: object[]): string[] {
-  return fakes.flatMap((fake) => unanswered.get(fake) ?? []);
-}
-
-/**
- * Fails each test of the calling file that called a method no answer was
- * given for, even one the code under test swallowed. Call it once at the top
- * of the file; pass each fake through what it returns as the setup makes it.
- */
-export function watchUnexpectedCalls(): <T extends object>(fake: T) => T {
-  const watched: object[] = [];
-  afterEach(() => {
-    const calls = unexpectedCallsTo(...watched.splice(0));
-    expect(calls, 'calls no test expected').toEqual([]);
+export function botUsageRepositoryFake(
+  answers: Partial<BotUsageRepositoryPort> = {},
+): BotUsageRepositoryFake {
+  const fake = fakeOf<BotUsageRepositoryPort>('BotUsageRepositoryPort');
+  return fake.track({
+    recordCall: vi.fn(answers.recordCall ?? fake.unexpected('recordCall')),
+    findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
+    lastCallAt: vi.fn(answers.lastCallAt ?? fake.unexpected('lastCallAt')),
   });
-  return (fake) => {
-    watched.push(fake);
-    return fake;
-  };
 }
 
-function tracker(port: string): { calls: string[]; unexpected: (method: string) => () => never } {
-  const calls: string[] = [];
-  return {
-    calls,
-    unexpected: (method) => (): never => {
-      calls.push(`${port}.${method}`);
-      throw new Error(`${port}.${method} was called, and this test did not expect it`);
-    },
-  };
+export type BotStreamFake = PortFake<BotStreamPort>;
+
+export function botStreamFake(answers: Partial<BotStreamPort> = {}): BotStreamFake {
+  const fake = fakeOf<BotStreamPort>('BotStreamPort');
+  return fake.track({
+    publish: vi.fn(answers.publish ?? fake.unexpected('publish')),
+    write: vi.fn(answers.write ?? fake.unexpected('write')),
+    settle: vi.fn(answers.settle ?? fake.unexpected('settle')),
+    forget: vi.fn(answers.forget ?? fake.unexpected('forget')),
+    inFlight: vi.fn(answers.inFlight ?? fake.unexpected('inFlight')),
+    subscribe: vi.fn(answers.subscribe ?? fake.unexpected('subscribe')),
+  });
 }
 
-export type BotTurnRepositoryFake = {
-  [K in keyof BotTurnRepositoryPort]: Mock<BotTurnRepositoryPort[K]>;
-};
-
-export function botTurnRepositoryFake(
-  answers: Partial<BotTurnRepositoryPort> = {},
-): BotTurnRepositoryFake {
-  const { calls, unexpected } = tracker('BotTurnRepositoryPort');
-  const fake: BotTurnRepositoryFake = {
-    enqueue: vi.fn(answers.enqueue ?? unexpected('enqueue')),
-    enqueueWithGoal: vi.fn(answers.enqueueWithGoal ?? unexpected('enqueueWithGoal')),
-    enqueueWithLoop: vi.fn(answers.enqueueWithLoop ?? unexpected('enqueueWithLoop')),
-    enqueueOnce: vi.fn(answers.enqueueOnce ?? unexpected('enqueueOnce')),
-    enqueueContinuation: vi.fn(answers.enqueueContinuation ?? unexpected('enqueueContinuation')),
-    enqueueLoopRun: vi.fn(answers.enqueueLoopRun ?? unexpected('enqueueLoopRun')),
-    enqueueFromBot: vi.fn(answers.enqueueFromBot ?? unexpected('enqueueFromBot')),
-    enqueueAnswer: vi.fn(answers.enqueueAnswer ?? unexpected('enqueueAnswer')),
-    findOne: vi.fn(answers.findOne ?? unexpected('findOne')),
-    findHolding: vi.fn(answers.findHolding ?? unexpected('findHolding')),
-    findForRun: vi.fn(answers.findForRun ?? unexpected('findForRun')),
-    findQueuedBySourcePrefix: vi.fn(
-      answers.findQueuedBySourcePrefix ?? unexpected('findQueuedBySourcePrefix'),
-    ),
-    findLastContext: vi.fn(answers.findLastContext ?? unexpected('findLastContext')),
-    findHeartbeatView: vi.fn(answers.findHeartbeatView ?? unexpected('findHeartbeatView')),
-    findLastOnProvider: vi.fn(answers.findLastOnProvider ?? unexpected('findLastOnProvider')),
-    findForConversation: vi.fn(answers.findForConversation ?? unexpected('findForConversation')),
-    claim: vi.fn(answers.claim ?? unexpected('claim')),
-    finish: vi.fn(answers.finish ?? unexpected('finish')),
-    takeSteers: vi.fn(answers.takeSteers ?? unexpected('takeSteers')),
-    findHeldFor: vi.fn(answers.findHeldFor ?? unexpected('findHeldFor')),
-    requestCancel: vi.fn(answers.requestCancel ?? unexpected('requestCancel')),
-    findRunningIn: vi.fn(answers.findRunningIn ?? unexpected('findRunningIn')),
-    findWorkingBotIds: vi.fn(answers.findWorkingBotIds ?? unexpected('findWorkingBotIds')),
-    findBotIdsWithUnreadFailure: vi.fn(
-      answers.findBotIdsWithUnreadFailure ?? unexpected('findBotIdsWithUnreadFailure'),
-    ),
-    isCancelRequested: vi.fn(answers.isCancelRequested ?? unexpected('isCancelRequested')),
-    clearConversation: vi.fn(answers.clearConversation ?? unexpected('clearConversation')),
-  };
-  unanswered.set(fake, calls);
-  return fake;
-}
-
-export type BotMessageRepositoryFake = {
-  [K in keyof BotMessageRepositoryPort]: Mock<BotMessageRepositoryPort[K]>;
-};
-
-export function botMessageRepositoryFake(
-  answers: Partial<BotMessageRepositoryPort> = {},
-): BotMessageRepositoryFake {
-  const { calls, unexpected } = tracker('BotMessageRepositoryPort');
-  const fake: BotMessageRepositoryFake = {
-    insert: vi.fn(answers.insert ?? unexpected('insert')),
-    insertOnce: vi.fn(answers.insertOnce ?? unexpected('insertOnce')),
-    saveSteps: vi.fn(answers.saveSteps ?? unexpected('saveSteps')),
-    findOne: vi.fn(answers.findOne ?? unexpected('findOne')),
-    saveReaction: vi.fn(answers.saveReaction ?? unexpected('saveReaction')),
-    saveReading: vi.fn(answers.saveReading ?? unexpected('saveReading')),
-    placeSteer: vi.fn(answers.placeSteer ?? unexpected('placeSteer')),
-    removeTurnWords: vi.fn(answers.removeTurnWords ?? unexpected('removeTurnWords')),
-    findConversation: vi.fn(answers.findConversation ?? unexpected('findConversation')),
-    search: vi.fn(answers.search ?? unexpected('search')),
-    countConversation: vi.fn(answers.countConversation ?? unexpected('countConversation')),
-    countTextBlocks: vi.fn(answers.countTextBlocks ?? unexpected('countTextBlocks')),
-    findExportPage: vi.fn(answers.findExportPage ?? unexpected('findExportPage')),
-    findOpening: vi.fn(answers.findOpening ?? unexpected('findOpening')),
-    findTurnTexts: vi.fn(answers.findTurnTexts ?? unexpected('findTurnTexts')),
-    findTurnLines: vi.fn(answers.findTurnLines ?? unexpected('findTurnLines')),
-    turnCalledTools: vi.fn(answers.turnCalledTools ?? unexpected('turnCalledTools')),
-    findHistory: vi.fn(answers.findHistory ?? unexpected('findHistory')),
-    findRecent: vi.fn(answers.findRecent ?? unexpected('findRecent')),
-    findUncovered: vi.fn(answers.findUncovered ?? unexpected('findUncovered')),
-  };
-  unanswered.set(fake, calls);
-  return fake;
-}
-
-export type BotConversationRepositoryFake = {
-  [K in keyof BotConversationRepositoryPort]: Mock<BotConversationRepositoryPort[K]>;
-};
-
-export function botConversationRepositoryFake(
-  answers: Partial<BotConversationRepositoryPort> = {},
-): BotConversationRepositoryFake {
-  const { calls, unexpected } = tracker('BotConversationRepositoryPort');
-  const fake: BotConversationRepositoryFake = {
-    deleteWithin: vi.fn(answers.deleteWithin ?? unexpected('deleteWithin')),
-    conversationAt: vi.fn(answers.conversationAt ?? unexpected('conversationAt')),
-    findChannelChat: vi.fn(answers.findChannelChat ?? unexpected('findChannelChat')),
-  };
-  unanswered.set(fake, calls);
-  return fake;
-}
-
-export type BotSubscriptionRepositoryFake = {
-  [K in keyof BotSubscriptionRepositoryPort]: Mock<BotSubscriptionRepositoryPort[K]>;
-};
+export type BotSubscriptionRepositoryFake = PortFake<BotSubscriptionRepositoryPort>;
 
 export function botSubscriptionRepositoryFake(
   answers: Partial<BotSubscriptionRepositoryPort> = {},
 ): BotSubscriptionRepositoryFake {
-  const { calls, unexpected } = tracker('BotSubscriptionRepositoryPort');
-  const fake: BotSubscriptionRepositoryFake = {
-    subscribe: vi.fn(answers.subscribe ?? unexpected('subscribe')),
-    findForWake: vi.fn(answers.findForWake ?? unexpected('findForWake')),
-    findIdsForSession: vi.fn(answers.findIdsForSession ?? unexpected('findIdsForSession')),
+  const fake = fakeOf<BotSubscriptionRepositoryPort>('BotSubscriptionRepositoryPort');
+  return fake.track({
+    subscribe: vi.fn(answers.subscribe ?? fake.unexpected('subscribe')),
+    findForWake: vi.fn(answers.findForWake ?? fake.unexpected('findForWake')),
+    findIdsForSession: vi.fn(answers.findIdsForSession ?? fake.unexpected('findIdsForSession')),
     findIdsForPullRequest: vi.fn(
-      answers.findIdsForPullRequest ?? unexpected('findIdsForPullRequest'),
+      answers.findIdsForPullRequest ?? fake.unexpected('findIdsForPullRequest'),
     ),
-    findIdsForPlan: vi.fn(answers.findIdsForPlan ?? unexpected('findIdsForPlan')),
-    findForBot: vi.fn(answers.findForBot ?? unexpected('findForBot')),
-    countForBot: vi.fn(answers.countForBot ?? unexpected('countForBot')),
-    recordWake: vi.fn(answers.recordWake ?? unexpected('recordWake')),
-    claimWake: vi.fn(answers.claimWake ?? unexpected('claimWake')),
-    countWake: vi.fn(answers.countWake ?? unexpected('countWake')),
-    releaseWake: vi.fn(answers.releaseWake ?? unexpected('releaseWake')),
-    end: vi.fn(answers.end ?? unexpected('end')),
-    unsubscribe: vi.fn(answers.unsubscribe ?? unexpected('unsubscribe')),
+    findIdsForPlan: vi.fn(answers.findIdsForPlan ?? fake.unexpected('findIdsForPlan')),
+    findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
+    recordWake: vi.fn(answers.recordWake ?? fake.unexpected('recordWake')),
+    claimWake: vi.fn(answers.claimWake ?? fake.unexpected('claimWake')),
+    countWake: vi.fn(answers.countWake ?? fake.unexpected('countWake')),
+    releaseWake: vi.fn(answers.releaseWake ?? fake.unexpected('releaseWake')),
+    end: vi.fn(answers.end ?? fake.unexpected('end')),
+    unsubscribe: vi.fn(answers.unsubscribe ?? fake.unexpected('unsubscribe')),
     unsubscribePullRequest: vi.fn(
-      answers.unsubscribePullRequest ?? unexpected('unsubscribePullRequest'),
+      answers.unsubscribePullRequest ?? fake.unexpected('unsubscribePullRequest'),
     ),
-    unsubscribePlan: vi.fn(answers.unsubscribePlan ?? unexpected('unsubscribePlan')),
-    endForMilestone: vi.fn(answers.endForMilestone ?? unexpected('endForMilestone')),
-    findForTerminalWatch: vi.fn(answers.findForTerminalWatch ?? unexpected('findForTerminalWatch')),
-    attachTerminalWatch: vi.fn(answers.attachTerminalWatch ?? unexpected('attachTerminalWatch')),
-  };
-  unanswered.set(fake, calls);
-  return fake;
+    unsubscribePlan: vi.fn(answers.unsubscribePlan ?? fake.unexpected('unsubscribePlan')),
+    endForMilestone: vi.fn(answers.endForMilestone ?? fake.unexpected('endForMilestone')),
+    findForTerminalWatch: vi.fn(
+      answers.findForTerminalWatch ?? fake.unexpected('findForTerminalWatch'),
+    ),
+    attachTerminalWatch: vi.fn(
+      answers.attachTerminalWatch ?? fake.unexpected('attachTerminalWatch'),
+    ),
+  });
 }
 
-export type BotApprovalRepositoryFake = {
-  [K in keyof BotApprovalRepositoryPort]: Mock<BotApprovalRepositoryPort[K]>;
-};
+export type BotStallChecksFake = PortFake<BotStallChecksPort>;
 
-export function botApprovalRepositoryFake(
-  answers: Partial<BotApprovalRepositoryPort> = {},
-): BotApprovalRepositoryFake {
-  const { calls, unexpected } = tracker('BotApprovalRepositoryPort');
-  const fake: BotApprovalRepositoryFake = {
-    insertPending: vi.fn(answers.insertPending ?? unexpected('insertPending')),
-    findOne: vi.fn(answers.findOne ?? unexpected('findOne')),
-    findForRun: vi.fn(answers.findForRun ?? unexpected('findForRun')),
-    findPending: vi.fn(answers.findPending ?? unexpected('findPending')),
-    findForBot: vi.fn(answers.findForBot ?? unexpected('findForBot')),
-    findInWorkspace: vi.fn(answers.findInWorkspace ?? unexpected('findInWorkspace')),
-    findPendingBotIds: vi.fn(answers.findPendingBotIds ?? unexpected('findPendingBotIds')),
-    saveTransition: vi.fn(answers.saveTransition ?? unexpected('saveTransition')),
-  };
-  unanswered.set(fake, calls);
-  return fake;
+export function botStallChecksFake(answers: Partial<BotStallChecksPort> = {}): BotStallChecksFake {
+  const fake = fakeOf<BotStallChecksPort>('BotStallChecksPort');
+  return fake.track({
+    schedule: vi.fn(answers.schedule ?? fake.unexpected('schedule')),
+  });
 }
 
-export type BotFormRepositoryFake = {
-  [K in keyof BotFormRepositoryPort]: Mock<BotFormRepositoryPort[K]>;
-};
+export type BotAttachmentRepositoryFake = PortFake<BotAttachmentRepositoryPort>;
 
-export function botFormRepositoryFake(
-  answers: Partial<BotFormRepositoryPort> = {},
-): BotFormRepositoryFake {
-  const { calls, unexpected } = tracker('BotFormRepositoryPort');
-  const fake: BotFormRepositoryFake = {
-    insertPending: vi.fn(answers.insertPending ?? unexpected('insertPending')),
-    findOne: vi.fn(answers.findOne ?? unexpected('findOne')),
-    findPending: vi.fn(answers.findPending ?? unexpected('findPending')),
-    findPendingBotIds: vi.fn(answers.findPendingBotIds ?? unexpected('findPendingBotIds')),
-    saveTransition: vi.fn(answers.saveTransition ?? unexpected('saveTransition')),
-  };
-  unanswered.set(fake, calls);
-  return fake;
+export function botAttachmentRepositoryFake(
+  answers: Partial<BotAttachmentRepositoryPort> = {},
+): BotAttachmentRepositoryFake {
+  const fake = fakeOf<BotAttachmentRepositoryPort>('BotAttachmentRepositoryPort');
+  return fake.track({
+    insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
+    findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
+    findManyForBot: vi.fn(answers.findManyForBot ?? fake.unexpected('findManyForBot')),
+    findInConversation: vi.fn(answers.findInConversation ?? fake.unexpected('findInConversation')),
+    findForMessage: vi.fn(answers.findForMessage ?? fake.unexpected('findForMessage')),
+    findUnclaimedBefore: vi.fn(
+      answers.findUnclaimedBefore ?? fake.unexpected('findUnclaimedBefore'),
+    ),
+    deleteUnclaimed: vi.fn(answers.deleteUnclaimed ?? fake.unexpected('deleteUnclaimed')),
+  });
 }
 
-export type BotQuestionRepositoryFake = {
-  [K in keyof BotQuestionRepositoryPort]: Mock<BotQuestionRepositoryPort[K]>;
-};
+export type BotAttachmentFilesFake = PortFake<BotAttachmentFilesPort>;
+
+export function botAttachmentFilesFake(
+  answers: Partial<BotAttachmentFilesPort> = {},
+): BotAttachmentFilesFake {
+  const fake = fakeOf<BotAttachmentFilesPort>('BotAttachmentFilesPort');
+  return fake.track({
+    store: vi.fn(answers.store ?? fake.unexpected('store')),
+    read: vi.fn(answers.read ?? fake.unexpected('read')),
+    remove: vi.fn(answers.remove ?? fake.unexpected('remove')),
+  });
+}
+
+export type BotGoalRepositoryFake = PortFake<BotGoalRepositoryPort>;
+
+export function botGoalRepositoryFake(
+  answers: Partial<BotGoalRepositoryPort> = {},
+): BotGoalRepositoryFake {
+  const fake = fakeOf<BotGoalRepositoryPort>('BotGoalRepositoryPort');
+  return fake.track({
+    findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
+    set: vi.fn(answers.set ?? fake.unexpected('set')),
+    end: vi.fn(answers.end ?? fake.unexpected('end')),
+    pause: vi.fn(answers.pause ?? fake.unexpected('pause')),
+    countTurnSpend: vi.fn(answers.countTurnSpend ?? fake.unexpected('countTurnSpend')),
+    claim: vi.fn(answers.claim ?? fake.unexpected('claim')),
+  });
+}
+
+export type BotTurnRepositoryFake = PortFake<BotTurnRepositoryPort>;
+
+export function botTurnRepositoryFake(
+  answers: Partial<BotTurnRepositoryPort> = {},
+): BotTurnRepositoryFake {
+  const fake = fakeOf<BotTurnRepositoryPort>('BotTurnRepositoryPort');
+  return fake.track({
+    enqueue: vi.fn(answers.enqueue ?? fake.unexpected('enqueue')),
+    enqueueWithGoal: vi.fn(answers.enqueueWithGoal ?? fake.unexpected('enqueueWithGoal')),
+    enqueueWithLoop: vi.fn(answers.enqueueWithLoop ?? fake.unexpected('enqueueWithLoop')),
+    enqueueOnce: vi.fn(answers.enqueueOnce ?? fake.unexpected('enqueueOnce')),
+    enqueueContinuation: vi.fn(
+      answers.enqueueContinuation ?? fake.unexpected('enqueueContinuation'),
+    ),
+    enqueueLoopRun: vi.fn(answers.enqueueLoopRun ?? fake.unexpected('enqueueLoopRun')),
+    enqueueFromBot: vi.fn(answers.enqueueFromBot ?? fake.unexpected('enqueueFromBot')),
+    enqueueAnswer: vi.fn(answers.enqueueAnswer ?? fake.unexpected('enqueueAnswer')),
+    findOne: vi.fn(answers.findOne ?? fake.unexpected('findOne')),
+    findHolding: vi.fn(answers.findHolding ?? fake.unexpected('findHolding')),
+    findForRun: vi.fn(answers.findForRun ?? fake.unexpected('findForRun')),
+    findQueuedBySourcePrefix: vi.fn(
+      answers.findQueuedBySourcePrefix ?? fake.unexpected('findQueuedBySourcePrefix'),
+    ),
+    findLastContext: vi.fn(answers.findLastContext ?? fake.unexpected('findLastContext')),
+    findHeartbeatView: vi.fn(answers.findHeartbeatView ?? fake.unexpected('findHeartbeatView')),
+    findLastOnProvider: vi.fn(answers.findLastOnProvider ?? fake.unexpected('findLastOnProvider')),
+    findForConversation: vi.fn(
+      answers.findForConversation ?? fake.unexpected('findForConversation'),
+    ),
+    claim: vi.fn(answers.claim ?? fake.unexpected('claim')),
+    finish: vi.fn(answers.finish ?? fake.unexpected('finish')),
+    takeSteers: vi.fn(answers.takeSteers ?? fake.unexpected('takeSteers')),
+    findHeldFor: vi.fn(answers.findHeldFor ?? fake.unexpected('findHeldFor')),
+    requestCancel: vi.fn(answers.requestCancel ?? fake.unexpected('requestCancel')),
+    findRunningIn: vi.fn(answers.findRunningIn ?? fake.unexpected('findRunningIn')),
+    findWorkingBotIds: vi.fn(answers.findWorkingBotIds ?? fake.unexpected('findWorkingBotIds')),
+    findBotIdsWithUnreadFailure: vi.fn(
+      answers.findBotIdsWithUnreadFailure ?? fake.unexpected('findBotIdsWithUnreadFailure'),
+    ),
+    isCancelRequested: vi.fn(answers.isCancelRequested ?? fake.unexpected('isCancelRequested')),
+    clearConversation: vi.fn(answers.clearConversation ?? fake.unexpected('clearConversation')),
+  });
+}
+
+export type BotLoopRepositoryFake = PortFake<BotLoopRepositoryPort>;
+
+export function botLoopRepositoryFake(
+  answers: Partial<BotLoopRepositoryPort> = {},
+): BotLoopRepositoryFake {
+  const fake = fakeOf<BotLoopRepositoryPort>('BotLoopRepositoryPort');
+  return fake.track({
+    findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
+    findForRun: vi.fn(answers.findForRun ?? fake.unexpected('findForRun')),
+    schedule: vi.fn(answers.schedule ?? fake.unexpected('schedule')),
+    end: vi.fn(answers.end ?? fake.unexpected('end')),
+  });
+}
+
+export type BotQuestionRepositoryFake = PortFake<BotQuestionRepositoryPort>;
 
 export function botQuestionRepositoryFake(
   answers: Partial<BotQuestionRepositoryPort> = {},
 ): BotQuestionRepositoryFake {
-  const { calls, unexpected } = tracker('BotQuestionRepositoryPort');
-  const fake: BotQuestionRepositoryFake = {
-    insertPending: vi.fn(answers.insertPending ?? unexpected('insertPending')),
-    findOne: vi.fn(answers.findOne ?? unexpected('findOne')),
-    findPending: vi.fn(answers.findPending ?? unexpected('findPending')),
-    findPendingBotIds: vi.fn(answers.findPendingBotIds ?? unexpected('findPendingBotIds')),
-    saveTransition: vi.fn(answers.saveTransition ?? unexpected('saveTransition')),
-  };
-  unanswered.set(fake, calls);
-  return fake;
+  const fake = fakeOf<BotQuestionRepositoryPort>('BotQuestionRepositoryPort');
+  return fake.track({
+    insertPending: vi.fn(answers.insertPending ?? fake.unexpected('insertPending')),
+    findOne: vi.fn(answers.findOne ?? fake.unexpected('findOne')),
+    findPending: vi.fn(answers.findPending ?? fake.unexpected('findPending')),
+    findPendingBotIds: vi.fn(answers.findPendingBotIds ?? fake.unexpected('findPendingBotIds')),
+    saveTransition: vi.fn(answers.saveTransition ?? fake.unexpected('saveTransition')),
+  });
 }
 
-export type BotStreamFake = { [K in keyof BotStreamPort]: Mock<BotStreamPort[K]> };
+export type BotFormRepositoryFake = PortFake<BotFormRepositoryPort>;
 
-export function botStreamFake(answers: Partial<BotStreamPort> = {}): BotStreamFake {
-  const { calls, unexpected } = tracker('BotStreamPort');
-  const fake: BotStreamFake = {
-    publish: vi.fn(answers.publish ?? unexpected('publish')),
-    write: vi.fn(answers.write ?? unexpected('write')),
-    settle: vi.fn(answers.settle ?? unexpected('settle')),
-    forget: vi.fn(answers.forget ?? unexpected('forget')),
-    inFlight: vi.fn(answers.inFlight ?? unexpected('inFlight')),
-    subscribe: vi.fn(answers.subscribe ?? unexpected('subscribe')),
-  };
-  unanswered.set(fake, calls);
-  return fake;
+export function botFormRepositoryFake(
+  answers: Partial<BotFormRepositoryPort> = {},
+): BotFormRepositoryFake {
+  const fake = fakeOf<BotFormRepositoryPort>('BotFormRepositoryPort');
+  return fake.track({
+    insertPending: vi.fn(answers.insertPending ?? fake.unexpected('insertPending')),
+    findOne: vi.fn(answers.findOne ?? fake.unexpected('findOne')),
+    findPending: vi.fn(answers.findPending ?? fake.unexpected('findPending')),
+    findPendingBotIds: vi.fn(answers.findPendingBotIds ?? fake.unexpected('findPendingBotIds')),
+    saveTransition: vi.fn(answers.saveTransition ?? fake.unexpected('saveTransition')),
+  });
+}
+
+export type BotMessageRepositoryFake = PortFake<BotMessageRepositoryPort>;
+
+export function botMessageRepositoryFake(
+  answers: Partial<BotMessageRepositoryPort> = {},
+): BotMessageRepositoryFake {
+  const fake = fakeOf<BotMessageRepositoryPort>('BotMessageRepositoryPort');
+  return fake.track({
+    insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
+    insertOnce: vi.fn(answers.insertOnce ?? fake.unexpected('insertOnce')),
+    saveSteps: vi.fn(answers.saveSteps ?? fake.unexpected('saveSteps')),
+    findOne: vi.fn(answers.findOne ?? fake.unexpected('findOne')),
+    saveReaction: vi.fn(answers.saveReaction ?? fake.unexpected('saveReaction')),
+    saveReading: vi.fn(answers.saveReading ?? fake.unexpected('saveReading')),
+    placeSteer: vi.fn(answers.placeSteer ?? fake.unexpected('placeSteer')),
+    removeTurnWords: vi.fn(answers.removeTurnWords ?? fake.unexpected('removeTurnWords')),
+    findConversation: vi.fn(answers.findConversation ?? fake.unexpected('findConversation')),
+    search: vi.fn(answers.search ?? fake.unexpected('search')),
+    countConversation: vi.fn(answers.countConversation ?? fake.unexpected('countConversation')),
+    countTextBlocks: vi.fn(answers.countTextBlocks ?? fake.unexpected('countTextBlocks')),
+    findExportPage: vi.fn(answers.findExportPage ?? fake.unexpected('findExportPage')),
+    findOpening: vi.fn(answers.findOpening ?? fake.unexpected('findOpening')),
+    findTurnTexts: vi.fn(answers.findTurnTexts ?? fake.unexpected('findTurnTexts')),
+    findTurnLines: vi.fn(answers.findTurnLines ?? fake.unexpected('findTurnLines')),
+    turnCalledTools: vi.fn(answers.turnCalledTools ?? fake.unexpected('turnCalledTools')),
+    findHistory: vi.fn(answers.findHistory ?? fake.unexpected('findHistory')),
+    findRecent: vi.fn(answers.findRecent ?? fake.unexpected('findRecent')),
+    findUncovered: vi.fn(answers.findUncovered ?? fake.unexpected('findUncovered')),
+  });
+}
+
+export type BotToolPermissionRepositoryFake = PortFake<BotToolPermissionRepositoryPort>;
+
+export function botToolPermissionRepositoryFake(
+  answers: Partial<BotToolPermissionRepositoryPort> = {},
+): BotToolPermissionRepositoryFake {
+  const fake = fakeOf<BotToolPermissionRepositoryPort>('BotToolPermissionRepositoryPort');
+  return fake.track({
+    findAll: vi.fn(answers.findAll ?? fake.unexpected('findAll')),
+    findAllForTurn: vi.fn(answers.findAllForTurn ?? fake.unexpected('findAllForTurn')),
+    setDecision: vi.fn(answers.setDecision ?? fake.unexpected('setDecision')),
+    clearDecision: vi.fn(answers.clearDecision ?? fake.unexpected('clearDecision')),
+    deleteGrant: vi.fn(answers.deleteGrant ?? fake.unexpected('deleteGrant')),
+  });
+}
+
+export type BotPermissionRuleRepositoryFake = PortFake<BotPermissionRuleRepositoryPort>;
+
+export function botPermissionRuleRepositoryFake(
+  answers: Partial<BotPermissionRuleRepositoryPort> = {},
+): BotPermissionRuleRepositoryFake {
+  const fake = fakeOf<BotPermissionRuleRepositoryPort>('BotPermissionRuleRepositoryPort');
+  return fake.track({
+    findAll: vi.fn(answers.findAll ?? fake.unexpected('findAll')),
+    findAllForTurn: vi.fn(answers.findAllForTurn ?? fake.unexpected('findAllForTurn')),
+    insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
+    delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
+  });
+}
+
+export type BotConversationRepositoryFake = PortFake<BotConversationRepositoryPort>;
+
+export function botConversationRepositoryFake(
+  answers: Partial<BotConversationRepositoryPort> = {},
+): BotConversationRepositoryFake {
+  const fake = fakeOf<BotConversationRepositoryPort>('BotConversationRepositoryPort');
+  return fake.track({
+    deleteWithin: vi.fn(answers.deleteWithin ?? fake.unexpected('deleteWithin')),
+    conversationAt: vi.fn(answers.conversationAt ?? fake.unexpected('conversationAt')),
+    findChannelChat: vi.fn(answers.findChannelChat ?? fake.unexpected('findChannelChat')),
+  });
+}
+
+export type BotApprovalRepositoryFake = PortFake<BotApprovalRepositoryPort>;
+
+export function botApprovalRepositoryFake(
+  answers: Partial<BotApprovalRepositoryPort> = {},
+): BotApprovalRepositoryFake {
+  const fake = fakeOf<BotApprovalRepositoryPort>('BotApprovalRepositoryPort');
+  return fake.track({
+    insertPending: vi.fn(answers.insertPending ?? fake.unexpected('insertPending')),
+    findOne: vi.fn(answers.findOne ?? fake.unexpected('findOne')),
+    findForRun: vi.fn(answers.findForRun ?? fake.unexpected('findForRun')),
+    findPending: vi.fn(answers.findPending ?? fake.unexpected('findPending')),
+    findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
+    findInWorkspace: vi.fn(answers.findInWorkspace ?? fake.unexpected('findInWorkspace')),
+    findPendingBotIds: vi.fn(answers.findPendingBotIds ?? fake.unexpected('findPendingBotIds')),
+    saveTransition: vi.fn(answers.saveTransition ?? fake.unexpected('saveTransition')),
+    findWorkspacePage: vi.fn(answers.findWorkspacePage ?? fake.unexpected('findWorkspacePage')),
+  });
+}
+
+export type BotConversationSummaryRepositoryFake = PortFake<BotConversationSummaryRepositoryPort>;
+
+export function botConversationSummaryRepositoryFake(
+  answers: Partial<BotConversationSummaryRepositoryPort> = {},
+): BotConversationSummaryRepositoryFake {
+  const fake = fakeOf<BotConversationSummaryRepositoryPort>('BotConversationSummaryRepositoryPort');
+  return fake.track({
+    findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
+    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    stageSummarize: vi.fn(answers.stageSummarize ?? fake.unexpected('stageSummarize')),
+  });
+}
+
+export type BotNoticeRepositoryFake = PortFake<BotNoticeRepositoryPort>;
+
+export function botNoticeRepositoryFake(
+  answers: Partial<BotNoticeRepositoryPort> = {},
+): BotNoticeRepositoryFake {
+  const fake = fakeOf<BotNoticeRepositoryPort>('BotNoticeRepositoryPort');
+  return fake.track({
+    put: vi.fn(answers.put ?? fake.unexpected('put')),
+    findInWorkspace: vi.fn(answers.findInWorkspace ?? fake.unexpected('findInWorkspace')),
+    findWorkspacePage: vi.fn(answers.findWorkspacePage ?? fake.unexpected('findWorkspacePage')),
+  });
+}
+
+export type BotMemoryDreamRepositoryFake = PortFake<BotMemoryDreamRepositoryPort>;
+
+export function botMemoryDreamRepositoryFake(
+  answers: Partial<BotMemoryDreamRepositoryPort> = {},
+): BotMemoryDreamRepositoryFake {
+  const fake = fakeOf<BotMemoryDreamRepositoryPort>('BotMemoryDreamRepositoryPort');
+  return fake.track({
+    findState: vi.fn(answers.findState ?? fake.unexpected('findState')),
+    weigh: vi.fn(answers.weigh ?? fake.unexpected('weigh')),
+    apply: vi.fn(answers.apply ?? fake.unexpected('apply')),
+    undo: vi.fn(answers.undo ?? fake.unexpected('undo')),
+    isCurationDue: vi.fn(answers.isCurationDue ?? fake.unexpected('isCurationDue')),
+    stageCuration: vi.fn(answers.stageCuration ?? fake.unexpected('stageCuration')),
+    stageDream: vi.fn(answers.stageDream ?? fake.unexpected('stageDream')),
+    requestDream: vi.fn(answers.requestDream ?? fake.unexpected('requestDream')),
+    settle: vi.fn(answers.settle ?? fake.unexpected('settle')),
+  });
 }

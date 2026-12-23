@@ -5,7 +5,9 @@
  * together (two fields with one id) put in front of the person; the tool
  * offered on a turn nobody is waiting on.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { botFormRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
 import type { BotFormEntity } from '../../domain/bot-form.entity';
 import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
@@ -31,7 +33,7 @@ function setup(stored: 'inserted' | { waiting: string } = 'inserted') {
   } satisfies Partial<BotFormRepositoryPort>;
   const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
-  const factory = new BotFormToolsFactory(forms as unknown as BotFormRepositoryPort, stream);
+  const factory = new BotFormToolsFactory(botFormRepositoryFake(forms), stream);
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',

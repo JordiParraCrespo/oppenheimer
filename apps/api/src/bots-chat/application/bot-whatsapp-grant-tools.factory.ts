@@ -3,7 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { WHATSAPP_CHAT_GRANTS_MAX } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import type { BotListFilter, BotListPage } from '../../bots/database/bot.repository.port';
 import type { BotEntity } from '../../bots/domain/bot.entity';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';

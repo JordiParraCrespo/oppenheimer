@@ -1,5 +1,5 @@
-import type { AutomationEntity } from '@oppenheimer/frontend-consumer';
-import type { TFunction } from 'i18next';
+import { AutomationEntity } from '@oppenheimer/frontend-consumer';
+import { createInstance } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { whereFields } from '../lib/where-fields';
 
@@ -9,16 +9,47 @@ import { whereFields } from '../lib/where-fields';
  * that clones none, or the agent missing.
  */
 describe('where an automation runs, on the phone', () => {
-  const t = ((key: string) => key) as unknown as TFunction;
+  // i18next's own language that answers every key with the key.
+  const i18n = createInstance({ lng: 'cimode', initAsync: false });
+  void i18n.init();
+  const { t } = i18n;
+  const at = new Date('2026-10-01T09:00:00Z');
   const automation = (repositories: string[]) =>
-    ({
-      revision: {
+    new AutomationEntity(
+      'a-1',
+      'p-1',
+      'Nightly audit',
+      true,
+      'active',
+      null,
+      null,
+      null,
+      {
+        id: 'r-1',
+        number: 1,
+        place: 'host',
+        hostId: 'h-1',
         agent: 'claude-code',
         model: null,
-        place: 'host',
-        repositories: repositories.map((fullName) => ({ fullName })),
+        permission: 'auto',
+        effort: null,
+        prompt: 'Audit the dependencies',
+        repositories: repositories.map((fullName) => ({
+          installationId: 'inst-1',
+          githubRepoId: fullName,
+          fullName,
+        })),
+        createdAt: at,
       },
-    }) as unknown as AutomationEntity;
+      [],
+      null,
+      null,
+      1,
+      0,
+      [],
+      at,
+      at,
+    );
 
   it('names the repositories by their short name, the host once known, and the agent', () => {
     const fields = whereFields(automation(['acme/xrp-mobile', 'acme/docs']), 'optimus', t);

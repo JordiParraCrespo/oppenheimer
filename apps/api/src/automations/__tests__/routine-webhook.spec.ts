@@ -1,20 +1,21 @@
 import { createHmac } from 'node:crypto';
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError, CapabilitiesService, type KeySealer } from '@oppenheimer/backend-core';
 import { WEBHOOK_BODY_KEPT_CHARS } from '@oppenheimer/shared/automations';
 import { None, Some } from 'oxide.ts';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { CredentialIssuanceResolver } from '../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
-import type { AutomationLimitsResolver } from '../application/automation-limits.resolver';
+import { AutomationWebhookSigningUnavailableError } from '../application/automation-errors.factory';
+import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { BotRoutineResolver } from '../application/bot-routine.resolver';
 import { RoutineWebhookResolver } from '../application/routine-webhook.resolver';
 import { IssueRoutineWebhookCommand } from '../commands/issue-routine-webhook/issue-routine-webhook.command';
 import { IssueRoutineWebhookCommandHandler } from '../commands/issue-routine-webhook/issue-routine-webhook.command-handler';
 import { ReceiveRoutineWebhookCommand } from '../commands/receive-routine-webhook/receive-routine-webhook.command';
 import { ReceiveRoutineWebhookCommandHandler } from '../commands/receive-routine-webhook/receive-routine-webhook.command-handler';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
-import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
 import type {
   AutomationWebhookRepositoryPort,
   IssuedRoutineWebhook,
@@ -25,6 +26,11 @@ import type { AutomationTriggerProps } from '../domain/automation.types';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { composeRunPrompt, webhookEventViewOf } from '../domain/run-launch.policy';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+  automationSettingsRepositoryFake,
+} from './automations-ports.spec-support';
 
 /**
  * A routine's webhook, end to end through its two handlers: the Routines tab
@@ -45,21 +51,6 @@ const sealer: KeySealer = {
 
 function webhookTrigger(): AutomationTriggerProps {
   return triggerFromInput({ source: 'webhook', event: 'webhook_received' }, 0);
-}
-
-/** Redis's `SET NX EX`, in memory: what the replay guard claims a signature with. */
-function claims(): Pick<CacheService, 'setIfAbsent'> & { ttls: number[] } {
-  const held = new Set<string>();
-  const ttls: number[] = [];
-  return {
-    ttls,
-    setIfAbsent: vi.fn(async (key: string, _value: unknown, ttlSeconds: number) => {
-      ttls.push(ttlSeconds);
-      if (held.has(key)) return false;
-      held.add(key);
-      return true;
-    }),
-  };
 }
 
 function setup(
@@ -112,12 +103,12 @@ function setup(
     findViews: vi.fn(async () => new Map()),
     markReceived: vi.fn(async () => undefined),
   };
-  const automations = {
+  const automations = automationRepositoryFake({
     findOneById: vi.fn(async () => Some(routine)),
     findOneByIdForSystem: vi.fn(async (id: string) => (id === routine.id ? Some(routine) : None)),
-  } as unknown as AutomationRepositoryPort;
+  });
   const fired: AutomationRunEntity[] = [];
-  const runs = {
+  const runs = automationRunRepositoryFake({
     fireUnderCaps: vi.fn(
       async (
         _organizationId: string,
@@ -132,13 +123,16 @@ function setup(
         return { run, runId: run.id, inserted: true };
       },
     ),
-  } as unknown as AutomationRunRepositoryPort;
-  const limits = {
-    resolve: vi.fn(async () => ({
-      maxRunsPerAutomationHour: options.cap ?? 10,
-      maxRunsPerWorkspaceHour: 100,
-    })),
-  } as unknown as AutomationLimitsResolver;
+  });
+  const limits = new AutomationLimitsResolver(
+    automationSettingsRepositoryFake({
+      find: async () => ({
+        maxRunsPerAutomationHour: options.cap ?? 10,
+        maxRunsPerWorkspaceHour: 100,
+      }),
+    }),
+    new ConfigService({}),
+  );
   const owners: CredentialOwnerPort = {
     findActiveOwner: vi.fn(),
     requireActiveOwner: vi.fn(async (id: string) => ({
@@ -158,9 +152,10 @@ function setup(
     keySealer,
     new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),
   );
-  const cache = claims();
+  // What the replay guard claims a signature in.
+  const cache = memoryCacheFake();
   const receive = new ReceiveRoutineWebhookCommandHandler(
-    new RoutineWebhookResolver(webhooks, automations, keySealer, cache as unknown as CacheService),
+    new RoutineWebhookResolver(webhooks, automations, keySealer, cache),
     webhooks,
     runs,
     limits,
@@ -317,7 +312,9 @@ describe("a routine's webhook", () => {
     );
     expect(fired).toHaveLength(1);
     // Held for as long as the timestamp could still pass: five minutes either side.
-    expect(Math.min(...cache.ttls)).toBeGreaterThanOrEqual(600);
+    expect(
+      Math.min(...cache.setIfAbsent.mock.calls.map((call: readonly unknown[]) => Number(call[2]))),
+    ).toBeGreaterThanOrEqual(600);
 
     // The sender signing again, at a new second, is a new request.
     const later = sign(signingSecret, body, new Date(Date.now() + 1000));
@@ -354,6 +351,38 @@ describe("a routine's webhook", () => {
     const unconfigured: KeySealer = { ...sealer, isConfigured: () => false };
     expect((await setup({ sealer: unconfigured }).issueUrl(null)).signingSecret).toBeNull();
     expect(await codeOf(setup({ sealer: unconfigured }).issueUrl(true))).toBe('AUTOMATIONS_015');
+  });
+
+  it('names a signing secret it cannot open in the answer and the log, without what the fault quotes', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const refused = Object.assign(new Error('bad value: "owhsec_private"'), {
+      code: '22P02',
+      severity: 'ERROR',
+    });
+    const locked: KeySealer = {
+      ...sealer,
+      open: () => {
+        throw new Error(`not opened: ${refused.message}`, { cause: refused });
+      },
+    };
+    const { routine, fired, issueUrl, post } = setup({ sealer: locked });
+    const { token } = await issueUrl(true);
+
+    await expect(post(token, '{}', { signature: 't=1,v1=x' })).rejects.toBeInstanceOf(
+      AutomationWebhookSigningUnavailableError,
+    );
+
+    expect(logged.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'A webhook signing secret could not be opened',
+          automationId: routine.id,
+          error: 'database error 22P02',
+        },
+      ],
+    ]);
+    expect(fired).toHaveLength(0);
+    logged.mockRestore();
   });
 
   it('runs nothing for a paused routine, or one whose webhook trigger was removed', async () => {

@@ -8,13 +8,17 @@ import {
   SCOPES,
   type Scope,
 } from '@oppenheimer/shared';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
 import { BotApprovalOrmEntity } from './database/bot-approval.orm-entity';
+import type { NamedBotApproval } from './database/bot-approval.repository.port';
 import { BotApprovalEntity } from './domain/bot-approval.entity';
 import { botApprovalListCursor } from './domain/bot-list-cursor.policy';
 import {
   type BotApprovalPageResponseDto,
   BotApprovalResponseDto,
 } from './dtos/bot-approval.response.dto';
+import type { WorkspaceBotApprovalPageResponseDto } from './dtos/workspace-bot-approval.response.dto';
 import { WorkspaceBotApprovalResponseDto } from './dtos/workspace-bot-approval.response.dto';
 
 @Injectable()
@@ -123,6 +127,19 @@ export class BotApprovalMapper
     dto.botName = botName;
     dto.sessionId = entity.sessionId;
     return dto;
+  }
+
+  toWorkspacePageResponse(
+    page: ListPage<NamedBotApproval>,
+    status: BotApprovalStatus,
+    limit: number,
+  ): WorkspaceBotApprovalPageResponseDto {
+    return toListPageResponse(
+      page,
+      limit,
+      (after) => botApprovalListCursor.encode(status, after),
+      ({ approval, botName }) => this.toWorkspaceResponse(approval, botName),
+    );
   }
 }
 

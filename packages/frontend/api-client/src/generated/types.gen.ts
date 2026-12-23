@@ -130,6 +130,26 @@ export type UserSessionResponseDto = {
     expiresAt: string;
 };
 
+export type ListPageMetaDto = {
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor` for the rows after this page. Null on the last page.
+     */
+    nextCursor: string | null;
+    /**
+     * Rows the whole list holds now, on every page alike.
+     */
+    total: number;
+};
+
+export type UserSessionPageResponseDto = {
+    data: Array<UserSessionResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type ChangePasswordRequest = {
     currentPassword: string;
     newPassword: string;
@@ -356,6 +376,11 @@ export type ApiTokenResponseDto = {
     createdAt: string;
 };
 
+export type ApiTokenPageResponseDto = {
+    data: Array<ApiTokenResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type ScopePolicyDto = {
     action: string;
     subject: string;
@@ -511,6 +536,11 @@ export type UpdateRolePermissionsRequest = {
     }>;
 };
 
+export type UserRolePageResponseDto = {
+    data: Array<RoleResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type AssignUserRolesRequest = {
     roleIds: Array<string>;
 };
@@ -533,6 +563,30 @@ export type OrganizationResponseDto = {
         [key: string]: unknown;
     } | null;
     createdAt: string;
+};
+
+export type OrganizationPageMetaDto = {
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Send it back as `cursor` for the rows after this page. Null on the last page.
+     */
+    nextCursor: string | null;
+    /**
+     * Rows the whole list holds now, on every page alike.
+     */
+    total: number;
+    /**
+     * The organization the session has selected, on every page alike: the list is ordered by age, not with it first. Null when none is, or when the credential may not see it.
+     */
+    activeOrganizationId: string | null;
+};
+
+export type OrganizationPageResponseDto = {
+    data: Array<OrganizationResponseDto>;
+    meta: OrganizationPageMetaDto;
 };
 
 export type CheckSlugRequest = {
@@ -628,12 +682,22 @@ export type InviteMemberRequest = {
     teamId?: string;
 };
 
+export type InvitationPageResponseDto = {
+    data: Array<InvitationResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type WorkspaceResponseDto = {
     id: string;
     name: string;
     organizationId: string;
     createdAt: string;
     updatedAt: string | null;
+};
+
+export type WorkspacePageResponseDto = {
+    data: Array<WorkspaceResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type CreateWorkspaceRequest = {
@@ -685,6 +749,11 @@ export type InstallationResponseDto = {
     suspendedAt?: string | null;
     createdAt: string;
     updatedAt: string;
+};
+
+export type InstallationPageResponseDto = {
+    data: Array<InstallationResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type InstallStartResponseDto = {
@@ -813,6 +882,11 @@ export type GithubTokenResponseDto = {
     createdAt: string;
 };
 
+export type GithubTokenPageResponseDto = {
+    data: Array<GithubTokenResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type GithubTokenReadsResponseDto = {
     /**
      * GitHub’s own repository id.
@@ -828,6 +902,11 @@ export type GithubTokenReadsResponseDto = {
      * Whether the caller pinned that token to this repository.
      */
     pinned: boolean;
+};
+
+export type GithubTokenReadsPageResponseDto = {
+    data: Array<GithubTokenReadsResponseDto>;
+    meta: RepositoryListMetaDto;
 };
 
 export type AddGithubTokenRequest = {
@@ -971,6 +1050,11 @@ export type HostResponseDto = {
     updatedAt: string;
 };
 
+export type HostPageResponseDto = {
+    data: Array<HostResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type PairingTokenResponseDto = {
     id: string;
     /**
@@ -997,6 +1081,11 @@ export type PairingTokenResponseDto = {
      */
     redeemedHostId?: string | null;
     createdAt: string;
+};
+
+export type PairingTokenPageResponseDto = {
+    data: Array<PairingTokenResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type PairingTokenStatusResponseDto = {
@@ -1236,6 +1325,11 @@ export type AdminSessionResponseDto = {
     createdAt: string;
 };
 
+export type AdminSessionPageResponseDto = {
+    data: Array<AdminSessionResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type SetUserPasswordRequest = {
     newPassword: string;
 };
@@ -1304,6 +1398,11 @@ export type FlagSegmentResponseDto = {
     usedBy: Array<string>;
     updatedBy: string | null;
     updatedAt: string;
+};
+
+export type FlagSegmentPageResponseDto = {
+    data: Array<FlagSegmentResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type CreateFlagSegmentRequest = {
@@ -1767,7 +1866,7 @@ export type SessionAgentReportResponseDto = {
     /**
      * What a blocked agent waits on, when it said.
      */
-    kind: 'permission' | 'question' | 'auth';
+    kind: 'permission' | 'question' | 'auth' | null;
     /**
      * How far along a working or blocked agent says it is.
      */
@@ -2083,7 +2182,7 @@ export type SessionTranscriptPageResponseDto = {
      * `complete`: the page’s range, whole. `partial`: read, but something in it was cut or left out on the host. `unsupported`: this session’s conversation cannot be read here (`reason`, `vendorUrl`). `unavailable`: not now (the host is offline or did not answer).
      */
     status: 'complete' | 'partial' | 'unsupported' | 'unavailable';
-    reason: 'cloud_vendor' | 'agent_keeps_none' | 'runner_too_old' | 'host_offline' | 'timed_out' | 'host_refused';
+    reason: 'cloud_vendor' | 'agent_keeps_none' | 'runner_too_old' | 'host_offline' | 'timed_out' | 'host_refused' | null;
     /**
      * The host’s code for a refusal.
      */
@@ -2341,7 +2440,7 @@ export type CloudChatReplyResponseDto = {
     /**
      * How it reached the agent: `hook`, the session’s Stop hook took it at the end of a turn; `host`, a host signed in to the session’s claude.ai account sent it, which wakes an idle session; `browser`, the browser extension posted it on claude.ai as its author, which the session runs at once. Null while it waits.
      */
-    deliveredVia?: 'hook' | 'host' | 'browser';
+    deliveredVia?: 'hook' | 'host' | 'browser' | null;
 };
 
 export type CloudChatResponseDto = {
@@ -2746,7 +2845,7 @@ export type BotResponseDto = {
     /**
      * Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone.
      */
-    urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack';
+    urgentNoticesTo: 'telegram' | 'whatsapp' | 'slack' | null;
     /**
      * The console sections whose sidebar lists it beside Employees, in catalog order; empty shows it in Employees only.
      */
@@ -2899,6 +2998,11 @@ export type BotMemoryFactResponseDto = {
     botId: string;
     createdAt: string;
     updatedAt: string;
+};
+
+export type BotMemoryFactPageResponseDto = {
+    data: Array<BotMemoryFactResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type PersonAboutResponseDto = {
@@ -3136,7 +3240,7 @@ export type ModelProviderCredentialResponseDto = {
 };
 
 export type UtilityModelResponseDto = {
-    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off';
+    provider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
     model: string | null;
     /**
      * The bot providers the workspace holds a credential for.
@@ -3244,6 +3348,27 @@ export type CloudAgentModelResponseDto = {
 
 export type CloudAgentRepositoryResponseDto = {
     url: string;
+};
+
+export type CloudAgentRepositoryPageMetaDto = {
+    /**
+     * Repositories the vendor reaches, across every page.
+     */
+    total: number;
+    page: number;
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Pages the whole answer fills at this `limit`.
+     */
+    totalPages: number;
+};
+
+export type CloudAgentRepositoryPageResponseDto = {
+    data: Array<CloudAgentRepositoryResponseDto>;
+    meta: CloudAgentRepositoryPageMetaDto;
 };
 
 export type AutomationRepositoryResponseDto = {
@@ -4259,7 +4384,7 @@ export type WorkCostPerCompletedDto = {
     /**
      * Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price.
      */
-    reason?: 'none_completed' | 'not_measured' | 'no_price';
+    reason?: 'none_completed' | 'not_measured' | 'no_price' | null;
 };
 
 export type WorkTilesDto = {
@@ -5185,7 +5310,7 @@ export type LimitPaceDto = {
     /**
      * Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it.
      */
-    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale';
+    gap?: 'noReading' | 'noReset' | 'windowEnded' | 'tooEarly' | 'stale' | null;
     usedPercent?: number | null;
     /**
      * Epoch milliseconds.
@@ -5317,7 +5442,7 @@ export type BotAnalyticsWokeDto = {
 
 export type BotAnalyticsEndingDto = {
     status: 'completed' | 'cancelled' | 'failed';
-    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other';
+    failure?: 'rate_limit' | 'usage_limit' | 'credential' | 'refused' | 'unavailable' | 'context' | 'time_limit' | 'step_limit' | 'stalled' | 'loop' | 'adrift' | 'interrupted' | 'storage' | 'other' | null;
     turns: number;
 };
 
@@ -5666,11 +5791,11 @@ export type BotTaskEventResponseDto = {
     /**
      * The column it left, for a move, a completion or a reopening.
      */
-    from: 'todo' | 'doing' | 'review' | 'done';
+    from: 'todo' | 'doing' | 'review' | 'done' | null;
     /**
      * The column it is in after the change; null once deleted.
      */
-    to: 'todo' | 'doing' | 'review' | 'done';
+    to: 'todo' | 'doing' | 'review' | 'done' | null;
 };
 
 export type BotGoalEventResponseDto = {
@@ -6059,7 +6184,7 @@ export type BotFollowUpResponseDto = {
     /**
      * What the newest check found; `unverified` when it could not read the source.
      */
-    lastOutcome: 'unchanged' | 'changed' | 'done' | 'unverified';
+    lastOutcome: 'unchanged' | 'changed' | 'done' | 'unverified' | null;
     /**
      * The newest state a check verified; a check that could not verify leaves it. Null while none could.
      */
@@ -6459,6 +6584,11 @@ export type WorkspaceBotApprovalResponseDto = {
     sessionId: string | null;
 };
 
+export type WorkspaceBotApprovalPageResponseDto = {
+    data: Array<WorkspaceBotApprovalResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type BotActivityResponseDto = {
     /**
      * The bots with a turn queued or running, in no order.
@@ -6491,6 +6621,11 @@ export type WorkspaceBotNoticeResponseDto = {
      * When it came.
      */
     at: string;
+};
+
+export type WorkspaceBotNoticePageResponseDto = {
+    data: Array<WorkspaceBotNoticeResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type DecideBotApprovalRequest = {
@@ -6634,7 +6769,7 @@ export type BotPendingFormResponseDto = {
 
 export type SubmitBotFormRequest = {
     values: {
-        [key: string]: string | number | unknown;
+        [key: string]: string | number | null;
     };
 };
 
@@ -6823,6 +6958,11 @@ export type CalendarEventResponseDto = {
      * Where to join a Google event’s video meeting (Meet, Zoom, Teams, Webex), from its conference or a join link written in its location or description; null when it has none, and for a personal one.
      */
     meetingUrl?: string | null;
+};
+
+export type CalendarEventPageResponseDto = {
+    data: Array<CalendarEventResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type CreateCalendarEventRequest = {
@@ -7341,6 +7481,11 @@ export type SlackAccountResponseDto = {
     linkedAt: string;
 };
 
+export type SlackAccountPageResponseDto = {
+    data: Array<SlackAccountResponseDto>;
+    meta: ListPageMetaDto;
+};
+
 export type SlackAppSetupResponseDto = {
     /**
      * The address Slack sends the app’s events to: this bot’s.
@@ -7424,7 +7569,7 @@ export type PullRequestRowDto = {
     /**
      * Why `checks` is `unavailable`; null when GitHub showed them.
      */
-    checksRefusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
+    checksRefusal: 'forbidden' | 'not_found' | 'rate_limited' | 'failed' | null;
     /**
      * What GitHub did not give on this read: unread files make the lane size-only, unread reviews leave the review gate pending.
      */
@@ -7436,7 +7581,7 @@ export type PullRequestRowDto = {
     /**
      * What holds it, or null when it can merge.
      */
-    blocker?: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required';
+    blocker: 'draft' | 'conflicts' | 'checks_failing' | 'checks_running' | 'checks_unavailable' | 'changes_requested' | 'behind' | 'approval_required' | null;
     /**
      * Seconds since it was opened.
      */
@@ -7819,12 +7964,12 @@ export type VoiceSettingsAvailableDto = {
 };
 
 export type VoiceSettingsResponseDto = {
-    transcriptionProvider: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key';
+    transcriptionProvider: 'chatgpt' | 'openai' | 'groq' | 'elevenlabs' | 'speech_key' | null;
     transcriptionModel: string | null;
-    synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key';
+    synthesisProvider: 'openai' | 'elevenlabs' | 'speech_key' | null;
     synthesisModel: string | null;
     synthesisVoice: string | null;
-    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off';
+    polishProvider: 'anthropic' | 'glm' | 'openai' | 'chatgpt' | 'xai' | 'gemini' | 'deepseek' | 'off' | null;
     polishModel: string | null;
     available: VoiceSettingsAvailableDto;
 };
@@ -7853,6 +7998,11 @@ export type InboxMarkResponseDto = {
      * When the mark was last set.
      */
     updatedAt: string;
+};
+
+export type InboxMarkPageResponseDto = {
+    data: Array<InboxMarkResponseDto>;
+    meta: ListPageMetaDto;
 };
 
 export type LookupInboxMarksRequest = {
@@ -8248,6 +8398,41 @@ export type FindProfileSessionsResponses = {
 
 export type FindProfileSessionsResponse = FindProfileSessionsResponses[keyof FindProfileSessionsResponses];
 
+export type FindProfileSessionsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/profile/sessions/page';
+};
+
+export type FindProfileSessionsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindProfileSessionsPageError = FindProfileSessionsPageErrors[keyof FindProfileSessionsPageErrors];
+
+export type FindProfileSessionsPageResponses = {
+    200: UserSessionPageResponseDto;
+};
+
+export type FindProfileSessionsPageResponse = FindProfileSessionsPageResponses[keyof FindProfileSessionsPageResponses];
+
 export type RevokeProfileSessionData = {
     body?: never;
     path: {
@@ -8463,21 +8648,21 @@ export type FindUsersData = {
     path?: never;
     query?: {
         /**
-         * Search by name or email; `%` and `_` match literally
+         * Page number (default: 1)
          */
-        search?: string;
-        /**
-         * Filter by role name
-         */
-        role?: string;
+        page?: number;
         /**
          * Items per page (default: 20, max: 100)
          */
         limit?: number;
         /**
-         * Page number (default: 1)
+         * Filter by role name
          */
-        page?: number;
+        role?: string;
+        /**
+         * Search by name or email; `%` and `_` match literally
+         */
+        search?: string;
     };
     url: '/api/v1/users';
 };
@@ -8759,13 +8944,13 @@ export type FindAccessGrantsData = {
     path?: never;
     query?: {
         /**
-         * Items per page (default: 20, max: 100)
-         */
-        limit?: number;
-        /**
          * Page number (default: 1)
          */
         page?: number;
+        /**
+         * Items per page (default: 20, max: 100)
+         */
+        limit?: number;
     };
     url: '/api/v1/access-grants';
 };
@@ -8942,6 +9127,45 @@ export type CreateApiTokenResponses = {
 
 export type CreateApiTokenResponse = CreateApiTokenResponses[keyof CreateApiTokenResponses];
 
+export type FindApiTokensPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+        /**
+         * `usable`: still authenticates. `spent`: revoked or expired. Both unless asked.
+         */
+        state?: 'usable' | 'spent';
+    };
+    url: '/api/v1/tokens/page';
+};
+
+export type FindApiTokensPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindApiTokensPageError = FindApiTokensPageErrors[keyof FindApiTokensPageErrors];
+
+export type FindApiTokensPageResponses = {
+    200: ApiTokenPageResponseDto;
+};
+
+export type FindApiTokensPageResponse = FindApiTokensPageResponses[keyof FindApiTokensPageResponses];
+
 export type FindGrantablePermissionsData = {
     body?: never;
     path?: never;
@@ -9008,17 +9232,17 @@ export type FindRolesData = {
     path?: never;
     query?: {
         /**
-         * Search by role name or description; `%` and `_` match literally
+         * Page number (default: 1)
          */
-        search?: string;
+        page?: number;
         /**
          * Items per page (default: 20, max: 100)
          */
         limit?: number;
         /**
-         * Page number (default: 1)
+         * Search by role name or description; `%` and `_` match literally
          */
-        page?: number;
+        search?: string;
     };
     url: '/api/v1/roles';
 };
@@ -9262,6 +9486,43 @@ export type AssignUserRolesResponses = {
 
 export type AssignUserRolesResponse = AssignUserRolesResponses[keyof AssignUserRolesResponses];
 
+export type FindUserRolesPageData = {
+    body?: never;
+    path: {
+        userId: string;
+    };
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/users/{userId}/roles/page';
+};
+
+export type FindUserRolesPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindUserRolesPageError = FindUserRolesPageErrors[keyof FindUserRolesPageErrors];
+
+export type FindUserRolesPageResponses = {
+    200: UserRolePageResponseDto;
+};
+
+export type FindUserRolesPageResponse = FindUserRolesPageResponses[keyof FindUserRolesPageResponses];
+
 export type ListOrganizationsData = {
     body?: never;
     path?: never;
@@ -9341,6 +9602,55 @@ export type CreateOrganizationResponses = {
 };
 
 export type CreateOrganizationResponse = CreateOrganizationResponses[keyof CreateOrganizationResponses];
+
+export type ListOrganizationsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/organizations/page';
+};
+
+export type ListOrganizationsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ORG_003 / ORG_004 — The caller is not a member of the organization, or their org role does not allow this
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ORG_001 — The organization does not exist, or is not visible to the caller
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ORG_002 / ORG_014 — The slug is taken, or an organization limit has been reached
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ORG_016 — The organization service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListOrganizationsPageError = ListOrganizationsPageErrors[keyof ListOrganizationsPageErrors];
+
+export type ListOrganizationsPageResponses = {
+    200: OrganizationPageResponseDto;
+};
+
+export type ListOrganizationsPageResponse = ListOrganizationsPageResponses[keyof ListOrganizationsPageResponses];
 
 export type CheckSlugData = {
     body: CheckSlugRequest;
@@ -9591,13 +9901,13 @@ export type ListMembersData = {
     };
     query?: {
         /**
-         * Role facet: keep members holding any of these assigned roles; repeat the parameter to select several
-         */
-        roleIds?: Array<string>;
-        /**
          * Filter by member name, email, organization role or assigned role name
          */
         search?: string;
+        /**
+         * Role facet: keep members holding any of these assigned roles; repeat the parameter to select several
+         */
+        roleIds?: string | Array<string>;
     };
     url: '/api/v1/organizations/{orgId}/members';
 };
@@ -9893,6 +10203,57 @@ export type InviteMemberResponses = {
 
 export type InviteMemberResponse = InviteMemberResponses[keyof InviteMemberResponses];
 
+export type ListOrganizationInvitationsPageData = {
+    body?: never;
+    path: {
+        orgId: string;
+    };
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/organizations/{orgId}/invitations/page';
+};
+
+export type ListOrganizationInvitationsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ORG_009 / ORG_004 / ORG_011 — The invitation was issued to another account, the caller may not manage invitations, or their email is unverified
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ORG_001 — The organization does not exist, or is not visible to the caller
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ORG_010 / ORG_006 / ORG_014 — That user is already invited or already a member, or an invitation limit was reached
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ORG_016 — The organization service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListOrganizationInvitationsPageError = ListOrganizationInvitationsPageErrors[keyof ListOrganizationInvitationsPageErrors];
+
+export type ListOrganizationInvitationsPageResponses = {
+    200: InvitationPageResponseDto;
+};
+
+export type ListOrganizationInvitationsPageResponse = ListOrganizationInvitationsPageResponses[keyof ListOrganizationInvitationsPageResponses];
+
 export type ListMyInvitationsData = {
     body?: never;
     path?: never;
@@ -9932,6 +10293,55 @@ export type ListMyInvitationsResponses = {
 };
 
 export type ListMyInvitationsResponse = ListMyInvitationsResponses[keyof ListMyInvitationsResponses];
+
+export type ListMyInvitationsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/invitations/page';
+};
+
+export type ListMyInvitationsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ORG_009 / ORG_004 / ORG_011 — The invitation was issued to another account, the caller may not manage invitations, or their email is unverified
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ORG_008 — The invitation does not exist or is no longer retrievable
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ORG_010 / ORG_006 / ORG_014 — That user is already invited or already a member, or an invitation limit was reached
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ORG_016 — The organization service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListMyInvitationsPageError = ListMyInvitationsPageErrors[keyof ListMyInvitationsPageErrors];
+
+export type ListMyInvitationsPageResponses = {
+    200: InvitationPageResponseDto;
+};
+
+export type ListMyInvitationsPageResponse = ListMyInvitationsPageResponses[keyof ListMyInvitationsPageResponses];
 
 export type GetInvitationData = {
     body?: never;
@@ -10141,6 +10551,55 @@ export type ListMyWorkspacesResponses = {
 
 export type ListMyWorkspacesResponse = ListMyWorkspacesResponses[keyof ListMyWorkspacesResponses];
 
+export type ListMyWorkspacesPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/workspaces/mine/page';
+};
+
+export type ListMyWorkspacesPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ORG_003 / ORG_004 — The caller is not a member, or their org role does not allow managing workspaces
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ORG_013 / ORG_014 — A workspace with that name exists, or a workspace limit was reached
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ORG_016 — The organization service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListMyWorkspacesPageError = ListMyWorkspacesPageErrors[keyof ListMyWorkspacesPageErrors];
+
+export type ListMyWorkspacesPageResponses = {
+    200: WorkspacePageResponseDto;
+};
+
+export type ListMyWorkspacesPageResponse = ListMyWorkspacesPageResponses[keyof ListMyWorkspacesPageResponses];
+
 export type ListWorkspacesData = {
     body?: never;
     path?: never;
@@ -10222,6 +10681,60 @@ export type CreateWorkspaceResponses = {
 };
 
 export type CreateWorkspaceResponse = CreateWorkspaceResponses[keyof CreateWorkspaceResponses];
+
+export type ListWorkspacesPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+        organizationId?: string;
+    };
+    url: '/api/v1/workspaces/page';
+};
+
+export type ListWorkspacesPageErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ORG_003 / ORG_004 — The caller is not a member, or their org role does not allow managing workspaces
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ORG_013 / ORG_014 — A workspace with that name exists, or a workspace limit was reached
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ORG_016 — The organization service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListWorkspacesPageError = ListWorkspacesPageErrors[keyof ListWorkspacesPageErrors];
+
+export type ListWorkspacesPageResponses = {
+    200: WorkspacePageResponseDto;
+};
+
+export type ListWorkspacesPageResponse = ListWorkspacesPageResponses[keyof ListWorkspacesPageResponses];
 
 export type DeleteWorkspaceData = {
     body?: never;
@@ -10544,6 +11057,41 @@ export type ConnectInstallationResponses = {
 
 export type ConnectInstallationResponse = ConnectInstallationResponses[keyof ConnectInstallationResponses];
 
+export type FindInstallationsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/installations/page';
+};
+
+export type FindInstallationsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindInstallationsPageError = FindInstallationsPageErrors[keyof FindInstallationsPageErrors];
+
+export type FindInstallationsPageResponses = {
+    200: InstallationPageResponseDto;
+};
+
+export type FindInstallationsPageResponse = FindInstallationsPageResponses[keyof FindInstallationsPageResponses];
+
 export type StartInstallationData = {
     body?: never;
     path?: never;
@@ -10824,6 +11372,49 @@ export type AddGithubTokenResponses = {
 
 export type AddGithubTokenResponse = AddGithubTokenResponses[keyof AddGithubTokenResponses];
 
+export type FindGithubTokensPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/github/tokens/page';
+};
+
+export type FindGithubTokensPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_019 — No such token of yours
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_021 — This server has no key to keep GitHub tokens with
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindGithubTokensPageError = FindGithubTokensPageErrors[keyof FindGithubTokensPageErrors];
+
+export type FindGithubTokensPageResponses = {
+    200: GithubTokenPageResponseDto;
+};
+
+export type FindGithubTokensPageResponse = FindGithubTokensPageResponses[keyof FindGithubTokensPageResponses];
+
 export type FindGithubTokenReadsData = {
     body?: never;
     path?: never;
@@ -10857,6 +11448,49 @@ export type FindGithubTokenReadsResponses = {
 };
 
 export type FindGithubTokenReadsResponse = FindGithubTokenReadsResponses[keyof FindGithubTokenReadsResponses];
+
+export type FindGithubTokenReadsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Repositories per page: 20 unless asked, at most 100.
+         */
+        limit?: number;
+    };
+    url: '/api/v1/github/tokens/repositories/page';
+};
+
+export type FindGithubTokenReadsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * GITHUB_019 — No such token of yours
+     */
+    404: ProblemDetailsDto;
+    /**
+     * GITHUB_021 — This server has no key to keep GitHub tokens with
+     */
+    503: ProblemDetailsDto;
+};
+
+export type FindGithubTokenReadsPageError = FindGithubTokenReadsPageErrors[keyof FindGithubTokenReadsPageErrors];
+
+export type FindGithubTokenReadsPageResponses = {
+    200: GithubTokenReadsPageResponseDto;
+};
+
+export type FindGithubTokenReadsPageResponse = FindGithubTokenReadsPageResponses[keyof FindGithubTokenReadsPageResponses];
 
 export type UnpinGithubTokenData = {
     body?: never;
@@ -11088,6 +11722,45 @@ export type FindHostsResponses = {
 
 export type FindHostsResponse = FindHostsResponses[keyof FindHostsResponses];
 
+export type FindHostsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Add the hosts that were removed.
+         */
+        include?: 'unpaired';
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/hosts/page';
+};
+
+export type FindHostsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindHostsPageError = FindHostsPageErrors[keyof FindHostsPageErrors];
+
+export type FindHostsPageResponses = {
+    200: HostPageResponseDto;
+};
+
+export type FindHostsPageResponse = FindHostsPageResponses[keyof FindHostsPageResponses];
+
 export type FindPairingTokensData = {
     body?: never;
     path?: never;
@@ -11151,6 +11824,41 @@ export type MintPairingTokenResponses = {
 };
 
 export type MintPairingTokenResponse = MintPairingTokenResponses[keyof MintPairingTokenResponses];
+
+export type FindPairingTokensPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/hosts/pairing/page';
+};
+
+export type FindPairingTokensPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindPairingTokensPageError = FindPairingTokensPageErrors[keyof FindPairingTokensPageErrors];
+
+export type FindPairingTokensPageResponses = {
+    200: PairingTokenPageResponseDto;
+};
+
+export type FindPairingTokensPageResponse = FindPairingTokensPageResponses[keyof FindPairingTokensPageResponses];
 
 export type RevokePairingTokenData = {
     body?: never;
@@ -11419,7 +12127,10 @@ export type FindHostTimelineData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        before?: string;
+        limit?: number;
+    };
     url: '/api/v1/hosts/{id}/timeline';
 };
 
@@ -12111,6 +12822,61 @@ export type ListUserSessionsResponses = {
 
 export type ListUserSessionsResponse = ListUserSessionsResponses[keyof ListUserSessionsResponses];
 
+export type ListUserSessionsPageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/admin/users/{id}/sessions/page';
+};
+
+export type ListUserSessionsPageErrors = {
+    /**
+     * ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned
+     *
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * ADMIN_001 — The user does not exist
+     */
+    404: ProblemDetailsDto;
+    /**
+     * ADMIN_002 — A user with that email already exists
+     */
+    409: ProblemDetailsDto;
+    /**
+     * ADMIN_008 — The admin service failed to handle the request
+     */
+    502: ProblemDetailsDto;
+};
+
+export type ListUserSessionsPageError = ListUserSessionsPageErrors[keyof ListUserSessionsPageErrors];
+
+export type ListUserSessionsPageResponses = {
+    200: AdminSessionPageResponseDto;
+};
+
+export type ListUserSessionsPageResponse = ListUserSessionsPageResponses[keyof ListUserSessionsPageResponses];
+
 export type RevokeUserSessionsData = {
     body?: never;
     path: {
@@ -12207,11 +12973,11 @@ export type GetClientFeatureFlagsData = {
     body?: never;
     path?: never;
     query?: {
+        platform?: 'web' | 'ios' | 'android';
         /**
          * Client build, semver
          */
         appVersion?: string;
-        platform?: 'web' | 'ios' | 'android';
     };
     url: '/api/v1/feature-flags';
 };
@@ -12226,10 +12992,10 @@ export type FindFlagChangesData = {
     body?: never;
     path?: never;
     query?: {
-        limit?: number;
         page?: number;
-        subjectKey?: string;
+        limit?: number;
         subjectType?: 'flag' | 'segment';
+        subjectKey?: string;
     };
     url: '/api/v1/feature-flags/changes';
 };
@@ -12312,6 +13078,41 @@ export type CreateFlagSegmentResponses = {
 };
 
 export type CreateFlagSegmentResponse = CreateFlagSegmentResponses[keyof CreateFlagSegmentResponses];
+
+export type FindFlagSegmentsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/feature-flags/segments/page';
+};
+
+export type FindFlagSegmentsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindFlagSegmentsPageError = FindFlagSegmentsPageErrors[keyof FindFlagSegmentsPageErrors];
+
+export type FindFlagSegmentsPageResponses = {
+    200: FlagSegmentPageResponseDto;
+};
+
+export type FindFlagSegmentsPageResponse = FindFlagSegmentsPageResponses[keyof FindFlagSegmentsPageResponses];
 
 export type DeleteFlagSegmentData = {
     body?: never;
@@ -12424,7 +13225,14 @@ export type EvaluateFeatureFlagData = {
     path: {
         key: string;
     };
-    query?: never;
+    query?: {
+        userId?: string;
+        organizationId?: string;
+        email?: string;
+        platformRole?: string;
+        platform?: 'web' | 'ios' | 'android' | 'server';
+        appVersion?: string;
+    };
     url: '/api/v1/feature-flags/admin/{key}/evaluate';
 };
 
@@ -12556,6 +13364,26 @@ export type FindProjectsData = {
     path?: never;
     query?: {
         /**
+         * Include retired projects. They are left out by default: a retired project keeps its slug for ever, so the listing would otherwise fill with rows nobody can put work in.
+         */
+        includeArchived?: 'true' | 'false';
+        /**
+         * Only the projects whose name, or one of whose repositories’ `owner/repo`, holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
+         * With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.
+         */
+        unassigned?: 'true' | 'false';
+        /**
+         * Only the projects with these slugs, comma-separated, 50 at most; `unassigned` also names the workspace’s Unassigned project, whatever its slug. What a view whose address picks projects by slug reads them by.
+         */
+        slugs?: string;
+        /**
+         * Only the projects with these ids, comma-separated, 100 at most.
+         */
+        ids?: string;
+        /**
          * The previous page’s `meta.nextCursor`.
          */
         cursor?: string;
@@ -12563,26 +13391,6 @@ export type FindProjectsData = {
          * Projects per page: 50 unless asked, at most 100.
          */
         limit?: number;
-        /**
-         * Only the projects with these ids, comma-separated, 100 at most.
-         */
-        ids?: string;
-        /**
-         * Only the projects with these slugs, comma-separated, 50 at most; `unassigned` also names the workspace’s Unassigned project, whatever its slug. What a view whose address picks projects by slug reads them by.
-         */
-        slugs?: string;
-        /**
-         * With `q`: the term matched the reader’s own label for the Unassigned project, which the API does not know, so keep that project too.
-         */
-        unassigned?: 'true' | 'false';
-        /**
-         * Only the projects whose name, or one of whose repositories’ `owner/repo`, holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
-         */
-        q?: string;
-        /**
-         * Include retired projects. They are left out by default: a retired project keeps its slug for ever, so the listing would otherwise fill with rows nobody can put work in.
-         */
-        includeArchived?: 'true' | 'false';
     };
     url: '/api/v1/projects';
 };
@@ -12877,10 +13685,38 @@ export type FindSessionsData = {
     path?: never;
     query?: {
         /**
+         * Page number (default: 1). Ignored when `cursor` is sent.
+         */
+        page?: number;
+        /**
+         * Sessions per page
+         */
+        limit?: number;
+        /**
+         * One project’s sessions
+         */
+        projectId?: string;
+        /**
+         * One host’s sessions
+         */
+        hostId?: string;
+        /**
+         * The stored lifecycle, not the derived group.
+         */
+        state?: 'starting' | 'open' | 'failed' | 'resolved';
+        /**
+         * A live checkout of it
+         */
+        githubRepoId?: number;
+        agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell';
+        /**
          * Default `recent`
          */
         sort?: 'recent' | 'oldest' | 'name';
-        agent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell';
+        /**
+         * Opaque: the previous page’s `meta.nextCursor`, for the same `sort`. Walks without counting, and a session is never returned twice in one walk.
+         */
+        cursor?: string;
         /**
          * `false` keeps the live set, every session not closed (the console’s sidebar reads it whole); `true` keeps only the closed ones, which the sidebar reads a page at a time by `cursor`. Absent, both.
          */
@@ -12893,34 +13729,6 @@ export type FindSessionsData = {
          * With `q`: `true` when the term matches the label the reader sees for the Unassigned project, so its sessions match too. That label is in the reader’s language, which only the client knows.
          */
         unassigned?: 'true' | 'false';
-        /**
-         * A live checkout of it
-         */
-        githubRepoId?: number;
-        /**
-         * The stored lifecycle, not the derived group.
-         */
-        state?: 'starting' | 'open' | 'failed' | 'resolved';
-        /**
-         * One host’s sessions
-         */
-        hostId?: string;
-        /**
-         * One project’s sessions
-         */
-        projectId?: string;
-        /**
-         * Sessions per page
-         */
-        limit?: number;
-        /**
-         * Opaque: the previous page’s `meta.nextCursor`, for the same `sort`. Walks without counting, and a session is never returned twice in one walk.
-         */
-        cursor?: string;
-        /**
-         * Page number (default: 1). Ignored when `cursor` is sent.
-         */
-        page?: number;
     };
     url: '/api/v1/sessions';
 };
@@ -13107,13 +13915,13 @@ export type FindSessionEventsData = {
     };
     query?: {
         /**
-         * Entries per page
-         */
-        limit?: number;
-        /**
          * Read on from this `seq`. Omit for the start of the log.
          */
         afterSeq?: number;
+        /**
+         * Entries per page
+         */
+        limit?: number;
     };
     url: '/api/v1/sessions/{id}/events';
 };
@@ -13148,17 +13956,17 @@ export type FindSessionTranscriptData = {
     };
     query?: {
         /**
-         * Without `cursor`: `latest` (default) or `start`. Ignored beside `cursor`.
+         * A page’s `nextCursor`. Omit for the latest turns.
          */
-        from?: 'latest' | 'start';
+        cursor?: string;
         /**
          * Entries per page
          */
         limit?: number;
         /**
-         * A page’s `nextCursor`. Omit for the latest turns.
+         * Without `cursor`: `latest` (default) or `start`. Ignored beside `cursor`.
          */
-        cursor?: string;
+        from?: 'latest' | 'start';
     };
     url: '/api/v1/sessions/{id}/transcript';
 };
@@ -13906,13 +14714,13 @@ export type FindCloudChatData = {
     };
     query?: {
         /**
-         * Lines at most
-         */
-        limit?: number;
-        /**
          * The number of the first line to read: a read’s `next`; absent, the copy’s first line (`start`)
          */
         from?: number;
+        /**
+         * Lines at most
+         */
+        limit?: number;
     };
     url: '/api/v1/sessions/{id}/cloud-chat';
 };
@@ -14942,17 +15750,17 @@ export type FindBotsData = {
     path?: never;
     query?: {
         /**
-         * Bots per page: 50 unless asked, at most 100.
+         * Only the bots whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
          */
-        limit?: number;
+        q?: string;
         /**
          * 1-based; 1 unless asked.
          */
         page?: number;
         /**
-         * Only the bots whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         * Bots per page: 50 unless asked, at most 100.
          */
-        q?: string;
+        limit?: number;
     };
     url: '/api/v1/bots';
 };
@@ -15273,8 +16081,8 @@ export type FindBotDocumentRevisionsData = {
         name: 'soul' | 'instructions';
     };
     query?: {
-        cursor?: string;
         limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/bots/{id}/documents/{name}/revisions';
 };
@@ -15446,6 +16254,47 @@ export type CreateBotMemoryFactResponses = {
 
 export type CreateBotMemoryFactResponse = CreateBotMemoryFactResponses[keyof CreateBotMemoryFactResponses];
 
+export type FindBotMemoryPageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/bots/{id}/memory/page';
+};
+
+export type FindBotMemoryPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * BOTS_001 — Bot not found
+     */
+    404: ProblemDetailsDto;
+};
+
+export type FindBotMemoryPageError = FindBotMemoryPageErrors[keyof FindBotMemoryPageErrors];
+
+export type FindBotMemoryPageResponses = {
+    200: BotMemoryFactPageResponseDto;
+};
+
+export type FindBotMemoryPageResponse = FindBotMemoryPageResponses[keyof FindBotMemoryPageResponses];
+
 export type FindPersonAboutData = {
     body?: never;
     path?: never;
@@ -15502,8 +16351,8 @@ export type FindPersonFactsData = {
     body?: never;
     path?: never;
     query?: {
-        cursor?: string;
         limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/bot-memory/person/facts';
 };
@@ -15712,7 +16561,7 @@ export type FindBotComputerFileData = {
         /**
          * Relative to the home, `/`-separated
          */
-        path: unknown;
+        path: string;
     };
     url: '/api/v1/bots/{id}/computer/file';
 };
@@ -15864,17 +16713,17 @@ export type FindBotGroupsData = {
     path?: never;
     query?: {
         /**
-         * Groups per page: 50 unless asked, at most 100.
+         * Only the groups whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
          */
-        limit?: number;
+        q?: string;
         /**
          * 1-based; 1 unless asked.
          */
         page?: number;
         /**
-         * Only the groups whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         * Groups per page: 50 unless asked, at most 100.
          */
-        q?: string;
+        limit?: number;
     };
     url: '/api/v1/bot-groups';
 };
@@ -16640,14 +17489,79 @@ export type FindCloudAgentRepositoriesResponses = {
 
 export type FindCloudAgentRepositoriesResponse = FindCloudAgentRepositoriesResponses[keyof FindCloudAgentRepositoriesResponses];
 
+export type FindCloudAgentRepositoriesPageData = {
+    body?: never;
+    path: {
+        provider: 'cursor';
+    };
+    query?: {
+        /**
+         * 1-based; 1 unless asked.
+         */
+        page?: number;
+        /**
+         * Repositories per page: 20 unless asked, at most 100.
+         */
+        limit?: number;
+    };
+    url: '/api/v1/cloud-agents/providers/{provider}/repositories/page';
+};
+
+export type FindCloudAgentRepositoriesPageErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_011 — No such provider
+     */
+    404: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_004 — The caller has no key stored for that provider
+     */
+    409: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_005 / CLOUD_AGENTS_010 — The provider refused the stored key, or the request as asked
+     */
+    422: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_007 — The provider's rate limit was reached; try again after Retry-After
+     */
+    429: ProblemDetailsDto;
+    /**
+     * CLOUD_AGENTS_006 — The provider did not answer
+     */
+    502: ProblemDetailsDto;
+};
+
+export type FindCloudAgentRepositoriesPageError = FindCloudAgentRepositoriesPageErrors[keyof FindCloudAgentRepositoriesPageErrors];
+
+export type FindCloudAgentRepositoriesPageResponses = {
+    200: CloudAgentRepositoryPageResponseDto;
+};
+
+export type FindCloudAgentRepositoriesPageResponse = FindCloudAgentRepositoriesPageResponses[keyof FindCloudAgentRepositoriesPageResponses];
+
 export type FindAutomationsData = {
     body?: never;
     path?: never;
     query?: {
         /**
-         * One project’s automations
+         * From 1
          */
-        projectId?: string;
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
         /**
          * `active` is not paused. Default `all`
          */
@@ -16661,13 +17575,9 @@ export type FindAutomationsData = {
          */
         q?: string;
         /**
-         * From 1
+         * One project’s automations
          */
-        page?: number;
-        /**
-         * Default 25, at most 100
-         */
-        limit?: number;
+        projectId?: string;
     };
     url: '/api/v1/automations';
 };
@@ -16738,9 +17648,13 @@ export type FindRoutinesData = {
     path?: never;
     query?: {
         /**
-         * One bot’s routines
+         * From 1
          */
-        botId?: string;
+        page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
         /**
          * `active` is not paused. Default `all`
          */
@@ -16754,13 +17668,9 @@ export type FindRoutinesData = {
          */
         q?: string;
         /**
-         * From 1
+         * One bot’s routines
          */
-        page?: number;
-        /**
-         * Default 25, at most 100
-         */
-        limit?: number;
+        botId?: string;
     };
     url: '/api/v1/automations/routines';
 };
@@ -17057,41 +17967,41 @@ export type FindAutomationRunsData = {
     path?: never;
     query?: {
         /**
-         * Default 10, at most 100
+         * One automation’s runs
          */
-        limit?: number;
-        /**
-         * From 1, at most 1000000
-         */
-        page?: number;
-        /**
-         * The IANA zone `from` and `to` are days in. Default UTC
-         */
-        timeZone?: string;
-        /**
-         * Last day, included; at most 90 days after `from`
-         */
-        to?: string;
-        /**
-         * First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`
-         */
-        from?: string;
-        /**
-         * Default `30d`
-         */
-        window?: '24h' | '7d' | '30d';
-        /**
-         * Comma-separated, any of queued, running, completed, failed, cancelled, skipped, expired. Default: every status but skipped and expired
-         */
-        status?: string;
+        automationId?: string;
         /**
          * One project’s runs
          */
         projectId?: string;
         /**
-         * One automation’s runs
+         * Comma-separated, any of queued, running, completed, failed, cancelled, skipped, expired. Default: every status but skipped and expired
          */
-        automationId?: string;
+        status?: string;
+        /**
+         * Default `30d`
+         */
+        window?: '24h' | '7d' | '30d';
+        /**
+         * First day, `YYYY-MM-DD` in `timeZone`; with `to`, wins over `window`
+         */
+        from?: string;
+        /**
+         * Last day, included; at most 90 days after `from`
+         */
+        to?: string;
+        /**
+         * The IANA zone `from` and `to` are days in. Default UTC
+         */
+        timeZone?: string;
+        /**
+         * From 1, at most 1000000
+         */
+        page?: number;
+        /**
+         * Default 10, at most 100
+         */
+        limit?: number;
     };
     url: '/api/v1/automation-runs';
 };
@@ -17120,29 +18030,29 @@ export type FindRunHistoryData = {
     path?: never;
     query?: {
         /**
-         * The viewer’s IANA zone, whose midnights split the days. Default `UTC`
+         * One automation’s runs
          */
-        timezone?: string;
-        /**
-         * Last day (`YYYY-MM-DD` in `timezone`), included
-         */
-        to?: string;
-        /**
-         * First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most
-         */
-        from?: string;
-        /**
-         * Default 30
-         */
-        days?: number;
+        automationId?: string;
         /**
          * One project’s runs
          */
         projectId?: string;
         /**
-         * One automation’s runs
+         * Default 30
          */
-        automationId?: string;
+        days?: number;
+        /**
+         * First day (`YYYY-MM-DD` in `timezone`), with `to`; together they win over `days`, 90 days at most
+         */
+        from?: string;
+        /**
+         * Last day (`YYYY-MM-DD` in `timezone`), included
+         */
+        to?: string;
+        /**
+         * The viewer’s IANA zone, whose midnights split the days. Default `UTC`
+         */
+        timezone?: string;
     };
     url: '/api/v1/automation-runs/history';
 };
@@ -17257,13 +18167,13 @@ export type FindBotRoutinesData = {
     };
     query?: {
         /**
-         * Default 25, at most 100
-         */
-        limit?: number;
-        /**
          * From 1
          */
         page?: number;
+        /**
+         * Default 25, at most 100
+         */
+        limit?: number;
         /**
          * `created` (default): oldest first. `next`: only the ones with a run coming or paused, the soonest run first, the paused last
          */
@@ -18035,6 +18945,18 @@ export type FindMilestonesData = {
     path?: never;
     query?: {
         /**
+         * Only this project’s milestones.
+         */
+        projectId?: string;
+        /**
+         * Only these projects’ milestones: a comma-separated list of ids, at most 50.
+         */
+        projectIds?: string;
+        /**
+         * Only the milestones whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
+         */
+        q?: string;
+        /**
          * The previous page’s `meta.nextCursor`.
          */
         cursor?: string;
@@ -18042,18 +18964,6 @@ export type FindMilestonesData = {
          * Milestones per page: 50 unless asked, at most 100.
          */
         limit?: number;
-        /**
-         * Only the milestones whose name holds this, case-insensitive and literally (`%` and `_` match themselves). At most 200 characters.
-         */
-        q?: string;
-        /**
-         * Only these projects’ milestones: a comma-separated list of ids, at most 50.
-         */
-        projectIds?: string;
-        /**
-         * Only this project’s milestones.
-         */
-        projectId?: string;
     };
     url: '/api/v1/milestones';
 };
@@ -18229,11 +19139,11 @@ export type FindPlanStatsData = {
     body?: never;
     path?: never;
     query: {
-        compare?: 'true' | 'false';
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        compare?: 'true' | 'false';
     };
     url: '/api/v1/plan/stats';
 };
@@ -18265,10 +19175,10 @@ export type FindWorkAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/plan/analytics';
 };
@@ -18300,15 +19210,15 @@ export type FindWorkMilestonesData = {
     body?: never;
     path?: never;
     query: {
+        page?: number;
         /**
          * At most 50.
          */
         limit?: number;
-        page?: number;
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/plan/analytics/milestones';
 };
@@ -18342,16 +19252,16 @@ export type FindTaskColumnData = {
         status: 'todo' | 'doing' | 'review' | 'done';
     };
     query?: {
-        cursor?: string;
-        limit?: number;
-        /**
-         * Only this milestone’s tasks.
-         */
-        milestoneId?: string;
         /**
          * Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.
          */
         projectIds?: string;
+        /**
+         * Only this milestone’s tasks.
+         */
+        milestoneId?: string;
+        limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/plan/columns/{status}';
 };
@@ -18379,12 +19289,12 @@ export type FindTaskCountsData = {
     body?: never;
     path?: never;
     query: {
-        today: string;
-        milestoneId?: string;
         /**
          * Only these projects’ tasks: ids separated by commas, at most 50. Absent is every project.
          */
         projectIds?: string;
+        milestoneId?: string;
+        today: string;
     };
     url: '/api/v1/plan/counts';
 };
@@ -18438,13 +19348,13 @@ export type FindAnalyticsBreakdownData = {
     body?: never;
     path?: never;
     query: {
-        limit?: number;
         page?: number;
-        group: 'sessions' | 'tasks' | 'projects';
-        projectId?: string;
-        timeZone: string;
-        to: string;
+        limit?: number;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        group: 'sessions' | 'tasks' | 'projects';
     };
     url: '/api/v1/analytics/breakdown';
 };
@@ -18476,11 +19386,11 @@ export type FindAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        compare?: 'true' | 'false';
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        compare?: 'true' | 'false';
     };
     url: '/api/v1/analytics';
 };
@@ -18512,13 +19422,13 @@ export type FindSessionAnalyticsBreakdownData = {
     body?: never;
     path?: never;
     query: {
-        limit?: number;
         page?: number;
-        group: 'sessions' | 'tasks' | 'projects';
-        projectId?: string;
-        timeZone: string;
-        to: string;
+        limit?: number;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
+        group: 'sessions' | 'tasks' | 'projects';
     };
     url: '/api/v1/analytics/sessions/breakdown';
 };
@@ -18550,10 +19460,10 @@ export type FindSessionAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/analytics/sessions';
 };
@@ -18585,12 +19495,12 @@ export type FindToolAnalyticsBreakdownData = {
     body?: never;
     path?: never;
     query: {
-        limit?: number;
         page?: number;
-        projectId?: string;
-        timeZone: string;
-        to: string;
+        limit?: number;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/analytics/tools/breakdown';
 };
@@ -18622,10 +19532,10 @@ export type FindToolAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        projectId?: string;
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
+        projectId?: string;
     };
     url: '/api/v1/analytics/tools';
 };
@@ -18657,9 +19567,9 @@ export type FindLimitAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
     };
     url: '/api/v1/analytics/limits';
 };
@@ -18691,9 +19601,9 @@ export type FindBotAnalyticsData = {
     body?: never;
     path?: never;
     query: {
-        timeZone: string;
-        to: string;
         from: string;
+        to: string;
+        timeZone: string;
     };
     url: '/api/v1/analytics/bots';
 };
@@ -18797,13 +19707,13 @@ export type FindBotConversationData = {
     };
     query?: {
         /**
-         * A message of this chat, the oldest the reader holds: the page is the messages just older than it.
-         */
-        before?: string;
-        /**
          * How many messages; 100 when absent.
          */
         limit?: number;
+        /**
+         * A message of this chat, the oldest the reader holds: the page is the messages just older than it.
+         */
+        before?: string;
     };
     url: '/api/v1/bots/{id}/conversation';
 };
@@ -19144,9 +20054,9 @@ export type FindBotFollowUpsData = {
         id: string;
     };
     query?: {
-        cursor?: string;
-        limit?: number;
         status?: 'active' | 'completed' | 'cancelled' | 'expired';
+        limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/bots/{id}/follow-ups';
 };
@@ -19470,9 +20380,9 @@ export type FindBotApprovalsData = {
         id: string;
     };
     query?: {
-        cursor?: string;
-        limit?: number;
         status?: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
+        limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/bots/{id}/approvals';
 };
@@ -19528,6 +20438,42 @@ export type FindWorkspaceBotApprovalsResponses = {
 
 export type FindWorkspaceBotApprovalsResponse = FindWorkspaceBotApprovalsResponses[keyof FindWorkspaceBotApprovalsResponses];
 
+export type FindWorkspaceBotApprovalsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: 'pending' | 'approved' | 'denied' | 'expired' | 'failed';
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/bot-approvals/page';
+};
+
+export type FindWorkspaceBotApprovalsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkspaceBotApprovalsPageError = FindWorkspaceBotApprovalsPageErrors[keyof FindWorkspaceBotApprovalsPageErrors];
+
+export type FindWorkspaceBotApprovalsPageResponses = {
+    200: WorkspaceBotApprovalPageResponseDto;
+};
+
+export type FindWorkspaceBotApprovalsPageResponse = FindWorkspaceBotApprovalsPageResponses[keyof FindWorkspaceBotApprovalsPageResponses];
+
 export type FindBotActivityData = {
     body?: never;
     path?: never;
@@ -19579,6 +20525,41 @@ export type FindWorkspaceBotNoticesResponses = {
 };
 
 export type FindWorkspaceBotNoticesResponse = FindWorkspaceBotNoticesResponses[keyof FindWorkspaceBotNoticesResponses];
+
+export type FindWorkspaceBotNoticesPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/bot-notices/page';
+};
+
+export type FindWorkspaceBotNoticesPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindWorkspaceBotNoticesPageError = FindWorkspaceBotNoticesPageErrors[keyof FindWorkspaceBotNoticesPageErrors];
+
+export type FindWorkspaceBotNoticesPageResponses = {
+    200: WorkspaceBotNoticePageResponseDto;
+};
+
+export type FindWorkspaceBotNoticesPageResponse = FindWorkspaceBotNoticesPageResponses[keyof FindWorkspaceBotNoticesPageResponses];
 
 export type DecideBotApprovalData = {
     body: DecideBotApprovalRequest;
@@ -20282,13 +21263,13 @@ export type FindCalendarEventsData = {
     path?: never;
     query: {
         /**
-         * The last day, included.
-         */
-        to: string;
-        /**
          * The first day.
          */
         from: string;
+        /**
+         * The last day, included.
+         */
+        to: string;
     };
     url: '/api/v1/calendar/events';
 };
@@ -20341,6 +21322,53 @@ export type CreateCalendarEventResponses = {
 };
 
 export type CreateCalendarEventResponse = CreateCalendarEventResponses[keyof CreateCalendarEventResponses];
+
+export type FindCalendarEventsPageData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The first day.
+         */
+        from: string;
+        /**
+         * The last day, included.
+         */
+        to: string;
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/calendar/events/page';
+};
+
+export type FindCalendarEventsPageErrors = {
+    /**
+     * CALENDAR_003 — Range too wide
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindCalendarEventsPageError = FindCalendarEventsPageErrors[keyof FindCalendarEventsPageErrors];
+
+export type FindCalendarEventsPageResponses = {
+    200: CalendarEventPageResponseDto;
+};
+
+export type FindCalendarEventsPageResponse = FindCalendarEventsPageResponses[keyof FindCalendarEventsPageResponses];
 
 export type DeleteCalendarEventData = {
     body?: never;
@@ -20550,17 +21578,17 @@ export type FindGoogleCalendarEventsData = {
     path?: never;
     query: {
         /**
-         * The IANA zone to read Google’s times in.
+         * The first day.
          */
-        timeZone: string;
+        from: string;
         /**
          * The last day, included.
          */
         to: string;
         /**
-         * The first day.
+         * The IANA zone to read Google’s times in.
          */
-        from: string;
+        timeZone: string;
     };
     url: '/api/v1/calendar/google/events';
 };
@@ -20770,8 +21798,8 @@ export type FindScheduledMailData = {
     body?: never;
     path?: never;
     query?: {
-        cursor?: string;
         limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/mail/scheduled';
 };
@@ -21194,11 +22222,16 @@ export type FindWhatsappChatRoutesData = {
         id: string;
     };
     query?: {
+        page?: number;
         /**
          * At most 100.
          */
         limit?: number;
-        page?: number;
+        tab?: 'group' | 'person';
+        /**
+         * `all` (the default), `answered`, `none`, `default`, or a bot’s id.
+         */
+        by?: 'all' | 'answered' | 'none' | 'default' | string;
         /**
          * A bot whose chats, and the owner’s own, are left out, counts and all.
          */
@@ -21207,11 +22240,6 @@ export type FindWhatsappChatRoutesData = {
          * Words, each to be found, case aside; at most 200 characters.
          */
         q?: string;
-        /**
-         * `all` (the default), `answered`, `none`, `default`, or a bot’s id.
-         */
-        by?: string;
-        tab?: 'group' | 'person';
     };
     url: '/api/v1/whatsapp/accounts/{id}/chats';
 };
@@ -21625,6 +22653,45 @@ export type ConnectSlackResponses = {
 
 export type ConnectSlackResponse = ConnectSlackResponses[keyof ConnectSlackResponses];
 
+export type FindSlackAccountsPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+        /**
+         * Only this bot’s app.
+         */
+        botId?: string;
+    };
+    url: '/api/v1/slack/accounts/page';
+};
+
+export type FindSlackAccountsPageErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindSlackAccountsPageError = FindSlackAccountsPageErrors[keyof FindSlackAccountsPageErrors];
+
+export type FindSlackAccountsPageResponses = {
+    200: SlackAccountPageResponseDto;
+};
+
+export type FindSlackAccountsPageResponse = FindSlackAccountsPageResponses[keyof FindSlackAccountsPageResponses];
+
 export type FindSlackAppSetupData = {
     body?: never;
     path: {
@@ -21735,25 +22802,25 @@ export type FindPullRequestsData = {
     path?: never;
     query?: {
         /**
-         * Default 25, at most 100
-         */
-        limit?: number;
-        /**
          * From 1
          */
         page?: number;
         /**
-         * Text in the title, branch, `owner/repo` or author, or the number; at most 200 characters
+         * Default 25, at most 100
          */
-        q?: string;
+        limit?: number;
+        /**
+         * Whose queue, or `all`; default `all`
+         */
+        scope?: 'all' | 'mine' | 'requested' | 'watching';
         /**
          * Only this lane; the counts stay the scope’s
          */
         lane?: 'deep' | 'medium' | 'quick';
         /**
-         * Whose queue, or `all`; default `all`
+         * Text in the title, branch, `owner/repo` or author, or the number; at most 200 characters
          */
-        scope?: 'all' | 'mine' | 'requested' | 'watching';
+        q?: string;
     };
     url: '/api/v1/pulls';
 };
@@ -21808,17 +22875,17 @@ export type FindPullRequestAnalyticsData = {
     path?: never;
     query?: {
         /**
-         * Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.
+         * Default `month`
          */
-        projectId?: string;
+        range?: 'today' | 'week' | 'month' | 'quarter';
         /**
          * The reader’s IANA zone, default `UTC`: `today` runs from its midnight to now, against the whole day before, and is drawn as that one local day.
          */
         timeZone?: string;
         /**
-         * Default `month`
+         * Only the watched repositories this project holds. A project the caller cannot see (missing, archived, another workspace’s) is `PROJECTS_001`.
          */
-        range?: 'today' | 'week' | 'month' | 'quarter';
+        projectId?: string;
     };
     url: '/api/v1/pulls/analytics';
 };
@@ -21873,21 +22940,21 @@ export type FindWatchedRepositoriesData = {
     path?: never;
     query?: {
         /**
-         * Default 25, at most 100
-         */
-        limit?: number;
-        /**
          * From 1
          */
         page?: number;
         /**
-         * Text in `owner/repo`
+         * Default 25, at most 100
          */
-        q?: string;
+        limit?: number;
         /**
          * Only the watched repositories, or only the others
          */
         watching?: 'true' | 'false';
+        /**
+         * Text in `owner/repo`
+         */
+        q?: string;
     };
     url: '/api/v1/pulls/repositories';
 };
@@ -22234,6 +23301,45 @@ export type FindInboxMarksResponses = {
 
 export type FindInboxMarksResponse = FindInboxMarksResponses[keyof FindInboxMarksResponses];
 
+export type FindInboxMarksPageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Rows per page: 50 unless asked, at most 100.
+         */
+        limit?: number;
+        /**
+         * The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/inbox/marks/page';
+};
+
+export type FindInboxMarksPageErrors = {
+    /**
+     * TENANT_001 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * FLAG_003 — The "inbox" feature is switched off for the caller
+     */
+    403: ProblemDetailsDto;
+};
+
+export type FindInboxMarksPageError = FindInboxMarksPageErrors[keyof FindInboxMarksPageErrors];
+
+export type FindInboxMarksPageResponses = {
+    200: InboxMarkPageResponseDto;
+};
+
+export type FindInboxMarksPageResponse = FindInboxMarksPageResponses[keyof FindInboxMarksPageResponses];
+
 export type LookupInboxMarksData = {
     body: LookupInboxMarksRequest;
     path?: never;
@@ -22385,9 +23491,9 @@ export type FindInboxReportsData = {
     body?: never;
     path?: never;
     query?: {
-        cursor?: string;
-        limit?: number;
         status?: 'open' | 'answered';
+        limit?: number;
+        cursor?: string;
     };
     url: '/api/v1/inbox/reports';
 };

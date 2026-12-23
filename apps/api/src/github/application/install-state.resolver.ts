@@ -1,10 +1,12 @@
-import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, Duration, Time } from '@oppenheimer/backend-core';
-import { GithubErrors } from '../domain/github.errors';
+import {
+  type CacheKey,
+  CacheService,
+  cacheKey,
+  issueSingleUseTicket,
+} from '@oppenheimer/backend-cache';
+import { GithubInstallStateRejectedError } from './github-errors.factory';
 
-export const INSTALL_STATE_PREFIX = 'github:install-state:';
 /**
  * Fifteen minutes. The reader may spend a while on GitHub's repository picker,
  * and single use is the real control — the lifetime only bounds how long a
@@ -15,6 +17,10 @@ export const INSTALL_STATE_TTL_SECONDS = 900;
 interface InstallState {
   userId: string;
   organizationId: string;
+}
+
+function installStateKey(state: string): CacheKey<InstallState> {
+  return cacheKey('github:install-state', state);
 }
 
 export interface MintedInstallState {
@@ -38,20 +44,14 @@ export class InstallStateResolver {
   constructor(private readonly cache: CacheService) {}
 
   async mint(userId: string, organizationId: string): Promise<MintedInstallState> {
-    // 32 bytes of `node:crypto`, base64url: unguessable, URL-safe, and free of
-    // the `.` the console splits its walk prefix on.
-    const state = randomBytes(32).toString('base64url');
-    const stored = await this.cache.setIfAbsent<InstallState>(
-      `${INSTALL_STATE_PREFIX}${state}`,
+    const issued = await issueSingleUseTicket(
+      this.cache,
+      installStateKey,
       { userId, organizationId },
       INSTALL_STATE_TTL_SECONDS,
     );
-    // Only a collision on 256 random bits gets here.
-    if (!stored) throw new AppError(GithubErrors.INSTALL_STATE_REJECTED);
-    return {
-      state,
-      expiresAt: Time.now().add(Duration.seconds(INSTALL_STATE_TTL_SECONDS)).toDate(),
-    };
+    if (!issued) throw new GithubInstallStateRejectedError();
+    return { state: issued.ticket, expiresAt: issued.expiresAt };
   }
 
   /**
@@ -61,9 +61,9 @@ export class InstallStateResolver {
    * with no detail saying which.
    */
   async redeem(state: string, userId: string, organizationId: string): Promise<void> {
-    const claim = await this.cache.take<InstallState>(`${INSTALL_STATE_PREFIX}${state}`);
+    const claim = await this.cache.take(installStateKey(state));
     if (!claim || claim.userId !== userId || claim.organizationId !== organizationId) {
-      throw new AppError(GithubErrors.INSTALL_STATE_REJECTED);
+      throw new GithubInstallStateRejectedError();
     }
   }
 }

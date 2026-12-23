@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { describeError } from '@oppenheimer/backend-core';
+import { loggedError, loggedStack } from '@oppenheimer/backend-core';
 import { DataSource } from 'typeorm';
 import {
   DEPENDENCY_UNAVAILABLE,
@@ -73,8 +73,8 @@ export class ReadinessIndicator {
       });
     } else {
       this.logger.error(
-        { message: `Readiness: ${dependency} failed`, error: describeError(error) },
-        error instanceof Error ? error.stack : undefined,
+        { message: `Readiness: ${dependency} failed`, error: loggedError(error) },
+        loggedStack(error),
       );
     }
     return unavailable;

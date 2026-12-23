@@ -354,8 +354,12 @@ import { FindPlacesUsageHttpController } from './queries/find-places-usage/find-
 import { FindPlacesUsageQueryHandler } from './queries/find-places-usage/find-places-usage.query-handler';
 import { FindWorkspaceBotApprovalsHttpController } from './queries/find-workspace-bot-approvals/find-workspace-bot-approvals.http.controller';
 import { FindWorkspaceBotApprovalsQueryHandler } from './queries/find-workspace-bot-approvals/find-workspace-bot-approvals.query-handler';
+import { FindWorkspaceBotApprovalsPageHttpController } from './queries/find-workspace-bot-approvals-page/find-workspace-bot-approvals-page.http.controller';
+import { FindWorkspaceBotApprovalsPageQueryHandler } from './queries/find-workspace-bot-approvals-page/find-workspace-bot-approvals-page.query-handler';
 import { FindWorkspaceBotNoticesHttpController } from './queries/find-workspace-bot-notices/find-workspace-bot-notices.http.controller';
 import { FindWorkspaceBotNoticesQueryHandler } from './queries/find-workspace-bot-notices/find-workspace-bot-notices.query-handler';
+import { FindWorkspaceBotNoticesPageHttpController } from './queries/find-workspace-bot-notices-page/find-workspace-bot-notices-page.http.controller';
+import { FindWorkspaceBotNoticesPageQueryHandler } from './queries/find-workspace-bot-notices-page/find-workspace-bot-notices-page.query-handler';
 import { ReadBotAttachmentHttpController } from './queries/read-bot-attachment/read-bot-attachment.http.controller';
 import { ReadBotAttachmentQueryHandler } from './queries/read-bot-attachment/read-bot-attachment.query-handler';
 import { SearchBotConversationQueryHandler } from './queries/search-bot-conversation/search-bot-conversation.query-handler';
@@ -386,8 +390,10 @@ const httpControllers = [
   StreamBotHttpController,
   FindBotApprovalsHttpController,
   FindWorkspaceBotApprovalsHttpController,
+  FindWorkspaceBotApprovalsPageHttpController,
   FindBotActivityHttpController,
   FindWorkspaceBotNoticesHttpController,
+  FindWorkspaceBotNoticesPageHttpController,
   DecideBotApprovalHttpController,
   FindPendingBotQuestionHttpController,
   AnswerBotQuestionHttpController,
@@ -474,8 +480,10 @@ const queryHandlers: Provider[] = [
   FindPendingBotFormQueryHandler,
   FindBotApprovalsQueryHandler,
   FindWorkspaceBotApprovalsQueryHandler,
+  FindWorkspaceBotApprovalsPageQueryHandler,
   FindBotActivityQueryHandler,
   FindWorkspaceBotNoticesQueryHandler,
+  FindWorkspaceBotNoticesPageQueryHandler,
   FindBotAttachmentQueryHandler,
   ReadBotAttachmentQueryHandler,
   FindBotPermissionsQueryHandler,

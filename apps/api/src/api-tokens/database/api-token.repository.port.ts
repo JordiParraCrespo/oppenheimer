@@ -1,9 +1,17 @@
 import type { RepositoryPort } from '@oppenheimer/backend-ddd';
+import type { ApiTokenListState } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { ApiTokenEntity } from '../domain/api-token.entity';
 
 /** What `insertWithinLimit` did with the token. */
 export type InsertOutcome = 'inserted' | 'limit_reached';
+
+/** Which tokens a page holds: those that authenticate at `now`, those that no longer do, or both. */
+export interface ApiTokenListFilter {
+  state?: ApiTokenListState;
+  now: Date;
+}
 
 /**
  * Not `RepositoryPort.insert`: a token is only ever written through
@@ -19,6 +27,13 @@ export interface ApiTokenRepositoryPort extends Omit<RepositoryPort<ApiTokenEnti
    * expired ones. Revoking keeps the row, so those are the ones that pile up.
    */
   findByUserId(userId: string, now: Date): Promise<ApiTokenEntity[]>;
+
+  /** One page of a user's tokens, newest first, none cut, and how many `filter` keeps in all. */
+  findPageForUser(
+    userId: string,
+    filter: ApiTokenListFilter,
+    page: ListPageRequest,
+  ): Promise<ListPage<ApiTokenEntity>>;
 
   /**
    * Insert the token unless its owner already holds `limit` usable ones (not

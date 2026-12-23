@@ -1,13 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { KeysetOrder } from '@oppenheimer/backend-ddd';
 import { MEMBERSHIP_ROLES } from '@oppenheimer/shared';
 import { type EntityManager, In, IsNull, type Repository } from 'typeorm';
+import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
 import type { RoleEntity } from '../domain/role.entity';
 import { RoleMapper } from '../roles.mapper';
 import { bumpForAssignment, bumpRoleVersion } from './authz-version.repository';
 import { RoleOrmEntity } from './role.orm-entity';
 import { UserRoleOrmEntity } from './user-role.orm-entity';
 import type { UserRoleRepositoryPort } from './user-role.repository.port';
+
+/** By name; a workspace's own role may share a global one's, so the id settles it. */
+const ROLES_ORDER: KeysetOrder = {
+  key: '"role"."name"',
+  keyType: 'text',
+  id: '"role"."id"',
+  idType: 'uuid',
+  direction: 'ASC',
+};
 
 @Injectable()
 export class UserRoleRepository implements UserRoleRepositoryPort {
@@ -49,6 +60,21 @@ export class UserRoleRepository implements UserRoleRepositoryPort {
       order: { name: 'ASC' },
     });
     return records.map((record) => this.mapper.toDomain(record));
+  }
+
+  findRolesPageForUser(
+    userId: string,
+    organizationId: string | null,
+    page: ListPageRequest,
+  ): Promise<ListPage<RoleEntity>> {
+    // A semi-join, so a role held globally and in the workspace is one row.
+    const query = this.roleRepository.createQueryBuilder('role').where(
+      `role.id IN (SELECT held."roleId" FROM user_role held
+         WHERE held."userId" = :userId
+           AND (held."organizationId" IS NULL OR held."organizationId" = :organizationId))`,
+      { userId, organizationId },
+    );
+    return readListPage(query, ROLES_ORDER, page, (record) => this.mapper.toDomain(record));
   }
 
   async assignRoleToUser(

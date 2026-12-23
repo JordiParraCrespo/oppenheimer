@@ -1,6 +1,11 @@
-import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { llmIsConfigured } from './llm.config';
 import { LlmError, LlmRateLimitError } from './llm.errors';
 import { createLlmService } from './llm.factory';
@@ -29,11 +34,34 @@ let reply: {
   body: unknown;
   delayMs?: number;
   stallBodyMs?: number;
+  /** Sends this much of the body, then drops the connection or pours without end. */
+  after?: 'drop' | 'pour';
   headers?: Record<string, string>;
 };
 
-beforeAll(async () => {
+/** Whether the client dropped the last endless body, which is what stops it. */
+let poured: { closed: boolean } | undefined;
+
+function pour(response: ServerResponse): void {
+  const mine = { closed: false };
+  poured = mine;
+  const chunk = Buffer.alloc(1024 * 1024, 0x20);
+  const more = () => {
+    while (!mine.closed && response.write(chunk));
+  };
+  response.on('drain', more);
+  response.on('close', () => {
+    mine.closed = true;
+  });
+  more();
+}
+
+// One server a case: a request that timed out can still arrive after its case
+// ended, and must not count as the next one's.
+beforeEach(async () => {
   server = createServer((request, response) => {
+    // The case's own reply: a delayed one outlives the case that set it.
+    const answer = reply;
     let raw = '';
     request.on('data', (chunk) => {
       raw += chunk;
@@ -45,15 +73,24 @@ beforeAll(async () => {
         body: JSON.parse(raw || '{}'),
       });
       const send = () => {
-        const payload = typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body);
-        response.writeHead(reply.status, { 'content-type': 'application/json', ...reply.headers });
+        const payload = typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body);
+        response.writeHead(answer.status, {
+          'content-type': 'application/json',
+          ...answer.headers,
+        });
+        if (answer.after) {
+          response.write(payload.slice(0, 5));
+          if (answer.after === 'drop') setTimeout(() => response.destroy(), 5);
+          else pour(response);
+          return;
+        }
         // Headers now, body later: the case where only reading the body is slow.
-        if (reply.stallBodyMs) {
+        if (answer.stallBodyMs) {
           response.flushHeaders();
-          setTimeout(() => response.end(payload), reply.stallBodyMs);
+          setTimeout(() => response.end(payload), answer.stallBodyMs);
         } else response.end(payload);
       };
-      if (reply.delayMs) setTimeout(send, reply.delayMs);
+      if (answer.delayMs) setTimeout(send, answer.delayMs);
       else send();
     });
   });
@@ -61,7 +98,7 @@ beforeAll(async () => {
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
 });
 
-afterAll(async () => {
+afterEach(async () => {
   server.closeAllConnections();
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
@@ -247,6 +284,68 @@ describe('OpenAiCompatibleLlmService', () => {
       llm.complete({ messages: [{ role: 'user', content: 'Hi' }], timeoutMs: 50 }),
     );
     expect(error.code).toBe('timeout');
+  });
+
+  // What breaks this: trusting `fetch` to carry the abort, which a garbage collection can undo.
+  it.each([200, 503])('ends a stalled %i though fetch has let go of its signal', async (status) => {
+    const platformFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+      platformFetch(input, { ...init, signal: undefined }),
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    reply = { status, body: { choices: [] }, stallBodyMs: 4_000 };
+    const llm = createLlmService({ provider: 'openai-compatible', baseUrl, model: 'm' });
+    const stalled = llm.complete({ messages: [{ role: 'user', content: 'Hi' }], timeoutMs: 300 });
+    expect((await failure(stalled)).code).toBe('timeout');
+
+    const caller = new AbortController();
+    const stopped = llm.complete({
+      messages: [{ role: 'user', content: 'Hi' }],
+      signal: caller.signal,
+    });
+    setTimeout(() => caller.abort(), 300);
+    expect((await failure(stopped)).code).toBe('aborted');
+  });
+
+  // What breaks this: the wait left to `fetch` alone, or a late answer kept open with nobody to read it.
+  it('ends a call whose headers are late, and drops the answer when it comes', async () => {
+    const platformFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+      platformFetch(input, { ...init, signal: undefined }),
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    poured = undefined;
+    reply = { status: 200, body: {}, delayMs: 600, after: 'pour' };
+    const llm = createLlmService({ provider: 'openai-compatible', baseUrl, model: 'm' });
+    const late = llm.complete({ messages: [{ role: 'user', content: 'Hi' }], timeoutMs: 200 });
+    expect((await failure(late)).code).toBe('timeout');
+    expect(poured).toBeUndefined();
+    await vi.waitFor(() => expect(poured?.closed).toBe(true), 3_000);
+  });
+
+  // What breaks this: a dropped connection read as the model answering nonsense.
+  it('reports a body the connection dropped as a network failure, and sends once', async () => {
+    reply = { status: 200, body: { choices: [] }, after: 'drop' };
+    const llm = createLlmService({ provider: 'openai-compatible', baseUrl, model: 'm' });
+    const error = await failure(llm.complete({ messages: [{ role: 'user', content: 'Hi' }] }));
+    expect(error.code).toBe('network');
+    expect(seen).toHaveLength(1);
+  });
+
+  // What breaks this: a server someone pointed the base URL at filling the process's memory.
+  it.each([
+    [200, 'invalid_response'],
+    [500, 'http'],
+  ])('stops reading an endless %i and drops the connection', async (status, code) => {
+    reply = { status, body: {}, after: 'pour' };
+    const llm = createLlmService({ provider: 'openai-compatible', baseUrl, model: 'm' });
+    const error = await failure(llm.complete({ messages: [{ role: 'user', content: 'Hi' }] }));
+    expect(error.code).toBe(code);
+    await vi.waitFor(() => expect(poured?.closed).toBe(true));
   });
 
   it('treats a body of the wrong shape as an invalid response', async () => {

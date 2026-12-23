@@ -1,8 +1,12 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { type CacheService, RedisCacheService } from '@oppenheimer/backend-cache';
-import type Redis from 'ioredis';
+import { RedisCacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../../../__tests__/store-fakes.spec-support';
+import {
+  githubAppFake,
+  githubInstallationRepositoryFake,
+} from '../../../__tests__/github-ports.spec-support';
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../../domain/github-installation.entity';
 import type { GithubAppPort, GithubBranch } from '../../../infrastructure/github-app.port';
@@ -63,7 +67,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-/** One Redis every replica shares: GET, SET (with EX and NX) and DEL over a map. */
+/** One Redis every replica shares: GET, SET (with EX and NX) and the cache's load over a map. */
 function sharedRedis() {
   const store = new Map<string, string>();
   return {
@@ -74,7 +78,16 @@ function sharedRedis() {
       store.set(key, value);
       return 'OK';
     }),
-    del: vi.fn(async (key: string) => (store.delete(key) ? 1 : 0)),
+    mget: vi.fn(async (...keys: string[]) => keys.map((key) => store.get(key) ?? null)),
+    /** The store of a loaded value, unless the key's invalidation stamp moved since the read. */
+    eval: vi.fn(
+      async (_script: string, _keys: number, key: string, stampKey: string, ...args: unknown[]) => {
+        const [value, , stamp] = args;
+        if ((store.get(stampKey) ?? '') !== stamp) return 0;
+        store.set(key, value as string);
+        return 1;
+      },
+    ),
   };
 }
 
@@ -83,7 +96,7 @@ function downRedis() {
   const fail = vi.fn(async () => {
     throw new Error('connect ECONNREFUSED');
   });
-  return { get: fail, set: fail, del: fail };
+  return { get: fail, mget: fail, set: fail, eval: fail };
 }
 
 /** GitHub, shared by every replica; `listRepositoryBranches` is set per test. */
@@ -101,9 +114,9 @@ function replica(redis: object, github: ReturnType<typeof fakeGithub>) {
     ),
   } satisfies Pick<GithubInstallationRepositoryPort, 'findOneById'>;
   return new ListRepositoryBranchesQueryHandler(
-    installations as unknown as GithubInstallationRepositoryPort,
-    github as unknown as GithubAppPort,
-    new RedisCacheService(redis as unknown as Redis) as unknown as CacheService,
+    githubInstallationRepositoryFake(installations),
+    githubAppFake(github),
+    new RedisCacheService(redisFake(redis)),
   );
 }
 

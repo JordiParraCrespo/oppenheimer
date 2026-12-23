@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { BotAttachmentMapper } from '../bot-attachment.mapper';
 import { VIEWED_IMAGES_PER_TURN } from '../domain/bot-image-view.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
