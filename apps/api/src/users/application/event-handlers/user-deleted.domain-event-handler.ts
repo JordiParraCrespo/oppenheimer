@@ -11,7 +11,8 @@ import { userDeletedLog } from '../user-deletion-log.factory';
 export class UserDeletedDomainEventHandler {
   private readonly logger = new Logger(UserDeletedDomainEventHandler.name);
 
-  @OnEvent(UserDeletedDomainEvent.name)
+  // `suppressErrors: true`: a lost log line is owed to nobody.
+  @OnEvent(UserDeletedDomainEvent.name, { suppressErrors: true })
   handle(event: UserDeletedDomainEvent): void {
     this.logger.log(userDeletedLog({ userId: event.aggregateId }));
   }

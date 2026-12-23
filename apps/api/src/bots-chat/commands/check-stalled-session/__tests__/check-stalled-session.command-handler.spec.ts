@@ -13,7 +13,7 @@ import type { SessionPlace } from '@oppenheimer/shared';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
-import type { TurnState } from '../../../../sessions/domain/session-turn.policy';
+import type { SessionTurnFold, TurnState } from '../../../../sessions/domain/session-turn.policy';
 import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
 import type { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
 import {
@@ -69,11 +69,17 @@ function session(
   state: TurnState,
   observedWorking: boolean,
   place: SessionPlace = 'worktree',
+  drive: SessionTurnFold['drive'] = 'interactive',
 ): WorkSessionEntity {
   return sessionOf({
     name: 'Bot ordering',
     place,
-    latestTurn: { ...sessionTurnOf(1, state), prompt: 'Make bots reorderable', observedWorking },
+    latestTurn: {
+      ...sessionTurnOf(1, state),
+      prompt: 'Make bots reorderable',
+      observedWorking,
+      drive,
+    },
   });
 }
 
@@ -152,15 +158,44 @@ describe('CheckStalledSessionCommandHandler', () => {
     expect(subscriptions.end).not.toHaveBeenCalled();
   });
 
-  it('wakes the bot when the agent started and was never seen working', async () => {
-    // An exception, and a gap in the rule: `stallReasonOf` reads the screen only
-    // where the place is `host`, which no stored session's is (`SESSION_PLACES`).
-    const onHost = 'host' as never;
-    const { turns, run } = setup({ read: session('in_progress', false, onHost) });
+  // What breaks this: an agent left at a folder-trust or sign-in prompt told
+  // to the bot as work on its way, or told again at every later check.
+  it.each<SessionPlace>(['worktree', 'folder'])(
+    'wakes the bot once when the agent of a %s session was never seen working',
+    async (place) => {
+      const read = session('in_progress', false, place);
+      const first = setup({ read });
+      await first.run();
+      const [turn, opening] = first.turns.enqueueOnce.mock.calls[0];
+      expect(turn.sourceKey).toBe('subscription:sub-1:1:stalled');
+      expect(opening.event).toMatchObject({ kind: 'session', state: 'stalled', turn: 1 });
+      expect(opening.content).toContain('its agent has not been seen working 5 minutes after');
+      expect(first.stream.publish).toHaveBeenCalledTimes(1);
+      expect(first.subscriptions.recordWake).not.toHaveBeenCalled();
+      const [next, at] = first.checks.schedule.mock.calls[0];
+      expect(next).toMatchObject({ turn: 1, check: 2 });
+      expect(Math.round((at.getTime() - Date.now()) / 60_000)).toBe(10);
+
+      const later = setup({ read, check: next.check, look: next.look, queued: 'existing' });
+      await later.run();
+      expect(later.turns.enqueueOnce.mock.calls[0][0].sourceKey).toBe(turn.sourceKey);
+      expect(later.stream.publish).not.toHaveBeenCalled();
+      expect(later.checks.schedule).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  // What breaks this: a turn that reports its own progress, or an agent
+  // already seen working, told to the person as stuck.
+  it.each<[string, WorkSessionEntity]>([
+    ['a cloud session', session('in_progress', false, 'cloud')],
+    ['a headless turn', session('in_progress', false, 'worktree', 'headless')],
+    ['an agent seen working in a worktree', session('in_progress', true, 'worktree')],
+    ['an agent seen working in a folder', session('in_progress', true, 'folder')],
+  ])('gives %s a look, never a stall', async (_, read) => {
+    const { turns, run } = setup({ read });
     await run();
-    expect(turns.enqueueOnce.mock.calls[0][1].content).toContain(
-      'its agent has not been seen working',
-    );
+    expect(turns.enqueueOnce).toHaveBeenCalledTimes(1);
+    expect(turns.enqueueOnce.mock.calls[0][1].event).toMatchObject({ state: 'progress' });
   });
 
   // What breaks this: a bot that hands work off and only hears back when it

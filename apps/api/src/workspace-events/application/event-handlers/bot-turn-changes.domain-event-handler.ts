@@ -15,7 +15,7 @@ export class BotTurnChangesDomainEventHandler {
     private readonly bus: WorkspaceEventBusPort,
   ) {}
 
-  @OnEvent(BotTurnChangedDomainEvent.name)
+  @OnEvent(BotTurnChangedDomainEvent.name, { suppressErrors: false })
   async handle(
     event: Pick<BotTurnChangedDomainEvent, 'aggregateId' | 'organizationId' | 'botId'>,
   ): Promise<void> {

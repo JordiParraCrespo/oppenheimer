@@ -70,17 +70,31 @@ function errorCodeOf(res: object): string | undefined {
   return (res as { [ERROR_CODE]?: string })[ERROR_CODE];
 }
 
+/** What `recordFailureLogged` leaves for pino-http; it is compared, never written. */
+const LOGGED_ELSEWHERE = new Error('This failure has its own log line');
+
 /**
- * The level of a request's line, by its outcome: a server failure is an
- * error, a refused request a warning, the rest info. A quiet path's success
- * is not logged at all.
+ * Says the failure this response answers with is already logged, with its
+ * stack. pino-http takes the error of a request from `res.err`, and makes one
+ * up ("failed with status code 500") for a 5xx without it, so each failure
+ * read as two errors. A failure of the response itself still wins over it.
+ */
+export function recordFailureLogged(res: object): void {
+  (res as { err?: Error }).err = LOGGED_ELSEWHERE;
+}
+
+/**
+ * The level of a request's line, by its outcome: a server failure nothing
+ * else logged is an error, a refused request a warning, the rest info. A
+ * quiet path's success is not logged at all.
  */
 function levelOf(
-  res: { statusCode: number },
+  res: { statusCode: number; err?: Error },
   err: Error | undefined,
   path: string | undefined,
   quietPaths: ReadonlySet<string>,
 ): 'error' | 'warn' | 'info' | 'silent' {
+  if (!err && res.err === LOGGED_ELSEWHERE) return 'info';
   if (err || res.statusCode >= 500) return 'error';
   if (res.statusCode >= 400) return 'warn';
   if (path !== undefined && quietPaths.has(path)) return 'silent';
@@ -157,6 +171,16 @@ export function buildPinoHttpOptions(options: LoggingOptions = {}): Options {
     },
     customLogLevel: (req, res, err) =>
       levelOf(res, err, req.url === undefined ? undefined : stripQuery(req.url), quietPaths),
+    customErrorObject: (_req, _res, error, fields: Record<string, unknown>) => {
+      if (error !== LOGGED_ELSEWHERE) return fields;
+      const { err: _placeholder, ...completion } = fields;
+      return completion;
+    },
+    // The words pino-http has for a request that did not fail.
+    customErrorMessage: (req, res, error) => {
+      if (error !== LOGGED_ELSEWHERE) return 'request errored';
+      return !req.readableAborted && res.writableEnded ? 'request completed' : 'request aborted';
+    },
     // Read when the line is written, so the code the exception filter
     // recorded is there; at the request's start there is none yet.
     customProps: (_req, res) => {

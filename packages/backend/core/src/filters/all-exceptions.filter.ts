@@ -30,7 +30,7 @@ import {
   problemTypeFor,
   titleForStatus,
 } from '../errors/problem-details';
-import { recordErrorCode } from '../logging/pino-http-options';
+import { recordErrorCode, recordFailureLogged } from '../logging/pino-http-options';
 import { errorReportOf } from './error-report';
 import { requestFailedLog } from './request-failed.log';
 
@@ -53,9 +53,11 @@ const INTERNAL_ERROR_DETAIL =
  * 5xx responses never carry the underlying message — the correlation id is
  * what ties the client's report back to the logged stack trace.
  *
- * Every 5xx is also reported (`ErrorReporter`): one we did not foresee as an
- * error, a curated one (an `AppError`, a framework 503) as a warning grouped
- * by its code, since its cause is usually a dependency rather than our code.
+ * Every 5xx is logged here, once, with its stack; the request's own line then
+ * only says how it completed. It is also reported (`ErrorReporter`): one we did
+ * not foresee as an error, a curated one (an `AppError`, a framework 503) as a
+ * warning grouped by its code, since its cause is usually a dependency rather
+ * than our code.
  */
 @Injectable()
 @Catch()
@@ -84,12 +86,22 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (problem.status >= HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(requestFailedLog(problem, request), stackOf(exception));
+      recordFailureLogged(response);
       if (this.reporter?.enabled) {
         this.reporter.capture(exception, errorReportOf(exception, problem, request));
       }
     }
 
     recordErrorCode(response, problem.code);
+
+    // A stream that failed partway: there is no document left to send, and
+    // trying throws, which brought the same failure back here to be logged and
+    // reported again. Cutting the connection tells the client it is incomplete.
+    if (response.headersSent) {
+      response.statusCode = problem.status;
+      response.destroy();
+      return;
+    }
 
     const retryAfter = retryAfterOf(exception);
     if (retryAfter !== null) response.setHeader('Retry-After', String(retryAfter));

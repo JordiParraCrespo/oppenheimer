@@ -14,6 +14,7 @@ import { ListInstallationRepositoriesQuery } from '../../github/queries/list-ins
 import { NOT_ON_A_GITHUB_ASK } from '../domain/bot-github-ask.policy';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import { cut, formatToolList } from '../domain/bot-tool-text.policy';
+import { postGithubComment } from './bot-github-comment.policy';
 import { describeTarget, type RepositoryView, UNTRUSTED_NOTE } from './bot-github-text.policy';
 import {
   describeIssue,
@@ -296,12 +297,14 @@ export class BotIssueToolsFactory implements BotToolArea {
       run: async (input, context) => {
         // Under Full access too: GitHub would take a pull request's number here.
         await this.issue(context, input);
-        const posted = await this.commandBus.execute<AddIssueCommentCommand, { htmlUrl: string }>(
-          new AddIssueCommentCommand({
-            scope: context.owner,
-            address: issueAddressOf(input),
-            body: input.body,
-          }),
+        const posted = await postGithubComment(context, () =>
+          this.commandBus.execute<AddIssueCommentCommand, { htmlUrl: string }>(
+            new AddIssueCommentCommand({
+              scope: context.owner,
+              address: issueAddressOf(input),
+              body: input.body,
+            }),
+          ),
         );
         return `Commented on issue #${input.number}: ${posted.htmlUrl}`;
       },
