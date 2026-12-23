@@ -7,7 +7,7 @@
  * holds every later schema to (`src/protocol/compatibility.ts` has the rules):
  * the link only grows, and a break is a `PROTOCOL_VERSION` bump on purpose.
  * Run it when a runner release is cut (`pnpm --filter @oppenheimer/shared
- * protocol:release`, which builds first so the artifact is fresh), and commit
+ * protocol:release`, which generates first so the artifact is fresh), and commit
  * the result with the release. Running it to make a red spec green is the one
  * thing it is not for: that ships the break to every runner already out there.
  *

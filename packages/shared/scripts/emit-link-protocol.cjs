@@ -1,17 +1,17 @@
-#!/usr/bin/env node
 /**
  * Write the runner's link vocabulary from the protocol's JSON Schema.
  *
  * `protocol-schema/protocol.schema.json` is the contract: Zod is the source,
  * the Go structs are generated from the artifact — one source, two languages,
- * no hand-written twin. This reads the artifact, not the Zod, so the artifact
- * really is what the runner is built against, and writes
- * `apps/runner/internal/link/protocol.gen.go`: one struct per message, the type
- * names, and the link's constants from `x-constants`. It runs in
- * `pnpm --filter @oppenheimer/shared build`, right after the schema is emitted,
- * and the result is committed. `link-protocol.spec.ts` fails when the committed
- * file is stale, and the runner's `protocol_test.go` decodes every TypeScript
- * sample strictly into these structs.
+ * no hand-written twin. This renders from the artifact's text, not the Zod, so
+ * the artifact really is what the runner is built against: the text rendered in
+ * the same run, so an artifact edited by hand cannot vouch for a stale Go file.
+ * It writes `apps/runner/internal/link/protocol.gen.go`: one struct per message,
+ * the type names, and the link's constants from `x-constants`. It runs in
+ * `pnpm --filter @oppenheimer/shared generate`, and the result is committed.
+ * `link-protocol.spec.ts` fails when the committed file is stale, and the
+ * runner's `protocol_test.go` decodes every TypeScript sample strictly into
+ * these structs.
  *
  * Two things the schema cannot say are tables here, and the emitter fails
  * rather than guesses when either misses an entry:
@@ -28,11 +28,9 @@
  * The output is gofmt-clean by construction (columns aligned the way gofmt
  * aligns them); `protocol_test.go` holds it to `format.Source`.
  */
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
-const { emit, runnerPath } = require('./emitter.cjs');
+const { renderSchema } = require('./emit-protocol-schema.cjs');
+const { runnerPath } = require('./emitter.cjs');
 
-const schemaPath = join(__dirname, '..', 'protocol-schema', 'protocol.schema.json');
 const outputPath = runnerPath('link', 'protocol.gen.go');
 
 const HOST_DOMAIN_IMPORT =
@@ -421,7 +419,7 @@ function constGroup(rows) {
   ];
 }
 
-function render(schema = JSON.parse(readFileSync(schemaPath, 'utf8'))) {
+function render(schema = JSON.parse(renderSchema())) {
   const constants = schema['x-constants'];
   if (!constants) throw new Error('the schema carries no x-constants; rebuild @oppenheimer/shared');
   const { messages, structs, usesTime, usesHost } = build(schema);
@@ -563,8 +561,6 @@ function render(schema = JSON.parse(readFileSync(schemaPath, 'utf8'))) {
   return lines.join('\n');
 }
 
-if (require.main === module) {
-  emit('runner link protocol', [[outputPath, render()]]);
-}
+const outputs = () => [[outputPath, render()]];
 
-module.exports = { render, outputPath, schemaPath, INTEGER_TYPES };
+module.exports = { outputs, render, outputPath, INTEGER_TYPES };

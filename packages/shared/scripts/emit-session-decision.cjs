@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Write the runner's `agent.decision` payload from the shared schema.
  *
@@ -6,12 +5,12 @@
  * reports when its agent waits on a person: an `AskUserQuestion` it read off
  * the transcript, or a permission dialog it read off the screen. The runner
  * builds it in Go; the structs and the bounds are generated here as part of
- * `pnpm --filter @oppenheimer/shared build`, like `turn.ended`, and
+ * `pnpm --filter @oppenheimer/shared generate`, like `turn.ended`, and
  * committed. `session-decision.spec.ts` fails when the committed file is
  * stale, and when STRUCTS no longer names every key of the schema.
  */
 
-const { constGroup, emit, runnerPath, struct } = require('./emitter.cjs');
+const { constGroup, runnerPath, struct } = require('./emitter.cjs');
 const {
   AGENT_DECISION_EVENT_KIND,
   DECISION_ANSWERED_EVENT_KIND,
@@ -116,8 +115,6 @@ function render() {
   ].join('\n');
 }
 
-if (require.main === module) {
-  emit('runner agent.decision payload', [[outputPath, render()]]);
-}
+const outputs = () => [[outputPath, render()]];
 
-module.exports = { render, outputPath, STRUCTS };
+module.exports = { outputs, render, outputPath, STRUCTS };

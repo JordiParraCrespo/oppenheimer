@@ -1,16 +1,15 @@
-#!/usr/bin/env node
 /**
  * Write the runner's `session.step` vocabulary from the shared schema.
  *
  * `src/protocol/session-step.ts` is the source 01 points at for the steps a
  * runner logs while it starts a session. The runner writes them in Go; rather
  * than a hand-kept twin that drifts the first time a step is added, the Go file
- * is generated here as part of `pnpm --filter @oppenheimer/shared build`, like
+ * is generated here as part of `pnpm --filter @oppenheimer/shared generate`, like
  * the launch catalog, and committed. `session-step.spec.ts` fails when the
  * committed file is stale.
  */
 
-const { emit, runnerPath } = require('./emitter.cjs');
+const { runnerPath } = require('./emitter.cjs');
 const {
   SESSION_STEP_EVENT_KIND,
   SESSION_START_STEPS,
@@ -63,8 +62,6 @@ function render() {
   ].join('\n');
 }
 
-if (require.main === module) {
-  emit('runner session.step vocabulary', [[outputPath, render()]]);
-}
+const outputs = () => [[outputPath, render()]];
 
-module.exports = { render, outputPath };
+module.exports = { outputs, render, outputPath };

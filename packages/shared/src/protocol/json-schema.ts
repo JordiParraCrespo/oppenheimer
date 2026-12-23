@@ -59,7 +59,7 @@ function spellUnionsAsAnyOf({ jsonSchema }: { jsonSchema: z.core.JSONSchema.Base
  * Emit the link's JSON Schema from the Zod union.
  *
  * **Build-only** (`./index.ts` says why it is not re-exported): the emitter runs
- * as part of `pnpm --filter @oppenheimer/shared build`, which writes
+ * as part of `pnpm --filter @oppenheimer/shared generate`, which writes
  * `protocol-schema/protocol.schema.json`.
  *
  * The artifact is committed because the Go structs are generated from it
