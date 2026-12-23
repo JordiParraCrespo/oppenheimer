@@ -127,12 +127,15 @@ reverting the change needs no migration.
 | `tool.started { callId, name, input }`             | The model called a tool; `name` is ours, without Claude's `mcp__` prefix |
 | `tool.finished { callId, name, output, isError }`  | Its result, as the model read it                                       |
 | `steered { callId, steers }`                       | What the person sent meanwhile reached the model with that call's result |
-| `retrying { reason, delayMs }`                     | The provider refused a call and the engine waits to try it again         |
-| `working`                                          | The model is producing what the chat does not show; at most once every 10 s |
+| `retrying { reason, delayMs }`                     | The provider refused a call and the engine waits to try it again. Never sent by `runBotTurn`: see below |
+| `working`                                          | The model is producing what the chat does not show; at most once every 10 s. On `runBotTurn`, also each retry |
 | `usage { inputTokens, outputTokens }`              | What calls spent, added up by the caller (input includes cached tokens); a summary's own call is one |
 | `compacted { tokensBefore, tokensAfter }`          | What the turn read was folded into a summary mid-turn (estimates)       |
 | `done { reason, error? }`                          | `completed`, `cancelled`, `max_steps` or `failed` with a reason        |
 
+- A host of the bot turn SDK listens for `working`, not `retrying`:
+  `runBotTurn` reports each retry as a `working`, outside the 10 s limit.
+  That event does not say it was a retry, nor how long the wait is.
 - The stream never throws once iteration starts. Every failure (a refused
   key, an unknown model, a crashed subprocess) ends with
   `done { reason: 'failed', error }`.

@@ -437,7 +437,7 @@ Shared dispatch outcomes distinguish offline and unsupported operations. Deliver
 
 **Acceptance.** Simulate failure after the second key. Later keys remain unsent and a caller does not report completed execution. Verify offline and unsupported outcomes across adapters.
 
-[relay-dispatch.adapter.ts](../../../../apps/api/src/links/infrastructure/relay-dispatch.adapter.ts) · [links.module.ts](../../../../apps/api/src/links/links.module.ts) · [relay-bot-turn.adapter.ts](../../../../apps/api/src/links/infrastructure/relay-bot-turn.adapter.ts)
+[relay-dispatch.adapter.ts](../../../../apps/api/src/sessions/infrastructure/relay-dispatch.adapter.ts) · [links.module.ts](../../../../apps/api/src/links/links.module.ts) · [relay-bot-turn.adapter.ts](../../../../apps/api/src/bots-chat/infrastructure/relay-bot-turn.adapter.ts)
 
 ### 20. Mail · Correct
 
