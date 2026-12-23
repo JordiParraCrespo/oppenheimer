@@ -149,6 +149,11 @@ type codexHead struct {
 	Cwd            string `json:"cwd"`
 	ID             string `json:"id"`
 	ParentThreadID string `json:"parent_thread_id"`
+	// ForkedFromID is the thread whose history this one started with; ""
+	// for one that started empty.
+	ForkedFromID string `json:"forked_from_id"`
+	// CLIVersion is the Codex that started the thread.
+	CLIVersion string `json:"cli_version"`
 	// Source is a string for a conversation of its own (`"cli"`, `"exec"`)
 	// and an object for a subagent's (`{"subagent": {"thread_spawn": …}}`),
 	// so it is read apart (spawn), and a string never fails the line.

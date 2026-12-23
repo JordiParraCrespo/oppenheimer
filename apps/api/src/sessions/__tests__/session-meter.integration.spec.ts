@@ -32,6 +32,7 @@ describe('sessions: the usage meter (integration)', () => {
     cacheWriteTokens: 200,
   });
   const report = (parts: Partial<UsageReportedPayload>): UsageReportedPayload => ({
+    counting: 1,
     tokens: [],
     tools: [],
     limits: [],
@@ -86,7 +87,7 @@ describe('sessions: the usage meter (integration)', () => {
 
     const rows = await dataSource.query(
       `SELECT "messages", "outputTokens"::int AS "outputTokens", "hourStart"
-         FROM "session_token_usage" WHERE "sessionId" = $1`,
+         FROM "session_token_usage" WHERE "sessionId" = $1 AND "source" = 'conv-1'`,
       [sessionId],
     );
     expect(rows).toEqual([{ messages: 2, outputTokens: 200, hourStart: new Date(hour * 1000) }]);
@@ -123,6 +124,61 @@ describe('sessions: the usage meter (integration)', () => {
       [hostId],
     );
     expect(rows).toEqual([{ agent: 'claude-code', usedPercent: 23.5 }]);
+  });
+
+  // Regression: a correction that came out lower lost to the stored total, so
+  // a Codex fork's doubled history could never be put right.
+  it('replaces a bucket counted a better way, drops an emptied one, and leaves the rest', async () => {
+    const at = (source: string, messages: number, output: number) => ({
+      ...tokens(messages, output),
+      source,
+    });
+    const tool = (source: string, calls: number, errors: number) => ({
+      source,
+      hour,
+      tool: 'shell',
+      calls,
+      errors,
+    });
+    await meter.recordForHost(
+      hostId,
+      sessionId,
+      report({
+        tokens: [at('fork', 9, 900), at('copy', 5, 500), at('gone', 3, 300)],
+        tools: [tool('fork', 8, 4), tool('copy', 2, 0), tool('gone', 1, 0)],
+      }),
+    );
+    const better = report({
+      counting: 2,
+      tokens: [at('fork', 2, 20), at('copy', 0, 0)],
+      tools: [tool('fork', 1, 0), tool('copy', 0, 0)],
+    });
+    await meter.recordForHost(hostId, sessionId, better);
+    // A replay, and an older way's report arriving late, change nothing.
+    await meter.recordForHost(hostId, sessionId, better);
+    await meter.recordForHost(hostId, sessionId, report({ tokens: [at('fork', 9, 900)] }));
+
+    const sources = ['fork', 'copy', 'gone'];
+    await expect(
+      dataSource.query(
+        `SELECT "source", "messages", "outputTokens"::int AS "outputTokens" FROM "session_token_usage"
+          WHERE "sessionId" = $1 AND "source" = ANY($2) ORDER BY "source"`,
+        [sessionId, sources],
+      ),
+    ).resolves.toEqual([
+      { source: 'fork', messages: 2, outputTokens: 20 },
+      { source: 'gone', messages: 3, outputTokens: 300 },
+    ]);
+    await expect(
+      dataSource.query(
+        `SELECT "source", "calls", "errors" FROM "session_tool_usage"
+          WHERE "sessionId" = $1 AND "source" = ANY($2) ORDER BY "source"`,
+        [sessionId, sources],
+      ),
+    ).resolves.toEqual([
+      { source: 'fork', calls: 1, errors: 0 },
+      { source: 'gone', calls: 1, errors: 0 },
+    ]);
   });
 
   it('writes nothing for a session another host holds', async () => {

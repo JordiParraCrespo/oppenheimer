@@ -62,6 +62,13 @@ timestamp:
 - **Tool calls per tool:** calls, and calls whose result is an error. An
   MCP tool is kept under its full name (`mcp__server__tool`); the screen
   groups by server.
+- **A forked conversation counts only its own work.** A fork in Codex
+  (`/fork`, or a subagent given its parent's history) carries its parent's
+  running total on, and may open with a copy of its parent's lines. The
+  meter skips the copy and counts from where the fork began, by the marks
+  Codex leaves; a Codex older than 0.153 leaves none, so there the copy is
+  what was written in the file's first two seconds. Tokens Codex wrote to
+  the cache are kept apart from plain input, as they have their own price.
 - **The plan's limits:** each status the agent reports, as a sample of
   the 5-hour and weekly windows (% used, when each resets).
 
@@ -72,6 +79,14 @@ that session, hour and model (or tool). A report sent twice, or out of
 order, changes nothing: an older total never replaces a newer one,
 because the totals only grow within a bucket. A runner that restarts
 reads the transcripts again from the start and sends the same totals.
+
+**Unless it learned to count better.** Then a total may come out lower,
+which keeping the greatest would refuse. A report says which way it was
+counted (`counting`, 1 when absent): a bucket counted a newer way replaces
+the stored one, a bucket the newer way leaves empty is sent as zero and
+removed, and an older way's late report is ignored. Codex's is 2. Only what
+a runner still reads is corrected: a session closed before the update keeps
+the figures it had.
 
 **On the link, as session events.** The report rides `events.append`
 (acked, resent until acked, 8 KB a payload), as a new kind,
@@ -93,14 +108,14 @@ tool input or tool output.
 
 | Table | Key | Columns |
 |-------|-----|---------|
-| `session_token_usage` | `(organizationId, sessionId, source, hourStart, model)` | `messages`, `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens` (`bigint`), `updatedAt` |
-| `session_tool_usage` | `(organizationId, sessionId, source, hourStart, tool)` | `calls`, `errors` (null where the agent does not say), `updatedAt` |
+| `session_token_usage` | `(organizationId, sessionId, source, hourStart, model)` | `messages`, `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens` (`bigint`), `counting`, `updatedAt` |
+| `session_tool_usage` | `(organizationId, sessionId, source, hourStart, tool)` | `calls`, `errors` (null where the agent does not say), `counting`, `updatedAt` |
 | `plan_limit_sample` | `(hostId, agent, window, observedAt)` | `organizationId`, `usedPercent` (`numeric(5,2)`), `resetsAt` |
 
 `source` is the transcript file (the conversation, or a subagent's own
 file), because each file's totals grow on their own: two files summed into
 one row would let one file's resend lower the other's share. Each column
-keeps the greatest value it has been sent. A session's project and agent
+keeps the greatest value it has been sent, counted the same way. A session's project and agent
 are read from the session when the screen asks, not copied onto each row:
 the project a session belongs to is the one the screen files it under.
 Indexes are `(organizationId, hourStart)` on the two usage tables, for

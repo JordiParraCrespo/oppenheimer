@@ -11,7 +11,8 @@ import {
 
 /**
  * A session's calls to one tool for one transcript file and hour, as a running
- * total. See `1796383042640-AddSessionMeter` for why it is shaped this way.
+ * total. See `1796383042640-AddSessionMeter` for why it is shaped this way,
+ * and `1798066199278-AddSessionMeterCounting` for `counting`.
  */
 @Entity('session_tool_usage')
 @Index('IDX_session_tool_usage_hour', ['organizationId', 'hourStart'])
@@ -52,6 +53,10 @@ export class SessionToolUsageOrmEntity {
   /** Null where the agent does not say which calls failed. */
   @Column({ type: 'integer', nullable: true })
   errors!: number | null;
+
+  /** The way the runner counted it; a higher one replaces the row. */
+  @Column({ type: 'smallint', default: 1 })
+  counting!: number;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;
