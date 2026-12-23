@@ -177,13 +177,18 @@ describe('an approved GitHub comment (integration)', () => {
   });
 
   /** A worker of its own: nothing it holds in memory reaches the next one. */
-  function worker(store = approvals, ownerScope = async () => emptyScope(userId, organizationId)) {
+  function worker(
+    store = approvals,
+    ownerScope = async () => emptyScope(userId, organizationId),
+    lookup: () => Promise<void> = async () => undefined,
+  ) {
     const http = new GithubHttp(config);
     const issues = new GithubIssuesAdapter(http);
     const pulls = new GithubPullsAdapter(http);
     const credential = { token: 'local-only', bucket: 'user:1' as const };
     const queries = queryBusFake(async (query) => {
       if (!(query instanceof FindIssueQuery)) throw new Error('An unexpected query');
+      await lookup();
       return {
         repository: { fullName: 'acme/api', installationId: INSTALLATION, githubRepoId: 7 },
         issue: { number: 3, title: 'It broke' },
@@ -393,6 +398,83 @@ describe('an approved GitHub comment (integration)', () => {
       status: 'approved',
       result: 'Commented on issue #3: https://github.test/comment/1',
     });
+    expect(await reports(id)).toHaveLength(1);
+  });
+
+  /** A worker held in its lookup, before any claim, until `fail` breaks that lookup. */
+  function heldBeforeTheClaim(id: string) {
+    let fail: () => void = () => undefined;
+    const broken = new Promise<void>((_, reject) => {
+      fail = () => reject(new Error('the lookup failed'));
+    });
+    let entered: () => void = () => undefined;
+    const looking = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const run = worker(approvals, undefined, () => {
+      entered();
+      return broken;
+    })(id);
+    return { run, looking, fail };
+  }
+
+  it('keeps the answer of the worker that posted when another failed before its claim', async () => {
+    const id = await approved();
+    const stale = heldBeforeTheClaim(id);
+    await stale.looking;
+    let open: () => void = () => undefined;
+    release = new Promise((resolve) => {
+      open = resolve;
+    });
+    const reached = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
+    const claimant = worker()(id);
+    await reached;
+    stale.fail();
+    const staleOutcome = await stale.run;
+    open();
+    await claimant;
+
+    expect(posted).toHaveLength(1);
+    expect(await stored(id)).toMatchObject({
+      status: 'approved',
+      result: 'Commented on issue #3: https://github.test/comment/1',
+    });
+    const told = await reports(id);
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain('https://github.test/comment/1');
+    // Its job stays in the queue: the claimant could still have died.
+    expect(staleOutcome).toEqual({ comeBackAt: expect.any(Date) });
+  });
+
+  it('settles an abandoned claim from the worker that failed before its own', async () => {
+    const id = await approved();
+    const stale = heldBeforeTheClaim(id);
+    await stale.looking;
+    await expect(worker(storeThatDies())(id)).rejects.toThrow('the worker died');
+    stale.fail();
+    expect(await stale.run).toEqual({ comeBackAt: expect.any(Date) });
+    expect(await stored(id)).toMatchObject({ status: 'approved', result: null });
+
+    await retryLater(id);
+    expect(posted).toHaveLength(1);
+    const after = await stored(id);
+    expect(after.status).toBe('failed');
+    expect(after.result).toContain('may already be on GitHub');
+    expect(await reports(id)).toHaveLength(1);
+  });
+
+  it('reports a lookup that failed when no worker has claimed the comment', async () => {
+    const id = await approved();
+    const alone = heldBeforeTheClaim(id);
+    await alone.looking;
+    alone.fail();
+    expect(await alone.run).toEqual({ comeBackAt: null });
+    expect(posted).toEqual([]);
+    const after = await stored(id);
+    expect(after.status).toBe('failed');
+    expect(after.result).not.toContain('may already be on GitHub');
     expect(await reports(id)).toHaveLength(1);
   });
 

@@ -283,6 +283,11 @@ export class BotApprovalEntity extends AggregateRoot<BotApprovalProps> {
     this.announce(failed ? 'its call failed' : 'its call ran');
   }
 
+  /** This worker's claim on the call's outside write landed: the result is now its to write. */
+  holdCall(at: Date): void {
+    this.props.callStartedAt = at;
+  }
+
   /** The write that stored this instance landed: its next one is conditioned on what it holds now. */
   markPersisted(): void {
     this.loadedStatus = this.props.status;

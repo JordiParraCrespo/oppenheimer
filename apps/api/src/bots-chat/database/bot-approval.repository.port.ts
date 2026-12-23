@@ -87,13 +87,15 @@ export interface BotApprovalRepositoryPort {
   /**
    * Claims the one outside write of an approved call, committed before it is
    * sent. True for one caller only, ever: `false` means a worker already began
-   * it (or the call ended), and it must not be sent again.
+   * it (or the call ended), and it must not be sent again. The approval then
+   * holds the claim, which is what lets it write the call's result.
    */
   startCall(approval: BotApprovalEntity, at: Date): Promise<boolean>;
 
   /**
    * Stores a move, conditioned on the status the approval was loaded in (and,
-   * for a result, on there being none yet), with what it owes in the same
+   * for a result, on there being none yet and on no claim but the one this
+   * approval holds or was loaded with), with what it owes in the same
    * transaction: the turn that reports back, or the job that runs the call,
    * and the outcome it leaves in the bots' ledger (a call that fails after
    * its yes moves it on). Whether this write won: `false` means another got

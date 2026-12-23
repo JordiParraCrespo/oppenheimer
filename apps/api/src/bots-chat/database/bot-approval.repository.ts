@@ -209,7 +209,9 @@ export class BotApprovalRepository
       },
       { callStartedAt: at },
     );
-    return result.affected === 1;
+    if (result.affected !== 1) return false;
+    approval.holdCall(at);
+    return true;
   }
 
   saveTransition(
@@ -238,7 +240,12 @@ export class BotApprovalRepository
           at: approval.statusAtLoad,
         });
       // An approved call's result is written once: a retried job finds it there and stops.
-      if (approval.statusAtLoad === 'approved') update.andWhere('"result" IS NULL');
+      // Nor by a worker that does not hold the claim on its write: the one that does may have sent it.
+      if (approval.statusAtLoad === 'approved') {
+        update
+          .andWhere('"result" IS NULL')
+          .andWhere('"callStartedAt" IS NOT DISTINCT FROM :held', { held: approval.callStartedAt });
+      }
       const result = await update.execute();
       if (result.affected !== 1) return false;
       // The ledger keeps how it ended, with the move, past a cleared chat.

@@ -11,7 +11,11 @@ import {
 } from '../../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { approvalFinishedTurn, intersectScopes } from '../../domain/bot-approval.policy';
+import {
+  approvalFinishedTurn,
+  callSettlesAt,
+  intersectScopes,
+} from '../../domain/bot-approval.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { RunApprovedCallCommand, type RunApprovedCallOutcome } from './run-approved-call.command';
 
@@ -25,7 +29,8 @@ const OVER: RunApprovedCallOutcome = { comeBackAt: null };
  * the asking turn's and the deciding credential's scopes cover; its answer
  * and the turn that reports it back (`finished`, after the one the yes
  * queued to say the bot is on it) are written together, conditioned on no
- * result yet, so a second run of the job never reports twice. The call
+ * result yet and on no claim but this worker's, so a second run of the job
+ * never reports twice, nor over the worker that sent the write. The call
  * itself is keyed by the approval, so a job that died after running it and
  * before the write runs it again to no new effect; a call that takes no key
  * is claimed first and never sent again (`BotApprovedCallResolver`).
@@ -88,7 +93,7 @@ export class RunApprovedCallCommandHandler
     if (
       !(await this.approvals.saveTransition(approval, { continuation }, metadata.correlationId))
     ) {
-      return OVER;
+      return this.afterLosing(approval.id);
     }
     await this.stream.publish(approval.botId, {
       type: 'approval',
@@ -103,5 +108,16 @@ export class RunApprovedCallCommandHandler
       });
     }
     return OVER;
+  }
+
+  /**
+   * Another worker got there first. If it ended the call, this job is over; if
+   * it only claimed the write, it may still die, so this job comes back to settle it.
+   */
+  private async afterLosing(approvalId: string): Promise<RunApprovedCallOutcome> {
+    const now = await this.approvals.findForRun(approvalId);
+    if (now.isNone()) return OVER;
+    const { running, callStartedAt } = now.unwrap();
+    return running && callStartedAt ? { comeBackAt: callSettlesAt(callStartedAt) } : OVER;
   }
 }
