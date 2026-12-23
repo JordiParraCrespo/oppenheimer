@@ -15,7 +15,7 @@ import {
   LOGGED_STACK_MAX,
   loggedStack,
   RequestContextService,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import type { Request, Response } from 'express';
 import { ZodValidationException } from 'nestjs-zod';

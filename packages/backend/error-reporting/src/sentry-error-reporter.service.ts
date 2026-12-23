@@ -1,5 +1,5 @@
 import { type OnApplicationShutdown } from '@nestjs/common';
-import { RequestContextService } from '@oppenheimer/backend-ddd';
+import { RequestContextService } from '@oppenheimer/backend-ddd/domain';
 import * as Sentry from '@sentry/nestjs';
 import { type ErrorReportContext, ErrorReporter } from './error-reporter.service';
 

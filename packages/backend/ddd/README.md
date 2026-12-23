@@ -3,7 +3,7 @@
 Domain-Driven Hexagon building blocks for the API. Framework-agnostic — it has
 **no NestJS dependency** — so the domain layer stays pure. (TypeORM is a
 dependency only of `./persistence`: the repository base, versioned writes and
-the outbox. `./domain` does not load it.) `Result`-based error
+the outbox. `./domain` and `./paging` do not load it.) `Result`-based error
 handling comes from [`oxide.ts`](https://github.com/traverse1984/oxide.ts).
 
 See [`apps/api/ARCHITECTURE.md`](../../../apps/api/ARCHITECTURE.md) for how these
@@ -63,19 +63,22 @@ rules.
 import { AggregateRoot, type RepositoryPort } from "@oppenheimer/backend-ddd";
 ```
 
-Three entrypoints, each with `types`, `import` and `require` (and
+Four entrypoints, each with `types`, `import` and `require` (and
 `typesVersions` for TypeScript's `node` resolution, which the API compiles
 with):
 
 | Entrypoint | Holds | Loads |
 | --- | --- | --- |
 | `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `RequestContextService` | Node built-ins only |
-| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `writeVersioned`, `retryOnVersionConflict`, the outbox, `TIMESTAMP_COLUMN_TYPE`, the paging helpers | TypeORM |
-| `@oppenheimer/backend-ddd` | both, unchanged | TypeORM |
+| `@oppenheimer/backend-ddd/paging` | the cursor contract: `CursorCodec`, `keysetCursorOf`, `listCursorOf`, `isPrintedTimestamptz`, `KeysetCursor` and the policy types | Node built-ins only |
+| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `writeVersioned`, `retryOnVersionConflict`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
+| `@oppenheimer/backend-ddd` | `./domain` and `./persistence`, so everything | TypeORM |
 
-The root is `export *` of the two, so a class is the same binding whichever
+A domain layer imports `/domain`, and `/paging` in a cursor policy; so does a
+package that needs no TypeORM of its own. The root is `export *`, so a class is the same binding whichever
 entrypoint it came from and `instanceof` holds across them.
-`src/__tests__/entrypoints.spec.ts` holds the split.
+`src/__tests__/entrypoints.spec.ts` holds the split, and
+`built-entrypoints.spec.ts` what each built entrypoint loads.
 
 ## Scripts
 

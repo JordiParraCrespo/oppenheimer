@@ -30,6 +30,9 @@ src/
   `@nestjs/*` or the module;
   `ErrorReportingModule.forRoot()` only reads whether it did. The module never
   starts the SDK itself: by then the libraries it instruments are loaded.
+- **`RequestContextService` comes from `@oppenheimer/backend-ddd/domain`.** The
+  package's root also loads TypeORM; `src/__tests__/loads-no-persistence.spec.ts`
+  fails on it.
 - **Report what someone acts on.** A 4xx, a retried job attempt, a provider's
   rate limit or a refused key are not reports; the person or the next retry
   handles them. Group by cause (`fingerprint`) when one cause throws from many

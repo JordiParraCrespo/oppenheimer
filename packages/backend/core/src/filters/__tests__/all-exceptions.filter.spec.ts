@@ -14,7 +14,7 @@ import {
   LOGGED_STACK_MAX,
   loggedStack,
   NotFoundException,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import { ZodValidationException, ZodValidationPipe } from 'nestjs-zod';
 import { describe, expect, it, vi } from 'vitest';
