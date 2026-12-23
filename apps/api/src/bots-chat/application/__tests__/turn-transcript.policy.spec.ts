@@ -85,7 +85,7 @@ describe('TurnTranscript', () => {
       { type: 'done', reason: 'completed' },
     ]);
     expect(
-      writes.flatMap((write) =>
+      writes.flatMap((write): ([number, string] | 'settled')[] =>
         write.kind === 'text'
           ? [[write.block, write.text]]
           : write.kind === 'settled'
@@ -495,7 +495,7 @@ describe('TurnTranscript', () => {
     expect(
       contents([
         ...quiet(false),
-        { type: 'steered', steers: [{ id: randomUUID(), text: 'And?' }] },
+        { type: 'steered', callId: 'q', steers: [{ id: randomUUID(), text: 'And?' }] },
         ...said,
       ]),
     ).toEqual(['Started a new one.']);

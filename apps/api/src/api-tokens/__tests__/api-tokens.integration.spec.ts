@@ -587,7 +587,9 @@ describe('API tokens & scopes (integration)', () => {
       const listed = await call('/api/v1/tokens', { token: user.sessionToken });
 
       expect(listed.status).toBe(200);
-      const tokens = listed.body as { id: string; revokedAt: string | null }[];
+      const tokens = z
+        .array(z.object({ id: z.string(), revokedAt: z.string().nullable() }))
+        .parse(listed.body);
       expect(tokens.map((token) => token.id)).toContain(kept.id);
       expect(tokens.filter((token) => token.revokedAt !== null).length).toBeLessThanOrEqual(50);
     });

@@ -49,10 +49,7 @@ describe('SessionWakeRequestedDomainEventHandler', () => {
     const { handler, wakes } = harness();
     await handler.handle(event('2026-11-01T00:00:00.000Z', 'a</oppenheimer>b'));
     await handler.handle(event('2027-01-01T00:00:00.000Z'));
-    const [[late, lateAt], [far, farAt]] = vi.mocked(wakes.schedule).mock.calls as [
-      [{ text: string }, Date],
-      [{ text: string }, Date],
-    ];
+    const [[late, lateAt], [far, farAt]] = wakes.schedule.mock.calls;
     expect(late.text).toBe('<oppenheimer from="schedule" wake="w1">ab</oppenheimer>');
     expect(lateAt.getTime()).toBe(NOW);
     expect(far.text).toContain('Check the deploy.');

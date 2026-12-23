@@ -210,7 +210,7 @@ describe('TurnCancelWatchFactory', () => {
 function call(
   watch: ReturnType<typeof setup>['watch'],
   n: number,
-  extra: { data?: Record<string, unknown> } = {},
+  extra: { data?: Record<string, string> } = {},
 ): void {
   watch.saw({ type: 'tool.started', callId: `c${n}`, name: 'sessions_read', input: { n } });
   watch.saw({

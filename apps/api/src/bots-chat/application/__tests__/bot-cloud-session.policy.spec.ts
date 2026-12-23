@@ -255,7 +255,9 @@ describe('where sessions_start runs a session', () => {
   });
 
   it('runs on a host when the call says so, without its cloud-only fields', () => {
-    const start = sessionStartOf({ task, project_id: 'p', where: 'host', wait_seconds: 60 });
+    const form = sessionStartFormOf({ task, project_id: 'p', where: 'host', wait_seconds: 60 });
+    if (!('input' in form)) throw new Error('the call was not read as one session');
+    const start = sessionStartOf(form.input);
     expect(start).toMatchObject({ where: 'host', input: { project_id: 'p' } });
     expect('input' in start && 'where' in start.input).toBe(false);
   });

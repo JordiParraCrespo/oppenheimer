@@ -6,6 +6,7 @@ import { botEngineFake, scopeResolverFake } from '../../__tests__/platform-fakes
 import { fakeOf } from '../../__tests__/port-fake.spec-support';
 import {
   botRepositoryFake,
+  botSkillRepositoryFake,
   turnCredentialsFake,
 } from '../../bots/__tests__/bots-ports.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
@@ -15,6 +16,7 @@ import { BotAutoReviewerFactory } from '../application/bot-auto-reviewer.factory
 import { BotChannelReplyResolver } from '../application/bot-channel-reply.resolver';
 import { BotChatImageResolver } from '../application/bot-chat-image.resolver';
 import { BotCompletionResolver } from '../application/bot-completion.resolver';
+import { BotDreamTriggerPolicy } from '../application/bot-dream-trigger.policy';
 import { BotGithubAskResolver } from '../application/bot-github-ask.resolver';
 import { BotGoalResolver } from '../application/bot-goal.resolver';
 import { BotGoalReviewResolver } from '../application/bot-goal-review.resolver';
@@ -32,8 +34,11 @@ import { BotRuleReviewerFactory } from '../application/bot-rule-reviewer.factory
 import { BotSessionWatchResolver } from '../application/bot-session-watch.resolver';
 import { BotSkillCurationResolver } from '../application/bot-skill-curation.resolver';
 import { BotSkillReviewResolver } from '../application/bot-skill-review.resolver';
+import { BotSkillReviewTriggerPolicy } from '../application/bot-skill-review-trigger.policy';
 import { BotSubagentRunnerFactory } from '../application/bot-subagent-runner.factory';
 import { BotSuggestionResolver } from '../application/bot-suggestion.resolver';
+import { BotSummaryTriggerPolicy } from '../application/bot-summary-trigger.policy';
+import { BotTurnAftermathPolicy } from '../application/bot-turn-aftermath.policy';
 import { BotTurnOpeningResolver } from '../application/bot-turn-opening.resolver';
 import { BotUrgentNoticeResolver } from '../application/bot-urgent-notice.resolver';
 import { BotVoiceReplyResolver } from '../application/bot-voice-reply.resolver';
@@ -44,12 +49,15 @@ import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
   botConversationRepositoryFake,
+  botConversationSummaryRepositoryFake,
   botFormRepositoryFake,
   botGoalRepositoryFake,
   botLoopRepositoryFake,
+  botMemoryDreamRepositoryFake,
   botMessageRepositoryFake,
   botPermissionRuleRepositoryFake,
   botQuestionRepositoryFake,
+  botSkillReviewsFake,
   botStallChecksFake,
   botStreamFake,
   botSubscriptionRepositoryFake,
@@ -456,5 +464,26 @@ export function botMailAccountsResolverFake(answers: Partial<BotMailAccountsReso
       choose: vi.fn(answers.choose ?? fake.unexpected('choose')),
       one: vi.fn(answers.one ?? fake.unexpected('one')),
     }),
+  );
+}
+
+export function botTurnAftermathPolicyFake(answers: Partial<BotTurnAftermathPolicy> = {}) {
+  const fake = fakeOf<BotTurnAftermathPolicy>('BotTurnAftermathPolicy');
+  return fake.track(
+    Object.assign(
+      new BotTurnAftermathPolicy(
+        new BotSummaryTriggerPolicy(
+          botMessageRepositoryFake(),
+          botConversationSummaryRepositoryFake(),
+        ),
+        new BotDreamTriggerPolicy(
+          botRepositoryFake(),
+          botMemoryDreamRepositoryFake(),
+          botSkillRepositoryFake(),
+        ),
+        new BotSkillReviewTriggerPolicy(botRepositoryFake(), botSkillReviewsFake()),
+      ),
+      { afterTurn: vi.fn(answers.afterTurn ?? fake.unexpected('afterTurn')) },
+    ),
   );
 }

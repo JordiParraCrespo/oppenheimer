@@ -18,7 +18,11 @@ import {
   botPermissionsResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { BotApprovedCallResolver } from '../../../application/bot-approved-call.resolver';
-import { type BotToolArea, defineBotTool } from '../../../application/bot-tool.factory';
+import {
+  type BotToolArea,
+  type BotToolCallContext,
+  defineBotTool,
+} from '../../../application/bot-tool.factory';
 import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
 import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
 import { NO_PERMISSIONS } from '../../../domain/bot-tool-permission.policy';
@@ -81,7 +85,7 @@ function setup(
   approval.markPersisted();
   if (options.alreadyRan) approval.recordResult('Started session s-0.', false);
 
-  const run = vi.fn(async (input: { task: string }) => {
+  const run = vi.fn(async (input: { task: string }, _context: BotToolCallContext) => {
     if (options.fails) throw new Error('boom');
     return { content: `Started session for ${input.task}.`, sessionId: SESSION };
   });

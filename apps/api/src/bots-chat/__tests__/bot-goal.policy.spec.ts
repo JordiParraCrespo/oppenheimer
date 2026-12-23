@@ -72,7 +72,8 @@ const CONTINUATION_PROPS = {
 
 describe('goalDecision', () => {
   it('goes on after the turn that set it, or one of its continuations, with no limit', () => {
-    const origin: EndedTurn = {
+    const origin: Parameters<typeof goalDecision>[1] = {
+      provider: 'anthropic',
       id: 'turn-0',
       sourceKey: null,
       status: 'completed',
@@ -89,7 +90,8 @@ describe('goalDecision', () => {
   // continuation waits, queuing a second one beside it.
   it('changes nothing when a turn that is not the goal’s ends, or the goal is paused', () => {
     for (const status of ['completed', 'failed', 'cancelled'] as const) {
-      const other: EndedTurn = {
+      const other: Parameters<typeof goalDecision>[1] = {
+        provider: 'anthropic',
         id: 'other',
         sourceKey: 'routine:a:b',
         status,

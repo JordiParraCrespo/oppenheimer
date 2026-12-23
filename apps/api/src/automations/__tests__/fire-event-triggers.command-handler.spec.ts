@@ -164,6 +164,7 @@ function setup(
       _automationId: string,
       _since: Date,
       decide: (counted: { automation: number; workspace: number }) => AutomationRunEntity,
+      _correlationId: string,
     ) => {
       const run = decide(recent);
       decided.push(run);

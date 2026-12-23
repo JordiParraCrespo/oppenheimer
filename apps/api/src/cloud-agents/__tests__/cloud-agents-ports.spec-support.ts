@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { CloudAgentProvider } from '../application/cloud-agent-provider.port';
+import type { CloudRunsPort } from '../application/cloud-runs.port';
 import type { CloudAgentCredentialRepositoryPort } from '../database/cloud-agent-credential.repository.port';
 
 /**
@@ -39,5 +40,16 @@ export function cloudAgentProviderFake(
     followUp: vi.fn(answers.followUp ?? fake.unexpected('followUp')),
     models: vi.fn(answers.models ?? fake.unexpected('models')),
     repositories: vi.fn(answers.repositories ?? fake.unexpected('repositories')),
+  });
+}
+
+export type CloudRunsFake = PortFake<CloudRunsPort>;
+
+export function cloudRunsFake(answers: Partial<CloudRunsPort> = {}): CloudRunsFake {
+  const fake = fakeOf<CloudRunsPort>('CloudRunsPort');
+  return fake.track({
+    launch: vi.fn(answers.launch ?? fake.unexpected('launch')),
+    read: vi.fn(answers.read ?? fake.unexpected('read')),
+    followUp: vi.fn(answers.followUp ?? fake.unexpected('followUp')),
   });
 }
