@@ -1,3 +1,4 @@
+import { roundHalfUp } from '@oppenheimer/shared/decimal';
 import { TURN_MODEL_MAX_LENGTH } from '@oppenheimer/shared/protocol';
 import { SESSION_EVENT_KINDS, type SessionLogEntry } from './session-state.policy';
 
@@ -171,9 +172,19 @@ function modelId(payload: unknown): string | null {
   return value !== null && value.length <= TURN_MODEL_MAX_LENGTH ? value : null;
 }
 
-function finiteNumber(payload: unknown, name: string): number | null {
-  const value = field(payload, name);
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+/** `session_turn."costUsd"` is `numeric(12,6)`: six decimals, and less than this many dollars. */
+const TURN_COST_DECIMALS = 6;
+const TURN_COST_LIMIT_USD = 1_000_000;
+
+/**
+ * What the agent says the turn cost. One the column cannot hold once rounded
+ * is dropped, never cut: written as it is, it would fail the append that ends
+ * the turn, and the turn would stay live.
+ */
+function reportedCost(payload: unknown): number | null {
+  const value = field(payload, 'costUsd');
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+  return roundHalfUp(value, TURN_COST_DECIMALS) < TURN_COST_LIMIT_USD ? value : null;
 }
 
 function end(turn: SessionTurnFold, state: TurnState, at: Date): SessionTurnFold {
@@ -298,7 +309,7 @@ export function foldTurnEvent(
         startedAt: latest.startedAt ?? at,
         agentSessionId: text(event.payload, 'agentSessionId') ?? latest.agentSessionId,
         result: text(event.payload, 'result') ?? latest.result,
-        costUsd: finiteNumber(event.payload, 'costUsd') ?? latest.costUsd,
+        costUsd: reportedCost(event.payload) ?? latest.costUsd,
         permissionDenials: integer(event.payload, 'permissionDenials') ?? latest.permissionDenials,
         outputRef: text(event.payload, 'outputRef') ?? latest.outputRef,
         model: modelId(event.payload) ?? latest.model,

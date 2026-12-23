@@ -73,6 +73,80 @@ pass `money.amount` (already at the currency's digits) and `money.currency`
 on as strings. `Intl.NumberFormat.prototype.format` takes the decimal string
 exactly (ES2023); converting it to a `number` first loses digits past 2^53.
 
+## Where numbers still cross
+
+Every figure below stays a JavaScript `number` (or an `Intl` input) by
+contract. `@oppenheimer/shared/decimal` is the bridge for code that holds one:
+it reads the number as the decimal it prints as, computes here, and hands a
+number back. That is exact up to 15 significant digits.
+
+| Boundary | What is lost |
+| --- | --- |
+| `costUsd`, `costByDay` and the other cost fields of Analytics, Stats and Work | Numbers of dollars, rounded to cents half up in the mappers. The Bots tab's costs are the exception: exact sums, sent unrounded. |
+| `turn.costUsd` of an automation's run | A number of dollars at the six decimals it is stored with. |
+| `costUsd` in the runner's `turn.ended` payload | A JSON number the agent computed; stored as `numeric(12,6)`, half up at the sixth digit. The column holds less than $1,000,000: a cost that rounds to that or more is dropped as not reported (`session-turn.policy.ts`), so the turn still ends. |
+| A turn's `costUsd` and Stats' weekly `sum("costUsd")`, `numeric` in Postgres | Read with `Number`: digits past the 15th, which is a billion dollars at six decimals. |
+| `payload.costUsd` of a `turn.ended` in a session's event log | The runner's number, stored and answered by the API as it was sent. |
+| `MODEL_PRICES` in `@oppenheimer/shared/pricing` | Dollars per million tokens, written as numbers of a few digits: nothing is lost. |
+| AI's Tools page's failure rate | A number of four places, half up, divided exactly from the integer counts. |
+| Other ratios (`cacheHitByDay`, `endedWell`, `sessionsPerTask`) | Quotients of counts, divided as floats. Not money. |
+| Token counts | Integers summed as numbers: exact below 2^53. |
+| The plan's percents (`fiveHourPercent`, `sevenDayPercent`, the Limits page) and hours | Measured floats, split and summed as floats and rounded with `Math.round`. A share is split by `costWeightOf`, a float too. Not money. |
+| `Formatter.currency` in `@oppenheimer/backend-i18n` | A `number` that is a fraction or past 2^53 is divided as a float; a string or a `bigint` is exact. |
+| `formatUsd` in `@oppenheimer/frontend-web` | Shows cents the API already rounded. The Bots tab's costs it rounds itself, as `Intl` does. |
+| A price on a retailer's page (`product_lookup`) | JSON-LD numbers; totalled exactly from the number as printed. |
+
+### Moving the cost bridges to decimal strings
+
+A plan, not started. Every stage adds before it removes, and each is a pull
+request that can be reverted alone. A string arrives in a new optional field
+beside the number (`costUsdDecimal` beside `costUsd`), so a reader that does not
+know it is never broken, and no writer drops a number before every reader has
+moved. No existing field changes type. For the runner that is the link's rule
+(`product/design/foundations/protocol.md`), but no spec holds it here:
+`released.schema.json` does not describe the payload of a `turn.ended` event, so
+stage 2 starts by adding one that does.
+
+| Stage | What changes | Who still works | Rollback |
+| --- | --- | --- | --- |
+| 1. Inside the API | `SessionTurnMapper`, `SessionUsageMapper` and `CostTally` hand on the decimal text that Postgres and `SafeMath` already hold; it becomes a number only in the response mappers. | Everyone: responses are byte for byte the same, which the parity specs hold. | Revert. No data changes: the column is `numeric` already. |
+| 2. The API reads both from a runner | `turn.ended` gains an optional `costUsdDecimal`. The API prefers it, and falls back to `costUsd`. | A runner that sends only the number. | Revert, as long as stage 3 has not shipped. |
+| 3. The runner writes both | It sends the string and the number. | An older control plane, which ignores the field it does not know. | Ship the previous runner release; the API still reads the number. |
+| 4. The API writes both | Each cost field of the Analytics, Stats, Work and automation run responses gains its string, and the client is regenerated. | A client that reads only the number: an open console tab, an installed phone app or `opp`, an MCP host. | Revert the API once stage 5 is reverted. |
+| 5. Clients read the string | The console first, then any other client that shows a cost; each falls back to the number when the string is missing. | A client on an older API. | Revert the client: the number is still sent. |
+| 6. The numbers go | From responses in a new API version, never from `v1`. From `turn.ended` with a `PROTOCOL_VERSION` bump, once every supported runner (N-2 minor versions) sends the string. | Clients on `v1`. A runner below the floor is told to update. | Put the field back: the string can always produce it. Events already logged hold only the number, so the fold reads it for good, and `v1` answers a new event's payload with the number put back. |
+
+These stay numbers, with no stage above:
+
+- **Token counts**: integers, exact below 2^53; a turn that reports more is read as not measured.
+- **Plan percents, hours, `costWeightOf`**: measurements and weights, not money.
+- **Ratios** (the Tools page's failure rate, `cacheHitByDay`, `endedWell`,
+  `sessionsPerTask`): not money.
+- **`MODEL_PRICES`**: a table of short literals; nothing is lost.
+- **A retailer's price**: JSON-LD states a number, or text of at most nine digits that a number holds exactly.
+- **A `number` given to `Formatter.currency`**: a caller with an exact amount passes
+  a string or a `bigint`.
+
+## What exact sums cost Analytics
+
+`CostTally` adds token counts as integers and does decimal arithmetic only
+when a total is read: about 16 µs a tally, one for each session and for each
+model and source on each day. The work is synchronous, in the API's process,
+and `FindAnalyticsQueryHandler` does it twice when it compares with the period
+before. `analyticsPeriod` alone, median of nine runs on a 4-core cloud
+container with Node 22, on made-up usage of two models, a row for each session,
+hour and model:
+
+| Period | Sessions | Rows | Floats | Exact |
+| --- | --- | --- | --- | --- |
+| 30 days | 150 | 900 | 4 ms | 13 to 17 ms |
+| 90 days | 900 | 7,200 | 12 to 15 ms | 56 to 66 ms |
+| 90 days | 2,700 | 32,400 | 39 to 44 ms | 199 to 216 ms |
+| 90 days | 9,000 | 108,000 | 152 to 157 ms | 623 to 667 ms |
+
+A weight that is never shown (`costWeightOf`, one call a row) stays a float for
+this reason: priced exactly, it made the same report several times slower.
+
 ## The currency table
 
 `src/currency.ts` holds ISO 4217 list one's codes with minor units. Funds and

@@ -2,6 +2,7 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import { planStatsWeeks, previousPlanStatsPeriod } from '@oppenheimer/shared';
+import { sumExact } from '@oppenheimer/shared/decimal';
 import { costOf } from '@oppenheimer/shared/pricing';
 import type { SessionUsageReader } from '../../../sessions/database/session-usage.repository.port';
 import { SESSION_USAGE_READER } from '../../../sessions/sessions.di-tokens';
@@ -70,7 +71,7 @@ export class FindPlanStatsQueryHandler
       .filter((week) => week.inputTokens + week.outputTokens > 0 || week.costUsd > 0)
       .map(({ unreported, ...week }) => ({
         ...week,
-        costUsd: week.costUsd + (costOf({ model: week.model, tokens: unreported }) ?? 0),
+        costUsd: sumExact([week.costUsd, costOf({ model: week.model, tokens: unreported }) ?? 0]),
       }));
   }
 }
