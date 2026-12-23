@@ -53,8 +53,6 @@ describe('Session cache (integration)', () => {
   afterAll(async () => {
     redis?.disconnect();
     await app?.close();
-    const { emailQueue } = await import('../infrastructure/email-queue.util');
-    await emailQueue.close().catch(() => {});
     await redisContainer?.stop();
   });
 

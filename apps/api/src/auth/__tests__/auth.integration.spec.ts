@@ -46,9 +46,6 @@ describe('Auth (integration)', () => {
 
   afterAll(async () => {
     await app?.close();
-    // `app.close()` does not reach it: see `emailQueue`.
-    const { emailQueue } = await import('../infrastructure/email-queue.util');
-    await emailQueue.close().catch(() => {});
   });
 
   describe('the session sign-up returns', () => {

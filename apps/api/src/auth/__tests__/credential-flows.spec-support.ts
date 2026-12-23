@@ -69,9 +69,6 @@ export async function startCredentialApi(): Promise<CredentialApi> {
 
 export async function stopCredentialApi(api: CredentialApi | undefined): Promise<void> {
   await api?.app.close();
-  // `app.close()` does not reach it: see `emailQueue`.
-  const { emailQueue } = await import('../infrastructure/email-queue.util');
-  await emailQueue.close().catch(() => {});
 }
 
 export interface CallOptions {

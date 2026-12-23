@@ -7,7 +7,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { Job, type Queue } from 'bullmq';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { configStub } from '../../config/__tests__/config-stub';
 import {
   BOT_TURN_JOB_OPTIONS,
@@ -21,13 +21,6 @@ import { ProfileModule } from '../../profile/profile.module';
 import { EmailProcessor } from '../infrastructure/email.processor';
 import { OUTBOX_ONE_PENDING_PER_AGGREGATE, OUTBOX_QUEUES } from '../queue.di-tokens';
 import { QueueModule } from '../queue.module';
-
-// The profile module's import graph reaches Better Auth, whose standalone
-// email queue connects to Redis the moment it is imported.
-vi.mock('../../auth/infrastructure/email-queue.util', () => ({
-  emailQueue: { add: vi.fn(), close: vi.fn(), on: vi.fn() },
-  enqueueEmailBestEffort: vi.fn(),
-}));
 
 const SRC = resolve(__dirname, '../..');
 
