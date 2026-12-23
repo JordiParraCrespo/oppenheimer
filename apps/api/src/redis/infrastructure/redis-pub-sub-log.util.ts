@@ -23,11 +23,17 @@ export function subscriberFailedLog(fields: {
 /**
  * The kind of fault and its frames, never its words: a listener that chokes
  * on a payload (a person's chat, a turn's text) may quote it, or throw it.
+ * Never throws: a fault that cannot be read would otherwise leave the
+ * boundary that caught it.
  */
 export function subscriberFailedStack(error: unknown): string {
-  return error instanceof Error
-    ? loggedStack(new UnquotedFault(error))
-    : `a thrown ${typeof error}, not an Error`;
+  try {
+    return error instanceof Error
+      ? loggedStack(new UnquotedFault(error))
+      : `a thrown ${typeof error}, not an Error`;
+  } catch {
+    return 'unreadable error';
+  }
 }
 
 /** Stands for a caught error in a log, with its name and frames and none of its message. */

@@ -327,6 +327,53 @@ describe('RedisPubSubAdapter', () => {
       expect(JSON.stringify(logged.mock.calls)).not.toContain('private');
     });
 
+    /** The regression: reading the fault for the log threw in its turn, out of the boundary. */
+    describe.each(['stack', 'message', 'name'])(
+      'with an error whose %s cannot be read',
+      (property) => {
+        const unreadable = () =>
+          Object.defineProperty(new Error('private'), property, {
+            get: () => {
+              throw new Error('private getter');
+            },
+          });
+
+        it.each([
+          [
+            'thrown',
+            () => {
+              throw unreadable();
+            },
+          ],
+          ['rejected', () => Promise.reject(unreadable())],
+        ])('%s, still reaches the next subscriber and logs a fixed text', async (_how, fail) => {
+          const unhandled = vi.fn();
+          process.on('unhandledRejection', unhandled);
+          try {
+            const { pubSub, connection } = setup();
+            const heard = vi.fn();
+            const lost = vi.fn();
+            await pubSub.subscribe(['a'], fail, fail);
+            await pubSub.subscribe(['a'], heard, lost);
+
+            connection().emit('message', 'a', '1');
+            connection().emit('close');
+            await new Promise((resolve) => setImmediate(resolve));
+
+            expect(heard).toHaveBeenCalledTimes(1);
+            expect(lost).toHaveBeenCalledTimes(1);
+            expect(unhandled).not.toHaveBeenCalled();
+            expect(logged.mock.calls).toEqual([
+              [expect.objectContaining({ callback: 'listener' }), 'unreadable error'],
+              [expect.objectContaining({ callback: 'onLost' }), 'unreadable error'],
+            ]);
+          } finally {
+            process.off('unhandledRejection', unhandled);
+          }
+        });
+      },
+    );
+
     it('says what kind of error it was, and where', async () => {
       const { pubSub, connection } = setup();
       await pubSub.subscribe(
