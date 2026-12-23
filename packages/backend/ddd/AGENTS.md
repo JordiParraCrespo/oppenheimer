@@ -25,7 +25,7 @@ src/
 ├── typeorm-repository.base.ts  # non-tenant TypeORM adapter base: the port's four methods over writeWithEvents, saveVersioned (the default), saveIf (conditional write)
 ├── versioned-aggregate-root.base.ts # VersionedAggregateRoot: the aggregate carries the version its row was loaded at
 ├── versioned-write.ts          # writeVersioned (UPDATE … WHERE id AND version, else VersionConflictException), retryOnVersionConflict
-├── mapper.interface.ts         # domain <-> persistence mapper contract
+├── mapper.interface.ts         # PersistenceMapper (toPersistence, toDomain), ResponseMapper (toResponse), and Mapper, which is both
 ├── outbox/
 │   ├── outbox-message.ts       # outbox row types + EntitySchema (outbox_message), TIMESTAMP_COLUMN_TYPE
 │   ├── outbox.service.ts       # transaction() + staging (wakes after commit), SKIP LOCKED leasing, retention delete
@@ -58,6 +58,11 @@ src/
   `built-entrypoints.spec.ts` what each one loads once built.
 - These base classes define the contracts every `apps/api` module extends:
   aggregates, entities, value objects, commands/queries, ports, and mappers.
+- A mapper declares the contract it honours: `PersistenceMapper` when it only
+  stores and loads, `ResponseMapper` when it only answers a client, `Mapper`
+  when it does both. `TypeOrmRepositoryBase` asks for `PersistenceMapper` and
+  nothing more; keep it so. A mapper is not split in two files to fit a
+  contract. `built-entrypoints.spec.ts` compiles a consumer of each.
 - Prefer changing a base here over duplicating patterns in modules — but treat
   the public surface as stable; many modules depend on it.
 - The transactional outbox (`outbox/`) is the durability layer for domain

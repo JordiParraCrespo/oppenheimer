@@ -38,7 +38,7 @@ export {
   loggedError,
   loggedStack,
 } from './logged-error';
-export type { Mapper } from './mapper.interface';
+export type { Mapper, ResponseMapper } from './mapper.interface';
 export { QueryBase } from './query.base';
 export { Paginated, type RepositoryPort } from './repository.port';
 export { RequestContextService } from './request-context.service';

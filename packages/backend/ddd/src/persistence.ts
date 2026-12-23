@@ -4,6 +4,7 @@
  * outbox and keyset paging. It loads TypeORM. The root entrypoint re-exports
  * every name here as the same binding.
  */
+export type { PersistenceMapper } from './mapper.interface';
 export {
   type ClaimOptions,
   type EventfulAggregate,
