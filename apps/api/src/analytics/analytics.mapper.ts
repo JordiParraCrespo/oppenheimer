@@ -79,9 +79,13 @@ export interface SessionBreakdownSourcesForResponse {
 /** The plan's percents, split and summed as floats, so rounded as floats. */
 const round2 = (value: number) => Math.round(value * 100) / 100;
 const round4 = (value: number) => Math.round(value * 10_000) / 10_000;
-/** Dollars to cents, on the decimal: the domain's sums are exact, so a half cent is one. */
-const toCents = (value: number) => roundHalfUp(value, 2);
-const cents = (value: number | null) => (value === null ? null : toCents(value));
+/**
+ * Exact dollars to the number of cents `v1` sends, a half cent up. It rounds
+ * the number, not the string: past 15 digits the two can be a cent apart, and
+ * the number is what these fields have always been rounded from.
+ */
+const toCents = (value: string) => roundHalfUp(Number(value), 2);
+const cents = (value: string | null) => (value === null ? null : toCents(value));
 const seconds = (value: number | null) => (value === null ? null : Math.round(value));
 
 /** Analytics' measured rows, as the response the Analytics screen draws. */

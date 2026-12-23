@@ -283,7 +283,7 @@ describe('automations: firing under the caps, and the runs list (integration)', 
     automation: AutomationEntity,
     daysAgo: number,
     outcome: 'pending' | 'skipped' | 'expired' | 'dispatched',
-    session: { state?: string; turn?: string } = {},
+    session: { state?: string; turn?: string; costUsd?: string } = {},
   ): Promise<void> {
     const createdAt = new Date(Date.now() - daysAgo * DAY);
     let sessionId: string | null = null;
@@ -306,9 +306,9 @@ describe('automations: firing under the caps, and the runs list (integration)', 
       );
       if (session.turn) {
         await dataSource.query(
-          `INSERT INTO "session_turn" ("organizationId", "sessionId", "seq", "origin", "state")
-           VALUES ($1, $2, 1, 'automation', $3)`,
-          [automation.organizationId, sessionId, session.turn],
+          `INSERT INTO "session_turn" ("organizationId", "sessionId", "seq", "origin", "state", "costUsd")
+           VALUES ($1, $2, 1, 'automation', $3, $4)`,
+          [automation.organizationId, sessionId, session.turn, session.costUsd ?? null],
         );
       }
     }
@@ -513,6 +513,26 @@ describe('automations: firing under the caps, and the runs list (integration)', 
   });
 
   describe('the runs list', () => {
+    // Regression: the text `numeric(12,6)` comes back as sent on the wire, a
+    // cost nobody reported sent as 0, or a digit of a stored one lost.
+    it("answers each run's stored cost as the number it always has", async () => {
+      const automation = await createAutomation([hourly(0)]);
+      const costs = ['0.42', '0.000001', '999999.999999', '0', undefined];
+      for (const costUsd of costs) {
+        await run(automation, 1, 'dispatched', { turn: 'completed', costUsd });
+      }
+      const since = new Date(Date.now() - 2 * DAY);
+      const { items } = await runs.page(scope(), { since }, 1, 10);
+      const sent = items.map((item) =>
+        JSON.stringify(new AutomationRunMapper().toResponse(item).turn),
+      );
+      const turn = (costUsd: string) =>
+        `{"state":"completed","exitCode":null,"result":null,"failureDetail":null,"costUsd":${costUsd},"permissionDenials":0,"prompt":null}`;
+      expect(sent.sort()).toEqual(
+        ['0.42', '0.000001', '999999.999999', '0', 'null'].map(turn).sort(),
+      );
+    });
+
     it('answers the same page, total and counts, bounded by the window and the workspace', async () => {
       const first = await createAutomation([hourly(0)]);
       const secondProjectId = await insertProject(organizationId, 'mobile');

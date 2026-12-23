@@ -200,7 +200,7 @@ export class AutomationRunMapper {
             costUsd:
               row.turnCostUsd === null || row.turnCostUsd === undefined
                 ? null
-                : Number(row.turnCostUsd),
+                : String(row.turnCostUsd),
             permissionDenials: Number(row.turnPermissionDenials ?? 0),
             prompt: optionalText(row.turnPrompt) ?? null,
           }
@@ -272,7 +272,7 @@ export class AutomationRunMapper {
           exitCode: run.turn.exitCode,
           result: run.turn.result,
           failureDetail: run.turn.failureDetail,
-          costUsd: run.turn.costUsd,
+          costUsd: run.turn.costUsd === null ? null : Number(run.turn.costUsd),
           permissionDenials: run.turn.permissionDenials,
           prompt: run.turn.prompt,
         })

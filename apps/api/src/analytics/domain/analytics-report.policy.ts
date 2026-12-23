@@ -1,21 +1,38 @@
 import {
-  type AnalyticsModel,
-  type AnalyticsModelSource,
-  type AnalyticsSourceFigures,
-  type AnalyticsTotals,
   mcpServerOf,
+  type AnalyticsModel as WireModel,
+  type AnalyticsModelSource as WireModelSource,
+  type AnalyticsSourceFigures as WireSourceFigures,
+  type AnalyticsTotals as WireTotals,
 } from '@oppenheimer/shared';
-import { sumExact } from '@oppenheimer/shared/decimal';
 import { CostTally, costWeightOf, type TokenCounts } from '@oppenheimer/shared/pricing';
 import type { PlanLimitWindow } from '@oppenheimer/shared/protocol';
+import { compareCosts, sumCosts } from '../../sessions/domain/session-cost.policy';
 import { type HourlyWork, planShares } from './plan-share.policy';
 
-export type {
-  AnalyticsModel,
-  AnalyticsModelSource,
-  AnalyticsSourceFigures,
-  AnalyticsTotals,
-} from '@oppenheimer/shared';
+/**
+ * The figures as this module computes them: the wire's own, but with each cost
+ * the exact decimal string it was summed to. `AnalyticsMapper` makes it the
+ * number of cents the wire carries.
+ */
+export interface AnalyticsTotals extends Omit<WireTotals, 'costUsd'> {
+  costUsd: string | null;
+}
+
+export interface AnalyticsModelSource extends Omit<WireModelSource, 'costUsd'> {
+  costUsd: string | null;
+}
+
+export interface AnalyticsSourceFigures extends Omit<WireSourceFigures, 'costUsd' | 'costByDay'> {
+  costUsd: string | null;
+  costByDay: string[];
+}
+
+export interface AnalyticsModel extends Omit<WireModel, 'costUsd' | 'costByDay' | 'sources'> {
+  costUsd: string | null;
+  costByDay: string[];
+  sources: Record<AnalyticsSourceName, AnalyticsModelSource>;
+}
 
 /** The session a measured row is about. */
 interface Measured {
@@ -127,7 +144,7 @@ export interface AnalyticsPeriod {
   openByDay: number[];
   attendedByDay: number[];
   tokensByDay: number[];
-  costByDay: number[];
+  costByDay: string[];
   /** The sessions' messages by the clock hour they were written in, 0 to 23, in the range's zone. */
   messagesByHour: number[];
   models: AnalyticsModel[];
@@ -293,7 +310,7 @@ export function analyticsPeriod(
       [...accounts].some((account) => accountsReporting.has(account));
     return {
       ...session,
-      costUsd: cost.usd() ?? (session.tokens > 0 ? null : 0),
+      costUsd: cost.usdDecimal() ?? (session.tokens > 0 ? null : '0'),
       fiveHourPercent: reports(reportsFiveHour) ? (share?.fiveHour ?? 0) : null,
       sevenDayPercent: reports(reportsSevenDay) ? (share?.sevenDay ?? 0) : null,
     };
@@ -301,7 +318,7 @@ export function analyticsPeriod(
   rows.sort(
     (a, b) =>
       b.attendedSeconds - a.attendedSeconds ||
-      (b.costUsd ?? 0) - (a.costUsd ?? 0) ||
+      compareCosts(b.costUsd ?? '0', a.costUsd ?? '0') ||
       a.sessionId.localeCompare(b.sessionId),
   );
 
@@ -316,7 +333,7 @@ export function analyticsPeriod(
       (_, i) => (sessionFigures.tokensByDay[i] ?? 0) + (bots?.tokensByDay[i] ?? 0),
     ),
     costByDay: days.map((_, i) =>
-      sumExact([sessionFigures.costByDay[i] ?? 0, bots?.costByDay[i] ?? 0]),
+      sumCosts([sessionFigures.costByDay[i] ?? '0', bots?.costByDay[i] ?? '0']),
     ),
     messagesByHour,
     models: [...models.values()]
@@ -354,7 +371,8 @@ export function sumTotals(rows: readonly AnalyticsTotals[]): AnalyticsTotals {
   // anywhere make the total null, not the zero of a row that spent none.
   const anyPriced = rows.some((row) => row.costUsd !== null && row.tokens > 0);
   const anyUnpriced = rows.some((row) => row.costUsd === null);
-  totals.costUsd = anyUnpriced && !anyPriced ? null : sumExact(known((row) => row.costUsd));
+  totals.costUsd =
+    anyUnpriced && !anyPriced ? null : sumCosts(rows.map((row) => row.costUsd ?? '0'));
   totals.fiveHourPercent = nullable((row) => row.fiveHourPercent);
   totals.sevenDayPercent = nullable((row) => row.sevenDayPercent);
   return totals;
@@ -396,7 +414,7 @@ function emptyTotals(): AnalyticsTotals {
     attendedSeconds: 0,
     openSeconds: 0,
     tokens: 0,
-    costUsd: 0,
+    costUsd: '0',
     unpricedTokens: 0,
     fiveHourPercent: null,
     sevenDayPercent: null,
@@ -491,13 +509,13 @@ function addTokens(into: TokenCounts, row: TokenCounts): void {
 function toFigures({ cost, costOfDay, ...figures }: SourceAccumulator): AnalyticsSourceFigures {
   return {
     ...figures,
-    costUsd: cost.usd() ?? (figures.tokens > 0 ? null : 0),
+    costUsd: cost.usdDecimal() ?? (figures.tokens > 0 ? null : '0'),
     costByDay: costOfDay.map(dayCost),
   };
 }
 
 /** A day's cost on a chart, 0 when nothing with a price was spent on it. */
-const dayCost = (cost: CostTally): number => cost.usd() ?? 0;
+const dayCost = (cost: CostTally): string => cost.usdDecimal() ?? '0';
 
 function toModel({
   sessionIds,
@@ -512,11 +530,11 @@ function toModel({
 }: ModelAccumulator): AnalyticsModel {
   const part = ({ cost: spent, ...figures }: ModelSourceAccumulator): AnalyticsModelSource => ({
     ...figures,
-    costUsd: spent.usd(),
+    costUsd: spent.usdDecimal(),
   });
   return {
     ...model,
-    costUsd: cost.usd(),
+    costUsd: cost.usdDecimal(),
     costByDay: costOfDay.map(dayCost),
     sources: { sessions: part(sources.sessions), bots: part(sources.bots) },
     cacheHitByDay: inputByDay.map((input, i) =>

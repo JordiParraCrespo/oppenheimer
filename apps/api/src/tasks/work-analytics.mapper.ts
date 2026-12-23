@@ -16,7 +16,12 @@ import {
 const round = (value: number | null, places = 2) =>
   value === null ? null : Math.round(value * 10 ** places) / 10 ** places;
 
-const cents = (value: number | null) => (value === null ? null : roundHalfUp(value, 2));
+/**
+ * Exact dollars to the number of cents `v1` sends, a half cent up. It rounds
+ * the number, not the string: past 15 digits the two can be a cent apart, and
+ * the number is what these fields have always been rounded from.
+ */
+const cents = (value: string | null) => (value === null ? null : roundHalfUp(Number(value), 2));
 
 /** The Work tab's report, as the response the tab draws. */
 @Injectable()

@@ -122,8 +122,14 @@ export class CostTally {
     return true;
   }
 
-  /** In US dollars; null when nothing with a price was counted. */
+  /** In US dollars, as a number for the wire; null when nothing with a price was counted. */
   usd(): number | null {
+    const exact = this.usdDecimal();
+    return exact === null ? null : Number(exact);
+  }
+
+  /** `usd` with every digit, as a decimal string for `SafeMath`: what a sum or a quotient starts from. */
+  usdDecimal(): string | null {
     if (this.counts.size === 0) return null;
     let perMillion = '0';
     for (const [price, tokens] of this.counts) {
@@ -137,7 +143,7 @@ export class CostTally {
         perMillion = SafeMath.add(perMillion, SafeMath.multiply(decimalOf(count), decimalOf(rate)));
       }
     }
-    return Number(SafeMath.multiply(perMillion, ONE_MILLIONTH));
+    return SafeMath.multiply(perMillion, ONE_MILLIONTH);
   }
 }
 
