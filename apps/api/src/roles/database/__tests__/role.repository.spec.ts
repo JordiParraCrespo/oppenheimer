@@ -28,6 +28,7 @@ function roleIn(organizationId: string | null): RoleEntity {
  */
 function repositoryWith(stored: RoleEntity | null = null) {
   const log: string[] = [];
+  let affected = 1;
   const roles = ormRepositoryFake(RoleOrmEntity, {
     insert: vi.fn(async () => {
       log.push('insert');
@@ -40,7 +41,7 @@ function repositoryWith(stored: RoleEntity | null = null) {
     }),
     delete: vi.fn(async () => {
       log.push('delete');
-      return { affected: 1 };
+      return { affected };
     }),
   });
   const manager = entityManagerFake({
@@ -62,7 +63,10 @@ function repositoryWith(stored: RoleEntity | null = null) {
     new RoleMapper(),
     outbox,
   );
-  return { repository, manager, outbox, log, find };
+  const removes = (rows: number) => {
+    affected = rows;
+  };
+  return { repository, manager, outbox, log, find, removes };
 }
 
 const ORG_BUMP = 'UPDATE "organization" SET "roleVersion" = "roleVersion" + 1 WHERE "id" = $1';
@@ -98,7 +102,7 @@ describe('RoleRepository: version bumps', () => {
 
   describe('delete', () => {
     it('of a global role bumps the catalog before the cascade', async () => {
-      const { repository, log } = repositoryWith();
+      const { repository, log } = repositoryWith(roleIn(null));
 
       await repository.delete(roleIn(null));
 
@@ -106,11 +110,21 @@ describe('RoleRepository: version bumps', () => {
     });
 
     it('of an organization’s role bumps its holders while their assignments still exist', async () => {
-      const { repository, log } = repositoryWith();
+      const { repository, log } = repositoryWith(roleIn('org-1'));
 
       await repository.delete(roleIn('org-1'));
 
       expect(log).toEqual([ORG_BUMP, 'bump:users', 'delete']);
+    });
+
+    it('fails, so its transaction rolls the bump back, when the locked role is not removed', async () => {
+      const { repository, outbox, removes } = repositoryWith(roleIn('org-1'));
+      vi.spyOn(outbox, 'stageEvents');
+      removes(0);
+
+      await expect(repository.delete(roleIn('org-1'))).rejects.toThrow('removed 0 rows');
+
+      expect(outbox.stageEvents).not.toHaveBeenCalled();
     });
   });
 });

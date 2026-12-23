@@ -168,6 +168,19 @@ describe('writes to a role (integration)', () => {
     expect(await bumpsSince(before)).toBe(2);
   });
 
+  it('announces and invalidates one deletion once when two race', async () => {
+    const before = (await versions()).organization;
+
+    await writes.during(() => subject().remove(), {
+      after: READ,
+      write: () => rival().remove(),
+    });
+
+    expect(await row()).toBeUndefined();
+    expect(await writes.eventsOf(roleId)).toEqual(['RoleDeletedDomainEvent']);
+    expect(await bumpsSince(before)).toBe(1);
+  });
+
   it('judges the admin lockout on the role as it is, not as it was read', async () => {
     roleId = await seedRole({ isSystem: true, permissions: [READ_SESSIONS] });
     const { catalog } = await versions();
