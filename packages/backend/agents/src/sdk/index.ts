@@ -4,6 +4,8 @@
  */
 export {
   type BotAccount,
+  /** Always with an account, as it was here first; a gateway host is the SDK's own `BotTurnHost`. */
+  type BotAccountHost as BotTurnHost,
   type BotEngineEvent,
   type BotEngineFailure,
   type BotEngineTool,
@@ -12,7 +14,6 @@ export {
   type BotModelPort,
   type BotSteer,
   type BotSteering,
-  type BotTurnHost,
   type BotTurnInput,
   createModelProvider,
   type FailoverDecision,

@@ -11,4 +11,5 @@ browser or Node, with no dependency. It holds the engine that was
 host can hand in a `model` of its own in place of an account, so a page needs no
 provider key; `./adapter` is the kit for writing another engine.
 `@oppenheimer/backend-engine` and `@oppenheimer/backend-agents/sdk` re-export it
-under the names they had. What a bot's turn does in the API is unchanged.
+under the names and shapes they had. `runTool` starts no tool on a signal
+already aborted. What a bot's turn does in the API is unchanged.

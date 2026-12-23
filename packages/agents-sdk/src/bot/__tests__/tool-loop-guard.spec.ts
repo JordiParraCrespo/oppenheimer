@@ -156,6 +156,26 @@ describe('ToolLoopGuard through runTool', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  // What breaks this: a caller of `runTool` that reaches it after Stop, and
+  // the tool's side effect happening for a turn that is over.
+  it.each([
+    ['with a guard', () => new ToolLoopGuard()],
+    ['without one', () => undefined],
+  ])('starts no tool on a signal already aborted, %s', async (_, guardOf) => {
+    const run = vi.fn(async () => ({ content: 'sent' }));
+    const guard = guardOf();
+    const result = await runTool(
+      { ...tool(() => ({ content: '' })), run },
+      {},
+      { signal: AbortSignal.abort(), apiKey: KEY, ...(guard ? { guard } : {}) },
+    );
+    expect(result).toEqual({
+      content: 'Not run: the turn was stopped before this call.',
+      isError: true,
+    });
+    expect(run).not.toHaveBeenCalled();
+  });
+
   // A page over plain http has no `crypto.subtle`.
   it('decides the same with no Web Crypto', async () => {
     vi.stubGlobal('crypto', {});

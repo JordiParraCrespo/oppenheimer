@@ -228,11 +228,11 @@ const NETWORK_CODES = new Set([
 /**
  * Runs one of our tools for the model. A throw, or a result that is not the
  * contract's shape, becomes an error result the model reads; it never ends
- * the turn. The result is what both the model and `tool.finished` see, so
- * the request's key is redacted from it here, before either does: a tool
- * failure can echo a key the way a provider error can, and a character a
- * tool cut in two is mended (`wellFormed`). Its `data` is kept only when it
- * is strings by name.
+ * the turn. A turn already stopped starts no tool. The result is what both
+ * the model and `tool.finished` see, so the request's key is redacted from
+ * it here, before either does: a tool failure can echo a key the way a
+ * provider error can, and a character a tool cut in two is mended
+ * (`wellFormed`). Its `data` is kept only when it is strings by name.
  */
 export async function runTool(
   tool: BotEngineTool,
@@ -245,15 +245,14 @@ export async function runTool(
   images?: readonly BotTurnImage[];
 }> {
   const { guard } = context;
-  if (guard) {
-    const live = !context.signal.aborted;
+  if (guard && !context.signal.aborted) {
     const refusal = await guard.refusal(tool.name, input);
     if (refusal)
       return { content: refusal, isError: true, data: { [LOOP_GUARD_DATA_KEY]: 'refused' } };
-    // Stop came while the guard was asked: a call it cleared must not start after it.
-    if (live && context.signal.aborted)
-      return { content: 'Not run: the turn was stopped before this call.', isError: true };
   }
+  // After the guard, which answers later: Stop can come while it is asked.
+  if (context.signal.aborted)
+    return { content: 'Not run: the turn was stopped before this call.', isError: true };
   let content: string;
   let isError: boolean;
   let data: BotToolData | undefined;
