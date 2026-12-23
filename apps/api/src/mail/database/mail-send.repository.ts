@@ -93,10 +93,6 @@ export class MailSendRepository
     await this.repository.update({ id, organizationId }, changes);
   }
 
-  async countSince(connectionId: string, since: Date): Promise<number> {
-    return sentSince(this.repository, connectionId, since);
-  }
-
   async findDue(now: Date, limit: number): Promise<MailSendEntity[]> {
     const records = await this.repository.find({
       where: { status: 'scheduled', scheduledFor: LessThanOrEqual(now) },

@@ -1,4 +1,5 @@
 import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
+import { sumExact } from '@oppenheimer/shared/decimal';
 import type { SessionActivityRow } from '../../sessions/domain/session-activity.policy';
 import type { AnalyticsSessionRow } from './analytics-report.policy';
 
@@ -143,6 +144,7 @@ function knownSum(values: readonly (number | null)[]): number | null {
 
 function sumGroup(rows: readonly SessionTabRow[]): SessionTabGroup {
   const known = (pick: (row: SessionTabRow) => number | null) => knownSum(rows.map(pick));
+  const costs = rows.map((row) => row.costUsd).filter((cost) => cost !== null);
   return {
     sessions: rows.length,
     durationSeconds: rows.reduce((sum, row) => sum + row.durationSeconds, 0),
@@ -151,6 +153,6 @@ function sumGroup(rows: readonly SessionTabRow[]): SessionTabGroup {
     restarts: rows.reduce((sum, row) => sum + row.restarts, 0),
     pullsFollowed: new Set(rows.flatMap((row) => row.pulls)).size,
     attendedSeconds: rows.reduce((sum, row) => sum + row.attendedSeconds, 0),
-    costUsd: known((row) => row.costUsd),
+    costUsd: costs.length === 0 ? null : sumExact(costs),
   };
 }

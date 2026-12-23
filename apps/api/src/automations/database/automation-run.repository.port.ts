@@ -78,7 +78,8 @@ export interface AutomationRunRepositoryPort {
 
   /**
    * Write the outcome; a deferred run re-stages its dispatch for `availableAt`,
-   * carrying `correlationId` (the dispatching command's).
+   * carrying `correlationId` (the dispatching command's). Writes nothing over
+   * an outcome another job recorded first, except a launch over a skip or expiry.
    */
   save(run: AutomationRunEntity, correlationId: string): Promise<void>;
 
@@ -118,9 +119,12 @@ export interface AutomationRunRepositoryPort {
    * is none. Counts and writes under one lock, so concurrent dispatches cannot
    * all pass the same count — see the adapter. A run whose session holds no
    * place on a host (one in the cloud) passes `null`: only the automation's
-   * own overlap is counted, under a lock of the automation's.
+   * own overlap is counted, under a lock of the automation's. The claim also
+   * records the revision the run is about to launch, and is refused when an
+   * earlier claim already launched another one at a vendor.
    */
   claimSlot(params: {
+    revisionId: string;
     runId: string;
     automationId: string;
     hostId: string | null;

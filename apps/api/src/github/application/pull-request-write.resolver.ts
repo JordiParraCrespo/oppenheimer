@@ -1,6 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
+import { loggedError } from '@oppenheimer/backend-core';
 import { GITHUB_PULLS } from '../github.di-tokens';
 import type { GithubCredential, GithubPullsPort } from '../infrastructure/github-pulls.port';
 import { GithubAccessResolver } from './github-access.resolver';
@@ -21,6 +22,8 @@ import type { PullRequestWritePort } from './pull-request-write.port';
  */
 @Injectable()
 export class PullRequestWriteResolver implements PullRequestWritePort {
+  private readonly logger = new Logger(PullRequestWriteResolver.name);
+
   constructor(
     @Inject(GITHUB_PULLS)
     private readonly pulls: GithubPullsPort,
@@ -101,11 +104,24 @@ export class PullRequestWriteResolver implements PullRequestWritePort {
     return { repository, writer, reader: credential, head: pull.headSha, nodeId: pull.nodeId };
   }
 
+  /**
+   * GitHub already took the write, so a Redis that is down does not fail it: a
+   * caller told it failed would send the review again. The listing then stays
+   * until it expires.
+   */
   private async forget(
     credential: GithubCredential,
     repository: WorkspaceRepository,
   ): Promise<void> {
     const keys = openListingKeys(credential, repository);
-    await Promise.all([this.cache.del(keys.graph), this.cache.del(keys.rest)]);
+    try {
+      await Promise.all([this.cache.del(keys.graph), this.cache.del(keys.rest)]);
+    } catch (error) {
+      this.logger.warn({
+        message: 'A cached open pull requests listing was not forgotten after a write',
+        repository: repository.fullName,
+        error: loggedError(error),
+      });
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { loggedError, UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
 import { BotsChatWeatherRateLimitedError } from '../application/bots-chat-errors.factory';
 import { promptText } from '../domain/bot-prompt-text.policy';
@@ -12,7 +12,7 @@ import type {
   WeatherLocatorPort,
   WeatherPlaceLookup,
 } from './weather-forecast.port';
-import { fetchWeatherBytes, WeatherFetchError } from './weather-http.util';
+import { fetchWeatherBytes, readWeatherThrough, WeatherFetchError } from './weather-http.util';
 
 const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
@@ -123,14 +123,14 @@ export class WorldWeatherGateway
     ttlSeconds: number,
     signal: AbortSignal,
   ): Promise<unknown> {
-    const load = async () => {
+    const load = async (loadSignal?: AbortSignal) => {
       const bytes = await fetchWeatherBytes(
         limiter,
         BUCKET,
         provider,
         url,
         { 'user-agent': USER_AGENT, accept: 'application/json' },
-        signal,
+        loadSignal,
       );
       try {
         return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
@@ -140,7 +140,13 @@ export class WorldWeatherGateway
         );
       }
     };
-    return this.cache ? this.cache.getOrSet(`weather:world:${url}`, ttlSeconds, load) : load();
+    return readWeatherThrough(
+      this.cache,
+      cacheKey<unknown>('weather:world', url),
+      ttlSeconds,
+      load,
+      signal,
+    );
   }
 
   /** In words for the model; a rate limit is rethrown for the tool to answer as a wait. */

@@ -44,5 +44,6 @@ export function sessionReaderFake(answers: Partial<SessionReaderPort> = {}): Ses
   return fake.track({
     findActiveByUserId: vi.fn(answers.findActiveByUserId ?? fake.unexpected('findActiveByUserId')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
+    findActivePage: vi.fn(answers.findActivePage ?? fake.unexpected('findActivePage')),
   });
 }

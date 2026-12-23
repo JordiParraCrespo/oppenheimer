@@ -67,7 +67,6 @@ export function botSubscriptionRepositoryFake(
     ),
     findIdsForPlan: vi.fn(answers.findIdsForPlan ?? fake.unexpected('findIdsForPlan')),
     findForBot: vi.fn(answers.findForBot ?? fake.unexpected('findForBot')),
-    countForBot: vi.fn(answers.countForBot ?? fake.unexpected('countForBot')),
     recordWake: vi.fn(answers.recordWake ?? fake.unexpected('recordWake')),
     claimWake: vi.fn(answers.claimWake ?? fake.unexpected('claimWake')),
     countWake: vi.fn(answers.countWake ?? fake.unexpected('countWake')),
@@ -274,7 +273,6 @@ export function botToolPermissionRepositoryFake(
     findAllForTurn: vi.fn(answers.findAllForTurn ?? fake.unexpected('findAllForTurn')),
     setDecision: vi.fn(answers.setDecision ?? fake.unexpected('setDecision')),
     clearDecision: vi.fn(answers.clearDecision ?? fake.unexpected('clearDecision')),
-    insertGrant: vi.fn(answers.insertGrant ?? fake.unexpected('insertGrant')),
     deleteGrant: vi.fn(answers.deleteGrant ?? fake.unexpected('deleteGrant')),
   });
 }
@@ -321,6 +319,7 @@ export function botApprovalRepositoryFake(
     findInWorkspace: vi.fn(answers.findInWorkspace ?? fake.unexpected('findInWorkspace')),
     findPendingBotIds: vi.fn(answers.findPendingBotIds ?? fake.unexpected('findPendingBotIds')),
     saveTransition: vi.fn(answers.saveTransition ?? fake.unexpected('saveTransition')),
+    findWorkspacePage: vi.fn(answers.findWorkspacePage ?? fake.unexpected('findWorkspacePage')),
   });
 }
 
@@ -346,6 +345,7 @@ export function botNoticeRepositoryFake(
   return fake.track({
     put: vi.fn(answers.put ?? fake.unexpected('put')),
     findInWorkspace: vi.fn(answers.findInWorkspace ?? fake.unexpected('findInWorkspace')),
+    findWorkspacePage: vi.fn(answers.findWorkspacePage ?? fake.unexpected('findWorkspacePage')),
   });
 }
 

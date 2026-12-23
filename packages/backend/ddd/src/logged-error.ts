@@ -49,7 +49,9 @@ export function loggedStack(error: unknown): string {
   return readable(() => {
     if (!(error instanceof Error) || !error.stack) return loggedError(error);
     const said = loggedError(error);
-    if (said === error.message) return boundLogText(error.stack, LOGGED_STACK_MAX);
+    if (said === error.message && error.stack.includes(said)) {
+      return boundLogText(error.stack, LOGGED_STACK_MAX);
+    }
     const frames = framesOf(error.stack, String(error.message));
     return boundLogText(`${error.name}: ${said}${frames}`, LOGGED_STACK_MAX);
   });

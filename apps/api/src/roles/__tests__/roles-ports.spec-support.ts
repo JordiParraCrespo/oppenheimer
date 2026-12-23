@@ -24,6 +24,9 @@ export function userRoleRepositoryFake(
       answers.replaceMembershipRole ?? fake.unexpected('replaceMembershipRole'),
     ),
     assignRoleToUser: vi.fn(answers.assignRoleToUser ?? fake.unexpected('assignRoleToUser')),
+    findRolesPageForUser: vi.fn(
+      answers.findRolesPageForUser ?? fake.unexpected('findRolesPageForUser'),
+    ),
   });
 }
 

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { acquireLock, type CacheLock, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import type {
   GithubUserGrantRecord,
@@ -68,23 +68,51 @@ export class GithubUserGrantResolver {
     if (!this.sealer.isConfigured()) return null;
     const grant = await this.grants.findByUserId(userId);
     if (!grant) return null;
+    if (isFresh(grant) || !isRefreshable(grant)) return this.use(grant);
+    let lock: CacheLock | null;
+    try {
+      lock = await acquireLock(
+        this.cache,
+        cacheKey('github:user-grant:refresh', userId),
+        REFRESH_LOCK_SECONDS,
+      );
+    } catch (error) {
+      // Redis is down, which says nothing about the grant: it is kept, and not
+      // refreshed without the lock, since two refreshes of one token lose it.
+      this.logger.warn({
+        message: 'A GitHub user grant could not be refreshed: its lock is unavailable',
+        userId,
+        reason: loggedError(error),
+      });
+      return null;
+    }
+    if (!lock) {
+      // Another request holds the refresh: read what it stored, and never drop the grant over a race.
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      const after = await this.grants.findByUserId(userId);
+      return after && isFresh(after) ? this.use(after) : null;
+    }
+    try {
+      // Read again under the lock: a refresh that ended since the first read
+      // has spent that refresh token, and GitHub would refuse it.
+      const current = await this.grants.findByUserId(userId);
+      return current ? await this.use(current) : null;
+    } finally {
+      await lock.release();
+    }
+  }
+
+  /**
+   * Acts with the grant as it stands, refreshing it first when it is about to
+   * lapse; the caller then holds the refresh lock. A grant that fails is dropped.
+   */
+  private async use(grant: GithubUserGrantRecord): Promise<GithubActor | null> {
+    const { userId } = grant;
     try {
       if (isFresh(grant)) return this.actorOf(grant, this.sealer.open(grant.accessTokenSealed));
-      const lapsed =
-        grant.refreshExpiresAt !== null && grant.refreshExpiresAt.getTime() <= Date.now();
-      if (!grant.refreshTokenSealed || lapsed) throw new Error('The refresh token has lapsed');
-      const lock = `github:user-grant:refresh:${userId}`;
-      if (!(await this.cache.setIfAbsent(lock, 1, REFRESH_LOCK_SECONDS))) {
-        // Another request holds the refresh: read what it stored, and never drop the grant over a race.
-        await new Promise((resolve) => setTimeout(resolve, 1_000));
-        const after = await this.grants.findByUserId(userId);
-        return after && isFresh(after)
-          ? this.actorOf(after, this.sealer.open(after.accessTokenSealed))
-          : null;
-      }
+      if (!isRefreshable(grant)) throw new Error('The refresh token has lapsed');
       const tokens = await this.github.refreshUserToken(this.sealer.open(grant.refreshTokenSealed));
       await this.grants.upsert({ ...grant, ...this.sealed(tokens) });
-      await this.cache.del(lock);
       return this.actorOf(grant, tokens.accessToken);
     } catch (error) {
       this.logger.warn({
@@ -116,4 +144,12 @@ function isFresh(grant: GithubUserGrantRecord): boolean {
     !grant.accessExpiresAt ||
     Time.fromDate(grant.accessExpiresAt).since(Time.now()).compareTo(REFRESH_MARGIN) > 0
   );
+}
+
+/** Whether it holds a refresh token GitHub would still take. */
+function isRefreshable(
+  grant: GithubUserGrantRecord,
+): grant is GithubUserGrantRecord & { refreshTokenSealed: Buffer } {
+  const lapsed = grant.refreshExpiresAt !== null && grant.refreshExpiresAt.getTime() <= Date.now();
+  return grant.refreshTokenSealed !== null && !lapsed;
 }

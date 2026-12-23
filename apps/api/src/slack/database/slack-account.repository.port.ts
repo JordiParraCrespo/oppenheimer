@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { SlackAccountEntity } from '../domain/slack-account.entity';
 
 /**
@@ -11,6 +12,12 @@ import type { SlackAccountEntity } from '../domain/slack-account.entity';
 export interface SlackAccountRepositoryPort {
   /** The caller's own Slack apps, oldest first. */
   findAllOwn(scope: AccessScope): Promise<SlackAccountEntity[]>;
+  /** One page of them, only one bot's when `botId` names it, and how many there are in all. */
+  findOwnPage(
+    scope: AccessScope,
+    filter: { botId?: string },
+    page: ListPageRequest,
+  ): Promise<ListPage<SlackAccountEntity>>;
   /** One of the caller's own; someone else's is none. */
   findOwnById(scope: AccessScope, id: string): Promise<Option<SlackAccountEntity>>;
   /** The caller's own app for one of their bots. */

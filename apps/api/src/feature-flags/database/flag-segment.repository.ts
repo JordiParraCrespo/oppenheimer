@@ -1,12 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { OutboxService, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
+import { type KeysetOrder, OutboxService, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { EntityManager, Repository } from 'typeorm';
+import { type ListPage, type ListPageRequest, readListPage } from '../../config/list-page';
 import type { FlagSegmentEntity } from '../domain/flag-segment.entity';
 import { FlagSegmentMapper } from '../flag-segment.mapper';
 import { FlagSegmentOrmEntity } from './flag-segment.orm-entity';
 import type { FlagSegmentRepositoryPort } from './flag-segment.repository.port';
+
+/** By key, which `feature_flag_segment` holds once each. */
+const SEGMENTS_ORDER: KeysetOrder = {
+  key: '"segment"."key"',
+  keyType: 'text',
+  id: '"segment"."id"',
+  idType: 'uuid',
+  direction: 'ASC',
+};
 
 @Injectable()
 export class FlagSegmentRepository
@@ -29,6 +39,11 @@ export class FlagSegmentRepository
   async findAll(manager?: EntityManager): Promise<FlagSegmentEntity[]> {
     const records = await this.on(manager).find({ order: { key: 'ASC' } });
     return records.map((record) => this.mapper.toDomain(record));
+  }
+
+  findPage(page: ListPageRequest): Promise<ListPage<FlagSegmentEntity>> {
+    const query = this.repository.createQueryBuilder('segment');
+    return readListPage(query, SEGMENTS_ORDER, page, (record) => this.mapper.toDomain(record));
   }
 
   async delete(entity: FlagSegmentEntity, manager?: EntityManager): Promise<boolean> {

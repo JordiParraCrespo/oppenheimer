@@ -162,6 +162,7 @@ describe.each([
     await expect(call).rejects.toMatchObject({
       code: direction.unavailable,
       detail: expect.stringContaining('could not be reached'),
+      cause: expect.objectContaining({ name: 'TimeoutError' }),
     });
   });
 
@@ -188,6 +189,7 @@ describe.each([
     await expect(call).rejects.toMatchObject({
       code: direction.unavailable,
       detail: expect.stringContaining('could not be reached'),
+      cause: expect.objectContaining({ name: 'TimeoutError' }),
     });
   });
 

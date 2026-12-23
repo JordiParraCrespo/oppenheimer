@@ -5,7 +5,7 @@ import {
   RoleNotFoundError,
   RoleSystemRoleImmutableError,
 } from '../../application/role-errors.factory';
-import { RoleGrantPolicy } from '../../application/role-grant.policy';
+import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
 import { ROLE_REPOSITORY } from '../../roles.di-tokens';
 import { DeleteRoleCommand } from './delete-role.command';
@@ -23,16 +23,7 @@ export class DeleteRoleCommandHandler implements ICommandHandler<DeleteRoleComma
     const found = await this.roleRepository.findOneById(command.roleId, command.organizationId);
     const role = requireFound(found, RoleNotFoundError);
     if (role.isSystem) throw new RoleSystemRoleImmutableError();
-    await this.grantPolicy.assertCanModify(
-      command.actorId
-        ? {
-            id: command.actorId,
-            role: command.actorRole,
-            organizationId: command.organizationId,
-          }
-        : undefined,
-      role,
-    );
+    await this.grantPolicy.assertCanModify(roleActorOf(command), role);
 
     role.delete();
     await this.roleRepository.delete(role);

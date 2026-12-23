@@ -23,6 +23,7 @@ import {
 } from '../domain/session-list-cursor.policy';
 import { mintSessionSlug } from '../domain/session-slug.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
+import { TURN_EVENT_KINDS } from '../domain/session-turn.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { WorkSessionMapper } from '../work-session.mapper';
 import { sessionShareRepositoryFake } from './sessions-ports.spec-support';
@@ -1122,6 +1123,43 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(listed?.latestTurn).toMatchObject({ seq: stored.seq, state: stored.state });
     });
 
+    // What breaks this: a cost that overflows `numeric(12,6)` reaching the
+    // insert, which rolls back the append and leaves the turn live for good.
+    it('ends a turn whose reported cost its column cannot hold, keeping the largest it can', async () => {
+      const storedAfter = async (costUsd: number) => {
+        const work = session();
+        await repository.createIfUnclaimed(work, [
+          ...requested(),
+          {
+            idempotencyKey: `prompt.first:${randomUUID()}`,
+            source: 'api' as const,
+            kind: SESSION_EVENT_KINDS.PROMPT_FIRST,
+            payload: { text: 'Fix the login test' },
+          },
+        ]);
+        await repository.appendEvents(work, [
+          {
+            idempotencyKey: `ended:${randomUUID()}`,
+            source: 'runner',
+            kind: TURN_EVENT_KINDS.ENDED,
+            payload: { exitCode: 0, costUsd },
+          },
+        ]);
+        const [row] = await dataSource.query(
+          `SELECT "state", "costUsd" FROM "session_turn" WHERE "sessionId" = $1`,
+          [work.id],
+        );
+        return row;
+      };
+      expect(await storedAfter(999_999.9999994)).toEqual({
+        state: 'completed',
+        costUsd: '999999.999999',
+      });
+      for (const tooLarge of [999_999.9999995, 999_999.9999999, 1_000_000]) {
+        expect(await storedAfter(tooLarge)).toEqual({ state: 'completed', costUsd: null });
+      }
+    });
+
     // What breaks this: a turn read off the wrong end of a session's turns, or
     // off another session of the same page.
     it('gives each session of a page its own latest turn, however many it had', async () => {
@@ -1671,8 +1709,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       summary: null,
     });
 
-    function cloudSession(report = run()) {
-      const id = randomUUID();
+    function cloudSession(report = run(), id = randomUUID(), idempotencyKey?: string) {
       return WorkSessionEntity.requestCloud({
         id,
         cloudRun: SessionCloudRunEntity.launched(
@@ -1692,6 +1729,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         createdByUserId: userId,
         slug: mintSessionSlug(),
         agent: 'cursor',
+        idempotencyKey,
       });
     }
 
@@ -1700,6 +1738,49 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         ...entry,
         source: 'api' as const,
       }));
+
+    it('answers one session to two requests under one key, which share the id it gives them', async () => {
+      // The insert's conflict target is the key's index, so without the lock the
+      // slower request can fail on the primary key instead of reading the first.
+      for (let round = 0; round < 15; round += 1) {
+        const id = randomUUID();
+        const key = `retry:${id}`;
+        const outcomes = await Promise.all(
+          Array.from({ length: 4 }, () =>
+            repository.createIfUnclaimed(cloudSession(run(), id, key), requested()),
+          ),
+        );
+        expect(outcomes.filter((outcome) => outcome.created)).toHaveLength(1);
+        expect(new Set(outcomes.map((outcome) => outcome.session.id))).toEqual(new Set([id]));
+      }
+    });
+
+    it('waits for the request creating under the same key', async () => {
+      const id = randomUUID();
+      const key = `retry:${id}`;
+      const first = dataSource.createQueryRunner();
+      await first.connect();
+      try {
+        await first.startTransaction();
+        await first.query(
+          `SELECT pg_advisory_xact_lock(hashtext('work_session.create:' || $1 || ':' || $2))`,
+          [organizationId, key],
+        );
+        let settled = false;
+        const second = repository
+          .createIfUnclaimed(cloudSession(run(), id, key), requested())
+          .finally(() => {
+            settled = true;
+          });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(settled).toBe(false);
+        await first.commitTransaction();
+        await expect(second).resolves.toMatchObject({ created: true });
+      } finally {
+        if (first.isTransactionActive) await first.rollbackTransaction();
+        await first.release();
+      }
+    });
 
     it("names the bot whose cloud session pushed a branch, by the run's repository", async () => {
       const botId = randomUUID();

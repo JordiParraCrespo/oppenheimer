@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { SLACK_ACCOUNT_STATUSES, type SlackAccountStatus } from '@oppenheimer/shared';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 
 /** A bot's connected Slack app, as its settings show it. Never its token or signing secret. */
 export class SlackAccountResponseDto {
@@ -49,3 +50,6 @@ export class SlackAccountResponseDto {
   @ApiProperty({ type: String, format: 'date-time', description: 'When it was first connected.' })
   linkedAt!: string;
 }
+
+/** One page of a person’s Slack apps, oldest first. */
+export class SlackAccountPageResponseDto extends ListPageResponseDto(SlackAccountResponseDto) {}

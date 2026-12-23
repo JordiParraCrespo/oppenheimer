@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import { type HostFactsDto, hostFactsSchema } from '@oppenheimer/shared';
 import type { RunnerCapability } from '@oppenheimer/shared/protocol';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
+import { hostCursor } from './application/host-list-cursor.policy';
 import { HostOrmEntity } from './database/host.orm-entity';
 import type { HostMetadata } from './database/host-metadata.repository.port';
 import {
@@ -21,6 +24,7 @@ import type {
 } from './domain/host-metadata.types';
 import { hostStatusOf } from './domain/host-status.policy';
 import { installedToolsOf } from './domain/host-tools.policy';
+import type { HostPageResponseDto } from './dtos/host.response.dto';
 import { HostResponseDto } from './dtos/host.response.dto';
 import { HostMetadataMapper } from './host-metadata.mapper';
 
@@ -183,5 +187,14 @@ export class HostMapper implements Mapper<HostEntity, HostOrmEntity, HostRespons
     dto.createdAt = entity.createdAt;
     dto.updatedAt = entity.updatedAt;
     return dto;
+  }
+
+  toPageResponse(
+    page: ListPage<HostResponseView & { host: HostEntity }>,
+    limit: number,
+  ): HostPageResponseDto {
+    return toListPageResponse(page, limit, hostCursor.encode, (row) =>
+      this.toResponse(row.host, row),
+    );
   }
 }

@@ -462,6 +462,78 @@
         ]
       }
     },
+    "/api/v1/profile/sessions/page": {
+      "get": {
+        "description": "Devices signed in to this account, newest sign-in first; read `updatedAt` for when each was last seen. Internal sessions minted for API tokens and OAuth clients are not devices and are not listed. Never a token: revoke by session id. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findProfileSessionsPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSessionPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Your active sessions, a page at a time",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
     "/api/v1/profile/sessions/{id}": {
       "delete": {
         "description": "Session-authenticated only. The session in use cannot revoke itself.",
@@ -1801,6 +1873,91 @@
         ]
       }
     },
+    "/api/v1/tokens/page": {
+      "get": {
+        "description": "Newest first, revoked and expired ones included and none cut off; `state` keeps one kind. Secrets are never returned. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findApiTokensPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "description": "`usable`: still authenticates. `spent`: revoked or expired. Both unless asked.",
+            "schema": {
+              "enum": [
+                "usable",
+                "spent"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiTokenPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller’s API tokens, a page at a time",
+        "tags": [
+          "API tokens"
+        ]
+      }
+    },
     "/api/v1/tokens/permissions": {
       "get": {
         "description": "Drives the permission picker on the token-creation screen and the CLI’s --permissions validation.",
@@ -2475,6 +2632,86 @@
         ]
       }
     },
+    "/api/v1/users/{userId}/roles/page": {
+      "get": {
+        "description": "By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findUserRolesPage",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRolePageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A user's assigned roles, a page at a time",
+        "tags": [
+          "Roles"
+        ]
+      }
+    },
     "/api/v1/organizations": {
       "post": {
         "operationId": "createOrganization",
@@ -2635,6 +2872,108 @@
           }
         ],
         "summary": "List the caller's organizations",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
+    "/api/v1/organizations/page": {
+      "get": {
+        "description": "Oldest first; `meta.activeOrganizationId` names the one the session has selected. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "listOrganizationsPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORG_003 / ORG_004 — The caller is not a member of the organization, or their org role does not allow this\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORG_001 — The organization does not exist, or is not visible to the caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORG_002 / ORG_014 — The slug is taken, or an organization limit has been reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "ORG_016 — The organization service failed to handle the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's organizations, a page at a time",
         "tags": [
           "Organizations"
         ]
@@ -3840,6 +4179,116 @@
         ]
       }
     },
+    "/api/v1/organizations/{orgId}/invitations/page": {
+      "get": {
+        "description": "Newest first. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "listOrganizationInvitationsPage",
+        "parameters": [
+          {
+            "name": "orgId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORG_009 / ORG_004 / ORG_011 — The invitation was issued to another account, the caller may not manage invitations, or their email is unverified\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORG_001 — The organization does not exist, or is not visible to the caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORG_010 / ORG_006 / ORG_014 — That user is already invited or already a member, or an invitation limit was reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "ORG_016 — The organization service failed to handle the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An organization’s pending invitations, a page at a time",
+        "tags": [
+          "Organization invitations"
+        ]
+      }
+    },
     "/api/v1/invitations": {
       "get": {
         "operationId": "listMyInvitations",
@@ -3915,6 +4364,108 @@
           }
         ],
         "summary": "List the caller's pending invitations",
+        "tags": [
+          "Invitations"
+        ]
+      }
+    },
+    "/api/v1/invitations/page": {
+      "get": {
+        "description": "Addressed to your own email, which must be verified; newest first. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "listMyInvitationsPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORG_009 / ORG_004 / ORG_011 — The invitation was issued to another account, the caller may not manage invitations, or their email is unverified\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORG_008 — The invitation does not exist or is no longer retrievable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORG_010 / ORG_006 / ORG_014 — That user is already invited or already a member, or an invitation limit was reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "ORG_016 — The organization service failed to handle the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's pending invitations, a page at a time",
         "tags": [
           "Invitations"
         ]
@@ -4344,6 +4895,108 @@
         ]
       }
     },
+    "/api/v1/workspaces/mine/page": {
+      "get": {
+        "description": "The ones you are in, across the organizations you are a member of, oldest first. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "listMyWorkspacesPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspacePageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORG_003 / ORG_004 — The caller is not a member, or their org role does not allow managing workspaces\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORG_013 / ORG_014 — A workspace with that name exists, or a workspace limit was reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "ORG_016 — The organization service failed to handle the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's workspaces, a page at a time",
+        "tags": [
+          "Workspaces"
+        ]
+      }
+    },
     "/api/v1/workspaces": {
       "get": {
         "operationId": "listWorkspaces",
@@ -4513,6 +5166,126 @@
           }
         ],
         "summary": "Create a workspace",
+        "tags": [
+          "Workspaces"
+        ]
+      }
+    },
+    "/api/v1/workspaces/page": {
+      "get": {
+        "description": "Oldest first; the active organization’s unless `organizationId` names another. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "listWorkspacesPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspacePageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORG_003 / ORG_004 — The caller is not a member, or their org role does not allow managing workspaces\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORG_012 / ORG_001 / ORG_005 — The workspace, its organization, or the member does not exist",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORG_013 / ORG_014 — A workspace with that name exists, or a workspace limit was reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "ORG_016 — The organization service failed to handle the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An organization's workspaces, a page at a time",
         "tags": [
           "Workspaces"
         ]
@@ -5194,6 +5967,78 @@
         ]
       }
     },
+    "/api/v1/installations/page": {
+      "get": {
+        "description": "A read of the workspace’s own rows, not of GitHub, newest first. `meta.total` of 0 is “connect GitHub”. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findInstallationsPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallationPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The workspace’s connected GitHub installations, a page at a time",
+        "tags": [
+          "GitHub installations"
+        ]
+      }
+    },
     "/api/v1/installations/install-state": {
       "post": {
         "description": "Mints the `state` a GitHub App install must come back with: single use, 15 minutes, bound to the caller and the active workspace. Returns the App’s installation URL with that state on it; `POST /installations` requires the state GitHub echoes on the redirect, and refuses anything else with `GITHUB_011`. Mint when the person clicks, not when the button renders.",
@@ -5806,6 +6651,98 @@
         ]
       }
     },
+    "/api/v1/github/tokens/page": {
+      "get": {
+        "description": "Oldest first, with what each opens. A token’s secret is never answered. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findGithubTokensPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GithubTokenPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GITHUB_019 — No such token of yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "GITHUB_021 — This server has no key to keep GitHub tokens with",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Your own GitHub tokens, a page at a time",
+        "tags": [
+          "GitHub tokens"
+        ]
+      }
+    },
     "/api/v1/github/tokens/repositories": {
       "get": {
         "description": "Every repository your tokens open, by name, with the token that reads it now: the one you pinned, else the one that opens the fewest repositories. A repository the GitHub App also covers is read through the App instead.",
@@ -5872,6 +6809,99 @@
           }
         ],
         "summary": "Which of your tokens reads each repository",
+        "tags": [
+          "GitHub tokens"
+        ]
+      }
+    },
+    "/api/v1/github/tokens/repositories/page": {
+      "get": {
+        "description": "Every repository your tokens open, by name, with the token that reads it now: the one you pinned, else the one that opens the fewest repositories. A repository the GitHub App also covers is read through the App instead.",
+        "operationId": "findGithubTokenReadsPage",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "1-based; 1 unless asked.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Repositories per page: 20 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GithubTokenReadsPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GITHUB_019 — No such token of yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "GITHUB_021 — This server has no key to keep GitHub tokens with",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Which of your tokens reads each repository, a page at a time",
         "tags": [
           "GitHub tokens"
         ]
@@ -6360,6 +7390,90 @@
         ]
       }
     },
+    "/api/v1/hosts/page": {
+      "get": {
+        "description": "Newest first: the machines the caller paired, plus any shared with them, each with its status and the sessions running on it. Unpaired hosts are left out unless `include=unpaired`. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findHostsPage",
+        "parameters": [
+          {
+            "name": "include",
+            "required": false,
+            "in": "query",
+            "description": "Add the hosts that were removed.",
+            "schema": {
+              "enum": [
+                "unpaired"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The hosts the caller can reach, a page at a time",
+        "tags": [
+          "Hosts"
+        ]
+      }
+    },
     "/api/v1/hosts/pairing": {
       "get": {
         "description": "Both source addresses are here: where each token was minted and, once spent, where it was redeemed from. A mismatch is the interesting one.",
@@ -6492,6 +7606,78 @@
           }
         ],
         "summary": "Mint a pairing token for a new host",
+        "tags": [
+          "Hosts"
+        ]
+      }
+    },
+    "/api/v1/hosts/pairing/page": {
+      "get": {
+        "description": "Newest first, spent and revoked ones included, with where each was minted and redeemed from. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findPairingTokensPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingTokenPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller’s pairing tokens, a page at a time",
         "tags": [
           "Hosts"
         ]
@@ -8529,6 +9715,126 @@
         ]
       }
     },
+    "/api/v1/admin/users/{id}/sessions/page": {
+      "get": {
+        "description": "The live sign-in sessions, newest first. Never their tokens: revoke one by its id. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "listUserSessionsPage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSessionPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ADMIN_005 / ADMIN_007 — The role is not assignable, or the request was otherwise rejected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ADMIN_003 / ADMIN_004 / ADMIN_006 — The account may not perform this administrative action, it targets the caller themselves, or the target is banned\n\nAUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ADMIN_001 — The user does not exist",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ADMIN_002 — A user with that email already exists",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "ADMIN_008 — The admin service failed to handle the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A user's sessions, a page at a time",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/api/v1/admin/users/{id}/revoke-sessions": {
       "post": {
         "operationId": "revokeUserSessions",
@@ -8991,6 +10297,78 @@
           }
         ],
         "summary": "Create a flag segment",
+        "tags": [
+          "Feature flags"
+        ]
+      }
+    },
+    "/api/v1/feature-flags/segments/page": {
+      "get": {
+        "description": "By key. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findFlagSegmentsPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagSegmentPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Flag segments and the flags that target them, a page at a time",
         "tags": [
           "Feature flags"
         ]
@@ -15882,6 +17260,96 @@
         ]
       }
     },
+    "/api/v1/bots/{id}/memory/page": {
+      "get": {
+        "description": "Newest first: the bot's own facts, and the facts about its owner that their other bots keep. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findBotMemoryPage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotMemoryFactPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOTS_001 — Bot not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read what a bot remembers, a page at a time",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
     "/api/v1/bot-memory/person/about": {
       "get": {
         "description": "In the system prompt of every bot you made in the workspace; your bots never change it. The facts your bots learned about you are `GET /v1/bot-memory/person/facts`.",
@@ -18469,6 +19937,150 @@
           }
         ],
         "summary": "The repositories a vendor can reach for the caller",
+        "tags": [
+          "Cloud agents"
+        ]
+      }
+    },
+    "/api/v1/cloud-agents/providers/{provider}/repositories/page": {
+      "get": {
+        "description": "By URL. Asked of the vendor on the caller’s key and kept whole for ten minutes, so a walk costs it one listing: Cursor allows one a minute. GitHub repositories only.",
+        "operationId": "findCloudAgentRepositoriesPage",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "cursor"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "1-based; 1 unless asked.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Repositories per page: 20 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudAgentRepositoryPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CLOUD_AGENTS_011 — No such provider",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CLOUD_AGENTS_004 — The caller has no key stored for that provider",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "CLOUD_AGENTS_005 / CLOUD_AGENTS_010 — The provider refused the stored key, or the request as asked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "CLOUD_AGENTS_007 — The provider's rate limit was reached; try again after Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "CLOUD_AGENTS_006 — The provider did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The repositories a vendor can reach for the caller, a page at a time",
         "tags": [
           "Cloud agents"
         ]
@@ -25146,6 +26758,93 @@
         ]
       }
     },
+    "/api/v1/bot-approvals/page": {
+      "get": {
+        "description": "Every bot's Needs input cards in one status (`pending` unless asked), newest first, with the bot's name; a history is read to its first card. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findWorkspaceBotApprovalsPage",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "pending",
+                "approved",
+                "denied",
+                "expired",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceBotApprovalPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The workspace's bot approvals, a page at a time",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
     "/api/v1/bot-activity": {
       "get": {
         "description": "Of the bots you may read: those working (a turn queued or running) and those waiting on you (an approval or questions pending, or a failed turn since you last read the chat). The workspace stream sends `botTurn.changed` and `botApproval.changed` when either may have moved.",
@@ -25240,6 +26939,78 @@
           }
         ],
         "summary": "The workspace's bot notices",
+        "tags": [
+          "Bots"
+        ]
+      }
+    },
+    "/api/v1/bot-notices/page": {
+      "get": {
+        "description": "Each bot's latest line to the person, on the bots you may read, newest first. A notice that replaces a bot's last one between two pages goes to the top, above the walk. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findWorkspaceBotNoticesPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceBotNoticePageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The workspace's bot notices, a page at a time",
         "tags": [
           "Bots"
         ]
@@ -26911,6 +28682,110 @@
           }
         ],
         "summary": "Add an event to the calendar",
+        "tags": [
+          "Calendar"
+        ]
+      }
+    },
+    "/api/v1/calendar/events/page": {
+      "get": {
+        "description": "Both days included, at most 62 of them; by day, all-day first, then by start. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findCalendarEventsPage",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "The first day.",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "The last day, included.",
+            "schema": {
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarEventPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "CALENDAR_003 — Range too wide",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The workspace’s own events between two days, a page at a time",
         "tags": [
           "Calendar"
         ]
@@ -29592,6 +31467,89 @@
         ]
       }
     },
+    "/api/v1/slack/accounts/page": {
+      "get": {
+        "description": "Oldest first, or one bot’s with `botId`: the bot each app is and the Slack workspace it is in. Never a token. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findSlackAccountsPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          },
+          {
+            "name": "botId",
+            "required": false,
+            "in": "query",
+            "description": "Only this bot’s app.",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackAccountPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Your bots’ Slack apps, a page at a time",
+        "tags": [
+          "Slack"
+        ]
+      }
+    },
     "/api/v1/slack/bots/{botId}/app": {
       "get": {
         "description": "The address Slack sends the bot’s events to, its app manifest (the bot’s name, the scopes and events it needs), and the link that opens Slack’s \"Create an app\" with the manifest filled in.",
@@ -30896,6 +32854,88 @@
         ]
       }
     },
+    "/api/v1/inbox/marks/page": {
+      "get": {
+        "description": "What you did to Inbox items in this workspace, the newest changed first and none cut off. A snooze whose end has passed is left out. A mark set again between two pages moves to the top, above the walk. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "operationId": "findInboxMarksPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Rows per page: 50 unless asked, at most 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `meta.nextCursor`, for the same filters; without it, the first page.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxMarkPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TENANT_001 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FLAG_003 — The \"inbox\" feature is switched off for the caller",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Your Inbox marks, a page at a time",
+        "tags": [
+          "Inbox"
+        ]
+      }
+    },
     "/api/v1/inbox/marks/lookup": {
       "post": {
         "description": "Your marks in this workspace on the occurrences named in `itemKeys` (at most 200), in no particular order. An occurrence you never marked, or whose snooze has ended, is not in the answer. This is what the Inbox composes with: it asks for the keys of the items its sources hold, so a mark holds however many you have made since.",
@@ -32134,6 +34174,49 @@
           "expiresAt"
         ]
       },
+      "ListPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Rows per page, as asked for.",
+            "example": 50
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor` for the rows after this page. Null on the last page."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Rows the whole list holds now, on every page alike.",
+            "example": 12
+          }
+        },
+        "required": [
+          "limit",
+          "nextCursor",
+          "total"
+        ]
+      },
+      "UserSessionPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserSessionResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "ChangePasswordRequest": {
         "type": "object",
         "properties": {
@@ -33006,6 +35089,24 @@
           "createdAt"
         ]
       },
+      "ApiTokenPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiTokenResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "ScopePolicyDto": {
         "type": "object",
         "properties": {
@@ -33767,6 +35868,24 @@
           "permissions"
         ]
       },
+      "UserRolePageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "AssignUserRolesRequest": {
         "type": "object",
         "properties": {
@@ -33840,6 +35959,56 @@
           "logo",
           "metadata",
           "createdAt"
+        ]
+      },
+      "OrganizationPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Rows per page, as asked for.",
+            "example": 50
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send it back as `cursor` for the rows after this page. Null on the last page."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Rows the whole list holds now, on every page alike.",
+            "example": 12
+          },
+          "activeOrganizationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The organization the session has selected, on every page alike: the list is ordered by age, not with it first. Null when none is, or when the credential may not see it."
+          }
+        },
+        "required": [
+          "limit",
+          "nextCursor",
+          "total",
+          "activeOrganizationId"
+        ]
+      },
+      "OrganizationPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/OrganizationPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CheckSlugRequest": {
@@ -34145,6 +36314,24 @@
           "email"
         ]
       },
+      "InvitationPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvitationResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "WorkspaceResponseDto": {
         "type": "object",
         "properties": {
@@ -34173,6 +36360,24 @@
           "organizationId",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "WorkspacePageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CreateWorkspaceRequest": {
@@ -34311,6 +36516,24 @@
           "installedByUserId",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "InstallationPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstallationResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "InstallStartResponseDto": {
@@ -34598,6 +36821,24 @@
           "createdAt"
         ]
       },
+      "GithubTokenPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GithubTokenResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "GithubTokenReadsResponseDto": {
         "type": "object",
         "properties": {
@@ -34630,6 +36871,24 @@
           "private",
           "tokenId",
           "pinned"
+        ]
+      },
+      "GithubTokenReadsPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GithubTokenReadsResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/RepositoryListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "AddGithubTokenRequest": {
@@ -34986,6 +37245,24 @@
           "updatedAt"
         ]
       },
+      "HostPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HostResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "PairingTokenResponseDto": {
         "type": "object",
         "properties": {
@@ -35044,6 +37321,24 @@
           "prefix",
           "expiresAt",
           "createdAt"
+        ]
+      },
+      "PairingTokenPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PairingTokenResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "PairingTokenStatusResponseDto": {
@@ -35719,6 +38014,24 @@
           "createdAt"
         ]
       },
+      "AdminSessionPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminSessionResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "SetUserPasswordRequest": {
         "type": "object",
         "properties": {
@@ -35943,6 +38256,24 @@
           "usedBy",
           "updatedBy",
           "updatedAt"
+        ]
+      },
+      "FlagSegmentPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlagSegmentResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CreateFlagSegmentRequest": {
@@ -37342,7 +39673,8 @@
             "enum": [
               "permission",
               "question",
-              "auth"
+              "auth",
+              null
             ],
             "nullable": true,
             "description": "What a blocked agent waits on, when it said."
@@ -38171,7 +40503,8 @@
               "runner_too_old",
               "host_offline",
               "timed_out",
-              "host_refused"
+              "host_refused",
+              null
             ],
             "nullable": true
           },
@@ -38856,7 +41189,8 @@
             "enum": [
               "hook",
               "host",
-              "browser"
+              "browser",
+              null
             ],
             "description": "How it reached the agent: `hook`, the session’s Stop hook took it at the end of a turn; `host`, a host signed in to the session’s claude.ai account sent it, which wakes an idle session; `browser`, the browser extension posted it on claude.ai as its author, which the session runs at once. Null while it waits."
           }
@@ -39850,7 +42184,8 @@
             "enum": [
               "telegram",
               "whatsapp",
-              "slack"
+              "slack",
+              null
             ],
             "nullable": true,
             "description": "Where its urgent notices also go, in the owner’s own chat there (only where this bot answers them); null for the Inbox alone."
@@ -40403,6 +42738,24 @@
           "botId",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "BotMemoryFactPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotMemoryFactResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "PersonAboutResponseDto": {
@@ -40995,7 +43348,8 @@
               "xai",
               "gemini",
               "deepseek",
-              "off"
+              "off",
+              null
             ],
             "nullable": true
           },
@@ -41274,6 +43628,52 @@
         },
         "required": [
           "url"
+        ]
+      },
+      "CloudAgentRepositoryPageMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Repositories the vendor reaches, across every page."
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Rows per page, as asked for.",
+            "example": 20
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Pages the whole answer fills at this `limit`."
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
+        ]
+      },
+      "CloudAgentRepositoryPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CloudAgentRepositoryResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CloudAgentRepositoryPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "AutomationRepositoryResponseDto": {
@@ -44749,7 +47149,8 @@
             "enum": [
               "none_completed",
               "not_measured",
-              "no_price"
+              "no_price",
+              null
             ],
             "description": "Why there is no figure: nothing completed, no session on them reported tokens, or none of their models has a price."
           }
@@ -46654,7 +49055,8 @@
               "noReset",
               "windowEnded",
               "tooEarly",
-              "stale"
+              "stale",
+              null
             ],
             "description": "Why there is no pace: no reading, no reset time from the agent, the window ended after its last reading, or under an hour into it."
           },
@@ -46934,7 +49336,8 @@
               "adrift",
               "interrupted",
               "storage",
-              "other"
+              "other",
+              null
             ]
           },
           "turns": {
@@ -47775,7 +50178,8 @@
               "todo",
               "doing",
               "review",
-              "done"
+              "done",
+              null
             ],
             "nullable": true,
             "description": "The column it left, for a move, a completion or a reopening."
@@ -47786,7 +50190,8 @@
               "todo",
               "doing",
               "review",
-              "done"
+              "done",
+              null
             ],
             "nullable": true,
             "description": "The column it is in after the change; null once deleted."
@@ -48693,7 +51098,8 @@
               "unchanged",
               "changed",
               "done",
-              "unverified"
+              "unverified",
+              null
             ],
             "nullable": true,
             "description": "What the newest check found; `unverified` when it could not read the source."
@@ -49576,6 +51982,24 @@
           "sessionId"
         ]
       },
+      "WorkspaceBotApprovalPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceBotApprovalResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "BotActivityResponseDto": {
         "type": "object",
         "properties": {
@@ -49635,6 +52059,24 @@
           "botName",
           "text",
           "at"
+        ]
+      },
+      "WorkspaceBotNoticePageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceBotNoticeResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "DecideBotApprovalRequest": {
@@ -50517,6 +52959,24 @@
           "date",
           "allDay",
           "busy"
+        ]
+      },
+      "CalendarEventPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarEventResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CreateCalendarEventRequest": {
@@ -51735,6 +54195,24 @@
           "linkedAt"
         ]
       },
+      "SlackAccountPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlackAccountResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "SlackAppSetupResponseDto": {
         "type": "object",
         "properties": {
@@ -51925,7 +54403,8 @@
               "forbidden",
               "not_found",
               "rate_limited",
-              "failed"
+              "failed",
+              null
             ],
             "nullable": true,
             "description": "Why `checks` is `unavailable`; null when GitHub showed them."
@@ -51955,7 +54434,8 @@
               "checks_unavailable",
               "changes_requested",
               "behind",
-              "approval_required"
+              "approval_required",
+              null
             ],
             "nullable": true,
             "description": "What holds it, or null when it can merge."
@@ -51991,6 +54471,7 @@
           "checksRefusal",
           "unread",
           "mergeable",
+          "blocker",
           "waitingSeconds",
           "draft",
           "htmlUrl"
@@ -52927,7 +55408,8 @@
               "openai",
               "groq",
               "elevenlabs",
-              "speech_key"
+              "speech_key",
+              null
             ],
             "nullable": true
           },
@@ -52940,7 +55422,8 @@
             "enum": [
               "openai",
               "elevenlabs",
-              "speech_key"
+              "speech_key",
+              null
             ],
             "nullable": true
           },
@@ -52962,7 +55445,8 @@
               "xai",
               "gemini",
               "deepseek",
-              "off"
+              "off",
+              null
             ],
             "nullable": true
           },
@@ -53094,6 +55578,24 @@
           "mark",
           "until",
           "updatedAt"
+        ]
+      },
+      "InboxMarkPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxMarkResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "LookupInboxMarksRequest": {

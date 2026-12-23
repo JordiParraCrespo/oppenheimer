@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
-import {
-  INSTALL_STATE_PREFIX,
-  INSTALL_STATE_TTL_SECONDS,
-  InstallStateResolver,
-} from '../install-state.resolver';
+import { INSTALL_STATE_TTL_SECONDS, InstallStateResolver } from '../install-state.resolver';
 
 /**
  * The state is the only thing tying a GitHub install redirect to the console
@@ -27,7 +23,7 @@ describe('InstallStateResolver', () => {
     const { state, expiresAt } = await resolver.mint('ana', 'org-acme');
 
     expect(state).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    const key = `${INSTALL_STATE_PREFIX}${state}`;
+    const key = `github:install-state:${state}`;
     expect(await cache.get(key)).toEqual({ userId: 'ana', organizationId: 'org-acme' });
     expect(cache.setIfAbsent.mock.calls).toEqual([
       [key, expect.anything(), INSTALL_STATE_TTL_SECONDS],
@@ -47,7 +43,7 @@ describe('InstallStateResolver', () => {
     const { state } = await resolver.mint('ana', 'org-acme');
 
     await expect(resolver.redeem(state, 'ana', 'org-acme')).resolves.toBeUndefined();
-    expect(await cache.get(`${INSTALL_STATE_PREFIX}${state}`)).toBeUndefined();
+    expect(await cache.get(`github:install-state:${state}`)).toBeUndefined();
     await expect(resolver.redeem(state, 'ana', 'org-acme')).rejects.toMatchObject({
       code: 'GITHUB_011',
     });
@@ -78,7 +74,7 @@ describe('InstallStateResolver', () => {
     await expect(resolver.redeem(state, 'ana', 'org-other')).rejects.toMatchObject({
       code: 'GITHUB_011',
     });
-    expect(await cache.get(`${INSTALL_STATE_PREFIX}${state}`)).toBeUndefined();
+    expect(await cache.get(`github:install-state:${state}`)).toBeUndefined();
   });
 
   it('says nothing about which check failed', async () => {

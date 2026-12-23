@@ -50,6 +50,8 @@ export function githubTokenMapperFake(answers: Partial<GithubTokenMapper> = {}) 
       toCheck: vi.fn(answers.toCheck ?? fake.unexpected('toCheck')),
       toReads: vi.fn(answers.toReads ?? fake.unexpected('toReads')),
       toUserIds: vi.fn(answers.toUserIds ?? fake.unexpected('toUserIds')),
+      toPageResponse: vi.fn(answers.toPageResponse ?? fake.unexpected('toPageResponse')),
+      toReadsPage: vi.fn(answers.toReadsPage ?? fake.unexpected('toReadsPage')),
     }),
   );
 }
@@ -78,6 +80,7 @@ export function githubTokenResolverFake(answers: Partial<GithubTokenResolver> = 
         credentialFor: vi.fn(answers.credentialFor ?? fake.unexpected('credentialFor')),
         isUsable: vi.fn(answers.isUsable ?? fake.unexpected('isUsable')),
         requireOwn: vi.fn(answers.requireOwn ?? fake.unexpected('requireOwn')),
+        findOwnPage: vi.fn(answers.findOwnPage ?? fake.unexpected('findOwnPage')),
       },
     ),
   );
@@ -127,6 +130,8 @@ export function pullRequestSnapshotResolverFake(
     Object.assign(new PullRequestSnapshotResolver(githubPullsFake(), memoryCacheFake()), {
       fill: vi.fn(answers.fill ?? fake.unexpected('fill')),
       fillClosed: vi.fn(answers.fillClosed ?? fake.unexpected('fillClosed')),
+      kept: answers.kept ?? fake.unexpected('kept'),
+      keep: answers.keep ?? fake.unexpected('keep'),
     }),
   );
 }

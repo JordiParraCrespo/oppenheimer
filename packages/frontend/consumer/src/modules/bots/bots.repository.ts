@@ -92,6 +92,7 @@ import type {
   ListPageOf,
 } from '../automations/automation.entity';
 import { triggerOf } from '../automations/automations.repository';
+import { readEvery } from '../read-every';
 import {
   BotDocumentEntity,
   BotDocumentRevisionEntity,
@@ -841,8 +842,8 @@ export class BotsRepository {
   /** The workspace's pending cards across the bots the caller may read, newest first. */
   findWorkspacePendingApprovals(): Promise<WorkspaceBotApprovalEntity[]> {
     return callApi(BotsErrors.FETCH_APPROVALS_FAILED, async (api) => {
-      const data = await api.body(
-        heyApiSdk.findWorkspaceBotApprovals({ query: { status: 'pending' } }),
+      const data = await readEvery(api, (query) =>
+        heyApiSdk.findWorkspaceBotApprovalsPage({ query: { status: 'pending', ...query } }),
       );
       return data.map(toWorkspaceApproval);
     });
@@ -866,7 +867,9 @@ export class BotsRepository {
   /** Each bot's latest line to the person, on the bots the caller may read, newest first. */
   findWorkspaceNotices(): Promise<WorkspaceBotNoticeEntity[]> {
     return callApi(BotsErrors.FETCH_NOTICES_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findWorkspaceBotNotices());
+      const data = await readEvery(api, (query) =>
+        heyApiSdk.findWorkspaceBotNoticesPage({ query }),
+      );
       return data.map(toWorkspaceNotice);
     });
   }
@@ -1348,7 +1351,9 @@ export class BotsRepository {
 
   findMemory(id: string): Promise<BotMemoryFactEntity[]> {
     return callApi(BotsErrors.FETCH_MEMORY_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findBotMemory({ path: { id } }));
+      const data = await readEvery(api, (query) =>
+        heyApiSdk.findBotMemoryPage({ path: { id }, query }),
+      );
       return data.map(toFact);
     });
   }

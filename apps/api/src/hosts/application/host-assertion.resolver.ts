@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import { CREDENTIAL_OWNER } from '../../auth/auth.di-tokens';
@@ -28,9 +28,6 @@ import { HostAssertionRejectedError } from './host-errors.factory';
 const MAX_LIFETIME_SECONDS = Duration.minutes(5).toSeconds();
 
 const CLOCK_SKEW_SECONDS = 30;
-
-/** Namespace of the burned-`jti` markers in Redis. */
-const REPLAY_KEY_PREFIX = 'host-assertion:jti';
 
 /**
  * Four things about the token must hold, and any failure produces one answer:
@@ -177,7 +174,7 @@ export class HostAssertionResolver implements HostAssertionPort {
         CLOCK_SKEW_SECONDS,
     );
     const claimed = await this.cache.setIfAbsent(
-      `${REPLAY_KEY_PREFIX}:${hostId}:${jti}`,
+      cacheKey<string>('host-assertion:jti', hostId, jti),
       now.toISOString(),
       ttlSeconds,
     );

@@ -41,11 +41,16 @@ describe('DeleteRoleCommandHandler', () => {
 
     await expect(
       service.execute(
-        new DeleteRoleCommand({ roleId: 'role-1', actorId: 'actor-1', organizationId: 'org-1' }),
+        new DeleteRoleCommand({
+          roleId: 'role-1',
+          actorId: 'actor-1',
+          actorRole: 'admin',
+          organizationId: 'org-1',
+        }),
       ),
     ).rejects.toMatchObject({ code });
     expect(policy.assertCanModify).toHaveBeenCalledWith(
-      { id: 'actor-1', role: undefined, organizationId: 'org-1' },
+      { id: 'actor-1', role: 'admin', organizationId: 'org-1' },
       expect.objectContaining({ id: 'role-1' }),
     );
     expect(repo.delete).not.toHaveBeenCalled();

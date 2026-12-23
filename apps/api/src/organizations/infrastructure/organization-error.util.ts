@@ -84,5 +84,6 @@ export const OrganizationNotAMemberError = classes.NOT_A_MEMBER;
 export const OrganizationMemberNotFoundError = classes.MEMBER_NOT_FOUND;
 export const OrganizationInvitationNotFoundError = classes.INVITATION_NOT_FOUND;
 export const OrganizationTeamNotFoundError = classes.TEAM_NOT_FOUND;
+export const OrganizationEmailVerificationRequiredError = classes.EMAIL_VERIFICATION_REQUIRED;
 
 export const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError, raise);

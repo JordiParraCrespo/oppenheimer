@@ -81,20 +81,24 @@ function numberOf(value: string | null): number | null {
 function retryAfterOf(value: string | null, now: number): Date | null {
   if (value === null) return null;
   const seconds = numberOf(value);
-  if (seconds !== null) return new Date(now + seconds * 1000);
-  const date = Date.parse(value);
-  return Number.isNaN(date) ? null : new Date(date);
+  return dateOf(seconds === null ? Date.parse(value) : now + seconds * 1000);
 }
 
 /** `X-RateLimit-Reset`: epoch seconds (GitHub) or seconds from now (others). */
 function xResetOf(value: string | null, now: number): Date | null {
   const seconds = numberOf(value);
   if (seconds === null) return null;
-  return seconds > EPOCH_THRESHOLD ? new Date(seconds * 1000) : new Date(now + seconds * 1000);
+  return dateOf(seconds > EPOCH_THRESHOLD ? seconds * 1000 : now + seconds * 1000);
 }
 
 function deltaOf(seconds: number | null, now: number): Date | null {
-  return seconds === null ? null : new Date(now + seconds * 1000);
+  return seconds === null ? null : dateOf(now + seconds * 1000);
+}
+
+/** A moment a `Date` can hold, or null: a reset past that says nothing, and an invalid one would never pass. */
+function dateOf(ms: number): Date | null {
+  const date = new Date(ms);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 /** `"default";r=0;t=30` — `r` is what is left, `t` the seconds until it refills. */

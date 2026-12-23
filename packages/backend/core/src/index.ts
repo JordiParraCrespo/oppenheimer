@@ -66,6 +66,7 @@ export { Duration } from './time/duration';
 export { Time } from './time/time';
 export {
   type GoogleAccessToken,
+  type GoogleAnswer,
   type GoogleBucket,
   type GoogleCodeGrant,
   GoogleOAuthClient,
@@ -74,6 +75,11 @@ export {
   googleBucketsOf,
 } from './upstream/google-oauth.client';
 export type { UpstreamBudgetOptions } from './upstream/upstream-budget';
+export {
+  fetchUpstream,
+  type UpstreamAnswer,
+  type UpstreamFetchLimits,
+} from './upstream/upstream-fetch';
 export {
   type ExchangedResponse,
   type RefusalReader,

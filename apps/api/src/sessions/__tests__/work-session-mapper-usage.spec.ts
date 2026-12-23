@@ -1,4 +1,5 @@
 import { SessionTurnOrmEntity } from '../database/session-turn.orm-entity';
+import type { WorkSessionEntity } from '../domain/work-session.entity';
 import { SessionTurnMapper } from '../session-turn.mapper';
 import { SessionUsageMapper } from '../session-usage.mapper';
 
@@ -119,5 +120,26 @@ describe('a row of the weekly usage aggregate', () => {
         turns: 3,
       }),
     ).toMatchObject({ model: null, inputTokens: 0, outputTokens: 0, costUsd: 0, turns: 3 });
+  });
+});
+
+describe('a reported cost, stored as numeric(12,6)', () => {
+  const stored = (costUsd: number | null) =>
+    SessionTurnMapper.toPersistence({ organizationId: 'o-1', id: 's-1' } as WorkSessionEntity, {
+      ...SessionTurnMapper.toDomain(storedTurn()),
+      costUsd,
+    }).costUsd;
+
+  // Regression: `(0.0000005).toFixed(6)` is `0.000000`; the decimal is a half millionth.
+  it('keeps six digits of the decimal the agent reported', () => {
+    expect([0.42, 0, 5e-7, 1e-7, 0.0123455, 99_999.123456].map(stored)).toEqual([
+      '0.420000',
+      '0.000000',
+      '0.000001',
+      '0.000000',
+      '0.012346',
+      '99999.123456',
+    ]);
+    expect(stored(null)).toBeNull();
   });
 });

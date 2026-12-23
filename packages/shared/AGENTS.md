@@ -21,6 +21,8 @@ src/
 ├── feature-flags/ # the flag catalog, the evaluator, targeting schemas
 ├── time/          # Time, Duration, Clock: elapsed time, no dependency; backend-core re-exports them
 ├── urls/          # `isSameOriginPath`: the one open-redirect rule the console and the API share
+├── pricing/       # the model price table, `costOf` and `CostTally`: how a dollar figure is made from tokens
+├── decimal/       # exact sums, quotients and rounding of numbers, over `@oppenheimer/math`; off the root barrel
 ├── paging/        # `walkPages`: the one walk of a paged list the console and `opp` take
 ├── guide/         # "Using Oppenheimer" as bots read it, generated from apps/docs (never edit the .gen.ts)
 └── index.ts
@@ -80,9 +82,13 @@ src/
   runner's `apps/runner/internal/link/protocol.gen.go`; the runner's
   `protocol_test.go` decodes every sample strictly into it. A new integer on
   the wire needs a Go width in that emitter's `INTEGER_TYPES`, which fails
-  the build rather than guess. Every `scripts/emit-*.cjs` writes only when
-  run, never on `require()`: the specs compare the committed file with
-  `render()`, and a require that rewrote it first would always pass.
+  the build rather than guess. What the nine `scripts/emit-*.cjs` generators
+  share is `scripts/emitter.cjs`: the runner's paths, the gofmt alignment, and
+  `emit()`, which writes the files or, with `--check`, names every stale one
+  and exits 1. A new generator renders its own file and hands it to `emit()`.
+  Every one of them writes only when run, never on `require()`: the specs
+  compare the committed file with `render()`, and a require that rewrote it
+  first would always pass.
   `pnpm --filter @oppenheimer/shared check:generated` is the same check CI runs.
 
   **The link only grows.** `protocol-schema/released.schema.json` is the
@@ -188,6 +194,6 @@ Full context in [`.agents/rules/forms.md`](../../.agents/rules/forms.md).
 ## Commands
 
 ```bash
-pnpm --filter @oppenheimer/shared build
+pnpm --filter @oppenheimer/shared... build   # and @oppenheimer/math, which it imports
 pnpm --filter @oppenheimer/shared dev
 ```

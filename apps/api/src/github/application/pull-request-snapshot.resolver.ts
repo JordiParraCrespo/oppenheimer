@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { type CacheKey, CacheService } from '@oppenheimer/backend-cache';
 import { GITHUB_PULLS } from '../github.di-tokens';
 import type {
   GithubChecks,
@@ -35,6 +35,23 @@ export class PullRequestSnapshotResolver {
   ) {}
 
   /**
+   * What is kept under each key, in order, `undefined` for a miss. Redis being
+   * down is a miss of every one: GitHub still answers.
+   */
+  kept<T extends PullRequestRead>(keys: CacheKey<T>[]): Promise<(T | undefined)[]> {
+    return this.cache.mget(keys).catch(() => keys.map(() => undefined));
+  }
+
+  /** Keeps a snapshot, and never fails the read that made it: one not kept is read again. */
+  async keep<T extends PullRequestRead>(
+    key: CacheKey<T>,
+    snapshot: NoInfer<T>,
+    ttlSeconds: number,
+  ): Promise<void> {
+    await this.cache.set(key, snapshot, ttlSeconds).catch(() => {});
+  }
+
+  /**
    * The pull request and its three parts. The pull request itself must be
    * read; files, checks and reviews each settle on their own, and a snapshot
    * with a refused part is cached only briefly so the next read asks again —
@@ -46,7 +63,7 @@ export class PullRequestSnapshotResolver {
     repository: WorkspaceRepository,
     number: number,
     known: GithubPullRequestDetail | null,
-    key: string,
+    key: CacheKey<PullRequestSnapshot>,
     ttlSeconds: number,
   ): Promise<PullRequestSnapshot> {
     return this.once(key, async () => {
@@ -57,7 +74,7 @@ export class PullRequestSnapshotResolver {
         partOf(this.pulls.listReviews(credential, repository.fullName, pull.number)),
       ]);
       const snapshot: PullRequestSnapshot = { repository, pull, files, checks, reviews };
-      await this.cache.set(
+      await this.keep(
         key,
         snapshot,
         ttlFor([files.refusal, checks.refusal, reviews.refusal], ttlSeconds),
@@ -71,7 +88,7 @@ export class PullRequestSnapshotResolver {
     credential: GithubCredential,
     repository: WorkspaceRepository,
     number: number,
-    key: string,
+    key: CacheKey<ClosedPullRequestSnapshot>,
     ttlSeconds: number,
   ): Promise<ClosedPullRequestSnapshot> {
     return this.once(key, async () => {
@@ -81,7 +98,7 @@ export class PullRequestSnapshotResolver {
         partOf(this.pulls.listReviews(credential, repository.fullName, pull.number)),
       ]);
       const snapshot: ClosedPullRequestSnapshot = { repository, pull, files, reviews };
-      await this.cache.set(key, snapshot, ttlFor([files.refusal, reviews.refusal], ttlSeconds));
+      await this.keep(key, snapshot, ttlFor([files.refusal, reviews.refusal], ttlSeconds));
       return snapshot;
     });
   }

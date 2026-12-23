@@ -9,7 +9,13 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ExceptionBase, loggedStack, RequestContextService } from '@oppenheimer/backend-ddd';
+import {
+  boundLogText,
+  ExceptionBase,
+  LOGGED_STACK_MAX,
+  loggedStack,
+  RequestContextService,
+} from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import type { Request, Response } from 'express';
 import { ZodValidationException } from 'nestjs-zod';
@@ -77,7 +83,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     });
 
     if (problem.status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-      this.logger.error(requestFailedLog(problem, request), loggedStack(exception));
+      this.logger.error(requestFailedLog(problem, request), stackOf(exception));
       if (this.reporter?.enabled) {
         this.reporter.capture(exception, errorReportOf(exception, problem, request));
       }
@@ -180,6 +186,37 @@ export class AllExceptionsFilter implements ExceptionFilter {
       },
       context,
     );
+  }
+}
+
+/** How many causes of an error are logged under it. */
+const CAUSES_LOGGED = 3;
+
+/**
+ * An error's stack with its causes' under it: a dependency's failure says what
+ * it was only there. Each is bounded and kept free of quoted data by
+ * `loggedStack`, and a cause already logged ends the list.
+ */
+function stackOf(exception: unknown): string {
+  const logged = new Set<unknown>([exception]);
+  const stacks = [loggedStack(exception)];
+  let cause = causeOf(exception);
+  while (cause && !logged.has(cause) && logged.size <= CAUSES_LOGGED) {
+    logged.add(cause);
+    stacks.push(`Caused by: ${loggedStack(cause)}`);
+    cause = causeOf(cause);
+  }
+  // The logger cuts the whole at LOGGED_STACK_MAX: a share each keeps a long stack from hiding its causes.
+  const share = Math.floor(LOGGED_STACK_MAX / stacks.length) - 1;
+  return stacks.map((stack) => boundLogText(stack, share)).join('\n');
+}
+
+/** The error `error` was raised from, or null, also when reading it throws: the request is not answered yet. */
+function causeOf(error: unknown): Error | null {
+  try {
+    return error instanceof Error && error.cause instanceof Error ? error.cause : null;
+  } catch {
+    return null;
   }
 }
 

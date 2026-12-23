@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { BotChatgptLoginExpiredError } from '../../application/bot-errors.factory';
 import { ChatgptCredentialResolver } from '../../application/chatgpt-credential.resolver';
 import { ModelProviderResolver } from '../../application/model-provider.resolver';
@@ -68,9 +68,9 @@ export class PollChatgptLoginCommandHandler
   }
 
   /** One key per device code, by digest: the code's id is a live credential while it lasts. */
-  private paceKey(flow: ChatgptLoginFlow): string {
+  private paceKey(flow: ChatgptLoginFlow): CacheKey<number> {
     const digest = createHash('sha256').update(flow.deviceAuthId).digest('hex').slice(0, 32);
-    return `bots:chatgpt:poll:${digest}`;
+    return cacheKey('bots:chatgpt:poll', digest);
   }
 
   /** The sign-in a `flowId` seals; null for one this server did not seal. */

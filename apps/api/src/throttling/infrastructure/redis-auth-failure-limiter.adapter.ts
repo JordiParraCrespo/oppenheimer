@@ -5,7 +5,7 @@ import type Redis from 'ioredis';
 import type { AuthFailureLimiterPort } from '../../auth/application/auth-failure-limiter.port';
 import { REDIS_CLIENT } from '../../redis/redis.di-tokens';
 import { authFailureLimiterLog } from './auth-failure-log.util';
-import { RedisThrottlerStorage } from './redis-throttler.adapter';
+import { RedisThrottlerStorage, throttleKeys } from './redis-throttler.adapter';
 
 /** The counter's name in `RedisThrottlerStorage` — its keys are `throttle:auth-failures:ip:<ip>`. */
 const THROTTLER_NAME = 'auth-failures';
@@ -72,7 +72,7 @@ export class RedisAuthFailureLimiter implements AuthFailureLimiterPort {
     try {
       const replies = await this.redis
         .multi()
-        .pttl(`throttle:${THROTTLER_NAME}:${failureKey(ip)}:blocked`)
+        .pttl(throttleKeys(THROTTLER_NAME, failureKey(ip)).blocked)
         .exists(voucherKey(credentialKey))
         .exec();
       const blockMs = Number(replies?.[0]?.[1] ?? -2);

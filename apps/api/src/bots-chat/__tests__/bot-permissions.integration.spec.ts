@@ -16,7 +16,10 @@ import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
 import { BotPermissionRuleOrmEntity } from '../database/bot-permission-rule.orm-entity';
 import { BotPermissionRuleRepository } from '../database/bot-permission-rule.repository';
 import { BotToolPermissionOrmEntity } from '../database/bot-tool-permission.orm-entity';
-import { BotToolPermissionRepository } from '../database/bot-tool-permission.repository';
+import {
+  BotToolPermissionRepository,
+  insertGrantWithin,
+} from '../database/bot-tool-permission.repository';
 import { BotPermissionRuleEntity } from '../domain/bot-permission-rule.entity';
 import { BotToolPermissionEntity } from '../domain/bot-tool-permission.entity';
 import { insertBot, insertOrganization, insertUser } from './bot-rows.spec-support';
@@ -110,6 +113,11 @@ describe('bot permissions (integration)', () => {
       subject: { kind: 'repository', key, label: key },
       userId,
     });
+  /** A grant given the way an approval gives it: `insertGrantWithin`, in a transaction of its own. */
+  const insertGrant = (given: BotToolPermissionEntity, max: number) =>
+    dataSource.transaction((manager) =>
+      insertGrantWithin(manager, new BotToolPermissionMapper().toPersistence(given), max),
+    );
   const rule = (bot: BotEntity, text: string) =>
     BotPermissionRuleEntity.write({
       organizationId: bot.organizationId,
@@ -127,7 +135,7 @@ describe('bot permissions (integration)', () => {
     expect(await settings.setDecision(decision(bot, 'comment_on_pull_request', 'off'))).toBe(
       'saved',
     );
-    expect(await settings.insertGrant(grant(bot, 'acme/docs'), 10)).toBe('inserted');
+    expect(await insertGrant(grant(bot, 'acme/docs'), 10)).toBe('inserted');
 
     const rows = await settings.findAllForTurn(organizationId, bot.id);
     expect(rows.map((row) => [row.tool, row.decision, row.subject?.key ?? null])).toEqual([
@@ -164,16 +172,16 @@ describe('bot permissions (integration)', () => {
     expect(await settings.setDecision(elsewhere)).toBe('missing');
     await bots.delete(bot);
     expect(await settings.setDecision(decision(bot, 'recall', 'off'))).toBe('missing');
-    expect(await settings.insertGrant(grant(bot, 'acme/docs'), 10)).toBe('missing');
+    expect(await insertGrant(grant(bot, 'acme/docs'), 10)).toBe('missing');
     expect(await rules.insert(rule(bot, 'Ask before payments'), 10)).toBe('missing');
   });
 
   it('keeps a grant given twice once, and stops at the cap', async () => {
     const bot = await create();
-    expect(await settings.insertGrant(grant(bot, 'acme/docs'), 2)).toBe('inserted');
-    expect(await settings.insertGrant(grant(bot, 'acme/docs'), 2)).toBe('exists');
-    expect(await settings.insertGrant(grant(bot, 'acme/api'), 2)).toBe('inserted');
-    expect(await settings.insertGrant(grant(bot, 'acme/web'), 2)).toBe('full');
+    expect(await insertGrant(grant(bot, 'acme/docs'), 2)).toBe('inserted');
+    expect(await insertGrant(grant(bot, 'acme/docs'), 2)).toBe('exists');
+    expect(await insertGrant(grant(bot, 'acme/api'), 2)).toBe('inserted');
+    expect(await insertGrant(grant(bot, 'acme/web'), 2)).toBe('full');
     // A tool's own decision is not a grant and does not count.
     await settings.setDecision(decision(bot, 'recall', 'off'));
     expect(await settings.findAllForTurn(organizationId, bot.id)).toHaveLength(3);
@@ -181,10 +189,10 @@ describe('bot permissions (integration)', () => {
 
   it('lets one of two racing grants take the last place', async () => {
     const bot = await create();
-    await settings.insertGrant(grant(bot, 'acme/docs'), 2);
+    await insertGrant(grant(bot, 'acme/docs'), 2);
     const outcomes = await Promise.all([
-      settings.insertGrant(grant(bot, 'acme/api'), 2),
-      settings.insertGrant(grant(bot, 'acme/web'), 2),
+      insertGrant(grant(bot, 'acme/api'), 2),
+      insertGrant(grant(bot, 'acme/web'), 2),
     ]);
     expect(outcomes.sort()).toEqual(['full', 'inserted']);
   });
@@ -205,7 +213,7 @@ describe('bot permissions (integration)', () => {
   it('deletes a grant or a rule only in the caller’s workspace, and never a decision as a grant', async () => {
     const bot = await create();
     const given = grant(bot, 'acme/docs');
-    await settings.insertGrant(given, 10);
+    await insertGrant(given, 10);
     const decided = decision(bot, 'recall', 'off');
     await settings.setDecision(decided);
     const written = rule(bot, 'Ask before payments');
@@ -226,7 +234,7 @@ describe('bot permissions (integration)', () => {
   it('goes with its bot', async () => {
     const bot = await create();
     await settings.setDecision(decision(bot, 'recall', 'off'));
-    await settings.insertGrant(grant(bot, 'acme/docs'), 10);
+    await insertGrant(grant(bot, 'acme/docs'), 10);
     await rules.insert(rule(bot, 'Ask before payments'), 10);
     await bots.delete(bot);
     const [{ count }]: { count: number }[] = await dataSource.query(

@@ -80,12 +80,18 @@ import { FindGithubLoginQueryHandler } from './queries/find-github-login/find-gi
 import { FindGithubTokenQueryHandler } from './queries/find-github-token/find-github-token.query-handler';
 import { FindGithubTokenReadsHttpController } from './queries/find-github-token-reads/find-github-token-reads.http.controller';
 import { FindGithubTokenReadsQueryHandler } from './queries/find-github-token-reads/find-github-token-reads.query-handler';
+import { FindGithubTokenReadsPageHttpController } from './queries/find-github-token-reads-page/find-github-token-reads-page.http.controller';
+import { FindGithubTokenReadsPageQueryHandler } from './queries/find-github-token-reads-page/find-github-token-reads-page.query-handler';
 import { FindGithubTokensHttpController } from './queries/find-github-tokens/find-github-tokens.http.controller';
 import { FindGithubTokensQueryHandler } from './queries/find-github-tokens/find-github-tokens.query-handler';
+import { FindGithubTokensPageHttpController } from './queries/find-github-tokens-page/find-github-tokens-page.http.controller';
+import { FindGithubTokensPageQueryHandler } from './queries/find-github-tokens-page/find-github-tokens-page.query-handler';
 import { FindGithubUserIdsQueryHandler } from './queries/find-github-user-ids/find-github-user-ids.query-handler';
 import { FindInstallationQueryHandler } from './queries/find-installation/find-installation.query-handler';
 import { FindInstallationsHttpController } from './queries/find-installations/find-installations.http.controller';
 import { FindInstallationsQueryHandler } from './queries/find-installations/find-installations.query-handler';
+import { FindInstallationsPageHttpController } from './queries/find-installations-page/find-installations-page.http.controller';
+import { FindInstallationsPageQueryHandler } from './queries/find-installations-page/find-installations-page.query-handler';
 import { FindIssueQueryHandler } from './queries/find-issue/find-issue.query-handler';
 import { FindIssueCommentsQueryHandler } from './queries/find-issue-comments/find-issue-comments.query-handler';
 import { FindIssuesQueryHandler } from './queries/find-issues/find-issues.query-handler';
@@ -97,6 +103,7 @@ import { ListRepositoryBranchesQueryHandler } from './queries/list-repository-br
 // Static routes before parameterized ones.
 const httpControllers = [
   FindInstallationsHttpController,
+  FindInstallationsPageHttpController,
   StartInstallationHttpController,
   ConnectInstallationHttpController,
   HandleGithubWebhookHttpController,
@@ -105,7 +112,9 @@ const httpControllers = [
   DisconnectInstallationHttpController,
   // `github/tokens`: the static `repositories` and `pins/…` before `:id`.
   FindGithubTokensHttpController,
+  FindGithubTokensPageHttpController,
   FindGithubTokenReadsHttpController,
+  FindGithubTokenReadsPageHttpController,
   AddGithubTokenHttpController,
   PinGithubTokenHttpController,
   UnpinGithubTokenHttpController,
@@ -135,9 +144,12 @@ const queryHandlers: Provider[] = [
   FindGithubUserIdsQueryHandler,
   FindGithubTokenQueryHandler,
   FindGithubTokenReadsQueryHandler,
+  FindGithubTokenReadsPageQueryHandler,
   FindGithubTokensQueryHandler,
+  FindGithubTokensPageQueryHandler,
   FindInstallationQueryHandler,
   FindInstallationsQueryHandler,
+  FindInstallationsPageQueryHandler,
   FindIssueQueryHandler,
   FindIssueCommentsQueryHandler,
   FindIssuesQueryHandler,

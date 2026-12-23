@@ -46,6 +46,7 @@ const BEFORE_TIME = [
 /** Runtime exports added after the time primitives, each named here when it lands. */
 const AFTER_TIME = [
   'appErrorOf',
+  'fetchUpstream',
   'loggedError',
   'loggedStack',
   'namedCatalogErrors',

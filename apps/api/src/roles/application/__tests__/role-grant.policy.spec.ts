@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { abilityFactoryFake } from '../../__tests__/roles-collaborators.spec-support';
 import { RoleEntity } from '../../domain/role.entity';
 import type { AbilityFactory } from '../ability.factory';
-import { RoleGrantPolicy } from '../role-grant.policy';
+import { RoleGrantPolicy, roleActorOf } from '../role-grant.policy';
 
 function policyFor(actorPermissions: PermissionDefinition[]): RoleGrantPolicy {
   const abilityFactory = abilityFactoryFake({
@@ -244,5 +244,18 @@ describe('RoleGrantPolicy', () => {
     it('trusts an internal caller with no actor', async () => {
       await expect(policyFor([]).assertCanModify(undefined, roleIn(null))).resolves.toBeUndefined();
     });
+  });
+});
+
+describe('roleActorOf', () => {
+  // Dropped, the organization would build the ability on the platform's rules.
+  it("reads the actor in the command's organization", () => {
+    expect(
+      roleActorOf({ actorId: 'admin-1', actorRole: 'admin', organizationId: 'org-1' }),
+    ).toEqual({ id: 'admin-1', role: 'admin', organizationId: 'org-1' });
+  });
+
+  it('is nobody for a command no person sent, whatever organization it names', () => {
+    expect(roleActorOf({ organizationId: 'org-1' })).toBeUndefined();
   });
 });

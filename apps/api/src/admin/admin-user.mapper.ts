@@ -1,5 +1,10 @@
 import { asArray, asRecord, unwrap, unwrapArray } from '../auth/infrastructure/better-auth.util';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
+import { accountSessionCursor } from './application/account-session-cursor.policy';
+import type { AccountSession } from './database/account-session.repository.port';
 import type {
+  AdminSessionPageResponseDto,
   AdminSessionResponseDto,
   AdminSuccessResponseDto,
   AdminUserListResponseDto,
@@ -75,5 +80,14 @@ export class AdminUserMapper {
   static toSuccess(input: unknown): AdminSuccessResponseDto {
     const r = asRecord(input);
     return { success: Boolean(r.success ?? r.status) };
+  }
+
+  static toSessionPageResponse(
+    page: ListPage<AccountSession>,
+    limit: number,
+  ): AdminSessionPageResponseDto {
+    return toListPageResponse(page, limit, accountSessionCursor.encode, (row) =>
+      AdminUserMapper.toSessionResponse(row),
+    );
   }
 }

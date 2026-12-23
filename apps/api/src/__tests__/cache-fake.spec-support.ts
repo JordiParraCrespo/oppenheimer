@@ -1,4 +1,4 @@
-import { CacheService } from '@oppenheimer/backend-cache';
+import { type BoundedEntry, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { vi } from 'vitest';
 import { fakeOf } from './port-fake.spec-support';
 
@@ -56,6 +56,22 @@ class MemoryCache extends CacheService {
     return stored;
   }
 
+  async delIfEqual<T>(key: string, value: T): Promise<boolean> {
+    if (this.entries.get(key) !== JSON.stringify(value)) return false;
+    return this.entries.delete(key);
+  }
+
+  /** One step here; that Redis makes it one is `cache-consistency.integration.spec.ts`'s to prove. */
+  async setWithinLimit({ index, namespace, id, limit }: BoundedEntry, value: unknown) {
+    const held = (this.read<string[]>(index) ?? []).filter(
+      (other) => other !== id && this.entries.has(cacheKey(namespace, other)),
+    );
+    if (held.length >= limit) return false;
+    this.entries.set(cacheKey(namespace, id), JSON.stringify(value));
+    this.entries.set(index, JSON.stringify([...held, id]));
+    return true;
+  }
+
   async setMax(key: string, value: number): Promise<number> {
     const kept = Math.max(this.read<number>(key) ?? value, value);
     this.entries.set(key, JSON.stringify(kept));
@@ -86,6 +102,8 @@ export function memoryCacheFake() {
     take: vi.spyOn(cache, 'take'),
     setMax: vi.spyOn(cache, 'setMax'),
     incrementBy: vi.spyOn(cache, 'incrementBy'),
+    delIfEqual: vi.spyOn(cache, 'delIfEqual'),
+    setWithinLimit: vi.spyOn(cache, 'setWithinLimit'),
   });
 }
 
@@ -106,5 +124,7 @@ export function cacheServiceFake(answers: Partial<CacheService> = {}): CacheServ
     take: answers.take ?? fake.unexpected('take'),
     setMax: vi.fn(answers.setMax ?? fake.unexpected('setMax')),
     incrementBy: vi.fn(answers.incrementBy ?? fake.unexpected('incrementBy')),
+    delIfEqual: vi.fn(answers.delIfEqual ?? fake.unexpected('delIfEqual')),
+    setWithinLimit: vi.fn(answers.setWithinLimit ?? fake.unexpected('setWithinLimit')),
   });
 }

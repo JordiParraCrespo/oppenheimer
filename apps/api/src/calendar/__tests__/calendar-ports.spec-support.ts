@@ -65,5 +65,6 @@ export function calendarEventRepositoryFake(
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
+    findRangePage: vi.fn(answers.findRangePage ?? fake.unexpected('findRangePage')),
   });
 }

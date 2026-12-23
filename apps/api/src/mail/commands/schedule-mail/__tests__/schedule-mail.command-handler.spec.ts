@@ -48,7 +48,6 @@ function setup(prior?: MailSendEntity) {
     findByApproval: vi.fn(async () => (prior ? Some(prior) : None)),
     claim: vi.fn(async () => true),
     save: vi.fn(),
-    countSince: vi.fn(),
     findRecentOwn: vi.fn(),
     findDue: vi.fn(),
     claimDueUnderCap: vi.fn(),

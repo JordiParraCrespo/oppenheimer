@@ -1,6 +1,7 @@
 import { heyApiSdk, type SlackAccountResponseDto } from '@oppenheimer/api-client';
 import { callApi } from '@oppenheimer/frontend-core';
 import { injectable } from 'inversify';
+import { readEvery } from '../read-every';
 import { SlackErrors } from './slack.errors';
 import { SlackAccountEntity } from './slack-account.entity';
 
@@ -44,7 +45,7 @@ export interface SlackOwnerLink {
 export class SlackRepository {
   findAccounts(): Promise<SlackAccountEntity[]> {
     return callApi(SlackErrors.FETCH_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findSlackAccounts());
+      const data = await readEvery(api, (query) => heyApiSdk.findSlackAccountsPage({ query }));
       return data.map(toAccount);
     });
   }

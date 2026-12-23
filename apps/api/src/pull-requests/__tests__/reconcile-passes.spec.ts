@@ -161,9 +161,12 @@ function setup(count: number, table: ReturnType<typeof storedTable>) {
     }),
   );
   const listings = new PullRequestListingResolver(
-    cache,
     source,
-    pullRequestSnapshotResolverFake({ fill }),
+    pullRequestSnapshotResolverFake({
+      fill,
+      kept: (keys) => cache.mget(keys),
+      keep: (key, snapshot) => cache.set(key, snapshot),
+    }),
   );
   const watches = watchedRepositoryRepositoryFake({
     readerForSystem: async () => ({

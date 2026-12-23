@@ -1,3 +1,4 @@
+import { minorUnits, roundHalfUp, sumExact, toFixedExact } from '@oppenheimer/shared/decimal';
 import { promptText } from './bot-prompt-text.policy';
 
 /**
@@ -343,14 +344,14 @@ function summaryOf(
       count: String(verified.length),
     });
   }
-  const maxPrice = `${money(query.maxPrice)} ${currency}`;
+  const maxPrice = money(query.maxPrice, currency);
   const within = verified.filter((offer) => offer.price <= (query.maxPrice as number));
   if (within.length === 0) {
     const cheapest = verified[0];
     return promptText('web/tools-product-lookup.none-within', {
       ...asked,
       maxPrice,
-      cheapest: `${money(cheapest.price)} ${currency}`,
+      cheapest: money(cheapest.price, currency),
       retailer: cheapest.retailer,
     });
   }
@@ -362,13 +363,13 @@ function summaryOf(
 }
 
 function offerLine(offer: VerifiedOffer, at: (time: Date) => string): string {
-  const price = `${money(offer.price)} ${offer.currency}`;
+  const price = money(offer.price, offer.currency);
   const delivery =
     offer.shipping === null || offer.deliveredTotal === null
       ? promptText('web/tools-product-lookup.shipping-not-stated')
       : promptText('web/tools-product-lookup.delivered', {
-          total: `${money(offer.deliveredTotal)} ${offer.currency}`,
-          shipping: `${money(offer.shipping)} ${offer.currency}`,
+          total: money(offer.deliveredTotal, offer.currency),
+          shipping: money(offer.shipping, offer.currency),
         });
   const ids = [offer.sku && `SKU ${offer.sku}`, offer.gtin && `GTIN ${offer.gtin}`]
     .filter(Boolean)
@@ -392,8 +393,9 @@ function variantLabel(variant: Readonly<Record<string, string>>): string {
   return parts.length > 0 ? parts.join(', ') : 'any variant';
 }
 
-function money(amount: number): string {
-  return amount.toFixed(2);
+/** `10.90 EUR`: the amount at the digits its currency carries. */
+function money(amount: number, currency: string): string {
+  return `${toFixedExact(amount, minorUnits(currency))} ${currency}`;
 }
 
 /** The market `country` names, or null when `product_lookup` does not cover it yet. */
@@ -633,7 +635,10 @@ function verifyOffer(
     price: offer.price,
     currency,
     shipping,
-    deliveredTotal: shipping === null ? null : roundCents(offer.price + shipping),
+    deliveredTotal:
+      shipping === null
+        ? null
+        : roundHalfUp(sumExact([offer.price, shipping]), minorUnits(currency)),
     url: offer.url ?? listing.url ?? page.url,
     checkedAt: now,
     sku: listing.sku,
@@ -718,8 +723,4 @@ function fold(text: string): string[] {
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
-}
-
-function roundCents(amount: number): number {
-  return Math.round(amount * 100) / 100;
 }

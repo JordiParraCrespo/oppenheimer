@@ -11,8 +11,7 @@ import { GithubUserGrantResolver } from './github-user-grant.resolver';
 import type { WorkspaceRepository } from './pull-request-access.port';
 import { refusalOf } from './pull-request-cache.policy';
 import type { PullRequestDirectoryPort } from './pull-request-directory.port';
-
-const REPOSITORIES_TTL_SECONDS = 60;
+import { installationRepositoriesKey, REPOSITORIES_TTL_SECONDS } from './repository-cache.policy';
 
 /**
  * The workspace's repositories, each installation's list cached briefly in
@@ -83,7 +82,7 @@ export class PullRequestDirectoryResolver implements PullRequestDirectoryPort {
     installation: GithubInstallationEntity,
   ): Promise<WorkspaceRepository[]> {
     const repositories = await this.cache.getOrSet(
-      `github:repositories:${installation.id}`,
+      installationRepositoriesKey(installation.id),
       REPOSITORIES_TTL_SECONDS,
       () => this.github.listInstallationRepositories(installation.githubInstallationId),
     );

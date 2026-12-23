@@ -30,6 +30,8 @@ import { FindRolesHttpController } from './queries/find-roles/find-roles.http.co
 import { FindRolesQueryHandler } from './queries/find-roles/find-roles.query-handler';
 import { FindUserRolesHttpController } from './queries/find-user-roles/find-user-roles.http.controller';
 import { FindUserRolesQueryHandler } from './queries/find-user-roles/find-user-roles.query-handler';
+import { FindUserRolesPageHttpController } from './queries/find-user-roles-page/find-user-roles-page.http.controller';
+import { FindUserRolesPageQueryHandler } from './queries/find-user-roles-page/find-user-roles-page.query-handler';
 import { AUTHZ_VERSION_REPOSITORY, ROLE_REPOSITORY, USER_ROLE_REPOSITORY } from './roles.di-tokens';
 import { RoleMapper } from './roles.mapper';
 
@@ -42,6 +44,7 @@ const httpControllers = [
   UpdateRolePermissionsHttpController,
   DeleteRoleHttpController,
   FindUserRolesHttpController,
+  FindUserRolesPageHttpController,
   AssignUserRolesHttpController,
 ];
 
@@ -58,6 +61,7 @@ const queryHandlers: Provider[] = [
   FindRolesQueryHandler,
   FindRoleByIdQueryHandler,
   FindUserRolesQueryHandler,
+  FindUserRolesPageQueryHandler,
 ];
 
 const mappers: Provider[] = [RoleMapper];

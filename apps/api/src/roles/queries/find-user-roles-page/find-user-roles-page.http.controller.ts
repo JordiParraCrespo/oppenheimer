@@ -1,0 +1,63 @@
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  Req,
+  UseGuards,
+  Version,
+} from '@nestjs/common';
+import { QueryBus } from '@nestjs/cqrs';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
+import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
+import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
+import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
+import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
+import { PoliciesGuard } from '../../../auth/guards/policies.guard';
+import type { ListPage } from '../../../config/list-page';
+import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
+import type { RoleEntity } from '../../domain/role.entity';
+import { UserRolePageResponseDto } from '../../dtos/role.response.dto';
+import { RoleMapper } from '../../roles.mapper';
+import { FindUserRolesPageQuery } from './find-user-roles-page.query';
+
+@ApiTags('Roles')
+@ApiBearerAuth()
+@ApiAuthProblemResponses()
+@UseGuards(ApiAuthGuard, PoliciesGuard)
+@Controller('users')
+export class FindUserRolesPageHttpController {
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly mapper: RoleMapper,
+  ) {}
+
+  @Get(':userId/roles/page')
+  @Version('1')
+  @CheckPolicies({ action: 'manage', subject: 'User' })
+  @RequireScopes('roles:read')
+  @ApiOperation({
+    summary: "A user's assigned roles, a page at a time",
+    description:
+      'By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one.',
+  })
+  @ApiListPageQuery()
+  @ApiResponse({ status: 200, type: UserRolePageResponseDto })
+  async find(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Req() request: ScopedRequest,
+    @Query() query: ListPageRequestDto,
+  ): Promise<UserRolePageResponseDto> {
+    const page = await this.queryBus.execute<FindUserRolesPageQuery, ListPage<RoleEntity>>(
+      new FindUserRolesPageQuery({
+        userId,
+        organizationId: tenantOrganizationIdOf(request),
+        page: query,
+      }),
+    );
+    return this.mapper.toPageResponse(page, query.limit);
+  }
+}

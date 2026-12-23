@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { roundHalfUp, sumExact } from '@oppenheimer/shared/decimal';
 import type { PlanEventWeeklyCount } from './database/plan-event.repository.port';
 import {
   PlanStatsModelTokensDto,
@@ -35,7 +36,9 @@ export interface PlanStatsSources {
 }
 
 const tokensOf = (week: PlanUsageWeek) => week.inputTokens + week.outputTokens;
-const round2 = (value: number) => Math.round(value * 100) / 100;
+/** What the weeks cost together, in dollars to the cent. */
+const costOfWeeks = (weeks: readonly PlanUsageWeek[]) =>
+  roundHalfUp(sumExact(weeks.map((week) => week.costUsd)), 2);
 
 /** Stats' weekly rows, as the response the Stats screen draws. */
 @Injectable()
@@ -77,9 +80,7 @@ export class PlanStatsMapper {
     totals.tasksCreated = sum('created');
     const measured = usage && usage.length > 0 ? usage : null;
     totals.tokens = measured ? measured.reduce((total, week) => total + tokensOf(week), 0) : null;
-    totals.costUsd = measured
-      ? round2(measured.reduce((total, week) => total + week.costUsd, 0))
-      : null;
+    totals.costUsd = measured ? costOfWeeks(measured) : null;
     totals.pullRequestsMerged = null;
   }
 
@@ -119,9 +120,7 @@ export class PlanStatsMapper {
       })
       .sort((a, b) => b.total - a.total);
     period.costByWeek = weeks.map((week) =>
-      round2(
-        measured.filter((u) => u.weekStart === week).reduce((total, u) => total + u.costUsd, 0),
-      ),
+      costOfWeeks(measured.filter((u) => u.weekStart === week)),
     );
     return period;
   }
@@ -142,7 +141,7 @@ export class PlanStatsMapper {
         .reduce((total, c) => total + c.count, 0);
       const own = (usage ?? []).filter((u) => u.projectId === projectId);
       row.tokens = measured ? own.reduce((total, u) => total + tokensOf(u), 0) : null;
-      row.costUsd = measured ? round2(own.reduce((total, u) => total + u.costUsd, 0)) : null;
+      row.costUsd = measured ? costOfWeeks(own) : null;
       row.pullRequestsMerged = null;
       return row;
     });

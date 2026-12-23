@@ -8,10 +8,7 @@ import {
   githubInstallationRepositoryFake,
 } from '../../../__tests__/github-ports.spec-support';
 import type { GithubUserGrantResolver } from '../../../application/github-user-grant.resolver';
-import {
-  INSTALL_STATE_PREFIX,
-  InstallStateResolver,
-} from '../../../application/install-state.resolver';
+import { InstallStateResolver } from '../../../application/install-state.resolver';
 import { InstallationClaimResolver } from '../../../application/installation-claim.resolver';
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubErrors } from '../../../domain/github.errors';
@@ -117,7 +114,7 @@ function build(rows: Rows = {}) {
   >;
 
   const cache = memoryCacheFake();
-  void cache.set(`${INSTALL_STATE_PREFIX}${STATE}`, { userId: 'ana', organizationId: 'org-acme' });
+  void cache.set(`github:install-state:${STATE}`, { userId: 'ana', organizationId: 'org-acme' });
   const installState = new InstallStateResolver(cache);
 
   const handler = new ConnectInstallationCommandHandler(
@@ -184,7 +181,7 @@ describe('the install state', () => {
     const subject = build({ visible: [] });
 
     await expect(subject.handler.execute(command())).rejects.toMatchObject({ code: 'GITHUB_004' });
-    expect(await subject.cache.get(`${INSTALL_STATE_PREFIX}${STATE}`)).toBeUndefined();
+    expect(await subject.cache.get(`github:install-state:${STATE}`)).toBeUndefined();
   });
 });
 

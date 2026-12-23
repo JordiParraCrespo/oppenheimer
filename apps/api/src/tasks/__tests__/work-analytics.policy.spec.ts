@@ -312,6 +312,34 @@ describe('the report', () => {
     expect(unpriced.costPerCompleted).toEqual({ costUsd: null, reason: 'no_price' });
   });
 
+  // $0.105 over three tasks is $0.035 each, a half cent. Regression: divided as
+  // floats it is 0.034999999999999996, which rounded a cent down.
+  it('shares a cost between tasks to the last digit', () => {
+    const tasks = ['task-1', 'task-2', 'task-3'];
+    const done = [event('created', 0), event('completed', 5, { from: 'todo' })];
+    const report = workReport({
+      ...base,
+      events: new Map(
+        tasks.map((taskId) => [taskId, done.map((step) => ({ ...step, taskId }))] as const),
+      ),
+      sessionLinks: tasks.map((taskId) => ({
+        taskId,
+        sessionId: `of-${taskId}`,
+        milestoneId: null,
+      })),
+      sessions: new Map(
+        [0.05, 0.05, 0.005].map((costUsd, i) => {
+          const sessionId = `of-${tasks[i]}`;
+          const spent = { attendedSeconds: 0, tokens: 1, costUsd, unpricedTokens: 0 };
+          return [sessionId, { sessionId, projectId: PROJECT, ...spent }];
+        }),
+      ),
+    });
+    expect(report.completed).toBe(3);
+    expect(report.costPerCompleted).toEqual({ costUsd: 0.035, reason: null });
+    expect(report.projects[0]).toMatchObject({ costUsd: 0.105, costPerCompletedUsd: 0.035 });
+  });
+
   it('counts only the project asked for, by where the task was filed when it happened', () => {
     const events = new Map([
       [

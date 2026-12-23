@@ -23,5 +23,6 @@ export function apiTokenRepositoryFake(
     save: vi.fn(answers.save ?? fake.unexpected('save')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
+    findPageForUser: vi.fn(answers.findPageForUser ?? fake.unexpected('findPageForUser')),
   });
 }
