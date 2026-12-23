@@ -68,17 +68,17 @@ timers. Fake timers are for code that schedules (`setInterval`, a lease
 heartbeat), not for code that reads the clock.
 
 **Handler specs** construct the handler with `new`, over doubles of its
-**ports**, never `Test.createTestingModule`. The strong form is a typed
-factory in the module's `__tests__/*.spec-support.ts` that takes the answers a
-test expects and throws from every other method
-(`projects/__tests__/project-repository.spec-support.ts`,
-`sessions/__tests__/session-repository.spec-support.ts`). A
-`Pick<Port, 'findOneById' | 'save'>` literal is typed too, but **CI does not
+**ports**, never `Test.createTestingModule`. Use the typed fake the
+port's owner keeps in `__tests__/*-ports.spec-support.ts`
+(`*-collaborators.spec-support.ts` for a class): it takes the answers a test
+expects and throws from every other method. A new port gets one, listing every
+method, built with `fakeOf` (`src/__tests__/port-fake.spec-support.ts`);
+`port-fakes.spec.ts` reads the port's source and fails when a method is missing.
+Do not list a port by hand or cast to it: **CI does not
 compile the specs of `apps/api`**, nor of any backend package but `ddd` and
-`core` (the build leaves them out and Vitest strips types), so a drifted one is seen only in an editor or when the test calls the missing
-method. `as unknown as Port` is the shortcut much of the codebase uses, and it
-hides the drift from the editor too. Never `{} as Port` for a dependency the
-path exercises.
+`core` (the build leaves them out and Vitest strips types), so a
+`Pick<Port, 'findOneById' | 'save'>` literal that drifted is seen only in an
+editor, and `as unknown as Port` hides the drift there too.
 
 **Adapter specs** are rare, because the integration suite is the adapter's
 owner. When one fakes `manager.query`, it returns the **driver's** shape for

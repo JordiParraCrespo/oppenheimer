@@ -179,8 +179,9 @@ cannot — atomicity with the database transaction.
 
 ## Error catalog
 
-Each module declares its errors in `domain/<module>.errors.ts` and throws them
-as `AppError` from `@oppenheimer/backend-core`. The global `AllExceptionsFilter`
+Each module declares its errors in `domain/<module>.errors.ts` and throws each
+entry as a named class, an `AppError` built by `namedCatalogErrors`
+(`@oppenheimer/backend-core`) in `application/<module>-errors.factory.ts`. The global `AllExceptionsFilter`
 renders every one as an **RFC 7807 problem document** served as
 `application/problem+json` — see the [error reference](../errors.md) for the
 full catalog and the response shape.
@@ -192,7 +193,7 @@ export const UserErrors = {
 } as const satisfies Record<string, ErrorDefinition>;
 
 // a handler — what varies per request is the problem *detail*
-throw new AppError(UserErrors.NOT_FOUND, { detail: `No user with id ${id}` });
+throw new UserNotFoundError({ detail: `No user with id ${id}` });
 ```
 
 Document the failure on the endpoint so it reaches the OpenAPI document and the

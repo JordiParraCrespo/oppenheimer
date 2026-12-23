@@ -7,11 +7,11 @@ and after the architecture refactor. How to work inside the contract is
 | | Commit | What it is |
 | --- | --- | --- |
 | Before | `04cacce07` | the last commit before the refactor, with 38 known exceptions |
-| After | `056bbe4e9` | `api-arch-refactor`, with #1462, #1468, #1469, #1473 and #1474 merged since this page was first written at `d031e7219` |
+| After | `e67d15a2` | `api-arch-refactor`, with every workflow of the refactor merged but one: REF-063, #1463 |
 
 The numbers below come from the commands at [the end of this
-page](#how-to-measure). This is a snapshot: it is refreshed again when the
-remaining workflows merge.
+page](#how-to-measure). This is a snapshot: it is refreshed once more when
+#1463 merges.
 
 ## The 38 exceptions
 
@@ -25,11 +25,14 @@ is fixed.
 | A mapper over 300 lines | 7 | **0** | shipped |
 | A mapper that builds a domain event | 1 | **0** | shipped |
 | A response DTO built outside a mapper | 8 | **0** | shipped |
-| A list route with no page and no bound | 22 | **22** | pending, REF-062, issue #1383 |
+| A list route with no page and no bound | 22 | **22** | each now has a page beside it; the old array is kept |
 | **Total** | **38** | **22** | |
 
-**All 22 that remain are lists, and none of those has moved.** What the
-refactor has finished so far is the mappers and the responses they build.
+**The 22 that remain are old arrays, kept on purpose.** #1472 gave each of
+those routes `GET <list>/page`, and the console, the phone and `opp` read it
+where they need the list. The array still answers as before, for readers
+outside this repository, so its entry stays: only its reason changed. Retiring
+an array is what removes an entry, and nobody has decided when.
 
 ### Which change closed what
 
@@ -39,7 +42,8 @@ refactor has finished so far is the mappers and the responses they build.
 | #1461 | 35 → 26 | `automation`, `automation-run`, `bot-github-tool`, `bot-message` and `bot-session-tool` mappers over the cap; the response DTOs of `find-bot-goal`, `find-bot-loop`, `find-bot-suggestion` and `find-pending-bot-question` |
 | #1462 | 26 → 22 | the response DTOs of `add-github-token`, `check-github-token`, `rename-github-token` and `open-telegram-owner-link` |
 
-The other pull requests in the range changed no ledger entry.
+#1472 rewrote the reason of the 22 and removed none. The other pull requests in
+the range changed no ledger entry.
 
 ### The seven mappers
 
@@ -49,25 +53,31 @@ The other pull requests in the range changed no ledger entry.
 | `automations/automation` | 503 | 269 |
 | `bots-chat/bot-session-tool` | 474 | 60 |
 | `bots-chat/bot-github-tool` | 452 | removed: what it held were rules, now domain policies |
-| `hosts/host` | 425 | 187 |
+| `hosts/host` | 425 | 200 |
 | `automations/automation-run` | 421 | 282 |
 | `pull-requests/pull-request` | 403 | 176 |
 
 ## Adoption of the shared patterns
 
-A pattern that exists is not a pattern that is used. "Out of" is what the
-number could reach, where that is known.
+A pattern that exists is not a pattern that is used, so this counts the uses.
 
-| Pattern | Before | After | Out of | Pending |
-| --- | ---: | ---: | --- | --- |
-| Imports of the pure `backend-ddd/domain` entrypoint (files) | 0 | 145 | — | |
-| Domain files that load the ddd root, and TypeORM with it | 152 | 9 | 0 is the goal | paging helpers in `./domain` |
-| Modules that raise named error classes | 0 | 4 | 28 with a catalog | REF-069 |
-| Typed log builders | 0 | 12 | 238 logger calls, not all worth one | REF-070 |
-| Files using `Time` or `Duration` | 0 | 125 | 25 files still call `Date.now()`; #1469 says which raw time stays, and why | |
-| Files using `@oppenheimer/math` | 0 | 1 | — | REF-066 |
-| Port fakes cast with `as unknown as …Port` (lines in specs) | 372 | 294 | 0 is the goal | REF-068 |
-| Boundary rules in the API's dependency-cruiser config | 12 | 16 | — | |
+| Pattern | Before | After | Reading |
+| --- | ---: | ---: | --- |
+| Unbounded arrays with a page beside them | 0 | 22 | all of them |
+| Modules whose errors are named classes | 0 | 29 | all 28 with a catalog, and `bots-chat`, which raises the catalog of `bots` |
+| Plain `new AppError(` in production | 548 | 12 | what stays plain is [listed](../docs/docs/errors.md#what-is-raised-without-a-named-class) |
+| Port fakes cast with `as unknown as …Port` (lines in specs) | 372 | **0** | the goal |
+| Any double cast in specs (`as unknown as`, `as never`, `as any`) | 1,067 | 14 | most of the 14 are deliberately invalid input |
+| Imports of the pure `backend-ddd/domain` entrypoint (files) | 0 | 145 | |
+| Domain files that load the ddd root, and TypeORM with it | 152 | 9 | 0 is the goal; the paging helpers are not in `./domain` |
+| Typed log builders | 0 | 29 | in 14 modules, beside 240 logger calls, not all worth one |
+| Log calls whose text is prose | 26 | 2 | both kept because something matches their text |
+| Bare `fetch` calls to a vendor | 7 | **0** | 7 files use the shared `fetchUpstream`; Gmail and Calendar reach it through `GoogleOAuthClient` |
+| Files that build a cache key with `cacheKey` | 0 | 22 | a spec holds one owner for each namespace. The command answers 1 on the before commit: a private method of the same name |
+| Files using `Time` or `Duration` | 0 | 122 | 25 files still call `Date.now()`; #1469 says which raw time stays, and why |
+| Files that compute with `@oppenheimer/math` or `shared/decimal` | 0 | 11 | costs are still numbers on the wire |
+| Zod versions in the lockfile | 2 | **1** | #1476 |
+| Boundary rules in the API's dependency-cruiser config | 12 | 16 | |
 
 The four new boundary rules are `production-imports-no-tests`,
 `domain-loads-ddd-domain`, `only-wiring-imports-a-module` and
@@ -89,58 +99,44 @@ in the 125. The three files in the last row were `authz`'s.
 
 | Measure | Before | After | Reading |
 | --- | ---: | ---: | --- |
-| Production files, API | 3,368 | 3,409 | up 41: the split mappers became more files |
-| Production lines, API | 243,342 | 245,058 | up 0.7 %. The rules moved, they did not shrink |
-| Mapper lines | 14,406 | 12,896 | down 11 %, while the total above rose |
-| Duplicated production code | 0.83 % | 0.83 % | unchanged, budget 0.85 % |
-| Duplicated test code | 2.38 % | 2.43 % | **slightly worse**, budget 2.64 % |
-| `as never` in specs | 162 | 168 | **slightly worse** |
+| Production files, API | 3,368 | 3,543 | **up 175**: 22 page routes, 26 error factories, 18 log files, and the split mappers |
+| Production lines, API | 243,342 | 250,195 | **up 2.8 %**. The refactor added code; it did not shrink the API |
 | Listeners whose failure is not retried | 33 of 58 | 33 of 58 | unchanged. [Tracked on its own](#residual-the-33-listeners) |
 | Bare Nest exceptions | 2 | 2 | unchanged, both on the metrics probe |
-| `new Date()` in production | 262 | 263 | one more |
+| `new Date()` in production | 262 | 266 | four more |
+| Exact cost sums in Analytics | 152 to 157 ms | 578 to 667 ms | **slower**, on 108,000 made-up rows, as #1470 measured it against its own base. No real workspace was measured |
 
-Three mappers sit just under the cap: `bot-product-offer` (298),
-`bot-peer-tool` (295) and `bot-plan-tool` (293). The next field added to one
-of them means moving a rule out first.
+And what did: mapper lines went from 14,406 to 13,161 (down 9 %), duplicated
+production code from 0.83 % to 0.76 % (budget 0.85 %) and duplicated test code
+from 2.38 % to 2.28 % (budget 2.64 %).
+
+Four mappers sit just under the cap: `bot-product-offer` (298),
+`bot-peer-tool` (295), `bot-plan-tool` (293) and `bot-turn` (289). The next
+field added to one of them means moving a rule out first.
 
 ## Shipped and pending
 
-**Shipped on this branch**: the mapper limits and the response DTOs with no
-exceptions, module boundaries without cycles, the pure ddd entrypoint, the
-guard that keeps test code out of production, `Time` and `Duration` for elapsed
-time, the batched inbound-event insert,
-the owner-local task filters, bounded voice transport, the reads and writes of
-#1468, the typed fakes in `projects`, `sessions`, `bots-chat` and `update-bot`,
-and the engine's written contract.
+**Pending: one assignment.** REF-063, the portable bot SDK, is #1463 and still
+open. On this branch there is the engine and its written contract, and no
+consumer outside the API. Nothing on this page counts it.
 
-**Pending**, by the assignment that owns it:
+**Shipped**, and what each left behind:
 
-| Area | Owner | State on this branch |
+| Assignment | Pull request | Left behind |
 | --- | --- | --- |
-| List contracts, generated clients | REF-062 | 22 ledger entries. #1472 |
-| Portable bot SDK | REF-063 | the engine and its contract; no consumer outside the API. #1463 |
-| Monetary arithmetic | REF-066 | 1 file, a rate; `Money` has no consumer. #1470 |
-| Zod | REF-067 | not measured here. #1476 |
-| Test doubles | REF-068 | 294 casts. #1482 |
-| Errors | REF-069 | 4 of 28 modules. #1466 |
-| Logs | REF-070 | 4 modules, 12 builders. #1464 |
-| Cache | REF-071 | the contract is shipped; see the guide. #1465 |
-| Transport | REF-072 | 4 private bounded readers, no shared one. #1475 |
-| Cleanup | REF-074 | not measured here. #1471 |
-
-Each number is that assignment's open pull request; none of them is counted on
-this page.
-
-**Landed since the first version of this page**: REF-061 (#1462), REF-065
-(#1469), REF-073 (#1468) and REF-075 (#1473). What each left behind:
-
-- **REF-065** left `Clock` bound nowhere in the API, and nothing rejects new raw
-  time arithmetic.
-- **REF-073** changed the hottest reads and writes and added two indexes; its
-  measurements are in #1468. It did not move writes onto the shared helpers:
-  `writeVersioned` still has one caller and the base's `saveIf` none.
-- **REF-075** left the kernel's cycles, and some modules still take another's
-  whole repository port.
+| REF-061 response DTOs | #1462 | nothing in the ledger |
+| REF-062 list pages, nullable enums in the client | #1472 | the 22 arrays; the page of a token's repositories bounds its answer, not its read |
+| REF-065 time | #1469 | `Clock` is bound nowhere in the API, and nothing rejects new raw time arithmetic |
+| REF-066 money | #1470 | costs are numbers on the wire; a six-stage plan to end that is written and not started |
+| REF-067 one Zod | #1476 | text limits now count code points, so an emoji counts as one |
+| REF-068 test doubles | #1482 | some small ports still listed by hand; the specs' type errors, gap 1 |
+| REF-069 named errors | #1466 | typed error arguments, and raises without a `cause`, gap 9 |
+| REF-070 logs | #1464 | two prose lines; each 5xx still has two error-level lines, gap 10 |
+| REF-071 cache | #1465 | a caller that joined a load before an invalidation still gets its answer, once |
+| REF-072 transport | #1475 | Resend, S3 and SMTP have no deadline of ours; two calls that can repeat or orphan, gap 11 |
+| REF-073 hot reads and writes | #1468 | `writeVersioned` still has one caller and the base's `saveIf` none |
+| REF-074 cleanup | #1471 | public exports with no caller, kept because removing one changes a contract |
+| REF-075 module boundaries | #1473 | the kernel's cycles; some modules still take another's whole repository port |
 
 ## Residual: the 33 listeners
 
@@ -192,8 +188,9 @@ may drop a failure, and a check refuses a listener that does neither.
 Found while writing the guide, and left as they are: this change is
 documentation only.
 
-1. **CI never type-checks an API spec.** A fake can drift from its port
-   unnoticed.
+1. **CI never type-checks an API spec.** `port-fakes.spec.ts` now catches a
+   method missing from a fake, and nothing else about its types. #1482 counted
+   135 type errors in the API's specs, down from 296.
 2. **CI does not check that `openapi.json` and the generated client are
    current.** Forgetting `pnpm generate:api-client` passes.
 3. **`@ApiProblemResponse` is not checked** against what a route can raise.
@@ -203,13 +200,29 @@ documentation only.
    does not add it.
 6. **`scripts/evals/README.md` says `writeReport` records a green eval.**
    Importing `bot-turn.ts` does. The file is outside this change's paths.
-7. **A forged inbox cursor answers a 500.** `inbox-report-cursor.policy.ts`
-   builds its cursor without `key: isPrintedTimestamptz`, so a key that is no
-   instant reaches Postgres's cast instead of being refused with a 400.
+7. **A forged cursor answers a 500 on two lists.** The Inbox reports
+   (`inbox-report-cursor.policy.ts`) and the session list
+   (`session-list-cursor.policy.ts`, sorted by time) build their cursor without
+   `key: isPrintedTimestamptz`, so a key that is no instant reaches Postgres's
+   cast instead of being refused with a 400. The first was reproduced; the
+   second is read from the code. The 22 new pages all check theirs.
 8. **Five files outside this change's paths describe a persistence deny-list
    that no longer exists**: `packages/frontend/core/AGENTS.md`,
    `packages/frontend/mobile/{AGENTS,README,ARCHITECTURE}.md` and
    `apps/web/ARCHITECTURE.md`. The `scaffold-feature` skill does too.
+9. **Design section 2.6, on errors, is not complete.** #1466 left typed error
+   arguments, a check for undocumented `extensions`, and an inventory of 32
+   raises in a `catch` that pass no `cause`. #1475 has closed some of those
+   since. No assignment owns the rest.
+10. **A 5xx is still logged twice at error level**, by the exception filter and
+    by the request line. #1464 and #1475 each name it, and neither owns it.
+11. **Two outside calls can go wrong after a crash**, both on the base too. An
+    approved GitHub comment can be posted twice, and an automation paused or
+    deleted before a lost cloud launch is retried leaves that agent running with
+    nothing pointing at it. #1475 has the detail; the first needs a migration.
+12. **A bot's warning that a session is stuck on a prompt can never fire.**
+    `stallReasonOf` in `bot-subscription.policy.ts` asks for the place `host`,
+    and a session's place is `worktree`, `folder` or `cloud`. Found by #1482.
 
 ## How to measure
 
@@ -236,13 +249,19 @@ node -p "Object.values(require('./apps/api/module-graph.json').modules).flat().l
 # Adoption
 prod | xargs grep -lE "backend-ddd/domain'" | wc -l
 prod | grep /domain/ | xargs grep -lE "from '@oppenheimer/backend-ddd'" | wc -l
-prod | xargs grep -l namedErrorClass | cut -d/ -f4 | sort -u | wc -l
-prod | grep -- '-log.factory.ts' | xargs grep -hE '^export (function|const) \w+Log\b' | wc -l
+prod | xargs grep -lE 'namedCatalogErrors\(' | cut -d/ -f4 | sort -u | wc -l
+prod | xargs grep -o 'new AppError(' | wc -l
+prod | grep -E -- '-log\.(factory|util)\.ts' | xargs grep -hE '^export (function|const) \w+Log\b' | wc -l
+prod | xargs cat | tr '\n' ' ' | grep -oE "logger\.(log|warn|error|debug)\(\s*[\`']" | wc -l
+prod | xargs grep -l 'fetchUpstream(' | wc -l
+prod | xargs grep -E '(^|[^.A-Za-z_])fetch\(' | grep -v 'signal: AbortSignal' | wc -l
+prod | xargs grep -lE 'cacheKey(<|\()' | wc -l
+ls -d $A/*/queries/*-page | wc -l
 prod | xargs grep -oE 'logger\.(log|warn|error|debug)\(' | wc -l
 prod | xargs grep -lE '\b(Duration|Time)\.(days|hours|minutes|seconds|milliseconds|now|of|from)' | wc -l
 prod | xargs grep -l 'Date.now()' | wc -l
 prod | xargs grep -o 'new Date()' | wc -l
-prod | xargs grep -l '@oppenheimer/math' | wc -l
+prod | xargs grep -lE '@oppenheimer/(math|shared/decimal)' | wc -l
 prod | xargs grep -hE '^\s*@OnEvent\(' | wc -l
 prod | xargs grep -hA1 -E '^\s*@OnEvent\(' | grep -c suppressErrors
 
@@ -252,7 +271,7 @@ node -p "require('./apps/api/.dependency-cruiser.cjs').forbidden.length"   # nee
 
 # Tests, and duplication
 find $A -name '*.spec.ts' | xargs grep -hE 'as unknown as \w+Port\b' | wc -l
-specs | xargs grep -o 'as never' | wc -l
+specs | xargs grep -hvE '^\s*(\*|//|/\*)' | grep -oE '\bas (unknown as|never\b|any\b)' | wc -l   # not in comments
 node scripts/check-duplication.mjs
 ```
 

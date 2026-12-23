@@ -252,14 +252,15 @@ see `backend-packages.md`.)
 
 Every error response is a **problem document** (`application/problem+json`,
 [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807)) produced by the
-global `AllExceptionsFilter`. Use `AppError` from `@oppenheimer/backend-core` with an
-error catalog per module in `domain/<module>.errors.ts`:
+global `AllExceptionsFilter`. Each module has an error catalog in
+`domain/<module>.errors.ts`, and raises its entries as the named classes its
+`application/<module>-errors.factory.ts` builds with `namedCatalogErrors`
+(`@oppenheimer/backend-core`). Each is an `AppError`:
 
 ```typescript
-import { AppError } from "@oppenheimer/backend-core";
-import { UserErrors } from "../../domain/user.errors";
+import { UserNotFoundError } from "../../application/user-errors.factory";
 
-throw new AppError(UserErrors.NOT_FOUND, {
+throw new UserNotFoundError({
   detail: `No user with id ${id}`, // specific to THIS request
   extensions: { userId: id }, // extra members on the problem document
 });
@@ -299,9 +300,15 @@ throw new ForbiddenException('No user found in request');
 // WRONG — the `code` is dropped; the filter does not read it off the body
 throw new HttpException({ message: 'Slug taken', code: 'SLUG_TAKEN' }, 409);
 
-// CORRECT
+// CORRECT: this module's own entry
+throw new UserNotFoundError({ detail });
+
+// CORRECT: another module's entry, whose factory may not be imported
 throw new AppError(AuthErrors.FORBIDDEN);
 ```
+
+`src/__tests__/named-errors.spec.ts` fails a module that raises its own entry
+plainly.
 
 A guard that returns `false` also yields Nest's own codeless 403 — throw the
 catalog error instead of returning `false`.

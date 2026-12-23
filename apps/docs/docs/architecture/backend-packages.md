@@ -13,7 +13,10 @@ Cross-cutting concerns shared across all NestJS apps.
 | Export                                     | Purpose                                                                                                              |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | `AppError`                                 | Catalog error — an `HttpException` carrying a `code`, a stable title and a per-occurrence `detail`                   |
-| `requireFound`                             | The value in an `Option` lookup, or an `AppError` from the given catalog entry when there is none                    |
+| `requireFound`                             | The value in an `Option` lookup, or its named class or catalog entry raised when there is none                       |
+| `namedCatalogErrors`                       | A named class for every entry of a catalog, and `raise` for an entry chosen while running                             |
+| `loggedError`, `loggedStack`               | What a log says of a caught error: capped, without what a database or a model provider quoted                         |
+| `UpstreamLimiter`, `fetchUpstream`         | One exchange per system we call, and the one bounded `fetch` inside it                                                |
 | `AllExceptionsFilter`                      | Global filter rendering every exception as an [RFC 7807 problem document](../errors.md) (`application/problem+json`) |
 | `ProblemDetailsDto` / `ApiProblemResponse` | Swagger model + decorator for documenting error responses                                                            |
 | `RequestContextMiddleware`                 | Opens the request's correlation ID (`RequestContextService`, from `@oppenheimer/backend-ddd`) before guards run, echoed as `x-correlation-id` |
@@ -85,21 +88,18 @@ Redis cache abstraction. Values are JSON, and every key is written under a
 prefix (`cache:` by default) so the cache never mixes with BullMQ's `bull:*` or
 the rate limiter's `throttle:*` in the same database.
 
-| Method        | Signature                                                                     |
-| ------------- | ----------------------------------------------------------------------------- |
-| `get`         | `get<T>(key: string): Promise<T \| undefined>`                                |
-| `mget`        | `mget<T>(keys: string[]): Promise<(T \| undefined)[]>`                        |
-| `set`         | `set<T>(key: string, value: T, ttl?: number): Promise<void>`                  |
-| `del`         | `del(key: string): Promise<void>`                                             |
-| `getOrSet`    | `getOrSet<T>(key: string, ttlSeconds: number, load: () => Promise<T>): Promise<T>` |
-| `setIfAbsent` | `setIfAbsent<T>(key: string, value: T, ttlSeconds: number): Promise<boolean>` |
-| `take`        | `take<T>(key: string): Promise<T \| undefined>`                               |
-| `setMax`      | `setMax(key: string, value: number, ttlSeconds: number): Promise<number>`     |
-| `incrementBy` | `incrementBy(key: string, by: number, ttlSeconds: number): Promise<number>`   |
+| Method                                    | For                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------- |
+| `get`, `mget`, `set`, `del`, `getOrSet`   | Cache-aside: a value computed on a miss                                |
+| `setIfAbsent`, `take`, `delIfEqual`       | Claims: something that happens once, a ticket, a lock (`acquireLock`)  |
+| `setMax`, `incrementBy`, `setWithinLimit` | Counters and caps every replica shares                                 |
 
-`getOrSet` is single-flight per process: concurrent callers for one key share
-one `load`. There is no flush: the database also holds queued jobs and
-rate-limit counters.
+Build a key with `cacheKey<T>(namespace, ...parts)`, which ties it to what it
+holds. Every write takes a lifetime in seconds. `getOrSet` is single-flight per
+process: concurrent callers for one key share one `load`, and a `del` on any
+replica keeps a load that was already running from being stored. There is no
+flush: the database also holds queued jobs and rate-limit counters. The
+signatures are in the package's `cache.service.ts`.
 
 The module never owns a connection; it is handed the API's shared
 `REDIS_CLIENT` (`apps/api/src/redis/`), which is closed on shutdown:

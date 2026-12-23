@@ -260,13 +260,16 @@ Request logging comes from `LoggingModule` in `@oppenheimer/backend-core`
   this.logger.log({ message: "Saved user", userId });
   ```
 
-- **Errors pass the stack as the second argument.** Passing the error object
-  itself loses the trace:
+- **Errors pass the stack as the second argument, through `loggedStack`.**
+  Passing the error object itself loses the trace, and a raw stack or message
+  can quote a bound value or a model provider's answer. `loggedStack(error)` and
+  `loggedError(error)` (`@oppenheimer/backend-core`) cap the text and leave that
+  out:
 
   ```typescript
   this.logger.error(
     { message: "Subscription sync failed", subscriptionId },
-    error instanceof Error ? error.stack : String(error),
+    loggedStack(error),
   );
   ```
 
