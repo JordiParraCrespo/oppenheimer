@@ -4,7 +4,7 @@
  * through `runTool` (their data handed back, the key redacted), the
  * person's messages become messages of the turn, usage and failures read
  * as today's engines report them, and only the turns meant for it reach it.
- * The loop itself is `@oppenheimer/backend-engine`'s `turn.spec.ts`.
+ * The loop itself is `@oppenheimer/agents-sdk`'s `turn.spec.ts`.
  */
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';

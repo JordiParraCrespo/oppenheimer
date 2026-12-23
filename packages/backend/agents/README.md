@@ -18,7 +18,7 @@ behind one port.
 | `gemini`    | OpenAI Agents SDK, Chat Completions        | the Gemini API's OpenAI-compatible endpoint, or `baseUrl` when given     |
 
 A request with `engine: 'own'` runs on Oppenheimer's own loop instead
-(`@oppenheimer/backend-engine`, `own/own-bot-engine.ts`), through the same
+(`@oppenheimer/agents-sdk`, `own/own-bot-engine.ts`), through the same
 contract: our tools through `runTool`, the stream through `guardTurn`. A
 Claude subscription's token and a ChatGPT sign-in never do (`runsOnOwnLoop`),
 nor does a turn on the bot's host, which `createBotEngine` routes away before
@@ -78,34 +78,12 @@ before the model reads it.
 
 ## The bot turn SDK
 
-`@oppenheimer/backend-agents/sdk` runs one turn on Oppenheimer's own loop
-inside any Node process, with no agent SDK and no NestJS loaded. It is an
-entry of this private package, not something published.
-
-```ts
-import { runBotTurn } from '@oppenheimer/backend-agents/sdk';
-
-for await (const event of runBotTurn(
-  { model, systemPrompt, history, message },   // read from the host's storage
-  {
-    account: { provider: 'glm', apiKey },       // the host's provider account
-    tools,                                      // BotEngineTool[], run by the host under its policy
-    steering,                                   // optional: what the person sends meanwhile
-    models,                                     // optional: how an account's model is reached
-    failover,                                   // optional: whether a failed call is sent again
-  },
-  signal,                                       // Stop
-)) {
-  // store and show it; the stream never throws and ends with one `done`
-}
-```
-
-The events are the ones below. The host keeps everything else: accounts,
-storage, policy and what a tool does (`../engine/CONTRACT.md` §7). For a
-model in memory, `models.open` answers `createModelProvider(account,
-transport)` over a `Transport` of the host's, as
-`apps/api/src/bots-chat/__tests__/standalone-bot-turn.spec-support.ts`
-does.
+One turn on Oppenheimer's own loop is `runBotTurn`, in
+[`@oppenheimer/agents-sdk`](../../agents-sdk/README.md): a package with no
+dependency, for a page as much as for a Node process. What it promises and
+what a host owes is its [`CONTRACT.md`](../../agents-sdk/CONTRACT.md).
+`@oppenheimer/backend-agents/sdk` re-exports it under the names it had here,
+and loads no agent SDK and no NestJS. New code imports the SDK itself.
 
 The API is one host of it: `OwnLoopBotEngine` (`apps/api/src/bots-chat/infrastructure/own-loop-bot-engine.adapter.ts`),
 which `BotsChatModule` hands to `createBotEngine` for the turns that ask for
@@ -150,7 +128,7 @@ reverting the change needs no migration.
   retry wait; the OpenAI engine reads a `429` and its `Retry-After`.
   `complete` throws it as `LlmRateLimitError` from `@oppenheimer/backend-llm`,
   the one rate-limit type both model stacks raise. This package depends on
-  nothing in the workspace but that one and `@oppenheimer/backend-engine`, so it cannot hold a shared pause itself
+  nothing in the workspace but that one and `@oppenheimer/agents-sdk`, so it cannot hold a shared pause itself
   (`.agents/rules/integrations.md`): the caller must not call the provider
   again with that key before `resetAt`, and a queued job is moved to delayed
   until then rather than retried on its own schedule.
@@ -180,7 +158,7 @@ reverting the change needs no migration.
 
 How these events line up with the turn's and with `LlmService`, and the
 gaps between them (usage `engineLlm` drops, failures it throws outside
-`LlmError`), is `../engine/CONTRACT.md`, pinned by
+`LlmError`), is `../../agents-sdk/CONTRACT.md`, pinned by
 `src/__tests__/portable-contract.spec.ts`.
 
 ## The Claude engine

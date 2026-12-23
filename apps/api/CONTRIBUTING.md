@@ -689,31 +689,29 @@ flowchart TB
   API["apps/api · bots-chat<br/>credentials, prompts, tools, billing, key failover"]
   AG["@oppenheimer/backend-agents<br/>BotEngine port, createBotEngine"]
   SDK["Claude Agent SDK · OpenAI Agents SDK"]
-  RUN["@oppenheimer/backend-agents/sdk<br/>runBotTurn"]
-  HOST["any other Node host"]
-  EN["@oppenheimer/backend-engine<br/>runTurn, decide, ModelProvider, Transport"]
+  RUN["@oppenheimer/agents-sdk<br/>runBotTurn → runTurn, ModelProvider, Transport"]
+  HOST["any other host: a page, a Node process"]
   LLM["@oppenheimer/backend-llm<br/>one-shot completions"]
   API --> AG
   API --> LLM
   AG --> SDK
   API -->|"OwnLoopBotEngine, flag bot_engine = own"| RUN
   HOST -.->|"none in the product yet"| RUN
-  RUN --> EN
   AG --> LLM
 ```
 
-- **`backend-engine`** is a turn as a library: `runTurn(input, ports, signal)`
-  yields events and ends with exactly one `end`; `decide` is its one pure
-  decision. It has no runtime dependencies. What it promises a host, and what
-  the host must do, is
-  [`CONTRACT.md`](../../packages/backend/engine/CONTRACT.md).
-- **`backend-agents/sdk`** is one bot turn for any Node process:
-  `runBotTurn(turn, host, signal)`. It loads no agent SDK and no NestJS, stores
-  nothing, never throws, and ends with exactly one `done`. The host hands in
-  `account` and `tools`, and may hand in `steering`, `models` (how a model is
-  reached) and `failover` (whether a failed call is sent again). It is an entry
-  of a private package, not published
-  ([how to use it](../../packages/backend/agents/README.md#the-bot-turn-sdk)).
+- **`packages/agents-sdk`** is one turn for any host, a browser included:
+  `runBotTurn(turn, host, signal)`, over `runTurn` and its one pure decision,
+  `decide`. It has no dependency, stores nothing, never throws, and ends with
+  exactly one `done`. The host hands in `tools` and either an `account` or a
+  `model` (a gateway, so a page holds no key), and may hand in `steering`,
+  `models` (how an account's model is reached) and `failover` (whether a failed
+  call is sent again). It is not published
+  ([how to use it](../../packages/agents-sdk/README.md)). What it promises a
+  host, and what the host must do, is
+  [`CONTRACT.md`](../../packages/agents-sdk/CONTRACT.md).
+  `backend-agents/sdk`, which the API imports, and `backend-engine` re-export
+  it under the names it had before.
 - **`backend-agents`** is the port the API speaks, `BotEngine.run(request)`,
   and the only code that imports an agent SDK. `createBotEngine` picks the
   engine; `FakeBotEngine(script)` replays one in a test.
@@ -821,7 +819,7 @@ node scripts/evals/record.mjs --skip "<why no eval can see this>"
 - A green run records itself against a fingerprint of the change; a later edit
   to agentic code asks again.
 - **The default run does not use `createBotEngine`.** The harness has a loop
-  of its own. Changing `backend-engine` or the bot turn SDK needs
+  of its own. Changing the agents SDK needs
   `BOT_EVAL_ENGINE=own` and a provider key. **One such run is still owed**, on
   the final candidate, [before any merge to `main`](./SCORECARD.md#required-before-main).
 - Specs and Markdown outside a `prompts/` folder owe nothing.
@@ -914,6 +912,8 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | layers, ports, purity, kernel, no tests in production | `pnpm --filter @oppenheimer/api arch` | entries commented "Ledger" in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs) |
 | what a backend package's types expose | `pnpm check:public-api` | `ALLOWED` in [`check-backend-public-api.mjs`](../../scripts/check-backend-public-api.mjs) |
 | no agent SDK behind the bot turn SDK | `pnpm --filter @oppenheimer/backend-agents arch` | none |
+| the agents SDK imports nothing but itself, in code and in types | its `build` (no Node types), `arch`, `smoke` and `pnpm check:public-api` | none |
+| what the agents SDK exports, by name | `public-api.spec.ts` in the package | [`exports.txt`](../../packages/agents-sdk/api/exports.txt) |
 | copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/duplication-budget.json) |
 | scopes, policies and authentication on every route | `route-scope-coverage`, `route-policy-coverage` and `route-auth-coverage` specs | their inventories |
 | error codes documented and translated | `error-catalog-coverage.spec.ts` | none |

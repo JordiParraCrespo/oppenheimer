@@ -75,6 +75,17 @@ rewritten (#1351) and its tools described (#1352):
 
 ## 1. Where the code lives
 
+**Changed 2026-12-23.** The engine is `@oppenheimer/agents-sdk`
+(`packages/agents-sdk`), outside `packages/backend`, at the owner's word: a
+general-purpose package that runs in a browser as well as in Node, not a
+backend subpath. It depends on nothing, Node included, and holds what this
+section gave to `backend-engine` plus the bot's turn over it (`runBotTurn`, the
+loop guard, the redaction). A page hands it a model gateway of its host's, so
+no provider key reaches the browser. Accounts, storage, policy, tools and the
+agent SDKs stay with the host. `backend-engine` and `backend-agents/sdk`
+re-export it. The rest of this section is the 2026-12-19 proposal, kept as it
+was; its reasons for a package of its own still hold.
+
 **Proposed here.** A new backend package, **`@oppenheimer/backend-engine`**
 (`packages/backend/engine`), holds the model ports and adapters (§2) and,
 from layer 3, the turn (§3). It depends on nothing but Node: no NestJS, no

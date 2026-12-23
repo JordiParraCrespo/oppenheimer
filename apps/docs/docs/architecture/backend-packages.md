@@ -129,10 +129,11 @@ short, best-effort calls such as naming a session. See the package README
 The engines a bot's turn runs on: one `BotEngine` port, with the Claude Agent
 SDK behind providers `anthropic`, `glm` and `deepseek` and the OpenAI Agents SDK behind
 `openai`, `chatgpt`, `xai` and `gemini`. A turn that asks for `engine: 'own'`
-runs on Oppenheimer's own loop (`@oppenheimer/backend-engine`) instead. That
-loop is also an entry of its own, `@oppenheimer/backend-agents/sdk`:
-`runBotTurn(turn, host, signal)` runs one turn in any Node process, with no
-agent SDK and no NestJS loaded. The API is one host of it.
+runs on Oppenheimer's own loop instead. That loop is a package outside
+`packages/backend`, `@oppenheimer/agents-sdk`: `runBotTurn(turn, host, signal)`
+runs one turn in a browser or in Node, with no dependency at all. The API is
+one host of it. `@oppenheimer/backend-agents/sdk` and
+`@oppenheimer/backend-engine` re-export it under the names it had before.
 `createBotEngine().run(request)` streams the turn as plain events
 (text, tool steps, usage, one `done`); the key is passed per call and never
 read from the environment. `FakeBotEngine` replays scripted turns for tests.
