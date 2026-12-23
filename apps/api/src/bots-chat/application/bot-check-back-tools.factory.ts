@@ -7,8 +7,9 @@ import {
   BOT_FOLLOW_UP_NOTIFY,
   BOT_FOLLOW_UP_OUTCOMES,
   BOT_FOLLOW_UP_STATE_MAX,
+  rfc3339InstantSchema,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { BotFollowUpMapper } from '../bot-follow-up.mapper';
 import { BOT_FOLLOW_UP_REPOSITORY, BOT_MESSAGE_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotFollowUpRepositoryPort } from '../database/bot-follow-up.repository.port';
@@ -116,14 +117,11 @@ export class BotCheckBackToolsFactory implements BotToolArea {
           .max(BOT_FOLLOW_UP_CONDITION_MAX)
           .optional()
           .describe(promptText('core/tools-check-back.check-back-condition')),
-        deadline: z.iso
-          .datetime({ offset: true })
-          .optional()
-          .describe(
-            promptText('core/tools-check-back.check-back-deadline', {
-              horizonHours: HORIZON_HOURS,
-            }),
-          ),
+        deadline: rfc3339InstantSchema.optional().describe(
+          promptText('core/tools-check-back.check-back-deadline', {
+            horizonHours: HORIZON_HOURS,
+          }),
+        ),
         notify: z
           .enum(BOT_FOLLOW_UP_NOTIFY)
           .optional()

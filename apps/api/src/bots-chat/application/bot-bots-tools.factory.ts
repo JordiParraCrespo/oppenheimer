@@ -15,7 +15,7 @@ import {
   PAGINATION,
 } from '@oppenheimer/shared';
 import { SESSION_EFFORTS } from '@oppenheimer/shared/agents';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { CreateBotCommand } from '../../bots/commands/create-bot/create-bot.command';
 import { UpdateBotCommand } from '../../bots/commands/update-bot/update-bot.command';
 import type { BotListPage } from '../../bots/database/bot.repository.port';

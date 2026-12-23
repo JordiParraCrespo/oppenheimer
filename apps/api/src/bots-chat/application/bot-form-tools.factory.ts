@@ -14,7 +14,7 @@ import {
   BOT_FORM_TITLE_MAX,
   botFormSpecSchema,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { BOT_FORM_REPOSITORY, BOT_STREAM } from '../bots-chat.di-tokens';
 import type { BotFormRepositoryPort } from '../database/bot-form.repository.port';
 import { BotFormEntity } from '../domain/bot-form.entity';

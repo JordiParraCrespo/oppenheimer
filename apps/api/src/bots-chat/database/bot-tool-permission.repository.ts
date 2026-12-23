@@ -70,15 +70,6 @@ export class BotToolPermissionRepository
       .execute();
   }
 
-  insertGrant(
-    grant: BotToolPermissionEntity,
-    max: number,
-  ): Promise<'inserted' | 'exists' | 'full' | 'missing'> {
-    return this.dataSource.transaction((manager) =>
-      insertGrantWithin(manager, this.mapper.toPersistence(grant), max),
-    );
-  }
-
   async deleteGrant(scope: AccessScope, botId: string, grantId: string): Promise<boolean> {
     const found = await this.scopedQuery(scope)
       .andWhere('permission.botId = :botId AND permission.id = :grantId', { botId, grantId })

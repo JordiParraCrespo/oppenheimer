@@ -1671,8 +1671,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       summary: null,
     });
 
-    function cloudSession(report = run()) {
-      const id = randomUUID();
+    function cloudSession(report = run(), id = randomUUID(), idempotencyKey?: string) {
       return WorkSessionEntity.requestCloud({
         id,
         cloudRun: SessionCloudRunEntity.launched(
@@ -1692,6 +1691,7 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         createdByUserId: userId,
         slug: mintSessionSlug(),
         agent: 'cursor',
+        idempotencyKey,
       });
     }
 
@@ -1700,6 +1700,49 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
         ...entry,
         source: 'api' as const,
       }));
+
+    it('answers one session to two requests under one key, which share the id it gives them', async () => {
+      // The insert's conflict target is the key's index, so without the lock the
+      // slower request can fail on the primary key instead of reading the first.
+      for (let round = 0; round < 15; round += 1) {
+        const id = randomUUID();
+        const key = `retry:${id}`;
+        const outcomes = await Promise.all(
+          Array.from({ length: 4 }, () =>
+            repository.createIfUnclaimed(cloudSession(run(), id, key), requested()),
+          ),
+        );
+        expect(outcomes.filter((outcome) => outcome.created)).toHaveLength(1);
+        expect(new Set(outcomes.map((outcome) => outcome.session.id))).toEqual(new Set([id]));
+      }
+    });
+
+    it('waits for the request creating under the same key', async () => {
+      const id = randomUUID();
+      const key = `retry:${id}`;
+      const first = dataSource.createQueryRunner();
+      await first.connect();
+      try {
+        await first.startTransaction();
+        await first.query(
+          `SELECT pg_advisory_xact_lock(hashtext('work_session.create:' || $1 || ':' || $2))`,
+          [organizationId, key],
+        );
+        let settled = false;
+        const second = repository
+          .createIfUnclaimed(cloudSession(run(), id, key), requested())
+          .finally(() => {
+            settled = true;
+          });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(settled).toBe(false);
+        await first.commitTransaction();
+        await expect(second).resolves.toMatchObject({ created: true });
+      } finally {
+        if (first.isTransactionActive) await first.rollbackTransaction();
+        await first.release();
+      }
+    });
 
     it("names the bot whose cloud session pushed a branch, by the run's repository", async () => {
       const botId = randomUUID();

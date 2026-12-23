@@ -273,6 +273,17 @@ export class AutomationRepository
     return this.one(await this.repository.findOneBy({ id }));
   }
 
+  async findOneClaimedByRunForSystem(runId: string): Promise<Option<AutomationEntity>> {
+    const [run]: { automationId: string; revisionId: string }[] = await this.repository.query(
+      `SELECT "automationId", "revisionId" FROM "automation_run"
+        WHERE "id" = $1 AND "outcome" = 'pending' AND "claimedAt" IS NOT NULL`,
+      [runId],
+    );
+    if (!run) return None;
+    const record = await this.repository.findOneBy({ id: run.automationId });
+    return this.one(record && { ...record, currentRevisionId: run.revisionId });
+  }
+
   async findWatchedSubjects(
     source: string,
     only?: { organizationId: string; subjectRef: string },

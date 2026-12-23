@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { CapabilitiesService } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { GithubErrors } from '../../domain/github.errors';
 import { type GithubFetch, GithubHttp } from '../github-http.adapter';
 import { GithubIssuesAdapter } from '../github-issues.adapter';
 import { GithubPullsAdapter } from '../github-pulls.adapter';
@@ -225,6 +226,19 @@ describe('minting a repository token', () => {
     await expect(adapter.mintRepositoryToken(45678901, 831004242)).rejects.toMatchObject({
       code: 'GITHUB_009',
     });
+  });
+
+  // What breaks this: a proxy's HTML page under a 200 answering as this API's own 500.
+  it('reports a success that is not JSON as upstream trouble, with the status it came under', async () => {
+    const html: GithubFetch = async () => new Response('<html>proxy</html>');
+    const http = new GithubHttp(configWith(), html);
+
+    await expect(
+      http.request('https://api.github.com/user', {
+        bucket: 'app',
+        unauthorized: GithubErrors.APP_NOT_CONFIGURED,
+      }),
+    ).rejects.toMatchObject({ code: 'GITHUB_009', extensions: { upstreamStatus: 200 } });
   });
 });
 

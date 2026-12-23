@@ -1,6 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotTurnLane, BotTurnOrigin, Scope } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { botToolboxOver } from '../../__tests__/bot-toolbox.spec-support';
 import {
   BOT_SKILL_NUDGE_AFTER_STEPS,

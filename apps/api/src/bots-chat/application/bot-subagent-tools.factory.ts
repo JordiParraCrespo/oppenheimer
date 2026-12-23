@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Duration } from '@oppenheimer/backend-core';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { promptText } from '../domain/bot-prompt-text.policy';
 import {
   SUBAGENT_CALLS_PER_TURN,

@@ -8,7 +8,7 @@ import {
   type TaskStatus,
 } from '@oppenheimer/shared';
 import { type ProjectPlanSummary } from '@oppenheimer/shared/plan';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import type { ProjectEntity } from './../projects/domain/project.entity';
 import type { PlanActor } from './../tasks/domain/plan-change.types';
 import type { TaskEntity } from './../tasks/domain/task.entity';

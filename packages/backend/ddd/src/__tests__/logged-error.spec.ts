@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundLogText, loggedError, loggedStack } from '../logged-error';
+import { boundLogText, LOGGED_STACK_MAX, loggedError, loggedStack } from '../logged-error';
 
 const PRIVATE = 'payroll for Ana';
 
@@ -34,6 +34,16 @@ describe('loggedError', () => {
     [
       'a wrapper cutting a long database error',
       wrapped(databaseError('22P02', `bad "${PRIVATE}" ${'x'.repeat(900)}`), 500),
+    ],
+    [
+      'a wrapper repeating a database error two causes down',
+      new Error(`could not save: bad "${PRIVATE}"`, {
+        cause: new Error('step failed', { cause: databaseError('22P02', `bad "${PRIVATE}"`) }),
+      }),
+    ],
+    [
+      'a wrapper cutting a wrapper of a database error',
+      wrapped(wrapped(databaseError('22P02', `bad "${PRIVATE}" ${'x'.repeat(900)}`)), 90),
     ],
     ['a wrapper repeating a provider answer', wrapped(new ProviderError(`400: ${PRIVATE}`))],
   ])('keeps what %s quotes out of the message and the stack', (_name, error) => {
@@ -98,11 +108,21 @@ describe('loggedStack', () => {
     expect(loggedStack(error)).toBe(error.stack);
   });
 
+  it('bounds a stack whose message is short and whose frames are not', () => {
+    const fault = new Error('too deep');
+    fault.stack = `Error: too deep${'\n    at step (/srv/app.js:1:1)'.repeat(1_000)}`;
+    expect(loggedStack(fault)).toHaveLength(LOGGED_STACK_MAX);
+  });
+
   it('drops a stack that does not hold the message as thrown, rather than guess where it ends', () => {
     const error = databaseError('22P02', 'first');
     error.message = `rewritten ${PRIVATE}`;
     error.stack = `Error: other ${PRIVATE}\n    at somewhere`;
     expect(loggedStack(error)).toBe('QueryFailedError: database error 22P02');
+
+    const renamed = new Error('saved nothing');
+    renamed.stack = `Error: ${PRIVATE}\n    at somewhere`;
+    expect(loggedStack(renamed)).toBe('Error: saved nothing');
   });
 });
 
@@ -128,6 +148,14 @@ describe('an error with causes', () => {
     const outer = new Error('no answer: terminated', { cause: inner });
     inner.cause = outer;
     expect(loggedLinks(outer, 3)).toEqual([outer.stack, inner.stack, outer.stack]);
+  });
+
+  it('reads a loop that never comes back to the error it starts from', () => {
+    const outer = new Error('could not save: bad');
+    const loop = new Error('bad', { cause: new Error('worse') });
+    (loop.cause as Error).cause = loop;
+    outer.cause = loop;
+    expect(loggedError(outer)).toBe('could not save: bad');
   });
 
   it('still cleans an error that is its own cause', () => {

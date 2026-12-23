@@ -58,6 +58,9 @@ export function automationRepositoryFake(
     findOneByIdForSystem: vi.fn(
       answers.findOneByIdForSystem ?? fake.unexpected('findOneByIdForSystem'),
     ),
+    findOneClaimedByRunForSystem: vi.fn(
+      answers.findOneClaimedByRunForSystem ?? fake.unexpected('findOneClaimedByRunForSystem'),
+    ),
     findWatchedSubjects: vi.fn(
       answers.findWatchedSubjects ?? fake.unexpected('findWatchedSubjects'),
     ),

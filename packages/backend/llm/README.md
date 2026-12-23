@@ -31,6 +31,9 @@ behind it.
   `Retry-After` has passed. `LlmRateLimitError` is also what
   `@oppenheimer/backend-agents` raises when a bot engine's provider refuses
   for rate, so a caller handles a rate limit the same way on either stack.
+  A body cut off by a dropped connection is `network`, and one over 16 MB is
+  `invalid_response`: the server may be any base URL, so its size is bounded.
+  Nothing is sent twice.
 - `createLlmService(config)` builds a client without Nest; `llmIsConfigured(config)`
   answers whether one could make a call, without building anything.
 - `LlmModule.forRoot(config)` / `forRootAsync({ inject, useFactory })` — a

@@ -1,6 +1,7 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { CLAUDE_LEVELS } from '../agents/effort-levels.js';
 import { Duration } from '../time/index.js';
+import { wireInstant, wireUuid } from './formats.js';
 import { commandIdSchema } from './primitives.js';
 
 /**
@@ -40,7 +41,7 @@ export const BOT_TURN_OUTPUT_LINE_MAX_CHARS = 160_000;
 export const BOT_TURN_MAX_SECONDS = Duration.hours(4).toSeconds();
 
 /** Claude Code's conversation id, a UUID it chose on the turn that started it. */
-const conversationIdSchema = z.uuid();
+const conversationIdSchema = wireUuid();
 
 /**
  * Run one turn. `conversation` is the Claude Code conversation to continue
@@ -86,11 +87,11 @@ export const botTurnSchema = z.object({
     .optional(),
   maxSeconds: z.number().int().min(1).max(BOT_TURN_MAX_SECONDS),
   /** The bot's turn this run is, named in the home's commit. */
-  turnId: z.uuid().optional(),
+  turnId: wireUuid().optional(),
   /** Who the home belongs to, for its `README.md` and `.oppenheimer/meta.json`. */
   bot: z
     .object({
-      id: z.uuid(),
+      id: wireUuid(),
       name: z.string().max(120),
       workspaceId: z.string().min(1).max(64),
     })
@@ -188,7 +189,7 @@ export const BOT_HOME_SETTINGS_FILES = ['SOUL.md', 'INSTRUCTIONS.md'] as const;
  */
 export const botHomeBackupSchema = z.object({
   type: z.literal('bot.home.backup'),
-  bot: z.uuid(),
+  bot: wireUuid(),
   /** The commit the backup is of, as the home's git names it. */
   commit: z.string().regex(/^[0-9a-f]{7,64}$/),
   /** The commit's message: `turn <id>` or `settings <id>`. */
@@ -225,12 +226,12 @@ export const botHomeWriteSchema = z.object({
     .max(64)
     .regex(/^[a-z0-9][a-z0-9-]*$/),
   /** The bot whose home it is, named in the backup that follows. */
-  bot: z.uuid(),
+  bot: wireUuid(),
   file: z.enum(BOT_HOME_SETTINGS_FILES),
   content: z.string().max(BOT_HOME_DOCUMENT_MAX_CHARS),
   /** What the file should hold now; a missing file holds the empty text. */
   base: z.string().max(BOT_HOME_DOCUMENT_MAX_CHARS),
-  step: z.uuid(),
+  step: wireUuid(),
 });
 
 export type BotHomeWriteMessage = z.infer<typeof botHomeWriteSchema>;
@@ -298,7 +299,7 @@ export const botComputerViewSchema = z.object({
         /** Relative to the home, `/`-separated; a folder's ends in `/`. */
         path: z.string().min(1).max(1_024),
         bytes: z.number().int().min(0),
-        modifiedAt: z.iso.datetime(),
+        modifiedAt: wireInstant(),
       }),
     )
     .max(BOT_COMPUTER_ENTRIES_MAX),
@@ -311,8 +312,8 @@ export const botComputerViewSchema = z.object({
         name: z.string().min(1).max(64),
         command: z.string().max(1_000),
         state: z.enum(BOT_COMPUTER_JOB_STATES),
-        startedAt: z.iso.datetime(),
-        endedAt: z.iso.datetime().nullable(),
+        startedAt: wireInstant(),
+        endedAt: wireInstant().nullable(),
         exitCode: z.number().int().nullable(),
         reason: z.string().max(500),
       }),
@@ -371,9 +372,9 @@ export const BOT_JOB_LOG_TAIL_MAX_CHARS = 4_096;
  */
 export const botJobEndedSchema = z.object({
   type: z.literal('bot.job.ended'),
-  bot: z.uuid(),
+  bot: wireUuid(),
   /** The turn that started it, or null for one started outside a turn. */
-  turn: z.uuid().nullable(),
+  turn: wireUuid().nullable(),
   job: z.object({
     id: z.string().regex(/^j[0-9a-f]{12}$/),
     name: z.string().min(1).max(64),
@@ -428,7 +429,7 @@ export const BOT_TOOL_RESULT_IMAGE_MAX_CHARS = 300_000;
 export const botToolListSchema = z.object({
   type: z.literal('bot.tool.list'),
   commandId: commandIdSchema,
-  requestId: z.uuid(),
+  requestId: wireUuid(),
 });
 
 export type BotToolListMessage = z.infer<typeof botToolListSchema>;
@@ -437,7 +438,7 @@ export type BotToolListMessage = z.infer<typeof botToolListSchema>;
 export const botToolListedSchema = z.object({
   type: z.literal('bot.tool.listed'),
   commandId: commandIdSchema,
-  requestId: z.uuid(),
+  requestId: wireUuid(),
   tools: z
     .array(
       z.object({
@@ -467,7 +468,7 @@ export type BotToolListedMessage = z.infer<typeof botToolListedSchema>;
 export const botToolCallSchema = z.object({
   type: z.literal('bot.tool.call'),
   commandId: commandIdSchema,
-  requestId: z.uuid(),
+  requestId: wireUuid(),
   name: z.string().min(1).max(64),
   /** The call's input, as JSON text of an object. */
   arguments: z.string().max(BOT_TOOL_JSON_MAX_CHARS),
@@ -481,7 +482,7 @@ export type BotToolCallMessage = z.infer<typeof botToolCallSchema>;
 export const botToolResultSchema = z.object({
   type: z.literal('bot.tool.result'),
   commandId: commandIdSchema,
-  requestId: z.uuid(),
+  requestId: wireUuid(),
   text: z.string().max(BOT_TOOL_RESULT_MAX_CHARS),
   images: z
     .array(

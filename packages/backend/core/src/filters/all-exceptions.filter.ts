@@ -9,11 +9,17 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ExceptionBase, loggedStack, RequestContextService } from '@oppenheimer/backend-ddd';
+import {
+  boundLogText,
+  ExceptionBase,
+  LOGGED_STACK_MAX,
+  loggedStack,
+  RequestContextService,
+} from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
 import type { Request, Response } from 'express';
 import { ZodValidationException } from 'nestjs-zod';
-import type { ZodError, ZodIssue } from 'zod';
+import { ZodError } from 'zod';
 import { AppError } from '../errors/app.error';
 import {
   buildProblemDetails,
@@ -65,7 +71,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       configService?.get<string>('app.errorTypeBaseUrl') ?? DEFAULT_ERROR_TYPE_BASE_URL;
   }
 
-  catch(exception: unknown, host: ArgumentsHost) {
+  catch(thrown: unknown, host: ArgumentsHost) {
+    const exception = unwrapParseFailure(thrown);
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
@@ -76,7 +83,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     });
 
     if (problem.status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-      this.logger.error(requestFailedLog(problem, request), loggedStack(exception));
+      this.logger.error(requestFailedLog(problem, request), stackOf(exception));
       if (this.reporter?.enabled) {
         this.reporter.capture(exception, errorReportOf(exception, problem, request));
       }
@@ -94,7 +101,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     exception: unknown,
     context: { instance?: string; correlationId?: string } = {},
   ): ProblemDetails {
-    if (exception instanceof ZodValidationException) {
+    const rejected = rejectedInputOf(exception);
+    if (rejected) {
       return buildProblemDetails(
         {
           status: HttpStatus.BAD_REQUEST,
@@ -102,7 +110,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           title: 'Validation failed',
           detail: 'The request body or query string did not match the expected schema.',
           code: 'VALIDATION_FAILED',
-          invalidParams: toInvalidParams(exception.getZodError()),
+          invalidParams: toInvalidParams(rejected),
         },
         context,
       );
@@ -181,6 +189,37 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 }
 
+/** How many causes of an error are logged under it. */
+const CAUSES_LOGGED = 3;
+
+/**
+ * An error's stack with its causes' under it: a dependency's failure says what
+ * it was only there. Each is bounded and kept free of quoted data by
+ * `loggedStack`, and a cause already logged ends the list.
+ */
+function stackOf(exception: unknown): string {
+  const logged = new Set<unknown>([exception]);
+  const stacks = [loggedStack(exception)];
+  let cause = causeOf(exception);
+  while (cause && !logged.has(cause) && logged.size <= CAUSES_LOGGED) {
+    logged.add(cause);
+    stacks.push(`Caused by: ${loggedStack(cause)}`);
+    cause = causeOf(cause);
+  }
+  // The logger cuts the whole at LOGGED_STACK_MAX: a share each keeps a long stack from hiding its causes.
+  const share = Math.floor(LOGGED_STACK_MAX / stacks.length) - 1;
+  return stacks.map((stack) => boundLogText(stack, share)).join('\n');
+}
+
+/** The error `error` was raised from, or null, also when reading it throws: the request is not answered yet. */
+function causeOf(error: unknown): Error | null {
+  try {
+    return error instanceof Error && error.cause instanceof Error ? error.cause : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * `AppError.retryAfterSeconds`, as a header: a client that reads `Retry-After`
  * waits instead of retrying into the same wall.
@@ -222,9 +261,26 @@ function exposedClientErrorOf(exception: unknown): { status: number; detail: str
   return { status, detail: exception.message };
 }
 
+/** The issues of a request its Zod DTO refused, or null for any other exception. */
+function rejectedInputOf(exception: unknown): ZodError | null {
+  if (!(exception instanceof ZodValidationException)) return null;
+  const error = exception.getZodError();
+  return error instanceof ZodError ? error : null;
+}
+
+/**
+ * `ZodValidationPipe` wraps whatever a schema throws, a bug in a `transform`
+ * included. Only a `ZodError` is the client's input being refused; anything else
+ * is handled as if it had been thrown on its own.
+ */
+function unwrapParseFailure(thrown: unknown): unknown {
+  if (!(thrown instanceof ZodValidationException) || rejectedInputOf(thrown)) return thrown;
+  return thrown.getZodError() ?? thrown;
+}
+
 /** Flattens Zod issues into RFC 7807's `invalid-params` shape. */
 function toInvalidParams(error: ZodError): InvalidParam[] {
-  return error.issues.map((issue: ZodIssue) => ({
+  return error.issues.map((issue) => ({
     name: issue.path.length ? issue.path.join('.') : '(root)',
     reason: issue.message,
   }));

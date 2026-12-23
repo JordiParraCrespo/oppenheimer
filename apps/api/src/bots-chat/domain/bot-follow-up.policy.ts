@@ -171,8 +171,3 @@ export function followUpExpiryIsHeard(notify: BotFollowUpNotify): boolean {
 export function followUpKeyPrefix(followUpId: string): string {
   return `${CHECK_BACK_KEY_PREFIX}${followUpId}:`;
 }
-
-/** The key of the turn that tells the person a follow-up expired, so it is told once. */
-export function followUpExpiryKey(followUpId: string): string {
-  return `${followUpKeyPrefix(followUpId)}expired`;
-}

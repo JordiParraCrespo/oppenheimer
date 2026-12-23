@@ -9,7 +9,7 @@ import {
   ARTIFACTS_PER_TURN,
   ARTIFACTS_PER_WORKSPACE_MAX,
 } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import {
   PublishArtifactCommand,
   type PublishedArtifact,

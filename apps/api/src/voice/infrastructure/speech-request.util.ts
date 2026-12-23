@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   AppError,
   type ErrorDefinition,
+  fetchUpstream,
   type RefusalReader,
   type UpstreamLimiter,
 } from '@oppenheimer/backend-core';
@@ -239,85 +240,34 @@ interface BoundedAnswer {
 
 /**
  * The transport both directions share, through the gateway's
- * `UpstreamLimiter` and its `readSpeechRefusal`. One deadline covers the
- * headers and the body; the body is read inside the slot, so the slot holds
- * until the last byte (or the cap, where the rest of the stream is
- * cancelled). An abort, a stall past the deadline or a network failure is
- * `unavailable`, "could not be reached"; a refusal for anything but rate is
- * `unavailable` naming its status and content type, never its body (it is
- * the provider's, and may echo what was sent). A rate refusal is the
- * limiter's own code.
+ * `UpstreamLimiter` and its `readSpeechRefusal`, by `fetchUpstream`: one
+ * deadline and one slot for the headers and the body. An abort, a stall past
+ * the deadline or a network failure is `unavailable`, "could not be
+ * reached"; a refusal for anything but rate is `unavailable` naming its
+ * status and content type, never its body (it is the provider's, and may
+ * echo what was sent). A rate refusal is the limiter's own code.
  */
 async function exchangeBounded(
   limiter: UpstreamLimiter,
   { url, headers, body, bucket, who, timeoutMs, maxBytes, unavailable, kindOf }: BoundedRequest,
 ): Promise<BoundedAnswer> {
-  let exchanged: { response: SpeechAnswer; errorBody: string | null };
   try {
-    exchanged = await limiter.exchange(
+    const { response, errorBody } = await limiter.exchange(
       [bucket],
-      async () =>
-        speechAnswerOf(
-          await fetch(url, {
-            method: 'POST',
-            headers,
-            body,
-            signal: AbortSignal.timeout(timeoutMs),
-          }),
-          maxBytes,
-        ),
+      () => fetchUpstream(url, { method: 'POST', headers, body }, { timeoutMs, maxBytes }),
       readSpeechRefusal,
     );
+    const { status } = response;
+    const kind = kindOf(response);
+    if (errorBody !== null) {
+      throw voiceErrorOf(unavailable, { detail: `${who} answered ${status} (${kind}).` });
+    }
+    return { status, kind, bytes: response.tooLarge ? null : response.bytes() };
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw voiceErrorOf(unavailable, {
       detail: `${who} could not be reached: ${error instanceof Error ? error.message : 'unknown error'}`,
+      cause: error,
     });
-  }
-  const { response, errorBody } = exchanged;
-  const kind = kindOf(response);
-  if (errorBody !== null) {
-    throw voiceErrorOf(unavailable, { detail: `${who} answered ${response.status} (${kind}).` });
-  }
-  return { status: response.status, kind, bytes: response.bytes };
-}
-
-/**
- * A speech server's answer as the limiter reads it: a refusal's body when it
- * is one, else the body, read to the end inside the call (null past `max`,
- * the rest of the stream cancelled).
- */
-interface SpeechAnswer {
-  status: number;
-  headers: Headers;
-  text(): Promise<string>;
-  bytes: Buffer | null;
-}
-
-async function speechAnswerOf(response: Response, max: number): Promise<SpeechAnswer> {
-  const refused = response.status >= 400;
-  return {
-    status: response.status,
-    headers: response.headers,
-    text: () => response.text(),
-    bytes: refused ? null : await readAtMost(response, max),
-  };
-}
-
-/** The body's bytes, or null once it passes `max`, without reading further. */
-async function readAtMost(response: Response, max: number): Promise<Buffer | null> {
-  if (!response.body) return Buffer.alloc(0);
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return Buffer.concat(chunks);
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel().catch(() => undefined);
-      return null;
-    }
-    chunks.push(value);
   }
 }

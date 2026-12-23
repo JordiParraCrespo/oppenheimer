@@ -14,7 +14,7 @@ import {
   SCHEDULE_MAX_DAY_OF_MONTH,
   SLACK_TRIGGER_CHANNELS_MAX,
 } from '@oppenheimer/shared/automations';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { DeleteBotRoutineCommand } from '../../automations/commands/delete-bot-routine/delete-bot-routine.command';
 import { RunBotRoutineCommand } from '../../automations/commands/run-bot-routine/run-bot-routine.command';
 import {

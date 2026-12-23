@@ -77,7 +77,6 @@ export function mailSendRepositoryFake(
     claim: vi.fn(answers.claim ?? fake.unexpected('claim')),
     claimUnderCap: vi.fn(answers.claimUnderCap ?? fake.unexpected('claimUnderCap')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
-    countSince: vi.fn(answers.countSince ?? fake.unexpected('countSince')),
     findDue: vi.fn(answers.findDue ?? fake.unexpected('findDue')),
     claimDueUnderCap: vi.fn(answers.claimDueUnderCap ?? fake.unexpected('claimDueUnderCap')),
     cancelOwn: vi.fn(answers.cancelOwn ?? fake.unexpected('cancelOwn')),

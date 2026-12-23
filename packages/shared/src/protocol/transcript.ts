@@ -1,4 +1,4 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { CHAT_ENTRY_MAX_BYTES } from './link.js';
 import { commandIdSchema, sessionIdSchema } from './primitives.js';
 

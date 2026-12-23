@@ -92,10 +92,6 @@ export class OrganizationMapper {
     };
   }
 
-  static toMembers(input: unknown): MemberResponseDto[] {
-    return asArray(input).map(OrganizationMapper.toMember);
-  }
-
   static toMemberUser(input: unknown): MemberUserResponseDto {
     const user = asRecord(input);
     return {

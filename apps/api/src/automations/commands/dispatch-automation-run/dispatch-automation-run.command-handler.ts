@@ -70,12 +70,12 @@ export class DispatchAutomationRunCommandHandler
   private async launch(
     run: AutomationRunEntity,
     automation: AutomationEntity,
-    { target, launch, refusalOf }: Extract<DispatchDecision, { kind: 'launch' }>,
+    { target, revisionId, launch, refusalOf }: Extract<DispatchDecision, { kind: 'launch' }>,
     now: Date,
     correlationId: string,
   ): Promise<string> {
     try {
-      run.dispatched(await launch(), automation.revision.id, new Date());
+      run.dispatched(await launch(), revisionId, new Date());
       await this.runs.save(run, correlationId);
       return 'dispatched';
     } catch (error) {
@@ -90,7 +90,11 @@ export class DispatchAutomationRunCommandHandler
       );
       run.skip(refusal.reason);
       await this.runs.save(run, correlationId);
-      if (refusal.pause) await this.pause(automation, refusal.pause, now);
+      // Refused as an earlier revision asked for it: the automation as it is
+      // now has not been, and its next run finds out for itself.
+      if (refusal.pause && revisionId === automation.revision.id) {
+        await this.pause(automation, refusal.pause, now);
+      }
       return refusal.reason;
     }
   }

@@ -189,6 +189,12 @@ describe('mail (integration)', () => {
     expect(stored.status).toBe('sending');
   });
 
+  /** What the day's cap counts for an account: a claim at a cap of 0 is refused with the count and writes nothing. */
+  const sentInWindow = async (connectionId: string, since: Date): Promise<number | null> => {
+    const refused = await sends.claimUnderCap(claimOf(connectionId), since, 0);
+    return refused.outcome === 'over_cap' ? refused.sentInWindow : null;
+  };
+
   it('counts what went and what is going in the day, not what failed, and keeps the record when the account goes', async () => {
     const account = connection(ana);
     await connections.insert(account);
@@ -199,8 +205,8 @@ describe('mail (integration)', () => {
     await sends.save(sent);
     await sends.save(failed);
 
-    await expect(sends.countSince(account.id, new Date(Date.now() - 60_000))).resolves.toBe(2);
-    await expect(sends.countSince(account.id, new Date(Date.now() + 60_000))).resolves.toBe(0);
+    await expect(sentInWindow(account.id, new Date(Date.now() - 60_000))).resolves.toBe(2);
+    await expect(sentInWindow(account.id, new Date(Date.now() + 60_000))).resolves.toBe(0);
 
     await dataSource.query(`DELETE FROM gmail_connection WHERE id = $1`, [account.id]);
     const own = await sends.findRecentOwn(scopeOf(ana), 10);
@@ -326,7 +332,7 @@ describe('mail (integration)', () => {
     const raced = await Promise.all(racers.map((send) => sends.claimUnderCap(send, since, 3)));
 
     expect(raced.map((claim) => claim.outcome).sort()).toEqual(['claimed', 'over_cap']);
-    await expect(sends.countSince(account.id, since)).resolves.toBe(3);
+    await expect(sentInWindow(account.id, since)).resolves.toBe(3);
   });
 
   it('lets only one of a send approved now and a scheduled one falling due take the last place', async () => {
@@ -357,7 +363,7 @@ describe('mail (integration)', () => {
     ]);
 
     expect(raced.map((claim) => claim.outcome).sort()).toEqual(['claimed', 'over_cap']);
-    await expect(sends.countSince(account.id, since)).resolves.toBe(3);
+    await expect(sentInWindow(account.id, since)).resolves.toBe(3);
     // A due send past the cap is failed by its claim, so no tick tries it again.
     await expect(sends.findDue(new Date(), 50)).resolves.not.toContainEqual(
       expect.objectContaining({ id: due.id }),

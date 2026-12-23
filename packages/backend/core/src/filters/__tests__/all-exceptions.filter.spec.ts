@@ -9,9 +9,14 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
-import { ConflictException, loggedStack, NotFoundException } from '@oppenheimer/backend-ddd';
+import {
+  ConflictException,
+  LOGGED_STACK_MAX,
+  loggedStack,
+  NotFoundException,
+} from '@oppenheimer/backend-ddd';
 import { ErrorReporter } from '@oppenheimer/backend-error-reporting';
-import { ZodValidationException } from 'nestjs-zod';
+import { ZodValidationException, ZodValidationPipe } from 'nestjs-zod';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { AppError, type ErrorDefinition } from '../../errors/app.error';
@@ -159,6 +164,26 @@ describe('AllExceptionsFilter', () => {
     ]);
   });
 
+  // The pipe wraps every throw of a parse, so a broken `transform` would read
+  // as the client's fault, or crash the filter looking for its issues.
+  it('answers 500, not 400, when a schema throws instead of refusing', () => {
+    const broken = z.string().transform((): string => {
+      throw new TypeError('secret detail');
+    });
+    const thrown = (() => {
+      try {
+        return new ZodValidationPipe(broken).transform('x', { type: 'body' });
+      } catch (error) {
+        return error;
+      }
+    })();
+    const problem = handle(thrown).problem();
+
+    expect(problem.status).toBe(500);
+    expect(problem.code).toBeUndefined();
+    expect(JSON.stringify(problem)).not.toContain('secret detail');
+  });
+
   it('gives a framework exception the status phrase as its title', () => {
     const problem = handle(new ForbiddenException('Not your token')).problem();
 
@@ -267,6 +292,91 @@ describe('AllExceptionsFilter', () => {
       title: 'Hosts are not configured on this server',
       code: 'HOSTS_004',
     });
+  });
+
+  // Without it the log says a vendor did not answer, and never whether the deadline or the connection ended it.
+  it('logs what caused a 5xx under its own stack, and never tells the client', () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const looped = new Error('socket closed');
+    looped.cause = looped;
+    const { problem } = handle(
+      new AppError(
+        { code: 'VENDOR_001', message: 'The vendor did not answer', httpStatus: 502 },
+        { cause: new Error('terminated', { cause: looped }) },
+      ),
+    );
+
+    const [, stack] = logged.mock.calls[0];
+    logged.mockRestore();
+    expect(stack).toContain('The vendor did not answer');
+    expect(stack).toContain('Caused by: Error: terminated');
+    expect(stack).toContain('Caused by: Error: socket closed');
+    // `looped` is its own cause, and is logged once.
+    expect(stack.split('Caused by:')).toHaveLength(3);
+    expect(JSON.stringify(problem())).not.toMatch(/terminated|socket closed/);
+  });
+
+  // What breaks this: a cause logged as thrown, where Postgres quotes the value it refused.
+  it('keeps what a cause quotes out of the log, and bounds a chain of any size', () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const refused = Object.assign(new Error('invalid input syntax for type uuid: "PRIVATE"'), {
+      code: '22P02',
+      severity: 'ERROR',
+    });
+    const huge = () => new Error('x'.repeat(200_000));
+    const definition = { code: 'VENDOR_001', message: 'The vendor failed', httpStatus: 502 };
+    const chain = [huge(), huge(), huge(), huge(), new Error('too deep')];
+    chain.slice(1).forEach((cause, index) => {
+      chain[index].cause = cause;
+    });
+    const wrapper = new Error(`could not save: ${refused.message}`, { cause: refused });
+    handle(new AppError(definition, { cause: wrapper }));
+    handle(refused);
+    handle(new AppError(definition, { cause: chain[0] }));
+
+    const stacks = logged.mock.calls.map(([, stack]) => String(stack));
+    logged.mockRestore();
+    expect(stacks).toHaveLength(3);
+    expect(stacks.join()).not.toContain('PRIVATE');
+    expect(stacks[0]).toContain('Caused by: Error: database error 22P02');
+    expect(stacks[1]).toContain('database error 22P02');
+    // What the logger keeps of a stack: past it, the last causes would be cut off.
+    expect(stacks[2].length).toBeLessThanOrEqual(LOGGED_STACK_MAX);
+    expect(stacks[2].split('Caused by:')).toHaveLength(4);
+    expect(stacks[2]).not.toContain('too deep');
+  });
+
+  // What breaks this: a long stack taking the whole limit, so the logger cuts the causes off.
+  it('gives an error and its causes an equal share of what the logger keeps', () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const deep = (message: string, cause?: Error) => {
+      const error = new Error(message, { cause });
+      error.stack = `Error: ${message}${'\n    at step (/srv/app.js:1:1)'.repeat(1_000)}`;
+      return error;
+    };
+    handle(deep('outer', deep('first', deep('second', deep('third')))));
+
+    const stack = String(logged.mock.calls[0][1]);
+    logged.mockRestore();
+    expect(stack.length).toBeLessThanOrEqual(LOGGED_STACK_MAX);
+    expect(stack.match(/^(Caused by: )?Error: \w+$/gm)).toEqual([
+      'Error: outer',
+      'Caused by: Error: first',
+      'Caused by: Error: second',
+      'Caused by: Error: third',
+    ]);
+  });
+
+  it('answers the request though reading the cause throws', () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const broken = Object.defineProperty(new Error('boom'), 'cause', {
+      get: () => {
+        throw new Error('again');
+      },
+    });
+    const { problem } = handle(broken);
+    logged.mockRestore();
+    expect(problem().status).toBe(500);
   });
 
   it('points type URIs at the configured error reference', () => {
@@ -407,9 +517,14 @@ describe('AllExceptionsFilter', () => {
 
       const [[record, stack]] = logged(failed, { method: 'GET' });
       expect(record).toMatchObject({ status: 503, errorCode: 'X_020' });
-      expect(stack).toBe(failed.stack);
       expect(stack).toMatch(/^XDownError: X is down\n\s+at /);
+      expect(stack.split('\nCaused by: ')).toEqual([
+        failed.stack,
+        loggedStack(failed.cause),
+        loggedStack(refused),
+      ]);
       expect(loggedStack(failed.cause)).toMatch(/^Error: database error 22P02\n\s+at /);
+      expect(stack).not.toContain('payroll');
     });
 
     it('answers a request that failed on a value nothing can read', () => {

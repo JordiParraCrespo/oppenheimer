@@ -1,13 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { None } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
 import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
 import { AutomationRunEntity } from '../domain/automation-run.entity';
 import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
 import { sessionAutomation, sessionRevision } from './automation-rows.spec-support';
-import { automationRunRepositoryFake } from './automations-ports.spec-support';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+} from './automations-ports.spec-support';
 
 /**
  * The slot a run takes is reserved, not inferred from a count.
@@ -59,7 +63,10 @@ describe('reserving an automation run’s slot', () => {
       countLiveForAutomation: async () => 0,
       claimSlot: async () => false,
     });
-    const target = new SessionRunTarget(runs, hostVitalsFake(), commandBusFake());
+    const automations = automationRepositoryFake({
+      findOneClaimedByRunForSystem: async () => None,
+    });
+    const target = new SessionRunTarget(runs, automations, hostVitalsFake(), commandBusFake());
     const automation = sessionAutomation({
       target: {
         kind: 'session',

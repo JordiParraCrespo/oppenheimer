@@ -1,4 +1,4 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import {
   BOT_COMPUTER_ENTRIES_MAX,
   BOT_COMPUTER_FILE_MAX_CHARS,
@@ -45,6 +45,17 @@ import { PROTOCOL_VERSION } from './version.js';
 z.globalRegistry.add(eventIdempotencyKeySchema, { id: 'eventIdempotencyKey' });
 
 /**
+ * A discriminated union stays `anyOf`, the keyword the released schema and the Go
+ * generator read; Zod writes `oneOf`. The discriminator already makes the
+ * branches exclusive, so both say the same.
+ */
+function spellUnionsAsAnyOf({ jsonSchema }: { jsonSchema: z.core.JSONSchema.BaseSchema }): void {
+  if (!jsonSchema.oneOf) return;
+  jsonSchema.anyOf = jsonSchema.oneOf;
+  delete jsonSchema.oneOf;
+}
+
+/**
  * Emit the link's JSON Schema from the Zod union.
  *
  * **Build-only** (`./index.ts` says why it is not re-exported): the emitter runs
@@ -60,17 +71,17 @@ z.globalRegistry.add(eventIdempotencyKeySchema, { id: 'eventIdempotencyKey' });
  * generated from this artifact alone rather than from a second hand-kept list.
  *
  * `io: 'input'` because the schema describes what a peer may **send**: it is what
- * a defaulted field looks like before the default applies. `reused: 'ref'` puts
- * a schema used by more than one message — the session snapshot — under `$defs`
- * once and `$ref`s it, so a field added to it cannot land in `hello` and miss
- * `heartbeat`. No `unrepresentable` option: the 8 KB event payload cap is
- * `maxLength` on a JSON string and survives the trip.
+ * a defaulted field looks like before the default applies. A schema registered
+ * with an id — the session snapshot, the ids in `./primitives` — sits once under
+ * `$defs` and is `$ref`ed, so a field added to it cannot land in `hello` and miss
+ * `heartbeat`; one without an id is written inline. No `unrepresentable` option:
+ * the 8 KB event payload cap is `maxLength` on a JSON string and survives the trip.
  */
 export function toProtocolJsonSchema(): Record<string, unknown> {
   const emitted = z.toJSONSchema(protocolMessageSchema, {
     target: 'draft-2020-12',
     io: 'input',
-    reused: 'ref',
+    override: spellUnionsAsAnyOf,
   });
 
   return {
