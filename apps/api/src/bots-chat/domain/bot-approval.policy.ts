@@ -98,6 +98,11 @@ export function callSettlesAt(startedAt: Date): Date {
   return Time.fromDate(startedAt).add(CALL_SETTLES_AFTER).toDate();
 }
 
+/** When a call another worker claimed can be settled; null when it has ended, or nobody claimed it. */
+export function claimSettlesAt(approval: BotApprovalEntity): Date | null {
+  return approval.running && approval.callStartedAt ? callSettlesAt(approval.callStartedAt) : null;
+}
+
 /** The words that open the turn a no gives the bot: what was refused, and the note. */
 export function deniedWords(approval: BotApprovalEntity, by: string): string {
   return denialWords(approval, 'core/wake-approval.denied', by);

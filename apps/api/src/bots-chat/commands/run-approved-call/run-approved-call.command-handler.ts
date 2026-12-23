@@ -13,7 +13,7 @@ import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repo
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import {
   approvalFinishedTurn,
-  callSettlesAt,
+  claimSettlesAt,
   intersectScopes,
 } from '../../domain/bot-approval.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
@@ -93,7 +93,9 @@ export class RunApprovedCallCommandHandler
     if (
       !(await this.approvals.saveTransition(approval, { continuation }, metadata.correlationId))
     ) {
-      return this.afterLosing(approval.id);
+      // Another worker ended the call, or only claimed it and may still die before it does.
+      const now = await this.approvals.findForRun(approval.id);
+      return { comeBackAt: now.isSome() ? claimSettlesAt(now.unwrap()) : null };
     }
     await this.stream.publish(approval.botId, {
       type: 'approval',
@@ -108,16 +110,5 @@ export class RunApprovedCallCommandHandler
       });
     }
     return OVER;
-  }
-
-  /**
-   * Another worker got there first. If it ended the call, this job is over; if
-   * it only claimed the write, it may still die, so this job comes back to settle it.
-   */
-  private async afterLosing(approvalId: string): Promise<RunApprovedCallOutcome> {
-    const now = await this.approvals.findForRun(approvalId);
-    if (now.isNone()) return OVER;
-    const { running, callStartedAt } = now.unwrap();
-    return running && callStartedAt ? { comeBackAt: callSettlesAt(callStartedAt) } : OVER;
   }
 }
