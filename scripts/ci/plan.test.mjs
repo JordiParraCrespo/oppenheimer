@@ -155,3 +155,27 @@ test("on GitHub's VM the unit tests run two packages at a time, and a contributo
   const local = plan(everything('@oppenheimer/web'), { env: {} });
   assert.ok(!step(local, 'test/turbo test').args.some((arg) => arg.startsWith('--concurrency')));
 });
+
+const API_CLIENT = 'test/API document and client are current';
+
+test('the API document and its client are checked when either side changes, and on a full run', () => {
+  assert.ok(step(plan(affected('@oppenheimer/api')), API_CLIENT));
+  assert.ok(step(plan(affected('@oppenheimer/api-client')), API_CLIENT));
+  assert.ok(step(plan(everything('@oppenheimer/api', '@oppenheimer/api-client')), API_CLIENT));
+  assert.equal(step(plan(affected('@oppenheimer/web')), API_CLIENT), undefined);
+  // Copy the API never reads is in no route and no DTO.
+  const copy = { ...affected('@oppenheimer/api', '@oppenheimer/translations'), apiSuites: false };
+  assert.equal(step(plan(copy), API_CLIENT), undefined);
+});
+
+test('the API client check runs after the one build, which includes the API it reads', () => {
+  for (const name of ['@oppenheimer/api', '@oppenheimer/api-client']) {
+    // Without the suites too: they are what else asks for the API's build.
+    const steps = plan(affected(name), { skip: new Set(['integration', 'e2e']) });
+    const inJob = names(steps.filter((s) => s.job === 'test'));
+    assert.ok(inJob.indexOf(API_CLIENT) > inJob.indexOf('test/turbo build'), name);
+    assert.ok(step(steps, 'test/turbo build').args.includes('--filter=@oppenheimer/api'), name);
+  }
+  // A client change starts no stack: its check needs the API built, not running.
+  assert.equal(teardown(plan(affected('@oppenheimer/api-client'))), null);
+});

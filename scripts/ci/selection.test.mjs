@@ -52,6 +52,18 @@ test('the bundle check selects the app it weighs, not everything', () => {
   });
 });
 
+test('the API client check selects the client it reads, not everything', () => {
+  // Not the API: with only this file changed its suites have nothing to check,
+  // and `plan.mjs` would leave the check itself out with them.
+  for (const file of ['scripts/check-api-client.mjs', 'scripts/check-api-client.test.mjs']) {
+    assert.deepEqual(
+      classify([file]),
+      { global: [], lintOnly: [], owners: ['@oppenheimer/api-client'] },
+      file,
+    );
+  }
+});
+
 test('a check the test job runs is not taken for a lint-only one', () => {
   // `check:public-api` runs in the test job, so its edit must still run it.
   assert.deepEqual(classify(['scripts/check-backend-public-api.mjs']).global, [
