@@ -133,12 +133,17 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
     return rows[0]?.switchesToBotId ?? null;
   }
 
-  /** A batch picked through `IDX_whatsapp_message_account_sent`, deleted by `ctid`. */
+  /**
+   * The oldest batch, picked through `IDX_whatsapp_message_account_sent` and deleted
+   * by `ctid`. Messages of one instant go lowest `id` first, so the ones a batch
+   * leaves are the ones every read calls newer.
+   */
   async pruneBefore(account: WhatsappAccountRef, before: Date, limit: number): Promise<number> {
     const [, affected]: [unknown, number] = await this.repository.query(
       `DELETE FROM whatsapp_message WHERE ctid = ANY (ARRAY(
          SELECT ctid FROM whatsapp_message
           WHERE "organizationId" = $1 AND "accountId" = $2 AND "sentAt" < $3
+          ORDER BY "sentAt", id
           LIMIT $4))`,
       [account.organizationId, account.accountId, before, limit],
     );
@@ -146,10 +151,11 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
   }
 
   /**
-   * The batch past the newest `keep`, picked by a backward walk of
-   * `IDX_whatsapp_message_account_sent`. Whether there is one is asked first, off
-   * the index alone: every inbound batch asks, nearly none is past the cap, and
-   * picking `ctid`s fetches each of the `keep` rows it walks over.
+   * The batch past the newest `keep`, picked through
+   * `IDX_whatsapp_message_account_sent`. Whether there is one is asked first, off the
+   * index alone: every inbound batch asks, nearly none is past the cap, and picking
+   * `ctid`s fetches each of the `keep` rows it walks over. That question is a count,
+   * so only the pick breaks ties by `id`, which the index lacks.
    */
   async pruneBeyond(account: WhatsappAccountRef, keep: number, limit: number): Promise<number> {
     const past: unknown[] = await this.repository.query(
@@ -164,7 +170,7 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
       `DELETE FROM whatsapp_message WHERE ctid = ANY (ARRAY(
          SELECT ctid FROM whatsapp_message
           WHERE "organizationId" = $1 AND "accountId" = $2
-          ORDER BY "sentAt" DESC
+          ORDER BY "sentAt" DESC, id DESC
           OFFSET $3 LIMIT $4))`,
       [account.organizationId, account.accountId, keep, limit],
     );
@@ -183,16 +189,16 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
            SELECT DISTINCT ON ("chatId") id, "sentAt",
                   count(*) OVER (PARTITION BY "chatId") AS "messageCount",
                   (array_agg("chatName") FILTER (WHERE "chatName" IS NOT NULL)
-                     OVER (PARTITION BY "chatId" ORDER BY "sentAt" DESC
+                     OVER (PARTITION BY "chatId" ORDER BY "sentAt" DESC, id DESC
                            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING))[1] AS "lastName"
              FROM whatsapp_message
             WHERE "organizationId" = $1 AND "accountId" = $2
             ORDER BY "chatId", "sentAt" DESC, id DESC
          ) chats
-         ORDER BY "sentAt" DESC
+         ORDER BY "sentAt" DESC, id DESC
          LIMIT $3) newest
        JOIN whatsapp_message m ON m.id = newest.id
-       ORDER BY newest."sentAt" DESC`,
+       ORDER BY newest."sentAt" DESC, newest.id DESC`,
       [account.organizationId, account.accountId, limit],
     );
     return rows.map((row) => ({
