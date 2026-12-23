@@ -3,6 +3,7 @@ import {
   type BotSessionEvent,
   type BotSessionEventState,
   type BotSessionWakeState,
+  type SessionPlace,
 } from '@oppenheimer/shared';
 import { Duration } from '@oppenheimer/shared/time';
 import { eventNote } from './bot-history.policy';
@@ -292,7 +293,7 @@ export function checkFor(
   checkedTurn: number,
   check: number,
   task: StallTask | null,
-  session: { closed: boolean; place: string },
+  session: { closed: boolean; place: SessionPlace },
   look: LookReading,
 ): CheckDecision {
   if (session.closed || !task || task.seq !== checkedTurn) return { kind: 'skip' };
@@ -316,12 +317,12 @@ export function checkFor(
  * host never started the session (offline, or the launch never ran).
  * `not_working`: the session started on a host and the agent was never seen
  * working, which is where a folder-trust or sign-in prompt leaves it; only an
- * interactive turn on a host, since a headless or cloud turn reports its own
- * progress and the screen is no evidence for it.
+ * interactive turn on a host (every place but `cloud`), since a headless or
+ * cloud turn reports its own progress and the screen is no evidence for it.
  */
-function stallReasonOf(task: StallTask, place: string): StallReason | null {
+function stallReasonOf(task: StallTask, place: SessionPlace): StallReason | null {
   if (task.state === 'queued') return 'not_started';
-  const screenRead = task.drive === 'interactive' && place === 'host';
+  const screenRead = task.drive === 'interactive' && place !== 'cloud';
   if (task.state === 'in_progress' && !task.observedWorking && screenRead) return 'not_working';
   return null;
 }
