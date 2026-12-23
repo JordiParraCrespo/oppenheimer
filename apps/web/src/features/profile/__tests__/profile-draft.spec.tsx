@@ -57,6 +57,21 @@ async function openCard() {
 
   return {
     update,
+    /** A read that left before the save: it answers later, with the profile as it was. */
+    slowRead: () => {
+      const before = saved;
+      let answer = () => {};
+      service.get.mockImplementationOnce(
+        () => new Promise<Saved>((resolve) => (answer = () => resolve(before))),
+      );
+      void client.refetchQueries();
+      return async () => {
+        await act(async () => {
+          answer();
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        });
+      };
+    },
     /** The server's profile moved, and the console reads it again. */
     refresh: async (change: Partial<Saved>) => {
       saved = { ...saved, ...change };
@@ -169,6 +184,19 @@ describe('the profile card after a save', () => {
     await waitFor(() => expect(field('firstName').value).toBe('Sammy'));
     expect(field('username').value).toBe('sammy');
     expect(save()).toBeNull();
+  });
+
+  it('keeps the saved name when a read from before the save answers after it', async () => {
+    const card = await openCard();
+    type('firstName', 'Draft');
+    const answerRead = card.slowRead();
+    card.answerSave({ firstName: 'Draft' });
+    pressSave();
+    await screen.findByText('settings.profile.saved');
+
+    await answerRead();
+
+    expect(field('firstName').value).toBe('Draft');
   });
 
   it('adopts an answer that changes nothing saved', async () => {
