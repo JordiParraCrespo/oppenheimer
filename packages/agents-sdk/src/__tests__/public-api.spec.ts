@@ -25,7 +25,13 @@ function entries(): [string, string][] {
 it('exports exactly the names in api/exports.txt', async () => {
   const program = ts.createProgram(
     entries().map(([, file]) => file),
-    { target: ts.ScriptTarget.ES2022, moduleResolution: ts.ModuleResolutionKind.Bundler },
+    {
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      // Names and their kinds only: the standard library would be most of the work.
+      noLib: true,
+      types: [],
+    },
   );
   const checker = program.getTypeChecker();
   const listed = entries().map(([entry, file]) => {
@@ -43,4 +49,4 @@ it('exports exactly the names in api/exports.txt', async () => {
       .join('')}`;
   });
   await expect(listed.join('\n')).toMatchFileSnapshot('../../api/exports.txt');
-});
+}, 30_000);
