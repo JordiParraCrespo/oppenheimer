@@ -89,6 +89,39 @@ describe('EmailProcessor', () => {
     expect(queue.rateLimit).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { attemptsMade: 0, attempts: 5, logged: 0 },
+    { attemptsMade: 4, attempts: 5, logged: 1 },
+    { attemptsMade: 0, attempts: undefined, logged: 1 },
+  ])(
+    'logs a job it cannot read once, on its last attempt ($attemptsMade made of $attempts)',
+    async ({ attemptsMade, attempts, logged }) => {
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const { processor } = setup();
+
+      await expect(
+        processor.process({
+          id: 'job-11',
+          name: 'welcome',
+          data: { to: 'ana@example.com' },
+          attemptsMade,
+          opts: { attempts },
+        } as Job),
+      ).rejects.toThrow('Email job refused: invalid name');
+      expect(error.mock.calls).toStrictEqual(
+        Array.from({ length: logged }, () => [
+          {
+            message: 'Email job refused',
+            jobId: 'job-11',
+            jobName: 'welcome',
+            reason: 'invalid name',
+          },
+        ]),
+      );
+      error.mockRestore();
+    },
+  );
+
   it('renders transactional mail in the language the recipient saved', async () => {
     const { email, locales, processor } = setup();
 
