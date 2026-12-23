@@ -102,6 +102,74 @@ describe('OutboxService', () => {
     });
   });
 
+  // The API's outbox integration spec proves the SQL on a real Postgres. These
+  // hold what the facade adds around it: defaults, the driver's row shapes, and
+  // the errors the relay decides on.
+  describe('delivery state', () => {
+    const due = { id: 'row-1', attempts: 1, lockedBy: 'relay:a' };
+
+    // What breaks this: a default lost between the facade and the statement, so
+    // a claim binds null and leases every due row, or leases them for no time.
+    it('claims twenty rows for thirty seconds unless told otherwise, and returns the rows', async () => {
+      const query = vi.fn().mockResolvedValue([[due], 1]);
+      const service = new OutboxService(dataSourceFake({ query }));
+
+      await expect(service.claim('relay:a')).resolves.toEqual([due]);
+      await service.claim('relay:a', { batchSize: 3, leaseMs: 500 });
+
+      expect(query.mock.calls.map(([, params]) => params)).toEqual([
+        ['relay:a', 30_000, 20],
+        ['relay:a', 500, 3],
+      ]);
+    });
+
+    it('returns only the ids the database still held for the owner', async () => {
+      const query = vi.fn().mockResolvedValue([[{ id: 'row-2' }], 1]);
+      const service = new OutboxService(dataSourceFake({ query }));
+
+      await expect(service.extendLease('relay:a', ['row-1', 'row-2'], 500)).resolves.toEqual([
+        'row-2',
+      ]);
+      await expect(service.markProcessed(['row-1', 'row-2'], 'relay:a')).resolves.toEqual([
+        'row-2',
+      ]);
+    });
+
+    it('asks the database nothing when there are no rows to renew or mark', async () => {
+      // The fake throws on any statement.
+      const service = new OutboxService(dataSourceFake({}));
+
+      await expect(service.extendLease('relay:a', [], 500)).resolves.toEqual([]);
+      await expect(service.markProcessed([], 'relay:a')).resolves.toEqual([]);
+    });
+
+    // What breaks this: the retention loop reading the empty row list instead of
+    // the count, and stopping after its first batch.
+    it('answers the retention delete with how many rows went', async () => {
+      const query = vi.fn().mockResolvedValue([[], 7]);
+      const service = new OutboxService(dataSourceFake({ query }));
+
+      await expect(service.deleteProcessedBefore(new Date(0), 10)).resolves.toBe(7);
+    });
+
+    // What breaks this: a failure swallowed or rewrapped. The relay would take a
+    // dead database for an empty table, and the gauge would report no backlog.
+    it.each<[string, (service: OutboxService) => Promise<unknown>]>([
+      ['claim', (service) => service.claim('relay:a')],
+      ['extendLease', (service) => service.extendLease('relay:a', ['row-1'], 500)],
+      ['markProcessed', (service) => service.markProcessed(['row-1'], 'relay:a')],
+      ['deleteProcessedBefore', (service) => service.deleteProcessedBefore(new Date(0), 10)],
+      ['backlog', (service) => service.backlog()],
+    ])('%s rejects with the error the database gave', async (_method, run) => {
+      const failure = new Error('connection terminated');
+      const service = new OutboxService(
+        dataSourceFake({ query: vi.fn().mockRejectedValue(failure) }),
+      );
+
+      await expect(run(service)).rejects.toBe(failure);
+    });
+  });
+
   describe('backlog', () => {
     it('reads pending, failed and the oldest pending row in one statement', async () => {
       const oldest = new Date('2026-10-01T00:00:00Z');
