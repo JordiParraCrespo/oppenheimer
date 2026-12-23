@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { type KeySealer, loggedError } from '@oppenheimer/backend-core';
 import {
   AUTOMATION_REPOSITORY,
@@ -17,7 +17,7 @@ import {
   isWebhookTokenShaped,
   SIGNATURE_REPLAY_TTL_SECONDS,
   type SignatureVerdict,
-  signatureReplayKey,
+  signatureReplayParts,
   verifyWebhookSignature,
   webhookTokenHash,
 } from '../domain/routine-webhook.policy';
@@ -112,7 +112,10 @@ export class RoutineWebhookResolver {
     }
     // Claimed in one command, so two copies of one request racing run once.
     const first = await this.cache.setIfAbsent(
-      signatureReplayKey(webhook.automationId, check.timestamp, request.body),
+      cacheKey<string>(
+        'routine-webhook:signature',
+        ...signatureReplayParts(webhook.automationId, check.timestamp, request.body),
+      ),
       now.toISOString(),
       SIGNATURE_REPLAY_TTL_SECONDS,
     );

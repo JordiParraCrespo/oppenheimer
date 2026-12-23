@@ -127,6 +127,8 @@ export function pullRequestSnapshotResolverFake(
     Object.assign(new PullRequestSnapshotResolver(githubPullsFake(), memoryCacheFake()), {
       fill: vi.fn(answers.fill ?? fake.unexpected('fill')),
       fillClosed: vi.fn(answers.fillClosed ?? fake.unexpected('fillClosed')),
+      kept: answers.kept ?? fake.unexpected('kept'),
+      keep: answers.keep ?? fake.unexpected('keep'),
     }),
   );
 }

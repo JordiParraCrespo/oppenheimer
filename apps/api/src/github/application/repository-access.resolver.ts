@@ -9,17 +9,7 @@ import {
   GithubInstallationSuspendedError,
 } from './github-errors.factory';
 import type { RepositoryAccessPort, RepositoryToken } from './repository-access.port';
-
-/**
- * How long GitHub's answer about a repository is reused: long enough that a
- * burst of session starts costs one call, short enough that a rename or a new
- * default branch is picked up while someone is still looking at the console.
- */
-const REPOSITORY_TTL_SECONDS = 60;
-
-function repositoryCacheKey(githubInstallationId: string, githubRepoId: number): string {
-  return `github:repository:${githubInstallationId}:${githubRepoId}`;
-}
+import { REPOSITORIES_TTL_SECONDS, repositoryKey } from './repository-cache.policy';
 
 /**
  * It lives in `application/` rather than in a slice because no route reaches it:
@@ -59,8 +49,8 @@ export class RepositoryAccessResolver implements RepositoryAccessPort {
     // installation that may see it. `getOrSet` also collapses concurrent asks
     // for one repository into a single call.
     return this.cache.getOrSet(
-      repositoryCacheKey(String(installation.githubInstallationId), githubRepoId),
-      REPOSITORY_TTL_SECONDS,
+      repositoryKey(installation.githubInstallationId, githubRepoId),
+      REPOSITORIES_TTL_SECONDS,
       () => this.github.readRepository(installation.githubInstallationId, githubRepoId),
     );
   }

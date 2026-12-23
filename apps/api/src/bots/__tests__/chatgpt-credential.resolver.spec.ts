@@ -106,13 +106,15 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
     expect(mapper.tokensOf(sealer.open(read.sealedKey))?.refreshToken).toBe('refresh-a');
     expect(mapper.tokensOf(sealer.open(sealedKey))).toEqual(fresh);
     expect(keyHint).toBe('nt-b');
-    expect(cache.del).toHaveBeenCalled();
+    const [[lock, holder]] = vi.mocked(cache.setIfAbsent).mock.calls;
+    expect(lock).toBe(`bots:chatgpt:refresh:${organizationId}`);
+    expect(cache.delIfEqual).toHaveBeenCalledWith(lock, holder);
   });
 
   it('runs on the sign-in that replaced it when its own rotation lost', async () => {
     const replaced = tokensExpiringIn(10 * 24 * 60 * 60_000, 'c');
     const { resolver } = setup(
-      [tokensExpiringIn(60_000), replaced],
+      [tokensExpiringIn(60_000), tokensExpiringIn(60_000), replaced],
       async () => tokensExpiringIn(10 * 24 * 60 * 60_000, 'b'),
       false,
     );
@@ -190,5 +192,29 @@ describe('ChatgptCredentialResolver.turnCredential', () => {
       accountId: 'account-c',
     });
     expect(auth.refresh).not.toHaveBeenCalled();
+  });
+
+  it('spends no refresh when another replica finished one between the read and the lock', async () => {
+    const { resolver, auth, cache } = setup(
+      [tokensExpiringIn(60_000), tokensExpiringIn(10 * 24 * 60 * 60_000, 'c')],
+      async () => tokensExpiringIn(0),
+    );
+    await expect(resolver.turnCredential(organizationId, now)).resolves.toEqual({
+      apiKey: 'access-c',
+      accountId: 'account-c',
+    });
+    expect(auth.refresh).not.toHaveBeenCalled();
+    expect(cache.delIfEqual).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a finished refresh when its lock cannot be freed', async () => {
+    const { resolver, cache } = setup([tokensExpiringIn(60_000)], async () =>
+      tokensExpiringIn(10 * 24 * 60 * 60_000, 'b'),
+    );
+    vi.mocked(cache.delIfEqual).mockRejectedValueOnce(new Error('Command timed out'));
+    await expect(resolver.turnCredential(organizationId, now)).resolves.toEqual({
+      apiKey: 'access-b',
+      accountId: 'account-b',
+    });
   });
 });

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import {
   GithubInstallationNotFoundError,
   GithubInstallationSuspendedError,
@@ -57,7 +57,11 @@ export class ListRepositoryBranchesQueryHandler
     const repository = `${installation.id}:${query.githubRepoId}`;
     const generation = await this.generation(repository, query.fresh);
     return this.cache.getOrSet(
-      `github:branches:${repository}:${generation}`,
+      cacheKey<{ branches: GithubBranch[]; defaultBranch: string }>(
+        'github:branches',
+        repository,
+        generation,
+      ),
       CACHE_TTL_SECONDS,
       () =>
         this.github.listRepositoryBranches(installation.githubInstallationId, query.githubRepoId),
@@ -78,17 +82,17 @@ export class ListRepositoryBranchesQueryHandler
    * request: it reads GitHub under a token of its own.
    */
   private async generation(repository: string, fresh: boolean): Promise<string> {
-    const key = `github:branches-generation:${repository}`;
+    const key = cacheKey<string>('github:branches-generation', repository);
     const minted = randomUUID();
     try {
       if (fresh) {
         await this.cache.set(key, minted, CACHE_TTL_SECONDS);
         return minted;
       }
-      const current = await this.cache.get<string>(key);
+      const current = await this.cache.get(key);
       if (current) return current;
       if (await this.cache.setIfAbsent(key, minted, CACHE_TTL_SECONDS)) return minted;
-      return (await this.cache.get<string>(key)) ?? minted;
+      return (await this.cache.get(key)) ?? minted;
     } catch {
       return minted;
     }

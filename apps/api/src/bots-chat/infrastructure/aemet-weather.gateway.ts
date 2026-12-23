@@ -1,5 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { loggedError, UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
 import {
   AemetFeedUnreadableError,
@@ -12,7 +12,7 @@ import type { WeatherWarning, WeatherWarnings } from '../domain/weather-forecast
 import type { WeatherPlace } from '../domain/weather-place.policy';
 import { decodeXmlBytes } from './aemet-xml.util';
 import type { WeatherForecastPort, WeatherForecastRead } from './weather-forecast.port';
-import { fetchWeatherBytes, WeatherFetchError } from './weather-http.util';
+import { fetchWeatherBytes, readWeatherThrough, WeatherFetchError } from './weather-http.util';
 
 const ORIGIN = 'https://www.aemet.es';
 /** The most CAP warnings one call reads; the rest are listed as not read. */
@@ -107,11 +107,16 @@ export class AemetWeatherGateway implements WeatherForecastPort<WeatherPlace> {
 
   /** A feed's text, from the cache or AEMET. A rate limit is thrown; any other failure is an error. */
   private read(url: string, ttlSeconds: number, signal: AbortSignal): Promise<string> {
-    const load = () => this.fetchText(url, signal);
-    return this.cache ? this.cache.getOrSet(`weather:aemet:${url}`, ttlSeconds, load) : load();
+    return readWeatherThrough(
+      this.cache,
+      cacheKey<string>('weather:aemet', url),
+      ttlSeconds,
+      (loadSignal) => this.fetchText(url, loadSignal),
+      signal,
+    );
   }
 
-  private async fetchText(url: string, signal: AbortSignal): Promise<string> {
+  private async fetchText(url: string, signal?: AbortSignal): Promise<string> {
     const bytes = await fetchWeatherBytes(
       this.limiter,
       BUCKET,

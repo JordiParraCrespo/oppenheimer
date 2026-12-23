@@ -20,8 +20,8 @@ import type {
   RepositoryAddress,
   WorkspaceRepository,
 } from './pull-request-access.port';
+import { installationRepositoriesKey, REPOSITORIES_TTL_SECONDS } from './repository-cache.policy';
 
-const REPOSITORIES_TTL_SECONDS = 60;
 /** An installation token is reused until this close to GitHub's one-hour expiry. */
 const TOKEN_MARGIN_MS = Duration.minutes(5).toMilliseconds();
 
@@ -56,7 +56,7 @@ export class GithubAccessResolver {
     if (address.kind === 'tokens') return this.tokenRepositoryOf(scope, address.githubRepoId);
     const installation = await this.usableInstallation(scope, address.installationId);
     const repositories = await this.cache.getOrSet(
-      `github:repositories:${installation.id}`,
+      installationRepositoriesKey(installation.id),
       REPOSITORIES_TTL_SECONDS,
       () => this.github.listInstallationRepositories(installation.githubInstallationId),
     );

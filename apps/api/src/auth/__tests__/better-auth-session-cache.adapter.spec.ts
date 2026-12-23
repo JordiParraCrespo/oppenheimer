@@ -35,6 +35,19 @@ function fakeRedis() {
         store.set(key, value);
         return 'OK';
       }),
+      /** `sessionStore.replace`: only over the copy that was read; one that changed is dropped. */
+      eval: vi.fn(
+        async (_script: string, _keys: number, key: string, ...args: [string, string, number]) => {
+          const [read, value] = args;
+          if (!store.has(key)) return 0;
+          if (store.get(key) !== read) {
+            store.delete(key);
+            return 0;
+          }
+          store.set(key, value);
+          return 1;
+        },
+      ),
       del: vi.fn(async (key: string) => (store.delete(key) ? 1 : 0)),
     }),
   };
@@ -85,22 +98,44 @@ describe('BetterAuthSessionCacheAdapter', () => {
         user: { name: 'New Name', isActive: false },
       });
       // A TTL that runs out with the session.
-      const [, , ex, ttl] = redis.client.set.mock.calls[0];
-      expect(ex).toBe('EX');
+      const ttl = redis.client.eval.mock.calls[0]?.[5];
       expect(ttl).toBeGreaterThan(3500);
       expect(ttl).toBeLessThanOrEqual(3600);
+    });
+
+    it('keeps a copy for the whole seconds its session has left, and none past its end', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T12:00:00Z') });
+      const left = { whole: 1_000, fraction: 1_999, last: 999, ended: 0 };
+      const rows = Object.entries(left).map(([token, ms]) =>
+        row(token, { expiresAt: new Date(Date.now() + ms) }),
+      );
+      for (const session of rows) cache(session.token, { session, user: {} });
+      findMany.mockResolvedValue(rows);
+
+      await adapter.refreshUser('user-1').finally(() => vi.useRealTimers());
+
+      const kept = redis.client.eval.mock.calls.map(([, , key, , , ttl]) => ({ key, ttl }));
+      // Seconds, rounded down: a copy never outlives its session.
+      expect(kept).toEqual([
+        { key: sessionStoreKey('whole'), ttl: 1 },
+        { key: sessionStoreKey('fraction'), ttl: 1 },
+      ]);
+      expect(cached('last')).toBeUndefined();
+      expect(cached('ended')).toBeUndefined();
     });
 
     it('leaves a session with no cached copy alone: it already answers from the database', async () => {
       await adapter.refreshUser('user-1');
 
       expect(cached('uncached')).toBeUndefined();
-      expect(redis.client.set).not.toHaveBeenCalled();
+      expect(redis.client.eval).not.toHaveBeenCalled();
+      // Nothing to rewrite, so the rows are read once, to look for the copies.
+      expect(findMany).toHaveBeenCalledTimes(1);
     });
 
     it('evicts a copy it cannot rewrite rather than leave it stale', async () => {
       cache('cached', { session: row('cached'), user: { id: 'user-1' } });
-      redis.client.set.mockRejectedValueOnce(new Error('OOM'));
+      redis.client.eval.mockRejectedValueOnce(new Error('OOM'));
 
       await adapter.refreshUser('user-1');
 
@@ -109,7 +144,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
 
     it('fails loudly when Redis can do neither', async () => {
       cache('cached', { session: row('cached'), user: { id: 'user-1' } });
-      redis.client.set.mockRejectedValueOnce(new Error('down'));
+      redis.client.eval.mockRejectedValueOnce(new Error('down'));
       redis.client.del.mockRejectedValueOnce(new Error('down'));
 
       await expect(adapter.refreshUser('user-1')).rejects.toThrow('down');

@@ -13,10 +13,20 @@ import { REDIS_CLIENT } from '../../redis/redis.di-tokens';
  */
 type ThrottlerStorageRecord = Awaited<ReturnType<ThrottlerStorage['increment']>>;
 
+/**
+ * Where a throttler counts a caller, and where its block is held once over the
+ * limit: under `throttle:`, outside the cache's `cache:`.
+ */
+export function throttleKeys(throttlerName: string, key: string) {
+  const counter = `throttle:${throttlerName}:${key}`;
+  return { counter, blocked: `${counter}:blocked` };
+}
+
 /** The shared client once the increment script is registered on it as a command. */
 interface ThrottleRedis extends Redis {
   throttleIncrement(
-    key: string,
+    counterKey: string,
+    blockedKey: string,
     ttlMs: number,
     blockDurationMs: number,
     limit: number,
@@ -59,11 +69,10 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
       blocked = 1
       -- A separate key so the block outlives the counting window when the
       -- configured block duration is longer than the window itself.
-      local blockKey = KEYS[1] .. ':blocked'
-      if redis.call('SET', blockKey, 1, 'PX', ARGV[2], 'NX') then
+      if redis.call('SET', KEYS[2], 1, 'PX', ARGV[2], 'NX') then
         blockTtl = tonumber(ARGV[2])
       else
-        blockTtl = redis.call('PTTL', blockKey)
+        blockTtl = redis.call('PTTL', KEYS[2])
       end
     end
 
@@ -82,7 +91,7 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
     // parsing the whole script on every request.
     if (!('throttleIncrement' in redis)) {
       redis.defineCommand('throttleIncrement', {
-        numberOfKeys: 1,
+        numberOfKeys: 2,
         lua: RedisThrottlerStorage.INCREMENT,
       });
     }
@@ -95,12 +104,12 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
     blockDuration: number,
     throttlerName: string,
   ): Promise<ThrottlerStorageRecord> {
-    const storageKey = `throttle:${throttlerName}:${key}`;
+    const keys = throttleKeys(throttlerName, key);
 
     try {
       const [hits, ttlMs, blocked, blockTtlMs] = await (
         this.redis as ThrottleRedis
-      ).throttleIncrement(storageKey, ttl, blockDuration, limit);
+      ).throttleIncrement(keys.counter, keys.blocked, ttl, blockDuration, limit);
 
       return {
         totalHits: hits,

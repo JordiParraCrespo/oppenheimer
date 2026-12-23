@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { Duration } from '@oppenheimer/backend-core';
 import {
   BOT_SUGGESTER_PROMPT,
@@ -40,7 +40,12 @@ export class BotSuggestionResolver {
     messages: readonly SuggestionMessage[],
     anchor: SuggestionMessage,
   ): Promise<string | null> {
-    const key = `bot-suggestion:${bot.organizationId}:${bot.id}:${anchor.id}`;
+    const key = cacheKey<{ text: string | null }>(
+      'bot-suggestion',
+      bot.organizationId,
+      bot.id,
+      anchor.id,
+    );
     try {
       const kept = await this.cache.getOrSet(key, SUGGESTION_TTL_SECONDS, async () => ({
         text: await this.ask(bot, messages),
