@@ -29,11 +29,13 @@ import { sessionLookupFake } from '../../sessions/__tests__/sessions-ports.spec-
 import type { AttachTicket } from '../../sessions/application/session-lookup.port';
 import { previewOrigin } from '../../sessions/domain/session-preview.policy';
 import { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
+import { previewCookieKey, verifyPreviewCookie } from '../infrastructure/preview-http.util';
 import { PreviewProxyGateway } from '../infrastructure/preview-proxy.gateway';
 
 const BASE = 'http://preview.localhost:3011';
 const CONSOLE = 'http://localhost:3000';
 const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
+const SECRET = 'a-secret-for-the-preview-cookie';
 
 /** A link whose port attachments are real TCP connections to this machine. */
 function bridgeLink(): RunnerLink & { opened: number } {
@@ -182,7 +184,7 @@ describe('preview proxy', () => {
       new ConfigService({
         'relay.previewBaseUrl': BASE,
         'app.frontendUrl': CONSOLE,
-        'app.betterAuthSecret': 'a-secret-for-the-preview-cookie',
+        'app.betterAuthSecret': SECRET,
       }),
       cache,
       linkRegistryFake({ find: () => link }),
@@ -287,6 +289,45 @@ describe('preview proxy', () => {
     });
     expect(answer.status).toBe(401);
     expect(link.opened).toBe(0);
+  });
+
+  describe('the cookie’s twelve hours', () => {
+    const NOW = Date.parse('2026-12-23T12:00:00.000Z');
+    const TTL = 12 * 60 * 60_000;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // What breaks this: an expiry written as an ISO string or in seconds,
+    // which every cookie already in a browser would disagree with.
+    it('are signed into it as epoch milliseconds', async () => {
+      const value = (await enter()).split('=').slice(1).join('=');
+      const claim = {
+        sessionId: SESSION,
+        port: appPort,
+        userId: 'user-1',
+        organizationId: 'org-1',
+      };
+      const body = JSON.parse(Buffer.from(value.split('.')[0] ?? '', 'base64url').toString('utf8'));
+      expect(body).toEqual({ s: SESSION, p: appPort, u: 'user-1', o: 'org-1', e: NOW + TTL });
+      expect(verifyPreviewCookie(previewCookieKey(SECRET), value, NOW)).toEqual({
+        ...claim,
+        expiresAt: NOW + TTL,
+      });
+    });
+
+    it('serve the reader to the last millisecond, and end at the expiry', async () => {
+      const cookie = await enter();
+      vi.setSystemTime(NOW + TTL - 1);
+      expect((await ask(apiPort, previewHost, '/docs', { cookie })).status).toBe(200);
+      vi.setSystemTime(NOW + TTL);
+      expect((await ask(apiPort, previewHost, '/docs', { cookie })).status).toBe(401);
+    });
   });
 
   it('brings a redirect to localhost back to the preview, framable by the console alone', async () => {
