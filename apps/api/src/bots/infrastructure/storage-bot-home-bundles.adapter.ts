@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { StorageService } from '@oppenheimer/backend-storage';
+import { StorageService, StoredFileMissingError } from '@oppenheimer/backend-storage';
 import type { BotHomeBundlesPort } from './bot-home-bundles.port';
 
 const BUNDLE_MEDIA_TYPE = 'application/octet-stream';
@@ -31,7 +31,7 @@ export class StorageBotHomeBundlesAdapter implements BotHomeBundlesPort {
     try {
       return await this.storage.download(key);
     } catch (error) {
-      if (isMissing(error)) return undefined;
+      if (error instanceof StoredFileMissingError) return undefined;
       throw error;
     }
   }
@@ -44,13 +44,4 @@ function keyOf(botId: string): string {
 
 function digestKeyOf(botId: string): string {
   return `${keyOf(botId)}.sha256`;
-}
-
-function isMissing(error: unknown): boolean {
-  const { code, name, $metadata } = error as {
-    code?: string;
-    name?: string;
-    $metadata?: { httpStatusCode?: number };
-  };
-  return code === 'ENOENT' || name === 'NoSuchKey' || $metadata?.httpStatusCode === 404;
 }

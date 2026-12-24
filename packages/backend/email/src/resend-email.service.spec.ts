@@ -59,7 +59,9 @@ describe('what a send logs', () => {
     benefits: [],
   } as Parameters<ResendEmailService['sendInvitation']>[1];
   const service = () =>
-    new ResendEmailService(new ConfigService({ email: { resendApiKey: 're_test' } }));
+    new ResendEmailService(
+      new ConfigService({ email: { from: 'mail@example.com', resendApiKey: 're_test' } }),
+    );
   const answers = (status: number, body: unknown) =>
     vi.stubGlobal(
       'fetch',

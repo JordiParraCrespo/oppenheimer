@@ -1,35 +1,25 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { type CreateEmailOptions, Resend } from 'resend';
+import type { ConfigService } from '@nestjs/config';
+import { Resend } from 'resend';
 import { EmailRateLimitedError } from './email.errors';
-import {
-  type ActionEmailParams,
-  EmailService,
-  type EmailVerificationEmailParams,
-  type InvitationEmailParams,
-  type PasswordResetEmailParams,
-  type WelcomeEmailParams,
-} from './email.service';
-import {
-  renderActionEmail,
-  renderEmailVerificationEmail,
-  renderInvitationEmail,
-  renderPasswordResetEmail,
-  renderWelcomeEmail,
-} from './render';
-import { type EmailKind, resendSendFailedLog, resendSentLog } from './resend-email.log';
+import { EmailDriver } from './email-driver';
+import type { EmailMessage } from './email-message';
+import { renderEmail } from './render';
+import { resendSendFailedLog, resendSentLog } from './resend-email.log';
 
 /** How long to hold the queue after a per-second refusal that named no wait. */
 const DEFAULT_RATE_PAUSE_MS = 1_000;
 
 @Injectable()
-export class ResendEmailService extends EmailService {
+export class ResendEmailService extends EmailDriver {
   private readonly logger = new Logger(ResendEmailService.name);
-  private resend: Resend;
+  private readonly resend: Resend;
+  private readonly from: string;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(configService: ConfigService) {
     super();
-    this.resend = new Resend(this.configService.get('email.resendApiKey'));
+    this.from = configService.getOrThrow<string>('email.from');
+    this.resend = new Resend(configService.get('email.resendApiKey'));
   }
 
   /**
@@ -41,8 +31,14 @@ export class ResendEmailService extends EmailService {
    * when Resend will take mail again, so the queue waits rather than retries;
    * the worker that holds the queue is what logs it.
    */
-  private async send(kind: EmailKind, options: CreateEmailOptions): Promise<void> {
-    const { data, error, headers } = await this.resend.emails.send(options);
+  protected async deliver(to: string, message: EmailMessage): Promise<void> {
+    const { kind } = message;
+    const { data, error, headers } = await this.resend.emails.send({
+      from: this.from,
+      to,
+      subject: message.params.subject,
+      html: await renderEmail(message),
+    });
 
     if (error) {
       const resetAt = rateLimitResetOf(error, headers);
@@ -54,60 +50,6 @@ export class ResendEmailService extends EmailService {
     }
 
     this.logger.debug(resendSentLog({ kind, emailId: data?.id }));
-  }
-
-  private get from(): string {
-    return this.configService.get('email.from') || 'noreply@oppenheimer.dev';
-  }
-
-  async sendPasswordReset(to: string, params: PasswordResetEmailParams): Promise<void> {
-    const html = await renderPasswordResetEmail(params);
-    await this.send('password-reset', {
-      from: this.from,
-      to,
-      subject: params.subject,
-      html,
-    });
-  }
-
-  async sendEmailVerification(to: string, params: EmailVerificationEmailParams): Promise<void> {
-    const html = await renderEmailVerificationEmail(params);
-    await this.send('email-verification', {
-      from: this.from,
-      to,
-      subject: params.subject,
-      html,
-    });
-  }
-
-  async sendWelcome(to: string, params: WelcomeEmailParams): Promise<void> {
-    const html = await renderWelcomeEmail(params);
-    await this.send('welcome', {
-      from: this.from,
-      to,
-      subject: params.subject,
-      html,
-    });
-  }
-
-  async sendInvitation(to: string, params: InvitationEmailParams): Promise<void> {
-    const html = await renderInvitationEmail(params);
-    await this.send('invitation', {
-      from: this.from,
-      to,
-      subject: params.subject,
-      html,
-    });
-  }
-
-  async sendAction(to: string, params: ActionEmailParams): Promise<void> {
-    const html = await renderActionEmail(params);
-    await this.send('action', {
-      from: this.from,
-      to,
-      subject: params.subject,
-      html,
-    });
   }
 }
 

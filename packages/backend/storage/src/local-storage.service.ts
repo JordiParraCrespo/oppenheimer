@@ -1,7 +1,8 @@
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
+import { InvalidStorageKeyError, StoredFileMissingError } from './storage.errors';
 import { StorageService } from './storage.service';
 
 @Injectable()
@@ -36,7 +37,7 @@ export class LocalStorageService extends StorageService {
     const filePath = resolve(this.uploadDir, key);
     const root = this.uploadDir.endsWith(sep) ? this.uploadDir : `${this.uploadDir}${sep}`;
     if (filePath !== this.uploadDir && !filePath.startsWith(root)) {
-      throw new BadRequestException('Invalid storage key');
+      throw new InvalidStorageKeyError();
     }
     return filePath;
   }
@@ -53,15 +54,25 @@ export class LocalStorageService extends StorageService {
     try {
       await unlink(filePath);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      if (!isAbsent(error)) throw error;
     }
   }
 
   async download(key: string): Promise<Buffer> {
-    return readFile(this.resolveKeyPath(key));
+    const filePath = this.resolveKeyPath(key);
+    try {
+      return await readFile(filePath);
+    } catch (error) {
+      if (isAbsent(error)) throw new StoredFileMissingError(key, { cause: error });
+      throw error;
+    }
   }
 
   async getUrl(key: string): Promise<string> {
     return this.toPublicUrl(key);
   }
+}
+
+function isAbsent(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException).code === 'ENOENT';
 }

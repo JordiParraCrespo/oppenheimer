@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -7,13 +9,14 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { S3StorageService } from './s3-storage.service';
+import { StoredFileMissingError } from './storage.errors';
 
-function storage() {
+function storage(s3Endpoint = 'https://s3.example.com') {
   const config = new ConfigService({
     storage: {
       s3Bucket: 'bucket',
       s3Region: 'auto',
-      s3Endpoint: 'https://s3.example.com',
+      s3Endpoint,
       s3AccessKeyId: 'id',
       s3SecretAccessKey: 'secret',
     },
@@ -56,6 +59,31 @@ describe('S3StorageService', () => {
     const [command] = send.mock.calls[0] as [GetObjectCommand];
     expect(command).toBeInstanceOf(GetObjectCommand);
     expect(command.input).toMatchObject({ Bucket: 'bucket', Key: 'bot-attachments/a/b.png' });
+  });
+
+  // Answered over the wire, so the names are the ones the SDK reads off S3's XML.
+  it.each([
+    ['a key with nothing under it is a missing file', 'NoSuchKey', true],
+    ['a bucket that does not exist is not', 'NoSuchBucket', false],
+  ])('%s', async (_label, code, missing) => {
+    const server = createServer((_request, response) => {
+      response.writeHead(404, { 'content-type': 'application/xml' });
+      response.end(`<?xml version="1.0"?><Error><Code>${code}</Code><Message>no</Message></Error>`);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const failure = await storage(`http://127.0.0.1:${port}`)
+        .download('bot-homes/a.bundle')
+        .catch((error: unknown) => error);
+
+      expect(failure).toMatchObject(
+        missing ? { name: 'StoredFileMissingError', cause: { name: code } } : { name: code },
+      );
+      expect(failure instanceof StoredFileMissingError).toBe(missing);
+    } finally {
+      server.close();
+    }
   });
 
   it('deletes the object and lets a failure through', async () => {
