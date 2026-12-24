@@ -1,17 +1,82 @@
 {
   "schema": "oppenheimer.manifest/v1",
   "agent": "muse",
-  "version": "2026.11.23.1",
+  "version": "2026.12.24.1",
   "minEngine": 1,
-  "notes": "One rule, read off the launcher `dev.meta.ai/install.sh` installs (`api.meta.ai/muse-launcher.sh`) and not yet watched in a live session: a host that has never signed in prints `Open this page to sign in:` above an `auth.meta.com` device URL, a wait on the person. Muse's own TUI strings (its approval prompt, its loader) are not in its docs, so everything else is `unknown` until a soak produces patterns of Muse's own.",
+  "notes": "Watched against Muse Code 1.5.5 in tmux on 2026-12-24 at 120 and 44 columns: the folder it asks to trust, the first run's colors, its sign-in, a turn waiting, writing, running a command, reviewing an approval by itself, queued and stopped, the approval of a command, and a question. The title has a spinner through a turn, and also while a dialog waits, so the dialog is read first.",
   "rules": [
     {
       "id": "sign-in",
       "state": "blocked",
       "priority": 1050,
       "region": "screen",
-      "any": ["(?i)open this page to sign in"],
-      "note": "The launcher's device sign-in (`Open this page to sign in:`); the session cannot start work until somebody signs in. Read off the launcher script, not yet watched."
+      "any": [
+        "(?i)open this page to sign in"
+      ],
+      "note": "The launcher's own sign-in (`Open this page to sign in:`). Read off the launcher script, not watched."
+    },
+    {
+      "id": "setup",
+      "state": "blocked",
+      "priority": 1040,
+      "region": "bottom:4",
+      "any": [
+        "(?m)^\\s*Use Up/Down or 1/2, then Enter",
+        "(?m)^\\s*↓↑ to select · Esc to quit",
+        "(?m)^\\s*Waiting for approval…\\s*\\n\\s*Esc cancel",
+        "(?m)^\\s*↑↓ choose · Enter save"
+      ],
+      "note": "Before the first turn: the folder to trust, how to sign in, the browser's answer, the colors."
+    },
+    {
+      "id": "approval",
+      "state": "blocked",
+      "priority": 1000,
+      "region": "bottom:4",
+      "any": [
+        "(?m)^Change approval defaults in /permissions"
+      ],
+      "note": "The approval of a command."
+    },
+    {
+      "id": "question",
+      "state": "blocked",
+      "priority": 990,
+      "region": "bottom:7",
+      "any": [
+        "(?m)^\\s*Enter to select · ↑/↓ to move"
+      ],
+      "note": "A question, above the prompt."
+    },
+    {
+      "id": "title-working",
+      "state": "working",
+      "priority": 970,
+      "region": "title",
+      "any": [
+        "^[\\x{2801}-\\x{28FF}] "
+      ],
+      "note": "A turn under way."
+    },
+    {
+      "id": "working",
+      "state": "working",
+      "priority": 960,
+      "region": "bottom:12",
+      "any": [
+        "(?m)^◆ .*\\((\\d+\\S* · )?esc to i"
+      ],
+      "note": "What the turn is doing, above the prompt; a narrow terminal cuts the line."
+    },
+    {
+      "id": "prompt",
+      "state": "idle",
+      "priority": 800,
+      "region": "bottom:12",
+      "any": [
+        "(?m)^──.*\\n❯"
+      ],
+      "note": "The prompt under its rule, empty or with a draft."
     }
   ]
 }

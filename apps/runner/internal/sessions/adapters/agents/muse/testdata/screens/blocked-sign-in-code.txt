@@ -1,0 +1,40 @@
+
+  Muse Code 1.5.5
+
+  Couldn't open a browser — copy the URL below.
+  Sign in at this page:
+    https://auth.meta.com/oauth/device/?code=ABCD-EFGH
+  confirm this code matches:
+    ABCD-EFGH
+
+  Waiting for approval…
+  Esc cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
