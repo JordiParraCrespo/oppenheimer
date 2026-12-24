@@ -29,6 +29,11 @@ describe('I18nService', () => {
     expect(subject.for('es').t('inbox.greeting', { name: 'Adri' })).toBe('Hola Adri');
   });
 
+  it('counts a relative time from its own clock', () => {
+    const twoHoursAgo = new Date('2026-08-08T10:00:00Z');
+    expect(service().for('en').format(twoHoursAgo, 'relative')).toBe('2 hours ago');
+  });
+
   it('formats in the bound timezone', () => {
     const subject = service();
     const lateNight = new Date('2026-08-07T23:30:00Z');
