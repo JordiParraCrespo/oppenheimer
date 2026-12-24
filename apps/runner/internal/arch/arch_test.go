@@ -16,6 +16,9 @@
 //   - The wire packages, `link` and `direct`, are transport, not contexts: they
 //     import each other, a context's domain types the protocol carries, and
 //     the shared toolkit — never a context's app or adapters.
+//   - A coding agent's folder, `sessions/adapters/agents/<agent>`, imports the
+//     contract its conversation reader is written to and never another agent;
+//     the adapters that ask the agents (agentReaders) import their folders.
 //   - `<ctx>/module.go` wires only its own context.
 //   - A test is held to its package's rules, except that it may import
 //     anything in its own context (the fakes, the adapters it drives) and any
@@ -46,6 +49,19 @@ const (
 var wire = []string{"link", "direct"}
 
 var contexts = []string{"apikeys", "desktop", "devices", "host", "pairing", "ports", "service", "sessions", "telegram", "updates", "whatsapp"}
+
+const (
+	// agentFolders holds one package per coding agent.
+	agentFolders = "sessions/adapters/agents/"
+	// agentContract is what an agent's conversation reader is written to.
+	agentContract = "sessions/adapters/transcript/chat"
+)
+
+// agentReaders are the shared adapters that ask the coding agents.
+var agentReaders = []string{
+	"sessions/adapters/agentmodel", "sessions/adapters/agenttrust",
+	"sessions/adapters/manifest", "sessions/adapters/transcript",
+}
 
 // confined lists third-party modules only the named packages may import:
 // the adapters that own the systems they speak to. whatsmeow is an unofficial
@@ -176,6 +192,12 @@ func violatesInternal(from, to string) string {
 			return ""
 		}
 		if isWire(to) {
+			return ""
+		}
+		if to == agentContract && (strings.HasPrefix(from, agentFolders) || from == "sessions/adapters/transcript") {
+			return ""
+		}
+		if strings.HasPrefix(to, agentFolders) && slices.Contains(agentReaders, from) {
 			return ""
 		}
 		if toCtx == fromCtx && strings.HasPrefix(to, fromCtx+"/adapters/ws") && strings.HasPrefix(from, fromCtx+"/adapters/http") {

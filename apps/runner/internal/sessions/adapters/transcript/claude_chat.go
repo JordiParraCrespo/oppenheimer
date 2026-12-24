@@ -3,17 +3,7 @@ package transcript
 import (
 	"encoding/json"
 
-	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
-)
-
-// The cuts compactClaude makes. A chat view shows what the agent said and
-// did; the full text of a file it read or wrote stays on the host, where the
-// terminal and the worktree already show it.
-const (
-	chatTextMax       = 24 << 10
-	chatThinkingMax   = 8 << 10
-	chatToolInputMax  = 6 << 10
-	chatToolResultMax = 4 << 10
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 )
 
 // claudeChatLine is the part of a Claude Code transcript line the chat view
@@ -30,18 +20,8 @@ type claudeChatLine struct {
 		Role    string          `json:"role"`
 		Model   string          `json:"model"`
 		Content json.RawMessage `json:"content"`
-		Usage   *chatUsage      `json:"usage"`
+		Usage   *chat.Usage     `json:"usage"`
 	} `json:"message"`
-}
-
-// chatUsage is the tokens an assistant message was sent and wrote, in
-// Claude Code's own names: what the context held when the agent answered,
-// which the console reads as how full it is. Only the counts are kept.
-type chatUsage struct {
-	InputTokens              int64 `json:"input_tokens"`
-	CacheCreationInputTokens int64 `json:"cache_creation_input_tokens,omitempty"`
-	CacheReadInputTokens     int64 `json:"cache_read_input_tokens,omitempty"`
-	OutputTokens             int64 `json:"output_tokens"`
 }
 
 // claudeBlock is one content block, read loosely: each type uses a few of
@@ -59,69 +39,6 @@ type claudeBlock struct {
 	Source    json.RawMessage `json:"source"`
 }
 
-// chatEntry is what the runner sends for one transcript line: the same names
-// as Claude Code's own, so the console reads one shape, with everything the
-// view does not draw left out.
-type chatEntry struct {
-	Type             string `json:"type"`
-	UUID             string `json:"uuid,omitempty"`
-	Timestamp        string `json:"timestamp,omitempty"`
-	IsMeta           bool   `json:"isMeta,omitempty"`
-	IsSidechain      bool   `json:"isSidechain,omitempty"`
-	IsCompactSummary bool   `json:"isCompactSummary,omitempty"`
-	// AgentID is the subagent whose conversation the line is, with
-	// IsSidechain (SubagentEntryType); none for the session's own.
-	AgentID string      `json:"agentId,omitempty"`
-	Message chatMessage `json:"message"`
-}
-
-type chatMessage struct {
-	ID      string     `json:"id,omitempty"`
-	Role    string     `json:"role"`
-	Model   string     `json:"model,omitempty"`
-	Content any        `json:"content"`
-	Usage   *chatUsage `json:"usage,omitempty"`
-}
-
-type chatBlock struct {
-	Type      string `json:"type"`
-	Text      string `json:"text,omitempty"`
-	Thinking  string `json:"thinking,omitempty"`
-	ID        string `json:"id,omitempty"`
-	Name      string `json:"name,omitempty"`
-	Input     any    `json:"input,omitempty"`
-	ToolUseID string `json:"tool_use_id,omitempty"`
-	IsError   bool   `json:"is_error,omitempty"`
-	Content   string `json:"content,omitempty"`
-	Truncated bool   `json:"truncated,omitempty"`
-	// Source is an image's preview (previewImage); none when it did not fit.
-	Source *chatImageSource `json:"source,omitempty"`
-	// Images are the images a tool's result carried, in order, each with
-	// its preview when it fit (a screenshot the agent read).
-	Images []chatImage `json:"images,omitempty"`
-	// sources are the transcript's own sources of the images the block
-	// carries, one per slot (slots), never sent.
-	sources []json.RawMessage
-}
-
-// slots are where the previews of the block's images go, in the order of
-// its sources: an image block's own source, or each of a tool result's.
-func (b *chatBlock) slots() []**chatImageSource {
-	if b.Type == "image" {
-		return []**chatImageSource{&b.Source}
-	}
-	slots := make([]**chatImageSource, len(b.Images))
-	for i := range b.Images {
-		slots[i] = &b.Images[i].Source
-	}
-	return slots
-}
-
-// chatImage is one image of a tool's result.
-type chatImage struct {
-	Source *chatImageSource `json:"source,omitempty"`
-}
-
 // chatEntry turns one transcript line into a chat entry, or reports none
 // for a line the chat does not show: the CLI's bookkeeping, a message with
 // nothing left in it. An empty thinking block (the CLI keeps only its
@@ -137,10 +54,10 @@ func (claudeReader) chatEntry(line []byte, max int) ([]byte, bool) {
 	if in.Type != "user" && in.Type != "assistant" {
 		return nil, false
 	}
-	out := chatEntry{
+	out := chat.Entry{
 		Type: in.Type, UUID: in.UUID, Timestamp: in.Timestamp,
 		IsMeta: in.IsMeta, IsSidechain: in.IsSidechain, IsCompactSummary: in.IsCompactSummary,
-		Message: chatMessage{ID: in.Message.ID, Role: in.Message.Role, Model: in.Message.Model},
+		Message: chat.Message{ID: in.Message.ID, Role: in.Message.Role, Model: in.Message.Model},
 	}
 	if in.Type == "assistant" {
 		out.Message.Usage = in.Message.Usage
@@ -150,19 +67,19 @@ func (claudeReader) chatEntry(line []byte, max int) ([]byte, bool) {
 		if text == "" {
 			return nil, false
 		}
-		cut, _ := truncate(text, chatTextMax)
+		cut, _ := chat.Truncate(text, chat.TextMax)
 		out.Message.Content = cut
 	} else {
 		var blocks []claudeBlock
 		if json.Unmarshal(in.Message.Content, &blocks) != nil {
 			return nil, false
 		}
-		kept := make([]chatBlock, 0, len(blocks))
+		kept := make([]chat.Block, 0, len(blocks))
 		images := 0
 		for _, block := range blocks {
 			if compact, ok := compactBlock(block); ok {
 				kept = append(kept, compact)
-				images += len(compact.sources)
+				images += len(compact.Sources)
 			}
 		}
 		if len(kept) == 0 {
@@ -188,14 +105,14 @@ func (claudeReader) chatEntry(line []byte, max int) ([]byte, bool) {
 // withPreviews fills in the previews of the entry's images, the room it
 // has left under max shared between them, and encodes it again. An entry the
 // previews took over max (they cannot, by their budget) goes without them.
-func withPreviews(out chatEntry, kept []chatBlock, bare []byte, images, max int) ([]byte, bool) {
-	share := (max - len(bare) - images*previewOverhead) / images
-	if share < previewMinBytes {
+func withPreviews(out chat.Entry, kept []chat.Block, bare []byte, images, max int) ([]byte, bool) {
+	share := (max - len(bare) - images*chat.PreviewOverhead) / images
+	if share < chat.PreviewMinBytes {
 		return bare, true
 	}
 	for i := range kept {
-		for n, slot := range kept[i].slots() {
-			*slot = previewImage(kept[i].sources[n], share)
+		for n, slot := range kept[i].Slots() {
+			*slot = chat.PreviewImage(kept[i].Sources[n], share)
 		}
 	}
 	encoded, err := json.Marshal(out)
@@ -205,39 +122,39 @@ func withPreviews(out chatEntry, kept []chatBlock, bare []byte, images, max int)
 	return encoded, true
 }
 
-func compactBlock(block claudeBlock) (chatBlock, bool) {
+func compactBlock(block claudeBlock) (chat.Block, bool) {
 	switch block.Type {
 	case "text":
 		if block.Text == "" {
-			return chatBlock{}, false
+			return chat.Block{}, false
 		}
-		text, cut := truncate(block.Text, chatTextMax)
-		return chatBlock{Type: "text", Text: text, Truncated: cut}, true
+		text, cut := chat.Truncate(block.Text, chat.TextMax)
+		return chat.Block{Type: "text", Text: text, Truncated: cut}, true
 	case "thinking":
 		if block.Thinking == "" {
-			return chatBlock{}, false
+			return chat.Block{}, false
 		}
-		text, cut := truncate(block.Thinking, chatThinkingMax)
-		return chatBlock{Type: "thinking", Thinking: text, Truncated: cut}, true
+		text, cut := chat.Truncate(block.Thinking, chat.ThinkingMax)
+		return chat.Block{Type: "thinking", Thinking: text, Truncated: cut}, true
 	case "tool_use":
 		var input any
 		_ = json.Unmarshal(block.Input, &input)
-		input, cut := compactValue(input, chatToolInputMax)
-		return chatBlock{Type: "tool_use", ID: block.ID, Name: block.Name, Input: input, Truncated: cut}, true
+		input, cut := chat.CompactValue(input, chat.ToolInputMax)
+		return chat.Block{Type: "tool_use", ID: block.ID, Name: block.Name, Input: input, Truncated: cut}, true
 	case "tool_result":
-		text, cut := truncate(resultText(block.Content), chatToolResultMax)
+		text, cut := chat.Truncate(resultText(block.Content), chat.ToolResultMax)
 		sources := resultImages(block.Content)
-		var images []chatImage
+		var images []chat.Image
 		if len(sources) > 0 {
-			images = make([]chatImage, len(sources))
+			images = make([]chat.Image, len(sources))
 		}
-		return chatBlock{Type: "tool_result", ToolUseID: block.ToolUseID, IsError: block.IsError, Content: text, Truncated: cut, Images: images, sources: sources}, true
+		return chat.Block{Type: "tool_result", ToolUseID: block.ToolUseID, IsError: block.IsError, Content: text, Truncated: cut, Images: images, Sources: sources}, true
 	case "image":
-		return chatBlock{Type: "image", sources: []json.RawMessage{block.Source}}, true
+		return chat.Block{Type: "image", Sources: []json.RawMessage{block.Source}}, true
 	case "document":
-		return chatBlock{Type: "document"}, true
+		return chat.Block{Type: "document"}, true
 	}
-	return chatBlock{}, false
+	return chat.Block{}, false
 }
 
 // resultText is a tool result's text: the string it is, or its text blocks
@@ -282,37 +199,4 @@ func resultImages(raw json.RawMessage) []json.RawMessage {
 		}
 	}
 	return images
-}
-
-// compactValue cuts every string in a tool's input to max bytes, which keeps
-// a short command whole and a file the tool wrote to its head.
-func compactValue(value any, max int) (any, bool) {
-	switch v := value.(type) {
-	case string:
-		return truncate(v, max)
-	case []any:
-		cut := false
-		for i, item := range v {
-			var c bool
-			v[i], c = compactValue(item, max)
-			cut = cut || c
-		}
-		return v, cut
-	case map[string]any:
-		cut := false
-		for key, item := range v {
-			var c bool
-			v[key], c = compactValue(item, max)
-			cut = cut || c
-		}
-		return v, cut
-	}
-	return value, false
-}
-
-// truncate cuts s to at most max bytes without splitting a rune, and says
-// whether it cut anything.
-func truncate(s string, max int) (string, bool) {
-	fit := wiretext.FitBytes(s, max)
-	return fit, len(fit) < len(s)
 }
