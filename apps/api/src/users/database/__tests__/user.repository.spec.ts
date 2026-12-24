@@ -44,12 +44,16 @@ function repositoryWhoseSaveFails(error: unknown): UserRepository {
 
 describe('UserRepository.edit', () => {
   it('turns the username unique violation into the catalog error', async () => {
-    const repository = repositoryWhoseSaveFails({ code: '23505', constraint: 'UQ_user_username' });
+    const violation = { code: '23505', constraint: 'UQ_user_username' };
+    const repository = repositoryWhoseSaveFails(violation);
 
     const saving = repository.edit('user-1', () => undefined);
 
     await expect(saving).rejects.toBeInstanceOf(AppError);
-    await expect(saving).rejects.toMatchObject({ code: UserErrors.USERNAME_TAKEN.code });
+    await expect(saving).rejects.toMatchObject({
+      code: UserErrors.USERNAME_TAKEN.code,
+      cause: violation,
+    });
   });
 
   it('lets any other failure through unchanged', async () => {
