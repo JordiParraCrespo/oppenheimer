@@ -38,7 +38,7 @@ internal/
     adapters/memory           in-process Repository
     adapters/postgres         pgx Repository + migrations
     module.go                 wires the context's default adapters
-  arch/                       import-boundary test
+  arch/                       import-boundary, exception-list and error-catalog tests
 ```
 
 The product contexts are designed in `product/design/runner/runner.md` §3
@@ -162,6 +162,13 @@ ZCode's and Hermes' conversations out of their databases. An
 agent's folder imports the contract and never another agent, and only the
 shared adapters that ask the agents import one. It is the
 Go equivalent of `apps/api/.dependency-cruiser.cjs` and runs under `pnpm test`.
+
+`internal/arch/exceptions_test.go` holds three habits the code is leaving:
+reading the environment outside `config`, writing a file by hand instead of
+through `core/atomicfile`, and logging through the default logger. Each has a
+list of the files that still do it, with how many times. The counts are exact:
+a new use fails, and so does an entry the code has outgrown, so a list only
+gets shorter. A file that moves takes its line along.
 
 `internal/arch/catalog_test.go` holds the other public contract: it walks the
 same files for `problem.New("CODE"` and fails when a code is registered twice
