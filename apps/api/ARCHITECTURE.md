@@ -221,7 +221,9 @@ declares it, with the arguments that bound it.
 
 ```typescript
 // user.repository.port.ts
-export interface UserRepositoryPort extends RepositoryPort<UserEntity> {
+// No `save`: other writers reach this row, so a copy read earlier is never written back.
+export interface UserRepositoryPort extends Omit<RepositoryPort<UserEntity>, 'save'> {
+  edit(id: string, change: (user: UserEntity) => void): Promise<Option<UserEntity>>;
   findOneByEmail(email: string): Promise<Option<UserEntity>>;
   findUsers(params: FindUsersParams): Promise<Paginated<UserEntity>>;
 }
@@ -238,8 +240,11 @@ it extends depends on the aggregate:
   `OutboxService`, map back); the adapter injects the ORM
   repository, the mapper and `OutboxService` as `protected readonly`
   constructor parameters, keeps its own queries, and overrides what differs
-  (`UserRepository.save` turns the username constraint into
-  `USERNAME_TAKEN`; `UserSettingsRepository` sets `idColumn = 'userId'`).
+  (`UserRepository.edit` changes the row under a lock and turns the username
+  constraint into `USERNAME_TAKEN`; `UserSettingsRepository` sets
+  `idColumn = 'userId'`). The inherited `save` writes every column of the copy
+  it is handed: which write to use instead is
+  [`CONTRIBUTING.md`, section 4](./CONTRIBUTING.md#4-insert-and-update-boundaries).
 - **Tenant-scoped** (projects, sessions, hosts, automations): extend
   `ScopedRepositoryBase` from `@oppenheimer/backend-authz`, whose reads all
   take an `AccessScope`. The port does not extend `RepositoryPort`.
@@ -271,15 +276,12 @@ export class UpdateUserCommandHandler implements ICommandHandler<
     @Inject(USER_REPOSITORY) private readonly repo: UserRepositoryPort,
   ) {}
   async execute(command: UpdateUserCommand): Promise<AggregateID> {
-    // requireFound (@oppenheimer/backend-core): the value, or the catalog error.
-    const user = requireFound(
-      await this.repo.findOneById(command.userId),
-      UserErrors.NOT_FOUND,
-      { detail: `No user with id ${command.userId}` },
+    // The change is made on the row as it is now, held until it is committed.
+    const found = await this.repo.edit(command.userId, (user) =>
+      user.updateProfile({ firstName: command.firstName, lastName: command.lastName }),
     );
-    user.updateProfile({ ...command });
-    await this.repo.save(user);
-    return user.id; // commands return only the id
+    // requireFound (@oppenheimer/backend-core): the value, or the module's named error.
+    return requireFound(found, UserNotFoundError).id; // commands return only the id
   }
 }
 ```
@@ -330,7 +332,7 @@ aggregate from the members' mappers.
 
 ```
 Write:  HTTP → Controller → new Command → CommandBus → Handler
-        → load aggregate (port) → domain method → repo.save → returns id
+        → load aggregate (port) → domain method → repository write → returns id
         → Controller dispatches Query → maps → ResponseDto
         (repo stages domain events on the outbox in the same transaction
          → relay delivers after commit → @OnEvent handler → side effects)

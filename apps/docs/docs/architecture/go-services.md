@@ -90,7 +90,7 @@ docker build -f apps/runner/Dockerfile .        # distroless, non-root, ~10 MB
 ```
 
 CI runs `go vet`, `golangci-lint` and the tests across the whole workspace
-in a dedicated job (the race detector needs a C compiler the runners lack,
-so `make test-race` is a local step), builds the Go packages through
+in a dedicated job, under the race detector where there is a C compiler, scans
+for known vulnerabilities on the full run, builds the Go packages through
 Turborepo like the Node ones, and publishes the image alongside them. See
 `apps/runner/ARCHITECTURE.md` for the "add a bounded context" cookbook.
