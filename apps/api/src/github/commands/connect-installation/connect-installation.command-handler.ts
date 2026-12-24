@@ -55,9 +55,7 @@ export class ConnectInstallationCommandHandler
       command.organizationId,
       command.githubInstallationId,
     );
-    if (disconnected.isSome()) {
-      return this.refresh(disconnected.unwrap(), claim, command, askedAt);
-    }
+    if (disconnected.isSome()) return this.refresh(disconnected.unwrap(), claim, command, askedAt);
 
     const installation = GithubInstallationEntity.connect({
       organizationId: command.organizationId,
