@@ -52,6 +52,7 @@ import {
   botOwnerPermissionsResolverFake,
   botOwnerScopeResolverFake,
   botPermissionsResolverFake,
+  botRepositoryLookupResolverFake,
   botSessionWatchResolverFake,
 } from './bots-chat-collaborators.spec-support';
 
@@ -218,7 +219,7 @@ describe('an approved GitHub comment (integration)', () => {
       new BotApprovedCallResolver(
         botOwnerScopeResolverFake({ resolve: ownerScope }),
         botToolboxOver(
-          new BotIssueToolsFactory(queries, commands),
+          new BotIssueToolsFactory(queries, commands, botRepositoryLookupResolverFake()),
           new BotPullRequestToolsFactory(queries, commands, botSessionWatchResolverFake()),
         ),
         botOwnerPermissionsResolverFake({

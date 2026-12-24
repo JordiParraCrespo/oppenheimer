@@ -92,6 +92,23 @@ describe('BotGithubToolsFactory', () => {
     expect(result.content).not.toMatch(/paste|personal access token|create a token/i);
   });
 
+  // Regression: past the most repositories one read takes, the model was told
+  // no repository matched, and told the person it does not exist.
+  it('says a listing cut short is partial, even when nothing read matches', async () => {
+    const answered = (stoppedShort: boolean) =>
+      setup((query) =>
+        query instanceof FindInstallationsQuery
+          ? [installation(INSTALLATION, 'acme', true)]
+          : listed(
+              [{ githubRepoId: 7, fullName: 'acme/api', private: true, defaultBranch: 'main' }],
+              stoppedShort,
+            ),
+      ).call('list_repositories', { name_contains: 'billing' });
+
+    expect((await answered(true)).content).toContain('may still exist');
+    expect((await answered(false)).content).not.toContain('may still exist');
+  });
+
   it('lists the repositories of each usable installation in the owner’s scope, filtered by name, and names the suspended one', async () => {
     const { call, dispatched } = setup((query) => {
       if (query instanceof FindInstallationsQuery) {

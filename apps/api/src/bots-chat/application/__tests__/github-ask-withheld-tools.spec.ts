@@ -1,5 +1,8 @@
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
-import { botSessionWatchResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import {
+  botRepositoryLookupResolverFake,
+  botSessionWatchResolverFake,
+} from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BotIssueToolsFactory } from '../github/bot-issue-tools.factory';
 import { BotPullRequestToolsFactory } from '../github/bot-pull-request-tools.factory';
 import { BotPeerToolsFactory } from '../peers/bot-bots-tools.factory';
@@ -13,7 +16,11 @@ import { BotPeerToolsFactory } from '../peers/bot-bots-tools.factory';
  */
 const bus = { execute: vi.fn() };
 const definitions = [
-  ...new BotIssueToolsFactory(queryBusFake(bus.execute), commandBusFake(bus.execute)).definitions(),
+  ...new BotIssueToolsFactory(
+    queryBusFake(bus.execute),
+    commandBusFake(bus.execute),
+    botRepositoryLookupResolverFake(),
+  ).definitions(),
   ...new BotPullRequestToolsFactory(
     queryBusFake(bus.execute),
     commandBusFake(bus.execute),

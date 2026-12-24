@@ -6,17 +6,13 @@ import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { BOTS_READ_MAX } from '../../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
 import type { GithubInstallationEntity } from '../../../github/domain/github-installation.entity';
-import type {
-  GithubListRead,
-  GithubRepository,
-} from '../../../github/infrastructure/github-app.port';
 import { FindGithubLoginQuery } from '../../../github/queries/find-github-login/find-github-login.query';
 import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
-import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
 import { WORKSPACE_LOOKUP } from '../../../organizations/organizations.di-tokens';
 import { askedBotNames } from '../../domain/github/bot-github-ask.policy';
 import { BotOwnerScopeResolver } from '../turns/bot-owner-scope.resolver';
+import { BotRepositoryLookupResolver } from './bot-repository-lookup.resolver';
 
 /** What of an ask names the bot asked: its label, or the comment that mentions one. */
 type GithubAskNaming = Parameters<typeof askedBotNames>[0];
@@ -41,6 +37,7 @@ export class BotGithubAskResolver {
     @Inject(WORKSPACE_LOOKUP) private readonly workspaces: WorkspaceLookupPort,
     private readonly owners: BotOwnerScopeResolver,
     private readonly queryBus: QueryBus,
+    private readonly repositories: BotRepositoryLookupResolver,
   ) {}
 
   async owner(organizationId: string): Promise<GithubAskOwner | null> {
@@ -78,15 +75,13 @@ export class BotGithubAskResolver {
       GithubInstallationEntity[]
     >(new FindInstallationsQuery({ scope }));
     const usable = installations.filter((installation) => installation.isUsable);
-    const covered = await Promise.all(
-      usable.map(async (installation) => {
-        const { items } = await this.queryBus.execute<
-          ListInstallationRepositoriesQuery,
-          GithubListRead<GithubRepository>
-        >(new ListInstallationRepositoriesQuery({ scope, installationId: installation.id }));
-        return items.some((repository) => repository.githubRepoId === githubRepoId);
-      }),
+    const { found, failures } = await this.repositories.find(
+      scope,
+      usable.map((installation) => installation.id),
+      githubRepoId,
     );
-    return usable.find((_, index) => covered[index])?.id ?? null;
+    // Unread is not uncovered: the event is delivered again rather than ignored.
+    if (!found && failures.length > 0) throw failures[0];
+    return found?.installationId ?? null;
   }
 }

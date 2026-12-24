@@ -5,6 +5,7 @@ import { createBotEngine, type HostTurnTransport } from '@oppenheimer/backend-ag
 import { createMetricsProvider } from '@oppenheimer/backend-core';
 import { AutomationsModule } from '../automations/automations.module';
 import { BotsModule } from '../bots/bots.module';
+import { GithubModule } from '../github/github.module';
 import { InboundEventsModule } from '../inbound-events/inbound-events.module';
 import { LinksModule } from '../links/links.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
@@ -56,6 +57,7 @@ import { BotIssueToolsFactory } from './application/github/bot-issue-tools.facto
 import { BotPullRequestToolsFactory } from './application/github/bot-pull-request-tools.factory';
 import { BotPullRequestWatchResolver } from './application/github/bot-pull-request-watch.resolver';
 import { BotPullRequestWatchToolsFactory } from './application/github/bot-pull-request-watch-tools.factory';
+import { BotRepositoryLookupResolver } from './application/github/bot-repository-lookup.resolver';
 import { BotBrowserToolsFactory } from './application/hosts/bot-browser-tools.factory';
 import { BotComputerToolsFactory } from './application/hosts/bot-computer-tools.factory';
 import { BotHostCommandToolsFactory } from './application/hosts/bot-host-command-tools.factory';
@@ -545,6 +547,8 @@ const queryHandlers: Provider[] = [
     OrganizationsModule,
     // An ask on GitHub reads what was written from the stored event (`INBOUND_EVENT_LOOKUP`).
     InboundEventsModule,
+    // A repository past the listing is asked for by its id (`REPOSITORY_ACCESS`).
+    GithubModule,
     // The runner link a host bot's turn runs over (`RelayBotTurnAdapter`).
     LinksModule,
   ],
@@ -634,6 +638,7 @@ const queryHandlers: Provider[] = [
     BotSessionStartResolver,
     BotSessionWatchResolver,
     BotPullRequestWatchResolver,
+    BotRepositoryLookupResolver,
     BotPlanWatchResolver,
     BotSessionWakeResolver,
     BotSessionLinkResolver,
