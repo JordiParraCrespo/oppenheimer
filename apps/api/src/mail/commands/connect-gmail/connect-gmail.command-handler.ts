@@ -61,16 +61,14 @@ export class ConnectGmailCommandHandler
 
     const grant = await this.exchange(input.code);
     if (!grant.refreshToken || !grant.scopes.includes(GMAIL_SCOPE)) {
-      throw new MailGmailGrantRefusedError({
-        detail: grant.refreshToken
+      throw refused(
+        grant.refreshToken
           ? 'The Gmail permission was not granted'
           : 'Google returned no refresh token',
-      });
+      );
     }
     if (!grant.account) {
-      throw new MailGmailGrantRefusedError({
-        detail: 'Google returned no ID token naming the account',
-      });
+      throw refused('Google returned no ID token naming the account');
     }
     return this.keep(scope, scope.organizationId, {
       googleSubject: grant.account.subject,
@@ -111,10 +109,11 @@ export class ConnectGmailCommandHandler
     } catch (error) {
       // Google's quota (`MAIL_008`) is not a refused code.
       if (error instanceof AppError) throw error;
-      throw new MailGmailGrantRefusedError({
-        detail: 'Google refused the authorization code',
-        cause: error,
-      });
+      throw refused('Google refused the authorization code', error);
     }
   }
+}
+
+function refused(detail: string, cause?: unknown) {
+  return new MailGmailGrantRefusedError({ detail, cause });
 }

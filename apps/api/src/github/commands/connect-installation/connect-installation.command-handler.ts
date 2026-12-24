@@ -47,15 +47,10 @@ export class ConnectInstallationCommandHandler
       command.githubInstallationId,
     );
 
-    const live = await this.installations.findLiveByGithubInstallationId(
-      command.githubInstallationId,
-    );
-    if (live.isSome()) {
-      const installation = this.ownClaim(live.unwrap(), command);
-      // Re-posting the redirect is how a changed repository selection, a changed
-      // account name, and a changed suspension reach us.
-      return this.refresh(installation, claim, command, askedAt);
-    }
+    // Re-posting the redirect is how a changed repository selection, a changed
+    // account name, and a changed suspension reach us.
+    const live = await this.ownLive(command);
+    if (live) return this.refresh(live, claim, command, askedAt);
 
     const disconnected = await this.installations.findDisconnectedForOrganization(
       command.organizationId,
@@ -98,26 +93,25 @@ export class ConnectInstallationCommandHandler
       return installation.id;
     }
 
-    const live = await this.installations.findLiveByGithubInstallationId(
-      command.githubInstallationId,
-    );
-    if (live.isSome()) {
-      const current = this.ownClaim(live.unwrap(), command);
-      current.reconnect(props);
-      if (await this.installations.saveReconnect(current, { from: 'live', askedAt })) {
-        return current.id;
-      }
+    const live = await this.ownLive(command);
+    live?.reconnect(props);
+    if (live && (await this.installations.saveReconnect(live, { from: 'live', askedAt }))) {
+      return live.id;
     }
     throw new GithubInstallationNotFoundError({
       detail: 'The installation was disconnected while it was being connected. Connect it again.',
     });
   }
 
-  /** The live row, or `GITHUB_003` when another workspace holds it (a race is the unique index's). */
-  private ownClaim(
-    live: GithubInstallationEntity,
+  /** This workspace's live row, if any; `GITHUB_003` when another one holds it (a race is the unique index's). */
+  private async ownLive(
     command: ConnectInstallationCommand,
-  ): GithubInstallationEntity {
+  ): Promise<GithubInstallationEntity | null> {
+    const found = await this.installations.findLiveByGithubInstallationId(
+      command.githubInstallationId,
+    );
+    if (found.isNone()) return null;
+    const live = found.unwrap();
     if (live.organizationId === command.organizationId) return live;
     throw new GithubInstallationAlreadyConnectedError({
       detail: 'Disconnect it from the workspace that holds it, or uninstall the App on GitHub.',

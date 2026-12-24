@@ -58,16 +58,14 @@ export class ConnectGoogleCalendarCommandHandler
 
     const grant = await this.exchange(input.code);
     if (!grant.refreshToken || !grant.scopes.includes(GOOGLE_CALENDAR_SCOPE)) {
-      throw new Calendar.CalendarGoogleGrantRefusedError({
-        detail: grant.refreshToken
+      throw refused(
+        grant.refreshToken
           ? 'The calendar permission was not granted'
           : 'Google returned no refresh token',
-      });
+      );
     }
     if (!grant.account) {
-      throw new Calendar.CalendarGoogleGrantRefusedError({
-        detail: 'Google returned no ID token naming the account',
-      });
+      throw refused('Google returned no ID token naming the account');
     }
     return this.keep(scope, scope.organizationId, {
       accountEmail: grant.account.email,
@@ -111,10 +109,11 @@ export class ConnectGoogleCalendarCommandHandler
     } catch (error) {
       // Google's quota (`CALENDAR_010`) is not a refused code.
       if (error instanceof AppError) throw error;
-      throw new Calendar.CalendarGoogleGrantRefusedError({
-        detail: 'Google refused the authorization code',
-        cause: error,
-      });
+      throw refused('Google refused the authorization code', error);
     }
   }
+}
+
+function refused(detail: string, cause?: unknown) {
+  return new Calendar.CalendarGoogleGrantRefusedError({ detail, cause });
 }
