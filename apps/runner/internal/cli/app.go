@@ -149,7 +149,7 @@ type App struct {
 	// downloads keeps the runner's own update check and a round of agent
 	// updates from running at once: two downloads on one link, and a
 	// self-update restart landing in the middle of an agent's install.
-	downloads sync.Mutex
+	downloads turn
 }
 
 // New wires the host agent. It reads the identity when there is one, which is
