@@ -1,4 +1,4 @@
-package transcript
+package chat
 
 import (
 	"bytes"
@@ -9,19 +9,19 @@ import (
 	"image/jpeg"
 	"math"
 
-	// The formats Claude Code keeps an image in that the standard library
+	// The formats an agent keeps an image in that the standard library
 	// reads; a WebP is named in the chat and not previewed.
 	_ "image/gif"
 	_ "image/png"
 )
 
 const (
-	// previewOverhead is what an image's source costs in the entry beside its
+	// PreviewOverhead is what an image's source costs in the entry beside its
 	// data: the keys, the type and the media type.
-	previewOverhead = 96
-	// previewMinBytes is the least room an image is worth previewing in: less
+	PreviewOverhead = 96
+	// PreviewMinBytes is the least room an image is worth previewing in: less
 	// draws a picture too small to read.
-	previewMinBytes = 6 << 10
+	PreviewMinBytes = 6 << 10
 	// previewDecodeMax bounds the pixels an image may have to be decoded at
 	// all, so one huge picture cannot take the host's memory.
 	previewDecodeMax = 40_000_000
@@ -34,20 +34,20 @@ var (
 	previewQualities = []int{78, 60}
 )
 
-// chatImageSource is an image as the chat sends it, in Claude's own shape:
+// ImageSource is an image as the chat sends it, in Claude's own shape:
 // base64 bytes and their media type.
-type chatImageSource struct {
+type ImageSource struct {
 	Type      string `json:"type"`
 	MediaType string `json:"media_type"`
 	Data      string `json:"data"`
 }
 
-// previewImage is the image a transcript's source holds, as a JPEG whose
+// PreviewImage is the image a transcript's source holds, as a JPEG whose
 // base64 is at most budget bytes: the largest of previewSides (never larger
 // than the image is) that fits, or none when the source is not an image the
 // standard library reads or nothing fits. A screenshot the agent read stays
 // whole on the host; the chat shows what the link has room for.
-func previewImage(raw json.RawMessage, budget int) *chatImageSource {
+func PreviewImage(raw json.RawMessage, budget int) *ImageSource {
 	var source struct {
 		Type string `json:"type"`
 		Data string `json:"data"`
@@ -59,12 +59,12 @@ func previewImage(raw json.RawMessage, budget int) *chatImageSource {
 	if err != nil {
 		return nil
 	}
-	return previewBytes(data, budget)
+	return PreviewBytes(data, budget)
 }
 
-// previewBytes is previewImage over an image's own bytes: a file an agent
+// PreviewBytes is PreviewImage over an image's own bytes: a file an agent
 // shares (`shared.go`) is read off the disk, not out of a transcript.
-func previewBytes(data []byte, budget int) *chatImageSource {
+func PreviewBytes(data []byte, budget int) *ImageSource {
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || config.Width <= 0 || config.Height <= 0 || config.Width*config.Height > previewDecodeMax {
 		return nil
@@ -91,7 +91,7 @@ func previewBytes(data []byte, budget int) *chatImageSource {
 				return nil
 			}
 			if out.Len() <= limit {
-				return &chatImageSource{
+				return &ImageSource{
 					Type: "base64", MediaType: "image/jpeg",
 					Data: base64.StdEncoding.EncodeToString(out.Bytes()),
 				}

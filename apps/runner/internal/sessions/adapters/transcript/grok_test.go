@@ -64,8 +64,8 @@ func TestAGrokSessionsUpdatesReadAsTheChatsTranscript(t *testing.T) {
 		domain.Session{Agent: domain.AgentGrok, Launch: domain.Launch{Conversation: conversation}}, sink)
 
 	// The reply is whole once the chunks stop.
-	eventually(t, "the updates", func() bool { return len(sink.entries()) == 9 })
-	got := sink.entries()
+	eventually(t, "the updates", func() bool { return len(sink.Entries()) == 9 })
+	got := sink.Entries()
 	if block := blockOf(got[0]); got[0]["type"] != "user" || block["text"] != "Fix the wallet test" {
 		t.Fatalf("first entry = %v, want the prompt whole", got[0])
 	}
@@ -98,10 +98,10 @@ func TestAGrokSessionsUpdatesReadAsTheChatsTranscript(t *testing.T) {
 	// the reply is still held for its quiet. Regression: `end` sent first,
 	// so a reconnect's replay was cut at it and the reply blinked out and
 	// back.
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
+	sink.Mu.Lock()
+	defer sink.Mu.Unlock()
 	sent := 0
-	for _, batch := range sink.got {
+	for _, batch := range sink.Got {
 		sent += len(batch.Entries)
 		if batch.History == app.HistoryEnd {
 			if sent != 9 {

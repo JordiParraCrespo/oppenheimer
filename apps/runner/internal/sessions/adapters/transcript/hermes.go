@@ -14,6 +14,7 @@ import (
 	// The SQLite driver, for the database Hermes keeps (read only).
 	_ "modernc.org/sqlite"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -311,10 +312,15 @@ func (h hermesSource) shown(ctx context.Context, db *sql.DB, ids []string, throu
 	return n, err
 }
 
-// followHermes follows the session's conversation until ctx ends.
-func followHermes(ctx context.Context, source hermesSource, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) {
+var (
+	_ chat.Follower = hermesSource{}
+	_ chat.Pager    = hermesSource{}
+)
+
+// Follow implements chat.Follower.
+func (h hermesSource) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
 	f := &hermesFollower{
-		source: source, session: session, entryMax: entryMax,
+		source: h, session: session, entryMax: entryMax,
 		out: &follower{entryMax: entryMax, batchMax: batchMax, emit: emit, reset: true},
 	}
 	defer f.close()
@@ -324,7 +330,7 @@ func followHermes(ctx context.Context, source hermesSource, session domain.Sessi
 		f.check(ctx)
 		select {
 		case <-ctx.Done():
-			return
+			return nil
 		case <-ticker.C:
 		}
 	}
@@ -426,17 +432,17 @@ func (f *hermesFollower) continues(ctx context.Context, conversation hermesConve
 	return err == nil && shown == f.count
 }
 
-// readHermesPage is a page of the conversation for a reader with no browser
-// attached (ReadPage): the entries of the rows after req.After, a row id.
-func readHermesPage(source hermesSource, session domain.Session, req app.TranscriptPageRequest) (app.TranscriptPage, error) {
+// ReadPage implements chat.Pager: the entries of the rows after req.After, a
+// row id.
+func (h hermesSource) ReadPage(session domain.Session, req app.TranscriptPageRequest) (app.TranscriptPage, error) {
 	page := app.TranscriptPage{Entries: []string{}, AtEnd: true}
-	db, err := source.open()
+	db, err := h.open()
 	if err != nil || db == nil {
 		return page, err
 	}
 	defer func() { _ = db.Close() }()
 	ctx := context.Background()
-	conversation, err := source.conversation(ctx, db, session)
+	conversation, err := h.conversation(ctx, db, session)
 	if err != nil || len(conversation.ids) == 0 {
 		return page, err
 	}
@@ -447,7 +453,7 @@ func readHermesPage(source hermesSource, session domain.Session, req app.Transcr
 	}
 	// The chat's entries depend on the rows before them (a tool's reply
 	// pairs with its call), so the rows before the page are read too.
-	messages, err := source.messages(ctx, db, conversation.ids, 0)
+	messages, err := h.messages(ctx, db, conversation.ids, 0)
 	if err != nil {
 		return app.TranscriptPage{}, err
 	}
@@ -521,31 +527,31 @@ func (c *hermesChat) entries(m hermesMessage, max int) [][]byte {
 		if strings.TrimSpace(text) == "" {
 			return nil
 		}
-		clipped, cut := truncate(text, chatTextMax)
-		out = userEntry(id, at, []chatBlock{{Type: "text", Text: clipped, Truncated: cut}})
+		clipped, cut := chat.Truncate(text, chat.TextMax)
+		out = chat.UserEntry(id, at, []chat.Block{{Type: "text", Text: clipped, Truncated: cut}})
 	case "assistant":
-		var blocks []chatBlock
+		var blocks []chat.Block
 		if strings.TrimSpace(m.reasoning) != "" {
-			thought, _ := truncate(m.reasoning, chatTextMax)
-			blocks = append(blocks, chatBlock{Type: "thinking", Thinking: thought})
+			thought, _ := chat.Truncate(m.reasoning, chat.TextMax)
+			blocks = append(blocks, chat.Block{Type: "thinking", Thinking: thought})
 		}
 		if text := hermesText(m.content); strings.TrimSpace(text) != "" {
-			clipped, cut := truncate(text, chatTextMax)
-			blocks = append(blocks, chatBlock{Type: "text", Text: clipped, Truncated: cut})
+			clipped, cut := chat.Truncate(text, chat.TextMax)
+			blocks = append(blocks, chat.Block{Type: "text", Text: clipped, Truncated: cut})
 		}
 		blocks = append(blocks, c.calls(m)...)
 		if len(blocks) == 0 {
 			return nil
 		}
-		out = encode(chatEntry{Type: "assistant", UUID: id, Timestamp: at, Message: chatMessage{Role: "assistant", Content: blocks}})
+		out = chat.Encode(chat.Entry{Type: "assistant", UUID: id, Timestamp: at, Message: chat.Message{Role: "assistant", Content: blocks}})
 	case "tool":
 		callID := m.toolCallID
 		if callID == "" {
 			return nil
 		}
 		text := hermesText(m.content)
-		content, cut := truncate(hermesOutput(text), chatToolResultMax)
-		out = userEntry(id, at, []chatBlock{{
+		content, cut := chat.Truncate(hermesOutput(text), chat.ToolResultMax)
+		out = chat.UserEntry(id, at, []chat.Block{{
 			Type: "tool_result", ToolUseID: callID, IsError: hermesFailed(text), Content: content, Truncated: cut,
 		}})
 	}
@@ -559,7 +565,7 @@ func (c *hermesChat) entries(m hermesMessage, max int) [][]byte {
 }
 
 // calls are an assistant row's tool calls as `tool_use` blocks.
-func (c *hermesChat) calls(m hermesMessage) []chatBlock {
+func (c *hermesChat) calls(m hermesMessage) []chat.Block {
 	if m.toolCalls == "" {
 		return nil
 	}
@@ -573,7 +579,7 @@ func (c *hermesChat) calls(m hermesMessage) []chatBlock {
 	if json.Unmarshal([]byte(m.toolCalls), &calls) != nil {
 		return nil
 	}
-	var blocks []chatBlock
+	var blocks []chat.Block
 	for _, call := range calls {
 		args := map[string]any{}
 		if call.Function.Arguments != "" {
@@ -585,8 +591,8 @@ func (c *hermesChat) calls(m hermesMessage) []chatBlock {
 			if n > 0 {
 				useID = call.ID + "#" + strconv.Itoa(n+1)
 			}
-			input, cut := compactValue(use.input, chatToolInputMax)
-			blocks = append(blocks, chatBlock{Type: "tool_use", ID: useID, Name: use.name, Input: input, Truncated: cut})
+			input, cut := chat.CompactValue(use.input, chat.ToolInputMax)
+			blocks = append(blocks, chat.Block{Type: "tool_use", ID: useID, Name: use.name, Input: input, Truncated: cut})
 		}
 	}
 	return blocks
