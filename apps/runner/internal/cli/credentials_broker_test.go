@@ -6,6 +6,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
@@ -112,67 +113,71 @@ type answer struct {
 }
 
 func TestConcurrentAsksForOneSessionShareOneRequest(t *testing.T) {
-	broker, sender := newTestBroker()
+	synctest.Test(t, func(t *testing.T) {
+		broker, sender := newTestBroker()
 
-	const callers = 10
-	answers := make(chan answer, callers)
-	for range callers {
-		go func() {
-			token, err := broker.Get(context.Background(), "session-1", "")
-			answers <- answer{token, err}
-		}()
-	}
-	ask := <-sender.sent
-	// Give every caller time to reach the broker before the grant lands, so
-	// they are all waiting on an ask rather than reading the cache.
-	time.Sleep(50 * time.Millisecond)
-	grant(broker, ask, "ghs_token")
-
-	for range callers {
-		got := <-answers
-		if got.err != nil || got.token != "ghs_token" {
-			t.Fatalf("answer = %+v, want the granted token", got)
+		const callers = 10
+		answers := make(chan answer, callers)
+		for range callers {
+			go func() {
+				token, err := broker.Get(context.Background(), "session-1", "")
+				answers <- answer{token, err}
+			}()
 		}
-	}
-	if n := sender.count(); n != 1 {
-		t.Fatalf("credentials.token sent %d times, want 1", n)
-	}
-	// And the next caller is answered from the cache.
-	if token, err := broker.Get(context.Background(), "session-1", ""); err != nil || token != "ghs_token" || sender.count() != 1 {
-		t.Fatalf("cached = %q, %v; asks = %d", token, err, sender.count())
-	}
+		ask := <-sender.sent
+		// Give every caller time to reach the broker before the grant lands, so
+		// they are all waiting on an ask rather than reading the cache.
+		time.Sleep(50 * time.Millisecond)
+		grant(broker, ask, "ghs_token")
+
+		for range callers {
+			got := <-answers
+			if got.err != nil || got.token != "ghs_token" {
+				t.Fatalf("answer = %+v, want the granted token", got)
+			}
+		}
+		if n := sender.count(); n != 1 {
+			t.Fatalf("credentials.token sent %d times, want 1", n)
+		}
+		// And the next caller is answered from the cache.
+		if token, err := broker.Get(context.Background(), "session-1", ""); err != nil || token != "ghs_token" || sender.count() != 1 {
+			t.Fatalf("cached = %q, %v; asks = %d", token, err, sender.count())
+		}
+	})
 }
 
 func TestACancelledCallerDoesNotFailTheOthers(t *testing.T) {
-	broker, sender := newTestBroker()
+	synctest.Test(t, func(t *testing.T) {
+		broker, sender := newTestBroker()
 
-	first, cancelFirst := context.WithCancel(context.Background())
-	firstDone := make(chan answer, 1)
-	go func() {
-		token, err := broker.Get(first, "session-1", "")
-		firstDone <- answer{token, err}
-	}()
-	ask := <-sender.sent
+		first, cancelFirst := context.WithCancel(context.Background())
+		firstDone := make(chan answer, 1)
+		go func() {
+			token, err := broker.Get(first, "session-1", "")
+			firstDone <- answer{token, err}
+		}()
+		ask := <-sender.sent
 
-	secondDone := make(chan answer, 1)
-	go func() {
-		token, err := broker.Get(context.Background(), "session-1", "")
-		secondDone <- answer{token, err}
-	}()
-	time.Sleep(50 * time.Millisecond) // let the second caller join the ask
-	// The one that started the ask gives up; the ask carries on.
-	cancelFirst()
-	if got := <-firstDone; got.err == nil {
-		t.Fatalf("the cancelled caller got %+v, want an error", got)
-	}
-	grant(broker, ask, "ghs_token")
+		secondDone := make(chan answer, 1)
+		go func() {
+			token, err := broker.Get(context.Background(), "session-1", "")
+			secondDone <- answer{token, err}
+		}()
+		time.Sleep(50 * time.Millisecond) // let the second caller join the ask
+		// The one that started the ask gives up; the ask carries on.
+		cancelFirst()
+		if got := <-firstDone; got.err == nil {
+			t.Fatalf("the cancelled caller got %+v, want an error", got)
+		}
+		grant(broker, ask, "ghs_token")
 
-	if got := <-secondDone; got.err != nil || got.token != "ghs_token" {
-		t.Fatalf("the other caller got %+v, want the token", got)
-	}
-	if n := sender.count(); n != 1 {
-		t.Fatalf("credentials.token sent %d times, want 1", n)
-	}
+		if got := <-secondDone; got.err != nil || got.token != "ghs_token" {
+			t.Fatalf("the other caller got %+v, want the token", got)
+		}
+		if n := sender.count(); n != 1 {
+			t.Fatalf("credentials.token sent %d times, want 1", n)
+		}
+	})
 }
 
 // A prepare's token arrives with its command: git under the prepare's identity

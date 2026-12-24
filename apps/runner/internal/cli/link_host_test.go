@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	hostfake "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
@@ -173,77 +174,85 @@ func hostUpdate(t *testing.T) link.Message {
 // loop must go on reading — that is where the pongs arrive — or the link
 // drops, and the download with it.
 func TestHostUpdateDoesNotBlockTheReadLoop(t *testing.T) {
-	h, _, download, _ := newHostHarness(t)
+	synctest.Test(t, func(t *testing.T) {
+		h, _, download, _ := newHostHarness(t)
 
-	returned := make(chan struct{})
-	go func() {
-		h.Message(context.Background(), hostUpdate(t))
-		close(returned)
-	}()
-	select {
-	case <-returned:
-	case <-time.After(50 * time.Millisecond):
-		t.Fatal("Message waited on the update")
-	}
-	select {
-	case <-download.entered:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the update never started")
-	}
+		returned := make(chan struct{})
+		go func() {
+			h.Message(context.Background(), hostUpdate(t))
+			close(returned)
+		}()
+		select {
+		case <-returned:
+		case <-time.After(50 * time.Millisecond):
+			t.Fatal("Message waited on the update")
+		}
+		select {
+		case <-download.entered:
+		case <-time.After(2 * time.Second):
+			t.Fatal("the update never started")
+		}
+	})
 }
 
 // The link the update was asked on may drop mid-download; the download runs
 // on the daemon's context and finishes anyway, and its outcome goes out on
 // the link that is up when it does.
 func TestHostUpdateSurvivesTheLinkContextEnding(t *testing.T) {
-	h, sent, download, _ := newHostHarness(t)
-	linkCtx, dropLink := context.WithCancel(context.Background())
-	h.Message(linkCtx, hostUpdate(t))
-	dropLink()
+	synctest.Test(t, func(t *testing.T) {
+		h, sent, download, _ := newHostHarness(t)
+		linkCtx, dropLink := context.WithCancel(context.Background())
+		h.Message(linkCtx, hostUpdate(t))
+		dropLink()
 
-	var stageCtx context.Context
-	select {
-	case stageCtx = <-download.entered:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the update never started")
-	}
-	if err := stageCtx.Err(); err != nil {
-		t.Fatalf("the download's context ended with the link: %v", err)
-	}
-	close(download.release)
+		var stageCtx context.Context
+		select {
+		case stageCtx = <-download.entered:
+		case <-time.After(2 * time.Second):
+			t.Fatal("the update never started")
+		}
+		if err := stageCtx.Err(); err != nil {
+			t.Fatalf("the download's context ended with the link: %v", err)
+		}
+		close(download.release)
 
-	failed := sent.waitFor(t, "command.failed for the update", isCommandFailed(updateCommand)).(link.CommandFailed)
-	if failed.Code == "" || failed.Detail == "" {
-		t.Fatalf("the update's failure carries no reason: %+v", failed)
-	}
+		failed := sent.waitFor(t, "command.failed for the update", isCommandFailed(updateCommand)).(link.CommandFailed)
+		if failed.Code == "" || failed.Detail == "" {
+			t.Fatalf("the update's failure carries no reason: %+v", failed)
+		}
+	})
 }
 
 func TestPreflightCollectsOnce(t *testing.T) {
-	h, sent, _, prober := newHostHarness(t)
+	synctest.Test(t, func(t *testing.T) {
+		h, sent, _, prober := newHostHarness(t)
 
-	h.Message(context.Background(), message(t, "host.preflight", map[string]any{"commandId": "p-1"}))
+		h.Message(context.Background(), message(t, "host.preflight", map[string]any{"commandId": "p-1"}))
 
-	beat := sent.waitFor(t, "heartbeat", isHeartbeat).(link.Heartbeat)
-	if beat.Host.Platform != hostdomain.PlatformUbuntu {
-		t.Fatalf("the heartbeat carries %+v, want the collected facts", beat.Host)
-	}
-	if n := prober.collects.Load(); n != 1 {
-		t.Fatalf("a preflight collected the host %d times, want 1", n)
-	}
+		beat := sent.waitFor(t, "heartbeat", isHeartbeat).(link.Heartbeat)
+		if beat.Host.Platform != hostdomain.PlatformUbuntu {
+			t.Fatalf("the heartbeat carries %+v, want the collected facts", beat.Host)
+		}
+		if n := prober.collects.Load(); n != 1 {
+			t.Fatalf("a preflight collected the host %d times, want 1", n)
+		}
+	})
 }
 
 // A preflight asked while an update downloads answers at once: the two do not
 // share a lane.
 func TestPreflightIsNotQueuedBehindAnUpdate(t *testing.T) {
-	h, sent, download, _ := newHostHarness(t)
-	h.Message(context.Background(), hostUpdate(t))
-	select {
-	case <-download.entered:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the update never started")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		h, sent, download, _ := newHostHarness(t)
+		h.Message(context.Background(), hostUpdate(t))
+		select {
+		case <-download.entered:
+		case <-time.After(2 * time.Second):
+			t.Fatal("the update never started")
+		}
 
-	h.Message(context.Background(), message(t, "host.preflight", map[string]any{"commandId": "p-1"}))
+		h.Message(context.Background(), message(t, "host.preflight", map[string]any{"commandId": "p-1"}))
 
-	sent.waitFor(t, "heartbeat while the update was still running", isHeartbeat)
+		sent.waitFor(t, "heartbeat while the update was still running", isHeartbeat)
+	})
 }

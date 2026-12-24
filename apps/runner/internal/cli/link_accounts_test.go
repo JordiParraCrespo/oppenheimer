@@ -143,33 +143,35 @@ func TestAnAccountsHelloAndHeartbeatCarryNoneOfAnotherAccountsSessions(t *testin
 // unknown session, and B's session is untouched: the link a command
 // arrives on is its account.
 func TestACommandForAnotherAccountsSessionIsRefused(t *testing.T) {
-	m := newTwoAccounts(t)
-	m.a.Message(context.Background(), message(t, "session.stop", map[string]any{
-		"commandId": "cccccccc-3333-4333-8333-333333333333", "sessionId": sessionOfB,
-	}))
-	m.a.Message(context.Background(), message(t, link.TypeTerminalDrive, map[string]any{
-		"commandId": "dddddddd-4444-4444-8444-444444444444", "sessionId": sessionOfB, "text": "rm -rf .\n",
-	}))
-	time.Sleep(50 * time.Millisecond)
+	synctest.Test(t, func(t *testing.T) {
+		m := newTwoAccounts(t)
+		m.a.Message(context.Background(), message(t, "session.stop", map[string]any{
+			"commandId": "cccccccc-3333-4333-8333-333333333333", "sessionId": sessionOfB,
+		}))
+		m.a.Message(context.Background(), message(t, link.TypeTerminalDrive, map[string]any{
+			"commandId": "dddddddd-4444-4444-8444-444444444444", "sessionId": sessionOfB, "text": "rm -rf .\n",
+		}))
+		time.Sleep(50 * time.Millisecond)
 
-	if session, _ := m.svc.Get(sessionOfB); session.State == sessionsdomain.StateStopped {
-		t.Fatal("A's link stopped B's session")
-	}
-	failed := 0
-	for _, sent := range m.sentA.all() {
-		if f, ok := sent.(link.CommandFailed); ok {
-			failed++
-			if f.Code != sessionsdomain.ErrNotFound.Code {
-				t.Fatalf("refused with %s, want %s (an unknown session)", f.Code, sessionsdomain.ErrNotFound.Code)
+		if session, _ := m.svc.Get(sessionOfB); session.State == sessionsdomain.StateStopped {
+			t.Fatal("A's link stopped B's session")
+		}
+		failed := 0
+		for _, sent := range m.sentA.all() {
+			if f, ok := sent.(link.CommandFailed); ok {
+				failed++
+				if f.Code != sessionsdomain.ErrNotFound.Code {
+					t.Fatalf("refused with %s, want %s (an unknown session)", f.Code, sessionsdomain.ErrNotFound.Code)
+				}
 			}
 		}
-	}
-	if failed != 2 {
-		t.Fatalf("A's link answered %d refusals, want 2", failed)
-	}
-	if len(m.sentB.all()) != 0 {
-		t.Fatal("a command on A's link reached B's")
-	}
+		if failed != 2 {
+			t.Fatalf("A's link answered %d refusals, want 2", failed)
+		}
+		if len(m.sentB.all()) != 0 {
+			t.Fatal("a command on A's link reached B's")
+		}
+	})
 }
 
 // A close of a session this host holds no record of is answered closed on the
@@ -570,23 +572,25 @@ func TestALegacyChannelFolderStaysTheMigratedAccounts(t *testing.T) {
 // account, so the child is that account's session. Breaking this asks A's
 // control plane for a child of B's session.
 func TestAChildIsAskedOnItsParentsAccountsLink(t *testing.T) {
-	m := newTwoAccounts(t)
-	m.a.spawns, m.b.spawns = newSpawnBroker(m.sentA), newSpawnBroker(m.sentB)
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	_, _ = m.app.links.Spawn(ctx, sessionsapp.SpawnAsk{Parent: sessionOfB, Task: "look"})
-	asked := func(c *capturedLink) bool {
-		for _, sent := range c.all() {
-			if spawn, ok := sent.(link.SessionSpawn); ok && spawn.ParentSessionID == sessionOfB {
-				return true
+	synctest.Test(t, func(t *testing.T) {
+		m := newTwoAccounts(t)
+		m.a.spawns, m.b.spawns = newSpawnBroker(m.sentA), newSpawnBroker(m.sentB)
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+		_, _ = m.app.links.Spawn(ctx, sessionsapp.SpawnAsk{Parent: sessionOfB, Task: "look"})
+		asked := func(c *capturedLink) bool {
+			for _, sent := range c.all() {
+				if spawn, ok := sent.(link.SessionSpawn); ok && spawn.ParentSessionID == sessionOfB {
+					return true
+				}
 			}
+			return false
 		}
-		return false
-	}
-	if !asked(m.sentB) || asked(m.sentA) {
-		t.Fatalf("the spawn went out on the wrong link (B %v, A %v)", asked(m.sentB), asked(m.sentA))
-	}
-	if _, err := m.app.links.Spawn(context.Background(), sessionsapp.SpawnAsk{Parent: "eeeeeeee-5555-4555-8555-555555555555"}); !errors.Is(err, sessionsapp.ErrSpawnUnanswered) {
-		t.Fatalf("a parent no account holds was asked on a link: %v", err)
-	}
+		if !asked(m.sentB) || asked(m.sentA) {
+			t.Fatalf("the spawn went out on the wrong link (B %v, A %v)", asked(m.sentB), asked(m.sentA))
+		}
+		if _, err := m.app.links.Spawn(context.Background(), sessionsapp.SpawnAsk{Parent: "eeeeeeee-5555-4555-8555-555555555555"}); !errors.Is(err, sessionsapp.ErrSpawnUnanswered) {
+			t.Fatalf("a parent no account holds was asked on a link: %v", err)
+		}
+	})
 }
