@@ -30,7 +30,10 @@ export class FindRolesHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Role' })
   @RequireScopes('roles:read')
-  @ApiOperation({ summary: 'List all roles' })
+  @ApiOperation({
+    summary: 'List all roles',
+    description: 'By name: the global roles, and the active organization’s own.',
+  })
   @ApiQuery({
     name: 'page',
     required: false,

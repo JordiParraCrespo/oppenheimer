@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
@@ -42,10 +42,16 @@ export class FindUserRolesPageHttpController {
   @ApiOperation({
     summary: "A user's assigned roles, a page at a time",
     description:
-      'By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one.',
+      'By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one. A user who holds none, or does not exist, answers an empty page.',
   })
   @ApiListPageQuery()
   @ApiResponse({ status: 200, type: UserRolePageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      'The user id is not a UUID, the limit is out of range, or this list issued no such cursor',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async find(
     @Param('userId', ParseUUIDPipe) userId: string,
     @Req() request: ScopedRequest,
