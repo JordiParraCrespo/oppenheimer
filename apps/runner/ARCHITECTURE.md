@@ -20,8 +20,9 @@ packages/go/                  shared toolkit, one Go module each (see its README
   execx/                      every run-and-collect subprocess: timeout, output, group kill
 
 apps/runner/
-cmd/runner/main.go            signals, flags, subcommand dispatch — no wiring
+cmd/runner/main.go            signals and the build stamp, then command.Main
 internal/
+  command/                    the command line: one file per command, with its flags, help and action
   cli/                        composition root of the host agent's subcommands
   server/                     composition root of `runner serve`
   host/ pairing/ service/ sessions/ telegram/ updates/ whatsapp/   the host-agent contexts
@@ -118,7 +119,7 @@ There are **two composition roots**, because the binary has two jobs:
   WebSocket, api keys) — the template, unchanged.
 - `internal/cli` builds the host agent: it resolves `~/.oppenheimer`, picks
   launchd or systemd by GOOS, wires the four contexts, and implements every
-  subcommand. `cmd/runner` only parses flags and dispatches.
+  subcommand. `internal/command` parses the flags and calls it.
 
 On a paired host the agent's router is bound to a 0600 Unix socket
 (`~/.oppenheimer/run/runner.sock`) rather than a TCP port, because the host
@@ -134,7 +135,8 @@ on a different `net.Listener`.
 | `adapters`    | its own `app` and `domain`, the wire, any `packages/go` module, `scopes` | other contexts, `server`   |
 | `module.go`   | its own context, any `packages/go` module                        | other contexts                   |
 | wire (`link`, `direct`) | each other, a context's `domain`, any `packages/go` module | a context's `app` or adapters |
-| `server`, `cli` | everything                                                     | —                                |
+| `server`, `cli` | everything                                                     | `command`                        |
+| `command`     | `cli`, `server`, `config`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
 | `packages/go` | other `packages/go` modules                                      | any app                          |
 
 `internal/arch/arch_test.go` enforces the table. It walks every file, tests

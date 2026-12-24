@@ -22,6 +22,9 @@
 //     shared module.
 //   - `server` and `config` (the composition root) may import anything, and
 //     so may `cli`, which is the composition root of the subcommands.
+//   - `command` is the command line: it imports the composition roots and a
+//     context's domain types, never an app or an adapter, and only
+//     `cmd/runner` imports it.
 package arch
 
 import (
@@ -138,6 +141,15 @@ func violatesInternal(from, to string) string {
 	toCtx, toLayer := split(to)
 
 	switch {
+	case to == "command" && from != "command":
+		return "only cmd/runner may import the command line"
+
+	case from == "command":
+		if to == "command" || to == "cli" || to == "server" || to == "config" || (toCtx != "" && toLayer == "domain") {
+			return ""
+		}
+		return "the command line may only import the composition roots and a context's domain"
+
 	case isWire(from):
 		if isWire(to) || to == "scopes" || (toCtx != "" && toLayer == "domain") {
 			return ""
