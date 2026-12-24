@@ -37,7 +37,7 @@ export class ClearBotMemoryHttpController {
   @ApiOperation({
     summary: 'Make a bot forget everything it remembers',
     description:
-      'Deletes every fact it keeps and the record of its latest memory tidy-up, so an undo cannot bring them back. What your other bots remember stays.',
+      'Deletes every fact it keeps and the record of its latest memory tidy-up, so an undo cannot bring them back. Facts it shared with your other bots go from them too; the ones they keep themselves stay.',
   })
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })

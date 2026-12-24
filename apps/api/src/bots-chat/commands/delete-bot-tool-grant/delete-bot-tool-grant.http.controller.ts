@@ -37,7 +37,7 @@ export class DeleteBotToolGrantHttpController {
   @ApiOperation({
     summary: 'Remove a standing grant from a bot',
     description:
-      'Takes back an "always allow" given for one subject: the bot asks again the next time it wants to do that there.',
+      'Takes back an "always allow" given for one subject: from its next turn the bot asks again, unless its settings let it act without asking. A turn already running keeps the grant.',
   })
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })

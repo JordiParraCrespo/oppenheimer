@@ -37,7 +37,7 @@ export class DeleteBotPermissionRuleHttpController {
   @ApiOperation({
     summary: 'Remove a permission rule from a bot',
     description:
-      'The bot’s next calls are no longer held to it. An approval already waiting stays as it is.',
+      'The bot is no longer held to it from its next turn; one already running keeps it. An approval already waiting stays as it is.',
   })
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })

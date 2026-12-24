@@ -45,7 +45,7 @@ export class UpdateBotMemoryFactHttpController {
   @ApiOperation({
     summary: 'Reword a fact a bot remembers',
     description:
-      'Changes its text, its tier or who may read it; a field left out stays as it was. The fact is yours from then on, whoever wrote it.',
+      'Changes its text, its tier or who may read it; a field left out stays as it was. Changing its text makes the fact yours, whoever wrote it.',
   })
   @ApiResponse({ status: 200, type: BotMemoryFactResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Memory fact not found', code: 'BOTS_008' })

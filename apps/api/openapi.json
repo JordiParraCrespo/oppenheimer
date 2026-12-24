@@ -17269,7 +17269,7 @@
         ]
       },
       "delete": {
-        "description": "Deletes every fact it keeps and the record of its latest memory tidy-up, so an undo cannot bring them back. What your other bots remember stays.",
+        "description": "Deletes every fact it keeps and the record of its latest memory tidy-up, so an undo cannot bring them back. Facts it shared with your other bots go from them too; the ones they keep themselves stay.",
         "operationId": "clearBotMemory",
         "parameters": [
           {
@@ -17594,7 +17594,7 @@
     },
     "/api/v1/bots/{id}/memory/{factId}": {
       "patch": {
-        "description": "Changes its text, its tier or who may read it; a field left out stays as it was. The fact is yours from then on, whoever wrote it.",
+        "description": "Changes its text, its tier or who may read it; a field left out stays as it was. Changing its text makes the fact yours, whoever wrote it.",
         "operationId": "updateBotMemoryFact",
         "parameters": [
           {
@@ -28096,7 +28096,7 @@
     },
     "/api/v1/bots/{id}/permissions/rules/{ruleId}": {
       "delete": {
-        "description": "The bot’s next calls are no longer held to it. An approval already waiting stays as it is.",
+        "description": "The bot is no longer held to it from its next turn; one already running keeps it. An approval already waiting stays as it is.",
         "operationId": "deleteBotPermissionRule",
         "parameters": [
           {
@@ -28164,7 +28164,7 @@
     },
     "/api/v1/bots/{id}/permissions/grants/{grantId}": {
       "delete": {
-        "description": "Takes back an \"always allow\" given for one subject: the bot asks again the next time it wants to do that there.",
+        "description": "Takes back an \"always allow\" given for one subject: from its next turn the bot asks again, unless its settings let it act without asking. A turn already running keeps the grant.",
         "operationId": "deleteBotToolGrant",
         "parameters": [
           {
