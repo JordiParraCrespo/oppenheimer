@@ -212,10 +212,8 @@ describe('sessions: sharing a session (integration)', () => {
     onceLoaded(() => shares.upsert(share(work.id, { ...people, access: 'read' })));
 
     await setPeople(work.id, ['b@x.dev']);
-    expect((await shares.findOneById(stored.id)).unwrap()).toMatchObject({
-      access: 'read',
-      people: ['b@x.dev'],
-    });
+    const { access, people: named } = (await shares.findOneById(stored.id)).unwrap();
+    expect({ access, named }).toEqual({ access: 'read', named: ['b@x.dev'] });
   });
 
   it('refuses, in the table, a link that types and write access past a day', async () => {
