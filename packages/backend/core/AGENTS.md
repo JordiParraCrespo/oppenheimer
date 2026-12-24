@@ -14,7 +14,7 @@ src/
 ├── crypto/         # secrets at rest: the sealed-blob layout, and the config-keyed sealer modules bind to their own token
 ├── errors/         # error types + the RFC 7807 problem-document contract
 ├── filters/        # NestJS exception filters
-├── database/       # SQL helpers that need no ORM (likeContains)
+├── database/       # SQL helpers that need no ORM (likeContains, escapeLike)
 ├── decorators/     # Swagger decorators (ApiProblemResponse)
 ├── dtos/           # Swagger models (ProblemDetailsDto)
 ├── logging/        # hardened nestjs-pino setup (LoggingModule + helpers, correlation ids)

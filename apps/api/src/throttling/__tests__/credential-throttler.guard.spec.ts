@@ -15,6 +15,7 @@ import type { CredentialResolverPort } from '../../auth/application/credential-r
 import { CredentialResolverRegistry } from '../../auth/application/credential-resolver.registry';
 import { CredentialScopeResolver } from '../../auth/application/credential-scope.resolver';
 import type { CredentialCutoffRepositoryPort } from '../../auth/database/credential-cutoff.repository.port';
+import type { ScopedRequest } from '../../auth/domain/scope-context.types';
 import { CredentialThrottlerGuard } from '../guards/credential-throttler.guard';
 
 const PASSED = { totalHits: 1, timeToExpire: 60, isBlocked: false, timeToBlockExpire: 0 };
@@ -25,7 +26,7 @@ class SteppedGuard extends CredentialThrottlerGuard {
     super({ throttlers: [] }, storage, new Reflector());
   }
 
-  tracker(request: Record<string, unknown>): Promise<string> {
+  tracker(request: ScopedRequest): Promise<string> {
     return this.getTracker(request);
   }
 
@@ -38,7 +39,7 @@ class SteppedGuard extends CredentialThrottlerGuard {
       ttl: 60_000,
       throttler: { name: 'default', limit: 100, ttl: 60_000 },
       blockDuration: 0,
-      getTracker: (req) => this.getTracker(req),
+      getTracker: (req) => this.getTracker(req as ScopedRequest),
       generateKey: (_context, tracker, name) => `${name}:${tracker}`,
     });
   }
@@ -74,7 +75,7 @@ describe('CredentialThrottlerGuard', () => {
   let credentials: CredentialScopeResolver;
   let guard: SteppedGuard;
 
-  const tracker = (request: Record<string, unknown>) => guard.tracker(request);
+  const tracker = (request: ScopedRequest) => guard.tracker(request);
 
   beforeEach(() => {
     verifier = credentialVerifierFake({

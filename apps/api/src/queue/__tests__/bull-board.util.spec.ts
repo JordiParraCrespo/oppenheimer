@@ -1,14 +1,21 @@
 /**
- * The Bull Board dashboard's mount: each queue resolved by its BullMQ token,
- * the router at the adapter's own base path, and the Basic-auth gate with its
- * per-address failure limit in front of it. A regression here is a board with
- * no queues, a page that 404s on its assets, or a dashboard open to guessing.
+ * The Bull Board dashboard's mount: every registered queue on it, the
+ * router at the adapter's own base path, and the Basic-auth gate with its
+ * per-address failure limit in front of it. A regression here is a board
+ * that leaves queues out, a page that 404s on its assets, or a dashboard open to guessing.
  */
-import { getQueueToken } from '@nestjs/bullmq';
+import { BullModule, getQueueToken } from '@nestjs/bullmq';
+import { Module } from '@nestjs/common';
+import { DiscoveryModule } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { Queue } from 'bullmq';
 import express from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ProfileModule } from '../../profile/profile.module';
+import { EmailProcessor } from '../infrastructure/email.processor';
+import { QueueModule } from '../queue.module';
 
 const createBullBoard = vi.fn();
 const setBasePath = vi.fn();
@@ -38,20 +45,30 @@ const { BULL_BOARD_MIN_PASSWORD_LENGTH, setupBullBoard } = await import(
   '../infrastructure/bull-board.util'
 );
 
-/** An application with the `email` and `webhook` queues registered, over an Express that mounts nothing. */
+/** `lazyConnect` keeps a queue off Redis, so there is no connection to close. */
+const connection = { lazyConnect: true };
+
+/** An application with the `webhook` and `email` queues registered, over an Express that mounts nothing. */
 async function app() {
+  const queues = ['webhook', 'email'].map((name) => new Queue(name, { connection }));
   const moduleRef = await Test.createTestingModule({
-    providers: ['email', 'webhook'].map((name) => ({
-      provide: getQueueToken(name),
-      useValue: { name: getQueueToken(name) },
-    })),
+    imports: [DiscoveryModule],
+    providers: queues.map((queue) => ({ provide: getQueueToken(queue.name), useValue: queue })),
   }).compile();
+  return { ...applicationOf(moduleRef), queues };
+}
+
+function applicationOf(moduleRef: TestingModule) {
   const server = express();
   const instance = moduleRef.createNestApplication(new ExpressAdapter(server));
   const use = vi.fn();
   Object.assign(server, { use });
-  return { instance, get: vi.spyOn(instance, 'get'), use };
+  return { instance, use };
 }
+
+/** `ProfileModule` configures the ORM, which cannot boot here. */
+@Module({})
+class ProfileStubModule {}
 
 describe('setupBullBoard', () => {
   const auth = { username: 'operator', password: 'correct horse battery staple' };
@@ -60,24 +77,32 @@ describe('setupBullBoard', () => {
     vi.clearAllMocks();
   });
 
-  it('resolves each queue by its BullMQ DI token and hands it to the board', async () => {
-    // `app.get('email')` returns nothing useful — the queue is registered under
-    // `getQueueToken('email')`. Getting this wrong yields a board with no
-    // queues rather than an error.
-    const { instance, get } = await app();
+  it('shows the queues the application registered, by name', async () => {
+    const { instance, queues } = await app();
+    const [webhook, email] = queues;
 
-    setupBullBoard(instance, ['email', 'webhook'], { auth });
+    setupBullBoard(instance, { auth });
 
-    expect(get).toHaveBeenCalledWith(getQueueToken('email'));
-    expect(get).toHaveBeenCalledWith(getQueueToken('webhook'));
-    expect(BullMQAdapterCtor.mock.calls).toEqual([
-      [{ name: getQueueToken('email') }],
-      [{ name: getQueueToken('webhook') }],
-    ]);
-    const resolved = get.mock.results.map((result) => result.value);
+    expect(BullMQAdapterCtor.mock.calls).toEqual([[email], [webhook]]);
     const boarded = createBullBoard.mock.calls[0]?.[0].queues as { queue: unknown }[];
-    expect(boarded).toHaveLength(2);
-    for (const [index, adapter] of boarded.entries()) expect(adapter.queue).toBe(resolved[index]);
+    expect(boarded.map((adapter) => adapter.queue)).toEqual([email, webhook]);
+  });
+
+  // Regression: a list kept by hand in `main.ts` showed 10 of the 20 queues.
+  it('shows every queue of the API', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [BullModule.forRoot({ connection }), QueueModule],
+    })
+      .overrideModule(ProfileModule)
+      .useModule(ProfileStubModule)
+      .overrideProvider(EmailProcessor)
+      .useValue({})
+      .compile();
+
+    setupBullBoard(applicationOf(moduleRef).instance, { auth });
+
+    const shown = BullMQAdapterCtor.mock.calls.map(([queue]) => (queue as Queue).name);
+    expect(shown).toEqual(Object.values(QUEUE_NAMES).sort());
   });
 
   it('mounts the router at the same base path the adapter was given', async () => {
@@ -85,7 +110,7 @@ describe('setupBullBoard', () => {
     // elsewhere produces a page that loads and then 404s on everything it needs.
     const { instance, use } = await app();
 
-    setupBullBoard(instance, ['email'], { basePath: '/ops/queues', auth });
+    setupBullBoard(instance, { basePath: '/ops/queues', auth });
 
     expect(setBasePath).toHaveBeenCalledWith('/ops/queues');
     expect(use).toHaveBeenCalledWith('/ops/queues', expect.any(Function), 'the-router');
@@ -94,24 +119,23 @@ describe('setupBullBoard', () => {
   it('defaults the base path to /admin/queues', async () => {
     const { instance, use } = await app();
 
-    setupBullBoard(instance, ['email'], { auth });
+    setupBullBoard(instance, { auth });
 
     expect(setBasePath).toHaveBeenCalledWith('/admin/queues');
     expect(use).toHaveBeenCalledWith('/admin/queues', expect.any(Function), 'the-router');
   });
 
   it('does not mount the dashboard when credentials are omitted', async () => {
-    const { instance, get, use } = await app();
+    const { instance, use } = await app();
 
-    expect(setupBullBoard(instance, ['email'])).toBe(false);
-    expect(get).not.toHaveBeenCalled();
+    expect(setupBullBoard(instance)).toBe(false);
     expect(createBullBoard).not.toHaveBeenCalled();
     expect(use).not.toHaveBeenCalled();
   });
 
   it('guards the dashboard with HTTP Basic authentication', async () => {
     const { instance, use } = await app();
-    setupBullBoard(instance, ['email'], { auth });
+    setupBullBoard(instance, { auth });
     const middleware = use.mock.calls[0]?.[1] as (
       request: { headers: { authorization?: string } },
       response: {
@@ -139,7 +163,7 @@ describe('setupBullBoard', () => {
 
   it('allows valid HTTP Basic credentials, including colons in the password', async () => {
     const { instance, use } = await app();
-    setupBullBoard(instance, ['email'], {
+    setupBullBoard(instance, {
       auth: { username: 'operator', password: 'part-one-long:two' },
     });
     const middleware = use.mock.calls[0]?.[1] as (
@@ -165,13 +189,13 @@ describe('setupBullBoard', () => {
     const { instance, use } = await app();
 
     expect(
-      setupBullBoard(instance, ['email'], {
+      setupBullBoard(instance, {
         auth: { username: 'operator', password: 'x'.repeat(BULL_BOARD_MIN_PASSWORD_LENGTH - 1) },
       }),
     ).toBe(false);
     expect(use).not.toHaveBeenCalled();
     expect(
-      setupBullBoard(instance, ['email'], {
+      setupBullBoard(instance, {
         auth: { username: 'operator', password: 'x'.repeat(BULL_BOARD_MIN_PASSWORD_LENGTH) },
       }),
     ).toBe(true);
@@ -207,7 +231,7 @@ describe('setupBullBoard', () => {
 
     async function mounted(options: { maxTrackedClients?: number } = {}): Promise<Middleware> {
       const { instance, use } = await app();
-      setupBullBoard(instance, ['email'], { auth, ...options });
+      setupBullBoard(instance, { auth, ...options });
       return use.mock.calls[0]?.[1] as Middleware;
     }
 

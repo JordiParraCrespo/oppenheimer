@@ -1,32 +1,20 @@
 import { AppError } from '@oppenheimer/frontend-core/kernel';
 import { describe, expect, it } from 'vitest';
-import {
-  BotDocumentEntity,
-  BotEntity,
-  BotMemoryFactEntity,
-  documentConflictRevision,
-} from '../bot.entity';
+import { botEntity } from '../../../testing';
+import { BotDocumentEntity, BotMemoryFactEntity, documentConflictRevision } from '../bot.entity';
 
 const at = new Date('2026-10-14T09:00:00.000Z');
 
 function bot(name: string) {
-  return new BotEntity(
-    'bot-1',
+  return botEntity({
+    id: 'bot-1',
     name,
-    '',
-    'mint',
-    null,
-    0,
-    null,
-    'anthropic',
-    null,
-    'medium',
-    'auto',
-    false,
-    at,
-    at,
-    at,
-  );
+    effort: 'medium',
+    learnAutomatically: false,
+    createdAt: at,
+    updatedAt: at,
+    lastActivityAt: at,
+  });
 }
 
 describe('BotEntity.initials', () => {

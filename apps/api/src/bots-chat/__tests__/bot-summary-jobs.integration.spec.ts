@@ -78,7 +78,7 @@ describe('bot summary jobs (integration)', () => {
   });
 
   afterAll(async () => {
-    await relay?.onApplicationShutdown();
+    await relay?.beforeApplicationShutdown();
     await queue?.close();
     await dataSource?.destroy();
   });

@@ -821,28 +821,14 @@ function provisionallyMoved(
   // `''` sorts before every key; a key plus the lowest code point sorts directly after it.
   const rank =
     move.position === 'end' ? lastRankAfter(task.id, move.status, rows) : rankAfter(move, rows);
-  return new TaskEntity(
-    task.id,
-    task.projectId,
-    task.milestoneId,
-    move.status,
+  return new TaskEntity({
+    ...task,
+    status: move.status,
     rank,
-    task.title,
-    task.notes,
-    task.dueDate,
-    task.dueTime,
-    move.status === 'done' ? (task.completedAt ?? new Date()) : null,
-    task.sessions,
-    task.createdAt,
-    new Date(),
-    move.status === 'done' ? null : task.blockedReason,
-    task.version,
-    task.focusDate,
-    task.origin,
-    task.triagedAt,
-    task.priority,
-    task.offTodo,
-  );
+    completedAt: move.status === 'done' ? (task.completedAt ?? new Date()) : null,
+    updatedAt: new Date(),
+    blockedReason: move.status === 'done' ? null : task.blockedReason,
+  });
 }
 
 export const useDeleteTask = mutation<void, string>({

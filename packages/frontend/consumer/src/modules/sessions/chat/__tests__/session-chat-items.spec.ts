@@ -1,7 +1,7 @@
 import { chatItemTurnSchema } from '@oppenheimer/shared/schemas/chat-item';
 import { describe, expect, it } from 'vitest';
-import { toTurns } from '../session-chat';
 import { sessionChatItems } from '../session-chat-items';
+import { toTurns } from '../session-chat-turns';
 
 /**
  * A Claude Code transcript in the one chat item model. The regressions this

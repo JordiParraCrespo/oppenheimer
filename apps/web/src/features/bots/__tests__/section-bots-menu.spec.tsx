@@ -1,4 +1,5 @@
 import { BotEntity } from '@oppenheimer/frontend-consumer';
+import { botEntity } from '@oppenheimer/frontend-consumer/testing';
 import type { BotSection } from '@oppenheimer/shared/schemas/bot';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -28,25 +29,15 @@ vi.mock('@tanstack/react-router', () => ({
 
 function bot(id: string, name: string, sections: BotSection[], description = ''): BotEntity {
   const at = new Date('2026-10-26T09:00:00Z');
-  return new BotEntity(
+  return botEntity({
     id,
     name,
     description,
-    'mint',
-    null,
-    0,
-    null,
-    'anthropic',
-    null,
-    null,
-    'auto',
-    true,
-    at,
-    at,
-    at,
-    null,
+    createdAt: at,
+    updatedAt: at,
+    lastActivityAt: at,
     sections,
-  );
+  });
 }
 
 afterEach(() => {

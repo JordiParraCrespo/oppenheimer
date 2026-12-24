@@ -1,5 +1,5 @@
 import { type SessionEntity, TaskEntity } from '@oppenheimer/frontend-consumer';
-import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { sessionEntity, taskEntity } from '@oppenheimer/frontend-consumer/testing';
 import { describe, expect, it } from 'vitest';
 import {
   projectNeedsInputRows,
@@ -17,22 +17,16 @@ const AT = new Date('2026-10-15T09:00:00Z');
 const session = (projectId: string, state: SessionEntity['state']) =>
   sessionEntity({ projectId, state });
 const task = (projectId: string, status: TaskEntity['status'], blocked = false) =>
-  new TaskEntity(
-    `${projectId}-${status}-${blocked}`,
+  taskEntity({
+    id: `${projectId}-${status}-${blocked}`,
     projectId,
-    null,
     status,
-    'a',
-    'Ship it',
-    '',
-    null,
-    null,
-    null,
-    [],
-    AT,
-    AT,
-    blocked ? 'Waits on a review' : null,
-  );
+    rank: 'a',
+    title: 'Ship it',
+    createdAt: AT,
+    updatedAt: AT,
+    blockedReason: blocked ? 'Waits on a review' : null,
+  });
 
 describe('projectStatusOf', () => {
   it('says Needs input before Running, and only for its own sessions', () => {
