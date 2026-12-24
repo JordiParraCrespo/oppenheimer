@@ -133,8 +133,12 @@ describe('telegram (integration)', () => {
   });
 
   it('holds one Telegram bot per host', async () => {
-    await accounts.insert(telegramBot(ana));
-    await expect(accounts.insert(telegramBot(ben))).rejects.toThrow(/UQ_telegram_account_host/);
+    const landed = await Promise.all(
+      [telegramBot(ana), telegramBot(ben)].map((one) => accounts.insert(one)),
+    );
+    expect([...landed].sort()).toEqual([false, true]);
+    const holder = landed[0] ? ana : ben;
+    expect((await accounts.findByHostForSystem(hostId)).unwrap().userId).toBe(holder);
   });
 
   it('keeps the host’s report across a save', async () => {
@@ -152,6 +156,30 @@ describe('telegram (integration)', () => {
       botId: '7012345678',
       username: 'shop_helper_bot',
       displayName: 'Shop helper',
+    });
+  });
+
+  // What breaks this: a report, or a new token, writing back what it only read of
+  // the other: the label just typed, or the bot's name just learned.
+  it('keeps the label of a reconnect and the name of a report that land at once', async () => {
+    const mine = telegramBot(ana);
+    await accounts.insert(mine);
+    const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
+    const [reporting, reconnecting] = [await read(), await read()];
+
+    reconnecting.reconnect('Support');
+    await accounts.saveReconnect(reconnecting);
+    reporting.report({ state: 'connected', botId: '7012345678', username: 'shop_helper_bot' });
+    await accounts.save(reporting);
+    expect(await read()).toMatchObject({ label: 'Support', status: 'connected' });
+
+    reconnecting.reconnect('Sales');
+    await accounts.saveReconnect(reconnecting);
+    expect(await read()).toMatchObject({
+      label: 'Sales',
+      status: 'connecting',
+      botId: '7012345678',
+      username: 'shop_helper_bot',
     });
   });
 

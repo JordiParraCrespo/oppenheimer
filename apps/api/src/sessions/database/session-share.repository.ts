@@ -46,6 +46,14 @@ export class SessionShareRepository implements SessionShareRepositoryPort {
     return this.mapper.toDomain(stored);
   }
 
+  async updatePeople(share: SessionShareEntity): Promise<boolean> {
+    const { affected } = await this.repository.update(
+      { id: share.id, audience: 'people' },
+      { people: share.people },
+    );
+    return affected === 1;
+  }
+
   async findOneBySession(
     organizationId: string,
     sessionId: string,

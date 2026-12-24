@@ -36,26 +36,28 @@ export class HostUnpairedStopsSessionsDomainEventHandler {
   @OnEvent(HostUnpairedDomainEvent.name, { suppressErrors: false })
   async handle(event: Pick<HostUnpairedDomainEvent, 'id' | 'aggregateId' | 'wipe'>): Promise<void> {
     if (event.wipe) return;
-    const running = await this.sessions.findRunningOnHostForSystem(event.aggregateId);
     const failures: unknown[] = [];
-    for (const session of running) {
-      try {
-        await this.sessions.appendEvents(session, [
-          {
-            idempotencyKey: WorkSessionEntity.apiIdempotencyKey(
-              event.id,
-              SESSION_EVENT_KINDS.STOPPED,
-            ),
-            source: 'api',
-            kind: SESSION_EVENT_KINDS.STOPPED,
-            payload: { requestedBy: 'host.unpaired' },
-          },
-        ]);
-      } catch (error) {
-        failures.push(error);
+    let stopped = 0;
+    for await (const batch of this.sessions.findRunningOnHostForSystem(event.aggregateId)) {
+      for (const session of batch) {
+        try {
+          await this.sessions.appendEvents(session, [
+            {
+              idempotencyKey: WorkSessionEntity.apiIdempotencyKey(
+                event.id,
+                SESSION_EVENT_KINDS.STOPPED,
+              ),
+              source: 'api',
+              kind: SESSION_EVENT_KINDS.STOPPED,
+              payload: { requestedBy: 'host.unpaired' },
+            },
+          ]);
+          stopped += 1;
+        } catch (error) {
+          failures.push(error);
+        }
       }
     }
-    const stopped = running.length - failures.length;
     if (stopped > 0) {
       this.logger.log({
         message: 'stopped the sessions of a removed host',

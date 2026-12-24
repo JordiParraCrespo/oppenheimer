@@ -70,7 +70,6 @@ describe('host lists contract (integration)', () => {
     tokens = new HostPairingTokenRepository(
       dataSource.getRepository(HostPairingTokenOrmEntity),
       new HostPairingTokenMapper(),
-      outbox,
     );
   }, 180000);
 

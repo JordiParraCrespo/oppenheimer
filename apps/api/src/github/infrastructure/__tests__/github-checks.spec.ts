@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
 import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
-import { githubPullsFake } from '../../__tests__/github-ports.spec-support';
+import { githubPullsFake, listed } from '../../__tests__/github-ports.spec-support';
 import type { WorkspaceRepository } from '../../application/pull-request-access.port';
 import { snapshotKey } from '../../application/pull-request-cache.policy';
 import { PullRequestSnapshotResolver } from '../../application/pull-request-snapshot.resolver';
@@ -270,8 +270,8 @@ describe('the checks part of a pull request’s snapshot', () => {
     const cache = memoryCacheFake();
     const port = githubPullsFake({
       readChecks: (...args) => github.adapter.readChecks(...args),
-      listFiles: async () => [],
-      listReviews: async () => [],
+      listFiles: async () => listed([]),
+      listReviews: async () => listed([]),
     });
     const key = snapshotKey(CREDENTIAL, REPOSITORY, PULL.number, PULL.updatedAt);
     const snapshot = await new PullRequestSnapshotResolver(port, cache).fill(

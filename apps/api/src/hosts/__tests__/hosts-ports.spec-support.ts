@@ -94,7 +94,7 @@ export function hostPairingTokenRepositoryFake(
 ): HostPairingTokenRepositoryFake {
   const fake = fakeOf<HostPairingTokenRepositoryPort>('HostPairingTokenRepositoryPort');
   return fake.track({
-    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    revoke: vi.fn(answers.revoke ?? fake.unexpected('revoke')),
     findAll: vi.fn(answers.findAll ?? fake.unexpected('findAll')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     findOneByHash: vi.fn(answers.findOneByHash ?? fake.unexpected('findOneByHash')),

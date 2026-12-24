@@ -1,70 +1,128 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import packageJson from '../../../package.json';
 
 /**
- * Which files the generators write. `--check` compares only what a generator
- * lists, so one that dropped a file, or did nothing when run, would pass it
- * while the committed copy went stale. The scripts run with the shared `emit`
- * replaced by one that keeps the paths.
+ * `scripts/generate.cjs` against a scratch repository holding only the scripts
+ * and this build's `dist/`: a generator finds its outputs from where the script
+ * lies, so the committed files are compared with and never written.
  */
 const ROOT = fileURLToPath(new URL('../../../../..', import.meta.url));
-const SCRIPTS = join(ROOT, 'packages/shared/scripts');
-const RUNNER = join(ROOT, 'apps/runner/internal');
+const SHARED = 'packages/shared';
+const RUNNER = 'apps/runner/internal';
+const GO_FILE = `${RUNNER}/link/protocol.gen.go`;
+const TURN_FILE = `${RUNNER}/link/turn_event.gen.go`;
+const SCHEMA = `${SHARED}/protocol-schema/protocol.schema.json`;
 
-const generators = readdirSync(SCRIPTS).filter((name) => /^emit-.*\.cjs$/.test(name));
+let scratch: string;
 
-/**
- * The paths each script hands `emit` when only required, then when run as the
- * main module: one process for them all, since each start loads the protocol.
- */
-const CODE = `
-  const Module = require('node:module');
-  const handed = { required: [], run: [] };
-  let how = 'required';
-  require(${JSON.stringify(join(SCRIPTS, 'emitter.cjs'))}).emit = (_what, outputs) =>
-    handed[how].push(...outputs.map(([path]) => path));
-  const scripts = ${JSON.stringify(generators.map((name) => join(SCRIPTS, name)))};
-  for (const script of scripts) require(script);
-  how = 'run';
-  for (const script of scripts) {
-    delete require.cache[script];
-    Module._load(script, null, true);
-  }
-  console.log(JSON.stringify(handed));
-`;
-
-let handed: { required: string[]; run: string[] };
-
-beforeAll(() => {
-  const child = spawnSync(process.execPath, ['-e', CODE], { encoding: 'utf8' });
-  expect(child.stderr).toBe('');
-  handed = JSON.parse(child.stdout);
+beforeEach(() => {
+  scratch = mkdtempSync(join(tmpdir(), 'shared-generate-'));
+  mkdirSync(join(scratch, SHARED), { recursive: true });
+  cpSync(join(ROOT, SHARED, 'scripts'), join(scratch, SHARED, 'scripts'), { recursive: true });
+  symlinkSync(join(ROOT, SHARED, 'dist'), join(scratch, SHARED, 'dist'));
 });
 
-it('writes every generated file of the runner and the protocol schema, each once', () => {
-  const committed = readdirSync(RUNNER, { recursive: true, encoding: 'utf8' })
-    .filter((path) => /(\.gen|_gen_test)\.go$/.test(path))
-    .map((path) => join('apps/runner/internal', path));
+afterEach(() => rmSync(scratch, { recursive: true, force: true }));
 
-  expect(handed.run.map((path) => relative(ROOT, path)).sort()).toEqual(
+function run(...args: string[]) {
+  const script = join(scratch, SHARED, 'scripts/generate.cjs');
+  const { status, stdout, stderr } = spawnSync(process.execPath, [script, ...args], {
+    encoding: 'utf8',
+    cwd: join(scratch, SHARED),
+  });
+  return { status, stdout, stderr };
+}
+
+const filesUnder = (root: string, dir: string) =>
+  existsSync(join(root, dir))
+    ? readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
+        .map((path) => `${dir}/${path}`)
+        .filter((path) => statSync(join(root, path)).isFile())
+    : [];
+
+/** Every generated file under a repository root, by path. */
+const generated = (root: string) =>
+  Object.fromEntries(
     [
-      ...committed,
-      'packages/shared/protocol-schema/protocol.schema.json',
-      'packages/shared/protocol-schema/samples.json',
-    ].sort(),
+      ...filesUnder(root, RUNNER).filter((path) => /(\.gen|_gen_test)\.go$/.test(path)),
+      ...filesUnder(root, `${SHARED}/protocol-schema`).filter(
+        // The frozen copy is a release's (`protocol:release`), not a generator's.
+        (path) => !path.endsWith('/released.schema.json'),
+      ),
+    ]
+      .sort()
+      .map((path) => [path, readFileSync(join(root, path), 'utf8')]),
   );
+
+describe('generate', () => {
+  it('writes every committed generated file, byte for byte, from a tree holding none', () => {
+    expect(run()).toMatchObject({ status: 0, stderr: '' });
+    expect(generated(scratch)).toEqual(generated(ROOT));
+  });
+
+  it('restores a stale and a missing file', () => {
+    run();
+    appendFileSync(join(scratch, SCHEMA), 'edited');
+    rmSync(join(scratch, GO_FILE));
+
+    expect(run().status).toBe(0);
+    expect(generated(scratch)).toEqual(generated(ROOT));
+  });
 });
 
-// The specs that compare a render with the committed file require these scripts.
-it('writes nothing when a spec requires a generator', () => {
-  expect(handed.required).toEqual([]);
+describe('generate --check', () => {
+  it('passes on current files', () => {
+    run();
+    expect(run('--check')).toMatchObject({ status: 0, stderr: '' });
+  });
+
+  it('names every stale and missing file and the command that fixes them, and writes nothing', () => {
+    run();
+    appendFileSync(join(scratch, SCHEMA), 'edited');
+    appendFileSync(join(scratch, TURN_FILE), 'edited');
+    rmSync(join(scratch, GO_FILE));
+    const before = generated(scratch);
+
+    const { status, stderr } = run('--check');
+
+    expect(status).toBe(1);
+    expect(stderr.trim().split('\n')).toEqual([
+      `${GO_FILE} is missing`,
+      `${TURN_FILE} is stale`,
+      `${SCHEMA} is stale`,
+      'run pnpm --filter @oppenheimer/shared generate and commit the result',
+    ]);
+    expect(generated(scratch)).toEqual(before);
+  });
+
+  it('says to build when there is no build to read, rather than that a file is stale', () => {
+    rmSync(join(scratch, SHARED, 'dist'));
+    const { status, stderr } = run('--check');
+    expect(status).toBe(1);
+    expect(stderr.trim()).toBe(
+      'packages/shared/dist is missing; run pnpm turbo run build --filter=@oppenheimer/shared',
+    );
+  });
 });
 
-it.each(['build', 'check:generated'] as const)('runs every generator in `%s`', (script) => {
-  const command = packageJson.scripts[script];
-  expect(generators.filter((name) => !command.includes(`scripts/${name}`))).toEqual([]);
+// Turborepo caches `build` by its inputs and restores only `dist/`: a build that
+// wrote the committed files left them alone on a cache hit.
+it('keeps the generators out of the cached build', () => {
+  expect(packageJson.scripts.build).not.toMatch(/generate|emit-/);
 });

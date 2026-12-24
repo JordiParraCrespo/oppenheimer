@@ -46,7 +46,7 @@ export function calendarConnectionRepositoryFake(
     findAllOwn: vi.fn(answers.findAllOwn ?? fake.unexpected('findAllOwn')),
     findOwnById: vi.fn(answers.findOwnById ?? fake.unexpected('findOwnById')),
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
-    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    saveGrant: vi.fn(answers.saveGrant ?? fake.unexpected('saveGrant')),
     markRevoked: vi.fn(answers.markRevoked ?? fake.unexpected('markRevoked')),
     fillSubject: vi.fn(answers.fillSubject ?? fake.unexpected('fillSubject')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
@@ -63,7 +63,7 @@ export function calendarEventRepositoryFake(
     findInRange: vi.fn(answers.findInRange ?? fake.unexpected('findInRange')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
-    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    saveEdit: vi.fn(answers.saveEdit ?? fake.unexpected('saveEdit')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
     findRangePage: vi.fn(answers.findRangePage ?? fake.unexpected('findRangePage')),
   });

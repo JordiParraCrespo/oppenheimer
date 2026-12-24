@@ -255,7 +255,7 @@ describe('whatsapp (integration)', () => {
       const raced = allowed('1@s.whatsapp.net');
       raced.stop(new Date());
       await grants.insert(raced);
-      await grants.save(raced);
+      await grants.save(raced, ['stoppedAt']);
       const bot = await insertBot();
 
       await grants.route(of, { delete: [], save: [], insert: [allowed('1@s.whatsapp.net', bot)] });
@@ -264,6 +264,39 @@ describe('whatsapp (integration)', () => {
       expect(kept?.id).toBe(raced.id);
       expect(kept?.isStopped).toBe(true);
       expect(kept?.botId).toBe(bot);
+    });
+
+    describe('while the person asks the number to stop', () => {
+      const chatId = '1@s.whatsapp.net';
+      const read = async () => (await grants.findByChat(of, chatId)).unwrap();
+
+      beforeEach(async () => {
+        await grants.insert(allowed(chatId));
+      });
+
+      // What breaks this: a write putting back the columns it only read, so a bot
+      // writes to a person who asked it to stop, or the old bot answers again.
+      it.each([
+        ['one chat’s bot', (grant: WhatsappChatGrantEntity) => grants.save(grant, ['botId'])],
+        [
+          'a set of chats’ bot',
+          (grant: WhatsappChatGrantEntity) =>
+            grants.route(of, { delete: [], save: [grant], insert: [] }),
+        ],
+      ])('keeps the stop and the new bot when %s changes at once', async (_what, choose) => {
+        const bot = await insertBot();
+        for (const stopFirst of [true, false]) {
+          const [choosing, stopping] = [await read(), await read()];
+          choosing.answerAs(stopFirst ? bot : null);
+          if (stopFirst) stopping.stop(new Date());
+          else stopping.resume();
+          const writes = [() => grants.save(stopping, ['stoppedAt']), () => choose(choosing)];
+          for (const write of stopFirst ? writes : writes.reverse()) await write();
+
+          const now = await read();
+          expect([now.isStopped, now.botId]).toEqual([stopFirst, stopFirst ? bot : null]);
+        }
+      });
     });
 
     // What breaks this: two changes taking the same rows in two orders, which
@@ -343,8 +376,10 @@ describe('whatsapp (integration)', () => {
   });
 
   it('holds one number per host', async () => {
-    await accounts.insert(number(ana));
-    await expect(accounts.insert(number(ben))).rejects.toThrow(/UQ_whatsapp_account_host/);
+    const landed = await Promise.all([number(ana), number(ben)].map((one) => accounts.insert(one)));
+    expect([...landed].sort()).toEqual([false, true]);
+    const holder = landed[0] ? ana : ben;
+    expect((await accounts.findByHostForSystem(hostId)).unwrap().userId).toBe(holder);
   });
 
   it('keeps the host’s report across a save', async () => {
@@ -354,6 +389,31 @@ describe('whatsapp (integration)', () => {
     await accounts.save(mine);
     expect((await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap()).toMatchObject({
       status: 'connected',
+      phone: '34600111222@s.whatsapp.net',
+      displayName: 'Ana',
+    });
+  });
+
+  // What breaks this: a report, or a pairing, writing back what it only read of
+  // the other: the label just typed, or the number just learned.
+  it('keeps the label of a pairing and the number of a report that land at once', async () => {
+    const mine = number(ana);
+    await accounts.insert(mine);
+    const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
+    const [reporting, pairing] = [await read(), await read()];
+
+    pairing.repair('Travel');
+    await accounts.saveRepair(pairing);
+    reporting.report({ state: 'connected', phone: '34600111222@s.whatsapp.net', name: 'Ana' });
+    await accounts.save(reporting);
+    expect(await read()).toMatchObject({ label: 'Travel', status: 'connected' });
+
+    const again = pairing;
+    again.repair('Shop');
+    await accounts.saveRepair(again);
+    expect(await read()).toMatchObject({
+      label: 'Shop',
+      status: 'pairing',
       phone: '34600111222@s.whatsapp.net',
       displayName: 'Ana',
     });
@@ -422,7 +482,7 @@ describe('whatsapp (integration)', () => {
     });
     await grants.insert(marta);
     marta.stop(new Date());
-    await grants.save(marta);
+    await grants.save(marta, ['stoppedAt']);
     expect((await grants.findByChat(ref, silent)).unwrap().isStopped).toBe(true);
   });
 
@@ -998,7 +1058,7 @@ describe('whatsapp (integration)', () => {
 
       const held = await read();
       expect(held.ownerMoved([{ phone: OWNER, at: new Date(Date.now() + 60_000) }])).toBe(true);
-      await accounts.saveOwnerMove(held);
+      expect(await accounts.saveOwnerMoved(held)).toBe(true);
       expect((await read()).isOwnerHeld).toBe(true);
 
       const again = await read();
@@ -1008,6 +1068,49 @@ describe('whatsapp (integration)', () => {
       again.confirmOwner(renamed?.code ?? '', new Date());
       await accounts.saveOwner(again, hash);
       expect((await read()).isOwnerHeld).toBe(false);
+    });
+
+    describe('once held', () => {
+      const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
+      const later = (ms: number) => new Date(Date.now() + ms);
+
+      beforeEach(async () => {
+        const named = mine.nameOwner(OWNER, new Date());
+        await accounts.saveOwnerCode(mine);
+        const hash = mine.ownerCodeHash ?? '';
+        mine.confirmOwner(named?.code ?? '', new Date());
+        await accounts.saveOwner(mine, hash);
+        const moving = await read();
+        moving.ownerMoved([{ phone: OWNER, at: later(60_000) }]);
+        await accounts.saveOwnerMoved(moving);
+      });
+
+      // What breaks this: a write of all three times from a copy loaded before
+      // "It's me", which holds the owner again as soon as they are trusted.
+      it('stays trusted when a line telling them, or an older move, lands after "It’s me"', async () => {
+        const [telling, moving, trusting] = [await read(), await read(), await read()];
+        trusting.trustOwner(later(120_000));
+        await accounts.saveOwnerTrusted(trusting);
+
+        expect(telling.tellOwnerMoved(new Date())).toBe(true);
+        expect(await accounts.saveOwnerTold(telling)).toBe(false);
+        expect(moving.ownerMoved([{ phone: OWNER, at: later(90_000) }])).toBe(true);
+        expect(await accounts.saveOwnerMoved(moving)).toBe(false);
+
+        expect(await read()).toMatchObject({ isOwnerHeld: false, ownerMovedToldAt: null });
+      });
+
+      it('keeps a move heard while the line telling them was on its way', async () => {
+        const [telling, moving] = [await read(), await read()];
+        const at = later(90_000);
+        moving.ownerMoved([{ phone: OWNER, at }]);
+        expect(await accounts.saveOwnerMoved(moving)).toBe(true);
+
+        telling.tellOwnerMoved(new Date());
+        expect(await accounts.saveOwnerTold(telling)).toBe(false);
+
+        expect(await read()).toMatchObject({ ownerMovedAt: at, ownerMovedToldAt: null });
+      });
     });
   });
 });

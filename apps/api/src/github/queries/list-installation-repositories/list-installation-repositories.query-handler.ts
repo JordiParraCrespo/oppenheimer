@@ -11,7 +11,11 @@ import {
 } from '../../application/repository-cache.policy';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
-import type { GithubAppPort, GithubRepository } from '../../infrastructure/github-app.port';
+import type {
+  GithubAppPort,
+  GithubListRead,
+  GithubRepository,
+} from '../../infrastructure/github-app.port';
 import { ListInstallationRepositoriesQuery } from './list-installation-repositories.query';
 
 /**
@@ -21,7 +25,7 @@ import { ListInstallationRepositoriesQuery } from './list-installation-repositor
  */
 @QueryHandler(ListInstallationRepositoriesQuery)
 export class ListInstallationRepositoriesQueryHandler
-  implements IQueryHandler<ListInstallationRepositoriesQuery, GithubRepository[]>
+  implements IQueryHandler<ListInstallationRepositoriesQuery, GithubListRead<GithubRepository>>
 {
   constructor(
     @Inject(GITHUB_INSTALLATION_REPOSITORY)
@@ -31,7 +35,9 @@ export class ListInstallationRepositoriesQueryHandler
     private readonly cache: CacheService,
   ) {}
 
-  async execute(query: ListInstallationRepositoriesQuery): Promise<GithubRepository[]> {
+  async execute(
+    query: ListInstallationRepositoriesQuery,
+  ): Promise<GithubListRead<GithubRepository>> {
     const found = await this.installations.findOneById(query.scope, query.installationId);
     if (found.isNone()) {
       throw new GithubInstallationNotFoundError({

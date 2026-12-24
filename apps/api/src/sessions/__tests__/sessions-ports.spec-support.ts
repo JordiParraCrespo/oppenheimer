@@ -79,6 +79,7 @@ export function sessionShareRepositoryFake(
   const fake = fakeOf<SessionShareRepositoryPort>('SessionShareRepositoryPort');
   return fake.track({
     upsert: vi.fn(answers.upsert ?? fake.unexpected('upsert')),
+    updatePeople: vi.fn(answers.updatePeople ?? fake.unexpected('updatePeople')),
     findOneBySession: vi.fn(answers.findOneBySession ?? fake.unexpected('findOneBySession')),
     findOneBySlug: vi.fn(answers.findOneBySlug ?? fake.unexpected('findOneBySlug')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),

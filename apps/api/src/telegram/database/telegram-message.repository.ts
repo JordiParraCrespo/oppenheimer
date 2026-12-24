@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository } from 'typeorm';
@@ -239,7 +240,7 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
       .createQueryBuilder('message')
       .where('message.organizationId = :organizationId', account)
       .andWhere('message.accountId = :accountId', account)
-      .andWhere(`message.text ILIKE :pattern ESCAPE '\\'`, { pattern: `%${escapeLike(query)}%` })
+      .andWhere('message.text ILIKE :pattern', { pattern: likeContains(query) })
       .orderBy('message.sentAt', 'DESC')
       .addOrderBy('message.id', 'DESC')
       .limit(limit)
@@ -256,11 +257,6 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
       .andWhere('message.sentByBotId IS NOT NULL')
       .getCount();
   }
-}
-
-/** `%`, `_` and the escape itself, taken literally in an `ILIKE`. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 /**

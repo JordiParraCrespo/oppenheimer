@@ -1741,7 +1741,9 @@ with their own codes rather than as a blanket 500:
 because the row moved past the version the aggregate was loaded at. A handler
 that faces a person usually retries once on a fresh read and answers its own
 module's code when that loses too (`HOSTS_009`); one that does not lets this
-code through. Nothing was written either way.
+code through. `PATCH /v1/calendar/events/{id}` answers it too, when an event's
+times changed under both tries at an edit of them. Nothing was written either
+way.
 
 ## Handling errors as a client
 

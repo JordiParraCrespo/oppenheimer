@@ -1,9 +1,8 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { AccessScope } from '@oppenheimer/backend-authz';
 import { loggedError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import { TELEGRAM_ACCOUNTS_MAX, type TelegramAccountStatus } from '@oppenheimer/shared';
+import type { TelegramAccountStatus } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import type {
@@ -11,15 +10,13 @@ import type {
   TelegramLinkRefusal,
 } from '../../application/telegram-device.port';
 import {
-  TelegramAccountLimitReachedError,
   TelegramHostOfflineError,
-  TelegramHostTakenError,
   TelegramNoActiveOrganizationError,
 } from '../../application/telegram-errors.factory';
 import { requireTelegramHost } from '../../application/telegram-host.policy';
+import { TelegramHostAccountResolver } from '../../application/telegram-host-account.resolver';
 import { telegramRefusalNotRecordedLog } from '../../application/telegram-log.factory';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
-import { TelegramAccountEntity } from '../../domain/telegram-account.entity';
 import { TELEGRAM_ACCOUNT_REPOSITORY, TELEGRAM_DEVICE } from '../../telegram.di-tokens';
 import { LinkTelegramCommand } from './link-telegram.command';
 
@@ -46,6 +43,7 @@ export class LinkTelegramCommandHandler
     private readonly device: TelegramDevicePort,
     @Inject(TELEGRAM_ACCOUNT_REPOSITORY)
     private readonly accounts: TelegramAccountRepositoryPort,
+    private readonly hostAccounts: TelegramHostAccountResolver,
   ) {}
 
   async execute({ scope, hostId, token, label }: LinkTelegramCommand): Promise<AggregateID> {
@@ -54,7 +52,12 @@ export class LinkTelegramCommandHandler
     await this.hosts.assertUsable(scope, hostId);
     requireTelegramHost(this.device, hostId);
 
-    const { account, statusBefore } = await this.accountFor(scope, organizationId, hostId, label);
+    const { account, statusBefore } = await this.hostAccounts.open(
+      scope,
+      organizationId,
+      hostId,
+      label,
+    );
     const attempt = this.device.link(hostId, token);
     if (!attempt.sent) throw new TelegramHostOfflineError();
     void attempt.refused
@@ -81,37 +84,5 @@ export class LinkTelegramCommandHandler
     if (account.id !== accountId || account.status !== 'connecting') return;
     account.refuseToken(refusal, statusBefore);
     await this.accounts.save(account);
-  }
-
-  private async accountFor(
-    scope: AccessScope,
-    organizationId: string,
-    hostId: string,
-    label: string | undefined,
-  ): Promise<{ account: TelegramAccountEntity; statusBefore: TelegramAccountStatus }> {
-    const found = await this.accounts.findByHostForSystem(hostId);
-    if (found.isSome()) {
-      const account = found.unwrap();
-      if (account.userId !== scope.userId || account.organizationId !== organizationId) {
-        throw new TelegramHostTakenError();
-      }
-      const statusBefore = account.status;
-      account.reconnect(label);
-      await this.accounts.save(account);
-      return { account, statusBefore };
-    }
-    if ((await this.accounts.findAllOwn(scope)).length >= TELEGRAM_ACCOUNTS_MAX) {
-      throw new TelegramAccountLimitReachedError({
-        detail: `A person connects at most ${TELEGRAM_ACCOUNTS_MAX} Telegram bots.`,
-      });
-    }
-    const account = TelegramAccountEntity.link({
-      organizationId,
-      userId: scope.userId,
-      hostId,
-      label: label ?? '',
-    });
-    await this.accounts.insert(account);
-    return { account, statusBefore: 'unlinked' };
   }
 }

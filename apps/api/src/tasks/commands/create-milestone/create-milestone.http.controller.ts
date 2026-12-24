@@ -44,7 +44,11 @@ export class CreateMilestoneHttpController {
   @Version('1')
   @CheckPolicies({ action: 'create', subject: 'Task' })
   @RequireScopes('tasks:write')
-  @ApiOperation({ summary: 'Add a milestone to a project' })
+  @ApiOperation({
+    summary: 'Add a milestone to a project',
+    description:
+      'A milestone groups tasks of one project towards a date. The project must be active. Send an `Idempotency-Key` to retry safely: the same key answers the milestone the first request made.',
+  })
   @ApiResponse({ status: 201, type: MilestoneResponseDto })
   @ApiProblemResponse({
     status: 409,

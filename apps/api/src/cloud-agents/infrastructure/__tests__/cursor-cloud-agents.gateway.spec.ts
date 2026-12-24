@@ -233,10 +233,14 @@ describe('CursorCloudAgentsGateway', () => {
     });
   });
 
-  it('answers an unreachable Cursor as CLOUD_AGENTS_006', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
+  // What breaks this: the network error's own words, which can quote the request, in the public answer.
+  it('answers an unreachable Cursor as CLOUD_AGENTS_006, with why only as the cause', async () => {
+    const failure = new TypeError('connect to secret.internal failed for key crsr_1');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
     await expect(gateway().read(ACCESS, 'bc-1', 'run-1')).rejects.toMatchObject({
       code: 'CLOUD_AGENTS_006',
+      detail: 'Cursor could not be reached',
+      cause: failure,
     });
   });
 

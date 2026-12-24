@@ -19,6 +19,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { WhatsappAccountNotFoundError } from '../../application/whatsapp-errors.factory';
 import { WhatsappAccountResponseDto } from '../../dtos/whatsapp-account.response.dto';
 import {
   FindWhatsappAccountsQuery,
@@ -81,7 +82,8 @@ export class ConfirmWhatsappOwnerHttpController {
     const [view] = await this.queryBus.execute<FindWhatsappAccountsQuery, WhatsappAccountView[]>(
       new FindWhatsappAccountsQuery({ scope, id: accountId }),
     );
-    if (!view) throw new Error('a WhatsApp number could not be read back');
+    // Removed since it was written.
+    if (!view) throw new WhatsappAccountNotFoundError({ extensions: { accountId } });
     return this.mapper.toResponse(view.account, view.hostOnline);
   }
 }

@@ -1214,6 +1214,65 @@ describe('sessions: the log, the fold and the keys (integration)', () => {
       expect(rowOf(open.id)?.prompt).toBeUndefined();
     });
 
+    // What breaks this: a walk that pages by offset, or by a time several sessions
+    // share, while the sessions it already handed out leave the result.
+    it('hands the system every session once, oldest first, while each batch is stopped', async () => {
+      const first = session();
+      await repository.createIfUnclaimed(first, requested());
+      // 1,100 copies in ten instants: three batches, each boundary inside a tie.
+      await dataSource.query(
+        `INSERT INTO "work_session"
+           ("id", "organizationId", "projectId", "createdByUserId", "hostId", "name", "slug",
+            "agent", "state", "watchedPulls", "createdAt")
+         SELECT gen_random_uuid(), "organizationId", "projectId", "createdByUserId", "hostId",
+                "name", 'bold-otter-' || lpad(g::text, 6, '0'), "agent", 'open',
+                '[{"githubRepoId": "4242", "number": 7}]'::jsonb,
+                "createdAt" + (g % 10) * interval '1 microsecond'
+           FROM "work_session", generate_series(1, 1100) g WHERE "id" = $1`,
+        [first.id],
+      );
+      const oldestFirst = async (where: string) =>
+        (
+          (await dataSource.query(
+            `SELECT "id" FROM "work_session" WHERE "hostId" = $1 AND ${where}
+              ORDER BY "createdAt", "id"`,
+            [hostId],
+          )) as { id: string }[]
+        ).map(({ id }) => id);
+      const everyone = await oldestFirst('true');
+      const watching = await oldestFirst(`"state" = 'open'`);
+      const walk = async (
+        batches: AsyncIterable<WorkSessionEntity[]>,
+        then: (ids: string[]) => Promise<unknown> = async () => undefined,
+      ) => {
+        const seen: string[][] = [];
+        for await (const batch of batches) {
+          seen.push(batch.map(({ id }) => id));
+          await then(seen[seen.length - 1]);
+        }
+        return seen;
+      };
+
+      const woken = await walk(repository.findWatchingPullForSystem(organizationId, '4242', 7));
+      expect(woken.flat()).toEqual(watching);
+      expect(woken.length).toBeGreaterThan(1);
+
+      const stopped = await walk(repository.findRunningOnHostForSystem(hostId), (ids) =>
+        dataSource.query(`UPDATE "work_session" SET "stoppedAt" = now() WHERE "id" = ANY($1)`, [
+          ids,
+        ]),
+      );
+      expect(stopped.flat()).toEqual(everyone);
+      expect(await walk(repository.findRunningOnHostForSystem(hostId))).toEqual([]);
+
+      const closed = await walk(repository.findUnresolvedOnHostForSystem(hostId), (ids) =>
+        dataSource.query(`UPDATE "work_session" SET "state" = 'resolved' WHERE "id" = ANY($1)`, [
+          ids,
+        ]),
+      );
+      expect(closed.flat()).toEqual(everyone);
+    });
+
     // What breaks this: a terminal kept open on a session that was stopped or
     // closed, or its check loading the session's checkouts and turns each minute.
     it('answers where a session runs and whether it still does, off its one row', async () => {

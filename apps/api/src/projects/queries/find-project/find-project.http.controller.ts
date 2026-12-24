@@ -42,7 +42,11 @@ export class FindProjectHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Project' })
   @RequireScopes('projects:read')
-  @ApiOperation({ summary: 'Get one project' })
+  @ApiOperation({
+    summary: 'Get one project',
+    description:
+      'The project with its repositories and defaults. An archived one is still read by its id; one in another workspace is not found.',
+  })
   @ApiResponse({ status: 200, type: ProjectResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Project not found', code: 'PROJECTS_001' })
   async get(

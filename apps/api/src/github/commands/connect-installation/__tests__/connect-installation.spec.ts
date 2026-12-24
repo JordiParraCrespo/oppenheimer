@@ -6,6 +6,7 @@ import { githubUserGrantResolverFake } from '../../../__tests__/github-collabora
 import {
   githubAppFake,
   githubInstallationRepositoryFake,
+  listed,
 } from '../../../__tests__/github-ports.spec-support';
 import type { GithubUserGrantResolver } from '../../../application/github-user-grant.resolver';
 import { InstallStateResolver } from '../../../application/install-state.resolver';
@@ -60,6 +61,8 @@ interface Rows {
   live?: GithubInstallationEntity;
   disconnected?: GithubInstallationEntity;
   visible?: { githubInstallationId: number }[];
+  /** GitHub held more installations of Ana's than the pages read. */
+  stoppedShort?: boolean;
   claim?: GithubInstallationClaim;
   /** Ana's membership of the installation's organization; `null` is GitHub refusing to say. */
   membership?: GithubOrganizationMembership | null;
@@ -75,20 +78,28 @@ function build(rows: Rows = {}) {
       if (rows.insertFails) return Promise.reject(rows.insertFails);
       return Promise.resolve(undefined);
     }),
-    save: vi.fn().mockImplementation((entity) => Promise.resolve(entity)),
+    saveReconnect: vi
+      .fn<GithubInstallationRepositoryPort['saveReconnect']>()
+      .mockResolvedValue(true),
     findLiveByGithubInstallationId: vi.fn().mockResolvedValue(rows.live ? Some(rows.live) : None),
     findDisconnectedForOrganization: vi
       .fn()
       .mockResolvedValue(rows.disconnected ? Some(rows.disconnected) : None),
   } satisfies Pick<
     GithubInstallationRepositoryPort,
-    'insert' | 'save' | 'findLiveByGithubInstallationId' | 'findDisconnectedForOrganization'
+    | 'insert'
+    | 'saveReconnect'
+    | 'findLiveByGithubInstallationId'
+    | 'findDisconnectedForOrganization'
   >;
 
   const github = {
     isConfigured: vi.fn().mockReturnValue(true),
     listUserInstallations: vi.fn().mockResolvedValue({
-      installations: rows.visible ?? [{ githubInstallationId: CLAIM.githubInstallationId }],
+      installations: listed(
+        rows.visible ?? [{ githubInstallationId: CLAIM.githubInstallationId }],
+        rows.stoppedShort,
+      ),
       user: { githubUserId: ANA_GITHUB_ID, login: 'ana' },
       tokens: {
         accessToken: 'ghu_ana',
@@ -192,6 +203,14 @@ describe('the claim proof', () => {
     subject = build();
   });
 
+  // Regression: an installation past the pages read was refused as not theirs.
+  it('calls an installation missing from a list that stopped short GitHub’s failure, not a refused claim', async () => {
+    const short = build({ visible: [{ githubInstallationId: 1 }], stoppedShort: true });
+
+    await expect(short.handler.execute(command())).rejects.toMatchObject({ code: 'GITHUB_009' });
+    expect(short.installations.insert).not.toHaveBeenCalled();
+  });
+
   it('records what GitHub says, not what the request body said', async () => {
     const id = await subject.handler.execute(command());
 
@@ -248,7 +267,7 @@ describe('the claim proof: control of the installation’s account', () => {
 
   function expectNothingWritten(subject: ReturnType<typeof build>) {
     expect(subject.installations.insert).not.toHaveBeenCalled();
-    expect(subject.installations.save).not.toHaveBeenCalled();
+    expect(subject.installations.saveReconnect).not.toHaveBeenCalled();
     expect(subject.userGrants.keep).not.toHaveBeenCalled();
   }
 
@@ -325,7 +344,7 @@ describe('which row the claim lands on', () => {
     const taken = build({ live: connected('org-rival') });
 
     await expect(taken.handler.execute(command())).rejects.toMatchObject({ code: 'GITHUB_003' });
-    expect(taken.installations.save).not.toHaveBeenCalled();
+    expect(taken.installations.saveReconnect).not.toHaveBeenCalled();
     expect(taken.installations.insert).not.toHaveBeenCalled();
   });
 
@@ -352,7 +371,36 @@ describe('which row the claim lands on', () => {
     expect(id).toBe(existing.id);
     expect(existing.deletedAt).toBeNull();
     expect(subject.installations.insert).not.toHaveBeenCalled();
-    expect(subject.installations.save).toHaveBeenCalledTimes(1);
+    expect(subject.installations.saveReconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes the live row when another reconnect revived it first', async () => {
+    const existing = connected('org-acme');
+    existing.disconnect();
+    const revived = connected('org-acme');
+    const subject = build({ disconnected: existing });
+    subject.installations.saveReconnect.mockResolvedValueOnce(false);
+    subject.installations.findLiveByGithubInstallationId
+      .mockResolvedValueOnce(None)
+      .mockResolvedValueOnce(Some(revived));
+
+    await expect(subject.handler.execute(command())).resolves.toBe(revived.id);
+
+    expect(subject.installations.saveReconnect.mock.calls.map(([, { from }]) => from)).toEqual([
+      'disconnected',
+      'live',
+    ]);
+  });
+
+  it('does not bring back a row disconnected while the claim was proven', async () => {
+    const subject = build({ live: connected('org-acme') });
+    subject.installations.saveReconnect.mockResolvedValueOnce(false);
+    subject.installations.findLiveByGithubInstallationId
+      .mockResolvedValueOnce(Some(connected('org-acme')))
+      .mockResolvedValueOnce(None);
+
+    await expect(subject.handler.execute(command())).rejects.toMatchObject({ code: 'GITHUB_001' });
+    expect(subject.installations.saveReconnect).toHaveBeenCalledTimes(1);
   });
 
   it('never silently unsuspends on a reconnect', async () => {

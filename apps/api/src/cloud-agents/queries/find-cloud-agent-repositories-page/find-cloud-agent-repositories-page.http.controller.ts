@@ -17,6 +17,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import type { CloudAgentRepositoryListing } from '../../application/cloud-agent-provider.port';
 import { CloudAgentRepositoryMapper } from '../../cloud-agent-repository.mapper';
 import { CloudAgentVendorProblemResponses } from '../../decorators/cloud-agent-problem-responses.decorator';
 import { CloudAgentRepositoryPageResponseDto } from '../../dtos/cloud-agent-model.response.dto';
@@ -65,9 +66,10 @@ export class FindCloudAgentRepositoriesPageHttpController {
     @Param('provider') provider: string,
     @Query() query: FindCloudAgentRepositoriesPageRequest,
   ): Promise<CloudAgentRepositoryPageResponseDto> {
-    const urls = await this.queryBus.execute<FindCloudAgentRepositoriesPageQuery, string[]>(
-      new FindCloudAgentRepositoriesPageQuery({ scope, provider }),
-    );
-    return this.mapper.toPageResponse(urls, query);
+    const listing = await this.queryBus.execute<
+      FindCloudAgentRepositoriesPageQuery,
+      CloudAgentRepositoryListing
+    >(new FindCloudAgentRepositoriesPageQuery({ scope, provider }));
+    return this.mapper.toPageResponse(listing, query);
   }
 }

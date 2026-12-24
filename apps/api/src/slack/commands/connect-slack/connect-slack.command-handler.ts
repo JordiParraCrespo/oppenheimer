@@ -55,11 +55,12 @@ export class ConnectSlackCommandHandler
       ? found.unwrap()
       : SlackAccountEntity.connect({ organizationId, userId: scope.userId, botId, ...credentials });
     if (found.isSome()) account.replaceCredentials(credentials);
-    if ((await this.accounts.put(account)) === 'taken') {
+    const put = await this.accounts.put(account);
+    if (put === 'taken') {
       throw new SlackAppTakenError({
         detail: `${identity.botName} in ${identity.teamName} is already another bot’s Slack app. Create a Slack app for this bot.`,
       });
     }
-    return account.id;
+    return put.id;
   }
 }

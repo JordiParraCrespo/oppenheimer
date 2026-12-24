@@ -29,26 +29,28 @@ export class HostUnpairedClosesSessionsDomainEventHandler {
   @OnEvent(HostUnpairedDomainEvent.name, { suppressErrors: false })
   async handle(event: Pick<HostUnpairedDomainEvent, 'id' | 'aggregateId' | 'wipe'>): Promise<void> {
     if (!event.wipe) return;
-    const unresolved = await this.sessions.findUnresolvedOnHostForSystem(event.aggregateId);
     const failures: unknown[] = [];
-    for (const session of unresolved) {
-      try {
-        await this.sessions.appendEvents(session, [
-          {
-            idempotencyKey: WorkSessionEntity.apiIdempotencyKey(
-              event.id,
-              SESSION_EVENT_KINDS.CLOSED,
-            ),
-            source: 'api',
-            kind: SESSION_EVENT_KINDS.CLOSED,
-            payload: { requestedBy: 'host.unpaired.wipe' },
-          },
-        ]);
-      } catch (error) {
-        failures.push(error);
+    let closed = 0;
+    for await (const batch of this.sessions.findUnresolvedOnHostForSystem(event.aggregateId)) {
+      for (const session of batch) {
+        try {
+          await this.sessions.appendEvents(session, [
+            {
+              idempotencyKey: WorkSessionEntity.apiIdempotencyKey(
+                event.id,
+                SESSION_EVENT_KINDS.CLOSED,
+              ),
+              source: 'api',
+              kind: SESSION_EVENT_KINDS.CLOSED,
+              payload: { requestedBy: 'host.unpaired.wipe' },
+            },
+          ]);
+          closed += 1;
+        } catch (error) {
+          failures.push(error);
+        }
       }
     }
-    const closed = unresolved.length - failures.length;
     if (closed > 0) {
       this.logger.log({
         message: 'closed the sessions of a removed host it was told to clean up',

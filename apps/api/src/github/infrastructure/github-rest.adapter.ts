@@ -10,8 +10,9 @@ import {
 import { GithubErrors } from '../domain/github.errors';
 import type {
   GithubAppPort,
-  GithubBranch,
+  GithubBranchListing,
   GithubInstallationClaim,
+  GithubListRead,
   GithubOrganizationMembership,
   GithubRepository,
   GithubRepositoryToken,
@@ -152,9 +153,10 @@ export class GithubRestAdapter implements GithubAppPort {
     });
 
     return {
-      installations: installations.map((installation) => ({
-        githubInstallationId: installation.id,
-      })),
+      installations: {
+        items: installations.items.map(({ id }) => ({ githubInstallationId: id })),
+        stoppedShort: installations.stoppedShort,
+      },
       user: { githubUserId: user.id, login: user.login },
       tokens,
     };
@@ -217,7 +219,9 @@ export class GithubRestAdapter implements GithubAppPort {
     };
   }
 
-  async listInstallationRepositories(githubInstallationId: number): Promise<GithubRepository[]> {
+  async listInstallationRepositories(
+    githubInstallationId: number,
+  ): Promise<GithubListRead<GithubRepository>> {
     const token = await this.installationToken(githubInstallationId);
 
     const repositories = await this.paginate<RawRepository>(
@@ -226,7 +230,7 @@ export class GithubRestAdapter implements GithubAppPort {
       (body) => collectionOf<RawRepository>(body, 'repositories'),
     );
 
-    return repositories.map(toRepository);
+    return { ...repositories, items: repositories.items.map(toRepository) };
   }
 
   async readRepository(
@@ -262,7 +266,7 @@ export class GithubRestAdapter implements GithubAppPort {
   async listRepositoryBranches(
     githubInstallationId: number,
     githubRepoId: number,
-  ): Promise<{ branches: GithubBranch[]; defaultBranch: string }> {
+  ): Promise<GithubBranchListing> {
     const token = await this.installationToken(githubInstallationId);
     const bucket: GithubBucket = `installation:${githubInstallationId}`;
     const repository = await this.rawRepository(token, bucket, githubRepoId);
@@ -283,7 +287,8 @@ export class GithubRestAdapter implements GithubAppPort {
 
     return {
       defaultBranch: repository.default_branch,
-      branches: branches.map((branch) => ({
+      stoppedShort: branches.stoppedShort,
+      items: branches.items.map((branch) => ({
         name: branch.name,
         commitSha: branch.commit.sha,
         protected: Boolean(branch.protected),
@@ -421,7 +426,7 @@ export class GithubRestAdapter implements GithubAppPort {
     url: string,
     options: Omit<GithubRequest, 'unauthorized'>,
     pick: (body: unknown) => T[],
-  ): Promise<T[]> {
+  ): Promise<GithubListRead<T>> {
     return this.http.paginate(
       url,
       { ...options, unauthorized: GithubErrors.APP_NOT_CONFIGURED },

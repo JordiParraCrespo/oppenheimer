@@ -2,13 +2,18 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
 import { type AggregateID, OutboxService, Paginated } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { None, type Option, Some } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, In, IsNull, type Repository } from 'typeorm';
+import { RoleNameTakenError } from '../application/role-errors.factory';
 import type { RoleEntity } from '../domain/role.entity';
 import { RoleMapper } from '../roles.mapper';
 import { bumpForRole } from './authz-version.repository';
 import { RoleOrmEntity } from './role.orm-entity';
 import type { FindRolesParams, RoleRepositoryPort } from './role.repository.port';
+
+/** The names the migration gives the two indexes: a global role's name, and one in an organization. */
+const NAME_CONSTRAINTS: readonly string[] = ['UQ_role_global_name', 'UQ_role_org_name'];
 
 /**
  * Every write also bumps the authorization version that covers the role, in
@@ -28,19 +33,31 @@ export class RoleRepository implements RoleRepositoryPort {
   async insert(entity: RoleEntity | RoleEntity[]): Promise<void> {
     const entities = Array.isArray(entity) ? entity : [entity];
     const records = entities.map((e) => this.mapper.toPersistence(e));
-    await this.outbox.writeWithEvents(entities, async (manager) => {
-      const repository = manager.getRepository(RoleOrmEntity);
-      // Cast around TypeORM's `QueryDeepPartialEntity` recursion, which can't
-      // represent the free-form `permissions` jsonb (Record<string, unknown>).
-      const result = await repository.insert(records as Parameters<typeof repository.insert>[0]);
-      for (const role of entities) await bumpForRole(manager, versioned(role));
-      return result;
-    });
+    // Not `writeWithEvents`, which opens no transaction for an aggregate that
+    // raised no event, and a new role raises none.
+    try {
+      await this.outbox.transaction(async (manager) => {
+        const repository = manager.getRepository(RoleOrmEntity);
+        // Cast around TypeORM's `QueryDeepPartialEntity` recursion, which can't
+        // represent the free-form `permissions` jsonb (Record<string, unknown>).
+        await repository.insert(records as Parameters<typeof repository.insert>[0]);
+        for (const role of entities) {
+          await bumpForRole(manager, versioned(role));
+          await this.outbox.stageEvents(manager, role.domainEvents);
+        }
+      });
+    } catch (error) {
+      // The caller checks the name first; a create racing it is refused here.
+      if (isNameTaken(error)) {
+        throw new RoleNameTakenError({ cause: error });
+      }
+      throw error;
+    }
+    for (const role of entities) role.clearEvents();
   }
 
   async edit(id: string, change: (role: RoleEntity) => void): Promise<Option<RoleEntity>> {
-    // Not `writeWithEvents`, which opens no transaction for an aggregate that
-    // raised no event, and an edit raises none.
+    // A transaction whether or not the edit raised an event, as in `insert`.
     return this.outbox.transaction(async (manager) => {
       const repository = manager.getRepository(RoleOrmEntity);
       // Not `FOR UPDATE`: the role may still be assigned while it is edited.
@@ -133,6 +150,11 @@ export class RoleRepository implements RoleRepositoryPort {
       return true;
     });
   }
+}
+
+function isNameTaken(error: unknown): boolean {
+  const constraint = uniqueViolationOf(error);
+  return constraint !== null && NAME_CONSTRAINTS.includes(constraint);
 }
 
 function versioned(role: RoleEntity): { id: string; organizationId: string | null } {

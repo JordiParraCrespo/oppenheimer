@@ -1641,6 +1641,7 @@
     },
     "/api/v1/access-grants/{id}": {
       "delete": {
+        "description": "The grant’s principal loses the records it reached through it; what they reach another way is kept.",
         "operationId": "revokeAccessGrant",
         "parameters": [
           {
@@ -2068,6 +2069,7 @@
     },
     "/api/v1/roles": {
       "get": {
+        "description": "By name: the global roles, and the active organization’s own.",
         "operationId": "findRoles",
         "parameters": [
           {
@@ -2148,6 +2150,7 @@
         ]
       },
       "post": {
+        "description": "Created in the active organization; with none, a platform admin (`manage all`) creates a global role. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.",
         "operationId": "createRole",
         "parameters": [],
         "requestBody": {
@@ -2172,7 +2175,7 @@
             }
           },
           "400": {
-            "description": "ROLE_008 — No active organization, and the caller cannot create a global role",
+            "description": "VALIDATION_FAILED / ROLE_008 — A rule is malformed or its conditions use something the permission engine ignores; or there is no active organization, and the caller cannot create a global role",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2192,7 +2195,7 @@
             }
           },
           "403": {
-            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "description": "ROLE_005 — The role grants more than the caller holds",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2225,6 +2228,7 @@
     },
     "/api/v1/roles/{id}": {
       "get": {
+        "description": "A global role, or one of the active organization’s; another’s is not found.",
         "operationId": "findRoleById",
         "parameters": [
           {
@@ -2289,6 +2293,7 @@
         ]
       },
       "patch": {
+        "description": "What the body leaves out is kept. `permissions` replaces the whole set. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.",
         "operationId": "updateRole",
         "parameters": [
           {
@@ -2321,6 +2326,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -2332,7 +2347,7 @@
             }
           },
           "403": {
-            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "description": "ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2363,6 +2378,7 @@
         ]
       },
       "delete": {
+        "description": "Everyone who holds the role loses what it granted.",
         "operationId": "deleteRole",
         "parameters": [
           {
@@ -2389,7 +2405,7 @@
             }
           },
           "403": {
-            "description": "ROLE_003 — System roles cannot be deleted",
+            "description": "ROLE_003 / ROLE_006 — A system role, or a role that is not the active organization’s to delete",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2422,6 +2438,7 @@
     },
     "/api/v1/roles/{id}/permissions": {
       "put": {
+        "description": "The rules sent become the whole set, for everyone who holds the role from their next request. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.",
         "operationId": "updateRolePermissions",
         "parameters": [
           {
@@ -2454,6 +2471,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -2465,7 +2492,7 @@
             }
           },
           "403": {
-            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "description": "ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2498,6 +2525,7 @@
     },
     "/api/v1/users/{userId}/roles": {
       "get": {
+        "description": "By name: the roles held globally, and those held in the workspace the request acts in. A user who holds none, or does not exist, answers an empty list.",
         "operationId": "findUserRoles",
         "parameters": [
           {
@@ -2519,6 +2547,16 @@
                   "items": {
                     "$ref": "#/components/schemas/RoleResponseDto"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The user id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -2555,6 +2593,7 @@
         ]
       },
       "put": {
+        "description": "Replaces the roles assigned in the workspace the request acts in, or the global ones when it acts in none; the others are kept, and are in the answer. Of two replacements at once, the later one stands.",
         "operationId": "assignUserRoles",
         "parameters": [
           {
@@ -2634,7 +2673,7 @@
     },
     "/api/v1/users/{userId}/roles/page": {
       "get": {
-        "description": "By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "description": "By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one. A user who holds none, or does not exist, answers an empty page.",
         "operationId": "findUserRolesPage",
         "parameters": [
           {
@@ -2676,6 +2715,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserRolePageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The user id is not a UUID, the limit is out of range, or this list issued no such cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -5925,6 +5974,16 @@
               }
             }
           },
+          "404": {
+            "description": "GITHUB_001 — The installation was disconnected while it was being connected; connect it again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "409": {
             "description": "GITHUB_003 — Another workspace already holds that installation",
             "content": {
@@ -7164,6 +7223,7 @@
     },
     "/api/v1/github/tokens/{id}": {
       "patch": {
+        "description": "Only the label changes: the token, what it opens and the repositories pinned to it stay.",
         "operationId": "renameGithubToken",
         "parameters": [
           {
@@ -10179,6 +10239,7 @@
     },
     "/api/v1/feature-flags/segments": {
       "get": {
+        "description": "Every segment, by key, each with its conditions and, in `usedBy`, the flags whose rules target it. A segment any flag uses cannot be deleted.",
         "operationId": "findFlagSegments",
         "parameters": [],
         "responses": {
@@ -10227,6 +10288,7 @@
         ]
       },
       "post": {
+        "description": "A named audience that any number of flag rules can target by its key. The key cannot be changed later. A segment reaches nobody until a flag’s rule targets it.",
         "operationId": "createFlagSegment",
         "parameters": [],
         "requestBody": {
@@ -10461,6 +10523,7 @@
         ]
       },
       "delete": {
+        "description": "Refused with 409 while a flag’s rule still targets the segment: take it out of those rules first. The deletion is recorded in the change history, with `comment`.",
         "operationId": "deleteFlagSegment",
         "parameters": [
           {
@@ -10717,6 +10780,7 @@
     },
     "/api/v1/feature-flags/admin/{key}": {
       "get": {
+        "description": "The flag’s catalog entry (type, variants, default) and, in `config`, its saved rules: null for a flag nobody has configured, which serves its default.",
         "operationId": "findFeatureFlag",
         "parameters": [
           {
@@ -11164,6 +11228,7 @@
     },
     "/api/v1/projects/{id}": {
       "get": {
+        "description": "The project with its repositories and defaults. An archived one is still read by its id; one in another workspace is not found.",
         "operationId": "findProject",
         "parameters": [
           {
@@ -12838,7 +12903,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — Host not found\n\nSESSIONS_001 — Session not found",
+            "description": "HOSTS_001 — Host not found\n\nSESSIONS_021 — Sharing was stopped before this answered\n\nSESSIONS_001 — Session not found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20478,6 +20543,7 @@
     },
     "/api/v1/automations/{id}": {
       "get": {
+        "description": "The automation at its current revision, with its triggers, its next run, its latest run and whether it is paused, and why. A deleted one, or one in another workspace, is not found.",
         "operationId": "findAutomation",
         "parameters": [
           {
@@ -21427,7 +21493,7 @@
     },
     "/api/v1/bots/{id}/routines": {
       "get": {
-        "description": "One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.",
+        "description": "One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads. A bot the caller cannot reach has none: the page is empty, not a 404.",
         "operationId": "findBotRoutines",
         "parameters": [
           {
@@ -21483,6 +21549,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BotRoutinePageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED — `order`, `page` or `limit` is out of bounds. An id that is not a UUID is a 400 with no code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -22380,6 +22456,7 @@
     },
     "/api/v1/tasks/{id}": {
       "get": {
+        "description": "The task with the ids of the sessions attached to it and its `version`, which a write sends back to change the task only if nobody else has.",
         "operationId": "findTask",
         "parameters": [
           {
@@ -23275,6 +23352,7 @@
         ]
       },
       "post": {
+        "description": "A milestone groups tasks of one project towards a date. The project must be active. Send an `Idempotency-Key` to retry safely: the same key answers the milestone the first request made.",
         "operationId": "createMilestone",
         "parameters": [
           {
@@ -23360,6 +23438,7 @@
     },
     "/api/v1/milestones/{id}": {
       "get": {
+        "description": "The milestone with how many of its tasks are Done and how many it has. One in another workspace is not found.",
         "operationId": "findMilestone",
         "parameters": [
           {
@@ -24006,6 +24085,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TaskColumnPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Not a status, a filter out of bounds, or a cursor this column did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -28865,6 +28954,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "GENERIC.VERSION_CONFLICT — The times changed twice while this was being saved; nothing was written",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -28878,6 +28977,7 @@
         ]
       },
       "delete": {
+        "description": "For good. Only an event kept here: one read from a Google calendar is changed in Google.",
         "operationId": "deleteCalendarEvent",
         "parameters": [
           {
@@ -29178,7 +29278,7 @@
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "Removed, or not one of the caller’s"
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
@@ -29644,7 +29744,7 @@
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "Disconnected, or not one of the caller’s"
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
@@ -29886,6 +29986,16 @@
               }
             }
           },
+          "400": {
+            "description": "WHATSAPP_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -29907,7 +30017,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — No such host of the caller’s",
+            "description": "WHATSAPP_001 — The number was unlinked again meanwhile\n\nHOSTS_001 — No such host of the caller’s",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30034,6 +30144,16 @@
         "responses": {
           "204": {
             "description": ""
+          },
+          "400": {
+            "description": "The id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
@@ -30502,7 +30622,7 @@
             }
           },
           "404": {
-            "description": "BOTS_001 — No such bot of the caller’s\n\nWHATSAPP_010 — No such chat\n\nWHATSAPP_001 — No such linked number",
+            "description": "BOTS_001 — No such bot of the caller’s\n\nWHATSAPP_016 — The chat was removed again meanwhile\n\nWHATSAPP_010 — No such chat\n\nWHATSAPP_001 — No such linked number",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31030,6 +31150,16 @@
               }
             }
           },
+          "400": {
+            "description": "TELEGRAM_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -31051,7 +31181,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — No such host of the caller’s",
+            "description": "TELEGRAM_001 — The Telegram bot was disconnected again meanwhile\n\nHOSTS_001 — No such host of the caller’s",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31258,6 +31388,16 @@
           "204": {
             "description": ""
           },
+          "400": {
+            "description": "The id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -31396,7 +31536,7 @@
             }
           },
           "404": {
-            "description": "BOTS_001 — No such bot of yours",
+            "description": "SLACK_001 — The Slack app was disconnected again meanwhile\n\nBOTS_001 — No such bot of yours",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31717,6 +31857,16 @@
         "responses": {
           "204": {
             "description": ""
+          },
+          "400": {
+            "description": "The id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
@@ -36630,7 +36780,7 @@
           "pushedAt"
         ]
       },
-      "RepositoryListMetaDto": {
+      "CappedRepositoryListMetaDto": {
         "type": "object",
         "properties": {
           "total": {
@@ -36649,13 +36799,18 @@
           "totalPages": {
             "type": "integer",
             "description": "Pages `q` fills at this `limit`."
+          },
+          "stoppedShort": {
+            "type": "boolean",
+            "description": "GitHub lists more than the ten thousand rows this API reads: `total` counts the ones read, and one that is missing may still exist."
           }
         },
         "required": [
           "total",
           "page",
           "limit",
-          "totalPages"
+          "totalPages",
+          "stoppedShort"
         ]
       },
       "RepositoryPageResponseDto": {
@@ -36668,7 +36823,7 @@
             }
           },
           "meta": {
-            "$ref": "#/components/schemas/RepositoryListMetaDto"
+            "$ref": "#/components/schemas/CappedRepositoryListMetaDto"
           }
         },
         "required": [
@@ -36713,7 +36868,7 @@
             }
           },
           "meta": {
-            "$ref": "#/components/schemas/RepositoryListMetaDto"
+            "$ref": "#/components/schemas/CappedRepositoryListMetaDto"
           }
         },
         "required": [
@@ -36796,7 +36951,7 @@
             "description": "Not refused and not past its expiry: it can be chosen to read."
           },
           "repositories": {
-            "description": "What the token opened when it was last checked, archived ones aside.",
+            "description": "What the token opened when it was last checked, archived ones aside. A check reads the first thousand.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/GithubTokenRepositoryDto"
@@ -36871,6 +37026,34 @@
           "private",
           "tokenId",
           "pinned"
+        ]
+      },
+      "RepositoryListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Rows `q` keeps, across every page."
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Rows per page, as asked for.",
+            "example": 50
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Pages `q` fills at this `limit`."
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
         ]
       },
       "GithubTokenReadsPageResponseDto": {
@@ -43649,13 +43832,18 @@
           "totalPages": {
             "type": "integer",
             "description": "Pages the whole answer fills at this `limit`."
+          },
+          "stoppedShort": {
+            "type": "boolean",
+            "description": "The vendor has more repositories than it answered: `total` counts the ones read, and one that is missing may still be reachable."
           }
         },
         "required": [
           "total",
           "page",
           "limit",
-          "totalPages"
+          "totalPages",
+          "stoppedShort"
         ]
       },
       "CloudAgentRepositoryPageResponseDto": {
@@ -47073,7 +47261,7 @@
             "format": "date"
           },
           "projects": {
-            "description": "Projects with any activity in the period.",
+            "description": "Projects with any activity in the period, the most tasks completed first, then by id.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PlanStatsProjectDto"
@@ -53224,11 +53412,16 @@
               "error"
             ],
             "description": "`revoked`: Google dropped the grant, reconnect it. `error`: Google did not answer for it this time."
+          },
+          "stoppedShort": {
+            "type": "boolean",
+            "description": "The account has more events in the range than one read takes: the latest ones are missing. Ask for fewer days."
           }
         },
         "required": [
           "id",
-          "status"
+          "status",
+          "stoppedShort"
         ]
       },
       "GoogleCalendarEventsResponseDto": {
@@ -55136,7 +55329,7 @@
           },
           "complete": {
             "type": "boolean",
-            "description": "False when more pull requests closed in the window than one read takes in full; the figures then count the most recently closed."
+            "description": "False when more pull requests closed in the window than one read takes in full, or a repository has more open than are listed; the figures then count the most recent ones."
           },
           "unreadable": {
             "type": "array",

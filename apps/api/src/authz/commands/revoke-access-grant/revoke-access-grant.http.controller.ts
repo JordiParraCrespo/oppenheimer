@@ -35,7 +35,11 @@ export class RevokeAccessGrantHttpController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @CheckPolicies({ action: 'update', subject: 'Role' })
   @RequireScopes('roles:write')
-  @ApiOperation({ summary: 'Revoke an access grant' })
+  @ApiOperation({
+    summary: 'Revoke an access grant',
+    description:
+      'The grant’s principal loses the records it reached through it; what they reach another way is kept.',
+  })
   @ApiResponse({ status: 204, description: 'Revoked' })
   @ApiProblemResponse({ status: 404, description: 'Access grant not found', code: 'GRANT_001' })
   async revoke(

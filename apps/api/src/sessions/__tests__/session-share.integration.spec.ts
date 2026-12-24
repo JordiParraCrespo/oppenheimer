@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { SessionLoaderResolver } from '../application/session-loader.resolver';
+import { SetSessionSharePeopleCommand } from '../commands/set-session-share-people/set-session-share-people.command';
+import { SetSessionSharePeopleCommandHandler } from '../commands/set-session-share-people/set-session-share-people.command-handler';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionShareOrmEntity } from '../database/session-share.orm-entity';
 import { SessionShareRepository } from '../database/session-share.repository';
@@ -18,7 +21,8 @@ import { WorkSessionMapper } from '../work-session.mapper';
  * The share repository's own SQL, against the migrations: one share per
  * session, kept at its first address when two first shares race, and the
  * table's `CHECK`s holding the rules the aggregate states (a link only
- * watches, write access ends within a day) for any writer that skips it.
+ * watches, write access ends within a day) for any writer that skips it. An
+ * edit of the people it names races a stop and a narrowing here too.
  */
 describe('sessions: sharing a session (integration)', () => {
   let dataSource: DataSource;
@@ -56,6 +60,14 @@ describe('sessions: sharing a session (integration)', () => {
     ]);
     return work;
   }
+
+  const scope = () => ({
+    userId,
+    organizationId,
+    teamIds: [] as string[],
+    grants: new Map<string, Set<string>>(),
+    bypass: false,
+  });
 
   const share = (sessionId: string, settings: Partial<SessionShareSettings> = {}) =>
     SessionShareEntity.share({
@@ -147,10 +159,13 @@ describe('sessions: sharing a session (integration)', () => {
   it('keeps one share per session: a second first share lands on the first one’s address', async () => {
     const work = await liveSession();
     const first = await shares.upsert(share(work.id));
-    const second = await shares.upsert(share(work.id, { lifetime: '8h' }));
+    const second = await shares.upsert(
+      share(work.id, { audience: 'people', people: ['b@x.dev'], lifetime: '8h' }),
+    );
 
     expect(second.id).toBe(first.id);
     expect(second.slug).toBe(first.slug);
+    expect(second).toMatchObject({ audience: 'people', people: ['b@x.dev'] });
     const [{ rows }] = await dataSource.query(
       `SELECT count(*)::int AS "rows" FROM session_share WHERE "sessionId" = $1`,
       [work.id],
@@ -163,6 +178,42 @@ describe('sessions: sharing a session (integration)', () => {
     const stored = await shares.upsert(share(work.id));
     await shares.delete(stored);
     expect((await shares.findOneBySlug(stored.slug)).isNone()).toBe(true);
+  });
+
+  /** Runs `meanwhile` right after the next command loaded the session's share. */
+  function onceLoaded(meanwhile: () => Promise<unknown>) {
+    const load = shares.findOneBySession.bind(shares);
+    vi.spyOn(shares, 'findOneBySession').mockImplementationOnce(async (...of) => {
+      const loaded = await load(...of);
+      await meanwhile();
+      return loaded;
+    });
+  }
+
+  const setPeople = (sessionId: string, people: string[]) =>
+    new SetSessionSharePeopleCommandHandler(new SessionLoaderResolver(sessions), shares).execute(
+      new SetSessionSharePeopleCommand({ scope: scope(), sessionId, people }),
+    );
+
+  // What breaks these two: an edit of the people that writes the whole share it loaded.
+  it('leaves a share stopped when its people are edited at the same time', async () => {
+    const work = await liveSession();
+    const stored = await shares.upsert(share(work.id, { audience: 'people', people: ['a@x.dev'] }));
+    onceLoaded(() => shares.delete(stored));
+
+    await expect(setPeople(work.id, ['b@x.dev'])).rejects.toMatchObject({ code: 'SESSIONS_021' });
+    expect((await shares.findOneBySlug(stored.slug)).isNone()).toBe(true);
+  });
+
+  it('keeps a share narrowed to watching when its people are edited at the same time', async () => {
+    const work = await liveSession();
+    const people = { audience: 'people' as const, people: ['a@x.dev'] };
+    const stored = await shares.upsert(share(work.id, { ...people, access: 'write' }));
+    onceLoaded(() => shares.upsert(share(work.id, { ...people, access: 'read' })));
+
+    await setPeople(work.id, ['b@x.dev']);
+    const { access, people: named } = (await shares.findOneById(stored.id)).unwrap();
+    expect({ access, named }).toEqual({ access: 'read', named: ['b@x.dev'] });
   });
 
   it('refuses, in the table, a link that types and write access past a day', async () => {

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Write the runner's launch table from the coding-agent catalog.
  *
@@ -6,11 +5,11 @@
  * a structured launch becomes each agent's argv. The runner reads the same
  * entry, in Go; rather than a hand-kept twin that drifts on the next catalog
  * edit, the Go file is generated here as part of
- * `pnpm --filter @oppenheimer/shared build` and committed. `catalog.spec.ts`
+ * `pnpm --filter @oppenheimer/shared generate` and committed. `catalog.spec.ts`
  * fails when the committed file is stale, so the drift cannot ship green.
  */
 
-const { emit, runnerPath } = require('./emitter.cjs');
+const { runnerPath } = require('./emitter.cjs');
 const { CODING_AGENTS, CODING_AGENT_IDS } = require('../dist/agents/catalog.js');
 const { HOST_TOOLS, HOST_TOOL_IDS } = require('../dist/agents/host-tools.js');
 const { AGENT_HOST_SETUP } = require('../dist/agents/host-setup.js');
@@ -333,15 +332,14 @@ function renderHostTools() {
   return lines.join('\n');
 }
 
-if (require.main === module) {
-  emit('runner agent catalog', [
-    [outputPath, render()],
-    [updatesOutputPath, renderUpdates()],
-    [hostToolsOutputPath, renderHostTools()],
-  ]);
-}
+const outputs = () => [
+  [outputPath, render()],
+  [updatesOutputPath, renderUpdates()],
+  [hostToolsOutputPath, renderHostTools()],
+];
 
 module.exports = {
+  outputs,
   render,
   outputPath,
   renderUpdates,

@@ -32,7 +32,7 @@ export class DisconnectInstallationCommandHandler
 
     const installation = found.unwrap();
     installation.disconnect();
-    await this.installations.save(installation);
+    await this.installations.saveDisconnect(installation);
     return installation.id;
   }
 }

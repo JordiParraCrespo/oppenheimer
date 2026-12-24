@@ -336,6 +336,8 @@ export const createAccessGrant = <ThrowOnError extends boolean = false>(options:
 
 /**
  * Revoke an access grant
+ *
+ * The grant’s principal loses the records it reached through it; what they reach another way is kept.
  */
 export const revokeAccessGrant = <ThrowOnError extends boolean = false>(options: Options<RevokeAccessGrantData, ThrowOnError>): RequestResult<RevokeAccessGrantResponses, RevokeAccessGrantErrors, ThrowOnError> => (options.client ?? client).delete<RevokeAccessGrantResponses, RevokeAccessGrantErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -415,6 +417,8 @@ export const revokeApiToken = <ThrowOnError extends boolean = false>(options: Op
 
 /**
  * List all roles
+ *
+ * By name: the global roles, and the active organization’s own.
  */
 export const findRoles = <ThrowOnError extends boolean = false>(options?: Options<FindRolesData, ThrowOnError>): RequestResult<FindRolesResponses, FindRolesErrors, ThrowOnError> => (options?.client ?? client).get<FindRolesResponses, FindRolesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -424,6 +428,8 @@ export const findRoles = <ThrowOnError extends boolean = false>(options?: Option
 
 /**
  * Create role
+ *
+ * Created in the active organization; with none, a platform admin (`manage all`) creates a global role. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.
  */
 export const createRole = <ThrowOnError extends boolean = false>(options: Options<CreateRoleData, ThrowOnError>): RequestResult<CreateRoleResponses, CreateRoleErrors, ThrowOnError> => (options.client ?? client).post<CreateRoleResponses, CreateRoleErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -437,6 +443,8 @@ export const createRole = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Delete role
+ *
+ * Everyone who holds the role loses what it granted.
  */
 export const deleteRole = <ThrowOnError extends boolean = false>(options: Options<DeleteRoleData, ThrowOnError>): RequestResult<DeleteRoleResponses, DeleteRoleErrors, ThrowOnError> => (options.client ?? client).delete<DeleteRoleResponses, DeleteRoleErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -446,6 +454,8 @@ export const deleteRole = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Get role by ID
+ *
+ * A global role, or one of the active organization’s; another’s is not found.
  */
 export const findRoleById = <ThrowOnError extends boolean = false>(options: Options<FindRoleByIdData, ThrowOnError>): RequestResult<FindRoleByIdResponses, FindRoleByIdErrors, ThrowOnError> => (options.client ?? client).get<FindRoleByIdResponses, FindRoleByIdErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -455,6 +465,8 @@ export const findRoleById = <ThrowOnError extends boolean = false>(options: Opti
 
 /**
  * Update a role (description and/or permissions)
+ *
+ * What the body leaves out is kept. `permissions` replaces the whole set. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.
  */
 export const updateRole = <ThrowOnError extends boolean = false>(options: Options<UpdateRoleData, ThrowOnError>): RequestResult<UpdateRoleResponses, UpdateRoleErrors, ThrowOnError> => (options.client ?? client).patch<UpdateRoleResponses, UpdateRoleErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -468,6 +480,8 @@ export const updateRole = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Replace a role's permission set
+ *
+ * The rules sent become the whole set, for everyone who holds the role from their next request. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.
  */
 export const updateRolePermissions = <ThrowOnError extends boolean = false>(options: Options<UpdateRolePermissionsData, ThrowOnError>): RequestResult<UpdateRolePermissionsResponses, UpdateRolePermissionsErrors, ThrowOnError> => (options.client ?? client).put<UpdateRolePermissionsResponses, UpdateRolePermissionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -481,6 +495,8 @@ export const updateRolePermissions = <ThrowOnError extends boolean = false>(opti
 
 /**
  * List a user's assigned roles
+ *
+ * By name: the roles held globally, and those held in the workspace the request acts in. A user who holds none, or does not exist, answers an empty list.
  */
 export const findUserRoles = <ThrowOnError extends boolean = false>(options: Options<FindUserRolesData, ThrowOnError>): RequestResult<FindUserRolesResponses, FindUserRolesErrors, ThrowOnError> => (options.client ?? client).get<FindUserRolesResponses, FindUserRolesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -490,6 +506,8 @@ export const findUserRoles = <ThrowOnError extends boolean = false>(options: Opt
 
 /**
  * Replace a user's assigned roles
+ *
+ * Replaces the roles assigned in the workspace the request acts in, or the global ones when it acts in none; the others are kept, and are in the answer. Of two replacements at once, the later one stands.
  */
 export const assignUserRoles = <ThrowOnError extends boolean = false>(options: Options<AssignUserRolesData, ThrowOnError>): RequestResult<AssignUserRolesResponses, AssignUserRolesErrors, ThrowOnError> => (options.client ?? client).put<AssignUserRolesResponses, AssignUserRolesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -504,7 +522,7 @@ export const assignUserRoles = <ThrowOnError extends boolean = false>(options: O
 /**
  * A user's assigned roles, a page at a time
  *
- * By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one.
+ * By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one. A user who holds none, or does not exist, answers an empty page.
  */
 export const findUserRolesPage = <ThrowOnError extends boolean = false>(options: Options<FindUserRolesPageData, ThrowOnError>): RequestResult<FindUserRolesPageResponses, FindUserRolesPageErrors, ThrowOnError> => (options.client ?? client).get<FindUserRolesPageResponses, FindUserRolesPageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1054,6 +1072,8 @@ export const removeGithubToken = <ThrowOnError extends boolean = false>(options:
 
 /**
  * Give one of your GitHub tokens another label
+ *
+ * Only the label changes: the token, what it opens and the repositories pinned to it stay.
  */
 export const renameGithubToken = <ThrowOnError extends boolean = false>(options: Options<RenameGithubTokenData, ThrowOnError>): RequestResult<RenameGithubTokenResponses, RenameGithubTokenErrors, ThrowOnError> => (options.client ?? client).patch<RenameGithubTokenResponses, RenameGithubTokenErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1444,6 +1464,8 @@ export const findFlagChanges = <ThrowOnError extends boolean = false>(options?: 
 
 /**
  * List flag segments and the flags that target them
+ *
+ * Every segment, by key, each with its conditions and, in `usedBy`, the flags whose rules target it. A segment any flag uses cannot be deleted.
  */
 export const findFlagSegments = <ThrowOnError extends boolean = false>(options?: Options<FindFlagSegmentsData, ThrowOnError>): RequestResult<FindFlagSegmentsResponses, FindFlagSegmentsErrors, ThrowOnError> => (options?.client ?? client).get<FindFlagSegmentsResponses, FindFlagSegmentsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1453,6 +1475,8 @@ export const findFlagSegments = <ThrowOnError extends boolean = false>(options?:
 
 /**
  * Create a flag segment
+ *
+ * A named audience that any number of flag rules can target by its key. The key cannot be changed later. A segment reaches nobody until a flag’s rule targets it.
  */
 export const createFlagSegment = <ThrowOnError extends boolean = false>(options: Options<CreateFlagSegmentData, ThrowOnError>): RequestResult<CreateFlagSegmentResponses, CreateFlagSegmentErrors, ThrowOnError> => (options.client ?? client).post<CreateFlagSegmentResponses, CreateFlagSegmentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1477,6 +1501,8 @@ export const findFlagSegmentsPage = <ThrowOnError extends boolean = false>(optio
 
 /**
  * Delete a flag segment no flag targets
+ *
+ * Refused with 409 while a flag’s rule still targets the segment: take it out of those rules first. The deletion is recorded in the change history, with `comment`.
  */
 export const deleteFlagSegment = <ThrowOnError extends boolean = false>(options: Options<DeleteFlagSegmentData, ThrowOnError>): RequestResult<DeleteFlagSegmentResponses, DeleteFlagSegmentErrors, ThrowOnError> => (options.client ?? client).delete<DeleteFlagSegmentResponses, DeleteFlagSegmentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1523,6 +1549,8 @@ export const evaluateFeatureFlag = <ThrowOnError extends boolean = false>(option
 
 /**
  * Get a feature flag with its targeting
+ *
+ * The flag’s catalog entry (type, variants, default) and, in `config`, its saved rules: null for a flag nobody has configured, which serves its default.
  */
 export const findFeatureFlag = <ThrowOnError extends boolean = false>(options: Options<FindFeatureFlagData, ThrowOnError>): RequestResult<FindFeatureFlagResponses, FindFeatureFlagErrors, ThrowOnError> => (options.client ?? client).get<FindFeatureFlagResponses, FindFeatureFlagErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1599,6 +1627,8 @@ export const archiveProject = <ThrowOnError extends boolean = false>(options: Op
 
 /**
  * Get one project
+ *
+ * The project with its repositories and defaults. An archived one is still read by its id; one in another workspace is not found.
  */
 export const findProject = <ThrowOnError extends boolean = false>(options: Options<FindProjectData, ThrowOnError>): RequestResult<FindProjectResponses, FindProjectErrors, ThrowOnError> => (options.client ?? client).get<FindProjectResponses, FindProjectErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2950,6 +2980,8 @@ export const deleteAutomation = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * Read one automation
+ *
+ * The automation at its current revision, with its triggers, its next run, its latest run and whether it is paused, and why. A deleted one, or one in another workspace, is not found.
  */
 export const findAutomation = <ThrowOnError extends boolean = false>(options: Options<FindAutomationData, ThrowOnError>): RequestResult<FindAutomationResponses, FindAutomationErrors, ThrowOnError> => (options.client ?? client).get<FindAutomationResponses, FindAutomationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3078,7 +3110,7 @@ export const updateAutomationSettings = <ThrowOnError extends boolean = false>(o
 /**
  * List a bot’s routines
  *
- * One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.
+ * One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads. A bot the caller cannot reach has none: the page is empty, not a 404.
  */
 export const findBotRoutines = <ThrowOnError extends boolean = false>(options: Options<FindBotRoutinesData, ThrowOnError>): RequestResult<FindBotRoutinesResponses, FindBotRoutinesErrors, ThrowOnError> => (options.client ?? client).get<FindBotRoutinesResponses, FindBotRoutinesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3206,6 +3238,8 @@ export const deleteTask = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Read one task, with the sessions on it
+ *
+ * The task with the ids of the sessions attached to it and its `version`, which a write sends back to change the task only if nobody else has.
  */
 export const findTask = <ThrowOnError extends boolean = false>(options: Options<FindTaskData, ThrowOnError>): RequestResult<FindTaskResponses, FindTaskErrors, ThrowOnError> => (options.client ?? client).get<FindTaskResponses, FindTaskErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3323,6 +3357,8 @@ export const findMilestones = <ThrowOnError extends boolean = false>(options?: O
 
 /**
  * Add a milestone to a project
+ *
+ * A milestone groups tasks of one project towards a date. The project must be active. Send an `Idempotency-Key` to retry safely: the same key answers the milestone the first request made.
  */
 export const createMilestone = <ThrowOnError extends boolean = false>(options: Options<CreateMilestoneData, ThrowOnError>): RequestResult<CreateMilestoneResponses, CreateMilestoneErrors, ThrowOnError> => (options.client ?? client).post<CreateMilestoneResponses, CreateMilestoneErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3347,6 +3383,8 @@ export const deleteMilestone = <ThrowOnError extends boolean = false>(options: O
 
 /**
  * Get one milestone, with its progress
+ *
+ * The milestone with how many of its tasks are Done and how many it has. One in another workspace is not found.
  */
 export const findMilestone = <ThrowOnError extends boolean = false>(options: Options<FindMilestoneData, ThrowOnError>): RequestResult<FindMilestoneResponses, FindMilestoneErrors, ThrowOnError> => (options.client ?? client).get<FindMilestoneResponses, FindMilestoneErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4108,6 +4146,8 @@ export const findCalendarEventsPage = <ThrowOnError extends boolean = false>(opt
 
 /**
  * Delete an event
+ *
+ * For good. Only an event kept here: one read from a Google calendar is changed in Google.
  */
 export const deleteCalendarEvent = <ThrowOnError extends boolean = false>(options: Options<DeleteCalendarEventData, ThrowOnError>): RequestResult<DeleteCalendarEventResponses, DeleteCalendarEventErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCalendarEventResponses, DeleteCalendarEventErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

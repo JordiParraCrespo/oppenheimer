@@ -9,6 +9,7 @@ import type { GithubAppPort, GithubInstallationClaim } from '../infrastructure/g
 import {
   GithubAppNotConfiguredError,
   GithubInstallationNotClaimableError,
+  GithubUpstreamFailedError,
 } from './github-errors.factory';
 import { GithubUserGrantResolver } from './github-user-grant.resolver';
 
@@ -40,9 +41,16 @@ export class InstallationClaimResolver {
     }
 
     const authorization = await this.github.listUserInstallations(code);
-    const canSee = authorization.installations.some(
+    const canSee = authorization.installations.items.some(
       (candidate) => candidate.githubInstallationId === githubInstallationId,
     );
+    if (!canSee && authorization.installations.stoppedShort) {
+      throw new GithubUpstreamFailedError({
+        detail:
+          'GitHub lists more installations for this account than are read, so the claim could not be checked.',
+        extensions: { githubInstallationId },
+      });
+    }
     if (!canSee) {
       throw this.refusal(
         githubInstallationId,

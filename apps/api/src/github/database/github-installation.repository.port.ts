@@ -25,6 +25,14 @@ export interface InstallationStatusChange {
  */
 export type InstallationStatusChangeResult = 'applied' | 'stale' | 'missing';
 
+/** What a reconnect was decided on. */
+export interface ReconnectCondition {
+  /** How the row was read: a live one refreshed, or a disconnected one revived. */
+  from: 'live' | 'disconnected';
+  /** Taken before GitHub was asked: a suspend or unsuspend GitHub dates later than this stays. */
+  askedAt: Date;
+}
+
 /**
  * Every read a *request* makes takes an {@link AccessScope}: putting it in the
  * signature turns "this query is authorized" from something a handler has to
@@ -39,7 +47,20 @@ export type InstallationStatusChangeResult = 'applied' | 'stale' | 'missing';
 export interface GithubInstallationRepositoryPort {
   /** Throws `GITHUB_003` rather than a driver error when the claim is taken. */
   insert(entity: GithubInstallationEntity): Promise<void>;
-  save(entity: GithubInstallationEntity): Promise<GithubInstallationEntity>;
+  /**
+   * Writes what GitHub reported about an installation claimed again, only while
+   * the row still is what `condition` read; whether it did. A row that was
+   * disconnected, uninstalled or revived since is left alone, and the events a
+   * revival owes are staged only with the write. Throws `GITHUB_003` when
+   * another workspace took the claim.
+   */
+  saveReconnect(entity: GithubInstallationEntity, condition: ReconnectCondition): Promise<boolean>;
+  /**
+   * Marks a live row disconnected and writes nothing else, so a suspension a
+   * webhook recorded since the read stays. One already disconnected keeps its
+   * first `deletedAt`.
+   */
+  saveDisconnect(entity: GithubInstallationEntity): Promise<void>;
   /** Live installations the caller can reach, newest first. */
   findAll(scope: AccessScope): Promise<GithubInstallationEntity[]>;
   /** One page of them, and how many there are in all. */

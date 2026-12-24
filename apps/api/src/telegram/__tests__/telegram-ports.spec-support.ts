@@ -57,6 +57,7 @@ export function telegramAccountRepositoryFake(
     findByIdForSystem: vi.fn(answers.findByIdForSystem ?? fake.unexpected('findByIdForSystem')),
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
+    saveReconnect: vi.fn(answers.saveReconnect ?? fake.unexpected('saveReconnect')),
     saveAnswering: vi.fn(answers.saveAnswering ?? fake.unexpected('saveAnswering')),
     saveOwnerLink: vi.fn(answers.saveOwnerLink ?? fake.unexpected('saveOwnerLink')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),

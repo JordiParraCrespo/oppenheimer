@@ -104,7 +104,8 @@ export class GithubUserGrantResolver {
 
   /**
    * Acts with the grant as it stands, refreshing it first when it is about to
-   * lapse; the caller then holds the refresh lock. A grant that fails is dropped.
+   * lapse; the caller then holds the refresh lock. A grant that fails is dropped; one
+   * the person gave meanwhile, by connecting again, is neither overwritten nor dropped.
    */
   private async use(grant: GithubUserGrantRecord): Promise<GithubActor | null> {
     const { userId } = grant;
@@ -112,7 +113,7 @@ export class GithubUserGrantResolver {
       if (isFresh(grant)) return this.actorOf(grant, this.sealer.open(grant.accessTokenSealed));
       if (!isRefreshable(grant)) throw new Error('The refresh token has lapsed');
       const tokens = await this.github.refreshUserToken(this.sealer.open(grant.refreshTokenSealed));
-      await this.grants.upsert({ ...grant, ...this.sealed(tokens) });
+      await this.grants.replace(grant, { ...grant, ...this.sealed(tokens) });
       return this.actorOf(grant, tokens.accessToken);
     } catch (error) {
       this.logger.warn({
@@ -120,7 +121,7 @@ export class GithubUserGrantResolver {
         userId,
         reason: loggedError(error),
       });
-      await this.grants.deleteByUserId(userId);
+      await this.grants.drop(grant);
       return null;
     }
   }

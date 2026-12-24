@@ -3,6 +3,8 @@ import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { PermissionDefinition } from '@oppenheimer/shared';
 import type { DataSource } from 'typeorm';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
+import { CreateRoleCommand } from '../commands/create-role/create-role.command';
+import { CreateRoleCommandHandler } from '../commands/create-role/create-role.command-handler';
 import { DeleteRoleCommand } from '../commands/delete-role/delete-role.command';
 import { DeleteRoleCommandHandler } from '../commands/delete-role/delete-role.command-handler';
 import { UpdateRoleCommand } from '../commands/update-role/update-role.command';
@@ -77,8 +79,18 @@ describe('writes to a role (integration)', () => {
     const everyone = roleGrantPolicyFake({
       assertGrantable: async () => undefined,
       assertCanModify: async () => undefined,
+      assertCanCreateGlobal: async () => undefined,
     });
     return {
+      create: (name: string, scope: { organizationId: string | null } = { organizationId }) =>
+        new CreateRoleCommandHandler(roles, everyone).execute(
+          new CreateRoleCommand({
+            name,
+            ...scope,
+            global: scope.organizationId === null,
+            permissions: [READ_SESSIONS],
+          }),
+        ),
       update: (props: { description?: string; permissions?: PermissionDefinition[] }) =>
         new UpdateRoleCommandHandler(roles, everyone).execute(
           new UpdateRoleCommand({ roleId, ...props }),
@@ -195,17 +207,69 @@ describe('writes to a role (integration)', () => {
     expect(Number((await versions()).catalog) - Number(catalog)).toBe(1);
   });
 
-  it('undoes the edit when the version that covers it cannot be bumped', async () => {
-    const before = await row();
+  /** Runs `work` while no organization's version can move. */
+  async function whileNoVersionMoves(work: () => Promise<void>): Promise<void> {
     await writes.rival.query(
       `ALTER TABLE "organization" ADD CONSTRAINT "refuse_all" CHECK (false) NOT VALID`,
     );
     try {
-      await expect(subject().setPermissions([READ_SESSIONS])).rejects.toThrow(/refuse_all/);
+      await work();
     } finally {
       await writes.rival.query(`ALTER TABLE "organization" DROP CONSTRAINT "refuse_all"`);
     }
+  }
+
+  it('undoes the edit when the version that covers it cannot be bumped', async () => {
+    const before = await row();
+
+    await whileNoVersionMoves(async () => {
+      await expect(subject().setPermissions([READ_SESSIONS])).rejects.toThrow(/refuse_all/);
+    });
 
     expect(await row()).toEqual(before);
+  });
+
+  it('creates a role and moves its organization’s version once', async () => {
+    const before = (await versions()).organization;
+
+    roleId = await subject().create('auditor');
+
+    expect(await row()).toMatchObject({ name: 'auditor', organizationId, isSystem: false });
+    expect(await bumpsSince(before)).toBe(1);
+  });
+
+  it.each([
+    { where: 'in an organization', global: false, constraint: 'UQ_role_org_name' },
+    { where: 'among the global roles', global: true, constraint: 'UQ_role_global_name' },
+  ])('refuses a name another create takes meanwhile $where', async ({ global, constraint }) => {
+    const scope = { organizationId: global ? null : organizationId };
+    const name = `auditor-${randomUUID()}`;
+
+    // Past the name check, so only the constraint can refuse the second role.
+    const create = writes.during(() => subject().create(name, scope), {
+      after: READ,
+      write: () => rival().create(name, scope),
+    });
+
+    await expect(create).rejects.toMatchObject({
+      code: 'ROLE_002',
+      cause: { driverError: { constraint } },
+    });
+    await expect(
+      writes.rival.query(`SELECT "organizationId" FROM "role" WHERE "name" = $1`, [name]),
+    ).resolves.toEqual([scope]);
+  });
+
+  it('leaves no role behind when the version that covers it cannot be bumped', async () => {
+    await whileNoVersionMoves(async () => {
+      await expect(subject().create('auditor')).rejects.toThrow(/refuse_all/);
+    });
+
+    await expect(
+      writes.rival.query(`SELECT "name" FROM "role" WHERE "organizationId" = $1 AND "name" = $2`, [
+        organizationId,
+        'auditor',
+      ]),
+    ).resolves.toEqual([]);
   });
 });

@@ -5,6 +5,7 @@ import {
   GmailGrantRevokedError,
   GmailMatchIncompleteError,
   GmailNotFoundError,
+  GmailProviderError,
 } from '../infrastructure/gmail-provider.port';
 
 /**
@@ -199,6 +200,26 @@ describe('GmailGateway', () => {
 
     await expect(gateway.readThread(ANA, 't1')).rejects.toBeInstanceOf(GmailGrantRevokedError);
     await expect(gateway.readThread(ANA, 'gone')).rejects.toBeInstanceOf(GmailNotFoundError);
+  });
+
+  // Regression: a proxy's page under a 200 read as a mailbox with nothing in it.
+  it('reads an answer that is not JSON as Gmail failing, but never reports an accepted send as unsent', async () => {
+    const html = () => new Response('<html>proxy</html>', { status: 200 });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(TOKEN())
+        .mockResolvedValueOnce(html())
+        .mockResolvedValueOnce(TOKEN())
+        .mockResolvedValueOnce(html()),
+    );
+    const gateway = new GmailGateway(config);
+
+    const failure = await gateway.listLabels(ANA).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(GmailProviderError);
+    expect(failure).toMatchObject({ cause: expect.any(SyntaxError) });
+    await expect(gateway.sendDraft(ANA, 'd1')).resolves.toBeDefined();
   });
 
   it('fetches an attachment’s bytes by its part, through its attachment id', async () => {

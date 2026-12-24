@@ -105,13 +105,18 @@ function fakeAccounts(rows: WhatsappAccountEntity[] = []) {
       return row ? Some(row) : None;
     },
     insert: vi.fn(async (account) => {
+      if (rows.some((row) => row.hostId === account.hostId)) return false;
       rows.push(account);
+      return true;
     }),
     save: vi.fn(async () => {}),
+    saveRepair: vi.fn(async () => {}),
     saveAnswering: vi.fn(async () => {}),
     saveOwnerCode: vi.fn(async () => {}),
     saveOwner: vi.fn(async () => true),
-    saveOwnerMove: vi.fn(async () => {}),
+    saveOwnerMoved: vi.fn(async () => true),
+    saveOwnerTold: vi.fn(async () => true),
+    saveOwnerTrusted: vi.fn(async () => {}),
     delete: vi.fn(async (account) => {
       rows.splice(rows.indexOf(account), 1);
     }),
@@ -284,6 +289,33 @@ describe('LinkWhatsappCommandHandler', () => {
     );
     expect(connected.rows[0]?.status).toBe('connected');
     expect(quiet.link).not.toHaveBeenCalled();
+  });
+
+  // What breaks this: the second of two first links on a host answering with
+  // the database's refusal instead of what a link right after the first gets.
+  it('answers the later of two first links at once as one that came after', async () => {
+    const linkBoth = (accounts: ReturnType<typeof fakeAccounts>, users: [string, string]) =>
+      Promise.allSettled(
+        users.map((user) =>
+          new LinkWhatsappCommandHandler(hosts, fakeDevice(), accounts.repository).execute(
+            new LinkWhatsappCommand({ scope: scopeOf(user), hostId: HOST }),
+          ),
+        ),
+      );
+
+    const own = fakeAccounts();
+    const twice = await linkBoth(own, [USER, USER]);
+    expect(own.repository.insert).toHaveBeenCalledTimes(2);
+    const id = own.rows[0]?.id;
+    expect(twice).toEqual([
+      { status: 'fulfilled', value: id },
+      { status: 'fulfilled', value: id },
+    ]);
+
+    const shared = fakeAccounts();
+    const [, late] = await linkBoth(shared, [USER, 'someone-else']);
+    expect(shared.repository.insert).toHaveBeenCalledTimes(2);
+    expect(late).toMatchObject({ status: 'rejected', reason: { code: 'WHATSAPP_006' } });
   });
 
   it('refuses a host holding someone else’s number, an offline host and an older runner', async () => {

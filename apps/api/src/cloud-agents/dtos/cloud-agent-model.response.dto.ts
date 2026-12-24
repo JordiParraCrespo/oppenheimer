@@ -32,6 +32,12 @@ export class CloudAgentRepositoryPageMetaDto {
 
   @ApiProperty({ type: 'integer', description: 'Pages the whole answer fills at this `limit`.' })
   totalPages!: number;
+
+  @ApiProperty({
+    description:
+      'The vendor has more repositories than it answered: `total` counts the ones read, and one that is missing may still be reachable.',
+  })
+  stoppedShort!: boolean;
 }
 
 /** One page of the repositories a vendor can reach for the caller, by URL. */

@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { listed } from '../../../github/__tests__/github-ports.spec-support';
 import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../../pull-requests/queries/find-pull-request/find-pull-request.query';
@@ -99,7 +100,7 @@ describe('BotGithubToolsFactory', () => {
           installation(SUSPENDED, 'old-org', false),
         ];
       }
-      return [
+      return listed([
         {
           githubRepoId: 7,
           fullName: 'acme/api',
@@ -116,7 +117,7 @@ describe('BotGithubToolsFactory', () => {
           archived: true,
           pushedAt: null,
         },
-      ];
+      ]);
     });
 
     const result = await call('list_repositories', { name_contains: 'API' });
@@ -221,7 +222,7 @@ describe('BotGithubToolsFactory', () => {
         });
       }
       if (query instanceof FindPullRequestActivityQuery) {
-        return [
+        return listed([
           {
             kind: 'comment',
             author: 'stranger',
@@ -233,9 +234,9 @@ describe('BotGithubToolsFactory', () => {
             event: null,
             subject: null,
           },
-        ];
+        ]);
       }
-      return [
+      return listed([
         {
           path: 'src/a.ts',
           line: 3,
@@ -244,7 +245,7 @@ describe('BotGithubToolsFactory', () => {
           authorIsInsider: true,
           createdAt: '2026-10-15T09:30:00Z',
         },
-      ];
+      ]);
     });
 
     const result = await call('get_pull_request', {

@@ -1,15 +1,14 @@
-#!/usr/bin/env node
 /**
  * Write the runner's file table from the shared one.
  *
  * `src/protocol/session-file.ts` decides what a file a session can take is.
  * The runner re-checks the bytes it pulls in Go; rather than a hand-kept twin
  * of the magic bytes and the text rules, the table is generated here as part of
- * `pnpm --filter @oppenheimer/shared build` and committed.
+ * `pnpm --filter @oppenheimer/shared generate` and committed.
  * `session-file.spec.ts` fails when the committed file is stale.
  */
 
-const { emit, runnerPath } = require('./emitter.cjs');
+const { runnerPath } = require('./emitter.cjs');
 const {
   SESSION_FILE_TYPES,
   SESSION_TEXT_TYPES,
@@ -120,11 +119,9 @@ function renderVectors() {
   ].join('\n');
 }
 
-if (require.main === module) {
-  emit('runner file table', [
-    [outputPath, render()],
-    [vectorsPath, renderVectors()],
-  ]);
-}
+const outputs = () => [
+  [outputPath, render()],
+  [vectorsPath, renderVectors()],
+];
 
-module.exports = { render, renderVectors, outputPath, vectorsPath };
+module.exports = { outputs, render, renderVectors, outputPath, vectorsPath };

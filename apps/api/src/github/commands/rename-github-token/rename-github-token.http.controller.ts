@@ -41,7 +41,11 @@ export class RenameGithubTokenHttpController {
   @Version('1')
   @CheckPolicies({ action: 'update', subject: 'PullRequest' })
   @RequireScopes('pulls:write')
-  @ApiOperation({ summary: 'Give one of your GitHub tokens another label' })
+  @ApiOperation({
+    summary: 'Give one of your GitHub tokens another label',
+    description:
+      'Only the label changes: the token, what it opens and the repositories pinned to it stay.',
+  })
   @ApiBody({ type: RenameGithubTokenRequest })
   @ApiResponse({ status: 200, type: GithubTokenResponseDto })
   @ApiProblemResponse({

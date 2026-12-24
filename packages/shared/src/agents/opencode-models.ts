@@ -1,5 +1,5 @@
-import type { CodingAgentModel } from './catalog.js';
 import { CODEX_MODELS } from './codex-models.js';
+import type { CodingAgentModel } from './definition.js';
 import { CLAUDE_LEVELS, CODEX_LEVELS, GROK_LEVELS, levels } from './effort-levels.js';
 
 // OpenCode's variants for Google's reasoning models, off models.dev; its

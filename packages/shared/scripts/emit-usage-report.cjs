@@ -1,16 +1,15 @@
-#!/usr/bin/env node
 /**
  * Write the runner's `usage.reported` payload from the shared schema.
  *
  * `src/protocol/usage-report.ts` is the source for what a runner reports of a
  * session's tokens, tool calls and plan limits. The runner builds it in Go;
  * the structs and the bounds are generated here as part of
- * `pnpm --filter @oppenheimer/shared build`, like `agent.decision`, and
+ * `pnpm --filter @oppenheimer/shared generate`, like `agent.decision`, and
  * committed. `usage-report.spec.ts` fails when the committed file is stale,
  * and when STRUCTS no longer names every key of the schema.
  */
 
-const { constGroup, emit, runnerPath, struct } = require('./emitter.cjs');
+const { constGroup, runnerPath, struct } = require('./emitter.cjs');
 const {
   USAGE_REPORTED_EVENT_KIND,
   USAGE_REPORT_LIMITS,
@@ -112,8 +111,6 @@ function render() {
   ].join('\n');
 }
 
-if (require.main === module) {
-  emit('runner usage.reported payload', [[outputPath, render()]]);
-}
+const outputs = () => [[outputPath, render()]];
 
-module.exports = { render, outputPath, STRUCTS };
+module.exports = { outputs, render, outputPath, STRUCTS };

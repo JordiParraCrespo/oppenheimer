@@ -28,7 +28,7 @@ export class SetSessionSharePeopleCommandHandler
     if (found.isNone()) throw new SessionShareNotFoundError();
     const share = found.unwrap();
     share.setPeople(command.people);
-    const stored = await this.shares.upsert(share);
-    return stored.id;
+    if (!(await this.shares.updatePeople(share))) throw new SessionShareNotFoundError();
+    return share.id;
   }
 }
