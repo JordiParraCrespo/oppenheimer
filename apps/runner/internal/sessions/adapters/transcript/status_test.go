@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -93,7 +94,7 @@ func TestTheChatCarriesTheStatusAfterTheHistoryAndEachTimeItChanges(t *testing.T
 	statuses := func() []string {
 		var out []string
 		for _, entry := range sink.Entries() {
-			if entry["type"] == transcript.StatusEntryType {
+			if entry["type"] == chat.StatusEntryType {
 				limits := entry["rate_limits"].(map[string]any)
 				out = append(out, jsonNumber(limits["five_hour"].(map[string]any)["used_percentage"].(float64)))
 			}
@@ -136,7 +137,7 @@ func TestTheChatMovesToTheConversationTheAgentReportsMovingTo(t *testing.T) {
 	kinds := func() string {
 		var out []string
 		for _, entry := range sink.Entries() {
-			if entry["type"] == transcript.StatusEntryType {
+			if entry["type"] == chat.StatusEntryType {
 				limits := entry["rate_limits"].(map[string]any)
 				out = append(out, "status "+jsonNumber(limits["five_hour"].(map[string]any)["used_percentage"].(float64)))
 			} else {

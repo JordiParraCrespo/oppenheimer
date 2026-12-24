@@ -17,7 +17,7 @@ import (
 // notMoved are the agents still spread over the shared adapters. It only gets
 // shorter, and an agent added now starts with a folder.
 var notMoved = []domain.Agent{
-	domain.AgentAntigravity, domain.AgentClaude, domain.AgentCodex, domain.AgentFx, domain.AgentGrok, domain.AgentHermes,
+	domain.AgentAntigravity, domain.AgentClaude, domain.AgentFx, domain.AgentGrok, domain.AgentHermes,
 	domain.AgentMuse, domain.AgentOmp, domain.AgentOpenCode, domain.AgentPi, domain.AgentZCode,
 }
 

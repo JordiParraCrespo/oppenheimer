@@ -3,6 +3,8 @@ package agenttrust
 import (
 	"encoding/json"
 	"slices"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agenttrust/trust"
 )
 
 // trustAntigravity adds dir, as given and with symlinks resolved, to
@@ -14,13 +16,13 @@ func (s *Store) trustAntigravity(dir string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	file, err := readConfig(s.antigravitySettings)
+	file, err := trust.Read(s.antigravitySettings)
 	if err != nil {
 		return err
 	}
 	root := map[string]json.RawMessage{}
-	if file.raw != nil {
-		if err := json.Unmarshal(file.raw, &root); err != nil {
+	if file.Raw != nil {
+		if err := json.Unmarshal(file.Raw, &root); err != nil {
 			return err
 		}
 	}
@@ -35,7 +37,7 @@ func (s *Store) trustAntigravity(dir string) error {
 		}
 	}
 	changed := false
-	for _, folder := range []string{dir, realPath(dir)} {
+	for _, folder := range []string{dir, trust.RealPath(dir)} {
 		if !slices.Contains(trusted, folder) {
 			trusted = append(trusted, folder)
 			changed = true
@@ -53,5 +55,5 @@ func (s *Store) trustAntigravity(dir string) error {
 	if err != nil {
 		return err
 	}
-	return file.write(out)
+	return file.Write(out)
 }
