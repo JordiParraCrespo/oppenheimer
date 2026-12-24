@@ -44,6 +44,17 @@ module.exports = {
   'analytics/tables/sessions-breakdown': {
     reads: ['sessions-breakdown-table'],
   },
+  'artifacts/screens/artifact': {
+    reads: ['artifact-page'],
+  },
+  // The gallery's filters live in the URL, which its route validates.
+  'artifacts/screens/artifacts': {
+    exposes: ['lib/artifacts-search'],
+    reads: ['artifact-gallery'],
+  },
+  'artifacts/screens/shared-artifact': {
+    reads: ['shared-artifact-page'],
+  },
   'automations/automations-sidebar': {
     reads: ['automations-sidebar-list', 'automation-sidebar-row'],
   },
@@ -187,6 +198,27 @@ module.exports = {
   'inbox/screens/inbox/inbox-reader/inbox-item-message/inbox-unattended-card': {
     reads: ['inbox-mute-session'],
   },
+  // The route validates what Google put on the address.
+  'mail/screens/gmail-return': {
+    exposes: ['lib/gmail-return-search'],
+  },
+  'mail/screens/mail-settings/gmail-accounts': {
+    reads: ['gmail-account-row'],
+  },
+  'mail/screens/mail-settings/scheduled-mail': {
+    reads: ['scheduled-mail-row'],
+  },
+  // The route validates the page's search.
+  'profile/screens/profile-settings': {
+    exposes: ['lib/profile-search'],
+    reads: ['account', 'time-tracking'],
+  },
+  'profile/screens/profile-settings/devices': {
+    reads: ['device-rows'],
+  },
+  'profile/screens/profile-settings/profile-details': {
+    reads: ['profile-details-rows', 'profile-name', 'profile-picture'],
+  },
   'projects/dialogs/project': {
     reads: ['saved-project'],
   },
@@ -295,5 +327,16 @@ module.exports = {
   },
   'tasks/screens/work-analytics/work-milestones': {
     reads: ['work-milestones-page'],
+  },
+  'telegram/screens/telegram-settings': {
+    reads: ['telegram-accounts'],
+  },
+  'whatsapp/screens/whatsapp-settings': {
+    reads: ['whatsapp-accounts', 'whatsapp-chats-link-row'],
+  },
+  // Its filters live in the URL, which the number's route validates.
+  'whatsapp/tables/whatsapp-chats-table': {
+    exposes: ['lib/chats-search'],
+    reads: ['whatsapp-chat-row', 'whatsapp-chats-bulk'],
   },
 };
