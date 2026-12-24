@@ -804,8 +804,8 @@ Where a change goes:
 > whose `bot_engine` flag is `own`; the default is `sdk`. Not built on the own
 > loop: compaction, the engine's own tools, Claude subscription tokens, ChatGPT
 > sign-ins, host turns.
-> **Pending:** the bot-memory eval on a live z.ai model passed at `e0c89a3c`, and
-> [has to pass again on the commit that merges to `main`](./SCORECARD.md#required-before-main).
+> **Live eval:** the bot-memory eval on a live z.ai model passed at `16ff965f`; a
+> later change to the bots [needs it again before `main`](./SCORECARD.md#required-before-main).
 > **Undo:** set the workspace's `bot_engine` flag to `sdk`; no deploy is needed.
 
 ## 14. Tests
