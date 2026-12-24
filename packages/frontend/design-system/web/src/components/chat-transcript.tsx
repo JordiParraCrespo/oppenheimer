@@ -418,7 +418,7 @@ function ChatReply({ className, ...props }: React.ComponentProps<'div'>) {
       className={cn(
         'flex min-w-0 flex-col gap-6 text-[15px] leading-[1.6] tracking-[-0.011em] text-pretty wrap-anywhere text-fg',
         // Headings
-        '[&_:is(h1,h2,h3,h4,h5,h6)]:m-0 [&_:is(h1,h2,h3,h4,h5,h6)]:-mb-3 [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_:is(h1,h2,h3,h4,h5,h6)]:tracking-[-0.014em]',
+        '[&_:is(h1,h2,h3,h4,h5,h6)]:m-0 [&>:is(h1,h2,h3,h4,h5,h6)]:-mb-3 [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_:is(h1,h2,h3,h4,h5,h6)]:tracking-[-0.014em]',
         '[&_h1]:text-[20px] [&_h2]:text-[18px] [&_h3]:text-[17px] [&_:is(h4,h5,h6)]:text-[15px]',
         // Text, lists, quotes, rules
         '[&_p]:m-0 [&_strong]:font-(--weight-strong) [&_b]:font-(--weight-strong) [&_em]:italic',
