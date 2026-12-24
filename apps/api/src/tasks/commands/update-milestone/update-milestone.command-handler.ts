@@ -3,10 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { editOverRivals } from '../../application/edit-over-rivals.policy';
-import {
-  TaskMilestoneNotFoundError,
-  TaskVersionConflictError,
-} from '../../application/task-errors.factory';
+import { TaskMilestoneNotFoundError } from '../../application/task-errors.factory';
 import { TaskFilingResolver } from '../../application/task-filing.resolver';
 import type {
   MilestoneRepositoryPort,
@@ -28,12 +25,9 @@ export class UpdateMilestoneCommandHandler
 
   async execute(command: UpdateMilestoneCommand): Promise<AggregateID> {
     const { milestoneId, changes } = command;
-    const outcome = await editOverRivals(changes.expectedVersion, () => this.edit(command));
-    if (outcome === 'version-conflict') {
-      throw new TaskVersionConflictError({
-        detail: `Milestone ${milestoneId} is no longer at the version this edit was made on`,
-      });
-    }
+    await editOverRivals(`Milestone ${milestoneId}`, changes.expectedVersion, () =>
+      this.edit(command),
+    );
     return milestoneId;
   }
 

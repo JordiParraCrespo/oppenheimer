@@ -3,7 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { editOverRivals } from '../../application/edit-over-rivals.policy';
-import { TaskNotFoundError, TaskVersionConflictError } from '../../application/task-errors.factory';
+import { TaskNotFoundError } from '../../application/task-errors.factory';
 import { TaskFilingResolver } from '../../application/task-filing.resolver';
 import type { TaskRepositoryPort, TaskWriteOutcome } from '../../database/task.repository.port';
 import { TASK_REPOSITORY } from '../../tasks.di-tokens';
@@ -24,12 +24,7 @@ export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskComma
 
   async execute(command: UpdateTaskCommand): Promise<AggregateID> {
     const { taskId, changes } = command;
-    const outcome = await editOverRivals(changes.expectedVersion, () => this.edit(command));
-    if (outcome === 'version-conflict') {
-      throw new TaskVersionConflictError({
-        detail: `Task ${taskId} is no longer at the version this edit was made on`,
-      });
-    }
+    await editOverRivals(`Task ${taskId}`, changes.expectedVersion, () => this.edit(command));
     return taskId;
   }
 

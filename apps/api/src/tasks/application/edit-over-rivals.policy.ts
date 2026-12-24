@@ -1,6 +1,8 @@
+import { retryOnVersionConflict, VersionConflictException } from '@oppenheimer/backend-ddd';
 import type { TaskWriteOutcome } from '../database/task.repository.port';
+import { TaskVersionConflictError } from './task-errors.factory';
 
-/** Each try loses only to another edit that landed, so this many land in a row before one gives up. */
+/** Each try loses only to another write that landed, so this many land in a row before one gives up. */
 const EDIT_ATTEMPTS = 10;
 
 /**
@@ -9,17 +11,24 @@ const EDIT_ATTEMPTS = 10;
  * latest row when another write got in between. So both edits hold, what is
  * checked and logged is what the row held, and none is written from a stale copy.
  *
- * A caller that named the version it read asked to be refused instead: it gets
- * one try.
+ * A caller that named the version it read asked to be refused instead
+ * (`TASKS_008`): it gets one try.
  */
 export async function editOverRivals(
+  subject: string,
   namedVersion: number | undefined,
   edit: () => Promise<TaskWriteOutcome>,
-): Promise<TaskWriteOutcome> {
-  const attempts = namedVersion === undefined ? EDIT_ATTEMPTS : 1;
-  let outcome = await edit();
-  for (let tries = 1; outcome === 'version-conflict' && tries < attempts; tries += 1) {
-    outcome = await edit();
+): Promise<void> {
+  const detail = `${subject} is no longer at the version this edit was made on`;
+  try {
+    await retryOnVersionConflict(
+      async () => {
+        if ((await edit()) === 'version-conflict') throw new VersionConflictException(detail);
+      },
+      { attempts: namedVersion === undefined ? EDIT_ATTEMPTS : 1 },
+    );
+  } catch (error) {
+    if (error instanceof VersionConflictException) throw new TaskVersionConflictError({ detail });
+    throw error;
   }
-  return outcome;
 }

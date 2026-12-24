@@ -211,8 +211,10 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
       change.body !== undefined
     ) {
       this.props.source = authorOf(actor).author;
-      // Written even when it is who the copy read names: another edit may have changed it since.
-      this.edited.add('source');
+      // A person is written even over a copy that already names one: the bot may
+      // have reworded it since. The bot is not, or it would take as its own the
+      // words a person wrote since, and the curator would rewrite them.
+      if (this.props.source === 'user') this.edited.add('source');
     }
     this.setUpdatedAt(new Date());
     this.validate();

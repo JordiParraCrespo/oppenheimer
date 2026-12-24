@@ -972,6 +972,24 @@ describe('bots (integration)', () => {
       });
     });
 
+    // What breaks this: the bot saving a skill of its own with every field, as
+    // `save_skill` does, after its owner reworded it: the owner's words would
+    // carry the bot's name, and the curator would rewrite them.
+    it('keeps a person as the source of words they wrote just before a bot’s edit landed', async () => {
+      const [stored, , read] = await readTwice();
+      await dataSource.query(`UPDATE bot_skill SET source = 'bot' WHERE id = $1`, [stored.id]);
+      const [reworded, improved] = [await read(), await read()];
+      reworded.edit({ body: 'Ask first.' }, userActor(userId));
+      improved.edit({ description: 'Ships it.', body: improved.body }, { kind: 'bot' });
+      await skills.save(reworded);
+      await skills.save(improved);
+      expect(await read()).toMatchObject({
+        description: 'Ships it.',
+        body: 'Ask first.',
+        source: 'user',
+      });
+    });
+
     it('stays a skill someone can run when two edits each turn off one of the two', async () => {
       const [byPerson, byBot, read] = await readTwice();
       byPerson.edit({ userInvocable: false }, userActor(userId));
