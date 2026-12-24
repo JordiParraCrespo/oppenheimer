@@ -9,6 +9,7 @@ import {
 import {
   changedFields,
   ErrorAlert,
+  KEEP_TYPED,
   type ResolvedErrorMessage,
   useServerFieldErrors,
   useZodResolver,
@@ -80,8 +81,7 @@ export function ProfileForm({
   } = useForm<ProfileFormValues>({
     resolver: useZodResolver(profileFormSchema),
     values,
-    // A refetch keeps what was typed, and the save row with it.
-    resetOptions: { keepDirtyValues: true, keepDirty: true },
+    resetOptions: KEEP_TYPED,
   });
   /** Every field to `to`: `reset` alone would take `resetOptions` and keep what was typed. */
   const resetTo = (to: ProfileFormValues) =>

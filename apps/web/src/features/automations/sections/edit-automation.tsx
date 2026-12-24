@@ -1,6 +1,6 @@
 import { useSuspenseAutomation } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAutomationSave } from '../hooks/use-automation-save';
 import { draftOf, toUpdateInput } from '../lib/automation-draft';
@@ -14,21 +14,30 @@ import { AutomationEditor } from './automation-editor';
  */
 export function EditAutomation({
   automationId,
+  pending,
   onClose,
   onSaved,
 }: {
   automationId: string;
+  /** Drawn while a copy read earlier is being read again, before the editor opens. */
+  pending: ReactNode;
   onClose: () => void;
   onSaved: (automation: { id: string }) => void;
 }) {
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
   // A refetch that fails is not drawn here: the editor's draft was seeded once.
-  const { data: automation } = useSuspenseAutomation(automationId);
+  const { data: automation, isFetching } = useSuspenseAutomation(automationId);
   // `automation` follows every refetch and its version with it: sent with this
   // older draft, that version would pass the conflict check and undo the newer save.
-  const [opened] = useState(automation);
+  // Nor is it made from a copy already being read again, whose save would be refused.
+  const [opened, setOpened] = useState(isFetching ? null : automation);
   const { update, saving, failure } = useAutomationSave(onSaved);
+
+  if (!opened) {
+    if (!isFetching) setOpened(automation);
+    return pending;
+  }
 
   return (
     <AutomationEditor

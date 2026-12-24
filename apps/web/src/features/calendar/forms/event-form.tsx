@@ -12,6 +12,7 @@ import {
   DictationField,
   dictateIntoField,
   ErrorAlert,
+  KEEP_TYPED,
   type ResolvedErrorMessage,
   TimeField,
   useDatePickerCopy,
@@ -31,8 +32,8 @@ export type EventFormValues = input<typeof createCalendarEventSchema>;
 /**
  * A personal event: a title, a day, all day or from a start to an end on
  * it, and notes, which can be dictated. An end that is not after the start
- * is refused on the end field. It starts from `values` once: a refetch never
- * resets what was typed.
+ * is refused on the end field. A refetch updates the fields nobody edited
+ * and keeps what was typed.
  */
 export function EventForm({
   values,
@@ -62,7 +63,8 @@ export function EventForm({
     CreateCalendarEventDto
   >({
     resolver: useZodResolver(createCalendarEventSchema),
-    defaultValues: values,
+    values,
+    resetOptions: KEEP_TYPED,
   });
   const allDay = useWatch({ control, name: 'allDay' });
   const startTime = useWatch({ control, name: 'startTime' });
@@ -103,8 +105,8 @@ export function EventForm({
                 checked={field.value}
                 onCheckedChange={(checked) => {
                   field.onChange(checked);
-                  setValue('startTime', checked ? null : '09:00');
-                  setValue('endTime', checked ? null : '10:00');
+                  setValue('startTime', checked ? null : '09:00', { shouldDirty: true });
+                  setValue('endTime', checked ? null : '10:00', { shouldDirty: true });
                 }}
               />
             )}

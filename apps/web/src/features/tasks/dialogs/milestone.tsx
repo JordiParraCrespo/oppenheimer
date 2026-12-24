@@ -6,7 +6,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@oppenheimer/design-system-web';
-import type { MilestoneEntity } from '@oppenheimer/frontend-consumer';
 import {
   useCreateMilestone,
   useDeleteMilestone,
@@ -31,8 +30,8 @@ import { useProjectFieldSearch } from '../hooks/use-project-field-search';
 import { useToday } from '../hooks/use-today';
 
 /**
- * New milestone and Edit milestone, which sends only what changed since it
- * opened. Moving a milestone to another project moves its tasks with it;
+ * New milestone and Edit milestone, which sends only the fields it
+ * changed. Moving a milestone to another project moves its tasks with it;
  * deleting one keeps its tasks and clears their milestone, which the
  * confirmation says.
  */
@@ -53,24 +52,20 @@ export function MilestoneDialog({
   const today = useToday();
   // Read by id: the milestone edited may be past any page a list holds.
   const milestoneRead = useMilestone(milestoneId);
-  // Held from its first answer: the read follows every refetch, and what the person changed is
-  // told against what they were shown.
-  const [held, setHeld] = useState<MilestoneEntity>();
-  if (milestoneRead.data && !held) setHeld(milestoneRead.data);
-  const milestone = held ?? milestoneRead.data;
+  const milestone = milestoneRead.data;
   const nameOf = (row: { id: string; name: string; isUnassigned: boolean }) => ({
     id: row.id,
     name: row.isUnassigned ? t('tasks.sidebar.unassigned') : row.name,
   });
-  const walk = useProjects({ select: (rows) => rows.map(nameOf) });
-  const walked = walk.data;
+  const { data: walked } = useProjects({ select: (rows) => rows.map(nameOf) });
   // The project the field starts on, read by id so it is named past the walk of every project.
   const startsOn = milestone?.projectId ?? projectId;
   const pickedRead = useProject(startsOn);
   const picked = pickedRead.data;
-  // The form takes its values once, so it waits for them: drawn without the milestone it would be
-  // a New milestone, and without a project past the walk the field would say Choose project over
-  // the id it saves. A new one no project was named for starts on the walk's first.
+  // The form waits for both: drawn without the milestone it would be a New milestone, and without
+  // a project past the walk the field would say Choose project over the id it saves. Once drawn it
+  // stays: waiting again, for a project it was moved to meanwhile, would take away what was typed.
+  const [drawn, setDrawn] = useState(false);
   const needsPicked =
     startsOn !== undefined &&
     walked !== undefined &&
@@ -78,15 +73,16 @@ export function MilestoneDialog({
     picked === undefined;
   const needsMilestone = milestoneId !== undefined && milestone === undefined;
   const waiting =
-    (needsMilestone && milestoneRead.isPending) ||
-    (needsPicked && pickedRead.isPending) ||
-    (milestoneId === undefined && projectId === undefined && walk.isPending);
-  const failedRead =
-    needsMilestone && milestoneRead.isError
+    !drawn &&
+    ((needsMilestone && milestoneRead.isPending) || (needsPicked && pickedRead.isPending));
+  const failedRead = drawn
+    ? undefined
+    : needsMilestone && milestoneRead.isError
       ? milestoneRead
       : needsPicked && pickedRead.isError
         ? pickedRead
         : undefined;
+  if (!drawn && !waiting && !failedRead) setDrawn(true);
   const projects =
     picked && walked && !walked.some((row) => row.id === picked.id)
       ? [...walked, nameOf(picked)]

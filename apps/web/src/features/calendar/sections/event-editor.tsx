@@ -20,8 +20,8 @@ const calendar = getRouteApi('/_authenticated/plan/calendar');
 
 /**
  * The event form and its writes: a new event on `?day=` (or today) when
- * `event` is `null`, or the saved one to change, sending only what changed
- * since it opened, or to delete, behind a confirm. Every write closes the
+ * `event` is `null`, or the saved one to change, sending only what was
+ * edited, or to delete, behind a confirm. Every write closes the
  * dialog by clearing the address.
  */
 export function EventEditor({ event }: { event: CalendarEventEntity | null }) {
@@ -30,9 +30,6 @@ export function EventEditor({ event }: { event: CalendarEventEntity | null }) {
   const { day, at } = calendar.useSearch();
   const navigate = calendar.useNavigate();
   const { today } = useCalendarView();
-  // Held from the open: `event` follows every refetch, and what the person
-  // changed is told against what they were shown.
-  const [opened] = useState(event);
   const [deleting, setDeleting] = useState(false);
   const voice = useVoiceDictation();
   const close = () =>
@@ -42,8 +39,8 @@ export function EventEditor({ event }: { event: CalendarEventEntity | null }) {
   const create = useCreateCalendarEvent({ onSuccess: close });
   const update = useUpdateCalendarEvent({ onSuccess: close });
   const remove = useDeleteCalendarEvent({ onSuccess: close });
-  const values: EventFormValues = opened
-    ? eventValues(opened)
+  const values: EventFormValues = event
+    ? eventValues(event)
     : {
         title: '',
         notes: '',
@@ -55,13 +52,13 @@ export function EventEditor({ event }: { event: CalendarEventEntity | null }) {
       };
   const failure = create.error ?? update.error;
   const save = (input: CreateCalendarEventDto) => {
-    if (!opened) {
+    if (!event) {
       create.mutate(input);
       return;
     }
-    const changes = eventChangesOf(opened, input);
+    const changes = eventChangesOf(event, input);
     if (Object.keys(changes).length === 0) close();
-    else update.mutate({ id: opened.id, input: changes });
+    else update.mutate({ id: event.id, input: changes });
   };
 
   return (

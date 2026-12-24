@@ -1,6 +1,6 @@
 /**
- * The fields of `next` that differ from `opened`, the form as the person was
- * first shown it. An edit form saves these alone, so a field left alone never
+ * The fields of `next` that differ from `opened`, what the form held before
+ * the person's edits. An edit form saves these alone, so a field left alone never
  * puts back what someone else saved while the form was open. Values compare by
  * what they say: a list or an object is one field, sent whole when any of it
  * changed.

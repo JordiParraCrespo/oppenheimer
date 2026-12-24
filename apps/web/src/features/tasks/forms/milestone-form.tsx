@@ -1,5 +1,10 @@
 import { Button, Field, FieldError, FieldLabel, Input } from '@oppenheimer/design-system-web';
-import { ErrorAlert, type ResolvedErrorMessage, useZodResolver } from '@oppenheimer/frontend-web';
+import {
+  ErrorAlert,
+  KEEP_TYPED,
+  type ResolvedErrorMessage,
+  useZodResolver,
+} from '@oppenheimer/frontend-web';
 import { type CreateMilestoneDto, createMilestoneSchema } from '@oppenheimer/shared/schemas/task';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -13,8 +18,8 @@ export type MilestoneFormValues = input<typeof createMilestoneSchema>;
 /**
  * New milestone and Edit milestone: the name, the project (a milestone always has
  * one), and the days it runs: a start with Today, and an end with End of month
- * and In 3 months. Either can be empty; an end before the start is refused. It starts
- * from `values` once: a refetch never resets what was typed.
+ * and In 3 months. Either can be empty; an end before the start is refused. A refetch
+ * updates the fields nobody edited and keeps what was typed.
  */
 export function MilestoneForm({
   values,
@@ -47,7 +52,8 @@ export function MilestoneForm({
     CreateMilestoneDto
   >({
     resolver: useZodResolver(createMilestoneSchema),
-    defaultValues: values,
+    values,
+    resetOptions: KEEP_TYPED,
   });
   const quick = targetQuickDays(today);
 

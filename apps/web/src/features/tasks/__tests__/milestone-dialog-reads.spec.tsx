@@ -132,15 +132,16 @@ describe('A milestone that changes while its dialog is open', () => {
     );
   });
 
-  it('waits for the first project before drawing a new one, whose form takes it once', () => {
+  it('starts a new one on the first project once the walk answers, and keeps its name', () => {
     state.walkPending = true;
     const dialog = () => <MilestoneDialog onClose={vi.fn()} onDeleted={vi.fn()} />;
     const { rerender } = render(dialog());
-    expect(screen.queryByLabelText('tasks.milestone.name')).toBeNull();
+    fireEvent.change(name(), { target: { value: 'Launch day' } });
     state.walkPending = false;
     rerender(dialog());
     expect(screen.getByRole('button', { name: 'tasks.dialog.project' }).textContent).toContain(
       'Near',
     );
+    expect(name().value).toBe('Launch day');
   });
 });

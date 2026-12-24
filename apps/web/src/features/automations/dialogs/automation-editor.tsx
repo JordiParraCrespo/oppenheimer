@@ -43,14 +43,18 @@ export function AutomationEditorDialog({
     </DialogHeader>
   );
 
+  const pending = (
+    <>
+      {header}
+      <AutomationEditorSkeleton />
+    </>
+  );
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="lg" closeLabel={t('common.close')}>
         <QueryState>
-          <QueryState.Pending>
-            {header}
-            <AutomationEditorSkeleton />
-          </QueryState.Pending>
+          <QueryState.Pending>{pending}</QueryState.Pending>
           <QueryState.Error>
             {(error, retry) => (
               <>
@@ -78,6 +82,7 @@ export function AutomationEditorDialog({
               <EditAutomation
                 key={automationId}
                 automationId={automationId}
+                pending={pending}
                 onClose={onClose}
                 onSaved={onSaved}
               />

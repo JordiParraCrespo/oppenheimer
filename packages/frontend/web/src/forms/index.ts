@@ -13,5 +13,6 @@ export {
 } from './hooks/use-server-field-errors';
 export { useZodResolver } from './hooks/use-zod-resolver';
 export { changedFields } from './lib/changed-fields';
+export { KEEP_TYPED } from './lib/keep-typed';
 export { notifyNotice } from './lib/notify-notice';
 export { notifySuccess, type ToastKey } from './lib/notify-success';

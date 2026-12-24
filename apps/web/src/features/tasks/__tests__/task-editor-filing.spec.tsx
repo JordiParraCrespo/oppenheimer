@@ -396,6 +396,7 @@ describe('TaskEditor: a task that changes while it is open', () => {
     ...fields,
   });
   const title = () => screen.getByLabelText<HTMLInputElement>('tasks.dialog.titleLabel');
+  const notes = () => screen.getByLabelText<HTMLTextAreaElement>('tasks.dialog.notesLabel');
   const save = () => fireEvent.click(screen.getByRole('button', { name: 'tasks.dialog.save' }));
 
   it('keeps the title being typed, and sends only the title', async () => {
@@ -406,10 +407,28 @@ describe('TaskEditor: a task that changes while it is open', () => {
     state.task = task({ notes: 'New notes', milestoneId: M_FAR, projectId: P_FAR });
     rerender(editor());
     expect(title().value).toBe('Ship it today');
+    expect(notes().value).toBe('New notes');
 
     save();
     await waitFor(() =>
       expect(state.create).toHaveBeenCalledWith({ id: 't-1', input: { title: 'Ship it today' } }),
+    );
+  });
+
+  // A task opened again draws the copy read last time, and the newer one lands just after.
+  it('adds to the notes as they are now, not as they were cached', async () => {
+    state.task = task();
+    const { rerender } = render(editor());
+    state.task = task({ notes: 'New notes' });
+    rerender(editor());
+    fireEvent.change(notes(), { target: { value: `${notes().value} and mine` } });
+
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({
+        id: 't-1',
+        input: { notes: 'New notes and mine' },
+      }),
     );
   });
 

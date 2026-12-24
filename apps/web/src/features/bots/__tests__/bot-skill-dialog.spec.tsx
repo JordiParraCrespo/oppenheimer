@@ -40,10 +40,13 @@ describe('Edit skill, saved', () => {
     const { rerender } = render(
       <BotSkillDialog botId="b-1" skill={skill('Old steps')} onClose={vi.fn()} />,
     );
-    rerender(<BotSkillDialog botId="b-1" skill={skill('New steps')} onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('bots.settings.skills.dialog.summary'), {
       target: { value: 'Writes the notes' },
     });
+    rerender(<BotSkillDialog botId="b-1" skill={skill('New steps')} onClose={vi.fn()} />);
+    expect(
+      screen.getByLabelText<HTMLTextAreaElement>('bots.settings.skills.dialog.body').value,
+    ).toBe('New steps');
     save();
 
     await waitFor(() =>
