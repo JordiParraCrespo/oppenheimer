@@ -239,7 +239,13 @@ export function plan(
       '-c',
       `go list -m -f '{{.Dir}}/...' | tr '\\n' '\\0' | xargs -0 golangci-lint run`,
     ]);
-    add('go', 'go test', 'go', ['test', '-count=1', 'github.com/jordiparracrespo/oppenheimer/...']);
+    // Go reuses a passing package whose code, and the files and environment its
+    // tests read, are what they were; the scheduled run runs every one.
+    add('go', 'go test', 'go', [
+      'test',
+      ...(env.GITHUB_ACTIONS ? ['-count=1'] : []),
+      'github.com/jordiparracrespo/oppenheimer/...',
+    ]);
     add('go', 'build the runner', 'sh', [
       '-c',
       'cd apps/runner && go build -trimpath -o /dev/null ./cmd/runner',
