@@ -5,11 +5,12 @@
 package config
 
 import (
-	"bufio"
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"unicode"
 )
 
 // workspaceMarker identifies the monorepo root: the file that declares the
@@ -44,28 +45,14 @@ func LoadDotenv(root string) error {
 }
 
 func applyFile(path string) error {
-	f, err := os.Open(path) //nolint:gosec // path is <workspace root>/.env, derived from a marker file, not from input
+	src, err := os.ReadFile(path) //nolint:gosec // path is <workspace root>/.env, derived from a marker file, not from input
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	defer func() { _ = f.Close() }()
-
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		line = strings.TrimPrefix(line, "export ")
-		key, value, ok := strings.Cut(line, "=")
-		if !ok {
-			continue
-		}
-		key = strings.TrimSpace(key)
-		value = parseValue(value)
+	for key, value := range parseDotenv(string(src)) {
 		if _, exists := os.LookupEnv(key); exists {
 			continue
 		}
@@ -73,24 +60,46 @@ func applyFile(path string) error {
 			return err
 		}
 	}
-	return sc.Err()
+	return nil
 }
 
-// parseValue handles the dotenv quoting rules `@oppenheimer/env` accepts: bare
-// values lose trailing comments and whitespace, quoted values keep
-// everything inside the quotes.
-func parseValue(raw string) string {
-	v := strings.TrimSpace(raw)
-	if len(v) >= 2 {
-		switch {
-		case v[0] == '"' && v[len(v)-1] == '"':
-			return strings.ReplaceAll(v[1:len(v)-1], `\n`, "\n")
-		case v[0] == '\'' && v[len(v)-1] == '\'':
-			return v[1 : len(v)-1]
-		}
+// assignment is the LINE pattern of the `dotenv` package `@oppenheimer/env`
+// parses with, `\s` spelled out as JavaScript's. A quoted value may span lines
+// and be followed by a comment; a bare one ends at the first `#`.
+var assignment = regexp.MustCompile(strings.ReplaceAll(
+	`(?m)^\s*(?:export\s+)?([\w.-]+)(?:\s*=\s*?|:\s+?)`+
+		`(\s*'(?:\\'|[^'])*'|\s*"(?:\\"|[^"])*"|\s*`+"`(?:\\\\`|[^`])*`"+`|[^#\r\n]+)?`+
+		`\s*(?:#.*)?$`,
+	`\s`, `[\s\v\p{Z}\x{FEFF}]`))
+
+// parseDotenv reads a file as `@oppenheimer/env` does, so one .env means the same
+// to the API and to a Go service; the last assignment of a key wins. Both are
+// held to packages/env/fixtures/dotenv-cases.json.
+func parseDotenv(src string) map[string]string {
+	src = strings.ReplaceAll(strings.ReplaceAll(src, "\r\n", "\n"), "\r", "\n")
+	values := map[string]string{}
+	for _, m := range assignment.FindAllStringSubmatch(src, -1) {
+		values[m[1]] = unquote(strings.TrimFunc(m[2], isSpace))
 	}
-	if i := strings.Index(v, " #"); i >= 0 {
-		v = strings.TrimSpace(v[:i])
+	return values
+}
+
+// unquote drops one pair of matching quotes. Only a value that opens with a
+// double quote has its `\n` and `\r` expanded.
+func unquote(v string) string {
+	if v == "" {
+		return v
+	}
+	quote := v[0]
+	if len(v) >= 2 && strings.IndexByte("'\"`", quote) >= 0 && v[len(v)-1] == quote {
+		v = v[1 : len(v)-1]
+	}
+	if quote == '"' {
+		v = strings.ReplaceAll(strings.ReplaceAll(v, `\n`, "\n"), `\r`, "\r")
 	}
 	return v
+}
+
+func isSpace(r rune) bool {
+	return r == '\uFEFF' || unicode.IsSpace(r)
 }
