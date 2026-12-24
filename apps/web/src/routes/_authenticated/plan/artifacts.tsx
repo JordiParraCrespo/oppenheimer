@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { artifactsSearchSchema } from '@/features/artifacts/lib/artifacts-search';
-import { ArtifactsScreen } from '@/features/artifacts/screens/artifacts';
+import { ArtifactsScreen } from '@/artifacts/screens/artifacts/artifacts';
+import { artifactsSearchSchema } from '@/artifacts/screens/artifacts/lib/artifacts-search';
 
 /**
  * Plan's Artifacts: the pages the workspace's bots published, as a gallery,

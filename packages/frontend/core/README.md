@@ -77,7 +77,7 @@ export const app = OppenheimerApp.create({
 
 `OppenheimerProvider` puts it in context (`apps/web/src/providers/oppenheimer-provider.tsx`)
 and a screen reads a hook: `const login = useLogin()` in
-`apps/web/src/features/auth/screens/login.tsx`.
+`apps/web/src/auth/screens/login/login.tsx`.
 
 ## How to run it
 

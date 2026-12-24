@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ArtifactScreen } from '@/features/artifacts/screens/artifact';
+import { ArtifactScreen } from '@/artifacts/screens/artifact/artifact';
 
 /**
  * One artifact, filling the pane under a bar of its own: its HTML in the

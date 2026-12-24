@@ -64,7 +64,7 @@ describe('publishes', () => {
 
 describe('isVisual', () => {
   for (const path of [
-    'apps/web/src/features/hosts/sections/host-list.tsx',
+    'apps/web/src/hosts/host-list/host-list.tsx',
     'apps/web/src/routes/_authenticated/sessions.tsx',
     'apps/web/src/styles.css',
     'apps/web/public/theme-init.js',
@@ -78,10 +78,10 @@ describe('isVisual', () => {
     it(`counts ${path}`, () => assert.equal(isVisual(path), true));
 
   for (const path of [
-    'apps/web/src/features/hosts/__tests__/host-list.spec.tsx',
+    'apps/web/src/hosts/__tests__/host-list.spec.tsx',
     'apps/web/src/lib/format.test.ts',
     'packages/frontend/design-system/web/src/components/badge.stories.tsx',
-    'apps/web/src/features/README.md',
+    'apps/web/src/hosts/README.md',
     'apps/web/vite.config.ts',
     'apps/api/src/hosts/hosts.controller.ts',
     'packages/frontend/consumer/src/modules/hosts/hooks/use-hosts.ts',
@@ -189,10 +189,10 @@ describe('the hook', () => {
   });
 
   it('refuses to push an uncommitted visual change', () => {
-    write('apps/web/src/features/hosts/sections/list.tsx');
+    write('apps/web/src/hosts/host-list/list.tsx');
     const refused = call();
     assert.equal(refused?.decision, 'deny');
-    assert.match(refused.reason, /apps\/web\/src\/features\/hosts\/sections\/list\.tsx/);
+    assert.match(refused.reason, /apps\/web\/src\/hosts\/host-list\/list\.tsx/);
   });
 
   it('refuses to open its pull request, by gh or by the GitHub MCP tool', () => {
@@ -241,7 +241,7 @@ describe('the hook', () => {
   });
 
   it('refuses a committed one too', () => {
-    git('add', 'apps/web/src/features/hosts/sections/list.tsx');
+    git('add', 'apps/web/src/hosts/host-list/list.tsx');
     git('commit', '-q', '-m', 'web');
     assert.equal(push(), 'deny');
   });
@@ -260,17 +260,17 @@ describe('the hook', () => {
 
   it('stays answered by a commit, a touch or a checkout that changes no content', () => {
     git('commit', '-q', '--allow-empty', '-m', 'later commit');
-    utimesSync(join(root, 'apps/web/src/features/hosts/sections/list.tsx'), new Date(), new Date());
+    utimesSync(join(root, 'apps/web/src/hosts/host-list/list.tsx'), new Date(), new Date());
     assert.equal(push(), null);
   });
 
   it('stays answered by an edit to a comment', () => {
-    write('apps/web/src/features/hosts/sections/list.tsx', '// a note\nx');
+    write('apps/web/src/hosts/host-list/list.tsx', '// a note\nx');
     assert.equal(push(), null);
   });
 
   it('refuses again once a visual file changes', () => {
-    write('apps/web/src/features/hosts/sections/list.tsx', 'y');
+    write('apps/web/src/hosts/host-list/list.tsx', 'y');
     assert.equal(push(), 'deny');
   });
 
@@ -284,7 +284,7 @@ describe('the hook', () => {
     git('commit', '-q', '-m', 'list');
     write('.screenshots/manifest.json', JSON.stringify({ fingerprint: current() }));
     assert.equal(push(), null);
-    rmSync(join(root, 'apps/web/src/features/hosts/sections/list.tsx'));
+    rmSync(join(root, 'apps/web/src/hosts/host-list/list.tsx'));
     assert.equal(push(), 'deny');
   });
 

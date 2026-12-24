@@ -36,10 +36,17 @@ The standard is [`.agents/rules/interface-design.md`](../../.agents/rules/interf
 
 ## Where code goes
 
-- A screen → `src/features/<module>/screens/`, mounted by a route under 120 lines.
-- A form → `src/features/<module>/forms/` (props in, `onSubmit` out; never fetches).
-- A dialog → `src/features/<module>/dialogs/`, one per file, owning its mutation.
-- A helper or component a second screen wants → `@oppenheimer/frontend-web`, not a
+A module is `src/<module>/`, its files grouped by the view that owns them
+([`ARCHITECTURE.md`](./ARCHITECTURE.md), "A module in the unit layout").
+
+- A screen → `src/<module>/screens/`, mounted by a route under 120 lines.
+- A table → its folder in `src/<module>/tables/`, rows and facets beside the entry.
+- A dialog → `src/<module>/dialogs/`, one per unit, owning its mutation.
+- A form → the dialog or screen that uses it; `src/<module>/forms/` when several
+  do (props in, `onSubmit` out; never fetches).
+- A hook → a `hooks/`, a plain helper → a `lib/`: the unit's own, or the
+  module's when several units use it.
+- A helper or component a second module wants → `@oppenheimer/frontend-web`, not a
   second copy and not `src/lib/` (that holds only configuration: `oppenheimer.ts`,
   `auth-client.ts`, `nav.ts`, and `console.ts`, which names the console's dialogs
   and lists for the kit's generic `createDialogSlot`; `pnpm check:structure` holds the list).
@@ -63,9 +70,9 @@ The standard is [`.agents/rules/interface-design.md`](../../.agents/rules/interf
 ## While a read loads
 
 - **A placeholder has the shape of what replaces it.** `QueryState.Pending`
-  draws a `<View>Skeleton` from the feature's `components/`: the data's own
+  draws a `<view>-skeleton.tsx` kept beside the view: the data's own
   container, static labels written, a bar per line at the line's height, and
-  never a `0` for a count not given. The pull-request feature is the
+  never a `0` for a count not given. Pull requests' analytics is the
   reference; the rule is `.agents/rules/frontend-ui.md`, "A placeholder has
   the shape of what replaces it".
 - `pnpm check:structure` fails a slab (a `Skeleton` 64px tall or more, or
@@ -108,13 +115,13 @@ recovery path for an account that ended up with no workspace. Only
 
 ## Patterns agents get wrong
 
-- Naming a feature after the page (`settings`, `console`) instead of the module
-  it renders. The console's sidebar is `sessions/sections/sessions-sidebar.tsx`,
+- Naming a module after the page (`settings`, `console`) instead of the domain
+  module it renders. The console's sidebar is `sessions/sessions-sidebar/sessions-sidebar.tsx`,
   because what it lists is sessions; the shell around it is the kit's.
 - Building a screen this console does not have. There is no profile page
   inside the console and no settings pane in it: Settings is its own chrome
-  beside the console (`routes/_authenticated/settings.tsx`), and its sections
-  are features named after their modules (`profile`, `hosts`). The console
+  beside the console (`routes/_authenticated/settings.tsx`), and its pages
+  belong to the modules they render (`profile`, `hosts`). The console
   pairs a machine in a dialog, `hosts/dialogs/add-host.tsx`, from the
   composer's host chip; the one pairing page, `AddHostScreen`, is Settings'
   own at `/settings/hosts/new`. New project, Project settings and the
@@ -123,8 +130,8 @@ recovery path for an account that ended up with no workspace. Only
   milestone and Start session dialogs open from the address (`?task=`, `?start=`)
   so each is a link someone can send (`product/design/plan/plan-product.md`).
 - Putting `useWatch` or a query in the page and threading the value down.
-  Subscribe at the leaf — `src/features/projects/components/project-save-button.tsx`
-  for a form value, `src/features/sessions/screens/session.tsx` for a query:
+  Subscribe at the leaf — `src/projects/dialogs/project/project-editor/project-save-button.tsx`
+  for a form value, `src/sessions/screens/session.tsx` for a query:
   the route composes, and the screen that branches on a session's state is the
   one that asked for it. `pnpm check:structure` fails a query a screen holds
   for one sibling, and a prop that is only forwarded.

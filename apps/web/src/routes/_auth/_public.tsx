@@ -1,6 +1,6 @@
 import { redirectSignedIn } from '@oppenheimer/frontend-web';
 import { createFileRoute } from '@tanstack/react-router';
-import { passesSignedIn } from '@/features/auth/lib/search';
+import { passesSignedIn } from '@/auth/lib/search';
 
 /**
  * The signed-out half of the auth layout: sign in, register, and the two

@@ -64,8 +64,7 @@ const APPS = [
   {
     app: 'apps/web',
     routes: 'src/routes',
-    features: 'src/features',
-    // Holds modules in the unit layout too; the phone app keeps the kinds.
+    // Its modules sit directly under src/, in the unit layout; the phone app keeps features/.
     src: 'src',
     product: 'consumer',
     // `public`: pages that render no entity.
@@ -169,6 +168,21 @@ function withoutSeeds(tag) {
     rest = rest.slice(0, seed.index) + rest.slice(end);
   }
   return rest;
+}
+
+/**
+ * Whether the parent uses `binding` for itself, beside handing it to
+ * `<consumer>`: a control of its own waits on the value, as a button's
+ * `disabled={!email}` does, or it calls the mutation. Drawing the query's
+ * loading or its failure is not a use: the consumer that fetches draws those.
+ */
+function usedByParent(source, binding, consumer) {
+  let own = source;
+  for (const tag of jsxUsages(source, consumer)) own = own.replace(tag, '');
+  return (
+    new RegExp(`\\bdisabled={[^{}]*\\b${binding}\\b[^{}]*}`).test(own) ||
+    new RegExp(`\\b${binding}\\.mutate(?:Async)?\\b`).test(own)
+  );
 }
 
 /** The names a file imports from a product package's React entrypoint — its query and mutation hooks. */
@@ -275,22 +289,25 @@ function checkQueryStaysHome(source, label, locals, readTag = (tag) => tag) {
   /** binding -> the components below that read it, by name, with where each lives. */
   const consumers = new Map();
   for (const [component, origin] of locals) {
-    for (const tag of jsxUsages(source, component).map(readTag)) {
+    for (const tag of jsxUsages(source, component)) {
       for (const binding of bindings) {
-        const reads =
-          new RegExp(`\\b${binding}\\s*[.?]\\s*(?:${QUERY_FIELDS.join('|')})\\b`).test(tag) ||
-          new RegExp(`=\\s*{\\s*${binding}\\s*}`).test(tag);
-        if (!reads) continue;
+        const readIn = (text) =>
+          new RegExp(`\\b${binding}\\s*[.?]\\s*(?:${QUERY_FIELDS.join('|')})\\b`).test(text) ||
+          new RegExp(`=\\s*{\\s*${binding}\\s*}`).test(text);
+        if (!readIn(tag)) continue;
         if (!consumers.has(binding)) consumers.set(binding, new Map());
-        consumers.get(binding).set(component, origin);
+        // One that only seeds itself still shares the query with another.
+        const readers = consumers.get(binding);
+        const follows = readers.get(component)?.follows || readIn(readTag(tag));
+        readers.set(component, { ...origin, follows });
       }
     }
   }
 
   for (const [binding, readers] of consumers) {
     if (readers.size !== 1) continue;
-    const [component, { path, reads }] = [...readers][0];
-    if (!reads) continue;
+    const [component, { path, reads, follows }] = [...readers][0];
+    if (!reads || !follows || usedByParent(source, binding, component)) continue;
     fail(
       `${label}: subscribes to \`${binding}\` only to hand it to <${component} /> (${path}), its one consumer. It may fetch — let it call the hook, so a settle of this query stops re-rendering everything beside it. See .agents/rules/frontend-architecture.md`,
     );
@@ -301,10 +318,15 @@ for (const { app, routes, features, src, product, allow, kit } of APPS) {
   const appDir = join(root, app);
   if (!existsSync(appDir)) continue;
   const allowed = new Set([...kernel, ...modulesOf(product), ...allow]);
+  const home = `${features ?? src}/<module>`;
 
   // features: names, kinds, flatness
-  const featuresDir = join(appDir, features);
-  if (existsSync(featuresDir)) {
+  const featuresDir = join(appDir, features ?? 'src/features');
+  if (!features && existsSync(featuresDir)) {
+    fail(
+      `${app}/src/features: a module lives directly under src/, as src/<module>/ (${app}/ARCHITECTURE.md)`,
+    );
+  } else if (existsSync(featuresDir)) {
     for (const name of readdirSync(featuresDir)) {
       const featureDir = join(featuresDir, name);
       if (!statSync(featureDir).isDirectory()) {
@@ -352,10 +374,10 @@ for (const { app, routes, features, src, product, allow, kit } of APPS) {
     }
   }
 
-  // modules: the unit layout, beside features/ while features move into it
+  // modules: the unit layout
   const modules = src ? modulesOfApp(appDir).names : [];
   if (src) {
-    for (const problem of moduleLayoutProblems(appDir, { app, features, allowed })) fail(problem);
+    for (const problem of moduleLayoutProblems(appDir, { app, allowed })) fail(problem);
     for (const { file, source, locals } of moduleComponents(appDir)) {
       checkQueryStaysHome(source, relative(root, file), locals, withoutSeeds);
     }
@@ -369,7 +391,7 @@ for (const { app, routes, features, src, product, allow, kit } of APPS) {
       const lines = readFileSync(file, 'utf8').split('\n').length;
       if (lines > ROUTE_LINE_CAP) {
         fail(
-          `${relative(root, file)}: ${lines} lines; a route file composes (cap ${ROUTE_LINE_CAP}). Move the body into ${features}/<module>/screens/`,
+          `${relative(root, file)}: ${lines} lines; a route file composes (cap ${ROUTE_LINE_CAP}). Move the body into ${home}/screens/`,
         );
       }
     }
@@ -392,7 +414,7 @@ for (const { app, routes, features, src, product, allow, kit } of APPS) {
   // no second copy of something the kit ships
   const shipped = kitBasenames(kit);
   for (const sub of [
-    features,
+    ...(features ? [features] : []),
     ...modules.map((name) => `src/${name}`),
     'src/components',
     'components',
@@ -409,11 +431,11 @@ for (const { app, routes, features, src, product, allow, kit } of APPS) {
     }
   }
 
-  // components/ at the app root is the pre-features layout
+  // components/ at the app root belongs to no module
   for (const legacy of ['src/components', 'components']) {
     if (existsSync(join(appDir, legacy)))
       fail(
-        `${app}/${legacy}: components live in ${features}/<module>/<kind>/ or in the platform kit, not at the app root`,
+        `${app}/${legacy}: components live in ${home}/ or in the platform kit, not at the app root`,
       );
   }
 }
@@ -437,7 +459,7 @@ for (const { app } of APPS) {
     );
     if (names.length > 1) {
       fail(
-        `${relative(root, file)}: ${names.length} components (${names.join(', ')}) — one component per file; give each its own file in the kind it belongs to`,
+        `${relative(root, file)}: ${names.length} components (${names.join(', ')}) — one component per file; give each its own file`,
       );
     }
   }
@@ -515,10 +537,10 @@ function rebuiltFrame(source) {
   return false;
 }
 
-for (const { app, features } of APPS) {
+for (const { app, features, src: modules } of APPS) {
   const src = join(root, app, 'src');
   if (!existsSync(src)) continue;
-  const owners = GROUND_OWNERS.map((name) => `${join(root, app, features, name)}/`);
+  const owners = GROUND_OWNERS.map((name) => `${join(root, app, features ?? modules, name)}/`);
   for (const file of walk(src)) {
     if (!file.endsWith('.tsx') || /\.(spec|test)\.tsx$/.test(file) || file.includes('/__tests__/'))
       continue;

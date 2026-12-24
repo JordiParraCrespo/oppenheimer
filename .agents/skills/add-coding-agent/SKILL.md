@@ -70,7 +70,7 @@ into `CODING_AGENTS`. The doc comments on `CodingAgentDefinition` and
 - `launch.permission` / `effort` / `prompt` / `conversation` as read, with a
   `launch_test.go` case for a task that starts with `-`. No first
   task means no `prompt`. New session, bots, `sessions run`, Plan's Start
-  session (`takesTask` in `apps/web/src/features/tasks/lib/agent-options.ts`)
+  session (`takesTask` in `apps/web/src/tasks/lib/agent-options.ts`)
   and automations (`automation-agent.policy.ts`, `automation-draft.ts`) derive
   from it; add the agent to their comments. `taskIsNote` is the blank
   terminal's alone.
@@ -180,7 +180,7 @@ console already draws (`claude_chat.go`'s shape); the console does not change.
 - `agent-mark.tsx` (design system): the mark from the agent's published brand
   asset, its line in the doc comment, its source in
   `packages/frontend/design-system/AGENTS.md`. With none, the bot glyph.
-- `apps/web/src/features/sessions/lib/agent-choices.ts`: off in New session
+- `apps/web/src/sessions/lib/agent-choices.ts`: off in New session
   until switched on in Settings → Agents; name it above `OFFERED_BY_DEFAULT`.
 - `pnpm generate:api-client`.
 - The guide (`apps/docs/docs/guide/`): `overview.md`, `faq.md`, `sessions.md`,

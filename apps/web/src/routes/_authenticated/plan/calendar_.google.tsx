@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { googleReturnSearchSchema } from '@/features/calendar/lib/google-return-search';
-import { GoogleCalendarReturnScreen } from '@/features/calendar/screens/google-calendar-return';
+import { googleReturnSearchSchema } from '@/calendar/lib/google-return-search';
+import { GoogleCalendarReturnScreen } from '@/calendar/screens/google-calendar-return/google-calendar-return';
 
 /**
  * Where Google's consent screen sends the browser back

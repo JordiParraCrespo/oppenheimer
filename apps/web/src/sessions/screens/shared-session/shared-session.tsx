@@ -1,0 +1,34 @@
+import { QueryState, RouteError } from '@oppenheimer/frontend-web';
+import { shareRefusalOf } from '../../lib/share-session';
+import { SharedRefusal } from './shared-refusal';
+import { SharedSessionPane } from './shared-session-pane';
+import { SharedSessionSkeleton } from './shared-session-skeleton';
+
+/**
+ * A session as a guest opens it, `/s/<slug>`. The pane reads the share under
+ * Suspense; this draws its placeholder and a first failure, where a refusal
+ * (sign in, not shared with you, not shared at all) is its own answer and
+ * anything else is a failure with Try again.
+ */
+export function SharedSessionScreen({ slug }: { slug: string }) {
+  return (
+    <QueryState>
+      <QueryState.Pending>
+        <SharedSessionSkeleton />
+      </QueryState.Pending>
+      <QueryState.Error>
+        {(error, retry) => {
+          const refusal = shareRefusalOf(error);
+          return refusal ? (
+            <SharedRefusal refusal={refusal} slug={slug} />
+          ) : (
+            <RouteError error={error} onRetry={retry} />
+          );
+        }}
+      </QueryState.Error>
+      <QueryState.Data>
+        <SharedSessionPane slug={slug} />
+      </QueryState.Data>
+    </QueryState>
+  );
+}

@@ -121,7 +121,7 @@ items. Three of the reads exist. Three things are missing:
 shape: see "As built: the Inbox in Plan" at the end.*
 
 - **Rail.** `inbox` becomes the first id in `RAIL_ROUTES`
-  (`apps/web/src/features/sessions/lib/rail-landing.ts`) with a bell icon
+  (`apps/web/src/sessions/lib/rail-landing.ts`) with a bell icon
   and a count of open items, at `/inbox`. A person who never reordered
   the rail lands on it; a stored order gets it appended, see open
   question 1.

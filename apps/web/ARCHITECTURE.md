@@ -1,7 +1,7 @@
-# apps/web Architecture — routes compose, features contain
+# apps/web Architecture — routes compose, modules contain
 
 `apps/web` is the consumer product's browser app: a Vite SPA on TanStack
-Router. It owns its routes and its features and nothing else; every line of
+Router. It owns its routes and its modules and nothing else; every line of
 domain logic and every component a second app could want lives below it, in a
 package.
 
@@ -17,8 +17,8 @@ they disagree, fix the code or update both together. The tier-wide model is
   src/routes/                     TanStack Router file routes
       │                           Route + beforeLoad/validateSearch + a mount
       ▼
-  src/features/<module>/          screens sections dialogs forms
-      │                           components hooks lib __tests__
+  src/<module>/                   units: screens tables dialogs forms, or <unit>/
+      │                           shared: components hooks lib __tests__
       ├──────────────► @oppenheimer/frontend-web        the web platform kit
       │                  AppShell, ConfirmDialog, useZodResolver,
       │                  dateFormatter, LocalStorageService
@@ -36,64 +36,65 @@ they disagree, fix the code or update both together. The tier-wide model is
                        @oppenheimer/api-client, @oppenheimer/shared
 ```
 
-Imports run one way down that list. A feature never imports another feature; a
+Imports run one way down that list. A module never imports another module; a
 kit is imported by its package name, never by a path into its `src/`; this app
 loads `@oppenheimer/frontend-consumer`, its product package, and nothing in
 the kernel or the kit imports it back.
 
-## The anatomy of a feature
-
-`src/features/<module>/` holds kind directories and nothing else — no
-`index.ts`, no sub-directory inside a kind.
-
-| Kind | What goes there | Fetch? | Router? | Example in this app |
-| --- | --- | --- | --- | --- |
-| `screens/` | the page body a route mounts | yes | yes | `sessions/screens/session.tsx` |
-| `sections/` | a pane, a card group, a table | yes | yes | `sessions/sections/sessions-sidebar.tsx` |
-| `dialogs/` | one dialog per file, owning its mutation | yes | yes | `hosts/dialogs/add-host.tsx` |
-| `forms/` | React Hook Form over a shared Zod schema; props in, `onSubmit` out | no | no | `auth/forms/login-form.tsx` |
-| `components/` | entity UI: a row, a badge, a hero, a checklist | no | no | `installations/components/installation-card.tsx` |
-| `hooks/` | `use-*.ts` over queries and UI state; the only home of an effect | yes | yes | `sessions/hooks/use-elapsed.ts` |
-| `lib/` | types, mappers, constants; no JSX | no | no | `sessions/lib/session-groups.ts` |
-| `__tests__/` | Vitest + Testing Library specs | — | — | — |
-
-`forms-and-components-stay-pure` is the cruiser rule behind the two "no"
-columns: the section, dialog or screen above them fetches and passes the
-result down.
-
 ## A module in the unit layout
 
-The console is moving from features to modules directly under `src/`, one at a
-time, each whole. A module groups its files by the view that owns them instead
-of by kind; the features not moved yet keep the layout above, and new work goes
-where its module already is.
+`src/<module>/` groups its files by the view that owns them, not by technical
+kind: a unit is a screen, a table, a dialog or a pane together with what only
+it uses.
 
 ```
 src/<module>/
-├── screens/  tables/  dialogs/  forms/   # units: one file, or a folder
+├── screens/  tables/  dialogs/  forms/   # families of units: one file, or a folder
 ├── <unit>/                               # a unit outside those families, a sidebar for one
 │   ├── <unit>.tsx                        #   its entry, its private components beside it
+│   ├── <part>/                           #   a unit inside it, when a part has files of its own
 │   └── hooks/  lib/                      #   its own hooks and helpers
 ├── components/  hooks/  lib/             # what several units use
-└── __tests__/
+└── __tests__/                            # Vitest + Testing Library specs
 ```
 
+| Where | What goes there | Data and router? | Example |
+| --- | --- | --- | --- |
+| `screens/` | the page body a route mounts | its entry | `tasks/screens/board/board.tsx` |
+| `tables/` | a table, its rows and facets; loose files are parts its tables share | its entry | `automations/tables/runs-table/runs-table.tsx` |
+| `dialogs/` | a dialog, owning its mutation | its entry | `hosts/dialogs/add-host.tsx` |
+| `<unit>/` | a pane or a control a route or several units mount | its entry | `tasks/plan-sidebar/plan-sidebar.tsx` |
+| `forms/` | a form several units use: React Hook Form over a shared Zod schema; props in, `onSubmit` out | no | `bots/forms/connect-slack-form.tsx` |
+| `components/` | entity UI several units use: a glyph, a badge, a row | no | `automations/components/trigger-glyph.tsx` |
+| `hooks/` | `use-*.ts` over queries and UI state; the only home of an effect | yes | `automations/hooks/use-automation-actions.ts` |
+| `lib/` | types, mappers, constants, search schemas; no JSX | no | `tasks/lib/todo.ts` |
+
 - A folder unit is entered through the file with its name:
-  `tables/runs-table/runs-table.tsx`. Its rows and facets sit beside
-  it, and a unit may hold another.
+  `tables/runs-table/runs-table.tsx`. There is no `index.ts`.
+- A unit at the module's root is always a folder, even of one file: a module
+  root holds no loose file. A unit in a family may be a single file, except a
+  table, which is always a folder.
+- Every dialog lives in `dialogs/`, even with one opener, unless it is a
+  private step of another dialog. A form one dialog or screen uses sits in that
+  unit (`profile/dialogs/change-email/change-email-form.tsx`).
 - A hook is always in a `hooks/` and a plain `.ts` file always in a `lib/`, even
   when it is the only one: the unit's own when one unit uses it, the module's
-  when several do.
+  when several do. A folder appears with its first file, never empty.
+- A search schema a route validates stays in the module's `lib/`, unless a unit
+  already exposes it (`tables/runs-table/lib/runs-search.ts`).
 - A hook covers one interaction: its related state and actions together, so
   what must succeed or fail together stays in one file. A calculation is a
-  plain function in `lib/`. One hook per returned value is too many.
-- Outside the unit, only the entry and `<name>-skeleton` may be imported.
-  Inside it, only the entry and the unit's hooks read data or the router.
-  `units.cjs` lists the exceptions, a unit at a time: `exposes` and `reads`.
+  plain function in `lib/`. One hook per returned value is too many; there is
+  no cap on how many hooks or how long.
+- Outside a folder unit, only its entry and `<name>-skeleton` may be imported.
+  Inside it, only the entry and the hooks in its `hooks/` read data or the
+  router; the others take props. A part that reads is a unit inside it, entered
+  through its own file, or is listed in `units.cjs`, which holds the exceptions
+  a unit at a time: `exposes` and `reads`.
 - `components/`, `forms/` and the files directly in `tables/` take props and
-  never read. An effect or a manual memo lives in a hook.
-- A module imports no other module and no feature. A route mounts units and
-  reads search schemas; a provider mounts dialogs.
+  never read: the unit that uses them does and passes the result down.
+- A module imports no other module. A route mounts units and reads search
+  schemas; a provider mounts dialogs.
 
 `scripts/module-boundaries.test.mjs` has an example of each import that passes
 and each that fails.
@@ -101,15 +102,15 @@ and each that fails.
 ## A route file composes
 
 A route file holds the `Route` — `beforeLoad`, `validateSearch`, `staticData`,
-`component` — and a component that mounts a screen or arranges sections. It
-may read a feature's `lib/` for a search schema. It may not reach into
-`forms/`, `components/` or `hooks/`, and it stays under 120 lines; past that
-the checker tells you to move the body into `features/<module>/screens/`.
+`component` — and a component that mounts a screen or another unit. It may read
+a search schema from a module. It may not reach into `forms/`, `components/`
+or `hooks/`, and it stays under 120 lines; past that the checker tells you to
+move the body into the module's `screens/`.
 
 ```tsx
 // src/routes/_auth/_public/forgot-password.tsx
 import { createFileRoute } from '@tanstack/react-router';
-import { ForgotPasswordScreen } from '@/features/auth/screens/forgot-password';
+import { ForgotPasswordScreen } from '@/auth/screens/forgot-password/forgot-password';
 
 export const Route = createFileRoute('/_auth/_public/forgot-password')({
   component: ForgotPasswordPage,
@@ -164,7 +165,7 @@ innermost match.
 - **State lives in the lowest component that reads it.** Which session is
   open is the URL's, read by the screen that renders it; what a pane is doing
   inside it is the pane's own.
-- **Subscribe at the leaf.** `src/features/projects/components/project-save-button.tsx`
+- **Subscribe at the leaf.** `src/projects/dialogs/project/project-editor/project-save-button.tsx`
   is the reference: it takes `control` and calls `useWatch` itself, so a
   keystroke in the project name re-renders the Save button it gates, not the
   dialog around it. A dialog-level `useWatch` is the thing this replaced.
@@ -175,25 +176,26 @@ innermost match.
   `useMemo`, `useCallback` or `memo` outside `hooks/`; Biome forbids the import.
 - **One component per file.** Biome's `noNestedComponentDefinitions` is on.
 
-## Add a feature
+## Add a module, or a unit to one
 
 ```bash
-node scripts/scaffold-feature.mjs --app web --module sessions [--screen session]
+node scripts/scaffold-feature.mjs --app web --module <module> [--screen <name>]
 ```
 
-It creates the eight kind directories with a note in each and a first screen.
-Then: write the screen, add a route in `src/routes/` that mounts it, add a nav
-row in `src/lib/nav.ts` if the screen is a destination (a gated row's
+For a module `src/` does not hold yet, it creates a screen and the panel it
+composes, a unit inside the screen's folder that is where the query goes. To a
+module that is there, add a unit by hand. Then: write the screen, add a route in
+`src/routes/` that mounts it, add a nav row in `src/lib/nav.ts` if the screen is a destination (a gated row's
 `policies` come from `ENDPOINT_POLICIES` in `@oppenheimer/shared/permissions`, keyed
 by the method and route it reads — `ENDPOINT_POLICIES['GET /tokens']`), add the
 translation keys, and
 add a spec in `e2e/tests/web/`.
 
-A feature's name is a module's: `pnpm check:structure` reads the module
+A module's name is a domain module's: `pnpm check:structure` reads the module
 directories of the kernel and of this app's product package (the kernel's
 `core/`, its own wiring, excepted) and adds the app's allowlist, `public` (the
-marketing pages render no entity). The directories are the list — a new module
-makes a new feature name legal. Anything else has to become a module of
+marketing pages render no entity). The directories are the list — a new domain
+module makes a new name legal under `src/`. Anything else has to become a module of
 `@oppenheimer/frontend-consumer` first — the domain leads.
 
 ## What the checkers enforce
@@ -202,14 +204,19 @@ makes a new feature name legal. Anything else has to become a module of
 `packages/tsconfig/depcruise/frontend-app.cjs`):
 
 - `no-circular` — no import cycles, type-only edges excepted.
-- `features-are-islands` — a feature never imports another feature.
-- `routes-compose` — a route never imports a feature's `forms/`, `components/`
-  or `hooks/`.
-- `forms-and-components-stay-pure` — neither touches the query port or the router.
-- `lib-has-no-jsx` — a feature's `lib/` imports `react` for types only.
-- `providers-mount-dialogs` — `src/providers/` imports a feature's `dialogs/`
-  and nothing else of a feature.
-- `features-query-through-the-product` — a feature never imports
+- `modules-are-islands` — a module never imports another module.
+- `routes-mount-units` — a route never imports a module's `forms/`,
+  `components/`, a `hooks/`, or the parts its tables share.
+- `private-to-<unit>` — outside a folder unit, only its entry, its skeleton and
+  what it `exposes` are imported.
+- `reads-in-<unit>` — inside one, only the entry, the hooks and the components
+  under `reads` touch the query port or the router.
+- `module-components-stay-pure` — `forms/`, `components/` and the parts tables
+  share touch neither.
+- `module-lib-has-no-jsx` — a `lib/` imports `react` for types only.
+- `providers-mount-module-dialogs` — `src/providers/` imports a module's
+  `dialogs/` and nothing else of it.
+- `modules-query-through-the-product` — a module never imports
   `@tanstack/react-query` outside its tests; it reads and writes through the
   product package's hooks.
 - `one-product-per-app` — this app is the consumer product and loads no other
@@ -217,7 +224,8 @@ makes a new feature name legal. Anything else has to become a module of
 - `kit-through-its-entry` — `@oppenheimer/frontend-web` by its package name only.
 
 `pnpm check:structure` — the layout and the render rules this document states
-that a cruiser cannot see: feature names and kinds, the route cap, what may sit
+that a cruiser cannot see: module names, where a unit's entry, hooks and
+helpers sit, what `units.cjs` declares, the route cap, what may sit
 in `src/lib/`, and where a query is subscribed. `scripts/check-frontend-structure.mjs`
 is the list.
 

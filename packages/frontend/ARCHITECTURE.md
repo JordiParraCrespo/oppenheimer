@@ -20,14 +20,14 @@ InversifyJS container (`OppenheimerApp`, `TOKENS`) and `validation/`.
 catalog OAuth consent names scopes from). Each package's modules are the
 directories under its `src/modules/` — that is the list, and `pnpm
 check:structure` reads it; the kernel's `core/` there is its own wiring, not a
-module a feature is named after. An app loads exactly one product package, and the kernel never
+module an app's is named after. An app loads exactly one product package, and the kernel never
 imports it.
 
 **By platform, for UI and glue.** A component, a hook over a browser API, an
 i18n bootstrap belong to a platform kit. `web` is the web kit (`shell`,
 `auth`, `layout`, `forms`, `theme`, `i18n`, `analytics`, `platform`,
-`pairing`). A kit is organised by concern, each concern with the kind
-directories a feature has.
+`pairing`). A kit is organised by concern, each concern with kind
+directories (`components/`, `dialogs/`, `hooks/`, `lib/`).
 
 The split by product keeps logic free of the DOM and testable without one;
 the split by platform keeps UI out of the packages that hold the domain.
@@ -48,9 +48,9 @@ packages/frontend/
 | --- | --- | --- |
 | Logic: entity, repository, service, query hook | every app (session, users, settings) | `core` |
 | Logic | the product | `consumer` |
-| UI or glue | more than one feature of the platform | `web` |
+| UI or glue | more than one module of an app | `web` |
 | A primitive: a button, a field, a dialog frame | | `packages/frontend/design-system/web` |
-| Everything else | one feature | `apps/web/src/features/<module>/<kind>/` |
+| Everything else | one module | a unit of `apps/web/src/<module>/` |
 
 Two cells are never filled. **Logic in a platform kit**: it would be tied to
 the DOM and invisible to the product's tests; `kit-knows-no-product` and the
@@ -58,7 +58,7 @@ kit's dependency list (the kernel only) hold this. **UI in a product package**:
 a component needs `react-dom`, and the product package holds no platform code;
 `domain-knows-no-platform` holds this. When something seems
 to need one of these cells it is two things glued together: the hook goes down
-to a product package and the component sideways to the kit, and the feature
+to a product package and the component sideways to the kit, and the unit
 that needed both composes them.
 
 ## Dependency direction
@@ -84,7 +84,7 @@ that needed both composes them.
 - A product package imports the kernel, `@oppenheimer/shared` and
   `@oppenheimer/api-client`. Never a kit.
 - A kit imports its design system and the kernel. Never a product, never an
-  app. A component that needs a product hook is a feature, not kit.
+  app. A component that needs a product hook belongs to a module of the app, not kit.
 - An app imports one product package, one kit and one design system, each by
   its package name.
 - Inside a domain package, `modules/` never imports `react/`; the React
@@ -146,8 +146,8 @@ product to follow is an export, not an import:
 
 Nothing moves before its second consumer appears; nothing is written twice.
 
-- **Feature → kit**: a second feature needs the component or hook. It moves to the concern it belongs to, is exported from that
-  concern's `index.ts`, and the feature imports it from the package name.
+- **App module → kit**: a second module needs the component or hook. It moves to the concern it belongs to, is exported from that
+  concern's `index.ts`, and the modules import it from the package name.
   `pnpm check:structure` rejects an app file whose basename the kit ships.
 - **Kit → design system**: it is a primitive (a button, a field, a dialog
   frame) and carries no product or kernel knowledge.
@@ -206,8 +206,8 @@ Nothing moves before its second consumer appears; nothing is written twice.
     (`src/react/persistence.ts`), which only plain data that is safe in a
     browser joins.
 
-Then `apps/web/src/features/things/` may exist: `pnpm check:structure` allows
-a feature name only once a module of the kernel or of the app's product
+Then `apps/web/src/things/` may exist: `pnpm check:structure` allows
+an app module's name only once a module of the kernel or of the app's product
 package carries it.
 
 ## Add a concern to a kit
@@ -252,15 +252,13 @@ in `packages/tsconfig/depcruise/`.
 - `kit-knows-no-product` — nothing imports a product package.
 - `kit-knows-no-app` — nothing imports `apps/`.
 
-`frontend-app.cjs` (`apps/web`): `no-circular`, `features-are-islands`,
-`routes-compose`, `forms-and-components-stay-pure`, `lib-has-no-jsx`,
-`providers-mount-dialogs`, `features-query-through-the-product`,
-`one-product-per-app`, `kit-through-its-entry`. Their meaning is in
-`.agents/rules/frontend-architecture.md`.
+`frontend-app.cjs` (`apps/web`): `no-circular`, `one-product-per-app`,
+`kit-through-its-entry`, and the rules for its modules and their units, listed
+in `apps/web/ARCHITECTURE.md`, "What the checkers enforce".
 
 `pnpm check:structure` (`scripts/check-frontend-structure.mjs`) checks the
-shapes the cruiser cannot: feature names against the module lists, kind
-directories, the route line cap, app files the kit already ships, a query a
+shapes the cruiser cannot: module names against the domain packages' lists, a
+module's layout, the route line cap, app files the kit already ships, a query a
 screen holds for one child, two components in one app file, TanStack's own
 `useQuery` in a package's React layer (the core's shares entities), a
 `refetchInterval` anywhere but the product package's `live-poll.ts`, and that

@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { loginSearchSchema } from '@/features/auth/lib/search';
-import { LoginScreen } from '@/features/auth/screens/login';
+import { loginSearchSchema } from '@/auth/lib/search';
+import { LoginScreen } from '@/auth/screens/login/login';
 
 export const Route = createFileRoute('/_auth/_public/login')({
   validateSearch: loginSearchSchema,

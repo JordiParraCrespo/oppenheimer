@@ -1,18 +1,19 @@
 /**
- * Dependency-cruiser rules for a frontend app (`apps/web`). The app's
+ * Dependency-cruiser rules for a frontend app. The app's
  * `.dependency-cruiser.cjs` calls this with its product and its route
  * directory; the rules are the frontend layout contract.
  *
- * The kind directories of a feature are import boundaries as much as folders:
+ * An app keeps its modules one of two ways. One that passes `features`
+ * (`apps/mobile`) holds `features/<module>/<kind>/`: the kind directories are import boundaries as much as folders:
  * `forms/` and `components/` render props and never fetch, `screens/`,
  * `sections/` and `dialogs/` are where a query lands, `hooks/` is where an
  * effect lives, `lib/` has no JSX. Routes compose; they never reach into a
  * feature's internals. Features never import each other — what two need moves
  * to the platform kit.
  *
- * An app that passes `src` may also hold modules directly under it, in the
- * layout `frontend-modules.cjs` describes: there a view's private pieces sit
- * beside it, so the boundary is the unit instead of the kind directory.
+ * One that passes `src` (`apps/web`) holds modules directly under it, in the
+ * layout `frontend-modules.cjs` describes: a view's private pieces sit beside
+ * it, so the boundary is the unit instead of the kind directory.
  */
 const { join } = require('node:path');
 const { modulesIn, nameOf, publicFilesOf, unitsIn } = require('./frontend-modules.cjs');
@@ -28,7 +29,7 @@ const ROUTER = ['node_modules/@tanstack/react-router/', 'node_modules/expo-route
  * @param {object} options
  * @param {'consumer' | 'admin'} options.product the product package this app loads
  * @param {string} options.routes the route directory, `src/routes` or `app`
- * @param {string} options.features the feature directory, `src/features` or `features`
+ * @param {string} [options.features] the directory that holds modules in kind directories
  * @param {'web' | 'mobile'} options.platform which kit the app builds on
  * @param {string} [options.providers] the app's provider directory, `src/providers` by default
  * @param {string} [options.src] the directory that holds modules in the unit layout
@@ -61,54 +62,7 @@ module.exports = function frontendApp({
         // cannot cause a runtime cycle; only value imports count.
         to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
       },
-      {
-        name: 'features-are-islands',
-        comment:
-          'A feature never imports another feature. Something two features need belongs in the platform kit, promoted when the second consumer appears.',
-        severity: 'error',
-        from: { path: `^${features}/([^/]+)/` },
-        to: { path: `^${features}/`, pathNot: `^${features}/$1/` },
-      },
-      {
-        name: 'routes-compose',
-        comment:
-          'A route file mounts a screen or composes sections and dialogs, and may read a feature’s lib/ for a search schema. It never reaches into forms, components or hooks.',
-        severity: 'error',
-        from: { path: `^${routes}/` },
-        to: { path: `^${features}/[^/]+/(forms|components|hooks)/` },
-      },
-      {
-        name: 'forms-and-components-stay-pure',
-        comment:
-          'forms/ and components/ take props and render. They never call the query port or the router; the section, dialog or screen above them does and passes the result down.',
-        severity: 'error',
-        from: { path: `^${features}/[^/]+/(forms|components)/` },
-        to: { path: [...QUERY_PORT, ...ROUTER] },
-      },
-      {
-        name: 'lib-has-no-jsx',
-        comment:
-          'features/*/lib/ holds types, mappers and constants. Rendering belongs in a component.',
-        severity: 'error',
-        from: { path: `^${features}/[^/]+/lib/` },
-        to: { path: 'node_modules/react/', dependencyTypesNot: ['type-only'] },
-      },
-      {
-        name: 'providers-mount-dialogs',
-        comment:
-          'providers/ is app glue around the routes: it may mount a feature’s dialogs (the console’s dialog owner lazy-loads them), and reach the kit, the kernel and the product package. A screen, section or hook it wants belongs to a route.',
-        severity: 'error',
-        from: { path: `^${providers}/` },
-        to: { path: `^${features}/[^/]+/`, pathNot: `^${features}/[^/]+/dialogs/` },
-      },
-      {
-        name: 'features-query-through-the-product',
-        comment:
-          'A feature reads and writes through the product package’s hooks, never React Query directly: the query keys, the cache updates and the entity sharing live there. Tests may reach it to build a client.',
-        severity: 'error',
-        from: { path: `^${features}/`, pathNot: `^${features}/[^/]+/__tests__/` },
-        to: { path: 'node_modules/@tanstack/(react-query|query-core)/' },
-      },
+      ...(features ? featureRules({ features, routes, providers }) : []),
       {
         name: 'one-product-per-app',
         comment: `This app is the ${product} product and never loads the ${other} package.`,
@@ -124,7 +78,7 @@ module.exports = function frontendApp({
         from: {},
         to: { path: kit, pathNot: kitEntry },
       },
-      ...(src ? moduleRules({ src, units, routes, features, providers }) : []),
+      ...(src ? moduleRules({ src, units, routes, providers }) : []),
     ],
     options: {
       // Workspace packages resolve to their real path, outside node_modules;
@@ -143,11 +97,65 @@ module.exports = function frontendApp({
   };
 };
 
+/** The rules for an app that keeps its modules in `features/<module>/<kind>/`. */
+function featureRules({ features, routes, providers }) {
+  return [
+    {
+      name: 'features-are-islands',
+      comment:
+        'A feature never imports another feature. Something two features need belongs in the platform kit, promoted when the second consumer appears.',
+      severity: 'error',
+      from: { path: `^${features}/([^/]+)/` },
+      to: { path: `^${features}/`, pathNot: `^${features}/$1/` },
+    },
+    {
+      name: 'routes-compose',
+      comment:
+        'A route file mounts a screen or composes sections and dialogs, and may read a feature’s lib/ for a search schema. It never reaches into forms, components or hooks.',
+      severity: 'error',
+      from: { path: `^${routes}/` },
+      to: { path: `^${features}/[^/]+/(forms|components|hooks)/` },
+    },
+    {
+      name: 'forms-and-components-stay-pure',
+      comment:
+        'forms/ and components/ take props and render. They never call the query port or the router; the section, dialog or screen above them does and passes the result down.',
+      severity: 'error',
+      from: { path: `^${features}/[^/]+/(forms|components)/` },
+      to: { path: [...QUERY_PORT, ...ROUTER] },
+    },
+    {
+      name: 'lib-has-no-jsx',
+      comment:
+        'features/*/lib/ holds types, mappers and constants. Rendering belongs in a component.',
+      severity: 'error',
+      from: { path: `^${features}/[^/]+/lib/` },
+      to: { path: 'node_modules/react/', dependencyTypesNot: ['type-only'] },
+    },
+    {
+      name: 'providers-mount-dialogs',
+      comment:
+        'providers/ is app glue around the routes: it may mount a feature’s dialogs (the console’s dialog owner lazy-loads them), and reach the kit, the kernel and the product package. A screen, section or hook it wants belongs to a route.',
+      severity: 'error',
+      from: { path: `^${providers}/` },
+      to: { path: `^${features}/[^/]+/`, pathNot: `^${features}/[^/]+/dialogs/` },
+    },
+    {
+      name: 'features-query-through-the-product',
+      comment:
+        'A feature reads and writes through the product package’s hooks, never React Query directly: the query keys, the cache updates and the entity sharing live there. Tests may reach it to build a client.',
+      severity: 'error',
+      from: { path: `^${features}/`, pathNot: `^${features}/[^/]+/__tests__/` },
+      to: { path: 'node_modules/@tanstack/(react-query|query-core)/' },
+    },
+  ];
+}
+
 const anyOf = (names) => `(${names.join('|')})`;
 const files = (names) => `${anyOf(names)}\\.tsx?$`;
 
 /** The rules for modules directly under `src`; none while there are none. */
-function moduleRules({ src, units, routes, features, providers }) {
+function moduleRules({ src, units, routes, providers }) {
   const modules = modulesIn(src);
   if (modules.length === 0) return [];
   const module = `^${src}/${anyOf(modules)}/`;
@@ -162,17 +170,10 @@ function moduleRules({ src, units, routes, features, providers }) {
     {
       name: 'modules-are-islands',
       comment:
-        'A module never imports another module or a feature. Something two of them need belongs in a package or the platform kit.',
+        'A module never imports another module. Something two of them need belongs in a package or the platform kit.',
       severity: 'error',
       from: { path: module },
-      to: { path: [module, `^${features}/`], pathNot: `^${src}/$1/` },
-    },
-    {
-      name: 'features-do-not-import-modules',
-      comment: 'A feature never imports a module, whichever layout each is in.',
-      severity: 'error',
-      from: { path: `^${features}/` },
-      to: { path: module },
+      to: { path: module, pathNot: `^${src}/$1/` },
     },
     {
       name: 'routes-mount-units',

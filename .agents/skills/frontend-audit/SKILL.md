@@ -54,9 +54,10 @@ outside `hooks/`, manual memo imports, nested component definitions, raw
 colours, a route file over 120 lines, two components in one app file, a query
 a screen holds for one child, TanStack's own `useQuery` in a package's React
 layer, a `refetchInterval` anywhere but the product package's
-`live-poll.ts`, React Query imported by a feature, a
-path into the API client, and `providers/` importing more than a feature's
-`dialogs/`. **Do not report those again**. Report them only when the script
+`live-poll.ts`, React Query imported by a module, a
+path into the API client, and `providers/` importing more than a module's
+`dialogs/`, and a unit's private file imported or reading data without
+`units.cjs` saying so. **Do not report those again**. Report them only when the script
 missed a case, and say which script missed it.
 
 For each component in scope, answer these questions before you look for rules
@@ -190,8 +191,8 @@ Fix the findings of this run that meet all of these, and leave the rest
 reported:
 
 - `confidence` is `high` and `severity` is not `info`.
-- The rule is one whose fix is local: `M-biome`, `M-structure` (a misnamed
-  kind directory or a route over the cap), `R2`, `R3`, `R4`, `R5`, `R8`,
+- The rule is one whose fix is local: `M-biome`, `M-structure` (a file in
+  the wrong place in its module or a route over the cap), `R2`, `R3`, `R4`, `R5`, `R8`,
   `R9`, `R10`, `R12`, `R13`, `U1`, `U2`, `U3`, or `R11` when the fix is a
   new `*-render.spec.tsx` modelled on an existing one. Everything else
   (`P*`, `R1`, `R6`, `R7`, `R14`, `U4`, `U5`, `U6`, `U7`, `M-arch`, `M-design`,
@@ -244,7 +245,7 @@ tracking issue and the evals key on them.
 | ID | Rule | Source |
 | --- | --- | --- |
 | `P1` | Placement: logic in the kit, UI in a product package, a kit concern that needs a product hook | frontend-architecture.md "Placement" |
-| `P2` | A feature named after a screen rather than a module | "A feature is named after a module" |
+| `P2` | A module named after a screen rather than a domain module | "A module is named after a domain module" |
 | `P3` | A helper written a second time instead of promoted to the kit | "Imports flow one way", "Patterns agents get wrong" |
 | `P4` | A route file doing more than compose: logic, queries or JSX beyond mounting a screen | "Imports flow one way" |
 | `R1` | A query subscribed to above the component that renders its result, held for one child | "Fetch in the component that renders the result" |
@@ -264,7 +265,7 @@ tracking issue and the evals key on them.
 | `U1` | Hand-built markup where the design system ships the component | frontend-ui.md "Reach for the design system" |
 | `U2` | A colour outside the token vocabulary that the linter did not catch (an inline `style`, a `dark:` override, a shadcn alias) | "One colour vocabulary" |
 | `U3` | A user-visible string not going through `t()` | "Translate everything the user can read" |
-| `U4` | A form not built as React Hook Form over a shared Zod schema, or a form that fetches | forms.md, frontend-architecture.md "A feature holds kind directories" |
+| `U4` | A form not built as React Hook Form over a shared Zod schema, or a form that fetches | forms.md, frontend-architecture.md "A module holds units" |
 | `U5` | A screen wired to the API with no spec in `e2e/tests/web/` | "Every product surface gets an end-to-end spec" |
 | `U6` | A component configured where it should compose: a `ReactNode` in an object prop, a `renderX` prop that hands down nothing, a boolean that switches what it draws, or a compound's parts wired by threaded props | frontend-ui.md "Compose, don't configure" |
 | `U7` | A loading placeholder without the shape of what replaces it: outside the data's container, static labels drawn as bars, a region of the loaded view missing, a row or line at the wrong height, or a value (`0`, `—`) the data has not given | frontend-ui.md "A placeholder has the shape of what replaces it" |
@@ -294,7 +295,7 @@ the last thing in the output:
   "findings": [
     {
       "rule": "R4",
-      "file": "apps/web/src/features/sessions/sections/sessions-sidebar.tsx",
+      "file": "apps/web/src/sessions/sessions-sidebar/sessions-sidebar.tsx",
       "line": 88,
       "symbol": "SessionsSidebar",
       "severity": "high | medium | low | info",

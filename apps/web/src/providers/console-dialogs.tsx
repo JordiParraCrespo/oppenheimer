@@ -3,17 +3,17 @@ import { useConsoleDialog, useConsoleDialogRequest } from '@/lib/console';
 
 /** Each loads when first opened: the shell is on every authenticated route. */
 const ProjectDialog = lazy(() =>
-  import('@/features/projects/dialogs/project').then((module) => ({
+  import('@/projects/dialogs/project/project').then((module) => ({
     default: module.ProjectDialog,
   })),
 );
 const AddHostDialog = lazy(() =>
-  import('@/features/hosts/dialogs/add-host').then((module) => ({
+  import('@/hosts/dialogs/add-host').then((module) => ({
     default: module.AddHostDialog,
   })),
 );
 const ShareSessionDialog = lazy(() =>
-  import('@/features/sessions/dialogs/share-session').then((module) => ({
+  import('@/sessions/dialogs/share-session').then((module) => ({
     default: module.ShareSessionDialog,
   })),
 );

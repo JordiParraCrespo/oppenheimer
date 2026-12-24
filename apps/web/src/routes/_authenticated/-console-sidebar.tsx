@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
-import { SearchableSectionBotsSkeleton } from '@/features/bots/sections/searchable-section-bots-skeleton';
-import { SessionsSidebar } from '@/features/sessions/sections/sessions-sidebar';
+import { SearchableSectionBotsSkeleton } from '@/bots/searchable-section-bots/searchable-section-bots-skeleton';
 import type { ConsoleList } from '@/lib/console';
+import { SessionsSidebar } from '@/sessions/sessions-sidebar/sessions-sidebar';
 
 /**
  * The sidebars beyond sessions load with their pages, not with the shell:
@@ -14,39 +14,39 @@ const AutomationsSidebar = lazy(() =>
   })),
 );
 const BotsSidebar = lazy(() =>
-  import('@/features/bots/sections/bots-sidebar').then((module) => ({
+  import('@/bots/bots-sidebar/bots-sidebar').then((module) => ({
     default: module.BotsSidebar,
   })),
 );
 const PlanSidebar = lazy(() =>
-  import('@/features/tasks/sections/plan-sidebar').then((module) => ({
+  import('@/tasks/plan-sidebar/plan-sidebar').then((module) => ({
     default: module.PlanSidebar,
   })),
 );
 const AnalyticsSidebar = lazy(() =>
-  import('@/features/analytics/sections/analytics-sidebar').then((module) => ({
+  import('@/analytics/analytics-sidebar/analytics-sidebar').then((module) => ({
     default: module.AnalyticsSidebar,
   })),
 );
 const InboxSidebar = lazy(() =>
-  import('@/features/inbox/sections/inbox-sidebar').then((module) => ({
+  import('@/inbox/inbox-sidebar/inbox-sidebar').then((module) => ({
     default: module.InboxSidebar,
   })),
 );
 const CalendarSidebar = lazy(() =>
-  import('@/features/calendar/sections/calendar-sidebar').then((module) => ({
+  import('@/calendar/calendar-sidebar/calendar-sidebar').then((module) => ({
     default: module.CalendarSidebar,
   })),
 );
 /** A section's Bots heading, lazy like the sidebars: it is the bots feature's, not the shell's. */
 const SectionBots = lazy(() =>
-  import('@/features/bots/sections/section-bots').then((module) => ({
+  import('@/bots/section-bots/section-bots').then((module) => ({
     default: module.SectionBots,
   })),
 );
 /** Sessions' Bots heading, which searches its rows. */
 const SearchableSectionBots = lazy(() =>
-  import('@/features/bots/sections/searchable-section-bots').then((module) => ({
+  import('@/bots/searchable-section-bots/searchable-section-bots').then((module) => ({
     default: module.SearchableSectionBots,
   })),
 );

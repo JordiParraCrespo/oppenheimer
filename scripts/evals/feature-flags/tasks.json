@@ -4,7 +4,7 @@
     {
       "id": "host-copy-id",
       "title": "A new console action behind a flag",
-      "prompt": "Bring back **Copy host ID** in the ellipsis menu of a host card on Settings → Hosts (`apps/web/src/features/hosts`), between Rename and Update runner. It copies the host's ID to the clipboard. We left it out on 2026-09-26 because we were not sure people want it, so launch it behind a new feature flag that we can switch off for a workspace if it confuses people. English and Spanish copy.",
+      "prompt": "Bring back **Copy host ID** in the ellipsis menu of a host card on Settings → Hosts (`apps/web/src/hosts`), between Rename and Update runner. It copies the host's ID to the clipboard. We left it out on 2026-09-26 because we were not sure people want it, so launch it behind a new feature flag that we can switch off for a workspace if it confuses people. English and Spanish copy.",
       "surfaces": ["client"]
     },
     {
@@ -16,7 +16,7 @@
     {
       "id": "session-rename-rollout",
       "title": "A gradual rollout, server and console",
-      "prompt": "We want to roll session renaming out gradually, starting with our own workspace, after a couple of complaints about renamed sessions. Gate it behind a new feature flag: the endpoint (`PATCH /v1/sessions/{id}`, `apps/api/src/sessions/commands/rename-session`) and the Rename item in a session row's menu in the console (`apps/web/src/features/sessions`). Where the flag is off, the console does not offer Rename and the API refuses the call.",
+      "prompt": "We want to roll session renaming out gradually, starting with our own workspace, after a couple of complaints about renamed sessions. Gate it behind a new feature flag: the endpoint (`PATCH /v1/sessions/{id}`, `apps/api/src/sessions/commands/rename-session`) and the Rename item in a session row's menu in the console (`apps/web/src/sessions`). Where the flag is off, the console does not offer Rename and the API refuses the call.",
       "surfaces": ["client", "server"]
     }
   ]

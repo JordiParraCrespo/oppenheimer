@@ -22,7 +22,7 @@ describe('what each check covers', () => {
     'packages/backend/queue/src/index.ts',
     'apps/runner/internal/link/link.go',
     'packages/go/ws/conn.go',
-    'apps/web/src/features/sessions/list.tsx',
+    'apps/web/src/sessions/list/list.tsx',
   ])
     it(`runs ${path} on the stack`, () => assert.equal(stack(path), true));
   for (const path of [

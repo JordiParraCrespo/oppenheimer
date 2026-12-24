@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { AboutScreen } from '@/features/public/screens/about';
+import { AboutScreen } from '@/public/screens/about';
 
 export const Route = createFileRoute('/about')({ component: PublicAboutPage });
 

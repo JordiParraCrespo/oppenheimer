@@ -1,0 +1,101 @@
+import {
+  Button,
+  DiffStat,
+  InboxMessage,
+  InboxMessageActions,
+  InboxMessageBody,
+  InboxMessageFacts,
+  StatusDot,
+  type StatusState,
+} from '@oppenheimer/design-system-web';
+import { SquareArrowOutUpRight } from '@oppenheimer/design-system-web/icons';
+import type { InboxItem } from '@oppenheimer/frontend-consumer';
+import { useMergePullRequest } from '@oppenheimer/frontend-consumer/react';
+import { ErrorAlert } from '@oppenheimer/frontend-web';
+import { useTranslation } from 'react-i18next';
+import type { InboxCopy } from '../../../../lib/inbox-copy';
+import { inboxVisit } from '../../../../lib/inbox-visit';
+import { InboxKindIcon } from './inbox-kind-icon';
+
+/** The checks as a gate: passing, blocked, or still to be known. */
+const CHECKS_GATE: Record<string, StatusState> = {
+  passing: 'passing',
+  failing: 'blocked',
+  running: 'waiting',
+  none: 'waiting',
+  unavailable: 'waiting',
+};
+
+/**
+ * A pull request in the reading pane, from its author: its checks and size, Open (it opens in Pull
+ * requests), View on GitHub (a new tab) and, while nothing holds it, Merge
+ * through the existing merge endpoint. A merge GitHub refuses stays on the
+ * card, in its words.
+ */
+export function InboxPullCard({
+  item,
+  copy,
+  from,
+  age,
+}: {
+  item: Extract<InboxItem, { kind: 'pull' }>;
+  copy: InboxCopy;
+  from: string;
+  age: string;
+}) {
+  const { t } = useTranslation();
+  const merge = useMergePullRequest();
+  const { pull } = item;
+
+  return (
+    <InboxMessage
+      icon={<InboxKindIcon kind="pull" />}
+      sender={copy.sender}
+      meta={from}
+      title={copy.title}
+      age={age}
+    >
+      <InboxMessageBody>{copy.body}</InboxMessageBody>
+      <InboxMessageFacts>
+        <StatusDot state={CHECKS_GATE[pull.checks] ?? 'waiting'} density="compact">
+          {t(`inbox.pull.checks.${pull.checks}`)}
+        </StatusDot>
+        <DiffStat additions={pull.additions} deletions={pull.deletions} />
+        <span>{pull.reference}</span>
+      </InboxMessageFacts>
+      {merge.error ? (
+        <ErrorAlert
+          error={merge.error}
+          fallback={t('inbox.card.answerFailed')}
+          onDismiss={merge.reset}
+        />
+      ) : null}
+      <InboxMessageActions>
+        {pull.canMerge ? (
+          <Button
+            disabled={merge.isPending}
+            onClick={() =>
+              merge.mutate(
+                { address: pull.address },
+                {
+                  onSuccess: () => {
+                    inboxVisit.answered(item.key);
+                  },
+                },
+              )
+            }
+          >
+            {t('inbox.pull.merge')}
+          </Button>
+        ) : null}
+        <Button
+          variant={pull.canMerge ? 'secondary' : 'primary'}
+          render={<a href={pull.htmlUrl} target="_blank" rel="noreferrer" />}
+        >
+          <SquareArrowOutUpRight />
+          {t('inbox.pull.viewOnGithub')}
+        </Button>
+      </InboxMessageActions>
+    </InboxMessage>
+  );
+}

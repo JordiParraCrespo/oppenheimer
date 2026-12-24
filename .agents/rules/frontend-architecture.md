@@ -29,70 +29,86 @@ built from this starter.
 | | the product's domain and its account chrome | `packages/frontend/consumer` |
 | Is it UI or platform glue below the routes that needs no product hook? | | `packages/frontend/web` |
 | Is it a design-system primitive? | | `packages/frontend/design-system/web` |
-| Everything else | | `apps/web/src/features/<module>/<kind>/` |
+| Everything else | | a unit of a module, `apps/web/src/<module>/` |
 
 Two cells are never filled: logic in the platform kit (it would be tied to one
 platform) and UI in a product package (it would need `react-dom`).
 When something seems to need one of them it is two things glued together: the
 hook goes down to a product package, the component sideways to the kit.
 
-## A feature is named after a module
+## A module is named after a domain module
 
-`features/<module>/` takes its name from a module of `packages/frontend/core`
+`apps/web/src/<module>/` takes its name from a module of `packages/frontend/core`
 or of the app's product package, or from the app's short allowlist
 (`public` in `apps/web`: pages that render no entity). Never after a screen: `settings/` held
 `api-tokens` and `organizations`, `team/` held `roles`, `chat/` was
-`conversations`, and every one of those cost an agent a search. If the module
-does not exist, add it to the product package first; the domain leads.
+`conversations`, and every one of those cost an agent a search. If the domain
+module does not exist, add it to the product package first; the domain leads.
 
-## A feature holds kind directories, and nothing else
+## A module holds units, and what they share
 
 ```
-features/<module>/
-├── screens/      # what a route mounts; may fetch, may use the router
-├── sections/     # a pane, a table, a card group; may fetch
-├── dialogs/      # one dialog per file, owns its mutation; may fetch
-├── forms/        # React Hook Form over a shared Zod schema; props in, onSubmit out; never fetches
-├── components/   # entity UI: row, cell, pill, hero; props only; never fetches
-├── hooks/        # use-*.ts; queries + UI state; the only place an effect lives
-├── lib/          # types, mappers, config; no JSX
+src/<module>/
+├── screens/      # what a route mounts
+├── tables/       # a folder per table; the files beside them are the parts tables share
+├── dialogs/      # one dialog per unit, owns its mutation
+├── forms/        # a form several units use: React Hook Form over a shared Zod schema; never fetches
+├── <unit>/       # a pane or a control outside those families: <unit>/<unit>.tsx
+├── components/   # entity UI several units use; props only; never fetches
+├── hooks/        # use-*.ts several units use; queries + UI state
+├── lib/          # types, mappers, search schemas; no JSX
 └── __tests__/
 ```
 
-- A kind directory holds files, never a sub-directory. `automations/panels/`,
-  `inbox/detail/` and `creator/behavior/steps/` were three answers to one
-  question. A feature that wants a sub-directory is two features.
-- No `index.ts` inside a feature. A route imports the screen by its path. A
+A unit is what a person sees and what only it uses: one file in a family, or a
+folder entered through the file with its name, with its rows and parts beside
+the entry, its own `hooks/` and `lib/`, and units inside it. Grouping by kind
+instead put one table's rows, hooks and types in four directories, among
+everyone else's.
+
+- What one unit uses lives in it; what several use is in the module's
+  `components/`, `hooks/`, `lib/` or `forms/`. A form one dialog uses sits in
+  that dialog.
+- A unit at the module's root is always a folder, and so is a table; a module
+  root holds no loose file. A dialog lives in `dialogs/` even with one opener,
+  unless it is a private step of another dialog.
+- A hook is always in a `hooks/` and a plain `.ts` always in a `lib/`, even a
+  single one. A search schema a route validates stays in the module's `lib/`
+  unless a unit already exposes it.
+- One hook per interaction: its related state and actions together,
+  calculations in plain functions, with no cap on number or length.
+- No `index.ts` inside a module. A route imports the screen by its path. A
   barrel that re-exported twenty-five symbols protected nothing and cost Vite
   a chunk.
-- Filenames are kebab-case with no kind suffix; the directory is the kind.
-
-A module that has left `features/` for `src/<module>/` follows the unit layout
-instead: see "A module in the unit layout" in `apps/web/ARCHITECTURE.md`.
+- Filenames are kebab-case. The table of what may read, with an example of
+  each, is "A module in the unit layout" in `apps/web/ARCHITECTURE.md`.
 
 ## Imports flow one way
 
 ```
-design system ─► platform kit ─► features ─► routes
+design system ─► platform kit ─► modules ─► routes
 shared ─► core ─► consumer ─► apps/web
 ```
 
-- `features/<a>` never imports `features/<b>`. Forty-one such imports grew in
-  one project before anyone noticed. What two features need moves to the
+- `src/<a>/` never imports `src/<b>/`. Forty-one such imports grew in
+  one project before anyone noticed. What two modules need moves to the
   kit when the second consumer appears, never before.
-- `forms/` and `components/` never import `@oppenheimer/frontend-*/react`,
-  `@tanstack/react-query` or `@tanstack/react-router`. The
-  section, dialog or screen above them fetches and passes the result down.
-- A route file composes: it imports `screens/`, `sections/` and `dialogs/`,
-  reads `lib/` for a search schema, and stays under 120 lines. A 680-line route was a page that had moved
+- Outside a folder unit, only its entry and `<name>-skeleton` are imported;
+  inside it, only the entry and its hooks import `@oppenheimer/frontend-*/react`
+  or `@tanstack/react-router`. What a unit needs beyond that it declares in
+  `apps/web/units.cjs` (`exposes`, `reads`).
+- A module's `forms/`, `components/` and the parts its tables share import
+  neither. The unit that uses them fetches and passes the result down.
+- A route file composes: it mounts screens and other units, reads a search
+  schema, and stays under 120 lines. A 680-line route was a page that had moved
   in.
 - The kernel never imports the product package, and the kit imports only the
   kernel. `pnpm arch` fails either way.
-- A feature never imports React Query outside its tests
-  (`features-query-through-the-product`); it reads and writes through the
+- A module never imports React Query outside its tests
+  (`modules-query-through-the-product`); it reads and writes through the
   product package's hooks.
-- `src/providers/` imports a feature's `dialogs/` and nothing else of a
-  feature (`providers-mount-dialogs`).
+- `src/providers/` imports a module's `dialogs/` and nothing else of it
+  (`providers-mount-module-dialogs`).
 - The kit is imported by its package name (`@oppenheimer/frontend-web`), never by a
   path into its `src/`.
 - The API is called through `@oppenheimer/api-client`'s root (`heyApiSdk`),
@@ -111,7 +127,8 @@ shared ─► core ─► consumer ─► apps/web
 module. Each
 concern has an `index.ts`; a concern imports another only through it. The
 concerns are layered (leaves → middle → top) and `pnpm arch` holds the order.
-A concern that needs a product hook is a feature, not kit.
+A concern that needs a product hook belongs to a module of the app, not the
+kit.
 
 ## Render rules
 
@@ -122,16 +139,17 @@ them now: `pnpm check:structure` reads where a query is subscribed to, and a
 `*-render.spec.tsx` measures what a component costs.
 
 A cost rule is not a size rule. This section briefly carried a line cap per kind
-and it was the wrong check: a section that owns the query, the column factory,
+and it was the wrong check: a panel that owns the query, the column factory,
 six dialogs and the row menu passes at 149 lines, and what the cap actually
 produced was files split to land under it. If a component is doing two jobs,
 name the jobs and split *those*.
 
 - **Fetch in the component that renders the result, not the one that owns the
-  layout.** `sections/`, `dialogs/` and `screens/` may all call a query hook, so
-  "the section above fetches and passes down" does not mean the screen. A query
+  layout.** The entry of any unit may call a query hook, a unit inside a screen
+  included, so "the unit above fetches and passes down" does not mean the screen. A query
   a screen subscribes to only so that one sibling below it can render the
-  result belongs to that sibling.
+  result belongs to that sibling: make it a unit of its own, or list it under
+  `reads` when it needs no other file.
 
   API keys were the worked example, and the screens are gone with the
   console's settings page, but the shape they were written against is why this
@@ -221,13 +239,13 @@ name the jobs and split *those*.
 - **Contexts split by change rate.** A provider that holds a value and its
   setters exposes them so a toggle does not re-render the tree.
 
-  A form whose fields are spread over several sections is the common case, and
+  A form whose fields are spread over several components is the common case, and
   the answer is a store behind a context whose value never changes: New
   session's draft is a React Hook Form store (`use-new-session-form.ts`), the
   context carries the form object — one identity for its whole life, unlike
   `FormProvider`, which spreads the methods into a new object on every render —
-  and each chip is a section that binds its own field with `useController` or
-  `useWatch` and fetches the list it draws. The section that owns the store
+  and each chip is a component that binds its own field with `useController` or
+  `useWatch` and fetches the list it draws. The form that owns the store
   reads no field, so it renders once; `new-session-form-render.spec.tsx`
   asserts that a pick renders only the chip that was picked.
 - **Generic React hooks live in the design system's `hooks/`.** `useControlled`
@@ -236,7 +254,7 @@ name the jobs and split *those*.
   follows its latest line) are exported from `@oppenheimer/design-system-web`,
   the lowest React package the kit, the apps and the design system's own
   components all share. A hook there knows nothing of the product or of a
-  query; one that does belongs in a product package or a feature's `hooks/`.
+  query; one that does belongs in a product package or a module's `hooks/`.
   Before writing a timer, a controlled/uncontrolled pair or a latest-ref,
   check that directory.
 
@@ -271,7 +289,7 @@ name the jobs and split *those*.
   (`src/react/live-poll.ts`) owns every poll: its interval and whether it
   keeps running while the tab is hidden. A package hook spreads
   `usePollWhile(kind, queryKey, active)` and says only when the thing it
-  watches is still moving; a feature never sets `refetchInterval` and asks
+  watches is still moving; a module never sets `refetchInterval` and asks
   for the hook that already polls (`useHostPresence`). A poll that watches something finish keeps running on
   a hidden tab, because that is the tab the reader leaves while it runs;
   presence, which never settles, does not. `pnpm check:structure` fails a
@@ -319,7 +337,7 @@ name the jobs and split *those*.
   pane listens and draws the outline. A child that reaches the frame's edge
   opts in with `data-bleed`; the frame cancels its gutter for it.
 
-`pnpm check:structure` fails an app file outside `features/public/` that
+`pnpm check:structure` fails an app file outside `src/public/` that
 paints `bg-canvas*` or `bg-background`, renders `EditorPage` or
 `EditorPageBody`, or has an element that scrolls around a centred `max-w-*`
 column.
@@ -356,16 +374,20 @@ product and kit packages, and fails on an unused file, dependency or export.
 
 ## Patterns agents get wrong
 
-- Creating `components/<screen>/` at the app root. That is the pre-features
-  layout; the checker rejects it.
-- Naming a feature after the page (`settings`, `team`, `home`) instead of the
-  module it renders.
-- Adding a sub-folder inside `components/` when a feature grows. Split the
-  feature, or promote to the kit.
+- Grouping by technical kind: a row in the module's `components/` that one
+  table uses, a hook in the module's `hooks/` that one dialog calls. It goes in
+  the unit that uses it.
+- Creating `components/<screen>/` at the app root; the checker rejects it.
+- Naming a module after the page (`settings`, `team`, `home`) instead of the
+  domain module it renders.
+- Adding a sub-folder inside `components/`. A piece with private files is a
+  unit of its own.
+- Threading a query's result down because a private file may not read. Make
+  that file a unit, or declare it under `reads`.
 - Writing a helper a second time instead of promoting the first.
 - Putting `useWatch` or a query in the page and threading the value down. The
-  page is where an agent lands first, and `/scaffold-feature` now hands it a
-  screen *and* the section it composes for exactly that reason.
+  page is where an agent lands first, and `/scaffold-feature` hands it a
+  screen *and* the panel it composes for exactly that reason.
 - Forwarding a prop a component never reads, so the thing below it can have a
   value the thing above it fetched.
 - Letting a controlled input's value reach a component that maps over rows.

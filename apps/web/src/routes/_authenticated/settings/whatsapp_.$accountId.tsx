@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { whatsappChatsSearchSchema } from '@/features/whatsapp/lib/chats-search';
-import { WhatsappNumberScreen } from '@/features/whatsapp/screens/whatsapp-number';
+import { WhatsappNumberScreen } from '@/whatsapp/screens/whatsapp-number';
+import { whatsappChatsSearchSchema } from '@/whatsapp/tables/whatsapp-chats-table/lib/chats-search';
 
 /**
  * Settings → WhatsApp → one number: its default bot and every chat it has

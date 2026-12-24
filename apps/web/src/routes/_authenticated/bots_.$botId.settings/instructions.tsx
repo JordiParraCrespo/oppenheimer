@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { instructionsSearchSchema } from '@/features/bots/lib/document-files';
-import { BotInstructionsScreen } from '@/features/bots/screens/bot-instructions';
+import { instructionsSearchSchema } from '@/bots/lib/document-files';
+import { BotInstructionsScreen } from '@/bots/screens/bot-instructions/bot-instructions';
 
 export const Route = createFileRoute('/_authenticated/bots_/$botId/settings/instructions')({
   validateSearch: instructionsSearchSchema,

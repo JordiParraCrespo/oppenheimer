@@ -1,7 +1,7 @@
 /**
  * @oppenheimer/frontend-web — the web platform kit, below the app's routes.
  *
- * Organised by concern, each with the same kind directories a feature has
+ * Organised by concern, each with the kind directories it needs
  * (`components/`, `dialogs/`, `hooks/`, `lib/`). Leaves first: `platform`,
  * `theme`, `i18n`, `analytics`, `error-reporting`, `forms`, `markdown`, `dictation`, `chat`, `desktop`, `visual`, `launch` import the design system, the kernel
  * and each other, never a concern above them; `layout` and `pairing` build on

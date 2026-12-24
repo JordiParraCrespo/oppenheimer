@@ -5,7 +5,7 @@ import type { ConsoleList } from '@/lib/console';
 
 /** New bot loads with the Employees list, like its sidebar. */
 const NewBotButton = lazy(() =>
-  import('@/features/bots/sections/new-bot-button').then((module) => ({
+  import('@/bots/new-bot-button/new-bot-button').then((module) => ({
     default: module.NewBotButton,
   })),
 );

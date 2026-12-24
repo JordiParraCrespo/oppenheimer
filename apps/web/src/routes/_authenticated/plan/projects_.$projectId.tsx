@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { projectPageSearchSchema } from '@/features/projects/lib/project-page-search';
-import { ProjectScreen } from '@/features/projects/screens/project';
+import { projectPageSearchSchema } from '@/projects/lib/project-page-search';
+import { ProjectScreen } from '@/projects/screens/project/project';
 
 /**
  * A project's page under Plan's Projects: its milestones, what waits on a
