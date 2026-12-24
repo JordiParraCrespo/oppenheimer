@@ -102,7 +102,7 @@ function fakeAccounts(rows: SlackAccountEntity[]) {
     },
     put: vi.fn(async (account: SlackAccountEntity) => {
       if (!rows.includes(account)) rows.push(account);
-      return 'saved' as const;
+      return { id: account.id };
     }),
     saveStatus: vi.fn(async () => {}),
     saveOwnerLink: vi.fn(async () => {}),

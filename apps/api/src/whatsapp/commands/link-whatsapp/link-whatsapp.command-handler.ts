@@ -69,7 +69,7 @@ export class LinkWhatsappCommandHandler
       }
       if (PAIRABLE.has(account.status)) {
         account.repair(label);
-        await this.accounts.save(account);
+        await this.accounts.saveRepair(account);
       }
       return account;
     }

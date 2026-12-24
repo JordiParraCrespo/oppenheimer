@@ -29935,6 +29935,16 @@
               }
             }
           },
+          "400": {
+            "description": "WHATSAPP_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -29956,7 +29966,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — No such host of the caller’s",
+            "description": "WHATSAPP_001 — The number was unlinked again meanwhile\n\nHOSTS_001 — No such host of the caller’s",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30083,6 +30093,16 @@
         "responses": {
           "204": {
             "description": ""
+          },
+          "400": {
+            "description": "The id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
@@ -30551,7 +30571,7 @@
             }
           },
           "404": {
-            "description": "BOTS_001 — No such bot of the caller’s\n\nWHATSAPP_010 — No such chat\n\nWHATSAPP_001 — No such linked number",
+            "description": "BOTS_001 — No such bot of the caller’s\n\nWHATSAPP_016 — The chat was removed again meanwhile\n\nWHATSAPP_010 — No such chat\n\nWHATSAPP_001 — No such linked number",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31079,6 +31099,16 @@
               }
             }
           },
+          "400": {
+            "description": "TELEGRAM_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -31100,7 +31130,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — No such host of the caller’s",
+            "description": "TELEGRAM_001 — The Telegram bot was disconnected again meanwhile\n\nHOSTS_001 — No such host of the caller’s",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31307,6 +31337,16 @@
           "204": {
             "description": ""
           },
+          "400": {
+            "description": "The id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -31445,7 +31485,7 @@
             }
           },
           "404": {
-            "description": "BOTS_001 — No such bot of yours",
+            "description": "SLACK_001 — The Slack app was disconnected again meanwhile\n\nBOTS_001 — No such bot of yours",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31766,6 +31806,16 @@
         "responses": {
           "204": {
             "description": ""
+          },
+          "400": {
+            "description": "The id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
