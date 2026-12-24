@@ -404,9 +404,10 @@ export function sharedKindOf(calls: readonly ChatToolCall[]): GroupKind {
  * heading that only says "Plan" repeats the card's badge, so it is dropped.
  */
 export function planParts(plan: string): { title: string | null; body: string } {
-  const [, heading, body] = /^\s*#{1,3}[ \t]+(.+?)[ \t]*\r?\n([\s\S]*)$/.exec(plan) ?? [];
+  const [, heading, body] = /^\s*#{1,3}[ \t]+(\S.*)\n([\s\S]*)$/.exec(plan) ?? [];
   if (heading === undefined || body === undefined) return { title: null, body: plan };
-  return { title: /^(the )?plan$/i.test(heading) ? null : heading, body: body.trim() };
+  const title = heading.trim();
+  return { title: /^(the )?plan$/i.test(title) ? null : title, body: body.trim() };
 }
 
 /** A path as the eye reads it: the file's name first, its folder after it. */
