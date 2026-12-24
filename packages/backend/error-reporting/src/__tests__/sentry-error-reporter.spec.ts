@@ -13,7 +13,14 @@ interface SentEvent {
   user?: Record<string, unknown>;
   extra?: Record<string, unknown>;
   fingerprint?: string[];
-  exception?: { values?: { type?: string; value?: string; mechanism?: { type?: string } }[] };
+  exception?: {
+    values?: {
+      type?: string;
+      value?: string;
+      mechanism?: { type?: string };
+      stacktrace?: { frames?: { filename?: string; function?: string }[] };
+    }[];
+  };
 }
 
 /** What left the process: the events of every envelope the client built. */
@@ -131,5 +138,47 @@ describe('ErrorReportingModule with a DSN', () => {
     const chain = sentFor('Quoting')?.exception?.values;
     expect(chain?.map(({ type }) => type)).toEqual(['TypeError', 'Quoting']);
     expect(JSON.stringify(chain)).toContain('sentry-error-reporter.spec.ts');
+  });
+
+  // Regression: a message holding a pasted stack or a path, whose lines the SDK
+  // reads as frames, opening the file each one names.
+  it.each([
+    ['in its middle', (line: string) => `failed:\n${line}\nthe end`],
+    ['at its end', (line: string) => `failed:\n${line}`],
+  ])('sends no frame quoted %s, by the error or by its cause', async (_where, messageOf) => {
+    sent.length = 0;
+    const secret = ['private', 'plan'].join('-');
+    const text = messageOf(
+      [
+        `look at /srv/${secret}:10:5`,
+        `    at my ${secret} (/srv/x.js:2:01)`,
+        `    at read (${__filename}:1:1)`,
+      ].join('\n'),
+    );
+    reporter.capture(named('Pasted', text, new TypeError(text)));
+    await reporter.flush(500);
+
+    expect(JSON.stringify(sent)).not.toContain(secret);
+    const chain = sentFor('Pasted')?.exception?.values ?? [];
+    expect(chain).toHaveLength(2);
+    for (const { stacktrace } of chain) {
+      const frames = stacktrace?.frames ?? [];
+      expect(frames.some(({ filename }) => filename === __filename)).toBe(true);
+      expect(frames.some(({ function: name }) => name === 'read')).toBe(false);
+    }
+  });
+
+  // Regression: the stack keeps the message an error was made with, so one
+  // reworded since quotes nothing that would give its old lines away.
+  it('sends no frame out of a message that was replaced', async () => {
+    sent.length = 0;
+    const secret = ['private', 'plan'].join('-');
+    const error = named('Reworded', `failed:\n    at x (/srv/${secret}.js:2:1)\nthe end`);
+    error.message = 'failed';
+    reporter.capture(error);
+    await reporter.flush(500);
+
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent)).not.toContain(secret);
   });
 });

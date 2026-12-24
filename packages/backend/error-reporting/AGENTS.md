@@ -16,6 +16,7 @@ src/
 ├── job-attempt-event.ts               # beforeSend: the SDK's own capture of a queued job's attempt is not sent
 ├── init.ts                            # the ./init entry: init only, no Nest
 ├── scrub-event.ts                     # beforeSend: what never leaves the API
+├── stack-frames.ts                    # the frames of a stack, without the ones its message quotes
 ├── error-reporting.module.ts          # global module, picks the driver
 └── index.ts
 ```

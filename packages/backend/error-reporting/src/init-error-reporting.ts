@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/nestjs';
 import { isJobAttemptEvent, type JobAttemptCandidate } from './job-attempt-event';
 import { type ScrubbableEvent, scrubEvent } from './scrub-event';
+import { framesOnly } from './stack-frames';
 
 /** How the process reports errors; `dsn` unset leaves reporting off. */
 export interface ErrorReportingOptions {
@@ -34,6 +35,8 @@ export function initErrorReporting(options: ErrorReportingOptions): boolean {
     tracesSampleRate: options.tracesSampleRate ?? 0,
     sendDefaultPii: false,
     initialScope: { tags: { service: options.service } },
+    stackParser: (stack, _skipFirstLines, framesToPop) =>
+      Sentry.defaultStackParser(framesOnly(stack), 0, framesToPop),
     beforeSend,
     beforeSendTransaction: (event) => scrubEvent(event),
   });
@@ -41,9 +44,12 @@ export function initErrorReporting(options: ErrorReportingOptions): boolean {
 }
 
 /** What is not sent at all, then what is scrubbed from the rest. */
-function beforeSend<T extends ScrubbableEvent & JobAttemptCandidate>(event: T): T | null {
+function beforeSend<T extends ScrubbableEvent & JobAttemptCandidate>(
+  event: T,
+  hint: { originalException?: unknown },
+): T | null {
   if (isJobAttemptEvent(event)) return null;
-  return scrubEvent(event);
+  return scrubEvent(event, hint.originalException);
 }
 
 /** Whether `initErrorReporting` started the SDK in this process. */

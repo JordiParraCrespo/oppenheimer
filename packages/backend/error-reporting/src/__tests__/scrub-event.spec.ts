@@ -144,6 +144,7 @@ describe('scrubEvent', () => {
           description: 'GET /api/v1/cloud-files/abc.def',
           data: {
             'url.full': 'https://api.test/api/v1/cloud-files/abc.def?q=private',
+            'url.path': '/api/v1/cloud-files/abc.def',
             'http.query': 'q=private',
             'db.system': 'postgresql',
           },
@@ -156,6 +157,7 @@ describe('scrubEvent', () => {
         description: 'GET /api/v1/cloud-files/[redacted]',
         data: {
           'url.full': 'https://api.test/api/v1/cloud-files/[redacted]',
+          'url.path': '/api/v1/cloud-files/[redacted]',
           'http.query': REDACTED,
           'db.system': 'postgresql',
         },

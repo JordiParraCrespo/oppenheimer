@@ -1,4 +1,5 @@
 import { URLSearchParams } from 'node:url';
+import { positionOf, positionsQuotedBy } from './stack-frames';
 
 /**
  * What never leaves the API in an error report. The event is scrubbed in
@@ -45,7 +46,7 @@ const CREDENTIAL_PATHS = [/(\/cloud-files\/)[^/?#]+/g];
 const PLAIN_KEY = /^id$|Id$|_id$|^(?:http\.(?:request\.)?)?method$/;
 
 /** A trace attribute that holds a URL, and one that holds a query or a fragment alone. */
-const URL_ATTRIBUTE = /^(?:url|http\.url|url\.full|http\.target)$/;
+const URL_ATTRIBUTE = /^(?:url|http\.url|url\.full|url\.path|http\.target)$/;
 const QUERY_ATTRIBUTE = /^(?:http|url)\.(?:query|fragment)$/;
 
 /** Where a real frame's code is: an absolute path, or one of Node's own modules. */
@@ -76,6 +77,7 @@ export interface ScrubbableEvent {
   user?: { id?: string | number };
   extra?: Record<string, unknown>;
   message?: string;
+  transaction?: string;
   logentry?: unknown;
   exception?: { values?: { value?: string; stacktrace?: { frames?: StackFrame[] } }[] };
   breadcrumbs?: { category?: string; message?: string; data?: Record<string, unknown> }[];
@@ -83,8 +85,10 @@ export interface ScrubbableEvent {
   spans?: TraceData[];
 }
 
-export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
-  scrubMessages(event);
+/** `error` is what was captured: its messages say which frames are its own. */
+export function scrubEvent<T extends ScrubbableEvent>(event: T, error?: unknown): T {
+  scrubMessages(event, positionsQuotedBy(error));
+  if (event.transaction) event.transaction = scrubPath(event.transaction);
   if (event.request) {
     const request = event.request;
     if (request.headers) request.headers = scrubHeaders(request.headers);
@@ -119,27 +123,29 @@ export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
   return event;
 }
 
-function scrubMessages(event: ScrubbableEvent): void {
+function scrubMessages(event: ScrubbableEvent, quoted: ReadonlySet<string>): void {
   if (event.message) event.message = REDACTED;
   delete event.logentry;
   for (const exception of event.exception?.values ?? []) {
     if (exception.value) exception.value = REDACTED;
     const stacktrace = exception.stacktrace;
-    if (stacktrace?.frames) stacktrace.frames = stacktrace.frames.filter(isCodeFrame);
+    if (stacktrace?.frames) {
+      stacktrace.frames = stacktrace.frames.filter((frame) => isCodeFrame(frame, quoted));
+    }
   }
 }
 
-/**
- * Whether a frame points at code. The SDK reads frames from the whole stack,
- * which opens with the message, and takes any line with "at " in it for one:
- * "meet me at noon" becomes a frame of the file "noon".
- */
-function isCodeFrame({ filename, lineno, colno }: StackFrame): boolean {
+/** Whether a frame points at code, and at none that a message quotes. */
+function isCodeFrame(
+  { filename, lineno, colno }: StackFrame,
+  quoted: ReadonlySet<string>,
+): boolean {
   return (
     lineno !== undefined &&
     colno !== undefined &&
     filename !== undefined &&
-    FRAME_FILE.test(filename)
+    FRAME_FILE.test(filename) &&
+    !quoted.has(positionOf(lineno, colno))
   );
 }
 

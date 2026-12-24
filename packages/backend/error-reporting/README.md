@@ -45,8 +45,10 @@ id a 5xx hands the client and every log line carries.
   text. An issue shows the error's type, stack and tags. What it said is in
   the API's log under the report's `correlation_id`, on the job in Bull Board
   under `jobId`, or on the bot's turn under `bot.turn_id`.
-- A stack keeps only the frames that point at code. The SDK also reads frames
-  out of the message a stack opens with, and those are dropped.
+- A stack is parsed from its trailing frames alone (`stack-frames.ts`). The SDK
+  would also read frames out of the message a stack opens with, and attach the
+  source of the files they name. A frame whose `line:column` a message quotes
+  is dropped too, for a message that ends with a pasted stack.
 - An `extra`, like a breadcrumb's data, keeps numbers, booleans, ids (`jobId`),
   HTTP methods and scrubbed URLs. Any other text reads `[redacted]`. Console
   breadcrumbs are dropped.
