@@ -13,14 +13,6 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
-// StatusEntryType names the chat entry the runner adds beside a Claude Code
-// conversation's own: the figures the CLI hands its status line — how full
-// the context is, and how much of the plan's 5-hour and weekly limits the
-// account has used. The transcript has neither, and these are the CLI's own
-// numbers, read from it on this host: no credential is read and nothing is
-// asked of Anthropic.
-const StatusEntryType = "oppenheimer.status"
-
 // statusPayloadMax bounds what is read of one status line payload; the CLI's
 // is a few kilobytes.
 const statusPayloadMax = 256 << 10
@@ -88,7 +80,7 @@ func SaveStatus(dir string, payload []byte, session string) (Status, error) {
 	if !chat.ConversationPattern.MatchString(in.SessionID) {
 		return Status{}, ErrNoStatus
 	}
-	status := Status{Type: StatusEntryType, ContextWindow: in.ContextWindow, RateLimits: cleanLimits(in.RateLimits)}
+	status := Status{Type: chat.StatusEntryType, ContextWindow: in.ContextWindow, RateLimits: cleanLimits(in.RateLimits)}
 	if c := status.ContextWindow; c != nil && c.UsedPercentage == nil && c.ContextWindowSize == 0 {
 		status.ContextWindow = nil
 	}

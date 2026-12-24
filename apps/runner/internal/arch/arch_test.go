@@ -17,7 +17,7 @@
 //     import each other, a context's domain types the protocol carries, and
 //     the shared toolkit — never a context's app or adapters.
 //   - A coding agent's folder, `sessions/adapters/agents/<agent>`, imports the
-//     contract its conversation reader is written to and never another agent;
+//     contracts it is written to (agentContracts) and never another agent;
 //     the adapters that ask the agents (agentReaders) import their folders.
 //   - `<ctx>/module.go` wires only its own context.
 //   - A test is held to its package's rules, except that it may import
@@ -34,6 +34,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -53,9 +54,11 @@ var contexts = []string{"apikeys", "desktop", "devices", "host", "pairing", "por
 const (
 	// agentFolders holds one package per coding agent.
 	agentFolders = "sessions/adapters/agents/"
-	// agentContract is what an agent's conversation reader is written to.
-	agentContract = "sessions/adapters/transcript/chat"
 )
+
+// agentContracts are what an agent's folder is written to, each asked for by
+// the shared adapter it sits under.
+var agentContracts = []string{"sessions/adapters/agenttrust/trust", "sessions/adapters/transcript/chat"}
 
 // agentReaders are the shared adapters that ask the coding agents.
 var agentReaders = []string{
@@ -194,7 +197,7 @@ func violatesInternal(from, to string) string {
 		if isWire(to) {
 			return ""
 		}
-		if to == agentContract && (strings.HasPrefix(from, agentFolders) || from == "sessions/adapters/transcript") {
+		if slices.Contains(agentContracts, to) && (strings.HasPrefix(from, agentFolders) || from == path.Dir(to) || strings.HasPrefix(from, path.Dir(to)+"/")) {
 			return ""
 		}
 		if strings.HasPrefix(to, agentFolders) && slices.Contains(agentReaders, from) {

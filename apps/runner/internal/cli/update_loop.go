@@ -143,9 +143,11 @@ func (a *App) updateLoop(ctx context.Context, logger *slog.Logger) {
 func (a *App) checkForUpdate(ctx context.Context, logger *slog.Logger, refused bool, waiting string) upddomain.Plan {
 	opts := applyOptions()
 	opts.Refused = refused
-	a.downloads.Lock()
+	if !a.downloads.take(ctx) {
+		return upddomain.Plan{}
+	}
 	plan, err := a.Updates.Apply(ctx, opts)
-	a.downloads.Unlock()
+	a.downloads.release()
 	switch {
 	case plan.Action == upddomain.ActionBlocked:
 		logger.Info("update available but not applied", slog.String("to", plan.To), slog.String("reason", plan.Reason))
