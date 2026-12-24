@@ -1,26 +1,14 @@
 import { Button, ChatTab, ChatTabStrip, IconButton } from '@oppenheimer/design-system-web';
 import { ArrowUpRightIcon, XIcon } from '@oppenheimer/design-system-web/icons';
-import {
-  useBotsById,
-  useCloseSessionWindow,
-  useOpenSessionWindow,
-  useSessions,
-  useSessionWindows,
-} from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import { CODING_AGENTS } from '@oppenheimer/shared/agents';
 import { Link } from '@tanstack/react-router';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PreviewTab } from '../../lib/preview-open';
-import {
-  type SideEngine,
-  type SideItem,
-  shownTab,
-  sideItemKey,
-  windowAgent,
-} from '../../lib/side-pane';
+import { drawsKept, type SideItem, shownTab, sideItemKey } from '../../lib/side-pane';
 import { useSidePane } from './hooks/use-side-pane';
+import { useSideTabName } from './hooks/use-side-tab-name';
+import { useSideWindows } from './hooks/use-side-windows';
 import { SessionBrowser } from './session-browser/session-browser';
 import { SessionDesktop } from './session-desktop';
 import { SessionDevice } from './session-device/session-device';
@@ -62,80 +50,21 @@ export function SessionSidePane({
 }) {
   const { t } = useTranslation();
   const side = useSidePane(sessionId);
-  // A session a host started has shells beside its agent; a cloud one has none.
-  const windows = useSessionWindows(hostId !== null ? sessionId : undefined);
-  const openWindow = useOpenSessionWindow();
-  const closeWindow = useCloseSessionWindow();
-  const { data: sessionNames } = useSessions({
-    select: (sessions) => new Map(sessions.map((one) => [one.id, one.name])),
-  });
-  // By id: the side-bot picker can open a bot past the walk of every bot.
-  const sideBots = useBotsById(
-    side.kept.items.flatMap((item) => (item.kind === 'bot' ? [item.botId] : [])),
-  );
+  const windows = useSideWindows(sessionId, hostId, (window) => side.show(`terminal:${window}`));
+  const title = useSideTabName(side.kept.items, windows.agentIn);
 
-  const shells = (windows.data?.windows ?? []).filter((window) => !window.agent);
-  const terminalItems: SideItem[] = shells.map((window) => ({
-    kind: 'terminal',
-    window: window.index,
-  }));
-  const agentIn = (index: number) => {
-    const name = shells.find((window) => window.index === index)?.name;
-    return name ? windowAgent(name) : null;
-  };
-  // A preview this console no longer offers, or a bot with no chat to draw it,
-  // stays kept on the device and is left off the strip.
-  const kept = side.kept.items.filter((item) =>
-    item.kind === 'bot'
-      ? Boolean(bot)
-      : item.kind === 'preview'
-        ? previews.includes(item.tab)
-        : true,
-  );
-  const items: SideItem[] = [...terminalItems, ...kept];
+  const items: SideItem[] = [
+    ...windows.shells.map((window) => ({ kind: 'terminal' as const, window })),
+    ...side.kept.items.filter((item) => drawsKept(item, { previews, bots: Boolean(bot) })),
+  ];
   const order = items.map(sideItemKey);
   const active = shownTab(order, side.kept.active);
   const shown = items.find((item) => sideItemKey(item) === active);
 
-  const title = (item: SideItem) => {
-    switch (item.kind) {
-      case 'terminal': {
-        const agent = agentIn(item.window);
-        return agent
-          ? t('sessions.side.agent.name', { agent: CODING_AGENTS[agent].label, index: item.window })
-          : t('sessions.side.terminal.name', { index: item.window });
-      }
-      case 'session':
-        return sessionNames?.get(item.sessionId) ?? t('sessions.side.launcher.session');
-      case 'bot':
-        return sideBots.get(item.botId)?.name ?? t('sessions.side.launcher.bot');
-      case 'preview':
-        return t(`sessions.preview.${item.tab}`);
-    }
-  };
   const close = (item: SideItem) => {
-    const key = sideItemKey(item);
-    if (item.kind === 'terminal') closeWindow.mutate({ sessionId, window: item.window });
-    side.close(key, order);
+    if (item.kind === 'terminal') windows.close(item.window);
+    side.close(sideItemKey(item), order);
   };
-  const opened = {
-    onSuccess: (window: { window: { index: number } }) =>
-      side.show(`terminal:${window.window.index}`),
-  };
-  const newTerminal = () => openWindow.mutate({ sessionId }, opened);
-  const startAgent = (engine: SideEngine) =>
-    openWindow.mutate(
-      {
-        sessionId,
-        agent: engine.agent,
-        ...(engine.model ? { model: engine.model } : {}),
-        ...(engine.effort ? { effort: engine.effort } : {}),
-        ...(engine.permission ? { permission: engine.permission } : {}),
-        ...(engine.prompt ? { prompt: engine.prompt } : {}),
-      },
-      opened,
-    );
-  const opening = openWindow.isPending ? (openWindow.variables?.agent ?? 'shell') : null;
 
   return (
     <aside
@@ -185,29 +114,29 @@ export function SessionSidePane({
       {/* The shells could not be listed: said here, with a way to ask again,
           rather than Terminal quietly leaving the launcher. */}
       <ErrorAlert
-        error={windows.error}
+        error={windows.listError}
         fallback={t('sessions.side.terminal.loadFailed')}
         action={
-          <Button variant="ghost" size="sm" onClick={() => windows.refetch()}>
+          <Button variant="ghost" size="sm" onClick={windows.relist}>
             {t('common.retry')}
           </Button>
         }
         className="m-3"
       />
       <ErrorAlert
-        error={openWindow.error}
+        error={windows.openError}
         fallback={
-          openWindow.variables?.agent
+          windows.openedAgent
             ? t('sessions.side.agent.openFailed')
             : t('sessions.side.terminal.openFailed')
         }
-        onDismiss={() => openWindow.reset()}
+        onDismiss={windows.dismissOpenError}
         className="m-3"
       />
       <ErrorAlert
-        error={closeWindow.error}
+        error={windows.closeError}
         fallback={t('sessions.side.terminal.closeFailed')}
-        onDismiss={() => closeWindow.reset()}
+        onDismiss={windows.dismissCloseError}
         className="m-3"
       />
       {shown === undefined ? (
@@ -215,12 +144,12 @@ export function SessionSidePane({
           sessionId={sessionId}
           session={sessionEngine}
           previews={previews}
-          terminals={windows.data?.state === 'listed'}
+          terminals={windows.listed}
           bots={Boolean(bot)}
           onOpen={side.open}
-          onNewTerminal={newTerminal}
-          onStartAgent={startAgent}
-          opening={opening}
+          onNewTerminal={windows.newTerminal}
+          onStartAgent={windows.startAgent}
+          opening={windows.opening}
         />
       ) : null}
       {shown?.kind === 'terminal' && hostId ? (

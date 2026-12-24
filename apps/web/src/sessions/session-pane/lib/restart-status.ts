@@ -9,12 +9,22 @@
  */
 
 /** The restart this pane asked for, if any, as the request stands. */
-export type RestartRequest =
+type RestartRequest =
   | { state: 'none' }
   | { state: 'pending' }
   /** The API took it; `answered` is the stop it answered, by the host's stamp. */
   | { state: 'sent'; answered: number | null }
   | { state: 'failed'; error: unknown };
+
+/** The request as it stands; `answered` is the stop it was sent for. */
+export function restartRequest(
+  { isPending, isSuccess, error }: { isPending: boolean; isSuccess: boolean; error: unknown },
+  answered: number | null,
+): RestartRequest {
+  if (isPending) return { state: 'pending' };
+  if (error) return { state: 'failed', error };
+  return isSuccess ? { state: 'sent', answered } : { state: 'none' };
+}
 
 export type RestartFacts = {
   /** The pane restarts what it was opened on (`SessionPane`'s `restartOnOpen`). */

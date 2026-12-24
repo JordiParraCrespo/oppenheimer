@@ -1,8 +1,9 @@
-import { AgentMark, Button, CommandRow, EmptyState } from '@oppenheimer/design-system-web';
-import { Download, LoaderCircle, SquareTerminal } from '@oppenheimer/design-system-web/icons';
+import { AgentMark, CommandRow, EmptyState } from '@oppenheimer/design-system-web';
+import { LoaderCircle } from '@oppenheimer/design-system-web/icons';
 import type { CodingAgentId } from '@oppenheimer/shared/agents';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AgentMissingActions } from './agent-missing-actions';
 
 /**
  * The agent's pane while its agent is not installed on the host: what is
@@ -64,34 +65,13 @@ export function AgentMissingPane({
         </EmptyState.Description>
       </EmptyState.Header>
       <EmptyState.Content>
-        {onInstall && install ? (
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button
-              onClick={onInstall}
-              pending={opening}
-              pendingLabel={t('sessions.side.terminal.opening')}
-              disabled={installing}
-            >
-              <Download />
-              {t('sessions.agentMissing.install', { agent: label })}
-            </Button>
-            {onOpenTerminal ? (
-              <Button variant="secondary" onClick={onOpenTerminal} disabled={opening}>
-                <SquareTerminal />
-                {t('sessions.agentMissing.openTerminal')}
-              </Button>
-            ) : null}
-          </div>
-        ) : onOpenTerminal ? (
-          <Button
-            onClick={onOpenTerminal}
-            pending={opening}
-            pendingLabel={t('sessions.side.terminal.opening')}
-          >
-            <SquareTerminal />
-            {t('sessions.agentMissing.openTerminal')}
-          </Button>
-        ) : null}
+        <AgentMissingActions
+          label={label}
+          installing={installing}
+          onInstall={install ? onInstall : undefined}
+          onOpenTerminal={onOpenTerminal}
+          opening={opening}
+        />
         {failure}
         {install ? (
           <CommandRow
