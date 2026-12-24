@@ -37,8 +37,7 @@ class Renderer {
         domain: item.payload.domain,
       }),
       value: t.format(item.payload.value, "currency", { currency: "EUR" }),
-      when: t.relativeShort(item.createdAt),
-      group: t.dayBucket(item.createdAt),
+      when: t.format(item.createdAt, "relative"),
     };
   }
 }
@@ -55,14 +54,8 @@ page over one untranslated notification.
 the first candidate that has a bundle, matching `es-ES` onto an `es` bundle.
 
 **Timezone is bound alongside locale.** `i18n.for(locale, timeZone)` returns a
-formatter that cannot mix two readers' settings, and day-bucketing
-(`today` / `yesterday` / `earlier`) is computed in the reader's zone rather
-than the server's — a notification created at 23:30 in Madrid is "today" to a
-Madrid reader and "yesterday" to a UTC one.
-
-**Compact relative stamps are copy, not code.** `relativeShort()` resolves
-`common.relative.minute` with a count, so English can say `12m` while Spanish
-says `12min` without a code change.
+formatter that cannot mix two readers' settings, and a date is written in the
+reader's zone rather than the server's.
 
 **Money is minor units.** `currency(locale, 3_140_000, 'EUR')` → `€31,400.00`
 or `31.400,00 €`. The scale is the currency's ISO 4217 minor unit: `1234` is

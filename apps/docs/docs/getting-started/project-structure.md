@@ -25,7 +25,6 @@ oppenheimer/
 │   │   ├── core/         # Errors, filters, pipes, interceptors (@oppenheimer/backend-core)
 │   │   ├── ddd/          # Domain bases, repository bases, the outbox (@oppenheimer/backend-ddd)
 │   │   ├── email/        # Pluggable email + React Email templates (@oppenheimer/backend-email)
-│   │   ├── engine/       # The agents SDK's engine under its first name (@oppenheimer/backend-engine)
 │   │   ├── error-reporting/ # Sentry or nothing, behind one port (@oppenheimer/backend-error-reporting)
 │   │   ├── i18n/         # Server-side copy and formatting (@oppenheimer/backend-i18n)
 │   │   ├── llm/          # One interface over LLM providers (@oppenheimer/backend-llm)
@@ -58,7 +57,7 @@ packages/tsconfig         → all apps and packages (tsconfig extends)
 packages/shared           → every app but docs, auth, http-client, backend/core and authz, frontend/{core,consumer,web,mobile}
 packages/backend/ddd      → api, backend/core, backend/error-reporting
 packages/backend/authz    → api
-packages/agents-sdk       → backend/agents, backend/engine
+packages/agents-sdk       → backend/agents
 packages/math             → api, shared, backend/i18n
 packages/http-client      → cli, mcp
 packages/backend/core     → api, other backend packages
