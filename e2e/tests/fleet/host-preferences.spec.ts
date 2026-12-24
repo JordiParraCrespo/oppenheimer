@@ -35,7 +35,8 @@ test('a host keeps the settings chosen for it from the console', async () => {
     pinned: [],
   });
 
-  const config = JSON.parse(box.host.exec('cat ~/.oppenheimer/config.json'));
+  const me = (await (await api.get('/api/v1/users/me')).json()) as { id: string };
+  const config = JSON.parse(box.host.exec(`cat ~/.oppenheimer/identities/${me.id}/config.json`));
   expect(config).toMatchObject({
     channel: 'beta',
     preferences: { RUNNER_IDLE_STOP: '4h', RUNNER_WHATSAPP: 'off' },

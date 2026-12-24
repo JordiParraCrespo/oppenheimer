@@ -46,7 +46,7 @@ esac
 mkdir -p /tmp/fleet
 link &
 
-if [ ! -f "$HOME/.oppenheimer/config.json" ]; then
+if [ ! -f "$HOME/.oppenheimer/identities.json" ]; then
   : "${REGISTRATION_TOKEN:?a registration token minted by the API}"
   for _ in $(seq 1 50); do
     (exec 3<>/dev/tcp/127.0.0.1/3001) 2>/dev/null && break
