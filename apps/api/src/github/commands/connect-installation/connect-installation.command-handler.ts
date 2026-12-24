@@ -47,8 +47,7 @@ export class ConnectInstallationCommandHandler
       command.githubInstallationId,
     );
 
-    // Re-posting the redirect is how a changed repository selection, a changed
-    // account name, and a changed suspension reach us.
+    // Re-posting the redirect is how a change of repositories, name or suspension reaches us.
     const live = await this.ownLive(command);
     if (live) return this.refresh(live, claim, command, askedAt);
 
