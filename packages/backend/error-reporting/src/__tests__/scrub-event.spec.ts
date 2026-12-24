@@ -138,6 +138,7 @@ describe('scrubEvent', () => {
 
   it("takes the query out of a trace's URLs, and the credential out of its path", () => {
     const event = scrubEvent({
+      transaction: 'GET /api/v1/cloud-files/:token',
       contexts: { trace: { data: { 'http.url': 'https://api.test/oauth/callback?code=xyz' } } },
       spans: [
         {
@@ -151,6 +152,7 @@ describe('scrubEvent', () => {
         },
       ],
     });
+    expect(event.transaction).toBe('GET /api/v1/cloud-files/:token');
     expect(event.contexts?.trace?.data).toEqual({ 'http.url': 'https://api.test/oauth/callback' });
     expect(event.spans).toEqual([
       {

@@ -38,9 +38,10 @@ const SECRET_KEY =
 
 /**
  * Paths whose last segment is a bearer credential: a public route that takes
- * no other proof. A new one is added here, with a case in the spec.
+ * no other proof. A new one is added here, with a case in the spec. The
+ * route's own template (`/cloud-files/:token`) is left as it is.
  */
-const CREDENTIAL_PATHS = [/(\/cloud-files\/)[^/?#]+/g];
+const CREDENTIAL_PATHS = [/(\/cloud-files\/)(?!:)[^/?#]+/g];
 
 /** A key whose text names a thing rather than says something: `jobId`, `session_id`, `http.method`. */
 const PLAIN_KEY = /^id$|Id$|_id$|^(?:http\.(?:request\.)?)?method$/;
