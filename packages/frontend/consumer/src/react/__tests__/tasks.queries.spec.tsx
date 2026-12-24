@@ -235,6 +235,30 @@ describe('useMoveTask', () => {
     await waitFor(() => expect(result.current.tasks.data?.[0]?.title).toBe('Renamed'));
   });
 
+  // A new status is a second request: the title may be saved when the move is refused.
+  it('reads the tasks again when a save fails', async () => {
+    const findAll = vi
+      .fn()
+      .mockResolvedValueOnce([task('a')])
+      .mockResolvedValue([task('a', { title: 'Renamed' })]);
+    const { wrapper } = setup({
+      findAll,
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
+      update: vi.fn().mockRejectedValue(new Error('refused')),
+    });
+    const { result } = renderHook(() => ({ tasks: useBoard(), update: useUpdateTask() }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.tasks.isSuccess).toBe(true));
+
+    act(() =>
+      result.current.update.mutate({ id: 'a', input: { title: 'Renamed', status: 'done' } }),
+    );
+
+    await waitFor(() => expect(result.current.update.isError).toBe(true));
+    await waitFor(() => expect(result.current.tasks.data?.[0]?.title).toBe('Renamed'));
+  });
+
   it("reads the milestones again when a milestone's task turns Done", async () => {
     const findMilestones = vi.fn().mockResolvedValue(NO_MILESTONES);
     const { wrapper } = setup({

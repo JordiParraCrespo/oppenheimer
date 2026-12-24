@@ -8,6 +8,7 @@ import {
 } from '@oppenheimer/design-system-web';
 import {
   changedFields,
+  DROP_TYPED,
   ErrorAlert,
   KEEP_TYPED,
   type ResolvedErrorMessage,
@@ -83,9 +84,7 @@ export function ProfileForm({
     values,
     resetOptions: KEEP_TYPED,
   });
-  /** Every field to `to`: `reset` alone would take `resetOptions` and keep what was typed. */
-  const resetTo = (to: ProfileFormValues) =>
-    reset(to, { keepDirtyValues: false, keepDirty: false });
+  const resetTo = (to: ProfileFormValues) => reset(to, DROP_TYPED);
   // Fields the server refused are marked on the fields; the alert keeps the rest.
   const { showAlert } = useServerFieldErrors({ setError, getValues }, error);
 
