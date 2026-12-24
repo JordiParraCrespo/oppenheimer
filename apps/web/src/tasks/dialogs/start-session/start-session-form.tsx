@@ -1,13 +1,11 @@
 import {
   Button,
   Callout,
-  ChipSelect,
   type ChipSelectOption,
   Field,
   FieldLabel,
   Textarea,
 } from '@oppenheimer/design-system-web';
-import { Cloud, Cpu, Folder } from '@oppenheimer/design-system-web/icons';
 import {
   DictationField,
   dictateIntoField,
@@ -16,25 +14,19 @@ import {
   type ResolvedErrorMessage,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
-import { AUTOMATION_PLACE_RULES, isVendorPlace } from '@oppenheimer/shared/automations';
-import { type BaseSyntheticEvent, type ReactNode, useState } from 'react';
+import { AUTOMATION_PLACE_RULES } from '@oppenheimer/shared/automations';
+import type { BaseSyntheticEvent, ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { defaultModelFor } from '../../lib/agent-options';
 import {
-  agentFor,
-  NO_REPOSITORY,
-  parseWhere,
-  type RepositoriesStatus,
-  repositoryChipOptions,
   type StartRepository,
   type StartSessionValues,
   startReadiness,
   takesPermission,
-  whereChipOptions,
-  whereValue,
 } from '../../lib/start-session';
 import { StartSessionEngine } from './start-session-engine';
+import { type RepositoryChoices, StartSessionRepository } from './start-session-repository';
+import { StartSessionWhere } from './start-session-where';
 
 /**
  * The launch dialog's form: the prompt, prefilled from the task, and the repository
@@ -49,10 +41,10 @@ import { StartSessionEngine } from './start-session-engine';
  * that is away, and the button then reads Queue session. The prompt can be dictated.
  *
  * The choices are New session's foot row, one line under the box (`ComposerChoices`):
- * on the left the host and where on it as one chip (`whereChipOptions`), the repository,
- * the branch the worktree starts from (`branch` draws it for the picked repository) and,
- * on a host, the permission level where the agent takes one; on the right the agent,
- * model and, on a host, the effort where the model has one.
+ * on the left the host and where on it (`StartSessionWhere`), the repository
+ * (`StartSessionRepository`), the branch the worktree starts from (`branch` draws it for
+ * the picked repository) and, on a host, the permission level where the agent takes one;
+ * on the right the agent, model and, on a host, the effort where the model has one.
  *
  * Validated with React Hook Form's own rules: the body the API checks is built
  * from these choices (`toStartSession`), not typed into them.
@@ -60,11 +52,6 @@ import { StartSessionEngine } from './start-session-engine';
 export function StartSessionForm({
   values,
   repositories,
-  repositoriesStatus,
-  repositoriesMore,
-  onRepositoriesSearch,
-  onRepositoryPicked,
-  onManageRepositories,
   hosts,
   cloudHosts,
   places,
@@ -81,20 +68,9 @@ export function StartSessionForm({
   error,
   onSubmit,
   onCancel,
-}: {
+  ...repositoryChoices
+}: RepositoryChoices & {
   values: StartSessionValues;
-  /** The project's repositories, then every other one the workspace's installations reach. */
-  repositories: readonly StartRepository[];
-  /** Whether the rest are still being read, or a read failed (`repositoriesStatusOf`). */
-  repositoriesStatus: RepositoriesStatus;
-  /** How many reachable repositories the page left out. */
-  repositoriesMore?: number;
-  /** The typed repository search, for the API to answer. */
-  onRepositoriesSearch?: (query: string) => void;
-  /** The repository picked, so one found by a search stays read once the search moves on. */
-  onRepositoryPicked?: (key: string | null) => void;
-  /** Opens GitHub to grant the app more repositories; absent on a deployment with no app. */
-  onManageRepositories?: () => void;
   hosts: ChipSelectOption[];
   /** The hosts as a place whose host only starts the session lists them: each with its claude.ai account. */
   cloudHosts: ChipSelectOption[];
@@ -130,9 +106,8 @@ export function StartSessionForm({
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const { register, control, handleSubmit, getValues, setValue } = useForm<StartSessionValues>({
-    values,
-  });
+  const form = useForm<StartSessionValues>({ values });
+  const { register, control, handleSubmit, getValues, setValue } = form;
   const hostId = useWatch({ control, name: 'hostId' });
   const place = useWatch({ control, name: 'place' });
   const promptEmpty = useWatch({ control, name: 'prompt', compute: (prompt) => !prompt.trim() });
@@ -149,15 +124,6 @@ export function StartSessionForm({
     folderPicked,
     hasHosts: hosts.length > 0,
     hostOnline: hostId && rule.host !== null ? online(hostId) : null,
-  });
-  const whereOptions = whereChipOptions({ places, hosts, cloudHosts });
-  const [repositoryQuery, setRepositoryQuery] = useState('');
-  const repositoryOptions = repositoryChipOptions({
-    repositories,
-    term: repositoryQuery,
-    status: repositoriesStatus,
-    hostRuns: rule.host === 'runs',
-    t,
   });
   const ready = hold === null && !pending;
   // The shortcut reaches this past the disabled button, so it asks the same question.
@@ -182,70 +148,20 @@ export function StartSessionForm({
       </Field>
       {/* New session's foot row, which wraps here rather than cutting a label short. */}
       <div className="-mx-0.5 flex flex-wrap items-center gap-0.5">
-        <ChipSelect
-          value={whereValue(place, hostId)}
-          onValueChange={(value) => {
-            const next = parseWhere(value);
-            if (!next) return;
-            const leftVendor = isVendorPlace(place);
-            setValue('place', next.place);
-            if (next.hostId && next.hostId !== hostId) {
-              setValue('hostId', next.hostId);
-              // A folder belongs to one host.
-              setValue('folder', null);
-            }
-            const agent = agentFor(next.place, getValues('agent'));
-            // A model of another agent, or of the vendor's, does not carry over.
-            if (isVendorPlace(next.place)) setValue('model', null);
-            else if (agent !== getValues('agent') || leftVendor) {
-              setValue('agent', agent);
-              setValue('model', defaultModelFor(agent));
-            }
-          }}
-          options={whereOptions}
-          width={320}
-          icon={rule.host === 'runs' ? <Cpu /> : <Cloud />}
-          variant="tab"
-          aria-label={t('tasks.start.where')}
-          placeholder={t('tasks.start.hostPlaceholder')}
-          searchPlaceholder={t('tasks.start.whereSearch')}
-          emptyText={t('tasks.start.noPlaces')}
+        <StartSessionWhere
+          form={form}
+          place={place}
+          hostId={hostId}
+          places={places}
+          hosts={hosts}
+          cloudHosts={cloudHosts}
         />
-        <Controller
+        <StartSessionRepository
           control={control}
-          name="repository"
-          render={({ field }) => (
-            <ChipSelect
-              value={field.value ?? NO_REPOSITORY}
-              onValueChange={(value) => {
-                field.onChange(value === NO_REPOSITORY ? null : value);
-                onRepositoryPicked?.(value === NO_REPOSITORY ? null : value);
-                // A branch belongs to one repository.
-                setValue('branch', null);
-              }}
-              options={repositoryOptions}
-              onQueryChange={(query) => {
-                setRepositoryQuery(query);
-                onRepositoriesSearch?.(query);
-              }}
-              more={
-                repositoriesMore
-                  ? t('common.repositoryPicker.more', { count: repositoriesMore })
-                  : undefined
-              }
-              icon={<Folder />}
-              variant="tab"
-              aria-label={t('tasks.start.repository')}
-              placeholder={t('tasks.start.repositoryPlaceholder')}
-              searchPlaceholder={t('tasks.start.repositorySearch')}
-              emptyText={t('tasks.start.noRepositories')}
-              action={
-                onManageRepositories
-                  ? { label: t('common.repositoryAccess.manage'), onSelect: onManageRepositories }
-                  : undefined
-              }
-            />
-          )}
+          setValue={setValue}
+          hostRuns={rule.host === 'runs'}
+          repositories={repositories}
+          {...repositoryChoices}
         />
         {noRepository && rule.host === 'runs' && hostId ? (
           <Controller

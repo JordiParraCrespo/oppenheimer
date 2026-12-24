@@ -210,17 +210,15 @@ export function startReadiness({
   hostOnline: boolean | null;
 }): { hold: StartHold | null; queues: boolean } {
   const rule = AUTOMATION_PLACE_RULES[place];
-  const inCloud = rule.host !== 'runs';
-  const hold: StartHold | null =
-    rule.host !== null && !hasHosts
-      ? 'host'
-      : inCloud && promptEmpty
-        ? 'task'
-        : inCloud && noRepository
-          ? 'repository'
-          : noRepository && !folderPicked && hostOnline === false
-            ? 'home'
-            : null;
+  const holdOf = (): StartHold | null => {
+    if (rule.host !== null && !hasHosts) return 'host';
+    if (rule.host !== 'runs') {
+      if (promptEmpty) return 'task';
+      return noRepository ? 'repository' : null;
+    }
+    return noRepository && !folderPicked && hostOnline === false ? 'home' : null;
+  };
+  const hold = holdOf();
   return { hold, queues: hold === null && rule.host !== null && hostOnline === false };
 }
 

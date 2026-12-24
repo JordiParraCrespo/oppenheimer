@@ -1,37 +1,24 @@
 import { Button, FieldDescription } from '@oppenheimer/design-system-web';
-import { type BoardFilter, filingOf } from '@oppenheimer/frontend-consumer';
-import {
-  useCreateTask,
-  useDeleteTask,
-  useMilestone,
-  useProject,
-  useProjectsBySlugs,
-  useSuspenseTaskDialog,
-  useUpdateTask,
-  useVoiceDictation,
-} from '@oppenheimer/frontend-consumer/react';
-import { useErrorMessage } from '@oppenheimer/frontend-core/react';
-import {
-  ConfirmDialog,
-  ErrorAlert,
-  notifySuccess,
-  UNASSIGNED_SLUG,
-} from '@oppenheimer/frontend-web';
-import { useState } from 'react';
+import type { BoardFilter } from '@oppenheimer/frontend-consumer';
+import { useSuspenseTaskDialog, useVoiceDictation } from '@oppenheimer/frontend-consumer/react';
+import { ConfirmDialog, ErrorAlert } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { useProjectFieldSearch } from '../../hooks/use-project-field-search';
 import { useToday } from '../../hooks/use-today';
-import { newTaskValues, type TaskFormOutput, taskValues } from '../../lib/task-form';
-import { useMilestoneFieldSearch } from './hooks/use-milestone-field-search';
+import { newTaskValues, taskValues } from '../../lib/task-form';
+import { useTaskDelete } from './hooks/use-task-delete';
+import { useTaskFiling } from './hooks/use-task-filing';
+import { useTaskSave } from './hooks/use-task-save';
 import { TaskEditorSkeleton } from './task-editor-skeleton';
 import { TaskForm } from './task-form';
 import { TaskSessionsRow } from './task-sessions-row/task-sessions-row';
 import { TaskWorkedByRow } from './task-worked-by-row';
 
 /**
- * The task dialog's body: the task, read by its id (or a new one's values, filed where the
- * board is filtered), the projects and milestones its rows offer, and the three
- * writes. The form takes values and hands them back. It reads under
+ * The task dialog's body: the task, read by its id (or a new one's values,
+ * filed where the board is filtered), the projects and milestones its rows
+ * offer (`useTaskFiling`), the save (`useTaskSave`) and the delete
+ * (`useTaskDelete`). The form takes values and hands them back. It reads under
  * Suspense, in the dialog's `QueryState`; a refetch that fails keeps the
  * form and says so above it.
  */
@@ -47,55 +34,19 @@ export function TaskEditor({
   onStartSession: (taskId: string) => void;
 }) {
   const { t } = useTranslation();
-  const resolveError = useErrorMessage();
   const voice = useVoiceDictation();
   const today = useToday();
   const { task, projects, milestones, error } = useSuspenseTaskDialog(taskId);
   const projectSearch = useProjectFieldSearch();
-  // The task's milestone, or for a new task the one the board is filtered to, read by id: the
-  // walk of the milestones may have stopped before it.
-  const wanted = taskId ? (task?.milestoneId ?? undefined) : filter.milestoneId;
-  const filedUnder = useMilestone(wanted);
-  const walked = wanted !== undefined && milestones.some((row) => row.id === wanted);
-  const offered = filedUnder.data && !walked ? [...milestones, filedUnder.data] : milestones;
-  // The project the field starts on, read by id so it is named past the walk of every project.
-  const startsIn = task?.projectId ?? filedUnder.data?.projectId ?? filter.projectIds?.[0];
-  const filedInRead = useProject(startsIn);
-  const filedIn = filedInRead.data;
-  // A project past the walk the form starts on: until it is read, the field could not name it.
-  const needsFiledIn =
-    startsIn !== undefined && filedIn === undefined && !projects.some((row) => row.id === startsIn);
-  // A new task with no filter files under Unassigned, the oldest project, so the walk of the
-  // projects (newest first) may stop before it: read it by its address name then.
-  const walkedUnassigned = projects.find((row) => row.isUnassigned);
-  const needsUnassigned = !taskId && !wanted && !filter.projectIds?.length && !walkedUnassigned;
-  const unassignedRead = useProjectsBySlugs(needsUnassigned ? [UNASSIGNED_SLUG] : []);
-  const readUnassigned = unassignedRead.isPlaceholderData
-    ? undefined
-    : unassignedRead.data?.find((row) => row.isUnassigned);
-  // The Milestone field searches the API within the project the form starts on.
-  const milestoneSearch = useMilestoneFieldSearch(
-    startsIn ?? (walkedUnassigned ?? readUnassigned)?.id,
-  );
-  const [deleting, setDeleting] = useState(false);
-  // Only Remove from TODO pressed in this dialog, not a copy of the task's flag, which another
-  // writer may change while it is open: the row shows the live flag, and Save sends `offTodo`
-  // only when the reader pressed Remove. A day picked after it drops it, and the server's rule
-  // puts the task back on To do.
-  const [removed, setRemoved] = useState(false);
-  const create = useCreateTask({
-    onSuccess: () => {
-      notifySuccess('taskAdded');
-      onClose();
-    },
+  const { waiting, failed, ...filed } = useTaskFiling({
+    taskId,
+    task,
+    filter,
+    projects,
+    milestones,
   });
-  const update = useUpdateTask({ onSuccess: onClose });
-  const remove = useDeleteTask({
-    onSuccess: () => {
-      notifySuccess('taskDeleted');
-      onClose();
-    },
-  });
+  const save = useTaskSave(task, onClose);
+  const removal = useTaskDelete(onClose);
 
   const alert = <ErrorAlert error={error} fallback={t('tasks.dialog.loadFailed')} />;
   if (taskId && !task)
@@ -105,74 +56,33 @@ export function TaskEditor({
         <FieldDescription>{t('tasks.dialog.gone')}</FieldDescription>
       </>
     );
-
-  // A new task files under the filter's milestone's project, and a task filed under a milestone
-  // past the walk names it only once it is read, so the form waits for it: values that changed
-  // once it answered would reset what was typed.
-  if (wanted !== undefined && !walked && filedUnder.isPending)
-    return <TaskEditorSkeleton existing={Boolean(task)} />;
-  // The same for Unassigned, when the walk stopped before it.
-  if (needsUnassigned && !readUnassigned && unassignedRead.isFetching)
-    return <TaskEditorSkeleton existing={false} />;
-  // And for the project it starts on, past the walk.
-  if (needsFiledIn && filedInRead.isPending) return <TaskEditorSkeleton existing={Boolean(task)} />;
-  // Any of these reads failing would draw the form filed elsewhere, so the dialog says so instead.
-  const filingRead =
-    wanted !== undefined && !walked && filedUnder.isError && !filedUnder.data
-      ? filedUnder
-      : needsUnassigned && !readUnassigned && unassignedRead.isError
-        ? unassignedRead
-        : needsFiledIn && filedInRead.isError
-          ? filedInRead
-          : undefined;
-  if (filingRead)
+  if (waiting) return <TaskEditorSkeleton existing={Boolean(task)} />;
+  if (failed)
     return (
       <ErrorAlert
-        error={filingRead.error}
+        error={failed.error}
         fallback={t('tasks.dialog.loadFailed')}
         action={
-          <Button variant="ghost" size="sm" onClick={() => void filingRead.refetch()}>
+          <Button variant="ghost" size="sm" onClick={() => void failed.refetch()}>
             {t('common.retry')}
           </Button>
         }
       />
     );
 
-  // Unassigned may also be the project the form starts on, read by id past the walk.
-  const unassigned =
-    walkedUnassigned ?? readUnassigned ?? (filedIn?.isUnassigned ? filedIn : undefined);
-  const choices = [
-    ...(unassigned ? [{ id: unassigned.id, name: t('tasks.sidebar.unassigned') }] : []),
-    ...projects.filter((row) => !row.isUnassigned),
-    ...(filedIn && !filedIn.isUnassigned && !projects.some((row) => row.id === filedIn.id)
-      ? [filedIn]
-      : []),
-  ];
-  const filing = filingOf(filter, offered, unassigned?.id);
-  const values = task
-    ? taskValues(task)
-    : newTaskValues(filing.projectId ?? '', filing.milestoneId);
-  const pending = create.isPending || update.isPending;
-  const failure = create.error ?? update.error;
-  const submit = (next: TaskFormOutput) => {
-    const input = { ...next, notes: next.notes?.trim() ?? '' };
-    if (task)
-      update.mutate({
-        id: task.id,
-        input: removed ? { ...input, offTodo: true } : input,
-      });
-    else create.mutate(input);
-  };
-
   return (
     <>
       {alert}
       <TaskForm
-        values={values}
-        projects={choices}
+        values={
+          task
+            ? taskValues(task)
+            : newTaskValues(filed.filing.projectId ?? '', filed.filing.milestoneId)
+        }
+        projects={filed.projects}
         projectSearch={projectSearch}
-        milestones={offered}
-        milestoneSearch={milestoneSearch}
+        milestones={filed.milestones}
+        milestoneSearch={filed.milestoneSearch}
         today={today}
         sessions={
           task ? (
@@ -183,29 +93,25 @@ export function TaskEditor({
           ) : null
         }
         voice={voice}
-        pending={pending}
-        error={failure ? resolveError(failure, t('tasks.dialog.saveFailed')) : null}
+        pending={save.pending}
+        error={save.error}
         submitLabel={t(task ? 'tasks.dialog.save' : 'tasks.dialog.add')}
-        onSubmit={submit}
+        onSubmit={save.submit}
         onCancel={onClose}
-        onDelete={task ? () => setDeleting(true) : undefined}
-        offTodo={
-          task && !task.isDone
-            ? { value: removed || task.offTodo, onChange: setRemoved }
-            : undefined
-        }
+        onDelete={task ? removal.ask : undefined}
+        offTodo={save.offTodo}
       />
-      {deleting && task ? (
+      {removal.asking && task ? (
         <ConfirmDialog
           title={t('tasks.dialog.deleteTitle', { title: task.title })}
           description={t('tasks.dialog.deleteDescription')}
           confirmLabel={t('tasks.dialog.delete')}
           pendingLabel={t('tasks.dialog.deleting')}
-          pending={remove.isPending}
-          error={remove.error}
+          pending={removal.pending}
+          error={removal.error}
           errorFallback={t('tasks.dialog.deleteFailed')}
-          onClose={() => setDeleting(false)}
-          onConfirm={() => remove.mutate(task.id)}
+          onClose={removal.cancel}
+          onConfirm={() => removal.confirm(task.id)}
         />
       ) : null}
     </>

@@ -2,7 +2,6 @@ import {
   AgentMark,
   Button,
   InboxMessage,
-  InboxMessageActions,
   InboxMessageBody,
   InboxMessageFacts,
 } from '@oppenheimer/design-system-web';
@@ -13,24 +12,20 @@ import { useTranslation } from 'react-i18next';
 import type { InboxCopy } from '../../../../../lib/inbox-copy';
 import { InboxKindIcon } from '../inbox-kind-icon';
 import { useAnswerDecision } from './hooks/use-answer-decision';
-import { InboxPermissionAnswer } from './inbox-permission-answer';
-import { InboxQuestionAnswer } from './inbox-question-answer';
+import { InboxSessionAnswer } from './inbox-session-answer';
 import { InboxSessionFailure } from './inbox-session-failure';
-import { toAnswers } from './lib/inbox-answer';
 
 /**
  * A session waiting on you, in the pane. What its agent waits on, when the
- * host could read it, is answered here: a permission dialog by one of its
- * options, a questionnaire one question at a time, then Send. Open session is
- * the last answer on each, to answer in the terminal instead. A failed launch
+ * host could read it, is answered here (`InboxSessionAnswer`), with Open
+ * session as the last answer, to answer in the terminal instead. A failed launch
  * says why it failed, as its page does; otherwise the answer is Open
  * session. Done on the dock puts the card away without answering: the agent
  * keeps waiting, and the session is still there to answer in.
  *
  * The card stays mounted for the session while its decision changes (the
  * pane keys it by session), so an answer refused as stale keeps its error
- * over the decision the session now waits on; each decision's own picks
- * start afresh (keyed by its id).
+ * over the decision the session now waits on.
  */
 export function InboxSessionCard({
   item,
@@ -86,32 +81,7 @@ export function InboxSessionCard({
           <span className="font-mono">{session.scopeLabel}</span>
         ) : null}
       </InboxMessageFacts>
-      {decision?.kind === 'permission' ? (
-        <>
-          <InboxPermissionAnswer
-            key={decision.id}
-            decision={decision}
-            pending={answer.pending}
-            onChoose={(option) => answer.send({ id: decision.id, option })}
-          />
-          {alert}
-          <InboxMessageActions>{open('secondary')}</InboxMessageActions>
-        </>
-      ) : decision?.kind === 'question' ? (
-        <InboxQuestionAnswer
-          key={decision.id}
-          decision={decision}
-          pending={answer.pending}
-          onSend={(answers) => answer.send({ id: decision.id, answers: toAnswers(answers) })}
-          alert={alert}
-          open={open('secondary')}
-        />
-      ) : (
-        <>
-          {alert}
-          <InboxMessageActions>{open('primary')}</InboxMessageActions>
-        </>
-      )}
+      <InboxSessionAnswer decision={decision} answer={answer} alert={alert} open={open} />
     </InboxMessage>
   );
 }

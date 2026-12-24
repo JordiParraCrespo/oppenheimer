@@ -1,5 +1,4 @@
 import {
-  ApprovalCommand,
   Button,
   InboxMessage,
   InboxMessageActions,
@@ -8,18 +7,17 @@ import {
 } from '@oppenheimer/design-system-web';
 import type { InboxItem } from '@oppenheimer/frontend-consumer';
 import { useDecideBotApproval } from '@oppenheimer/frontend-consumer/react';
-import { ChatMailMessage, ChatMailSendNote, ErrorAlert } from '@oppenheimer/frontend-web';
+import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { InboxCopy } from '../../../../../lib/inbox-copy';
 import { inboxVisit } from '../../../../../lib/inbox-visit';
 import { InboxKindIcon } from '../inbox-kind-icon';
-import { formatApprovalInput } from './lib/approval-input';
+import { InboxApprovalRequest } from './inbox-approval-request';
 
 /**
- * A bot's approval in the pane: what it wants to run (the tool, and its call's
- * input in mono, as the session card shows a command, or a send card's message
- * as it will go), and Approve or Deny through the bot's own decision endpoint.
+ * A bot's approval in the pane: what it wants to run (the tool, and
+ * `InboxApprovalRequest`), and Approve or Deny through the bot's own decision endpoint.
  * Answering brings the next item; the bot's chat is a link away.
  */
 export function InboxApprovalCard({
@@ -36,7 +34,6 @@ export function InboxApprovalCard({
   const { t } = useTranslation();
   const decide = useDecideBotApproval();
   const { approval } = item;
-  const call = formatApprovalInput(approval.input);
   // The decision whose request is in flight: its button says so, the other waits.
   const inFlight = decide.isPending ? (decide.variables?.decision ?? null) : null;
   const answer = (decision: 'approve' | 'deny') =>
@@ -61,13 +58,7 @@ export function InboxApprovalCard({
       <InboxMessageFacts>
         <span className="font-mono">{approval.tool}</span>
       </InboxMessageFacts>
-      {approval.mail ? (
-        <ChatMailMessage mail={approval.mail}>
-          <ChatMailSendNote mail={approval.mail} />
-        </ChatMailMessage>
-      ) : call ? (
-        <ApprovalCommand>{call}</ApprovalCommand>
-      ) : null}
+      <InboxApprovalRequest approval={approval} />
       {decide.error ? (
         <ErrorAlert
           error={decide.error}

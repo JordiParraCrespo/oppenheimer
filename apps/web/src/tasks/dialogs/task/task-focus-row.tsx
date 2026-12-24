@@ -1,8 +1,8 @@
-import { Button } from '@oppenheimer/design-system-web';
 import { type Control, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { TaskDateRow } from '../../components/task-date-row';
 import type { TaskFormInput } from '../../lib/task-form';
+import { TaskOffTodo } from './task-off-todo';
 
 /**
  * The TODO day row: the day the task goes on To do, apart from when it is
@@ -34,20 +34,14 @@ export function TaskFocusRow({
       }}
       today={today}
     >
-      {offTodo?.value && !date.field.value ? (
-        <span className="text-sm text-fg-muted">{t('tasks.dialog.offTodo')}</span>
-      ) : offTodo ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => {
+      {offTodo ? (
+        <TaskOffTodo
+          off={offTodo.value && !date.field.value}
+          onRemove={() => {
             date.field.onChange(null);
             offTodo.onChange(true);
           }}
-        >
-          {t('tasks.todo.removeTitle')}
-        </Button>
+        />
       ) : null}
     </TaskDateRow>
   );
