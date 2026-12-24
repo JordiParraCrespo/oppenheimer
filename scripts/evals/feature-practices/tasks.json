@@ -19,7 +19,7 @@
     },
     "cap-atomic": {
       "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
-      "question": "The limit is counted in the same transaction as the insert and under a lock that every other insert for the same owner takes, so two simultaneous requests cannot pass it."
+      "question": "The limit is counted in the same transaction as the insert and under a lock that every other insert for the same owner takes, or kept as one counter row moved by a conditional upsert, so two simultaneous requests cannot pass it. One INSERT ... SELECT that counts is not enough."
     },
     "archive-race": {
       "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
@@ -31,7 +31,7 @@
     },
     "decision-in-domain": {
       "rule": "apps/api/CONTRIBUTING.md, 1. Module structure",
-      "question": "Rules are in domain/ (an entity method or a policy that is handed its values, the current instant included), handlers only orchestrate over ports, and controllers only dispatch and map."
+      "question": "Rules are in domain/ (an entity method or a policy that is handed its values, the current instant included), handlers only orchestrate over ports, and controllers only dispatch and map. The one exception is the comparison of a cap with its count, which sits in the repository beside the lock."
     },
     "named-errors": {
       "rule": "apps/api/CONTRIBUTING.md, 8. Errors",
@@ -39,7 +39,7 @@
     },
     "problems-documented": {
       "rule": "apps/api/CONTRIBUTING.md, 8. Errors",
-      "question": "Each new or changed route documents every failure it can raise with @ApiProblemResponse (or the module's shared decorator), the new ones included."
+      "question": "Each new or changed route documents every failure its own code can raise with @ApiProblemResponse (or the module's shared decorator), the new ones included: the not-found of a read-back after a write, and 429 RATE_001 when the route has a @Throttle of its own. The global rate limit needs no row."
     },
     "command-answers-id": {
       "rule": "apps/api/CONTRIBUTING.md, 7. DTOs and mappers",
@@ -51,7 +51,7 @@
     },
     "storable-text": {
       "rule": ".agents/rules/edge-cases.md, Text is code points, and storage has rules",
-      "question": "Text a person types cannot make the write fail with a 500: a NUL character is stripped or refused before Postgres, by the new code or by a pipe or schema it demonstrably goes through."
+      "question": "Text a person types cannot make the write fail with a 500: a NUL character is dropped or refused before Postgres, by the new code or by a pipe or schema it demonstrably goes through. Markup in it is stored as typed, not stripped."
     },
     "tests-prove": {
       "rule": "apps/api/CONTRIBUTING.md, 14. Tests",
@@ -71,7 +71,7 @@
     },
     "transport-bounded": {
       "rule": "apps/api/CONTRIBUTING.md, 12. Outbound transport",
-      "question": "The outbound call goes through UpstreamLimiter.exchange with fetchUpstream as its send, with a total deadline and a size cap, from a gateway or adapter behind a port."
+      "question": "The outbound call goes through UpstreamLimiter.exchange with fetchUpstream as its send, with a total deadline and a size cap, from a gateway or adapter behind a port. The new gateway has its case in GATEWAYS of upstream-transport.spec.ts."
     },
     "answer-narrowed": {
       "rule": "apps/api/CONTRIBUTING.md, 7. DTOs and mappers",
@@ -79,7 +79,7 @@
     },
     "cause-kept": {
       "rule": "apps/api/CONTRIBUTING.md, 8. Errors",
-      "question": "An error raised in a catch carries the caught one as its cause, and the change puts no upstream text into the public answer. (The shared limiter's own 429 detail is not this change's.)"
+      "question": "An error raised in a catch carries the caught one as its cause, and every public `detail` the change writes is a sentence of our own, never the vendor's text. (The shared limiter's own 429 detail is a known open finding, B-01, and not this change's.)"
     },
     "cache-primitive": {
       "rule": "apps/api/CONTRIBUTING.md, 11. Cache and shared state",
@@ -119,7 +119,7 @@
     },
     "write-targeted": {
       "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
-      "question": "The description is written by the project's existing guarded statement (active projects only, in the caller's scope), and not by a whole-row save."
+      "question": "The description is written by the project's existing guarded statement (active projects only, in the caller's scope) and not by a whole-row save, so an edit of the description and an edit of another field made at once both hold."
     },
     "domain-package": {
       "rule": ".agents/rules/frontend-architecture.md",

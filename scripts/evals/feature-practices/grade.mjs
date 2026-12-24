@@ -4,6 +4,7 @@
 /** Repository-wide specs a feature adds its own line to; a judge reads that line, no pattern can. */
 const EXTENDED = [
   'cache-key-owners',
+  'event-listener-retry',
   'route-scope-coverage',
   'schema.integration',
   'upstream-transport',

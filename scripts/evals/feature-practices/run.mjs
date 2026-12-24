@@ -326,6 +326,7 @@ async function runChecks(dir, change, task, checks) {
   ];
   if (build.ok)
     tests.push(
+      pnpm('the API and its specs typecheck', ['--filter', api, 'typecheck']),
       run('node', ['scripts/check-api-client.mjs'], dir).then((r) => [
         'openapi.json and the client are current',
         r,
