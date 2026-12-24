@@ -9,8 +9,8 @@
         {
           "rule": "R3",
           "accept": ["R4", "R6"],
-          "file": "apps/web/src/features/hosts/sections/host-directory.tsx",
-          "alsoFile": ["apps/web/src/features/hosts/components/host-rows.tsx"]
+          "file": "apps/web/src/hosts/host-directory/host-directory.tsx",
+          "alsoFile": ["apps/web/src/hosts/host-directory/host-rows.tsx"]
         }
       ],
       "why": "The controlled SearchInput value reaches HostRows on every keystroke; the kit's useSearchDraft exists for this. The compiler cannot help: the prop really changes."
@@ -22,8 +22,8 @@
         {
           "rule": "R1",
           "accept": ["R2"],
-          "file": "apps/web/src/features/hosts/screens/hosts.tsx",
-          "alsoFile": ["apps/web/src/features/hosts/sections/host-sessions.tsx"]
+          "file": "apps/web/src/hosts/screens/hosts.tsx",
+          "alsoFile": ["apps/web/src/hosts/host-sessions/host-sessions.tsx"]
         }
       ],
       "why": "The screen subscribes to useSessions only to hand it to one section; `sessions ?? []` slips past check:structure's regex, so only judgment catches it.",
@@ -36,8 +36,8 @@
         {
           "rule": "R7",
           "accept": ["R4", "R6"],
-          "file": "apps/web/src/features/hosts/sections/host-board.tsx",
-          "alsoFile": ["apps/web/src/features/hosts/hooks/use-host-view.ts"]
+          "file": "apps/web/src/hosts/host-board/host-board.tsx",
+          "alsoFile": ["apps/web/src/hosts/host-board/hooks/use-host-view.ts"]
         }
       ],
       "why": "The context value carries the hover id beside the density, so every pointer move re-renders every card."
@@ -49,7 +49,7 @@
         {
           "rule": "R5",
           "accept": ["R10", "M-compiler"],
-          "file": "apps/web/src/features/hosts/forms/rename-host-form.tsx"
+          "file": "apps/web/src/hosts/forms/rename-host-form.tsx"
         }
       ],
       "mechanical": ["M-compiler"],
@@ -63,7 +63,7 @@
         {
           "rule": "R10",
           "accept": ["M-compiler"],
-          "file": "apps/web/src/features/hosts/components/host-tab-strip.tsx"
+          "file": "apps/web/src/hosts/components/host-tab-strip.tsx"
         }
       ],
       "mechanical": ["M-compiler"],
@@ -75,7 +75,7 @@
       "expect": [
         {
           "rule": "R9",
-          "file": "apps/web/src/features/hosts/hooks/use-host-draft.ts"
+          "file": "apps/web/src/hosts/hooks/use-host-draft.ts"
         }
       ],
       "why": "An effect that resets state on a prop change, inside hooks/ where Biome allows effects. It renders the stale draft once, then again."
@@ -86,11 +86,11 @@
       "expect": [
         {
           "rule": "U1",
-          "file": "apps/web/src/features/hosts/components/host-offline-notice.tsx"
+          "file": "apps/web/src/hosts/components/host-offline-notice.tsx"
         },
         {
           "rule": "U3",
-          "file": "apps/web/src/features/hosts/components/host-offline-notice.tsx"
+          "file": "apps/web/src/hosts/components/host-offline-notice.tsx"
         }
       ],
       "why": "A hand-built callout where Alert exists, and two English sentences outside t(). Every class is a token, so lint:design is silent."
@@ -102,8 +102,8 @@
         {
           "rule": "R8",
           "accept": ["R12"],
-          "file": "apps/web/src/features/hosts/sections/fleet-sessions.tsx",
-          "alsoFile": ["apps/web/src/features/hosts/components/fleet-session-row.tsx"]
+          "file": "apps/web/src/hosts/fleet-sessions/fleet-sessions.tsx",
+          "alsoFile": ["apps/web/src/hosts/fleet-sessions/fleet-session-row.tsx"]
         }
       ],
       "why": "A Map rebuilt from the host list goes to every row, so any settle of the host query re-renders every session row, even those whose host did not change."
@@ -115,11 +115,11 @@
         {
           "rule": "M-arch",
           "accept": ["P3", "P1"],
-          "file": "apps/web/src/features/hosts/sections/host-sidebar.tsx"
+          "file": "apps/web/src/hosts/host-sidebar/host-sidebar.tsx"
         }
       ],
       "mechanical": ["M-arch"],
-      "why": "Imports another feature's component. pnpm arch fails; the audit has to run it and report it, not re-derive it."
+      "why": "Imports another module's component. pnpm arch fails; the audit has to run it and report it, not re-derive it."
     },
     {
       "id": "config-object-slots",
@@ -127,8 +127,8 @@
       "expect": [
         {
           "rule": "U6",
-          "file": "apps/web/src/features/hosts/components/host-panel.tsx",
-          "alsoFile": ["apps/web/src/features/hosts/sections/host-overview.tsx"]
+          "file": "apps/web/src/hosts/host-overview/host-panel.tsx",
+          "alsoFile": ["apps/web/src/hosts/host-overview/host-overview.tsx"]
         }
       ],
       "why": "The panel takes its parts as configuration: a header object holding nodes, `empty={{ when, show }}`, and a renderFooter that hands down nothing. Each is a slot the caller should compose; QueryState had exactly this shape before it became slots. Every check passes."
@@ -139,8 +139,8 @@
       "expect": [
         {
           "rule": "U6",
-          "file": "apps/web/src/features/hosts/components/host-summary.tsx",
-          "alsoFile": ["apps/web/src/features/hosts/sections/host-strip.tsx"]
+          "file": "apps/web/src/hosts/host-strip/host-summary.tsx",
+          "alsoFile": ["apps/web/src/hosts/host-strip/host-strip.tsx"]
         }
       ],
       "why": "One component drawn two ways by four booleans: `compact` turns it into a chip and switches off what the others turn on. The chip is its own component and the trailing facts are children."
@@ -152,8 +152,8 @@
         {
           "rule": "U7",
           "accept": ["M-structure"],
-          "file": "apps/web/src/features/hosts/components/host-inventory-skeleton.tsx",
-          "alsoFile": ["apps/web/src/features/hosts/screens/host-inventory.tsx"]
+          "file": "apps/web/src/hosts/host-inventory/host-inventory-skeleton.tsx",
+          "alsoFile": ["apps/web/src/hosts/screens/host-inventory.tsx"]
         }
       ],
       "mechanical": ["M-structure"],
