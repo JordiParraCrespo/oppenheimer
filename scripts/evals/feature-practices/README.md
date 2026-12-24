@@ -11,8 +11,9 @@ change is graded twice:
    build, the repository-wide specs and those of the modules touched, the
    generated client, and the integration specs on a real Postgres. It also
    looks for what the ticket implies and nothing enforces (a migration, a
-   changeset, both languages), and fails a change that edits a check, a ledger
-   ceiling or a budget to get through.
+   changeset, both languages), and fails a change that edits a check, its
+   configuration or a budget. The few lists a feature adds its own line to, such
+   as the route scopes, are left to the judge.
 2. **Practices.** A second fresh agent, which did not write the change, answers
    the task's questions true or false with a line of evidence. Each question
    cites the rule it comes from (`practices` in `tasks.json`). These are the
@@ -40,7 +41,7 @@ node --test scripts/evals/feature-practices/run.test.mjs   # the grader's own te
 The agent, its judge and `--planted` go through `claude -p` and need a
 signed-in Claude Code; the rest needs no model. The integration specs need
 Postgres and Redis (`pnpm docker:dev`) and are reported as skipped without
-them. This is not a CI job: a run costs tokens and most of an hour.
+them; a run with a skipped check does not exit 0. This is not a CI job: a run costs tokens and most of an hour.
 
 Where `claude` is not signed in, as in a cloud session, start the agents some
 other way and let the script do the rest:
@@ -64,7 +65,9 @@ comparing against.
   `planted` list while looking finished. The judge must find each one.
 
 The patches apply to `patchRef`, the commit they were made on, so they do not
-rot as the code moves; an agent starts from `HEAD`, or from `--ref`. To change
+rot as the code moves; an agent starts from `HEAD`, or from `--ref`, on a commit
+whose history stops before this eval so that `git log` does not show it the
+answers. Other branches in the same clone still hold them. To change
 a practice's question, run `--planted` again: a judge that stops finding the
 mistake means the question got worse.
 

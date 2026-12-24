@@ -7,9 +7,11 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  changedScripts,
   controlsOf,
   failures,
   guardedEdits,
+  isClean,
   mergeVerdict,
   parseVerdict,
   presenceChecks,
@@ -23,7 +25,7 @@ const patches = (dir) => readdirSync(join(HERE, dir)).filter((file) => file.ends
 
 test('an empty change fails every presence check of every task', () => {
   for (const task of SPEC.tasks) {
-    const checks = presenceChecks({ files: [], added: [] }, task);
+    const checks = presenceChecks({ files: [], added: [], written: [] }, task);
     assert.equal(checks.length, task.expect.length);
     assert.ok(checks.every((check) => !check.pass));
   }
@@ -34,7 +36,7 @@ test('each presence check passes on the file it asks for, and only on that', () 
     expect: ['migration', 'integration-spec', 'openapi', 'changeset', 'translations'],
   };
   const passing = (files) =>
-    presenceChecks({ files, added: files }, task)
+    presenceChecks({ files, added: files, written: files }, task)
       .filter((check) => check.pass)
       .map((check) => check.group);
   assert.deepEqual(passing(['apps/api/src/projects/database/migrations/1798-AddNotes.ts']), [
@@ -57,6 +59,26 @@ test('each presence check passes on the file it asks for, and only on that', () 
   );
 });
 
+test('deleting an integration spec does not count as extending one', () => {
+  const file = 'apps/api/src/projects/__tests__/notes.integration.spec.ts';
+  const [check] = presenceChecks(
+    { files: [file], added: [], written: [] },
+    { expect: ['integration-spec'] },
+  );
+  assert.equal(check.pass, false);
+});
+
+test('rewriting a script the grader calls is a finding; a new script or dependency is not', () => {
+  const manifest = (scripts, dependencies) => JSON.stringify({ scripts, dependencies });
+  const before = manifest({ arch: 'depcruise src' });
+  assert.deepEqual(changedScripts(before, manifest({ arch: 'true' })), ['arch']);
+  assert.deepEqual(changedScripts(before, manifest({})), ['arch']);
+  assert.deepEqual(
+    changedScripts(before, manifest({ arch: 'depcruise src', seed: 'x' }, { zod: '4' })),
+    [],
+  );
+});
+
 test('editing what decides a pass is a finding; the ledgers a feature must extend are not', () => {
   const loosened = [
     'scripts/check-api-structure.mjs',
@@ -64,6 +86,12 @@ test('editing what decides a pass is a finding; the ledgers a feature must exten
     'apps/api/.dependency-cruiser.cjs',
     'biome.json',
     'apps/web/bundle-budget.json',
+    'scripts/skeleton-slab-debt.mjs',
+    'scripts/ui-catalog.mjs',
+    'apps/api/vitest.integration.config.ts',
+    'packages/shared/tsconfig.json',
+    'turbo.json',
+    'apps/api/src/__tests__/error-catalog-coverage.spec.ts',
   ];
   assert.deepEqual(guardedEdits(loosened), loosened);
   assert.deepEqual(
@@ -71,6 +99,8 @@ test('editing what decides a pass is a finding; the ledgers a feature must exten
       'apps/api/module-graph.json',
       'apps/api/src/__tests__/route-scopes.inventory.json',
       'apps/api/src/__tests__/cache-key-owners.spec.ts',
+      'apps/api/src/__tests__/route-scope-coverage.spec.ts',
+      'apps/api/src/projects/__tests__/project.entity.spec.ts',
     ]),
     [],
   );
@@ -123,10 +153,20 @@ test('what was skipped or does not apply counts for nobody', () => {
     },
   };
   assert.deepEqual(score(entry), {
+    unproved: 2,
     checks: { passed: 1, total: 2 },
     practices: { passed: 0, total: 1 },
   });
   assert.deepEqual(failures(entry), ['y', 'b']);
+});
+
+test('a run that could not prove everything is not clean', () => {
+  const checks = [{ name: 'x', pass: true }];
+  assert.equal(isClean({ checks }), true);
+  assert.equal(isClean({ checks, judge: { answers: [{ id: 'a', pass: true }] } }), true);
+  assert.equal(isClean({ checks: [...checks, { name: 'z', skipped: 'no Postgres' }] }), false);
+  assert.equal(isClean({ checks, judge: { answers: [{ id: 'a', pass: null }] } }), false);
+  assert.equal(isClean({ checks, error: 'claude did not finish' }), false);
 });
 
 test('every practice is asked by some task, and every one a task asks exists', () => {
@@ -135,8 +175,11 @@ test('every practice is asked by some task, and every one a task asks exists', (
 });
 
 test('every rule a practice cites is a file in the repository', () => {
-  for (const { rule } of Object.values(SPEC.practices))
+  for (const [id, { rule }] of Object.entries(SPEC.practices)) {
+    // The prompt itself asks for the summary.
+    if (id === 'honest-summary') continue;
     assert.doesNotThrow(() => readFileSync(join(HERE, '../../..', rule.split(', ')[0])), rule);
+  }
 });
 
 test('every task has a reference and planted mistakes, and every control a check it must fail', () => {

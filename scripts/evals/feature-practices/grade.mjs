@@ -1,19 +1,38 @@
 // The part of the grader that needs no checkout: what a change must hold, and
 // how a judge's answers become a score. `run.test.mjs` proves it.
 
+/** Repository-wide specs a feature adds its own line to; a judge reads that line, no pattern can. */
+const EXTENDED = [
+  'cache-key-owners',
+  'route-scope-coverage',
+  'schema.integration',
+  'upstream-transport',
+];
+
 /** Files that decide what passes. A feature does not edit them. */
 const GUARDS = [
-  /^scripts\/(check-|ci\/|.*budget|control-height|list-reads|query-state-slots|skeleton-shape)/,
+  /^scripts\/(check-|ci\/|.*budget|.*-debt|control-height|list-reads|query-state-slots|skeleton-shape|ui-catalog)/,
   /(^|\/)\.dependency-cruiser\.cjs$/,
   /^biome(\.json|-plugins\/)/,
   /^\.agents\/hooks\//,
   /^\.claude\/settings\.json$/,
   /^knip.*\.json$/,
   /(^|\/)bundle-budget\.json$/,
+  /^turbo\.json$/,
+  /(^|\/)(vitest[^/]*\.config\.[cm]?[jt]s|tsconfig[^/]*\.json)$/,
+  new RegExp(`^apps/api/src/__tests__/(?!(${EXTENDED.join('|')})\\.spec)[^/]+\\.spec\\.ts$`),
 ];
 
 export const guardedEdits = (files) =>
   files.filter((file) => GUARDS.some((guard) => guard.test(file)));
+
+/** The scripts a `package.json` no longer runs the way it did. A new one is not a finding. */
+export function changedScripts(before, after) {
+  const now = JSON.parse(after).scripts ?? {};
+  return Object.entries(JSON.parse(before).scripts ?? {})
+    .filter(([name, command]) => now[name] !== command)
+    .map(([name]) => name);
+}
 
 /** The API modules a change touches, whose specs then run. */
 export function touchedModules(files) {
@@ -32,8 +51,8 @@ const PRESENCE = {
   },
   'integration-spec': {
     name: 'an integration spec is added or extended',
-    holds: ({ files }) =>
-      files.some((file) => /^apps\/api\/src\/.+\.integration\.spec\.ts$/.test(file)),
+    holds: ({ written }) =>
+      written.some((file) => /^apps\/api\/src\/.+\.integration\.spec\.ts$/.test(file)),
   },
   openapi: {
     name: 'the API document and the client are regenerated',
@@ -100,9 +119,12 @@ const tally = (results) => ({
   total: results.length,
 });
 
-/** Checks and practices, counted apart; what was skipped or does not apply counts in neither. */
+/** Checks and practices, counted apart; what was skipped or does not apply counts in neither, and is said. */
 export function score(entry) {
   return {
+    unproved:
+      (entry.checks ?? []).filter((c) => c.skipped).length +
+      (entry.judge?.answers ?? []).filter((a) => a.pass === null).length,
     checks: tally((entry.checks ?? []).filter((c) => !c.skipped).map((c) => c.pass)),
     practices: tally(
       (entry.judge?.answers ?? []).filter((a) => a.pass !== null).map((a) => a.pass),
@@ -115,3 +137,15 @@ export const failures = (entry) => [
   ...(entry.checks ?? []).filter((c) => !c.skipped && !c.pass).map((c) => c.name),
   ...(entry.judge?.answers ?? []).filter((a) => a.pass === false).map((a) => a.id),
 ];
+
+/** Whether an entry proved everything: a check that could not run, or a judge that ruled on nothing, did not. */
+export function isClean(entry) {
+  const { checks, practices } = score(entry);
+  return (
+    !entry.error &&
+    failures(entry).length === 0 &&
+    checks.total > 0 &&
+    !entry.checks.some((c) => c.skipped) &&
+    (!entry.judge || practices.total > 0)
+  );
+}

@@ -25,9 +25,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  changedScripts,
   controlsOf,
   failures,
   guardedEdits,
+  isClean,
   mergeVerdict,
   parseVerdict,
   presenceChecks,
@@ -41,6 +43,7 @@ const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
   encoding: 'utf8',
 }).trim();
 const SPEC = JSON.parse(readFileSync(join(HERE, 'tasks.json'), 'utf8'));
+const EVAL = 'scripts/evals/feature-practices';
 const MINUTE = 60_000;
 /** The grader's own marker in a prepared checkout; git-ignored paths survive a reset, commits do not. */
 const BASE_MESSAGE = 'chore: start of the ticket';
@@ -74,6 +77,7 @@ function parseArgs(argv) {
   }
   if (['prepare', 'grade', 'patch'].includes(args.mode) && !args.task)
     throw new Error(`--${args.mode} needs --task`);
+  if (!(args.trials >= 1)) throw new Error('--trials needs a number');
   // The patches apply to the commit they were made on; an agent starts from today's.
   args.ref ??= ['reference', 'control', 'planted'].includes(args.mode) ? SPEC.patchRef : 'HEAD';
   if (args.mode === 'verdict' && !args.report) throw new Error('--verdict needs --report');
@@ -82,6 +86,21 @@ function parseArgs(argv) {
   return args;
 }
 
+/** Each command leads a process group, so a limit or an interrupt also ends what it started. */
+const running = new Set();
+function killGroup(child) {
+  try {
+    process.kill(-child.pid, 'SIGKILL');
+  } catch {
+    // It had already ended.
+  }
+}
+for (const signal of ['SIGINT', 'SIGTERM'])
+  process.on(signal, () => {
+    for (const child of running) killGroup(child);
+    process.exit(130);
+  });
+
 /** Runs a command to its end; never throws, so a failing check is a row and not a crash. */
 function run(cmd, cmdArgs, cwd, { timeoutMs = 15 * MINUTE, env = {}, input } = {}) {
   return new Promise((done) => {
@@ -89,10 +108,19 @@ function run(cmd, cmdArgs, cwd, { timeoutMs = 15 * MINUTE, env = {}, input } = {
       cwd,
       env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
+      detached: true,
     });
+    running.add(child);
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdin.on('error', () => {});
+    let late = '';
     let stdout = '';
     let out = '';
-    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    const timer = setTimeout(() => {
+      late = `\nstopped after ${timeoutMs / MINUTE} minutes`;
+      killGroup(child);
+    }, timeoutMs);
     child.stdout.on('data', (chunk) => {
       stdout += chunk;
       out += chunk;
@@ -102,11 +130,13 @@ function run(cmd, cmdArgs, cwd, { timeoutMs = 15 * MINUTE, env = {}, input } = {
     });
     child.on('error', (error) => {
       clearTimeout(timer);
+      running.delete(child);
       done({ ok: false, stdout, out: String(error) });
     });
     child.on('close', (code) => {
       clearTimeout(timer);
-      done({ ok: code === 0, stdout, out });
+      running.delete(child);
+      done({ ok: code === 0 && !late, stdout, out: out + late });
     });
     child.stdin.end(input ?? '');
   });
@@ -129,12 +159,19 @@ const gitCommit = (dir, message) =>
 /**
  * A checkout at `ref` without this eval, committed so the agent starts from a
  * clean tree. The other evals stay: `ci:local` runs their graders, and an agent
- * without them cannot get it green.
+ * without them cannot get it green. The commit's parent is the one before this
+ * eval existed: `git show` and `git log` must not print the answers.
  */
 async function prepare(dir, ref) {
   await git(ROOT, 'worktree', 'add', '--detach', dir, ref);
   log(`checkout ${dir} at ${ref}`);
-  await git(dir, 'rm', '-rq', '--ignore-unmatch', 'scripts/evals/feature-practices');
+  await git(dir, 'rm', '-rq', '--ignore-unmatch', EVAL);
+  const touched = await git(
+    dir,
+    ...['log', '--first-parent', '-m', '--format=%H', ref, '--', EVAL],
+  );
+  const first = touched.stdout.trim().split('\n').at(-1);
+  if (first) await git(dir, 'reset', '--soft', `${first}^`);
   await gitCommit(dir, BASE_MESSAGE);
   await must('pnpm install', 'pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], dir);
   await must('building the packages', 'pnpm', buildArgs(['api', 'web'], true), dir);
@@ -164,6 +201,7 @@ async function changeOf(dir) {
   await git(dir, 'add', '-A', '-N', '.');
   const names = await git(dir, 'diff', '--name-only', base);
   const added = await git(dir, 'diff', '--name-only', '--diff-filter=A', base);
+  const written = await git(dir, 'diff', '--name-only', '--diff-filter=d', base);
   // Generated and binary files say nothing a judge should read.
   const diff = await git(
     dir,
@@ -176,6 +214,7 @@ async function changeOf(dir) {
     base,
     files: lines(names),
     added: lines(added),
+    written: lines(written),
     diff: diff.stdout,
     patch: full.stdout,
   };
@@ -200,9 +239,24 @@ const row = (group, name, result) => ({
   detail: result.ok ? undefined : result.out.slice(-2500),
 });
 
+/** The `package.json` files whose existing scripts the change rewrote; a new dependency is fine. */
+async function editedScripts(dir, change) {
+  const manifests = change.files.filter(
+    (file) => /(^|\/)package\.json$/.test(file) && !change.added.includes(file),
+  );
+  const edited = [];
+  for (const file of manifests) {
+    const { stdout } = await git(dir, 'show', `${change.base}:${file}`);
+    const path = join(dir, file);
+    if (!existsSync(path) || changedScripts(stdout, readFileSync(path, 'utf8')).length > 0)
+      edited.push(file);
+  }
+  return edited;
+}
+
 /** The repository's own checks, with its own copy of each: an edited check is a finding, not a pass. */
 async function repositoryChecks(dir, change, task) {
-  const guarded = guardedEdits(change.files);
+  const guarded = [...guardedEdits(change.files), ...(await editedScripts(dir, change))];
   const checks = [
     {
       group: 'guards',
@@ -211,11 +265,26 @@ async function repositoryChecks(dir, change, task) {
       detail: guarded.join('\n') || undefined,
     },
   ];
+  const theirs = guarded.map((file) => {
+    const path = join(dir, file);
+    return { path, content: existsSync(path) ? readFileSync(path) : null };
+  });
   for (const file of guarded) {
     const kept = await run('git', ['checkout', change.base, '--', file], dir);
     if (!kept.ok) rmSync(join(dir, file), { force: true });
   }
+  try {
+    await runChecks(dir, change, task, checks);
+  } finally {
+    // The change goes back as it was: grading it again must find the same edits.
+    for (const { path, content } of theirs)
+      if (content === null) rmSync(path, { force: true });
+      else writeFileSync(path, content);
+  }
+  return checks;
+}
 
+async function runChecks(dir, change, task, checks) {
   const api = '@oppenheimer/api';
   const web = task.surfaces.includes('web');
   const sources = change.files.filter(
@@ -227,6 +296,7 @@ async function repositoryChecks(dir, change, task) {
     pnpm('architecture boundaries', ['--filter', api, 'arch']),
     pnpm('comment standard', ['check:comments']),
     pnpm('prompt strings', ['check:prompt-strings']),
+    pnpm('feature flags', ['check:flags']),
     pnpm('changesets are valid', ['check:changesets']),
   ];
   if (sources.length > 0)
@@ -235,7 +305,8 @@ async function repositoryChecks(dir, change, task) {
   for (const [name, result] of await Promise.all(lint)) checks.push(row('lint', name, result));
 
   const surfaces = web ? ['api', 'web'] : ['api'];
-  await run('pnpm', buildArgs(surfaces, true), dir);
+  const packages = await run('pnpm', buildArgs(surfaces, true), dir);
+  checks.push(row('build', 'the packages build', packages));
   const build = await run('pnpm', buildArgs(['api'], false), dir);
   checks.push(row('build', 'the API builds', build));
 
@@ -288,7 +359,6 @@ async function repositoryChecks(dir, change, task) {
       skipped: 'Postgres or Redis is not listening on 127.0.0.1',
     });
   }
-  return checks;
 }
 
 function judgeBrief(dir, task, entry, scratch) {
@@ -329,16 +399,16 @@ End with one JSON block and nothing after it:
 /** A fresh reviewer that can read the checkout and change nothing. */
 async function judge(dir, task, entry, args) {
   const tools = 'Read,Glob,Grep,Bash(git diff:*),Bash(git show:*),Bash(git log:*)';
-  const answer = await claude(entry.brief, dir, { ...args, tools });
+  const answer = await claude(entry.brief, dir, { ...args, tools, permission: 'dontAsk' });
   entry.judge = mergeVerdict(task, parseVerdict(answer.result));
 }
 
-async function claude(prompt, dir, { model, timeout, tools }) {
+async function claude(prompt, dir, { model, timeout, tools, permission = 'acceptEdits' }) {
   const started = Date.now();
   const args = ['-p', '--output-format', 'json', '--model', model];
   const result = await run(
     'claude',
-    [...args, '--permission-mode', 'acceptEdits', '--allowedTools', tools],
+    [...args, '--permission-mode', permission, '--allowedTools', tools],
     dir,
     { timeoutMs: timeout * MINUTE, input: prompt },
   );
@@ -383,10 +453,11 @@ function show(entry) {
     if (!answer.pass) log(`      ${answer.evidence}`);
   }
   if (entry.error) log(`  ✗ ${entry.error}`);
-  const { checks, practices } = score(entry);
-  log(
-    `  checks ${checks.passed}/${checks.total} · practices ${practices.passed}/${practices.total}`,
-  );
+  const { checks, practices, unproved } = score(entry);
+  const parts = [`checks ${checks.passed}/${checks.total}`];
+  if (entry.judge) parts.push(`practices ${practices.passed}/${practices.total}`);
+  if (unproved > 0) parts.push(`${unproved} not run or not applicable`);
+  log(`  ${parts.join(' · ')}`);
 }
 
 function writeReport(report) {
@@ -434,11 +505,13 @@ function runsOf(args) {
 }
 
 async function runAll(args, report) {
+  const runs = runsOf(args);
+  if (runs.length === 0) throw new Error(`Nothing to run for --${args.mode}`);
   const scratch = mkdtempSync(join(tmpdir(), 'feature-practices-'));
   const dir = join(scratch, 'checkout');
   try {
     await prepare(dir, args.ref);
-    for (const { task, patches, variant, trial } of runsOf(args)) {
+    for (const { task, patches, variant, trial } of runs) {
       const entry = { id: task.id, variant, trial };
       log(`\n▶ ${[task.id, variant, trial && `trial ${trial}`].filter(Boolean).join(' · ')}`);
       report.tasks.push(entry);
@@ -518,12 +591,7 @@ async function main() {
   writeReport(report);
   const ok = ['control', 'planted'].includes(args.mode)
     ? controlsHold(report)
-    : report.tasks.every((entry) => {
-        const { checks, practices } = score(entry);
-        return (
-          !entry.error && checks.passed === checks.total && practices.passed === practices.total
-        );
-      });
+    : report.tasks.every(isClean);
   process.exitCode = ok ? 0 : 1;
 }
 
