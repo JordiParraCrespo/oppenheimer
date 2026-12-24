@@ -74,7 +74,7 @@ const CATALOG_BUMP = 'UPDATE "role_catalog_version" SET "version" = "version" + 
 
 describe('RoleRepository: version bumps', () => {
   describe.each([
-    ['insert', (r: RoleRepository, e: RoleEntity) => r.insert(e), 'insert', 'writeWithEvents'],
+    ['insert', (r: RoleRepository, e: RoleEntity) => r.insert(e), 'insert', 'transaction'],
     ['edit', (r: RoleRepository) => r.edit('role-1', () => undefined), 'save', 'transaction'],
   ] as const)('%s', (_name, write, statement, unit) => {
     it('of a global role bumps the role catalog, in the write’s transaction', async () => {

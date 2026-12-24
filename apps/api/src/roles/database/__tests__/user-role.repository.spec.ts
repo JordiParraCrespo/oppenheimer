@@ -26,7 +26,6 @@ function repositoryWith() {
   const manager = entityManagerFake({
     find: vi.fn().mockResolvedValue([{ id: 'owner-role' }, { id: 'user-role' }]),
     delete: vi.fn().mockResolvedValue({ affected: 1 }),
-    insert: vi.fn().mockResolvedValue(undefined),
     createQueryBuilder: () => insertBuilder,
     query: vi.fn().mockResolvedValue(undefined),
   });
@@ -101,6 +100,7 @@ describe('UserRoleRepository: version bumps', () => {
     expect.stringContaining('INSERT INTO "user_role_version"'),
     [userId],
   ];
+  const lock = (userId: string) => [expect.stringContaining('FOR NO KEY UPDATE'), [userId]];
 
   it('a global grant bumps the user’s version, inside its own transaction', async () => {
     const { repository, manager, userRoles, inserted } = repositoryWith();
@@ -139,15 +139,15 @@ describe('UserRoleRepository: version bumps', () => {
       userId: 'u1',
       organizationId: IsNull(),
     });
-    expect(manager.query.mock.calls).toEqual([userBump('u1')]);
+    expect(manager.query.mock.calls).toEqual([lock('u1'), userBump('u1')]);
   });
 
   it('a scoped replace — a member removal included — bumps the organization', async () => {
-    const { repository, manager } = repositoryWith();
+    const { repository, manager, inserted } = repositoryWith();
 
     await repository.setRolesForUser('u1', [], 'org1');
 
-    expect(manager.insert).not.toHaveBeenCalled();
-    expect(manager.query.mock.calls).toEqual([orgBump('org1')]);
+    expect(inserted).toEqual([]);
+    expect(manager.query.mock.calls).toEqual([lock('u1'), orgBump('org1')]);
   });
 });
