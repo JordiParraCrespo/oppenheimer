@@ -17,12 +17,13 @@ import { Ellipsis, Play } from '@oppenheimer/design-system-web/icons';
 import type { AutomationEntity } from '@oppenheimer/frontend-consumer';
 import { pausedReasonText } from '@oppenheimer/frontend-consumer';
 import { useProject } from '@oppenheimer/frontend-consumer/react';
-import { ConfirmDialog, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
+import { ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
 import { TriggerGlyph } from '../../components/trigger-glyph';
+import { DeleteAutomationDialog } from '../../dialogs/delete-automation';
 import { useAutomationActions } from '../../hooks/use-automation-actions';
 import { automationDot, automationSubline } from '../../lib/automation-view';
 import { runLocation } from '../../lib/run-location';
@@ -50,7 +51,6 @@ export function AutomationHeader({ automation }: { automation: AutomationEntity 
     onOpenRun: (run) => navigate(runLocation(run)),
     onDuplicated: (id) =>
       navigate({ to: '/automations/$automationId', params: { automationId: id } }),
-    onDeleted: () => navigate({ to: '/automations' }),
   });
 
   return (
@@ -137,19 +137,10 @@ export function AutomationHeader({ automation }: { automation: AutomationEntity 
         onDismiss={actions.dismissFailure}
       />
       {deleting ? (
-        <ConfirmDialog
-          title={t('automations.deleteDialog.title', { name: automation.name })}
-          description={t('automations.deleteDialog.description')}
-          confirmLabel={t('automations.deleteDialog.confirm')}
-          pendingLabel={t('automations.deleteDialog.deleting')}
-          pending={actions.removing}
-          error={actions.removeFailure}
-          errorFallback={t('automations.deleteDialog.failed')}
-          onClose={() => {
-            actions.resetRemove();
-            setDeleting(false);
-          }}
-          onConfirm={() => actions.remove(automation.id, automation.name)}
+        <DeleteAutomationDialog
+          automation={automation}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => navigate({ to: '/automations' })}
         />
       ) : null}
     </PageHeader>

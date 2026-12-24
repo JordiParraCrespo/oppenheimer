@@ -34,7 +34,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
 
 vi.mock('@/lib/console', () => ({ useConsoleDialog: () => ({ open: vi.fn() }) }));
 vi.mock('../hooks/use-automation-actions', () => ({
-  useAutomationActions: () => ({ failure: null, failedId: null, removeFailure: null }),
+  useAutomationActions: () => ({ failure: null, failedId: null }),
 }));
 vi.mock('../lib/automation-view', async (original) => ({
   ...(await original<typeof import('../lib/automation-view')>()),
