@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { AnalyticsProjectMeta } from '@/features/analytics/sections/analytics-project-meta';
+import { AnalyticsProjectMeta } from '@/analytics/analytics-project-meta/analytics-project-meta';
 import { PullRequestAnalyticsScreen } from '@/features/pull-requests/screens/pull-request-analytics';
 
 /** Analytics' GitHub tab: the watched repositories' pull requests and reviews over the range. */

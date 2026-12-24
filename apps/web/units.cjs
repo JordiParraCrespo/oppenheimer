@@ -14,6 +14,36 @@
  * @type {Record<string, { exposes?: string[]; reads?: string[] }>}
  */
 module.exports = {
+  'analytics/screens/analytics': {
+    reads: ['analytics-overview'],
+  },
+  'analytics/screens/analytics-bots': {
+    reads: ['bots-overview', 'bots-automations', 'bots-breakdown', 'bots-no-bots', 'bots-waiting'],
+  },
+  'analytics/screens/analytics-limits': {
+    reads: ['ai-limits'],
+  },
+  'analytics/screens/analytics-models': {
+    reads: ['ai-models'],
+  },
+  'analytics/screens/analytics-sessions': {
+    reads: ['sessions-overview', 'sessions-places'],
+  },
+  'analytics/screens/analytics-tools': {
+    reads: ['ai-tools'],
+  },
+  'analytics/screens/analytics/analytics-activity': {
+    reads: ['analytics-activity-year'],
+  },
+  'analytics/tables/ai-tools-breakdown': {
+    reads: ['ai-tools-breakdown-table'],
+  },
+  'analytics/tables/analytics-breakdown': {
+    reads: ['analytics-breakdown-table'],
+  },
+  'analytics/tables/sessions-breakdown': {
+    reads: ['sessions-breakdown-table'],
+  },
   'automations/automations-sidebar': {
     reads: ['automations-sidebar-list', 'automation-sidebar-row'],
   },

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { analyticsToolsSearchSchema } from '@/features/analytics/lib/analytics-search';
-import { AnalyticsToolsScreen } from '@/features/analytics/screens/analytics-tools';
+import { analyticsToolsSearchSchema } from '@/analytics/lib/analytics-search';
+import { AnalyticsToolsScreen } from '@/analytics/screens/analytics-tools/analytics-tools';
 
 /**
  * The AI tab's Tools page: calls and failures per tool and MCP server over the

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { AnalyticsBotsScreen } from '@/features/analytics/screens/analytics-bots';
+import { AnalyticsBotsScreen } from '@/analytics/screens/analytics-bots/analytics-bots';
 
 /**
  * Analytics' Bots tab: what the bots did on their own over the range, what it

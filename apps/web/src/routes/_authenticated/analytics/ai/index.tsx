@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { analyticsAiSearchSchema } from '@/features/analytics/lib/analytics-search';
-import { AnalyticsScreen } from '@/features/analytics/screens/analytics';
+import { analyticsAiSearchSchema } from '@/analytics/lib/analytics-search';
+import { AnalyticsScreen } from '@/analytics/screens/analytics/analytics';
 
 /**
  * The AI tab's Overview: your time on sessions, and the agents' and bots'

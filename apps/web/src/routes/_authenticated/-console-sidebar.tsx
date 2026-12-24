@@ -24,7 +24,7 @@ const PlanSidebar = lazy(() =>
   })),
 );
 const AnalyticsSidebar = lazy(() =>
-  import('@/features/analytics/sections/analytics-sidebar').then((module) => ({
+  import('@/analytics/analytics-sidebar/analytics-sidebar').then((module) => ({
     default: module.AnalyticsSidebar,
   })),
 );
