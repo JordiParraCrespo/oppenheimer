@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { PAGINATION } from '../constants/index.js';
 import { timeZoneSchema } from './automation.schema.js';
-import { uuidSchema } from './scalars.js';
+import { calendarDateSchema, uuidSchema } from './scalars.js';
 import { createSessionSchema, startCloudSessionSchema } from './session.schema.js';
 
 /**
@@ -61,19 +61,7 @@ export const IDEMPOTENCY_KEY_MAX = 128;
  */
 export const expectedVersionSchema = z.number().int().min(1);
 
-/** A calendar day, `YYYY-MM-DD`, that is a real date. */
-export const calendarDateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((value) => {
-    const [year, month, day] = value.split('-').map(Number);
-    const date = new Date(Date.UTC(year, month - 1, day));
-    return (
-      date.getUTCFullYear() === year &&
-      date.getUTCMonth() === month - 1 &&
-      date.getUTCDate() === day
-    );
-  });
+export { calendarDateSchema };
 
 /** A time of day, `HH:MM`, 24-hour. */
 export const timeOfDaySchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);

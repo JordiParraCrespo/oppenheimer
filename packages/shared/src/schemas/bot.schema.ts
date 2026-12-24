@@ -199,7 +199,8 @@ It is yours to evolve: as you learn who you are, update it with \`edit_soul\`, a
 `;
 
 export function botSoulFor(name: string): string {
-  return BOT_SOUL_TEMPLATE.replace('{name}', name);
+  // A function: `replace` reads `$$`, `$&` and `$'` in a string as patterns.
+  return BOT_SOUL_TEMPLATE.replace('{name}', () => name);
 }
 
 /**
