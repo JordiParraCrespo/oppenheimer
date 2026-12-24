@@ -231,8 +231,8 @@ func (h Conversations) ReadPage(session domain.Session, req app.TranscriptPageRe
 // heldFrom is the first row Hermes has yet to show or hide for good, 0 for
 // none: a page stops before it, because its cursor never comes back to a row.
 // A held row with a later turn's reply after it was left behind by a Hermes
-// that died, and holds nothing; a compaction's copy of an earlier reply is no
-// later turn's.
+// that died, and holds nothing; a compaction's copy of an earlier reply, or
+// its summary, is no later turn's.
 func heldFrom(messages []message) int64 {
 	var from int64
 	read := newReading()
@@ -241,7 +241,7 @@ func heldFrom(messages []message) int64 {
 		case !m.active && !m.compacted, read.copied(m):
 		case m.held && from == 0:
 			from = m.id
-		case m.role == "assistant" && !m.held:
+		case m.role == "assistant" && !m.held && !m.summary:
 			from = 0
 		}
 	}
