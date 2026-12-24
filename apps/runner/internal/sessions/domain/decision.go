@@ -6,7 +6,8 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
-	"unicode/utf8"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // A Decision is what a session's agent waits on the person for: an
@@ -253,12 +254,5 @@ func clip(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
-	end := max - len(ellipsis)
-	if end < 0 {
-		end = 0
-	}
-	for end > 0 && !utf8.RuneStart(s[end]) {
-		end--
-	}
-	return s[:end] + ellipsis
+	return wiretext.FitBytes(s, max-len(ellipsis)) + ellipsis
 }

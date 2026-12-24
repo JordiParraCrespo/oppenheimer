@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // onTheDesktop is the screen of a Mac's signed-in desktop: the browser opens
@@ -103,7 +104,7 @@ func (i *instance) handOff(ctx context.Context, b *Browsers) (domain.BrowserPage
 	i.personHas.Store(true)
 	i.listed = nil
 	go watch(i.conn, i.session, held) //nolint:gosec // lives as long as the window, not the call that opened it
-	return domain.BrowserPage{URL: cutUnits(address, urlMax), HandedOff: true}, nil
+	return domain.BrowserPage{URL: wiretext.Fit(address, urlMax), HandedOff: true}, nil
 }
 
 // watch follows the person's window until they close it: the last web

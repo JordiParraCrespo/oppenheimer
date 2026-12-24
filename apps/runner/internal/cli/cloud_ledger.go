@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 // cloudLedgerFile is where a host remembers the cloud sessions it started,
@@ -185,12 +186,7 @@ func (l cloudLedger) write(entries map[string]cloudStart) error {
 	if err := os.MkdirAll(filepath.Dir(l.path), 0o700); err != nil {
 		return err
 	}
-	// Written beside and renamed over, so a crash leaves the old file or the new one.
-	tmp := l.path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, l.path)
+	return atomicfile.Write(l.path, raw, 0o600)
 }
 
 func (l cloudLedger) read() (map[string]cloudStart, error) {

@@ -1,10 +1,13 @@
 // Package wiretext measures and cuts text the way a JavaScript schema on the
 // other end of the wire counts it: in UTF-16 code units (a string's length),
-// so an emoji is two and a text cut here is never refused there. A cut never
-// splits a character.
+// so an emoji is two and a text cut here is never refused there. FitBytes cuts
+// to a bound counted in bytes. A cut never splits a character.
 package wiretext
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // Len is s's length in UTF-16 code units.
 func Len(s string) int {
@@ -32,6 +35,17 @@ func Fit(s string, n int) string {
 		units += width
 	}
 	return s
+}
+
+// FitBytes cuts s to at most n bytes, on a character boundary.
+func FitBytes(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:max(n, 0)]
 }
 
 // Cut fits text to max UTF-16 code units, ending a cut one with mark. Invalid

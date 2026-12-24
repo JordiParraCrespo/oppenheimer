@@ -9,12 +9,12 @@ import (
 	"os"
 	"slices"
 	"sync"
-	"time"
 
 	// ZCode's database is SQLite; this driver is pure Go, as the runner is.
 	_ "modernc.org/sqlite"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 )
 
 // ZCode (`zai-org/ZCode`) keeps every conversation in one SQLite database,
@@ -53,10 +53,8 @@ func followZCode(ctx context.Context, path string, since int64, directory string
 	defer store.close()
 	for {
 		_ = newOpenCodeFollower(store, since, directory, entryMax, batchMax, emit).run(ctx)
-		select {
-		case <-ctx.Done():
+		if retry.Wait(ctx, openCodeRetryEvery) != nil {
 			return
-		case <-time.After(openCodeRetryEvery):
 		}
 	}
 }
