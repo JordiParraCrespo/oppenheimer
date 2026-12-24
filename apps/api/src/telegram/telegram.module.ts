@@ -6,6 +6,7 @@ import { HostsModule } from '../hosts/hosts.module';
 import { LinksModule } from '../links/links.module';
 import { TelegramAnswerResolver } from './application/telegram-answer.resolver';
 import { TelegramChatResolver } from './application/telegram-chat.resolver';
+import { TelegramHostAccountResolver } from './application/telegram-host-account.resolver';
 import { TelegramReplyResolver } from './application/telegram-reply.resolver';
 import { LinkTelegramCommandHandler } from './commands/link-telegram/link-telegram.command-handler';
 import { LinkTelegramHttpController } from './commands/link-telegram/link-telegram.http.controller';
@@ -98,6 +99,7 @@ const queryHandlers: Provider[] = [
     TelegramAccountMapper,
     TelegramMessageMapper,
     TelegramChatResolver,
+    TelegramHostAccountResolver,
     TelegramReplyResolver,
     TelegramAnswerResolver,
     { provide: TELEGRAM_ACCOUNT_REPOSITORY, useClass: TelegramAccountRepository },
