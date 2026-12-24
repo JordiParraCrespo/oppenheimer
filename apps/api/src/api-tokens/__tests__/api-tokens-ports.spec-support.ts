@@ -20,9 +20,8 @@ export function apiTokenRepositoryFake(
     touchLastUsedAt: vi.fn(answers.touchLastUsedAt ?? fake.unexpected('touchLastUsedAt')),
     revokeIssuedBefore: vi.fn(answers.revokeIssuedBefore ?? fake.unexpected('revokeIssuedBefore')),
     revokePinnedTo: vi.fn(answers.revokePinnedTo ?? fake.unexpected('revokePinnedTo')),
-    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    revoke: vi.fn(answers.revoke ?? fake.unexpected('revoke')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
-    delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
     findPageForUser: vi.fn(answers.findPageForUser ?? fake.unexpected('findPageForUser')),
   });
 }

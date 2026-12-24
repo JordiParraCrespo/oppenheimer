@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService, Paginated, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { None, type Option, Some } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, type Repository } from 'typeorm';
 import { UserUsernameTakenError } from '../application/user-errors.factory';
@@ -10,7 +11,6 @@ import { UserMapper } from '../user.mapper';
 import { UserOrmEntity } from './user.orm-entity';
 import type { FindUsersParams, UserRepositoryPort } from './user.repository.port';
 
-const UNIQUE_VIOLATION = '23505';
 /** The name `UserOrmEntity` and the migration give the constraint. */
 const USERNAME_CONSTRAINT = 'UQ_user_username';
 
@@ -49,7 +49,9 @@ export class UserRepository
     } catch (error) {
       // The constraint is the rule; this is where a taken handle becomes the
       // catalog's answer rather than a 500.
-      if (isUsernameTaken(error)) throw new UserUsernameTakenError();
+      if (uniqueViolationOf(error) === USERNAME_CONSTRAINT) {
+        throw new UserUsernameTakenError({ cause: error });
+      }
       throw error;
     }
   }
@@ -93,9 +95,4 @@ export class UserRepository
       data: records.map((record) => this.mapper.toDomain(record)),
     });
   }
-}
-
-function isUsernameTaken(error: unknown): boolean {
-  const driver = error as { code?: string; constraint?: string };
-  return driver?.code === UNIQUE_VIOLATION && driver?.constraint === USERNAME_CONSTRAINT;
 }
