@@ -27,9 +27,11 @@ a review that says "covers X" points at that test.
   `Intl.Segmenter` when a grapheme must survive whole. A cut that has to fit
   a budget leaves no fragment of a marker or reminder behind, and does not
   drop the text after it.
-- **Text bound for Postgres goes through the module's storable-text
-  normaliser**, which strips NUL (`\u0000`), on every path that writes it:
-  transcripts, tool output, webhook bodies.
+- **Text bound for Postgres goes through `storableText`** (`storableJson` for
+  JSON; `@oppenheimer/backend-core`), which drops NUL (`\u0000`) and replaces a
+  lone surrogate half. The global pipe does it for a request's body, query and
+  route parameters; every other path that writes text calls it: transcripts, tool
+  output, webhook bodies read raw, a vendor's answer.
 - **Offsets survive case folding only when the folding keeps the length.**
   `'İ'.toLowerCase()` is two code units, so a range built on the folded
   string lands past the end of the original. Fold one character at a

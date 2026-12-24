@@ -68,7 +68,9 @@ in order, so no call site can skip one:
 `send` is `fetchUpstream(url, init, { timeoutMs, maxBytes, signal })`, from the
 same directory: one deadline over the whole call, body included, a cap on what
 is read, and the caller's cancellation. The slot of step 1 is held until the
-last byte. It never retries. The calls that do not go through it, and why, are
+last byte. It never retries. A new gateway adds its case to `GATEWAYS` in
+`apps/api/src/__tests__/upstream-transport.spec.ts`, which proves all of this
+against a real local server. The calls that do not go through it, and why, are
 in `packages/backend/core/README.md`.
 
 The adapter maps everything else as before. The worked examples are
@@ -102,7 +104,7 @@ and tells the person to reinstall something that works.
 `upstreamRateLimitOf(error)` reads any integration's limit back as
 `{ system, resetAt }`, whichever module raised it. A bot's tool answers it
 as a wait with its time and never as the provider's text
-(`bots-chat/domain/bot-rate-limit.policy.ts`); a loop over many items keeps
+(`bots-chat/domain/turns/bot-rate-limit.policy.ts`); a loop over many items keeps
 what it did and returns the rest as not reached (Gmail's `eachThread`);
 and work queued after it waits for `resetAt` (a goal's next turn) instead
 of running into the limit again.
