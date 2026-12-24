@@ -1,21 +1,26 @@
-/** A folder named by an id: a session's worktree on its host, which says nothing to a reader. */
-const ID_FOLDER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/**
+ * The start of a path in a session's checkout, as the runner lays its work
+ * folder out: `…/sessions.noindex/<session>/<checkout>/`.
+ */
+const CHECKOUT = /^.*?\/sessions\.noindex\/[^/]+\/([^/]+)\/(?=.)/;
 
-/** A path from inside the worktree it is in, when a folder on the way is one; else as it came. */
+/** A path from inside its session's checkout, or as it came when it is in none. */
 export function insideTree(path: string): string {
-  const parts = path.split('/');
-  const tree = parts.findIndex((part) => ID_FOLDER.test(part));
-  return tree < 0 || tree === parts.length - 1 ? path : parts.slice(tree + 1).join('/');
+  return path.replace(CHECKOUT, '');
 }
 
 /**
  * The paths a turn changed, as a reader places them. An agent names its
- * files by their whole path on the host: one in a worktree reads from the
- * worktree, and when all the rest are absolute they lose the start they
+ * files by their whole path on the host: one in the session's checkout reads
+ * from there, with the checkout's name in front when the turn changed more
+ * than one, and when all the rest are absolute they lose the start they
  * share but for its last folder. Relative paths stay as they are.
  */
 export function shortPaths(paths: readonly string[]): string[] {
-  const split = paths.map((path) => insideTree(path).split('/'));
+  const checkouts = new Set(paths.flatMap((path) => CHECKOUT.exec(path)?.[1] ?? []));
+  const split = paths.map((path) =>
+    (checkouts.size > 1 ? path.replace(CHECKOUT, '$1/') : insideTree(path)).split('/'),
+  );
   const [first] = split;
   if (!first || !split.every((parts) => parts[0] === '')) {
     return split.map((parts) => parts.join('/'));
