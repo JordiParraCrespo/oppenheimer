@@ -365,7 +365,10 @@ func toolUse(call *toolCall) (string, map[string]any) {
 		return "Task", in
 	}
 	if call.name == "ask_user_question" {
-		return "AskUserQuestion", in
+		// Not `AskUserQuestion`: the console answers that by typing the keys of
+		// Claude Code's picker, and in Grok's a digit in the person's own
+		// words picks an option.
+		return call.name, in
 	}
 	kind := kinds[call.name]
 	if kind == "" {
