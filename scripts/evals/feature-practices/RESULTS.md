@@ -1,9 +1,40 @@
 # Results
 
+## 2026-12-24: the final run, on the rewritten documents
+
+Base `16ff965f`, `claude-sonnet-5-6` for the agents, `claude-opus-5-6` for the
+judges, one trial per task.
+
+| Task | Practices held |
+| --- | --- |
+| `project-notes` | 10/15 |
+| `github-status` | 13/13 |
+| `restore-resumes` | 10/12 |
+| `project-description` | 11/13 |
+| **Total** | **44/53** |
+
+Every repository check passed, 72 of 72.
+
+**Do not read this against the first run's 47/49.** The agents ran on a smaller
+model, `docs-current` was scored for the first time (it missed three times), and
+seven questions were reworded to match the new documents.
+
+What did not hold, and why, as the judges saw it:
+
+| Practice | Where | Cause |
+| --- | --- | --- |
+| `docs-current` | three tasks | sentences and lists elsewhere still described the old behaviour |
+| `tests-prove` | `project-notes`, `project-description` | no spec fails when a handler drops the field or a read loses its scope |
+| `decision-in-domain` | `project-notes`, `restore-resumes` | a rule checked under a lock, or in a listener, on a raw column; the document was not clear |
+| `command-answers-id` | `project-notes` | the module the guide says to copy breaks the rule itself |
+| `problems-documented` | `project-notes` | a list's bad cursor is undocumented; the document was not clear |
+
+Both runs held scoping, races on caps and archiving, repeated events, bounded
+calls to a vendor and a text column's limits.
+
 ## 2026-12-24: the first run, before the documentation pass
 
-**Provisional.** The API's documents are being rewritten after this run; the
-numbers to keep are those of the run that follows it. Base `4519faac`,
+Superseded by the run above, which followed the rewrite of the API's documents. Base `4519faac`,
 `claude-opus-5-6` for the agents and the judges, one trial per task.
 
 | Task | Repository checks | Practices held |
