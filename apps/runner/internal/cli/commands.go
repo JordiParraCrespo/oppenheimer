@@ -15,8 +15,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
-	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host"
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
@@ -171,11 +170,7 @@ func (a *App) Register(ctx context.Context, out io.Writer, opts RegisterOptions)
 	}
 	// Facts describe the directory sessions will actually use, so the console
 	// shows the chosen path and the free disk under it.
-	host := a.Host
-	if workspaces != a.Paths.Workspaces {
-		host = hostapp.New(hostapp.Options{Prober: system.New(), WorkspaceRoot: workspaces, Version: a.Version})
-	}
-	facts, err := host.Collect(ctx)
+	facts, err := a.Host.CollectFor(ctx, workspaces)
 	if err != nil {
 		return err
 	}
@@ -184,7 +179,7 @@ func (a *App) Register(ctx context.Context, out io.Writer, opts RegisterOptions)
 			"re-run this as the account that will own the sessions, without sudo")
 	}
 	if !opts.AllowContainer {
-		if reasons := system.Ephemeral(os.Getenv); len(reasons) > 0 {
+		if reasons := host.Ephemeral(os.Getenv); len(reasons) > 0 {
 			return hostdomain.ErrEphemeral.WithDetail(
 				"%s. Pairing it would spend the one-time token on a host that disappears when this environment "+
 					"ends; run the install on the machine you want to add, or pass --allow-container if this one is meant to last",

@@ -14,7 +14,7 @@ import (
 // unconverted are the contexts the composition root still wires by hand,
 // from their adapters. A context that gains its module.go leaves this list,
 // and a new one never joins it.
-var unconverted = []string{"host", "sessions"}
+var unconverted = []string{"sessions"}
 
 // Every context has one front door, the same shape in each: `Deps` is what
 // it is built from, `New(Deps)` builds it, and `Module` holds what it offers.

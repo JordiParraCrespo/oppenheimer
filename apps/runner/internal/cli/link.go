@@ -16,7 +16,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host"
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
@@ -429,7 +429,7 @@ func (h *linkHandler) heartbeatFrom(facts hostdomain.Facts) link.Heartbeat {
 		SentAt:   time.Now().UTC(),
 		Channel:  string(channel),
 		Host:     h.accountFacts(facts),
-		Load:     link.Load{LoadAverage1m: loadAverage(), MemoryAvailableBytes: system.AvailableMemory()},
+		Load:     link.Load{LoadAverage1m: loadAverage(), MemoryAvailableBytes: host.AvailableMemory()},
 		Sessions: h.snapshots(),
 	}
 }
@@ -774,7 +774,7 @@ func (h *linkHandler) accountFacts(facts hostdomain.Facts) hostdomain.Facts {
 		return facts
 	}
 	if home := h.app.Homes.Home(h.account(), sessionsdomain.AgentClaude); home != "" {
-		facts.ClaudeAccount = system.ClaudeAccount(filepath.Join(home, ".claude.json"))
+		facts.ClaudeAccount = host.ClaudeAccount(filepath.Join(home, ".claude.json"))
 	}
 	return facts
 }

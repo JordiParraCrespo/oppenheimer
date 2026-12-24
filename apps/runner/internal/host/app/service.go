@@ -143,6 +143,11 @@ func now(clock func() time.Time) func() time.Time {
 // when something is missing, because "tmux is not installed" is a fact to
 // report, not an error to swallow the rest of the inventory for.
 func (s *Service) Collect(ctx context.Context) (domain.Facts, error) {
+	return s.CollectFor(ctx, s.workspace)
+}
+
+// CollectFor is Collect for a host whose sessions would live under workspace.
+func (s *Service) CollectFor(ctx context.Context, workspace string) (domain.Facts, error) {
 	platform, osVersion, err := s.prober.Platform(ctx)
 	if err != nil {
 		return domain.Facts{}, domain.ErrProbe.WithDetail("read the platform: %v", err).WithCause(err)
@@ -157,16 +162,16 @@ func (s *Service) Collect(ctx context.Context) (domain.Facts, error) {
 		User:          user,
 		Home:          home,
 		Root:          root,
-		WorkspacePath: s.workspace,
+		WorkspacePath: workspace,
 		CPUs:          cpus(),
 		RunnerVersion: s.version,
 	}
 	facts.Tools = s.probeTools(ctx)
-	if s.workspace != "" {
-		if free, err := s.prober.DiskFree(filepath.Clean(s.workspace)); err == nil {
+	if workspace != "" {
+		if free, err := s.prober.DiskFree(filepath.Clean(workspace)); err == nil {
 			facts.DiskFreeBytes = free
 		}
-		if total, err := s.prober.DiskTotal(filepath.Clean(s.workspace)); err == nil {
+		if total, err := s.prober.DiskTotal(filepath.Clean(workspace)); err == nil {
 			facts.DiskTotalBytes = total
 		}
 	}

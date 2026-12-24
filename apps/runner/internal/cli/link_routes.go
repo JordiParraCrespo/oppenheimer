@@ -9,7 +9,7 @@ import (
 
 	devdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
-	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	sessionslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/linkhandler"
@@ -61,7 +61,7 @@ func (h *linkHandler) interacted(sessionID string) {
 // startHost routes the host's own commands (programs, the screen, a
 // browser, the switches, the folder picker) to the host service.
 func (h *linkHandler) startHost() {
-	h.route(hostlink.New(h.app.Host, linkPort{h}, linkPreferences{h}).WithTools(h.app.BotTools))
+	h.route(host.Module{Service: h.app.Host, Tools: h.app.BotTools}.Route(linkPort{h}, linkPreferences{h}))
 }
 
 // startSessionReads routes the session commands that read or ask and answer

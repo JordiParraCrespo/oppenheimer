@@ -14,14 +14,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/chrome"
-	hostdesktop "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/desktop"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/execpolicy"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/folders"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/jobproc"
-	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/policyfile"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host"
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing"
@@ -132,7 +125,7 @@ type App struct {
 	Telegram telegram.Module
 	// BotTools carries a bot turn's calls to Oppenheimer's tools, from
 	// `runner mcp` on the socket to the control plane on the link.
-	BotTools *hostlink.ToolBridge
+	BotTools *host.ToolBridge
 
 	// downloads keeps the runner's own update check and a round of agent
 	// updates from running at once: two downloads on one link, and a
@@ -182,44 +175,32 @@ func New(version string) (*App, error) {
 		version:   version,
 		client:    &http.Client{},
 	}
-	hostSvc := hostapp.New(hostapp.Options{
-		Prober:        system.New(),
-		Updater:       lockedUpdater{paths: paths, next: system.Updater{}},
-		Installer:     lockedInstaller{paths: paths, next: system.Installer{}},
-		Directories:   folders.Disk{},
-		WorkspaceRoot: paths.Workspaces, Version: version,
-		ClaudeAccount:         func() string { return system.ClaudeAccount(claudeConfigPath(paths)) },
-		ExecPolicies:          execpolicy.File{Path: paths.ExecPolicy()},
-		Executor:              system.Executor{},
-		ComputerPolicies:      policyfile.Computer{Path: paths.ComputerPolicy()},
-		BrowserPolicies:       policyfile.Browser{Path: paths.BrowserPolicy()},
-		RemoteControlPolicies: policyfile.RemoteControl{Path: paths.RemoteControlPolicy()},
-		ClaudeHelp:            system.ClaudeHelp,
-		BotTurns:              system.BotTurns{},
-		BotHomes:              system.BotHomeGit{},
-		BotHomeVault:          vault,
-		BotState:              filepath.Join(paths.Home, "bots"),
-		BotJobs:               jobproc.Processes{},
-		RunnerPath:            runnerExecutable(),
-		Socket:                paths.Socket(),
-		AgentPath: func(ctx context.Context, command string) (string, error) {
-			return agentPath(ctx, command), nil
+	machineHost := host.New(host.Deps{
+		Version: version, WorkspaceRoot: paths.Workspaces,
+		UserHome: paths.UserHome, ClaudeConfig: claudeConfigPath(paths),
+		Policies: host.PolicyFiles{
+			Exec: paths.ExecPolicy(), Computer: paths.ComputerPolicy(),
+			Browser: paths.BrowserPolicy(), RemoteControl: paths.RemoteControlPolicy(),
 		},
-		Browsers: chrome.New(chrome.Options{
-			Dir: paths.Browsers(), Display: os.Getenv("DISPLAY"), Wayland: os.Getenv("WAYLAND_DISPLAY"),
-		}),
-		Desktop: hostdesktop.New(hostdesktop.Options{
-			Display: os.Getenv("DISPLAY"), Home: paths.UserHome,
-			Wayland: hostdesktop.WaylandSession(os.Getenv("XDG_SESSION_TYPE"), os.Getenv("WAYLAND_DISPLAY"), os.Getenv("XDG_RUNTIME_DIR")),
-		}),
+		BotState: filepath.Join(paths.Home, "bots"), Browsers: paths.Browsers(),
+		Screen: host.Screen{
+			Display: os.Getenv("DISPLAY"), WaylandDisplay: os.Getenv("WAYLAND_DISPLAY"),
+			SessionType: os.Getenv("XDG_SESSION_TYPE"), RuntimeDir: os.Getenv("XDG_RUNTIME_DIR"),
+		},
+		RunnerPath: runnerExecutable(), Socket: paths.Socket(),
+		Vault: vault, AgentPath: agentPath,
+		Exclusive: func(ctx context.Context, tool string, change func() error) error {
+			return withAgentLock(ctx, paths, tool, change)
+		},
 	})
+	hostSvc := machineHost.Service
 
 	serviceSvc := service.New(service.Deps{OS: runtime.GOOS, Home: paths.UserHome, UID: os.Getuid(), Unit: unit(paths)}).Service
 
 	app := &App{
 		Paths: paths, Version: version,
 		Host: hostSvc, Identities: identities, Pairing: pairingSvc, Service: serviceSvc,
-		BotTools: hostlink.NewToolBridge(),
+		BotTools: machineHost.Tools,
 	}
 	if machineErr == nil {
 		app.Preferences = machine.Preferences
@@ -297,7 +278,7 @@ func New(version string) (*App, error) {
 		// An agent missing from this host opens a shell that says how to
 		// install it, rather than a pane that exits and ends the session.
 		AgentOnHost: func(command string) (bool, string) {
-			return agentOnHost(context.Background(), system.New().Platform, command)
+			return agentOnHost(context.Background(), host.Platform, command)
 		},
 		// The window that waits for it asks this runner when to start it.
 		AgentReady: func(command string) []string {
@@ -507,7 +488,7 @@ func rebootedSinceSaved(path string) bool {
 	if err != nil {
 		return false
 	}
-	booted, ok := system.BootTime(context.Background())
+	booted, ok := host.BootTime(context.Background())
 	return ok && booted.After(info.ModTime())
 }
 
