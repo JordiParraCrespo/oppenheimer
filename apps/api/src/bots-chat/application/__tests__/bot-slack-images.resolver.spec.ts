@@ -4,8 +4,8 @@ import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
-import { slackOpeningText, slackTurn } from '../../domain/bot-slack-turn.policy';
-import { BotSlackImagesResolver } from '../bot-slack-images.resolver';
+import { slackOpeningText, slackTurn } from '../../domain/channels/bot-slack-turn.policy';
+import { BotSlackImagesResolver } from '../channels/bot-slack-images.resolver';
 
 /**
  * The images an owner shares on Slack reach the bot as a console upload's

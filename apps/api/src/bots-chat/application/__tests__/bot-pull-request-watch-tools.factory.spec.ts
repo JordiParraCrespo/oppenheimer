@@ -16,14 +16,14 @@ import { FindPullRequestQuery } from '../../../pull-requests/queries/find-pull-r
 import { botSubscriptionRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
-import { BotSubscriptionEntity } from '../../domain/bot-subscription.entity';
-import { BOT_SUBSCRIPTIONS_PER_BOT } from '../../domain/bot-subscription.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotPullRequestWatchResolver } from '../bot-pull-request-watch.resolver';
-import { BotPullRequestWatchToolsFactory } from '../bot-pull-request-watch-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
+import { BOT_SUBSCRIPTIONS_PER_BOT } from '../../domain/subscriptions/bot-subscription.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotPullRequestWatchResolver } from '../github/bot-pull-request-watch.resolver';
+import { BotPullRequestWatchToolsFactory } from '../github/bot-pull-request-watch-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const owner = emptyScope('owner-1', 'org-1');
 const INSTALLATION = '11111111-1111-4111-8111-111111111111';

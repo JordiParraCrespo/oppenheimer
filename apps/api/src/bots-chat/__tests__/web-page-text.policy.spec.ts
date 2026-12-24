@@ -1,4 +1,4 @@
-import { readHtml } from '../domain/web-page-text.policy';
+import { readHtml } from '../domain/web/web-page-text.policy';
 
 /**
  * What `web_fetch` reads out of HTML. The text is what the model has always

@@ -16,9 +16,9 @@ import { DismissBotQuestionCommand } from '../../commands/dismiss-bot-question/d
 import { DismissBotQuestionCommandHandler } from '../../commands/dismiss-bot-question/dismiss-bot-question.command-handler';
 import type { BotQuestionRepositoryPort } from '../../database/bot-question.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { BotQuestionEntity } from '../../domain/bot-question.entity';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
-import { BotQuestionDecisionResolver } from '../bot-question-decision.resolver';
+import { BotQuestionEntity } from '../../domain/questions/bot-question.entity';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { BotQuestionDecisionResolver } from '../questions/bot-question-decision.resolver';
 
 /**
  * Answering or dismissing a bot's card of questions. Either decision moves the

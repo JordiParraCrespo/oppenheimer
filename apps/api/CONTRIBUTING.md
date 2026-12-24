@@ -409,7 +409,7 @@ What goes in the mapper and what does not:
 | --- | --- | --- |
 | copies fields from one shape to another | the mapper | `ProjectMapper.toResponse` |
 | narrows an `unknown` vendor answer | the mapper, once | [`organization.mapper.ts`](./src/organizations/organization.mapper.ts) |
-| parses stored JSON under rules of its own | a domain policy the mapper calls | [`bot-message-step.policy.ts`](./src/bots-chat/domain/bot-message-step.policy.ts) |
+| parses stored JSON under rules of its own | a domain policy the mapper calls | [`bot-message-step.policy.ts`](./src/bots-chat/domain/messages/bot-message-step.policy.ts) |
 | encodes a cursor | `domain/` or `application/*-cursor.policy.ts` | [`project-list-cursor.policy.ts`](./src/projects/domain/project-list-cursor.policy.ts) |
 | decides what a request owes the log, or raises an event | the entity or a domain factory | [`session-log-entry.factory.ts`](./src/sessions/domain/session-log-entry.factory.ts) |
 
@@ -723,16 +723,16 @@ flowchart TB
   which `BotsChatModule` passes to `createBotEngine(hosts, own)`. It keeps
   everything a product decides. The path of a turn is
   [`run-bot-turn.command-handler.ts`](./src/bots-chat/commands/run-bot-turn/run-bot-turn.command-handler.ts)
-  → [`bot-turn-context.resolver.ts`](./src/bots-chat/application/bot-turn-context.resolver.ts)
-  → [`bot-turn-key-failover.resolver.ts`](./src/bots-chat/application/bot-turn-key-failover.resolver.ts)
-  → [`turn-transcript.policy.ts`](./src/bots-chat/application/turn-transcript.policy.ts).
+  → [`bot-turn-context.resolver.ts`](./src/bots-chat/application/turns/bot-turn-context.resolver.ts)
+  → [`bot-turn-key-failover.resolver.ts`](./src/bots-chat/application/turns/bot-turn-key-failover.resolver.ts)
+  → [`turn-transcript.policy.ts`](./src/bots-chat/application/turns/turn-transcript.policy.ts).
 
 Where a change goes:
 
 | Change | Where |
 | --- | --- |
 | a model provider on a wire format we speak | a case in `createModelProvider`, and the route in `createBotEngine` |
-| a tool for the bot | [`bot-tool.factory.ts`](./src/bots-chat/application/bot-tool.factory.ts) and the module's tools, with a failing eval case first |
+| a tool for the bot | [`bot-tool.factory.ts`](./src/bots-chat/application/tools/bot-tool.factory.ts) and the module's tools, with a failing eval case first |
 | words the model reads | Markdown in `domain/prompts/`, then `pnpm --filter @oppenheimer/api generate:prompts` ([`AGENTS.md`](./AGENTS.md)) |
 | what a turn on the own loop does | `run-bot-turn.ts` in the SDK, never the adapter: every host shares it |
 | retry on the same key | the engine's `FailoverPolicy`, which a host can replace with `failover` |

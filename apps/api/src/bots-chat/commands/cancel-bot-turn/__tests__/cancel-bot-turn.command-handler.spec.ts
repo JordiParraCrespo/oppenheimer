@@ -5,7 +5,7 @@ import {
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { CancelBotTurnCommand } from '../cancel-bot-turn.command';
 import { CancelBotTurnCommandHandler } from '../cancel-bot-turn.command-handler';
 

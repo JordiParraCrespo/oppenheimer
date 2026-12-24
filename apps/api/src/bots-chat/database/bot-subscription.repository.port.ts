@@ -1,5 +1,5 @@
 import type { BotPlanWatchScope } from '@oppenheimer/shared';
-import type { BotSubscriptionEntity } from '../domain/bot-subscription.entity';
+import type { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 
 export interface BotSubscriptionRepositoryPort {
   /**

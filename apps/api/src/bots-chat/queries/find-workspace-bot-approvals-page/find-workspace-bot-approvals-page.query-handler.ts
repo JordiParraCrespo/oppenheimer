@@ -6,7 +6,7 @@ import type {
   BotApprovalRepositoryPort,
   NamedBotApproval,
 } from '../../database/bot-approval.repository.port';
-import { botApprovalListCursor } from '../../domain/bot-list-cursor.policy';
+import { botApprovalListCursor } from '../../domain/messages/bot-list-cursor.policy';
 import { FindWorkspaceBotApprovalsPageQuery } from './find-workspace-bot-approvals-page.query';
 
 /** One page of the workspace’s approvals in one status, across its bots. */

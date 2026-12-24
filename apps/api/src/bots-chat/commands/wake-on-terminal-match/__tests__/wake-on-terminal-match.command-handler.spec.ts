@@ -24,14 +24,14 @@ import {
   botOwnerScopeResolverFake,
   botSessionWatchResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
-import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
+import { BotSessionWakeResolver } from '../../../application/sessions/bot-session-wake.resolver';
+import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import {
   BotSubscriptionEntity,
   type BotSubscriptionProps,
-} from '../../../domain/bot-subscription.entity';
-import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/bot-subscription.policy';
+} from '../../../domain/subscriptions/bot-subscription.entity';
+import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/subscriptions/bot-subscription.policy';
 import { WakeOnTerminalMatchCommand } from '../wake-on-terminal-match.command';
 import { WakeOnTerminalMatchCommandHandler } from '../wake-on-terminal-match.command-handler';
 

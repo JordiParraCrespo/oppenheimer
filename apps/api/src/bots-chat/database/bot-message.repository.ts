@@ -5,9 +5,9 @@ import { foreignKeyViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { DataSource, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import { BotMessageMapper } from '../bot-message.mapper';
-import type { ChannelTurnLine } from '../domain/bot-channel-turn.policy';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
-import type { SummarizableMessage } from '../domain/bot-summary.policy';
+import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
+import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import { claimShownWithin } from './bot-attachment.repository';
 import { BotMessageOrmEntity } from './bot-message.orm-entity';
 import {

@@ -9,7 +9,7 @@ import {
 import {
   BotSubscriptionEntity,
   type BotSubscriptionProps,
-} from '../domain/bot-subscription.entity';
+} from '../domain/subscriptions/bot-subscription.entity';
 
 /**
  * The entities a bots-chat unit spec has its doubles answer: each is the real

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { BotPermissionRuleEffect } from '@oppenheimer/shared';
 import { BotPermissionRuleOrmEntity } from './database/bot-permission-rule.orm-entity';
-import { BotPermissionRuleEntity } from './domain/bot-permission-rule.entity';
+import { BotPermissionRuleEntity } from './domain/approvals/bot-permission-rule.entity';
 import { BotPermissionRuleDto } from './dtos/bot-permissions.response.dto';
 
 @Injectable()

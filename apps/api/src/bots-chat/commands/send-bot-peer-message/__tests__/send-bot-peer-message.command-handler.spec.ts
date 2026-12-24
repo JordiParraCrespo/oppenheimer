@@ -11,11 +11,11 @@ import {
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botPeerImagesResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotPeerImagesResult } from '../../../application/bot-peer-images.resolver';
+import type { BotPeerImagesResult } from '../../../application/peers/bot-peer-images.resolver';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import type { BotChainState, BotChainVerdict } from '../../../domain/bot-chain.policy';
-import type { BotMessageEntity } from '../../../domain/bot-message.entity';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import type { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
+import type { BotChainState, BotChainVerdict } from '../../../domain/turns/bot-chain.policy';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { SendBotPeerMessageCommand } from '../send-bot-peer-message.command';
 import { SendBotPeerMessageCommandHandler } from '../send-bot-peer-message.command-handler';
 

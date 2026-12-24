@@ -5,17 +5,20 @@ import {
   botAttachmentRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { SHOWN_IMAGES_DATA_KEY, SHOWN_IMAGES_PER_TURN } from '../../domain/bot-shown-image.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import {
+  SHOWN_IMAGES_DATA_KEY,
+  SHOWN_IMAGES_PER_TURN,
+} from '../../domain/messages/bot-shown-image.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
 import type {
   WebImageResult,
   WebPagePort,
   WebPageResult,
 } from '../../infrastructure/web-page.port';
-import type { BotToolContext } from '../bot-tool.factory';
-import { BotWebToolsFactory, WEB_FETCHES_PER_TURN } from '../bot-web-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+import { BotWebToolsFactory, WEB_FETCHES_PER_TURN } from '../web/bot-web-tools.factory';
 
 /**
  * `web_fetch` and `show_image` as the model sees them: a page comes back

@@ -27,19 +27,22 @@ import {
   botModelAccessResolverFake,
   botPermissionsResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import { BotChannelReplyResolver } from '../../../application/bot-channel-reply.resolver';
-import { BotHeldReplyResolver } from '../../../application/bot-held-reply.resolver';
-import { BotVoiceReplyResolver } from '../../../application/bot-voice-reply.resolver';
+import { BotChannelReplyResolver } from '../../../application/channels/bot-channel-reply.resolver';
+import { BotHeldReplyResolver } from '../../../application/channels/bot-held-reply.resolver';
+import { BotVoiceReplyResolver } from '../../../application/channels/bot-voice-reply.resolver';
 import type { BotChannelChat } from '../../../database/bot-conversation.repository.port';
-import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
-import type { ChannelTurnLine } from '../../../domain/bot-channel-turn.policy';
-import { BotFormEntity } from '../../../domain/bot-form.entity';
-import { BotMessageEntity } from '../../../domain/bot-message.entity';
-import { slackTurn } from '../../../domain/bot-slack-turn.policy';
-import { telegramTurn } from '../../../domain/bot-telegram-turn.policy';
-import { type BotPermissions, NO_PERMISSIONS } from '../../../domain/bot-tool-permission.policy';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import { whatsappSourceKey } from '../../../domain/bot-whatsapp-turn.policy';
+import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
+import {
+  type BotPermissions,
+  NO_PERMISSIONS,
+} from '../../../domain/approvals/bot-tool-permission.policy';
+import type { ChannelTurnLine } from '../../../domain/channels/bot-channel-turn.policy';
+import { slackTurn } from '../../../domain/channels/bot-slack-turn.policy';
+import { telegramTurn } from '../../../domain/channels/bot-telegram-turn.policy';
+import { whatsappSourceKey } from '../../../domain/channels/bot-whatsapp-turn.policy';
+import { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
+import { BotFormEntity } from '../../../domain/questions/bot-form.entity';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { DeliverChannelReplyCommand } from '../deliver-channel-reply.command';
 import { DeliverChannelReplyCommandHandler } from '../deliver-channel-reply.command-handler';
 

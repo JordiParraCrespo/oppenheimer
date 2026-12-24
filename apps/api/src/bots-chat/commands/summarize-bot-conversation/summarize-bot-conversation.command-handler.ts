@@ -3,25 +3,25 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import {
   type BotCompletionFor,
   BotCompletionResolver,
-} from '../../application/bot-completion.resolver';
+} from '../../application/turns/bot-completion.resolver';
 import {
   BotModelAccessResolver,
   type BotModelTarget,
-} from '../../application/bot-model-access.resolver';
+} from '../../application/turns/bot-model-access.resolver';
 import {
   BOT_CONVERSATION_SUMMARY_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
 } from '../../bots-chat.di-tokens';
 import type { BotConversationSummaryRepositoryPort } from '../../database/bot-conversation-summary.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import { BotConversationSummaryEntity } from '../../domain/bot-conversation-summary.entity';
+import { BotConversationSummaryEntity } from '../../domain/memory/bot-conversation-summary.entity';
 import {
   BOT_SUMMARIZER_PROMPT,
   BOT_SUMMARY_READ_MAX,
   composeSummaryRequest,
   planSummary,
-} from '../../domain/bot-summary.policy';
-import { BOT_COMPLETION_TIME_LIMIT_MS } from '../../domain/bot-turn.entity';
+} from '../../domain/memory/bot-summary.policy';
+import { BOT_COMPLETION_TIME_LIMIT_MS } from '../../domain/turns/bot-turn.entity';
 import { SummarizeBotConversationCommand } from './summarize-bot-conversation.command';
 
 /**

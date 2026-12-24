@@ -21,7 +21,7 @@ down after it; `wizard`, a wand drawing an arc of sparkles until its spell goes 
 ## Decided
 
 - **One tool, `play_effect { effect }`** (and `play_effects` for a show, below)
-  (`apps/api/src/bots-chat/application/bot-effect-tools.factory.ts`, its
+  (`apps/api/src/bots-chat/application/messages/bot-effect-tools.factory.ts`, its
   words in `prompts/core/tools-effects.md`). The model names an effect from
   a fixed list (`CHAT_EFFECTS` in `@oppenheimer/shared/schemas/chat-effect`);
   the console owns how each one looks, so no code of the model's runs and

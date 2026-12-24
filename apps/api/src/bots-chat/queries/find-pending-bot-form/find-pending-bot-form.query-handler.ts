@@ -4,7 +4,7 @@ import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_FORM_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
-import type { BotFormEntity } from '../../domain/bot-form.entity';
+import type { BotFormEntity } from '../../domain/questions/bot-form.entity';
 import { FindPendingBotFormQuery } from './find-pending-bot-form.query';
 
 /** The form a bot has waiting, or none. A bot in another workspace is `BOTS_001`. */

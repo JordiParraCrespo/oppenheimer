@@ -12,13 +12,13 @@ import { botGoalRepositoryFake } from '../../__tests__/bot-chat-ports.spec-suppo
 import { botGoalResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BotGoalMapper } from '../../bot-goal.mapper';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
-import { BotGoalEntity } from '../../domain/bot-goal.entity';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import type { BotGoalResolver } from '../bot-goal.resolver';
-import { BotGoalToolsFactory } from '../bot-goal-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import type { BotGoalResolver } from '../follow-ups/bot-goal.resolver';
+import { BotGoalToolsFactory } from '../follow-ups/bot-goal-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 function open(objective = 'Triage the bugs'): BotGoalEntity {
   return BotGoalEntity.set({

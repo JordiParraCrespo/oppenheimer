@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sessionActionAnswer } from '../domain/bot-session-action.policy';
+import { sessionActionAnswer } from '../domain/sessions/bot-session-action.policy';
 
 /**
  * What a bot is told of a stop, a restart or a close. What breaks it: an

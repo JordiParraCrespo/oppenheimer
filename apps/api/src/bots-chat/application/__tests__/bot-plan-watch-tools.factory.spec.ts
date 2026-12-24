@@ -1,11 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { subscriptionOf } from '../../__tests__/bot-entities.spec-support';
 import { botPlanWatchResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotPlanWatchResolver } from '../bot-plan-watch.resolver';
-import { BotPlanWatchToolsFactory } from '../bot-plan-watch-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotPlanWatchResolver } from '../projects/bot-plan-watch.resolver';
+import { BotPlanWatchToolsFactory } from '../projects/bot-plan-watch-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const ID = '3f1c2b9e-4b7a-4e0f-9d2a-6c8e1f5a7b3d';
 

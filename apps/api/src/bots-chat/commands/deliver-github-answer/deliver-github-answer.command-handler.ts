@@ -2,12 +2,12 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { loggedStack } from '@oppenheimer/backend-core';
 import { AddAppIssueCommentCommand } from '../../../github/commands/add-app-issue-comment/add-app-issue-comment.command';
-import { BotOwnerScopeResolver } from '../../application/bot-owner-scope.resolver';
+import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
 import { BOT_MESSAGE_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { unsentTexts } from '../../domain/bot-channel-turn.policy';
-import { githubAnswerOf } from '../../domain/bot-github-ask.policy';
+import { unsentTexts } from '../../domain/channels/bot-channel-turn.policy';
+import { githubAnswerOf } from '../../domain/github/bot-github-ask.policy';
 import { DeliverGithubAnswerCommand } from './deliver-github-answer.command';
 
 /**

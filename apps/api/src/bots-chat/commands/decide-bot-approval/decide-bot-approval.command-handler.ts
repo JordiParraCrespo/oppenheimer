@@ -3,7 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { decideApproval } from '../../application/bot-approval-decision.policy';
+import { decideApproval } from '../../application/approvals/bot-approval-decision.policy';
 import {
   BotsChatApprovalDecidedError,
   BotsChatApprovalNotFoundError,
@@ -16,7 +16,7 @@ import {
 } from '../../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { approvalResolved } from '../../domain/bot-approval.policy';
+import { approvalResolved } from '../../domain/approvals/bot-approval.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { DecideBotApprovalCommand } from './decide-bot-approval.command';
 

@@ -1,5 +1,9 @@
-import { botHistory } from '../domain/bot-history.policy';
-import { attachedImagesNote, imagesNote, withEarlierImages } from '../domain/bot-image.policy';
+import { botHistory } from '../domain/messages/bot-history.policy';
+import {
+  attachedImagesNote,
+  imagesNote,
+  withEarlierImages,
+} from '../domain/messages/bot-image.policy';
 
 /**
  * Earlier images in the history a turn is sent: never the images, but a

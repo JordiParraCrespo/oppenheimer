@@ -2,8 +2,8 @@ import {
   type FetchedPage,
   findInPage,
   PAGE_FIND_PASSAGES_MAX,
-} from '../domain/web-page-find.policy';
-import { markdownHeadings, type PageHeading } from '../domain/web-page-text.policy';
+} from '../domain/web/web-page-find.policy';
+import { markdownHeadings, type PageHeading } from '../domain/web/web-page-text.policy';
 
 const page = (
   text: string,

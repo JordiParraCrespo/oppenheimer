@@ -11,8 +11,8 @@ import {
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
-import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { DecideBotApprovalCommand } from '../decide-bot-approval.command';
 import { DecideBotApprovalCommandHandler } from '../decide-bot-approval.command-handler';
 

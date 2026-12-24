@@ -10,11 +10,11 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { SetHostSettingsCommand } from '../../../sessions/commands/set-host-settings/set-host-settings.command';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotHostSettingsToolsFactory } from '../bot-host-settings-tools.factory';
-import { BotHostTargetResolver } from '../bot-host-target.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotHostSettingsToolsFactory } from '../hosts/bot-host-settings-tools.factory';
+import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 

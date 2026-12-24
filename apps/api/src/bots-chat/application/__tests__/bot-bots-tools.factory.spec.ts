@@ -17,11 +17,11 @@ import {
   SendBotPeerMessageCommand,
   type SendBotPeerMessageResult,
 } from '../../commands/send-bot-peer-message/send-bot-peer-message.command';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotPeerToolsFactory } from '../bot-bots-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotPeerToolsFactory } from '../peers/bot-bots-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const watch = watchUnexpectedCalls();
 

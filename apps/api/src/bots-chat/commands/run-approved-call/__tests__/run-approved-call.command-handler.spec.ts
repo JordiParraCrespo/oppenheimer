@@ -17,16 +17,16 @@ import {
   botOwnerScopeResolverFake,
   botPermissionsResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import { BotApprovedCallResolver } from '../../../application/bot-approved-call.resolver';
+import { BotApprovedCallResolver } from '../../../application/approvals/bot-approved-call.resolver';
 import {
   type BotToolArea,
   type BotToolCallContext,
   defineBotTool,
-} from '../../../application/bot-tool.factory';
+} from '../../../application/tools/bot-tool.factory';
 import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
-import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
-import { NO_PERMISSIONS } from '../../../domain/bot-tool-permission.policy';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
+import { NO_PERMISSIONS } from '../../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { RunApprovedCallCommand } from '../run-approved-call.command';
 import { RunApprovedCallCommandHandler } from '../run-approved-call.command-handler';
 

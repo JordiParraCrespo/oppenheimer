@@ -20,10 +20,10 @@ import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
 import { BotMessageRepository } from '../database/bot-message.repository';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import type { BotTurnRepository } from '../database/bot-turn.repository';
-import { BotConversationSummaryEntity } from '../domain/bot-conversation-summary.entity';
-import { BotMessageEntity } from '../domain/bot-message.entity';
-import type { SummarizableMessage } from '../domain/bot-summary.policy';
-import type { BotTurnEntity } from '../domain/bot-turn.entity';
+import { BotConversationSummaryEntity } from '../domain/memory/bot-conversation-summary.entity';
+import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
+import { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import type { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import {
   botTurnRepository,
   insertBot,

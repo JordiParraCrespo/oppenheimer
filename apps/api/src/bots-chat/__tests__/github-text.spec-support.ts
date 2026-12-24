@@ -1,6 +1,6 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import type { BotToolCallContext } from '../application/bot-tool.factory';
-import { BotTurnBudget } from '../domain/bot-turn-budget.policy';
+import type { BotToolCallContext } from '../application/tools/bot-tool.factory';
+import { BotTurnBudget } from '../domain/turns/bot-turn-budget.policy';
 
 /** What the specs of GitHub's text share: the turn it is read in, a read's two ends, and the words said over it. */
 

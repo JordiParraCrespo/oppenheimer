@@ -15,10 +15,10 @@ import { BotDocumentRevisionOrmEntity } from '../../bots/database/bot-document-r
 import { BotEntity } from '../../bots/domain/bot.entity';
 import { userActor } from '../../bots/domain/bot.types';
 import { BotDocumentEntity } from '../../bots/domain/bot-document.entity';
-import { BotChannelWakeResolver } from '../application/bot-channel-wake.resolver';
-import { BotModelAccessResolver } from '../application/bot-model-access.resolver';
+import { BotChannelWakeResolver } from '../application/channels/bot-channel-wake.resolver';
 import { BotWhatsappContactWakeDomainEventHandler } from '../application/event-handlers/bot-whatsapp-contact-wake.domain-event-handler';
 import { BotWhatsappWakeDomainEventHandler } from '../application/event-handlers/bot-whatsapp-wake.domain-event-handler';
+import { BotModelAccessResolver } from '../application/turns/bot-model-access.resolver';
 import { BotConversationMapper } from '../bot-conversation.mapper';
 import { BotGoalMapper } from '../bot-goal.mapper';
 import { BotLoopMapper } from '../bot-loop.mapper';
@@ -35,14 +35,14 @@ import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
 import { BotMessageRepository } from '../database/bot-message.repository';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import { BotTurnRepository } from '../database/bot-turn.repository';
-import { BotMessageEntity } from '../domain/bot-message.entity';
-import { takesSteer } from '../domain/bot-steer.policy';
-import { BotTurnEntity } from '../domain/bot-turn.entity';
 import {
   WHATSAPP_GROUP_TURNS_PER_HOUR,
   WHATSAPP_VOICE_NOTE_OPENING,
   whatsappSourceKey,
-} from '../domain/bot-whatsapp-turn.policy';
+} from '../domain/channels/bot-whatsapp-turn.policy';
+import { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import { takesSteer } from '../domain/turns/bot-steer.policy';
+import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
 /**
  * The confirmed owner's messages to their linked number, as the outbox

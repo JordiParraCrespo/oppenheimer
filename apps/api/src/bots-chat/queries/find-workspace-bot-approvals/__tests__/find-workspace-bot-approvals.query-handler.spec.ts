@@ -5,7 +5,7 @@ import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
 import { botApprovalRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import type { BotApprovalRepositoryPort } from '../../../database/bot-approval.repository.port';
-import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
+import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
 import { FindWorkspaceBotApprovalsQuery } from '../find-workspace-bot-approvals.query';
 import { FindWorkspaceBotApprovalsQueryHandler } from '../find-workspace-bot-approvals.query-handler';
 

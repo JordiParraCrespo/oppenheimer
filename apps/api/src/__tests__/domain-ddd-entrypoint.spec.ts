@@ -46,7 +46,7 @@ const config = createRequire(__filename)(join(API_DIR, '.dependency-cruiser.cjs'
 const rule = config.forbidden.find((candidate) => candidate.name === RULE);
 
 /** The policies built on the package's cursor contract. */
-const CURSOR_POLICIES = globSync('src/*/domain/*-cursor.policy.ts', { cwd: API_DIR })
+const CURSOR_POLICIES = globSync('src/*/domain/**/*-cursor.policy.ts', { cwd: API_DIR })
   .filter((file) => readFileSync(join(API_DIR, file), 'utf8').includes(`'${ROOT}`))
   .sort();
 

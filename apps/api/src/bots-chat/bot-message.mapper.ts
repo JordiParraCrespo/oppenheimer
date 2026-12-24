@@ -5,13 +5,13 @@ import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { BotMessageEvent, BotMessageRole } from '@oppenheimer/shared';
 import { BotMessageOrmEntity } from './database/bot-message.orm-entity';
 import type { BotSteerTaken } from './database/bot-turn.repository.port';
-import type { ChannelTurnLine } from './domain/bot-channel-turn.policy';
-import { BotMessageEntity, type BotToolStep } from './domain/bot-message.entity';
-import { toMessageEvent } from './domain/bot-message-event.policy';
-import { toAttachment, toPendingMedia } from './domain/bot-message-media.policy';
-import { toToolStep } from './domain/bot-message-step.policy';
-import type { SummarizableMessage } from './domain/bot-summary.policy';
-import { ENDED_TURN_STATUSES } from './domain/bot-turn.entity';
+import type { ChannelTurnLine } from './domain/channels/bot-channel-turn.policy';
+import type { SummarizableMessage } from './domain/memory/bot-summary.policy';
+import { BotMessageEntity, type BotToolStep } from './domain/messages/bot-message.entity';
+import { toMessageEvent } from './domain/messages/bot-message-event.policy';
+import { toAttachment, toPendingMedia } from './domain/messages/bot-message-media.policy';
+import { toToolStep } from './domain/messages/bot-message-step.policy';
+import { ENDED_TURN_STATUSES } from './domain/turns/bot-turn.entity';
 import { BotAttachmentResponseDto } from './dtos/bot-attachment.response.dto';
 import {
   BotApprovalEventResponseDto,

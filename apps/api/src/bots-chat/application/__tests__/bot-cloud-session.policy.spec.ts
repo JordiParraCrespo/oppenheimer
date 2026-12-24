@@ -12,7 +12,7 @@ import {
   describeCloudSession,
   sessionStartFormOf,
   sessionStartOf,
-} from '../bot-cloud-session.policy';
+} from '../sessions/bot-cloud-session.policy';
 
 /**
  * One describer for a session's cloud half, whichever kind it is: what

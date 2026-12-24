@@ -256,8 +256,9 @@ classes are `sessions/database/work-session.repository.ts` (1,082 lines),
 `bots-chat/database/bot-turn.repository.ts` (1,031) and
 `automations/database/automation-run.repository.ts` (823). `bot-product-offer`,
 `bot-peer-tool` and `bot-plan-tool` mappers are within seven lines of the 300 cap.
-`bots-chat/domain/weather-places-es.policy.ts` is an 8,131-line data table named as
-a policy.
+`bots-chat/domain/weather-places-es.policy.ts` was an 8,131-line data table named as
+a policy; it is `bots-chat/domain/places/spanish-municipalities.data.ts` since 2026-12-24,
+and `bots-chat` has its `application/` and `domain/` in folders by capability.
 *Accept:* moves alone, in their own pull request, with the same exports, provider
 graph and OpenAPI document. Split a repository only where the contracts differ
 (history, execution, queue), and keep the transaction in one place. Line count is a
@@ -322,8 +323,8 @@ and most of these fit it. Six files do not.
 | Use | Files | Verdict |
 | --- | --- | --- |
 | A lifetime, margin or age worked out by hand | `github/application/github-access.resolver.ts`, `relay/infrastructure/preview-proxy.gateway.ts` (the cookie's expiry), `bots-chat/commands/check-stalled-session/check-stalled-session.command-handler.ts` | outstanding: `Time` and `Duration` |
-| Elapsed time read from the wall clock, which a clock change makes wrong | `bots-chat/application/bot-subagent-runner.factory.ts`, `sessions/application/session-naming.resolver.ts`, `relay/infrastructure/runner-link.gateway.ts` (round trip) | outstanding: a monotonic clock |
-| One instant read at the edge and handed on | `analytics/application/session-tab-sources.resolver.ts`, `analytics/queries/find-limit-analytics`, `bots/infrastructure/openai-chatgpt-auth.adapter.ts`, `bots-chat/application/bot-session-watch.resolver.ts`, `auth/infrastructure/better-auth-session-cache.adapter.ts`, `queue/infrastructure/bull-board.util.ts`, `sessions/application/event-handlers/session-wake-requested.domain-event-handler.ts`, `relay/infrastructure/{telegram-link,whatsapp-link}.processor.ts`, `feature-flags/application/event-handlers/flag-configuration-changed.domain-event-handler.ts`, `database/new-migration.ts` | legitimate |
+| Elapsed time read from the wall clock, which a clock change makes wrong | `bots-chat/application/turns/bot-subagent-runner.factory.ts`, `sessions/application/session-naming.resolver.ts`, `relay/infrastructure/runner-link.gateway.ts` (round trip) | outstanding: a monotonic clock |
+| One instant read at the edge and handed on | `analytics/application/session-tab-sources.resolver.ts`, `analytics/queries/find-limit-analytics`, `bots/infrastructure/openai-chatgpt-auth.adapter.ts`, `bots-chat/application/sessions/bot-session-watch.resolver.ts`, `auth/infrastructure/better-auth-session-cache.adapter.ts`, `queue/infrastructure/bull-board.util.ts`, `sessions/application/event-handlers/session-wake-requested.domain-event-handler.ts`, `relay/infrastructure/{telegram-link,whatsapp-link}.processor.ts`, `feature-flags/application/event-handlers/flag-configuration-changed.domain-event-handler.ts`, `database/new-migration.ts` | legitimate |
 | A plain "has it expired" comparison | `auth/infrastructure/device-sessions.adapter.ts`, `github/application/github-user-grant.resolver.ts` | legitimate |
 | Bookkeeping in memory | `sessions/application/session-interaction.resolver.ts`, `relay/infrastructure/{browser-attach.gateway,coalescing-sender.util}.ts`, `throttling/infrastructure/redis-auth-failure-limiter.adapter.ts`, and the rest of `preview-proxy` | legitimate |
 | Seconds a protocol asks for | `github/infrastructure/github-rest.adapter.ts`, `outbox/infrastructure/backlog-metrics.adapter.ts` | legitimate |

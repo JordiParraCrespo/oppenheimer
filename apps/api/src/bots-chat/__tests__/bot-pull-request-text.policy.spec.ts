@@ -7,7 +7,7 @@ import {
   type PullRequestDetailView,
   type PullRequestFileView,
   type PullRequestRowView,
-} from '../application/bot-pull-request-text.policy';
+} from '../application/github/bot-pull-request-text.policy';
 import { FAILED, NOTE, read, refused } from './github-text.spec-support';
 
 /**

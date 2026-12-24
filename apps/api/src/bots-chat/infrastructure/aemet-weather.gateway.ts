@@ -7,9 +7,9 @@ import {
   type AemetWarningItem,
 } from '../aemet-forecast.mapper';
 import { BotsChatWeatherRateLimitedError } from '../application/bots-chat-errors.factory';
-import { promptText } from '../domain/bot-prompt-text.policy';
-import type { WeatherWarning, WeatherWarnings } from '../domain/weather-forecast.policy';
-import type { WeatherPlace } from '../domain/weather-place.policy';
+import type { WeatherWarning, WeatherWarnings } from '../domain/places/weather-forecast.policy';
+import type { WeatherPlace } from '../domain/places/weather-place.policy';
+import { promptText } from '../domain/tools/bot-prompt-text.policy';
 import { decodeXmlBytes } from './aemet-xml.util';
 import type { WeatherForecastPort, WeatherForecastRead } from './weather-forecast.port';
 import { fetchWeatherBytes, readWeatherThrough, WeatherFetchError } from './weather-http.util';

@@ -1,13 +1,13 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { zonedWallTimeToInstant } from '@oppenheimer/shared/automations';
-import { promptText } from './domain/bot-prompt-text.policy';
 import type {
   WeatherForecast,
   WeatherInstant,
   WeatherInterval,
   WeatherValue,
   WeatherWarning,
-} from './domain/weather-forecast.policy';
+} from './domain/places/weather-forecast.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
 import { xmlElements, xmlFirstText, xmlTextOf } from './infrastructure/aemet-xml.util';
 
 const HOUR = Duration.hours(1).toMilliseconds();

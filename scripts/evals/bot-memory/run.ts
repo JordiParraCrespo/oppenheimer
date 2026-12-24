@@ -36,8 +36,8 @@ import {
   REMEMBER_MEMORY,
   REMEMBER_MEMORY_HINT,
   REMEMBER_TIER_HINT,
-} from '../../../apps/api/src/bots-chat/domain/bot-memory.policy';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
+} from '../../../apps/api/src/bots-chat/domain/memory/bot-memory.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   arg,
   type EvalTool,

@@ -7,7 +7,7 @@ import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.
 import {
   BOT_ATTACHMENT_UNSENT_TTL_MS,
   BotAttachmentEntity,
-} from '../../domain/bot-attachment.entity';
+} from '../../domain/messages/bot-attachment.entity';
 import type { BotAttachmentFilesPort } from '../bot-attachment-files.port';
 import { BotAttachmentRetentionProcessor } from '../bot-attachment-retention.processor';
 

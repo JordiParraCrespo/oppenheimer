@@ -18,13 +18,13 @@ import {
   botChannelReplyResolverFake,
   botTurnAftermathPolicyFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import { BotChannelAsItGoesFactory } from '../../../application/bot-channel-as-it-goes.factory';
-import { BotSteeringFactory } from '../../../application/bot-steering.factory';
-import type { BotTurnContextResolver } from '../../../application/bot-turn-context.resolver';
-import { BotTurnFailureReportPolicy } from '../../../application/bot-turn-failure-report.policy';
-import { BotTurnKeyFailoverResolver } from '../../../application/bot-turn-key-failover.resolver';
-import { TurnCancelWatchFactory } from '../../../application/turn-cancel-watch.factory';
-import { TurnWriteFactory } from '../../../application/turn-write.factory';
+import { BotChannelAsItGoesFactory } from '../../../application/channels/bot-channel-as-it-goes.factory';
+import { BotSteeringFactory } from '../../../application/turns/bot-steering.factory';
+import type { BotTurnContextResolver } from '../../../application/turns/bot-turn-context.resolver';
+import { BotTurnFailureReportPolicy } from '../../../application/turns/bot-turn-failure-report.policy';
+import { BotTurnKeyFailoverResolver } from '../../../application/turns/bot-turn-key-failover.resolver';
+import { TurnCancelWatchFactory } from '../../../application/turns/turn-cancel-watch.factory';
+import { TurnWriteFactory } from '../../../application/turns/turn-write.factory';
 import { BotMessageMapper } from '../../../bot-message.mapper';
 import {
   type BotMessageRepositoryPort,
@@ -34,7 +34,7 @@ import type {
   BotSteerTaken,
   BotTurnRepositoryPort,
 } from '../../../database/bot-turn.repository.port';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { RunBotTurnCommand } from '../run-bot-turn.command';
 import { RunBotTurnCommandHandler } from '../run-bot-turn.command-handler';

@@ -1,4 +1,4 @@
-import type { DreamedFact, DreamState, StoredDream } from '../domain/bot-dream.policy';
+import type { DreamedFact, DreamState, StoredDream } from '../domain/memory/bot-dream.policy';
 
 /** What the trigger weighs: the facts a dream would rewrite, and the writes since the last one. */
 export interface DreamWeight {

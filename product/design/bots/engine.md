@@ -24,7 +24,7 @@ The loop lives inside two SDKs today, and their limits shape the product:
 
 - The Claude Agent SDK takes one prompt, so earlier turns are flattened to
   a text transcript, each tool result in it cut to 300 characters
-  (`apps/api/src/bots-chat/domain/bot-history.policy.ts`), and history is
+  (`apps/api/src/bots-chat/domain/messages/bot-history.policy.ts`), and history is
   capped at 24,000 tokens (`BOT_HISTORY_TOKEN_BUDGET`).
 - A steer is glued onto a tool result as text
   (`packages/backend/agents/src/claude/claude-tool-call.ts`), so a turn that

@@ -11,12 +11,12 @@ import {
   botStreamFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotQuestionRepositoryPort } from '../../database/bot-question.repository.port';
-import type { BotQuestionEntity } from '../../domain/bot-question.entity';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotQuestionToolsFactory } from '../bot-question-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import type { BotQuestionEntity } from '../../domain/questions/bot-question.entity';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotQuestionToolsFactory } from '../questions/bot-question-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const QUESTIONS = {
   questions: [

@@ -5,8 +5,8 @@ import {
   botCompletionResolverFake,
   botModelAccessResolverFake,
 } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { BotGoalEntity } from '../../domain/bot-goal.entity';
-import { BotGoalReviewResolver } from '../bot-goal-review.resolver';
+import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
+import { BotGoalReviewResolver } from '../follow-ups/bot-goal-review.resolver';
 
 /**
  * How a goal review that fails is reported: no verdict, one warning, the kind

@@ -2,9 +2,9 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { loggedError, UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
 import { BotsChatWeatherRateLimitedError } from '../application/bots-chat-errors.factory';
-import { promptText } from '../domain/bot-prompt-text.policy';
-import type { WeatherWarnings } from '../domain/weather-forecast.policy';
-import type { WorldWeatherPlace } from '../domain/weather-place.policy';
+import type { WeatherWarnings } from '../domain/places/weather-forecast.policy';
+import type { WorldWeatherPlace } from '../domain/places/weather-place.policy';
+import { promptText } from '../domain/tools/bot-prompt-text.policy';
 import { WorldWeatherMapper, WorldWeatherUnreadableError } from '../world-weather.mapper';
 import type {
   WeatherForecastPort,

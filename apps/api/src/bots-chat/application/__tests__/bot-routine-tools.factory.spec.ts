@@ -12,12 +12,12 @@ import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.ent
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { routineTriggers } from '../../bot-routine-tool.mapper';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
-import { BotRoutineToolsFactory } from '../bot-routine-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotRoutineToolsFactory } from '../follow-ups/bot-routine-tools.factory';
+import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const watch = watchUnexpectedCalls();
 

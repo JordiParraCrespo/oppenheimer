@@ -28,15 +28,15 @@ import {
   botOwnerScopeResolverFake,
   botSessionWatchResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
-import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
+import { BotSessionWakeResolver } from '../../../application/sessions/bot-session-wake.resolver';
+import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
+import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
 import {
   BotSubscriptionEntity,
   type BotSubscriptionProps,
-} from '../../../domain/bot-subscription.entity';
-import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/bot-subscription.policy';
+} from '../../../domain/subscriptions/bot-subscription.entity';
+import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/subscriptions/bot-subscription.policy';
 import { WakeSubscribedBotCommand } from '../wake-subscribed-bot.command';
 import { WakeSubscribedBotCommandHandler } from '../wake-subscribed-bot.command-handler';
 

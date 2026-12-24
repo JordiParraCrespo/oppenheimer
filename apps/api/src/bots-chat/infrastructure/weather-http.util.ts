@@ -1,6 +1,6 @@
 import type { CacheKey, CacheService } from '@oppenheimer/backend-cache';
 import { fetchUpstream, type UpstreamLimiter } from '@oppenheimer/backend-core';
-import { promptText } from '../domain/bot-prompt-text.policy';
+import { promptText } from '../domain/tools/bot-prompt-text.policy';
 import { untilAborted } from './until-aborted.util';
 
 const TIMEOUT_MS = 10_000;

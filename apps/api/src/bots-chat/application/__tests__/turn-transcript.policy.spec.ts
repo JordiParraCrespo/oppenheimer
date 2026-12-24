@@ -3,12 +3,12 @@ import type { BotEngineEvent } from '@oppenheimer/backend-agents';
 import { AppError } from '@oppenheimer/backend-core';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { MAIL_DRAFT_DATA_KEY } from '../../bot-mail-tool.mapper';
-import { RATE_LIMIT_DATA_KEY } from '../../domain/bot-rate-limit.policy';
-import { QUIET_DATA_KEY } from '../../domain/bot-routine.policy';
-import { SHOWN_IMAGES_DATA_KEY } from '../../domain/bot-shown-image.policy';
-import { carrySkillNudge } from '../../domain/bot-skill-learning.policy';
-import { SUBAGENT_DATA_KEY } from '../../domain/bot-subagent.policy';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { QUIET_DATA_KEY } from '../../domain/follow-ups/bot-routine.policy';
+import { SHOWN_IMAGES_DATA_KEY } from '../../domain/messages/bot-shown-image.policy';
+import { carrySkillNudge } from '../../domain/skills/bot-skill-learning.policy';
+import { RATE_LIMIT_DATA_KEY } from '../../domain/turns/bot-rate-limit.policy';
+import { SUBAGENT_DATA_KEY } from '../../domain/turns/bot-subagent.policy';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import {
   ADRIFT_ERROR,
   failureKindOf,
@@ -16,7 +16,7 @@ import {
   STALLED_ERROR,
   type TranscriptWrite,
   TurnTranscript,
-} from '../turn-transcript.policy';
+} from '../turns/turn-transcript.policy';
 
 /**
  * How a turn's engine events become the chat's messages: finished text is a

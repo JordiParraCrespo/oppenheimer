@@ -16,10 +16,10 @@ import type { CheckSlackChannelsQuery } from '../../../slack/queries/check-slack
 import { botStreamFake, botTurnRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { botOf } from '../../__tests__/bot-entities.spec-support';
 import { botModelAccessResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { BotTurnHoldPolicy } from '../../application/bot-turn-hold.policy';
+import { BotTurnHoldPolicy } from '../../application/turns/bot-turn-hold.policy';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import type { HeartbeatView } from '../../domain/bot-heartbeat.policy';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
+import type { HeartbeatView } from '../../domain/follow-ups/bot-heartbeat.policy';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { BotRoutineTarget } from '../bot-routine-target.adapter';
 
 /**

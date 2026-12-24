@@ -1,8 +1,11 @@
 import { LOOP_GUARD_DATA_KEY } from '@oppenheimer/backend-agents';
 import { botTurnRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { BOT_TURN_LOOP_REFUSALS, BOT_TURN_NO_PROGRESS_CALLS } from '../../domain/bot-turn.entity';
-import { CANCEL_POLL_MS, TurnCancelWatchFactory } from '../turn-cancel-watch.factory';
+import {
+  BOT_TURN_LOOP_REFUSALS,
+  BOT_TURN_NO_PROGRESS_CALLS,
+} from '../../domain/turns/bot-turn.entity';
+import { CANCEL_POLL_MS, TurnCancelWatchFactory } from '../turns/turn-cancel-watch.factory';
 
 /**
  * The watch a running turn keeps for Stop, a silent model and a loop: one

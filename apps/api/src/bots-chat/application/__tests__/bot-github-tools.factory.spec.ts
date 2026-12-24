@@ -9,10 +9,10 @@ import { FindPullRequestActivityQuery } from '../../../pull-requests/queries/fin
 import { FindPullRequestCommentsQuery } from '../../../pull-requests/queries/find-pull-request-comments/find-pull-request-comments.query';
 import { FindPullRequestFilesQuery } from '../../../pull-requests/queries/find-pull-request-files/find-pull-request-files.query';
 import { FindPullRequestsQuery } from '../../../pull-requests/queries/find-pull-requests/find-pull-requests.query';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotGithubToolsFactory } from '../bot-github-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotGithubToolsFactory } from '../github/bot-github-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The GitHub and pull request tools a bot reads through: each dispatches the

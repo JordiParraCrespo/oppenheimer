@@ -1,6 +1,6 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotQuestionDecisionResolver } from '../../application/bot-question-decision.resolver';
 import { BotsChatAnswersInvalidError } from '../../application/bots-chat-errors.factory';
+import { BotQuestionDecisionResolver } from '../../application/questions/bot-question-decision.resolver';
 import { AnswerBotQuestionCommand } from './answer-bot-question.command';
 
 /**

@@ -21,22 +21,22 @@ import {
   botGoalResolverFake,
   botLoopResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotGoalResolver } from '../../../application/bot-goal.resolver';
-import type { BotLoopResolver } from '../../../application/bot-loop.resolver';
-import { BotMessageAttachmentsResolver } from '../../../application/bot-message-attachments.resolver';
-import { BotSentTurnResolver } from '../../../application/bot-sent-turn.resolver';
-import { BotWaitingCardResolver } from '../../../application/bot-waiting-card.resolver';
+import { BotWaitingCardResolver } from '../../../application/approvals/bot-waiting-card.resolver';
+import type { BotGoalResolver } from '../../../application/follow-ups/bot-goal.resolver';
+import type { BotLoopResolver } from '../../../application/follow-ups/bot-loop.resolver';
+import { BotMessageAttachmentsResolver } from '../../../application/messages/bot-message-attachments.resolver';
+import { BotSentTurnResolver } from '../../../application/turns/bot-sent-turn.resolver';
 import type { BotApprovalRepositoryPort } from '../../../database/bot-approval.repository.port';
 import type { BotAttachmentRepositoryPort } from '../../../database/bot-attachment.repository.port';
 import type { BotFormRepositoryPort } from '../../../database/bot-form.repository.port';
 import type { BotQuestionRepositoryPort } from '../../../database/bot-question.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
-import { BotAttachmentEntity } from '../../../domain/bot-attachment.entity';
-import { BotFormEntity } from '../../../domain/bot-form.entity';
-import { BotGoalEntity } from '../../../domain/bot-goal.entity';
-import { BotLoopEntity } from '../../../domain/bot-loop.entity';
-import { BotQuestionEntity } from '../../../domain/bot-question.entity';
+import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
+import { BotGoalEntity } from '../../../domain/follow-ups/bot-goal.entity';
+import { BotLoopEntity } from '../../../domain/follow-ups/bot-loop.entity';
+import { BotAttachmentEntity } from '../../../domain/messages/bot-attachment.entity';
+import { BotFormEntity } from '../../../domain/questions/bot-form.entity';
+import { BotQuestionEntity } from '../../../domain/questions/bot-question.entity';
 import { SendBotMessageCommand } from '../send-bot-message.command';
 import { SendBotMessageCommandHandler } from '../send-bot-message.command-handler';
 

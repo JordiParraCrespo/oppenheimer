@@ -5,7 +5,7 @@ import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import { botMessageRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
-import { BotMessageEntity } from '../../../domain/bot-message.entity';
+import { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
 import { ExportBotConversationQuery } from '../export-bot-conversation.query';
 import {
   EXPORT_PAGE_SIZE,

@@ -12,7 +12,7 @@ import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type { BotEntity } from '../bots/domain/bot.entity';
 import { permissionForBotMadeBy } from '../bots/domain/bot-creation.policy';
 import type { BotGroupEntity } from '../bots/domain/bot-group.entity';
-import { promptText } from './domain/bot-prompt-text.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
 
 /**
  * How `create_bot`'s input becomes a bot to create, one

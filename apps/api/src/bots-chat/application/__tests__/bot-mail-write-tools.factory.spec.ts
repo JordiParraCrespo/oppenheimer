@@ -14,14 +14,17 @@ import {
   botAttachmentRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
-import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
-import { BotMailChatFilesResolver } from '../bot-mail-chat-files.resolver';
-import { BotMailWriteToolsFactory } from '../bot-mail-write-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import {
+  type BotPermissions,
+  NO_PERMISSIONS,
+} from '../../domain/approvals/bot-tool-permission.policy';
+import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { BotMailChatFilesResolver } from '../mail/bot-mail-chat-files.resolver';
+import { BotMailWriteToolsFactory } from '../mail/bot-mail-write-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const watch = watchUnexpectedCalls();
 

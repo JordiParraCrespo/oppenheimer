@@ -33,14 +33,14 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BotAutomationToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-automation-tools.factory';
-import { BotIssueToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-issue-tools.factory';
-import type { BotToolDefinition } from '../../../apps/api/src/bots-chat/application/bot-tool.factory';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
+import { BotAutomationToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-automation-tools.factory';
+import { BotIssueToolsFactory } from '../../../apps/api/src/bots-chat/application/github/bot-issue-tools.factory';
+import type { BotToolDefinition } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import {
   arg,
   type EvalTool,

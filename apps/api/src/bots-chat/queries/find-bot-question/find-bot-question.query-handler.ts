@@ -4,7 +4,7 @@ import { requireFound } from '@oppenheimer/backend-core';
 import { BotsChatQuestionNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_QUESTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotQuestionRepositoryPort } from '../../database/bot-question.repository.port';
-import type { BotQuestionEntity } from '../../domain/bot-question.entity';
+import type { BotQuestionEntity } from '../../domain/questions/bot-question.entity';
 import { FindBotQuestionQuery } from './find-bot-question.query';
 
 /** One card of questions of a bot in the caller's workspace: what an answer answers with. */

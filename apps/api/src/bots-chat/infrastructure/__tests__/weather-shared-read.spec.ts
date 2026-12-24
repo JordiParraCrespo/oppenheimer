@@ -5,7 +5,7 @@ import {
   GEOCODING_ANSWERS,
   MET_NORWAY_LISBON,
 } from '../../__tests__/world-weather-feeds.spec-support';
-import { pickWorldPlace, resolveWeatherPlace } from '../../domain/weather-place.policy';
+import { pickWorldPlace, resolveWeatherPlace } from '../../domain/places/weather-place.policy';
 import { WorldWeatherMapper } from '../../world-weather.mapper';
 import { AemetWeatherGateway } from '../aemet-weather.gateway';
 import { WorldWeatherGateway } from '../world-weather.gateway';

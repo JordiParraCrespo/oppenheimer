@@ -20,7 +20,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotPermissionRuleMapper } from '../../bot-permission-rule.mapper';
 import { BotToolPermissionMapper } from '../../bot-tool-permission.mapper';
-import type { BotPermissionsView } from '../../domain/bot-tool-permission.policy';
+import type { BotPermissionsView } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotPermissionsResponseDto } from '../../dtos/bot-permissions.response.dto';
 import { FindBotPermissionsQuery } from '../../queries/find-bot-permissions/find-bot-permissions.query';
 import { SetBotToolDecisionCommand } from './set-bot-tool-decision.command';
