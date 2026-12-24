@@ -455,6 +455,7 @@ func (f *follower) readTool(part Part, say func(id string, at int64, block chat.
 	if failed {
 		output = state.Error
 	}
+	failed = failed || exitedBadly(part)
 	text, cut := chat.Truncate(output, chat.ToolResultMax)
 	f.add(chat.Entry{
 		Type: "user", UUID: part.ID + ":result", Timestamp: stamp(end),
@@ -462,6 +463,17 @@ func (f *follower) readTool(part Part, say func(id string, at int64, block chat.
 			Type: "tool_result", ToolUseID: part.CallID, IsError: failed, Content: text, Truncated: cut,
 		}}},
 	})
+}
+
+// exitedBadly reports whether part is a command that ended on a code other
+// than 0. The store calls it completed all the same, and one that was stopped
+// has no code.
+func exitedBadly(part Part) bool {
+	if part.Tool != "bash" || part.State.Metadata == nil {
+		return false
+	}
+	var code int
+	return json.Unmarshal(part.State.Metadata.Exit, &code) == nil && code != 0
 }
 
 // add queues one entry, leaving out one that does not fit in a frame.

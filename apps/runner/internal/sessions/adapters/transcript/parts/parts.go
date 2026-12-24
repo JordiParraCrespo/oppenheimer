@@ -129,9 +129,11 @@ type (
 			Error  string          `json:"error"`
 			Time   *Span           `json:"time"`
 			// Metadata is what a tool says of itself: the `task` tool,
-			// the conversation its subagent runs in.
+			// the conversation its subagent runs in; a command, how it
+			// exited, which its status does not say.
 			Metadata *struct {
-				SessionID string `json:"sessionId"`
+				Exit      json.RawMessage `json:"exit"`
+				SessionID string          `json:"sessionId"`
 				Model     *struct {
 					ModelID string `json:"modelID"`
 				} `json:"model"`
