@@ -24,9 +24,7 @@ export function ChatToolRow({ call }: { call: ChatToolCall }) {
     purpose ?? (kind === 'mcp' || kind === 'other' ? call.label : t(`sessions.chat.verb.${kind}`));
   const failed = call.status === 'failed';
   const excerpt = failed ? firstLine(call.output) : null;
-  const meta = failed ? (
-    t('sessions.chat.failedCall')
-  ) : call.diff ? (
+  const changed = call.diff ? (
     <DiffStat additions={call.diff.additions} deletions={call.diff.deletions} />
   ) : undefined;
   const output = !call.output ? undefined : (
@@ -47,7 +45,7 @@ export function ChatToolRow({ call }: { call: ChatToolCall }) {
           <ChatToolTarget call={call} />
         )
       }
-      meta={meta}
+      meta={failed ? t('sessions.chat.failedCall') : changed}
       tone={failed ? 'danger' : 'default'}
       error={excerpt}
       output={output}

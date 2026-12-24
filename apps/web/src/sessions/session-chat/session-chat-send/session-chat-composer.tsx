@@ -3,11 +3,8 @@ import {
   ChatComposer,
   ComposerFile,
   ComposerStack,
-  ComposerStackRow,
-  ComposerTaskList,
   FieldError,
 } from '@oppenheimer/design-system-web';
-import { ListChecks } from '@oppenheimer/design-system-web/icons';
 import {
   type ChatLimit,
   type ChatQueued,
@@ -23,34 +20,33 @@ import {
   ComposerEmojiButton,
   dictateInto,
   dictationSlots,
-  useCommandMenu,
   useComposerDraft,
   useDictation,
-  useFieldCaret,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
-import { type ChatCommand, SESSION_FILE_ACCEPT } from '@oppenheimer/shared/protocol';
-import { type ReactNode, useRef, useState } from 'react';
+import type { ChatCommand } from '@oppenheimer/shared/protocol';
+import { type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type HeldFile, useHeldFiles } from '../../hooks/use-held-files';
-import { useTakeFiles } from '../../hooks/use-take-files';
+import type { HeldFile } from '../../hooks/use-held-files';
 import type { FileHandOff } from '../../lib/file-hand-off';
-import { CHAT_MESSAGE_MAX_FILES, refusalText } from '../../lib/session-files';
-import { insertCommand, sessionSlashQuery, sessionSlashRows } from './lib/slash-commands';
+import { refusalText } from '../../lib/session-files';
+import { ChatFilePicker } from './chat-file-picker';
+import { ChatTasks } from './chat-tasks';
+import { type ChatSendResult, useChatMessage } from './hooks/use-chat-message';
+import { useSessionSlash } from './hooks/use-session-slash';
+import { openTasks } from './lib/chat-tasks';
+import { composerPlaceholder } from './lib/composer-placeholder';
 import { takesSuggestion } from './lib/suggestion-key';
 import { SessionSlashMenu } from './session-slash-menu';
-
-/** How a send went: all of it, or the files that reached the host before one did not. */
-export type ChatSendResult = { sent: true } | { sent: false; landed: readonly string[] };
 
 /**
  * The chat view's composer. What it sends is typed into the session's
  * terminal, so the agent reads it the way it reads the grid — slash commands
  * included. While the agent works, send becomes Stop, which presses Escape.
- * The agent's current task list is fused on top, the way Codex keeps it in
- * reach. One row under the conversation, its width, with the agent on the
- * left of the line under it and the model it last answered with on the right,
- * then how full its context is.
+ * The agent's current task list is fused on top (`ChatTasks`). One row under
+ * the conversation, its width, with the agent on the left of the line under it
+ * and the model it last answered with on the right, then how full its context
+ * is.
  * The mic before send dictates into the draft, added to its end, to be read
  * before it is sent: Enter while it records ends the recording, and the
  * next Enter sends.
@@ -63,22 +59,14 @@ export type ChatSendResult = { sent: true } | { sent: false; landed: readonly st
  * after the model, opening to the context in tokens (with Compact) and the
  * plan's usage limits (`ChatUsage`).
  *
- * **Files**, when the pane hands them in (`files`): the paperclip, a paste on
- * the chat and a drop on the pane all go through `useHeldFiles`, New
- * session's rule, and wait as chips over the field until the message goes.
- * A refused one is said under the field. A message may be files alone,
- * except to an agent that sends a file only with words (`filesNeedTextOf`,
- * which `SessionChatSend` refuses with the reason). While
- * they upload, send is held and says so; what did not reach the host stays,
- * with the words, to be sent again.
+ * **Files**, when the pane hands them in (`files`), wait as chips over the
+ * field and go with the message (`useChatMessage`). A refused one is said
+ * under the field. A message may be files alone, except to an agent that sends
+ * a file only with words (`filesNeedTextOf`, which `SessionChatSend` refuses
+ * with the reason).
  *
- * **The `/` menu**, for an agent whose commands it knows (`commands`): while
- * a command is being typed before the caret, at the start of the draft or
- * after a space in it, the project's skills and commands that match open over
- * the box, and Claude Code's own commands too when it starts the draft. Up and
- * Down move, Tab (or Enter, at the start of the draft) writes `/<name> ` in
- * its place for its input to follow, Escape closes it for that draft.
- * Mid-sentence Enter still sends, since a `/word` there may be a path.
+ * **The `/` menu** offers the agent's commands as one is typed
+ * (`useSessionSlash`).
  *
  * **The suggestion**: the next message the agent predicts, off its own input
  * box (`suggestion`), stands in the empty field as its placeholder, and Tab
@@ -135,64 +123,27 @@ export function SessionChatComposer({
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useComposerDraft();
-  const [sending, setSending] = useState(false);
-  const { files, refusal, hold, release } = useHeldFiles(CHAT_MESSAGE_MAX_FILES);
+  const message = useChatMessage({ handOff, setDraft, onSend });
+  const { files, refusal, sending } = message;
   const picker = useRef<HTMLInputElement>(null);
   const dictation = useDictation({ voice, onText: dictateInto(setDraft) });
-  useTakeFiles(handOff, hold);
-  const field = useFieldCaret();
-  const typed = commands ? sessionSlashQuery(draft, field.caret) : null;
-  const slash = useCommandMenu({
-    draft,
-    query: typed?.query ?? null,
-    rowsFor: (query) =>
-      sessionSlashRows({ query, leading: typed?.leading ?? true }, commands ?? [], (key) => t(key)),
-    onPick: (command) => {
-      if (!typed || field.caret === null) return;
-      const next = insertCommand(draft, { start: typed.start, caret: field.caret }, command.name);
-      setDraft(next.text);
-      field.place(next.caret);
-    },
-    // Mid-sentence a `/word` may be a path (`logs in /tmp`): Enter still sends, Tab picks.
-    enterPicks: typed?.leading ?? true,
-  });
-  const done = todos?.filter((todo) => todo.status === 'completed').length ?? 0;
-  // A list the agent has finished is history, which the turn already tells.
-  const tasks =
-    todos && todos.length > 0 && done < todos.length ? (
-      <div className="flex flex-col">
-        <ComposerStackRow icon={<ListChecks />} muted>
-          {t('sessions.chat.tasks', { done, count: todos.length })}
-        </ComposerStackRow>
-        <ComposerTaskList
-          tasks={todos.map((todo, index) => ({
-            id: String(index),
-            label: todo.text,
-            state:
-              todo.status === 'completed'
-                ? 'done'
-                : todo.status === 'in_progress'
-                  ? 'running'
-                  : 'todo',
-          }))}
-        />
-      </div>
-    ) : null;
+  const { menu: slash, track } = useSessionSlash({ draft, setDraft, commands });
+  const tasks = openTasks(todos);
   const above =
     feedback || tasks || queued.length > 0 ? (
       <ComposerStack>
         {feedback}
-        {tasks}
-        {queued.map((message) => (
+        {tasks ? <ChatTasks {...tasks} /> : null}
+        {queued.map((waiting) => (
           <ChatQueuedRow
-            key={message.id}
-            text={message.text}
-            onSendNow={() => onSendQueued(message.id)}
+            key={waiting.id}
+            text={waiting.text}
+            onSendNow={() => onSendQueued(waiting.id)}
             onEdit={() => {
-              const text = onUnqueue(message.id);
+              const text = onUnqueue(waiting.id);
               if (text !== null) setDraft((current) => (current ? `${text}\n${current}` : text));
             }}
-            onRemove={() => onUnqueue(message.id)}
+            onRemove={() => onUnqueue(waiting.id)}
           />
         ))}
       </ComposerStack>
@@ -210,41 +161,10 @@ export function SessionChatComposer({
       />
     ) : null;
 
-  async function submit(text: string) {
-    const carried = files;
-    // Only files take long enough to say so; words alone go at once.
-    if (carried.length > 0) setSending(true);
-    const result = await onSend(text, carried);
-    setSending(false);
-    if (result.sent) {
-      // What was written while the files uploaded was not sent: it stays.
-      setDraft((current) => (current === text ? '' : current));
-      // By id, so a file dropped while these uploaded stays for the next message.
-      release(carried.map((file) => file.id));
-    } else if (result.landed.length > 0) {
-      release(result.landed);
-    }
-  }
-
   return (
     <div className="flex flex-col gap-2">
-      {handOff ? (
-        <input
-          ref={picker}
-          type="file"
-          multiple
-          accept={SESSION_FILE_ACCEPT}
-          className="hidden"
-          aria-label={t('sessions.chat.composer.attach')}
-          onChange={(event) => {
-            const picked = Array.from(event.currentTarget.files ?? []);
-            // Cleared so choosing the same file again still fires a change.
-            event.currentTarget.value = '';
-            hold(picked);
-          }}
-        />
-      ) : null}
-      <ComposerEmojiBox draft={draft} setDraft={setDraft} track={field.track}>
+      {handOff ? <ChatFilePicker ref={picker} onFiles={message.hold} /> : null}
+      <ComposerEmojiBox draft={draft} setDraft={setDraft} track={track}>
         {slash.groups ? (
           <SessionSlashMenu
             project={slash.groups.project}
@@ -262,20 +182,14 @@ export function SessionChatComposer({
           }}
           value={draft}
           onValueChange={setDraft}
-          onSubmit={(text) => void submit(text)}
+          onSubmit={(text) => void message.submit(text)}
           onStop={onStop}
           // Not while files upload: the queued words would land among their paths.
           onEmptyEnter={first && !sending ? () => onSendQueued(first.id) : undefined}
           busy={busy && draft.trim() === '' && files.length === 0}
           sendBlockedReason={sending ? t('sessions.chat.composer.attaching') : undefined}
           allowEmpty={files.length > 0}
-          placeholder={
-            offered
-              ? t('sessions.chat.composer.suggestion', { suggestion: offered })
-              : agent
-                ? t('sessions.chat.composer.placeholder', { agent: sessionAgentLabel(agent) })
-                : t('sessions.chat.composer.placeholderAnyAgent')
-          }
+          placeholder={composerPlaceholder(t, { suggestion: offered, agent })}
           above={above}
           dictation={dictationSlots(dictation)}
           onAttach={handOff ? () => picker.current?.click() : undefined}
@@ -287,7 +201,7 @@ export function SessionChatComposer({
                     key={id}
                     name={file.name}
                     removeLabel={t('sessions.chat.composer.removeAttachment', { name: file.name })}
-                    onRemove={() => release([id])}
+                    onRemove={() => message.release([id])}
                   />
                 ))
               : undefined
