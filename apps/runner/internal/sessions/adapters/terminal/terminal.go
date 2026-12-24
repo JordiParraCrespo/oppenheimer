@@ -87,14 +87,6 @@ func New(opts Options, port link.Port) *Handler {
 	return &Handler{opts: opts, port: port, logger: logger}
 }
 
-func (h *Handler) Types() []string {
-	return []string{
-		link.TypeSessionAttach, link.TypeSessionInput, link.TypeSessionResize, link.TypeSessionDetach,
-		link.TypeAttachmentDirectOffer, link.TypeAttachmentPath, link.TypeAttachmentChatOlder,
-		link.TypeAttachmentHistory,
-	}
-}
-
 // Capabilities names what an attachment can carry beside its bytes (the
 // chat, its older turns, the scrollback), and the direct path, with its
 // proof, when the host can answer: the relay invites only a runner naming
@@ -109,13 +101,12 @@ func (h *Handler) Capabilities() []string {
 
 func (h *Handler) LinkUp() {}
 
-// Handle runs on the link's read loop and never waits: opening a PTY and
-// answering an offer go off it, a session's commands to its lane.
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypeSessionAttach:
-		var m link.SessionAttach
-		if msg.Decode(&m) == nil {
+// Takes is the attachments' messages. None waits on the link's read loop:
+// opening a PTY and answering an offer go off it, a session's commands to its
+// lane.
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.SessionAttach) {
 			// An attachment id belongs to the link that allocated it; one
 			// queued past that link's end is dropped, and the browser
 			// reattaches through the next. attach checks again once its PTY
@@ -131,15 +122,11 @@ func (h *Handler) Handle(msg link.Message) {
 					h.attach(h.port.Life(), m, epoch)
 				}
 			}()
-		}
-	case link.TypeSessionInput:
-		var m link.SessionInput
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.SessionInput) {
 			h.port.Run(m.SessionID, func() { h.input(h.port.Life(), m) })
-		}
-	case link.TypeSessionResize:
-		var m link.SessionResize
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.SessionResize) {
 			// An ioctl on an open PTY, done here like a credit, so a resize
 			// never waits behind a file paste in the session's lane. One
 			// for an attachment still being opened is kept for it: the attach
@@ -147,28 +134,20 @@ func (h *Handler) Handle(msg link.Message) {
 			if !h.resize(m) {
 				h.holdResize(m)
 			}
-		}
-	case link.TypeSessionDetach:
-		var m link.SessionDetach
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.SessionDetach) {
 			h.port.Run(m.SessionID, func() { h.detach(m.AttachmentID) })
-		}
-	case link.TypeAttachmentDirectOffer:
-		var m link.AttachmentDirectOffer
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.AttachmentDirectOffer) {
 			// Gathering candidates takes up to seconds, and the attachment
 			// may still be opening: never on the read loop.
 			epoch := h.port.Streams().Epoch()
 			go h.directOffer(m, epoch)
-		}
-	case link.TypeAttachmentPath:
-		var m link.AttachmentPath
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.AttachmentPath) {
 			h.directInputOffset(m)
-		}
-	case link.TypeAttachmentChatOlder:
-		var m link.AttachmentChatOlder
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.AttachmentChatOlder) {
 			// The reader scrolled to the top of the chat: its follower reads
 			// the page, never the read loop.
 			if att := h.attachmentByID(m.AttachmentID); att != nil && att.chatOlder != nil {
@@ -177,10 +156,8 @@ func (h *Handler) Handle(msg link.Message) {
 				default:
 				}
 			}
-		}
-	case link.TypeAttachmentHistory:
-		var m link.AttachmentHistory
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.AttachmentHistory) {
 			// A watcher scrolled back: its history reader asks tmux, never
 			// the read loop.
 			if att := h.attachmentByID(m.AttachmentID); att != nil {
@@ -189,7 +166,7 @@ func (h *Handler) Handle(msg link.Message) {
 				default:
 				}
 			}
-		}
+		}),
 	}
 }
 

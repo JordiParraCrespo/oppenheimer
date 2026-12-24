@@ -71,10 +71,6 @@ func (h *Handler) Run(ctx context.Context) error {
 	return h.bot.Run(ctx)
 }
 
-func (h *Handler) Types() []string {
-	return []string{link.TypeTelegramLink, link.TypeTelegramUnlink, link.TypeTelegramSend, link.TypeTelegramAck}
-}
-
 func (h *Handler) Capabilities() []string {
 	if h.bot == nil {
 		return nil
@@ -90,11 +86,9 @@ func (h *Handler) LinkUp() {
 	go h.bot.LinkUp(h.port.Life())
 }
 
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypeTelegramLink:
-		var m link.TelegramLink
-		if msg.Decode(&m) == nil {
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.TelegramLink) {
 			h.port.Run(laneLink, func() {
 				if h.bot == nil {
 					h.port.Fail(m.CommandID, domain.ErrNotConnected.WithDetail("this host offers no Telegram bot"))
@@ -106,10 +100,8 @@ func (h *Handler) Handle(msg link.Message) {
 					h.port.Fail(m.CommandID, err)
 				}
 			})
-		}
-	case link.TypeTelegramUnlink:
-		var m link.TelegramUnlink
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.TelegramUnlink) {
 			h.port.Run(laneLink, func() {
 				if h.bot == nil {
 					_ = h.port.Send(link.TelegramState{Type: link.TypeTelegramState, State: string(domain.StateUnlinked)})
@@ -119,17 +111,15 @@ func (h *Handler) Handle(msg link.Message) {
 					h.port.Fail(m.CommandID, err)
 				}
 			})
-		}
-	case link.TypeTelegramSend:
-		var m link.TelegramSend
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.TelegramSend) {
 			h.port.Run(laneSend, func() { h.send(m) })
-		}
-	case link.TypeTelegramAck:
-		var m link.TelegramAck
-		if msg.Decode(&m) == nil && h.bot != nil {
-			h.port.Run(laneAck, func() { h.bot.Ack(h.port.Life(), m.Keys) })
-		}
+		}),
+		link.On(func(m link.TelegramAck) {
+			if h.bot != nil {
+				h.port.Run(laneAck, func() { h.bot.Ack(h.port.Life(), m.Keys) })
+			}
+		}),
 	}
 }
 

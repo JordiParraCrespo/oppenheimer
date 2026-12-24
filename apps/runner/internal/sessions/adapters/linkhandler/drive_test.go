@@ -63,7 +63,7 @@ func (p *driveHarness) drive(t *testing.T, body map[string]any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.h.Handle(link.Message{Type: link.TypeTerminalDrive, Raw: raw})
+	linktest.Deliver(t, p.h, link.Message{Type: link.TypeTerminalDrive, Raw: raw})
 }
 
 // target is the session's window 0, where the fake keeps its screen.
