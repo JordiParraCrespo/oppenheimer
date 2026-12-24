@@ -41,7 +41,7 @@ export class UpdateWhatsappChatGrantCommandHandler
     if (botId) await this.queryBus.execute(new FindBotQuery({ scope, botId }));
     const grant = found.unwrap();
     grant.answerAs(botId);
-    await this.grants.save(grant);
+    await this.grants.save(grant, ['botId']);
     return grant.id;
   }
 }

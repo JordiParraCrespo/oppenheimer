@@ -25,6 +25,7 @@ export function whatsappAccountRepositoryFake(
     findByIdForSystem: vi.fn(answers.findByIdForSystem ?? fake.unexpected('findByIdForSystem')),
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
     save: vi.fn(answers.save ?? fake.unexpected('save')),
+    saveRepair: vi.fn(answers.saveRepair ?? fake.unexpected('saveRepair')),
     saveAnswering: vi.fn(answers.saveAnswering ?? fake.unexpected('saveAnswering')),
     saveOwnerCode: vi.fn(answers.saveOwnerCode ?? fake.unexpected('saveOwnerCode')),
     saveOwnerMove: vi.fn(answers.saveOwnerMove ?? fake.unexpected('saveOwnerMove')),

@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { DomainEvent } from '@oppenheimer/backend-ddd';
+import type { AggregateID, DomainEvent } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
 import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { SlackAccountEntity } from '../domain/slack-account.entity';
@@ -26,9 +26,18 @@ export interface SlackAccountRepositoryPort {
   findByBotForSystem(botId: string): Promise<Option<SlackAccountEntity>>;
   /** An app by its id, whoever's: for the answer its owner's bot owes them. */
   findByIdForSystem(organizationId: string, id: string): Promise<Option<SlackAccountEntity>>;
-  /** Inserts a new app, or writes new credentials over the bot's one. Answers `taken` when the Slack app is another bot's. */
-  put(account: SlackAccountEntity): Promise<'saved' | 'taken'>;
-  /** Writes the status alone (a token Slack refused). */
+  /**
+   * Inserts a new app, or writes new credentials over the bot's one, which
+   * keeps its id. Its owner stays while it is the same Slack app, as the row
+   * has them, and is forgotten when it is another; the open code is never
+   * written. Answers the app's id, or `taken` when the Slack app is another bot's.
+   */
+  put(account: SlackAccountEntity): Promise<{ id: AggregateID } | 'taken'>;
+  /**
+   * Writes that Slack refused the token (`revoke`) and stages what that owes,
+   * only while the app is connected on that token: a second refusal, or one of
+   * a token replaced meanwhile, changes nothing.
+   */
   saveStatus(account: SlackAccountEntity): Promise<void>;
   /** Writes the open `link` code, and nothing else. */
   saveOwnerLink(account: SlackAccountEntity): Promise<void>;

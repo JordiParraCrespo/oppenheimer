@@ -164,6 +164,19 @@ describe('AllowWhatsappChatCommandHandler', () => {
     expect(rows[0]?.botId).toBe('0b3e2a1c-5555-4c5d-8e6f-70819203b4c5');
   });
 
+  // What breaks this: allowing a chat again without naming a bot writing back
+  // the bot it read, over the one Settings chose meanwhile.
+  it('writes the bot of a chat allowed again only when one is named', async () => {
+    const { allow, grants } = harness(number({ confirmed: true }));
+    await allow(FAMILY);
+    await allow(FAMILY);
+    await allow(FAMILY, { botId: null });
+    expect(vi.mocked(grants.save).mock.calls.map(([, changed]) => changed)).toEqual([
+      ['chatName'],
+      ['chatName', 'botId'],
+    ]);
+  });
+
   it('allows a person who has not written yet by their phone number', async () => {
     const { allow, rows } = harness(number({ confirmed: true }));
     await allow('+34 611 222 333');

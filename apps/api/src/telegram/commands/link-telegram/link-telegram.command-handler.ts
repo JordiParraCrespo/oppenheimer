@@ -97,7 +97,7 @@ export class LinkTelegramCommandHandler
       }
       const statusBefore = account.status;
       account.reconnect(label);
-      await this.accounts.save(account);
+      await this.accounts.saveReconnect(account);
       return { account, statusBefore };
     }
     if ((await this.accounts.findAllOwn(scope)).length >= TELEGRAM_ACCOUNTS_MAX) {

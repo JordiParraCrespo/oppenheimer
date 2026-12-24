@@ -171,7 +171,7 @@ export class WhatsappAnswerResolver {
     });
     // One write each: a batch would change what is kept when one fails, and
     // hold several chats' rows at once against a `route` of the same chats.
-    for (const grant of changed) await this.grants.save(grant);
+    for (const grant of changed) await this.grants.save(grant, ['stoppedAt']);
     await this.quoted(account, decided, actions);
     return {
       drafts: decided,

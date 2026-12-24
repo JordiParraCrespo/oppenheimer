@@ -108,6 +108,7 @@ function fakeAccounts(rows: WhatsappAccountEntity[] = []) {
       rows.push(account);
     }),
     save: vi.fn(async () => {}),
+    saveRepair: vi.fn(async () => {}),
     saveAnswering: vi.fn(async () => {}),
     saveOwnerCode: vi.fn(async () => {}),
     saveOwner: vi.fn(async () => true),

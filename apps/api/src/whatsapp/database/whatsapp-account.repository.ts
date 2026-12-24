@@ -62,6 +62,7 @@ export class WhatsappAccountRepository
       organizationId,
       userId,
       hostId: _hostId,
+      label: _label,
       answeringBotId: _answeringBotId,
       ownerPhone: _ownerPhone,
       ownerPendingPhone: _ownerPendingPhone,
@@ -88,6 +89,19 @@ export class WhatsappAccountRepository
             ownerMovedToldAt: null,
           }
         : changes,
+    );
+  }
+
+  async saveRepair(account: WhatsappAccountEntity): Promise<void> {
+    await this.repository.update(
+      { id: account.id, organizationId: account.organizationId, userId: account.userId },
+      {
+        label: account.label,
+        status: account.status,
+        qr: account.qr,
+        qrExpiresAt: account.qrExpiresAt,
+        statusReason: account.statusReason,
+      },
     );
   }
 

@@ -80,7 +80,7 @@ export class AllowWhatsappChatCommandHandler
   ): Promise<AggregateID> {
     grant.seenAs(chatName);
     if (botId !== undefined) grant.answerAs(botId);
-    await this.grants.save(grant);
+    await this.grants.save(grant, botId === undefined ? ['chatName'] : ['chatName', 'botId']);
     return grant.id;
   }
 }

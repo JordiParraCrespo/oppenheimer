@@ -21893,6 +21893,10 @@ export type LinkWhatsappData = {
 
 export type LinkWhatsappErrors = {
     /**
+     * WHATSAPP_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21901,6 +21905,8 @@ export type LinkWhatsappErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * WHATSAPP_001 — The number was unlinked again meanwhile
+     *
      * HOSTS_001 — No such host of the caller’s
      */
     404: ProblemDetailsDto;
@@ -21937,6 +21943,10 @@ export type RemoveWhatsappAccountData = {
 };
 
 export type RemoveWhatsappAccountErrors = {
+    /**
+     * The id is not a UUID
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -22188,6 +22198,8 @@ export type AllowWhatsappChatErrors = {
     /**
      * BOTS_001 — No such bot of the caller’s
      *
+     * WHATSAPP_016 — The chat was removed again meanwhile
+     *
      * WHATSAPP_010 — No such chat
      *
      * WHATSAPP_001 — No such linked number
@@ -22435,6 +22447,10 @@ export type LinkTelegramData = {
 
 export type LinkTelegramErrors = {
     /**
+     * TELEGRAM_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -22443,6 +22459,8 @@ export type LinkTelegramErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * TELEGRAM_001 — The Telegram bot was disconnected again meanwhile
+     *
      * HOSTS_001 — No such host of the caller’s
      */
     404: ProblemDetailsDto;
@@ -22518,6 +22536,10 @@ export type RemoveTelegramAccountData = {
 };
 
 export type RemoveTelegramAccountErrors = {
+    /**
+     * The id is not a UUID
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -22620,6 +22642,8 @@ export type ConnectSlackErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * SLACK_001 — The Slack app was disconnected again meanwhile
+     *
      * BOTS_001 — No such bot of yours
      */
     404: ProblemDetailsDto;
@@ -22779,6 +22803,10 @@ export type RemoveSlackAccountData = {
 };
 
 export type RemoveSlackAccountErrors = {
+    /**
+     * The id is not a UUID
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */

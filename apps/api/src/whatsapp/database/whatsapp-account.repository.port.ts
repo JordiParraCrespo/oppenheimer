@@ -18,12 +18,14 @@ export interface WhatsappAccountRepositoryPort {
   findByIdForSystem(organizationId: string, id: string): Promise<Option<WhatsappAccountEntity>>;
   insert(account: WhatsappAccountEntity): Promise<void>;
   /**
-   * Writes the label and the device's state, and the owner's forgetting when
-   * a report of another paired number forgot them. Never the default bot,
-   * the owner or the waiting code, which each have their own write, so a copy
+   * Writes what the host reported (`report`), and the owner's forgetting when
+   * a report of another paired number forgot them. Never the label, the default
+   * bot, the owner or the waiting code, which each have their own write, so a copy
    * loaded before one of them changed does not put it back.
    */
   save(account: WhatsappAccountEntity): Promise<void>;
+  /** Writes a pairing asked for again (`repair`), and nothing the host reports of its number. */
+  saveRepair(account: WhatsappAccountEntity): Promise<void>;
   /** Writes which Oppenheimer bot answers here by default, and nothing else. */
   saveAnswering(account: WhatsappAccountEntity): Promise<void>;
   /**

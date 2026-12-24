@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { type EntityManager, Repository } from 'typeorm';
 import type {
@@ -252,7 +253,7 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
       .createQueryBuilder('message')
       .where('message.organizationId = :organizationId', account)
       .andWhere('message.accountId = :accountId', account)
-      .andWhere(`message.text ILIKE :pattern ESCAPE '\\'`, { pattern: `%${escapeLike(query)}%` })
+      .andWhere('message.text ILIKE :pattern', { pattern: likeContains(query) })
       .orderBy('message.sentAt', 'DESC')
       .addOrderBy('message.id', 'DESC')
       .limit(limit)
@@ -398,9 +399,4 @@ async function placesWithin(
       { botId: row.switchBotId ?? owed.answeringBotId, startsAt: row.startsAt },
     ]),
   );
-}
-
-/** `%`, `_` and the escape itself, taken literally in an `ILIKE`. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
