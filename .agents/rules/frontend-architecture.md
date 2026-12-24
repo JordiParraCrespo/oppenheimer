@@ -71,10 +71,14 @@ everyone else's.
   that dialog.
 - A unit at the module's root is always a folder, and so is a table; a module
   root holds no loose file. A dialog lives in `dialogs/` even with one opener,
-  unless it is a private step of another dialog.
+  unless it is a private step of another dialog, and owns its mutation; the
+  opener only renders it by name (`pnpm check:structure`).
 - A hook is always in a `hooks/` and a plain `.ts` always in a `lib/`, even a
   single one. A search schema a route validates stays in the module's `lib/`
   unless a unit already exposes it.
+- No ternary inside another: return each case early from a function in `lib/`,
+  or read it off a record keyed by the state. `pnpm check:structure` holds the
+  files that had some to their count (`scripts/nested-ternary-debt.json`).
 - One hook per interaction: its related state and actions together,
   calculations in plain functions, with no cap on number or length.
 - No `index.ts` inside a module. A route imports the screen by its path. A

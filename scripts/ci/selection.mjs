@@ -44,7 +44,8 @@ export const GLOBAL_PATHS = [
 export const LINT_ONLY_PATHS = [
   /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
   /^scripts\/check-(frontend-structure|react-compiler|singletons)(\.test)?\.mjs$/,
-  /^scripts\/(query-state-slots|skeleton-shape|skeleton-slab-debt|ui-catalog)(\.test)?\.mjs$/,
+  /^scripts\/(nested-ternaries|query-state-slots|skeleton-shape|skeleton-slab-debt|ui-catalog)(\.test)?\.mjs$/,
+  /^scripts\/nested-ternary-debt\.json$/,
   /^scripts\/evals\//,
 ];
 
