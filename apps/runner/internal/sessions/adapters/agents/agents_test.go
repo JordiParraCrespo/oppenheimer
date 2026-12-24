@@ -18,7 +18,7 @@ import (
 // shorter, and an agent added now starts with a folder.
 var notMoved = []domain.Agent{
 	domain.AgentAntigravity, domain.AgentClaude, domain.AgentFx, domain.AgentHermes,
-	domain.AgentMuse, domain.AgentOmp, domain.AgentOpenCode, domain.AgentPi, domain.AgentZCode,
+	domain.AgentMuse, domain.AgentOmp, domain.AgentPi, domain.AgentZCode,
 }
 
 // Every agent the runner can start has a folder, so what one agent does has

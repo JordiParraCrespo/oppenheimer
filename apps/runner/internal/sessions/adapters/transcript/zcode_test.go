@@ -216,3 +216,13 @@ func mustExec(t *testing.T, tx *sql.Tx, stmt string, args ...any) {
 		t.Fatal(err)
 	}
 }
+
+// lastText is the text of the chat's last entry, or "".
+func lastText(sink *batches) string {
+	got := sink.Entries()
+	if len(got) == 0 {
+		return ""
+	}
+	text, _ := blockOf(got[len(got)-1])["text"].(string)
+	return text
+}

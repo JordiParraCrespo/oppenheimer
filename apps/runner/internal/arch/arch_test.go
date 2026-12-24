@@ -58,7 +58,7 @@ const (
 
 // agentContracts are what an agent's folder is written to, each asked for by
 // the shared adapter it sits under.
-var agentContracts = []string{"sessions/adapters/agenttrust/trust", "sessions/adapters/transcript/chat"}
+var agentContracts = []string{"sessions/adapters/agenttrust/trust", "sessions/adapters/transcript/chat", "sessions/adapters/transcript/parts"}
 
 // agentReaders are the shared adapters that ask the coding agents.
 var agentReaders = []string{
