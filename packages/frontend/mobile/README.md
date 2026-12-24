@@ -43,7 +43,8 @@ From the root and from the matching subpath (`./analytics`, `./auth`,
 ## How to use it
 
 `apps/mobile/lib/query.ts` builds the persisted client, naming the product's
-features that may be stored. Nothing else is:
+features that may be stored, beside the kernel's own and any read marked
+`PERSIST_META`. Nothing else is:
 
 ```ts
 import { CONSUMER_PERSISTED_FEATURES } from '@oppenheimer/frontend-consumer/react';

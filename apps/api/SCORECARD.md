@@ -176,7 +176,7 @@ What each one left behind:
 | REF-070 logs | #1464 | two prose lines |
 | REF-071 cache | #1465 | a caller that joined a load before an invalidation still gets its answer, once |
 | REF-072 transport | #1475 | Resend, S3 and SMTP have no deadline of ours |
-| REF-073 hot reads and writes | #1468 | the shared `writeVersioned` has one caller and the base's `saveIf` none; the writes that put old values back are gone but for two settings rows ([which write to use](./CONTRIBUTING.md#4-insert-and-update-boundaries)) |
+| REF-073 hot reads and writes | #1468 | the shared `writeVersioned` has one caller and the base's `saveIf` none; the writes that put old values back are gone but for three settings rows ([which write to use](./CONTRIBUTING.md#4-insert-and-update-boundaries)) |
 | REF-074 cleanup | #1471 | public exports with no caller, kept because removing one changes a contract |
 | REF-075 module boundaries | #1473 | the kernel's cycles; some modules still take another's whole repository port |
 

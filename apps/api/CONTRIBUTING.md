@@ -237,7 +237,7 @@ or may stage something, it runs in
 | the same, on a table with no version column | an `UPDATE` of only the columns this edit changed; the entity records which | `save` in [`bot.repository.ts`](./src/bots/database/bot.repository.ts), `saveSettingsIfActive` in [`project.repository.ts`](./src/projects/database/project.repository.ts) |
 | an edit whose rule needs the row as it is now | the row locked, changed by a callback and saved in one transaction | `edit` in [`role.repository.ts`](./src/roles/database/role.repository.ts) |
 | a transition only one writer may win | `UPDATE … WHERE id AND status = <status when loaded>`, won only if one row changed | [`bot-approval.repository.ts`](./src/bots-chat/database/bot-approval.repository.ts) |
-| an insert under a cap | an advisory lock per owner, then count, then insert, in one transaction. `SELECT … FOR UPDATE` on the owner's row, or one `INSERT … SELECT` that counts, does as well | [`api-token.repository.ts`](./src/api-tokens/database/api-token.repository.ts) |
+| an insert under a cap | an advisory lock per owner, then count, then insert, in one transaction. `SELECT … FOR UPDATE` on the owner's row does as well. One `INSERT … SELECT` that counts does not: two at once each miss the other's row. A cap kept as one counter row is a conditional upsert on it ([`places-usage.repository.ts`](./src/bots-chat/database/places-usage.repository.ts)) | [`api-token.repository.ts`](./src/api-tokens/database/api-token.repository.ts) |
 | many rows, some already stored | batched `INSERT … ON CONFLICT DO NOTHING RETURNING` | [`inbound-event.repository.ts`](./src/inbound-events/database/inbound-event.repository.ts) |
 | an update that must respect a scope | the scoped read as a sub-query of the `UPDATE` | [`project.repository.ts`](./src/projects/database/project.repository.ts), `saveSettingsIfActive` |
 | a sweep that claims due work | `FOR UPDATE SKIP LOCKED`, restaging the jobs in the same transaction | `restageStalled` in [`automation-run.repository.ts`](./src/automations/database/automation-run.repository.ts) |
@@ -271,8 +271,9 @@ events to stage. A write of several statements that may carry none uses
 > **Status:** shipped. Repositories no longer save an existing row from a stale copy:
 > users, roles and settings save under a row lock, feature flags and their
 > segments under one lock for all flag writes, and the rest use one of the
-> writes above. The voice and utility-model settings are the exception: they
-> are replaced whole ([backlog](./QUALITY-BACKLOG.md#open-findings), B-04). `HostRepository` is the only caller of the shared
+> writes above. The automation, voice and utility-model settings are the
+> exception: each write replaces the whole row
+> ([backlog](./QUALITY-BACKLOG.md#open-findings), B-04). `HostRepository` is the only caller of the shared
 > `writeVersioned`; `automations`, `tasks` and the conversation summaries
 > version their rows with their own SQL. `TypeOrmRepositoryBase.saveIf` and
 > `saveVersioned` exist and no API repository calls them.
@@ -504,9 +505,9 @@ flowchart LR
   that read, because the row can be removed in between. Copy
   [`link-whatsapp.http.controller.ts`](./src/whatsapp/commands/link-whatsapp/link-whatsapp.http.controller.ts);
   some older create routes do not yet.
-- A route with a `@Throttle` of its own documents 429 `RATE_001`. The global
-  limit is not repeated on every route:
-  [`errors.md`](../docs/docs/errors.md) says any route can answer it.
+- A route with a `@Throttle` of its own documents 429 `RATE_001`;
+  thirteen older ones do not yet. The global limit is not repeated on every
+  route: [`errors.md`](../docs/docs/errors.md) says any route can answer it.
 
 **A module raises its own entries as named classes.**
 `application/<module>-errors.factory.ts` builds one for every entry of the

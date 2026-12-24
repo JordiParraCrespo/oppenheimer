@@ -66,7 +66,7 @@ nowhere in the API: passing `now` as an argument is the way today.
 | B-01 | A vendor's own error text reaches the public `detail` of a 4xx | `packages/backend/core/src/upstream/upstream-limiter.ts`, `github/infrastructure/github-http.adapter.ts`, `auth/infrastructure/better-auth.util.ts` | P3, read |
 | B-02 | The daily send limit counts first and records after, so parallel sends can pass it | `whatsapp/commands/send-whatsapp-message`, `telegram/commands/send-telegram-message` | P2, read |
 | B-03 | A name made only of spaces is accepted at sign-up and on the user and admin routes | `packages/shared/src/schemas/{auth,user,admin}.schema.ts` | P3, read |
-| B-04 | Two saves of the voice settings, or of the utility model, at once can lose one: each writes the whole row | `voice/database/voice-settings.repository.ts`, `bots/database/utility-model-settings.repository.ts` | P3, read |
+| B-04 | Two saves at once of the automation limits, the voice settings or the utility model can lose one: each writes the whole row. The automation limits are the worse case, because a request that names one limit also writes back the others as it read them | `automations/commands/update-automation-settings`, `voice/database/voice-settings.repository.ts`, `bots/database/utility-model-settings.repository.ts` | P2 for the automation limits, P3 for the others; read |
 | B-05 | Filing a task into a milestone while it is moved or deleted answers a 500 | `tasks` | P3, reported |
 | B-06 | A bot patching a skill's text can replace a change made to the same text at the same moment | `bots`, `bots-chat` | P3, reported |
 | B-07 | Changing only a task's time, or an event's hours, can undo a move made seconds earlier | `tasks`, `calendar`, the console's forms | P3, reported |
