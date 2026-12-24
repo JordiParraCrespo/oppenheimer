@@ -285,8 +285,9 @@ function resolvesIn(context: AbilityContext): (path: string) => boolean {
     if (root === 'scope') {
       return context.scope !== undefined && resolvePath(path, context) !== undefined;
     }
-    if (root !== 'user' && root !== 'activeOrganizationId' && root !== 'activeTeamId') return false;
-    return !context[root] || resolvePath(path, context) !== undefined;
+    if (root === 'user') return !context.user || resolvePath(path, context) !== undefined;
+    // Plain ids: a path into one names nothing.
+    return path === 'activeOrganizationId' || path === 'activeTeamId';
   };
 }
 

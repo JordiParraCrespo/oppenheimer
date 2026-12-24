@@ -103,6 +103,9 @@ function checkFields(
     const at = [...path, field];
     if (field.startsWith('$')) {
       report(at, unsupported(field));
+    } else if (field in Object.prototype) {
+      // The engine looks a field up among its operators without `hasOwn`, and throws on these.
+      report(at, `\`${field}\` cannot be compared`);
     } else if (field.split('.').some((segment) => segment === '')) {
       report(at, 'A field needs a name');
     } else if (isPlainObject(value)) {

@@ -99,9 +99,11 @@ const UNSUPPORTED: [Conditions, (string | number)[]][] = [
   [{ status: { $options: 'i' } }, ['status', '$options']],
   [{ status: { $regex: 'open', $options: 'g' } }, ['status', '$options']],
   [{ '': 'open' }, ['']],
+  [{ constructor: 'open' }, ['constructor']],
   [{ 'owner..name': 'Ada' }, ['owner..name']],
   [{ ownerId: 'id-${user.id}' }, ['ownerId']],
   [{ ownerId: '${usr.id}' }, ['ownerId']],
+  [{ ownerId: '${activeTeamId.id}' }, ['ownerId']],
 ];
 
 describe('roleConditionProblems', () => {
