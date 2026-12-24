@@ -40,7 +40,10 @@ import en from "@oppenheimer/translations/en";
 ## Adding a translation
 
 Add the key to **every** locale file under the matching path
-(`packages/translations/{locale}/index.json`). Keys must exist in all locales so
+(`packages/translations/{locale}/{area}.json`), then run
+`pnpm --filter @oppenheimer/translations assemble` to rebuild the merged
+`index.json` and `browser.json`; `lint` fails while they are stale and never
+rewrites them. Keys must exist in all locales so
 `t()` never falls back unexpectedly.
 
 ## Adding a locale
