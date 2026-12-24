@@ -35,10 +35,6 @@ func New(ports *app.Service, port link.Port, logger *slog.Logger) *Handler {
 	return &Handler{ports: ports, port: port, logger: logger}
 }
 
-func (h *Handler) Types() []string {
-	return []string{link.TypePortList, link.TypePortOpen, link.TypePortClose}
-}
-
 func (h *Handler) Capabilities() []string {
 	if h.ports == nil {
 		return nil
@@ -48,16 +44,12 @@ func (h *Handler) Capabilities() []string {
 
 func (h *Handler) LinkUp() {}
 
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypePortList:
-		var m link.PortList
-		if msg.Decode(&m) == nil {
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.PortList) {
 			h.port.Run(lanePortList+m.SessionID, func() { h.list(h.port.Life(), m) })
-		}
-	case link.TypePortOpen:
-		var m link.PortOpen
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.PortOpen) {
 			// One per connection a page makes, so never queued behind another.
 			// Known as dialling from here, so a port.close that overtakes the
 			// dial is not lost.
@@ -69,12 +61,10 @@ func (h *Handler) Handle(msg link.Message) {
 					h.open(m, epoch)
 				}
 			}()
-		}
-	case link.TypePortClose:
-		var m link.PortClose
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.PortClose) {
 			link.HangUpTunnel(h.port.Streams(), m.AttachmentID)
-		}
+		}),
 	}
 }
 

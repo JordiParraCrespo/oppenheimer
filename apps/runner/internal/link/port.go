@@ -22,8 +22,8 @@ type Port interface {
 // capabilities its hello names, and what it does when a new link comes up.
 // The composition root registers one per context and dispatches to it.
 type Route interface {
-	Types() []string
-	Handle(msg Message)
+	// Takes is each message the context takes, and what it does with it.
+	Takes() []Take
 	Capabilities() []string
 	LinkUp()
 }

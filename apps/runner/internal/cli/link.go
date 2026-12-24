@@ -109,8 +109,10 @@ type linkHandler struct {
 	desktopPointerEvery time.Duration
 	// routes are the contexts that take their own messages off the link
 	// (link_routes.go), in the order their capabilities are named.
-	routes      []link.Route
-	routeByType map[string]link.Route
+	routes []link.Route
+	// router holds what takes each message (messages).
+	router  link.Router
+	ownOnce sync.Once
 	// cloudStarts holds the sessions whose cloud start (`claude --cloud`, a
 	// Codex cloud thread) is running or done (link_cloud.go), so a create sent
 	// again does not start a second.
@@ -471,127 +473,30 @@ func (h *linkHandler) Frame(_ context.Context, attachmentID uint32, bytes []byte
 	}
 }
 
-// Message runs on the link's read loop and never waits: anything slower than
-// a map lookup or an ioctl goes to a lane, on the daemon's context. The read
-// loop is what takes the pongs, so a message handled here that blocked would
-// take the link down with it.
+// Message hands msg to what takes it, on the link's read loop, once the
+// account gate let it through. One nobody could take is answered as failed, so
+// the control plane says why instead of waiting it out.
 func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 	if h.refusedForAccount(msg) {
 		return
 	}
-	switch msg.Type {
-	case "events.ack":
-		var ack link.EventsAck
-		if msg.Decode(&ack) == nil {
-			h.reporter.Ack(ack)
-		}
-	case "command.failed":
-		var failed link.CommandFailed
-		if msg.Decode(&failed) == nil {
-			// The only commands this runner issues are credential asks and
-			// spawns; a failure naming one of them is that ask's answer.
-			if !h.credentials.Refuse(failed.CommandID, fmt.Errorf("%s: %s", failed.Code, failed.Detail)) &&
-				!h.spawns.Refuse(failed.CommandID, failed.Code, failed.Detail) {
-				h.logger.Warn("command.failed for an unknown command", slog.String("command", failed.CommandID))
-			}
-		}
-	case "hint":
-		var hint link.Hint
-		if msg.Decode(&hint) == nil {
-			h.logger.Warn("hint from the control plane", slog.String("kind", hint.Kind), slog.String("detail", hint.Detail))
-			if hint.Kind == "update_required" && h.app.Updates != nil {
-				h.app.Updates.NoteRefused()
-			}
-		}
-	case "session.create":
-		var m link.SessionCreate
-		if msg.Decode(&m) == nil {
-			h.lanes.run(m.SessionID, func() { h.create(h.life, m) })
-		}
-	case "session.image":
-		var m link.SessionImage
-		if msg.Decode(&m) == nil {
-			h.lanes.run(m.SessionID, func() { h.file(h.life, m) })
-		}
-	case link.TypeSessionWatch:
-		var m link.SessionWatch
-		if msg.Decode(&m) == nil {
-			// On the session's lane, so a watch sent right after its create
-			// finds the session the create made.
-			h.lanes.run(m.SessionID, func() { h.watch(m) })
-		}
-	case link.TypeSessionUnwatch:
-		var m link.SessionUnwatch
-		if msg.Decode(&m) == nil {
-			h.lanes.run(m.SessionID, func() { h.view().Unwatch(m.SessionID, m.WatchID) })
-		}
-	case link.TypeSessionWindowsList:
-		var m link.SessionWindowsList
-		if msg.Decode(&m) == nil {
-			// On the session's lane, so a listing sent right after an open
-			// sees the window it made.
-			h.lanes.run(m.SessionID, func() { h.windows(h.life, m.CommandID, m.SessionID, 0) })
-		}
-	case "session.stop", "session.restart", "session.close", "session.window.open", "session.window.close":
-		if m, ok := decodeLifecycle(msg); ok {
-			h.lanes.run(m.SessionID, func() { h.lifecycle(h.life, m) })
-		}
-	case link.TypeAttachmentCredit:
-		var m link.AttachmentCredit
-		if msg.Decode(&m) == nil {
-			// Credit belongs to no one context: a terminal, a port's tunnel
-			// and a device's screen are all paced by it, like Frame above.
-			h.streams.Credit(m.AttachmentID, m.Bytes)
-		}
-	case "credentials.grant":
-		var m link.CredentialsGrant
-		if msg.Decode(&m) == nil {
-			h.credentials.Grant(m)
-		}
-	case "session.spawned":
-		var m link.SessionSpawned
-		if msg.Decode(&m) == nil {
-			h.spawns.Spawned(m)
-		}
-	case "credentials.revoke":
-		var m link.CredentialsRevoke
-		if msg.Decode(&m) == nil {
-			h.credentials.Revoke(m.SessionID, m.CheckoutID)
-		}
-	case "host.preflight":
-		var m link.HostPreflight
-		if msg.Decode(&m) == nil {
-			h.lanes.run(laneHostPreflight, func() { h.preflight(h.life, m.CommandID) })
-		}
-	case "repository.prepare":
-		var m link.RepositoryPrepare
-		if msg.Decode(&m) == nil {
-			// One lane per store, a repository in a workspace: a second pick
-			// of the same one waits for the first rather than racing it, and
-			// other stores and every session go on meanwhile.
-			h.lanes.run(laneRepoPrepare+m.WorkspaceID+"/"+m.RepositoryFullName, func() { h.prepareRepository(h.life, m) })
-		}
-	case link.TypeSharedPreviewGet:
-		var m link.SharedPreviewGet
-		if msg.Decode(&m) == nil {
-			h.lanes.run(laneSharedPreview, func() { h.sharedPreview(m) })
-		}
-	case "host.update":
-		var m link.HostUpdate
-		if msg.Decode(&m) == nil {
-			// On the daemon's context, not the link's: a download that
-			// outlives the link it was asked on still finishes. A failure goes
-			// out on whatever link is up when it returns; one that returns
-			// between links is only logged, as a create's is.
-			h.lanes.run(laneHostUpdate, func() { h.update(h.life, m) })
-		}
-	default:
-		if r, ok := h.routeByType[msg.Type]; ok {
-			r.Handle(msg)
-			return
-		}
-		h.logger.Warn("unknown message from the control plane", slog.String("type", msg.Type))
+	err := h.messages().Dispatch(msg)
+	if err == nil {
+		return
 	}
+	h.logger.Warn("a message from the control plane was not taken", slog.String("type", msg.Type), slog.Any("error", err))
+	var m addressed
+	// A failure is an answer, and is never answered itself.
+	if msg.Type != link.TypeCommandFailed && msg.Decode(&m) == nil && m.CommandID != "" {
+		h.fail(m.CommandID, fmt.Errorf("%s: %w", msg.Type, err))
+	}
+}
+
+// messages is the link's one table of what takes each message: this
+// handler's own, then each route's as it is registered.
+func (h *linkHandler) messages() *link.Router {
+	h.ownOnce.Do(func() { h.router.Add(h.takes()...) })
+	return &h.router
 }
 
 // addressed is the part of every command that names a session.

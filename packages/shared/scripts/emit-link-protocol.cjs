@@ -557,7 +557,17 @@ function render(schema = JSON.parse(renderSchema())) {
     '}',
     '',
   );
-  for (const struct of structs) lines.push(...renderStruct(struct), '');
+  const messageNames = new Set(messages.map(({ name }) => name));
+  for (const struct of structs) {
+    lines.push(...renderStruct(struct), '');
+    if (messageNames.has(struct.name)) {
+      lines.push(
+        '// MessageType implements Body.',
+        `func (${struct.name}) MessageType() string { return Type${struct.name} }`,
+        '',
+      );
+    }
+  }
   return lines.join('\n');
 }
 
