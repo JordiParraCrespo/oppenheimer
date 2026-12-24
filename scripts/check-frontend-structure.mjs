@@ -153,6 +153,24 @@ function jsxUsages(source, name) {
   return tags;
 }
 
+/**
+ * An opening tag without its `initial…={…}` props. A child seeds its own state
+ * from one and never follows it, so the parent has to hold the query until the
+ * value is there.
+ */
+function withoutSeeds(tag) {
+  let rest = tag;
+  for (let seed = /\binitial[A-Z]\w*={/.exec(rest); seed; seed = /\binitial[A-Z]\w*={/.exec(rest)) {
+    let end = seed.index + seed[0].length;
+    for (let depth = 1; depth > 0 && end < rest.length; end += 1) {
+      if (rest[end] === '{') depth += 1;
+      else if (rest[end] === '}') depth -= 1;
+    }
+    rest = rest.slice(0, seed.index) + rest.slice(end);
+  }
+  return rest;
+}
+
 /** The names a file imports from a product package's React entrypoint — its query and mutation hooks. */
 function queryHooksOf(source) {
   const names = new Set();
@@ -257,7 +275,7 @@ function checkQueryStaysHome(source, label, locals) {
   /** binding -> the components below that read it, by name, with where each lives. */
   const consumers = new Map();
   for (const [component, origin] of locals) {
-    for (const tag of jsxUsages(source, component)) {
+    for (const tag of jsxUsages(source, component).map(withoutSeeds)) {
       for (const binding of bindings) {
         const reads =
           new RegExp(`\\b${binding}\\s*[.?]\\s*(?:${QUERY_FIELDS.join('|')})\\b`).test(tag) ||
