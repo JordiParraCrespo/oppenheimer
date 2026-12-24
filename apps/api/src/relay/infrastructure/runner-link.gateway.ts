@@ -253,7 +253,8 @@ export class RunnerLinkGateway {
     }
 
     let alive = true;
-    let pingSentAt = 0;
+    /** On the monotonic clock, where zero is a reading like any other; null until the first ping. */
+    let pingSentAt: number | null = null;
     const appends = new LinkAppendQueue(
       (run) => this.applyAppends(link, run),
       {
@@ -289,7 +290,9 @@ export class RunnerLinkGateway {
     ws.on('pong', () => {
       alive = true;
       // The keepalive's own ping, timed: the "echo 41 ms" a host row shows.
-      if (pingSentAt) link.roundTripMillis = Date.now() - pingSentAt;
+      if (pingSentAt !== null) {
+        link.roundTripMillis = Math.round(performance.now() - pingSentAt);
+      }
     });
     const keepAlive = setInterval(() => {
       // A paused socket reads no pongs, so a missed one proves nothing while
@@ -302,7 +305,7 @@ export class RunnerLinkGateway {
         return;
       }
       alive = false;
-      pingSentAt = Date.now();
+      pingSentAt = performance.now();
       ws.ping();
     }, LINK_PING_INTERVAL_MS);
     keepAlive.unref();

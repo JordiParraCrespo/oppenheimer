@@ -785,6 +785,72 @@ describe('runner link', () => {
     });
   });
 
+  describe('the round trip a host row shows', () => {
+    const NOW = Date.parse('2026-12-23T12:00:00.000Z');
+    let monotonic: number;
+
+    beforeEach(() => {
+      monotonic = 0;
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
+      vi.spyOn(performance, 'now').mockImplementation(() => monotonic);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** A linked runner on a socket the test answers for. */
+    async function linkUp() {
+      const socket = openSocketFake();
+      const dial = new IncomingMessage(new Socket());
+      dial.headers.authorization = 'Bearer valid.host';
+      vi.spyOn(WebSocketServer.prototype, 'handleUpgrade').mockImplementationOnce(
+        (request, _socket, _head, accept) => accept(socket, request),
+      );
+      await h.runners.handleUpgrade(dial, dial.socket, Buffer.alloc(0));
+      socket.emit('message', Buffer.from(hello()), false);
+      await settled();
+      return { socket, roundTrip: () => h.registry.find(HOST)?.roundTripMillis };
+    }
+
+    // What breaks this: a round trip read off the wall clock. A clock set back
+    // between ping and pong gives a negative one, which the presence row's
+    // check refuses, and the heartbeat it rides on with it.
+    it.each([
+      ['set back an hour', -3_600_000],
+      ['set on an hour', 3_600_000],
+    ])('is what passed when the clock is %s before the pong', async (_, step) => {
+      const { socket, roundTrip } = await linkUp();
+      monotonic = 90_000;
+      vi.advanceTimersByTime(LINK_PING_INTERVAL_MS);
+      expect(socket.ping).toHaveBeenCalledTimes(1);
+      monotonic += 41;
+      vi.setSystemTime(Date.now() + step);
+      socket.emit('pong');
+      expect(roundTrip()).toBe(41);
+      socket.emit('close', 1000, Buffer.alloc(0));
+    });
+
+    // What breaks this: a ping sent as the timer reads zero taken for none
+    // sent, or a fraction handed to an integer column.
+    it('counts from a ping sent at zero, in whole milliseconds', async () => {
+      const { socket, roundTrip } = await linkUp();
+      vi.advanceTimersByTime(LINK_PING_INTERVAL_MS);
+      monotonic = 40.5;
+      socket.emit('pong');
+      expect(roundTrip()).toBe(41);
+      socket.emit('close', 1000, Buffer.alloc(0));
+    });
+
+    it('is unknown until a ping of the relay’s own is answered', async () => {
+      const { socket, roundTrip } = await linkUp();
+      monotonic = 500;
+      socket.emit('pong');
+      expect(roundTrip()).toBeNull();
+      socket.emit('close', 1000, Buffer.alloc(0));
+    });
+  });
+
   it('records a refused session.create as the session failing, with the runner’s code and detail', async () => {
     // #56: a create the runner cannot make used to vanish, leaving the row
     // `starting` and the console spinning.

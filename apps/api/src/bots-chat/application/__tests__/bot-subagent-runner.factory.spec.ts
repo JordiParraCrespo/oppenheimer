@@ -215,4 +215,74 @@ describe('BotSubagentRunnerFactory', () => {
     expect(signals.every((signal) => signal.aborted)).toBe(true);
     expect(runs[0]?.result).toBe('Stopped with the turn.');
   });
+
+  describe('how long a child took', () => {
+    const NOW = Date.parse('2026-12-23T12:00:00.000Z');
+
+    /** One child that takes `elapsedMs` while the wall clock steps by `stepMs`. */
+    async function timed(startMs: number, elapsedMs: number, stepMs: number) {
+      let monotonic = startMs;
+      vi.spyOn(performance, 'now').mockImplementation(() => monotonic);
+      vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+      const { published, factory } = setup(async function* () {
+        monotonic += elapsedMs;
+        vi.setSystemTime(NOW + stepMs);
+        yield { type: 'done', reason: 'completed' };
+      });
+      const [run] = await factory
+        .create(MODEL, 'Oppie', [], TURN)
+        .run([{ task: 'alpha' }], new AbortController().signal, 'call-9');
+      const last = published.at(-1);
+      return { run, shown: last?.type === 'subagents' ? last.runs[0] : undefined };
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    // What breaks this: a duration read off the wall clock, so a clock
+    // corrected mid-run stores a negative one, or an hour nobody waited.
+    it.each([
+      ['set back an hour', -3_600_000],
+      ['set on an hour', 3_600_000],
+    ])(
+      'is what passed when the clock is %s, and its start stays the instant it began',
+      async (_, step) => {
+        const { run, shown } = await timed(5_000, 1_500, step);
+        expect(run?.durationMs).toBe(1_500);
+        expect(shown).toMatchObject({ startedAt: '2026-12-23T12:00:00.000Z', durationMs: 1_500 });
+      },
+    );
+
+    // The stored run and the stream's schema both hold a whole number.
+    it.each([
+      [1_500.4, 1_500],
+      [1_500.5, 1_501],
+      [0, 0],
+    ])(
+      'is whole milliseconds, counted from a timer that reads zero: %d as %d',
+      async (elapsed, ms) => {
+        const { run } = await timed(0, elapsed, 0);
+        expect(run?.durationMs).toBe(ms);
+      },
+    );
+
+    it('is nothing for a child cancelled before it started, which has no start', async () => {
+      const { published, factory } = setup(answering(() => 'never'));
+      const turn = new AbortController();
+      turn.abort();
+      vi.spyOn(performance, 'now').mockReturnValue(7.25);
+      const [run] = await factory
+        .create(MODEL, 'Oppie', [], TURN)
+        .run([{ task: 'alpha' }], turn.signal, 'call-9');
+      expect(run).toMatchObject({ status: 'cancelled', durationMs: 0 });
+      const last = published.at(-1);
+      expect(last?.type === 'subagents' && last.runs[0]).toMatchObject({
+        state: 'cancelled',
+        startedAt: null,
+        durationMs: 0,
+      });
+    });
+  });
 });

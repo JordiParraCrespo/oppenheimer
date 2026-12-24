@@ -264,6 +264,60 @@ describe('SessionNamingResolver.propose', () => {
     expect(client.complete).not.toHaveBeenCalled();
   });
 
+  describe('the budget finding the model leaves the call', () => {
+    const NOW = Date.parse('2026-12-23T12:00:00.000Z');
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    /** The model's budget when finding it took `elapsedMs` of 1500 and the wall clock stepped by `stepMs`. */
+    async function budgetAfter(elapsedMs: number, stepMs = 0) {
+      let monotonic = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => monotonic);
+      vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+      const client = llm(answer('A title'));
+      const resolver = new SessionNamingResolver(
+        repository(),
+        sessionConversationResolverFake(),
+        {
+          for: async () => {
+            monotonic += elapsedMs;
+            vi.setSystemTime(NOW + stepMs);
+            return { llm: client, sampling: true };
+          },
+        },
+        config(),
+      );
+      const proposal = await resolver.propose(session(), 'add dark mode');
+      return { source: proposal?.source, timeoutMs: client.complete.mock.calls[0]?.[0].timeoutMs };
+    }
+
+    // What breaks this: a budget read off the wall clock. Set on, it cancels a
+    // call that had time left; set back, a create waits an hour for a title.
+    it.each([
+      ['set on an hour', 3_600_000],
+      ['set back an hour', -3_600_000],
+    ])('is what is left of the deadline when the clock is %s', async (_, step) => {
+      await expect(budgetAfter(400, step)).resolves.toEqual({ source: 'model', timeoutMs: 1_100 });
+    });
+
+    // `AbortSignal.timeout` refuses a fraction, which would lose every title.
+    it('is whole milliseconds that never pass the deadline', async () => {
+      await expect(budgetAfter(400.3)).resolves.toEqual({ source: 'model', timeoutMs: 1_099 });
+    });
+
+    it.each([
+      [1_499, { source: 'model', timeoutMs: 1 }],
+      [1_499.5, { source: 'prompt', timeoutMs: undefined }],
+      [1_500, { source: 'prompt', timeoutMs: undefined }],
+      [1_501, { source: 'prompt', timeoutMs: undefined }],
+    ])('after %d ms of 1500 is %o', async (elapsed, expected) => {
+      await expect(budgetAfter(elapsed)).resolves.toEqual(expected);
+    });
+  });
+
   it('sends the prompt nowhere when the workspace chose no model, and names it from its words', async () => {
     const client = llm(answer('never'));
     const off = vi.fn(async () => null);
