@@ -12,6 +12,7 @@ import {
   useBotWaitingMessages,
 } from '@oppenheimer/frontend-consumer/react';
 import { ChatQueuedRow } from '@oppenheimer/frontend-web';
+import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ComposerTop } from '../lib/composer-top';
@@ -24,7 +25,9 @@ import { BotLoopNotice } from './bot-loop-notice';
  * the missing key on top of them), the missing key, what a typed built-in
  * lacks, the goal, or the loop. One entry per surface, so the next is an
  * entry here and the composer only says which. The composer keeps what its
- * own controls act on (the cancel, a message taken back into the field).
+ * own controls act on. A waiting message is removed, taken back to edit unless
+ * it carried images (the field cannot hold those again), or, the first one, run
+ * next by stopping the turn under way.
  */
 export function BotComposerTop({
   botId,
@@ -32,7 +35,6 @@ export function BotComposerTop({
   runningTurnId,
   noKey,
   notice,
-  onAddKey,
   onCancel,
   onTakeBack,
 }: {
@@ -42,16 +44,18 @@ export function BotComposerTop({
   runningTurnId: string | null;
   noKey: string | undefined;
   notice: string | undefined;
-  onAddKey: () => void;
   onCancel: (turnId: string) => void;
   onTakeBack: (message: BotWaitingMessage) => void;
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const waiting = useBotWaitingMessages(botId);
   const { data: goal } = useBotGoal(botId);
   const { data: loop } = useBotLoop(botId);
   const addKey = (
-    <ComposerStackAction onClick={onAddKey}>{t('bots.chat.addKey')}</ComposerStackAction>
+    <ComposerStackAction onClick={() => navigate({ to: '/settings/model-providers' })}>
+      {t('bots.chat.addKey')}
+    </ComposerStackAction>
   );
   const tops: Record<ComposerTop, () => ReactNode> = {
     queue: () => (

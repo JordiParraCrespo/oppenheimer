@@ -6,11 +6,12 @@ import {
 } from '@oppenheimer/design-system-web';
 import type { AutomationEntity } from '@oppenheimer/frontend-consumer';
 import { useProjects, useSuspenseAutomationPage } from '@oppenheimer/frontend-consumer/react';
-import { ConfirmDialog, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
+import { ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import { useNavigate } from '@tanstack/react-router';
 import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
+import { DeleteAutomationDialog } from '../../dialogs/delete-automation';
 import { useAutomationActions } from '../../hooks/use-automation-actions';
 import { useListFilters } from '../../hooks/use-list-filters';
 import { automationColumns, automationSubline } from '../../lib/automation-view';
@@ -64,7 +65,6 @@ export function AutomationsTable() {
     onOpenRun: (run) => navigate(runLocation(run)),
     onDuplicated: (id) =>
       navigate({ to: '/automations/$automationId', params: { automationId: id } }),
-    onDeleted: () => setDeleting(null),
   });
   // The list holds many automations, so its one alert says which one failed.
   const failedName = rows.find((row) => row.id === actions.failedId)?.name;
@@ -131,19 +131,10 @@ export function AutomationsTable() {
         </RoutineTable>
       )}
       {deleting ? (
-        <ConfirmDialog
-          title={t('automations.deleteDialog.title', { name: deleting.name })}
-          description={t('automations.deleteDialog.description')}
-          confirmLabel={t('automations.deleteDialog.confirm')}
-          pendingLabel={t('automations.deleteDialog.deleting')}
-          pending={actions.removing}
-          error={actions.removeFailure}
-          errorFallback={t('automations.deleteDialog.failed')}
-          onClose={() => {
-            actions.resetRemove();
-            setDeleting(null);
-          }}
-          onConfirm={() => actions.remove(deleting.id, deleting.name)}
+        <DeleteAutomationDialog
+          automation={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => setDeleting(null)}
         />
       ) : null}
     </div>

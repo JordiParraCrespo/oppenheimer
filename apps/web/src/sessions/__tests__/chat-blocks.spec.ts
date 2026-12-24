@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import {
   answerTextOf,
   blocksOf,
+  type ChatBlock,
   elapsedOf,
   foldedBlocks,
   modelName,
+  planParts,
   summaryOf,
   tailLinesOf,
 } from '../lib/chat-blocks';
@@ -279,6 +281,57 @@ describe('the markers', () => {
       { kind: 'reply', text: 'Reading.' },
       { kind: 'reply', text: 'Done.' },
     ]);
+  });
+
+  // Breaks if a stopped turn, folded, does not say it was stopped, or loses
+  // the words it had got to.
+  it('keeps that you stopped it, and what it had said', () => {
+    const blocks: ChatBlock[] = [
+      { kind: 'tools', id: 'c1', calls: [] },
+      { kind: 'reply', id: 'r1', text: 'Halfway.' },
+      { kind: 'notice', id: 'n1', notice: 'interrupted' },
+    ];
+    expect(foldedBlocks(blocks).map((block) => block.id)).toEqual(['r1', 'n1']);
+  });
+
+  // Breaks if folding a turn hides a visual the agent showed, or the answer
+  // a visual closes.
+  it('keeps the visuals it showed, and the answer one of them closes', () => {
+    const blocks: ChatBlock[] = [
+      { kind: 'visual', id: 'v1', spec: {} },
+      { kind: 'tools', id: 'c1', calls: [] },
+      { kind: 'reply', id: 'r1', text: 'Eight done.' },
+      { kind: 'visual', id: 'v2', spec: {} },
+    ];
+    expect(foldedBlocks(blocks).map((block) => block.id)).toEqual(['v1', 'r1', 'v2']);
+    expect(answerTextOf(blocks)).toBe('Eight done.');
+  });
+
+  // Breaks if a background task that ends after the answer takes its place in the folded turn.
+  it('keeps the answer when a background task ends after it', () => {
+    const blocks: ChatBlock[] = [
+      { kind: 'reply', id: 'r0', text: 'Looking.' },
+      { kind: 'tools', id: 'c1', calls: [] },
+      { kind: 'reply', id: 'r1', text: 'Nine folders.' },
+      { kind: 'task', id: 't1', status: 'completed', summary: null },
+      { kind: 'reply', id: 'r2', text: 'The sleep finished too.' },
+    ];
+    expect(foldedBlocks(blocks).map((block) => block.id)).toEqual(['r1', 'r2']);
+    expect(answerTextOf(blocks)).toBe('Nine folders.\n\nThe sleep finished too.');
+  });
+});
+
+describe('planParts', () => {
+  // Breaks if a plan's card says "Plan" under a badge that says it, or
+  // takes a first line that is not a heading for a title.
+  it('titles the card with the heading, unless it only says Plan', () => {
+    expect(planParts('# Move the logs\n\n1. One')).toEqual({
+      title: 'Move the logs',
+      body: '1. One',
+    });
+    expect(planParts('## Plan\n\n1. One')).toEqual({ title: null, body: '1. One' });
+    expect(planParts('1. One')).toEqual({ title: null, body: '1. One' });
+    expect(planParts('# Only a heading')).toEqual({ title: null, body: '# Only a heading' });
   });
 });
 

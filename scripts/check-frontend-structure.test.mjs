@@ -10,10 +10,11 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 const roots = [];
 after(() => {
@@ -34,12 +35,19 @@ function check(files, extra = {}) {
     'check-frontend-structure.mjs',
     'list-reads.mjs',
     'module-layout.mjs',
+    'nested-ternaries.mjs',
     'query-state-slots.mjs',
     'skeleton-shape.mjs',
     'skeleton-slab-debt.mjs',
   ]) {
     copyFileSync(new URL(`./${script}`, import.meta.url), join(root, 'scripts', script));
   }
+  // The nested-ternary count reads the source with TypeScript.
+  mkdirSync(join(root, 'node_modules'));
+  symlinkSync(
+    fileURLToPath(new URL('../node_modules/typescript', import.meta.url)),
+    join(root, 'node_modules/typescript'),
+  );
   const depcruise = 'packages/tsconfig/depcruise';
   mkdirSync(join(root, depcruise), { recursive: true });
   copyFileSync(
@@ -54,6 +62,7 @@ function check(files, extra = {}) {
     'apps/web/ARCHITECTURE.md': '# web\n',
     'apps/mobile/ARCHITECTURE.md': '# mobile\n',
     'packages/frontend/ARCHITECTURE.md': '# frontend\n',
+    'scripts/nested-ternary-debt.json': '{}\n',
   };
   const all = {
     ...docs,
@@ -651,6 +660,72 @@ test('a debt-listed file with fewer slabs than its count asks for the count to c
   assert.match(
     check({ [DEBTOR]: slabbed('<ThingListSkeleton />') }, DEBT).report,
     /old-list\.tsx: holds 0 slabs, SLAB_DEBT says 1 — lower its count/,
+  );
+});
+
+const TERNARIES = 'src/things/lib/thing-words.ts';
+const NESTED =
+  "export const wordsOf = (n: number) => (n === 0 ? 'none' : n === 1 ? 'one' : 'many');\n";
+
+test('a ternary inside another is reported with its line, through parentheses too, in a kit as in an app', () => {
+  const wrapped = `export const a = (n: number) =>
+  n === 0 ? 'none' : (n === 1 ? 'one' : 'many');
+`;
+  const kit = 'packages/frontend/web/src/words.ts';
+  const { report } = check({ [TERNARIES]: wrapped }, { [kit]: NESTED });
+  assert.match(report, /thing-words\.ts: a ternary inside another \(line 2\)/);
+  assert.match(report, /frontend\/web\/src\/words\.ts: a ternary inside another \(line 1\)/);
+});
+
+test("a ternary in a branch's own markup or in a call's argument stands alone", () => {
+  const { report } = check({
+    'src/things/thing-line/thing-line.tsx': `export function ThingLine({ on, big }: { on: boolean; big: boolean }) {
+  return on ? <b>{big ? 'A' : 'a'}</b> : <i>{String(big ? 1 : 2)}</i>;
+}
+`,
+  });
+  assert.doesNotMatch(report, /ternary/);
+});
+
+test('a file with nested ternaries from before the rule is held to its count, and the count only falls', () => {
+  const debt = (count, name = `apps/web/${TERNARIES}`) => ({
+    'scripts/nested-ternary-debt.json': JSON.stringify({ [name]: count }),
+  });
+  assert.doesNotMatch(check({ [TERNARIES]: NESTED }, debt(1)).report, /ternar/);
+  assert.match(
+    check({ [TERNARIES]: NESTED + NESTED.replace('wordsOf', 'more') }, debt(1)).report,
+    /a ternary inside another \(line 1, 2; the file may hold 1/,
+  );
+  assert.match(
+    check({ [TERNARIES]: 'export const words = 1;\n' }, debt(1)).report,
+    /holds 0 nested ternaries, .* says 1 — lower its count/,
+  );
+  assert.match(
+    check({}, debt(1, 'apps/web/src/gone.ts')).report,
+    /gone\.ts is not a frontend file/,
+  );
+});
+
+test('a dialog drawn outside dialogs/ is reported; one opened by name from there passes', () => {
+  const dialog = `import { ConfirmDialog, ErrorAlert } from '@oppenheimer/frontend-web';
+export function DeleteThingDialog() {
+  return <ConfirmDialog title="Delete" />;
+}
+`;
+  const opener = `import { DeleteThingDialog } from '../dialogs/delete-thing';
+export function ThingRow() {
+  return <DeleteThingDialog />;
+}
+`;
+  const kept = check({
+    'src/things/dialogs/delete-thing.tsx': dialog,
+    'src/things/thing-row/thing-row.tsx': opener,
+  });
+  assert.doesNotMatch(kept.report, /dialog/i);
+  const { report } = check({ 'src/things/thing-row/thing-row.tsx': dialog });
+  assert.match(
+    report,
+    /things\/thing-row\/thing-row\.tsx: draws a ConfirmDialog — a dialog is a unit/,
   );
 });
 

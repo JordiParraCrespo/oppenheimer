@@ -12,6 +12,7 @@ import { useTheme } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { type ChangedFile, pathParts } from '../lib/chat-blocks';
 import { patchOfEdits } from '../lib/file-patch';
+import { insideTree } from '../lib/short-paths';
 
 /**
  * A file a turn changed, read without leaving the chat: what the turn wrote
@@ -21,7 +22,7 @@ import { patchOfEdits } from '../lib/file-patch';
 export function ChatFileViewer({ file, onClose }: { file: ChangedFile; onClose: () => void }) {
   const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
-  const { name, folder } = pathParts(file.path);
+  const { name, folder } = pathParts(insideTree(file.path));
   const patch = patchOfEdits(file.path, file.edits);
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>

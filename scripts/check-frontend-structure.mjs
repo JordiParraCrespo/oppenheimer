@@ -24,6 +24,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listReadProblems } from './list-reads.mjs';
 import { moduleComponents, moduleLayoutProblems, modulesOfApp } from './module-layout.mjs';
+import { nestedTernaryLines } from './nested-ternaries.mjs';
 import { queryStateSlotProblems } from './query-state-slots.mjs';
 import { skeletonSlabProblems } from './skeleton-shape.mjs';
 import { SLAB_DEBT } from './skeleton-slab-debt.mjs';
@@ -670,6 +671,47 @@ for (const file of skeletonFiles) {
   }
   if (slabs.length === owed) continue;
   for (const { line, message } of slabs) fail(`${name}:${line}: ${message}`);
+}
+
+// No new nested ternary in the frontend. A file that had some when the rule
+// landed is held to its count, like the slabs above: the list only shrinks.
+const TERNARY_DEBT = JSON.parse(
+  readFileSync(new URL('./nested-ternary-debt.json', import.meta.url), 'utf8'),
+);
+const GENERATED = /\/api-client\/|\.gen\.ts$|\/(?:node_modules|dist|ios|android)\//;
+const ternaryFiles = [
+  ...APPS.flatMap(({ app, features, routes }) =>
+    [
+      join(root, app, 'src'),
+      ...(features ? [join(root, app, features), join(root, app, routes)] : []),
+    ]
+      .filter(existsSync)
+      .flatMap(sources),
+  ),
+  ...sources(join(root, 'packages/frontend')),
+].filter((file) => !GENERATED.test(file));
+const counted = new Set();
+for (const file of ternaryFiles) {
+  const name = relative(root, file);
+  counted.add(name);
+  const lines = nestedTernaryLines(readFileSync(file, 'utf8'), name);
+  const owed = TERNARY_DEBT[name] ?? 0;
+  if (lines.length > owed) {
+    fail(
+      `${name}: a ternary inside another (line ${lines.join(', ')}${owed ? `; the file may hold ${owed}, from before the rule` : ''}) — return each case early from a function in lib/, or read it off a record keyed by the state`,
+    );
+  } else if (lines.length < owed) {
+    fail(
+      `${name}: holds ${lines.length} nested ternaries, scripts/nested-ternary-debt.json says ${owed} — lower its count there (remove it at zero)`,
+    );
+  }
+}
+for (const name of Object.keys(TERNARY_DEBT)) {
+  if (!counted.has(name)) {
+    fail(
+      `scripts/nested-ternary-debt.json: ${name} is not a frontend file; move or remove its entry`,
+    );
+  }
 }
 
 // A list the workspace grows is paged by the API: `list-reads.mjs` fails a

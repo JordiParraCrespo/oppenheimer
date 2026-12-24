@@ -60,6 +60,23 @@ function placeProblem(path) {
   return null;
 }
 
+/** A dialog's frame: `Dialog`, `ConfirmDialog` and the like, imported from the design system or the kit. */
+const DIALOG_FRAME =
+  /import\s*{([^}]*)}\s*from\s*'@oppenheimer\/(?:design-system-web|frontend-web)(?:\/[^']*)?'/g;
+
+/** The dialog frame a file outside `dialogs/` draws, if it draws one. */
+function strayDialog(path, source) {
+  if (/^(?:dialogs|__tests__)\//.test(path)) return null;
+  for (const [, names] of source.matchAll(DIALOG_FRAME)) {
+    const frame = names
+      .split(',')
+      .map((name) => name.trim().split(/\s+as\s+/)[0])
+      .find((name) => /^(?:[A-Z]\w*)?Dialog$/.test(name));
+    if (frame) return frame;
+  }
+  return null;
+}
+
 /** What is wrong with the layout of an app's modules. `allowed` holds the names a module may take. */
 export function moduleLayoutProblems(appDir, { app, allowed }) {
   const { src, names, declared } = modulesOfApp(appDir);
@@ -107,6 +124,14 @@ export function moduleLayoutProblems(appDir, { app, allowed }) {
       } else {
         const place = placeProblem(entry);
         if (place) problems.push(`${label}/${entry}: ${place}`);
+        const frame = entry.endsWith('.tsx')
+          ? strayDialog(entry, readFileSync(join(moduleDir, entry), 'utf8'))
+          : null;
+        if (frame) {
+          problems.push(
+            `${label}/${entry}: draws a ${frame} — a dialog is a unit of ${label}/dialogs/, with its own mutation; whoever opens it renders it by name`,
+          );
+        }
       }
     }
   }

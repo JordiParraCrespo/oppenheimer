@@ -8,14 +8,14 @@ import {
 import type { GoogleCalendarConnectionEntity } from '@oppenheimer/frontend-consumer';
 import {
   useLatestGoogleCalendarRead,
-  useRemoveGoogleCalendarConnection,
   useStartGoogleCalendarConnection,
   useSuspenseGoogleCalendarConnections,
 } from '@oppenheimer/frontend-consumer/react';
-import { ConfirmDialog, ErrorAlert } from '@oppenheimer/frontend-web';
+import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared/schemas/calendar';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RemoveGoogleAccountDialog } from '../dialogs/remove-google-account';
 import { accentOf, accountRowState } from '../lib/google-accounts';
 import { GoogleAccountStatus } from './google-account-status';
 
@@ -32,7 +32,6 @@ export function GoogleAccountRows() {
   const { read, updatedAt } = useLatestGoogleCalendarRead();
   const start = useStartGoogleCalendarConnection();
   const [removing, setRemoving] = useState<GoogleCalendarConnectionEntity | null>(null);
-  const remove = useRemoveGoogleCalendarConnection({ onSuccess: () => setRemoving(null) });
   const readOf = (id: string) => read?.accounts.find((account) => account.id === id)?.status;
 
   return (
@@ -94,17 +93,7 @@ export function GoogleAccountRows() {
         onDismiss={start.reset}
       />
       {removing ? (
-        <ConfirmDialog
-          title={t('calendar.google.removeTitle', { email: removing.accountEmail })}
-          description={t('calendar.google.removeDescription')}
-          confirmLabel={t('calendar.google.remove')}
-          pendingLabel={t('calendar.google.removing')}
-          pending={remove.isPending}
-          error={remove.error}
-          errorFallback={t('calendar.google.removeFailed')}
-          onClose={() => setRemoving(null)}
-          onConfirm={() => remove.mutate(removing.id)}
-        />
+        <RemoveGoogleAccountDialog connection={removing} onClose={() => setRemoving(null)} />
       ) : null}
     </>
   );

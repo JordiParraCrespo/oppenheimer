@@ -32,6 +32,8 @@ test("the frontend's checks and their helpers select nothing", () => {
     'scripts/check-frontend-structure.mjs',
     'scripts/check-frontend-structure.test.mjs',
     'scripts/check-react-compiler.mjs',
+    'scripts/nested-ternaries.mjs',
+    'scripts/nested-ternary-debt.json',
     'scripts/skeleton-slab-debt.mjs',
     'scripts/query-state-slots.test.mjs',
     'scripts/ui-catalog.mjs',
