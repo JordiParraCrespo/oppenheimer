@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { AddHostScreen } from '@/features/hosts/screens/add-host';
+import { AddHostScreen } from '@/hosts/screens/add-host';
 
 /**
  * Settings → Hosts → Add a host: a page inside the Settings frame — Back,

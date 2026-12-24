@@ -1,7 +1,7 @@
 import { AppShell, RouteError } from '@oppenheimer/frontend-web';
 import { createFileRoute, Outlet, redirect, useMatches } from '@tanstack/react-router';
-import { WorkspaceGate } from '@/features/organizations/sections/workspace-gate';
-import { NotFoundScreen } from '@/features/public/screens/not-found';
+import { WorkspaceGate } from '@/organizations/workspace-gate/workspace-gate';
+import { NotFoundScreen } from '@/public/screens/not-found';
 import { ConsoleDialogProvider, useConsoleList } from '@/lib/console';
 import { NAV, USER_MENU } from '@/lib/nav';
 import { ConsoleDialogs } from '@/providers/console-dialogs';

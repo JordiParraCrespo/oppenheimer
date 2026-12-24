@@ -55,7 +55,7 @@ configures i18next at import.
 
 ## How to use it
 
-`apps/web/src/features/auth/forms/login-form.tsx` builds its form out of the
+`apps/web/src/auth/screens/login/login-form.tsx` builds its form out of the
 kit:
 
 ```tsx

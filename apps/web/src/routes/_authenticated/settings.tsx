@@ -14,8 +14,8 @@ import {
 } from '@oppenheimer/design-system-web/icons';
 import { SettingsSidebar } from '@oppenheimer/frontend-web';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
-import { HostCount } from '@/features/hosts/sections/host-count';
-import { WatchedCount } from '@/features/pull-requests/sections/watched-count';
+import { HostCount } from '@/hosts/host-count/host-count';
+import { WatchedCount } from '@/pull-requests/watched-count/watched-count';
 
 /**
  * Settings: its own chrome beside the console. Under `_authenticated` for its

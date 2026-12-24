@@ -319,7 +319,7 @@ name the jobs and split *those*.
   pane listens and draws the outline. A child that reaches the frame's edge
   opts in with `data-bleed`; the frame cancels its gutter for it.
 
-`pnpm check:structure` fails an app file outside `features/public/` that
+`pnpm check:structure` fails an app file outside `src/public/` that
 paints `bg-canvas*` or `bg-background`, renders `EditorPage` or
 `EditorPageBody`, or has an element that scrolls around a centred `max-w-*`
 column.

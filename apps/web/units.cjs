@@ -174,6 +174,15 @@ module.exports = {
       'month-grid',
     ],
   },
+  'cloud-agents/screens/cloud-agents-settings': {
+    reads: ['cloud-agent-providers'],
+  },
+  'hosts/dialogs/host-preferences-dialog': {
+    reads: ['host-preferences'],
+  },
+  'hosts/screens/hosts-settings': {
+    reads: ['host-list-rows', 'host-row'],
+  },
   'inbox/inbox-list-body': {
     reads: ['inbox-list', 'inbox-row'],
   },
@@ -230,6 +239,18 @@ module.exports = {
   },
   'projects/screens/projects': {
     reads: ['projects-list'],
+  },
+  'pull-requests/screens/pull-request-analytics': {
+    reads: ['analytics-overview', 'analytics-project-not-read'],
+  },
+  'pull-requests/screens/pull-request-analytics/analytics-panels': {
+    reads: ['analytics-sessions-followed'],
+  },
+  'pull-requests/screens/watched-repositories-settings': {
+    reads: ['watched-repositories', 'watch-repository-search'],
+  },
+  'release/screens/about-settings': {
+    reads: ['version-rows'],
   },
   'sessions/screens/agents-settings': {
     reads: ['claude-remote-control'],

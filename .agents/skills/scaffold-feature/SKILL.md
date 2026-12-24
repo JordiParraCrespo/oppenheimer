@@ -26,10 +26,11 @@ the design system's gallery, not a product surface: nothing here goes there.
 
 The reference features:
 
-- `apps/web/src/features/hosts`: Settings → Hosts. A screen that composes, a
-  list section that fetches (`sections/host-list.tsx`), a row that owns what
-  its menu opens (`sections/host-row.tsx`), a remove dialog that owns its
-  mutation, and a rename form that never fetches.
+- `apps/web/src/hosts`: Settings → Hosts, in the unit layout. In
+  `screens/hosts-settings/`, a screen that composes, a list that fetches
+  (`host-list.tsx`, `host-list-rows.tsx`), a row that owns what its menu opens
+  (`host-row.tsx`) and a rename form that never fetches; in `dialogs/`, a
+  remove dialog that owns its mutation.
 - `packages/frontend/consumer/src/modules/hosts` with
   `react/hosts.queries.ts`: the domain module, its key ladder,
   `shareEntities`, `select` and the `useHostsSnapshot()` read.

@@ -25,11 +25,12 @@ say otherwise. Read the entries your feature uses.
 The reference is Settings → Hosts.
 
 ```
-sections/host-list.tsx       useHosts() — draws the rows, the EmptyState and the failure
-sections/host-row.tsx        one host; owns what its menu opens (rename, remove)
-components/host-actions-menu.tsx   the menu: props and callbacks only
+screens/hosts-settings/
+  host-list-rows.tsx         useSuspenseHostPresence() — draws the rows, the EmptyState and the failure
+  host-row.tsx               one host; owns what its menu opens (rename, remove)
+  host-actions-menu.tsx      the menu: props and callbacks only
+  lib/host-card.ts           entity → the card's status and meta parts
 dialogs/remove-host.tsx      useRemoveHost({ onSuccess: onClose }); props: { host, onClose }
-lib/host-card.ts             entity → the card's status and meta parts
 ```
 
 - The list section calls the list hook. The screen above it doesn't.
@@ -84,8 +85,8 @@ were written against.
 Inline, where the value is drawn (a host's name):
 
 ```
-sections/host-row.tsx     useRenameHost({ onSuccess: () => setRenaming(false) })
-forms/rename-host.tsx     RHF over renameHostSchema; props: { defaultName, pending, onSubmit, onCancel }
+screens/hosts-settings/host-row.tsx     useRenameHost({ onSuccess: () => setRenaming(false) })
+screens/hosts-settings/rename-host.tsx  RHF over renameHostSchema; props: { defaultName, pending, onSubmit, onCancel }
 ```
 
 In a dialog, for more than one field:

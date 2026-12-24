@@ -111,7 +111,7 @@ navigate({ to: pathname, search: Object.fromEntries(new URLSearchParams(query ??
 
 Passing the whole string as `to` swallows everything after the `?` into the
 pathname and 404s. `routes/_auth/_public/login.tsx` and
-`features/auth/screens/login.tsx` are the reference.
+`auth/screens/login/login.tsx` are the reference.
 
 For the reverse direction — a guard capturing where someone was going — send
 `location.href`, not `location.pathname`, or a deep link loses its search

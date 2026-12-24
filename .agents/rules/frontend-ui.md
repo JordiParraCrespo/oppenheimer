@@ -282,7 +282,8 @@ total it wants and the shell resolves it from a query (`useNavCounts` in
 
 A `QueryState.Pending` draws the page that is coming, not a grey box: when
 the data lands, nothing on screen moves except the bars turning into words.
-GitHub analytics (`apps/web/src/features/pull-requests/components/*-skeleton.tsx`)
+GitHub analytics
+(`apps/web/src/pull-requests/screens/pull-request-analytics/*-skeleton.tsx`)
 is the reference.
 
 - **Draw inside the real container.** The placeholder renders the same
