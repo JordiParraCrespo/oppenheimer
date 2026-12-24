@@ -1,7 +1,10 @@
 package state_test
 
 import (
+	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 
@@ -159,5 +162,139 @@ func TestAProcessMayReopenASessionItClosedItself(t *testing.T) {
 	}
 	if got := byID(t, s); got["x"].State != domain.StateWorking {
 		t.Fatalf("x = %s, want working", got["x"].State)
+	}
+}
+
+// damage is what a crash or a power cut can leave where the map was.
+var damage = map[string][]byte{
+	"empty": {},
+	"half":  []byte(`[{"id":"a","state":"work`),
+	"nul":   make([]byte, 512),
+}
+
+func setAside(t *testing.T, dir string) []string {
+	t.Helper()
+	kept, err := filepath.Glob(filepath.Join(dir, state.FileName+".damaged-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return kept
+}
+
+// A runner that starts on a damaged map starts, and the damaged file is
+// still on disk, byte for byte, after the next session is saved. Regresses
+// if the file is read as "no sessions": the first save then writes over the
+// only record of what was there.
+func TestADamagedMapIsSetAsideNotOverwritten(t *testing.T) {
+	for name, content := range damage {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, state.FileName)
+			if err := os.WriteFile(path, content, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			s := state.New(dir)
+			if got := byID(t, s); len(got) != 0 {
+				t.Fatalf("a damaged map loaded as %v", got)
+			}
+			if err := s.Save([]domain.Session{{ID: "new", State: domain.StateWorking}}); err != nil {
+				t.Fatal(err)
+			}
+
+			kept := setAside(t, dir)
+			if len(kept) != 1 {
+				t.Fatalf("set aside = %v, want the one damaged file", kept)
+			}
+			if raw, _ := os.ReadFile(kept[0]); !bytes.Equal(raw, content) {
+				t.Fatalf("set aside %q, want %q", raw, content)
+			}
+			if got := byID(t, state.New(dir)); len(got) != 1 || got["new"].ID == "" {
+				t.Fatalf("sessions on disk = %v, want the new one", got)
+			}
+		})
+	}
+}
+
+// A map damaged while a runner holds it costs nothing: the next save sets
+// the file aside and writes back every session the runner has, the ones it
+// did not change included.
+func TestAMapDamagedUnderARunningRunnerIsWrittenBackWhole(t *testing.T) {
+	dir := t.TempDir()
+	if err := state.New(dir).Save([]domain.Session{{ID: "a", State: domain.StateIdle}, {ID: "b", State: domain.StateIdle}}); err != nil {
+		t.Fatal(err)
+	}
+	s := state.New(dir)
+	held, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, state.FileName), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(append(held, domain.Session{ID: "c", State: domain.StateWorking})); err != nil {
+		t.Fatal(err)
+	}
+	if got := byID(t, state.New(dir)); len(got) != 3 {
+		t.Fatalf("sessions on disk = %v, want a, b and c", got)
+	}
+	if kept := setAside(t, dir); len(kept) != 1 {
+		t.Fatalf("set aside = %v, want the one damaged file", kept)
+	}
+}
+
+// When a damaged map cannot be moved out of the way, a save fails and the
+// file stays as it is. Regresses if the save goes on and writes over it.
+func TestADamagedMapThatCannotBeSetAsideIsNotWrittenOver(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root renames in a read-only directory")
+	}
+	dir := t.TempDir()
+	s := state.New(dir)
+	if err := s.Save(nil); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, state.FileName)
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil { //nolint:gosec // read-only on purpose
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a directory: 0700 is the private mode
+	if _, err := s.Load(); err != nil {
+		t.Fatalf("a damaged map stopped the runner: %v", err)
+	}
+	if err := s.Save([]domain.Session{{ID: "new"}}); err == nil {
+		t.Fatal("the save went through")
+	}
+	if raw, _ := os.ReadFile(path); string(raw) != "{" {
+		t.Fatalf("the damaged map now holds %q", raw)
+	}
+}
+
+// Many runner processes starting on one damaged map set aside one file, and
+// none of them moves away the good map another has already written.
+func TestProcessesStartingOnADamagedMapSetItAsideOnce(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, state.FileName), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const n = 10
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			s := state.New(dir)
+			_, _ = s.Load()
+			if err := s.Save([]domain.Session{{ID: fmt.Sprintf("s-%d", i), State: domain.StateWorking}}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if got := byID(t, state.New(dir)); len(got) != n {
+		t.Fatalf("%d of %d sessions on disk", len(got), n)
+	}
+	if kept := setAside(t, dir); len(kept) != 1 {
+		t.Fatalf("set aside = %v, want the one damaged file", kept)
 	}
 }

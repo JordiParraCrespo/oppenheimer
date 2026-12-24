@@ -13,6 +13,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 )
 
 // OpenCode keeps its conversations in a database of its own, whose tables
@@ -67,10 +68,8 @@ func followOpenCode(ctx context.Context, owners *openCodeOwners, server domain.A
 		f := newOpenCodeFollower(api, server.Since, directory, entryMax, batchMax, emit)
 		f.owners, f.kept, f.server = owners, server.Conversation, server
 		_ = f.run(ctx)
-		select {
-		case <-ctx.Done():
+		if retry.Wait(ctx, openCodeRetryEvery) != nil {
 			return
-		case <-time.After(openCodeRetryEvery):
 		}
 	}
 }
@@ -263,13 +262,11 @@ func (o *openCodeOwners) listen(base context.Context, server domain.AgentServer,
 			}
 		}
 		cancel()
-		select {
-		case <-base.Done():
+		if retry.Wait(base, openCodeRetryEvery) != nil {
 			o.mu.Lock()
 			delete(o.watches, server.Password)
 			o.mu.Unlock()
 			return
-		case <-time.After(openCodeRetryEvery):
 		}
 	}
 }

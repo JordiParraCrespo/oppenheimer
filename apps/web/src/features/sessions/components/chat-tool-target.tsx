@@ -1,5 +1,6 @@
 import type { ChatToolCall } from '@oppenheimer/frontend-consumer';
 import { pathParts } from '../lib/chat-blocks';
+import { insideTree } from '../lib/short-paths';
 
 const FILE_KINDS = new Set(['read', 'edit', 'write']);
 
@@ -12,7 +13,7 @@ export function ChatToolTarget({ call }: { call: ChatToolCall }) {
   const target = call.target ?? call.description;
   if (!target) return null;
   if (!FILE_KINDS.has(call.kind) || !call.target) return <span title={target}>{target}</span>;
-  const { name, folder } = pathParts(call.target);
+  const { name, folder } = pathParts(insideTree(call.target));
   return (
     <span title={call.target}>
       {name}

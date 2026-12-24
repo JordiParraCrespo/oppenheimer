@@ -1,26 +1,32 @@
 'use client';
 
-import { CpuIcon, LoaderIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { LoaderIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { clipOutput } from '../internal/clip-output';
 import { Fold, FoldPanel, FoldTrigger } from '../internal/fold';
 import { cn } from '../lib/utils';
 
+/** Whether a row stands in an open group's card, where it wears its glyph and the card's inset. */
+const InGroup = React.createContext(false);
+
 /**
- * What the agent did in a turn (Chat Components, Work and tools), all at
- * 13.5px in muted ink so it never reads as the answer.
+ * What the agent did in a turn (Chat Components, Work and tools), in muted
+ * ink so it never reads as the answer. A line of its own is the answer's
+ * 15px, on the answer's left edge with no glyph, so work and words are one
+ * column; the rows inside an open group are 13.5px in a hairline card.
  *
  * - `ToolCallGroup`: a settled run of calls folded into one verb summary
  *   ("Read 3 files, searched 2 patterns, ran 2 commands, 1 failed", the
- *   failure in red via `failed`); open, its `ToolCallRow`s hang from a
- *   hairline. A run of read-only calls is the same fold with `summary`
+ *   failure in red via `failed`); open, its `ToolCallRow`s are ruled in a
+ *   card. A run of read-only calls is the same fold with `summary`
  *   "Explored" ("Exploring" while it runs) and its targets in `detail`
  *   ("Read a.ts, b.ts · Searched foo"), subtle and cut to one line.
- * - `ToolCallRow`: one call, 28px: the glyph, the verb, the target in mono
- *   in full ink, then a mono meta (a line range, "14 results", "exit 1"
+ * - `ToolCallRow`: one call, 28px: the glyph (in a group), the verb, the
+ *   target in mono in full ink, then a mono meta (a line range, "14 results", "exit 1"
  *   in red with `tone="danger"`, a `DiffStat`). `output` makes the row a
- *   fold over the call's output on the terminal ground.
+ *   fold over the call's output on the terminal ground, and `error` is a
+ *   failure's first line, in red under the verb.
  * - `ToolCallOutput`: a call's text output, compact: its first five lines,
  *   a line too long to read cut to its head and tail, and "+N lines" under
  *   it, which shows the whole output as it came.
@@ -43,7 +49,6 @@ function ToolCallGroup({
   summary,
   detail,
   failed,
-  icon,
   defaultOpen = false,
   className,
   children,
@@ -53,7 +58,6 @@ function ToolCallGroup({
   detail?: React.ReactNode;
   /** "1 failed", in red after the summary. */
   failed?: React.ReactNode;
-  icon?: React.ReactNode;
   defaultOpen?: boolean;
   className?: string;
   /** The `ToolCallRow`s. */
@@ -63,12 +67,9 @@ function ToolCallGroup({
     <Fold
       data-slot="tool-call-group"
       defaultOpen={defaultOpen}
-      className={cn('flex flex-col text-[13.5px] text-fg-muted', className)}
+      className={cn('flex flex-col text-[15px] text-fg-muted', className)}
     >
-      <FoldTrigger className="inline-flex max-w-full items-center gap-1.75 self-start py-0.5">
-        <span aria-hidden className="flex w-4 shrink-0 justify-center [&_svg]:size-3.5">
-          {icon ?? <SlidersHorizontalIcon />}
-        </span>
+      <FoldTrigger className="inline-flex max-w-full items-center gap-1.75 self-start">
         <span className="shrink-0">
           {summary}
           {failed ? (
@@ -80,7 +81,9 @@ function ToolCallGroup({
         </span>
         {detail ? <span className="min-w-0 truncate text-fg-subtle">{detail}</span> : null}
       </FoldTrigger>
-      <FoldPanel className="ml-1.75 flex flex-col border-l border-border-subtle pt-1 pb-0.5 pl-1.75">{children}</FoldPanel>
+      <FoldPanel className="mt-2 flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle text-[13.5px] *:px-3 *:py-1">
+        <InGroup value={true}>{children}</InGroup>
+      </FoldPanel>
     </Fold>
   );
 }
@@ -107,7 +110,7 @@ function ToolCallWords({
     <>
       <span className={cn('flex min-w-0 items-center gap-2.25', className)}>
         <span className="shrink-0">{verb}</span>
-        {target ? <span className="min-w-0 truncate font-mono text-[12px] text-fg">{target}</span> : null}
+        {target ? <span className="min-w-0 truncate font-mono text-[0.88em] text-fg">{target}</span> : null}
       </span>
       {meta ? <span className={cn('figures flex shrink-0 gap-1.5 font-mono text-[11.5px]', metaClassName)}>{meta}</span> : null}
     </>
@@ -120,6 +123,7 @@ function ToolCallRow({
   target,
   meta,
   tone = 'default',
+  error,
   output,
   className,
 }: {
@@ -129,31 +133,45 @@ function ToolCallRow({
   meta?: React.ReactNode;
   /** `danger` sets the meta in red (a non-zero exit). */
   tone?: 'default' | 'danger';
+  /** A failure's first line, readable without opening the row. */
+  error?: React.ReactNode;
   /** The call's output; present, the row folds over it. */
   output?: React.ReactNode;
   className?: string;
 }) {
+  const grouped = React.use(InGroup);
   const line = (
     <>
-      <span aria-hidden className="flex text-fg-subtle [&_svg]:size-3.5">
-        {icon}
-      </span>
+      {grouped ? (
+        <span aria-hidden className="flex text-fg-subtle [&_svg]:size-3.5">
+          {icon}
+        </span>
+      ) : null}
       <ToolCallWords verb={verb} target={target} meta={meta} metaClassName={tone === 'danger' ? 'text-danger' : 'text-fg-subtle'} />
     </>
   );
+  const box = cn('flex flex-col', !grouped && 'text-[15px] text-fg-muted', className);
+  const failure = error ? (
+    <p className={cn('m-0 truncate font-mono text-[12px] text-danger', grouped && 'pl-5.75')}>{error}</p>
+  ) : null;
   if (!output) {
     return (
-      <div data-slot="tool-call-row" className={cn('flex min-h-7 items-center gap-2.25 pl-2', className)}>
-        {line}
+      <div data-slot="tool-call-row" className={box}>
+        <div className="flex min-h-7 items-center gap-2.25">{line}</div>
+        {failure}
       </div>
     );
   }
   return (
-    <Fold data-slot="tool-call-row" className={cn('flex flex-col pl-2', className)}>
+    <Fold data-slot="tool-call-row" className={box}>
       <FoldTrigger className="flex min-h-7 items-center gap-2.25">{line}</FoldTrigger>
+      {failure}
       <FoldPanel
         render={<pre />}
-        className="mt-0.5 mb-2 ml-5.5 overflow-x-auto rounded-sm bg-term-bg px-3 py-2.5 font-mono text-[12px] leading-[1.55] text-term-fg"
+        className={cn(
+          'mt-1 mb-2 overflow-x-auto rounded-sm bg-term-bg px-3 py-2.5 font-mono text-[12px] leading-[1.55] text-term-fg',
+          grouped && 'ml-5.75',
+        )}
       >
         {output}
       </FoldPanel>
@@ -226,7 +244,7 @@ function ToolCallLive({
     <div
       data-slot="tool-call-live"
       role="status"
-      className={cn('flex min-w-0 items-center gap-1.75 text-[13.5px] text-fg-muted', className)}
+      className={cn('flex min-w-0 items-center gap-1.75 text-[15px] text-fg-muted', className)}
     >
       <span aria-hidden className="flex w-4 shrink-0 justify-center">
         <LoaderIcon className="size-3.5 motion-safe:animate-spin" />
@@ -312,15 +330,12 @@ function ReasoningRow({
     <Fold
       data-slot="reasoning-row"
       defaultOpen={defaultOpen}
-      className={cn('flex flex-col gap-2 text-[13.5px] text-fg-muted', className)}
+      className={cn('flex flex-col gap-2 text-[15px] text-fg-muted', className)}
     >
       <FoldTrigger className="inline-flex items-center gap-1.75 self-start">
-        <span aria-hidden className="flex w-4 justify-center">
-          <CpuIcon className="size-3.5" />
-        </span>
         {label}
       </FoldTrigger>
-      <FoldPanel render={<p />} className="m-0 ml-5.75 border-l border-border-subtle pl-3 leading-[1.55] text-pretty">
+      <FoldPanel render={<p />} className="m-0 border-l border-border-subtle pl-3 text-[14px] leading-[1.55] text-pretty">
         {children}
       </FoldPanel>
     </Fold>

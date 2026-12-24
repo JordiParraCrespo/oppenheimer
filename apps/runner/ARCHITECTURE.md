@@ -11,6 +11,7 @@ the shared modules under `packages/go/` (the Go counterpart of
 packages/go/                  shared toolkit, one Go module each (see its README)
   core/problem core/logging   RFC 7807 documents, slog setup
   core/wiretext core/batch    text cut as a JS schema counts it, frame-sized batches
+  core/atomicfile core/retry  whole-file replacement flushed to disk, backoff between tries
   config/                     root .env loader, typed env accessors
   httpx/                      router, middleware, JSON, server lifecycle
   auth/ auth/scope            Principal, bearer middleware, scope grammar + guard, JWT
