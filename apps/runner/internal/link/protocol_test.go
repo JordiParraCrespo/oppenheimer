@@ -18,9 +18,9 @@ import (
 )
 
 // These tests hold protocol.gen.go to the contract it was generated from.
-// The generator runs in `pnpm --filter @oppenheimer/shared build`; what they
-// catch is the build that changed the schema and not the Go, and a hand edit
-// of the generated file.
+// The generator runs in `pnpm --filter @oppenheimer/shared generate`; what they
+// catch is a schema that changed and not the Go, and a hand edit of the
+// generated file.
 
 // sharedFile reads a file of packages/shared/protocol-schema; the repository
 // root is four directories above this one.
