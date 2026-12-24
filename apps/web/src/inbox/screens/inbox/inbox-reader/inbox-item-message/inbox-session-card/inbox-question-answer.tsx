@@ -8,6 +8,7 @@ import type { SessionQuestionDecision } from '@oppenheimer/shared/schemas/sessio
 import type * as React from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { InboxQuestionAction } from './inbox-question-action';
 import { InboxQuestionField } from './inbox-question-field';
 import { type InboxAnswer, isAnswered, UNANSWERED } from './lib/inbox-answer';
 
@@ -95,20 +96,14 @@ export function InboxQuestionAnswer({
       )}
       {alert}
       <InboxMessageActions>
-        {reviewing ? (
-          <Button
-            disabled={!ready}
-            pending={pending}
-            pendingLabel={t('inbox.session.sending')}
-            onClick={() => onSend(answers)}
-          >
-            {t('inbox.session.send')}
-          </Button>
-        ) : question && (question.multiSelect || isAnswered(answer)) ? (
-          <Button disabled={!isAnswered(answer)} onClick={() => setStep(step + 1)}>
-            {t('inbox.question.next')}
-          </Button>
-        ) : null}
+        <InboxQuestionAction
+          question={question}
+          answer={answer}
+          ready={ready}
+          pending={pending}
+          onNext={() => setStep(step + 1)}
+          onSend={() => onSend(answers)}
+        />
         {open}
       </InboxMessageActions>
     </>

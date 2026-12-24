@@ -1,57 +1,41 @@
 import {
   Button,
   cn,
-  EmptyState,
   IconButton,
   InboxList as InboxRows,
-  InboxSnoozedRow,
-  SidebarListHead,
   useIsMobile,
   useNow,
 } from '@oppenheimer/design-system-web';
-import {
-  CheckCheck,
-  ListChecks,
-  RotateCwIcon,
-  SearchX,
-} from '@oppenheimer/design-system-web/icons';
+import { ListChecks, RotateCwIcon } from '@oppenheimer/design-system-web/icons';
 import { useInboxPullsShown, useRefreshInbox } from '@oppenheimer/frontend-consumer/react';
-import {
-  dateFormatter,
-  ErrorAlert,
-  formatAge,
-  SidebarSearchField,
-  useLocale,
-  useMultiSelection,
-} from '@oppenheimer/frontend-web';
-import { useState } from 'react';
+import { ErrorAlert, formatAge, SidebarSearchField } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { useInboxSelectKeys } from '../hooks/use-inbox-keys';
 import { useInboxListing } from '../hooks/use-inbox-listing';
 import { useInboxMarks } from '../hooks/use-inbox-marks';
 import { useInboxRead } from '../hooks/use-inbox-read';
 import { inboxCopy } from '../lib/inbox-copy';
 import { facetCounts } from '../lib/inbox-filter';
-import type { InboxMarkActionName } from '../lib/inbox-mark-actions';
-import { ALL_PROJECTS, NO_PROJECT } from '../lib/inbox-search';
 import { useInboxHeadControl } from './hooks/use-inbox-head-control';
+import { useInboxSelecting } from './hooks/use-inbox-selecting';
 import { InboxColumnHead } from './inbox-column-head';
 import { InboxFilterChips } from './inbox-filter-chips';
 import { InboxFilterMenu } from './inbox-filter-menu';
+import { InboxListEmpty } from './inbox-list-empty';
 import { InboxRow } from './inbox-row';
 import { InboxSelectionBar } from './inbox-selection-bar';
+import { InboxSnoozedList } from './inbox-snoozed-list';
+import { narrowedFacets, projectOptions } from './lib/inbox-narrowing';
 
 /**
  * The Inbox's list column: its head with the unread count, Refresh and the
  * filter, the search, a mail row per item with its age (one minute tick for
  * the list), the done ones of this visit under Show done, and Snoozed with
  * when each comes back. Rows checked for a bulk action, or Select in the
- * head, swap the head for the selection's bar; X checks the item on the deck. It reads the Inbox itself because it draws it; the
+ * head, swap the head for the selection's bar (`useInboxSelecting`). It reads the Inbox itself because it draws it; the
  * reading pane reads the same cache.
  */
 export function InboxList() {
   const { t } = useTranslation();
-  const locale = useLocale();
   const now = useNow(60_000);
   const listing = useInboxListing(now);
   const { inbox, search, open, done } = listing;
@@ -59,78 +43,22 @@ export function InboxList() {
   const marks = useInboxMarks();
   const reload = useRefreshInbox();
   const [pullsShown, setPullsShown] = useInboxPullsShown();
-  const selection = useMultiSelection(open.map((item) => item.key));
-  const picked = open.filter((item) => selection.has(item.key));
   const noneMatching = Boolean(search.dirty || search.query) && inbox.open.length > 0;
-  // Select (the head's button) shows every row's checkbox before anything is
-  // checked; checking a row does as much on its own.
-  const [selectMode, setSelectMode] = useState(false);
-  const selecting = selectMode || selection.any;
-  const leaveSelecting = () => {
-    selection.clear();
-    setSelectMode(false);
-  };
-  const onPicked = (action: InboxMarkActionName) => {
-    marks.apply(action, picked);
-    leaveSelecting();
-  };
   // On a phone nothing is in the reading pane until an item is opened.
   const phone = useIsMobile();
   const control = useInboxHeadControl();
   const current = phone && search.item === null ? null : listing.current;
-  useInboxSelectKeys({
-    // X checks the item on the deck, or unchecks it, as a mail client does.
-    onToggle: current ? () => selection.toggle(current.key, !selection.has(current.key)) : null,
-    onLeave: selecting ? leaveSelecting : null,
-  });
+  const { selection, picked, selecting, ...select } = useInboxSelecting({ open, current, marks });
   const unread = inbox.open.filter((item) => !read.has(item.key) && item.key !== current?.key);
-  const projectName = (id: string) => inbox.projects.find((project) => project.id === id)?.name;
   const counts = facetCounts(inbox.open, search.filter);
-  const projectOptions = [
-    { value: ALL_PROJECTS, label: t('inbox.project.all'), count: counts.all },
-    ...inbox.projects
-      .filter((project) => counts.projects.has(project.id))
-      .map((project) => ({
-        value: project.id,
-        label: project.name,
-        count: counts.projects.get(project.id) ?? 0,
-      })),
-    ...(counts.projects.has(NO_PROJECT)
-      ? [
-          {
-            value: NO_PROJECT,
-            label: t('inbox.project.none'),
-            count: counts.projects.get(NO_PROJECT) ?? 0,
-          },
-        ]
-      : []),
-  ];
-  const chips = [
-    ...(search.filter.type !== 'all'
-      ? [
-          {
-            key: 'type',
-            label: t('inbox.filter.typeChip', { value: t(`inbox.type.${search.filter.type}`) }),
-            onClear: () => search.setType('all'),
-          },
-        ]
-      : []),
-    ...(search.filter.project !== null
-      ? [
-          {
-            key: 'project',
-            label: t('inbox.filter.projectChip', {
-              value:
-                search.filter.project === NO_PROJECT
-                  ? t('inbox.project.none')
-                  : (projectName(search.filter.project) ?? ''),
-            }),
-            onClear: () => search.setProject(null),
-          },
-        ]
-      : []),
-  ];
-  const until = dateFormatter(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const clearFacet = {
+    type: () => search.setType('all'),
+    project: () => search.setProject(null),
+  };
+  const chips = narrowedFacets(search.filter, inbox.projects, t).map((facet) => ({
+    ...facet,
+    onClear: clearFacet[facet.key],
+  }));
   const rows = [
     ...open.map((item) => ({ item, done: false })),
     ...done.map((item) => ({ item, done: true })),
@@ -144,8 +72,8 @@ export function InboxList() {
           all={selection.all}
           low={picked.length > 0 && picked.every((item) => item.low)}
           onToggleAll={selection.toggleAll}
-          onAction={onPicked}
-          onClear={leaveSelecting}
+          onAction={select.act}
+          onClear={select.leave}
         />
       ) : (
         <InboxColumnHead unread={unread.length}>
@@ -155,7 +83,7 @@ export function InboxList() {
               variant="quiet"
               aria-label={t('inbox.selection.start')}
               title={t('inbox.selection.start')}
-              onClick={() => setSelectMode(true)}
+              onClick={select.start}
             >
               <ListChecks />
             </IconButton>
@@ -173,7 +101,7 @@ export function InboxList() {
           <InboxFilterMenu
             filter={search.filter}
             typeCounts={counts.types}
-            projects={projectOptions}
+            projects={projectOptions(inbox.projects, counts, t)}
             showDone={search.showDone}
             pullsShown={pullsShown}
             dirty={search.dirty}
@@ -229,22 +157,7 @@ export function InboxList() {
         ) : null}
 
         {rows.length === 0 ? (
-          <EmptyState className="px-4 py-14">
-            <EmptyState.Header>
-              <EmptyState.Media
-                variant="icon"
-                className={noneMatching ? undefined : 'bg-success-surface text-success'}
-              >
-                {noneMatching ? <SearchX /> : <CheckCheck />}
-              </EmptyState.Media>
-              <EmptyState.Title className="text-operate">
-                {t(noneMatching ? 'inbox.list.noneMatchingTitle' : 'inbox.list.emptyTitle')}
-              </EmptyState.Title>
-              <EmptyState.Description>
-                {t(noneMatching ? 'inbox.list.noneMatching' : 'inbox.list.empty')}
-              </EmptyState.Description>
-            </EmptyState.Header>
-          </EmptyState>
+          <InboxListEmpty noneMatching={noneMatching} />
         ) : (
           <InboxRows className="px-2">
             {rows.map(({ item, done: isDone }) => {
@@ -272,31 +185,10 @@ export function InboxList() {
         )}
 
         {inbox.snoozed.length ? (
-          <div>
-            <SidebarListHead
-              label={t('inbox.list.snoozed')}
-              count={inbox.snoozed.length}
-              className="mt-4"
-            />
-            <InboxRows className="px-2">
-              {inbox.snoozed.map(({ item, until: back }) => (
-                <InboxSnoozedRow
-                  key={item.key}
-                  title={inboxCopy(item, t).short}
-                  until={t('inbox.list.back', { when: until.format(back) })}
-                  action={
-                    <Button
-                      size="xs"
-                      variant="secondary"
-                      onClick={() => marks.apply('bringBack', item)}
-                    >
-                      {t('inbox.list.bringBack')}
-                    </Button>
-                  }
-                />
-              ))}
-            </InboxRows>
-          </div>
+          <InboxSnoozedList
+            snoozed={inbox.snoozed}
+            onBringBack={(item) => marks.apply('bringBack', item)}
+          />
         ) : null}
       </div>
     </>
