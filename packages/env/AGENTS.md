@@ -11,6 +11,8 @@
   by the app that needs it.
 - Its spec is `src/index.spec.ts`: the root walk, the `.env.local` override
   order, and that a real environment variable always wins.
+- `fixtures/dotenv-cases.json` says how a value is read, for this loader and for
+  `packages/go/config`. Its `values` are `dotenv`'s own answers, not a wish.
 
 ## Before pushing
 

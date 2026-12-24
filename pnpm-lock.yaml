@@ -1876,7 +1876,11 @@ importers:
         specifier: workspace:*
         version: link:../httpx
 
-  packages/go/config: {}
+  packages/go/config:
+    devDependencies:
+      '@oppenheimer/env':
+        specifier: workspace:*
+        version: link:../../env
 
   packages/go/core: {}
 

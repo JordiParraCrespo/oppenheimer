@@ -6,7 +6,7 @@ import { NodemailerEmailService } from './nodemailer-email.service';
 vi.mock('nodemailer', () => ({ createTransport: vi.fn(() => ({})) }));
 
 const transportOptions = (smtp: Record<string, unknown>) => {
-  new NodemailerEmailService(new ConfigService({ email: smtp }));
+  new NodemailerEmailService(new ConfigService({ email: { from: 'mail@example.com', ...smtp } }));
   return vi.mocked(nodemailer.createTransport).mock.calls[0][0] as Record<string, unknown>;
 };
 
