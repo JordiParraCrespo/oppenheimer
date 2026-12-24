@@ -50,16 +50,25 @@ func New(bot *app.Service, port link.Port) *Handler {
 	return h
 }
 
+// Start reads the bot's store, before the link is up: a `telegram.link` that
+// came first would be refused.
+func (h *Handler) Start(ctx context.Context) error {
+	if h.bot == nil {
+		return nil
+	}
+	if err := h.bot.Start(ctx); err != nil {
+		return fmt.Errorf("the bot's store could not be read; Telegram is off on this host: %w", err)
+	}
+	return nil
+}
+
 // Run keeps the bot polling until ctx ends. A host that offers none has
 // nothing to run.
 func (h *Handler) Run(ctx context.Context) error {
 	if h.bot == nil {
 		return nil
 	}
-	if err := h.bot.Run(ctx); err != nil {
-		return fmt.Errorf("the bot's store could not be read; Telegram is off on this host: %w", err)
-	}
-	return nil
+	return h.bot.Run(ctx)
 }
 
 func (h *Handler) Types() []string {

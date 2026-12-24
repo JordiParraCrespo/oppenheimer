@@ -147,7 +147,7 @@ func (h *linkHandler) startTelegram(logger *slog.Logger) lifecycle.Part {
 	}
 	r := tglink.New(bot, linkPort{h})
 	h.route(r)
-	return lifecycle.Part{Name: "telegram", Run: r.Run}
+	return lifecycle.Part{Name: "telegram", Start: r.Start, Run: r.Run}
 }
 
 // channelOwnerFile names, inside the folder an older runner kept a channel

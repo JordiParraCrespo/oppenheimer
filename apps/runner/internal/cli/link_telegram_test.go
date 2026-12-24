@@ -49,11 +49,10 @@ func telegramHandler(t *testing.T, offered bool) (*linkHandler, *capturedLink, *
 		life:    context.Background(), lanes: newLanes(),
 	}
 	t.Cleanup(func() { h.lanes.close(time.Second) })
-	h.startTelegram(logger)
-	if offered {
-		if err := a.Telegram.Start(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+	// What the link starts before it dials: a bot linked the moment it is up
+	// has to find the store open.
+	if err := h.startTelegram(logger).Start(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 	return h, sent, logs
 }

@@ -175,8 +175,9 @@ func (d *Device) Open(ctx context.Context, listener app.Events) (app.Paired, err
 	}
 	d.mu.Lock()
 	d.db, d.container, d.events, d.outbox, d.kept, d.ids = db, container, listener, outbox, kept, ids
-	d.useClientLocked(device)
+	retire := d.useClientLocked(device)
 	d.mu.Unlock()
+	retire()
 	if device.ID == nil {
 		return app.Paired{}, nil
 	}
@@ -222,11 +223,16 @@ func announceVersion(version store.WAVersionContainer) bool {
 	return true
 }
 
-// useClientLocked makes the client for device, replacing any earlier one.
-func (d *Device) useClientLocked(device *store.Device) {
-	if d.client != nil {
-		d.client.RemoveEventHandler(d.handler)
-		d.client.Disconnect()
+// useClientLocked makes the client for device, replacing any earlier one. The
+// caller runs retire once it has let d.mu go: it waits for the events the
+// earlier client is having handled, and those take d.mu.
+func (d *Device) useClientLocked(device *store.Device) (retire func()) {
+	retire = func() {}
+	if earlier, handler := d.client, d.handler; earlier != nil {
+		retire = func() {
+			earlier.RemoveEventHandler(handler)
+			earlier.Disconnect()
+		}
 	}
 	client := whatsmeow.NewClient(device, waLog.Noop)
 	client.BackgroundEventCtx = d.life
@@ -237,7 +243,8 @@ func (d *Device) useClientLocked(device *store.Device) {
 		return true
 	}
 	d.client = client
-	d.handler = client.AddEventHandler(d.onEvent)
+	d.handler = client.AddEventHandler(func(raw any) { d.onEvent(client, raw) })
+	return retire
 }
 
 func (d *Device) current() *whatsmeow.Client {
@@ -266,9 +273,10 @@ func (d *Device) Pair(ctx context.Context, onCode func(code string, expires time
 		d.mu.Unlock()
 		return app.Paired{}, errors.New("whatsapp store not open")
 	}
-	d.useClientLocked(d.container.NewDevice())
+	retire := d.useClientLocked(d.container.NewDevice())
 	client := d.client
 	d.mu.Unlock()
+	retire()
 	d.refreshVersion(ctx)
 
 	codes, err := client.GetQRChannel(ctx)
@@ -315,11 +323,13 @@ func (d *Device) Logout(ctx context.Context) error {
 			return errors.Join(err, deleteErr)
 		}
 	}
+	retire := func() {}
 	d.mu.Lock()
 	if d.container != nil {
-		d.useClientLocked(d.container.NewDevice())
+		retire = d.useClientLocked(d.container.NewDevice())
 	}
 	d.mu.Unlock()
+	retire()
 	return err
 }
 
@@ -529,15 +539,18 @@ func (d *Device) ClearKept(ctx context.Context) error {
 
 // events
 
-func (d *Device) onEvent(raw any) {
+// onEvent handles what client reports. An event of a client another has
+// replaced is dropped: it says nothing about the device there is now.
+func (d *Device) onEvent(client *whatsmeow.Client, raw any) {
 	d.mu.Lock()
-	d.handling++
-	client, listener := d.client, d.events
-	d.mu.Unlock()
-	defer d.handled()
-	if listener == nil || client == nil {
+	if d.client != client || d.events == nil {
+		d.mu.Unlock()
 		return
 	}
+	d.handling++
+	listener := d.events
+	d.mu.Unlock()
+	defer d.handled()
 	switch evt := raw.(type) {
 	case *events.Message:
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

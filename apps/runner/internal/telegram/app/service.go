@@ -59,6 +59,7 @@ type Service struct {
 	mu        sync.Mutex
 	opened    bool
 	life      context.Context
+	end       context.CancelFunc
 	status    domain.Status
 	token     string
 	publisher Publisher
@@ -104,12 +105,17 @@ func (s *Service) SetPublisher(p Publisher) {
 	s.mu.Unlock()
 }
 
-// Run is Start for as long as ctx lives; it returns once the poller has.
+// Run keeps the service up for as long as ctx lives, starting it when nothing
+// has; it returns once the poller has.
 func (s *Service) Run(ctx context.Context) error {
 	if err := s.Start(ctx); err != nil {
 		return err
 	}
 	<-ctx.Done()
+	s.mu.Lock()
+	end := s.end
+	s.mu.Unlock()
+	end()
 	// A link under way may be replacing the poller.
 	s.linking.Lock()
 	defer s.linking.Unlock()
@@ -119,7 +125,8 @@ func (s *Service) Run(ctx context.Context) error {
 }
 
 // Start reads the held bot and, when there is one, polls for it from its
-// stored offset, then keeps offering the link what waits until ctx ends.
+// stored offset, then keeps offering the link what waits until ctx ends or Run
+// has returned.
 func (s *Service) Start(ctx context.Context) error {
 	s.mu.Lock()
 	opened := s.opened
@@ -131,8 +138,9 @@ func (s *Service) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	ctx, end := context.WithCancel(ctx)
 	s.mu.Lock()
-	s.opened, s.life = true, ctx
+	s.opened, s.life, s.end = true, ctx, end
 	if held.Token != "" {
 		s.token = held.Token
 		s.status = domain.Status{State: domain.StateConnecting, Bot: held.Bot}

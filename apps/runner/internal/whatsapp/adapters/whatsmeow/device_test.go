@@ -81,7 +81,7 @@ func TestACloseWaitsForTheMessageBeingHandled(t *testing.T) {
 		t.Fatal(err)
 	}
 	group, sender := types.NewJID("120363000000000000", types.GroupServer), types.NewJID("34600333444", types.DefaultUserServer)
-	go device.onEvent(&events.Message{
+	go device.onEvent(device.current(), &events.Message{
 		Info:    types.MessageInfo{ID: "A", PushName: "Ana", MessageSource: types.MessageSource{Chat: group, Sender: sender, IsGroup: true}},
 		Message: &waE2E.Message{Conversation: proto.String("hola")},
 	})
@@ -99,4 +99,49 @@ func TestACloseWaitsForTheMessageBeingHandled(t *testing.T) {
 		t.Fatalf("the message was lost: %v", err)
 	}
 	<-closed
+}
+
+// droppedEvents is a listener still handling a lost connection.
+type droppedEvents struct {
+	app.Events
+	handling chan struct{}
+	proceed  chan struct{}
+}
+
+func (e droppedEvents) Disconnected() {
+	close(e.handling)
+	<-e.proceed
+}
+
+// What breaks this: replacing the client under the lock its events need to
+// finish, which hangs the device until the runner restarts.
+func TestAClientIsReplacedWhileItsEventIsBeingHandled(t *testing.T) {
+	device := New(Options{Dir: t.TempDir()})
+	listener := droppedEvents{handling: make(chan struct{}), proceed: make(chan struct{})}
+	if _, err := device.Open(t.Context(), listener); err != nil {
+		t.Fatal(err)
+	}
+	earlier := device.current()
+	go earlier.DangerousInternals().DispatchEvent(&events.Disconnected{})
+	<-listener.handling
+
+	replaced := make(chan struct{})
+	go func() {
+		device.mu.Lock()
+		retire := device.useClientLocked(device.container.NewDevice())
+		device.mu.Unlock()
+		retire()
+		close(replaced)
+	}()
+	for device.current() == earlier {
+		time.Sleep(time.Millisecond)
+	}
+	close(listener.proceed)
+	select {
+	case <-replaced:
+	case <-time.After(5 * time.Second):
+		t.Fatal("replacing the client hung on its own event")
+	}
+	device.onEvent(earlier, &events.Disconnected{}) // closes handling twice if handled
+	device.Close()
 }
