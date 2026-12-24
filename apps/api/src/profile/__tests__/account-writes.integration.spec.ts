@@ -3,6 +3,9 @@ import { OutboxService } from '@oppenheimer/backend-ddd';
 import type { DataSource } from 'typeorm';
 import { sessionCacheFake } from '../../auth/__tests__/auth-ports.spec-support';
 import { InterleavedWrites } from '../../users/__tests__/interleaved-write.spec-support';
+import { AccountErasureRegistry } from '../../users/application/account-erasure.registry';
+import { DeleteUserCommand } from '../../users/commands/delete-user/delete-user.command';
+import { DeleteUserCommandHandler } from '../../users/commands/delete-user/delete-user.command-handler';
 import { UpdateUserCommand } from '../../users/commands/update-user/update-user.command';
 import { UpdateUserCommandHandler } from '../../users/commands/update-user/update-user.command-handler';
 import { UserOrmEntity } from '../../users/database/user.orm-entity';
@@ -58,7 +61,10 @@ describe('writes to an account (integration)', () => {
       new UserMapper(),
       new OutboxService(on),
     );
-    const sessions = sessionCacheFake({ refreshUser: async () => undefined });
+    const sessions = sessionCacheFake({
+      refreshUser: async () => undefined,
+      evictUser: async () => undefined,
+    });
     const avatars = avatarStorageAdapterFake({
       store: async () => `avatars/new-${++uploads}.png`,
       remove: async (key) => {
@@ -89,6 +95,10 @@ describe('writes to an account (integration)', () => {
       deleteAvatar: () =>
         new DeleteAvatarCommandHandler(users, avatars, sessions).execute(
           new DeleteAvatarCommand({ userId }),
+        ),
+      deleteAccount: () =>
+        new DeleteUserCommandHandler(users, new AccountErasureRegistry(), sessions).execute(
+          new DeleteUserCommand({ userId }),
         ),
     };
   }
@@ -202,6 +212,21 @@ describe('writes to an account (integration)', () => {
 
       expect(await row()).toMatchObject({ isActive: true, firstName: 'Ada', name: 'Ada Lovelace' });
       expect(await writes.eventsOf(userId)).toEqual([]);
+    });
+  });
+
+  describe('deletion', () => {
+    it.each([
+      ['has finished', READ],
+      ['waits for the first to commit', /^DELETE FROM "user"/],
+    ])('is announced once when a second deletion %s', async (_when, after) => {
+      await writes.during(() => subject().deleteAccount(), {
+        after,
+        write: () => rival().deleteAccount(),
+      });
+
+      expect(await row()).toBeUndefined();
+      expect(await writes.eventsOf(userId)).toEqual(['UserDeletedDomainEvent']);
     });
   });
 
