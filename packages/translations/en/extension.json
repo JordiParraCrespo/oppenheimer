@@ -22,7 +22,8 @@
     "needsYou": "Needs you",
     "running": "Running",
     "done": "Done",
-    "showDone": "Show done"
+    "active": "Active",
+    "view": "Session view"
   },
   "clear": {
     "title": "You're clear",
@@ -39,7 +40,8 @@
   },
   "row": {
     "copyCommand": "Copy command",
-    "copied": "Copied"
+    "copied": "Copied",
+    "now": "now"
   },
   "state": {
     "needs-input": "Needs you",
@@ -74,6 +76,13 @@
     "permission": "Chrome needs your permission to reach {{origin}}.",
     "refused": "Oppenheimer refused: {{detail}}",
     "connectTitle": "Connect to Oppenheimer",
-    "connectHint": "Send these sessions' states to your console, and hear about the sessions on your hosts."
-  }
+    "connectHint": "Sync session states and conversations with your console. Reply there and see how many sessions on your hosts need you on the extension badge. Use a token with sessions:write and cloud-chat:write.",
+    "required": "Enter the API URL and API token to connect.",
+    "connectionError": "Could not connect. Check the API URL and Chrome permissions.",
+    "connecting": "Connecting…"
+  },
+  "search": "Search sessions or repositories",
+  "noMatches": "No matching sessions",
+  "clearSearch": "Clear search",
+  "noDone": "No finished sessions yet"
 }
