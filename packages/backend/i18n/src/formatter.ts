@@ -1,5 +1,5 @@
 import { CURRENCY_MINOR_UNITS, isCurrency, Money, SafeMath } from '@oppenheimer/math';
-import type { DayBucket, FormatOptions, RelativeParts, ValueFormat } from './types';
+import type { FormatOptions, RelativeParts, ValueFormat } from './types';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -166,33 +166,6 @@ export class Formatter {
     if (elapsed < MONTH) return { unit: 'week', count: Math.floor(elapsed / WEEK) };
     if (elapsed < YEAR) return { unit: 'month', count: Math.floor(elapsed / MONTH) };
     return { unit: 'year', count: Math.floor(elapsed / YEAR) };
-  }
-
-  /**
-   * Which day-heading an instant belongs under, **in the reader's zone**.
-   *
-   * An instant at 23:30 in Madrid is "today" to a Madrid reader and
-   * "yesterday" to a UTC one. Computing this on the server, from the resolved
-   * timezone, is what stops the client re-deriving date boundaries it does not
-   * have the timezone to get right.
-   */
-  dayBucket(value: Date, now: Date = new Date(), timeZone = 'UTC'): DayBucket {
-    const day = this.isoDay(value, timeZone);
-    if (day === this.isoDay(now, timeZone)) return 'today';
-    if (day === this.isoDay(new Date(now.getTime() - DAY), timeZone)) return 'yesterday';
-    return 'earlier';
-  }
-
-  /** `YYYY-MM-DD` for an instant as seen in `timeZone`. */
-  isoDay(value: Date, timeZone = 'UTC'): string {
-    const parts = this.dateFormat('en-CA', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      timeZone,
-    }).format(value);
-    // en-CA renders ISO-ordered dates, so this is already `YYYY-MM-DD`.
-    return parts;
   }
 
   private toDate(value: unknown): Date {
