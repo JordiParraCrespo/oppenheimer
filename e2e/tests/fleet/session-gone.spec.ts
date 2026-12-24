@@ -35,6 +35,12 @@ test('restart and delete close a session that is gone from its host', async () =
   const deleted = await createSession(api, box.id, installationId);
   await waitForLifecycle(api, restarted, 'open');
   await waitForLifecycle(api, deleted, 'open');
+  // A row opens with its pane, before the clone: both agents are up once the shim has logged them.
+  await expect
+    .poll(() => box.host.exec('grep -c -- --session-id ~/claude-argv.log 2>/dev/null || true'), {
+      timeout: 60_000,
+    })
+    .toBe('2');
   const branchOf = async (id: string) =>
     (await waitForLifecycle(api, id, 'open', 10_000)).checkouts[0].branch;
 
