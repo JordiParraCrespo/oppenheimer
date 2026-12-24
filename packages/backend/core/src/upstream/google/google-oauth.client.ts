@@ -46,7 +46,7 @@ export interface GoogleOAuthClientOptions {
   timeoutMs: number;
   /** The largest answer the integration's calls read. */
   maxBytes: number;
-  /** The message of a provider error when Google could not be reached and said nothing. */
+  /** The message of a provider error when Google could not be reached; what went wrong is its cause alone. */
   unreachableMessage: string;
   /** The integration's own errors: a grant that is gone, and any other fault. */
   errors: {
@@ -147,10 +147,7 @@ export class GoogleOAuthClient {
       return { status: response.status, body, errorBody };
     } catch (error) {
       if (error instanceof AppError) throw error;
-      throw this.options.errors.provider(
-        error instanceof Error ? error.message : this.options.unreachableMessage,
-        error,
-      );
+      throw this.options.errors.provider(this.options.unreachableMessage, error);
     }
   }
 

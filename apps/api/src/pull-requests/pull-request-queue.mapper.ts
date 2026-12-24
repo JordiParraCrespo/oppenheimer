@@ -16,7 +16,7 @@ import type {
   RepositorySyncState,
   StoredPullRequest,
 } from './database/pull-request.repository.port';
-import type { LaneReason } from './domain/pull-request-lane.policy';
+import { decideLane, type LaneReason, laneReasonOf } from './domain/pull-request-lane.policy';
 import {
   authorKindOf,
   type MergeBlocker,
@@ -32,6 +32,11 @@ import { PullRequestMapper } from './pull-request.mapper';
 
 /** The row the table holds, as the ORM writes it. */
 export type PullRequestPersistence = Omit<PullRequestOrmEntity, 'id' | 'createdAt' | 'updatedAt'>;
+
+/** A lane's reason; one this release does not know, as a newer one may store, reads as size alone. */
+function reasonOf(value: unknown, size: { additions: number; deletions: number }): LaneReason {
+  return laneReasonOf(value) ?? decideLane(null, size.additions, size.deletions).reason;
+}
 
 /**
  * The stored queue's shapes: a GitHub snapshot as the row it is stored as,
@@ -70,7 +75,7 @@ export class PullRequestQueueMapper {
       draft: pull.draft,
       requestedReviewers: [...pull.requestedReviewers],
       lane: row.lane,
-      laneReason: row.laneReason as LaneReason,
+      laneReason: reasonOf(row.laneReason, pull),
       additions: pull.additions,
       deletions: pull.deletions,
       checks: row.checks,
@@ -129,7 +134,7 @@ export class PullRequestQueueMapper {
       draft: row.draft,
       requestedReviewers: row.requestedReviewers,
       lane: row.lane as PullRequestLane,
-      laneReason: row.laneReason as unknown as LaneReason,
+      laneReason: reasonOf(row.laneReason, row),
       additions: row.additions,
       deletions: row.deletions,
       checks: row.checks as MergeFacts['checks'],

@@ -25,13 +25,14 @@ import { FindGoogleCalendarEventsQuery } from './find-google-calendar-events.que
 
 export interface GoogleCalendarEventsRead {
   events: ConnectionCalendarEvent[];
-  accounts: { id: string; status: GoogleCalendarAccountReadStatus }[];
+  accounts: { id: string; status: GoogleCalendarAccountReadStatus; stoppedShort: boolean }[];
 }
 
 interface AccountRead {
   id: string;
   status: GoogleCalendarAccountReadStatus;
   events: ConnectionCalendarEvent[];
+  stoppedShort?: boolean;
   limited?: AppError; // Google's quota problem: the answer when every account hit it
 }
 
@@ -77,7 +78,7 @@ export class FindGoogleCalendarEventsQueryHandler
         reads.flatMap((read) => read.events),
         ({ event }) => event.dedupeKey,
       ),
-      accounts: reads.map(({ id, status }) => ({ id, status })),
+      accounts: reads.map(({ id, status, stoppedShort = false }) => ({ id, status, stoppedShort })),
     };
   }
 
@@ -104,6 +105,7 @@ export class FindGoogleCalendarEventsQueryHandler
         id,
         status: 'ok',
         events: read.events.map((event) => ({ connectionId: id, event })),
+        stoppedShort: read.stoppedShort,
       };
     } catch (error) {
       if (error instanceof CalendarGrantRevokedError) {

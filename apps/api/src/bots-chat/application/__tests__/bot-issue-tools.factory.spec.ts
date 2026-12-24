@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { listed } from '../../../github/__tests__/github-ports.spec-support';
 import { AddIssueCommentCommand } from '../../../github/commands/add-issue-comment/add-issue-comment.command';
 import { CreateIssueCommand } from '../../../github/commands/create-issue/create-issue.command';
 import { GithubErrors } from '../../../github/domain/github.errors';
@@ -83,13 +84,14 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
   return { call, approvals, queries, commands };
 }
 
-const repositories = [{ githubRepoId: 7, fullName: 'acme/api', archived: false }];
+const API = { githubRepoId: 7, fullName: 'acme/api', archived: false };
+const repositories = listed([API]);
 
 describe('BotIssueToolsFactory reads', () => {
   it('lists a repository’s issues in the owner’s scope with the filter given, titles fenced as data', async () => {
     const { call, queries } = setup('auto', () => ({
       repository: REPOSITORY,
-      issues: [issue(3), issue(4)],
+      issues: listed([issue(3), issue(4)]),
     }));
 
     const result = await call('list_issues', { ...REPO, labels: ['bug'], author: 'ana' });
@@ -146,8 +148,8 @@ describe('BotIssueToolsFactory writes', () => {
   });
 
   it('raises no card for a repository the installation does not cover, or an archived one', async () => {
-    const missing = setup('auto', () => []);
-    const archived = setup('auto', () => [{ ...repositories[0], archived: true }]);
+    const missing = setup('auto', () => listed([]));
+    const archived = setup('auto', () => listed([{ ...API, archived: true }]));
 
     const none = await missing.call('create_issue', { ...REPO, title: 'A bug' });
     const old = await archived.call('create_issue', { ...REPO, title: 'A bug' });

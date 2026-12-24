@@ -17,6 +17,7 @@ import type {
   CloudAgentLaunch,
   CloudAgentModel,
   CloudAgentProvider,
+  CloudAgentRepositoryListing,
   CloudAgentRunState,
   LaunchedCloudAgent,
 } from './cloud-agent-provider.port';
@@ -56,10 +57,11 @@ export class CursorCloudAgentResolver implements CloudAgentProvider<CursorAccess
     let apiKey: string;
     try {
       apiKey = this.sealer.open(credential.sealedKey);
-    } catch {
+    } catch (error) {
       // Sealed under a key the server no longer has: as good as none.
       throw new CloudAgentNotConnectedError({
         detail: 'The stored Cursor key can no longer be opened; connect it again',
+        cause: error,
       });
     }
     return {
@@ -96,7 +98,7 @@ export class CursorCloudAgentResolver implements CloudAgentProvider<CursorAccess
     return this.cursor.models(access);
   }
 
-  repositories(access: CursorAccess): Promise<string[]> {
+  repositories(access: CursorAccess): Promise<CloudAgentRepositoryListing> {
     return this.cursor.repositories(access);
   }
 }

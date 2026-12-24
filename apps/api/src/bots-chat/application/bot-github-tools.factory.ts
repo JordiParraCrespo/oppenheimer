@@ -4,6 +4,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { PULL_REQUEST_QUEUES } from '@oppenheimer/shared';
 import { z } from 'zod';
 import type { GithubInstallationEntity } from '../../github/domain/github-installation.entity';
+import type { GithubListRead } from '../../github/infrastructure/github-app.port';
 import { FindInstallationsQuery } from '../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../pull-requests/queries/find-pull-request/find-pull-request.query';
@@ -128,9 +129,9 @@ export class BotGithubToolsFactory implements BotToolArea {
         const needle = input.name_contains?.toLowerCase();
         for (const installation of usable) {
           try {
-            const repositories = await this.queryBus.execute<
+            const { items: repositories } = await this.queryBus.execute<
               ListInstallationRepositoriesQuery,
-              RepositoryView[]
+              GithubListRead<RepositoryView>
             >(
               new ListInstallationRepositoriesQuery({
                 scope: context.owner,
@@ -301,15 +302,21 @@ export class BotGithubToolsFactory implements BotToolArea {
           this.queryBus.execute<FindPullRequestQuery, PullRequestDetailView>(
             new FindPullRequestQuery(props),
           ),
-          this.queryBus.execute<FindPullRequestFilesQuery, PullRequestFileView[]>(
-            new FindPullRequestFilesQuery(props),
-          ),
-          this.queryBus.execute<FindPullRequestActivityQuery, PullRequestActivityView[]>(
-            new FindPullRequestActivityQuery(props),
-          ),
-          this.queryBus.execute<FindPullRequestCommentsQuery, PullRequestCommentView[]>(
-            new FindPullRequestCommentsQuery(props),
-          ),
+          this.queryBus
+            .execute<FindPullRequestFilesQuery, { items: PullRequestFileView[] }>(
+              new FindPullRequestFilesQuery(props),
+            )
+            .then((read) => read.items),
+          this.queryBus
+            .execute<FindPullRequestActivityQuery, { items: PullRequestActivityView[] }>(
+              new FindPullRequestActivityQuery(props),
+            )
+            .then((read) => read.items),
+          this.queryBus
+            .execute<FindPullRequestCommentsQuery, { items: PullRequestCommentView[] }>(
+              new FindPullRequestCommentsQuery(props),
+            )
+            .then((read) => read.items),
         ]);
         if (detail.status === 'rejected') throw detail.reason;
         return [

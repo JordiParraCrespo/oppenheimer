@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import { Repository } from 'typeorm';
 import {
   byInstant,
   type ListPage,
@@ -16,8 +17,6 @@ import type {
 } from './github-token.repository.port';
 import { GithubTokenPinOrmEntity } from './github-token-pin.orm-entity';
 
-/** Postgres' code for a unique violation. */
-const UNIQUE_VIOLATION = '23505';
 const LABEL_KEY = 'UQ_github_token_user_label';
 
 const TOKENS_ORDER = byInstant('token', 'ASC');
@@ -62,7 +61,7 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
       );
       return { id: saved.id };
     } catch (error) {
-      if (isLabelTaken(error)) return 'label_taken';
+      if (uniqueViolationOf(error) === LABEL_KEY) return 'label_taken';
       throw error;
     }
   }
@@ -72,7 +71,7 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
       const result = await this.tokens.update({ userId, id }, { label });
       return result.affected === 1;
     } catch (error) {
-      if (isLabelTaken(error)) return 'label_taken';
+      if (uniqueViolationOf(error) === LABEL_KEY) return 'label_taken';
       throw error;
     }
   }
@@ -109,12 +108,6 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
   async unpin(userId: string, githubRepoId: number): Promise<void> {
     await this.pins.delete({ userId, githubRepoId: String(githubRepoId) });
   }
-}
-
-function isLabelTaken(error: unknown): boolean {
-  if (!(error instanceof QueryFailedError)) return false;
-  const driver = error.driverError as { code?: string; constraint?: string };
-  return driver.code === UNIQUE_VIOLATION && driver.constraint === LABEL_KEY;
 }
 
 function toRecord(row: GithubTokenOrmEntity): GithubTokenRecord {

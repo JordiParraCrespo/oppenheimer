@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { GITHUB_PULLS } from '../github.di-tokens';
+import type { GithubListRead } from '../infrastructure/github-app.port';
 import type {
   GithubPullRequestFile,
   GithubPullsPort,
@@ -43,7 +44,10 @@ export class PullRequestReadResolver implements PullRequestReadPort {
     );
   }
 
-  async files(scope: AccessScope, address: PullRequestAddress): Promise<GithubPullRequestFile[]> {
+  async files(
+    scope: AccessScope,
+    address: PullRequestAddress,
+  ): Promise<GithubListRead<GithubPullRequestFile>> {
     const repository = await this.access.repositoryOf(scope, address);
     const credential = await this.access.readCredential(scope, address);
     return this.pulls.listFiles(credential, repository.fullName, address.number);
@@ -52,13 +56,16 @@ export class PullRequestReadResolver implements PullRequestReadPort {
   async reviewComments(
     scope: AccessScope,
     address: PullRequestAddress,
-  ): Promise<GithubReviewComment[]> {
+  ): Promise<GithubListRead<GithubReviewComment>> {
     const repository = await this.access.repositoryOf(scope, address);
     const credential = await this.access.readCredential(scope, address);
     return this.pulls.listReviewComments(credential, repository.fullName, address.number);
   }
 
-  async activity(scope: AccessScope, address: PullRequestAddress): Promise<GithubTimelineItem[]> {
+  async activity(
+    scope: AccessScope,
+    address: PullRequestAddress,
+  ): Promise<GithubListRead<GithubTimelineItem>> {
     const repository = await this.access.repositoryOf(scope, address);
     const credential = await this.access.readCredential(scope, address);
     return this.pulls.listTimeline(credential, repository.fullName, address.number);

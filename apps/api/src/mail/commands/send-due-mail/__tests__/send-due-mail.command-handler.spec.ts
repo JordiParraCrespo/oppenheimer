@@ -77,7 +77,7 @@ function scheduled(subject: string): MailSendEntity {
 
 function setup(due: MailSendEntity[]) {
   const sends = mailSendRepositoryFake({
-    save: vi.fn(async () => undefined),
+    saveOutcome: vi.fn(async () => undefined),
     findDue: vi.fn<MailSendRepositoryPort['findDue']>(async () => []),
     claimDueUnderCap: vi.fn<MailSendRepositoryPort['claimDueUnderCap']>(async () => ({
       outcome: 'claimed',
@@ -107,7 +107,7 @@ describe('SendDueMailCommandHandler', () => {
 
     expect(sends.claimDueUnderCap).toHaveBeenCalledWith(send, expect.any(Date), 50);
     expect(deliver.mock.calls[0][2]).toMatchObject({ subject: 'Invoice 42' });
-    expect(sends.save).toHaveBeenCalledWith(
+    expect(sends.saveOutcome).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'sent', gmailMessageId: 'g-Invoice 42', plan: null }),
     );
   });
@@ -119,7 +119,7 @@ describe('SendDueMailCommandHandler', () => {
     await expect(tick()).resolves.toBe(0);
 
     expect(deliver).not.toHaveBeenCalled();
-    expect(sends.save).not.toHaveBeenCalled();
+    expect(sends.saveOutcome).not.toHaveBeenCalled();
   });
 
   it('records a failed send and still sends the rest', async () => {
@@ -129,10 +129,10 @@ describe('SendDueMailCommandHandler', () => {
 
     await expect(tick()).resolves.toBe(1);
 
-    expect(sends.save).toHaveBeenCalledWith(
+    expect(sends.saveOutcome).toHaveBeenCalledWith(
       expect.objectContaining({ id: first.id, status: 'failed' }),
     );
-    expect(sends.save).toHaveBeenCalledWith(
+    expect(sends.saveOutcome).toHaveBeenCalledWith(
       expect.objectContaining({ id: second.id, status: 'sent' }),
     );
   });
@@ -144,7 +144,7 @@ describe('SendDueMailCommandHandler', () => {
     await expect(tick()).resolves.toBe(0);
 
     expect(deliver).not.toHaveBeenCalled();
-    expect(sends.save).not.toHaveBeenCalled();
+    expect(sends.saveOutcome).not.toHaveBeenCalled();
   });
 
   it('takes another batch in the same tick while a full one came back', async () => {

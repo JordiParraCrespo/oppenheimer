@@ -72,11 +72,12 @@ function build(
   grant: CalendarGrant | Error = GRANT,
   { configured = true } = {},
 ) {
-  const connections: Pick<CalendarConnectionRepositoryPort, 'findAllOwn' | 'insert' | 'save'> = {
-    findAllOwn: vi.fn(async () => rows),
-    insert: vi.fn(async () => undefined),
-    save: vi.fn(async () => undefined),
-  };
+  const connections: Pick<CalendarConnectionRepositoryPort, 'findAllOwn' | 'insert' | 'saveGrant'> =
+    {
+      findAllOwn: vi.fn(async () => rows),
+      insert: vi.fn(async () => undefined),
+      saveGrant: vi.fn(async () => undefined),
+    };
   const provider: Pick<CalendarProviderPort, 'isConfigured' | 'exchange'> = {
     isConfigured: () => configured,
     exchange: vi.fn(async () => {
@@ -117,7 +118,7 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
       'ana@work.example',
       1,
     ]);
-    expect(connections.save).not.toHaveBeenCalled();
+    expect(connections.saveGrant).not.toHaveBeenCalled();
   });
 
   it('reconnects an account it already has in place, keeping its colour and making it active', async () => {
@@ -131,7 +132,7 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
 
     await expect(connect()).resolves.toBe(work.id);
 
-    expect(connections.save).toHaveBeenCalledWith(work);
+    expect(connections.saveGrant).toHaveBeenCalledWith(work);
     expect([work.isActive, work.colorIndex, work.accountEmail]).toEqual([
       true,
       3,
@@ -147,7 +148,7 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
 
     await connect();
 
-    expect(connections.save).toHaveBeenCalledWith(legacy);
+    expect(connections.saveGrant).toHaveBeenCalledWith(legacy);
     expect(legacy.accountSubject).toBe('sub-work');
     expect(connections.insert).not.toHaveBeenCalled();
   });
@@ -167,7 +168,7 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
       },
     );
     expect(connections.insert).not.toHaveBeenCalled();
-    expect(connections.save).not.toHaveBeenCalled();
+    expect(connections.saveGrant).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -190,12 +191,11 @@ describe('ConnectGoogleCalendarCommandHandler', () => {
         error,
         CalendarGoogleGrantRefusedError,
         CalendarErrors.GOOGLE_GRANT_REFUSED,
-        {
-          detail,
-        },
+        // Kept for the log; a grant refused for what it lacks has none.
+        { detail, cause: grant instanceof Error ? grant : undefined },
       );
       expect(connections.insert).not.toHaveBeenCalled();
-      expect(connections.save).not.toHaveBeenCalled();
+      expect(connections.saveGrant).not.toHaveBeenCalled();
     },
   );
 

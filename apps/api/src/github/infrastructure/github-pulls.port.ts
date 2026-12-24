@@ -4,6 +4,8 @@
  * user token to act. Nothing of GitHub's wire shape crosses this line.
  */
 
+import type { GithubListRead } from './github-app.port';
+
 export type GithubCheckState = 'passing' | 'failing' | 'running' | 'none';
 
 /** Why GitHub did not answer a read, in the words a reader can act on. */
@@ -199,7 +201,7 @@ export interface GithubCredential {
 }
 
 export interface GithubPullsPort {
-  /** Newest first; `maxPages` of a hundred bounds a busy repository. */
+  /** The newest `maxPages` pages of a hundred: a caller that must know of more reads a full window as such. */
   listPullRequests(
     credential: GithubCredential,
     fullName: string,
@@ -207,8 +209,8 @@ export interface GithubPullsPort {
     maxPages: number,
   ): Promise<GithubPullRequestSummary[]>;
   /**
-   * Every open pull request of a repository, newest update first, each with
-   * its paths, checks and reviews: one GraphQL request a page, in place of a
+   * The hundred open pull requests of a repository updated last, each with its
+   * paths, checks and reviews: one GraphQL request a page, in place of a
    * listing and four requests per pull request.
    */
   listOpenPullRequests(
@@ -243,23 +245,23 @@ export interface GithubPullsPort {
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubPullRequestFile[]>;
+  ): Promise<GithubListRead<GithubPullRequestFile>>;
   listReviews(
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubPullRequestReview[]>;
+  ): Promise<GithubListRead<GithubPullRequestReview>>;
   listReviewComments(
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubReviewComment[]>;
+  ): Promise<GithubListRead<GithubReviewComment>>;
   /** The conversation tab: comments, commits, reviews and events, oldest first. */
   listTimeline(
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubTimelineItem[]>;
+  ): Promise<GithubListRead<GithubTimelineItem>>;
   /** Every check on the head; rejects when GitHub did not give them all, never answers with some. */
   readChecks(credential: GithubCredential, fullName: string, sha: string): Promise<GithubChecks>;
   createReview(

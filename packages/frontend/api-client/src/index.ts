@@ -162,6 +162,7 @@ export type {
   CalendarEventPageResponseDto,
   CalendarEventResponseDto,
   CapabilitiesResponseDto,
+  CappedRepositoryListMetaDto,
   ChangeEmailRequest,
   ChangePasswordRequest,
   ChatgptLoginResponseDto,

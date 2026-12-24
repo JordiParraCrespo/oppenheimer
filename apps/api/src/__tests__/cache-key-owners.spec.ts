@@ -31,12 +31,13 @@ const OWNERS: Record<string, string> = {
   'bots:chatgpt:refresh': 'bots/application/chatgpt-credential.resolver.ts',
   'calendar:google-state': 'calendar/application/google-connect-state.resolver.ts',
   'cloud-agents:cursor:models': 'cloud-agents/infrastructure/cursor-cloud-agents.gateway.ts',
-  'cloud-agents:cursor:repositories': 'cloud-agents/infrastructure/cursor-cloud-agents.gateway.ts',
+  'cloud-agents:cursor:repository-list':
+    'cloud-agents/infrastructure/cursor-cloud-agents.gateway.ts',
   'cloud-file': 'sessions/infrastructure/storage-cloud-files.adapter.ts',
   'delegated-session': 'auth/infrastructure/delegated-session.adapter.ts',
   'delegated-session-generation': 'auth/infrastructure/delegated-session.adapter.ts',
   desktop: 'hosts/application/desktop-ticket.port.ts',
-  'github:branches':
+  'github:branch-list':
     'github/queries/list-repository-branches/list-repository-branches.query-handler.ts',
   'github:branches-generation':
     'github/queries/list-repository-branches/list-repository-branches.query-handler.ts',
@@ -45,7 +46,7 @@ const OWNERS: Record<string, string> = {
   'github:pulls:open-graph': 'github/application/pull-request-cache.policy.ts',
   'github:pulls:snapshot': 'github/application/pull-request-cache.policy.ts',
   'github:pulls:snapshot:nochecks': 'github/application/pull-request-cache.policy.ts',
-  'github:repositories': 'github/application/repository-cache.policy.ts',
+  'github:repository-list': 'github/application/repository-cache.policy.ts',
   'github:repository': 'github/application/repository-cache.policy.ts',
   'github:user-grant:refresh': 'github/application/github-user-grant.resolver.ts',
   'host-assertion:jti': 'hosts/application/host-assertion.resolver.ts',
@@ -114,7 +115,7 @@ describe('Cache key owners', () => {
 
     expect(attachTicketKey('t')).toBe('attach:t');
     expect(desktopTicketKey('t')).toBe('desktop:t');
-    expect(installationRepositoriesKey('i-1')).toBe('github:repositories:i-1');
+    expect(installationRepositoriesKey('i-1')).toBe('github:repository-list:i-1');
     expect(repositoryKey(7, 42)).toBe('github:repository:7:42');
     expect(openListingKeys(credential, repository)).toEqual({
       graph: 'github:pulls:open-graph:installation:7:42',

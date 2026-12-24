@@ -101,14 +101,14 @@ describe('FindGoogleCalendarEventsQueryHandler', () => {
     const home = account('home');
     const { connections, read } = build([work, home], async (email) => {
       if (email === 'work') throw new CalendarGrantRevokedError('invalid_grant');
-      return { events: [meeting('dentist')], account: null };
+      return { events: [meeting('dentist')], account: null, stoppedShort: false };
     });
 
     const result = await read();
 
     expect(result.accounts).toEqual([
-      { id: work.id, status: 'revoked' },
-      { id: home.id, status: 'ok' },
+      { id: work.id, status: 'revoked', stoppedShort: false },
+      { id: home.id, status: 'ok', stoppedShort: false },
     ]);
     expect(result.events).toEqual([{ connectionId: home.id, event: meeting('dentist') }]);
     expect(connections.markRevoked).toHaveBeenCalledExactlyOnceWith(work);
@@ -120,7 +120,11 @@ describe('FindGoogleCalendarEventsQueryHandler', () => {
     const flaky = account('flaky');
     const { read } = build([work, home, flaky], async (email) => {
       if (email === 'flaky') throw new Error('socket hang up');
-      return { events: [meeting('standup'), meeting(`${email}-only`)], account: null };
+      return {
+        events: [meeting('standup'), meeting(`${email}-only`)],
+        account: null,
+        stoppedShort: false,
+      };
     });
 
     const result = await read();
@@ -133,14 +137,36 @@ describe('FindGoogleCalendarEventsQueryHandler', () => {
     expect(result.accounts.map(({ status }) => status)).toEqual(['ok', 'ok', 'error']);
   });
 
+  it('says which account’s events were cut short, and still answers the ones read', async () => {
+    const work = account('work');
+    const home = account('home');
+    const { read } = build([work, home], async (email) => ({
+      events: [meeting(`${email}-only`)],
+      stoppedShort: email === 'work',
+      account: null,
+    }));
+
+    const result = await read();
+
+    expect(result.events).toHaveLength(2);
+    expect(result.accounts).toEqual([
+      { id: work.id, status: 'ok', stoppedShort: true },
+      { id: home.id, status: 'ok', stoppedShort: false },
+    ]);
+  });
+
   it('does not ask Google for an account already revoked', async () => {
     const gone = account('gone');
     gone.revoke();
-    const { provider, read } = build([gone], async () => ({ events: [], account: null }));
+    const { provider, read } = build([gone], async () => ({
+      events: [],
+      account: null,
+      stoppedShort: false,
+    }));
 
     await expect(read()).resolves.toEqual({
       events: [],
-      accounts: [{ id: gone.id, status: 'revoked' }],
+      accounts: [{ id: gone.id, status: 'revoked', stoppedShort: false }],
     });
     expect(provider.listEvents).not.toHaveBeenCalled();
   });
@@ -149,6 +175,7 @@ describe('FindGoogleCalendarEventsQueryHandler', () => {
     const legacy = account('legacy', null);
     const { connections, read } = build([legacy], async () => ({
       events: [],
+      stoppedShort: false,
       account: { subject: 'sub-legacy', email: 'legacy' },
     }));
 
@@ -164,7 +191,9 @@ describe('FindGoogleCalendarEventsQueryHandler', () => {
     });
 
     const some = build([account('a'), account('b')], (email) =>
-      email === 'a' ? limited() : Promise.resolve({ events: [], account: null }),
+      email === 'a'
+        ? limited()
+        : Promise.resolve({ events: [], account: null, stoppedShort: false }),
     );
     await expect(some.read()).resolves.toMatchObject({
       accounts: [{ status: 'error' }, { status: 'ok' }],

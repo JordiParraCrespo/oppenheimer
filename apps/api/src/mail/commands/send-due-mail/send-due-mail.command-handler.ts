@@ -70,7 +70,7 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
       return 1;
     } catch (error) {
       send.failed(new Date());
-      await this.sends.save(send);
+      await this.sends.saveOutcome(send);
       this.logger.warn(
         scheduledMailFailedLog({
           sendId: send.id,
@@ -95,6 +95,6 @@ export class SendDueMailCommandHandler implements ICommandHandler<SendDueMailCom
       this.compose.deliver(provider, grant, plan, new Map()),
     );
     send.sent(sent.messageId, sent.threadId, new Date());
-    await this.sends.save(send);
+    await this.sends.saveOutcome(send);
   }
 }

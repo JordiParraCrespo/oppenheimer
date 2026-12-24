@@ -120,6 +120,7 @@ export class PullRequestListingResolver implements PullRequestListingPort {
         ...read.whole.map((snapshot) => snapshot.pull.number),
         ...read.unfilled.map((pull) => pull.number),
       ],
+      stoppedShort: read.whole.length + read.unfilled.length >= PULLS_PER_PAGE,
     };
   }
 
@@ -401,5 +402,6 @@ function refusedRepository(
     deferred: 0,
     gaps: [{ what: 'repository', refusal }],
     listed: [],
+    stoppedShort: false,
   };
 }

@@ -13,7 +13,8 @@ import {
   type ProviderCalendarEvent,
   type ProviderEventsRead,
 } from './calendar-provider.port';
-import { accountOfIdToken, googleEventsToProvider, nextDay } from './google-calendar-event.util';
+import { googleEventsToProvider, nextDay } from './google-calendar-event.util';
+import { accountOfIdToken } from './google-id-token.util';
 
 /** A page is 2 500 events at most; a month of anyone's calendar fits in one or two. */
 const PAGE_SIZE = 2500;
@@ -123,7 +124,7 @@ export class GoogleCalendarGateway implements CalendarProviderPort {
     }
     // A grant that holds `openid` gets an ID token on refresh too: what keys a
     // connection written before accounts were keyed by `sub`.
-    return { events, account: accountOfIdToken(idToken) };
+    return { events, stoppedShort: pageToken !== undefined, account: accountOfIdToken(idToken) };
   }
 
   async revoke(grant: CalendarReadGrant): Promise<void> {
@@ -139,8 +140,10 @@ export class GoogleCalendarGateway implements CalendarProviderPort {
 function pageOf(text: string): { nextPageToken?: unknown } {
   try {
     return JSON.parse(text) as { nextPageToken?: unknown };
-  } catch {
-    throw new CalendarProviderError('Google answered the events with a body that is not JSON');
+  } catch (cause) {
+    throw new CalendarProviderError('Google answered the events with a body that is not JSON', {
+      cause,
+    });
   }
 }
 
