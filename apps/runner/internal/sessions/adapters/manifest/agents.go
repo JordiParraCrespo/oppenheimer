@@ -1,6 +1,7 @@
 package manifest
 
 import (
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/antigravity"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/hermes"
@@ -13,11 +14,12 @@ import (
 // `adapters/agents`, by the file it is in.
 func agentScreens() map[string][]byte {
 	return map[string][]byte{
-		"codex/screen.json":    codex.Screen,
-		"grok/screen.json":     grok.Screen,
-		"hermes/screen.json":   hermes.Screen,
-		"opencode/screen.json": opencode.Screen,
-		"qwen/screen.json":     qwen.Screen,
-		"zcode/screen.json":    zcode.Screen,
+		"antigravity/screen.json": antigravity.Screen,
+		"codex/screen.json":       codex.Screen,
+		"grok/screen.json":        grok.Screen,
+		"hermes/screen.json":      hermes.Screen,
+		"opencode/screen.json":    opencode.Screen,
+		"qwen/screen.json":        qwen.Screen,
+		"zcode/screen.json":       zcode.Screen,
 	}
 }

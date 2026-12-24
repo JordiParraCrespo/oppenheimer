@@ -3,6 +3,7 @@ package agenttrust
 import (
 	"log/slog"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/antigravity"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -30,7 +31,7 @@ func (s *Store) trusters(opts Options) map[domain.Agent]any {
 		agents[domain.AgentClaude] = trustFunc(s.trustClaude)
 	}
 	if opts.AntigravitySettings != "" {
-		agents[domain.AgentAntigravity] = trustFunc(s.trustAntigravity)
+		agents[domain.AgentAntigravity] = antigravity.NewSettings(opts.AntigravitySettings)
 	}
 	return agents
 }

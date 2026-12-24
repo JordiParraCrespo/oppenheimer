@@ -1,0 +1,373 @@
+package antigravity
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
+)
+
+// record is one line of Antigravity's `transcript_full.jsonl` (or `transcript.jsonl`).
+type record struct {
+	StepIndex       int          `json:"step_index"`
+	Source          string       `json:"source"`
+	Type            string       `json:"type"`
+	Status          string       `json:"status"`
+	CreatedAt       string       `json:"created_at"`
+	Content         string       `json:"content"`
+	Thinking        string       `json:"thinking"`
+	Model           string       `json:"model"`
+	InputTokens     int64        `json:"input_tokens"`
+	CacheReadTokens int64        `json:"cache_read_tokens"`
+	OutputTokens    int64        `json:"output_tokens"`
+	Error           string       `json:"error"`
+	ToolCalls       []toolCall   `json:"tool_calls"`
+	Media           []attachment `json:"media"`
+}
+
+type toolCall struct {
+	Name string         `json:"name"`
+	Args map[string]any `json:"args"`
+}
+
+type attachment struct {
+	MimeType string `json:"mime_type"`
+	URI      string `json:"uri"`
+}
+
+// reading reads one Antigravity transcript from its start, pairing
+// tool calls from each `PLANNER_RESPONSE` with the `MODEL` result steps that
+// follow in order.
+type reading struct {
+	home        string
+	lines       int
+	seenPlanner bool
+	pending     []string
+	// conversation is the id of the conversation read, from its file's path.
+	conversation string
+	// asked is the step index of a prompt nothing has answered yet, -1 for
+	// none: the person may have stopped agy before it wrote a step, which
+	// its transcript never records (Quiet).
+	asked   int
+	askedAt string
+	// dbAt is when the summary was last asked about the prompt.
+	dbAt time.Time
+}
+
+// Reads takes the conversation's id from its transcript's path
+// (`brain/<id>/.system_generated/logs/<file>`).
+func (c *reading) Reads(path string) {
+	id := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(path))))
+	if chat.ConversationPattern.MatchString(id) {
+		c.conversation = id
+	}
+}
+
+func (c *reading) Line(raw []byte, max int) [][]byte {
+	c.lines++
+	var step record
+	if json.Unmarshal(raw, &step) != nil || step.Source == "" || step.Type == "" {
+		return nil
+	}
+	id := "agy:" + strconv.Itoa(step.StepIndex)
+	if step.StepIndex == 0 && c.lines > 1 {
+		id = "agy:line-" + strconv.Itoa(c.lines)
+	}
+
+	if step.Source == "USER_EXPLICIT" && step.Type == "USER_INPUT" {
+		c.asked, c.askedAt, c.dbAt = step.StepIndex, step.CreatedAt, time.Time{}
+	} else if step.Source != "SYSTEM" || step.Type != "SYSTEM_MESSAGE" {
+		// A system message the chat does not draw answers nothing.
+		c.asked = -1
+	}
+
+	switch {
+	case step.Source == "USER_EXPLICIT" && step.Type == "USER_INPUT":
+		c.pending = nil
+		c.seenPlanner = true
+		return c.userInput(id, step, max)
+	case step.Source == "MODEL" && step.Type == "PLANNER_RESPONSE":
+		c.pending = nil
+		c.seenPlanner = true
+		out := c.plannerResponse(id, step, max)
+		if step.Status == "CANCELED" {
+			// Stopped mid-answer (Escape): agy writes no step after it, so
+			// the turn ends here, as Claude Code's interruption ends one.
+			c.pending = nil
+			out = append(out, interrupted(id, step.CreatedAt)...)
+		}
+		return out
+	case step.Source == "MODEL":
+		return c.toolResult(id, step, max)
+	case step.Source == "SYSTEM":
+		return c.systemStep(id, step, max)
+	}
+	return nil
+}
+
+// Quiet ends a turn the person stopped before agy wrote any step of it: the
+// transcript then ends on the prompt, and the chat would wait on that turn,
+// and hold every message sent after it, until the next prompt typed in the
+// terminal. agy's summary row says it is idle, and has taken that prompt.
+func (c *reading) Quiet(since time.Duration, _ int) [][]byte {
+	if c.asked < 0 || c.conversation == "" || since < stopQuiet {
+		return nil
+	}
+	if !c.dbAt.IsZero() && time.Since(c.dbAt) < summariesEvery {
+		return nil
+	}
+	c.dbAt = time.Now()
+	status, input, ok := summaryRun(c.home, c.conversation)
+	if !ok || status != idleStatus || input < c.asked {
+		return nil
+	}
+	id := "agy:" + strconv.Itoa(c.asked)
+	c.asked = -1
+	return interrupted(id, c.askedAt)
+}
+
+func (*reading) Holds() bool { return false }
+
+// interrupted is the line the chat reads as a turn the person stopped.
+func interrupted(id, at string) [][]byte {
+	encoded, err := json.Marshal(chat.Entry{
+		Type: "user", UUID: id + ":interrupted", Timestamp: at,
+		Message: chat.Message{Role: "user", Content: chat.Interrupted},
+	})
+	if err != nil {
+		return nil
+	}
+	return [][]byte{encoded}
+}
+
+func (c *reading) userInput(id string, step record, max int) [][]byte {
+	var blocks []chat.Block
+	if text := userText(step.Content); text != "" {
+		cut, truncated := chat.Truncate(text, chat.TextMax)
+		blocks = append(blocks, chat.Block{Type: "text", Text: cut, Truncated: truncated})
+	}
+	imagePaths := imagesOf(c.home, step.Media)
+	for range imagePaths {
+		blocks = append(blocks, chat.Block{Type: "image"})
+	}
+	if len(blocks) == 0 {
+		return nil
+	}
+	entry := chat.Entry{
+		Type: "user", UUID: id, Timestamp: step.CreatedAt,
+		Message: chat.Message{Role: "user", Content: blocks},
+	}
+	return encodeWithMedia(entry, blocks, imagePaths, max)
+}
+
+func (c *reading) plannerResponse(id string, step record, max int) [][]byte {
+	var blocks []chat.Block
+	if strings.TrimSpace(step.Thinking) != "" {
+		cut, truncated := chat.Truncate(step.Thinking, chat.ThinkingMax)
+		blocks = append(blocks, chat.Block{Type: "thinking", Thinking: cut, Truncated: truncated})
+	}
+	if strings.TrimSpace(step.Content) != "" {
+		cut, truncated := chat.Truncate(step.Content, chat.TextMax)
+		blocks = append(blocks, chat.Block{Type: "text", Text: cut, Truncated: truncated})
+	}
+	for i, tc := range step.ToolCalls {
+		callID := id + ":" + strconv.Itoa(i)
+		name, input := toolUse(tc.Name, tc.Args)
+		compact, cut := chat.CompactValue(input, chat.ToolInputMax)
+		blocks = append(blocks, chat.Block{
+			Type: "tool_use", ID: callID, Name: name, Input: compact, Truncated: cut,
+		})
+	}
+	if len(blocks) == 0 {
+		return nil
+	}
+	var usage *chat.Usage
+	if step.InputTokens > 0 || step.CacheReadTokens > 0 || step.OutputTokens > 0 {
+		usage = &chat.Usage{
+			InputTokens:          step.InputTokens,
+			CacheReadInputTokens: step.CacheReadTokens,
+			OutputTokens:         step.OutputTokens,
+		}
+	}
+	makeEntry := func(part int, chunk []chat.Block) ([]byte, error) {
+		entryID := id
+		chunkUsage := usage
+		if part > 0 {
+			entryID = id + ":p" + strconv.Itoa(part)
+			chunkUsage = nil
+		}
+		return json.Marshal(chat.Entry{
+			Type: "assistant", UUID: entryID, Timestamp: step.CreatedAt,
+			Message: chat.Message{Role: "assistant", Model: step.Model, Content: chunk, Usage: chunkUsage},
+		})
+	}
+	entries, callIDs := packBlocks(blocks, makeEntry, max)
+	c.pending = append(c.pending, callIDs...)
+	return entries
+}
+
+// packBlocks packs assistant blocks into one or more entries under max and
+// returns the encoded entries along with each `tool_use` block's ID in call
+// order (or "" for a single block that still exceeds max, occupying its FIFO
+// slot so later results stay aligned while that result is dropped).
+func packBlocks(
+	blocks []chat.Block,
+	makeEntry func(part int, chunk []chat.Block) ([]byte, error),
+	max int,
+) ([][]byte, []string) {
+	if encoded, err := makeEntry(0, blocks); err == nil && (max <= 0 || len(encoded) <= max) {
+		return [][]byte{encoded}, toolIDs(blocks, true)
+	}
+	var out [][]byte
+	var callIDs []string
+	for i, part := 0, 0; i < len(blocks); part++ {
+		end := i + 1
+		encoded, err := makeEntry(part, blocks[i:end])
+		if err != nil {
+			callIDs = append(callIDs, toolIDs(blocks[i:end], false)...)
+			i = end
+			continue
+		}
+		if max <= 0 || len(encoded) <= max {
+			for end < len(blocks) {
+				next, nextErr := makeEntry(part, blocks[i:end+1])
+				if nextErr != nil || (max > 0 && len(next) > max) {
+					break
+				}
+				encoded = next
+				end++
+			}
+		}
+		fits := max <= 0 || len(encoded) <= max
+		callIDs = append(callIDs, toolIDs(blocks[i:end], fits)...)
+		out = append(out, encoded)
+		i = end
+	}
+	return out, callIDs
+}
+
+func toolIDs(blocks []chat.Block, emitted bool) []string {
+	var ids []string
+	for _, b := range blocks {
+		if b.Type != "tool_use" {
+			continue
+		}
+		if emitted {
+			ids = append(ids, b.ID)
+		} else {
+			ids = append(ids, "")
+		}
+	}
+	return ids
+}
+
+func (c *reading) toolResult(id string, step record, max int) [][]byte {
+	var callID string
+	switch {
+	case len(c.pending) > 0:
+		callID = c.pending[0]
+		c.pending = c.pending[1:]
+		if callID == "" {
+			return nil
+		}
+	case !c.seenPlanner:
+		// A ReadPage continuation (After > 0) starts mid-turn with a fresh
+		// transcriber; emit the result rather than dropping it silently.
+		callID = id
+	default:
+		return nil
+	}
+
+	text := cleanResult(step.Content)
+	failed := step.Status == "ERROR" || step.Error != ""
+	if text == "" && step.Error != "" {
+		text = step.Error
+	}
+	cut, truncated := chat.Truncate(text, chat.ToolResultMax)
+
+	imagePaths := imagesOf(c.home, step.Media)
+	var images []chat.Image
+	if len(imagePaths) > 0 {
+		images = make([]chat.Image, len(imagePaths))
+	}
+	blocks := []chat.Block{{
+		Type:      "tool_result",
+		ToolUseID: callID,
+		IsError:   failed,
+		Content:   cut,
+		Truncated: truncated,
+		Images:    images,
+	}}
+	entry := chat.Entry{
+		Type: "user", UUID: id, Timestamp: step.CreatedAt,
+		Message: chat.Message{Role: "user", Content: blocks},
+	}
+	return encodeWithMedia(entry, blocks, imagePaths, max)
+}
+
+func (*reading) systemStep(id string, step record, _ int) [][]byte {
+	switch step.Type {
+	case "CHECKPOINT":
+		encoded, err := json.Marshal(chat.Entry{
+			Type: "user", UUID: id, Timestamp: step.CreatedAt, IsCompactSummary: true,
+			Message: chat.Message{Role: "user", Content: "compacted"},
+		})
+		if err != nil {
+			return nil
+		}
+		return [][]byte{encoded}
+	case "ERROR_MESSAGE":
+		if strings.TrimSpace(step.Error) == "" {
+			return nil
+		}
+		cut, truncated := chat.Truncate(step.Error, chat.TextMax)
+		encoded, err := json.Marshal(chat.Entry{
+			Type: "assistant", UUID: id, Timestamp: step.CreatedAt,
+			Message: chat.Message{Role: "assistant", Content: []chat.Block{{Type: "text", Text: cut, Truncated: truncated}}},
+		})
+		if err != nil {
+			return nil
+		}
+		return [][]byte{encoded}
+	}
+	return nil
+}
+
+// userText extracts what the person typed from Antigravity's wrapped
+// `USER_INPUT` content (`<USER_REQUEST>\n...\n</USER_REQUEST>` followed by
+// `<ADDITIONAL_METADATA>` and optional `<USER_SETTINGS_CHANGE>`). Requires the
+// opening tag at the start and uses the last closing tag so prompts mentioning
+// `<USER_REQUEST>` or `</USER_REQUEST>` in text or code fences stay intact.
+func userText(content string) string {
+	const openTag = "<USER_REQUEST>"
+	const closeTag = "</USER_REQUEST>"
+	trimmed := strings.TrimSpace(content)
+	if !strings.HasPrefix(trimmed, openTag) {
+		return trimmed
+	}
+	rest := trimmed[len(openTag):]
+	if end := strings.LastIndex(rest, closeTag); end >= 0 {
+		return strings.TrimSpace(rest[:end])
+	}
+	return strings.TrimSpace(rest)
+}
+
+// cleanResult strips the leading `Created At:` / `Completed At:` timestamp
+// header lines Antigravity prepends to tool result content.
+func cleanResult(content string) string {
+	for {
+		trimmed := strings.TrimLeft(content, "\r\n")
+		if strings.HasPrefix(trimmed, "Created At:") || strings.HasPrefix(trimmed, "Completed At:") {
+			idx := strings.IndexByte(trimmed, '\n')
+			if idx < 0 {
+				return ""
+			}
+			content = trimmed[idx+1:]
+			continue
+		}
+		return strings.TrimSpace(trimmed)
+	}
+}
