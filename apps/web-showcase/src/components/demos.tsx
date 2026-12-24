@@ -173,7 +173,6 @@ import {
   SettingsNavGroup,
   SettingsNavItem,
 } from '@oppenheimer/design-system-web/settings-nav';
-import { TemplateGrid, TemplateItem } from '@oppenheimer/design-system-web/template-grid';
 import { TimeGrid } from '@oppenheimer/design-system-web/time-grid';
 import { ChipSelectPopup } from '@oppenheimer/design-system-web/chip-select';
 import { Input } from '@oppenheimer/design-system-web/input';
@@ -188,10 +187,8 @@ import {
   CpuIcon,
   EllipsisIcon,
   EyeIcon,
-  FileTextIcon,
   GitBranchIcon,
   CircleCheckIcon,
-  GitPullRequestIcon,
   GlobeIcon,
   LogOutIcon,
   MoonIcon,
@@ -199,10 +196,8 @@ import {
   PlusIcon,
   ServerIcon,
   Settings2Icon,
-  ShieldCheckIcon,
   SlidersVerticalIcon,
   TerminalIcon,
-  TriangleAlertIcon,
   UserIcon,
 } from '@oppenheimer/design-system-web/icons';
 import * as React from 'react';
@@ -1729,87 +1724,6 @@ export function RunsListDemo() {
       <RunRow state="running" title="Standup digest · Fri 25 Sep" routine="Standup digest" date="Sep 25" time="08:30" />
       <RunsListFoot range="1–3 of 65" onNext={() => {}} />
     </RunsList>
-  );
-}
-
-// TemplateGrid
-
-export function TemplateGridDemo() {
-  const [cat, setCat] = React.useState('all');
-  return (
-    <div className="flex w-full flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h3 className="m-0 flex-1 text-lg font-semibold">Templates</h3>
-        <PillTabs value={cat} onValueChange={setCat} size="sm" aria-label="Category">
-          <PillTab value="all">All</PillTab>
-          <PillTab value="review">Review</PillTab>
-          <PillTab value="maintenance">Maintenance</PillTab>
-          <PillTab value="reporting">Reporting</PillTab>
-        </PillTabs>
-      </div>
-      <TemplateGrid>
-        <TemplateItem
-          icon={<GitPullRequestIcon />}
-          name="Pull request review"
-          description="Reviews each new pull request against your contributing guide and posts one verdict."
-          meta={
-            <>
-              <BrandGlyph name="github" size={12} /> On pull request opened
-            </>
-          }
-          action={
-            <Button variant="secondary" size="sm">
-              Add
-            </Button>
-          }
-        />
-        <TemplateItem
-          icon={<TriangleAlertIcon />}
-          name="Fix failing checks"
-          description="Reproduces a red check on the same branch and pushes the smallest fix."
-          meta={
-            <>
-              <BrandGlyph name="github" size={12} /> On check failed
-            </>
-          }
-          action={
-            <Button variant="secondary" size="sm">
-              Add
-            </Button>
-          }
-        />
-        <TemplateItem
-          icon={<ShieldCheckIcon />}
-          name="Dependency audit"
-          description="Scans manifests for advisories and opens one PR with the safe bumps."
-          meta={
-            <>
-              <ClockIcon /> Every Mon at 07:00
-            </>
-          }
-          action={
-            <Button variant="secondary" size="sm">
-              Add
-            </Button>
-          }
-        />
-        <TemplateItem
-          icon={<FileTextIcon />}
-          name="Release notes drafter"
-          description="Drafts user-facing notes each time a pull request merges to main."
-          meta={
-            <>
-              <BrandGlyph name="github" size={12} /> On pull request merged
-            </>
-          }
-          action={
-            <Button variant="secondary" size="sm">
-              Add
-            </Button>
-          }
-        />
-      </TemplateGrid>
-    </div>
   );
 }
 

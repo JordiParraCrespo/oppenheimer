@@ -433,12 +433,12 @@ function ChatEmptyState({
   children,
 }: {
   title: React.ReactNode;
-  /** `center`: the statement centred over what follows, 24px apart (a new bot, over its templates). */
+  /** `center`: the statement centred over what follows, 24px apart (a new bot). */
   align?: 'start' | 'center';
   /** `ChatTrayButton`s under the composer. */
   tray?: React.ReactNode;
   className?: string;
-  /** The composer, or what to start from (`TemplateTiles`). */
+  /** The composer, or what to start from. */
   children: React.ReactNode;
 }) {
   return (
