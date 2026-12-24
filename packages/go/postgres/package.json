@@ -1,6 +1,6 @@
 {
   "name": "@oppenheimer/go-postgres",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Pooled Postgres connection, forward-only SQL migrator and readiness checker for Go services",
   "scripts": {
