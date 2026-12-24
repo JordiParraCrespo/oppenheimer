@@ -294,6 +294,19 @@ describe('the markers', () => {
     expect(foldedBlocks(blocks).map((block) => block.id)).toEqual(['r1', 'n1']);
   });
 
+  // Breaks if folding a turn hides a visual the agent showed, or the answer
+  // a visual closes.
+  it('keeps the visuals it showed, and the answer one of them closes', () => {
+    const blocks: ChatBlock[] = [
+      { kind: 'visual', id: 'v1', spec: {} },
+      { kind: 'tools', id: 'c1', calls: [] },
+      { kind: 'reply', id: 'r1', text: 'Eight done.' },
+      { kind: 'visual', id: 'v2', spec: {} },
+    ];
+    expect(foldedBlocks(blocks).map((block) => block.id)).toEqual(['v1', 'r1', 'v2']);
+    expect(answerTextOf(blocks)).toBe('Eight done.');
+  });
+
   // Breaks if a background task that ends after the answer takes its place in the folded turn.
   it('keeps the answer when a background task ends after it', () => {
     const blocks: ChatBlock[] = [
