@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
+import {
+  sessionBatches,
+  workSessionRepositoryFake,
+} from '../../__tests__/session-repository.spec-support';
 import { storedSession } from '../../__tests__/session-rows.spec-support';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
@@ -15,7 +18,7 @@ const EVENT = { id: 'e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b', aggregateId: HOST, w
 
 function repository(found: WorkSessionEntity[]) {
   return workSessionRepositoryFake({
-    findUnresolvedOnHostForSystem: async () => found,
+    findUnresolvedOnHostForSystem: () => sessionBatches(found),
     appendEvents: async () => ({ accepted: [], rejected: [], appended: [] }),
   });
 }
@@ -39,6 +42,23 @@ describe('HostUnpairedClosesSessionsDomainEventHandler', () => {
       }),
     ]);
     expect(entries[0].idempotencyKey).toContain(EVENT.id);
+  });
+
+  it('closes the sessions of a later batch when one of an earlier batch fails, then answers the failure', async () => {
+    const sessions = workSessionRepositoryFake({
+      findUnresolvedOnHostForSystem: () =>
+        sessionBatches([session('s1'), session('s2')], [session('s3')]),
+      appendEvents: async ({ id }) => {
+        if (id === 's1') throw new Error('the row is locked');
+        return { accepted: [], rejected: [], appended: [] };
+      },
+    });
+
+    // Thrown, so the outbox delivers the event again for the one that failed.
+    await expect(
+      new HostUnpairedClosesSessionsDomainEventHandler(sessions).handle(EVENT),
+    ).rejects.toThrow('the row is locked');
+    expect(sessions.appendEvents.mock.calls.map(([{ id }]) => id)).toEqual(['s1', 's2', 's3']);
   });
 
   it('does nothing for a plain removal', async () => {

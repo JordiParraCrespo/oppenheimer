@@ -12838,7 +12838,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — Host not found\n\nSESSIONS_001 — Session not found",
+            "description": "HOSTS_001 — Host not found\n\nSESSIONS_021 — Sharing was stopped before this answered\n\nSESSIONS_001 — Session not found",
             "content": {
               "application/problem+json": {
                 "schema": {

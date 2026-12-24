@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
-import { Repository } from 'typeorm';
+import { type EntityManager, IsNull, Repository } from 'typeorm';
 import {
   byInstant,
   type ListPage,
@@ -42,16 +41,12 @@ export class HostPairingTokenRepository
     @InjectRepository(HostPairingTokenOrmEntity)
     protected readonly repository: Repository<HostPairingTokenOrmEntity>,
     private readonly mapper: HostPairingTokenMapper,
-    private readonly outbox: OutboxService,
   ) {
     super();
   }
 
-  async save(entity: HostPairingTokenEntity): Promise<HostPairingTokenEntity> {
-    const record = await this.outbox.writeWithEvents([entity], (manager) =>
-      manager.getRepository(HostPairingTokenOrmEntity).save(this.mapper.toPersistence(entity)),
-    );
-    return this.mapper.toDomain(record);
+  async revoke(entity: HostPairingTokenEntity): Promise<void> {
+    await this.revokeWithin(this.repository.manager, entity);
   }
 
   async findAll(scope: AccessScope): Promise<HostPairingTokenEntity[]> {
@@ -97,7 +92,7 @@ export class HostPairingTokenRepository
           `host_pairing_token:${entity.ownerUserId}`,
         ]);
         const tokens = manager.getRepository(HostPairingTokenOrmEntity);
-        if (fence.replacing) await tokens.save(this.mapper.toPersistence(fence.replacing));
+        if (fence.replacing) await this.revokeWithin(manager, fence.replacing);
         const spendable = await tokens
           .createQueryBuilder('token')
           .where('token.ownerUserId = :ownerUserId', { ownerUserId: entity.ownerUserId })
@@ -122,5 +117,14 @@ export class HostPairingTokenRepository
       .where('token.tokenHash = :tokenHash', { tokenHash })
       .getOne();
     return record ? Some(this.mapper.toDomain(record)) : None;
+  }
+
+  private async revokeWithin(
+    manager: EntityManager,
+    { id, revokedAt, updatedAt }: HostPairingTokenEntity,
+  ): Promise<void> {
+    await manager
+      .getRepository(HostPairingTokenOrmEntity)
+      .update({ id, revokedAt: IsNull() }, { revokedAt, updatedAt });
   }
 }

@@ -2,9 +2,17 @@ import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
 import type { SessionTerminalWatchRepositoryPort } from '../database/session-terminal-watch.repository.port';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
+import type { WorkSessionEntity } from '../domain/work-session.entity';
 
 export type WorkSessionRepositoryFake = PortFake<WorkSessionRepositoryPort>;
 export type SessionTerminalWatchRepositoryFake = PortFake<SessionTerminalWatchRepositoryPort>;
+
+/** The answer of a read that hands its sessions out in batches: these, in this order. */
+export async function* sessionBatches(
+  ...batches: WorkSessionEntity[][]
+): AsyncGenerator<WorkSessionEntity[]> {
+  yield* batches;
+}
 
 /**
  * A fresh `WorkSessionRepositoryPort` fake for one test. Only the methods a spec

@@ -17,7 +17,13 @@ export interface MintFence {
  * verb rather than a noun of its own.
  */
 export interface HostPairingTokenRepositoryPort {
-  save(entity: HostPairingTokenEntity): Promise<HostPairingTokenEntity>;
+  /**
+   * Stores that `entity` was revoked and nothing else of it: a host may have
+   * redeemed the token since it was loaded, and its `redeemedHostId` is what a
+   * retried registration is answered from. A token revoked already keeps its
+   * first revocation.
+   */
+  revoke(entity: HostPairingTokenEntity): Promise<void>;
   /** Tokens the caller minted, newest first. */
   findAll(scope: AccessScope): Promise<HostPairingTokenEntity[]>;
   /** One page of them, and how many there are in all. */

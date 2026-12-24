@@ -17,9 +17,11 @@ import type { HostClaudeAccountsPort } from '../application/host-claude-accounts
 import type { HostPresencePort } from '../application/host-presence.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
 import type { HostMetadataRepositoryPort } from '../database/host-metadata.repository.port';
+import type { HostPairingTokenRepositoryPort } from '../database/host-pairing-token.repository.port';
 import {
   HOST_CLAUDE_ACCOUNTS,
   HOST_METADATA_REPOSITORY,
+  HOST_PAIRING_TOKEN_REPOSITORY,
   HOST_PRESENCE,
   HOST_REPOSITORY,
 } from '../hosts.di-tokens';
@@ -998,6 +1000,74 @@ describe('Hosts & pairing (integration)', () => {
       });
 
       expect(await unpairedOwed(hostId)).toEqual({ timeline: 1, events: 1 });
+    });
+  });
+
+  /**
+   * What breaks these: a revocation that writes the whole row it loaded. The token
+   * then reads as never spent, and a machine retrying its registration is refused
+   * the host it already created.
+   */
+  describe('revoking a pairing token while a machine redeems it', () => {
+    /** Has a machine redeem the token right after the next command loaded it. */
+    function redeemOnceLoaded(secret: string, key: ReturnType<typeof hostKey>) {
+      const tokens = app.get<HostPairingTokenRepositoryPort>(HOST_PAIRING_TOKEN_REPOSITORY);
+      const load = tokens.findOneById.bind(tokens);
+      vi.spyOn(tokens, 'findOneById').mockImplementationOnce(async (scope, id) => {
+        const loaded = await load(scope, id);
+        expect((await register(secret, key)).status).toBe(201);
+        return loaded;
+      });
+    }
+
+    async function expectSpentAndRevoked(
+      id: string,
+      secret: string,
+      key: ReturnType<typeof hostKey>,
+    ) {
+      const [row] = await dataSource.query(
+        `SELECT "redeemedAt", "redeemedHostId", "redeemedFromIp", "revokedAt"
+           FROM "host_pairing_token" WHERE "id" = $1`,
+        [id],
+      );
+      expect(row).toEqual({
+        redeemedAt: expect.any(Date),
+        redeemedHostId: expect.any(String),
+        redeemedFromIp: expect.any(String),
+        revokedAt: expect.any(Date),
+      });
+      const retried = await register(secret, key);
+      expect(retried.status).toBe(201);
+      expect(retried.body?.hostId).toBe(row.redeemedHostId);
+    }
+
+    it('keeps the host it paired when the owner revokes it', async () => {
+      const minted = await mintPairingToken();
+      const key = hostKey();
+      redeemOnceLoaded(minted.secret, key);
+
+      const revoked = await call(`/api/v1/hosts/pairing/${minted.id}`, {
+        method: 'DELETE',
+        token: user.sessionToken,
+      });
+
+      expect(revoked.status).toBe(204);
+      await expectSpentAndRevoked(minted.id, minted.secret, key);
+    });
+
+    it('keeps the host it paired when a new token replaces it', async () => {
+      const minted = await mintPairingToken();
+      const key = hostKey();
+      redeemOnceLoaded(minted.secret, key);
+
+      const replaced = await call('/api/v1/hosts/pairing', {
+        method: 'POST',
+        token: user.sessionToken,
+        body: { name: 'Dev box', replaces: minted.id },
+      });
+
+      expect(replaced.status).toBe(201);
+      await expectSpentAndRevoked(minted.id, minted.secret, key);
     });
   });
 

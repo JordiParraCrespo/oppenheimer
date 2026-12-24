@@ -156,6 +156,10 @@ export interface WorkSessionRepositoryPort {
   /**
    * Every unresolved session on a host (`starting`, `open` and `failed`, which a
    * person may delete too), unscoped: the host proved who it is.
+   *
+   * One read, never batches: a hello says what the host held when it was sent, and
+   * a session read later than that can have started since, which would look like
+   * one the host lost. What bounds it is what one machine keeps unresolved.
    */
   findUnresolvedForHostForMachine(hostId: string): Promise<HostSessionRow[]>;
 
@@ -163,26 +167,27 @@ export interface WorkSessionRepositoryPort {
    * The sessions on a host whose agent is up — neither resolved nor stopped —
    * unscoped, because the caller is the host's own lifecycle rather than a
    * person: removing a machine stops whatever runs on it, whichever workspace
-   * started it.
+   * started it. In batches, oldest first: nothing caps how many a host holds.
    */
-  findRunningOnHostForSystem(hostId: string): Promise<WorkSessionEntity[]>;
+  findRunningOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]>;
 
   /**
    * Every session on a host not yet resolved, running or stopped, unscoped for
-   * the same reason: a removal that cleans the machine up closes them all.
+   * the same reason, and in batches too: a removal that cleans the machine up
+   * closes them all.
    */
-  findUnresolvedOnHostForSystem(hostId: string): Promise<WorkSessionEntity[]>;
+  findUnresolvedOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]>;
 
   /**
    * The open sessions in a workspace whose agent asked to be woken by this pull
-   * request (`pull.watched`), for a GitHub event on it. No person scopes a
-   * webhook; the workspace is the event's.
+   * request (`pull.watched`), for a GitHub event on it, in batches, oldest first.
+   * No person scopes a webhook; the workspace is the event's.
    */
   findWatchingPullForSystem(
     organizationId: string,
     githubRepoId: string,
     number: number,
-  ): Promise<WorkSessionEntity[]>;
+  ): AsyncIterable<WorkSessionEntity[]>;
 
   /**
    * The bots that started a session in this workspace on this repository's

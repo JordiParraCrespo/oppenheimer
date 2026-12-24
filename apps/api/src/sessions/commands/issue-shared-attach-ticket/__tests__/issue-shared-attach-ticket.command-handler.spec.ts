@@ -92,11 +92,16 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
   });
 
   it('mints nothing for someone a people share does not name', async () => {
-    share.reshare('u-owner', {
-      audience: 'people',
-      access: 'write',
-      people: ['ada@example.com'],
-      lifetime: '1h',
+    share = SessionShareEntity.share({
+      organizationId: 'org-1',
+      sessionId: work.id,
+      sharedByUserId: 'u-owner',
+      settings: {
+        audience: 'people',
+        access: 'write',
+        people: ['ada@example.com'],
+        lifetime: '1h',
+      },
     });
     await expect(handler.execute(command())).rejects.toMatchObject({ code: 'SESSIONS_023' });
     expect(cache.setIfAbsent).not.toHaveBeenCalled();
