@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
@@ -187,14 +187,12 @@ func (r *recorder) delivered() int {
 	return n
 }
 
+// newService is a started service on its production timings: every test here
+// runs in a synctest bubble, whose clock moves only when all of it waits.
 func newService(t *testing.T, api *fakeAPI, store *memStore) (*Service, *recorder) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	svc := New(Options{
-		API: api, Store: store, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		PollWait: 10 * time.Millisecond,
-		Sleep:    func(ctx context.Context, _ time.Duration) { _ = ctx },
-	})
+	svc := New(Options{API: api, Store: store, Logger: slog.New(slog.DiscardHandler)})
 	rec := &recorder{}
 	svc.SetPublisher(rec)
 	if err := svc.Start(ctx); err != nil {
@@ -204,16 +202,23 @@ func newService(t *testing.T, api *fakeAPI, store *memStore) (*Service, *recorde
 	return svc, rec
 }
 
-func eventually(t *testing.T, what string, cond func() bool) {
+// after lets d go by, and everything due in it finish.
+func after(d time.Duration) {
+	time.Sleep(d)
+	synctest.Wait()
+}
+
+// connected links the bot and lets its first poll come back empty, which is
+// what says it is connected.
+func connected(t *testing.T, svc *Service, rec *recorder) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if cond() {
-			return
-		}
-		time.Sleep(2 * time.Millisecond)
+	if err := svc.Link(context.Background(), token); err != nil {
+		t.Fatal(err)
 	}
-	t.Fatalf("never: %s", what)
+	after(PollWait)
+	if got := rec.last().State; got != domain.StateConnected {
+		t.Fatalf("a poll after linking the bot is %q, want connected", got)
+	}
 }
 
 func codeOf(err error) string {
@@ -234,171 +239,189 @@ func update(id int64, text string) Update {
 // people write reaches the link, and the offset moves past it only once it
 // is kept, so the next poll asks for what comes after.
 func TestLinkPollsAndHandsOnMessages(t *testing.T) {
-	api, store := newFakeAPI(), &memStore{}
-	svc, rec := newService(t, api, store)
-	if err := svc.Link(context.Background(), token); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, "connected", func() bool { return rec.last().State == domain.StateConnected })
-	if got := rec.last().Bot.Username; got != "shop_bot" {
-		t.Fatalf("bot %q", got)
-	}
-	api.updates <- []Update{update(5, "a"), update(6, "b")}
-	eventually(t, "two messages delivered", func() bool { return rec.delivered() == 2 })
-	eventually(t, "polled past them", func() bool {
-		api.mu.Lock()
-		defer api.mu.Unlock()
-		return api.offsets[len(api.offsets)-1] == 7
+	synctest.Test(t, func(t *testing.T) {
+		api, store := newFakeAPI(), &memStore{}
+		svc, rec := newService(t, api, store)
+		connected(t, svc, rec)
+		if got := rec.last().Bot.Username; got != "shop_bot" {
+			t.Fatalf("bot %q", got)
+		}
+		api.updates <- []Update{update(5, "a"), update(6, "b")}
+		synctest.Wait()
+		if n := rec.delivered(); n != 2 {
+			t.Fatalf("%d messages delivered, want 2", n)
+		}
+		if asked := api.offsets[len(api.offsets)-1]; asked != 7 {
+			t.Fatalf("the next poll asks from %d, want past both messages", asked)
+		}
+		if store.held.Token != token || api.webhooks != 1 {
+			t.Fatalf("token kept %v, webhooks deleted %d", store.held.Token == token, api.webhooks)
+		}
 	})
-	if store.held.Token != token || api.webhooks != 1 {
-		t.Fatalf("token kept %v, webhooks deleted %d", store.held.Token == token, api.webhooks)
-	}
 }
 
 // A token Telegram refuses is TG_001 and nothing is kept; a second bot on a
 // host that holds one is TG_002, since one host polls one bot.
 func TestLinkRefusals(t *testing.T) {
-	api, store := newFakeAPI(), &memStore{}
-	svc, rec := newService(t, api, store)
-	if err := svc.Link(context.Background(), "1:bad-token-bad-token-bad"); codeOf(err) != "TG_001" {
-		t.Fatalf("bad token: %v", err)
-	}
-	if store.held.Token != "" {
-		t.Fatal("a refused token was kept")
-	}
-	if err := svc.Link(context.Background(), token); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, "connected", func() bool { return rec.last().State == domain.StateConnected })
-	other := "8012345678:BBHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"
-	api.mu.Lock()
-	api.bots[other] = domain.Bot{ID: "8012345678", Username: "other_bot"}
-	api.mu.Unlock()
-	if err := svc.Link(context.Background(), other); codeOf(err) != "TG_002" {
-		t.Fatalf("second bot: %v", err)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		api, store := newFakeAPI(), &memStore{}
+		svc, rec := newService(t, api, store)
+		if err := svc.Link(context.Background(), "1:bad-token-bad-token-bad"); codeOf(err) != "TG_001" {
+			t.Fatalf("bad token: %v", err)
+		}
+		if store.held.Token != "" {
+			t.Fatal("a refused token was kept")
+		}
+		connected(t, svc, rec)
+		other := "8012345678:BBHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"
+		api.bots[other] = domain.Bot{ID: "8012345678", Username: "other_bot"}
+		if err := svc.Link(context.Background(), other); codeOf(err) != "TG_002" {
+			t.Fatalf("second bot: %v", err)
+		}
+	})
 }
 
 // A 401 while polling is a revoked token: the account says so and polling
 // stops, rather than hammering Telegram with a dead token.
 func TestRevokedTokenStopsPolling(t *testing.T) {
-	api, store := newFakeAPI(), &memStore{}
-	svc, rec := newService(t, api, store)
-	if err := svc.Link(context.Background(), token); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, "connected", func() bool { return rec.last().State == domain.StateConnected })
-	api.mu.Lock()
-	api.pollErr = domain.ErrUnauthorized
-	api.mu.Unlock()
-	eventually(t, "revoked", func() bool { return rec.last().State == domain.StateRevoked })
-	api.mu.Lock()
-	polls := len(api.offsets)
-	api.mu.Unlock()
-	time.Sleep(30 * time.Millisecond)
-	api.mu.Lock()
-	defer api.mu.Unlock()
-	if len(api.offsets) != polls {
-		t.Fatal("a revoked token was polled again")
-	}
-	_ = svc
+	synctest.Test(t, func(t *testing.T) {
+		api, store := newFakeAPI(), &memStore{}
+		svc, rec := newService(t, api, store)
+		connected(t, svc, rec)
+		api.mu.Lock()
+		api.pollErr = domain.ErrUnauthorized
+		api.mu.Unlock()
+		after(PollWait)
+		if got := rec.last().State; got != domain.StateRevoked {
+			t.Fatalf("after a 401 the bot is %q, want revoked", got)
+		}
+		polls := len(api.offsets)
+		after(time.Hour)
+		if len(api.offsets) != polls {
+			t.Fatal("a revoked token was polled again")
+		}
+	})
 }
 
 // Disconnecting stops polling and forgets the token and what waited, so
 // nothing of the old bot reaches the control plane after.
 func TestUnlinkForgetsEverything(t *testing.T) {
-	api, store := newFakeAPI(), &memStore{}
-	svc, rec := newService(t, api, store)
-	if err := svc.Link(context.Background(), token); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, "connected", func() bool { return rec.last().State == domain.StateConnected })
-	rec.mu.Lock()
-	rec.refusing = true
-	rec.mu.Unlock()
-	api.updates <- []Update{update(5, "a")}
-	eventually(t, "kept", func() bool { p, _ := store.Pending(context.Background(), 10); return len(p) == 1 })
-	if err := svc.Unlink(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if rec.last().State != domain.StateUnlinked || store.held.Token != "" || len(store.messages) != 0 {
-		t.Fatalf("after unlink: %+v, token kept %v, %d waiting", rec.last(), store.held.Token != "", len(store.messages))
-	}
+	synctest.Test(t, func(t *testing.T) {
+		api, store := newFakeAPI(), &memStore{}
+		svc, rec := newService(t, api, store)
+		connected(t, svc, rec)
+		rec.mu.Lock()
+		rec.refusing = true
+		rec.mu.Unlock()
+		api.updates <- []Update{update(5, "a")}
+		synctest.Wait()
+		if len(store.messages) != 1 {
+			t.Fatalf("%d messages kept while the link refuses them, want 1", len(store.messages))
+		}
+		if err := svc.Unlink(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		polls := len(api.offsets)
+		after(time.Hour)
+		if rec.last().State != domain.StateUnlinked || store.held.Token != "" || len(store.messages) != 0 {
+			t.Fatalf("after unlink: %+v, token kept %v, %d waiting", rec.last(), store.held.Token != "", len(store.messages))
+		}
+		if len(api.offsets) != polls {
+			t.Fatal("a disconnected bot was polled again")
+		}
+	})
 }
 
 // A batch the store could not keep leaves the offset where it was, so the
-// same updates are asked for again rather than skipped.
+// same updates are asked for again rather than skipped, after a pause.
 func TestUnkeptUpdatesAreAskedAgain(t *testing.T) {
-	api, store := newFakeAPI(), &memStore{advanceErr: errors.New("disk full")}
-	svc, rec := newService(t, api, store)
-	if err := svc.Link(context.Background(), token); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, "connected", func() bool { return rec.last().State == domain.StateConnected })
-	api.updates <- []Update{update(5, "a")}
-	eventually(t, "polled again from the same offset", func() bool {
-		api.mu.Lock()
-		defer api.mu.Unlock()
-		zeros := 0
-		for _, o := range api.offsets {
-			if o == 0 {
-				zeros++
-			}
+	synctest.Test(t, func(t *testing.T) {
+		api, store := newFakeAPI(), &memStore{advanceErr: errors.New("disk full")}
+		svc, rec := newService(t, api, store)
+		connected(t, svc, rec)
+		polls := len(api.offsets)
+		api.updates <- []Update{update(5, "a")}
+		after(BackoffMin - time.Millisecond)
+		if len(api.offsets) != polls {
+			t.Fatal("a full disk was asked to keep the same updates again at once")
 		}
-		return zeros >= 3
+		after(time.Millisecond)
+		if len(api.offsets) != polls+1 || api.offsets[polls] != 0 || store.held.Offset != 0 {
+			t.Fatalf("polled from %v after a batch that was not kept, stored offset %d; want 0 asked again",
+				api.offsets[polls:], store.held.Offset)
+		}
 	})
-	if store.held.Offset != 0 {
-		t.Fatalf("offset moved to %d", store.held.Offset)
-	}
 }
 
 // Nothing is sent without a connected bot (TG_003); a 429 is TG_004 and
-// holds every later send for its retry_after.
+// holds every later send for its retry_after, and no longer.
 func TestSendRefusals(t *testing.T) {
-	api, store := newFakeAPI(), &memStore{}
-	svc, rec := newService(t, api, store)
-	if _, _, err := svc.Send(context.Background(), "123", "hi", ""); codeOf(err) != "TG_003" {
-		t.Fatalf("not connected: %v", err)
-	}
-	if err := svc.Link(context.Background(), token); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, "connected", func() bool { return rec.last().State == domain.StateConnected })
-	if id, _, err := svc.Send(context.Background(), "123", "hi", ""); err != nil || id != "43" {
-		t.Fatalf("send: %q %v", id, err)
-	}
-	api.mu.Lock()
-	api.sendErr = &domain.RetryAfter{After: time.Minute}
-	api.mu.Unlock()
-	if _, _, err := svc.Send(context.Background(), "456", "hi", ""); codeOf(err) != "TG_004" {
-		t.Fatalf("429: %v", err)
-	}
-	api.mu.Lock()
-	api.sendErr = nil
-	api.mu.Unlock()
-	if _, _, err := svc.Send(context.Background(), "789", "hi", ""); codeOf(err) != "TG_004" {
-		t.Fatalf("during the pause: %v", err)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		api, store := newFakeAPI(), &memStore{}
+		svc, rec := newService(t, api, store)
+		if _, _, err := svc.Send(context.Background(), "123", "hi", ""); codeOf(err) != "TG_003" {
+			t.Fatalf("not connected: %v", err)
+		}
+		connected(t, svc, rec)
+		if id, _, err := svc.Send(context.Background(), "123", "hi", ""); err != nil || id != "43" {
+			t.Fatalf("send: %q %v", id, err)
+		}
+		api.sendErr = &domain.RetryAfter{After: time.Minute}
+		if _, _, err := svc.Send(context.Background(), "456", "hi", ""); codeOf(err) != "TG_004" {
+			t.Fatalf("429: %v", err)
+		}
+		api.sendErr = nil
+		if _, _, err := svc.Send(context.Background(), "789", "hi", ""); codeOf(err) != "TG_004" {
+			t.Fatalf("during the pause: %v", err)
+		}
+		after(time.Minute)
+		if _, _, err := svc.Send(context.Background(), "789", "hi", ""); err != nil {
+			t.Fatalf("after the pause: %v", err)
+		}
+	})
 }
 
 // A host restarting with a held bot polls from its stored offset, and a new
 // link is handed what waits unacked; an ack forgets it.
 func TestRestartResumesAndAckForgets(t *testing.T) {
-	api := newFakeAPI()
-	store := &memStore{
-		held:     Held{Token: token, Bot: domain.Bot{ID: "7012345678"}, Offset: 9},
-		messages: []domain.Inbound{{Key: "123/1", ID: "1", ChatID: "123", ChatKind: domain.ChatDirect, SenderID: "123", Text: "x"}},
-	}
-	svc, rec := newService(t, api, store)
-	eventually(t, "polled from the stored offset", func() bool {
-		api.mu.Lock()
-		defer api.mu.Unlock()
-		return len(api.offsets) > 0 && api.offsets[0] == 9
+	synctest.Test(t, func(t *testing.T) {
+		api := newFakeAPI()
+		store := &memStore{
+			held:     Held{Token: token, Bot: domain.Bot{ID: "7012345678"}, Offset: 9},
+			messages: []domain.Inbound{{Key: "123/1", ID: "1", ChatID: "123", ChatKind: domain.ChatDirect, SenderID: "123", Text: "x"}},
+		}
+		svc, rec := newService(t, api, store)
+		synctest.Wait()
+		if len(api.offsets) != 1 || api.offsets[0] != 9 {
+			t.Fatalf("polled from %v, want the stored offset", api.offsets)
+		}
+		svc.LinkUp(context.Background())
+		if n := rec.delivered(); n != 1 {
+			t.Fatalf("a new link was handed %d messages, want the one that waited", n)
+		}
+		svc.Ack(context.Background(), []string{"123/1"})
+		if len(store.messages) != 0 {
+			t.Fatal("an acked message still waits")
+		}
 	})
-	svc.LinkUp(context.Background())
-	eventually(t, "waiting message delivered", func() bool { return rec.delivered() == 1 })
-	svc.Ack(context.Background(), []string{"123/1"})
-	if p, _ := store.Pending(context.Background(), 10); len(p) != 0 {
-		t.Fatal("an acked message still waits")
-	}
+}
+
+// A message the link took but the control plane never acknowledged is sent
+// again once its ack is overdue, and not before. The regression is a message
+// lost with the link that carried it, or one repeated on every retry.
+func TestAnUnackedMessageIsSentAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		api, store := newFakeAPI(), &memStore{}
+		svc, rec := newService(t, api, store)
+		connected(t, svc, rec)
+		api.updates <- []Update{update(5, "a")}
+		after(ackTimeout - time.Millisecond)
+		if n := rec.delivered(); n != 1 {
+			t.Fatalf("handed over %d times before the ack was overdue, want once", n)
+		}
+		after(retryEvery + time.Millisecond)
+		if n := rec.delivered(); n != 2 {
+			t.Fatalf("handed over %d times once the ack was overdue, want twice", n)
+		}
+	})
 }
