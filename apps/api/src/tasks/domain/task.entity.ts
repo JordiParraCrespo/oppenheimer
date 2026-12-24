@@ -117,6 +117,11 @@ export interface TaskEdit {
  * moves it on its own.
  */
 export class TaskEntity extends AggregateRoot<TaskProps> {
+  /**
+   * Where it was filed when it was read. Its milestone moving or going refiles
+   * the row without moving its version on, so an edit is held to this as well.
+   */
+  readonly filingRead = { projectId: this.props.projectId, milestoneId: this.props.milestoneId };
   private actor: PlanActor | null = null;
   private expected: number | null = null;
   private changes: PlanChange[] = [];
@@ -193,11 +198,6 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
    */
   get changesToLog(): readonly PlanChange[] {
     return this.changes;
-  }
-
-  /** Whether this write files it under another project or milestone. */
-  get refiled(): boolean {
-    return this.changes.some((change) => change.kind === 'reassigned');
   }
 
   clearChanges(): void {

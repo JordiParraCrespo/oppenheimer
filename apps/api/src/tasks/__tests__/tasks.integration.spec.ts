@@ -1208,14 +1208,23 @@ describe('tasks: the board (integration)', () => {
       expect((await reload(id)).dueDate).toBeNull();
     });
 
-    it('leaves a task in the project its milestone just moved to when the edit does not file it', async () => {
+    // What breaks this: the milestone's move leaves the task's version alone, so
+    // an edit held to the version only logs the project it left, and that
+    // project's followers are woken instead of the new one's.
+    it('edits and logs a task in the project its milestone just moved it to', async () => {
       const milestone = await addMilestone();
       const { id } = await add('a', 'todo', milestone.id);
       await editTask(
         id,
-        { title: 'renamed' },
+        { title: 'renamed', blockedReason: 'Waiting on legal' },
         overtaken(tasks, () => editMilestone(milestone.id, { projectId: otherProjectId })),
       );
+      expect(
+        await dataSource.query(
+          `SELECT "projectId" FROM plan_event WHERE "subjectId" = $1 AND kind = 'blocked'`,
+          [id],
+        ),
+      ).toEqual([{ projectId: otherProjectId }]);
       const after = await reload(id);
       expect([after.title, after.projectId, after.milestoneId]).toEqual([
         'renamed',

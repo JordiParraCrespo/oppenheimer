@@ -244,13 +244,13 @@ export class TaskRepository
           focusDate: task.focusDate,
           offTodo: task.offTodo,
           priority: task.priority,
+          projectId: task.projectId,
+          milestoneId: task.milestoneId,
           blockedReason: task.blockedReason,
           blockedAt: task.blockedAt,
-          // Its milestone moving or going changes these without moving the version on.
-          ...(task.refiled && { projectId: task.projectId, milestoneId: task.milestoneId }),
           ...triaged(task),
         },
-        task.expectedVersion ?? task.version,
+        { version: task.expectedVersion ?? task.version, ...task.filingRead },
       ),
     );
   }
@@ -386,14 +386,16 @@ export class TaskRepository
   }
 
   /**
-   * Update the task's row and bump its version, only while it holds `expected`
-   * when there is one: the version the writer named, unless told otherwise.
+   * Update the task's row and bump its version, only while it holds what
+   * `expected` names: the version the writer named, if any, unless told otherwise.
    */
   private async writeRow(
     manager: EntityManager,
     task: TaskEntity,
     set: Partial<Omit<TaskOrmEntity, 'version'>>,
-    expected: number | null = task.expectedVersion,
+    expected: Partial<Pick<TaskOrmEntity, 'version' | 'projectId' | 'milestoneId'>> = {
+      version: task.expectedVersion ?? undefined,
+    },
   ): Promise<void> {
     const query = manager
       .createQueryBuilder()
@@ -403,7 +405,15 @@ export class TaskRepository
         id: task.id,
         organizationId: task.organizationId,
       });
-    if (expected !== null) query.andWhere('version = :expected', { expected });
+    const { version, projectId, milestoneId } = expected;
+    if (version !== undefined) query.andWhere('version = :version', { version });
+    if (projectId !== undefined)
+      query.andWhere('"projectId" = :readProject', { readProject: projectId });
+    if (milestoneId !== undefined) {
+      query.andWhere('"milestoneId" IS NOT DISTINCT FROM CAST(:readMilestone AS uuid)', {
+        readMilestone: milestoneId,
+      });
+    }
     const result = await query.execute();
     if (result.affected !== 1) throw new VersionConflict();
   }

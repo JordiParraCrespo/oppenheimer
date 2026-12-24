@@ -170,8 +170,8 @@ export interface TaskRepositoryPort {
   insert(task: TaskEntity, placement: TaskPlacement): Promise<TaskInsertOutcome>;
   /**
    * Write the fields a person edits: title, notes, due date and time, project,
-   * milestone, blocked. Always only over the version `task` was read at, named
-   * or not, so an edit made since is never undone: on `version-conflict`, read
+   * milestone, blocked. Always only over the version and the filing `task` was
+   * read at, named or not, so an edit made since is never undone: on `version-conflict`, read
    * the task again and edit that (`editOverRivals`).
    */
   saveFields(task: TaskEntity): Promise<TaskWriteOutcome>;
