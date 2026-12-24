@@ -177,10 +177,16 @@ function moduleRules({ src, units, routes, features, providers }) {
     {
       name: 'routes-mount-units',
       comment:
-        'A route mounts a module’s screen or another of its units, and may read a search schema. Shared components and hooks are the module’s own.',
+        'A route mounts a module’s screen or another of its units, and may read a search schema. Its components, forms, hooks and the parts its tables share are its own.',
       severity: 'error',
       from: { path: `^${routes}/` },
-      to: { path: [`${module}(components|hooks)/`, `${module}.+/use-[^/]+$`] },
+      to: {
+        path: [
+          `${module}(components|forms|hooks)/`,
+          `${module}tables/[^/]+$`,
+          `${module}.+/use-[^/]+$`,
+        ],
+      },
     },
     {
       name: 'providers-mount-module-dialogs',
@@ -203,7 +209,7 @@ function moduleRules({ src, units, routes, features, providers }) {
         'A plain .ts file holds types, mappers and constants; React belongs in a component or a use-* hook.',
       severity: 'error',
       from: {
-        path: `${module}.+\\.ts$`,
+        path: [`${module}lib/`, `${module}.+\\.ts$`],
         pathNot: [`${module}.+/use-[^/]+$`, `${module}__tests__/`],
       },
       to: { path: 'node_modules/react/', dependencyTypesNot: ['type-only'] },

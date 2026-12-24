@@ -103,8 +103,14 @@ if (!existsSync(join(root, APP.dir))) {
   console.error(`${APP.dir} does not exist in this project.`);
   process.exit(2);
 }
-if (args.module && !existsSync(join(root, APP.dir, APP.features, args.module))) {
-  console.error(`${APP.dir}/${APP.features}/${args.module} does not exist.`);
+// A module in the unit layout sits directly under src/ (apps/web/ARCHITECTURE.md).
+const moduleDir =
+  args.module &&
+  [`src/${args.module}`, join(APP.features, args.module)].find((dir) =>
+    existsSync(join(root, APP.dir, dir)),
+  );
+if (args.module && !moduleDir) {
+  console.error(`${APP.dir} has neither src/${args.module} nor ${APP.features}/${args.module}.`);
   process.exit(2);
 }
 
@@ -146,7 +152,7 @@ if (!installed('tsc')) {
 if (!installed('vitest')) {
   skip(`tests: ${APP.dir}`, 'vitest not installed');
 } else {
-  const scope = args.module ? [join(APP.features, args.module)] : [];
+  const scope = moduleDir ? [moduleDir] : [];
   run(`tests: ${APP.dir}${args.module ? ` (${args.module})` : ''}`, 'pnpm', [
     '--filter',
     APP.name,

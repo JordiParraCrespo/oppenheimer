@@ -265,7 +265,7 @@ const FETCHING_KINDS = new Set(['screens', 'sections', 'dialogs']);
  * re-renders the rest of the page. Two siblings genuinely sharing one result
  * pass.
  */
-function checkQueryStaysHome(source, label, locals) {
+function checkQueryStaysHome(source, label, locals, readTag = (tag) => tag) {
   const hooks = queryHooksOf(source);
   if (hooks.size === 0) return;
   if (locals.size === 0) return;
@@ -275,7 +275,7 @@ function checkQueryStaysHome(source, label, locals) {
   /** binding -> the components below that read it, by name, with where each lives. */
   const consumers = new Map();
   for (const [component, origin] of locals) {
-    for (const tag of jsxUsages(source, component).map(withoutSeeds)) {
+    for (const tag of jsxUsages(source, component).map(readTag)) {
       for (const binding of bindings) {
         const reads =
           new RegExp(`\\b${binding}\\s*[.?]\\s*(?:${QUERY_FIELDS.join('|')})\\b`).test(tag) ||
@@ -357,7 +357,7 @@ for (const { app, routes, features, src, product, allow, kit } of APPS) {
   if (src) {
     for (const problem of moduleLayoutProblems(appDir, { app, features, allowed })) fail(problem);
     for (const { file, source, locals } of moduleComponents(appDir)) {
-      checkQueryStaysHome(source, relative(root, file), locals);
+      checkQueryStaysHome(source, relative(root, file), locals, withoutSeeds);
     }
   }
 

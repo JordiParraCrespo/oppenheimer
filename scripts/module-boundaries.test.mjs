@@ -136,12 +136,17 @@ test('each boundary reports the import that crosses it', () => {
     'features/hosts/screens/uses-module.tsx': ['@/things/screens/things'],
     'routes/hook.tsx': ['@/things/hooks/use-thing-actions'],
     'routes/glyph.tsx': ['@/things/components/thing-glyph'],
+    'things/lib/draws.tsx': ['react'],
+    'things/forms/thing-form.tsx': [],
+    'routes/form.tsx': ['@/things/forms/thing-form'],
+    'routes/bar.tsx': ['@/things/tables/filter-bar'],
     'providers/screen.tsx': ['@/things/screens/things'],
   };
   assert.deepEqual(violations(crossed, UNITS).sort(), [
     'features-do-not-import-modules: features/hosts/screens/uses-module.tsx -> things/screens/things.tsx',
     'module-components-stay-pure: things/components/links.tsx -> @tanstack/react-router',
     'module-components-stay-pure: things/tables/bar-that-reads.tsx -> @tanstack/react-router',
+    'module-lib-has-no-jsx: things/lib/draws.tsx -> react',
     'module-lib-has-no-jsx: things/lib/renders.ts -> react',
     'module-lib-has-no-jsx: things/tables/things-table/renders.ts -> react',
     'modules-are-islands: things/screens/feature.tsx -> features/hosts/screens/hosts.tsx',
@@ -151,6 +156,8 @@ test('each boundary reports the import that crosses it', () => {
     'private-to-things-table: things/screens/reaches-in.tsx -> things/tables/things-table/thing-row.tsx',
     'providers-mount-module-dialogs: providers/screen.tsx -> things/screens/things.tsx',
     'reads-in-steps: things/dialogs/thing-dialog/steps/step.tsx -> @tanstack/react-router',
+    'routes-mount-units: routes/bar.tsx -> things/tables/filter-bar.tsx',
+    'routes-mount-units: routes/form.tsx -> things/forms/thing-form.tsx',
     'routes-mount-units: routes/glyph.tsx -> things/components/thing-glyph.tsx',
     'routes-mount-units: routes/hook.tsx -> things/hooks/use-thing-actions.ts',
   ]);

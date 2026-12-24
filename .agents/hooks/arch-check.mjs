@@ -54,6 +54,7 @@ export function discoverPackages(root) {
       const config = readFileSync(join(root, path), 'utf8');
       const watch = [join(dir, 'src'), path];
       if (config.includes('tsconfig/depcruise')) watch.push(SHARED_RULES);
+      if (config.includes('./units.cjs')) watch.push(join(dir, 'units.cjs'));
       return { dir, watch, frontend: config.includes('depcruise/frontend-') };
     })
     .sort((a, b) => a.dir.localeCompare(b.dir));

@@ -283,7 +283,7 @@ export function Things() {
   assert.doesNotMatch(report, /other\.tsx: subscribes/);
 });
 
-test('a query that only seeds an editor through an initial… prop passes; one it also follows does not', () => {
+test('in a module, a query that only seeds an editor through an initial… prop passes; one it also follows does not', () => {
   const editor = (props) => `import { useThing } from '@oppenheimer/frontend-consumer/react';
 import { ThingEditor } from '../dialogs/thing-editor';
 export function EditThing() {
@@ -298,6 +298,13 @@ export function EditThing() {
     run('initialDraft={toDraft({ ...thing.data })} stale={thing.isError}'),
     /edit-thing\.tsx: subscribes to `thing`/,
   );
+
+  const feature = check({
+    'src/features/things/screens/edit-thing.tsx': editor(
+      'initialDraft={toDraft({ ...thing.data })}',
+    ).replace('../dialogs', '@/features/things/dialogs'),
+  });
+  assert.match(feature.report, /edit-thing\.tsx: subscribes to `thing`/);
 });
 
 test('a module file the kit already ships is reported', () => {
