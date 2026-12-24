@@ -1,6 +1,7 @@
 package folders_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/folders"
@@ -23,5 +24,14 @@ func TestBranchOfReadsWhatGitWroteInHEAD(t *testing.T) {
 		if got := folders.BranchOf(head); got != want {
 			t.Errorf("BranchOf(%q) = %q, want %q", head, got, want)
 		}
+	}
+}
+
+// A branch longer than the protocol carries is cut between characters, or the
+// picker would show a broken one at its end.
+func TestALongBranchIsCutOnAWholeCharacter(t *testing.T) {
+	branch := strings.Repeat("a", 254) + "ñ"
+	if got, want := folders.BranchOf("ref: refs/heads/"+branch), strings.Repeat("a", 254); got != want {
+		t.Fatalf("BranchOf = %q, want the 254 whole characters", got)
 	}
 }

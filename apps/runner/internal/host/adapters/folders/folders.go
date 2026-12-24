@@ -15,6 +15,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 var _ app.Directories = Disk{}
@@ -103,7 +104,7 @@ func BranchOf(head string) string {
 		if !isBranch || branch == "" {
 			return ""
 		}
-		return clip(branch)
+		return wiretext.FitBytes(branch, maxBranch)
 	}
 	if (len(head) == 40 || len(head) == 64) && isHex(head) {
 		return head[:7]
@@ -135,11 +136,4 @@ func isHex(s string) bool {
 		}
 	}
 	return true
-}
-
-func clip(branch string) string {
-	if len(branch) > maxBranch {
-		return branch[:maxBranch]
-	}
-	return branch
 }
