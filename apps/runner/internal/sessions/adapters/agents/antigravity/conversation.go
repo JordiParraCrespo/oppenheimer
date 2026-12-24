@@ -21,7 +21,7 @@ import (
 // `last_conversations.json` has no match yet.
 //
 // The transcript format is Antigravity's own and undocumented beyond its
-// bundled skills; this reads agy 1.5.20's files, verified on real sessions.
+// bundled skills; this reads the files of agy 1.5.20 and 1.6.4, both recorded.
 // Tool calls appear on `PLANNER_RESPONSE` steps without explicit call IDs, and
 // their results follow in order as subsequent `MODEL` steps (`GENERIC`,
 // `VIEW_FILE`, `CODE_ACTION`, `RUN_COMMAND`, etc.), so the transcriber assigns
@@ -37,8 +37,8 @@ const (
 	imageMax = 32 << 20
 	// summariesMax bounds how many recent summaries the fallback inspects.
 	summariesMax = 50
-	// stopQuiet is how long the transcript stays still on a
-	// prompt with no answer before its summary is asked whether agy stopped.
+	// stopQuiet is how long the transcript stays still in the middle of a
+	// turn before its summary is asked whether agy stopped.
 	stopQuiet = 2 * time.Second
 	// idleStatus is the run status agy's summary row holds while it waits for the person.
 	idleStatus = "CASCADE_RUN_STATUS_IDLE"
@@ -66,7 +66,7 @@ func (a Conversations) Finder(session domain.Session) (func() string, bool) {
 }
 
 func (a Conversations) Transcriber() chat.Transcriber {
-	return &reading{home: a.Home, asked: -1}
+	return &reading{home: a.Home}
 }
 
 type search struct {

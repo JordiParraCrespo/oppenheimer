@@ -24,6 +24,7 @@ type record struct {
 	CacheReadTokens int64        `json:"cache_read_tokens"`
 	OutputTokens    int64        `json:"output_tokens"`
 	Error           string       `json:"error"`
+	ExitCode        int          `json:"exit_code"`
 	ToolCalls       []toolCall   `json:"tool_calls"`
 	Media           []attachment `json:"media"`
 }
@@ -48,12 +49,13 @@ type reading struct {
 	pending     []string
 	// conversation is the id of the conversation read, from its file's path.
 	conversation string
-	// asked is the step index of a prompt nothing has answered yet, -1 for
-	// none: the person may have stopped agy before it wrote a step, which
-	// its transcript never records (Quiet).
-	asked   int
-	askedAt string
-	// dbAt is when the summary was last asked about the prompt.
+	// prompt is the step index of the last prompt, and open the id of the
+	// step its turn stands on while agy has yet to answer it, "" for none:
+	// a turn stopped, declined or failed there leaves no step (Quiet).
+	prompt int
+	open   string
+	openAt string
+	// dbAt is when the summary was last asked about the turn.
 	dbAt time.Time
 }
 
@@ -77,43 +79,62 @@ func (c *reading) Line(raw []byte, max int) [][]byte {
 		id = "agy:line-" + strconv.Itoa(c.lines)
 	}
 
-	if step.Source == "USER_EXPLICIT" && step.Type == "USER_INPUT" {
-		c.asked, c.askedAt, c.dbAt = step.StepIndex, step.CreatedAt, time.Time{}
-	} else if step.Source != "SYSTEM" || step.Type != "SYSTEM_MESSAGE" {
-		// A system message the chat does not draw answers nothing.
-		c.asked = -1
-	}
-
 	switch {
 	case step.Source == "USER_EXPLICIT" && step.Type == "USER_INPUT":
 		c.pending = nil
 		c.seenPlanner = true
+		c.prompt = step.StepIndex
+		c.leaveOpen(id, step)
 		return c.userInput(id, step, max)
 	case step.Source == "MODEL" && step.Type == "PLANNER_RESPONSE":
 		c.pending = nil
 		c.seenPlanner = true
+		c.open = ""
 		out := c.plannerResponse(id, step, max)
-		if step.Status == "CANCELED" {
+		switch {
+		case step.stopped():
 			// Stopped mid-answer (Escape): agy writes no step after it, so
 			// the turn ends here, as Claude Code's interruption ends one.
 			c.pending = nil
 			out = append(out, interrupted(id, step.CreatedAt)...)
+		case step.Status == "ERROR" || len(step.ToolCalls) > 0:
+			c.leaveOpen(id, step)
 		}
 		return out
 	case step.Source == "MODEL":
-		return c.toolResult(id, step, max)
+		c.leaveOpen(id, step)
+		out := c.toolResult(id, step, max)
+		if step.stopped() && len(c.pending) == 0 {
+			c.open = ""
+			out = append(out, interrupted(id, step.CreatedAt)...)
+		}
+		return out
+	case step.Source == "SYSTEM" && step.Type == "ERROR_MESSAGE":
+		c.open = ""
+		return c.systemStep(id, step, max)
 	case step.Source == "SYSTEM":
 		return c.systemStep(id, step, max)
 	}
 	return nil
 }
 
-// Quiet ends a turn the person stopped before agy wrote any step of it: the
-// transcript then ends on the prompt, and the chat would wait on that turn,
-// and hold every message sent after it, until the next prompt typed in the
+// stopped is whether the person stopped agy in this step: 1.5 says so in its
+// status, 1.6 fails a reply cut short with a cancelled context.
+func (s record) stopped() bool {
+	return s.Status == "CANCELED" || s.Status == "ERROR" && strings.HasPrefix(s.Error, "context canceled")
+}
+
+// leaveOpen notes that the turn stands on step, with agy still to answer it.
+func (c *reading) leaveOpen(id string, step record) {
+	c.open, c.openAt, c.dbAt = id, step.CreatedAt, time.Time{}
+}
+
+// Quiet ends a turn whose end agy never wrote: stopped before its first step,
+// a tool declined, a model that failed. The chat would wait on that turn, and
+// hold every message sent after it, until the next prompt typed in the
 // terminal. agy's summary row says it is idle, and has taken that prompt.
 func (c *reading) Quiet(since time.Duration, _ int) [][]byte {
-	if c.asked < 0 || c.conversation == "" || since < stopQuiet {
+	if c.open == "" || c.conversation == "" || since < stopQuiet {
 		return nil
 	}
 	if !c.dbAt.IsZero() && time.Since(c.dbAt) < summariesEvery {
@@ -121,12 +142,12 @@ func (c *reading) Quiet(since time.Duration, _ int) [][]byte {
 	}
 	c.dbAt = time.Now()
 	status, input, ok := summaryRun(c.home, c.conversation)
-	if !ok || status != idleStatus || input < c.asked {
+	if !ok || status != idleStatus || input < c.prompt {
 		return nil
 	}
-	id := "agy:" + strconv.Itoa(c.asked)
-	c.asked = -1
-	return interrupted(id, c.askedAt)
+	id := c.open
+	c.open = ""
+	return interrupted(id, c.openAt)
 }
 
 func (*reading) Holds() bool { return false }
@@ -282,7 +303,7 @@ func (c *reading) toolResult(id string, step record, max int) [][]byte {
 	}
 
 	text := cleanResult(step.Content)
-	failed := step.Status == "ERROR" || step.Error != ""
+	failed := step.Status == "ERROR" || step.Error != "" || step.ExitCode != 0
 	if text == "" && step.Error != "" {
 		text = step.Error
 	}

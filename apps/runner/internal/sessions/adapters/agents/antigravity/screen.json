@@ -1,17 +1,55 @@
 {
   "schema": "oppenheimer.manifest/v1",
   "agent": "antigravity",
-  "version": "2026.11.23.1",
+  "version": "2026.12.24.1",
   "minEngine": 1,
-  "notes": "One rule, read off agy 1.5.15's binary and not yet watched in a live session: its tool-permission prompt reads `Allow access to this file?` or `Requesting permission for:`. Everything else is `unknown` until a soak produces patterns of agy's own.",
+  "notes": "Watched against agy 1.6.4 in tmux on 2026-12-24 at 120 and 44 columns: the first run's questions, the folder it asks to trust, its sign-in, a turn running, stopped, declined, failed and finished, a task left in the background, the approval of a command and of a file, and its questions. Every dialog ends in a line of the keys it takes. A draft or a queued message empties the footer, so the prompt between its two rules says it rests. The title (`1 needs you`) may count another conversation of the shared server, so it is not a signal.",
   "rules": [
+    {
+      "id": "waiting",
+      "state": "blocked",
+      "priority": 1000,
+      "region": "bottom:4",
+      "any": [
+        "(?m)^\\s*↑/↓ Navigate",
+        "(?m)^\\s*enter Submit · esc Back"
+      ],
+      "note": "The keys of an open dialog: an approval, a question, the folder to trust, the sign-in, the first run's choices, and an answer being written."
+    },
     {
       "id": "approval",
       "state": "blocked",
-      "priority": 1000,
+      "priority": 990,
       "region": "bottom:12",
-      "any": ["(?i)\\b(requesting permission for:|allow access to this file\\?)"],
-      "note": "agy's permission prompt, as its binary spells it (`Requesting permission for:`, `Allow access to this file?`). Read off 1.5.15, not yet watched."
+      "any": [
+        "(?i)\\b(requesting permission for:|allow access to this file\\?)"
+      ],
+      "not": [
+        "? for shortcuts"
+      ],
+      "note": "The permission prompt as agy 1.5.15's binary spells it. Read off the binary, not watched."
+    },
+    {
+      "id": "working",
+      "state": "working",
+      "priority": 970,
+      "region": "bottom:12",
+      "any": [
+        "(?m)^[\\x{2801}-\\x{28FF}] \\S",
+        "(?m)^esc to cancel"
+      ],
+      "note": "The spinner over the prompt and what runs; the footer offers Escape unless a message is queued or a draft is typed."
+    },
+    {
+      "id": "prompt",
+      "state": "idle",
+      "priority": 800,
+      "region": "bottom:12",
+      "any": [
+        "(?m)^\\? for shortcuts",
+        "(?m)^─{8,}\\n>(.*\\n){1,5}?─{8,}"
+      ],
+      "note": "The prompt at rest, with its footer, or between its rules with a draft in it."
     }
   ]
 }

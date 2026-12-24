@@ -25,6 +25,9 @@ func toolUse(name string, args map[string]any) (string, map[string]any) {
 	case "write_to_file":
 		return "Write", map[string]any{"file_path": args["TargetFile"], "content": args["CodeContent"]}
 	case "edit_file":
+		if edits, ok := args["Edits"].([]any); ok && len(edits) > 0 {
+			return "MultiEdit", map[string]any{"file_path": args["Path"], "edits": editsOf(edits, "Target", "Replacement")}
+		}
 		return "Edit", map[string]any{
 			"file_path":  args["Path"],
 			"old_string": args["Target"],
@@ -37,18 +40,8 @@ func toolUse(name string, args map[string]any) (string, map[string]any) {
 			"new_string": args["ReplacementContent"],
 		}
 	case "multi_replace_file_content":
-		var edits []any
-		if chunks, ok := args["ReplacementChunks"].([]any); ok {
-			for _, raw := range chunks {
-				if chunk, ok := raw.(map[string]any); ok {
-					edits = append(edits, map[string]any{
-						"old_string": chunk["TargetContent"],
-						"new_string": chunk["ReplacementContent"],
-					})
-				}
-			}
-		}
-		return "MultiEdit", map[string]any{"file_path": args["TargetFile"], "edits": edits}
+		chunks, _ := args["ReplacementChunks"].([]any)
+		return "MultiEdit", map[string]any{"file_path": args["TargetFile"], "edits": editsOf(chunks, "TargetContent", "ReplacementContent")}
 	case "grep_search":
 		return "Grep", map[string]any{"pattern": args["Query"], "path": args["SearchPath"]}
 	case "find_by_name":
@@ -72,6 +65,18 @@ func toolUse(name string, args map[string]any) (string, map[string]any) {
 		name = "tool"
 	}
 	return name, args
+}
+
+// editsOf maps the changes one call makes to a file to `MultiEdit`'s, each
+// change naming its text by from and to.
+func editsOf(changes []any, from, to string) []any {
+	var edits []any
+	for _, raw := range changes {
+		if change, ok := raw.(map[string]any); ok {
+			edits = append(edits, map[string]any{"old_string": change[from], "new_string": change[to]})
+		}
+	}
+	return edits
 }
 
 // todosOf maps Antigravity's `update_steps` items (`{title, status}` with

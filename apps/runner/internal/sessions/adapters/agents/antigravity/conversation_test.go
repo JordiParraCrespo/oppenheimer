@@ -16,6 +16,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/antigravity"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
@@ -574,4 +575,98 @@ func TestAntigravityPromptStoppedBeforeAnyStepEndsItsTurnWhenAgyIsIdle(t *testin
 	if len(sink.Entries()) != 4 {
 		t.Fatalf("entries = %v, want the interruption after the prompt", sink.Entries())
 	}
+}
+
+// A conversation agy 1.6.4 wrote (testdata, its paths scrubbed), its model a
+// stand-in: a read, a command that failed, edits one and several at a time, a
+// new file, the steps, questions answered and skipped, a reply and two
+// commands stopped, one declined, a file outside the workspace, a model that
+// failed, a command left in the background and a subagent. The chat it reads
+// as is saved beside it. Regression: a change to the reader, or a new version
+// of agy, that loses one of them.
+func TestASavedAntigravityConversationReadsAsItsSavedChat(t *testing.T) {
+	sample, err := os.ReadFile(filepath.Join("testdata", "conversation.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+	writeAgyTranscript(t, home, "conv-1", string(sample), now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
+	chattest.Eventually(t, "the conversation", sink.HistoryEnded)
+	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
+}
+
+// agyLines reads transcript lines from their start.
+func agyLines(home string, lines ...string) []map[string]any {
+	reader := antigravity.Conversations{Home: home}.Transcriber()
+	var entries []map[string]any
+	for _, line := range lines {
+		for _, raw := range reader.Line([]byte(line), 0) {
+			var entry map[string]any
+			_ = json.Unmarshal(raw, &entry)
+			entries = append(entries, entry)
+		}
+	}
+	return entries
+}
+
+const (
+	agyPrompt   = `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"go"}`
+	agyCommands = `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[` +
+		`{"name":"run_command","args":{"CommandLine":"sleep 61"}},{"name":"run_command","args":{"CommandLine":"sleep 62"}}]}`
+)
+
+// A turn stopped in agy 1.6 ends there, once: a reply cut short is an error
+// with a cancelled context, and commands stopped together are each a canceled
+// step. Regression: agy 1.6 no longer marks the reply CANCELED, so the chat
+// showed the turn as running and held every message sent after it.
+func TestATurnStoppedInTodaysAgyEndsOnce(t *testing.T) {
+	for name, lines := range map[string][]string{
+		"mid-reply": {`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"ERROR","error":"context canceled by user","content":"The wallet"}`},
+		"two commands": {agyCommands,
+			`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
+			`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`},
+	} {
+		got := agyLines(t.TempDir(), append([]string{agyPrompt}, lines...)...)
+		if n := interruptedEntries(got); n != 1 || interruptedEntries(got[len(got)-1:]) != 1 {
+			t.Errorf("%s: %v, want one interruption, last", name, got)
+		}
+	}
+}
+
+// A tool the person declined ends the turn too, and only agy's summary says
+// so: its transcript stops on the refused step. While agy still works on what
+// the tool returned, nothing ends. Regression: a chat waiting forever on a
+// turn that ended with "No".
+func TestADeclinedToolEndsItsTurnOnceAgyRests(t *testing.T) {
+	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+	db, err := sql.Open("sqlite", filepath.Join(home, "conversation_summaries.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(`CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, status text, last_user_input_step_index integer);
+		INSERT INTO conversation_summaries VALUES ('conv-1', 'CASCADE_RUN_STATUS_RUNNING', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	writeAgyTranscript(t, home, "conv-1", strings.Join([]string{agyPrompt,
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"run_command","args":{"CommandLine":"npm publish"}}]}`,
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"ERROR","error":"permission check failed: user denied permission"}`,
+	}, "\n")+"\n", now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
+	chattest.Eventually(t, "the refusal", func() bool { return len(sink.Entries()) == 3 })
+	time.Sleep(2500 * time.Millisecond)
+	if n := interruptedEntries(sink.Entries()); n != 0 {
+		t.Fatalf("the turn ended while agy runs: %v", sink.Entries())
+	}
+	if _, err := db.Exec(`UPDATE conversation_summaries SET status = 'CASCADE_RUN_STATUS_IDLE'`); err != nil {
+		t.Fatal(err)
+	}
+	chattest.Eventually(t, "the turn's end", func() bool { return interruptedEntries(sink.Entries()) == 1 })
 }
