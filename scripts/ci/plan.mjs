@@ -252,7 +252,7 @@ export function plan(
     if (scope === 'all') {
       add('go', 'known vulnerabilities', 'sh', [
         '-c',
-        `go list -m -f '{{.Dir}}' | while IFS= read -r dir; do (cd "$dir" && go run ${GOVULNCHECK} ./...) || exit 1; done`,
+        `dirs=$(go list -m -f '{{.Dir}}') || exit 1; printf '%s\\n' "$dirs" | while IFS= read -r dir; do (cd "$dir" && go run ${GOVULNCHECK} ./...) || exit 1; done`,
       ]);
     }
     add('go', 'build the runner', 'sh', [
