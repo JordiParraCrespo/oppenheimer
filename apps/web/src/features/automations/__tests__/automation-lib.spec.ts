@@ -229,6 +229,23 @@ describe('the draft', () => {
     expect(withFrequency(card, 'once', NOW).date).toBe('2026-09-29');
   });
 
+  // Tomorrow is a calendar day, not 24 hours: a 23-hour day skipped one, a 25-hour day stayed put.
+  it.each([
+    ['an ordinary day', 'UTC', '2026-09-28T10:00:00Z', '2026-09-29'],
+    [
+      'the night before clocks go forward',
+      'America/New_York',
+      '2026-03-08T04:30:00Z',
+      '2026-03-08',
+    ],
+    ['the morning clocks go back', 'America/New_York', '2026-11-01T04:15:00Z', '2026-11-02'],
+    ['a month’s end', 'UTC', '2026-04-30T12:00:00Z', '2026-05-01'],
+    ['a year’s end', 'UTC', '2026-12-31T12:00:00Z', '2027-01-01'],
+    ['a zone already on the next day', 'Asia/Tokyo', '2026-12-31T16:00:00Z', '2027-01-02'],
+  ])('starts a one-time schedule on the zone’s next day: %s', (_case, zone, at, date) => {
+    expect(scheduleCard('once', Date.parse(at), zone).date).toBe(date);
+  });
+
   it('starts a GitHub card on its event’s default filter, on every repository', () => {
     expect(githubCard('pr_opened', [101, 202])).toMatchObject({
       repositories: [101, 202],
