@@ -143,7 +143,7 @@ describe('preview proxy', () => {
         res.end();
         return;
       }
-      // A page and a file still being sent: neither ever ends on its own.
+      // A page and a file still being sent: neither ends on its own.
       if (req.url === '/page') {
         res.writeHead(200, { 'content-type': 'text/html' });
         res.write('<p>half');
@@ -151,6 +151,12 @@ describe('preview proxy', () => {
       }
       if (req.url === '/file') {
         res.writeHead(200, { 'content-length': '1000' });
+        res.write('half');
+        return;
+      }
+      // An answer whose end is its connection's: no length, no chunks.
+      if (req.url === '/until-closed') {
+        res.writeHead(200, { connection: 'close' });
         res.write('half');
         return;
       }
@@ -393,8 +399,9 @@ describe('preview proxy', () => {
   });
 
   // What breaks this: piping the app's answer without ending the browser's when
-  // it is cut, which leaves the page loading forever.
-  it.each(['/page', '/file'])(
+  // it is cut, which leaves the page loading forever; or a lost link read as the
+  // app hanging up, which passes half a file off as whole.
+  it.each(['/page', '/file', '/until-closed'])(
     'cuts the answer to %s when the host goes away while it is sent',
     async (path) => {
       const cookie = await enter();

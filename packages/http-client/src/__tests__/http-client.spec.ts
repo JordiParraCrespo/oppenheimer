@@ -167,7 +167,7 @@ describe('an answer cut off, over a real connection', () => {
     /** A server that sends the start of a body and stalls; `closed` settles when its connection ends. */
     const stall = async (init?: { signal: undefined }) => {
       const closed = Promise.withResolvers<void>();
-      const headers = Promise.withResolvers<void>();
+      const headers = Promise.withResolvers<Response>();
       const { apiUrl } = await serve((_request, response) => {
         response.on('close', closed.resolve);
         response.write('{"data":');
@@ -177,7 +177,7 @@ describe('an answer cut off, over a real connection', () => {
         timeoutMs: 200,
         fetchImpl: async (input, sent) => {
           const response = await fetch(input, { ...sent, ...init });
-          headers.resolve();
+          headers.resolve(response);
           return response;
         },
       });
@@ -222,10 +222,15 @@ describe('an answer cut off, over a real connection', () => {
         response.on('close', closed.resolve);
         asked.resolve(() => response.write('{"data":'));
       });
+      // Held here, so only the client can let go of the answer, never a garbage collection.
+      let sent: Promise<Response> | undefined;
       const client = new HttpClient({
         apiUrl,
         timeoutMs: 200,
-        fetchImpl: (input, init) => fetch(input, { ...init, signal: undefined }),
+        fetchImpl: (input, init) => {
+          sent = fetch(input, { ...init, signal: undefined });
+          return sent;
+        },
       });
 
       const refused = expect(
@@ -237,6 +242,7 @@ describe('an answer cut off, over a real connection', () => {
 
       answer();
       await closed.promise;
+      await expect(sent).resolves.toBeInstanceOf(Response);
     });
   });
 
