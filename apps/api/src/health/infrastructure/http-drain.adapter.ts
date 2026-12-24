@@ -29,8 +29,6 @@ const POLL_MS = 25;
  */
 @Injectable()
 export class HttpDrainAdapter implements OnApplicationBootstrap, BeforeApplicationShutdown {
-  /** `DRAIN_MS`; a field only so a test can shorten it. */
-  drainMs = DRAIN_MS;
   private readonly logger = new Logger(HttpDrainAdapter.name);
   private readonly answering = new Set<ServerResponse>();
 
@@ -47,7 +45,7 @@ export class HttpDrainAdapter implements OnApplicationBootstrap, BeforeApplicati
     const server = this.server;
     if (!server?.listening) return;
     server.close();
-    const until = performance.now() + this.drainMs;
+    const until = performance.now() + DRAIN_MS;
     while (this.unfinished() > 0 && performance.now() < until) await delay(POLL_MS);
     const cut = this.unfinished();
     if (cut > 0) {

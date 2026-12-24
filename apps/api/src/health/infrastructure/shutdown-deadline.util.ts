@@ -11,16 +11,13 @@ const SHUTDOWN_DEADLINE_MS = Duration.seconds(8).toMilliseconds();
  * worker waits for the job it runs, and a bot's turn can run for hours: such a
  * job is cut and left to what picks up a dead worker's job.
  */
-export function exitWhenShutdownStalls(
-  onStall: (deadlineMs: number) => void,
-  deadlineMs = SHUTDOWN_DEADLINE_MS,
-): void {
+export function exitWhenShutdownStalls(onStall: (deadlineMs: number) => void): void {
   for (const signal of SHUTDOWN_SIGNALS) {
     process.once(signal, () => {
       setTimeout(() => {
-        onStall(deadlineMs);
+        onStall(SHUTDOWN_DEADLINE_MS);
         process.exit(1);
-      }, deadlineMs).unref();
+      }, SHUTDOWN_DEADLINE_MS).unref();
     });
   }
 }

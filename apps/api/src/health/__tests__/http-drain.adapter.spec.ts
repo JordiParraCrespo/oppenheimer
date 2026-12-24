@@ -94,7 +94,6 @@ describe('HttpDrainAdapter', () => {
 
   it('cuts a request that outlasts the limit, and says how many', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    app.get(HttpDrainAdapter).drainMs = 50;
     const [response] = await slowRequest();
 
     await app.close();
@@ -102,5 +101,6 @@ describe('HttpDrainAdapter', () => {
     await expect(response).rejects.toThrow();
     expect(closed).toEqual(['database']);
     expect(warn).toHaveBeenCalledWith(expect.objectContaining({ requests: 1 }));
-  });
+    // The four seconds pass for real: the socket needs its own timers.
+  }, 10_000);
 });
