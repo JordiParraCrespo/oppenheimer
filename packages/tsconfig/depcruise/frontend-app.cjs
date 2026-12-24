@@ -9,7 +9,14 @@
  * effect lives, `lib/` has no JSX. Routes compose; they never reach into a
  * feature's internals. Features never import each other — what two need moves
  * to the platform kit.
+ *
+ * An app that passes `src` may also hold modules directly under it, in the
+ * layout `frontend-modules.cjs` describes: there a view's private pieces sit
+ * beside it, so the boundary is the unit instead of the kind directory.
  */
+const { join } = require('node:path');
+const { modulesIn, nameOf, publicFilesOf, unitsIn } = require('./frontend-modules.cjs');
+
 const QUERY_PORT = [
   // the domain packages' React bindings, resolved through the workspace link
   'packages/frontend/(core|consumer|admin)/(dist|src)/react/',
@@ -24,6 +31,8 @@ const ROUTER = ['node_modules/@tanstack/react-router/', 'node_modules/expo-route
  * @param {string} options.features the feature directory, `src/features` or `features`
  * @param {'web' | 'mobile'} options.platform which kit the app builds on
  * @param {string} [options.providers] the app's provider directory, `src/providers` by default
+ * @param {string} [options.src] the directory that holds modules in the unit layout
+ * @param {Record<string, { exposes?: string[]; reads?: string[] }>} [options.units] what each unit declares
  */
 module.exports = function frontendApp({
   product,
@@ -31,6 +40,8 @@ module.exports = function frontendApp({
   features,
   platform,
   providers = 'src/providers',
+  src,
+  units = {},
 }) {
   const other = product === 'consumer' ? 'admin' : 'consumer';
   const kit = `packages/frontend/${platform}/src/`;
@@ -113,6 +124,7 @@ module.exports = function frontendApp({
         from: {},
         to: { path: kit, pathNot: kitEntry },
       },
+      ...(src ? moduleRules({ src, units, routes, features, providers }) : []),
     ],
     options: {
       // Workspace packages resolve to their real path, outside node_modules;
@@ -130,3 +142,104 @@ module.exports = function frontendApp({
     },
   };
 };
+
+const anyOf = (names) => `(${names.join('|')})`;
+const files = (names) => `${anyOf(names)}\\.tsx?$`;
+
+/** The rules for modules directly under `src`; none while there are none. */
+function moduleRules({ src, units, routes, features, providers }) {
+  const modules = modulesIn(src);
+  if (modules.length === 0) return [];
+  const module = `^${src}/${anyOf(modules)}/`;
+  const all = modules.flatMap((name) =>
+    unitsIn(join(src, name)).map((unit) => ({
+      path: `${src}/${name}/${unit}`,
+      declared: units[`${name}/${unit}`] ?? {},
+    })),
+  );
+
+  return [
+    {
+      name: 'modules-are-islands',
+      comment:
+        'A module never imports another module or a feature. Something two of them need belongs in a package or the platform kit.',
+      severity: 'error',
+      from: { path: module },
+      to: { path: [module, `^${features}/`], pathNot: `^${src}/$1/` },
+    },
+    {
+      name: 'features-do-not-import-modules',
+      comment: 'A feature never imports a module, whichever layout each is in.',
+      severity: 'error',
+      from: { path: `^${features}/` },
+      to: { path: module },
+    },
+    {
+      name: 'routes-mount-units',
+      comment:
+        'A route mounts a module’s screen or another of its units, and may read a search schema. Its components, forms, hooks and the parts its tables share are its own.',
+      severity: 'error',
+      from: { path: `^${routes}/` },
+      to: {
+        path: [
+          `${module}(components|forms|hooks)/`,
+          `${module}tables/[^/]+$`,
+          `${module}.+/hooks/`,
+        ],
+      },
+    },
+    {
+      name: 'providers-mount-module-dialogs',
+      comment: 'providers/ is app glue: of a module, it mounts only the dialogs.',
+      severity: 'error',
+      from: { path: `^${providers}/` },
+      to: { path: module, pathNot: `${module}dialogs/` },
+    },
+    {
+      name: 'module-components-stay-pure',
+      comment:
+        'A module’s components/ and forms/, and the parts its tables share, take props and render. The unit that uses them reads the data and the router.',
+      severity: 'error',
+      from: { path: [`${module}(components|forms)/`, `${module}tables/[^/]+$`] },
+      to: { path: [...QUERY_PORT, ...ROUTER] },
+    },
+    {
+      name: 'module-lib-has-no-jsx',
+      comment:
+        'A lib/ holds types, mappers and constants; React belongs in a component or a hook in hooks/.',
+      severity: 'error',
+      from: {
+        path: [`${module}lib/`, `${module}.+/lib/`],
+        pathNot: `${module}__tests__/`,
+      },
+      to: { path: 'node_modules/react/', dependencyTypesNot: ['type-only'] },
+    },
+    {
+      name: 'modules-query-through-the-product',
+      comment:
+        'A module reads and writes through the product package’s hooks, never React Query directly. Tests may reach it to build a client.',
+      severity: 'error',
+      from: { path: module, pathNot: `${module}__tests__/` },
+      to: { path: 'node_modules/@tanstack/(react-query|query-core)/' },
+    },
+    ...all.flatMap(({ path, declared }) => [
+      {
+        name: `private-to-${nameOf(path)}`,
+        comment: `Outside ${path}/, import only ${publicFilesOf(path, declared).join(', ')}. The rest is private to it; a file the unit means to share is declared in the app's units.cjs.`,
+        severity: 'error',
+        from: { path: `^${src}/`, pathNot: [`^${path}/`, `${module}__tests__/`] },
+        to: { path: `^${path}/`, pathNot: `^${path}/${files(publicFilesOf(path, declared))}` },
+      },
+      {
+        name: `reads-in-${nameOf(path)}`,
+        comment: `In ${path}/, only the entry, the hooks in hooks/ and the components it declares under \`reads\` in the app's units.cjs read data or the router. The others take props.`,
+        severity: 'error',
+        from: {
+          path: [`^${path}/[^/]+$`, `^${path}/lib/`],
+          pathNot: `^${path}/${files([nameOf(path), ...(declared.reads ?? [])])}`,
+        },
+        to: { path: [...QUERY_PORT, ...ROUTER] },
+      },
+    ]),
+  ];
+}

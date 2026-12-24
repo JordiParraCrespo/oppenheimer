@@ -67,6 +67,9 @@ features/<module>/
   a chunk.
 - Filenames are kebab-case with no kind suffix; the directory is the kind.
 
+A module that has left `features/` for `src/<module>/` follows the unit layout
+instead: see "A module in the unit layout" in `apps/web/ARCHITECTURE.md`.
+
 ## Imports flow one way
 
 ```

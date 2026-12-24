@@ -80,6 +80,12 @@ if (existsSync(featureDir)) {
   );
   process.exit(1);
 }
+if (existsSync(join(root, app.dir, 'src', args.module))) {
+  console.error(
+    `${app.dir}/src/${args.module} is a module in the unit layout; add to it there (apps/web/ARCHITECTURE.md).`,
+  );
+  process.exit(1);
+}
 for (const [kind, note] of Object.entries(KINDS)) {
   const dir = join(featureDir, kind);
   mkdirSync(dir, { recursive: true });

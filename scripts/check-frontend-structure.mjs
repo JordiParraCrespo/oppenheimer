@@ -7,6 +7,8 @@
  *    package (or is on the app's short allowlist), never after a screen
  *  - a feature holds only the kind directories, and a kind directory holds
  *    files, never a sub-directory
+ *  - a module directly under `apps/web/src` holds units and what they share;
+ *    a folder is entered through the file with its name (`module-layout.mjs`)
  *  - a route file composes; past 120 lines it contains
  *  - the console's ground and page frame are the shell's: no screen paints
  *    the ground, draws `EditorPage` or rebuilds the frame by hand
@@ -21,6 +23,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listReadProblems } from './list-reads.mjs';
+import { moduleComponents, moduleLayoutProblems, modulesOfApp } from './module-layout.mjs';
 import { queryStateSlotProblems } from './query-state-slots.mjs';
 import { skeletonSlabProblems } from './skeleton-shape.mjs';
 import { SLAB_DEBT } from './skeleton-slab-debt.mjs';
@@ -62,6 +65,8 @@ const APPS = [
     app: 'apps/web',
     routes: 'src/routes',
     features: 'src/features',
+    // Holds modules in the unit layout too; the phone app keeps the kinds.
+    src: 'src',
     product: 'consumer',
     // `public`: pages that render no entity.
     allow: ['public'],
@@ -148,6 +153,24 @@ function jsxUsages(source, name) {
   return tags;
 }
 
+/**
+ * An opening tag without its `initial…={…}` props. A child seeds its own state
+ * from one and never follows it, so the parent has to hold the query until the
+ * value is there.
+ */
+function withoutSeeds(tag) {
+  let rest = tag;
+  for (let seed = /\binitial[A-Z]\w*={/.exec(rest); seed; seed = /\binitial[A-Z]\w*={/.exec(rest)) {
+    let end = seed.index + seed[0].length;
+    for (let depth = 1; depth > 0 && end < rest.length; end += 1) {
+      if (rest[end] === '{') depth += 1;
+      else if (rest[end] === '}') depth -= 1;
+    }
+    rest = rest.slice(0, seed.index) + rest.slice(end);
+  }
+  return rest;
+}
+
 /** The names a file imports from a product package's React entrypoint — its query and mutation hooks. */
 function queryHooksOf(source) {
   const names = new Set();
@@ -169,7 +192,7 @@ function queryHooksOf(source) {
 
 /**
  * The components a file imports from elsewhere in its own feature tree, each
- * with the kind directory it came from.
+ * with the kind directory it came from and whether that kind may fetch.
  *
  * The kind is what decides whether handing it a query result is a mistake:
  * `forms/` and `components/` are forbidden to fetch, so the section above them
@@ -188,7 +211,9 @@ function featureComponentsOf(source) {
         .split(/\s+as\s+/)
         .pop()
         ?.trim();
-      if (name && /^[A-Z]/.test(name)) byName.set(name, match[2]);
+      if (name && /^[A-Z]/.test(name)) {
+        byName.set(name, { path: `${match[2]}/`, reads: FETCHING_KINDS.has(match[2]) });
+      }
     }
     match = pattern.exec(source);
   }
@@ -240,40 +265,39 @@ const FETCHING_KINDS = new Set(['screens', 'sections', 'dialogs']);
  * re-renders the rest of the page. Two siblings genuinely sharing one result
  * pass.
  */
-function checkQueryStaysHome(source, label) {
+function checkQueryStaysHome(source, label, locals, readTag = (tag) => tag) {
   const hooks = queryHooksOf(source);
   if (hooks.size === 0) return;
-  const locals = featureComponentsOf(source);
   if (locals.size === 0) return;
   const bindings = queryBindingsOf(source, hooks);
   if (bindings.size === 0) return;
 
-  /** binding -> the components below that read it, by name. */
+  /** binding -> the components below that read it, by name, with where each lives. */
   const consumers = new Map();
-  for (const [component, kind] of locals) {
-    for (const tag of jsxUsages(source, component)) {
+  for (const [component, origin] of locals) {
+    for (const tag of jsxUsages(source, component).map(readTag)) {
       for (const binding of bindings) {
         const reads =
           new RegExp(`\\b${binding}\\s*[.?]\\s*(?:${QUERY_FIELDS.join('|')})\\b`).test(tag) ||
           new RegExp(`=\\s*{\\s*${binding}\\s*}`).test(tag);
         if (!reads) continue;
         if (!consumers.has(binding)) consumers.set(binding, new Map());
-        consumers.get(binding).set(component, kind);
+        consumers.get(binding).set(component, origin);
       }
     }
   }
 
   for (const [binding, readers] of consumers) {
     if (readers.size !== 1) continue;
-    const [component, kind] = [...readers][0];
-    if (!FETCHING_KINDS.has(kind)) continue;
+    const [component, { path, reads }] = [...readers][0];
+    if (!reads) continue;
     fail(
-      `${label}: subscribes to \`${binding}\` only to hand it to <${component} /> (${kind}/), its one consumer. A ${kind.replace(/s$/, '')} may fetch — let it call the hook, so a settle of this query stops re-rendering everything beside it. See .agents/rules/frontend-architecture.md`,
+      `${label}: subscribes to \`${binding}\` only to hand it to <${component} /> (${path}), its one consumer. It may fetch — let it call the hook, so a settle of this query stops re-rendering everything beside it. See .agents/rules/frontend-architecture.md`,
     );
   }
 }
 
-for (const { app, routes, features, product, allow, kit } of APPS) {
+for (const { app, routes, features, src, product, allow, kit } of APPS) {
   const appDir = join(root, app);
   if (!existsSync(appDir)) continue;
   const allowed = new Set([...kernel, ...modulesOf(product), ...allow]);
@@ -311,7 +335,7 @@ for (const { app, routes, features, product, allow, kit } of APPS) {
             const file = join(kindDir, entry.name);
             const source = readFileSync(file, 'utf8');
             const label = `${app}/${features}/${name}/${kind}/${entry.name}`;
-            checkQueryStaysHome(source, label);
+            checkQueryStaysHome(source, label, featureComponentsOf(source));
           }
           if (entry.isDirectory() && kind !== '__tests__') {
             fail(
@@ -325,6 +349,15 @@ for (const { app, routes, features, product, allow, kit } of APPS) {
           }
         }
       }
+    }
+  }
+
+  // modules: the unit layout, beside features/ while features move into it
+  const modules = src ? modulesOfApp(appDir).names : [];
+  if (src) {
+    for (const problem of moduleLayoutProblems(appDir, { app, features, allowed })) fail(problem);
+    for (const { file, source, locals } of moduleComponents(appDir)) {
+      checkQueryStaysHome(source, relative(root, file), locals, withoutSeeds);
     }
   }
 
@@ -358,7 +391,12 @@ for (const { app, routes, features, product, allow, kit } of APPS) {
 
   // no second copy of something the kit ships
   const shipped = kitBasenames(kit);
-  for (const sub of [features, 'src/components', 'components']) {
+  for (const sub of [
+    features,
+    ...modules.map((name) => `src/${name}`),
+    'src/components',
+    'components',
+  ]) {
     const dir = join(appDir, sub);
     if (!existsSync(dir)) continue;
     for (const file of walk(dir)) {
