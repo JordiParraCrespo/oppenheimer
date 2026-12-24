@@ -81,7 +81,7 @@ No API code. Everything the API slices import.
   commands, `events.append` / `events.ack`, `attachment.credit`,
   `credentials.token` / `credentials.grant`), the source of truth this
   repo already uses for DTOs, on the **same Zod line** as the DTO
-  schemas; JSON Schema is emitted by the package's `build` from a
+  schemas; JSON Schema is emitted by the package's `generate` from a
   build-only module that is not on the runtime surface, and Go structs
   are generated into `packages/go/protocol` from that JSON Schema. One
   source, two languages, no hand-written twin. Every addition to the

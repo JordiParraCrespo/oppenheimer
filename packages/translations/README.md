@@ -33,9 +33,10 @@ import { loadLocaleMessages } from "@oppenheimer/translations/lazy";
 import en from "@oppenheimer/translations/en";
 ```
 
-`apps/web` wires these into its own `react-i18next` instance, bundling only
-`defaultLocale` and serving the rest through a small backend module over
-`loadLocaleMessages` (see `apps/web/src/lib/i18n.ts`).
+`@oppenheimer/frontend-web` wires these into the console's `react-i18next`
+instance, bundling only `defaultLocale` and serving the rest through a small
+backend module over `loadLocaleMessages` (see
+`packages/frontend/web/src/i18n/lib/i18n.ts`).
 
 ## Adding a translation
 
