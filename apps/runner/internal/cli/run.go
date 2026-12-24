@@ -126,9 +126,6 @@ func (a *App) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 	} else {
 		logger.Info("agent updates are off", slog.String("by", EnvAgentUpdates))
 	}
-	// After the agent updates, so that it stops before them: they take turns
-	// (App.downloads), and an update that is restarting this service holds its
-	// turn until it is cancelled.
 	if a.Updates != nil {
 		a.Updates.WaitFor(hostActivity{sessions: a.Sessions, clients: a.Terminals})
 		parts = append(parts, lifecycle.Part{Name: "updates", Run: loop(a.updateLoop)})
@@ -503,9 +500,11 @@ func (a *App) agentUpdateLoop(ctx context.Context, logger *slog.Logger) {
 }
 
 func (a *App) updateAgents(ctx context.Context, logger *slog.Logger) {
-	a.downloads.Lock()
+	if !a.downloads.take(ctx) {
+		return
+	}
 	results := a.Host.UpdateAgents(ctx)
-	a.downloads.Unlock()
+	a.downloads.release()
 	for _, result := range results {
 		attrs := []any{slog.String("agent", result.Tool), slog.String("from", result.From), slog.String("to", result.To)}
 		switch result.Outcome {
