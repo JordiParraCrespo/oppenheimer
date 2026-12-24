@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -168,6 +169,25 @@ func TestACommandForAnotherAccountsSessionIsRefused(t *testing.T) {
 	if len(m.sentB.all()) != 0 {
 		t.Fatal("a command on A's link reached B's")
 	}
+}
+
+// A close of a session this host holds no record of is answered closed on the
+// link that asked. The regression this guards: it was refused as another
+// account's, and the console's row could not be deleted.
+func TestACloseOfASessionThisHostForgotResolvesItsRow(t *testing.T) {
+	const forgotten = "99999999-9999-4999-8999-999999999999"
+	m := newTwoAccounts(t)
+	m.a.credentials = newCredentialBroker(m.sentA, nil, m.svc.Get)
+	m.a.Message(context.Background(), message(t, "session.close", map[string]any{
+		"commandId": "eeeeeeee-5555-4555-8555-555555555555", "sessionId": forgotten,
+	}))
+
+	m.sentA.waitFor(t, "session.closed", func(sent any) bool {
+		batch, ok := sent.(link.EventsAppend)
+		return ok && slices.ContainsFunc(batch.Events, func(e link.Event) bool {
+			return batch.SessionID == forgotten && e.Kind == "session.closed"
+		})
+	})
 }
 
 // What a session reports goes on its own account's link: a child started

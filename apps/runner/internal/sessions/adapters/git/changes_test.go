@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -258,5 +259,110 @@ func TestABinaryUntrackedFileIsBinaryWhereverItsFirstNULIsInTheSniff(t *testing.
 	}
 	if f := byPath(changes.Files)["late-nul.bin"]; !f.Binary || f.Additions != 0 {
 		t.Fatalf("late-nul.bin = %+v; want binary, uncounted", f)
+	}
+}
+
+// Reading a session's changes writes nothing in its worktree, and a file only
+// touched is not a change. The regression this guards: `git diff` saves a
+// refreshed index when it meets a touched file, taking `index.lock`, and the
+// agent's own `git add` or `git commit` at that moment fails with "index.lock
+// exists".
+func TestReadingTheChangesNeverTakesTheAgentsIndexLock(t *testing.T) {
+	_, worktree := changedWorktree(t)
+	c, _ := client(t)
+	index := strings.TrimSpace(git(t, worktree, "rev-parse", "--path-format=absolute", "--git-path", "index"))
+	// A text file and a binary one, committed and then touched.
+	write(t, worktree, "logo.bin", "\x00\x01")
+	git(t, worktree, "add", "README.md", "logo.bin")
+	git(t, worktree, "commit", "-q", "-m", "a binary")
+	past := time.Now().Add(-time.Hour)
+	for _, name := range []string{"README.md", "logo.bin"} {
+		if err := os.Chtimes(filepath.Join(worktree, name), past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Held open, so a file that replaces it cannot take over its inode.
+	held, err := os.Open(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Close() }()
+	before, err := held.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	changes, err := c.Changes(context.Background(), worktree, "main", true, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, listed := byPath(changes.Files)["kept.txt"]
+	if !listed {
+		t.Fatalf("files = %+v, want the edited kept.txt", changes.Files)
+	}
+	if _, _, err := c.Patch(context.Background(), worktree, changes.Base, kept, 1<<20); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := c.Patch(context.Background(), worktree, changes.Base, domain.ChangedFile{Path: "README.md", Status: domain.ChangeModified}, 1<<20); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Dirty(context.Background(), worktree); err != nil {
+		t.Fatal(err)
+	}
+
+	after, err := os.Stat(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// git replaces the index by renaming its lock over it.
+	if !os.SameFile(before, after) {
+		t.Fatal("a read rewrote the worktree's index, so it held index.lock")
+	}
+	for _, name := range []string{"README.md", "logo.bin"} {
+		if _, listed := byPath(changes.Files)[name]; listed {
+			t.Fatalf("%s was only touched, and is listed as changed", name)
+		}
+	}
+}
+
+// An edit made in the same second as the commit before it, to the same
+// length, is listed. The regression this guards: git tells such an edit by
+// the index's own time, which a copy of the index made later has lost.
+func TestAnEditInTheSecondOfItsCommitIsAChange(t *testing.T) {
+	_, worktree := changedWorktree(t)
+	c, _ := client(t)
+	index := strings.TrimSpace(git(t, worktree, "rev-parse", "--path-format=absolute", "--git-path", "index"))
+	second := time.Now().Add(-time.Hour).Truncate(time.Second)
+	at := func(path string) {
+		t.Helper()
+		if err := os.Chtimes(path, second, second); err != nil {
+			t.Fatal(err)
+		}
+	}
+	racy := filepath.Join(worktree, "racy.txt")
+	write(t, worktree, "racy.txt", "aaaa\n")
+	at(racy)
+	git(t, worktree, "add", "racy.txt")
+	// git compares the time a file's entry changed too, which no test can set.
+	git(t, worktree, "config", "core.trustctime", "false")
+	git(t, worktree, "commit", "-q", "-m", "racy")
+	overwrite(t, racy, "bbbb\n")
+	at(racy)
+	at(index)
+
+	changes, err := c.Changes(context.Background(), worktree, "main", true, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, listed := byPath(changes.Files)["racy.txt"]; !listed {
+		t.Fatalf("files = %+v, want racy.txt", changes.Files)
+	}
+}
+
+// overwrite rewrites a file in place, so it stays the same inode.
+func overwrite(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
