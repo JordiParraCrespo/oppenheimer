@@ -76,7 +76,7 @@ test('Go tests run under the race detector where there is a compiler for it', ()
   assert.match(args.at(-1), /go test \$race/);
 });
 
-test("the vulnerability scan is the full run's, never a branch's", () => {
+test('the vulnerability scan is for a full run, not for a branch in one package', () => {
   const id = 'go/known vulnerabilities';
   assert.ok(step(plan(everything('@oppenheimer/runner')), id));
   assert.equal(step(plan(affected('@oppenheimer/runner')), id), undefined);

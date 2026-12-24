@@ -36,6 +36,9 @@ const CREDENTIAL_COLUMNS = [
   'updatedAt',
 ] as const satisfies readonly (keyof SlackAccountOrmEntity)[];
 
+/** Once, and once more over the row a rival connect just stored. */
+const PUT_ATTEMPTS = 2;
+
 const ACCOUNTS_ORDER = byInstant('account', 'ASC');
 
 @Injectable()
@@ -99,40 +102,49 @@ export class SlackAccountRepository
 
   async put(account: SlackAccountEntity): Promise<{ id: AggregateID } | 'taken'> {
     const record = this.mapper.toPersistence(account);
-    try {
-      return await this.repository.manager.transaction(async (manager) => {
-        // By the app and the person the row holds now, not the ones the caller loaded.
-        const ofBot = '"botId" = :botId AND "organizationId" = :organizationId';
-        await manager
-          .createQueryBuilder()
-          .update(SlackAccountOrmEntity)
-          .set({ ownerSlackUserId: null })
-          .where(ofBot, record)
-          .andWhere('("teamId" <> :teamId OR "botUserId" <> :botUserId)', record)
-          .execute();
-        await manager
-          .createQueryBuilder()
-          .update(SlackAccountOrmEntity)
-          .set({ ownerSlackUserId: null, ownerLinkCodeHash: null, ownerLinkExpiresAt: null })
-          .where(ofBot, record)
-          .andWhere('"userId" <> :userId', record)
-          .execute();
-        // UQ_slack_account_bot: a bot's app is written over, never doubled.
-        const result = await manager
-          .createQueryBuilder()
-          .insert()
-          .into(SlackAccountOrmEntity)
-          .values(record)
-          .orUpdate([...CREDENTIAL_COLUMNS], ['botId', 'organizationId'])
-          .returning(['id'])
-          .execute();
-        const [{ id }] = result.raw as [{ id: AggregateID }];
-        return { id };
-      });
-    } catch (error) {
-      if (uniqueViolationOf(error) === 'UQ_slack_account_app') return 'taken';
-      throw error;
+    for (let tries = 1; ; tries += 1) {
+      try {
+        return await this.writeOver(record);
+      } catch (error) {
+        if (uniqueViolationOf(error) !== 'UQ_slack_account_app') throw error;
+        // Two first connects of one bot can meet on this index before
+        // UQ_slack_account_bot. The one that won has committed by now, so the
+        // next try writes over its row; another bot's app refuses it again.
+        if (tries === PUT_ATTEMPTS) return 'taken';
+      }
     }
+  }
+
+  private writeOver(record: SlackAccountOrmEntity): Promise<{ id: AggregateID }> {
+    return this.repository.manager.transaction(async (manager) => {
+      // By the app and the person the row holds now, not the ones the caller loaded.
+      const ofBot = '"botId" = :botId AND "organizationId" = :organizationId';
+      await manager
+        .createQueryBuilder()
+        .update(SlackAccountOrmEntity)
+        .set({ ownerSlackUserId: null })
+        .where(ofBot, record)
+        .andWhere('("teamId" <> :teamId OR "botUserId" <> :botUserId)', record)
+        .execute();
+      await manager
+        .createQueryBuilder()
+        .update(SlackAccountOrmEntity)
+        .set({ ownerSlackUserId: null, ownerLinkCodeHash: null, ownerLinkExpiresAt: null })
+        .where(ofBot, record)
+        .andWhere('"userId" <> :userId', record)
+        .execute();
+      // UQ_slack_account_bot: a bot's app is written over, never doubled.
+      const result = await manager
+        .createQueryBuilder()
+        .insert()
+        .into(SlackAccountOrmEntity)
+        .values(record)
+        .orUpdate([...CREDENTIAL_COLUMNS], ['botId', 'organizationId'])
+        .returning(['id'])
+        .execute();
+      const [{ id }] = result.raw as [{ id: AggregateID }];
+      return { id };
+    });
   }
 
   async saveStatus(account: SlackAccountEntity): Promise<void> {

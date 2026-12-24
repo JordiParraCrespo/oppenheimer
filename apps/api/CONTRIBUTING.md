@@ -804,8 +804,8 @@ Where a change goes:
 > whose `bot_engine` flag is `own`; the default is `sdk`. Not built on the own
 > loop: compaction, the engine's own tools, Claude subscription tokens, ChatGPT
 > sign-ins, host turns.
-> **Pending:** the bot-memory eval on a live z.ai model passed at `e0c89a3c`, and
-> [has to pass again on the commit that merges to `main`](./SCORECARD.md#required-before-main).
+> **Live eval:** the bot-memory eval on a live z.ai model passed at `16ff965f`; a
+> later change to the bots [needs it again before `main`](./SCORECARD.md#required-before-main).
 > **Undo:** set the workspace's `bot_engine` flag to `sdk`; no deploy is needed.
 
 ## 14. Tests
@@ -877,8 +877,8 @@ node scripts/evals/record.mjs --skip "<why no eval can see this>"
   to agentic code asks again.
 - **The default run does not use `createBotEngine`.** The harness has a loop
   of its own. Changing the agents SDK needs
-  `BOT_EVAL_ENGINE=own` and a provider key. **One such run is owed on the final
-  candidate**, [before the merge to `main`](./SCORECARD.md#required-before-main).
+  `BOT_EVAL_ENGINE=own` and a provider key. The final candidate has
+passed: [the run and what it covers](./SCORECARD.md#required-before-main).
 - Specs and Markdown outside a `prompts/` folder owe nothing.
 
 > **Enforced by** [`verify-guard.mjs`](../../.agents/hooks/verify-guard.mjs),
