@@ -3,7 +3,7 @@
   "agent": "grok",
   "version": "2026.12.24.1",
   "minEngine": 1,
-  "notes": "Watched on Grok 1.0.116 in tmux at 110x40, against a stand-in model on loopback: a command, an edit and a new file it asked about, a question, a turn running, one stopped, a command refused, and the prompt after each; the screens are in `testdata/screens`. The title is the strongest signal: `grok` or `<session> - grok` at rest, a braille spinner frame in front of what it is doing during a turn, and `⚠ Action required` before that while an approval is open. The braille logo on the welcome and sign-in screens is why no rule reads braille off the screen itself. The sign-in screen was watched on 1.0.41.",
+  "notes": "Watched on Grok 1.0.116 in tmux at 110x40, against a stand-in model on loopback: a command, an edit and a new file it asked about, a question, a plan it wanted approved, a turn running, one stopped, a command refused, and the prompt after each; the screens are in `testdata/screens`. The title is the strongest signal: `grok` or `<session> - grok` at rest, a braille spinner frame in front of what it is doing during a turn, and `⚠ Action required` before that while an approval is open. The braille logo on the welcome and sign-in screens is why no rule reads braille off the screen itself. The sign-in screen was watched on 1.0.41.",
   "rules": [
     {
       "id": "title-waiting",
@@ -12,9 +12,9 @@
       "region": "title",
       "any": [
         "^\\s*⚠\\S?\\s*Action required\\b",
-        "^\\s*[\\x{2800}-\\x{28FF}] - Waiting for answers: "
+        "^\\s*[\\x{2800}-\\x{28FF}] - (Waiting for answers: |Running Plan: Exit\\b)"
       ],
-      "note": "`⚠ Action required - ⠋ - <what it asks> - <session> - grok` while an approval is open, and `⠦ - Waiting for answers: <question>… - <session> - grok` while a question is. Anchored to the glyph in front, because the session's name comes from the person's own prompt."
+      "note": "`⚠ Action required - ⠋ - <what it asks> - <session> - grok` while an approval is open, and `⠦ - Waiting for answers: <question>… - <session> - grok` while a question is; a plan waiting for approval says only `⠧ - Running Plan: Exit - <session> - grok`. Anchored to the glyph in front, because the session's name comes from the person's own prompt."
     },
     {
       "id": "sign-in",
@@ -32,8 +32,8 @@
       "state": "blocked",
       "priority": 1000,
       "region": "bottom:12",
-      "any": ["(?i)\\b(allow once|always allow)\\b"],
-      "note": "Grok's tool-approval dialog lists `Allow once` and `Always allow`; the strings are read off the 1.0.41 binary, not yet watched in a live session."
+      "any": ["(?im)^[\\W\\d]*(allow once|always allow)\\b"],
+      "note": "A command's approval lists `Always allow: <command>` (watched on 1.0.116); `Allow once` is read off the 1.0.41 binary. Anchored to the start of the row, so a reply that mentions them mid-line does not count."
     },
     {
       "id": "dialog",
@@ -42,9 +42,10 @@
       "region": "bottom:14",
       "any": [
         "(?m)^\\W*\\d \\([●○]\\) No, reject \\(type to add feedback\\)",
-        "(?m)^\\W*z \\([●○]\\) Type your answer here"
+        "(?m)^\\W*z \\([●○]\\) Type your answer here",
+        "(?m)· plan approval ─╯\\s*$"
       ],
-      "note": "The screen half, for a terminal that drops the title: the refusal every approval offers (a command's, an edit's and a new file's), and the free answer every question ends on."
+      "note": "The screen half, for a terminal that drops the title: the refusal every approval offers (a command's, an edit's and a new file's), the free answer every question ends on, and the prompt's border while a plan waits for approval."
     },
     {
       "id": "working",

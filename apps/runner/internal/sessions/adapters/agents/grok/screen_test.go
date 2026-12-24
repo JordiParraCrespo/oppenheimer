@@ -46,11 +46,15 @@ func TestTheScreensReadWithoutTheirTitles(t *testing.T) {
 }
 
 // Grok puts the session's name, made from the person's prompt, in its title,
-// so words in a prompt must never read as a wait.
-func TestAPromptInTheTitleIsNoWait(t *testing.T) {
+// and an agent may talk about its dialogs: neither is a wait.
+func TestWordsAboutAWaitAreNoWait(t *testing.T) {
 	body, err := os.ReadFile(filepath.Join("testdata", "screens", "idle-after-command.txt"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	quoted := string(body) + "\nI would pick \"always allow\" there.\n"
+	if got, _ := manifest.New(manifest.Options{}).Classify(app.Screen{Title: "grok", Body: quoted}, domain.AgentGrok); got == domain.StateBlocked {
+		t.Error("a reply that mentions the dialog reads as a wait")
 	}
 	for _, title := range []string{"Action required - Fix the banner - grok", "Waiting for answers: fix it - grok"} {
 		if got, _ := manifest.New(manifest.Options{}).Classify(app.Screen{Title: title, Body: string(body)}, domain.AgentGrok); got != domain.StateIdle {

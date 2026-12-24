@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
@@ -140,4 +141,18 @@ func TestASavedGrokConversationReadsAsItsSavedChat(t *testing.T) {
 		domain.Session{Agent: domain.AgentGrok, Launch: domain.Launch{Conversation: conversation}}, sink)
 	chattest.Eventually(t, "the conversation", sink.HistoryEnded)
 	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
+}
+
+// A command that prints nothing shows nothing. Regression: `mkdir` or
+// `git add` drawn with the JSON Grok keeps of the run, its paths included.
+func TestASilentCommandShowsNoOutput(t *testing.T) {
+	reader := grok.Conversations{}.Transcriber()
+	reader.Line([]byte(acpLine(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "t1", "title": "run_terminal_command",
+		"rawInput": map[string]any{"command": "mkdir notes"}, "_meta": map[string]any{"x.ai/tool": map[string]any{"name": "run_terminal_command"}}})), 0)
+	got := reader.Line([]byte(acpLine(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed",
+		"content":   []any{map[string]any{"type": "content", "content": map[string]any{"type": "text", "text": ""}}},
+		"rawOutput": map[string]any{"type": "Bash", "output": []int{}, "output_for_prompt": "exit: 0\n", "exit_code": 0, "command": "mkdir notes"}})), 0)
+	if len(got) != 1 || strings.Contains(string(got[0]), `"content":"`) || strings.Contains(string(got[0]), "is_error") {
+		t.Fatalf("result = %s, want one with no output", got)
+	}
 }

@@ -101,12 +101,14 @@ type toolCall struct {
 	title, kind, status string
 	input               map[string]any
 	output              []string
-	rawOutput           json.RawMessage
-	path                string
-	oldText             *string
-	newText             string
-	diff                bool
-	at                  string
+	// said is whether the last update carried output, even none.
+	said      bool
+	rawOutput json.RawMessage
+	path      string
+	oldText   *string
+	newText   string
+	diff      bool
+	at        string
 	// drawn is whether the call has been sent; its result goes when it ends.
 	drawn bool
 }
@@ -276,7 +278,7 @@ func (g *chatReader) call(update *acpUpdate, at string) [][]byte {
 	}
 	var items []acpContent
 	if json.Unmarshal(update.Content, &items) == nil && len(items) > 0 {
-		call.output = call.output[:0]
+		call.output, call.said = call.output[:0], false
 		for _, item := range items {
 			switch item.Type {
 			case "diff":
@@ -286,6 +288,7 @@ func (g *chatReader) call(update *acpUpdate, at string) [][]byte {
 				}
 			case "content":
 				var block acpContent
+				call.said = true
 				if json.Unmarshal(item.Content, &block) == nil && block.Text != "" {
 					call.output = append(call.output, block.Text)
 				}
@@ -417,7 +420,8 @@ func field(in map[string]any, keys ...string) string {
 }
 
 // outputOf is what a call returned: its text content, else its raw output
-// (the text it holds, or the JSON itself).
+// (the text it holds, or the JSON itself), and nothing for a command that
+// printed nothing.
 func outputOf(call *toolCall) string {
 	if len(call.output) > 0 {
 		return strings.Join(call.output, "\n")
@@ -441,6 +445,9 @@ func outputOf(call *toolCall) string {
 					return text
 				}
 			}
+		}
+		if call.said {
+			return ""
 		}
 	}
 	return string(call.rawOutput)
