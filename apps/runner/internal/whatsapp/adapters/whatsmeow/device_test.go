@@ -122,7 +122,7 @@ func TestAClientIsReplacedWhileItsEventIsBeingHandled(t *testing.T) {
 		t.Fatal(err)
 	}
 	earlier := device.current()
-	go earlier.DangerousInternals().DispatchEvent(&events.Disconnected{})
+	go earlier.DangerousInternals().DispatchEvent(&events.Disconnected{}) //nolint:staticcheck // the lock it holds while a handler runs is the point
 	<-listener.handling
 
 	replaced := make(chan struct{})
