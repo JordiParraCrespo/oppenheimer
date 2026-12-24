@@ -11,6 +11,7 @@ import {
 import { POLISH_OFF, type VoiceSettings } from '@oppenheimer/shared/schemas/voice';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SynthesisVoiceDialog } from '../../../dialogs/synthesis-voice/synthesis-voice';
 import {
   AUTOMATIC,
   settingsOf,
@@ -19,7 +20,6 @@ import {
   synthesisVoices,
   voiceRows,
 } from '../lib/voice-settings';
-import { SynthesisVoiceDialog } from './synthesis-voice';
 
 /** A select's value for "a voice of the account's own", which opens the voice id dialog. */
 const OWN_VOICE = '__own_voice__';

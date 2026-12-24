@@ -10,9 +10,9 @@ that file: the templates follow it, not the other way round.
 2. Repository, service, module, tokens, `ConsumerApp`
 3. Query hooks and the key ladder (`consumer/src/react/hosts.queries.ts`, `installations.queries.ts`)
 4. Route file (`apps/web/src/routes/_authenticated/settings/hosts/index.tsx`)
-5. Screen and section (`features/hosts/screens/hosts-settings.tsx`, `sections/host-list.tsx`)
+5. Screen and section (`hosts/screens/hosts-settings/hosts-settings.tsx`, `sections/host-list.tsx`)
 6. A row that owns its menu's dialog, and the confirm dialog (`sections/host-row.tsx`, the kit's `ConfirmDialog`)
-7. Form (`features/hosts/forms/rename-host.tsx`)
+7. Form (`hosts/screens/hosts-settings/rename-host.tsx`)
 8. Leaf subscription (`apps/web/src/projects/dialogs/project/project-editor/project-save-button.tsx`)
 9. E2E spec (`e2e/tests/web/settings-hosts.spec.ts`)
 10. Render-budget spec (`sessions/__tests__/sessions-sidebar-render.spec.tsx`)

@@ -171,6 +171,25 @@ function withoutSeeds(tag) {
   return rest;
 }
 
+/**
+ * Whether an element beside `<consumer>` reads `binding` in its own tag, as a
+ * button's `disabled={!email}` does: the parent then holds the query for
+ * itself too. An element wrapped around the consumer (`<QueryState>`) only
+ * carries the value to it, and does not count.
+ */
+function readBeside(source, binding, consumer) {
+  const used = [...source.matchAll(new RegExp(`<${consumer}\\b`, 'g'))].map(({ index }) => index);
+  for (const { 0: open, 1: name, index } of source.matchAll(/<([A-Z][\w.]*)(?=[\s/>])/g)) {
+    if (name === consumer) continue;
+    const from = index + open.length;
+    const tag = openingTag(source, from);
+    if (!new RegExp(`=\\s*{[^{}]*\\b${binding}\\b`).test(tag)) continue;
+    const close = tag.endsWith('/') ? -1 : source.indexOf(`</${name}>`, from);
+    if (!used.some((at) => at > index && at < close)) return true;
+  }
+  return false;
+}
+
 /** The names a file imports from a product package's React entrypoint — its query and mutation hooks. */
 function queryHooksOf(source) {
   const names = new Set();
@@ -290,7 +309,7 @@ function checkQueryStaysHome(source, label, locals, readTag = (tag) => tag) {
   for (const [binding, readers] of consumers) {
     if (readers.size !== 1) continue;
     const [component, { path, reads }] = [...readers][0];
-    if (!reads) continue;
+    if (!reads || readBeside(source, binding, component)) continue;
     fail(
       `${label}: subscribes to \`${binding}\` only to hand it to <${component} /> (${path}), its one consumer. It may fetch — let it call the hook, so a settle of this query stops re-rendering everything beside it. See .agents/rules/frontend-architecture.md`,
     );
@@ -518,7 +537,9 @@ function rebuiltFrame(source) {
 for (const { app, features } of APPS) {
   const src = join(root, app, 'src');
   if (!existsSync(src)) continue;
-  const owners = GROUND_OWNERS.map((name) => `${join(root, app, features, name)}/`);
+  const owners = GROUND_OWNERS.flatMap((name) =>
+    [features, 'src'].map((layout) => `${join(root, app, layout, name)}/`),
+  );
   for (const file of walk(src)) {
     if (!file.endsWith('.tsx') || /\.(spec|test)\.tsx$/.test(file) || file.includes('/__tests__/'))
       continue;

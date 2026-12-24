@@ -330,6 +330,31 @@ export function EditThing() {
   assert.match(feature.report, /edit-thing\.tsx: subscribes to `thing`/);
 });
 
+test('a query an element beside the one consumer reads too passes; one a wrapper carries to it does not', () => {
+  const run = (body) =>
+    check({
+      'src/things/screens/thing.tsx': `import { useThing } from '@oppenheimer/frontend-consumer/react';
+import { DeleteThing } from '../dialogs/delete-thing';
+export function Thing() {
+  const thing = useThing();
+  return ${body};
+}
+`,
+    }).report;
+  assert.match(
+    run('<Page><Button disabled={!thing.data}>x</Button><DeleteThing thing={thing.data} /></Page>'),
+    /conform/,
+  );
+  assert.match(
+    run('<QueryState query={thing}><DeleteThing thing={thing.data} /></QueryState>'),
+    /thing\.tsx: subscribes to `thing`/,
+  );
+  assert.match(
+    run('<Page><Button>x</Button><DeleteThing thing={thing.data} /></Page>'),
+    /thing\.tsx: subscribes to `thing`/,
+  );
+});
+
 test('a module file the kit already ships is reported', () => {
   const { report } = check(
     { 'src/things/components/empty.tsx': 'export function Empty() {}\n' },

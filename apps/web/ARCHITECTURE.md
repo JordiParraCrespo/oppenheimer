@@ -109,7 +109,7 @@ the checker tells you to move the body into `features/<module>/screens/`.
 ```tsx
 // src/routes/_auth/_public/forgot-password.tsx
 import { createFileRoute } from '@tanstack/react-router';
-import { ForgotPasswordScreen } from '@/features/auth/screens/forgot-password';
+import { ForgotPasswordScreen } from '@/auth/screens/forgot-password/forgot-password';
 
 export const Route = createFileRoute('/_auth/_public/forgot-password')({
   component: ForgotPasswordPage,

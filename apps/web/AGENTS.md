@@ -123,7 +123,7 @@ recovery path for an account that ended up with no workspace. Only
   milestone and Start session dialogs open from the address (`?task=`, `?start=`)
   so each is a link someone can send (`product/design/plan/plan-product.md`).
 - Putting `useWatch` or a query in the page and threading the value down.
-  Subscribe at the leaf — `src/features/projects/components/project-save-button.tsx`
+  Subscribe at the leaf — `src/projects/dialogs/project/project-editor/project-save-button.tsx`
   for a form value, `src/sessions/screens/session.tsx` for a query:
   the route composes, and the screen that branches on a session's state is the
   one that asked for it. `pnpm check:structure` fails a query a screen holds

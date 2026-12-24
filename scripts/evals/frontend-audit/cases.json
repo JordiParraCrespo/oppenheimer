@@ -165,7 +165,7 @@
       "expect": [
         {
           "rule": "U7",
-          "file": "apps/web/src/features/hosts/sections/host-count.tsx"
+          "file": "apps/web/src/hosts/host-count/host-count.tsx"
         }
       ],
       "why": "`count ?? 0` draws a zero beside Hosts before the list answers, which reads as \"you have none\". A count the data has not given is a bar or nothing, never 0. Every check passes."
