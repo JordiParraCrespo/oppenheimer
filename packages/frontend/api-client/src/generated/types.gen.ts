@@ -15858,6 +15858,8 @@ export type CreateBotErrors = {
      * HOSTS_001 — Host not found
      *
      * BOTS_003 — Bot group not found
+     *
+     * BOTS_001 — The bot was deleted before it could be read back
      */
     404: ProblemDetailsDto;
 };

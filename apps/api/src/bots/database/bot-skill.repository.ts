@@ -1,17 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import type { BotAuthor } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { BotSkillMapper } from '../bot-skill.mapper';
 import { BotResource } from '../bots.resource';
 import type { BotSkillEntity } from '../domain/bot-skill.entity';
-import { violated } from './bot.repository';
 import { BotSkillOrmEntity } from './bot-skill.orm-entity';
 import type { BotSkillRepositoryPort } from './bot-skill.repository.port';
 
-const UNIQUE_VIOLATION = '23505';
 const NAME_CONSTRAINT = 'UQ_bot_skill_name';
 
 /** A bot's skills, every read through `UQ_bot_skill_name`. */
@@ -91,7 +90,7 @@ export class BotSkillRepository
         return 'inserted' as const;
       });
     } catch (error) {
-      if (violated(error, UNIQUE_VIOLATION, NAME_CONSTRAINT)) return 'taken';
+      if (uniqueViolationOf(error) === NAME_CONSTRAINT) return 'taken';
       throw error;
     }
   }
@@ -141,7 +140,7 @@ export class BotSkillRepository
       const result = await query.execute();
       return result.affected === 1 ? 'saved' : 'missing';
     } catch (error) {
-      if (violated(error, UNIQUE_VIOLATION, NAME_CONSTRAINT)) return 'taken';
+      if (uniqueViolationOf(error) === NAME_CONSTRAINT) return 'taken';
       throw error;
     }
   }

@@ -274,6 +274,23 @@ describe('CreateBotCommandHandler', () => {
       });
     });
 
+    it('answers not found when the bot its key already made was deleted before it could be read', async () => {
+      const { handler, bots } = setup();
+      const creator = creatorOn('full');
+      bots.findOneById.mockResolvedValueOnce(Some(creator));
+      bots.insert.mockResolvedValueOnce('taken');
+
+      await expect(
+        handler.execute(
+          new CreateBotCommand({
+            scope: scope(),
+            input: { name: 'Scout', provider: 'glm' },
+            ...extras(creator),
+          }),
+        ),
+      ).rejects.toMatchObject({ code: 'BOTS_001' });
+    });
+
     it('lets the console create with none of it: no creator check, no key lookup', async () => {
       const { handler, bots } = setup();
       await handler.execute(new CreateBotCommand({ scope: scope(), input: { name: 'Ana' } }));

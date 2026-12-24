@@ -134,9 +134,10 @@ export class WorldWeatherGateway
       );
       try {
         return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
-      } catch {
+      } catch (error) {
         throw new WorldWeatherUnreadableError(
           promptText('weather/tools.world-unreadable', { provider }),
+          { cause: error },
         );
       }
     };

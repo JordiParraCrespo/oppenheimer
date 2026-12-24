@@ -42,7 +42,11 @@ export class UpdateBotSkillHttpController {
   @Version('1')
   @CheckPolicies({ action: 'update', subject: 'Bot' })
   @RequireScopes('bots:write')
-  @ApiOperation({ summary: "Change a bot's skill" })
+  @ApiOperation({
+    summary: "Change a bot's skill",
+    description:
+      'A field left out stays as it was. An archived skill is kept but not offered to the bot, and a pinned one is never archived for being unused.',
+  })
   @ApiResponse({ status: 200, type: BotSkillResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Skill not found', code: 'BOTS_038' })
   @ApiProblemResponse({ status: 409, description: 'The name is taken', code: 'BOTS_039' })

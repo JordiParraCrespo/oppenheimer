@@ -58,6 +58,7 @@ export class PollChatgptLoginCommandHandler
       if (error instanceof ChatgptAuthRefusedError) {
         throw new BotChatgptLoginExpiredError({
           detail: 'ChatGPT refused the sign-in',
+          cause: error,
         });
       }
       throw error;

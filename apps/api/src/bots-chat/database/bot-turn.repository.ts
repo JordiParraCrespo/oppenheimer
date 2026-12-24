@@ -6,6 +6,7 @@ import {
   ScopedRepositoryBase,
 } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import {
   BOT_ACTIVE_TURN_STATUSES,
   type BotProvider,
@@ -109,13 +110,7 @@ const takenSteer = (alias?: string): string => {
 
 /** The claim broke `UQ_bot_turn_running`: another turn of the bot is running. */
 function isRunningTaken(error: unknown): boolean {
-  return isUniqueViolation(error, 'UQ_bot_turn_running');
-}
-
-function isUniqueViolation(error: unknown, constraint: string): boolean {
-  const own = error as { code?: string; constraint?: string };
-  const driver = (error as { driverError?: typeof own }).driverError ?? own;
-  return driver.code === '23505' && driver.constraint === constraint;
+  return uniqueViolationOf(error) === 'UQ_bot_turn_running';
 }
 
 /**
@@ -418,7 +413,7 @@ export class BotTurnRepository
         ),
       );
     } catch (error) {
-      if (isUniqueViolation(error, 'UQ_bot_turn_answers')) return 'duplicate';
+      if (uniqueViolationOf(error) === 'UQ_bot_turn_answers') return 'duplicate';
       throw error;
     }
   }

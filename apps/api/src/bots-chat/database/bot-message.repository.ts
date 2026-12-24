@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { foreignKeyViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { DataSource, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import { BotMessageMapper } from '../bot-message.mapper';
@@ -452,11 +453,9 @@ export function isDataException(error: unknown): boolean {
   return typeof driver.code === 'string' && driver.code.startsWith('22');
 }
 
-/** A message whose turn is gone (`23503` on `FK_bot_message_turn`). */
+/** A message whose turn is gone. */
 function isTurnGone(error: unknown): boolean {
-  const own = error as { code?: unknown; constraint?: unknown };
-  const driver = (error as { driverError?: typeof own }).driverError ?? own;
-  return driver.code === '23503' && driver.constraint === 'FK_bot_message_turn';
+  return foreignKeyViolationOf(error) === 'FK_bot_message_turn';
 }
 
 /** What a message is written as, by every writer of `bot_message`, in this order. */

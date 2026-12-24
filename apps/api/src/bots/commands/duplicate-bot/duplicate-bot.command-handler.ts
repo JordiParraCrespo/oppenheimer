@@ -76,8 +76,9 @@ export class DuplicateBotCommandHandler
       copyOf: source.id,
     });
     if (outcome === 'group-missing') throw new BotGroupNotFoundError();
+    // With no key and no creating bot, all that is left is the source deleted under the copy.
     if (outcome !== 'saved') {
-      throw new Error(`Bot ${copy.id} was neither inserted nor already present`);
+      throw new BotNotFoundError({ detail: `Bot ${source.id} was deleted while it was copied` });
     }
     return copy.id;
   }

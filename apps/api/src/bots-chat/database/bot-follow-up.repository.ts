@@ -7,6 +7,7 @@ import {
   keysetPage,
   OutboxService,
 } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { type BotFollowUpStatus, QUEUE_NAMES } from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -54,7 +55,7 @@ export class BotFollowUpRepository implements BotFollowUpRepositoryPort {
       return { kind: 'started' };
     } catch (error) {
       // Two promises of one condition at once: the other one stored first.
-      if (!isUniqueViolation(error, ACTIVE_CONDITION)) throw error;
+      if (uniqueViolationOf(error) !== ACTIVE_CONDITION) throw error;
       const after = await existing();
       if (!after) throw error;
       return { kind: 'existing', followUp: after };
@@ -187,10 +188,4 @@ export class BotFollowUpRepository implements BotFollowUpRepositoryPort {
       availableAt: job.at,
     });
   }
-}
-
-function isUniqueViolation(error: unknown, constraint: string): boolean {
-  const own = error as { code?: string; constraint?: string };
-  const driver = (error as { driverError?: typeof own }).driverError ?? own;
-  return driver.code === '23505' && driver.constraint === constraint;
 }

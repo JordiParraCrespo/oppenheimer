@@ -126,6 +126,7 @@ export class ChatgptCredentialResolver {
       if (!removed) return credentialOf(this.tokensOf(await this.read(credential.organizationId)));
       throw new BotProviderKeyMissingError({
         detail: 'The ChatGPT sign-in has lapsed. Sign in again in Settings → Model providers.',
+        cause: error,
       });
     }
     const stored = await this.credentials.replaceSecretIfUnchanged(
@@ -148,15 +149,17 @@ export class ChatgptCredentialResolver {
   /** A secret that does not open to tokens (sealed under a replaced key, written by hand) is no sign-in. */
   private tokensOf(credential: ModelProviderCredentialEntity): ChatgptTokens {
     let tokens: ChatgptTokens | null = null;
+    let cause: unknown;
     try {
       tokens = this.mapper.tokensOf(this.sealer.open(credential.sealedKey));
-    } catch {
-      tokens = null;
+    } catch (error) {
+      cause = error;
     }
     if (!tokens) {
       throw new BotProviderKeyMissingError({
         detail:
           'The stored ChatGPT sign-in cannot be read. Sign in again in Settings → Model providers.',
+        cause,
       });
     }
     return tokens;
