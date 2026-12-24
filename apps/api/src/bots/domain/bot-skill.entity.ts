@@ -62,6 +62,8 @@ const SKILL_FIELDS = [
 /** A column an edit can set on its own. When it was last used is apart: a use never moves it back. */
 export type BotSkillEditedField = (typeof SKILL_FIELDS)[number];
 
+type BotSkillWords = Pick<BotSkillProps, 'name' | 'description' | 'body'>;
+
 /**
  * A reusable way of doing one task, saved under a name (OpenClaw's skills,
  * Grok Bot's saved skills). A skill nobody may invoke, the person or the bot,
@@ -74,6 +76,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
    * later never puts back what the earlier changed from its stale copy.
    */
   private readonly edited = new Set<BotSkillEditedField>();
+  private words: BotSkillWords | null = null;
 
   static create(create: CreateEntityProps<BotSkillProps>): BotSkillEntity {
     return new BotSkillEntity(create);
@@ -159,6 +162,11 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
     return this.edited;
   }
 
+  /** The words its first edit was made on; null before one. */
+  get wordsRead(): BotSkillWords | null {
+    return this.words;
+  }
+
   /** Pinned: kept out of the curator. Pinning an archived skill brings it back. */
   pin(pinned: boolean): void {
     const before = { ...this.props };
@@ -196,6 +204,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
    */
   edit(change: BotSkillChange, actor: BotActor): void {
     const before = { ...this.props };
+    this.words ??= { name: before.name, description: before.description, body: before.body };
     if (change.name !== undefined) this.props.name = change.name.trim();
     if (change.description !== undefined) this.props.description = change.description.trim();
     if (change.body !== undefined) this.props.body = change.body.trim();
@@ -211,10 +220,8 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
       change.body !== undefined
     ) {
       this.props.source = authorOf(actor).author;
-      // A person is written even over a copy that already names one: the bot may
-      // have reworded it since. The bot is not, or it would take as its own the
-      // words a person wrote since, and the curator would rewrite them.
-      if (this.props.source === 'user') this.edited.add('source');
+      // Written even when it is who the copy read names: another edit may have changed it since.
+      this.edited.add('source');
     }
     this.setUpdatedAt(new Date());
     this.validate();

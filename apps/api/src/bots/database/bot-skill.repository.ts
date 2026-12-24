@@ -109,12 +109,24 @@ export class BotSkillRepository
         .update(BotSkillOrmEntity)
         .set({
           ...changes,
+          // The bot is named only over the words it read: words a person wrote
+          // since stay theirs, or the curator would rewrite them.
+          ...(changes.source === 'bot' && {
+            source: () =>
+              'CASE WHEN name = :readName AND description = :readDescription AND body = :readBody THEN :bot ELSE source END',
+          }),
           // A use the entity knows of (a restore, a merge) never moves the stored one back.
           ...(skill.lastUsedAt && {
             lastUsedAt: () => 'GREATEST("lastUsedAt", :lastUsedAt)',
           }),
         })
-        .setParameter('lastUsedAt', skill.lastUsedAt)
+        .setParameters({
+          lastUsedAt: skill.lastUsedAt,
+          readName: skill.wordsRead?.name,
+          readDescription: skill.wordsRead?.description,
+          readBody: skill.wordsRead?.body,
+          bot: 'bot',
+        })
         .where('id = :id AND "organizationId" = :organizationId AND "botId" = :botId', {
           id: skill.id,
           organizationId: skill.organizationId,

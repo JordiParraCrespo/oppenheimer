@@ -972,21 +972,40 @@ describe('bots (integration)', () => {
       });
     });
 
-    // What breaks this: the bot saving a skill of its own with every field, as
-    // `save_skill` does, after its owner reworded it: the owner's words would
-    // carry the bot's name, and the curator would rewrite them.
-    it('keeps a person as the source of words they wrote just before a bot’s edit landed', async () => {
-      const [stored, , read] = await readTwice();
-      await dataSource.query(`UPDATE bot_skill SET source = 'bot' WHERE id = $1`, [stored.id]);
-      const [reworded, improved] = [await read(), await read()];
-      reworded.edit({ body: 'Ask first.' }, userActor(userId));
-      improved.edit({ description: 'Ships it.', body: improved.body }, { kind: 'bot' });
-      await skills.save(reworded);
+    // What breaks this: the bot named as the source whatever the row holds, so
+    // words its owner wrote just before are the bot's and the curator rewrites them.
+    it.each(['bot', 'user'] as const)(
+      'keeps a person as the source of words they wrote just before a bot’s edit of a skill of the %s landed',
+      async (source) => {
+        const [stored, , read] = await readTwice();
+        await dataSource.query('UPDATE bot_skill SET source = $2 WHERE id = $1', [
+          stored.id,
+          source,
+        ]);
+        const [reworded, improved] = [await read(), await read()];
+        reworded.edit({ body: 'Ask first.' }, userActor(userId));
+        // `save_skill` sends every field, the ones it leaves alone included.
+        improved.edit({ description: 'Ships it.', body: improved.body }, { kind: 'bot' });
+        await skills.save(reworded);
+        await skills.save(improved);
+        expect(await read()).toMatchObject({
+          description: 'Ships it.',
+          body: 'Ask first.',
+          source: 'user',
+        });
+      },
+    );
+
+    it('names the bot as the source of a person’s skill it reworded with nothing written in between', async () => {
+      const [improved, pinned, read] = await readTwice();
+      improved.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      pinned.edit({ pinned: true }, userActor(userId));
+      await skills.save(pinned);
       await skills.save(improved);
       expect(await read()).toMatchObject({
-        description: 'Ships it.',
-        body: 'Ask first.',
-        source: 'user',
+        body: 'Pull, then deploy.',
+        source: 'bot',
+        pinned: true,
       });
     });
 
