@@ -84,7 +84,8 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
   return { call, approvals, queries, commands };
 }
 
-const repositories = [{ githubRepoId: 7, fullName: 'acme/api', archived: false }];
+const API = { githubRepoId: 7, fullName: 'acme/api', archived: false };
+const repositories = listed([API]);
 
 describe('BotIssueToolsFactory reads', () => {
   it('lists a repository’s issues in the owner’s scope with the filter given, titles fenced as data', async () => {
@@ -147,8 +148,8 @@ describe('BotIssueToolsFactory writes', () => {
   });
 
   it('raises no card for a repository the installation does not cover, or an archived one', async () => {
-    const missing = setup('auto', () => []);
-    const archived = setup('auto', () => [{ ...repositories[0], archived: true }]);
+    const missing = setup('auto', () => listed([]));
+    const archived = setup('auto', () => listed([{ ...API, archived: true }]));
 
     const none = await missing.call('create_issue', { ...REPO, title: 'A bug' });
     const old = await archived.call('create_issue', { ...REPO, title: 'A bug' });

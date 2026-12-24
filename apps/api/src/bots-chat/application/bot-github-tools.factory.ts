@@ -4,6 +4,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { PULL_REQUEST_QUEUES } from '@oppenheimer/shared';
 import { z } from 'zod';
 import type { GithubInstallationEntity } from '../../github/domain/github-installation.entity';
+import type { GithubListRead } from '../../github/infrastructure/github-app.port';
 import { FindInstallationsQuery } from '../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../pull-requests/queries/find-pull-request/find-pull-request.query';
@@ -128,9 +129,9 @@ export class BotGithubToolsFactory implements BotToolArea {
         const needle = input.name_contains?.toLowerCase();
         for (const installation of usable) {
           try {
-            const repositories = await this.queryBus.execute<
+            const { items: repositories } = await this.queryBus.execute<
               ListInstallationRepositoriesQuery,
-              RepositoryView[]
+              GithubListRead<RepositoryView>
             >(
               new ListInstallationRepositoriesQuery({
                 scope: context.owner,

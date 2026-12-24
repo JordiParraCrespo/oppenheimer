@@ -7,6 +7,7 @@ import {
   type CreatedIssue,
   CreateIssueCommand,
 } from '../../github/commands/create-issue/create-issue.command';
+import type { GithubListRead } from '../../github/infrastructure/github-app.port';
 import { FindIssueQuery } from '../../github/queries/find-issue/find-issue.query';
 import { FindIssueCommentsQuery } from '../../github/queries/find-issue-comments/find-issue-comments.query';
 import { FindIssuesQuery } from '../../github/queries/find-issues/find-issues.query';
@@ -330,16 +331,16 @@ export class BotIssueToolsFactory implements BotToolArea {
     context: BotToolCallContext,
     input: RepositoryInput,
   ): Promise<string> {
-    const repositories = await this.queryBus.execute<
+    const { items } = await this.queryBus.execute<
       ListInstallationRepositoriesQuery,
-      RepositoryView[]
+      GithubListRead<RepositoryView>
     >(
       new ListInstallationRepositoriesQuery({
         scope: context.owner,
         installationId: input.installation_id,
       }),
     );
-    const found = repositories.find((candidate) => candidate.githubRepoId === input.github_repo_id);
+    const found = items.find((candidate) => candidate.githubRepoId === input.github_repo_id);
     if (!found) {
       throw new BotToolRefusal(
         promptText('github/tools-issue.installation-lacks-repository', {

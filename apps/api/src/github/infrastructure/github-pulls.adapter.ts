@@ -37,8 +37,10 @@ import type {
   GithubTimelineItem,
 } from './github-pulls.port';
 
-/** A pull request's files, reviews and comments: GitHub stops listing files at 3,000 anyway. */
+/** A pull request's files, reviews and comments, a hundred a page. */
 const MAX_PAGES = 30;
+/** GitHub ends a pull request's files here, with no next page to say there were more. */
+const GITHUB_MAX_FILES = 3_000;
 
 /**
  * What GraphQL's `errors` list (it answers `200` either way) says about
@@ -277,7 +279,7 @@ export class GithubPullsAdapter implements GithubPullsPort {
       MAX_PAGES,
     );
     return {
-      stoppedShort: raw.stoppedShort,
+      stoppedShort: raw.stoppedShort || raw.items.length >= GITHUB_MAX_FILES,
       items: raw.items.map((file) => ({
         path: file.filename,
         previousPath: file.previous_filename ?? null,

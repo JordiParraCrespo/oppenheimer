@@ -100,7 +100,7 @@ describe('BotGithubToolsFactory', () => {
           installation(SUSPENDED, 'old-org', false),
         ];
       }
-      return [
+      return listed([
         {
           githubRepoId: 7,
           fullName: 'acme/api',
@@ -117,7 +117,7 @@ describe('BotGithubToolsFactory', () => {
           archived: true,
           pushedAt: null,
         },
-      ];
+      ]);
     });
 
     const result = await call('list_repositories', { name_contains: 'API' });

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { GithubInstallationEntity } from '../../github/domain/github-installation.entity';
+import type { GithubListRead } from '../../github/infrastructure/github-app.port';
 import { FindInstallationsQuery } from '../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../pull-requests/queries/find-pull-request/find-pull-request.query';
@@ -150,17 +151,17 @@ export class BotPullRequestWatchResolver {
     }
     let unlisted = 0;
     for (const installation of usable) {
-      let repositories: RepositoryView[];
+      let listing: GithubListRead<RepositoryView>;
       try {
-        repositories = await this.queries.execute<
+        listing = await this.queries.execute<
           ListInstallationRepositoriesQuery,
-          RepositoryView[]
+          GithubListRead<RepositoryView>
         >(new ListInstallationRepositoriesQuery({ scope: owner, installationId: installation.id }));
       } catch {
         unlisted += 1;
         continue;
       }
-      const repository = repositories.find((candidate) => matches(candidate, handle));
+      const repository = listing.items.find((candidate) => matches(candidate, handle));
       if (repository) return { installationId: installation.id, repository };
     }
     const why = unlisted

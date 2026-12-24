@@ -6,7 +6,7 @@ import type { BotEntity } from '../../bots/domain/bot.entity';
 import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
 import type { GithubInstallationEntity } from '../../github/domain/github-installation.entity';
-import type { GithubRepository } from '../../github/infrastructure/github-app.port';
+import type { GithubListRead, GithubRepository } from '../../github/infrastructure/github-app.port';
 import { FindGithubLoginQuery } from '../../github/queries/find-github-login/find-github-login.query';
 import { FindInstallationsQuery } from '../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../github/queries/list-installation-repositories/list-installation-repositories.query';
@@ -77,11 +77,11 @@ export class BotGithubAskResolver {
     const usable = installations.filter((installation) => installation.isUsable);
     const covered = await Promise.all(
       usable.map(async (installation) => {
-        const repositories = await this.queryBus.execute<
+        const { items } = await this.queryBus.execute<
           ListInstallationRepositoriesQuery,
-          GithubRepository[]
+          GithubListRead<GithubRepository>
         >(new ListInstallationRepositoriesQuery({ scope, installationId: installation.id }));
-        return repositories.some((repository) => repository.githubRepoId === githubRepoId);
+        return items.some((repository) => repository.githubRepoId === githubRepoId);
       }),
     );
     return usable.find((_, index) => covered[index])?.id ?? null;

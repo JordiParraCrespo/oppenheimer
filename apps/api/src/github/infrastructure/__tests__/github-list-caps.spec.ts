@@ -26,8 +26,12 @@ const REPO = 'acme/api';
 const AT = '2026-10-01T00:00:00Z';
 const ana = { login: 'ana' };
 
-/** GitHub holding `pages` pages of one `item` each at every listing, and one object everywhere else. */
-function githubHolding(pages: number, item: object, wrap?: string) {
+/** GitHub holding `pages` pages of `item`, one each unless told, at every listing, and one object everywhere else. */
+function githubHolding(
+  pages: number,
+  item: object,
+  { wrap, perPage = 1 }: { wrap?: string; perPage?: number } = {},
+) {
   const impl: GithubFetch = async (input) => {
     const url = new URL(String(input));
     if (!url.searchParams.has('per_page')) {
@@ -36,10 +40,11 @@ function githubHolding(pages: number, item: object, wrap?: string) {
         ...{ token: 'ghs_held', expires_at: '2099-01-01T00:00:00Z', access_token: 'ghu_ana' },
       });
     }
+    const items = Array.from({ length: perPage }, () => item);
     const page = Number(url.searchParams.get('page') ?? '1');
     const next = new URL(url);
     next.searchParams.set('page', String(page + 1));
-    return Response.json(wrap ? { [wrap]: [item] } : [item], {
+    return Response.json(wrap ? { [wrap]: items } : items, {
       headers: page < pages ? { link: `<${next}>; rel="next"` } : {},
     });
   };
@@ -136,11 +141,24 @@ describe('a listing GitHub holds more of than is read', () => {
   it.each(LISTINGS)(
     '$name: whole at the bound, and stopped short a page past it',
     async (listing) => {
-      const atBound = await listing.read(githubHolding(listing.pages, listing.item, listing.wrap));
-      const past = await listing.read(githubHolding(listing.pages + 1, listing.item, listing.wrap));
+      const atBound = await listing.read(githubHolding(listing.pages, listing.item, listing));
+      const past = await listing.read(githubHolding(listing.pages + 1, listing.item, listing));
 
       expect([atBound.items.length, atBound.stoppedShort]).toEqual([listing.pages, false]);
       expect([past.items.length, past.stoppedShort]).toEqual([listing.pages, true]);
     },
   );
+
+  // GitHub ends the list there with no next page, so the count is all that says it.
+  it.each([
+    [29, false],
+    [30, true],
+  ])('reads %i full pages of a pull request’s files as stopped short: %s', async (pages, short) => {
+    const file = { filename: 'a.ts', status: 'modified', additions: 1, deletions: 0 };
+    const { pulls } = githubHolding(pages, file, { perPage: 100 });
+
+    await expect(pulls.listFiles(CREDENTIAL, REPO, 1)).resolves.toMatchObject({
+      stoppedShort: short,
+    });
+  });
 });
