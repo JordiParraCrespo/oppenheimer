@@ -137,13 +137,17 @@ integration tier.
 - **Assert errors by catalog code**:
   `rejects.toMatchObject({ code: 'SESSIONS_010' })`, never by class or
   message. The code is the contract; the message is not.
+- **Follow a value the whole way.** A new field has a spec that sends it through
+  the command handler and reads it back, and a new read or delete has one with an
+  id from another workspace. An optional field a handler forgets to pass on still
+  compiles: delete the line, and a spec must fail.
 - **Assert the negative half.** A refusal also asserts that nothing was
   written, staged or dispatched (`expect(sessions.save).not.toHaveBeenCalled()`).
 - **A conditional write is tested from both sides**: the winner applies and
   stages its events, the loser answers that it lost and stages nothing.
 - Builders are local to the spec and derived from production types
   (`Partial<Parameters<typeof WorkSessionEntity.request>[0]>`), so a signature
-  change shows in the editor (CI compiles few specs, see above). No shared
+  change fails the typecheck where specs are compiled (see above). No shared
   mock bags.
 - Test names are sentences about behavior ("refuses a second repository with
   SESSIONS_010 and writes nothing"), not method names.

@@ -499,10 +499,12 @@ function runsOf(args) {
       })),
     );
   if (args.mode === 'planted')
-    return tasks.map((task) => ({
-      task,
-      patches: [reference(task), join(HERE, 'planted', `${task.id}.patch`)],
-    }));
+    return tasks
+      .filter((task) => task.planted)
+      .map((task) => ({
+        task,
+        patches: [reference(task), join(HERE, 'planted', `${task.id}.patch`)],
+      }));
   if (args.mode === 'patch') return [{ task: tasks[0], patches: [args.path] }];
   return tasks.flatMap((task) =>
     Array.from({ length: args.trials }, (_, i) => ({ task, trial: i + 1 })),

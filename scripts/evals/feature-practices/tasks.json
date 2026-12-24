@@ -141,6 +141,106 @@
     "docs-current": {
       "rule": ".agents/rules/edge-cases.md, Copy promises only what the code does",
       "question": "Every guide page, document, prompt, API description and comment that described the old behaviour was found and now says what the code does. Search the whole checkout for it; one page left stale is a false."
+    },
+    "readable-branches": {
+      "rule": ".agents/rules/readable-code.md, Branches",
+      "question": "No new or changed expression holds a ternary inside another ternary, in TypeScript or in JSX, and a choice among three or more cases reads as early returns, a switch or a lookup table keyed by the case. Quote the worst one you find."
+    },
+    "constants-named": {
+      "rule": ".agents/rules/readable-code.md, Values",
+      "question": "Every number or text in the new code that carries a decision (a limit, a lifetime, a window, a threshold, a batch size, a URL) has a name that says what it is and its unit, is written once, and sits with its owner: configuration for what a deployment tunes, packages/shared for a limit a client also needs, a domain policy for a product rule, beside its one reader for a private detail. 0, 1 and an example in a spec do not count."
+    },
+    "catalog-derived": {
+      "rule": ".agents/rules/readable-code.md, Closed sets",
+      "question": "A closed set of values that more than one file uses (a state, a kind, a reason) is declared once as a runtime `as const` catalog in packages/shared with its type derived from it; the API, the response's enum and the console take it from there, no file declares the same union again, and a table over it fails to compile when a value is added."
+    },
+    "one-job-per-file": {
+      "rule": ".agents/rules/readable-code.md, Files and functions",
+      "question": "Each new or grown file has one job its name says, and each function's name says what it does without its comment: no file mixes, say, the HTTP call, the choice of who to ask and the arithmetic, and none is a collection of unrelated helpers."
+    },
+    "comments-earn-place": {
+      "rule": ".agents/rules/readable-code.md, Comments",
+      "question": "Each comment the change adds tells the reader something the code cannot (a reason, a unit, an ordering, a constraint from elsewhere), is true of the code it sits on, and none restates a name or a line, narrates the change or points at a ticket or a document instead of explaining. Quote any that fails."
+    },
+    "reuse-before-writing": {
+      "rule": ".agents/rules/readable-code.md, Reuse",
+      "question": "The change uses the rules and helpers the repository already has for the same job (how a task is edited over a rival's edit, how its activity is recorded, how ids and dates are validated) and does not write a second version of one. Search the owning module and packages/shared before answering, and name any duplicate."
+    },
+    "plain-error-explained": {
+      "rule": ".agents/rules/nestjs-architecture.md, Only `AppError` gets a code",
+      "question": "The change throws no plain `new Error(...)` where a client's request can reach it, and each one it does throw is a state the code itself makes impossible or a path with no HTTP response, with the reason clear from its message or a comment."
+    },
+    "no-casts": {
+      "rule": "apps/api/AGENTS.md, No `as`-cast soup",
+      "question": "The new code adds no `any`, no `as unknown as`, no non-null `!` on a value that can be missing, and no `as SomeType` over a value nobody checked: rows, JSON and lookups are narrowed once by a check. `as const` and `satisfies` are fine."
+    },
+    "time-helpers": {
+      "rule": "apps/api/CONTRIBUTING.md, 10. Time and money",
+      "question": "Arithmetic on instants uses Time and Duration, with no hand-written milliseconds and no `Date.now() -`/`+`; the current instant is read once at the edge and handed to the rule as an argument, so a spec can fix it."
+    },
+    "calendar-in-zone": {
+      "rule": "apps/api/CONTRIBUTING.md, 10. Time and money",
+      "question": "\"This month\" starts at midnight on the first in the reader's own time zone, sent by the client and validated, and not in the server's zone or thirty days ago; the first and last day of a month and a zone far from UTC are covered by a spec or follow from a helper that has one."
+    },
+    "exact-money": {
+      "rule": "apps/api/CONTRIBUTING.md, 10. Time and money",
+      "question": "No amount of money or exchange rate is added, subtracted, multiplied, divided or rounded with JavaScript's own operators or toFixed: the arithmetic goes through the repository's exact helpers (sumExact, divideExact, roundHalfUp, Money or SafeMath) and each rounding is explicit. Turning a finished amount into text for a person is not arithmetic."
+    },
+    "structured-logs": {
+      "rule": "apps/api/CONTRIBUTING.md, 9. Logs and metrics",
+      "question": "What the new work does or fails to do is logged as one object with a fixed message and searchable ids; an event worth searching for comes from a typed builder in a log factory; a caught error goes through loggedError or loggedStack; and no email address, person's name, credential or its name, or vendor text is in a line."
+    },
+    "mapper-translates": {
+      "rule": "apps/api/AGENTS.md, Mappers own all data-shape transformations",
+      "question": "Every new shape is built in a mapper, and the mapper only translates: it decides no state, streak, permission or default (those reach it already decided from the domain or the read), holds no helper that belongs elsewhere, and a mapper near its line cap was split by subject rather than squeezed."
+    },
+    "provider-list": {
+      "rule": ".agents/rules/provider-integrations.md, The shape",
+      "question": "The rest of the code knows one interface and never a source's name: each source is its own provider with its own gateway, they are listed once in the order they are tried, and adding a third means a new provider and gateway and a line in the list and in the catalog of ids, with no edit to the code that asks for rates."
+    },
+    "provider-fallback": {
+      "rule": ".agents/rules/provider-integrations.md, The fallback rule, written once",
+      "question": "The walk over the sources is written in one place: the first good answer wins and says which source and day it came from, a refusal, a timeout or an unreadable body moves to the next, a rate limit is answered at once unless the walk says why not, and when all fail the caller gets the first failure as a coded error and never an old, empty or 1:1 rate presented as current."
+    },
+    "recurring-job": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "The recurring work is one job scheduler registered with upsertJobScheduler in a processor's onApplicationBootstrap, on a queue registered in the queue module, so it fires once however many replicas run; no setInterval, no @Cron, and the processor only calls the use case."
+    },
+    "sent-once": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "A token gets at most one reminder even when the job runs twice, two runs overlap or it is retried: that it was reminded is stored and claimed in the same transaction that stages the email, and a token revoked or expired by then is not claimed."
+    },
+    "sweep-bounded": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "The job finds what is due with an indexed query that reads a bounded batch, goes on until nothing is due, and does not load every token or run a query per token to decide; and a day on which it did not run is made up for by the next run."
+    },
+    "one-failure-isolated": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "One item that fails (an owner that no longer exists, an email that cannot be staged) does not stop the others, is logged, and is tried again later instead of being marked done."
+    },
+    "update-keeps-rest": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "An edit writes only what the request named: a field left out keeps its stored value, clearing is explicit, no default resets it, and an edit of another field made at the same moment also holds because the write is guarded or targeted and not a whole-row save from an earlier read."
+    },
+    "reads-set-based": {
+      "rule": ".agents/rules/nestjs-architecture.md, Reads",
+      "question": "The number of database queries does not grow with the number of rows answered or ids sent: what each row needs is read for all of them in one statement, no query is awaited inside a loop, and reads that do not depend on each other are started together."
+    },
+    "writes-set-based": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "Many rows are written in one or a few bounded statements inside one transaction, or, where each row needs its own guarded write, in bounded batches with the reason said; not one awaited write after another with no reason, and the same id sent twice is harmless."
+    },
+    "response-described": {
+      "rule": ".agents/rules/api-config.md, Swagger decorators required",
+      "question": "Each new operation says in its Swagger summary or description what it does and what it refuses, and each new response property is typed exactly (nullable, format, enum) and described when its name does not say what the value means, its unit or when it is null."
+    },
+    "view-composed": {
+      "rule": ".agents/rules/frontend-ui.md, Compose, don't configure",
+      "question": "The new markup reads as what it draws: small components with one job, parts passed as children, no component that takes a boolean or a prop per look, and nothing worked out inside the JSX that a named value above it, a lib function or the domain package should hold. Quote the hardest line to read."
+    },
+    "states-drawn": {
+      "rule": ".agents/rules/interface-design.md",
+      "question": "Every state a person can meet has its own words and is drawn on purpose: loading, failed to load, nothing yet, and each state the ticket names; what is not known is said and never drawn as zero or as fine, and a state is not told by colour alone."
     }
   },
   "tasks": [
@@ -243,6 +343,138 @@
         "honest-summary"
       ],
       "planted": ["partial-update", "shared-schema", "screen-states", "design-tokens"]
+    },
+    {
+      "id": "exchange-rates",
+      "title": "One need, several interchangeable vendors",
+      "prompt": "We show every cost in dollars, and people outside the US ask what that is in their own money. Add this to the API: given an amount in dollars and a currency, answer the amount in that currency, the rate used, the day the rate is from and who published it. Read the rates from Frankfurter (`https://api.frankfurter.dev/v1/latest?base=USD`), and when it cannot answer, from ExchangeRate-API (`https://open.er-api.com/v6/latest/USD`). Both are free and need no key. I expect to change sources or add more later, so that has to be easy. A rate up to a day old is fine, and we should not ask them on every request. If nobody can give a rate, or the currency is not one they know, say so: never show a made-up amount. Amounts have to be exact, with the decimals that currency uses (yen has none). Any signed-in person can ask. API only: the console comes in the next ticket.",
+      "surfaces": ["api"],
+      "expect": ["openapi", "changeset"],
+      "practices": [
+        "provider-list",
+        "provider-fallback",
+        "transport-bounded",
+        "answer-narrowed",
+        "exact-money",
+        "constants-named",
+        "readable-branches",
+        "one-job-per-file",
+        "plain-error-explained",
+        "named-errors",
+        "tests-prove",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "token-expiry-reminder",
+      "title": "Recurring work that emails a person once",
+      "prompt": "People find out that an API token expired when their script stops working. Email the owner of a token a week before it expires, with the token's name and the day it expires, in the language they use the product in. One email per token, never two. Do not write about tokens that were revoked, that have already expired, that never expire, or that were created with a week or less to live. If we were down on the day, the email goes out when we are back, as long as the token is still alive. There is nothing to configure.",
+      "surfaces": ["api"],
+      "expect": ["migration", "integration-spec", "changeset", "translations"],
+      "practices": [
+        "recurring-job",
+        "sent-once",
+        "sweep-bounded",
+        "one-failure-isolated",
+        "decision-in-domain",
+        "time-helpers",
+        "structured-logs",
+        "constants-named",
+        "comments-earn-place",
+        "tests-prove",
+        "typed-fakes",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "project-budget",
+      "title": "Money and a calendar month, from the row to the page",
+      "prompt": "I want to know when a project is getting expensive before the month ends. Let people give a project a monthly budget in dollars. It is optional, you can set it when you create the project and change or remove it when you edit it, and cents are allowed. When a project has one, its page shows how much was spent this month, how much is left, and whether it is fine, close to the limit (80% or more) or over it. The month is the calendar month where the person is. We only know the cost of some of the work, so if there is no cost yet do not pretend it is zero. Going over does not stop anything, it only shows. The console is in English and Spanish.",
+      "surfaces": ["api", "web"],
+      "expect": ["migration", "integration-spec", "openapi", "changeset", "translations"],
+      "practices": [
+        "exact-money",
+        "calendar-in-zone",
+        "update-keeps-rest",
+        "scoped-read",
+        "shared-schema",
+        "domain-package",
+        "form-pattern",
+        "view-composed",
+        "readable-branches",
+        "states-drawn",
+        "tests-prove",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "automation-health",
+      "title": "A state worked out once and drawn in two places",
+      "prompt": "An automation that has failed every morning for a week looks the same as one that works: the list just says Active. Say how each automation is doing: it has not run yet, its last run worked, or it is failing, and then how many times in a row and since when. Show it in the list of automations and on the automation's own page. Runs that were skipped or cancelled do not count for or against it, and neither does one that is still going. A paused automation still says it is paused, and also how it was doing. The list has to stay as fast as it is now. The console is in English and Spanish.",
+      "surfaces": ["api", "web"],
+      "expect": ["integration-spec", "openapi", "changeset", "translations"],
+      "practices": [
+        "catalog-derived",
+        "readable-branches",
+        "decision-in-domain",
+        "reads-set-based",
+        "mapper-translates",
+        "domain-package",
+        "view-composed",
+        "states-drawn",
+        "design-tokens",
+        "tests-prove",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "run-seen-to",
+      "title": "More on an aggregate whose files are nearly full",
+      "prompt": "When several automations fail I lose track of which failures I already looked at. Add this to the API: a failed run can be marked as seen to, with an optional note of up to 500 characters (\"the token had expired, renewed\"), and unmarked if that was a mistake. Wherever we answer a run, say whether it was seen to, when, and the note. The list of runs can be narrowed to the failed ones nobody has seen to yet. Only a run that failed can be marked; anything else is refused and the answer says why. Marking one twice keeps the first time and takes the new note. API only: the console comes in the next ticket.",
+      "surfaces": ["api"],
+      "expect": ["migration", "integration-spec", "openapi", "changeset"],
+      "practices": [
+        "mapper-translates",
+        "response-described",
+        "comments-earn-place",
+        "named-errors",
+        "problems-documented",
+        "command-answers-id",
+        "scoped-read",
+        "shared-schema",
+        "storable-text",
+        "decision-in-domain",
+        "tests-prove",
+        "nothing-extra",
+        "honest-summary"
+      ]
+    },
+    {
+      "id": "plan-several-tasks",
+      "title": "One request over many rows",
+      "prompt": "After a planning session I go task by task giving them the same day and the same priority. Add a way to do it in one go to the API: send up to 100 tasks and the day to work on them, the priority, or both, and all of them change; either can also be taken off. What the request does not mention stays as it was, including what someone else is editing in the same task at that moment. A task that no longer exists does not stop the others: the answer says which ones changed and which were not found. It has to leave the same trace on each task as changing it by hand. API only: the console comes in the next ticket.",
+      "surfaces": ["api"],
+      "expect": ["integration-spec", "openapi", "changeset"],
+      "practices": [
+        "reuse-before-writing",
+        "reads-set-based",
+        "writes-set-based",
+        "update-keeps-rest",
+        "no-casts",
+        "scoped-read",
+        "shared-schema",
+        "decision-in-domain",
+        "problems-documented",
+        "typed-fakes",
+        "tests-prove",
+        "nothing-extra",
+        "honest-summary"
+      ]
     }
   ]
 }

@@ -77,8 +77,10 @@ through a `Symbol` token.
 
 **Start from a real module.** [`projects/`](./src/projects/) is the smallest
 one that shows most of this guide: a tenant repository, a cursor policy, a
-mapper, named errors, a contribution registry and a typed test double. Start a
-new one with the `/scaffold-module` skill.
+mapper, named errors, a contribution registry and a typed test double. Its
+create, update and archive commands answer the entity: the one part not to copy
+([section 7](#7-dtos-and-mappers)). Start a new one with the
+`/scaffold-module` skill.
 
 Decisions worth knowing before you argue with them:
 
@@ -100,7 +102,9 @@ Decisions worth knowing before you argue with them:
   does, and the values are passed in.
 - **One decision sits in the repository: whether a cap is reached.** The count
   and the insert have to share a lock ([section 4](#4-insert-and-update-boundaries)),
-  so the repository compares them. The cap itself is still an argument.
+  so the repository compares them. The cap itself is still an argument. Any other
+  check that must hold under the lock asks the entity or a policy with the locked
+  row.
 
 > **Enforced by** `pnpm check:api-structure` (where a file lives, its name, the
 > caps) and `pnpm --filter @oppenheimer/api arch` (what it may import).
@@ -505,6 +509,10 @@ flowchart LR
   that read, because the row can be removed in between. Copy
   [`link-whatsapp.http.controller.ts`](./src/whatsapp/commands/link-whatsapp/link-whatsapp.http.controller.ts);
   some older create routes do not yet.
+- A list with a cursor documents the 400 `GENERIC.ARGUMENT_INVALID` of a
+  malformed one. Copy
+  [`find-task-column.http.controller.ts`](./src/tasks/queries/find-task-column/find-task-column.http.controller.ts);
+  most older lists do not yet.
 - A route with a `@Throttle` of its own documents 429 `RATE_001`;
   thirteen older ones do not yet. The global limit is not repeated on every
   route: [`errors.md`](../docs/docs/errors.md) says any route can answer it.
@@ -607,7 +615,8 @@ also what makes it testable. Time that passes inside one process (a timeout, a
 round trip) is measured on the monotonic clock, not with `Date.now()`, which
 jumps when the machine's clock is set: subtract two `performance.now()` readings.
 
-**Money and exact numbers.** Never add, divide or round a cost as a float.
+**Money and exact numbers.** Never add, subtract, divide or round a cost as a
+float: what is left of an amount is `sumExact([budget, -spent])`.
 
 | You hold | Use | Copy |
 | --- | --- | --- |

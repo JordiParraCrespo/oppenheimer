@@ -83,6 +83,11 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
 
 ## Hard rules
 
+- **Read the rules before you write.** The table in "Where to read more" is not
+  background: before the first edit, open every file whose row matches what you
+  are about to touch, whole, and again when the work reaches a new area (its
+  specs, the console). They load by themselves only in some tools and only for
+  some reads, so do not count on it.
 - **CI is local.** No git hooks and no CI on pull requests. The pipeline is
   `scripts/ci/plan.mjs`, run by `pnpm ci:local` (`scripts/ci/local.mjs`), its
   jobs side by side and stopping at the first failure; what it selects is
@@ -143,13 +148,37 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
 - A library that holds module state installs once for `apps/web`: the list
   is `singletons` in `apps/web/package.json`, held by `pnpm check:singletons`.
 
+## Before you call it done
+
+Read your own diff once more against this list. It holds what agents here most
+often leave wrong while every check is green.
+
+1. **Each new rule has a spec, and so does the way to it.** Name the line you
+   could delete with every spec still green: a field the handler passes on, the
+   scope of a query, an expiry test, a limit in a schema, the mapper's list of
+   what was left out. If there is one, the spec for it is missing. A rule in
+   `domain/` has a spec of its own, not only an integration test around it.
+2. **Decisions are in `domain/`.** A repository, listener or mapper that compares
+   a status, a date or an amount to decide something asks the domain instead.
+3. **Nothing still describes the old behaviour.** `git grep` the neighbours of
+   what you added: endpoint summaries, MCP and bot tool descriptions, the guide,
+   `product/`, the copy in each language, the comment above the code you moved.
+4. **It reads top to bottom.** No nested ternary, in markup either; no limit or
+   closed set written twice when `packages/shared` exports it.
+5. **No cast stands in for a fake.** `{} as Port` and `as unknown as` in a spec
+   become the module's typed `…Fake()`.
+6. **The happy path is not the only one tried**: the second of two requests at
+   once, a hundred items in a loop of queries, one item that fails in a batch, a
+   value that is missing.
+
 ## Where to read more
 
-Rules in `.agents/rules/` load on their own for the paths in their
-frontmatter; this is the index.
+This is the index of `.agents/rules/` and the longer documents. Some tools load
+a rule by the paths in its frontmatter; open it yourself all the same.
 
 | When you are… | Read |
 | --- | --- |
+| writing any TypeScript or a script | `readable-code.md` (branches, named values, closed sets, comments, reuse) |
 | writing anything in `apps/api` | `apps/api/ARCHITECTURE.md` (Domain-Driven Hexagon), `nestjs-architecture.md` (slices, CQRS, errors as RFC 7807, events), `nestjs-di.md`, `api-config.md` (config, controllers, Swagger, rate limits); a new module is `/scaffold-module` |
 | touching a table, an entity or a migration | `database-design.md`, `typeorm.md`; a new table is `/design-database` |
 | writing or pruning a backend test | `testing-backend.md`; the value bar is `/test-audit` |

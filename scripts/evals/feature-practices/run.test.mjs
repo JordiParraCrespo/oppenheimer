@@ -182,11 +182,13 @@ test('every rule a practice cites is a file in the repository', () => {
   }
 });
 
-test('every task has a reference and planted mistakes, and every control a check it must fail', () => {
-  const ids = SPEC.tasks.map((task) => `${task.id}.patch`).sort();
+test('a task with planted mistakes has both patches, and every control a check it must fail', () => {
+  const calibrated = SPEC.tasks.filter((task) => task.planted);
+  const ids = calibrated.map((task) => `${task.id}.patch`).sort();
+  assert.ok(ids.length > 0);
   assert.deepEqual(patches('reference').sort(), ids);
   assert.deepEqual(patches('planted').sort(), ids);
-  for (const task of SPEC.tasks) {
+  for (const task of calibrated) {
     assert.ok(task.planted.length > 0);
     assert.ok(task.planted.every((id) => task.practices.includes(id)));
   }

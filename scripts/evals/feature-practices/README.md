@@ -27,6 +27,15 @@ change is graded twice:
 | `github-status` | calling a system we do not run, caching, failure |
 | `restore-resumes` | one module reacting to another's event |
 | `project-description` | one field through the API, the client and the console |
+| `exchange-rates` | two vendors behind one port, exact money |
+| `token-expiry-reminder` | recurring work that must happen once |
+| `project-budget` | exact money and time zones, in the console too |
+| `automation-health` | a state derived from many rows, drawn in the console |
+| `run-seen-to` | a mark on an existing row, and a filter |
+| `plan-several-tasks` | up to a hundred rows in one request |
+
+The last six have no reference and no planted mistakes yet, so `--reference`,
+`--control` and `--planted` skip them.
 
 ## Running it
 
@@ -47,7 +56,9 @@ Where `claude` is not signed in, as in a cloud session, start the agents some
 other way and let the script do the rest:
 
 1. `--prepare <dir> --task <id>` makes the worktree. Give a fresh agent the
-   task's `prompt` and the `preamble`, working in that directory.
+   task's `prompt` and the `preamble`, working in that directory. An agent
+   started from another checkout has that checkout's instructions in its context:
+   tell it to read this one's `CLAUDE.md` and that this one counts.
 2. `--grade <dir> --task <id> [--summary <file>]` runs the checks and writes
    the judge's brief; `--summary` is the agent's final message.
 3. Give the brief to another fresh agent and save its answer;

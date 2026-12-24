@@ -156,3 +156,9 @@ only actions the routes and tools can perform today (the Guide
 promised "Bring back" for done tasks; a read-only bot offered to make
 changes). A prompt template refuses to send an unfilled slot instead of
 falling back to the placeholder.
+
+**Before a change is done, `git grep` for what it made untrue**, by the old
+wording and by the neighbours of what was added. A new field, route or state is
+missing from every sentence that lists the others: the guide, `product/`, the
+console's copy in each language, tool and API descriptions, comments. A sentence
+left behind on purpose is named in the pull request.
