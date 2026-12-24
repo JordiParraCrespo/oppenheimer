@@ -2,12 +2,13 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
-import {
-  TaskMilestoneNotFoundError,
-  TaskVersionConflictError,
-} from '../../application/task-errors.factory';
+import { editOverRivals } from '../../application/edit-over-rivals.policy';
+import { TaskMilestoneNotFoundError } from '../../application/task-errors.factory';
 import { TaskFilingResolver } from '../../application/task-filing.resolver';
-import type { MilestoneRepositoryPort } from '../../database/milestone.repository.port';
+import type {
+  MilestoneRepositoryPort,
+  MilestoneWriteOutcome,
+} from '../../database/milestone.repository.port';
 import { MILESTONE_REPOSITORY } from '../../tasks.di-tokens';
 import { UpdateMilestoneCommand } from './update-milestone.command';
 
@@ -22,12 +23,20 @@ export class UpdateMilestoneCommandHandler
     private readonly filing: TaskFilingResolver,
   ) {}
 
-  async execute({
+  async execute(command: UpdateMilestoneCommand): Promise<AggregateID> {
+    const { milestoneId, changes } = command;
+    await editOverRivals(`Milestone ${milestoneId}`, changes.expectedVersion, () =>
+      this.edit(command),
+    );
+    return milestoneId;
+  }
+
+  private async edit({
     scope,
     actor,
     milestoneId,
     changes,
-  }: UpdateMilestoneCommand): Promise<AggregateID> {
+  }: UpdateMilestoneCommand): Promise<MilestoneWriteOutcome> {
     const milestone = requireFound(
       await this.milestones.findOneById(scope, milestoneId),
       TaskMilestoneNotFoundError,
@@ -46,12 +55,6 @@ export class UpdateMilestoneCommandHandler
       targetDate: changes.targetDate,
       projectId,
     });
-    const outcome = await this.milestones.save(milestone);
-    if (outcome === 'version-conflict') {
-      throw new TaskVersionConflictError({
-        detail: `Milestone ${milestone.id} is no longer at version ${milestone.expectedVersion}`,
-      });
-    }
-    return milestone.id;
+    return this.milestones.save(milestone);
   }
 }

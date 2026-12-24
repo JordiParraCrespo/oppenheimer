@@ -1178,7 +1178,8 @@ project, so leave `projectId` out when choosing one.
 `TASKS_008` is a write that named the version it read (`expectedVersion`, or
 `If-Match` on a delete) after someone else had written the task or milestone.
 Nothing changed; read it again and decide again. A write that names no version
-always lands, and still moves the version on.
+is made on whatever the task or milestone holds then, so of two edits at once
+both hold, and still moves the version on.
 
 ## Calendar
 
