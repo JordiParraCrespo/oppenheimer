@@ -4,7 +4,7 @@ GO      ?= go
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: build dev run lint test test-race vet tidy clean release
+.PHONY: build dev run lint test test-race fuzz vet tidy clean release
 
 build:
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o dist/runner ./cmd/runner
@@ -25,6 +25,17 @@ test:
 # detector needs.
 test-race:
 	CGO_ENABLED=1 $(GO) test -race -count=1 ./...
+
+# `go test` replays the seeds; this searches for new inputs, one target at a
+# time because `-fuzz` takes one. A failure is written to the package's
+# testdata/fuzz, to be committed with its fix.
+FUZZTIME ?= 1m
+fuzz:
+	@set -e; grep -rl --include='*_test.go' '^func Fuzz' internal | while read -r file; do \
+		for name in $$(sed -n 's/^func \(Fuzz[A-Za-z]*\).*/\1/p' "$$file"); do \
+			$(GO) test -run='^$$' -fuzz="^$$name$$" -fuzztime=$(FUZZTIME) "./$$(dirname "$$file")"; \
+		done; \
+	done
 
 tidy:
 	$(GO) mod tidy
