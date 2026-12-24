@@ -15,10 +15,7 @@ export function DeleteAutomationDialog({
 }) {
   const { t } = useTranslation();
   const remove = useDeleteAutomation({
-    onSuccess: () => {
-      notifySuccess('automationDeleted', { name: automation.name });
-      onDeleted();
-    },
+    onSuccess: () => notifySuccess('automationDeleted', { name: automation.name }),
   });
 
   return (
@@ -31,7 +28,8 @@ export function DeleteAutomationDialog({
       error={remove.error}
       errorFallback={t('automations.deleteDialog.failed')}
       onClose={onClose}
-      onConfirm={() => remove.mutate(automation.id)}
+      // On the call, so it is dropped once the person has left: nobody is pulled back to the list.
+      onConfirm={() => remove.mutate(automation.id, { onSuccess: onDeleted })}
     />
   );
 }
