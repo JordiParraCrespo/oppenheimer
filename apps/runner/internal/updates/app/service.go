@@ -41,6 +41,9 @@ type Service struct {
 	// A channel rather than a mutex, so a caller whose context ends while
 	// waiting stops waiting.
 	applying chan struct{}
+	// refused holds at most one word from the control plane that this version
+	// is too old to talk to.
+	refused chan struct{}
 }
 
 // New builds the service.
@@ -57,22 +60,46 @@ func New(opts Options) *Service {
 		releases: opts.Releases, binaries: opts.Binaries, restarter: opts.Restarter,
 		state: opts.State, activities: activities,
 		version: opts.Version, channel: opts.Channel, pinned: opts.Pinned, now: now,
-		applying: make(chan struct{}, 1),
+		applying: make(chan struct{}, 1), refused: make(chan struct{}, 1),
 	}
 }
+
+// WaitFor makes automatic updates wait for a quiet moment as activities tells
+// it. The daemon calls it before anything can apply an update; a person's
+// `runner update` leaves it out and does not wait.
+func (s *Service) WaitFor(activities Activities) { s.activities = activities }
+
+// NoteRefused records that the control plane refused this version as too old.
+// It never blocks: a refusal nobody has read yet already says the same.
+func (s *Service) NoteRefused() {
+	select {
+	case s.refused <- struct{}{}:
+	default:
+	}
+}
+
+// Refused delivers the refusals NoteRefused recorded.
+func (s *Service) Refused() <-chan struct{} { return s.refused }
 
 // Check asks what this host is offered and decides what to do about it,
 // without changing anything. It is what `runner update --check` prints and
 // the first step of Apply.
 func (s *Service) Check(ctx context.Context) (domain.Plan, error) {
+	return s.check(ctx, false)
+}
+
+func (s *Service) check(ctx context.Context, refused bool) (domain.Plan, error) {
 	release, err := s.releases.Fetch(ctx, s.channel)
 	if err != nil {
 		return domain.Plan{}, err
 	}
 	state, _ := s.state.Load()
-	plan := domain.Decide(s.version, release, s.pinned, s.activities.Snapshot(), state.WaitingSince, s.now())
+	activity := s.activities.Snapshot(ctx)
+	plan := domain.Decide(domain.Host{
+		Version: s.version, Pinned: s.pinned, Refused: refused, Activity: activity, State: state,
+	}, release, s.now())
 	if plan.Action == domain.ActionNone && release.Version == s.version && s.binaries.NeedsReinstall() {
-		plan = domain.DecideReinstall(s.version, release, state, s.activities.Snapshot(), s.now())
+		plan = domain.DecideReinstall(s.version, release, state, activity, s.now())
 	}
 
 	// Remember when waiting started, so the 24-hour cap survives restarts.
@@ -96,7 +123,11 @@ type ApplyOptions struct {
 	// KeepPin narrows Force to the safe window: a pinned host still refuses.
 	// It is what a console request that names no version means — "the newest
 	// now", not "past the pin someone set on this host".
+	// A release that rolled back here is not a pin: Force tries it again.
 	KeepPin bool
+	// Refused says the control plane will not talk to this version, so the
+	// update waits for neither a quiet moment nor a pin.
+	Refused bool
 }
 
 // Apply performs the update: stage, verify, self-check, promote, activate,
@@ -112,7 +143,7 @@ func (s *Service) Apply(ctx context.Context, opts ApplyOptions) (domain.Plan, er
 		return domain.Plan{}, err
 	}
 	defer s.unlock()
-	plan, err := s.Check(ctx)
+	plan, err := s.check(ctx, opts.Refused)
 	if err != nil {
 		return domain.Plan{}, err
 	}
@@ -120,7 +151,7 @@ func (s *Service) Apply(ctx context.Context, opts ApplyOptions) (domain.Plan, er
 	case domain.ActionNone:
 		return plan, nil
 	case domain.ActionBlocked:
-		if !opts.Force || opts.KeepPin {
+		if !opts.Force || (opts.KeepPin && !plan.RolledBack) {
 			return plan, domain.ErrBlocked.WithDetail("%s", plan.Reason)
 		}
 	case domain.ActionUpdate:
@@ -179,6 +210,9 @@ func (s *Service) Apply(ctx context.Context, opts ApplyOptions) (domain.Plan, er
 // its attempts — which is how a release that crashes on one distro stops
 // being that host's problem without anyone logging in.
 //
+// A boot that rolled back returns a state for which ShouldRollBack is true: the
+// caller stops there, and the service manager starts the previous version.
+//
 // It also sweeps staging of what earlier runs left there.
 func (s *Service) NoteBoot(ctx context.Context) (domain.State, error) {
 	_ = s.binaries.SweepStaging()
@@ -187,9 +221,14 @@ func (s *Service) NoteBoot(ctx context.Context) (domain.State, error) {
 		return state, nil //nolint:nilerr // no pending update is the normal path, not a failure
 	}
 	if state.To != s.version {
-		// We are not running what the update installed — a rollback or a
-		// manual change happened. Close the record rather than counting
-		// boots of an unrelated binary.
+		// We are not running what the update installed. With its attempts
+		// spent it was rolled back, and only the record of that was lost.
+		if state.ShouldRollBack(state.To) {
+			state.Phase, state.ChangedAt, state.Error = domain.PhaseRolled, s.now().UTC(), didNotStayUp
+			return state, s.state.Save(state)
+		}
+		// Otherwise a manual change happened. Close the record rather than
+		// counting boots of an unrelated binary.
 		state.Phase, state.ChangedAt = domain.PhaseFailed, s.now().UTC()
 		state.Error = "booted " + s.version + " while " + state.To + " was pending"
 		return state, s.state.Save(state)
@@ -200,9 +239,35 @@ func (s *Service) NoteBoot(ctx context.Context) (domain.State, error) {
 		return state, err
 	}
 	if state.ShouldRollBack(s.version) {
-		return state, s.rollBack(ctx, state, "the new version did not stay up")
+		return state, s.rollBack(ctx, state, didNotStayUp)
 	}
 	return state, nil
+}
+
+// didNotStayUp is why a release rolled back on its own.
+const didNotStayUp = "the new version did not stay up"
+
+// NoteStop takes back this boot's attempt when the process was asked to stop:
+// a restart or a reboot before the health gate says nothing about the new
+// version. A process that crashes never gets here, so its attempt stands.
+func (s *Service) NoteStop() error {
+	select {
+	case s.applying <- struct{}{}:
+		defer s.unlock()
+	default:
+		// An update is being applied, and the record is now its own.
+		return nil
+	}
+	state, err := s.state.Load()
+	if err != nil {
+		return err
+	}
+	if state.Phase != domain.PhasePending || state.To != s.version || state.Attempts == 0 {
+		return nil
+	}
+	state.Attempts--
+	state.ChangedAt = s.now().UTC()
+	return s.state.Save(state)
 }
 
 // MarkHealthy closes a pending update once the new binary has been up for the

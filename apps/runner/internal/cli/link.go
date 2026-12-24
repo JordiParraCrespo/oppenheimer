@@ -449,6 +449,9 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		var hint link.Hint
 		if msg.Decode(&hint) == nil {
 			h.logger.Warn("hint from the control plane", slog.String("kind", hint.Kind), slog.String("detail", hint.Detail))
+			if hint.Kind == "update_required" && h.app.Updates != nil {
+				h.app.Updates.NoteRefused()
+			}
 		}
 	case "session.create":
 		var m link.SessionCreate
