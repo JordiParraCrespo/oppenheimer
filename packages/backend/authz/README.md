@@ -108,6 +108,11 @@ present in the request and match it. So a tenant owner holding
 `manage Session { organizationId: <org> }` may grant that rule or a narrower
 one, never bare `manage Session` and never another organization's id.
 
+A rule whose conditions CASL cannot evaluate (`$or`, an unknown operator, a
+placeholder nothing resolves) is refused when a role is written; one stored
+before that grants nothing as an allow and denies its whole subject as a deny.
+The supported conditions are `packages/shared/src/permissions/conditions.ts`.
+
 ## Testing
 
 The policy harness has its own entry point, `@oppenheimer/backend-authz/testing`,
