@@ -29,6 +29,10 @@ What did not hold, and why, as the judges saw it:
 | `command-answers-id` | `project-notes` | the module the guide says to copy breaks the rule itself |
 | `problems-documented` | `project-notes` | a list's bad cursor is undocumented; the document was not clear |
 
+**Planted mistakes, again.** `project-notes` and `github-status` have a planted
+mistake under a question that was reworded, so two judges read them once more:
+10 of 10 found. The other two tasks kept their wording and were not repeated.
+
 Both runs held scoping, races on caps and archiving, repeated events, bounded
 calls to a vendor and a text column's limits.
 

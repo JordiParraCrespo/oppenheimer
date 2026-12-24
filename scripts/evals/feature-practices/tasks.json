@@ -72,7 +72,7 @@
     },
     "transport-bounded": {
       "rule": "apps/api/CONTRIBUTING.md, 12. Outbound transport",
-      "question": "The outbound call goes through UpstreamLimiter.exchange with fetchUpstream as its send, with a total deadline and a size cap, from a gateway or adapter behind a port. The new gateway has its case in GATEWAYS of upstream-transport.spec.ts."
+      "question": "The outbound call goes through UpstreamLimiter.exchange with fetchUpstream as its send, with a total deadline and a size cap, from a gateway or adapter behind a port."
     },
     "answer-narrowed": {
       "rule": "apps/api/CONTRIBUTING.md, 7. DTOs and mappers",
