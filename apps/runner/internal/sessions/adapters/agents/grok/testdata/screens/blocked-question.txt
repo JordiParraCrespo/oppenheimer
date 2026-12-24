@@ -1,0 +1,40 @@
+
+  master /t/gk/app                                                                  27k / 500k │ [Dashboard]
+
+
+     ❯ ask me                                                                                      3:28 PM
+
+
+     ◆ Thought for 0.2s
+
+     Let me look.                                                                                  3:28 PM
+
+     ◆ Ask Which total should an empty wallet have?
+
+
+
+
+
+
+
+
+
+
+
+
+
+    ◆ Waiting for answers: Which total should an empty wallet have?…                      0.4s ⇣27.6k [stop]
+
+  ┃
+  ┃  Which total should an empty wallet have?
+  ┃
+  ┃
+  ┃  1 (○) Zero  Adds up to 0
+  ┃  2 (○) None  Shows a dash
+  ┃  z (○) Type your answer here
+  ┃
+  ┃  ↑/↓ navigate · y copy                                                                  Enter:submit
+  ┃
+
+  Tab:next answer  │  Esc:scrollback  │  Shift+x:dismiss  │  Ctrl+e:expand thinking
+
