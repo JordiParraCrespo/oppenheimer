@@ -8,7 +8,7 @@ import {
   CircleStop,
 } from '@oppenheimer/design-system-web/icons';
 import type { ChatTaskStatus } from '@oppenheimer/frontend-consumer';
-import { Markdown, Visual } from '@oppenheimer/frontend-web';
+import { Markdown, MarkdownLine, Visual } from '@oppenheimer/frontend-web';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { type ChatBlock, modelName, planParts } from '../lib/chat-blocks';
@@ -55,7 +55,7 @@ export function ChatTurnBlock({
     case 'plan': {
       const { title, body } = planParts(block.call.plan ?? '');
       return (
-        <ProposedPlanCard title={title} collapsible>
+        <ProposedPlanCard title={title ? <MarkdownLine source={`# ${title}`} /> : null} collapsible>
           <Markdown source={body} />
         </ProposedPlanCard>
       );
