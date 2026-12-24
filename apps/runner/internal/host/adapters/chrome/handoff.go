@@ -123,7 +123,6 @@ func watch(conn *cdp, session string, held *handoff) {
 			// all: a page kept without the cookies it was reached with
 			// would come back signed out.
 			jar := cookiesOf(ctx, conn)
-			tab, read := tabStorageOf(ctx, conn, session)
 			// A browser whose last window is closing still answers, with the
 			// session cookies already dropped: cookies read are the window's
 			// only when it is still open after them.
@@ -133,7 +132,9 @@ func watch(conn *cdp, session string, held *handoff) {
 				held.last, held.jar = address, jar
 				held.mu.Unlock()
 			}
-			if read {
+			// Last, because it waits on the page: one showing an alert, or
+			// busy, does not answer.
+			if tab, read := tabStorageOf(ctx, conn, session); read {
 				held.kept.keep(tab)
 			}
 		}
