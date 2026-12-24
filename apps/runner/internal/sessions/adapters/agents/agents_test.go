@@ -17,8 +17,14 @@ import (
 // notMoved are the agents still spread over the shared adapters. It only gets
 // shorter, and an agent added now starts with a folder.
 var notMoved = []domain.Agent{
-	domain.AgentAntigravity, domain.AgentClaude, domain.AgentFx, domain.AgentGrok, domain.AgentHermes,
+	domain.AgentAntigravity, domain.AgentClaude, domain.AgentFx, domain.AgentHermes,
 	domain.AgentMuse, domain.AgentOmp, domain.AgentOpenCode, domain.AgentPi, domain.AgentZCode,
+}
+
+// statesNotRead are the states an agent's rules do not tell yet, so the
+// console says it does not know. It only gets shorter.
+var statesNotRead = map[string][]domain.State{
+	string(domain.AgentGrok): {domain.StateIdle, domain.StateWorking},
 }
 
 // Every agent the runner can start has a folder, so what one agent does has
@@ -74,7 +80,11 @@ func TestEveryAgentsSavedScreensReadAsTheStateTheyShow(t *testing.T) {
 				}
 			}
 			for _, state := range []domain.State{domain.StateIdle, domain.StateWorking, domain.StateBlocked} {
-				if !seen[state] {
+				unread := slices.Contains(statesNotRead[agent], state)
+				if unread && seen[state] {
+					t.Errorf("%s %s is read now: take it out of statesNotRead", agent, state)
+				}
+				if !unread && !seen[state] {
 					t.Errorf("no saved screen of %s %s: capture one with `tmux capture-pane -p` into testdata/screens/%s.txt", agent, state, state)
 				}
 			}

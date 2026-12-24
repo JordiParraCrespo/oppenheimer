@@ -1,4 +1,4 @@
-package transcript_test
+package grok_test
 
 import (
 	"encoding/json"
@@ -9,9 +9,13 @@ import (
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
+
+// conversation is the session's own, a UUID.
+const conversation = "9d2f6b18-4c37-4a90-b6e1-3a5c7e8f0b24"
 
 // acpLine is one line of Grok's `updates.jsonl`: an ACP session update, in
 // the notification that carries it.
@@ -59,38 +63,38 @@ func TestAGrokSessionsUpdatesReadAsTheChatsTranscript(t *testing.T) {
 	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	sink := &batches{}
-	followSession(t, transcript.Options{GrokSessions: sessions},
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{GrokSessions: sessions}),
 		domain.Session{Agent: domain.AgentGrok, Launch: domain.Launch{Conversation: conversation}}, sink)
 
 	// The reply is whole once the chunks stop.
-	eventually(t, "the updates", func() bool { return len(sink.Entries()) == 9 })
+	chattest.Eventually(t, "the updates", func() bool { return len(sink.Entries()) == 9 })
 	got := sink.Entries()
-	if block := blockOf(got[0]); got[0]["type"] != "user" || block["text"] != "Fix the wallet test" {
+	if block := chattest.Block(got[0]); got[0]["type"] != "user" || block["text"] != "Fix the wallet test" {
 		t.Fatalf("first entry = %v, want the prompt whole", got[0])
 	}
-	if block := blockOf(got[1]); block["type"] != "thinking" || block["thinking"] != "Run it first." {
+	if block := chattest.Block(got[1]); block["type"] != "thinking" || block["thinking"] != "Run it first." {
 		t.Fatalf("second entry = %v, want the thought", got[1])
 	}
-	bash := blockOf(got[2])
+	bash := chattest.Block(got[2])
 	if input, _ := bash["input"].(map[string]any); bash["name"] != "Bash" || input["command"] != "pnpm test wallet" {
 		t.Fatalf("third entry = %v, want the command as Bash", got[2])
 	}
-	if result := blockOf(got[3]); result["tool_use_id"] != "t1" || result["content"] != "1 failed" {
+	if result := chattest.Block(got[3]); result["tool_use_id"] != "t1" || result["content"] != "1 failed" {
 		t.Fatalf("fourth entry = %v, want the command's output", got[3])
 	}
-	edit := blockOf(got[4])
+	edit := chattest.Block(got[4])
 	if input, _ := edit["input"].(map[string]any); edit["name"] != "Edit" || input["file_path"] != "/w/src/wallet.ts" ||
 		input["old_string"] != "reduce(add)" || input["new_string"] != "reduce(add, 0)" {
 		t.Fatalf("fifth entry = %v, want the edit with its diff", got[4])
 	}
-	if blockOf(got[5])["tool_use_id"] != "t2" {
+	if chattest.Block(got[5])["tool_use_id"] != "t2" {
 		t.Fatalf("sixth entry = %v, want the edit's result", got[5])
 	}
-	if todo := blockOf(got[6]); todo["name"] != "TodoWrite" {
+	if todo := chattest.Block(got[6]); todo["name"] != "TodoWrite" {
 		t.Fatalf("seventh entry = %v, want the plan as the task list", got[6])
 	}
-	if reply := blockOf(got[8]); reply["text"] != "Fixed: it had no initial value." {
+	if reply := chattest.Block(got[8]); reply["text"] != "Fixed: it had no initial value." {
 		t.Fatalf("last entry = %v, want the reply whole", got[8])
 	}
 
@@ -111,4 +115,29 @@ func TestAGrokSessionsUpdatesReadAsTheChatsTranscript(t *testing.T) {
 		}
 	}
 	t.Fatal("the history never said it ended")
+}
+
+// A conversation Grok 1.0.116 wrote (testdata, its paths scrubbed), its
+// model a stand-in: a command that failed, a read, an edit and a new file the
+// person allowed, a search, a folder, a plan, a question, a command stopped
+// and one refused. The chat it reads as is saved beside it. Regression: a
+// change to the reader, or a new version of Grok, that loses one of them.
+func TestASavedGrokConversationReadsAsItsSavedChat(t *testing.T) {
+	sample, err := os.ReadFile(filepath.Join("testdata", "conversation.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions := t.TempDir()
+	dir := filepath.Join(sessions, url.PathEscape("/home/dev/src/app"), conversation)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "updates.jsonl"), sample, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{GrokSessions: sessions}),
+		domain.Session{Agent: domain.AgentGrok, Launch: domain.Launch{Conversation: conversation}}, sink)
+	chattest.Eventually(t, "the conversation", sink.HistoryEnded)
+	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
 }

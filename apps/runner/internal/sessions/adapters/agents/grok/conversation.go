@@ -1,4 +1,4 @@
-package transcript
+package grok
 
 import (
 	"encoding/json"
@@ -20,24 +20,25 @@ import (
 // ACP sends what the agent says and thinks as chunks, a word or a few at a
 // time, so the chat's entries are made of runs: a run of one kind of chunk
 // is one reply, one thought or one prompt, sent once a different update
-// arrives or the file has been quiet for grokQuiet. A tool call is an
+// arrives or the file has been quiet for quietFor. A tool call is an
 // `Edit`, `Bash` or the like by its ACP kind and its raw input, sent once it
 // runs and again, as its result, once it has ended; an edit waits for its
 // end, which is when its diff is known. A plan is the chat's task list.
-const grokQuiet = 1500 * time.Millisecond
+const quietFor = 1500 * time.Millisecond
 
-// grokSource is Grok's sessions, under its `sessions/` folder.
-type grokSource struct {
-	sessions string
+// Conversations reads Grok's sessions, under its `sessions/` folder.
+type Conversations struct {
+	Sessions string
 }
 
-func (g grokSource) Finder(session domain.Session) (func() string, bool) {
+// Finder implements chat.Finder.
+func (c Conversations) Finder(session domain.Session) (func() string, bool) {
 	conversation := session.Launch.Conversation
 	if !chat.ConversationPattern.MatchString(conversation) {
 		return nil, false
 	}
 	return func() string {
-		matches, err := filepath.Glob(filepath.Join(g.sessions, "*", conversation, "updates.jsonl"))
+		matches, err := filepath.Glob(filepath.Join(c.Sessions, "*", conversation, "updates.jsonl"))
 		if err != nil {
 			return ""
 		}
@@ -45,8 +46,9 @@ func (g grokSource) Finder(session domain.Session) (func() string, bool) {
 	}, true
 }
 
-func (grokSource) Transcriber() chat.Transcriber {
-	return &grokChat{tools: map[string]*grokCall{}}
+// Transcriber implements chat.Transcriber.
+func (Conversations) Transcriber() chat.Transcriber {
+	return &chatReader{tools: map[string]*toolCall{}}
 }
 
 // acpUpdate is one ACP session update, read loosely: each kind uses a few of
@@ -80,9 +82,9 @@ type acpContent struct {
 	NewText string          `json:"newText"`
 }
 
-// grokCall is what is known of one tool call so far: the call and its
-// updates merged, and how far it has been sent.
-type grokCall struct {
+// toolCall is what is known of one tool call so far: the call and its
+// updates merged.
+type toolCall struct {
 	title, kind, status string
 	input               map[string]any
 	output              []string
@@ -92,18 +94,19 @@ type grokCall struct {
 	newText             string
 	diff                bool
 	at                  string
-	sent                int
+	// drawn is whether the call has been sent; its result goes when it ends.
+	drawn bool
 }
 
-// grokRuns is the run each kind of chunk belongs to.
-var grokRuns = map[string]string{
+// runOf is the run each kind of chunk belongs to.
+var runOf = map[string]string{
 	"user_message_chunk":  "user",
 	"agent_message_chunk": "agent",
 	"agent_thought_chunk": "thought",
 }
 
-// grokChat reads one session's updates from its start.
-type grokChat struct {
+// chatReader reads one session's updates from its start.
+type chatReader struct {
 	lines int
 	// run is the chunks of one kind not yet sent: "user", "agent" or
 	// "thought", their text, and how many images came with it.
@@ -112,10 +115,10 @@ type grokChat struct {
 	runFiles int
 	runID    string
 	runAt    string
-	tools    map[string]*grokCall
+	tools    map[string]*toolCall
 }
 
-func (g *grokChat) Line(raw []byte, _ int) [][]byte {
+func (g *chatReader) Line(raw []byte, _ int) [][]byte {
 	g.lines++
 	update, at := acpOf(raw)
 	if update == nil {
@@ -124,7 +127,7 @@ func (g *grokChat) Line(raw []byte, _ int) [][]byte {
 	id := "grok-" + strconv.Itoa(g.lines)
 	switch update.SessionUpdate {
 	case "user_message_chunk", "agent_message_chunk", "agent_thought_chunk":
-		kind := grokRuns[update.SessionUpdate]
+		kind := runOf[update.SessionUpdate]
 		var out [][]byte
 		if kind != g.run {
 			out = g.flush()
@@ -155,17 +158,17 @@ func (g *grokChat) Line(raw []byte, _ int) [][]byte {
 	return nil
 }
 
-func (g *grokChat) Quiet(since time.Duration, _ int) [][]byte {
-	if since < grokQuiet {
+func (g *chatReader) Quiet(since time.Duration, _ int) [][]byte {
+	if since < quietFor {
 		return nil
 	}
 	return g.flush()
 }
 
-func (g *grokChat) Holds() bool { return g.runText.Len() > 0 || g.runFiles > 0 }
+func (g *chatReader) Holds() bool { return g.runText.Len() > 0 || g.runFiles > 0 }
 
 // flush sends the run of chunks held: a prompt, a reply or a thought.
-func (g *grokChat) flush() [][]byte {
+func (g *chatReader) flush() [][]byte {
 	kind, text, files, id, at := g.run, g.runText.String(), g.runFiles, g.runID, g.runAt
 	g.run, g.runFiles = "", 0
 	g.runText.Reset()
@@ -195,13 +198,13 @@ func (g *grokChat) flush() [][]byte {
 
 // call merges a tool call's update into what is known of it, and sends the
 // call once it runs and its result once it has ended.
-func (g *grokChat) call(update *acpUpdate, at string) [][]byte {
+func (g *chatReader) call(update *acpUpdate, at string) [][]byte {
 	if update.ToolCallID == "" {
 		return nil
 	}
 	call := g.tools[update.ToolCallID]
 	if call == nil {
-		call = &grokCall{at: at}
+		call = &toolCall{at: at}
 		g.tools[update.ToolCallID] = call
 	}
 	if update.Title != "" {
@@ -245,35 +248,34 @@ func (g *grokChat) call(update *acpUpdate, at string) [][]byte {
 	var out [][]byte
 	// A call is sent once it runs; an edit once it has ended, with its diff.
 	runs := call.status == "in_progress" || ended || (len(call.input) > 0 && call.kind != "edit" && call.kind != "delete")
-	if call.sent == 0 && runs && (ended || (call.kind != "edit" && call.kind != "delete")) {
-		name, input := grokTool(call)
+	if !call.drawn && runs && (ended || (call.kind != "edit" && call.kind != "delete")) {
+		name, input := toolUse(call)
 		compact, cut := chat.CompactValue(input, chat.ToolInputMax)
 		out = append(out, chat.AssistantEntry(update.ToolCallID, call.at, chat.Block{
 			Type: "tool_use", ID: update.ToolCallID, Name: name, Input: compact, Truncated: cut,
 		})...)
-		call.sent = sentCall
+		call.drawn = true
 	}
-	if call.sent == sentCall && ended {
-		text, cut := chat.Truncate(grokOutput(call), chat.ToolResultMax)
+	if call.drawn && ended {
+		text, cut := chat.Truncate(outputOf(call), chat.ToolResultMax)
 		out = append(out, chat.UserEntry(update.ToolCallID+":result", at, []chat.Block{{
 			Type: "tool_result", ToolUseID: update.ToolCallID, IsError: call.status == "failed", Content: text, Truncated: cut,
 		}})...)
-		call.sent = sentAll
 		delete(g.tools, update.ToolCallID)
 	}
 	return out
 }
 
-// grokTool is a call as the chat knows it, by its ACP kind and its raw input:
+// toolUse is a call as the chat knows it, by its ACP kind and its raw input:
 // commands as `Bash`, reads as `Read`, edits as `Edit` (a `Write` for a new
 // file), searches as `Grep` or `LS`, the web as `WebFetch` or `WebSearch`, a
 // task list as `TodoWrite`, a subagent as `Task`. Any other keeps its title.
-func grokTool(call *grokCall) (string, map[string]any) {
+func toolUse(call *toolCall) (string, map[string]any) {
 	in := call.input
 	if in == nil {
 		in = map[string]any{}
 	}
-	path := grokField(in, "file_path", "target_file", "path", "filePath", "file")
+	path := field(in, "file_path", "target_file", "path", "filePath", "file")
 	if path == "" {
 		path = call.path
 	}
@@ -285,7 +287,7 @@ func grokTool(call *grokCall) (string, map[string]any) {
 	}
 	switch call.kind {
 	case "execute":
-		command := grokField(in, "command", "cmd")
+		command := field(in, "command", "cmd")
 		if command == "" {
 			command = call.title
 		}
@@ -296,7 +298,7 @@ func grokTool(call *grokCall) (string, map[string]any) {
 		if call.diff && (call.oldText == nil || *call.oldText == "") {
 			return "Write", map[string]any{"file_path": path, "content": call.newText}
 		}
-		old, updated := grokField(in, "old_string", "oldString"), grokField(in, "new_string", "newString")
+		old, updated := field(in, "old_string", "oldString"), field(in, "new_string", "newString")
 		if call.diff {
 			old, updated = *call.oldText, call.newText
 		}
@@ -304,16 +306,16 @@ func grokTool(call *grokCall) (string, map[string]any) {
 	case "delete":
 		return "Delete", map[string]any{"file_path": path}
 	case "search":
-		pattern := grokField(in, "pattern", "query", "regex", "glob_pattern")
+		pattern := field(in, "pattern", "query", "regex", "glob_pattern")
 		if pattern == "" {
 			return "LS", map[string]any{"path": path}
 		}
 		return "Grep", map[string]any{"pattern": pattern, "path": path}
 	case "fetch":
-		if url := grokField(in, "url"); url != "" {
+		if url := field(in, "url"); url != "" {
 			return "WebFetch", map[string]any{"url": url}
 		}
-		return "WebSearch", map[string]any{"query": grokField(in, "query")}
+		return "WebSearch", map[string]any{"query": field(in, "query")}
 	}
 	name := call.title
 	if name == "" {
@@ -322,7 +324,7 @@ func grokTool(call *grokCall) (string, map[string]any) {
 	return name, in
 }
 
-func grokField(in map[string]any, keys ...string) string {
+func field(in map[string]any, keys ...string) string {
 	for _, key := range keys {
 		if value, ok := in[key].(string); ok && value != "" {
 			return value
@@ -331,9 +333,9 @@ func grokField(in map[string]any, keys ...string) string {
 	return ""
 }
 
-// grokOutput is what a call returned: its text content, else its raw output
+// outputOf is what a call returned: its text content, else its raw output
 // (the text it holds, or the JSON itself).
-func grokOutput(call *grokCall) string {
+func outputOf(call *toolCall) string {
 	if len(call.output) > 0 {
 		return strings.Join(call.output, "\n")
 	}
@@ -346,7 +348,7 @@ func grokOutput(call *grokCall) string {
 	}
 	var object map[string]any
 	if json.Unmarshal(call.rawOutput, &object) == nil {
-		if text := grokField(object, "output", "stdout", "content", "result", "text"); text != "" {
+		if text := field(object, "output", "stdout", "content", "result", "text"); text != "" {
 			return text
 		}
 	}
@@ -360,7 +362,7 @@ func acpOf(raw []byte) (*acpUpdate, string) {
 	if json.Unmarshal(raw, &line) != nil {
 		return nil, ""
 	}
-	at := grokStamp(line)
+	at := stampOf(line)
 	body := raw
 	if inner, ok := line["update"]; ok {
 		body = inner
@@ -379,16 +381,16 @@ func acpOf(raw []byte) (*acpUpdate, string) {
 	if at == "" {
 		var inner map[string]json.RawMessage
 		if json.Unmarshal(body, &inner) == nil {
-			at = grokStamp(inner)
+			at = stampOf(inner)
 		}
 	}
 	return &update, at
 }
 
-// grokStamp is when a line was written, as the chat reads a time, off the
+// stampOf is when a line was written, as the chat reads a time, off the
 // first field that holds one: RFC 3339 text, or Unix seconds or
 // milliseconds. "" when none does.
-func grokStamp(fields map[string]json.RawMessage) string {
+func stampOf(fields map[string]json.RawMessage) string {
 	for _, key := range []string{"timestamp", "ts", "time", "createdAt", "created_at"} {
 		raw, ok := fields[key]
 		if !ok {
