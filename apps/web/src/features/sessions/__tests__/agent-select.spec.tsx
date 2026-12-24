@@ -42,19 +42,20 @@ const more = () => screen.getByRole('button', { name: 'common.launch.agent.moreM
 
 describe('the engine button’s Claude Code tab', () => {
   it('lists the current models, and the earlier ones in a list beside More models', () => {
-    const { onValueChange } = open('claude-opus-5-5');
-    expect(options()).toEqual(['Opus 5.6', 'Opus 5.5', 'Fable 5.2', 'Sonnet 5.6', 'Haiku 5.5']);
+    const { onValueChange } = open('claude-opus-5-6');
+    expect(options()).toEqual(['Opus 5.6', 'Fable 5.2', 'Sonnet 5.6', 'Haiku 5.5']);
     expect(more().getAttribute('aria-expanded')).toBe('false');
 
     fireEvent.click(more());
     // Beside the list, not in it: the tab still lists the current models.
-    expect(options()).toEqual(['Opus 5.6', 'Opus 5.5', 'Fable 5.2', 'Sonnet 5.6', 'Haiku 5.5']);
+    expect(options()).toEqual(['Opus 5.6', 'Fable 5.2', 'Sonnet 5.6', 'Haiku 5.5']);
     const earlier = screen.getByRole('menu', { name: 'common.launch.agent.moreModels' });
     expect(
       Array.from(earlier.querySelectorAll('[role="menuitemradio"]')).map(
         (item) => item.textContent,
       ),
     ).toEqual([
+      'Opus 5.5',
       'Sonnet 5.5',
       'Fable 5.1',
       'Haiku 4.5',
@@ -82,20 +83,20 @@ describe('the engine button’s Claude Code tab', () => {
 
   /** Opened by the keys, the focus goes into the list; ← brings it back to the search. */
   it('walks the earlier models from the keys and comes back with ←', async () => {
-    const { onValueChange } = open('claude-opus-5-5');
+    const { onValueChange } = open('claude-opus-5-6');
     const search = document.activeElement as HTMLInputElement;
-    for (let step = 0; step < 5; step++) fireEvent.keyDown(search, { key: 'ArrowDown' });
+    for (let step = 0; step < 4; step++) fireEvent.keyDown(search, { key: 'ArrowDown' });
     fireEvent.keyDown(search, { key: 'ArrowRight' });
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('Sonnet 5.5'));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Opus 5.5'));
 
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
-    expect(document.activeElement?.textContent).toBe('Fable 5.1');
+    expect(document.activeElement?.textContent).toBe('Sonnet 5.5');
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowLeft' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(search);
 
     fireEvent.keyDown(search, { key: 'ArrowRight' });
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('Sonnet 5.5'));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Opus 5.5'));
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowUp' });
     fireEvent.click(document.activeElement as HTMLElement);
     expect(onValueChange).toHaveBeenCalledWith({
@@ -106,7 +107,7 @@ describe('the engine button’s Claude Code tab', () => {
 
   /** A search hides More models; clearing it must not bring the list back with no pointer on the row. */
   it('closes the earlier models when the search is typed, and keeps them closed once cleared', () => {
-    open('claude-opus-5-5');
+    open('claude-opus-5-6');
     fireEvent.pointerEnter(more());
     expect(screen.getByRole('menu')).toBeTruthy();
     const search = screen.getByRole('combobox');
@@ -116,7 +117,7 @@ describe('the engine button’s Claude Code tab', () => {
   });
 
   it('finds an earlier model by search without opening More models', () => {
-    open('claude-opus-5-5');
+    open('claude-opus-5-6');
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'opus 4' } });
     expect(options()).toEqual(['Opus 4.8', 'Opus 4.7', 'Opus 4.6']);
   });
@@ -130,7 +131,7 @@ describe('the engine button’s Claude Code tab', () => {
  */
 describe('the engine popup’s configure glyph', () => {
   it('sits outside the tabs, calls through and closes the popup', () => {
-    const { onConfigure } = open('claude-opus-5-5');
+    const { onConfigure } = open('claude-opus-5-6');
     const gear = screen.getByRole('button', { name: 'common.launch.agent.configure' });
 
     expect(screen.getAllByRole('tab').includes(gear)).toBe(false);
@@ -145,7 +146,7 @@ describe('the engine popup’s configure glyph', () => {
    * a regression let the list take it and switch to the highlighted model.
    */
   it('leaves Enter on a star to the star, and switches no model', () => {
-    const { onValueChange } = open('claude-opus-5-5');
+    const { onValueChange } = open('claude-opus-5-6');
     const star = screen.getAllByRole('button', { pressed: false })[1];
     star.focus();
     fireEvent.keyDown(star, { key: 'Enter' });
@@ -166,7 +167,7 @@ describe('the engine popup’s arrow keys', () => {
   const search = () => document.activeElement as HTMLInputElement;
 
   it('walks the tabs with ← and →, wrapping, and opens More models with →', () => {
-    open('claude-opus-5-5');
+    open('claude-opus-5-6');
     const tabs = screen.getAllByRole('tab');
     const claude = selectedTab();
     const at = tabs.indexOf(claude as HTMLElement);
@@ -180,14 +181,14 @@ describe('the engine popup’s arrow keys', () => {
     expect(selectedTab()).toBe(claude);
 
     // Down past the current models to More models, then → opens it.
-    for (let step = 0; step < 5; step++) fireEvent.keyDown(search(), { key: 'ArrowDown' });
+    for (let step = 0; step < 4; step++) fireEvent.keyDown(search(), { key: 'ArrowDown' });
     fireEvent.keyDown(search(), { key: 'ArrowRight' });
     expect(more().getAttribute('aria-expanded')).toBe('true');
     expect(selectedTab()).toBe(claude);
   });
 
   it('leaves ← and → to the caret once a search is typed', () => {
-    open('claude-opus-5-5');
+    open('claude-opus-5-6');
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'opus' } });
     const before = screen.getAllByRole('option').length;
     fireEvent.keyDown(search(), { key: 'ArrowRight' });

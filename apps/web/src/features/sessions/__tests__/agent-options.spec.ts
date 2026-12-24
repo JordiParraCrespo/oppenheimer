@@ -14,8 +14,8 @@ import {
  */
 describe('agent options', () => {
   it('defaults each agent to its own model, and the terminal to none', () => {
-    expect(defaultModelFor('claude-code')).toBe('claude-opus-5-5');
-    expect(defaultModelFor('opencode')).toBe('anthropic/claude-opus-5-5');
+    expect(defaultModelFor('claude-code')).toBe('claude-opus-5-6');
+    expect(defaultModelFor('opencode')).toBe('anthropic/claude-opus-5-6');
     expect(defaultModelFor('grok')).toBe('grok-4.6');
     expect(defaultModelFor('shell')).toBeNull();
   });

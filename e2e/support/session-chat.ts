@@ -93,8 +93,11 @@ export async function expectChatFollows(
   await expect(page.getByText('history answer 11.')).toBeInViewport({ timeout: 30_000 });
   await expect.poll(() => distanceFromEnd(page)).toBeLessThan(96);
 
-  // The reader scrolls back to read; a new turn does not pull them down.
-  await scroller(page).hover();
+  // The reader scrolls back to read, the pointer over the empty side of the
+  // pane and not over the text; a new turn does not pull them down.
+  const pane = await scroller(page).locator('xpath=..').boundingBox();
+  if (!pane) throw new Error('the chat is not on screen');
+  await page.mouse.move(pane.x + 12, pane.y + pane.height / 2);
   await page.mouse.wheel(0, -2_000);
   const latest = page.getByRole('button', { name: 'Jump to latest' });
   await expect(latest).toBeVisible();

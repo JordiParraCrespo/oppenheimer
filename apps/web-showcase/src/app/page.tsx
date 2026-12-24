@@ -181,7 +181,7 @@ export default function Page() {
       <Spec
         id="type"
         title="Typography"
-        meta="SF Pro Text · SF Pro Display · SF Mono"
+        meta="Inter · the system mono"
         desc="One typeface doing every job. Display is the same family at 600 with tighter tracking, from 21px up. Tracking follows the inverse-size rule: the larger, the tighter. Weight never exceeds 600. Every number a human compares is mono and tabular."
       >
         <TypeLadder />
@@ -242,7 +242,7 @@ export default function Page() {
         id="wordmark"
         title="Wordmark · BrandMark"
         meta="wordmark.tsx · brand-mark.tsx"
-        desc="The name is the wordmark: SF Pro Display 600 at -0.032em. The mark is a white fedora on an ink tile, the same in both themes: the rail's top, beside the name on sign-in and the public pages, the favicons and the extension's icons."
+        desc="The name is the wordmark: Inter 600 at -0.032em. The mark is a white fedora on an ink tile, the same in both themes: the rail's top, beside the name on sign-in and the public pages, the favicons and the extension's icons."
         code={`<Wordmark />`}
       >
         <Swatch label="18px">
