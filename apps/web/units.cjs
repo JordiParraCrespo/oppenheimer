@@ -147,6 +147,30 @@ module.exports = {
   'bots/section-bots/section-bot-faces': {
     reads: ['section-bot-face'],
   },
+  'inbox/inbox-list-body': {
+    reads: ['inbox-list', 'inbox-row'],
+  },
+  'inbox/screens/inbox/inbox-reader': {
+    reads: ['inbox-current'],
+  },
+  'inbox/screens/inbox/inbox-reader/inbox-item-message': {
+    reads: [
+      'inbox-bot-notice-card',
+      'inbox-notice-card',
+      'inbox-pull-card',
+      'inbox-run-card',
+      'inbox-task-card',
+    ],
+  },
+  'inbox/screens/inbox/inbox-reader/inbox-item-message/inbox-report-card': {
+    reads: ['inbox-report-images'],
+  },
+  'inbox/screens/inbox/inbox-reader/inbox-item-message/inbox-session-card': {
+    reads: ['inbox-session-failure'],
+  },
+  'inbox/screens/inbox/inbox-reader/inbox-item-message/inbox-unattended-card': {
+    reads: ['inbox-mute-session'],
+  },
   'sessions/screens/agents-settings': {
     reads: ['claude-remote-control'],
   },

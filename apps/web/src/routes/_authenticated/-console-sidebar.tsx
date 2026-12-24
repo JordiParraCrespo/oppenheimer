@@ -29,7 +29,7 @@ const AnalyticsSidebar = lazy(() =>
   })),
 );
 const InboxSidebar = lazy(() =>
-  import('@/features/inbox/sections/inbox-sidebar').then((module) => ({
+  import('@/inbox/inbox-sidebar/inbox-sidebar').then((module) => ({
     default: module.InboxSidebar,
   })),
 );

@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { BotSideChat } from '@/bots/bot-side-chat/bot-side-chat';
-import { inboxSearchSchema } from '@/features/inbox/lib/inbox-search';
-import { InboxScreen } from '@/features/inbox/screens/inbox';
+import { inboxSearchSchema } from '@/inbox/lib/inbox-search';
+import { InboxScreen } from '@/inbox/screens/inbox/inbox';
 import { SideSession } from '@/sessions/side-session/side-session';
 
 /**
