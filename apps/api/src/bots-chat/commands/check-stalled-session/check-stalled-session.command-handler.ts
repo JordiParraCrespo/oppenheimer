@@ -60,7 +60,8 @@ export class CheckStalledSessionCommandHandler
 
     const { bot, ownerUserId, session } = subject;
     const task = session.latestTurn;
-    const now = Date.now();
+    const checkedAt = Time.now();
+    const now = checkedAt.toEpochMilliseconds();
     const mark = activityMarkOf(session);
     const decision = checkFor(
       subscription.wakeSubject,
@@ -73,7 +74,7 @@ export class CheckStalledSessionCommandHandler
     if (decision.kind === 'skip' || !task) return;
 
     if (decision.kind === 'wake') {
-      const minutes = look ? Math.round((now - look.handedOffAt) / 60_000) : null;
+      const minutes = look ? minutesSince(look.handedOffAt, checkedAt) : null;
       const wake = this.mapper.toCheckWake(subscription, session, task, decision.finding, minutes);
       const { turn, opening } = sessionWakeTurn(
         this.mapper.toWakeTurnProps(subscription, bot, ownerUserId),
@@ -99,9 +100,19 @@ export class CheckStalledSessionCommandHandler
           check: check + 1,
           look: next.look,
         },
-        Time.fromEpochMilliseconds(now).add(Duration.milliseconds(next.delayMs)).toDate(),
+        checkedAt.add(Duration.milliseconds(next.delayMs)).toDate(),
         metadata.correlationId ?? null,
       );
     }
   }
+}
+
+/**
+ * The whole minutes a task has run, to the nearest. Its hand-off is an instant
+ * another process may have written, so only the wall clock can say; one set
+ * back since then reads as no time at all, never as a negative one.
+ */
+function minutesSince(handedOffAt: number, now: Time): number {
+  const age = now.since(Time.fromEpochMilliseconds(handedOffAt));
+  return age.isNegative() ? 0 : Math.round(age.toMinutes());
 }
