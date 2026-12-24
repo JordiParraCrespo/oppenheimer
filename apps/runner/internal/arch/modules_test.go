@@ -11,11 +11,6 @@ import (
 	"testing"
 )
 
-// unconverted are the contexts the composition root still wires by hand,
-// from their adapters. A context that gains its module.go leaves this list,
-// and a new one never joins it.
-var unconverted = []string{"sessions"}
-
 // Every context has one front door, the same shape in each: `Deps` is what
 // it is built from, `New(Deps)` builds it, and `Module` holds what it offers.
 // A context with a link adapter hands out its route from the module, so
@@ -28,12 +23,6 @@ func TestEveryContextHasOneFrontDoor(t *testing.T) {
 	for _, name := range contexts {
 		dir := filepath.Join("..", name)
 		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, "module.go"), nil, 0)
-		if slices.Contains(unconverted, name) {
-			if err == nil {
-				t.Errorf("%s has a module.go now: take it off the unconverted list", name)
-			}
-			continue
-		}
 		if err != nil {
 			t.Errorf("%s has no module.go that reads: %v", name, err)
 			continue
@@ -58,7 +47,7 @@ func TestEveryContextIsListed(t *testing.T) {
 	}
 }
 
-// The composition roots reach a converted context through its module only.
+// The composition roots reach a context through its module only.
 func TestNothingOutsideAModuleNamesItsAdapters(t *testing.T) {
 	err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
@@ -72,7 +61,7 @@ func TestNothingOutsideAModuleNamesItsAdapters(t *testing.T) {
 		for _, imp := range file.Imports {
 			target, internal := strings.CutPrefix(strings.Trim(imp.Path.Value, `"`), modulePrefix)
 			ctx, layer := split(target)
-			if !internal || ctx == "" || slices.Contains(unconverted, ctx) || sameContext(filepath.ToSlash(filepath.Dir(rel)), target) {
+			if !internal || ctx == "" || sameContext(filepath.ToSlash(filepath.Dir(rel)), target) {
 				continue
 			}
 			if strings.HasPrefix(layer, "adapters/") && !slices.Contains(rootAdapters, target) {

@@ -10,7 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
+
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
@@ -70,15 +71,15 @@ func newCloudLedger(stateDir string) cloudLedger {
 
 // find answers the cloud session account started for sessionID, if one
 // was; another account's start is not found.
-func (l cloudLedger) find(sessionID, account string) (cloud.Started, bool) {
+func (l cloudLedger) find(sessionID, account string) (sessions.CloudStarted, bool) {
 	cloudLedgerMu.Lock()
 	defer cloudLedgerMu.Unlock()
 	entries, _ := l.read()
 	entry, ok := entries[sessionID]
 	if !ok || entry.Account != account {
-		return cloud.Started{}, false
+		return sessions.CloudStarted{}, false
 	}
-	return cloud.Started{ID: entry.ID, URL: entry.URL, Title: entry.Title}, true
+	return sessions.CloudStarted{ID: entry.ID, URL: entry.URL, Title: entry.Title}, true
 }
 
 // owner is the account whose link started sessionID's cloud session, when
@@ -115,7 +116,7 @@ func (l cloudLedger) claim(account string) error {
 
 // record remembers the cloud session agent started for sessionID on
 // account's link, keeping the newest cloudLedgerCap.
-func (l cloudLedger) record(sessionID, account, agent string, started cloud.Started, at time.Time) error {
+func (l cloudLedger) record(sessionID, account, agent string, started sessions.CloudStarted, at time.Time) error {
 	cloudLedgerMu.Lock()
 	defer cloudLedgerMu.Unlock()
 	entries, err := l.read()

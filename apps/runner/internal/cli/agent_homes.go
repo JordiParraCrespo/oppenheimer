@@ -9,9 +9,7 @@ import (
 	"sync"
 
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agenttrust"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
-	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
@@ -42,14 +40,12 @@ type agentHomes struct {
 	paths      Paths
 	identities *pairapp.Identities
 
-	mu      sync.Mutex
-	system  *systemHomes
-	readers map[string]sessionsapp.AccountReaders
-	shared  sessionsapp.AccountReaders
+	mu     sync.Mutex
+	system *systemHomes
 }
 
-func newAgentHomes(paths Paths, identities *pairapp.Identities, shared sessionsapp.AccountReaders) *agentHomes {
-	return &agentHomes{paths: paths, identities: identities, shared: shared, readers: map[string]sessionsapp.AccountReaders{}}
+func newAgentHomes(paths Paths, identities *pairapp.Identities) *agentHomes {
+	return &agentHomes{paths: paths, identities: identities}
 }
 
 // systemAccount is the account that keeps the system homes, recording the
@@ -128,6 +124,9 @@ func (h *agentHomes) Env(account string) map[string]string {
 
 // EnvList is Env as `NAME=value` lines, sorted, for a command's environment.
 func (h *agentHomes) EnvList(account string) []string {
+	if h == nil {
+		return nil
+	}
 	env := h.Env(account)
 	out := make([]string, 0, len(env))
 	for name, value := range env {
@@ -146,53 +145,22 @@ func (h *agentHomes) Home(account string, agent sessionsdomain.Agent) string {
 	return h.dir(account, agent)
 }
 
-// Readers is the sessions service's Options.Readers: the adapters that read
-// account's own homes, built once per account. ZCode and Antigravity keep
-// one home per machine whatever the account (no variable moves it), so
-// their readers stay the shared ones.
-func (h *agentHomes) Readers(account string) (sessionsapp.AccountReaders, bool) {
+// Files are the agents' files in account's own homes, false for an account on
+// the system homes. ZCode and Antigravity keep one home per machine whatever
+// the account (no variable moves it), so theirs are the system's.
+func (h *agentHomes) Files(account string) (sessions.AgentFiles, bool) {
 	if !h.Own(account) {
-		return sessionsapp.AccountReaders{}, false
+		return sessions.AgentFiles{}, false
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if readers, ok := h.readers[account]; ok {
-		return readers, true
-	}
+	files := systemAgentFiles(h.paths)
 	claude := h.dir(account, sessionsdomain.AgentClaude)
 	codex := h.dir(account, sessionsdomain.AgentCodex)
-	trust := agenttrust.New(agenttrust.Options{
-		ClaudeConfig: filepath.Join(claude, ".claude.json"), ClaudeProjects: filepath.Join(claude, "projects"),
-		CodexConfig:         filepath.Join(codex, "config.toml"),
-		AntigravitySettings: antigravitySettings(h.paths),
-	})
-	transcripts := transcript.New(transcript.Options{
-		ClaudeProjects:  filepath.Join(claude, "projects"),
-		StatusDir:       StatusDir(h.paths),
-		FilesDir:        h.paths.Files(),
-		CodexSessions:   filepath.Join(codex, "sessions"),
-		GrokSessions:    filepath.Join(h.dir(account, sessionsdomain.AgentGrok), "sessions"),
-		QwenProjects:    filepath.Join(h.dir(account, sessionsdomain.AgentQwen), "projects"),
-		ZCodeDatabase:   zcodeDatabase(h.paths),
-		HermesState:     filepath.Join(h.dir(account, sessionsdomain.AgentHermes), "state.db"),
-		AntigravityHome: antigravityHome(h.paths),
-	})
-	readers := sessionsapp.AccountReaders{
-		Transcripts: transcripts, Trust: trust, ModelSettings: h.shared.ModelSettings, OwnInstructions: trust,
-	}
-	h.readers[account] = readers
-	return readers, true
-}
-
-// TrustStore is account's own Claude Code and Codex trust store, nil for an
-// account on the system homes.
-func (h *agentHomes) TrustStore(account string) *agenttrust.Store {
-	readers, ok := h.Readers(account)
-	if !ok {
-		return nil
-	}
-	store, _ := readers.Trust.(*agenttrust.Store)
-	return store
+	files.ClaudeConfig, files.ClaudeProjects = filepath.Join(claude, ".claude.json"), filepath.Join(claude, "projects")
+	files.CodexConfig, files.CodexSessions = filepath.Join(codex, "config.toml"), filepath.Join(codex, "sessions")
+	files.GrokSessions = filepath.Join(h.dir(account, sessionsdomain.AgentGrok), "sessions")
+	files.QwenProjects = filepath.Join(h.dir(account, sessionsdomain.AgentQwen), "projects")
+	files.HermesState = filepath.Join(h.dir(account, sessionsdomain.AgentHermes), "state.db")
+	return files, true
 }
 
 // writePrivate writes a file 0600, atomically.

@@ -10,9 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
+
 	"github.com/jordiparracrespo/oppenheimer/packages/go/httpx"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -30,7 +31,7 @@ type visualView struct {
 
 // visualRoutes mounts `runner sessions show`'s route on the local socket.
 // A spec the runner finds wrong is refused with each fault by its path
-// (`transcript.CheckVisual`); one it takes goes in the chat beside the
+// (`sessions.CheckVisual`); one it takes goes in the chat beside the
 // session's shared files.
 func (a *App) visualRoutes(router *httpx.Router) {
 	router.HandleFunc("POST /v1/sessions/{id}/visuals", func(w http.ResponseWriter, r *http.Request) error {
@@ -38,14 +39,14 @@ func (a *App) visualRoutes(router *httpx.Router) {
 		if err := httpx.DecodeJSON(r, &in); err != nil {
 			return err
 		}
-		if problems := transcript.CheckVisual(in.Visual); len(problems) > 0 {
+		if problems := sessions.CheckVisual(in.Visual); len(problems) > 0 {
 			return sessionsdomain.ErrVisual.WithDetail("%s", strings.Join(problems, "\n"))
 		}
 		session, err := a.Sessions.Get(r.PathValue("id"))
 		if err != nil {
 			return err
 		}
-		entry, err := transcript.SaveVisual(a.Paths.Files(), session.ID, in.Visual, time.Now())
+		entry, err := sessions.SaveVisual(a.Paths.Files(), session.ID, in.Visual, time.Now())
 		if err != nil {
 			return sessionsdomain.ErrVisual.WithDetail("%v", err)
 		}
@@ -64,7 +65,7 @@ func (d Delegation) ShowVisual(ctx context.Context, path string) error {
 	var spec []byte
 	var err error
 	if path == "-" {
-		spec, err = io.ReadAll(io.LimitReader(os.Stdin, transcript.VisualSpecMax+1))
+		spec, err = io.ReadAll(io.LimitReader(os.Stdin, sessions.VisualMax+1))
 	} else {
 		spec, err = os.ReadFile(path) //nolint:gosec // a file the agent named, read as the user it runs as
 	}

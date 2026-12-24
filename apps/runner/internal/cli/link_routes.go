@@ -7,13 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
+
 	devdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
-	sessionslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/linkhandler"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/terminal"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
@@ -43,10 +42,7 @@ func (h *linkHandler) route(r link.Route) {
 // opens, their input and output, and the direct path beside the link, which
 // answerer, when not nil, offers.
 func (h *linkHandler) startTerminal(answerer *direct.Answerer) {
-	h.route(terminal.New(terminal.Options{
-		Sessions: h.view(), Conversations: h.view().Conversations(h.app.Conversations), Answerer: answerer,
-		Interacted: h.interacted, Logger: h.logger,
-	}, linkPort{h}))
+	h.route(sessions.Module{Conversations: h.app.Conversations}.Terminals(linkPort{h}, h.logger, h.view(), answerer, h.interacted))
 }
 
 // interacted reports a person typing into a session's terminal as
@@ -68,18 +64,9 @@ func (h *linkHandler) startHost() {
 // once (a conversation's page, a checkout's changes, a cloud reply, a bot's
 // drive of a terminal, which the host's exec policy allows or refuses).
 func (h *linkHandler) startSessionReads() {
-	var replier sessionslink.CloudReplier = cloud.Replier{}
-	if h.app.Homes != nil {
-		// A reply goes as the link's account's own claude.ai sign-in.
-		replier = cloud.Replier{Env: h.app.Homes.EnvList(h.account())}
-	}
-	if h.app.CloudReplies != nil {
-		replier = h.app.CloudReplies
-	}
-	h.route(sessionslink.New(sessionslink.Options{
-		Sessions: h.view(), Conversations: h.view().Conversations(h.app.Conversations), Replier: replier,
-		Drivable: func() error { return h.app.Host.TerminalDrivable() },
-	}, linkPort{h}))
+	drivable := func() error { return h.app.Host.TerminalDrivable() }
+	// A reply goes as the link's account's own claude.ai sign-in.
+	h.route(sessions.Module{Conversations: h.app.Conversations}.Route(linkPort{h}, h.view(), drivable, h.app.Homes.EnvList(h.account())))
 }
 
 // startDevices routes the session's device: its screen, its input and the

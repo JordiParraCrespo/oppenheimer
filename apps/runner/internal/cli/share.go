@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -10,7 +9,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/packages/go/httpx"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -47,10 +46,7 @@ func (a *App) shareRoutes(router *httpx.Router) {
 		if err != nil {
 			return err
 		}
-		shared, err := transcript.SaveShared(a.Paths.Files(), session.ID, filepath.Clean(in.Path), in.Caption, time.Now())
-		if errors.Is(err, transcript.ErrSharedNotFile) || errors.Is(err, transcript.ErrSharedRead) {
-			return sessionsdomain.ErrShare.WithDetail("%s: %v", in.Path, err)
-		}
+		shared, err := sessions.ShareFile(a.Paths.Files(), session.ID, filepath.Clean(in.Path), in.Caption, time.Now())
 		if err != nil {
 			return err
 		}

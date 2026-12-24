@@ -7,12 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
+
 	pairfile "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/file"
 	pairmemory "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/memory"
 	pairtoken "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/token"
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
-	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -40,7 +41,7 @@ func pairedMachine(t *testing.T, accounts ...string) (*pairapp.Identities, strin
 // puts both accounts' agents on one login.
 func TestEachSessionsEnvironmentHasItsAccountsHomes(t *testing.T) {
 	identities, home := pairedMachine(t, "acct_a", "acct_b")
-	homes := newAgentHomes(Paths{Home: home}, identities, sessionsapp.AccountReaders{})
+	homes := newAgentHomes(Paths{Home: home}, identities)
 
 	if env := homes.Env("acct_a"); len(env) != 0 {
 		t.Fatalf("the first account's sessions get homes %v; it keeps the system ones", env)
@@ -52,10 +53,10 @@ func TestEachSessionsEnvironmentHasItsAccountsHomes(t *testing.T) {
 			t.Fatalf("%s = %q, want %q", variable, env[variable], want)
 		}
 	}
-	if _, ok := homes.Readers("acct_a"); ok {
-		t.Fatal("the system-homes account got readers of its own")
+	if _, ok := homes.Files("acct_a"); ok {
+		t.Fatal("the system-homes account got files of its own")
 	}
-	if _, ok := homes.Readers("acct_b"); !ok {
+	if _, ok := homes.Files("acct_b"); !ok {
 		t.Fatal("an account with its own homes reads the system homes")
 	}
 }
@@ -65,36 +66,42 @@ func TestEachSessionsEnvironmentHasItsAccountsHomes(t *testing.T) {
 // the first one left in ~/.claude.
 func TestTheSystemHomesNeverPassToAnotherAccount(t *testing.T) {
 	identities, home := pairedMachine(t, "acct_a", "acct_b")
-	newAgentHomes(Paths{Home: home}, identities, sessionsapp.AccountReaders{}).Env("acct_a")
+	newAgentHomes(Paths{Home: home}, identities).Env("acct_a")
 	if _, err := identities.Unpair(context.Background(), "acct_a"); err != nil {
 		t.Fatal(err)
 	}
 
-	homes := newAgentHomes(Paths{Home: home}, identities, sessionsapp.AccountReaders{})
+	homes := newAgentHomes(Paths{Home: home}, identities)
 	if !homes.Own("acct_b") {
 		t.Fatal("the account left after the first was unpaired took over the system homes")
 	}
 }
 
-// `claude --cloud` and a cloud reply run on the link's account's sign-in.
+// `claude --cloud` runs on the link's account's sign-in, and so does Codex
+// cloud.
 func TestCloudStartsRunOnTheLinksAccountsHome(t *testing.T) {
 	identities, home := pairedMachine(t, "acct_a", "acct_b")
-	app := &App{Paths: Paths{Home: home}, Identities: identities}
-	app.Homes = newAgentHomes(app.Paths, identities, sessionsapp.AccountReaders{})
+	app := &App{Paths: Paths{Home: home}, Identities: identities, Homes: newAgentHomes(Paths{Home: home}, identities)}
+	var account string
+	var env []string
+	app.ClaudeCloud = func(of string, with []string) sessions.ClaudeCloud {
+		account, env = of, with
+		return nil
+	}
 	h := &linkHandler{app: app}
 
 	h.identity.AccountID = "acct_b"
-	starter, ok := h.cloudStarter().(cloud.Starter)
-	if !ok || !strings.Contains(strings.Join(starter.Env, " "), "CLAUDE_CONFIG_DIR="+filepath.Join(home, "identities", "acct_b")) {
-		t.Fatalf("B's cloud start runs with %v", starter.Env)
+	h.claudeCloud()
+	if account != "acct_b" || !strings.Contains(strings.Join(env, " "), "CLAUDE_CONFIG_DIR="+filepath.Join(home, "identities", "acct_b")) {
+		t.Fatalf("B's cloud start runs as %q with %v", account, env)
 	}
 	if codex, ok := h.codexCloud().(cloud.Codex); !ok || codex.Home != filepath.Join(home, "identities", "acct_b", "agents", "codex") {
 		t.Fatalf("B's Codex cloud reads %+v", h.codexCloud())
 	}
 
 	h.identity.AccountID = "acct_a"
-	if starter, _ := h.cloudStarter().(cloud.Starter); len(starter.Env) != 0 {
-		t.Fatalf("A's cloud start moved off the system home: %v", starter.Env)
+	if h.claudeCloud(); account != "acct_a" || len(env) != 0 {
+		t.Fatalf("A's cloud start moved off the system home: %q with %v", account, env)
 	}
 }
 
@@ -103,7 +110,7 @@ func TestCloudStartsRunOnTheLinksAccountsHome(t *testing.T) {
 // hold another account's login.
 func TestAHomeThatCannotBeMadeNeverFallsBackToTheSystemHomes(t *testing.T) {
 	identities, home := pairedMachine(t, "acct_a", "acct_b")
-	homes := newAgentHomes(Paths{Home: home}, identities, sessionsapp.AccountReaders{})
+	homes := newAgentHomes(Paths{Home: home}, identities)
 	homes.Env("acct_a")
 	// A file where B's agents folder would be: no home can be made in it.
 	if err := os.MkdirAll(filepath.Join(home, "identities", "acct_b"), 0o700); err != nil {
@@ -125,14 +132,14 @@ func TestAnUnreadableSystemHomesRecordGivesThemToNobody(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, systemHomesFile), []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	homes := newAgentHomes(Paths{Home: home}, identities, sessionsapp.AccountReaders{})
+	homes := newAgentHomes(Paths{Home: home}, identities)
 	if !homes.Own("acct_a") || !homes.Own("acct_b") {
 		t.Fatal("an unreadable record handed the system homes to an account")
 	}
 }
 
 // Every agent the catalog gives a home variable is one whose readers
-// (Readers above) read that account's home, or one no reader reads at all.
+// (agentHomes.Files) read that account's home, or one no reader reads at all.
 // Breaking this: an agent that gains a home variable runs on the account's
 // own home while its transcript is still read from the system homes,
 // another account's conversation, or from nowhere.
@@ -145,7 +152,7 @@ func TestEveryAgentWithAHomeIsReadInThatHome(t *testing.T) {
 	}
 	for _, agent := range sessionsdomain.AgentsWithHomes() {
 		if !readInItsHome[agent] {
-			t.Errorf("%s has a home variable (%s) but agentHomes.Readers does not read its home: wire it there, then list it here",
+			t.Errorf("%s has a home variable (%s) but agentHomes.Files does not read its home: wire it there, then list it here",
 				agent, agent.ConfigDirEnv())
 		}
 	}

@@ -166,9 +166,8 @@ agent's folder imports the contract and never another agent, and only the
 shared adapters that ask the agents import one. It is the
 Go equivalent of `apps/api/.dependency-cruiser.cjs` and runs under `pnpm test`.
 
-`internal/arch/modules_test.go` holds the shape of `module.go`, and lists the
-contexts the composition root still wires by hand (`unconverted`), a list that
-only gets shorter. The linter's `exhaustruct_v5` holds the other half: every
+`internal/arch/modules_test.go` holds the shape of `module.go`, and that
+nothing outside a context names its adapters. The linter's `exhaustruct_v5` holds the other half: every
 field of a `Deps` is filled in, or is marked `//exhaustruct:optional`, since a
 forgotten one is a nil found at run time.
 

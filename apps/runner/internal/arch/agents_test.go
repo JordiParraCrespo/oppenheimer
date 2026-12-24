@@ -34,9 +34,8 @@ var agentLists = []string{
 // It only gets shorter: a new name belongs in the agent's folder.
 var agentNamesLeft = map[string]int{
 	"cli/agent_homes.go":                         5,
-	"cli/app.go":                                 1,
 	"cli/link.go":                                1,
-	"cli/link_cloud.go":                          3,
+	"cli/link_cloud.go":                          2,
 	"cli/link_cloud_antigravity.go":              2,
 	"cli/link_cloud_codex.go":                    1,
 	"cli/mcp.go":                                 1,
@@ -52,6 +51,7 @@ var agentNamesLeft = map[string]int{
 	"sessions/app/conversations.go":              1,
 	"sessions/app/create.go":                     1,
 	"sessions/app/service.go":                    1,
+	"sessions/cloud.go":                          1,
 	"sessions/domain/briefing.go":                3,
 	"sessions/domain/launch.go":                  5,
 }
