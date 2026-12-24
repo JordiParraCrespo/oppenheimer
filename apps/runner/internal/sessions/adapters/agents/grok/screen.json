@@ -69,7 +69,7 @@
       "priority": 800,
       "region": "bottom:3",
       "any": ["Shift\\+Tab:mode\\b"],
-      "not": ["Ctrl\\+c:cancel"],
+      "not": ["Ctrl+c:cancel"],
       "note": "The footer under the prompt. During a turn it also offers `Ctrl+c:cancel`, and a dialog draws a footer of its own."
     }
   ]

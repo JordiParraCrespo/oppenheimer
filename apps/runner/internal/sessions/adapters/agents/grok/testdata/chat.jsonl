@@ -50,7 +50,7 @@
 {"message":{"content":[{"thinking":"The total has no start value.","type":"thinking"}],"model":"grok-4.6","role":"assistant"},"timestamp":"2026-12-24T15:28:43Z","type":"assistant","uuid":"grok-67"}
 {"message":{"content":[{"text":"Let me look. ","type":"text"}],"model":"grok-4.6","role":"assistant"},"timestamp":"2026-12-24T15:28:43Z","type":"assistant","uuid":"grok-68"}
 {"message":{"content":[{"id":"call_92","input":{"command":"sleep 60","description":"Wait"},"name":"Bash","type":"tool_use"}],"model":"grok-4.6","role":"assistant"},"timestamp":"2026-12-24T15:28:43Z","type":"assistant","uuid":"call_92"}
-{"message":{"content":[{"tool_use_id":"call_92","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T15:28:45Z","type":"user","uuid":"call_92:result"}
+{"message":{"content":[{"is_error":true,"tool_use_id":"call_92","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T15:28:45Z","type":"user","uuid":"call_92:result"}
 {"message":{"content":"[Request interrupted by user]","role":"user"},"timestamp":"2026-12-24T15:28:45Z","type":"user","uuid":"grok-71"}
 {"message":{"content":[{"text":"run it","type":"text"}],"role":"user"},"timestamp":"2026-12-24T15:28:47Z","type":"user","uuid":"grok-72"}
 {"message":{"content":[{"thinking":"The total has no start value.","type":"thinking"}],"model":"grok-4.6","role":"assistant"},"timestamp":"2026-12-24T15:28:48Z","type":"assistant","uuid":"grok-73"}
