@@ -10,7 +10,7 @@ export interface ErrorReportContext {
   readonly level?: ErrorReportLevel;
   /** Searchable keys: a queue, a job name, a route, a provider. A nullish value is dropped. */
   readonly tags?: Readonly<Record<string, ErrorReportTag>>;
-  /** Detail shown on the event and not indexed. Never a secret, a prompt or terminal output. */
+  /** Detail shown on the event and not indexed. Text is sent only under an id's key (`jobId`). */
   readonly extra?: Readonly<Record<string, unknown>>;
   /**
    * How events group into one issue. Left out, the tracker groups by stack
@@ -36,7 +36,7 @@ export abstract class ErrorReporter {
   /** Whether reports go anywhere. */
   abstract readonly enabled: boolean;
 
-  /** Reports `error`, and returns the event's id when one was sent. */
+  /** Reports `error`, without what its message says, and returns the event's id when one was sent. */
   abstract capture(error: unknown, context?: ErrorReportContext): string | undefined;
 
   /** Waits up to `timeoutMs` for queued reports to send; false when they did not. */

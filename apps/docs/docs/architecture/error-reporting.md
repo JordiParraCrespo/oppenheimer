@@ -58,6 +58,13 @@ uploads them under the release and deletes them from `dist/`.
 
 ## Privacy
 
-Both sides scrub before sending: no request body, cookie, header or query
-string, no console breadcrumb, and the user reduced to an id. A tag or extra
-is never a prompt, a message or terminal output.
+Both sides scrub before sending: no request body, cookie or secret header or
+query parameter, no console breadcrumb, and the user reduced to an id. A tag or
+extra is never a prompt, a message or terminal output.
+
+The API also withholds what an error says. An exception's message, its causes',
+the event's and a breadcrumb's all read `[redacted]`, because a message can
+quote a prompt, a provider's answer or a key. An issue shows the error's type,
+its stack and its tags. To read the message, search the API's log for the
+report's `correlation_id`, open the job in Bull Board by its `jobId`, or find
+the bot's turn by its `bot.turn_id`.
