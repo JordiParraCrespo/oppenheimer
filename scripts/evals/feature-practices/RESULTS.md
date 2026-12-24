@@ -35,6 +35,9 @@ same solutions with mistakes planted in them, and were not told.
   not been scored yet and has no planted mistake.
 - `cause-kept` now asks about the text the change itself writes, since the
   limiter's is not the author's. The table keeps the answer as it was given.
+- An autoreview of the grader added two rows, feature flags and the build of
+  the packages, and widened the list of files a feature may not edit. A task now
+  has two more checks than in the table.
 - The references are these solutions with the undocumented 404 and the guide
   page fixed.
 
