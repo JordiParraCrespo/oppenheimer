@@ -1641,6 +1641,7 @@
     },
     "/api/v1/access-grants/{id}": {
       "delete": {
+        "description": "The grant’s principal loses the records it reached through it; what they reach another way is kept.",
         "operationId": "revokeAccessGrant",
         "parameters": [
           {
@@ -2068,6 +2069,7 @@
     },
     "/api/v1/roles": {
       "get": {
+        "description": "By name: the global roles, and the active organization’s own.",
         "operationId": "findRoles",
         "parameters": [
           {
@@ -2148,6 +2150,7 @@
         ]
       },
       "post": {
+        "description": "Created in the active organization; with none, a platform admin (`manage all`) creates a global role. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.",
         "operationId": "createRole",
         "parameters": [],
         "requestBody": {
@@ -2172,7 +2175,7 @@
             }
           },
           "400": {
-            "description": "ROLE_008 — No active organization, and the caller cannot create a global role",
+            "description": "VALIDATION_FAILED / ROLE_008 — A rule is malformed or its conditions use something the permission engine ignores; or there is no active organization, and the caller cannot create a global role",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2192,7 +2195,7 @@
             }
           },
           "403": {
-            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "description": "ROLE_005 — The role grants more than the caller holds",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2225,6 +2228,7 @@
     },
     "/api/v1/roles/{id}": {
       "get": {
+        "description": "A global role, or one of the active organization’s; another’s is not found.",
         "operationId": "findRoleById",
         "parameters": [
           {
@@ -2289,6 +2293,7 @@
         ]
       },
       "patch": {
+        "description": "What the body leaves out is kept. `permissions` replaces the whole set. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.",
         "operationId": "updateRole",
         "parameters": [
           {
@@ -2321,6 +2326,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -2332,7 +2347,7 @@
             }
           },
           "403": {
-            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "description": "ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2363,6 +2378,7 @@
         ]
       },
       "delete": {
+        "description": "Everyone who holds the role loses what it granted.",
         "operationId": "deleteRole",
         "parameters": [
           {
@@ -2389,7 +2405,7 @@
             }
           },
           "403": {
-            "description": "ROLE_003 — System roles cannot be deleted",
+            "description": "ROLE_003 / ROLE_006 — A system role, or a role that is not the active organization’s to delete",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2422,6 +2438,7 @@
     },
     "/api/v1/roles/{id}/permissions": {
       "put": {
+        "description": "The rules sent become the whole set, for everyone who holds the role from their next request. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.",
         "operationId": "updateRolePermissions",
         "parameters": [
           {
@@ -2454,6 +2471,16 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -2465,7 +2492,7 @@
             }
           },
           "403": {
-            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
+            "description": "ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2498,6 +2525,7 @@
     },
     "/api/v1/users/{userId}/roles": {
       "get": {
+        "description": "By name: the roles held globally, and those held in the workspace the request acts in. A user who holds none, or does not exist, answers an empty list.",
         "operationId": "findUserRoles",
         "parameters": [
           {
@@ -2519,6 +2547,16 @@
                   "items": {
                     "$ref": "#/components/schemas/RoleResponseDto"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The user id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -2555,6 +2593,7 @@
         ]
       },
       "put": {
+        "description": "Replaces the roles assigned in the workspace the request acts in, or the global ones when it acts in none; the others are kept, and are in the answer. Of two replacements at once, the later one stands.",
         "operationId": "assignUserRoles",
         "parameters": [
           {
@@ -2634,7 +2673,7 @@
     },
     "/api/v1/users/{userId}/roles/page": {
       "get": {
-        "description": "By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one.",
+        "description": "By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one. A user who holds none, or does not exist, answers an empty page.",
         "operationId": "findUserRolesPage",
         "parameters": [
           {
@@ -2676,6 +2715,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserRolePageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The user id is not a UUID, the limit is out of range, or this list issued no such cursor",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -12843,7 +12892,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — Host not found\n\nSESSIONS_001 — Session not found",
+            "description": "HOSTS_001 — Host not found\n\nSESSIONS_021 — Sharing was stopped before this answered\n\nSESSIONS_001 — Session not found",
             "content": {
               "application/problem+json": {
                 "schema": {

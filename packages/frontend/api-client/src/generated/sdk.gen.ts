@@ -336,6 +336,8 @@ export const createAccessGrant = <ThrowOnError extends boolean = false>(options:
 
 /**
  * Revoke an access grant
+ *
+ * The grant’s principal loses the records it reached through it; what they reach another way is kept.
  */
 export const revokeAccessGrant = <ThrowOnError extends boolean = false>(options: Options<RevokeAccessGrantData, ThrowOnError>): RequestResult<RevokeAccessGrantResponses, RevokeAccessGrantErrors, ThrowOnError> => (options.client ?? client).delete<RevokeAccessGrantResponses, RevokeAccessGrantErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -415,6 +417,8 @@ export const revokeApiToken = <ThrowOnError extends boolean = false>(options: Op
 
 /**
  * List all roles
+ *
+ * By name: the global roles, and the active organization’s own.
  */
 export const findRoles = <ThrowOnError extends boolean = false>(options?: Options<FindRolesData, ThrowOnError>): RequestResult<FindRolesResponses, FindRolesErrors, ThrowOnError> => (options?.client ?? client).get<FindRolesResponses, FindRolesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -424,6 +428,8 @@ export const findRoles = <ThrowOnError extends boolean = false>(options?: Option
 
 /**
  * Create role
+ *
+ * Created in the active organization; with none, a platform admin (`manage all`) creates a global role. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.
  */
 export const createRole = <ThrowOnError extends boolean = false>(options: Options<CreateRoleData, ThrowOnError>): RequestResult<CreateRoleResponses, CreateRoleErrors, ThrowOnError> => (options.client ?? client).post<CreateRoleResponses, CreateRoleErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -437,6 +443,8 @@ export const createRole = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Delete role
+ *
+ * Everyone who holds the role loses what it granted.
  */
 export const deleteRole = <ThrowOnError extends boolean = false>(options: Options<DeleteRoleData, ThrowOnError>): RequestResult<DeleteRoleResponses, DeleteRoleErrors, ThrowOnError> => (options.client ?? client).delete<DeleteRoleResponses, DeleteRoleErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -446,6 +454,8 @@ export const deleteRole = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Get role by ID
+ *
+ * A global role, or one of the active organization’s; another’s is not found.
  */
 export const findRoleById = <ThrowOnError extends boolean = false>(options: Options<FindRoleByIdData, ThrowOnError>): RequestResult<FindRoleByIdResponses, FindRoleByIdErrors, ThrowOnError> => (options.client ?? client).get<FindRoleByIdResponses, FindRoleByIdErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -455,6 +465,8 @@ export const findRoleById = <ThrowOnError extends boolean = false>(options: Opti
 
 /**
  * Update a role (description and/or permissions)
+ *
+ * What the body leaves out is kept. `permissions` replaces the whole set. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.
  */
 export const updateRole = <ThrowOnError extends boolean = false>(options: Options<UpdateRoleData, ThrowOnError>): RequestResult<UpdateRoleResponses, UpdateRoleErrors, ThrowOnError> => (options.client ?? client).patch<UpdateRoleResponses, UpdateRoleErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -468,6 +480,8 @@ export const updateRole = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Replace a role's permission set
+ *
+ * The rules sent become the whole set, for everyone who holds the role from their next request. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.
  */
 export const updateRolePermissions = <ThrowOnError extends boolean = false>(options: Options<UpdateRolePermissionsData, ThrowOnError>): RequestResult<UpdateRolePermissionsResponses, UpdateRolePermissionsErrors, ThrowOnError> => (options.client ?? client).put<UpdateRolePermissionsResponses, UpdateRolePermissionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -481,6 +495,8 @@ export const updateRolePermissions = <ThrowOnError extends boolean = false>(opti
 
 /**
  * List a user's assigned roles
+ *
+ * By name: the roles held globally, and those held in the workspace the request acts in. A user who holds none, or does not exist, answers an empty list.
  */
 export const findUserRoles = <ThrowOnError extends boolean = false>(options: Options<FindUserRolesData, ThrowOnError>): RequestResult<FindUserRolesResponses, FindUserRolesErrors, ThrowOnError> => (options.client ?? client).get<FindUserRolesResponses, FindUserRolesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -490,6 +506,8 @@ export const findUserRoles = <ThrowOnError extends boolean = false>(options: Opt
 
 /**
  * Replace a user's assigned roles
+ *
+ * Replaces the roles assigned in the workspace the request acts in, or the global ones when it acts in none; the others are kept, and are in the answer. Of two replacements at once, the later one stands.
  */
 export const assignUserRoles = <ThrowOnError extends boolean = false>(options: Options<AssignUserRolesData, ThrowOnError>): RequestResult<AssignUserRolesResponses, AssignUserRolesErrors, ThrowOnError> => (options.client ?? client).put<AssignUserRolesResponses, AssignUserRolesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -504,7 +522,7 @@ export const assignUserRoles = <ThrowOnError extends boolean = false>(options: O
 /**
  * A user's assigned roles, a page at a time
  *
- * By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one.
+ * By name: the roles held globally, and those held in the workspace the request acts in. Send `meta.nextCursor` back as `cursor` until it is null to read every one. A user who holds none, or does not exist, answers an empty page.
  */
 export const findUserRolesPage = <ThrowOnError extends boolean = false>(options: Options<FindUserRolesPageData, ThrowOnError>): RequestResult<FindUserRolesPageResponses, FindUserRolesPageErrors, ThrowOnError> => (options.client ?? client).get<FindUserRolesPageResponses, FindUserRolesPageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

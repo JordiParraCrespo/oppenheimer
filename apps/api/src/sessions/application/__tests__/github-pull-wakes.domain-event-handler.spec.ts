@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
+import {
+  sessionBatches,
+  workSessionRepositoryFake,
+} from '../../__tests__/session-repository.spec-support';
 import { storedSession } from '../../__tests__/session-rows.spec-support';
 import { sessionOwnerGithubResolverFake } from '../../__tests__/sessions-collaborators.spec-support';
 import { sessionWakesFake } from '../../__tests__/sessions-ports.spec-support';
@@ -14,24 +17,26 @@ import { GithubPullWakesDomainEventHandler } from '../event-handlers/github-pull
 
 function harness(watching: string[], ownerIds: string[] = ['5101']) {
   const sessions = workSessionRepositoryFake({
-    findWatchingPullForSystem: async () =>
-      watching.map((id) =>
-        storedSession(id, {
-          organizationId: 'org-acme',
-          createdByUserId: 'user-pau',
-          checkouts: [
-            SessionCheckoutEntity.createNew({
-              organizationId: 'org-acme',
-              sessionId: id,
-              installationId: 'installation-1',
-              githubRepoId: '821374923',
-              repositoryFullName: 'acme-labs/xrp-mobile',
-              directoryName: 'xrp-mobile',
-              baseBranch: 'main',
-              branch: 'fix/env',
-            }),
-          ],
-        }),
+    findWatchingPullForSystem: () =>
+      sessionBatches(
+        ...watching.map((id) => [
+          storedSession(id, {
+            organizationId: 'org-acme',
+            createdByUserId: 'user-pau',
+            checkouts: [
+              SessionCheckoutEntity.createNew({
+                organizationId: 'org-acme',
+                sessionId: id,
+                installationId: 'installation-1',
+                githubRepoId: '821374923',
+                repositoryFullName: 'acme-labs/xrp-mobile',
+                directoryName: 'xrp-mobile',
+                baseBranch: 'main',
+                branch: 'fix/env',
+              }),
+            ],
+          }),
+        ]),
       ),
   });
   const wakes = sessionWakesFake({ schedule: vi.fn().mockResolvedValue(undefined) });
@@ -80,6 +85,15 @@ describe('GithubPullWakesDomainEventHandler', () => {
     );
     // The command names the repository: a session with several checkouts runs above them.
     expect(scheduled[0]?.text).toContain('`gh pr view 128 --repo acme-labs/xrp-mobile --comments`');
+  });
+
+  // The harness hands each session out in a batch of its own.
+  it('wakes the other sessions when one wake cannot be staged, then answers the failure', async () => {
+    const { handler, wakes } = harness(['s-1', 's-2']);
+    wakes.schedule.mockRejectedValueOnce(new Error('the outbox is down'));
+
+    await expect(handler.handle(event())).rejects.toThrow('the outbox is down');
+    expect(wakes.schedule.mock.calls.map(([wake]) => wake.sessionId)).toEqual(['s-1', 's-2']);
   });
 
   it('wakes nobody for our own app, an event that names no pull request, or one that is not a wake', async () => {

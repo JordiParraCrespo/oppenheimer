@@ -13,11 +13,11 @@ import { SessionLookupResolver } from '../session-lookup.resolver';
 
 const GUEST = { userId: 'u-guest', email: 'ada@example.com', emailVerified: true };
 
-function writing() {
+function writing(sharedByUserId = 'u-owner') {
   return SessionShareEntity.share({
     organizationId: 'org-1',
     sessionId: 'session-1',
-    sharedByUserId: 'u-owner',
+    sharedByUserId,
     settings: { audience: 'people', access: 'write', people: [GUEST.email], lifetime: '1h' },
   });
 }
@@ -36,12 +36,11 @@ describe('SessionLookupResolver.shareAdmits', () => {
   });
 
   it('ends a typing ticket once the share is narrowed to watching, and keeps a watching one', async () => {
-    const share = writing();
-    share.reshare('u-owner', {
-      audience: 'people',
-      access: 'read',
-      people: [GUEST.email],
-      lifetime: '24h',
+    const share = SessionShareEntity.share({
+      organizationId: 'org-1',
+      sessionId: 'session-1',
+      sharedByUserId: 'u-owner',
+      settings: { audience: 'people', access: 'read', people: [GUEST.email], lifetime: '24h' },
     });
     const resolver = resolverOver(share);
     await expect(
@@ -64,13 +63,7 @@ describe('SessionLookupResolver.shareAdmits', () => {
   });
 
   it('ends a terminal opened as one member once another member shares it again', async () => {
-    const share = writing();
-    share.reshare('u-other', {
-      audience: 'people',
-      access: 'write',
-      people: [GUEST.email],
-      lifetime: '1h',
-    });
+    const share = writing('u-other');
     const resolver = resolverOver(share);
     await expect(
       resolver.shareAdmits(share.id, 'session-1', 'u-owner', GUEST, false),

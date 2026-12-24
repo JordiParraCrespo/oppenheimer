@@ -9275,7 +9275,7 @@ export type CreateRoleData = {
 
 export type CreateRoleErrors = {
     /**
-     * ROLE_008 — No active organization, and the caller cannot create a global role
+     * VALIDATION_FAILED / ROLE_008 — A rule is malformed or its conditions use something the permission engine ignores; or there is no active organization, and the caller cannot create a global role
      */
     400: ProblemDetailsDto;
     /**
@@ -9283,7 +9283,7 @@ export type CreateRoleErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     * ROLE_005 — The role grants more than the caller holds
      */
     403: ProblemDetailsDto;
     /**
@@ -9315,7 +9315,7 @@ export type DeleteRoleErrors = {
      */
     401: ProblemDetailsDto;
     /**
-     * ROLE_003 — System roles cannot be deleted
+     * ROLE_003 / ROLE_006 — A system role, or a role that is not the active organization’s to delete
      */
     403: ProblemDetailsDto;
     /**
@@ -9373,11 +9373,15 @@ export type UpdateRoleData = {
 
 export type UpdateRoleErrors = {
     /**
+     * VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
     /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     * ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit
      */
     403: ProblemDetailsDto;
     /**
@@ -9405,11 +9409,15 @@ export type UpdateRolePermissionsData = {
 
 export type UpdateRolePermissionsErrors = {
     /**
+     * VALIDATION_FAILED — A rule is malformed, or its conditions use something the permission engine ignores
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
     /**
-     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     * ROLE_004 / ROLE_005 / ROLE_006 — The rules take full access from a system role that has it, or grant more than the caller holds; or the role is not the active organization’s to edit
      */
     403: ProblemDetailsDto;
     /**
@@ -9436,6 +9444,10 @@ export type FindUserRolesData = {
 };
 
 export type FindUserRolesErrors = {
+    /**
+     * The user id is not a UUID
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -9505,6 +9517,10 @@ export type FindUserRolesPageData = {
 };
 
 export type FindUserRolesPageErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — The user id is not a UUID, the limit is out of range, or this list issued no such cursor
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -14216,6 +14232,8 @@ export type PutSessionShareErrors = {
     403: ProblemDetailsDto;
     /**
      * HOSTS_001 — Host not found
+     *
+     * SESSIONS_021 — Sharing was stopped before this answered
      *
      * SESSIONS_001 — Session not found
      */
