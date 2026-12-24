@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { runInNewContext } from 'node:vm';
 import { Test } from '@nestjs/testing';
 import { RequestContextService } from '@oppenheimer/backend-ddd/domain';
 import * as Sentry from '@sentry/nestjs';
@@ -166,6 +167,23 @@ describe('ErrorReportingModule with a DSN', () => {
       expect(frames.some(({ filename }) => filename === __filename)).toBe(true);
       expect(frames.some(({ function: name }) => name === 'read')).toBe(false);
     }
+  });
+
+  // Regression: what the SDK turns into an exception itself, which no error's
+  // `message` in this process gives away.
+  it.each<[string, (text: string) => unknown]>([
+    ['a thrown string', (text) => text],
+    ['an error held in an object', (text) => ({ err: new Error(text) })],
+    ['an error of another realm', (text) => runInNewContext('new Error(text)', { text })],
+  ])('sends no frame quoted at the end of %s', async (_what, thrown) => {
+    sent.length = 0;
+    const secret = ['private', 'plan'].join('-');
+    reporter.capture(thrown(`failed:\n    at ${secret} (${__filename}:5:3:4)`));
+    reporter.capture(thrown(`failed:\n    at ${secret} (${__filename}:5:3)`));
+    await reporter.flush(500);
+
+    expect(sent).toHaveLength(2);
+    expect(JSON.stringify(sent)).not.toContain(secret);
   });
 
   // Regression: the stack keeps the message an error was made with, so one

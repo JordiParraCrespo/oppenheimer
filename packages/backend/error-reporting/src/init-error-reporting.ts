@@ -44,12 +44,9 @@ export function initErrorReporting(options: ErrorReportingOptions): boolean {
 }
 
 /** What is not sent at all, then what is scrubbed from the rest. */
-function beforeSend<T extends ScrubbableEvent & JobAttemptCandidate>(
-  event: T,
-  hint: { originalException?: unknown },
-): T | null {
+function beforeSend<T extends ScrubbableEvent & JobAttemptCandidate>(event: T): T | null {
   if (isJobAttemptEvent(event)) return null;
-  return scrubEvent(event, hint.originalException);
+  return scrubEvent(event);
 }
 
 /** Whether `initErrorReporting` started the SDK in this process. */

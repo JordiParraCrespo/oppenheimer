@@ -53,6 +53,10 @@ const QUERY_ATTRIBUTE = /^(?:http|url)\.(?:query|fragment)$/;
 /** A database span's statement. SQL carries placeholders; a Redis command carries its arguments. */
 const STATEMENT_ATTRIBUTE = /^db\.(?:statement|query\.text)$/;
 
+/** A trace attribute that holds a request's header or the address it came from. */
+const CALLER_ATTRIBUTE =
+  /^http\.request\.header\.|^(?:http\.client_ip|client\.address|net\.peer\.ip)$/;
+
 /** Where a real frame's code is: an absolute path, or one of Node's own modules. */
 const FRAME_FILE = /^(?:node:|\/|[A-Za-z]:[\\/])/;
 
@@ -89,9 +93,8 @@ export interface ScrubbableEvent {
   spans?: TraceData[];
 }
 
-/** `error` is what was captured: its messages say which frames are its own. */
-export function scrubEvent<T extends ScrubbableEvent>(event: T, error?: unknown): T {
-  scrubMessages(event, positionsQuotedBy(error));
+export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
+  scrubMessages(event);
   if (event.transaction) event.transaction = scrubPath(event.transaction);
   if (event.request) {
     const request = event.request;
@@ -127,10 +130,13 @@ export function scrubEvent<T extends ScrubbableEvent>(event: T, error?: unknown)
   return event;
 }
 
-function scrubMessages(event: ScrubbableEvent, quoted: ReadonlySet<string>): void {
+function scrubMessages(event: ScrubbableEvent): void {
+  const exceptions = event.exception?.values ?? [];
+  // Read off the event, not the error: the SDK also reports a thrown string and an error held in an object.
+  const quoted = positionsQuotedBy(exceptions.map(({ value }) => value ?? ''));
   if (event.message) event.message = REDACTED;
   delete event.logentry;
-  for (const exception of event.exception?.values ?? []) {
+  for (const exception of exceptions) {
     if (exception.value) exception.value = REDACTED;
     const stacktrace = exception.stacktrace;
     if (stacktrace?.frames) {
@@ -163,6 +169,7 @@ function scrubTrace(trace: TraceData): void {
   if (!trace.data) return;
   const redis = [trace.data['db.system'], trace.data['db.system.name']].includes('redis');
   for (const [key, value] of Object.entries(trace.data)) {
+    if (CALLER_ATTRIBUTE.test(key)) trace.data[key] = REDACTED;
     if (typeof value !== 'string') continue;
     if (redis && STATEMENT_ATTRIBUTE.test(key)) trace.data[key] = value.split(' ', 1)[0];
     if (URL_ATTRIBUTE.test(key)) trace.data[key] = scrubPath(value.split(/[?#]/, 1)[0] ?? '');
