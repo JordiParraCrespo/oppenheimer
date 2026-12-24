@@ -17,8 +17,7 @@ import (
 // notMoved are the agents still spread over the shared adapters. It only gets
 // shorter, and an agent added now starts with a folder.
 var notMoved = []domain.Agent{
-	domain.AgentClaude, domain.AgentFx,
-	domain.AgentMuse, domain.AgentOmp, domain.AgentPi,
+	domain.AgentClaude,
 }
 
 // Every agent the runner can start has a folder, so what one agent does has
