@@ -5,9 +5,15 @@ import { URLSearchParams } from 'node:url';
  * `beforeSend`, after every integration has added to it, so nothing an
  * integration attaches gets past this.
  *
+ * - Messages: an exception's, the event's own and a breadcrumb's. A message can
+ *   quote a prompt, a provider's answer or a key, and no pattern tells those
+ *   from any other text, so none is sent. The type, the stack, the tags and the
+ *   ids that find the message (in the log, on the job or the turn) stay.
  * - Credentials: the `Authorization`, `Cookie` and API-key headers, any
  *   query parameter or extra whose name says it holds a secret, and the
  *   token in a path that is itself the credential (`/cloud-files/{token}`).
+ * - Free text in an extra or a breadcrumb's data: only numbers, booleans, ids,
+ *   HTTP methods and scrubbed URLs are kept.
  * - Bodies: a request body can hold a prompt, a message, a terminal's input or
  *   a pasted key; the route and the correlation id are enough to find it.
  * - The user is reduced to an id: no email, name or IP.
@@ -35,7 +41,28 @@ const SECRET_KEY =
  */
 const CREDENTIAL_PATHS = [/(\/cloud-files\/)[^/?#]+/g];
 
+/** A key whose text names a thing rather than says something: `jobId`, `session_id`, `http.method`. */
+const PLAIN_KEY = /^id$|Id$|_id$|^(?:http\.(?:request\.)?)?method$/;
+
+/** A trace attribute that holds a URL, and one that holds a query or a fragment alone. */
+const URL_ATTRIBUTE = /^(?:url|http\.url|url\.full|http\.target)$/;
+const QUERY_ATTRIBUTE = /^(?:http|url)\.(?:query|fragment)$/;
+
+/** Where a real frame's code is: an absolute path, or one of Node's own modules. */
+const FRAME_FILE = /^(?:node:|\/|[A-Za-z]:[\\/])/;
+
 export const REDACTED = '[redacted]';
+
+interface StackFrame {
+  filename?: string;
+  lineno?: number;
+  colno?: number;
+}
+
+interface TraceData {
+  description?: string;
+  data?: Record<string, unknown>;
+}
 
 /** The fields of a Sentry event this touches; the rest passes through as it is. */
 export interface ScrubbableEvent {
@@ -48,10 +75,16 @@ export interface ScrubbableEvent {
   };
   user?: { id?: string | number };
   extra?: Record<string, unknown>;
-  breadcrumbs?: { data?: Record<string, unknown> }[];
+  message?: string;
+  logentry?: unknown;
+  exception?: { values?: { value?: string; stacktrace?: { frames?: StackFrame[] } }[] };
+  breadcrumbs?: { category?: string; message?: string; data?: Record<string, unknown> }[];
+  contexts?: { trace?: TraceData; node_system_error?: Record<string, unknown> };
+  spans?: TraceData[];
 }
 
 export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
+  scrubMessages(event);
   if (event.request) {
     const request = event.request;
     if (request.headers) request.headers = scrubHeaders(request.headers);
@@ -69,11 +102,56 @@ export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
   }
   if (event.extra) event.extra = scrubRecord(event.extra);
   if (event.breadcrumbs) {
+    // A console line is nothing but text.
+    event.breadcrumbs = event.breadcrumbs.filter((crumb) => crumb.category !== 'console');
     for (const crumb of event.breadcrumbs) {
+      if (crumb.message) crumb.message = REDACTED;
       if (crumb.data) crumb.data = scrubRecord(crumb.data);
     }
   }
+  if (event.contexts?.node_system_error) {
+    // The SDK copies every field of the error here, a failed spawn's arguments included.
+    const { errno, code, syscall } = event.contexts.node_system_error;
+    event.contexts.node_system_error = { errno, code, syscall };
+  }
+  if (event.contexts?.trace) scrubTrace(event.contexts.trace);
+  for (const span of event.spans ?? []) scrubTrace(span);
   return event;
+}
+
+function scrubMessages(event: ScrubbableEvent): void {
+  if (event.message) event.message = REDACTED;
+  delete event.logentry;
+  for (const exception of event.exception?.values ?? []) {
+    if (exception.value) exception.value = REDACTED;
+    const stacktrace = exception.stacktrace;
+    if (stacktrace?.frames) stacktrace.frames = stacktrace.frames.filter(isCodeFrame);
+  }
+}
+
+/**
+ * Whether a frame points at code. The SDK reads frames from the whole stack,
+ * which opens with the message, and takes any line with "at " in it for one:
+ * "meet me at noon" becomes a frame of the file "noon".
+ */
+function isCodeFrame({ filename, lineno, colno }: StackFrame): boolean {
+  return (
+    lineno !== undefined &&
+    colno !== undefined &&
+    filename !== undefined &&
+    FRAME_FILE.test(filename)
+  );
+}
+
+/** A span's name and URL attributes; the rest of what the tracing integrations set is their own. */
+function scrubTrace(trace: TraceData): void {
+  if (trace.description) trace.description = scrubPath(trace.description);
+  if (!trace.data) return;
+  for (const [key, value] of Object.entries(trace.data)) {
+    if (typeof value !== 'string') continue;
+    if (URL_ATTRIBUTE.test(key)) trace.data[key] = scrubPath(value.split(/[?#]/, 1)[0] ?? '');
+    else if (QUERY_ATTRIBUTE.test(key)) trace.data[key] = REDACTED;
+  }
 }
 
 export function scrubHeaders(headers: Record<string, string>): Record<string, string> {
@@ -107,11 +185,16 @@ function scrubPath(path: string): string {
 }
 
 function scrubRecord(record: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(record)) {
-    if (SECRET_KEY.test(key)) out[key] = REDACTED;
-    else if (key === 'url' && typeof value === 'string') out[key] = scrubUrl(value);
-    else out[key] = value;
-  }
-  return out;
+  return Object.fromEntries(
+    Object.entries(record).map(([key, value]) => [key, scrubValue(key, value)]),
+  );
+}
+
+function scrubValue(key: string, value: unknown): unknown {
+  if (SECRET_KEY.test(key)) return REDACTED;
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return value;
+  if (typeof value !== 'string') return REDACTED;
+  if (key === 'url') return scrubUrl(value);
+  return PLAIN_KEY.test(key) ? value : REDACTED;
 }

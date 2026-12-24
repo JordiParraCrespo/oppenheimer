@@ -37,8 +37,10 @@ src/
   rate limit or a refused key are not reports; the person or the next retry
   handles them. Group by cause (`fingerprint`) when one cause throws from many
   places.
-- **Never a secret or a conversation.** A new field on an event that can hold
-  one is scrubbed in `scrub-event.ts`, with a case in its spec.
+- **Never a secret or a conversation.** No message leaves (an exception's, the
+  event's, a breadcrumb's), and an extra's text only under an id's key. A new
+  field on an event that can hold either is scrubbed in `scrub-event.ts`, with
+  a case in its spec.
 - Ships **CommonJS**.
 
 ## Commands

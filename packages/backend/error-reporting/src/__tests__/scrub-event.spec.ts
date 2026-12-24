@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { REDACTED, scrubEvent } from '../scrub-event';
 
+const SECRET_TEXT = 'Summarise my divorce papers, key sk-live-123';
+
 // Regression: a credential or a request body reaching Sentry, where everyone
 // with access to the project can read it.
 describe('scrubEvent', () => {
@@ -59,5 +61,105 @@ describe('scrubEvent', () => {
       'https://api.test/api/v1/cloud-files/[redacted]?ticket=%5Bredacted%5D&page=2',
     );
     expect(event.breadcrumbs?.[0]?.data?.url).toBe('/api/v1/cloud-files/[redacted]');
+  });
+
+  // Regression: a prompt or a key quoted in an error's message, sent as it was.
+  it("withholds every message: the event's, each exception's in the chain and a breadcrumb's", () => {
+    const event = scrubEvent({
+      message: SECRET_TEXT,
+      logentry: { message: '%s', params: [SECRET_TEXT] },
+      exception: {
+        values: [
+          { type: 'TypeError', value: SECRET_TEXT },
+          { type: 'LlmError', value: `upstream said: ${SECRET_TEXT}` },
+        ],
+      },
+      breadcrumbs: [
+        { category: 'http', message: SECRET_TEXT, data: { status_code: 502 } },
+        { category: 'console', message: SECRET_TEXT, data: { arguments: [SECRET_TEXT] } },
+      ],
+    });
+
+    expect(JSON.stringify(event)).not.toContain('sk-live');
+    expect(event.exception?.values).toEqual([
+      { type: 'TypeError', value: REDACTED },
+      { type: 'LlmError', value: REDACTED },
+    ]);
+    expect(event.breadcrumbs).toEqual([
+      { category: 'http', message: REDACTED, data: { status_code: 502 } },
+    ]);
+  });
+
+  it('keeps the frames that point at code and drops the ones read out of a message', () => {
+    const real = [
+      { filename: '/app/dist/main.js', function: 'run', lineno: 10, colno: 3 },
+      { filename: 'node:internal/timers', function: 'listOnTimeout', lineno: 581, colno: 17 },
+    ];
+    const event = scrubEvent({
+      exception: {
+        values: [{ stacktrace: { frames: [...real, { filename: 'noon with the password' }] } }],
+      },
+    });
+    expect(event.exception?.values?.[0]?.stacktrace?.frames).toEqual(real);
+  });
+
+  it('withholds free text and nested values in extras and breadcrumb data', () => {
+    const event = scrubEvent({
+      extra: { failedReason: SECRET_TEXT, __serialized__: { note: SECRET_TEXT }, attempts: 3 },
+      breadcrumbs: [
+        { data: { 'http.method': 'GET', 'http.query': '?q=private+search', reason: SECRET_TEXT } },
+      ],
+    });
+    expect(event.extra).toEqual({ failedReason: REDACTED, __serialized__: REDACTED, attempts: 3 });
+    expect(event.breadcrumbs?.[0]?.data).toEqual({
+      'http.method': 'GET',
+      'http.query': REDACTED,
+      reason: REDACTED,
+    });
+  });
+
+  it("keeps a system error's code, and none of the arguments of the command that failed", () => {
+    const event = scrubEvent({
+      contexts: {
+        node_system_error: {
+          errno: -2,
+          code: 'ENOENT',
+          syscall: 'spawn x',
+          spawnargs: ['-p', 's'],
+        },
+      },
+    });
+    expect(event.contexts?.node_system_error).toEqual({
+      errno: -2,
+      code: 'ENOENT',
+      syscall: 'spawn x',
+    });
+  });
+
+  it("takes the query out of a trace's URLs, and the credential out of its path", () => {
+    const event = scrubEvent({
+      contexts: { trace: { data: { 'http.url': 'https://api.test/oauth/callback?code=xyz' } } },
+      spans: [
+        {
+          description: 'GET /api/v1/cloud-files/abc.def',
+          data: {
+            'url.full': 'https://api.test/api/v1/cloud-files/abc.def?q=private',
+            'http.query': 'q=private',
+            'db.system': 'postgresql',
+          },
+        },
+      ],
+    });
+    expect(event.contexts?.trace?.data).toEqual({ 'http.url': 'https://api.test/oauth/callback' });
+    expect(event.spans).toEqual([
+      {
+        description: 'GET /api/v1/cloud-files/[redacted]',
+        data: {
+          'url.full': 'https://api.test/api/v1/cloud-files/[redacted]',
+          'http.query': REDACTED,
+          'db.system': 'postgresql',
+        },
+      },
+    ]);
   });
 });

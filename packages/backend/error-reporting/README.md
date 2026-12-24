@@ -37,10 +37,22 @@ id a 5xx hands the client and every log line carries.
 
 ## Privacy
 
-`scrub-event.ts` runs on every event after every integration has added to it:
-no request body, cookie, `Authorization` or API-key header, no query parameter
-or extra whose name says it is a secret, and the user reduced to an id. A
-report's `extra` is never a prompt, a message or terminal output.
+`scrub-event.ts` runs on every event after every integration has added to it.
+
+- **No message is sent**: not an exception's or its causes', not the event's,
+  not a breadcrumb's. Each reads `[redacted]`, since a message can quote a
+  prompt, a provider's answer or a key and no pattern tells those from other
+  text. An issue shows the error's type, stack and tags. What it said is in
+  the API's log under the report's `correlation_id`, on the job in Bull Board
+  under `jobId`, or on the bot's turn under `bot.turn_id`.
+- A stack keeps only the frames that point at code. The SDK also reads frames
+  out of the message a stack opens with, and those are dropped.
+- An `extra`, like a breadcrumb's data, keeps numbers, booleans, ids (`jobId`),
+  HTTP methods and scrubbed URLs. Any other text reads `[redacted]`. Console
+  breadcrumbs are dropped.
+- No request body, cookie, `Authorization` or API-key header, no query
+  parameter whose name says it is a secret, and the user reduced to an id.
+- A trace's URLs lose their query.
 
 ## Usage
 

@@ -13,15 +13,22 @@ interface SentEvent {
   user?: Record<string, unknown>;
   extra?: Record<string, unknown>;
   fingerprint?: string[];
-  exception?: { values?: { value?: string; mechanism?: { type?: string } }[] };
+  exception?: { values?: { type?: string; value?: string; mechanism?: { type?: string } }[] };
 }
 
 /** What left the process: the events of every envelope the client built. */
 const sent: SentEvent[] = [];
 
-/** Events leave in whatever order the SDK finishes them, not the order captured. */
-const sentFor = (message: string) =>
-  sent.find((event) => event.exception?.values?.[0]?.value === message);
+/**
+ * Events leave in whatever order the SDK finishes them, not the order captured.
+ * An event lists the causes first and the error itself last.
+ */
+const sentFor = (name: string) =>
+  sent.find((event) => event.exception?.values?.at(-1)?.type === name);
+
+/** An error told apart by its name: what it says is withheld from what is sent. */
+const named = (name: string, message = 'x', cause?: unknown) =>
+  Object.assign(new Error(message, { cause }), { name });
 
 // Regression: a report without the correlation id (nothing ties it to the
 // logs), with one report's tags leaking into the next, or with a secret.
@@ -50,7 +57,7 @@ describe('ErrorReportingModule with a DSN', () => {
     expect(reporter.enabled).toBe(true);
 
     RequestContextService.run({ correlationId: 'corr-1' }, () =>
-      reporter.capture(new Error('boom'), {
+      reporter.capture(named('Boom'), {
         level: 'warning',
         tags: { queue: 'bot-turns', attempt: 3, skipped: undefined },
         extra: { jobId: 'j1', apiKey: 'k' },
@@ -59,12 +66,12 @@ describe('ErrorReportingModule with a DSN', () => {
         workspaceId: 'w1',
       }),
     );
-    reporter.capture(new Error('second'));
+    reporter.capture(named('Second'));
     await reporter.flush(500);
 
     expect(sent).toHaveLength(2);
-    const first = sentFor('boom');
-    const second = sentFor('second');
+    const first = sentFor('Boom');
+    const second = sentFor('Second');
     expect(first?.level).toBe('warning');
     expect(first?.tags).toMatchObject({
       service: 'api',
@@ -94,16 +101,35 @@ describe('ErrorReportingModule with a DSN', () => {
     Sentry.captureException(attempt, {
       mechanism: { handled: false, type: 'auto.queue.nestjs.bullmq' },
     });
-    const last = new Error('last attempt');
+    const last = named('LastAttempt');
     Sentry.captureException(last, {
       mechanism: { handled: false, type: 'auto.queue.nestjs.bullmq' },
     });
     reporter.capture(last);
-    const reported = Object.assign(new Error(last.message), { stack: last.stack });
+    const reported = Object.assign(named(last.name), { stack: last.stack });
     reporter.capture(reported, { fingerprint: ['queue-job-failed', 'bot-summaries'] });
     await reporter.flush(500);
 
     expect(sent).toHaveLength(1);
-    expect(sentFor('last attempt')?.fingerprint).toEqual(['queue-job-failed', 'bot-summaries']);
+    expect(sentFor('LastAttempt')?.fingerprint).toEqual(['queue-job-failed', 'bot-summaries']);
+  });
+
+  // Regression: a prompt or a key in an error's message or its cause's, read by
+  // the SDK into the exception, a frame of the stack, an extra or a breadcrumb.
+  it('sends nothing an error, its cause or a thrown object says', async () => {
+    sent.length = 0;
+    // Joined here: the SDK sends the source around a frame, and this file is one.
+    const secret = ['private', 'plan'].join('-');
+    const text = `Summarise this.\nLook at my ${secret}\nkey ${secret}`;
+    Sentry.addBreadcrumb({ message: text, data: { reason: text } });
+    reporter.capture(named('Quoting', text, new TypeError(text)));
+    reporter.capture({ prompt: text });
+    await reporter.flush(500);
+
+    expect(sent).toHaveLength(2);
+    expect(JSON.stringify(sent)).not.toContain(secret);
+    const chain = sentFor('Quoting')?.exception?.values;
+    expect(chain?.map(({ type }) => type)).toEqual(['TypeError', 'Quoting']);
+    expect(JSON.stringify(chain)).toContain('sentry-error-reporter.spec.ts');
   });
 });
