@@ -147,6 +147,22 @@ module.exports = {
   'bots/section-bots/section-bot-faces': {
     reads: ['section-bot-face'],
   },
+  'calendar/calendar-sidebar': {
+    reads: ['google-accounts-card', 'google-account-rows'],
+  },
+  'calendar/dialogs/event': {
+    reads: ['event-editor', 'saved-event-editor'],
+  },
+  'calendar/screens/calendar': {
+    reads: [
+      'agenda-grid',
+      'calendar-filters',
+      'calendar-header',
+      'calendar-mini-month',
+      'calendar-surface',
+      'month-grid',
+    ],
+  },
   'inbox/inbox-list-body': {
     reads: ['inbox-list', 'inbox-row'],
   },
@@ -170,6 +186,18 @@ module.exports = {
   },
   'inbox/screens/inbox/inbox-reader/inbox-item-message/inbox-unattended-card': {
     reads: ['inbox-mute-session'],
+  },
+  'projects/dialogs/project': {
+    reads: ['saved-project'],
+  },
+  'projects/dialogs/project/project-editor': {
+    reads: ['project-defaults-summary', 'project-host-chips', 'project-repositories-field'],
+  },
+  'projects/screens/project': {
+    reads: ['project-overview', 'project-stats'],
+  },
+  'projects/screens/projects': {
+    reads: ['projects-list'],
   },
   'sessions/screens/agents-settings': {
     reads: ['claude-remote-control'],

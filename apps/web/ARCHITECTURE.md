@@ -164,7 +164,7 @@ innermost match.
 - **State lives in the lowest component that reads it.** Which session is
   open is the URL's, read by the screen that renders it; what a pane is doing
   inside it is the pane's own.
-- **Subscribe at the leaf.** `src/features/projects/components/project-save-button.tsx`
+- **Subscribe at the leaf.** `src/projects/dialogs/project/project-editor/project-save-button.tsx`
   is the reference: it takes `control` and calls `useWatch` itself, so a
   keystroke in the project name re-renders the Save button it gates, not the
   dialog around it. A dialog-level `useWatch` is the thing this replaced.

@@ -34,7 +34,7 @@ const InboxSidebar = lazy(() =>
   })),
 );
 const CalendarSidebar = lazy(() =>
-  import('@/features/calendar/sections/calendar-sidebar').then((module) => ({
+  import('@/calendar/calendar-sidebar/calendar-sidebar').then((module) => ({
     default: module.CalendarSidebar,
   })),
 );

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { calendarSearchSchema } from '@/features/calendar/lib/calendar-search';
-import { CalendarScreen } from '@/features/calendar/screens/calendar';
+import { calendarSearchSchema } from '@/calendar/lib/calendar-search';
+import { CalendarScreen } from '@/calendar/screens/calendar/calendar';
 
 /**
  * Plan's calendar: `?month=` the month shown, `?off=` the layers switched

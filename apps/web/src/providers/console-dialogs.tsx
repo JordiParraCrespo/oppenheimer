@@ -3,7 +3,7 @@ import { useConsoleDialog, useConsoleDialogRequest } from '@/lib/console';
 
 /** Each loads when first opened: the shell is on every authenticated route. */
 const ProjectDialog = lazy(() =>
-  import('@/features/projects/dialogs/project').then((module) => ({
+  import('@/projects/dialogs/project/project').then((module) => ({
     default: module.ProjectDialog,
   })),
 );
