@@ -13,7 +13,11 @@ export abstract class StorageService {
    * so a retried delete is safe; any other failure rejects.
    */
   abstract delete(key: string): Promise<void>;
-  /** The bytes stored under `key`, for a caller that serves or forwards a private file itself. */
+  /**
+   * The bytes stored under `key`, for a caller that serves or forwards a private
+   * file itself. A key with nothing under it rejects with `StoredFileMissingError`
+   * on every back-end; any other failure rejects as itself.
+   */
   abstract download(key: string): Promise<Buffer>;
   /**
    * A URL a browser can load `key` from. S3 signs it for `expiresIn` seconds
