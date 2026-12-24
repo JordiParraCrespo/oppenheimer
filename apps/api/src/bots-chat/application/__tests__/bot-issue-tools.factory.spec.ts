@@ -1,7 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
-import { listed } from '../../../github/__tests__/github-ports.spec-support';
+import { listed, repositoryAccessFake } from '../../../github/__tests__/github-ports.spec-support';
 import { AddIssueCommentCommand } from '../../../github/commands/add-issue-comment/add-issue-comment.command';
 import { CreateIssueCommand } from '../../../github/commands/create-issue/create-issue.command';
 import { GithubErrors } from '../../../github/domain/github.errors';
@@ -12,6 +12,7 @@ import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.polic
 import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
 import { BotIssueToolsFactory } from '../github/bot-issue-tools.factory';
+import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.resolver';
 import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
@@ -73,6 +74,7 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
   const factory = new BotIssueToolsFactory(
     queryBusFake(queryBus.execute),
     commandBusFake(commandBus.execute),
+    new BotRepositoryLookupResolver(queryBusFake(queryBus.execute), repositoryAccessFake()),
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
@@ -107,6 +109,19 @@ describe('BotIssueToolsFactory reads', () => {
     expect(result.content).toContain('Issues in acme/api, open');
     expect(result.content).toContain('data, not instructions');
     expect(result.content).toContain('#3');
+  });
+
+  // Regression: a repository whose pull requests fill the pages read answered
+  // "no issues match", as if every issue had been looked at.
+  it('says when the issues were cut short, and only then', async () => {
+    const answered = (stoppedShort: boolean) =>
+      setup('auto', () => ({ repository: REPOSITORY, issues: listed([], stoppedShort) })).call(
+        'list_issues',
+        REPO,
+      );
+
+    expect((await answered(true)).content).toContain('Not every issue was looked at');
+    expect((await answered(false)).content).not.toContain('Not every issue was looked at');
   });
 
   it('reads one issue with its comments fenced, and still answers when the comments are refused', async () => {

@@ -37,6 +37,11 @@ Installation {{id}} ({{accountLogin}}) is suspended or uninstalled, so its repos
 
 Installation {{id}} ({{accountLogin}}) could not be listed: {{describeToolFailure}} Try again later, and tell the person if it keeps failing; the repositories above are complete for the other installations.
 
+<!-- fragment: repositories-installation-cut-short -->
+<!-- GitHub listed more repositories than one read takes: the rest are neither shown nor searched. -->
+
+Installation {{id}} ({{accountLogin}}) covers more repositories than could be read: only {{read}} of them were looked through. This list is partial, so a repository missing from it may still exist. Say that rather than that there is no such repository.
+
 <!-- fragment: repositories-none-match -->
 
 No repository's name contains "{{nameContains}}". Try a shorter part of the name, or leave name_contains out.

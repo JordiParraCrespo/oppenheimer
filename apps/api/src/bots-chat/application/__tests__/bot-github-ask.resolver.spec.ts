@@ -2,16 +2,20 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
 import { botOf } from '../../__tests__/bot-entities.spec-support';
-import { botOwnerScopeResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import {
+  botOwnerScopeResolverFake,
+  botRepositoryLookupResolverFake,
+} from '../../__tests__/bots-chat-collaborators.spec-support';
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import { botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import { BOTS_READ_MAX } from '../../../bots/domain/bot-list.policy';
 import type { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
-import { listed } from '../../../github/__tests__/github-ports.spec-support';
+import { listed, repositoryAccessFake } from '../../../github/__tests__/github-ports.spec-support';
 import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import type { ListInstallationRepositoriesQueryHandler } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query-handler';
 import { BotGithubAskResolver, type GithubAskOwner } from '../github/bot-github-ask.resolver';
+import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.resolver';
 
 const owner: GithubAskOwner = {
   userId: 'owner-1',
@@ -30,7 +34,12 @@ const bots = [
 
 function resolver() {
   const queryBus = queryBusFake(vi.fn(async (query: FindBotsQuery) => botPageOf(bots, query)));
-  return new BotGithubAskResolver(workspaceLookupFake(), botOwnerScopeResolverFake(), queryBus);
+  return new BotGithubAskResolver(
+    workspaceLookupFake(),
+    botOwnerScopeResolverFake(),
+    queryBus,
+    botRepositoryLookupResolverFake(),
+  );
 }
 
 describe('BotGithubAskResolver.botsAsked', () => {
@@ -84,9 +93,39 @@ describe('BotGithubAskResolver.installationCovering', () => {
       workspaceLookupFake(),
       botOwnerScopeResolverFake(),
       queryBus,
+      new BotRepositoryLookupResolver(queryBus, repositoryAccessFake()),
     );
 
     expect(await asks.installationCovering(owner.scope, 3)).toBe('inst-2');
     expect(await asks.installationCovering(owner.scope, 4)).toBeNull();
+  });
+
+  // Regression: a read that failed was taken for "not covered" and the mention
+  // was dropped, where throwing has the event delivered again.
+  it('throws when an installation could not be read and no other covers the repository', async () => {
+    const asks = (find: BotRepositoryLookupResolver['find']) =>
+      new BotGithubAskResolver(
+        workspaceLookupFake(),
+        botOwnerScopeResolverFake(),
+        queryBusFake(async () => [{ id: 'inst-1', isUsable: true }]),
+        botRepositoryLookupResolverFake({ find }),
+      );
+    const down = new Error('GitHub is down');
+    const repository = { githubRepoId: 3, fullName: 'acme/api', archived: false };
+
+    await expect(
+      asks(async () => ({
+        found: null,
+        failures: [down],
+        stoppedShort: false,
+      })).installationCovering(owner.scope, 3),
+    ).rejects.toBe(down);
+    expect(
+      await asks(async () => ({
+        found: { installationId: 'inst-1', repository: repository as never },
+        failures: [down],
+        stoppedShort: false,
+      })).installationCovering(owner.scope, 3),
+    ).toBe('inst-1');
   });
 });

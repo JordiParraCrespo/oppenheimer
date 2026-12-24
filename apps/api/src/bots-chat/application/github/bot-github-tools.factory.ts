@@ -129,7 +129,7 @@ export class BotGithubToolsFactory implements BotToolArea {
         const needle = input.name_contains?.toLowerCase();
         for (const installation of usable) {
           try {
-            const { items: repositories } = await this.queryBus.execute<
+            const { items: repositories, stoppedShort } = await this.queryBus.execute<
               ListInstallationRepositoriesQuery,
               GithubListRead<RepositoryView>
             >(
@@ -141,6 +141,15 @@ export class BotGithubToolsFactory implements BotToolArea {
             for (const repository of repositories) {
               if (needle && !repository.fullName.toLowerCase().includes(needle)) continue;
               lines.push(describeRepository(installation, repository, context));
+            }
+            if (stoppedShort) {
+              notes.push(
+                promptText('github/tools.repositories-installation-cut-short', {
+                  id: installation.id,
+                  accountLogin: installation.accountLogin,
+                  read: String(repositories.length),
+                }),
+              );
             }
           } catch (error) {
             notes.push(
