@@ -27,6 +27,7 @@ wired into the API.
 | `toPageMeta`, `PageMeta`                                  | A paginated response's `meta` from a repository's `Paginated` result    |
 | `PaginatedResponseDto(Item, Meta)`                        | Base class for a paginated response DTO's `data` / `meta`               |
 | `likeContains`                                            | An `ILIKE` contains-pattern with the term's `%`, `_` and `\` escaped     |
+| `escapeLike`                                              | The same escaping alone, for a pattern the SQL builds around the term    |
 | `requestMemo`                                             | One in-flight computation per key per request, shared by every caller   |
 | `MetricsModule.forRoot`, `METRICS_REGISTRY`               | The application's own Prometheus registry (global), with process metrics |
 | `createMetricsProvider`, `InjectMetric`, `ModuleMetrics`  | Declare a module's counters, gauges and histograms; inject them by name |

@@ -1,4 +1,4 @@
-import { AutomationEntity } from '@oppenheimer/frontend-consumer';
+import { automationEntity } from '@oppenheimer/frontend-consumer/testing';
 import { createInstance } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { whereFields } from '../lib/where-fields';
@@ -15,16 +15,11 @@ describe('where an automation runs, on the phone', () => {
   const { t } = i18n;
   const at = new Date('2026-10-01T09:00:00Z');
   const automation = (repositories: string[]) =>
-    new AutomationEntity(
-      'a-1',
-      'p-1',
-      'Nightly audit',
-      true,
-      'active',
-      null,
-      null,
-      null,
-      {
+    automationEntity({
+      id: 'a-1',
+      projectId: 'p-1',
+      name: 'Nightly audit',
+      revision: {
         id: 'r-1',
         number: 1,
         place: 'host',
@@ -41,15 +36,9 @@ describe('where an automation runs, on the phone', () => {
         })),
         createdAt: at,
       },
-      [],
-      null,
-      null,
-      1,
-      0,
-      [],
-      at,
-      at,
-    );
+      createdAt: at,
+      updatedAt: at,
+    });
 
   it('names the repositories by their short name, the host once known, and the agent', () => {
     const fields = whereFields(automation(['acme/xrp-mobile', 'acme/docs']), 'optimus', t);

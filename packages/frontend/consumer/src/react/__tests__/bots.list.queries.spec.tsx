@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import { BotEntity, type BotGroupEntity } from '../../modules/bots/bot.entity';
+import { botEntity } from '../../testing';
 import {
   useBot,
   useBotOptions,
@@ -25,23 +26,14 @@ import { fakeKernel } from './fake-kernel';
 
 const AT = new Date('2026-10-01T09:00:00Z');
 const bot = (id: string, name = id) =>
-  new BotEntity(
+  botEntity({
     id,
     name,
-    '',
-    'sky',
-    null,
-    0,
-    null,
-    'anthropic',
-    null,
-    null,
-    'auto',
-    true,
-    AT,
-    AT,
-    AT,
-  );
+    avatarColor: 'sky',
+    createdAt: AT,
+    updatedAt: AT,
+    lastActivityAt: AT,
+  });
 const walkOf = <T,>(items: T[], stoppedShort: Error | null = null) => ({ items, stoppedShort });
 
 function setup(service: Record<string, unknown>) {

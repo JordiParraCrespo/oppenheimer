@@ -21,7 +21,7 @@ function fakeRedis() {
 
 describe('Better Auth secondary storage', () => {
   let redis: ReturnType<typeof fakeRedis>;
-  let binding: { onModuleDestroy(): void };
+  let binding: { onApplicationShutdown(): void };
 
   beforeEach(() => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
@@ -29,7 +29,7 @@ describe('Better Auth secondary storage', () => {
     binding = bindSessionStore(redis);
   });
 
-  afterEach(() => binding.onModuleDestroy());
+  afterEach(() => binding.onApplicationShutdown());
 
   it('keys every entry by a SHA-256 digest under ba:, never the raw token', async () => {
     await betterAuthSecondaryStorage.set(TOKEN, '{}', 60);
@@ -88,7 +88,7 @@ describe('Better Auth secondary storage', () => {
   });
 
   it('is absent until bound, and after the binding is released', async () => {
-    binding.onModuleDestroy();
+    binding.onApplicationShutdown();
 
     await expect(betterAuthSecondaryStorage.get(TOKEN)).resolves.toBeNull();
     await betterAuthSecondaryStorage.set(TOKEN, '{}', 60);
@@ -103,11 +103,11 @@ describe('Better Auth secondary storage', () => {
     const newer = fakeRedis();
     const second = bindSessionStore(newer);
 
-    binding.onModuleDestroy();
+    binding.onApplicationShutdown();
     await betterAuthSecondaryStorage.get(TOKEN);
 
     expect(newer.get).toHaveBeenCalled();
-    second.onModuleDestroy();
+    second.onApplicationShutdown();
   });
 
   it('warns once per fault it works around, never with the token it keys by', async () => {

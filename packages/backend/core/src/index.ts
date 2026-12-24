@@ -5,7 +5,7 @@ export {
   configKeySealer,
   type KeySealer,
 } from './crypto/config-key-sealer';
-export { likeContains } from './database/like-contains';
+export { escapeLike, likeContains } from './database/like-contains';
 export { storableJson, storableText } from './database/storable-text';
 export {
   ApiAuthProblemResponses,

@@ -102,16 +102,16 @@ function agentOf(agent: string): AutomationAgentId {
 }
 
 function toEntity(dto: AutomationResponseDto): AutomationEntity {
-  return new AutomationEntity(
-    dto.id,
-    dto.projectId,
-    dto.name,
-    dto.ownedByMe,
-    dto.status,
-    date(dto.pausedAt),
-    dto.pausedReason ?? null,
-    date(dto.nextRunAt),
-    {
+  return new AutomationEntity({
+    id: dto.id,
+    projectId: dto.projectId,
+    name: dto.name,
+    ownedByMe: dto.ownedByMe,
+    status: dto.status,
+    pausedAt: date(dto.pausedAt),
+    pausedReason: dto.pausedReason ?? null,
+    nextRunAt: date(dto.nextRunAt),
+    revision: {
       id: dto.revision.id,
       number: dto.revision.number,
       place: dto.revision.place,
@@ -124,19 +124,19 @@ function toEntity(dto: AutomationResponseDto): AutomationEntity {
       repositories: dto.revision.repositories,
       createdAt: new Date(dto.revision.createdAt),
     },
-    dto.triggers.flatMap((trigger) => triggerOf(trigger) ?? []),
-    dto.overlap ?? null,
-    dto.maxRunsPerHour ?? null,
-    dto.version,
-    dto.runCount,
-    dto.lastRuns.map((run) => ({
+    triggers: dto.triggers.flatMap((trigger) => triggerOf(trigger) ?? []),
+    overlap: dto.overlap ?? null,
+    maxRunsPerHour: dto.maxRunsPerHour ?? null,
+    version: dto.version,
+    runCount: dto.runCount,
+    lastRuns: dto.lastRuns.map((run) => ({
       ...run,
       sessionId: run.sessionId ?? null,
       createdAt: new Date(run.createdAt),
     })),
-    new Date(dto.createdAt),
-    new Date(dto.updatedAt),
-  );
+    createdAt: new Date(dto.createdAt),
+    updatedAt: new Date(dto.updatedAt),
+  });
 }
 
 function toRunEntity(dto: AutomationRunResponseDto): AutomationRunEntity {
