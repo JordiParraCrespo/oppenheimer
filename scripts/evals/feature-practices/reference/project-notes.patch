@@ -1,0 +1,2419 @@
+diff --git a/.changeset/notes-on-a-project.md b/.changeset/notes-on-a-project.md
+new file mode 100644
+index 00000000..2ab89e37
+--- /dev/null
++++ b/.changeset/notes-on-a-project.md
+@@ -0,0 +1,13 @@
++---
++"@oppenheimer/api": minor
++"@oppenheimer/shared": minor
++"@oppenheimer/api-client": minor
++"@oppenheimer/translations": patch
++---
++
++People can leave notes on a project. `POST /v1/projects/:id/notes` adds one
++(plain text, up to 4,000 characters), `DELETE /v1/projects/:id/notes/:noteId`
++deletes any of them, both for whoever can edit the project, and
++`GET /v1/projects/:id/notes` lists them newest first with who wrote each and
++when. A project holds at most 200 notes (`PROJECTS_010`), and an archived one
++takes no new ones (`PROJECTS_004`).
+diff --git a/apps/api/openapi.json b/apps/api/openapi.json
+index 62f609c3..5204cfcc 100644
+--- a/apps/api/openapi.json
++++ b/apps/api/openapi.json
+@@ -11485,6 +11485,229 @@
+         ]
+       }
+     },
++    "/api/v1/projects/{id}/notes": {
++      "get": {
++        "description": "Every note, newest first, with who wrote it and when. An archived project keeps its notes.",
++        "operationId": "findProjectNotes",
++        "parameters": [
++          {
++            "name": "id",
++            "required": true,
++            "in": "path",
++            "schema": {
++              "type": "string"
++            }
++          }
++        ],
++        "responses": {
++          "200": {
++            "description": "",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "type": "array",
++                  "items": {
++                    "$ref": "#/components/schemas/ProjectNoteResponseDto"
++                  }
++                }
++              }
++            }
++          },
++          "401": {
++            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          },
++          "403": {
++            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          },
++          "404": {
++            "description": "PROJECTS_001 — Project not found",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          }
++        },
++        "security": [
++          {
++            "bearer": []
++          }
++        ],
++        "summary": "List a project’s notes",
++        "tags": [
++          "Projects"
++        ]
++      },
++      "post": {
++        "description": "Plain text, up to 4000 characters, trimmed at both ends and signed by the caller. A project holds at most 200 notes, and an archived one takes no new notes.",
++        "operationId": "addProjectNote",
++        "parameters": [
++          {
++            "name": "id",
++            "required": true,
++            "in": "path",
++            "schema": {
++              "type": "string"
++            }
++          }
++        ],
++        "requestBody": {
++          "required": true,
++          "content": {
++            "application/json": {
++              "schema": {
++                "$ref": "#/components/schemas/AddProjectNoteRequest"
++              }
++            }
++          }
++        },
++        "responses": {
++          "201": {
++            "description": "",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProjectNoteResponseDto"
++                }
++              }
++            }
++          },
++          "401": {
++            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          },
++          "403": {
++            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          },
++          "404": {
++            "description": "PROJECTS_011 — The note was deleted before the answer read it back\n\nPROJECTS_001 — Project not found",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          },
++          "409": {
++            "description": "PROJECTS_010 — The project already holds 200 notes\n\nPROJECTS_004 — The project is archived",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          }
++        },
++        "security": [
++          {
++            "bearer": []
++          }
++        ],
++        "summary": "Add a note to a project",
++        "tags": [
++          "Projects"
++        ]
++      }
++    },
++    "/api/v1/projects/{id}/notes/{noteId}": {
++      "delete": {
++        "description": "For good. Whoever can edit the project can delete any of its notes, whoever wrote it, and on an archived project too.",
++        "operationId": "deleteProjectNote",
++        "parameters": [
++          {
++            "name": "id",
++            "required": true,
++            "in": "path",
++            "schema": {
++              "type": "string"
++            }
++          },
++          {
++            "name": "noteId",
++            "required": true,
++            "in": "path",
++            "schema": {
++              "type": "string"
++            }
++          }
++        ],
++        "responses": {
++          "204": {
++            "description": ""
++          },
++          "401": {
++            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          },
++          "403": {
++            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          },
++          "404": {
++            "description": "PROJECTS_011 — Note not found\n\nPROJECTS_001 — Project not found",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          }
++        },
++        "security": [
++          {
++            "bearer": []
++          }
++        ],
++        "summary": "Delete a note from a project",
++        "tags": [
++          "Projects"
++        ]
++      }
++    },
+     "/api/v1/shared-sessions/lookup": {
+       "post": {
+         "description": "The session’s name and state, what the share lets the caller do and until when, and who shared it.",
+@@ -39191,6 +39414,76 @@
+           }
+         }
+       },
++      "ProjectNoteAuthorResponseDto": {
++        "type": "object",
++        "properties": {
++          "id": {
++            "type": "string",
++            "format": "uuid"
++          },
++          "name": {
++            "type": "string",
++            "description": "Their display name as it is now.",
++            "example": "Ana Díaz"
++          }
++        },
++        "required": [
++          "id",
++          "name"
++        ]
++      },
++      "ProjectNoteResponseDto": {
++        "type": "object",
++        "properties": {
++          "id": {
++            "type": "string",
++            "format": "uuid"
++          },
++          "projectId": {
++            "type": "string",
++            "format": "uuid"
++          },
++          "body": {
++            "type": "string",
++            "description": "Plain text, kept as written: escape it before putting it in a page.",
++            "example": "staging is down until Friday"
++          },
++          "author": {
++            "nullable": true,
++            "description": "Who wrote it. Null once that account is gone.",
++            "type": "object",
++            "allOf": [
++              {
++                "$ref": "#/components/schemas/ProjectNoteAuthorResponseDto"
++              }
++            ]
++          },
++          "createdAt": {
++            "format": "date-time",
++            "type": "string"
++          }
++        },
++        "required": [
++          "id",
++          "projectId",
++          "body",
++          "author",
++          "createdAt"
++        ]
++      },
++      "AddProjectNoteRequest": {
++        "type": "object",
++        "properties": {
++          "body": {
++            "minLength": 1,
++            "maxLength": 4000,
++            "type": "string"
++          }
++        },
++        "required": [
++          "body"
++        ]
++      },
+       "FindSharedSessionRequest": {
+         "type": "object",
+         "properties": {
+diff --git a/apps/api/src/__tests__/route-scopes.inventory.json b/apps/api/src/__tests__/route-scopes.inventory.json
+index 2c974f13..65439d67 100644
+--- a/apps/api/src/__tests__/route-scopes.inventory.json
++++ b/apps/api/src/__tests__/route-scopes.inventory.json
+@@ -38,6 +38,7 @@
+   "DELETE /v1/profile/sessions": "session-only",
+   "DELETE /v1/profile/sessions/:id": "session-only",
+   "DELETE /v1/projects/:id": ["projects:write"],
++  "DELETE /v1/projects/:id/notes/:noteId": ["projects:write"],
+   "DELETE /v1/roles/:id": ["roles:write"],
+   "DELETE /v1/sessions/:id": ["sessions:write"],
+   "DELETE /v1/sessions/:id/checkouts/:checkoutId": ["sessions:write"],
+@@ -189,6 +190,7 @@
+   "GET /v1/inbox/reports/:id/images/:imageId/content": ["inbox-reports:read"],
+   "GET /v1/projects": ["projects:read"],
+   "GET /v1/projects/:id": ["projects:read"],
++  "GET /v1/projects/:id/notes": ["projects:read"],
+   "GET /v1/pulls": ["pulls:read"],
+   "GET /v1/pulls/analytics": ["pulls:read"],
+   "GET /v1/pulls/repositories": ["pulls:read"],
+@@ -344,6 +346,7 @@
+   "POST /v1/profile/email": "session-only",
+   "POST /v1/profile/password": "session-only",
+   "POST /v1/projects": ["projects:write"],
++  "POST /v1/projects/:id/notes": ["projects:write"],
+   "POST /v1/projects/:id/restore": ["projects:write"],
+   "POST /v1/pulls/:installationId/:githubRepoId/:number/merge": ["pulls:write"],
+   "POST /v1/roles": ["roles:write"],
+diff --git a/apps/api/src/projects/__tests__/project-notes.integration.spec.ts b/apps/api/src/projects/__tests__/project-notes.integration.spec.ts
+new file mode 100644
+index 00000000..76e7071d
+--- /dev/null
++++ b/apps/api/src/projects/__tests__/project-notes.integration.spec.ts
+@@ -0,0 +1,176 @@
++import { randomUUID } from 'node:crypto';
++import { PROJECT_NOTES_MAX } from '@oppenheimer/shared';
++import { DataSource } from 'typeorm';
++import { useTestDatabase } from '../../__tests__/integration-services';
++import { UserOrmEntity } from '../../users/database/user.orm-entity';
++import { ProjectOrmEntity } from '../database/project.orm-entity';
++import { ProjectNoteOrmEntity } from '../database/project-note.orm-entity';
++import { ProjectNoteRepository } from '../database/project-note.repository';
++import { ProjectNoteEntity } from '../domain/project-note.entity';
++import { ProjectNoteMapper } from '../project-note.mapper';
++
++/**
++ * A project's notes against a real Postgres: the order and the author's name,
++ * the cap and the archive under the project's lock, and what goes with the
++ * project or the account.
++ */
++describe('project notes (integration)', () => {
++  let dataSource: DataSource;
++  let notes: ProjectNoteRepository;
++  let organizationId: string;
++  let project: { id: string; organizationId: string };
++  let authorId: string;
++
++  beforeAll(async () => {
++    const db = await useTestDatabase();
++    dataSource = new DataSource({
++      type: 'postgres',
++      url: db.url,
++      entities: [ProjectOrmEntity, ProjectNoteOrmEntity, UserOrmEntity],
++      synchronize: false,
++    });
++    await dataSource.initialize();
++    notes = new ProjectNoteRepository(
++      dataSource.getRepository(ProjectNoteOrmEntity),
++      new ProjectNoteMapper(),
++    );
++  }, 180000);
++
++  afterAll(async () => {
++    await dataSource?.destroy();
++  });
++
++  beforeEach(async () => {
++    organizationId = randomUUID();
++    await dataSource.query(
++      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
++      [organizationId, `acme-${organizationId.slice(0, 8)}`],
++    );
++    authorId = randomUUID();
++    await dataSource.query(
++      `INSERT INTO "user" ("id", "name", "email", "firstName", "lastName")
++       VALUES ($1, 'Ana Díaz', $2, 'Ana', 'Díaz')`,
++      [authorId, `${authorId}@example.com`],
++    );
++    project = await makeProject();
++  });
++
++  async function makeProject() {
++    const id = randomUUID();
++    await dataSource.query(
++      `INSERT INTO "project" ("id", "organizationId", "name", "slug") VALUES ($1, $2, 'Atlas', $3)`,
++      [id, organizationId, `atlas-${id.slice(0, 8)}`],
++    );
++    return { id, organizationId };
++  }
++
++  const write = (body: string, on = project) =>
++    ProjectNoteEntity.write({
++      organizationId: on.organizationId,
++      projectId: on.id,
++      authorId,
++      body,
++    });
++
++  const add = (body: string, limit = PROJECT_NOTES_MAX) =>
++    notes.insertWithinLimit(write(body), limit);
++
++  const bodies = async (of = project) => (await notes.findByProject(of)).map((note) => note.body);
++
++  it('lists a project’s own notes, newest first, with who wrote each and when', async () => {
++    for (const body of ['one', 'two', 'three']) expect(await add(body)).toBe('inserted');
++    const other = await makeProject();
++    await notes.insertWithinLimit(write('elsewhere', other), PROJECT_NOTES_MAX);
++
++    const listed = await notes.findByProject(project);
++
++    expect(listed.map((note) => note.body)).toEqual(['three', 'two', 'one']);
++    expect(listed[0].author).toEqual({ id: authorId, name: 'Ana Díaz' });
++    expect(listed[0].createdAt).toBeInstanceOf(Date);
++  });
++
++  it('stores a note of 4,000 emoji, which the column counts as the API does', async () => {
++    const body = '🚧'.repeat(4000);
++
++    expect(await add(body)).toBe('inserted');
++    expect(await bodies()).toEqual([body]);
++  });
++
++  it('gives the last place to one of several notes added at once', async () => {
++    await add('first', 2);
++
++    const outcomes = await Promise.all(['a', 'b', 'c', 'd'].map((body) => add(body, 2)));
++
++    expect(outcomes.sort()).toEqual([
++      'inserted',
++      'limit-reached',
++      'limit-reached',
++      'limit-reached',
++    ]);
++    expect(await bodies()).toHaveLength(2);
++  });
++
++  it('refuses a note on a project an archive in flight retires', async () => {
++    const archive = dataSource.createQueryRunner();
++    await archive.startTransaction();
++    try {
++      await archive.query(`UPDATE "project" SET "archivedAt" = now() WHERE "id" = $1`, [
++        project.id,
++      ]);
++      const adding = add('too late');
++      await waitForBlockedBackend();
++      await archive.commitTransaction();
++
++      expect(await adding).toBe('project-archived');
++    } finally {
++      await archive.release();
++    }
++    expect(await bodies()).toEqual([]);
++  });
++
++  /** Until some statement on this database waits for a lock, so the race is the one meant. */
++  async function waitForBlockedBackend(): Promise<void> {
++    await vi.waitFor(async () => {
++      const [{ waiting }] = await dataSource.query(
++        `SELECT count(*)::int AS waiting FROM pg_stat_activity
++          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
++      );
++      expect(waiting).toBeGreaterThan(0);
++    });
++  }
++
++  it('finds and deletes a note only through its own project, on an archived one too', async () => {
++    const note = write('staging is down');
++    await notes.insertWithinLimit(note, PROJECT_NOTES_MAX);
++    const other = await makeProject();
++
++    expect((await notes.findOne(other, note.id)).isNone()).toBe(true);
++    expect(await notes.delete(other, note.id)).toBe(false);
++    expect((await notes.findOne(project, note.id)).unwrap().body).toBe('staging is down');
++
++    await dataSource.query(`UPDATE "project" SET "archivedAt" = now() WHERE "id" = $1`, [
++      project.id,
++    ]);
++    expect(await notes.delete(project, note.id)).toBe(true);
++    expect(await notes.delete(project, note.id)).toBe(false);
++    expect(await bodies()).toEqual([]);
++  });
++
++  it('keeps a note without its author once the account is gone, and drops it with the project', async () => {
++    await add('still true');
++
++    await dataSource.query(`DELETE FROM "user" WHERE "id" = $1`, [authorId]);
++    expect(await notes.findByProject(project)).toMatchObject([
++      { body: 'still true', author: null },
++    ]);
++
++    await dataSource.query(`DELETE FROM "project" WHERE "id" = $1`, [project.id]);
++    expect(await bodies()).toEqual([]);
++  });
++
++  it('answers project-gone for a project deleted since it was read', async () => {
++    await dataSource.query(`DELETE FROM "project" WHERE "id" = $1`, [project.id]);
++
++    expect(await add('nowhere to go')).toBe('project-gone');
++  });
++});
+diff --git a/apps/api/src/projects/__tests__/projects-ports.spec-support.ts b/apps/api/src/projects/__tests__/projects-ports.spec-support.ts
+index 1fd4f733..25cb6d17 100644
+--- a/apps/api/src/projects/__tests__/projects-ports.spec-support.ts
++++ b/apps/api/src/projects/__tests__/projects-ports.spec-support.ts
+@@ -1,6 +1,7 @@
+ import { vi } from 'vitest';
+ import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+ import type { ProjectLookupPort } from '../application/project-lookup.port';
++import type { ProjectNoteRepositoryPort } from '../database/project-note.repository.port';
+ 
+ /**
+  * The projects module's ports as typed fakes: fresh per call, every method listed,
+@@ -16,3 +17,17 @@ export function projectLookupFake(answers: Partial<ProjectLookupPort> = {}): Pro
+     unassigned: vi.fn(answers.unassigned ?? fake.unexpected('unassigned')),
+   });
+ }
++
++export type ProjectNoteRepositoryFake = PortFake<ProjectNoteRepositoryPort>;
++
++export function projectNoteRepositoryFake(
++  answers: Partial<ProjectNoteRepositoryPort> = {},
++): ProjectNoteRepositoryFake {
++  const fake = fakeOf<ProjectNoteRepositoryPort>('ProjectNoteRepositoryPort');
++  return fake.track({
++    insertWithinLimit: vi.fn(answers.insertWithinLimit ?? fake.unexpected('insertWithinLimit')),
++    findByProject: vi.fn(answers.findByProject ?? fake.unexpected('findByProject')),
++    findOne: vi.fn(answers.findOne ?? fake.unexpected('findOne')),
++    delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
++  });
++}
+diff --git a/apps/api/src/projects/application/project-errors.factory.ts b/apps/api/src/projects/application/project-errors.factory.ts
+index 7b6f1c18..598f1f6a 100644
+--- a/apps/api/src/projects/application/project-errors.factory.ts
++++ b/apps/api/src/projects/application/project-errors.factory.ts
+@@ -16,8 +16,11 @@ const { classes } = namedCatalogErrors('Project', ProjectErrors);
+  */
+ export const ProjectNotFoundError = classes.NOT_FOUND;
+ export const ProjectArchiveUnavailableError = classes.ARCHIVE_UNAVAILABLE;
++export const ProjectArchivedError = classes.ARCHIVED;
+ export const ProjectHasOpenSessionsError = classes.HAS_OPEN_SESSIONS;
+ export const ProjectSlugUnavailableError = classes.SLUG_UNAVAILABLE;
+ export const ProjectUnassignedFixedError = classes.UNASSIGNED_FIXED;
+ export const ProjectNameReservedError = classes.NAME_RESERVED;
+ export const ProjectInvalidRepositoriesError = classes.INVALID_REPOSITORIES;
++export const ProjectNotesFullError = classes.NOTES_FULL;
++export const ProjectNoteNotFoundError = classes.NOTE_NOT_FOUND;
+diff --git a/apps/api/src/projects/commands/add-project-note/__tests__/add-project-note.command-handler.spec.ts b/apps/api/src/projects/commands/add-project-note/__tests__/add-project-note.command-handler.spec.ts
+new file mode 100644
+index 00000000..a7527e9c
+--- /dev/null
++++ b/apps/api/src/projects/commands/add-project-note/__tests__/add-project-note.command-handler.spec.ts
+@@ -0,0 +1,80 @@
++import type { AccessScope } from '@oppenheimer/backend-authz';
++import { None, Some } from 'oxide.ts';
++import { describe, expect, it } from 'vitest';
++import { projectRepositoryFake } from '../../../__tests__/project-repository.spec-support';
++import { projectNoteRepositoryFake } from '../../../__tests__/projects-ports.spec-support';
++import type { ProjectNoteInsertOutcome } from '../../../database/project-note.repository.port';
++import { ProjectEntity } from '../../../domain/project.entity';
++import { AddProjectNoteCommand } from '../add-project-note.command';
++import { AddProjectNoteCommandHandler } from '../add-project-note.command-handler';
++
++const SCOPE: AccessScope = {
++  userId: 'user-1',
++  organizationId: 'org-acme',
++  teamIds: [],
++  grants: new Map(),
++  bypass: false,
++};
++
++const ATLAS = ProjectEntity.createNew({
++  organizationId: 'org-acme',
++  name: 'Atlas',
++  slug: 'atlas',
++  repositories: [],
++});
++
++const add = (body = 'staging is down until Friday') =>
++  new AddProjectNoteCommand({ scope: SCOPE, projectId: ATLAS.id, body });
++
++const projects = () => projectRepositoryFake({ findOneById: async () => Some(ATLAS) });
++
++describe('AddProjectNoteCommandHandler', () => {
++  it('signs the note with the caller, on the project the scope found, and answers its id', async () => {
++    const notes = projectNoteRepositoryFake({ insertWithinLimit: async () => 'inserted' });
++
++    const id = await new AddProjectNoteCommandHandler(projects(), notes).execute(add());
++
++    const [note, limit] = notes.insertWithinLimit.mock.calls[0];
++    expect(note).toMatchObject({
++      id,
++      organizationId: 'org-acme',
++      projectId: ATLAS.id,
++      authorId: 'user-1',
++      body: 'staging is down until Friday',
++    });
++    expect(limit).toBe(200);
++  });
++
++  it('answers PROJECTS_001 for a project the scope does not reach, and writes nothing', async () => {
++    const notes = projectNoteRepositoryFake({ insertWithinLimit: async () => 'inserted' });
++    const unreachable = projectRepositoryFake({ findOneById: async () => None });
++
++    await expect(
++      new AddProjectNoteCommandHandler(unreachable, notes).execute(add()),
++    ).rejects.toMatchObject({ code: 'PROJECTS_001' });
++    expect(notes.insertWithinLimit).not.toHaveBeenCalled();
++  });
++
++  it.each<[ProjectNoteInsertOutcome, string]>([
++    ['project-gone', 'PROJECTS_001'],
++    ['project-archived', 'PROJECTS_004'],
++    ['limit-reached', 'PROJECTS_010'],
++  ])('refuses a note the insert answered %s for with %s', async (outcome, code) => {
++    const notes = projectNoteRepositoryFake({ insertWithinLimit: async () => outcome });
++
++    await expect(
++      new AddProjectNoteCommandHandler(projects(), notes).execute(add()),
++    ).rejects.toMatchObject({ code });
++  });
++
++  it('says how many notes a full project holds', async () => {
++    const notes = projectNoteRepositoryFake({ insertWithinLimit: async () => 'limit-reached' });
++
++    await expect(
++      new AddProjectNoteCommandHandler(projects(), notes).execute(add()),
++    ).rejects.toMatchObject({
++      detail: 'A project holds at most 200 notes; delete one to add another',
++      extensions: { limit: 200 },
++    });
++  });
++});
+diff --git a/apps/api/src/projects/commands/add-project-note/add-project-note.command-handler.ts b/apps/api/src/projects/commands/add-project-note/add-project-note.command-handler.ts
+new file mode 100644
+index 00000000..fb59c973
+--- /dev/null
++++ b/apps/api/src/projects/commands/add-project-note/add-project-note.command-handler.ts
+@@ -0,0 +1,61 @@
++import { Inject } from '@nestjs/common';
++import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
++import { requireFound } from '@oppenheimer/backend-core';
++import type { AggregateID } from '@oppenheimer/backend-ddd';
++import { PROJECT_NOTES_MAX } from '@oppenheimer/shared';
++import {
++  ProjectArchivedError,
++  ProjectNotesFullError,
++  ProjectNotFoundError,
++} from '../../application/project-errors.factory';
++import type { ProjectRepositoryPort } from '../../database/project.repository.port';
++import type { ProjectNoteRepositoryPort } from '../../database/project-note.repository.port';
++import { ProjectNoteEntity } from '../../domain/project-note.entity';
++import { PROJECT_NOTE_REPOSITORY, PROJECT_REPOSITORY } from '../../projects.di-tokens';
++import { AddProjectNoteCommand } from './add-project-note.command';
++
++/**
++ * Leaves a note on a project the caller can reach. Whether the project still
++ * takes one (it is not archived, and has room) is the repository's answer, read
++ * under the lock the insert holds.
++ */
++@CommandHandler(AddProjectNoteCommand)
++export class AddProjectNoteCommandHandler
++  implements ICommandHandler<AddProjectNoteCommand, AggregateID>
++{
++  constructor(
++    @Inject(PROJECT_REPOSITORY)
++    private readonly projects: ProjectRepositoryPort,
++    @Inject(PROJECT_NOTE_REPOSITORY)
++    private readonly notes: ProjectNoteRepositoryPort,
++  ) {}
++
++  async execute({ scope, projectId, body }: AddProjectNoteCommand): Promise<AggregateID> {
++    const missing = { detail: `No project with id ${projectId}` };
++    const project = requireFound(
++      await this.projects.findOneById(scope, projectId),
++      ProjectNotFoundError,
++      missing,
++    );
++    const note = ProjectNoteEntity.write({
++      organizationId: project.organizationId,
++      projectId: project.id,
++      authorId: scope.userId,
++      body,
++    });
++
++    switch (await this.notes.insertWithinLimit(note, PROJECT_NOTES_MAX)) {
++      case 'project-gone':
++        throw new ProjectNotFoundError(missing);
++      case 'project-archived':
++        throw new ProjectArchivedError({ detail: 'An archived project takes no new notes' });
++      case 'limit-reached':
++        throw new ProjectNotesFullError({
++          detail: `A project holds at most ${PROJECT_NOTES_MAX} notes; delete one to add another`,
++          extensions: { limit: PROJECT_NOTES_MAX },
++        });
++      case 'inserted':
++        return note.id;
++    }
++  }
++}
+diff --git a/apps/api/src/projects/commands/add-project-note/add-project-note.command.ts b/apps/api/src/projects/commands/add-project-note/add-project-note.command.ts
+new file mode 100644
+index 00000000..76642a86
+--- /dev/null
++++ b/apps/api/src/projects/commands/add-project-note/add-project-note.command.ts
+@@ -0,0 +1,16 @@
++import type { AccessScope } from '@oppenheimer/backend-authz';
++import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
++
++export class AddProjectNoteCommand extends CommandBase {
++  /** The caller, who is the note's author. */
++  readonly scope: AccessScope;
++  readonly projectId: string;
++  readonly body: string;
++
++  constructor(props: CommandProps<AddProjectNoteCommand>) {
++    super(props);
++    this.scope = props.scope;
++    this.projectId = props.projectId;
++    this.body = props.body;
++  }
++}
+diff --git a/apps/api/src/projects/commands/add-project-note/add-project-note.http.controller.ts b/apps/api/src/projects/commands/add-project-note/add-project-note.http.controller.ts
+new file mode 100644
+index 00000000..d66dba96
+--- /dev/null
++++ b/apps/api/src/projects/commands/add-project-note/add-project-note.http.controller.ts
+@@ -0,0 +1,82 @@
++import {
++  Body,
++  Controller,
++  Param,
++  ParseUUIDPipe,
++  Post,
++  UseGuards,
++  UseInterceptors,
++  Version,
++} from '@nestjs/common';
++import { CommandBus, QueryBus } from '@nestjs/cqrs';
++import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
++import type { AccessScope } from '@oppenheimer/backend-authz';
++import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
++import type { AggregateID } from '@oppenheimer/backend-ddd';
++import { PROJECT_NOTE_MAX_LENGTH, PROJECT_NOTES_MAX } from '@oppenheimer/shared';
++import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
++import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
++import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
++import { PoliciesGuard } from '../../../auth/guards/policies.guard';
++import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
++import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
++import type { ProjectNoteView } from '../../database/project-note.repository.port';
++import { ProjectNoteResponseDto } from '../../dtos/project-note.response.dto';
++import { ProjectNoteMapper } from '../../project-note.mapper';
++import { FindProjectNoteQuery } from '../../queries/find-project-note/find-project-note.query';
++import { AddProjectNoteCommand } from './add-project-note.command';
++import { AddProjectNoteRequest } from './add-project-note.request.dto';
++
++@ApiTags('Projects')
++@ApiBearerAuth()
++@ApiAuthProblemResponses()
++@UseGuards(ApiAuthGuard, PoliciesGuard)
++@UseInterceptors(AccessScopeInterceptor)
++@Controller('projects')
++export class AddProjectNoteHttpController {
++  constructor(
++    private readonly commandBus: CommandBus,
++    private readonly queryBus: QueryBus,
++    private readonly mapper: ProjectNoteMapper,
++  ) {}
++
++  @Post(':id/notes')
++  @Version('1')
++  // Editing the project is what allows a note, so there is no `ProjectNote` subject.
++  @CheckPolicies({ action: 'update', subject: 'Project' })
++  @RequireScopes('projects:write')
++  @ApiOperation({
++    summary: 'Add a note to a project',
++    description: `Plain text, up to ${PROJECT_NOTE_MAX_LENGTH} characters, trimmed at both ends and signed by the caller. A project holds at most ${PROJECT_NOTES_MAX} notes, and an archived one takes no new notes.`,
++  })
++  @ApiResponse({ status: 201, type: ProjectNoteResponseDto })
++  @ApiProblemResponse({ status: 404, description: 'Project not found', code: 'PROJECTS_001' })
++  @ApiProblemResponse({
++    status: 404,
++    description: 'The note was deleted before the answer read it back',
++    code: 'PROJECTS_011',
++  })
++  @ApiProblemResponse({
++    status: 409,
++    description: 'The project is archived',
++    code: 'PROJECTS_004',
++  })
++  @ApiProblemResponse({
++    status: 409,
++    description: `The project already holds ${PROJECT_NOTES_MAX} notes`,
++    code: 'PROJECTS_010',
++  })
++  async add(
++    @CurrentAccessScope() scope: AccessScope,
++    @Param('id', ParseUUIDPipe) projectId: string,
++    @Body() { body }: AddProjectNoteRequest,
++  ): Promise<ProjectNoteResponseDto> {
++    const noteId = await this.commandBus.execute<AddProjectNoteCommand, AggregateID>(
++      new AddProjectNoteCommand({ scope, projectId, body }),
++    );
++    const note = await this.queryBus.execute<FindProjectNoteQuery, ProjectNoteView>(
++      new FindProjectNoteQuery({ scope, projectId, noteId }),
++    );
++    return this.mapper.toResponse(note);
++  }
++}
+diff --git a/apps/api/src/projects/commands/add-project-note/add-project-note.request.dto.ts b/apps/api/src/projects/commands/add-project-note/add-project-note.request.dto.ts
+new file mode 100644
+index 00000000..8921f3e1
+--- /dev/null
++++ b/apps/api/src/projects/commands/add-project-note/add-project-note.request.dto.ts
+@@ -0,0 +1,7 @@
++import { KeepsMarkup } from '@oppenheimer/backend-core';
++import { createProjectNoteSchema } from '@oppenheimer/shared';
++import { createZodDto } from 'nestjs-zod';
++
++/** Plain text a person wrote, never rendered as HTML: `a < b` and `<staging>` are kept. */
++@KeepsMarkup()
++export class AddProjectNoteRequest extends createZodDto(createProjectNoteSchema) {}
+diff --git a/apps/api/src/projects/commands/delete-project-note/__tests__/delete-project-note.command-handler.spec.ts b/apps/api/src/projects/commands/delete-project-note/__tests__/delete-project-note.command-handler.spec.ts
+new file mode 100644
+index 00000000..d8617250
+--- /dev/null
++++ b/apps/api/src/projects/commands/delete-project-note/__tests__/delete-project-note.command-handler.spec.ts
+@@ -0,0 +1,51 @@
++import type { AccessScope } from '@oppenheimer/backend-authz';
++import { None, Some } from 'oxide.ts';
++import { describe, expect, it } from 'vitest';
++import { projectRepositoryFake } from '../../../__tests__/project-repository.spec-support';
++import { projectNoteRepositoryFake } from '../../../__tests__/projects-ports.spec-support';
++import { ProjectEntity } from '../../../domain/project.entity';
++import { DeleteProjectNoteCommand } from '../delete-project-note.command';
++import { DeleteProjectNoteCommandHandler } from '../delete-project-note.command-handler';
++
++const SCOPE: AccessScope = {
++  userId: 'user-1',
++  organizationId: 'org-acme',
++  teamIds: [],
++  grants: new Map(),
++  bypass: false,
++};
++
++const ATLAS = ProjectEntity.createNew({
++  organizationId: 'org-acme',
++  name: 'Atlas',
++  slug: 'atlas',
++  repositories: [],
++});
++
++const command = new DeleteProjectNoteCommand({
++  scope: SCOPE,
++  projectId: ATLAS.id,
++  noteId: 'note-1',
++});
++
++describe('DeleteProjectNoteCommandHandler', () => {
++  it('answers PROJECTS_001 for a project the scope does not reach, and deletes nothing', async () => {
++    const projects = projectRepositoryFake({ findOneById: async () => None });
++    const notes = projectNoteRepositoryFake({ delete: async () => true });
++
++    await expect(
++      new DeleteProjectNoteCommandHandler(projects, notes).execute(command),
++    ).rejects.toMatchObject({ code: 'PROJECTS_001' });
++    expect(notes.delete).not.toHaveBeenCalled();
++  });
++
++  it('answers PROJECTS_011 when the project holds no such note', async () => {
++    const projects = projectRepositoryFake({ findOneById: async () => Some(ATLAS) });
++    const notes = projectNoteRepositoryFake({ delete: async () => false });
++
++    await expect(
++      new DeleteProjectNoteCommandHandler(projects, notes).execute(command),
++    ).rejects.toMatchObject({ code: 'PROJECTS_011' });
++    expect(notes.delete).toHaveBeenCalledWith(ATLAS, 'note-1');
++  });
++});
+diff --git a/apps/api/src/projects/commands/delete-project-note/delete-project-note.command-handler.ts b/apps/api/src/projects/commands/delete-project-note/delete-project-note.command-handler.ts
+new file mode 100644
+index 00000000..19759981
+--- /dev/null
++++ b/apps/api/src/projects/commands/delete-project-note/delete-project-note.command-handler.ts
+@@ -0,0 +1,40 @@
++import { Inject } from '@nestjs/common';
++import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
++import { requireFound } from '@oppenheimer/backend-core';
++import type { AggregateID } from '@oppenheimer/backend-ddd';
++import {
++  ProjectNoteNotFoundError,
++  ProjectNotFoundError,
++} from '../../application/project-errors.factory';
++import type { ProjectRepositoryPort } from '../../database/project.repository.port';
++import type { ProjectNoteRepositoryPort } from '../../database/project-note.repository.port';
++import { PROJECT_NOTE_REPOSITORY, PROJECT_REPOSITORY } from '../../projects.di-tokens';
++import { DeleteProjectNoteCommand } from './delete-project-note.command';
++
++/**
++ * Deletes a note, whoever wrote it: editing the project is what allows it. An
++ * archived project refuses new notes only, so its old ones can still go.
++ */
++@CommandHandler(DeleteProjectNoteCommand)
++export class DeleteProjectNoteCommandHandler
++  implements ICommandHandler<DeleteProjectNoteCommand, AggregateID>
++{
++  constructor(
++    @Inject(PROJECT_REPOSITORY)
++    private readonly projects: ProjectRepositoryPort,
++    @Inject(PROJECT_NOTE_REPOSITORY)
++    private readonly notes: ProjectNoteRepositoryPort,
++  ) {}
++
++  async execute({ scope, projectId, noteId }: DeleteProjectNoteCommand): Promise<AggregateID> {
++    const project = requireFound(
++      await this.projects.findOneById(scope, projectId),
++      ProjectNotFoundError,
++      { detail: `No project with id ${projectId}` },
++    );
++    if (!(await this.notes.delete(project, noteId))) {
++      throw new ProjectNoteNotFoundError({ detail: `No note with id ${noteId} on this project` });
++    }
++    return noteId;
++  }
++}
+diff --git a/apps/api/src/projects/commands/delete-project-note/delete-project-note.command.ts b/apps/api/src/projects/commands/delete-project-note/delete-project-note.command.ts
+new file mode 100644
+index 00000000..c57d8421
+--- /dev/null
++++ b/apps/api/src/projects/commands/delete-project-note/delete-project-note.command.ts
+@@ -0,0 +1,15 @@
++import type { AccessScope } from '@oppenheimer/backend-authz';
++import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
++
++export class DeleteProjectNoteCommand extends CommandBase {
++  readonly scope: AccessScope;
++  readonly projectId: string;
++  readonly noteId: string;
++
++  constructor(props: CommandProps<DeleteProjectNoteCommand>) {
++    super(props);
++    this.scope = props.scope;
++    this.projectId = props.projectId;
++    this.noteId = props.noteId;
++  }
++}
+diff --git a/apps/api/src/projects/commands/delete-project-note/delete-project-note.http.controller.ts b/apps/api/src/projects/commands/delete-project-note/delete-project-note.http.controller.ts
+new file mode 100644
+index 00000000..1ef9e522
+--- /dev/null
++++ b/apps/api/src/projects/commands/delete-project-note/delete-project-note.http.controller.ts
+@@ -0,0 +1,53 @@
++import {
++  Controller,
++  Delete,
++  HttpCode,
++  Param,
++  ParseUUIDPipe,
++  UseGuards,
++  UseInterceptors,
++  Version,
++} from '@nestjs/common';
++import { CommandBus } from '@nestjs/cqrs';
++import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
++import type { AccessScope } from '@oppenheimer/backend-authz';
++import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
++import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
++import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
++import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
++import { PoliciesGuard } from '../../../auth/guards/policies.guard';
++import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
++import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
++import { DeleteProjectNoteCommand } from './delete-project-note.command';
++
++@ApiTags('Projects')
++@ApiBearerAuth()
++@ApiAuthProblemResponses()
++@UseGuards(ApiAuthGuard, PoliciesGuard)
++@UseInterceptors(AccessScopeInterceptor)
++@Controller('projects')
++export class DeleteProjectNoteHttpController {
++  constructor(private readonly commandBus: CommandBus) {}
++
++  @Delete(':id/notes/:noteId')
++  @Version('1')
++  @HttpCode(204)
++  // `update Project`, as adding one: the note is part of the project.
++  @CheckPolicies({ action: 'update', subject: 'Project' })
++  @RequireScopes('projects:write')
++  @ApiOperation({
++    summary: 'Delete a note from a project',
++    description:
++      'For good. Whoever can edit the project can delete any of its notes, whoever wrote it, and on an archived project too.',
++  })
++  @ApiResponse({ status: 204 })
++  @ApiProblemResponse({ status: 404, description: 'Project not found', code: 'PROJECTS_001' })
++  @ApiProblemResponse({ status: 404, description: 'Note not found', code: 'PROJECTS_011' })
++  async delete(
++    @CurrentAccessScope() scope: AccessScope,
++    @Param('id', ParseUUIDPipe) projectId: string,
++    @Param('noteId', ParseUUIDPipe) noteId: string,
++  ): Promise<void> {
++    await this.commandBus.execute(new DeleteProjectNoteCommand({ scope, projectId, noteId }));
++  }
++}
+diff --git a/apps/api/src/projects/database/migrations/1798104734120-AddProjectNotes.ts b/apps/api/src/projects/database/migrations/1798104734120-AddProjectNotes.ts
+new file mode 100644
+index 00000000..77e5a08f
+--- /dev/null
++++ b/apps/api/src/projects/database/migrations/1798104734120-AddProjectNotes.ts
+@@ -0,0 +1,57 @@
++import type { MigrationInterface, QueryRunner } from 'typeorm';
++
++/**
++ * Notes people leave on a project ("staging is down until Friday").
++ *
++ * A child of the project: no resource of its own, only read by a project the
++ * scoped read has verified, and gone with it (`ON DELETE CASCADE`). The key is
++ * composite on `("organizationId", "projectId")`, so a note can never point
++ * into another workspace, and it needs no separate key to `organization`. A
++ * note outlives its author's account and only loses the name (`SET NULL`).
++ *
++ * A note is written once and deleted, never edited, so there is no
++ * `updatedAt`, and a deleted note is a deleted row: nothing resolves to it
++ * later. The table is bounded, at most 200 rows a project, counted under the
++ * project row's lock on insert, so it needs no retention.
++ *
++ * Access patterns and the index that serves each:
++ *   Q1 a project's notes, newest first       → IDX_project_note_project_created
++ *   Q2 how many notes a project holds (add)  → IDX_project_note_project_created
++ *   Q3 one note of a project (read, delete)  → PK_project_note
++ *   Q4 an account's notes, when it is deleted → IDX_project_note_author
++ */
++export class AddProjectNotes1798104734120 implements MigrationInterface {
++  name = 'AddProjectNotes1798104734120';
++
++  public async up(queryRunner: QueryRunner): Promise<void> {
++    await queryRunner.query(`
++      CREATE TABLE "project_note" (
++        "id"             uuid NOT NULL DEFAULT gen_random_uuid(),
++        "organizationId" uuid NOT NULL,
++        "projectId"      uuid NOT NULL,
++        "authorId"       uuid,
++        "body"           text NOT NULL,
++        "createdAt"      TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
++        CONSTRAINT "PK_project_note" PRIMARY KEY ("id"),
++        CONSTRAINT "CHK_project_note_body" CHECK (char_length("body") BETWEEN 1 AND 4000),
++        CONSTRAINT "FK_project_note_project"
++          FOREIGN KEY ("organizationId", "projectId") REFERENCES "project"("organizationId", "id")
++          ON DELETE CASCADE,
++        CONSTRAINT "FK_project_note_author"
++          FOREIGN KEY ("authorId") REFERENCES "user"("id") ON DELETE SET NULL
++      )
++    `);
++    // Q1, Q2 (scanned backwards for newest first), and the project's foreign key.
++    await queryRunner.query(
++      `CREATE INDEX "IDX_project_note_project_created" ON "project_note" ("organizationId", "projectId", "createdAt", "id")`,
++    );
++    // Q4, the author's foreign key.
++    await queryRunner.query(
++      `CREATE INDEX "IDX_project_note_author" ON "project_note" ("authorId") WHERE "authorId" IS NOT NULL`,
++    );
++  }
++
++  public async down(queryRunner: QueryRunner): Promise<void> {
++    await queryRunner.query(`DROP TABLE "project_note"`);
++  }
++}
+diff --git a/apps/api/src/projects/database/project-note.orm-entity.ts b/apps/api/src/projects/database/project-note.orm-entity.ts
+new file mode 100644
+index 00000000..64b45f8d
+--- /dev/null
++++ b/apps/api/src/projects/database/project-note.orm-entity.ts
+@@ -0,0 +1,34 @@
++import { TIMESTAMP_COLUMN_TYPE } from '@oppenheimer/backend-ddd';
++import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
++
++/**
++ * A note somebody left on a project. Written once, never edited.
++ *
++ * A child of the project, like `project_repository`: no resource, only read by a
++ * project the scoped read has verified. At most `PROJECT_NOTES_MAX` rows a
++ * project, held by `ProjectNoteRepository.insertWithinLimit`.
++ */
++@Entity('project_note')
++@Index('IDX_project_note_project_created', ['organizationId', 'projectId', 'createdAt', 'id'])
++@Index('IDX_project_note_author', ['authorId'], { where: '"authorId" IS NOT NULL' })
++@Check('CHK_project_note_body', `char_length("body") BETWEEN 1 AND 4000`)
++export class ProjectNoteOrmEntity {
++  @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_project_note' })
++  id!: string;
++
++  @Column({ type: 'uuid' })
++  organizationId!: string;
++
++  @Column({ type: 'uuid' })
++  projectId!: string;
++
++  /** Null once the account that wrote it is gone. */
++  @Column({ type: 'uuid', nullable: true })
++  authorId!: string | null;
++
++  @Column({ type: 'text' })
++  body!: string;
++
++  @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
++  createdAt!: Date;
++}
+diff --git a/apps/api/src/projects/database/project-note.repository.port.ts b/apps/api/src/projects/database/project-note.repository.port.ts
+new file mode 100644
+index 00000000..dbd3ec18
+--- /dev/null
++++ b/apps/api/src/projects/database/project-note.repository.port.ts
+@@ -0,0 +1,44 @@
++import type { Option } from 'oxide.ts';
++import type { ProjectNoteEntity } from '../domain/project-note.entity';
++
++/**
++ * The project whose notes are asked for, as the caller's scoped read found it
++ * (a `ProjectEntity` is one). Notes carry no scoping of their own, so never
++ * build this from an id a request sent.
++ */
++export interface VerifiedProject {
++  readonly id: string;
++  readonly organizationId: string;
++}
++
++/** A note as it is read: with its author's name as it is now. */
++export interface ProjectNoteView {
++  id: string;
++  projectId: string;
++  body: string;
++  /** Null once the account that wrote it is gone. */
++  author: { id: string; name: string } | null;
++  createdAt: Date;
++}
++
++export type ProjectNoteInsertOutcome =
++  | 'inserted'
++  | 'limit-reached'
++  | 'project-archived'
++  | 'project-gone';
++
++export interface ProjectNoteRepositoryPort {
++  /**
++   * Insert a note unless its project is archived or already holds `limit` of
++   * them. Both are read under a lock on the project's row, held until the note
++   * is written, so two adds cannot both take the last place and an archive
++   * cannot land in between.
++   */
++  insertWithinLimit(note: ProjectNoteEntity, limit: number): Promise<ProjectNoteInsertOutcome>;
++  /** Every note of the project, newest first. */
++  findByProject(project: VerifiedProject): Promise<ProjectNoteView[]>;
++  /** `None` for a note that is missing or on another project alike. */
++  findOne(project: VerifiedProject, noteId: string): Promise<Option<ProjectNoteView>>;
++  /** Whether there was such a note on this project to delete. */
++  delete(project: VerifiedProject, noteId: string): Promise<boolean>;
++}
+diff --git a/apps/api/src/projects/database/project-note.repository.ts b/apps/api/src/projects/database/project-note.repository.ts
+new file mode 100644
+index 00000000..62bd7cb9
+--- /dev/null
++++ b/apps/api/src/projects/database/project-note.repository.ts
+@@ -0,0 +1,85 @@
++import { Injectable } from '@nestjs/common';
++import { InjectRepository } from '@nestjs/typeorm';
++import { Option } from 'oxide.ts';
++import { Repository, type SelectQueryBuilder } from 'typeorm';
++import { UserOrmEntity } from '../../users/database/user.orm-entity';
++import type { ProjectNoteEntity } from '../domain/project-note.entity';
++import { ProjectNoteMapper, type ProjectNoteRow } from '../project-note.mapper';
++import { ProjectOrmEntity } from './project.orm-entity';
++import { ProjectNoteOrmEntity } from './project-note.orm-entity';
++import type {
++  ProjectNoteInsertOutcome,
++  ProjectNoteRepositoryPort,
++  ProjectNoteView,
++  VerifiedProject,
++} from './project-note.repository.port';
++
++@Injectable()
++export class ProjectNoteRepository implements ProjectNoteRepositoryPort {
++  constructor(
++    @InjectRepository(ProjectNoteOrmEntity)
++    private readonly repository: Repository<ProjectNoteOrmEntity>,
++    private readonly mapper: ProjectNoteMapper,
++  ) {}
++
++  insertWithinLimit(note: ProjectNoteEntity, limit: number): Promise<ProjectNoteInsertOutcome> {
++    const { organizationId, projectId } = note;
++    return this.repository.manager.transaction(async (manager) => {
++      // `NO KEY`: it holds back another add and an archive, and lets rows that
++      // only reference the project (a task, a session) be written meanwhile.
++      const project = await manager.getRepository(ProjectOrmEntity).findOne({
++        select: { id: true, archivedAt: true },
++        where: { id: projectId, organizationId },
++        lock: { mode: 'for_no_key_update' },
++      });
++      if (!project) return 'project-gone';
++      if (project.archivedAt) return 'project-archived';
++
++      const notes = manager.getRepository(ProjectNoteOrmEntity);
++      if ((await notes.countBy({ organizationId, projectId })) >= limit) return 'limit-reached';
++      await notes.insert(this.mapper.toPersistence(note));
++      return 'inserted';
++    });
++  }
++
++  async findByProject(project: VerifiedProject): Promise<ProjectNoteView[]> {
++    const rows = await this.notesOf(project)
++      .orderBy('note.createdAt', 'DESC')
++      .addOrderBy('note.id', 'DESC')
++      .getRawMany<ProjectNoteRow>();
++    return rows.map((row) => this.mapper.toView(row));
++  }
++
++  async findOne(project: VerifiedProject, noteId: string): Promise<Option<ProjectNoteView>> {
++    const row = await this.notesOf(project)
++      .andWhere('note.id = :noteId', { noteId })
++      .getRawOne<ProjectNoteRow>();
++    return Option.from(row).map((found) => this.mapper.toView(found));
++  }
++
++  async delete(project: VerifiedProject, noteId: string): Promise<boolean> {
++    const { affected } = await this.repository.delete({
++      id: noteId,
++      organizationId: project.organizationId,
++      projectId: project.id,
++    });
++    return affected === 1;
++  }
++
++  /** The project's notes, each beside the account that wrote it, as `ProjectNoteRow`. */
++  private notesOf(project: VerifiedProject): SelectQueryBuilder<ProjectNoteOrmEntity> {
++    return this.repository
++      .createQueryBuilder('note')
++      .leftJoin(UserOrmEntity, 'author', 'author.id = note.authorId')
++      .select('note.id', 'id')
++      .addSelect('note.projectId', 'projectId')
++      .addSelect('note.body', 'body')
++      .addSelect('note.createdAt', 'createdAt')
++      .addSelect('author.id', 'authorId')
++      .addSelect('author.name', 'authorName')
++      .where('note.organizationId = :organizationId AND note.projectId = :projectId', {
++        organizationId: project.organizationId,
++        projectId: project.id,
++      });
++  }
++}
+diff --git a/apps/api/src/projects/domain/project-note.entity.ts b/apps/api/src/projects/domain/project-note.entity.ts
+new file mode 100644
+index 00000000..d3e3af1f
+--- /dev/null
++++ b/apps/api/src/projects/domain/project-note.entity.ts
+@@ -0,0 +1,48 @@
++import { randomUUID } from 'node:crypto';
++import {
++  ArgumentInvalidException,
++  type CreateEntityProps,
++  Entity,
++} from '@oppenheimer/backend-ddd/domain';
++import { PROJECT_NOTE_MAX_LENGTH } from '@oppenheimer/shared';
++
++export interface ProjectNoteProps {
++  organizationId: string;
++  projectId: string;
++  authorId: string;
++  /** Plain text. */
++  body: string;
++}
++
++/** A note a person leaves on a project. It is written once: there is no setter. */
++export class ProjectNoteEntity extends Entity<ProjectNoteProps> {
++  static write(props: ProjectNoteProps): ProjectNoteEntity {
++    const create: CreateEntityProps<ProjectNoteProps> = { id: randomUUID(), props };
++    return new ProjectNoteEntity(create);
++  }
++
++  get organizationId(): string {
++    return this.props.organizationId;
++  }
++
++  get projectId(): string {
++    return this.props.projectId;
++  }
++
++  get authorId(): string {
++    return this.props.authorId;
++  }
++
++  get body(): string {
++    return this.props.body;
++  }
++
++  public validate(): void {
++    const { body } = this.props;
++    if (body.trim() === '' || Array.from(body).length > PROJECT_NOTE_MAX_LENGTH) {
++      throw new ArgumentInvalidException(
++        `A note holds 1 to ${PROJECT_NOTE_MAX_LENGTH} characters of text`,
++      );
++    }
++  }
++}
+diff --git a/apps/api/src/projects/domain/projects.errors.ts b/apps/api/src/projects/domain/projects.errors.ts
+index 6e3fe8d1..50d4cbc4 100644
+--- a/apps/api/src/projects/domain/projects.errors.ts
++++ b/apps/api/src/projects/domain/projects.errors.ts
+@@ -19,7 +19,7 @@ export const ProjectErrors = {
+     message: 'Projects cannot be archived right now',
+     httpStatus: 503,
+   },
+-  /** Nothing new goes into a retired project. */
++  /** Nothing new goes into a retired project: raised when a note is added to one. */
+   ARCHIVED: {
+     code: 'PROJECTS_004',
+     message: 'That project is archived',
+@@ -70,4 +70,16 @@ export const ProjectErrors = {
+     message: 'That name belongs to the Unassigned project',
+     httpStatus: 409,
+   },
++  /** The project holds `PROJECT_NOTES_MAX` notes: one has to go before another is added. */
++  NOTES_FULL: {
++    code: 'PROJECTS_010',
++    message: 'That project holds as many notes as it can',
++    httpStatus: 409,
++  },
++  /** No such note in this project; also raised for a note of another project. */
++  NOTE_NOT_FOUND: {
++    code: 'PROJECTS_011',
++    message: 'Project note not found',
++    httpStatus: 404,
++  },
+ } as const satisfies Record<string, ErrorDefinition>;
+diff --git a/apps/api/src/projects/dtos/project-note.response.dto.ts b/apps/api/src/projects/dtos/project-note.response.dto.ts
+new file mode 100644
+index 00000000..99657cd8
+--- /dev/null
++++ b/apps/api/src/projects/dtos/project-note.response.dto.ts
+@@ -0,0 +1,33 @@
++import { ApiProperty } from '@nestjs/swagger';
++
++export class ProjectNoteAuthorResponseDto {
++  @ApiProperty({ format: 'uuid' })
++  id!: string;
++
++  @ApiProperty({ description: 'Their display name as it is now.', example: 'Ana Díaz' })
++  name!: string;
++}
++
++export class ProjectNoteResponseDto {
++  @ApiProperty({ format: 'uuid' })
++  id!: string;
++
++  @ApiProperty({ format: 'uuid' })
++  projectId!: string;
++
++  @ApiProperty({
++    description: 'Plain text, kept as written: escape it before putting it in a page.',
++    example: 'staging is down until Friday',
++  })
++  body!: string;
++
++  @ApiProperty({
++    type: ProjectNoteAuthorResponseDto,
++    nullable: true,
++    description: 'Who wrote it. Null once that account is gone.',
++  })
++  author!: ProjectNoteAuthorResponseDto | null;
++
++  @ApiProperty()
++  createdAt!: Date;
++}
+diff --git a/apps/api/src/projects/project-note.mapper.ts b/apps/api/src/projects/project-note.mapper.ts
+new file mode 100644
+index 00000000..a3db1df0
+--- /dev/null
++++ b/apps/api/src/projects/project-note.mapper.ts
+@@ -0,0 +1,58 @@
++import { Injectable } from '@nestjs/common';
++import { storableText } from '@oppenheimer/backend-core';
++import { ProjectNoteOrmEntity } from './database/project-note.orm-entity';
++import type { ProjectNoteView } from './database/project-note.repository.port';
++import type { ProjectNoteEntity } from './domain/project-note.entity';
++import {
++  ProjectNoteAuthorResponseDto,
++  ProjectNoteResponseDto,
++} from './dtos/project-note.response.dto';
++
++/** A note joined to its author's account, as `ProjectNoteRepository` selects it. */
++export interface ProjectNoteRow {
++  id: string;
++  projectId: string;
++  body: string;
++  createdAt: Date;
++  authorId: string | null;
++  authorName: string | null;
++}
++
++@Injectable()
++export class ProjectNoteMapper {
++  /** `createdAt` is left to the database, whose clock orders the notes. */
++  toPersistence(entity: ProjectNoteEntity): ProjectNoteOrmEntity {
++    const record = new ProjectNoteOrmEntity();
++    record.id = entity.id;
++    record.organizationId = entity.organizationId;
++    record.projectId = entity.projectId;
++    record.authorId = entity.authorId;
++    record.body = storableText(entity.body);
++    return record;
++  }
++
++  toView(row: ProjectNoteRow): ProjectNoteView {
++    return {
++      id: row.id,
++      projectId: row.projectId,
++      body: row.body,
++      author: row.authorId === null ? null : { id: row.authorId, name: row.authorName ?? '' },
++      createdAt: row.createdAt,
++    };
++  }
++
++  toResponse(note: ProjectNoteView): ProjectNoteResponseDto {
++    const dto = new ProjectNoteResponseDto();
++    dto.id = note.id;
++    dto.projectId = note.projectId;
++    dto.body = note.body;
++    dto.author = null;
++    if (note.author) {
++      dto.author = new ProjectNoteAuthorResponseDto();
++      dto.author.id = note.author.id;
++      dto.author.name = note.author.name;
++    }
++    dto.createdAt = note.createdAt;
++    return dto;
++  }
++}
+diff --git a/apps/api/src/projects/projects.di-tokens.ts b/apps/api/src/projects/projects.di-tokens.ts
+index fe9465d5..f4c18a18 100644
+--- a/apps/api/src/projects/projects.di-tokens.ts
++++ b/apps/api/src/projects/projects.di-tokens.ts
+@@ -1,2 +1,3 @@
+ export const PROJECT_REPOSITORY = Symbol('PROJECT_REPOSITORY');
++export const PROJECT_NOTE_REPOSITORY = Symbol('PROJECT_NOTE_REPOSITORY');
+ export const PROJECT_LOOKUP = Symbol('PROJECT_LOOKUP');
+diff --git a/apps/api/src/projects/projects.module.ts b/apps/api/src/projects/projects.module.ts
+index 534e0bb4..bae8bc61 100644
+--- a/apps/api/src/projects/projects.module.ts
++++ b/apps/api/src/projects/projects.module.ts
+@@ -13,22 +13,32 @@ import { ProjectLookupResolver } from './application/project-lookup.resolver';
+ import { ProjectSettingsResolver } from './application/project-settings.resolver';
+ import type { ProjectUsagePort } from './application/project-usage.port';
+ import { ProjectUsageRegistry } from './application/project-usage.registry';
++import { AddProjectNoteCommandHandler } from './commands/add-project-note/add-project-note.command-handler';
++import { AddProjectNoteHttpController } from './commands/add-project-note/add-project-note.http.controller';
+ import { ArchiveProjectCommandHandler } from './commands/archive-project/archive-project.command-handler';
+ import { ArchiveProjectHttpController } from './commands/archive-project/archive-project.http.controller';
+ import { CreateProjectCommandHandler } from './commands/create-project/create-project.command-handler';
+ import { CreateProjectHttpController } from './commands/create-project/create-project.http.controller';
++import { DeleteProjectNoteCommandHandler } from './commands/delete-project-note/delete-project-note.command-handler';
++import { DeleteProjectNoteHttpController } from './commands/delete-project-note/delete-project-note.http.controller';
+ import { RestoreProjectCommandHandler } from './commands/restore-project/restore-project.command-handler';
+ import { RestoreProjectHttpController } from './commands/restore-project/restore-project.http.controller';
+ import { UpdateProjectCommandHandler } from './commands/update-project/update-project.command-handler';
+ import { UpdateProjectHttpController } from './commands/update-project/update-project.http.controller';
+ import { ProjectOrmEntity } from './database/project.orm-entity';
+ import { ProjectRepository } from './database/project.repository';
++import { ProjectNoteOrmEntity } from './database/project-note.orm-entity';
++import { ProjectNoteRepository } from './database/project-note.repository';
+ import { ProjectRepositoryOrmEntity } from './database/project-repository.orm-entity';
+ import { ProjectMapper } from './project.mapper';
+-import { PROJECT_LOOKUP, PROJECT_REPOSITORY } from './projects.di-tokens';
++import { ProjectNoteMapper } from './project-note.mapper';
++import { PROJECT_LOOKUP, PROJECT_NOTE_REPOSITORY, PROJECT_REPOSITORY } from './projects.di-tokens';
+ import { ProjectResource } from './projects.resource';
+ import { FindProjectHttpController } from './queries/find-project/find-project.http.controller';
+ import { FindProjectQueryHandler } from './queries/find-project/find-project.query-handler';
++import { FindProjectNoteQueryHandler } from './queries/find-project-note/find-project-note.query-handler';
++import { FindProjectNotesHttpController } from './queries/find-project-notes/find-project-notes.http.controller';
++import { FindProjectNotesQueryHandler } from './queries/find-project-notes/find-project-notes.query-handler';
+ import { FindProjectsHttpController } from './queries/find-projects/find-projects.http.controller';
+ import { FindProjectsQueryHandler } from './queries/find-projects/find-projects.query-handler';
+ 
+@@ -39,6 +49,9 @@ const httpControllers = [
+   UpdateProjectHttpController,
+   ArchiveProjectHttpController,
+   RestoreProjectHttpController,
++  FindProjectNotesHttpController,
++  AddProjectNoteHttpController,
++  DeleteProjectNoteHttpController,
+ ];
+ 
+ const commandHandlers: Provider[] = [
+@@ -46,10 +59,20 @@ const commandHandlers: Provider[] = [
+   UpdateProjectCommandHandler,
+   ArchiveProjectCommandHandler,
+   RestoreProjectCommandHandler,
++  AddProjectNoteCommandHandler,
++  DeleteProjectNoteCommandHandler,
++];
++const queryHandlers: Provider[] = [
++  FindProjectsQueryHandler,
++  FindProjectQueryHandler,
++  FindProjectNotesQueryHandler,
++  FindProjectNoteQueryHandler,
++];
++const mappers: Provider[] = [ProjectMapper, ProjectNoteMapper];
++const repositories: Provider[] = [
++  { provide: PROJECT_REPOSITORY, useClass: ProjectRepository },
++  { provide: PROJECT_NOTE_REPOSITORY, useClass: ProjectNoteRepository },
+ ];
+-const queryHandlers: Provider[] = [FindProjectsQueryHandler, FindProjectQueryHandler];
+-const mappers: Provider[] = [ProjectMapper];
+-const repositories: Provider[] = [{ provide: PROJECT_REPOSITORY, useClass: ProjectRepository }];
+ 
+ @Module({
+   imports: [
+@@ -60,7 +83,7 @@ const repositories: Provider[] = [{ provide: PROJECT_REPOSITORY, useClass: Proje
+     HostsModule,
+     // Which workspace an account owns, for deleting it.
+     OrganizationsModule,
+-    TypeOrmModule.forFeature([ProjectOrmEntity, ProjectRepositoryOrmEntity]),
++    TypeOrmModule.forFeature([ProjectOrmEntity, ProjectRepositoryOrmEntity, ProjectNoteOrmEntity]),
+     AuthzKernelModule.forFeature([ProjectResource]),
+   ],
+   controllers: [...httpControllers],
+diff --git a/apps/api/src/projects/queries/find-project-note/find-project-note.query-handler.ts b/apps/api/src/projects/queries/find-project-note/find-project-note.query-handler.ts
+new file mode 100644
+index 00000000..78330c23
+--- /dev/null
++++ b/apps/api/src/projects/queries/find-project-note/find-project-note.query-handler.ts
+@@ -0,0 +1,37 @@
++import { Inject } from '@nestjs/common';
++import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
++import { requireFound } from '@oppenheimer/backend-core';
++import {
++  ProjectNoteNotFoundError,
++  ProjectNotFoundError,
++} from '../../application/project-errors.factory';
++import type { ProjectRepositoryPort } from '../../database/project.repository.port';
++import type {
++  ProjectNoteRepositoryPort,
++  ProjectNoteView,
++} from '../../database/project-note.repository.port';
++import { PROJECT_NOTE_REPOSITORY, PROJECT_REPOSITORY } from '../../projects.di-tokens';
++import { FindProjectNoteQuery } from './find-project-note.query';
++
++@QueryHandler(FindProjectNoteQuery)
++export class FindProjectNoteQueryHandler
++  implements IQueryHandler<FindProjectNoteQuery, ProjectNoteView>
++{
++  constructor(
++    @Inject(PROJECT_REPOSITORY)
++    private readonly projects: ProjectRepositoryPort,
++    @Inject(PROJECT_NOTE_REPOSITORY)
++    private readonly notes: ProjectNoteRepositoryPort,
++  ) {}
++
++  async execute({ scope, projectId, noteId }: FindProjectNoteQuery): Promise<ProjectNoteView> {
++    const project = requireFound(
++      await this.projects.findOneById(scope, projectId),
++      ProjectNotFoundError,
++      { detail: `No project with id ${projectId}` },
++    );
++    return requireFound(await this.notes.findOne(project, noteId), ProjectNoteNotFoundError, {
++      detail: `No note with id ${noteId} on this project`,
++    });
++  }
++}
+diff --git a/apps/api/src/projects/queries/find-project-note/find-project-note.query.ts b/apps/api/src/projects/queries/find-project-note/find-project-note.query.ts
+new file mode 100644
+index 00000000..c952afe0
+--- /dev/null
++++ b/apps/api/src/projects/queries/find-project-note/find-project-note.query.ts
+@@ -0,0 +1,16 @@
++import type { AccessScope } from '@oppenheimer/backend-authz';
++import { QueryBase } from '@oppenheimer/backend-ddd';
++
++/** One note, as adding it answers it. No route reads one alone. */
++export class FindProjectNoteQuery extends QueryBase {
++  readonly scope: AccessScope;
++  readonly projectId: string;
++  readonly noteId: string;
++
++  constructor(props: { scope: AccessScope; projectId: string; noteId: string }) {
++    super();
++    this.scope = props.scope;
++    this.projectId = props.projectId;
++    this.noteId = props.noteId;
++  }
++}
+diff --git a/apps/api/src/projects/queries/find-project-notes/__tests__/find-project-notes.query-handler.spec.ts b/apps/api/src/projects/queries/find-project-notes/__tests__/find-project-notes.query-handler.spec.ts
+new file mode 100644
+index 00000000..33508340
+--- /dev/null
++++ b/apps/api/src/projects/queries/find-project-notes/__tests__/find-project-notes.query-handler.spec.ts
+@@ -0,0 +1,28 @@
++import { None } from 'oxide.ts';
++import { describe, expect, it } from 'vitest';
++import { projectRepositoryFake } from '../../../__tests__/project-repository.spec-support';
++import { projectNoteRepositoryFake } from '../../../__tests__/projects-ports.spec-support';
++import { FindProjectNotesQuery } from '../find-project-notes.query';
++import { FindProjectNotesQueryHandler } from '../find-project-notes.query-handler';
++
++describe('FindProjectNotesQueryHandler', () => {
++  // The notes carry no scoping of their own: this read is the whole of it.
++  it('answers PROJECTS_001 for a project the scope does not reach, reading no note', async () => {
++    const scope = {
++      userId: 'user-1',
++      organizationId: 'org-acme',
++      teamIds: [],
++      grants: new Map(),
++      bypass: false,
++    };
++    const projects = projectRepositoryFake({ findOneById: async () => None });
++    const notes = projectNoteRepositoryFake({ findByProject: async () => [] });
++
++    await expect(
++      new FindProjectNotesQueryHandler(projects, notes).execute(
++        new FindProjectNotesQuery({ scope, projectId: 'project-9' }),
++      ),
++    ).rejects.toMatchObject({ code: 'PROJECTS_001' });
++    expect(notes.findByProject).not.toHaveBeenCalled();
++  });
++});
+diff --git a/apps/api/src/projects/queries/find-project-notes/find-project-notes.http.controller.ts b/apps/api/src/projects/queries/find-project-notes/find-project-notes.http.controller.ts
+new file mode 100644
+index 00000000..76ef5112
+--- /dev/null
++++ b/apps/api/src/projects/queries/find-project-notes/find-project-notes.http.controller.ts
+@@ -0,0 +1,58 @@
++import {
++  Controller,
++  Get,
++  Param,
++  ParseUUIDPipe,
++  UseGuards,
++  UseInterceptors,
++  Version,
++} from '@nestjs/common';
++import { QueryBus } from '@nestjs/cqrs';
++import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
++import type { AccessScope } from '@oppenheimer/backend-authz';
++import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
++import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
++import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
++import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
++import { PoliciesGuard } from '../../../auth/guards/policies.guard';
++import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
++import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
++import type { ProjectNoteView } from '../../database/project-note.repository.port';
++import { ProjectNoteResponseDto } from '../../dtos/project-note.response.dto';
++import { ProjectNoteMapper } from '../../project-note.mapper';
++import { FindProjectNotesQuery } from './find-project-notes.query';
++
++@ApiTags('Projects')
++@ApiBearerAuth()
++@ApiAuthProblemResponses()
++@UseGuards(ApiAuthGuard, PoliciesGuard)
++@UseInterceptors(AccessScopeInterceptor)
++@Controller('projects')
++export class FindProjectNotesHttpController {
++  constructor(
++    private readonly queryBus: QueryBus,
++    private readonly mapper: ProjectNoteMapper,
++  ) {}
++
++  @Get(':id/notes')
++  @Version('1')
++  @CheckPolicies({ action: 'read', subject: 'Project' })
++  @RequireScopes('projects:read')
++  @ApiOperation({
++    summary: 'List a project’s notes',
++    description:
++      'Every note, newest first, with who wrote it and when. An archived project keeps its notes.',
++  })
++  // Bounded: at most PROJECT_NOTES_MAX (200) per project, counted under a lock on insert
++  @ApiResponse({ status: 200, type: [ProjectNoteResponseDto] })
++  @ApiProblemResponse({ status: 404, description: 'Project not found', code: 'PROJECTS_001' })
++  async list(
++    @CurrentAccessScope() scope: AccessScope,
++    @Param('id', ParseUUIDPipe) projectId: string,
++  ): Promise<ProjectNoteResponseDto[]> {
++    const notes = await this.queryBus.execute<FindProjectNotesQuery, ProjectNoteView[]>(
++      new FindProjectNotesQuery({ scope, projectId }),
++    );
++    return notes.map((note) => this.mapper.toResponse(note));
++  }
++}
+diff --git a/apps/api/src/projects/queries/find-project-notes/find-project-notes.query-handler.ts b/apps/api/src/projects/queries/find-project-notes/find-project-notes.query-handler.ts
+new file mode 100644
+index 00000000..3d63b037
+--- /dev/null
++++ b/apps/api/src/projects/queries/find-project-notes/find-project-notes.query-handler.ts
+@@ -0,0 +1,32 @@
++import { Inject } from '@nestjs/common';
++import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
++import { requireFound } from '@oppenheimer/backend-core';
++import { ProjectNotFoundError } from '../../application/project-errors.factory';
++import type { ProjectRepositoryPort } from '../../database/project.repository.port';
++import type {
++  ProjectNoteRepositoryPort,
++  ProjectNoteView,
++} from '../../database/project-note.repository.port';
++import { PROJECT_NOTE_REPOSITORY, PROJECT_REPOSITORY } from '../../projects.di-tokens';
++import { FindProjectNotesQuery } from './find-project-notes.query';
++
++@QueryHandler(FindProjectNotesQuery)
++export class FindProjectNotesQueryHandler
++  implements IQueryHandler<FindProjectNotesQuery, ProjectNoteView[]>
++{
++  constructor(
++    @Inject(PROJECT_REPOSITORY)
++    private readonly projects: ProjectRepositoryPort,
++    @Inject(PROJECT_NOTE_REPOSITORY)
++    private readonly notes: ProjectNoteRepositoryPort,
++  ) {}
++
++  async execute({ scope, projectId }: FindProjectNotesQuery): Promise<ProjectNoteView[]> {
++    const project = requireFound(
++      await this.projects.findOneById(scope, projectId),
++      ProjectNotFoundError,
++      { detail: `No project with id ${projectId}` },
++    );
++    return this.notes.findByProject(project);
++  }
++}
+diff --git a/apps/api/src/projects/queries/find-project-notes/find-project-notes.query.ts b/apps/api/src/projects/queries/find-project-notes/find-project-notes.query.ts
+new file mode 100644
+index 00000000..16fe71fb
+--- /dev/null
++++ b/apps/api/src/projects/queries/find-project-notes/find-project-notes.query.ts
+@@ -0,0 +1,13 @@
++import type { AccessScope } from '@oppenheimer/backend-authz';
++import { QueryBase } from '@oppenheimer/backend-ddd';
++
++export class FindProjectNotesQuery extends QueryBase {
++  readonly scope: AccessScope;
++  readonly projectId: string;
++
++  constructor(props: { scope: AccessScope; projectId: string }) {
++    super();
++    this.scope = props.scope;
++    this.projectId = props.projectId;
++  }
++}
+diff --git a/apps/docs/docs/errors.md b/apps/docs/docs/errors.md
+index 15ac11eb..34523472 100644
+--- a/apps/docs/docs/errors.md
++++ b/apps/docs/docs/errors.md
+@@ -528,6 +528,8 @@ project, where a session that names no project is listed. See
+ | `PROJECTS_007` <a id="projects_007" /> | No slug is free for that project   | 409  |
+ | `PROJECTS_008` <a id="projects_008" /> | The Unassigned project cannot be renamed or archived | 409 |
+ | `PROJECTS_009` <a id="projects_009" /> | That name belongs to the Unassigned project | 409 |
++| `PROJECTS_010` <a id="projects_010" /> | That project holds as many notes as it can | 409 |
++| `PROJECTS_011` <a id="projects_011" /> | Project note not found             | 404  |
+ 
+ `PROJECTS_001` is also returned for a project that exists in another workspace:
+ the scoped read cannot see it, and distinguishing the two would confirm the id.
+@@ -555,10 +557,14 @@ its place cannot.
+ would list as a second Unassigned group. A project named so before the rule
+ keeps loading and can be renamed to anything else.
+ 
+-`PROJECTS_004` is no longer raised. It answered a session's first repository whose
+-auto-created project was archived; projects are no longer created from repositories,
+-and a session named for a retired project is `SESSIONS_006`. The code stays reserved
+-so it is never reused for something else.
++`PROJECTS_004` refuses a note added to an archived project. Its existing notes can
++still be read and deleted. A session named for a retired project is `SESSIONS_006`.
++
++`PROJECTS_010` refuses a note on a project that already holds 200 of them. The
++`limit` member carries the number; deleting a note makes room for one.
++
++`PROJECTS_011` is a note that does not exist on the project in the address, including
++one that is on another project.
+ 
+ ## Sessions
+ 
+diff --git a/e2e/tests/api/project-notes.spec.ts b/e2e/tests/api/project-notes.spec.ts
+new file mode 100644
+index 00000000..a869e8d7
+--- /dev/null
++++ b/e2e/tests/api/project-notes.spec.ts
+@@ -0,0 +1,57 @@
++import { expect, test } from '@playwright/test';
++import { signedUpContext } from '../../support/auth';
++
++/**
++ * A project's notes over HTTP: written, listed newest first with their author,
++ * deleted, refused once the project is archived, and out of another
++ * workspace's reach.
++ */
++test.describe('Project notes', () => {
++  test('are added, listed newest first with their author, and deleted', async () => {
++    const { api } = await signedUpContext('projectnotes', { verified: true });
++    const { api: outsider } = await signedUpContext('projectnotesout', { verified: true });
++    const created = await api.post('/api/v1/projects', {
++      data: { name: 'Atlas', repositories: [] },
++    });
++    expect(created.status(), await created.text()).toBe(201);
++    const project = `/api/v1/projects/${(await created.json()).id}`;
++    const me = await (await api.get('/api/v1/users/me')).json();
++
++    // Markup is text here: the sanitizer every other body goes through would drop it.
++    for (const body of ['<staging> is down until Friday', 'a < b']) {
++      const added = await api.post(`${project}/notes`, { data: { body } });
++      expect(added.status(), await added.text()).toBe(201);
++      expect(await added.json()).toMatchObject({ body, author: { id: me.id } });
++    }
++    const listed = await (await api.get(`${project}/notes`)).json();
++    expect(listed.map((note: { body: string }) => note.body)).toEqual([
++      'a < b',
++      '<staging> is down until Friday',
++    ]);
++
++    expect(
++      (await api.post(`${project}/notes`, { data: { body: 'x'.repeat(4001) } })).status(),
++    ).toBe(400);
++
++    const note = `${project}/notes/${listed[0].id}`;
++    for (const refused of [
++      await outsider.get(`${project}/notes`),
++      await outsider.post(`${project}/notes`, { data: { body: 'hello' } }),
++      await outsider.delete(note),
++    ]) {
++      expect(refused.status()).toBe(404);
++      expect((await refused.json()).code).toBe('PROJECTS_001');
++    }
++
++    expect((await api.delete(project)).status()).toBe(200);
++    const late = await api.post(`${project}/notes`, { data: { body: 'too late' } });
++    expect(late.status()).toBe(409);
++    expect((await late.json()).code).toBe('PROJECTS_004');
++
++    expect((await api.delete(note)).status()).toBe(204);
++    const again = await api.delete(note);
++    expect(again.status()).toBe(404);
++    expect((await again.json()).code).toBe('PROJECTS_011');
++    expect(await (await api.get(`${project}/notes`)).json()).toHaveLength(1);
++  });
++});
+diff --git a/packages/frontend/api-client/src/generated/index.ts b/packages/frontend/api-client/src/generated/index.ts
+index fd97e56b..c369ceaf 100644
+--- a/packages/frontend/api-client/src/generated/index.ts
++++ b/packages/frontend/api-client/src/generated/index.ts
+@@ -8,6 +8,7 @@ export {
+   addGithubToken,
+   addMember,
+   addModelProviderKey,
++  addProjectNote,
+   addWorkspaceMember,
+   adminUpdateUser,
+   allowWhatsappChat,
+@@ -79,6 +80,7 @@ export {
+   deleteModelProviderKey,
+   deleteOrganization,
+   deleteOwnAccount,
++  deleteProjectNote,
+   deleteRole,
+   deleteTask,
+   deleteUser,
+@@ -178,6 +180,7 @@ export {
+   findProfileSessions,
+   findProfileSessionsPage,
+   findProject,
++  findProjectNotes,
+   findProjects,
+   findPullRequestAnalytics,
+   findPullRequests,
+@@ -453,6 +456,12 @@ export type {
+   AddModelProviderKeyRequest,
+   AddModelProviderKeyResponse,
+   AddModelProviderKeyResponses,
++  AddProjectNoteData,
++  AddProjectNoteError,
++  AddProjectNoteErrors,
++  AddProjectNoteRequest,
++  AddProjectNoteResponse,
++  AddProjectNoteResponses,
+   AddWorkspaceMemberData,
+   AddWorkspaceMemberError,
+   AddWorkspaceMemberErrors,
+@@ -1003,6 +1012,11 @@ export type {
+   DeleteOwnAccountRequest,
+   DeleteOwnAccountResponse,
+   DeleteOwnAccountResponses,
++  DeleteProjectNoteData,
++  DeleteProjectNoteError,
++  DeleteProjectNoteErrors,
++  DeleteProjectNoteResponse,
++  DeleteProjectNoteResponses,
+   DeleteRoleData,
+   DeleteRoleError,
+   DeleteRoleErrors,
+@@ -1500,6 +1514,11 @@ export type {
+   FindProjectData,
+   FindProjectError,
+   FindProjectErrors,
++  FindProjectNotesData,
++  FindProjectNotesError,
++  FindProjectNotesErrors,
++  FindProjectNotesResponse,
++  FindProjectNotesResponses,
+   FindProjectResponse,
+   FindProjectResponses,
+   FindProjectsData,
+@@ -2124,6 +2143,8 @@ export type {
+   PreviewTriggerResponses,
+   ProblemDetailsDto,
+   ProfileResponseDto,
++  ProjectNoteAuthorResponseDto,
++  ProjectNoteResponseDto,
+   ProjectPageMetaDto,
+   ProjectPageResponseDto,
+   ProjectRepositoryResponseDto,
+diff --git a/packages/frontend/api-client/src/generated/sdk.gen.ts b/packages/frontend/api-client/src/generated/sdk.gen.ts
+index f53c2322..2d5633e0 100644
+--- a/packages/frontend/api-client/src/generated/sdk.gen.ts
++++ b/packages/frontend/api-client/src/generated/sdk.gen.ts
+@@ -2,7 +2,7 @@
+ 
+ import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
+ import { client } from './client.gen';
+-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AcknowledgeBotData, AcknowledgeBotErrors, AcknowledgeBotResponses, AcknowledgeSessionReportData, AcknowledgeSessionReportErrors, AcknowledgeSessionReportResponses, AddCheckoutData, AddCheckoutErrors, AddCheckoutResponses, AddGithubTokenData, AddGithubTokenErrors, AddGithubTokenResponses, AddMemberData, AddMemberErrors, AddMemberResponses, AddModelProviderKeyData, AddModelProviderKeyErrors, AddModelProviderKeyResponses, AddWorkspaceMemberData, AddWorkspaceMemberErrors, AddWorkspaceMemberResponses, AdminUpdateUserData, AdminUpdateUserErrors, AdminUpdateUserResponses, AllowWhatsappChatData, AllowWhatsappChatErrors, AllowWhatsappChatResponses, AnswerBotQuestionData, AnswerBotQuestionErrors, AnswerBotQuestionResponses, AnswerInboxReportData, AnswerInboxReportErrors, AnswerInboxReportResponses, AnswerSessionDecisionData, AnswerSessionDecisionErrors, AnswerSessionDecisionResponses, AppendCloudTranscriptData, AppendCloudTranscriptErrors, AppendCloudTranscriptResponses, ArchiveProjectData, ArchiveProjectErrors, ArchiveProjectResponses, AssignUserRolesData, AssignUserRolesErrors, AssignUserRolesResponses, BanUserData, BanUserErrors, BanUserResponses, CancelBotFollowUpData, CancelBotFollowUpErrors, CancelBotFollowUpResponses, CancelBotTurnData, CancelBotTurnErrors, CancelBotTurnResponses, CancelInvitationData, CancelInvitationErrors, CancelInvitationResponses, CancelScheduledMailData, CancelScheduledMailErrors, CancelScheduledMailResponses, ChangeEmailData, ChangeEmailErrors, ChangeEmailResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckData, CheckGithubTokenData, CheckGithubTokenErrors, CheckGithubTokenResponses, CheckResponses, CheckSlugData, CheckSlugErrors, CheckSlugResponses, ClaimCloudRepliesData, ClaimCloudRepliesErrors, ClaimCloudRepliesResponses, ClearBotConversationData, ClearBotConversationErrors, ClearBotConversationResponses, ClearBotGoalData, ClearBotGoalErrors, ClearBotGoalResponses, ClearBotLoopData, ClearBotLoopErrors, ClearBotLoopResponses, ClearBotMemoryData, ClearBotMemoryErrors, ClearBotMemoryResponses, CloseSessionData, CloseSessionErrors, CloseSessionResponses, CloseSessionWindowData, CloseSessionWindowErrors, CloseSessionWindowResponses, CollectCloudReplyData, CollectCloudReplyErrors, CollectCloudReplyResponses, CollectSessionImageData, CollectSessionImageErrors, CollectSessionImageResponses, ConfirmCloudReplyData, ConfirmCloudReplyErrors, ConfirmCloudReplyResponses, ConfirmWhatsappOwnerData, ConfirmWhatsappOwnerErrors, ConfirmWhatsappOwnerResponses, ConnectGmailData, ConnectGmailErrors, ConnectGmailResponses, ConnectGoogleCalendarData, ConnectGoogleCalendarErrors, ConnectGoogleCalendarResponses, ConnectInstallationData, ConnectInstallationErrors, ConnectInstallationResponses, ConnectSlackData, ConnectSlackErrors, ConnectSlackResponses, CreateAccessGrantData, CreateAccessGrantErrors, CreateAccessGrantResponses, CreateApiTokenData, CreateApiTokenErrors, CreateApiTokenResponses, CreateAutomationData, CreateAutomationErrors, CreateAutomationResponses, CreateBotData, CreateBotErrors, CreateBotGroupData, CreateBotGroupErrors, CreateBotGroupResponses, CreateBotMemoryFactData, CreateBotMemoryFactErrors, CreateBotMemoryFactResponses, CreateBotPermissionRuleData, CreateBotPermissionRuleErrors, CreateBotPermissionRuleResponses, CreateBotResponses, CreateBotSkillData, CreateBotSkillErrors, CreateBotSkillResponses, CreateCalendarEventData, CreateCalendarEventErrors, CreateCalendarEventResponses, CreateFlagSegmentData, CreateFlagSegmentErrors, CreateFlagSegmentResponses, CreateMilestoneData, CreateMilestoneErrors, CreateMilestoneResponses, CreateOrganizationData, CreateOrganizationErrors, CreateOrganizationResponses, CreateProjectData, CreateProjectErrors, CreateProjectResponses, CreateRoleData, CreateRoleErrors, CreateRoleResponses, CreateSessionData, CreateSessionErrors, CreateSessionResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateUserData, CreateUserErrors, CreateUserResponses, CreateWorkspaceData, CreateWorkspaceErrors, CreateWorkspaceResponses, DecideBotApprovalData, DecideBotApprovalErrors, DecideBotApprovalResponses, DeleteArtifactData, DeleteArtifactErrors, DeleteArtifactResponses, DeleteAutomationData, DeleteAutomationErrors, DeleteAutomationResponses, DeleteAvatarData, DeleteAvatarErrors, DeleteAvatarResponses, DeleteBotData, DeleteBotErrors, DeleteBotGroupData, DeleteBotGroupErrors, DeleteBotGroupResponses, DeleteBotMemoryFactData, DeleteBotMemoryFactErrors, DeleteBotMemoryFactResponses, DeleteBotPermissionRuleData, DeleteBotPermissionRuleErrors, DeleteBotPermissionRuleResponses, DeleteBotResponses, DeleteBotRoutineData, DeleteBotRoutineErrors, DeleteBotRoutineResponses, DeleteBotSkillData, DeleteBotSkillErrors, DeleteBotSkillResponses, DeleteBotToolGrantData, DeleteBotToolGrantErrors, DeleteBotToolGrantResponses, DeleteCalendarEventData, DeleteCalendarEventErrors, DeleteCalendarEventResponses, DeleteFlagSegmentData, DeleteFlagSegmentErrors, DeleteFlagSegmentResponses, DeleteInboxMarkData, DeleteInboxMarkErrors, DeleteInboxMarkResponses, DeleteMilestoneData, DeleteMilestoneErrors, DeleteMilestoneResponses, DeleteModelProviderCredentialData, DeleteModelProviderCredentialErrors, DeleteModelProviderCredentialResponses, DeleteModelProviderKeyData, DeleteModelProviderKeyErrors, DeleteModelProviderKeyResponses, DeleteOrganizationData, DeleteOrganizationErrors, DeleteOrganizationResponses, DeleteOwnAccountData, DeleteOwnAccountErrors, DeleteOwnAccountResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, DeleteTaskData, DeleteTaskErrors, DeleteTaskResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DeleteWorkspaceData, DeleteWorkspaceErrors, DeleteWorkspaceResponses, DeploymentCapabilitiesData, DeploymentCapabilitiesResponses, DisconnectInstallationData, DisconnectInstallationErrors, DisconnectInstallationResponses, DismissBotFormData, DismissBotFormErrors, DismissBotFormResponses, DismissBotQuestionData, DismissBotQuestionErrors, DismissBotQuestionResponses, DuplicateAutomationData, DuplicateAutomationErrors, DuplicateAutomationResponses, DuplicateBotData, DuplicateBotErrors, DuplicateBotResponses, EvaluateFeatureFlagData, EvaluateFeatureFlagErrors, EvaluateFeatureFlagResponses, ExportBotConversationData, ExportBotConversationErrors, ExportBotConversationResponses, FindAccessGrantsData, FindAccessGrantsErrors, FindAccessGrantsResponses, FindAnalyticsBreakdownData, FindAnalyticsBreakdownErrors, FindAnalyticsBreakdownResponses, FindAnalyticsData, FindAnalyticsErrors, FindAnalyticsResponses, FindApiTokensData, FindApiTokensErrors, FindApiTokensPageData, FindApiTokensPageErrors, FindApiTokensPageResponses, FindApiTokensResponses, FindApiVersionData, FindApiVersionErrors, FindApiVersionResponses, FindArtifactData, FindArtifactErrors, FindArtifactResponses, FindArtifactsData, FindArtifactsErrors, FindArtifactsResponses, FindAuthzCatalogData, FindAuthzCatalogErrors, FindAuthzCatalogResponses, FindAutomationData, FindAutomationErrors, FindAutomationResponses, FindAutomationRunData, FindAutomationRunErrors, FindAutomationRunResponses, FindAutomationRunsData, FindAutomationRunsErrors, FindAutomationRunsResponses, FindAutomationsData, FindAutomationsErrors, FindAutomationSettingsData, FindAutomationSettingsErrors, FindAutomationSettingsResponses, FindAutomationsResponses, FindBotActivityData, FindBotActivityErrors, FindBotActivityResponses, FindBotAnalyticsData, FindBotAnalyticsErrors, FindBotAnalyticsResponses, FindBotApprovalsData, FindBotApprovalsErrors, FindBotApprovalsResponses, FindBotComputerData, FindBotComputerErrors, FindBotComputerFileData, FindBotComputerFileErrors, FindBotComputerFileResponses, FindBotComputerResponses, FindBotConversationData, FindBotConversationErrors, FindBotConversationResponses, FindBotData, FindBotDocumentRevisionsData, FindBotDocumentRevisionsErrors, FindBotDocumentRevisionsResponses, FindBotDocumentsData, FindBotDocumentsErrors, FindBotDocumentsResponses, FindBotErrors, FindBotFollowUpsData, FindBotFollowUpsErrors, FindBotFollowUpsResponses, FindBotGoalData, FindBotGoalErrors, FindBotGoalResponses, FindBotGroupsData, FindBotGroupsErrors, FindBotGroupsResponses, FindBotHomeData, FindBotHomeErrors, FindBotHomeResponses, FindBotJobLogData, FindBotJobLogErrors, FindBotJobLogResponses, FindBotLoopData, FindBotLoopErrors, FindBotLoopResponses, FindBotMemoryData, FindBotMemoryDreamData, FindBotMemoryDreamErrors, FindBotMemoryDreamResponses, FindBotMemoryErrors, FindBotMemoryPageData, FindBotMemoryPageErrors, FindBotMemoryPageResponses, FindBotMemoryResponses, FindBotPermissionsData, FindBotPermissionsErrors, FindBotPermissionsResponses, FindBotResponses, FindBotRoutinesData, FindBotRoutinesErrors, FindBotRoutinesResponses, FindBotsData, FindBotsErrors, FindBotSkillsData, FindBotSkillsErrors, FindBotSkillsResponses, FindBotsResponses, FindBotSuggestionData, FindBotSuggestionErrors, FindBotSuggestionResponses, FindBotUsageData, FindBotUsageErrors, FindBotUsageResponses, FindCalendarEventsData, FindCalendarEventsErrors, FindCalendarEventsPageData, FindCalendarEventsPageErrors, FindCalendarEventsPageResponses, FindCalendarEventsResponses, FindCloudAgentModelsData, FindCloudAgentModelsErrors, FindCloudAgentModelsResponses, FindCloudAgentRepositoriesData, FindCloudAgentRepositoriesErrors, FindCloudAgentRepositoriesPageData, FindCloudAgentRepositoriesPageErrors, FindCloudAgentRepositoriesPageResponses, FindCloudAgentRepositoriesResponses, FindCloudAgentStatusData, FindCloudAgentStatusErrors, FindCloudAgentStatusResponses, FindCloudChatData, FindCloudChatErrors, FindCloudChatResponses, FindCurrentCredentialData, FindCurrentCredentialErrors, FindCurrentCredentialResponses, FindFeatureFlagData, FindFeatureFlagErrors, FindFeatureFlagResponses, FindFeatureFlagsData, FindFeatureFlagsErrors, FindFeatureFlagsResponses, FindFlagChangesData, FindFlagChangesErrors, FindFlagChangesResponses, FindFlagSegmentsData, FindFlagSegmentsErrors, FindFlagSegmentsPageData, FindFlagSegmentsPageErrors, FindFlagSegmentsPageResponses, FindFlagSegmentsResponses, FindGithubTokenReadsData, FindGithubTokenReadsErrors, FindGithubTokenReadsPageData, FindGithubTokenReadsPageErrors, FindGithubTokenReadsPageResponses, FindGithubTokenReadsResponses, FindGithubTokensData, FindGithubTokensErrors, FindGithubTokensPageData, FindGithubTokensPageErrors, FindGithubTokensPageResponses, FindGithubTokensResponses, FindGmailConnectionsData, FindGmailConnectionsErrors, FindGmailConnectionsResponses, FindGoogleCalendarConnectionsData, FindGoogleCalendarConnectionsErrors, FindGoogleCalendarConnectionsResponses, FindGoogleCalendarEventsData, FindGoogleCalendarEventsErrors, FindGoogleCalendarEventsResponses, FindGrantablePermissionsData, FindGrantablePermissionsErrors, FindGrantablePermissionsResponses, FindHostData, FindHostErrors, FindHostFoldersData, FindHostFoldersErrors, FindHostFoldersResponses, FindHostPreferencesData, FindHostPreferencesErrors, FindHostPreferencesResponses, FindHostResponses, FindHostsData, FindHostsErrors, FindHostsPageData, FindHostsPageErrors, FindHostsPageResponses, FindHostsResponses, FindHostTimelineData, FindHostTimelineErrors, FindHostTimelineResponses, FindInboxMarksData, FindInboxMarksErrors, FindInboxMarksPageData, FindInboxMarksPageErrors, FindInboxMarksPageResponses, FindInboxMarksResponses, FindInboxReportData, FindInboxReportErrors, FindInboxReportResponses, FindInboxReportsData, FindInboxReportsErrors, FindInboxReportsResponses, FindInstallationsData, FindInstallationsErrors, FindInstallationsPageData, FindInstallationsPageErrors, FindInstallationsPageResponses, FindInstallationsResponses, FindLimitAnalyticsData, FindLimitAnalyticsErrors, FindLimitAnalyticsResponses, FindMilestoneData, FindMilestoneErrors, FindMilestoneResponses, FindMilestonesData, FindMilestonesErrors, FindMilestonesResponses, FindModelProviderCredentialsData, FindModelProviderCredentialsErrors, FindModelProviderCredentialsResponses, FindPairingTokenData, FindPairingTokenErrors, FindPairingTokenResponses, FindPairingTokensData, FindPairingTokensErrors, FindPairingTokensPageData, FindPairingTokensPageErrors, FindPairingTokensPageResponses, FindPairingTokensResponses, FindPendingBotFormData, FindPendingBotFormErrors, FindPendingBotFormResponses, FindPendingBotQuestionData, FindPendingBotQuestionErrors, FindPendingBotQuestionResponses, FindPersonAboutData, FindPersonAboutErrors, FindPersonAboutResponses, FindPersonFactsData, FindPersonFactsErrors, FindPersonFactsResponses, FindPlacesUsageData, FindPlacesUsageErrors, FindPlacesUsageResponses, FindPlanStatsData, FindPlanStatsErrors, FindPlanStatsResponses, FindProfileSessionsData, FindProfileSessionsErrors, FindProfileSessionsPageData, FindProfileSessionsPageErrors, FindProfileSessionsPageResponses, FindProfileSessionsResponses, FindProjectData, FindProjectErrors, FindProjectResponses, FindProjectsData, FindProjectsErrors, FindProjectsResponses, FindPullRequestAnalyticsData, FindPullRequestAnalyticsErrors, FindPullRequestAnalyticsResponses, FindPullRequestsData, FindPullRequestsErrors, FindPullRequestsResponses, FindRoleByIdData, FindRoleByIdErrors, FindRoleByIdResponses, FindRolesData, FindRolesErrors, FindRolesResponses, FindRoutinesData, FindRoutinesErrors, FindRoutinesResponses, FindRunHistoryData, FindRunHistoryErrors, FindRunHistoryResponses, FindScheduledMailData, FindScheduledMailErrors, FindScheduledMailResponses, FindSessionAnalyticsBreakdownData, FindSessionAnalyticsBreakdownErrors, FindSessionAnalyticsBreakdownResponses, FindSessionAnalyticsData, FindSessionAnalyticsErrors, FindSessionAnalyticsResponses, FindSessionChangesData, FindSessionChangesErrors, FindSessionChangesResponses, FindSessionData, FindSessionErrors, FindSessionEventsData, FindSessionEventsErrors, FindSessionEventsResponses, FindSessionPortsData, FindSessionPortsErrors, FindSessionPortsResponses, FindSessionResponses, FindSessionsData, FindSessionsErrors, FindSessionShareData, FindSessionShareErrors, FindSessionShareResponses, FindSessionsResponses, FindSessionTranscriptData, FindSessionTranscriptErrors, FindSessionTranscriptResponses, FindSessionWindowsData, FindSessionWindowsErrors, FindSessionWindowsResponses, FindSharedArtifactData, FindSharedArtifactErrors, FindSharedArtifactResponses, FindSharedSessionData, FindSharedSessionErrors, FindSharedSessionResponses, FindSlackAccountsData, FindSlackAccountsErrors, FindSlackAccountsPageData, FindSlackAccountsPageErrors, FindSlackAccountsPageResponses, FindSlackAccountsResponses, FindSlackAppSetupData, FindSlackAppSetupErrors, FindSlackAppSetupResponses, FindTaskBreakdownData, FindTaskBreakdownErrors, FindTaskBreakdownResponses, FindTaskColumnData, FindTaskColumnErrors, FindTaskColumnResponses, FindTaskCountsData, FindTaskCountsErrors, FindTaskCountsResponses, FindTaskData, FindTaskErrors, FindTaskResponses, FindTasksData, FindTasksErrors, FindTasksResponses, FindTelegramAccountsData, FindTelegramAccountsErrors, FindTelegramAccountsResponses, FindToolAnalyticsBreakdownData, FindToolAnalyticsBreakdownErrors, FindToolAnalyticsBreakdownResponses, FindToolAnalyticsData, FindToolAnalyticsErrors, FindToolAnalyticsResponses, FindUserByIdData, FindUserByIdErrors, FindUserByIdResponses, FindUserRolesData, FindUserRolesErrors, FindUserRolesPageData, FindUserRolesPageErrors, FindUserRolesPageResponses, FindUserRolesResponses, FindUsersData, FindUsersErrors, FindUsersResponses, FindUtilityModelData, FindUtilityModelErrors, FindUtilityModelResponses, FindVoiceSettingsData, FindVoiceSettingsErrors, FindVoiceSettingsResponses, FindVoiceStatusData, FindVoiceStatusErrors, FindVoiceStatusResponses, FindWatchedRepositoriesData, FindWatchedRepositoriesErrors, FindWatchedRepositoriesResponses, FindWhatsappAccountsData, FindWhatsappAccountsErrors, FindWhatsappAccountsResponses, FindWhatsappChatGrantsData, FindWhatsappChatGrantsErrors, FindWhatsappChatGrantsResponses, FindWhatsappChatRoutesData, FindWhatsappChatRoutesErrors, FindWhatsappChatRoutesResponses, FindWorkAnalyticsData, FindWorkAnalyticsErrors, FindWorkAnalyticsResponses, FindWorkMilestonesData, FindWorkMilestonesErrors, FindWorkMilestonesResponses, FindWorkspaceBotApprovalsData, FindWorkspaceBotApprovalsErrors, FindWorkspaceBotApprovalsPageData, FindWorkspaceBotApprovalsPageErrors, FindWorkspaceBotApprovalsPageResponses, FindWorkspaceBotApprovalsResponses, FindWorkspaceBotNoticesData, FindWorkspaceBotNoticesErrors, FindWorkspaceBotNoticesPageData, FindWorkspaceBotNoticesPageErrors, FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesResponses, GetClientFeatureFlagsData, GetClientFeatureFlagsResponses, GetInvitationData, GetInvitationErrors, GetInvitationResponses, GetMeData, GetMeErrors, GetMembershipData, GetMembershipErrors, GetMembershipResponses, GetMeResponses, GetMyPermissionsData, GetMyPermissionsErrors, GetMyPermissionsResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetProfileData, GetProfileErrors, GetProfileResponses, GetUserData, GetUserErrors, GetUserResponses, GetUserSettingsData, GetUserSettingsErrors, GetUserSettingsResponses, ImpersonateUserData, ImpersonateUserErrors, ImpersonateUserResponses, InviteMemberData, InviteMemberErrors, InviteMemberResponses, IssueAttachTicketData, IssueAttachTicketErrors, IssueAttachTicketResponses, IssueDesktopTicketData, IssueDesktopTicketErrors, IssueDesktopTicketResponses, IssueRoutineWebhookData, IssueRoutineWebhookErrors, IssueRoutineWebhookResponses, IssueSessionPreviewData, IssueSessionPreviewErrors, IssueSessionPreviewResponses, IssueSharedAttachTicketData, IssueSharedAttachTicketErrors, IssueSharedAttachTicketResponses, KeepBotHomeData, KeepBotHomeErrors, KeepBotHomeResponses, LeaveOrganizationData, LeaveOrganizationErrors, LeaveOrganizationResponses, LinkTaskSessionData, LinkTaskSessionErrors, LinkTaskSessionResponses, LinkTelegramData, LinkTelegramErrors, LinkTelegramResponses, LinkWhatsappData, LinkWhatsappErrors, LinkWhatsappResponses, ListDeviceAccountsData, ListDeviceAccountsErrors, ListDeviceAccountsResponses, ListInstallationRepositoriesData, ListInstallationRepositoriesErrors, ListInstallationRepositoriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyInvitationsData, ListMyInvitationsErrors, ListMyInvitationsPageData, ListMyInvitationsPageErrors, ListMyInvitationsPageResponses, ListMyInvitationsResponses, ListMyWorkspacesData, ListMyWorkspacesErrors, ListMyWorkspacesPageData, ListMyWorkspacesPageErrors, ListMyWorkspacesPageResponses, ListMyWorkspacesResponses, ListOrganizationInvitationsData, ListOrganizationInvitationsErrors, ListOrganizationInvitationsPageData, ListOrganizationInvitationsPageErrors, ListOrganizationInvitationsPageResponses, ListOrganizationInvitationsResponses, ListOrganizationsData, ListOrganizationsErrors, ListOrganizationsPageData, ListOrganizationsPageErrors, ListOrganizationsPageResponses, ListOrganizationsResponses, ListRepositoryBranchesData, ListRepositoryBranchesErrors, ListRepositoryBranchesResponses, ListUsersData, ListUsersErrors, ListUserSessionsData, ListUserSessionsErrors, ListUserSessionsPageData, ListUserSessionsPageErrors, ListUserSessionsPageResponses, ListUserSessionsResponses, ListUsersResponses, ListWorkspaceMembersData, ListWorkspaceMembersErrors, ListWorkspaceMembersResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesPageData, ListWorkspacesPageErrors, ListWorkspacesPageResponses, ListWorkspacesResponses, LookupInboxMarksData, LookupInboxMarksErrors, LookupInboxMarksResponses, MergePullRequestData, MergePullRequestErrors, MergePullRequestResponses, MintPairingTokenData, MintPairingTokenErrors, MintPairingTokenResponses, MoveSessionData, MoveSessionErrors, MoveSessionResponses, MoveTaskData, MoveTaskErrors, MoveTaskResponses, OpenSessionWindowData, OpenSessionWindowErrors, OpenSessionWindowResponses, OpenSlackOwnerLinkData, OpenSlackOwnerLinkErrors, OpenSlackOwnerLinkResponses, OpenTelegramOwnerLinkData, OpenTelegramOwnerLinkErrors, OpenTelegramOwnerLinkResponses, PasteSessionImageData, PasteSessionImageErrors, PasteSessionImageResponses, PauseAutomationData, PauseAutomationErrors, PauseAutomationResponses, PinGithubTokenData, PinGithubTokenErrors, PinGithubTokenResponses, PollChatgptLoginData, PollChatgptLoginErrors, PollChatgptLoginResponses, PostInboxReportData, PostInboxReportErrors, PostInboxReportResponses, PrepareSessionData, PrepareSessionErrors, PrepareSessionResponses, PreviewTriggerData, PreviewTriggerErrors, PreviewTriggerResponses, PutCloudAgentCredentialData, PutCloudAgentCredentialErrors, PutCloudAgentCredentialResponses, PutInboxMarkData, PutInboxMarkErrors, PutInboxMarkResponses, PutInboxMarksData, PutInboxMarksErrors, PutInboxMarksResponses, PutModelProviderCredentialData, PutModelProviderCredentialErrors, PutModelProviderCredentialResponses, PutSessionShareData, PutSessionShareErrors, PutSessionShareResponses, ReactToBotMessageData, ReactToBotMessageErrors, ReactToBotMessageResponses, ReadBotAttachmentData, ReadBotAttachmentErrors, ReadBotAttachmentResponses, ReadInboxReportImageData, ReadInboxReportImageErrors, ReadInboxReportImageResponses, ReadinessData, ReadinessErrors, ReadinessResponses, ReceiveRoutineWebhookData, ReceiveRoutineWebhookErrors, ReceiveRoutineWebhookResponses, RecordCloudEventsData, RecordCloudEventsErrors, RecordCloudEventsResponses, RecordCloudStatusData, RecordCloudStatusErrors, RecordCloudStatusResponses, RecordSessionAttentionData, RecordSessionAttentionErrors, RecordSessionAttentionResponses, RegisterHostData, RegisterHostErrors, RegisterHostResponses, RejectInvitationData, RejectInvitationErrors, RejectInvitationResponses, ReleaseCloudReplyData, ReleaseCloudReplyErrors, ReleaseCloudReplyResponses, RemoveCheckoutData, RemoveCheckoutErrors, RemoveCheckoutResponses, RemoveCloudAgentCredentialData, RemoveCloudAgentCredentialErrors, RemoveCloudAgentCredentialResponses, RemoveGithubTokenData, RemoveGithubTokenErrors, RemoveGithubTokenResponses, RemoveGmailConnectionData, RemoveGmailConnectionErrors, RemoveGmailConnectionResponses, RemoveGoogleCalendarConnectionData, RemoveGoogleCalendarConnectionErrors, RemoveGoogleCalendarConnectionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RemoveSlackAccountData, RemoveSlackAccountErrors, RemoveSlackAccountResponses, RemoveTelegramAccountData, RemoveTelegramAccountErrors, RemoveTelegramAccountResponses, RemoveUserData, RemoveUserErrors, RemoveUserResponses, RemoveWhatsappAccountData, RemoveWhatsappAccountErrors, RemoveWhatsappAccountResponses, RemoveWorkspaceMemberData, RemoveWorkspaceMemberErrors, RemoveWorkspaceMemberResponses, RenameGithubTokenData, RenameGithubTokenErrors, RenameGithubTokenResponses, RenameHostData, RenameHostErrors, RenameHostResponses, RenameSessionData, RenameSessionErrors, RenameSessionResponses, RenameWorkspaceData, RenameWorkspaceErrors, RenameWorkspaceResponses, ReplaceModelProviderKeyData, ReplaceModelProviderKeyErrors, ReplaceModelProviderKeyResponses, RequestBotMemoryDreamData, RequestBotMemoryDreamErrors, RequestBotMemoryDreamResponses, RequestWhatsappOwnerData, RequestWhatsappOwnerErrors, RequestWhatsappOwnerResponses, RestartSessionData, RestartSessionErrors, RestartSessionResponses, RestoreProjectData, RestoreProjectErrors, RestoreProjectResponses, ResumeAutomationData, ResumeAutomationErrors, ResumeAutomationResponses, ResumeBotGoalData, ResumeBotGoalErrors, ResumeBotGoalResponses, RetrySessionData, RetrySessionErrors, RetrySessionResponses, RevertBotDocumentData, RevertBotDocumentErrors, RevertBotDocumentResponses, RevokeAccessGrantData, RevokeAccessGrantErrors, RevokeAccessGrantResponses, RevokeApiTokenData, RevokeApiTokenErrors, RevokeApiTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokePairingTokenData, RevokePairingTokenErrors, RevokePairingTokenResponses, RevokeProfileSessionData, RevokeProfileSessionErrors, RevokeProfileSessionResponses, RevokeRoutineWebhookData, RevokeRoutineWebhookErrors, RevokeRoutineWebhookResponses, RevokeUserSessionData, RevokeUserSessionErrors, RevokeUserSessionResponses, RevokeUserSessionsData, RevokeUserSessionsErrors, RevokeUserSessionsResponses, RevokeWhatsappChatData, RevokeWhatsappChatErrors, RevokeWhatsappChatResponses, RouteWhatsappChatsData, RouteWhatsappChatsErrors, RouteWhatsappChatsResponses, RunAutomationData, RunAutomationErrors, RunAutomationResponses, RunBotRoutineData, RunBotRoutineErrors, RunBotRoutineResponses, SearchHostFoldersData, SearchHostFoldersErrors, SearchHostFoldersResponses, SendBotMessageData, SendBotMessageErrors, SendBotMessageResponses, SendCloudReplyData, SendCloudReplyErrors, SendCloudReplyResponses, SendSessionPromptData, SendSessionPromptErrors, SendSessionPromptResponses, SetActiveOrganizationData, SetActiveOrganizationErrors, SetActiveOrganizationResponses, SetActiveWorkspaceData, SetActiveWorkspaceErrors, SetActiveWorkspaceResponses, SetAttentionIdleData, SetAttentionIdleErrors, SetAttentionIdleResponses, SetBotToolDecisionData, SetBotToolDecisionErrors, SetBotToolDecisionResponses, SetClaudeRemoteControlData, SetClaudeRemoteControlErrors, SetClaudeRemoteControlResponses, SetDefaultModelProviderData, SetDefaultModelProviderErrors, SetDefaultModelProviderResponses, SetRepositoryWatchData, SetRepositoryWatchErrors, SetRepositoryWatchResponses, SetSessionMuteData, SetSessionMuteErrors, SetSessionMuteResponses, SetSessionSharePeopleData, SetSessionSharePeopleErrors, SetSessionSharePeopleResponses, SetSessionVisibilityData, SetSessionVisibilityErrors, SetSessionVisibilityResponses, SetUserPasswordData, SetUserPasswordErrors, SetUserPasswordResponses, SetUserRoleData, SetUserRoleErrors, SetUserRoleResponses, ShareArtifactData, ShareArtifactErrors, ShareArtifactResponses, SignOutAllDeviceAccountsData, SignOutAllDeviceAccountsErrors, SignOutAllDeviceAccountsResponses, SignOutDeviceAccountData, SignOutDeviceAccountErrors, SignOutDeviceAccountResponses, StartChatgptLoginData, StartChatgptLoginErrors, StartChatgptLoginResponses, StartCloudSessionData, StartCloudSessionErrors, StartCloudSessionResponses, StartGmailConnectionData, StartGmailConnectionErrors, StartGmailConnectionResponses, StartGoogleCalendarConnectionData, StartGoogleCalendarConnectionErrors, StartGoogleCalendarConnectionResponses, StartInstallationData, StartInstallationErrors, StartInstallationResponses, StartTaskCloudSessionData, StartTaskCloudSessionErrors, StartTaskCloudSessionResponses, StartTaskSessionData, StartTaskSessionErrors, StartTaskSessionResponses, StopImpersonatingData, StopImpersonatingErrors, StopImpersonatingResponses, StopSessionData, StopSessionErrors, StopSessionResponses, StopSessionShareData, StopSessionShareErrors, StopSessionShareResponses, StreamBotData, StreamBotErrors, StreamBotResponses, StreamWorkspaceEventsData, StreamWorkspaceEventsErrors, StreamWorkspaceEventsResponses, SubmitBotFormData, SubmitBotFormErrors, SubmitBotFormResponses, ToggleFeatureFlagData, ToggleFeatureFlagErrors, ToggleFeatureFlagResponses, TranscribeVoiceData, TranscribeVoiceErrors, TranscribeVoiceResponses, TriageTaskData, TriageTaskErrors, TriageTaskResponses, TrustWhatsappOwnerData, TrustWhatsappOwnerErrors, TrustWhatsappOwnerResponses, UnbanUserData, UnbanUserErrors, UnbanUserResponses, UndoBotMemoryDreamData, UndoBotMemoryDreamErrors, UndoBotMemoryDreamResponses, UninstallHostData, UninstallHostErrors, UninstallHostResponses, UnlinkTaskSessionData, UnlinkTaskSessionErrors, UnlinkTaskSessionResponses, UnpairHostData, UnpairHostErrors, UnpairHostResponses, UnpinGithubTokenData, UnpinGithubTokenErrors, UnpinGithubTokenResponses, UnshareArtifactData, UnshareArtifactErrors, UnshareArtifactResponses, UpdateAutomationData, UpdateAutomationErrors, UpdateAutomationResponses, UpdateAutomationSettingsData, UpdateAutomationSettingsErrors, UpdateAutomationSettingsResponses, UpdateBotData, UpdateBotDocumentData, UpdateBotDocumentErrors, UpdateBotDocumentResponses, UpdateBotErrors, UpdateBotGroupData, UpdateBotGroupErrors, UpdateBotGroupResponses, UpdateBotMemoryFactData, UpdateBotMemoryFactErrors, UpdateBotMemoryFactResponses, UpdateBotResponses, UpdateBotRoutineData, UpdateBotRoutineErrors, UpdateBotRoutineResponses, UpdateBotSkillData, UpdateBotSkillErrors, UpdateBotSkillResponses, UpdateCalendarEventData, UpdateCalendarEventErrors, UpdateCalendarEventResponses, UpdateFeatureFlagData, UpdateFeatureFlagErrors, UpdateFeatureFlagResponses, UpdateFlagSegmentData, UpdateFlagSegmentErrors, UpdateFlagSegmentResponses, UpdateGmailConnectionData, UpdateGmailConnectionErrors, UpdateGmailConnectionResponses, UpdateHostPreferencesData, UpdateHostPreferencesErrors, UpdateHostPreferencesResponses, UpdateHostRunnerData, UpdateHostRunnerErrors, UpdateHostRunnerResponses, UpdateMemberRoleData, UpdateMemberRoleErrors, UpdateMemberRoleResponses, UpdateMilestoneData, UpdateMilestoneErrors, UpdateMilestoneResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses, UpdatePersonAboutData, UpdatePersonAboutErrors, UpdatePersonAboutResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateRoleData, UpdateRoleErrors, UpdateRolePermissionsData, UpdateRolePermissionsErrors, UpdateRolePermissionsResponses, UpdateRoleResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTelegramAccountData, UpdateTelegramAccountErrors, UpdateTelegramAccountResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpdateUserSettingsData, UpdateUserSettingsErrors, UpdateUserSettingsResponses, UpdateUtilityModelData, UpdateUtilityModelErrors, UpdateUtilityModelResponses, UpdateVoiceSettingsData, UpdateVoiceSettingsErrors, UpdateVoiceSettingsResponses, UpdateWhatsappAccountData, UpdateWhatsappAccountErrors, UpdateWhatsappAccountResponses, UpdateWhatsappChatGrantData, UpdateWhatsappChatGrantErrors, UpdateWhatsappChatGrantResponses, UploadAvatarData, UploadAvatarErrors, UploadAvatarResponses, UploadBotAttachmentData, UploadBotAttachmentErrors, UploadBotAttachmentResponses, UploadSessionAttachmentData, UploadSessionAttachmentErrors, UploadSessionAttachmentResponses, WipeHostData, WipeHostErrors, WipeHostResponses } from './types.gen';
++import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AcknowledgeBotData, AcknowledgeBotErrors, AcknowledgeBotResponses, AcknowledgeSessionReportData, AcknowledgeSessionReportErrors, AcknowledgeSessionReportResponses, AddCheckoutData, AddCheckoutErrors, AddCheckoutResponses, AddGithubTokenData, AddGithubTokenErrors, AddGithubTokenResponses, AddMemberData, AddMemberErrors, AddMemberResponses, AddModelProviderKeyData, AddModelProviderKeyErrors, AddModelProviderKeyResponses, AddProjectNoteData, AddProjectNoteErrors, AddProjectNoteResponses, AddWorkspaceMemberData, AddWorkspaceMemberErrors, AddWorkspaceMemberResponses, AdminUpdateUserData, AdminUpdateUserErrors, AdminUpdateUserResponses, AllowWhatsappChatData, AllowWhatsappChatErrors, AllowWhatsappChatResponses, AnswerBotQuestionData, AnswerBotQuestionErrors, AnswerBotQuestionResponses, AnswerInboxReportData, AnswerInboxReportErrors, AnswerInboxReportResponses, AnswerSessionDecisionData, AnswerSessionDecisionErrors, AnswerSessionDecisionResponses, AppendCloudTranscriptData, AppendCloudTranscriptErrors, AppendCloudTranscriptResponses, ArchiveProjectData, ArchiveProjectErrors, ArchiveProjectResponses, AssignUserRolesData, AssignUserRolesErrors, AssignUserRolesResponses, BanUserData, BanUserErrors, BanUserResponses, CancelBotFollowUpData, CancelBotFollowUpErrors, CancelBotFollowUpResponses, CancelBotTurnData, CancelBotTurnErrors, CancelBotTurnResponses, CancelInvitationData, CancelInvitationErrors, CancelInvitationResponses, CancelScheduledMailData, CancelScheduledMailErrors, CancelScheduledMailResponses, ChangeEmailData, ChangeEmailErrors, ChangeEmailResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckData, CheckGithubTokenData, CheckGithubTokenErrors, CheckGithubTokenResponses, CheckResponses, CheckSlugData, CheckSlugErrors, CheckSlugResponses, ClaimCloudRepliesData, ClaimCloudRepliesErrors, ClaimCloudRepliesResponses, ClearBotConversationData, ClearBotConversationErrors, ClearBotConversationResponses, ClearBotGoalData, ClearBotGoalErrors, ClearBotGoalResponses, ClearBotLoopData, ClearBotLoopErrors, ClearBotLoopResponses, ClearBotMemoryData, ClearBotMemoryErrors, ClearBotMemoryResponses, CloseSessionData, CloseSessionErrors, CloseSessionResponses, CloseSessionWindowData, CloseSessionWindowErrors, CloseSessionWindowResponses, CollectCloudReplyData, CollectCloudReplyErrors, CollectCloudReplyResponses, CollectSessionImageData, CollectSessionImageErrors, CollectSessionImageResponses, ConfirmCloudReplyData, ConfirmCloudReplyErrors, ConfirmCloudReplyResponses, ConfirmWhatsappOwnerData, ConfirmWhatsappOwnerErrors, ConfirmWhatsappOwnerResponses, ConnectGmailData, ConnectGmailErrors, ConnectGmailResponses, ConnectGoogleCalendarData, ConnectGoogleCalendarErrors, ConnectGoogleCalendarResponses, ConnectInstallationData, ConnectInstallationErrors, ConnectInstallationResponses, ConnectSlackData, ConnectSlackErrors, ConnectSlackResponses, CreateAccessGrantData, CreateAccessGrantErrors, CreateAccessGrantResponses, CreateApiTokenData, CreateApiTokenErrors, CreateApiTokenResponses, CreateAutomationData, CreateAutomationErrors, CreateAutomationResponses, CreateBotData, CreateBotErrors, CreateBotGroupData, CreateBotGroupErrors, CreateBotGroupResponses, CreateBotMemoryFactData, CreateBotMemoryFactErrors, CreateBotMemoryFactResponses, CreateBotPermissionRuleData, CreateBotPermissionRuleErrors, CreateBotPermissionRuleResponses, CreateBotResponses, CreateBotSkillData, CreateBotSkillErrors, CreateBotSkillResponses, CreateCalendarEventData, CreateCalendarEventErrors, CreateCalendarEventResponses, CreateFlagSegmentData, CreateFlagSegmentErrors, CreateFlagSegmentResponses, CreateMilestoneData, CreateMilestoneErrors, CreateMilestoneResponses, CreateOrganizationData, CreateOrganizationErrors, CreateOrganizationResponses, CreateProjectData, CreateProjectErrors, CreateProjectResponses, CreateRoleData, CreateRoleErrors, CreateRoleResponses, CreateSessionData, CreateSessionErrors, CreateSessionResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateUserData, CreateUserErrors, CreateUserResponses, CreateWorkspaceData, CreateWorkspaceErrors, CreateWorkspaceResponses, DecideBotApprovalData, DecideBotApprovalErrors, DecideBotApprovalResponses, DeleteArtifactData, DeleteArtifactErrors, DeleteArtifactResponses, DeleteAutomationData, DeleteAutomationErrors, DeleteAutomationResponses, DeleteAvatarData, DeleteAvatarErrors, DeleteAvatarResponses, DeleteBotData, DeleteBotErrors, DeleteBotGroupData, DeleteBotGroupErrors, DeleteBotGroupResponses, DeleteBotMemoryFactData, DeleteBotMemoryFactErrors, DeleteBotMemoryFactResponses, DeleteBotPermissionRuleData, DeleteBotPermissionRuleErrors, DeleteBotPermissionRuleResponses, DeleteBotResponses, DeleteBotRoutineData, DeleteBotRoutineErrors, DeleteBotRoutineResponses, DeleteBotSkillData, DeleteBotSkillErrors, DeleteBotSkillResponses, DeleteBotToolGrantData, DeleteBotToolGrantErrors, DeleteBotToolGrantResponses, DeleteCalendarEventData, DeleteCalendarEventErrors, DeleteCalendarEventResponses, DeleteFlagSegmentData, DeleteFlagSegmentErrors, DeleteFlagSegmentResponses, DeleteInboxMarkData, DeleteInboxMarkErrors, DeleteInboxMarkResponses, DeleteMilestoneData, DeleteMilestoneErrors, DeleteMilestoneResponses, DeleteModelProviderCredentialData, DeleteModelProviderCredentialErrors, DeleteModelProviderCredentialResponses, DeleteModelProviderKeyData, DeleteModelProviderKeyErrors, DeleteModelProviderKeyResponses, DeleteOrganizationData, DeleteOrganizationErrors, DeleteOrganizationResponses, DeleteOwnAccountData, DeleteOwnAccountErrors, DeleteOwnAccountResponses, DeleteProjectNoteData, DeleteProjectNoteErrors, DeleteProjectNoteResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, DeleteTaskData, DeleteTaskErrors, DeleteTaskResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DeleteWorkspaceData, DeleteWorkspaceErrors, DeleteWorkspaceResponses, DeploymentCapabilitiesData, DeploymentCapabilitiesResponses, DisconnectInstallationData, DisconnectInstallationErrors, DisconnectInstallationResponses, DismissBotFormData, DismissBotFormErrors, DismissBotFormResponses, DismissBotQuestionData, DismissBotQuestionErrors, DismissBotQuestionResponses, DuplicateAutomationData, DuplicateAutomationErrors, DuplicateAutomationResponses, DuplicateBotData, DuplicateBotErrors, DuplicateBotResponses, EvaluateFeatureFlagData, EvaluateFeatureFlagErrors, EvaluateFeatureFlagResponses, ExportBotConversationData, ExportBotConversationErrors, ExportBotConversationResponses, FindAccessGrantsData, FindAccessGrantsErrors, FindAccessGrantsResponses, FindAnalyticsBreakdownData, FindAnalyticsBreakdownErrors, FindAnalyticsBreakdownResponses, FindAnalyticsData, FindAnalyticsErrors, FindAnalyticsResponses, FindApiTokensData, FindApiTokensErrors, FindApiTokensPageData, FindApiTokensPageErrors, FindApiTokensPageResponses, FindApiTokensResponses, FindApiVersionData, FindApiVersionErrors, FindApiVersionResponses, FindArtifactData, FindArtifactErrors, FindArtifactResponses, FindArtifactsData, FindArtifactsErrors, FindArtifactsResponses, FindAuthzCatalogData, FindAuthzCatalogErrors, FindAuthzCatalogResponses, FindAutomationData, FindAutomationErrors, FindAutomationResponses, FindAutomationRunData, FindAutomationRunErrors, FindAutomationRunResponses, FindAutomationRunsData, FindAutomationRunsErrors, FindAutomationRunsResponses, FindAutomationsData, FindAutomationsErrors, FindAutomationSettingsData, FindAutomationSettingsErrors, FindAutomationSettingsResponses, FindAutomationsResponses, FindBotActivityData, FindBotActivityErrors, FindBotActivityResponses, FindBotAnalyticsData, FindBotAnalyticsErrors, FindBotAnalyticsResponses, FindBotApprovalsData, FindBotApprovalsErrors, FindBotApprovalsResponses, FindBotComputerData, FindBotComputerErrors, FindBotComputerFileData, FindBotComputerFileErrors, FindBotComputerFileResponses, FindBotComputerResponses, FindBotConversationData, FindBotConversationErrors, FindBotConversationResponses, FindBotData, FindBotDocumentRevisionsData, FindBotDocumentRevisionsErrors, FindBotDocumentRevisionsResponses, FindBotDocumentsData, FindBotDocumentsErrors, FindBotDocumentsResponses, FindBotErrors, FindBotFollowUpsData, FindBotFollowUpsErrors, FindBotFollowUpsResponses, FindBotGoalData, FindBotGoalErrors, FindBotGoalResponses, FindBotGroupsData, FindBotGroupsErrors, FindBotGroupsResponses, FindBotHomeData, FindBotHomeErrors, FindBotHomeResponses, FindBotJobLogData, FindBotJobLogErrors, FindBotJobLogResponses, FindBotLoopData, FindBotLoopErrors, FindBotLoopResponses, FindBotMemoryData, FindBotMemoryDreamData, FindBotMemoryDreamErrors, FindBotMemoryDreamResponses, FindBotMemoryErrors, FindBotMemoryPageData, FindBotMemoryPageErrors, FindBotMemoryPageResponses, FindBotMemoryResponses, FindBotPermissionsData, FindBotPermissionsErrors, FindBotPermissionsResponses, FindBotResponses, FindBotRoutinesData, FindBotRoutinesErrors, FindBotRoutinesResponses, FindBotsData, FindBotsErrors, FindBotSkillsData, FindBotSkillsErrors, FindBotSkillsResponses, FindBotsResponses, FindBotSuggestionData, FindBotSuggestionErrors, FindBotSuggestionResponses, FindBotUsageData, FindBotUsageErrors, FindBotUsageResponses, FindCalendarEventsData, FindCalendarEventsErrors, FindCalendarEventsPageData, FindCalendarEventsPageErrors, FindCalendarEventsPageResponses, FindCalendarEventsResponses, FindCloudAgentModelsData, FindCloudAgentModelsErrors, FindCloudAgentModelsResponses, FindCloudAgentRepositoriesData, FindCloudAgentRepositoriesErrors, FindCloudAgentRepositoriesPageData, FindCloudAgentRepositoriesPageErrors, FindCloudAgentRepositoriesPageResponses, FindCloudAgentRepositoriesResponses, FindCloudAgentStatusData, FindCloudAgentStatusErrors, FindCloudAgentStatusResponses, FindCloudChatData, FindCloudChatErrors, FindCloudChatResponses, FindCurrentCredentialData, FindCurrentCredentialErrors, FindCurrentCredentialResponses, FindFeatureFlagData, FindFeatureFlagErrors, FindFeatureFlagResponses, FindFeatureFlagsData, FindFeatureFlagsErrors, FindFeatureFlagsResponses, FindFlagChangesData, FindFlagChangesErrors, FindFlagChangesResponses, FindFlagSegmentsData, FindFlagSegmentsErrors, FindFlagSegmentsPageData, FindFlagSegmentsPageErrors, FindFlagSegmentsPageResponses, FindFlagSegmentsResponses, FindGithubTokenReadsData, FindGithubTokenReadsErrors, FindGithubTokenReadsPageData, FindGithubTokenReadsPageErrors, FindGithubTokenReadsPageResponses, FindGithubTokenReadsResponses, FindGithubTokensData, FindGithubTokensErrors, FindGithubTokensPageData, FindGithubTokensPageErrors, FindGithubTokensPageResponses, FindGithubTokensResponses, FindGmailConnectionsData, FindGmailConnectionsErrors, FindGmailConnectionsResponses, FindGoogleCalendarConnectionsData, FindGoogleCalendarConnectionsErrors, FindGoogleCalendarConnectionsResponses, FindGoogleCalendarEventsData, FindGoogleCalendarEventsErrors, FindGoogleCalendarEventsResponses, FindGrantablePermissionsData, FindGrantablePermissionsErrors, FindGrantablePermissionsResponses, FindHostData, FindHostErrors, FindHostFoldersData, FindHostFoldersErrors, FindHostFoldersResponses, FindHostPreferencesData, FindHostPreferencesErrors, FindHostPreferencesResponses, FindHostResponses, FindHostsData, FindHostsErrors, FindHostsPageData, FindHostsPageErrors, FindHostsPageResponses, FindHostsResponses, FindHostTimelineData, FindHostTimelineErrors, FindHostTimelineResponses, FindInboxMarksData, FindInboxMarksErrors, FindInboxMarksPageData, FindInboxMarksPageErrors, FindInboxMarksPageResponses, FindInboxMarksResponses, FindInboxReportData, FindInboxReportErrors, FindInboxReportResponses, FindInboxReportsData, FindInboxReportsErrors, FindInboxReportsResponses, FindInstallationsData, FindInstallationsErrors, FindInstallationsPageData, FindInstallationsPageErrors, FindInstallationsPageResponses, FindInstallationsResponses, FindLimitAnalyticsData, FindLimitAnalyticsErrors, FindLimitAnalyticsResponses, FindMilestoneData, FindMilestoneErrors, FindMilestoneResponses, FindMilestonesData, FindMilestonesErrors, FindMilestonesResponses, FindModelProviderCredentialsData, FindModelProviderCredentialsErrors, FindModelProviderCredentialsResponses, FindPairingTokenData, FindPairingTokenErrors, FindPairingTokenResponses, FindPairingTokensData, FindPairingTokensErrors, FindPairingTokensPageData, FindPairingTokensPageErrors, FindPairingTokensPageResponses, FindPairingTokensResponses, FindPendingBotFormData, FindPendingBotFormErrors, FindPendingBotFormResponses, FindPendingBotQuestionData, FindPendingBotQuestionErrors, FindPendingBotQuestionResponses, FindPersonAboutData, FindPersonAboutErrors, FindPersonAboutResponses, FindPersonFactsData, FindPersonFactsErrors, FindPersonFactsResponses, FindPlacesUsageData, FindPlacesUsageErrors, FindPlacesUsageResponses, FindPlanStatsData, FindPlanStatsErrors, FindPlanStatsResponses, FindProfileSessionsData, FindProfileSessionsErrors, FindProfileSessionsPageData, FindProfileSessionsPageErrors, FindProfileSessionsPageResponses, FindProfileSessionsResponses, FindProjectData, FindProjectErrors, FindProjectNotesData, FindProjectNotesErrors, FindProjectNotesResponses, FindProjectResponses, FindProjectsData, FindProjectsErrors, FindProjectsResponses, FindPullRequestAnalyticsData, FindPullRequestAnalyticsErrors, FindPullRequestAnalyticsResponses, FindPullRequestsData, FindPullRequestsErrors, FindPullRequestsResponses, FindRoleByIdData, FindRoleByIdErrors, FindRoleByIdResponses, FindRolesData, FindRolesErrors, FindRolesResponses, FindRoutinesData, FindRoutinesErrors, FindRoutinesResponses, FindRunHistoryData, FindRunHistoryErrors, FindRunHistoryResponses, FindScheduledMailData, FindScheduledMailErrors, FindScheduledMailResponses, FindSessionAnalyticsBreakdownData, FindSessionAnalyticsBreakdownErrors, FindSessionAnalyticsBreakdownResponses, FindSessionAnalyticsData, FindSessionAnalyticsErrors, FindSessionAnalyticsResponses, FindSessionChangesData, FindSessionChangesErrors, FindSessionChangesResponses, FindSessionData, FindSessionErrors, FindSessionEventsData, FindSessionEventsErrors, FindSessionEventsResponses, FindSessionPortsData, FindSessionPortsErrors, FindSessionPortsResponses, FindSessionResponses, FindSessionsData, FindSessionsErrors, FindSessionShareData, FindSessionShareErrors, FindSessionShareResponses, FindSessionsResponses, FindSessionTranscriptData, FindSessionTranscriptErrors, FindSessionTranscriptResponses, FindSessionWindowsData, FindSessionWindowsErrors, FindSessionWindowsResponses, FindSharedArtifactData, FindSharedArtifactErrors, FindSharedArtifactResponses, FindSharedSessionData, FindSharedSessionErrors, FindSharedSessionResponses, FindSlackAccountsData, FindSlackAccountsErrors, FindSlackAccountsPageData, FindSlackAccountsPageErrors, FindSlackAccountsPageResponses, FindSlackAccountsResponses, FindSlackAppSetupData, FindSlackAppSetupErrors, FindSlackAppSetupResponses, FindTaskBreakdownData, FindTaskBreakdownErrors, FindTaskBreakdownResponses, FindTaskColumnData, FindTaskColumnErrors, FindTaskColumnResponses, FindTaskCountsData, FindTaskCountsErrors, FindTaskCountsResponses, FindTaskData, FindTaskErrors, FindTaskResponses, FindTasksData, FindTasksErrors, FindTasksResponses, FindTelegramAccountsData, FindTelegramAccountsErrors, FindTelegramAccountsResponses, FindToolAnalyticsBreakdownData, FindToolAnalyticsBreakdownErrors, FindToolAnalyticsBreakdownResponses, FindToolAnalyticsData, FindToolAnalyticsErrors, FindToolAnalyticsResponses, FindUserByIdData, FindUserByIdErrors, FindUserByIdResponses, FindUserRolesData, FindUserRolesErrors, FindUserRolesPageData, FindUserRolesPageErrors, FindUserRolesPageResponses, FindUserRolesResponses, FindUsersData, FindUsersErrors, FindUsersResponses, FindUtilityModelData, FindUtilityModelErrors, FindUtilityModelResponses, FindVoiceSettingsData, FindVoiceSettingsErrors, FindVoiceSettingsResponses, FindVoiceStatusData, FindVoiceStatusErrors, FindVoiceStatusResponses, FindWatchedRepositoriesData, FindWatchedRepositoriesErrors, FindWatchedRepositoriesResponses, FindWhatsappAccountsData, FindWhatsappAccountsErrors, FindWhatsappAccountsResponses, FindWhatsappChatGrantsData, FindWhatsappChatGrantsErrors, FindWhatsappChatGrantsResponses, FindWhatsappChatRoutesData, FindWhatsappChatRoutesErrors, FindWhatsappChatRoutesResponses, FindWorkAnalyticsData, FindWorkAnalyticsErrors, FindWorkAnalyticsResponses, FindWorkMilestonesData, FindWorkMilestonesErrors, FindWorkMilestonesResponses, FindWorkspaceBotApprovalsData, FindWorkspaceBotApprovalsErrors, FindWorkspaceBotApprovalsPageData, FindWorkspaceBotApprovalsPageErrors, FindWorkspaceBotApprovalsPageResponses, FindWorkspaceBotApprovalsResponses, FindWorkspaceBotNoticesData, FindWorkspaceBotNoticesErrors, FindWorkspaceBotNoticesPageData, FindWorkspaceBotNoticesPageErrors, FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesResponses, GetClientFeatureFlagsData, GetClientFeatureFlagsResponses, GetInvitationData, GetInvitationErrors, GetInvitationResponses, GetMeData, GetMeErrors, GetMembershipData, GetMembershipErrors, GetMembershipResponses, GetMeResponses, GetMyPermissionsData, GetMyPermissionsErrors, GetMyPermissionsResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetProfileData, GetProfileErrors, GetProfileResponses, GetUserData, GetUserErrors, GetUserResponses, GetUserSettingsData, GetUserSettingsErrors, GetUserSettingsResponses, ImpersonateUserData, ImpersonateUserErrors, ImpersonateUserResponses, InviteMemberData, InviteMemberErrors, InviteMemberResponses, IssueAttachTicketData, IssueAttachTicketErrors, IssueAttachTicketResponses, IssueDesktopTicketData, IssueDesktopTicketErrors, IssueDesktopTicketResponses, IssueRoutineWebhookData, IssueRoutineWebhookErrors, IssueRoutineWebhookResponses, IssueSessionPreviewData, IssueSessionPreviewErrors, IssueSessionPreviewResponses, IssueSharedAttachTicketData, IssueSharedAttachTicketErrors, IssueSharedAttachTicketResponses, KeepBotHomeData, KeepBotHomeErrors, KeepBotHomeResponses, LeaveOrganizationData, LeaveOrganizationErrors, LeaveOrganizationResponses, LinkTaskSessionData, LinkTaskSessionErrors, LinkTaskSessionResponses, LinkTelegramData, LinkTelegramErrors, LinkTelegramResponses, LinkWhatsappData, LinkWhatsappErrors, LinkWhatsappResponses, ListDeviceAccountsData, ListDeviceAccountsErrors, ListDeviceAccountsResponses, ListInstallationRepositoriesData, ListInstallationRepositoriesErrors, ListInstallationRepositoriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyInvitationsData, ListMyInvitationsErrors, ListMyInvitationsPageData, ListMyInvitationsPageErrors, ListMyInvitationsPageResponses, ListMyInvitationsResponses, ListMyWorkspacesData, ListMyWorkspacesErrors, ListMyWorkspacesPageData, ListMyWorkspacesPageErrors, ListMyWorkspacesPageResponses, ListMyWorkspacesResponses, ListOrganizationInvitationsData, ListOrganizationInvitationsErrors, ListOrganizationInvitationsPageData, ListOrganizationInvitationsPageErrors, ListOrganizationInvitationsPageResponses, ListOrganizationInvitationsResponses, ListOrganizationsData, ListOrganizationsErrors, ListOrganizationsPageData, ListOrganizationsPageErrors, ListOrganizationsPageResponses, ListOrganizationsResponses, ListRepositoryBranchesData, ListRepositoryBranchesErrors, ListRepositoryBranchesResponses, ListUsersData, ListUsersErrors, ListUserSessionsData, ListUserSessionsErrors, ListUserSessionsPageData, ListUserSessionsPageErrors, ListUserSessionsPageResponses, ListUserSessionsResponses, ListUsersResponses, ListWorkspaceMembersData, ListWorkspaceMembersErrors, ListWorkspaceMembersResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesPageData, ListWorkspacesPageErrors, ListWorkspacesPageResponses, ListWorkspacesResponses, LookupInboxMarksData, LookupInboxMarksErrors, LookupInboxMarksResponses, MergePullRequestData, MergePullRequestErrors, MergePullRequestResponses, MintPairingTokenData, MintPairingTokenErrors, MintPairingTokenResponses, MoveSessionData, MoveSessionErrors, MoveSessionResponses, MoveTaskData, MoveTaskErrors, MoveTaskResponses, OpenSessionWindowData, OpenSessionWindowErrors, OpenSessionWindowResponses, OpenSlackOwnerLinkData, OpenSlackOwnerLinkErrors, OpenSlackOwnerLinkResponses, OpenTelegramOwnerLinkData, OpenTelegramOwnerLinkErrors, OpenTelegramOwnerLinkResponses, PasteSessionImageData, PasteSessionImageErrors, PasteSessionImageResponses, PauseAutomationData, PauseAutomationErrors, PauseAutomationResponses, PinGithubTokenData, PinGithubTokenErrors, PinGithubTokenResponses, PollChatgptLoginData, PollChatgptLoginErrors, PollChatgptLoginResponses, PostInboxReportData, PostInboxReportErrors, PostInboxReportResponses, PrepareSessionData, PrepareSessionErrors, PrepareSessionResponses, PreviewTriggerData, PreviewTriggerErrors, PreviewTriggerResponses, PutCloudAgentCredentialData, PutCloudAgentCredentialErrors, PutCloudAgentCredentialResponses, PutInboxMarkData, PutInboxMarkErrors, PutInboxMarkResponses, PutInboxMarksData, PutInboxMarksErrors, PutInboxMarksResponses, PutModelProviderCredentialData, PutModelProviderCredentialErrors, PutModelProviderCredentialResponses, PutSessionShareData, PutSessionShareErrors, PutSessionShareResponses, ReactToBotMessageData, ReactToBotMessageErrors, ReactToBotMessageResponses, ReadBotAttachmentData, ReadBotAttachmentErrors, ReadBotAttachmentResponses, ReadInboxReportImageData, ReadInboxReportImageErrors, ReadInboxReportImageResponses, ReadinessData, ReadinessErrors, ReadinessResponses, ReceiveRoutineWebhookData, ReceiveRoutineWebhookErrors, ReceiveRoutineWebhookResponses, RecordCloudEventsData, RecordCloudEventsErrors, RecordCloudEventsResponses, RecordCloudStatusData, RecordCloudStatusErrors, RecordCloudStatusResponses, RecordSessionAttentionData, RecordSessionAttentionErrors, RecordSessionAttentionResponses, RegisterHostData, RegisterHostErrors, RegisterHostResponses, RejectInvitationData, RejectInvitationErrors, RejectInvitationResponses, ReleaseCloudReplyData, ReleaseCloudReplyErrors, ReleaseCloudReplyResponses, RemoveCheckoutData, RemoveCheckoutErrors, RemoveCheckoutResponses, RemoveCloudAgentCredentialData, RemoveCloudAgentCredentialErrors, RemoveCloudAgentCredentialResponses, RemoveGithubTokenData, RemoveGithubTokenErrors, RemoveGithubTokenResponses, RemoveGmailConnectionData, RemoveGmailConnectionErrors, RemoveGmailConnectionResponses, RemoveGoogleCalendarConnectionData, RemoveGoogleCalendarConnectionErrors, RemoveGoogleCalendarConnectionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RemoveSlackAccountData, RemoveSlackAccountErrors, RemoveSlackAccountResponses, RemoveTelegramAccountData, RemoveTelegramAccountErrors, RemoveTelegramAccountResponses, RemoveUserData, RemoveUserErrors, RemoveUserResponses, RemoveWhatsappAccountData, RemoveWhatsappAccountErrors, RemoveWhatsappAccountResponses, RemoveWorkspaceMemberData, RemoveWorkspaceMemberErrors, RemoveWorkspaceMemberResponses, RenameGithubTokenData, RenameGithubTokenErrors, RenameGithubTokenResponses, RenameHostData, RenameHostErrors, RenameHostResponses, RenameSessionData, RenameSessionErrors, RenameSessionResponses, RenameWorkspaceData, RenameWorkspaceErrors, RenameWorkspaceResponses, ReplaceModelProviderKeyData, ReplaceModelProviderKeyErrors, ReplaceModelProviderKeyResponses, RequestBotMemoryDreamData, RequestBotMemoryDreamErrors, RequestBotMemoryDreamResponses, RequestWhatsappOwnerData, RequestWhatsappOwnerErrors, RequestWhatsappOwnerResponses, RestartSessionData, RestartSessionErrors, RestartSessionResponses, RestoreProjectData, RestoreProjectErrors, RestoreProjectResponses, ResumeAutomationData, ResumeAutomationErrors, ResumeAutomationResponses, ResumeBotGoalData, ResumeBotGoalErrors, ResumeBotGoalResponses, RetrySessionData, RetrySessionErrors, RetrySessionResponses, RevertBotDocumentData, RevertBotDocumentErrors, RevertBotDocumentResponses, RevokeAccessGrantData, RevokeAccessGrantErrors, RevokeAccessGrantResponses, RevokeApiTokenData, RevokeApiTokenErrors, RevokeApiTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokePairingTokenData, RevokePairingTokenErrors, RevokePairingTokenResponses, RevokeProfileSessionData, RevokeProfileSessionErrors, RevokeProfileSessionResponses, RevokeRoutineWebhookData, RevokeRoutineWebhookErrors, RevokeRoutineWebhookResponses, RevokeUserSessionData, RevokeUserSessionErrors, RevokeUserSessionResponses, RevokeUserSessionsData, RevokeUserSessionsErrors, RevokeUserSessionsResponses, RevokeWhatsappChatData, RevokeWhatsappChatErrors, RevokeWhatsappChatResponses, RouteWhatsappChatsData, RouteWhatsappChatsErrors, RouteWhatsappChatsResponses, RunAutomationData, RunAutomationErrors, RunAutomationResponses, RunBotRoutineData, RunBotRoutineErrors, RunBotRoutineResponses, SearchHostFoldersData, SearchHostFoldersErrors, SearchHostFoldersResponses, SendBotMessageData, SendBotMessageErrors, SendBotMessageResponses, SendCloudReplyData, SendCloudReplyErrors, SendCloudReplyResponses, SendSessionPromptData, SendSessionPromptErrors, SendSessionPromptResponses, SetActiveOrganizationData, SetActiveOrganizationErrors, SetActiveOrganizationResponses, SetActiveWorkspaceData, SetActiveWorkspaceErrors, SetActiveWorkspaceResponses, SetAttentionIdleData, SetAttentionIdleErrors, SetAttentionIdleResponses, SetBotToolDecisionData, SetBotToolDecisionErrors, SetBotToolDecisionResponses, SetClaudeRemoteControlData, SetClaudeRemoteControlErrors, SetClaudeRemoteControlResponses, SetDefaultModelProviderData, SetDefaultModelProviderErrors, SetDefaultModelProviderResponses, SetRepositoryWatchData, SetRepositoryWatchErrors, SetRepositoryWatchResponses, SetSessionMuteData, SetSessionMuteErrors, SetSessionMuteResponses, SetSessionSharePeopleData, SetSessionSharePeopleErrors, SetSessionSharePeopleResponses, SetSessionVisibilityData, SetSessionVisibilityErrors, SetSessionVisibilityResponses, SetUserPasswordData, SetUserPasswordErrors, SetUserPasswordResponses, SetUserRoleData, SetUserRoleErrors, SetUserRoleResponses, ShareArtifactData, ShareArtifactErrors, ShareArtifactResponses, SignOutAllDeviceAccountsData, SignOutAllDeviceAccountsErrors, SignOutAllDeviceAccountsResponses, SignOutDeviceAccountData, SignOutDeviceAccountErrors, SignOutDeviceAccountResponses, StartChatgptLoginData, StartChatgptLoginErrors, StartChatgptLoginResponses, StartCloudSessionData, StartCloudSessionErrors, StartCloudSessionResponses, StartGmailConnectionData, StartGmailConnectionErrors, StartGmailConnectionResponses, StartGoogleCalendarConnectionData, StartGoogleCalendarConnectionErrors, StartGoogleCalendarConnectionResponses, StartInstallationData, StartInstallationErrors, StartInstallationResponses, StartTaskCloudSessionData, StartTaskCloudSessionErrors, StartTaskCloudSessionResponses, StartTaskSessionData, StartTaskSessionErrors, StartTaskSessionResponses, StopImpersonatingData, StopImpersonatingErrors, StopImpersonatingResponses, StopSessionData, StopSessionErrors, StopSessionResponses, StopSessionShareData, StopSessionShareErrors, StopSessionShareResponses, StreamBotData, StreamBotErrors, StreamBotResponses, StreamWorkspaceEventsData, StreamWorkspaceEventsErrors, StreamWorkspaceEventsResponses, SubmitBotFormData, SubmitBotFormErrors, SubmitBotFormResponses, ToggleFeatureFlagData, ToggleFeatureFlagErrors, ToggleFeatureFlagResponses, TranscribeVoiceData, TranscribeVoiceErrors, TranscribeVoiceResponses, TriageTaskData, TriageTaskErrors, TriageTaskResponses, TrustWhatsappOwnerData, TrustWhatsappOwnerErrors, TrustWhatsappOwnerResponses, UnbanUserData, UnbanUserErrors, UnbanUserResponses, UndoBotMemoryDreamData, UndoBotMemoryDreamErrors, UndoBotMemoryDreamResponses, UninstallHostData, UninstallHostErrors, UninstallHostResponses, UnlinkTaskSessionData, UnlinkTaskSessionErrors, UnlinkTaskSessionResponses, UnpairHostData, UnpairHostErrors, UnpairHostResponses, UnpinGithubTokenData, UnpinGithubTokenErrors, UnpinGithubTokenResponses, UnshareArtifactData, UnshareArtifactErrors, UnshareArtifactResponses, UpdateAutomationData, UpdateAutomationErrors, UpdateAutomationResponses, UpdateAutomationSettingsData, UpdateAutomationSettingsErrors, UpdateAutomationSettingsResponses, UpdateBotData, UpdateBotDocumentData, UpdateBotDocumentErrors, UpdateBotDocumentResponses, UpdateBotErrors, UpdateBotGroupData, UpdateBotGroupErrors, UpdateBotGroupResponses, UpdateBotMemoryFactData, UpdateBotMemoryFactErrors, UpdateBotMemoryFactResponses, UpdateBotResponses, UpdateBotRoutineData, UpdateBotRoutineErrors, UpdateBotRoutineResponses, UpdateBotSkillData, UpdateBotSkillErrors, UpdateBotSkillResponses, UpdateCalendarEventData, UpdateCalendarEventErrors, UpdateCalendarEventResponses, UpdateFeatureFlagData, UpdateFeatureFlagErrors, UpdateFeatureFlagResponses, UpdateFlagSegmentData, UpdateFlagSegmentErrors, UpdateFlagSegmentResponses, UpdateGmailConnectionData, UpdateGmailConnectionErrors, UpdateGmailConnectionResponses, UpdateHostPreferencesData, UpdateHostPreferencesErrors, UpdateHostPreferencesResponses, UpdateHostRunnerData, UpdateHostRunnerErrors, UpdateHostRunnerResponses, UpdateMemberRoleData, UpdateMemberRoleErrors, UpdateMemberRoleResponses, UpdateMilestoneData, UpdateMilestoneErrors, UpdateMilestoneResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses, UpdatePersonAboutData, UpdatePersonAboutErrors, UpdatePersonAboutResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateRoleData, UpdateRoleErrors, UpdateRolePermissionsData, UpdateRolePermissionsErrors, UpdateRolePermissionsResponses, UpdateRoleResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTelegramAccountData, UpdateTelegramAccountErrors, UpdateTelegramAccountResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpdateUserSettingsData, UpdateUserSettingsErrors, UpdateUserSettingsResponses, UpdateUtilityModelData, UpdateUtilityModelErrors, UpdateUtilityModelResponses, UpdateVoiceSettingsData, UpdateVoiceSettingsErrors, UpdateVoiceSettingsResponses, UpdateWhatsappAccountData, UpdateWhatsappAccountErrors, UpdateWhatsappAccountResponses, UpdateWhatsappChatGrantData, UpdateWhatsappChatGrantErrors, UpdateWhatsappChatGrantResponses, UploadAvatarData, UploadAvatarErrors, UploadAvatarResponses, UploadBotAttachmentData, UploadBotAttachmentErrors, UploadBotAttachmentResponses, UploadSessionAttachmentData, UploadSessionAttachmentErrors, UploadSessionAttachmentResponses, WipeHostData, WipeHostErrors, WipeHostResponses } from './types.gen';
+ 
+ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
+     /**
+@@ -1632,6 +1632,43 @@ export const restoreProject = <ThrowOnError extends boolean = false>(options: Op
+     ...options
+ });
+ 
++/**
++ * List a project’s notes
++ *
++ * Every note, newest first, with who wrote it and when. An archived project keeps its notes.
++ */
++export const findProjectNotes = <ThrowOnError extends boolean = false>(options: Options<FindProjectNotesData, ThrowOnError>): RequestResult<FindProjectNotesResponses, FindProjectNotesErrors, ThrowOnError> => (options.client ?? client).get<FindProjectNotesResponses, FindProjectNotesErrors, ThrowOnError>({
++    security: [{ scheme: 'bearer', type: 'http' }],
++    url: '/api/v1/projects/{id}/notes',
++    ...options
++});
++
++/**
++ * Add a note to a project
++ *
++ * Plain text, up to 4000 characters, trimmed at both ends and signed by the caller. A project holds at most 200 notes, and an archived one takes no new notes.
++ */
++export const addProjectNote = <ThrowOnError extends boolean = false>(options: Options<AddProjectNoteData, ThrowOnError>): RequestResult<AddProjectNoteResponses, AddProjectNoteErrors, ThrowOnError> => (options.client ?? client).post<AddProjectNoteResponses, AddProjectNoteErrors, ThrowOnError>({
++    security: [{ scheme: 'bearer', type: 'http' }],
++    url: '/api/v1/projects/{id}/notes',
++    ...options,
++    headers: {
++        'Content-Type': 'application/json',
++        ...options.headers
++    }
++});
++
++/**
++ * Delete a note from a project
++ *
++ * For good. Whoever can edit the project can delete any of its notes, whoever wrote it, and on an archived project too.
++ */
++export const deleteProjectNote = <ThrowOnError extends boolean = false>(options: Options<DeleteProjectNoteData, ThrowOnError>): RequestResult<DeleteProjectNoteResponses, DeleteProjectNoteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteProjectNoteResponses, DeleteProjectNoteErrors, ThrowOnError>({
++    security: [{ scheme: 'bearer', type: 'http' }],
++    url: '/api/v1/projects/{id}/notes/{noteId}',
++    ...options
++});
++
+ /**
+  * What a shared session’s address opens
+  *
+diff --git a/packages/frontend/api-client/src/generated/types.gen.ts b/packages/frontend/api-client/src/generated/types.gen.ts
+index e1d6132a..25b898ff 100644
+--- a/packages/frontend/api-client/src/generated/types.gen.ts
++++ b/packages/frontend/api-client/src/generated/types.gen.ts
+@@ -1647,6 +1647,32 @@ export type UpdateProjectRequest = {
+     defaultAgent?: 'claude-code' | 'codex' | 'opencode' | 'grok' | 'pi' | 'omp' | 'antigravity' | 'zcode' | 'fx' | 'hermes' | 'muse' | 'qwen' | 'shell' | null;
+ };
+ 
++export type ProjectNoteAuthorResponseDto = {
++    id: string;
++    /**
++     * Their display name as it is now.
++     */
++    name: string;
++};
++
++export type ProjectNoteResponseDto = {
++    id: string;
++    projectId: string;
++    /**
++     * Plain text, kept as written: escape it before putting it in a page.
++     */
++    body: string;
++    /**
++     * Who wrote it. Null once that account is gone.
++     */
++    author: ProjectNoteAuthorResponseDto | null;
++    createdAt: string;
++};
++
++export type AddProjectNoteRequest = {
++    body: string;
++};
++
+ export type FindSharedSessionRequest = {
+     slug: string;
+ };
+@@ -13608,6 +13634,113 @@ export type RestoreProjectResponses = {
+ 
+ export type RestoreProjectResponse = RestoreProjectResponses[keyof RestoreProjectResponses];
+ 
++export type FindProjectNotesData = {
++    body?: never;
++    path: {
++        id: string;
++    };
++    query?: never;
++    url: '/api/v1/projects/{id}/notes';
++};
++
++export type FindProjectNotesErrors = {
++    /**
++     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
++     */
++    401: ProblemDetailsDto;
++    /**
++     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
++     */
++    403: ProblemDetailsDto;
++    /**
++     * PROJECTS_001 — Project not found
++     */
++    404: ProblemDetailsDto;
++};
++
++export type FindProjectNotesError = FindProjectNotesErrors[keyof FindProjectNotesErrors];
++
++export type FindProjectNotesResponses = {
++    200: Array<ProjectNoteResponseDto>;
++};
++
++export type FindProjectNotesResponse = FindProjectNotesResponses[keyof FindProjectNotesResponses];
++
++export type AddProjectNoteData = {
++    body: AddProjectNoteRequest;
++    path: {
++        id: string;
++    };
++    query?: never;
++    url: '/api/v1/projects/{id}/notes';
++};
++
++export type AddProjectNoteErrors = {
++    /**
++     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
++     */
++    401: ProblemDetailsDto;
++    /**
++     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
++     */
++    403: ProblemDetailsDto;
++    /**
++     * PROJECTS_011 — The note was deleted before the answer read it back
++     *
++     * PROJECTS_001 — Project not found
++     */
++    404: ProblemDetailsDto;
++    /**
++     * PROJECTS_010 — The project already holds 200 notes
++     *
++     * PROJECTS_004 — The project is archived
++     */
++    409: ProblemDetailsDto;
++};
++
++export type AddProjectNoteError = AddProjectNoteErrors[keyof AddProjectNoteErrors];
++
++export type AddProjectNoteResponses = {
++    201: ProjectNoteResponseDto;
++};
++
++export type AddProjectNoteResponse = AddProjectNoteResponses[keyof AddProjectNoteResponses];
++
++export type DeleteProjectNoteData = {
++    body?: never;
++    path: {
++        id: string;
++        noteId: string;
++    };
++    query?: never;
++    url: '/api/v1/projects/{id}/notes/{noteId}';
++};
++
++export type DeleteProjectNoteErrors = {
++    /**
++     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
++     */
++    401: ProblemDetailsDto;
++    /**
++     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
++     */
++    403: ProblemDetailsDto;
++    /**
++     * PROJECTS_011 — Note not found
++     *
++     * PROJECTS_001 — Project not found
++     */
++    404: ProblemDetailsDto;
++};
++
++export type DeleteProjectNoteError = DeleteProjectNoteErrors[keyof DeleteProjectNoteErrors];
++
++export type DeleteProjectNoteResponses = {
++    204: void;
++};
++
++export type DeleteProjectNoteResponse = DeleteProjectNoteResponses[keyof DeleteProjectNoteResponses];
++
+ export type FindSharedSessionData = {
+     body: FindSharedSessionRequest;
+     path?: never;
+diff --git a/packages/frontend/api-client/src/index.ts b/packages/frontend/api-client/src/index.ts
+index 9a4b88e3..0b95faf1 100644
+--- a/packages/frontend/api-client/src/index.ts
++++ b/packages/frontend/api-client/src/index.ts
+@@ -11,6 +11,7 @@ export type {
+   AddGithubTokenRequest,
+   AddMemberRequest,
+   AddModelProviderKeyRequest,
++  AddProjectNoteRequest,
+   AddWorkspaceMemberRequest,
+   AdminCreateUserRequest,
+   AdminSessionPageResponseDto,
+@@ -331,6 +332,8 @@ export type {
+   PreviewTriggerRequest,
+   ProblemDetailsDto,
+   ProfileResponseDto,
++  ProjectNoteAuthorResponseDto,
++  ProjectNoteResponseDto,
+   ProjectPageMetaDto,
+   ProjectPageResponseDto,
+   ProjectRepositoryResponseDto,
+diff --git a/packages/shared/src/schemas/__tests__/project-note.schema.spec.ts b/packages/shared/src/schemas/__tests__/project-note.schema.spec.ts
+new file mode 100644
+index 00000000..5b2387ab
+--- /dev/null
++++ b/packages/shared/src/schemas/__tests__/project-note.schema.spec.ts
+@@ -0,0 +1,29 @@
++import { describe, expect, it } from 'vitest';
++import { createProjectNoteSchema } from '../project.schema.js';
++
++const read = (body: unknown) => {
++  const result = createProjectNoteSchema.safeParse({ body });
++  return result.success ? result.data.body : null;
++};
++
++/** `POST /projects/{id}/notes` takes 1 to 4,000 characters of plain text, as a person counts them. */
++describe('createProjectNoteSchema', () => {
++  it('counts characters, not UTF-16 units, so 4,000 emoji fit and 4,001 do not', () => {
++    expect(read('🚧'.repeat(4000))).toHaveLength(8000);
++    expect(read('🚧'.repeat(4001))).toBeNull();
++    expect(read('a'.repeat(4000))).toHaveLength(4000);
++    expect(read('a'.repeat(4001))).toBeNull();
++  });
++
++  it('trims the ends before it counts, and keeps the lines and markup inside', () => {
++    expect(read(`  ${'a'.repeat(4000)}\n`)).toHaveLength(4000);
++    expect(read('down:\n\n  <staging>, a < b ')).toBe('down:\n\n  <staging>, a < b');
++  });
++
++  it('refuses a note with nothing to read in it, NULs included, which Postgres cannot store', () => {
++    for (const body of ['', ' \n\t ', '\u0000', ' \u0000 ', undefined, null, 7]) {
++      expect(read(body), JSON.stringify(body)).toBeNull();
++    }
++    expect(read('sta\u0000ging')).toBe('staging');
++  });
++});
+diff --git a/packages/shared/src/schemas/project.schema.ts b/packages/shared/src/schemas/project.schema.ts
+index b273e25d..b15224a1 100644
+--- a/packages/shared/src/schemas/project.schema.ts
++++ b/packages/shared/src/schemas/project.schema.ts
+@@ -90,6 +90,38 @@ export const updateProjectSchema = createProjectSchema.partial();
+ 
+ export type UpdateProjectDto = z.infer<typeof updateProjectSchema>;
+ 
++/** How many characters one note on a project may hold, counted as code points. */
++export const PROJECT_NOTE_MAX_LENGTH = 4000;
++
++/** How many notes one project may hold. Past it, adding one is refused. */
++export const PROJECT_NOTES_MAX = 200;
++
++/**
++ * `POST /projects/{id}/notes`: plain text, trimmed, never blank.
++ *
++ * The bound is code points, as Postgres's `char_length` and JSON Schema's
++ * `maxLength` count them: `z.string().max()` counts UTF-16 units and would
++ * refuse a note of emoji at half its length.
++ */
++export const createProjectNoteSchema = z.object({
++  body: z
++    .string()
++    // Postgres refuses a NUL in text; dropped first, so a body of nothing else is blank.
++    .transform((value) => value.replaceAll('\u0000', ''))
++    .pipe(
++      z
++        .string()
++        .trim()
++        .min(1)
++        .refine((value) => Array.from(value).length <= PROJECT_NOTE_MAX_LENGTH, {
++          params: { i18nKey: 'validation.tooLong' },
++        }),
++    )
++    .meta({ minLength: 1, maxLength: PROJECT_NOTE_MAX_LENGTH }),
++});
++
++export type CreateProjectNoteDto = z.infer<typeof createProjectNoteSchema>;
++
+ /** The projects a page lists unless it asks for another number. */
+ export const PROJECTS_PAGE_SIZE = 50;
+ 
+diff --git a/packages/shared/src/scopes/catalog.ts b/packages/shared/src/scopes/catalog.ts
+index c93d9551..6309cb4e 100644
+--- a/packages/shared/src/scopes/catalog.ts
++++ b/packages/shared/src/scopes/catalog.ts
+@@ -370,13 +370,14 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
+       read: {
+         scope: 'projects:read',
+         label: 'Read',
+-        description: 'List and read projects.',
++        description: 'List and read projects and their notes.',
+         policies: [{ action: 'read', subject: 'Project' }],
+       },
+       write: {
+         scope: 'projects:write',
+         label: 'Edit',
+-        description: 'Rename a project and archive one. The slug is immutable.',
++        description:
++          'Rename a project, archive one, and add or delete its notes. The slug is immutable.',
+         policies: [
+           { action: 'create', subject: 'Project' },
+           { action: 'update', subject: 'Project' },
+diff --git a/packages/translations/en/browser.json b/packages/translations/en/browser.json
+index 82650dd5..4c5a751b 100644
+--- a/packages/translations/en/browser.json
++++ b/packages/translations/en/browser.json
+@@ -469,6 +469,8 @@
+       "PROJECTS_007": "We could not find a free name for that project. Try a different name.",
+       "PROJECTS_008": "The Unassigned project keeps its name, and it can’t be deleted.",
+       "PROJECTS_009": "Unassigned is the name of the project for unfiled sessions. Choose another name.",
++      "PROJECTS_010": "That project holds as many notes as it can. Delete one to add another.",
++      "PROJECTS_011": "That note could not be found. It may have been deleted.",
+       "PULLS_001": "Choose a workspace before working with pull requests.",
+       "PULLS_002": "This pull request comes from a fork, which a session cannot check out yet.",
+       "PULLS_003": "That check is not failing on the pull request's latest commit.",
+diff --git a/packages/translations/en/errors.json b/packages/translations/en/errors.json
+index 489b3cb5..59b5ec23 100644
+--- a/packages/translations/en/errors.json
++++ b/packages/translations/en/errors.json
+@@ -107,6 +107,8 @@
+     "PROJECTS_007": "We could not find a free name for that project. Try a different name.",
+     "PROJECTS_008": "The Unassigned project keeps its name, and it can’t be deleted.",
+     "PROJECTS_009": "Unassigned is the name of the project for unfiled sessions. Choose another name.",
++    "PROJECTS_010": "That project holds as many notes as it can. Delete one to add another.",
++    "PROJECTS_011": "That note could not be found. It may have been deleted.",
+     "PULLS_001": "Choose a workspace before working with pull requests.",
+     "PULLS_002": "This pull request comes from a fork, which a session cannot check out yet.",
+     "PULLS_003": "That check is not failing on the pull request's latest commit.",
+diff --git a/packages/translations/en/index.json b/packages/translations/en/index.json
+index f4ee3172..6c4e278e 100644
+--- a/packages/translations/en/index.json
++++ b/packages/translations/en/index.json
+@@ -469,6 +469,8 @@
+       "PROJECTS_007": "We could not find a free name for that project. Try a different name.",
+       "PROJECTS_008": "The Unassigned project keeps its name, and it can’t be deleted.",
+       "PROJECTS_009": "Unassigned is the name of the project for unfiled sessions. Choose another name.",
++      "PROJECTS_010": "That project holds as many notes as it can. Delete one to add another.",
++      "PROJECTS_011": "That note could not be found. It may have been deleted.",
+       "PULLS_001": "Choose a workspace before working with pull requests.",
+       "PULLS_002": "This pull request comes from a fork, which a session cannot check out yet.",
+       "PULLS_003": "That check is not failing on the pull request's latest commit.",
+diff --git a/packages/translations/es/browser.json b/packages/translations/es/browser.json
+index 1a3d7117..2ca9ac24 100644
+--- a/packages/translations/es/browser.json
++++ b/packages/translations/es/browser.json
+@@ -477,6 +477,8 @@
+       "PROJECTS_007": "No hemos encontrado un nombre libre para ese proyecto. Prueba con otro nombre.",
+       "PROJECTS_008": "El proyecto Sin asignar conserva su nombre y no se puede eliminar.",
+       "PROJECTS_009": "Sin asignar es el nombre del proyecto para las sesiones sin proyecto. Elige otro nombre.",
++      "PROJECTS_010": "Ese proyecto ya no admite más notas. Elimina una para añadir otra.",
++      "PROJECTS_011": "No se ha encontrado esa nota. Puede que se haya eliminado.",
+       "PULLS_001": "Elige un espacio de trabajo antes de trabajar con pull requests.",
+       "PULLS_002": "Este pull request viene de un fork, que una sesión todavía no puede descargar.",
+       "PULLS_003": "Ese check no está fallando en el último commit del pull request.",
+diff --git a/packages/translations/es/errors.json b/packages/translations/es/errors.json
+index 07aab9bc..93c80f96 100644
+--- a/packages/translations/es/errors.json
++++ b/packages/translations/es/errors.json
+@@ -107,6 +107,8 @@
+     "PROJECTS_007": "No hemos encontrado un nombre libre para ese proyecto. Prueba con otro nombre.",
+     "PROJECTS_008": "El proyecto Sin asignar conserva su nombre y no se puede eliminar.",
+     "PROJECTS_009": "Sin asignar es el nombre del proyecto para las sesiones sin proyecto. Elige otro nombre.",
++    "PROJECTS_010": "Ese proyecto ya no admite más notas. Elimina una para añadir otra.",
++    "PROJECTS_011": "No se ha encontrado esa nota. Puede que se haya eliminado.",
+     "PULLS_001": "Elige un espacio de trabajo antes de trabajar con pull requests.",
+     "PULLS_002": "Este pull request viene de un fork, que una sesión todavía no puede descargar.",
+     "PULLS_003": "Ese check no está fallando en el último commit del pull request.",
+diff --git a/packages/translations/es/index.json b/packages/translations/es/index.json
+index 836a5042..c3e6cbec 100644
+--- a/packages/translations/es/index.json
++++ b/packages/translations/es/index.json
+@@ -477,6 +477,8 @@
+       "PROJECTS_007": "No hemos encontrado un nombre libre para ese proyecto. Prueba con otro nombre.",
+       "PROJECTS_008": "El proyecto Sin asignar conserva su nombre y no se puede eliminar.",
+       "PROJECTS_009": "Sin asignar es el nombre del proyecto para las sesiones sin proyecto. Elige otro nombre.",
++      "PROJECTS_010": "Ese proyecto ya no admite más notas. Elimina una para añadir otra.",
++      "PROJECTS_011": "No se ha encontrado esa nota. Puede que se haya eliminado.",
+       "PULLS_001": "Elige un espacio de trabajo antes de trabajar con pull requests.",
+       "PULLS_002": "Este pull request viene de un fork, que una sesión todavía no puede descargar.",
+       "PULLS_003": "Ese check no está fallando en el último commit del pull request.",
+diff --git a/product/decisions.md b/product/decisions.md
+index 46935c26..4298adad 100644
+--- a/product/decisions.md
++++ b/product/decisions.md
+@@ -3074,6 +3074,7 @@ one its decision belongs to:
+ - 2026-12-19: **The console's Pull requests section is removed** (`design/pull-requests/pull-requests.md`, `design/bots/bots-in-sections.md`). The owner does not use it and wanted no dead code left behind. Gone: the rail item and every `/pulls` route (queue, review deck, PR page, the bots' chat there), the For review list, the phone's Pull requests screen, the `pulls` bot section (a migration drops it from every bot), the PR brief, and the HTTP endpoints only those pages called. Kept: Analytics → GitHub and Settings → Watched repositories, which it counts from; the Inbox's PR cards (their Open button went, View on GitHub stays); and every query and command the bots use, review sessions included. Review sessions are now listed in Sessions, since For review was the only place they showed. The utility model writes session titles only, so saving it needs `bots:write` and `sessions:read`, no longer `pulls:read`.
+ - 2026-12-19: **Every bot tool is named for its area, and the tools that did one thing two ways are one** (`design/bots/bots.md` §4.2, `design/channels/mail.md`, issue #1352). `sessions_start` replaces `start_session`, `start_cloud_session` and `start_cloud_sessions`: a cloud session is the default for work on a repository, `where: host` (or a folder, an agent only a host runs, full access) puts it on a host, several sessions are several calls in one turn, each its own card, and `task_id` links the session to a plan task as the console's Link session does. `sessions_list` takes `list_sessions` and `search_sessions` (a `query` searches), `sessions_read` takes `read_session` and `read_session_transcript` (`from: transcript | log`, the transcript by default, the transcript's own start now `position`), `mail_send` takes `send_mail` and `send_draft` (`draft_id`), and `plan_watch` / `plan_unwatch` take the four project and milestone watches (`scope`). Rows stored under an old name move with migration `RenameBotTools`; a card whose input changed shape runs as its new tool through `currentToolCalls`.
+ - 2026-12-24: **Sentry gets no error message from the API** (`design/automations/sentry.md`, Loop 1): a message can quote a prompt, a provider's answer or a key, and no pattern tells those from other text, so an exception's, its causes', the event's and a breadcrumb's are withheld, with free text in extras. The type, the stack, the tags and the correlation id still go. Before, only fields with a secret's name were scrubbed.
++- 2026-12-24: **People leave notes on a project** (`design/foundations/api-modules-and-data-model.md`, `project_note`): plain text up to 4,000 characters, listed newest first with who wrote each and when. Whoever can edit the project adds one and deletes any, whoever wrote it; a project holds 200 at most (`PROJECTS_010`), and an archived one takes no new ones (`PROJECTS_004`, raised again for this). The API only; the console's side is the next change.
+ 
+ ## The roadmap
+ 
+diff --git a/product/design/foundations/api-modules-and-data-model.md b/product/design/foundations/api-modules-and-data-model.md
+index 09d33e94..e60cae40 100644
+--- a/product/design/foundations/api-modules-and-data-model.md
++++ b/product/design/foundations/api-modules-and-data-model.md
+@@ -19,7 +19,7 @@ whose contract the API serves.
+ |---|---|---|
+ | **Organizations** (name, slug, logo, members) | the Better Auth `organization` + `member` tables, unchanged — there is no `url` column today; one would be a nullable column on `organization`, not a table | no |
+ | **Hosts** | `hosts/` → `host` (keys inline; owned by a **person**, borrowed by workspaces), `host_pairing_token` | yes |
+-| **Projects** | `projects/` → `project`, `project_repository` (the repositories a project holds, and its defaults) | yes |
++| **Projects** | `projects/` → `project`, `project_repository` (the repositories a project holds, and its defaults), `project_note` (the notes left on it) | yes |
+ | **Sessions** | `sessions/` → `work_session`, `session_checkout` (which is also where a repository is remembered), `work_session_event`, `session_turn` (a session's turns, folded from its log; a run's status is its first) | yes |
+ | **External events** | `inbound-events/` → `inbound_delivery` (a webhook as it arrived, 7 days), `inbound_event` (one normalized event per workspace, 30 days); provider-neutral, GitHub its first source (`../automations/automations-architecture.md` §Q6–Q7) | yes |
+ | **Automations** | `automations/` → `automation`, `automation_revision`, `automation_trigger`, `automation_trigger_subject`, `automation_run` (why a run fired and what the guards decided, and the session it dispatched), `automation_settings` (a workspace's limits); the design is `../automations/automations-architecture.md`, the console `../automations/automations.md` | yes |
+@@ -902,6 +902,23 @@ there.
+   2026-11-03): the same row comes back with its slug, so nothing is
+   reissued; the automations its archive paused stay paused.
+ 
++- `project_note` (2026-12-24) — `id`, `organizationId`, `projectId`,
++  `authorId` null, `body` text, `createdAt`. Composite key
++  `(organizationId, projectId) → project` (`ON DELETE CASCADE`), and
++  `authorId → user` (`ON DELETE SET NULL`: a note outlives its author's
++  account and loses the name). Index `(organizationId, projectId,
++  createdAt, id)` for the list, newest first.
++
++  Plain text a person leaves on a project ("staging is down until
++  Friday"), 1 to 4,000 characters, markup kept as typed. A child of the
++  project with no resource or scope of its own: `update Project` adds a
++  note and deletes any, whoever wrote it, and `read Project` lists them.
++  Written once, never edited. A project holds at most 200
++  (`PROJECTS_010`), counted under the project row's lock in the insert's
++  transaction, which is why the list is a bare array and not a page. An
++  archived project refuses a new note (`PROJECTS_004`), under the same
++  lock; the ones it has can still be read and deleted.
++
+ **`sessions/`**
+ 
+ - `work_session` — `id` (UUID v4, unguessable per F25, and also the tmux
+@@ -1049,6 +1066,9 @@ GET    /projects/{id}             read Project       projects:read
+ POST   /projects                  create Project     projects:write   name, repositories, defaults
+ PATCH  /projects/{id}             update Project     projects:write   any of those; repositories replaced as a set
+ DELETE /projects/{id}             update Project     projects:write   archive; refuses while sessions are listed in it
++GET    /projects/{id}/notes       read Project       projects:read    every note, newest first, with its author
++POST   /projects/{id}/notes       update Project     projects:write   refuses past 200 and on an archived project
++DELETE /projects/{id}/notes/{noteId}  update Project projects:write   any note, whoever wrote it
+ 
+ GET    /sessions                  read Session       sessions:read    projectId, hostId, state, githubRepoId, agent, sort
+ GET    /sessions/{id}             read Session       sessions:read

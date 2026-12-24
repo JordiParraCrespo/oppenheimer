@@ -1,0 +1,10 @@
+diff --git a/apps/api/src/projects/__tests__/projects.integration.spec.ts b/apps/api/src/projects/__tests__/projects.integration.spec.ts
+index 79fd9f47..461a05ab 100644
+--- a/apps/api/src/projects/__tests__/projects.integration.spec.ts
++++ b/apps/api/src/projects/__tests__/projects.integration.spec.ts
+@@ -577,3 +577,5 @@ describe('projects: the saved scope (integration)', () => {
+     });
+   });
+ });
++
++export const drifted: number = 'text';
