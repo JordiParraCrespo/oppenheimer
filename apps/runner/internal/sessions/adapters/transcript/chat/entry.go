@@ -150,3 +150,14 @@ func Truncate(s string, max int) (string, bool) {
 	fit := wiretext.FitBytes(s, max)
 	return fit, len(fit) < len(s)
 }
+
+// StatusEntryType names the chat entry the runner adds beside a Claude Code
+// conversation's own: the figures the CLI hands its status line — how full
+// the context is, and how much of the plan's 5-hour and weekly limits the
+// account has used. The transcript has neither, and these are the CLI's own
+// numbers, read from it on this host: no credential is read and nothing is
+// asked of Anthropic.
+const StatusEntryType = "oppenheimer.status"
+
+// Interrupted is the line the chat reads as a turn the person stopped.
+const Interrupted = "[Request interrupted by user]"

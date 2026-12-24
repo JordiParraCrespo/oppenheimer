@@ -1,4 +1,4 @@
-package transcript
+package codex
 
 import (
 	"encoding/json"
@@ -24,27 +24,27 @@ import (
 // end as `task_started` and `task_complete`, and a stop as `turn_aborted`.
 // Read off Codex's own protocol (`codex-rs/protocol`, `rollout/src/policy.rs`).
 
-// codexHeads holds the first lines of the rollouts read, each read once,
+// rolloutHeads holds the first lines of the rollouts read, each read once,
 // shared by every follower on the host.
-type codexHeads struct {
+type rolloutHeads struct {
 	mu    sync.Mutex
-	heads map[string]codexHead
+	heads map[string]rolloutHead
 }
 
-func newCodexHeads() *codexHeads { return &codexHeads{heads: map[string]codexHead{}} }
+func newRolloutHeads() *rolloutHeads { return &rolloutHeads{heads: map[string]rolloutHead{}} }
 
 // of is the rollout's head, read the first time it is asked for; false
 // while its first line is not there yet.
-func (h *codexHeads) of(path string) (codexHead, bool) {
+func (h *rolloutHeads) of(path string) (rolloutHead, bool) {
 	h.mu.Lock()
 	head, ok := h.heads[path]
 	h.mu.Unlock()
 	if ok {
 		return head, true
 	}
-	head, ok = codexHeadOf(path)
+	head, ok = headOf(path)
 	if !ok {
-		return codexHead{}, false
+		return rolloutHead{}, false
 	}
 	h.mu.Lock()
 	h.heads[path] = head
@@ -52,11 +52,11 @@ func (h *codexHeads) of(path string) (codexHead, bool) {
 	return head, true
 }
 
-var _ chat.SubagentSource = codexSource{}
+var _ chat.SubagentSource = Conversations{}
 
 // Subagents implements chat.SubagentSource: the rollouts filed from the day the
 // conversation's own was to now whose thread descends from it.
-func (c codexSource) Subagents(main string) []chat.Subagent {
+func (c Conversations) Subagents(main string) []chat.Subagent {
 	if c.heads == nil {
 		return nil
 	}
@@ -64,17 +64,17 @@ func (c codexSource) Subagents(main string) []chat.Subagent {
 	if !ok || root.ID == "" {
 		return nil
 	}
-	from, ok := codexDay(c.sessions, main)
+	from, ok := rolloutDay(c.sessions, main)
 	if !ok {
 		return nil
 	}
 	now := time.Now()
-	if earliest := now.AddDate(0, 0, -codexScanDays); from.Before(earliest) {
+	if earliest := now.AddDate(0, 0, -scanDays); from.Before(earliest) {
 		from = midnight(earliest)
 	}
 	type child struct {
 		path string
-		head codexHead
+		head rolloutHead
 	}
 	var all []child
 	for day := from; !day.After(now.Add(24 * time.Hour)); day = day.AddDate(0, 0, 1) {
@@ -115,8 +115,8 @@ func (c codexSource) Subagents(main string) []chat.Subagent {
 	return files
 }
 
-// codexDay is the day a rollout is filed under, off its folders.
-func codexDay(root, path string) (time.Time, bool) {
+// rolloutDay is the day a rollout is filed under, off its folders.
+func rolloutDay(root, path string) (time.Time, bool) {
 	rel, err := filepath.Rel(root, filepath.Dir(path))
 	if err != nil {
 		return time.Time{}, false
@@ -130,12 +130,12 @@ func codexDay(root, path string) (time.Time, bool) {
 
 // SubagentLine implements chat.SubagentSource: a turn starting or ending, and the
 // tokens its context held.
-func (codexSource) SubagentLine(raw []byte) (string, int64) {
-	var line codexLine
+func (Conversations) SubagentLine(raw []byte) (string, int64) {
+	var line rolloutLine
 	if json.Unmarshal(raw, &line) != nil || line.Type != "event_msg" {
 		return "", 0
 	}
-	var p codexPayload
+	var p rolloutPayload
 	if json.Unmarshal(line.Payload, &p) != nil {
 		return "", 0
 	}

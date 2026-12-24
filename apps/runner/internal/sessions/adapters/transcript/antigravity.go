@@ -65,7 +65,7 @@ func (a antigravitySource) Finder(session domain.Session) (func() string, bool) 
 	}
 	scan := &antigravityScan{
 		home:  a.home,
-		dirs:  sameDirectory(cwd),
+		dirs:  chat.SameDirectory(cwd),
 		since: session.Created,
 	}
 	return scan.find, true
@@ -426,7 +426,7 @@ func (*antigravityChat) Holds() bool { return false }
 func agyInterrupted(id, at string) [][]byte {
 	encoded, err := json.Marshal(chat.Entry{
 		Type: "user", UUID: id + ":interrupted", Timestamp: at,
-		Message: chat.Message{Role: "user", Content: interruptedText},
+		Message: chat.Message{Role: "user", Content: chat.Interrupted},
 	})
 	if err != nil {
 		return nil

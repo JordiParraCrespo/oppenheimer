@@ -3,6 +3,7 @@ package transcript
 import (
 	"log/slog"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/qwen"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -55,7 +56,7 @@ func agentReaders(opts Options) map[domain.Agent]any {
 		}
 	}
 	if opts.CodexSessions != "" {
-		agents[domain.AgentCodex] = codexSource{sessions: opts.CodexSessions, heads: newCodexHeads()}
+		agents[domain.AgentCodex] = codex.New(opts.CodexSessions)
 	}
 	if opts.GrokSessions != "" {
 		agents[domain.AgentGrok] = grokSource{sessions: opts.GrokSessions}

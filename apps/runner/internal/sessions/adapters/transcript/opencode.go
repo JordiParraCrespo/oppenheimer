@@ -55,9 +55,6 @@ const (
 // else is never put in a path.
 var openCodeIDPattern = regexp.MustCompile(`^[0-9A-Za-z_-]{1,128}$`)
 
-// interruptedText is the line the chat reads as a turn the person stopped.
-const interruptedText = "[Request interrupted by user]"
-
 // openCodeAgent is OpenCode's reader under the contract: owners is which
 // OpenCode works in which conversation.
 type openCodeAgent struct{ owners *openCodeOwners }
@@ -802,7 +799,7 @@ func (f *openCodeFollower) readAssistant(message openCodeMessage) {
 		f.sent["error:"+info.ID] = sentAll
 		at := openCodeStamp(info.Time.Completed)
 		if info.Error.Name == "MessageAbortedError" {
-			f.add(chat.Entry{Type: "user", UUID: "error:" + info.ID, Timestamp: at, Message: chat.Message{Role: "user", Content: interruptedText}})
+			f.add(chat.Entry{Type: "user", UUID: "error:" + info.ID, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
 		} else {
 			reason := info.Error.Data.Message
 			if reason == "" {

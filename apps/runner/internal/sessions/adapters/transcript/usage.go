@@ -9,7 +9,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
@@ -199,16 +198,6 @@ func usageSource(path string) string {
 		name = name[len(name)-domain.UsageSourceMax:]
 	}
 	return name
-}
-
-// hourOf is the start of the hour a line's timestamp falls in, or of the
-// current hour when the line has none it can read.
-func hourOf(at string) int64 {
-	t, err := time.Parse(time.RFC3339Nano, at)
-	if err != nil {
-		t = time.Now()
-	}
-	return t.Unix() / 3600 * 3600
 }
 
 func (m *usageMeter) AddTokens(key chat.TokenKey, messages, input, output, cacheRead, cacheWrite int64) {

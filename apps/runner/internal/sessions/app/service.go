@@ -888,7 +888,11 @@ func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error
 	if missing {
 		s.openInstallTab(ctx, &session)
 	}
-	return s.decide(session, domain.StateStarting, ""), nil
+	if session = s.decide(session, domain.StateStarting, ""); session.State == domain.StateClosed {
+		return domain.Session{}, errors.Join(
+			domain.ErrNotRunning.WithDetail("session %s was closed while it restarted", id), s.endTerminal(ctx, session))
+	}
+	return session, nil
 }
 
 // Stop ends the agent and the tmux session and leaves every checkout on disk,
@@ -1299,7 +1303,7 @@ func (s *Service) hold(id string) (release func()) {
 // a stop that a refresh already saw is not announced twice.
 func (s *Service) decide(session domain.Session, state domain.State, loginURL string) domain.Session {
 	var announce, ended bool
-	next, _, publisher := s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
+	next, written, publisher := s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
 		before := session
 		if known {
 			before = cur
@@ -1316,6 +1320,9 @@ func (s *Service) decide(session domain.Session, state domain.State, loginURL st
 		}
 		return next, !known || !reflect.DeepEqual(next, cur)
 	})
+	if !written {
+		return next
+	}
 	if ended {
 		s.discardFiles(next.ID)
 	}
@@ -1539,6 +1546,9 @@ func (s *Service) record(session domain.Session) {
 // neither. It returns the record as it now stands, whether it was written,
 // and the publisher to announce it to once the locks are released.
 //
+// Closed is the end of a session: a command that a close overtook writes a
+// copy from before it, and would bring back a session whose worktree is gone.
+//
 // A failed save is not worth failing a live session for: the map is a cache,
 // and the control plane and tmux both still know the truth.
 func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (domain.Session, bool)) (domain.Session, bool, Publisher) {
@@ -1551,6 +1561,9 @@ func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (
 	s.mu.Lock()
 	cur, known := s.sessions[id]
 	next, write := apply(cur.Clone(), known)
+	if write && known && cur.State == domain.StateClosed && next.State != domain.StateClosed {
+		next, write = cur, false
+	}
 	next = next.Clone()
 	publisher := s.publisher
 	if !write {

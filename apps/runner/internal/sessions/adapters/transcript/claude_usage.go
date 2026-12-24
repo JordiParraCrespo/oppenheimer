@@ -47,7 +47,7 @@ func (c *claudeMeter) Line(line []byte, into chat.Tally, source string) {
 	if json.Unmarshal(line, &l) != nil || l.Message == nil {
 		return
 	}
-	hour := hourOf(l.Timestamp)
+	hour := chat.HourOf(l.Timestamp)
 	switch l.Type {
 	case "assistant":
 		c.assistant(l, hour, into, source)

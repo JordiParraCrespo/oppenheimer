@@ -1,4 +1,4 @@
-package transcript
+package codex
 
 import (
 	"bufio"
@@ -33,68 +33,65 @@ import (
 // web searches, `turn_aborted` (a stopped turn), `compacted`, and
 // `token_count`, whose context and plan windows become the chat's status.
 const (
-	// codexScanEvery is how often the rollouts are looked through again for
+	// scanEvery is how often the rollouts are looked through again for
 	// a newer one: a check reads the folder of each day since the session
 	// began, and the chat is only waiting for `/new` here.
-	codexScanEvery = 2 * time.Second
-	// codexScanDays bounds how many days of folders a scan reads, for a
+	scanEvery = 2 * time.Second
+	// scanDays bounds how many days of folders a scan reads, for a
 	// session that has been open a long while.
-	codexScanDays = 31
-	// codexHeadMax bounds the read of a rollout's first line, which carries
+	scanDays = 31
+	// headMax bounds the read of a rollout's first line, which carries
 	// the instructions Codex started with.
-	codexHeadMax = 1 << 20
+	headMax = 1 << 20
 )
 
-// codexSource is Codex's rollouts, under its `sessions/` folder.
-type codexSource struct {
+// Conversations reads Codex's rollouts, under its `sessions/` folder.
+type Conversations struct {
 	sessions string
 	// heads are the first lines of the rollouts read for subagents, kept
 	// once read.
-	heads *codexHeads
+	heads *rolloutHeads
 }
 
-func (c codexSource) Finder(session domain.Session) (func() string, bool) {
+// New reads the rollouts in the `sessions/` folder at sessions.
+func New(sessions string) Conversations {
+	return Conversations{sessions: sessions, heads: newRolloutHeads()}
+}
+
+// Finder implements chat.Finder.
+func (c Conversations) Finder(session domain.Session) (func() string, bool) {
 	cwd := session.Cwd()
 	if cwd == "" {
 		return nil, false
 	}
-	scan := &codexScan{root: c.sessions, dirs: sameDirectory(cwd), since: session.Created, heads: map[string]codexHead{}}
+	scan := &rolloutScan{root: c.sessions, dirs: chat.SameDirectory(cwd), since: session.Created, heads: map[string]rolloutHead{}}
 	return scan.find, true
 }
 
-func (codexSource) Transcriber() chat.Transcriber {
-	return &codexChat{calls: map[string][]string{}}
+// Transcriber implements chat.Transcriber.
+func (Conversations) Transcriber() chat.Transcriber {
+	return &chatReader{calls: map[string][]string{}}
 }
 
-// sameDirectory is the forms a directory a CLI records may take: as given,
-// and with its links resolved, which is how a process finds its own.
-func sameDirectory(dir string) map[string]bool {
-	forms := map[string]bool{filepath.Clean(dir): true}
-	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
-		forms[resolved] = true
-	}
-	return forms
-}
-
-// codexScan finds one session's rollout, and remembers each rollout's
+// rolloutScan finds one session's rollout, and remembers each rollout's
 // directory once read, so a scan reads only the first line of a new file.
-type codexScan struct {
+type rolloutScan struct {
 	root  string
 	dirs  map[string]bool
 	since time.Time
-	heads map[string]codexHead
+	heads map[string]rolloutHead
 	at    time.Time
 	found string
 }
 
-func (s *codexScan) find() string {
-	if !s.at.IsZero() && time.Since(s.at) < codexScanEvery {
+func (s *rolloutScan) find() string {
+	if !s.at.IsZero() && time.Since(s.at) < scanEvery {
 		return s.found
 	}
 	now := time.Now()
 	s.at = now
 	from := s.since.Add(-24 * time.Hour)
-	if earliest := now.AddDate(0, 0, -codexScanDays); from.Before(earliest) {
+	if earliest := now.AddDate(0, 0, -scanDays); from.Before(earliest) {
 		from = earliest
 	}
 	var best string
@@ -119,13 +116,13 @@ func (s *codexScan) find() string {
 			path := filepath.Join(folder, name)
 			head, ok := s.heads[path]
 			if !ok {
-				if head, ok = codexHeadOf(path); ok {
+				if head, ok = headOf(path); ok {
 					s.heads[path] = head
 				}
 			}
 			// A subagent's rollout runs in the same directory, and is the
-			// conversation's own, under it (`codex_subagents.go`); Codex's
-			// threads of its own run there too (`codexHead.persons`).
+			// conversation's own, under it (`subagents.go`); Codex's
+			// threads of its own run there too (`rolloutHead.persons`).
 			if !ok || !head.persons() || !s.dirs[filepath.Clean(head.Cwd)] {
 				continue
 			}
@@ -143,10 +140,10 @@ func midnight(t time.Time) time.Time {
 	return time.Date(year, month, day, 0, 0, 0, 0, t.Location())
 }
 
-// codexHead is a rollout's first line, its `session_meta`: where the
+// rolloutHead is a rollout's first line, its `session_meta`: where the
 // conversation ran, its thread, and for a subagent's, the thread that
 // started it and what it was named.
-type codexHead struct {
+type rolloutHead struct {
 	Cwd            string `json:"cwd"`
 	ID             string `json:"id"`
 	ParentThreadID string `json:"parent_thread_id"`
@@ -162,8 +159,8 @@ type codexHead struct {
 	AttachedThread bool `json:"attached_thread"`
 }
 
-// codexSpawn is what a subagent's `source` says of the thread that started it.
-type codexSpawn struct {
+// threadSpawn is what a subagent's `source` says of the thread that started it.
+type threadSpawn struct {
 	ParentThreadID string `json:"parent_thread_id"`
 	AgentPath      string `json:"agent_path"`
 	AgentNickname  string `json:"agent_nickname"`
@@ -172,10 +169,10 @@ type codexSpawn struct {
 
 // spawn is the thread that started this one and what it named it; nil for
 // a conversation of its own.
-func (h codexHead) spawn() *codexSpawn {
+func (h rolloutHead) spawn() *threadSpawn {
 	var source struct {
 		Subagent struct {
-			ThreadSpawn *codexSpawn `json:"thread_spawn"`
+			ThreadSpawn *threadSpawn `json:"thread_spawn"`
 		} `json:"subagent"`
 	}
 	if h.sourceIsClientName() || json.Unmarshal(h.Source, &source) != nil {
@@ -185,7 +182,7 @@ func (h codexHead) spawn() *codexSpawn {
 }
 
 // parent is the thread that started this one; "" for a conversation of its own.
-func (h codexHead) parent() string {
+func (h rolloutHead) parent() string {
 	if spawn := h.spawn(); spawn != nil && spawn.ParentThreadID != "" {
 		return spawn.ParentThreadID
 	}
@@ -193,13 +190,13 @@ func (h codexHead) parent() string {
 }
 
 // child is whether another thread started this one.
-func (h codexHead) child() bool { return h.parent() != "" }
+func (h rolloutHead) child() bool { return h.parent() != "" }
 
 // sourceIsClientName is whether the thread's source is a client's name
 // (`"cli"`, `"vscode"`, or none) rather than an object: a subagent's
 // (`{"subagent": …}`), Codex's own (`{"internal": "guardian"}`) or a
 // desktop app's (`{"custom": "atlas"}`).
-func (h codexHead) sourceIsClientName() bool {
+func (h rolloutHead) sourceIsClientName() bool {
 	return len(h.Source) == 0 || h.Source[0] != '{'
 }
 
@@ -210,54 +207,54 @@ func (h codexHead) sourceIsClientName() bool {
 // Codex writes threads of its own (an approval's review, a compaction, a
 // memory consolidation) beside the person's, in the same directory and
 // later, so without this the newest is one of them.
-func (h codexHead) persons() bool {
+func (h rolloutHead) persons() bool {
 	if h.child() || h.AttachedThread || (h.ThreadSource != "" && h.ThreadSource != "user") {
 		return false
 	}
 	return h.sourceIsClientName()
 }
 
-// codexHeadOf is a rollout's `session_meta`, off its first line; false when
+// headOf is a rollout's `session_meta`, off its first line; false when
 // that line is not one (yet).
-func codexHeadOf(path string) (codexHead, bool) {
+func headOf(path string) (rolloutHead, bool) {
 	file, err := os.Open(path) //nolint:gosec // a rollout under Codex's own sessions folder
 	if err != nil {
-		return codexHead{}, false
+		return rolloutHead{}, false
 	}
 	defer func() { _ = file.Close() }()
-	scanner := bufio.NewScanner(io.LimitReader(file, codexHeadMax))
-	scanner.Buffer(make([]byte, 64<<10), codexHeadMax)
+	scanner := bufio.NewScanner(io.LimitReader(file, headMax))
+	scanner.Buffer(make([]byte, 64<<10), headMax)
 	if !scanner.Scan() {
-		return codexHead{}, false
+		return rolloutHead{}, false
 	}
 	var line struct {
-		Type    string    `json:"type"`
-		Payload codexHead `json:"payload"`
+		Type    string      `json:"type"`
+		Payload rolloutHead `json:"payload"`
 	}
 	if json.Unmarshal(scanner.Bytes(), &line) != nil || line.Type != "session_meta" {
-		return codexHead{}, false
+		return rolloutHead{}, false
 	}
 	return line.Payload, true
 }
 
-// codexLine is one line of a rollout, its payload read loosely: each type
+// rolloutLine is one line of a rollout, its payload read loosely: each type
 // uses a few of these fields.
-type codexLine struct {
+type rolloutLine struct {
 	Timestamp string          `json:"timestamp"`
 	Type      string          `json:"type"`
 	Payload   json.RawMessage `json:"payload"`
 }
 
-type codexText struct {
+type textPart struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
 }
 
-type codexPayload struct {
+type rolloutPayload struct {
 	Type      string          `json:"type"`
 	Role      string          `json:"role"`
-	Content   []codexText     `json:"content"`
-	Summary   []codexText     `json:"summary"`
+	Content   []textPart      `json:"content"`
+	Summary   []textPart      `json:"summary"`
 	Name      string          `json:"name"`
 	Arguments string          `json:"arguments"`
 	Input     string          `json:"input"`
@@ -274,8 +271,8 @@ type codexPayload struct {
 	Images  []string `json:"images"`
 	// Item is what an `item_completed` finished.
 	Item *struct {
-		Type    string      `json:"type"`
-		Content []codexText `json:"content"`
+		Type    string     `json:"type"`
+		Content []textPart `json:"content"`
 	} `json:"item"`
 	Model string `json:"model"`
 	Info  *struct {
@@ -287,22 +284,22 @@ type codexPayload struct {
 		ModelContextWindow int64 `json:"model_context_window"`
 	} `json:"info"`
 	RateLimits *struct {
-		Primary   *codexWindow `json:"primary"`
-		Secondary *codexWindow `json:"secondary"`
+		Primary   *planWindow `json:"primary"`
+		Secondary *planWindow `json:"secondary"`
 	} `json:"rate_limits"`
 }
 
-// codexWindow is one of the plan's usage windows as Codex reports it.
-type codexWindow struct {
+// planWindow is one of the plan's usage windows as Codex reports it.
+type planWindow struct {
 	UsedPercent   float64 `json:"used_percent"`
 	WindowMinutes int64   `json:"window_minutes"`
 	ResetsAt      int64   `json:"resets_at"`
 }
 
-// codexChat reads one rollout from its start. It keeps the model the turn
+// chatReader reads one rollout from its start. It keeps the model the turn
 // runs (`turn_context`), and the entries each call became, so its output
 // lands on each.
-type codexChat struct {
+type chatReader struct {
 	model string
 	lines int
 	calls map[string][]string
@@ -312,17 +309,17 @@ type codexChat struct {
 	typed string
 }
 
-func (c *codexChat) Quiet(time.Duration, int) [][]byte { return nil }
+func (c *chatReader) Quiet(time.Duration, int) [][]byte { return nil }
 
-func (c *codexChat) Holds() bool { return false }
+func (c *chatReader) Holds() bool { return false }
 
-func (c *codexChat) Line(raw []byte, _ int) [][]byte {
+func (c *chatReader) Line(raw []byte, _ int) [][]byte {
 	c.lines++
-	var line codexLine
+	var line rolloutLine
 	if json.Unmarshal(raw, &line) != nil {
 		return nil
 	}
-	var p codexPayload
+	var p rolloutPayload
 	if json.Unmarshal(line.Payload, &p) != nil {
 		return nil
 	}
@@ -343,7 +340,7 @@ func (c *codexChat) Line(raw []byte, _ int) [][]byte {
 	return entries
 }
 
-func (c *codexChat) entries(id, at, kind string, p codexPayload) [][]byte {
+func (c *chatReader) entries(id, at, kind string, p rolloutPayload) [][]byte {
 	switch kind {
 	case "turn_context":
 		if p.Model != "" {
@@ -363,7 +360,7 @@ func (c *codexChat) entries(id, at, kind string, p codexPayload) [][]byte {
 	return nil
 }
 
-func (c *codexChat) event(id, at string, p codexPayload) [][]byte {
+func (c *chatReader) event(id, at string, p rolloutPayload) [][]byte {
 	switch p.Type {
 	case "user_message":
 		return c.typedBy(id, at, p.Message, len(p.Images))
@@ -383,14 +380,14 @@ func (c *codexChat) event(id, at string, p codexPayload) [][]byte {
 		}
 		return c.typedBy(id, at, strings.Join(parts, ""), images)
 	case "turn_aborted":
-		return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: interruptedText}})
+		return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
 	case "token_count":
-		return codexStatus(p)
+		return statusEntry(p)
 	}
 	return nil
 }
 
-func (c *codexChat) item(id, at string, p codexPayload) [][]byte {
+func (c *chatReader) item(id, at string, p rolloutPayload) [][]byte {
 	switch p.Type {
 	case "message":
 		if p.Role != "assistant" {
@@ -430,9 +427,9 @@ func (c *codexChat) item(id, at string, p codexPayload) [][]byte {
 		if p.Action != nil {
 			command = p.Action.Command
 		}
-		return c.call(id, at, p.CallID, "Bash", map[string]any{"command": codexCommand(command)})
+		return c.call(id, at, p.CallID, "Bash", map[string]any{"command": commandText(command)})
 	case "function_call_output", "custom_tool_call_output":
-		text, failed := codexOutput(p.Output)
+		text, failed := callOutput(p.Output)
 		return c.result(at, p.CallID, text, failed)
 	case "web_search_call":
 		if p.Action == nil || (p.Action.Query == "" && p.Action.URL == "") {
@@ -454,7 +451,7 @@ func (c *codexChat) item(id, at string, p codexPayload) [][]byte {
 
 // typedBy is a message the person typed, with the images they attached; ""
 // for the one just shown.
-func (c *codexChat) typedBy(id, at, message string, images int) [][]byte {
+func (c *chatReader) typedBy(id, at, message string, images int) [][]byte {
 	if strings.TrimSpace(message) == "" && images == 0 {
 		return nil
 	}
@@ -475,7 +472,7 @@ func (c *codexChat) typedBy(id, at, message string, images int) [][]byte {
 }
 
 // say is one assistant entry.
-func (c *codexChat) say(id, at string, blocks ...chat.Block) [][]byte {
+func (c *chatReader) say(id, at string, blocks ...chat.Block) [][]byte {
 	return chat.Encode(chat.Entry{
 		Type: "assistant", UUID: id, Timestamp: at,
 		Message: chat.Message{Role: "assistant", Model: c.model, Content: blocks},
@@ -484,11 +481,11 @@ func (c *codexChat) say(id, at string, blocks ...chat.Block) [][]byte {
 
 // call is a tool call as the chat knows it: one `tool_use`, or one per file
 // for a patch that touches several. The ids are remembered for its output.
-func (c *codexChat) call(id, at, callID, name string, args map[string]any) [][]byte {
+func (c *chatReader) call(id, at, callID, name string, args map[string]any) [][]byte {
 	if callID == "" {
 		callID = id
 	}
-	uses := codexTool(name, args)
+	uses := toolUses(name, args)
 	blocks := make([]chat.Block, 0, len(uses))
 	ids := make([]string, 0, len(uses))
 	for n, use := range uses {
@@ -496,8 +493,8 @@ func (c *codexChat) call(id, at, callID, name string, args map[string]any) [][]b
 		if n > 0 {
 			useID = callID + "#" + strconv.Itoa(n+1)
 		}
-		input, cut := chat.CompactValue(use.input, chat.ToolInputMax)
-		blocks = append(blocks, chat.Block{Type: "tool_use", ID: useID, Name: use.name, Input: input, Truncated: cut})
+		input, cut := chat.CompactValue(use.Input, chat.ToolInputMax)
+		blocks = append(blocks, chat.Block{Type: "tool_use", ID: useID, Name: use.Name, Input: input, Truncated: cut})
 		ids = append(ids, useID)
 	}
 	c.calls[callID] = ids
@@ -506,7 +503,7 @@ func (c *codexChat) call(id, at, callID, name string, args map[string]any) [][]b
 
 // result is a call's output on each entry the call became, as `tool_result`
 // on a user line, which is where the chat pairs it.
-func (c *codexChat) result(at, callID, text string, failed bool) [][]byte {
+func (c *chatReader) result(at, callID, text string, failed bool) [][]byte {
 	ids := c.calls[callID]
 	if len(ids) == 0 {
 		ids = []string{callID}
@@ -520,11 +517,11 @@ func (c *codexChat) result(at, callID, text string, failed bool) [][]byte {
 	return chat.UserEntry(callID+":result", at, blocks)
 }
 
-// codexStatus is a token count as the chat's status entry (`status.go`'s
+// statusEntry is a token count as the chat's status entry (`status.go`'s
 // shape, which Claude Code's status line fills): how full the context is,
 // and the plan's windows, the 5-hour one and the weekly one by their length.
-func codexStatus(p codexPayload) [][]byte {
-	status := map[string]any{"type": StatusEntryType}
+func statusEntry(p rolloutPayload) [][]byte {
+	status := map[string]any{"type": chat.StatusEntryType}
 	if info := p.Info; info != nil && info.LastTokenUsage != nil && info.ModelContextWindow > 0 {
 		used := info.LastTokenUsage.TotalTokens
 		if used == 0 {
@@ -537,7 +534,7 @@ func codexStatus(p codexPayload) [][]byte {
 	}
 	if limits := p.RateLimits; limits != nil {
 		windows := map[string]any{}
-		for n, window := range []*codexWindow{limits.Primary, limits.Secondary} {
+		for n, window := range []*planWindow{limits.Primary, limits.Secondary} {
 			if window == nil {
 				continue
 			}
@@ -565,17 +562,11 @@ func codexStatus(p codexPayload) [][]byte {
 	return [][]byte{encoded}
 }
 
-// codexUse is one `tool_use` a Codex call becomes.
-type codexUse struct {
-	name  string
-	input map[string]any
-}
-
-// codexTool is a Codex call as the chat knows it: its commands as `Bash`,
+// toolUses is a Codex call as the chat knows it: its commands as `Bash`,
 // its plan as `TodoWrite`, an image it looked at as `Read`, and a patch as
 // an `Edit` per file it changes (a `Write` for a file it adds). Any other
 // call keeps its name and its arguments.
-func codexTool(name string, args map[string]any) []codexUse {
+func toolUses(name string, args map[string]any) []chat.ToolUse {
 	switch name {
 	case "shell", "container.exec", "local_shell":
 		var command []string
@@ -586,11 +577,11 @@ func codexTool(name string, args map[string]any) []codexUse {
 				}
 			}
 		}
-		return []codexUse{{"Bash", map[string]any{"command": codexCommand(command)}}}
+		return []chat.ToolUse{{Name: "Bash", Input: map[string]any{"command": commandText(command)}}}
 	case "shell_command":
-		return []codexUse{{"Bash", map[string]any{"command": args["command"]}}}
+		return []chat.ToolUse{{Name: "Bash", Input: map[string]any{"command": args["command"]}}}
 	case "exec_command":
-		return []codexUse{{"Bash", map[string]any{"command": args["cmd"]}}}
+		return []chat.ToolUse{{Name: "Bash", Input: map[string]any{"command": args["cmd"]}}}
 	case "update_plan":
 		var todos []any
 		if plan, ok := args["plan"].([]any); ok {
@@ -600,24 +591,24 @@ func codexTool(name string, args map[string]any) []codexUse {
 				}
 			}
 		}
-		return []codexUse{{"TodoWrite", map[string]any{"todos": todos}}}
+		return []chat.ToolUse{{Name: "TodoWrite", Input: map[string]any{"todos": todos}}}
 	case "view_image":
-		return []codexUse{{"Read", map[string]any{"file_path": args["path"]}}}
+		return []chat.ToolUse{{Name: "Read", Input: map[string]any{"file_path": args["path"]}}}
 	case "apply_patch":
 		patch, _ := args["input"].(string)
 		if patch == "" {
 			patch, _ = args["patch"].(string)
 		}
-		if files := codexPatch(patch); len(files) > 0 {
+		if files := chat.PatchUses(patch); len(files) > 0 {
 			return files
 		}
 	}
-	return []codexUse{{name, args}}
+	return []chat.ToolUse{{Name: name, Input: args}}
 }
 
-// codexCommand is a command Codex ran, as a person would type it: the
+// commandText is a command Codex ran, as a person would type it: the
 // script of a `bash -lc <script>`, else its words.
-func codexCommand(command []string) string {
+func commandText(command []string) string {
 	if len(command) == 3 && (command[1] == "-lc" || command[1] == "-c") {
 		switch filepath.Base(command[0]) {
 		case "bash", "sh", "zsh":
@@ -627,56 +618,13 @@ func codexCommand(command []string) string {
 	return strings.Join(command, " ")
 }
 
-var codexPatchFile = regexp.MustCompile(`^\*\*\* (Add|Update|Delete) File: (.+)$`)
+var exitCode = regexp.MustCompile(`(?m)^(?:Exit code|Process exited with code):? (-?\d+)`)
 
-// codexPatch is a patch in Codex's own format (`*** Begin Patch`), as one
-// call per file: what it removed and added, for the chat's line counts.
-func codexPatch(patch string) []codexUse {
-	type file struct {
-		op, path       string
-		added, removed []string
-	}
-	var files []*file
-	var current *file
-	for _, line := range strings.Split(patch, "\n") {
-		if match := codexPatchFile.FindStringSubmatch(line); match != nil {
-			current = &file{op: match[1], path: strings.TrimSpace(match[2])}
-			files = append(files, current)
-			continue
-		}
-		if current == nil || strings.HasPrefix(line, "***") {
-			continue
-		}
-		switch {
-		case strings.HasPrefix(line, "+"):
-			current.added = append(current.added, line[1:])
-		case strings.HasPrefix(line, "-"):
-			current.removed = append(current.removed, line[1:])
-		}
-	}
-	uses := make([]codexUse, 0, len(files))
-	for _, f := range files {
-		switch f.op {
-		case "Add":
-			uses = append(uses, codexUse{"Write", map[string]any{"file_path": f.path, "content": strings.Join(f.added, "\n")}})
-		case "Update":
-			uses = append(uses, codexUse{"Edit", map[string]any{
-				"file_path": f.path, "old_string": strings.Join(f.removed, "\n"), "new_string": strings.Join(f.added, "\n"),
-			}})
-		default:
-			uses = append(uses, codexUse{"Delete", map[string]any{"file_path": f.path}})
-		}
-	}
-	return uses
-}
-
-var codexExitCode = regexp.MustCompile(`(?m)^(?:Exit code|Process exited with code):? (-?\d+)`)
-
-// codexOutput is a call's output as text, and whether it failed: Codex
+// callOutput is a call's output as text, and whether it failed: Codex
 // writes it as plain text (a command's with its exit code and wall time
 // ahead of `Output:`), as JSON text holding the output and its exit code, or
 // as `{content, success}`.
-func codexOutput(raw json.RawMessage) (string, bool) {
+func callOutput(raw json.RawMessage) (string, bool) {
 	var text string
 	if json.Unmarshal(raw, &text) != nil {
 		var object struct {
@@ -686,7 +634,7 @@ func codexOutput(raw json.RawMessage) (string, bool) {
 		if json.Unmarshal(raw, &object) != nil {
 			return "", false
 		}
-		text = codexContent(object.Content)
+		text = contentText(object.Content)
 		if object.Success != nil && !*object.Success {
 			return text, true
 		}
@@ -702,7 +650,7 @@ func codexOutput(raw json.RawMessage) (string, bool) {
 		return *wrapped.Output, failed
 	}
 	failed := false
-	if match := codexExitCode.FindStringSubmatch(text); match != nil {
+	if match := exitCode.FindStringSubmatch(text); match != nil {
 		failed = match[1] != "0"
 	}
 	if _, after, ok := strings.Cut(text, "\nOutput:\n"); ok {
@@ -711,13 +659,13 @@ func codexOutput(raw json.RawMessage) (string, bool) {
 	return text, failed
 }
 
-// codexContent is a call's output given as content items, its text joined.
-func codexContent(raw json.RawMessage) string {
+// contentText is a call's output given as content items, its text joined.
+func contentText(raw json.RawMessage) string {
 	var text string
 	if json.Unmarshal(raw, &text) == nil {
 		return text
 	}
-	var items []codexText
+	var items []textPart
 	if json.Unmarshal(raw, &items) != nil {
 		return ""
 	}
