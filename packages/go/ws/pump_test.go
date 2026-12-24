@@ -3,6 +3,7 @@ package ws
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -247,6 +248,95 @@ func TestPumpEndsWhenAPingGoesUnansweredUnderOutput(t *testing.T) {
 	defer cancel()
 	if err := Pump(ctx, conn, &steadySource{}, opts); !errors.Is(err, ErrPing) {
 		t.Fatalf("Pump = %v, want a ping failure", err)
+	}
+}
+
+// stallingConn is a network that takes no bytes while stalled.
+type stallingConn struct {
+	net.Conn
+	mu      sync.Mutex
+	resumes chan struct{}
+}
+
+func (c *stallingConn) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	resumes := c.resumes
+	c.mu.Unlock()
+	if resumes != nil {
+		<-resumes
+	}
+	return c.Conn.Write(p)
+}
+
+func (c *stallingConn) stall() (resume func()) {
+	resumes := make(chan struct{})
+	c.mu.Lock()
+	c.resumes = resumes
+	c.mu.Unlock()
+	return func() {
+		c.mu.Lock()
+		c.resumes = nil
+		c.mu.Unlock()
+		close(resumes)
+	}
+}
+
+// A frame may take up to WriteTimeout to go out, and a ping due meanwhile
+// must not end the link sooner. The stall outlasts the five seconds the
+// library gives a ping to be written.
+func TestPumpOutlivesAFrameStuckLongerThanAPingMayWait(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer c.CloseNow()
+		for {
+			if _, _, err := c.Read(r.Context()); err != nil {
+				return
+			}
+		}
+	}))
+	defer srv.Close()
+	var network *stallingConn
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, kind, addr string) (net.Conn, error) {
+			c, err := (&net.Dialer{}).DialContext(ctx, kind, addr)
+			network = &stallingConn{Conn: c}
+			return network, err
+		},
+	}}
+	conn, _, err := websocket.Dial(context.Background(), "ws"+strings.TrimPrefix(srv.URL, "http"), &websocket.DialOptions{HTTPClient: client})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+	conn.CloseRead(context.Background())
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	src := &steadySource{}
+	opts := PumpOptions{PingInterval: 300 * time.Millisecond, PingTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second}
+	ended := make(chan error, 1)
+	resume := network.stall()
+	go func() { ended <- Pump(ctx, conn, src, opts) }()
+	select {
+	case err := <-ended:
+		resume()
+		t.Fatalf("Pump = %v while a frame was still within its WriteTimeout", err)
+	case <-time.After(6 * time.Second):
+	}
+	resume()
+	select {
+	case err := <-ended:
+		t.Fatalf("Pump = %v once the network came back", err)
+	case <-time.After(time.Second):
+	}
+	src.mu.Lock()
+	defer src.mu.Unlock()
+	if src.taken < 10 {
+		t.Fatalf("%d frames taken, want output flowing again", src.taken)
 	}
 }
 

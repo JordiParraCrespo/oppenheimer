@@ -314,10 +314,14 @@ func TestAStuckChildDoesNotHoldTheOtherSessions(t *testing.T) {
 	if got := f.state(t, other.ID); got != domain.StateWorking {
 		t.Errorf("the other session reads %s, want working", got)
 	}
+	// A process about to exit waits for them instead.
 	close(release)
-	waitUntil(t, func() bool {
-		return f.state(t, first.ID) == domain.StateStopped && f.state(t, second.ID) == domain.StateStopped
-	})
+	f.children.Settle()
+	for _, child := range []domain.Session{first, second} {
+		if got := f.state(t, child.ID); got != domain.StateStopped {
+			t.Errorf("a child is %s once its parent's end settled", got)
+		}
+	}
 }
 
 // Waiting returns once a child that started work has finished it; a child

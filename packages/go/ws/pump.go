@@ -28,8 +28,9 @@ type Source interface {
 type PumpOptions struct {
 	// PingInterval is how often a ping is written; zero writes none.
 	PingInterval time.Duration
-	// PingTimeout bounds a ping, from its wait for the frame being written to
-	// its pong: on a dead peer this is what ends the pump.
+	// PingTimeout bounds a ping: it waits for its pong, so on an idle dead
+	// peer this is what ends the pump. A frame whose write is stuck holds the
+	// ping back, and is WriteTimeout's to end.
 	PingTimeout time.Duration
 	// WriteTimeout bounds one frame's write.
 	WriteTimeout time.Duration
@@ -93,9 +94,7 @@ func pump(ctx context.Context, conn *websocket.Conn, src source, opts PumpOption
 	pings.Add(1)
 	go func() {
 		defer pings.Done()
-		if err := pingEvery(pinged, conn, opts); err != nil {
-			stop(err)
-		}
+		stop(pingEvery(pinged, conn, opts))
 	}()
 	err := writeFrames(pinged, conn, src, opts)
 	stop(nil)
@@ -106,24 +105,37 @@ func pump(ctx context.Context, conn *websocket.Conn, src source, opts PumpOption
 	return err
 }
 
-// pingEvery pings conn until one fails, or until ctx ends, which is no
-// failure.
+// pingEvery pings conn until one fails or ctx ends, and returns which.
 func pingEvery(ctx context.Context, conn *websocket.Conn, opts PumpOptions) error {
 	ticker := time.NewTicker(opts.PingInterval)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
-			return nil
+			return ctx.Err()
 		case <-ticker.C:
 		}
-		pingCtx, cancel := context.WithTimeout(ctx, opts.PingTimeout)
-		err := conn.Ping(pingCtx)
-		cancel()
-		if ctx.Err() != nil {
-			return nil
+		if err := ping(ctx, conn, opts.PingTimeout); err != nil {
+			return err
 		}
-		if err != nil {
+	}
+}
+
+// ping waits for one pong. The library gives a ping five seconds of its own
+// to be written, and gives up on it when a frame takes longer than that to
+// go out: the socket is as it was, so the ping is tried again. When it is the
+// ping's own write that got stuck the library has closed the socket, and the
+// next try says so.
+func ping(ctx context.Context, conn *websocket.Conn, timeout time.Duration) error {
+	for {
+		pingCtx, cancel := context.WithTimeout(ctx, timeout)
+		err := conn.Ping(pingCtx)
+		unwritten := errors.Is(err, context.DeadlineExceeded) && pingCtx.Err() == nil
+		cancel()
+		switch {
+		case err == nil:
+			return nil
+		case !unwritten:
 			return failedWrite(ctx, err, ErrPing)
 		}
 	}
