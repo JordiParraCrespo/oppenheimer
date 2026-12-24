@@ -132,8 +132,8 @@ SDK behind providers `anthropic`, `glm` and `deepseek` and the OpenAI Agents SDK
 runs on Oppenheimer's own loop instead. That loop is a package outside
 `packages/backend`, `@oppenheimer/agents-sdk`: `runBotTurn(turn, host, signal)`
 runs one turn in a browser or in Node, with no dependency at all. The API is
-one host of it. `@oppenheimer/backend-agents/sdk` and
-`@oppenheimer/backend-engine` re-export it under the names it had before.
+one host of it. `@oppenheimer/backend-agents/sdk`
+re-exports it under the names it had before.
 `createBotEngine().run(request)` streams the turn as plain events
 (text, tool steps, usage, one `done`); the key is passed per call and never
 read from the environment. `FakeBotEngine` replays scripted turns for tests.
