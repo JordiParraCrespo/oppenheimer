@@ -95,11 +95,11 @@ func (a *App) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 		}
 	}
 	parts := []lifecycle.Part{
-		lifecycle.Part{Name: "work folder", Start: func(context.Context) error {
+		{Name: "work folder", Start: func(context.Context) error {
 			a.prepareWorkFolder(logger)
 			return nil
 		}},
-		lifecycle.Part{Name: "sessions", Start: func(ctx context.Context) error {
+		{Name: "sessions", Start: func(ctx context.Context) error {
 			a.adoptSessions(ctx, logger)
 			return nil
 		}, Run: loop(a.sessionLoop), Stop: func(context.Context) error {
@@ -107,7 +107,7 @@ func (a *App) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 			a.Children.Settle()
 			return nil
 		}},
-		lifecycle.Part{Name: "stray agents", Run: loop(a.strayWrapperLoop)},
+		{Name: "stray agents", Run: loop(a.strayWrapperLoop)},
 	}
 	idleAfter, idleProblem := IdleStop(a.setting(EnvIdleStop))
 	if idleProblem != "" {

@@ -240,15 +240,15 @@ func (d *Device) useClientLocked(device *store.Device) {
 	d.handler = client.AddEventHandler(d.onEvent)
 }
 
-func (d *Device) current() (*whatsmeow.Client, app.Events) {
+func (d *Device) current() *whatsmeow.Client {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.client, d.events
+	return d.client
 }
 
 // Connect brings the stored device online; whatsmeow keeps it there.
 func (d *Device) Connect(ctx context.Context) error {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil {
 		return errors.New("whatsapp store not open")
 	}
@@ -304,7 +304,7 @@ func (d *Device) Pair(ctx context.Context, onCode func(code string, expires time
 // WhatsApp cannot be told, the keys are deleted anyway, and the phone drops
 // the device once it stops answering.
 func (d *Device) Logout(ctx context.Context) error {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil || client.Store.ID == nil {
 		return nil
 	}
@@ -326,7 +326,7 @@ func (d *Device) Logout(ctx context.Context) error {
 // Send sends a text message, quoting the message it replies to when there is
 // one.
 func (d *Device) Send(ctx context.Context, chatID, text string, quote *domain.Quote) (string, time.Time, error) {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil || !client.IsLoggedIn() {
 		return "", time.Time{}, domain.ErrNotConnected
 	}
@@ -346,7 +346,7 @@ func (d *Device) Send(ctx context.Context, chatID, text string, quote *domain.Qu
 // push-to-talk, so the phone draws a playable voice note. The audio is only
 // ever in memory: nothing is written to the host's disk.
 func (d *Device) SendVoice(ctx context.Context, chatID string, audio []byte, seconds int) (string, time.Time, error) {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil || !client.IsLoggedIn() {
 		return "", time.Time{}, domain.ErrNotConnected
 	}
@@ -369,7 +369,7 @@ func (d *Device) SendVoice(ctx context.Context, chatID string, audio []byte, sec
 // takes the number's reaction back when emoji is empty. WhatsApp keeps one
 // reaction per person on a message, so a new one replaces the last.
 func (d *Device) React(ctx context.Context, chatID, messageID, senderID, emoji string) (string, time.Time, error) {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil || !client.IsLoggedIn() {
 		return "", time.Time{}, domain.ErrNotConnected
 	}
@@ -401,7 +401,7 @@ func rateLimited(err error) error {
 // and decrypts it, from the serialized message ref holds. One WhatsApp says
 // is past max is refused before anything is downloaded.
 func (d *Device) Download(ctx context.Context, kind domain.KeptKind, ref []byte, max int) ([]byte, string, error) {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil || !client.IsLoggedIn() {
 		return nil, "", domain.ErrNotConnected
 	}
@@ -424,7 +424,7 @@ func (d *Device) Download(ctx context.Context, kind domain.KeptKind, ref []byte,
 // already decrypted, so one that finds the file closed is lost.
 func (d *Device) Close() {
 	d.end()
-	client, _ := d.current()
+	client := d.current()
 	client.Disconnect()
 	d.mu.Lock()
 	if d.handling > 0 {
@@ -665,7 +665,7 @@ func (d *Device) readChatsSoon(client *whatsmeow.Client, listener app.Events) {
 	}
 	wait := max(chatsSettle, chatsEvery-time.Since(d.chatsAt))
 	d.chatsTimer = time.AfterFunc(wait, func() {
-		if current, _ := d.current(); current != client {
+		if d.current() != client {
 			return
 		}
 		d.chatsMu.Lock()
@@ -750,7 +750,7 @@ func (d *Device) reconnectOutdated(client *whatsmeow.Client) {
 			slog.String("version", store.GetWAVersion().String()))
 		return
 	}
-	if current, _ := d.current(); current != client {
+	if d.current() != client {
 		return
 	}
 	if err := client.Connect(); err != nil {
