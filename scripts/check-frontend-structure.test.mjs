@@ -336,6 +336,21 @@ export function EditThing() {
   assert.match(feature.report, /edit-thing\.tsx: subscribes to `thing`/);
 });
 
+test('in a module, a query one unit draws and another is seeded from has two consumers', () => {
+  const { report } = check({
+    'src/things/screens/things.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
+import { ThingEditor } from '../dialogs/thing-editor';
+import { ThingList } from '../tables/thing-list/thing-list';
+export function Things() {
+  const things = useThings();
+  return <Page><ThingEditor initialDraft={things.data} /><ThingList rows={things.data} /></Page>;
+}
+`,
+    'src/things/tables/thing-list/thing-list.tsx': LIST_SECTION,
+  });
+  assert.match(report, /conform/);
+});
+
 test('a query a control of the parent waits on passes; one the parent only draws the failure of does not', () => {
   const run = (body, hook = 'useThing') =>
     check({

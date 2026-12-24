@@ -289,22 +289,25 @@ function checkQueryStaysHome(source, label, locals, readTag = (tag) => tag) {
   /** binding -> the components below that read it, by name, with where each lives. */
   const consumers = new Map();
   for (const [component, origin] of locals) {
-    for (const tag of jsxUsages(source, component).map(readTag)) {
+    for (const tag of jsxUsages(source, component)) {
       for (const binding of bindings) {
-        const reads =
-          new RegExp(`\\b${binding}\\s*[.?]\\s*(?:${QUERY_FIELDS.join('|')})\\b`).test(tag) ||
-          new RegExp(`=\\s*{\\s*${binding}\\s*}`).test(tag);
-        if (!reads) continue;
+        const readIn = (text) =>
+          new RegExp(`\\b${binding}\\s*[.?]\\s*(?:${QUERY_FIELDS.join('|')})\\b`).test(text) ||
+          new RegExp(`=\\s*{\\s*${binding}\\s*}`).test(text);
+        if (!readIn(tag)) continue;
         if (!consumers.has(binding)) consumers.set(binding, new Map());
-        consumers.get(binding).set(component, origin);
+        // One that only seeds itself still shares the query with another.
+        const readers = consumers.get(binding);
+        const follows = readers.get(component)?.follows || readIn(readTag(tag));
+        readers.set(component, { ...origin, follows });
       }
     }
   }
 
   for (const [binding, readers] of consumers) {
     if (readers.size !== 1) continue;
-    const [component, { path, reads }] = [...readers][0];
-    if (!reads || usedByParent(source, binding, component)) continue;
+    const [component, { path, reads, follows }] = [...readers][0];
+    if (!reads || !follows || usedByParent(source, binding, component)) continue;
     fail(
       `${label}: subscribes to \`${binding}\` only to hand it to <${component} /> (${path}), its one consumer. It may fetch — let it call the hook, so a settle of this query stops re-rendering everything beside it. See .agents/rules/frontend-architecture.md`,
     );
