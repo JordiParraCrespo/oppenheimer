@@ -8,12 +8,16 @@ import {
 } from '@oppenheimer/design-system-web';
 import type { BotSkillEntity } from '@oppenheimer/frontend-consumer';
 import { useAddBotSkill, useUpdateBotSkill } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert } from '@oppenheimer/frontend-web';
+import { changedFields, ErrorAlert } from '@oppenheimer/frontend-web';
 import type { BotSkillDto } from '@oppenheimer/shared/schemas/bot-skill';
 import { useTranslation } from 'react-i18next';
 import { BotSkillForm } from '@/features/bots/forms/bot-skill-form';
 
-/** Add a skill, or change one: its name, what it does, its steps and who may run it. */
+/**
+ * Add a skill, or change one: its name, what it does, its steps and who may run
+ * it. An edit sends only the fields it changed, so it never puts
+ * back steps the bot rewrote meanwhile.
+ */
 export function BotSkillDialog({
   botId,
   skill,
@@ -30,8 +34,17 @@ export function BotSkillDialog({
   const write = skill ? update : add;
 
   function save(values: BotSkillDto) {
-    if (skill) update.mutate({ id: botId, skillId: skill.id, ...values });
-    else add.mutate({ id: botId, ...values });
+    if (!skill) {
+      add.mutate({ id: botId, ...values });
+      return;
+    }
+    const { name, description, body, userInvocable, modelInvocable } = skill;
+    const changes = changedFields<BotSkillDto>(
+      { name, description, body, userInvocable, modelInvocable },
+      values,
+    );
+    if (Object.keys(changes).length === 0) onClose();
+    else update.mutate({ id: botId, skillId: skill.id, ...changes });
   }
 
   return (

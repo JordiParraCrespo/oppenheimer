@@ -464,6 +464,20 @@ describe('automation writes', () => {
     expect(onSuccess.mock.results[0]?.value).toBe(saved);
   });
 
+  // What breaks this: a save refused as out of date, whose editor reopens on the same old copy.
+  it('reads the automation again after a refused save, before the caller hears of it', async () => {
+    const { wrapper, queryClient } = setup({ update: vi.fn().mockRejectedValue(new Error('409')) });
+    queryClient.setQueryData(reads.detail, source);
+    const onError = vi.fn(() => queryClient.getQueryState(reads.detail)?.isInvalidated);
+    const { result } = renderHook(() => useUpdateAutomation({ onError }), { wrapper });
+
+    await act(() =>
+      result.current.mutateAsync({ id: 'a-1', input: { version: 1 } }).catch(() => undefined),
+    );
+
+    expect(onError.mock.results[0]?.value).toBe(true);
+  });
+
   it('keeps a pause it settled over a detail read that was already on its way', async () => {
     let answerStale!: (value: AutomationEntity) => void;
     const findById = vi

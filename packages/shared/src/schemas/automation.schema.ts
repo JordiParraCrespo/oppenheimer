@@ -29,7 +29,7 @@ import {
   installationIdSchema,
   promptSchema,
 } from './primitives.js';
-import { uuidSchema } from './scalars.js';
+import { calendarDateSchema, uuidSchema } from './scalars.js';
 import { SLACK_CHANNEL_ID_PATTERN, SLACK_USER_ID_PATTERN } from './slack.schema.js';
 
 /**
@@ -52,7 +52,6 @@ export const timeZoneSchema = z.string().min(1).max(64).refine(isValidTimeZone);
 const hourSchema = z.number().int().min(0).max(23);
 const minuteSchema = z.number().int().min(0).max(59);
 const weekdaySchema = z.number().int().min(0).max(6);
-const localDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /**
  * A schedule card: the frequency and the fields that frequency reads. Fields a
@@ -67,7 +66,7 @@ export const scheduleTriggerInputSchema = z
     minute: minuteSchema,
     days: z.array(weekdaySchema).min(1).max(7).optional(),
     dayOfMonth: z.number().int().min(1).max(SCHEDULE_MAX_DAY_OF_MONTH).optional(),
-    date: localDateSchema.optional(),
+    date: calendarDateSchema.optional(),
     /** `cron` only. `hour` and `minute` are still sent, and ignored, as `hourly` ignores `hour`. */
     expression: z.string().trim().min(1).max(CRON_EXPRESSION_MAX).optional(),
     timezone: timeZoneSchema,

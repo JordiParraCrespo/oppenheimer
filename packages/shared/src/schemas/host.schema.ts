@@ -81,8 +81,6 @@ export const HOST_STATUSES = ['running', 'idle', 'offline', 'unpaired'] as const
 
 export type HostStatus = (typeof HOST_STATUSES)[number];
 
-export const hostStatusSchema = z.enum(HOST_STATUSES);
-
 /**
  * `GET /hosts`. Unpaired hosts are left out unless asked for: Settings lists
  * the machines a session can still start on, and a removed host there reads

@@ -570,6 +570,30 @@ describe('bots (integration)', () => {
     expect(await memory.findAll(scope(), bot.id)).toEqual([]);
   });
 
+  it('keeps both of two edits of a fact made from the same copy: its words and its tier', async () => {
+    const bot = await create('Ana');
+    const fact = BotMemoryFactEntity.createNew({
+      organizationId,
+      botId: bot.id,
+      content: 'Releases go out on Thursdays.',
+      actor: { kind: 'bot' },
+    });
+    await memory.insert(fact, 10);
+    const read = async () => (await memory.findOneById(scope(), bot.id, fact.id)).unwrap();
+    const [reworded, moved, shared] = [await read(), await read(), await read()];
+    reworded.edit({ content: 'Releases go out on Fridays.' }, userActor(userId));
+    // The console sends the words as it read them along with the tier: that is no change of them.
+    moved.edit({ content: moved.content, tier: 'log' }, userActor(userId));
+    shared.edit({ scope: 'person' }, userActor(userId));
+    for (const edited of [reworded, moved, shared]) expect(await memory.save(edited)).toBe('saved');
+    expect(await read()).toMatchObject({
+      content: 'Releases go out on Fridays.',
+      source: 'user',
+      tier: 'log',
+      scope: 'person',
+    });
+  });
+
   it("shares a fact about the person with the person's other bots, and nothing else", async () => {
     const ana = await create('Ana');
     const bea = await create('Bea');
@@ -905,6 +929,109 @@ describe('bots (integration)', () => {
       const all = await skills.findAll(scope(), bot.id);
       expect(all.find((each) => each.name === 'deploy')?.archivedAt).toBeNull();
       expect(all.find((each) => each.name === 'triage')?.archivedAt).toBeInstanceOf(Date);
+    });
+
+    /** A stored skill as two requests read it at once. */
+    async function readTwice(): Promise<
+      [BotSkillEntity, BotSkillEntity, () => Promise<BotSkillEntity>]
+    > {
+      const bot = await create('Ana');
+      const stored = skill(bot.id, 'deploy');
+      await skills.insert(stored, 10);
+      const read = async () => (await skills.findOneById(scope(), bot.id, stored.id)).unwrap();
+      return [await read(), await read(), read];
+    }
+
+    it('keeps both of two edits made from the same copy: the bot’s new steps and its owner’s pin and rename', async () => {
+      const [improved, renamed, read] = await readTwice();
+      improved.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      renamed.edit({ name: 'ship', pinned: true }, userActor(userId));
+      expect(await skills.save(improved)).toBe('saved');
+      expect(await skills.save(renamed)).toBe('saved');
+      expect(await read()).toMatchObject({
+        name: 'ship',
+        body: 'Pull, then deploy.',
+        pinned: true,
+        source: 'user',
+      });
+    });
+
+    // What breaks this: `source` written only when it differs from the copy
+    // read, so the person's words stay under the bot's name and the curator
+    // may rewrite them.
+    it('names the person as the source of words they wrote over a bot’s edit made at once', async () => {
+      const [improved, reworded, read] = await readTwice();
+      improved.edit({ description: 'Ships it.' }, { kind: 'bot' });
+      reworded.edit({ body: 'Ask first.' }, userActor(userId));
+      await skills.save(improved);
+      await skills.save(reworded);
+      expect(await read()).toMatchObject({
+        description: 'Ships it.',
+        body: 'Ask first.',
+        source: 'user',
+      });
+    });
+
+    // What breaks this: the bot named as the source whatever the row holds, so
+    // words its owner wrote just before are the bot's and the curator rewrites them.
+    it.each(['bot', 'user'] as const)(
+      'keeps a person as the source of words they wrote just before a bot’s edit of a skill of the %s landed',
+      async (source) => {
+        const [stored, , read] = await readTwice();
+        await dataSource.query('UPDATE bot_skill SET source = $2 WHERE id = $1', [
+          stored.id,
+          source,
+        ]);
+        const [reworded, improved] = [await read(), await read()];
+        reworded.edit({ body: 'Ask first.' }, userActor(userId));
+        // `save_skill` sends every field, the ones it leaves alone included.
+        improved.edit({ description: 'Ships it.', body: improved.body }, { kind: 'bot' });
+        await skills.save(reworded);
+        await skills.save(improved);
+        expect(await read()).toMatchObject({
+          description: 'Ships it.',
+          body: 'Ask first.',
+          source: 'user',
+        });
+      },
+    );
+
+    it('names the bot as the source of a person’s skill it reworded with nothing written in between', async () => {
+      const [improved, pinned, read] = await readTwice();
+      improved.edit({ body: 'Pull, then deploy.' }, { kind: 'bot' });
+      pinned.edit({ pinned: true }, userActor(userId));
+      await skills.save(pinned);
+      await skills.save(improved);
+      expect(await read()).toMatchObject({
+        body: 'Pull, then deploy.',
+        source: 'bot',
+        pinned: true,
+      });
+    });
+
+    it('stays a skill someone can run when two edits each turn off one of the two', async () => {
+      const [byPerson, byBot, read] = await readTwice();
+      byPerson.edit({ userInvocable: false }, userActor(userId));
+      byBot.edit({ modelInvocable: false }, userActor(userId));
+      await skills.save(byPerson);
+      expect(await skills.save(byBot)).toBe('saved');
+      expect(await read()).toMatchObject({ userInvocable: true, modelInvocable: false });
+    });
+
+    it('is archived or pinned, whichever came last, when both are asked for at once', async () => {
+      const [pinned, archived, read] = await readTwice();
+      pinned.edit({ pinned: true }, userActor(userId));
+      archived.edit({ archived: true }, userActor(userId));
+      await skills.save(pinned);
+      expect(await skills.save(archived)).toBe('saved');
+      expect(await read()).toMatchObject({ pinned: false, archived: true });
+    });
+
+    it('saves an edit that changes nothing', async () => {
+      const [same, , read] = await readTwice();
+      same.edit({ name: same.name, userInvocable: true }, userActor(userId));
+      expect(await skills.save(same)).toBe('saved');
+      expect((await read()).name).toBe('deploy');
     });
 
     it('refuses a skill both pinned and archived', async () => {
