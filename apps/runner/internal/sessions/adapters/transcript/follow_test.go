@@ -24,6 +24,13 @@ var (
 	blocksOf   = chattest.Blocks
 )
 
+// followSession follows a session's chat with the reader opts make, until
+// the test ends.
+func followSession(t *testing.T, opts transcript.Options, session domain.Session, sink *batches) {
+	t.Helper()
+	chattest.Follow(t, transcript.New(opts), session, sink)
+}
+
 func follow(t *testing.T, projects string, sink *batches) {
 	t.Helper()
 	followSession(t, transcript.Options{ClaudeProjects: projects},

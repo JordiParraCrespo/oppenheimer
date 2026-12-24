@@ -9,10 +9,12 @@ import (
 	"errors"
 	"flag"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -105,6 +107,36 @@ func Eventually(t *testing.T, what string, ok func() bool) {
 			t.Fatalf("timed out waiting for %s", what)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// Subagents are the subagent entries received, by subagent, the last
+// of each; and the lines that are a subagent's own, by subagent.
+func Subagents(sink *Recorder) (map[string]map[string]any, map[string][]map[string]any) {
+	metas, lines := map[string]map[string]any{}, map[string][]map[string]any{}
+	for _, entry := range sink.Entries() {
+		if entry["type"] == chat.SubagentEntryType {
+			metas[entry["id"].(string)] = entry
+			continue
+		}
+		if entry["isSidechain"] == true {
+			id, _ := entry["agentId"].(string)
+			lines[id] = append(lines[id], entry)
+		}
+	}
+	return metas, lines
+}
+
+// Append adds lines to the end of a conversation file.
+func Append(t *testing.T, path string, lines ...string) {
+	t.Helper()
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600) //nolint:gosec // the test's own file
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	if _, err := file.WriteString(strings.Join(lines, "\n") + "\n"); err != nil {
+		t.Fatal(err)
 	}
 }
 
