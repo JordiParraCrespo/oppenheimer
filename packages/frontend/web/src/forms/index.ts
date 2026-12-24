@@ -5,6 +5,7 @@ export { ErrorAlert } from './components/error-alert';
 export { LoadMore } from './components/load-more';
 export { SettingsFormSaveRow } from './components/settings-form-save-row';
 export { SidebarSearchField } from './components/sidebar-search-field';
+export { useLiveValues } from './hooks/use-live-values';
 export { useSearchDraft } from './hooks/use-search-draft';
 export {
   type ServerFieldErrorSource,

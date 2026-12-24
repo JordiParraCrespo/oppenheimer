@@ -11,8 +11,8 @@ import {
   DictationField,
   dictateIntoField,
   ErrorAlert,
-  KEEP_TYPED,
   type ResolvedErrorMessage,
+  useLiveValues,
   useZodResolver,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
@@ -26,6 +26,12 @@ import type { TaskFormInput, TaskFormOutput, TaskFormValues } from '../lib/task-
 import { TaskDueRow } from './task-due-row';
 import { TaskFocusRow } from './task-focus-row';
 import { type MilestoneFieldSearch, TaskMilestoneRow } from './task-milestone-row';
+
+/** A time is of its day, and a milestone of its project. */
+const TOGETHER = [
+  ['dueDate', 'dueTime'],
+  ['projectId', 'milestoneId'],
+] as const;
 
 /**
  * The task dialog's form: the title and notes as the design system's labelled fields, then the rows
@@ -71,15 +77,12 @@ export function TaskForm({
   offTodo?: { value: boolean; onChange: (off: boolean) => void };
 }) {
   const { t } = useTranslation();
-  const { register, control, handleSubmit, setValue, getValues, formState } = useForm<
-    TaskFormInput,
-    unknown,
-    TaskFormOutput
-  >({
+  const form = useForm<TaskFormInput, unknown, TaskFormOutput>({
     resolver: useZodResolver(createTaskSchema),
-    values,
-    resetOptions: KEEP_TYPED,
+    defaultValues: values,
   });
+  useLiveValues(form, values, TOGETHER);
+  const { register, control, handleSubmit, setValue, getValues, formState } = form;
   // The milestone picked from the search: named, and kept on a project pick, past `milestones`.
   const [pickedMilestone, setPickedMilestone] = useState<{
     id: string;
@@ -175,7 +178,12 @@ export function TaskForm({
           milestones={milestones}
           search={milestoneSearch}
           picked={pickedMilestone}
-          onPicked={setPickedMilestone}
+          onPicked={(milestone) => {
+            setPickedMilestone(milestone);
+            // The search stays in the project the pick was made in, as the field does.
+            const projectId = getValues('projectId');
+            if (projectId) milestoneSearch?.onProjectChange(projectId);
+          }}
         />
         {sessions}
         <TaskFocusRow control={control} today={today} offTodo={offTodo} />

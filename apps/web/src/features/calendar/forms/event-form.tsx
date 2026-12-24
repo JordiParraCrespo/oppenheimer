@@ -12,10 +12,10 @@ import {
   DictationField,
   dictateIntoField,
   ErrorAlert,
-  KEEP_TYPED,
   type ResolvedErrorMessage,
   TimeField,
   useDatePickerCopy,
+  useLiveValues,
   useZodResolver,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
@@ -28,6 +28,9 @@ import { useTranslation } from 'react-i18next';
 import type { input } from 'zod';
 
 export type EventFormValues = input<typeof createCalendarEventSchema>;
+
+/** The hours are one setting: all day, or a start and its end. */
+const TOGETHER = [['allDay', 'startTime', 'endTime']] as const;
 
 /**
  * A personal event: a title, a day, all day or from a start to an end on
@@ -57,15 +60,12 @@ export function EventForm({
   onDelete?: () => void;
 }) {
   const { t } = useTranslation();
-  const { register, control, handleSubmit, getValues, setValue, formState } = useForm<
-    EventFormValues,
-    unknown,
-    CreateCalendarEventDto
-  >({
+  const form = useForm<EventFormValues, unknown, CreateCalendarEventDto>({
     resolver: useZodResolver(createCalendarEventSchema),
-    values,
-    resetOptions: KEEP_TYPED,
+    defaultValues: values,
   });
+  useLiveValues(form, values, TOGETHER);
+  const { register, control, handleSubmit, getValues, setValue, formState } = form;
   const allDay = useWatch({ control, name: 'allDay' });
   const startTime = useWatch({ control, name: 'startTime' });
   const copy = useDatePickerCopy();

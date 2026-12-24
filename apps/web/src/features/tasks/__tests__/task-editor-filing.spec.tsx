@@ -432,6 +432,38 @@ describe('TaskEditor: a task that changes while it is open', () => {
     );
   });
 
+  it('keeps the project a milestone was picked in when the task is moved elsewhere', async () => {
+    state.task = task({ projectId: P_NEAR });
+    const { rerender } = render(editor());
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.dialog.milestone' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Past the walk' }));
+    state.task = task({ projectId: P_FAR });
+    rerender(editor());
+    expect(screen.getByRole('button', { name: 'tasks.dialog.project' }).textContent).toContain(
+      'Near',
+    );
+
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({
+        id: 't-1',
+        input: { projectId: P_NEAR, milestoneId: M_PAST },
+      }),
+    );
+  });
+
+  it('leaves a due date cleared elsewhere cleared when only the notes were edited', async () => {
+    state.task = task({ dueDate: '2026-12-30', dueTime: null });
+    const { rerender } = render(editor());
+    fireEvent.change(notes(), { target: { value: 'Mine' } });
+    state.task = task({ dueDate: null, dueTime: null });
+    rerender(editor());
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({ id: 't-1', input: { notes: 'Mine' } }),
+    );
+  });
+
   it('takes it off To do with a day someone gave it meanwhile', async () => {
     state.task = task();
     const { rerender } = render(editor());

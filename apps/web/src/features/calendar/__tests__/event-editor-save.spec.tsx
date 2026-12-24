@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { eventChangesOf, eventValues } from '../lib/event-changes';
 import { EventEditor } from '../sections/event-editor';
+import { SavedEventEditor } from '../sections/saved-event-editor';
 
 /**
  * An event left open while someone else edits it. Regressions: a refetch reset
@@ -15,7 +16,11 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
-const { mutate, navigate } = vi.hoisted(() => ({ mutate: vi.fn(), navigate: vi.fn() }));
+const { mutate, navigate, state } = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  navigate: vi.fn(),
+  state: { rows: [] as unknown[] },
+}));
 vi.mock('@tanstack/react-router', () => ({
   getRouteApi: () => ({ useSearch: () => ({}), useNavigate: () => navigate }),
 }));
@@ -26,6 +31,10 @@ vi.mock('@oppenheimer/frontend-core/react', () => ({ useErrorMessage: () => () =
 vi.mock('@oppenheimer/frontend-consumer/react', () => {
   const writer = () => ({ mutate, isPending: false, error: null });
   return {
+    useSuspenseCalendarEvents: (_range: unknown, select: (rows: unknown[]) => unknown) => ({
+      data: select(state.rows),
+      error: null,
+    }),
     useCreateCalendarEvent: writer,
     useUpdateCalendarEvent: writer,
     useDeleteCalendarEvent: writer,
@@ -64,6 +73,41 @@ describe('Edit event, saved', () => {
     save();
     await waitFor(() =>
       expect(mutate).toHaveBeenCalledWith({ id: 'e-1', input: { title: 'Standup, moved' } }),
+    );
+  });
+
+  it('keeps the form when the event is moved out of the days shown', () => {
+    state.rows = [event()];
+    const { rerender } = render(<SavedEventEditor eventId="e-1" />);
+    fireEvent.change(title(), { target: { value: 'Standup, mine' } });
+    state.rows = [];
+    rerender(<SavedEventEditor eventId="e-1" />);
+    expect(title().value).toBe('Standup, mine');
+  });
+
+  it('keeps the hours picked here when the event became all day elsewhere, and saves them', async () => {
+    const allDay = new CalendarEventEntity(
+      'e-1',
+      'personal',
+      'Standup',
+      'Old',
+      '2026-12-24',
+      true,
+      null,
+      null,
+      true,
+      null,
+    );
+    const { rerender } = render(<EventEditor event={allDay} />);
+    fireEvent.click(screen.getByRole('checkbox'));
+    rerender(<EventEditor event={event({ start: '14:00', end: '15:00' })} />);
+    rerender(<EventEditor event={allDay} />);
+    save();
+    await waitFor(() =>
+      expect(mutate).toHaveBeenCalledWith({
+        id: 'e-1',
+        input: { allDay: false, startTime: '09:00', endTime: '10:00' },
+      }),
     );
   });
 

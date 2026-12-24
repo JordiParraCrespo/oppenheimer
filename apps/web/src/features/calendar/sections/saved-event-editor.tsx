@@ -1,6 +1,7 @@
 import { FieldDescription } from '@oppenheimer/design-system-web';
 import { useSuspenseCalendarEvents } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalendarView } from '../hooks/use-calendar-view';
 import { EventEditor } from './event-editor';
@@ -8,16 +9,20 @@ import { EventEditor } from './event-editor';
 /**
  * Edit event, in `EventDialog`'s `QueryState.Data`: the personal event the
  * address names, read from the month shown under Suspense. An event that is
- * gone says so instead of the form; a refetch that fails keeps the form and
- * says so above it.
+ * gone when it opens says so instead of the form. Once open, the form stays:
+ * an event moved out of the range shown meanwhile, or a refetch that fails,
+ * does not take away what was typed.
  */
 export function SavedEventEditor({ eventId }: { eventId: string }) {
   const { t } = useTranslation();
   const { range } = useCalendarView();
-  const { data: event, error } = useSuspenseCalendarEvents(
+  const { data: found, error } = useSuspenseCalendarEvents(
     range,
     (rows) => rows.find((row) => row.id === eventId) ?? null,
   );
+  const [last, setLast] = useState(found);
+  if (found && found !== last) setLast(found);
+  const event = found ?? (last?.id === eventId ? last : null);
 
   return (
     <>
