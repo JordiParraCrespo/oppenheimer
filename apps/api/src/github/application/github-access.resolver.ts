@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { Duration } from '@oppenheimer/backend-core';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../github.di-tokens';
@@ -23,7 +23,7 @@ import type {
 import { installationRepositoriesKey, REPOSITORIES_TTL_SECONDS } from './repository-cache.policy';
 
 /** An installation token is reused until this close to GitHub's one-hour expiry. */
-const TOKEN_MARGIN_MS = Duration.minutes(5).toMilliseconds();
+const TOKEN_MARGIN = Duration.minutes(5);
 
 /**
  * What every scoped read and write of a workspace's repositories starts from,
@@ -36,7 +36,7 @@ const TOKEN_MARGIN_MS = Duration.minutes(5).toMilliseconds();
  */
 @Injectable()
 export class GithubAccessResolver {
-  private readonly installationTokens = new Map<number, { token: string; expiresAt: number }>();
+  private readonly installationTokens = new Map<number, { token: string; expiresAt: Time }>();
 
   constructor(
     @Inject(GITHUB_INSTALLATION_REPOSITORY)
@@ -92,12 +92,19 @@ export class GithubAccessResolver {
     const githubInstallationId = installation.githubInstallationId;
     const bucket = `installation:${githubInstallationId}` as const;
     const held = this.installationTokens.get(githubInstallationId);
-    if (held && held.expiresAt - Date.now() > TOKEN_MARGIN_MS) return { token: held.token, bucket };
+    if (held?.expiresAt.subtract(TOKEN_MARGIN).isAfter(Time.now())) {
+      return { token: held.token, bucket };
+    }
     const minted = await this.github.mintInstallationToken(githubInstallationId);
-    this.installationTokens.set(githubInstallationId, {
-      token: minted.token,
-      expiresAt: minted.expiresAt.getTime(),
-    });
+    // An expiry GitHub sent that is no date leaves the token good for this read alone.
+    if (Number.isNaN(minted.expiresAt.getTime())) {
+      this.installationTokens.delete(githubInstallationId);
+    } else {
+      this.installationTokens.set(githubInstallationId, {
+        token: minted.token,
+        expiresAt: Time.fromDate(minted.expiresAt),
+      });
+    }
     return { token: minted.token, bucket };
   }
 

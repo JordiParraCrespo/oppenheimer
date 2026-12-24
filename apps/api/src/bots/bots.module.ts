@@ -158,6 +158,7 @@ import { FindPersonAboutHttpController } from './queries/find-person-about/find-
 import { FindPersonAboutQueryHandler } from './queries/find-person-about/find-person-about.query-handler';
 import { FindPersonFactsHttpController } from './queries/find-person-facts/find-person-facts.http.controller';
 import { FindPersonFactsQueryHandler } from './queries/find-person-facts/find-person-facts.query-handler';
+import { FindSoleBotsByNameQueryHandler } from './queries/find-sole-bots-by-name/find-sole-bots-by-name.query-handler';
 import { FindUtilityModelHttpController } from './queries/find-utility-model/find-utility-model.http.controller';
 import { FindUtilityModelQueryHandler } from './queries/find-utility-model/find-utility-model.query-handler';
 
@@ -241,6 +242,7 @@ const commandHandlers: Provider[] = [
 
 const queryHandlers: Provider[] = [
   FindBotsQueryHandler,
+  FindSoleBotsByNameQueryHandler,
   FindBotQueryHandler,
   FindBotHomeQueryHandler,
   FindBotGroupsQueryHandler,

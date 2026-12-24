@@ -23,6 +23,7 @@ import type {
   BotListPage,
   BotRepositoryPort,
   BotWriteOutcome,
+  SoleBotsByName,
 } from './bot.repository.port';
 import { BotDocumentOrmEntity } from './bot-document.orm-entity';
 import { BotDocumentRevisionOrmEntity } from './bot-document-revision.orm-entity';
@@ -31,6 +32,10 @@ import { BotSkillOrmEntity } from './bot-skill.orm-entity';
 
 const FOREIGN_KEY_VIOLATION = '23503';
 const UNIQUE_VIOLATION = '23505';
+
+/** `comparableBotName` in SQL, of the `bot` a query reads. */
+const COMPARABLE_NAME_SQL = `REGEXP_REPLACE(REGEXP_REPLACE(LOWER(bot.name), '^[[:space:]]+|[[:space:]]+$', '', 'g'),
+          '[[:space:]_-]+', ' ', 'g')`;
 
 /** Matches no row: what an empty `ids` filter asks for. */
 export const NO_ID = '00000000-0000-0000-0000-000000000000';
@@ -67,12 +72,10 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     if (filter.q) query.andWhere('bot.name ILIKE :pattern', { pattern: likeContains(filter.q) });
     if (filter.ids) query.andWhere('bot.id IN (:...ids)', { ids: [...filter.ids, NO_ID] });
     if (filter.names) {
-      // `comparableBotName` in SQL; the empty name is no bot's, so an empty list keeps none.
-      query.andWhere(
-        `REGEXP_REPLACE(REGEXP_REPLACE(LOWER(bot.name), '^[[:space:]]+|[[:space:]]+$', '', 'g'),
-          '[[:space:]_-]+', ' ', 'g') IN (:...names)`,
-        { names: [...filter.names.map(comparableBotName), ''] },
-      );
+      // The empty name is no bot's, so an empty list keeps none.
+      query.andWhere(`${COMPARABLE_NAME_SQL} IN (:...names)`, {
+        names: [...filter.names.map(comparableBotName), ''],
+      });
     }
     if (filter.createdByUserId) {
       query.andWhere('bot.createdByUserId = :createdBy', { createdBy: filter.createdByUserId });
@@ -81,6 +84,26 @@ export class BotRepository extends ScopedRepositoryBase<BotOrmEntity> implements
     const total = await query.clone().getCount();
     const records = await query.offset(offset).limit(limit).getMany();
     return { items: records.map((record) => this.mapper.toDomain(record)), total };
+  }
+
+  async findSoleByNames(
+    scope: AccessScope,
+    names: readonly string[],
+    createdByUserId: string,
+  ): Promise<SoleBotsByName> {
+    const wanted = [...new Set(names.map(comparableBotName))];
+    if (wanted.length === 0) return new Map();
+    // A group is kept only when it is one bot, so each MIN is that bot's own.
+    const rows = await this.scopedQuery(scope)
+      .select(COMPARABLE_NAME_SQL, 'comparable')
+      .addSelect('MIN(CAST(bot.id AS text))', 'id')
+      .addSelect('MIN(bot.name)', 'name')
+      .andWhere('bot.createdByUserId = :createdBy', { createdBy: createdByUserId })
+      .andWhere(`${COMPARABLE_NAME_SQL} IN (:...names)`, { names: wanted })
+      .groupBy(COMPARABLE_NAME_SQL)
+      .having('COUNT(*) = 1')
+      .getRawMany<{ comparable: string; id: string; name: string }>();
+    return new Map(rows.map(({ comparable, id, name }) => [comparable, { id, name }]));
   }
 
   /**

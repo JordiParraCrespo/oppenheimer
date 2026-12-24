@@ -115,10 +115,12 @@ export class SessionNamingResolver {
 
     // The create path waits for this name, so its deadline covers finding the
     // model too: a ChatGPT sign-in may refresh its token first.
-    const started = Date.now();
+    const started = performance.now();
     const deadline = this.namerTimeoutMs;
     const utility = await this.utilityWithin(session.organizationId, deadline);
-    const left = deadline === undefined ? undefined : deadline - (Date.now() - started);
+    // Whole milliseconds, down: a timeout takes no fraction, and the deadline is not passed.
+    const left =
+      deadline === undefined ? undefined : Math.floor(deadline - (performance.now() - started));
     const name =
       left !== undefined && left <= 0
         ? null

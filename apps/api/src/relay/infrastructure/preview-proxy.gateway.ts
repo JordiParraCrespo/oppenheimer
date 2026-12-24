@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { loggedError } from '@oppenheimer/backend-core';
+import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
 import type { LinkRegistryPort, RunnerLink } from '../../links/application/link-registry.port';
@@ -291,7 +291,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
       port: address.port,
       userId: claim.userId,
       organizationId: claim.organizationId,
-      expiresAt: Date.now() + PREVIEW_COOKIE_TTL_MS,
+      expiresAt: Time.now().add(Duration.milliseconds(PREVIEW_COOKIE_TTL_MS)).toEpochMilliseconds(),
     });
     const embed =
       req.headers['sec-fetch-dest'] === 'iframe' || url.searchParams.get('embed') === '1';
