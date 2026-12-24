@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ApiTokenEntity } from '../domain/api-token.entity';
+import {
+  ApiTokenEntity,
+  isLastUseStale,
+  LAST_USED_GRANULARITY_MS,
+} from '../domain/api-token.entity';
 import { API_TOKEN_PREFIX, hashApiTokenSecret } from '../domain/api-token-secret.factory';
 import { ApiTokenRevokedDomainEvent } from '../domain/events/api-token-revoked.domain-event';
 
@@ -72,6 +76,31 @@ describe('ApiTokenEntity.issue', () => {
 });
 
 describe('ApiTokenEntity usability', () => {
+  it('counts a lifetime in elapsed days, over a clock change and a leap day alike', () => {
+    const lasting = (days: number, from: string) =>
+      issue({ expiresInDays: days, now: new Date(from) }).token.expiresAt?.toISOString();
+
+    expect(lasting(1, '2026-03-28T12:00:00.000Z')).toBe('2026-03-29T12:00:00.000Z');
+    expect(lasting(1, '2028-02-28T12:00:00.000Z')).toBe('2028-02-29T12:00:00.000Z');
+    expect(lasting(3650, '2026-01-01T00:00:00.000Z')).toBe('2035-12-30T00:00:00.000Z');
+  });
+
+  it('is expired at the instant it expires, and not a millisecond before', () => {
+    const { token } = issue({ expiresInDays: 1, now: new Date('2026-06-01T00:00:00.000Z') });
+
+    expect(token.isExpired(new Date('2026-06-01T23:59:59.999Z'))).toBe(false);
+    expect(token.isExpired(new Date('2026-06-02T00:00:00.000Z'))).toBe(true);
+  });
+
+  it('is due a last-used write once the granularity has passed, equality included', () => {
+    const usedAt = new Date('2026-06-01T00:00:00.000Z');
+    const later = (ms: number) => new Date(usedAt.getTime() + ms);
+
+    expect(isLastUseStale(null, usedAt)).toBe(true);
+    expect(isLastUseStale(usedAt, later(LAST_USED_GRANULARITY_MS - 1))).toBe(false);
+    expect(isLastUseStale(usedAt, later(LAST_USED_GRANULARITY_MS))).toBe(true);
+  });
+
   it('reports expiry once the deadline passes', () => {
     const now = new Date('2026-01-01T00:00:00Z');
     const { token } = issue({ expiresInDays: 1, now });

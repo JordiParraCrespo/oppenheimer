@@ -28,12 +28,13 @@ const accountRow = (page: Page, name: string) => page.getByRole('button', { name
 async function workspacesAfterReload(page: Page) {
   const listed = page.waitForResponse(
     (response) =>
-      /\/api\/v1\/organizations(\?|$)/.test(response.url()) &&
+      /\/api\/v1\/organizations\/page\?/.test(response.url()) &&
       response.request().method() === 'GET',
   );
   await page.reload();
   const response = await listed;
-  const names = ((await response.json()) as { name: string }[]).map((row) => row.name);
+  const { data } = (await response.json()) as { data: { name: string }[] };
+  const names = data.map((row) => row.name);
   return { names, account: response.request().headers()['x-oppenheimer-account'] };
 }
 

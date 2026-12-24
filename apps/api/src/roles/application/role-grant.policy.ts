@@ -4,16 +4,32 @@ import {
   describePermission,
   ungrantablePermissions,
 } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { PermissionDefinition } from '@oppenheimer/shared';
 import type { RoleEntity } from '../domain/role.entity';
-import { RoleErrors } from '../domain/role.errors';
 import { AbilityFactory } from './ability.factory';
+import {
+  RoleCrossOrganizationRoleError,
+  RolePermissionNotGrantableError,
+} from './role-errors.factory';
 
 export interface RoleActor {
   id: string;
   role?: string;
   organizationId?: string | null;
+}
+
+/** Who asked for a role write, off its command; none for an internal caller (a seed, a backfill). */
+export function roleActorOf(command: {
+  readonly actorId?: string;
+  readonly actorRole?: string;
+  readonly organizationId?: string | null;
+}): RoleActor | undefined {
+  if (!command.actorId) return undefined;
+  return {
+    id: command.actorId,
+    role: command.actorRole,
+    organizationId: command.organizationId,
+  };
 }
 
 /**
@@ -68,7 +84,7 @@ export class RoleGrantPolicy {
       .filter(Boolean)
       .join('. ');
 
-    throw new AppError(RoleErrors.PERMISSION_NOT_GRANTABLE, {
+    throw new RolePermissionNotGrantableError({
       detail,
       extensions: { ungrantable },
     });
@@ -93,7 +109,7 @@ export class RoleGrantPolicy {
     const row = { id: role.id, organizationId: role.organizationId };
     if (canAccessRow(ability, 'update', 'Role', row)) return;
 
-    throw new AppError(RoleErrors.CROSS_ORGANIZATION_ROLE, {
+    throw new RoleCrossOrganizationRoleError({
       detail: role.isGlobal()
         ? 'Global roles are managed by the platform, not from within an organization.'
         : 'That role belongs to another organization.',
@@ -116,7 +132,7 @@ export class RoleGrantPolicy {
     );
     if (ability.can('manage', 'all')) return;
 
-    throw new AppError(RoleErrors.PERMISSION_NOT_GRANTABLE, {
+    throw new RolePermissionNotGrantableError({
       detail: 'Creating a global role takes "manage all" on the platform.',
     });
   }

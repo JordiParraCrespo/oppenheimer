@@ -1,11 +1,10 @@
 import { type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { ThrottlerGuard, type ThrottlerLimitDetail } from '@nestjs/throttler';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AuthFailureLimiterPort } from '../../auth/application/auth-failure-limiter.port';
 import type { CredentialScopePort } from '../../auth/application/credential-scope.port';
 import { AUTH_FAILURE_LIMITER, CREDENTIAL_SCOPE } from '../../auth/auth.di-tokens';
 import type { ScopedRequest } from '../../auth/domain/scope-context.types';
-import { ThrottlingErrors } from '../domain/throttling.errors';
+import { ThrottlingTooManyRequestsError } from '../application/throttling-errors.factory';
 
 type HandleRequestProps = Parameters<ThrottlerGuard['handleRequest']>[0];
 
@@ -50,7 +49,7 @@ export class CredentialThrottlerGuard extends ThrottlerGuard {
     if (credentialKey?.startsWith('cred:') && this.failures) {
       const retryAfter = await this.failures.retryAfter(request.ip ?? 'unknown', credentialKey);
       if (retryAfter > 0) {
-        throw new AppError(ThrottlingErrors.TOO_MANY_REQUESTS, {
+        throw new ThrottlingTooManyRequestsError({
           detail: `Too many refused credentials from this address; retry in ${retryAfter}s`,
           extensions: { retryAfter },
         });
@@ -60,9 +59,7 @@ export class CredentialThrottlerGuard extends ThrottlerGuard {
     return super.handleRequest(requestProps);
   }
 
-  protected async getTracker(req: Record<string, unknown>): Promise<string> {
-    const request = req as unknown as ScopedRequest;
-
+  protected async getTracker(request: ScopedRequest): Promise<string> {
     const credentialKey = await this.credentialKeyOf(request);
     if (credentialKey) return credentialKey;
 
@@ -84,7 +81,7 @@ export class CredentialThrottlerGuard extends ThrottlerGuard {
     _context: ExecutionContext,
     limit: ThrottlerLimitDetail,
   ): Promise<void> {
-    throw new AppError(ThrottlingErrors.TOO_MANY_REQUESTS, {
+    throw new ThrottlingTooManyRequestsError({
       detail: `Rate limit reached; retry in ${limit.timeToBlockExpire}s`,
       extensions: { retryAfter: limit.timeToBlockExpire },
     });

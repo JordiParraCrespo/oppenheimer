@@ -2,7 +2,7 @@
 "@oppenheimer/shared": minor
 "@oppenheimer/api": minor
 "@oppenheimer/backend-agents": patch
-"@oppenheimer/backend-engine": patch
+"@oppenheimer/agents-sdk": patch
 ---
 
 Analytics prices every model the bots, Codex and Antigravity offer, not only

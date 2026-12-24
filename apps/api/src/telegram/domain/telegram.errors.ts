@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const TelegramErrors = {
   /** No such connected Telegram bot of the caller's. */

@@ -22,7 +22,8 @@ export class HostUnpairedDomainEventHandler {
     private readonly links: LinkRegistryPort,
   ) {}
 
-  @OnEvent(HostUnpairedDomainEvent.name)
+  // `suppressErrors: false`: a closed link is no longer found, so a redelivery closes nothing.
+  @OnEvent(HostUnpairedDomainEvent.name, { suppressErrors: false })
   handle(event: Pick<HostUnpairedDomainEvent, 'aggregateId' | 'wipe'>): void {
     const link = this.links.find(event.aggregateId);
     if (!link) return;

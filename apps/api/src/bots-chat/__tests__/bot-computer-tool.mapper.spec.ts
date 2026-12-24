@@ -3,7 +3,7 @@
  * only what the action takes. The tool's own spec covers the rest of a call.
  */
 import { computerActSchema } from '@oppenheimer/shared/protocol';
-import { COMPUTER_ACTION_SPECS } from '../application/bot-computer.policy';
+import { COMPUTER_ACTION_SPECS } from '../application/hosts/bot-computer.policy';
 import { toHostComputerRequest } from '../bot-computer-tool.mapper';
 
 describe('toHostComputerRequest', () => {

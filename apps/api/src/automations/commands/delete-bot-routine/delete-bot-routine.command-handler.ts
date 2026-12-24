@@ -1,11 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { AutomationVersionConflictError } from '../../application/automation-errors.factory';
 import { BotRoutineResolver } from '../../application/bot-routine.resolver';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
-import { AutomationErrors } from '../../domain/automations.errors';
 import { DeleteBotRoutineCommand } from './delete-bot-routine.command';
 
 /** Delete a bot's routine: a tombstone, as any automation's. Its triggers stop; its runs are kept. */
@@ -23,7 +22,7 @@ export class DeleteBotRoutineCommandHandler
     const routine = await this.routines.require(command.scope, command.botId, command.routineId);
     routine.delete(new Date());
     if ((await this.automations.save(routine, routine.version)) === 'conflict') {
-      throw new AppError(AutomationErrors.VERSION_CONFLICT);
+      throw new AutomationVersionConflictError();
     }
     return routine.id;
   }

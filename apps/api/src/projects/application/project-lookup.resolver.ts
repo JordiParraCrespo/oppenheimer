@@ -1,11 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
-import { requireFound } from '@oppenheimer/backend-core';
 import { None, type Option } from 'oxide.ts';
 import type { ProjectRepositoryPort } from '../database/project.repository.port';
 import type { ProjectEntity } from '../domain/project.entity';
-import { ProjectErrors } from '../domain/projects.errors';
 import { PROJECT_REPOSITORY } from '../projects.di-tokens';
+import { ProjectNotFoundError } from './project-errors.factory';
 import type { ProjectLookupPort } from './project-lookup.port';
 
 @Injectable()
@@ -26,9 +25,11 @@ export class ProjectLookupResolver implements ProjectLookupPort {
     await this.projects.provisionUnassigned(scope.organizationId);
     // Written a moment ago under this very workspace; unreadable means the
     // scope cannot see its own workspace's projects.
-    return requireFound(await this.projects.findUnassigned(scope), ProjectErrors.NOT_FOUND, {
-      detail: 'No Unassigned project is visible',
-    });
+    const provisioned = await this.projects.findUnassigned(scope);
+    if (provisioned.isNone()) {
+      throw new ProjectNotFoundError({ detail: 'No Unassigned project is visible' });
+    }
+    return provisioned.unwrap();
   }
 }
 

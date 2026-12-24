@@ -27,7 +27,11 @@ export class FindFeatureFlagHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'FeatureFlag' })
   @RequireScopes('flags:read')
-  @ApiOperation({ summary: 'Get a feature flag with its targeting' })
+  @ApiOperation({
+    summary: 'Get a feature flag with its targeting',
+    description:
+      'The flag’s catalog entry (type, variants, default) and, in `config`, its saved rules: null for a flag nobody has configured, which serves its default.',
+  })
   @ApiResponse({ status: 200, type: FeatureFlagResponseDto })
   @ApiProblemResponse({ status: 404, description: 'No such flag in the catalog', code: 'FLAG_001' })
   async findFeatureFlag(@Param('key') key: string): Promise<FeatureFlagResponseDto> {

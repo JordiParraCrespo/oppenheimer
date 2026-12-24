@@ -6,7 +6,7 @@
  * the routine, or saves one for a request that is a loop.
  */
 import { BOT_RUNNABLE_BUILT_IN_SKILL_NAMES, parseBotSlashCommand } from '@oppenheimer/shared';
-import { BOT_BUILT_IN_SKILLS, composeTurnMessage } from '../domain/bot-skill.policy';
+import { BOT_BUILT_IN_SKILLS, composeTurnMessage } from '../domain/skills/bot-skill.policy';
 
 const skill = {
   name: 'goal',

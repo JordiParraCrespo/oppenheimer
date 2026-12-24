@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { GithubInstallationNotFoundError } from '../../application/github-errors.factory';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
-import { GithubErrors } from '../../domain/github.errors';
 import { GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
 import { DisconnectInstallationCommand } from './disconnect-installation.command';
 
@@ -26,14 +25,14 @@ export class DisconnectInstallationCommandHandler
   async execute(command: DisconnectInstallationCommand): Promise<AggregateID> {
     const found = await this.installations.findOneById(command.scope, command.installationId);
     if (found.isNone()) {
-      throw new AppError(GithubErrors.INSTALLATION_NOT_FOUND, {
+      throw new GithubInstallationNotFoundError({
         detail: `No GitHub installation with id ${command.installationId}`,
       });
     }
 
     const installation = found.unwrap();
     installation.disconnect();
-    await this.installations.save(installation);
+    await this.installations.saveDisconnect(installation);
     return installation.id;
   }
 }

@@ -14,9 +14,9 @@ import {
   pullRequestWakeSourceKey,
   pullRequestWakeText,
   pullRequestWakeTurn,
-} from '../domain/bot-pull-request-wake.policy';
-import { BotSubscriptionEntity } from '../domain/bot-subscription.entity';
-import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../domain/bot-subscription.policy';
+} from '../domain/github/bot-pull-request-wake.policy';
+import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
+import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../domain/subscriptions/bot-subscription.policy';
 
 type PullProps = Parameters<typeof BotSubscriptionEntity.subscribeToPullRequest>[0];
 
@@ -167,7 +167,7 @@ describe('a pull request wake', () => {
         effort: null,
         timeZone: 'UTC',
         credentialScopes: null,
-      } as unknown as Parameters<typeof pullRequestWakeTurn>[0],
+      },
       wake(),
     );
     expect(turn).toMatchObject({

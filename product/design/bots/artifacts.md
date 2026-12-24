@@ -11,7 +11,7 @@ what we took and what we did not is §5.
 ## Decided
 
 - **Bots only, for now.** The one way in is the `publish_artifact` tool
-  (`apps/api/src/bots-chat/application/bot-artifact-tools.factory.ts`):
+  (`apps/api/src/bots-chat/application/messages/bot-artifact-tools.factory.ts`):
   a title, `markdown` or `html`, the whole page, and optionally the id of a
   page the same bot published, to replace it in place. No route publishes;
   `artifacts:read` and `artifacts:write` let a credential list, read,

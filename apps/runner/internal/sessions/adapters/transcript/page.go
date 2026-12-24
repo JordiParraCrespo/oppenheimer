@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -22,7 +23,7 @@ import (
 
 // ReadPage implements app.Transcripts. Without a conversation the page is
 // the tail: the last turns of a transcript that can be cut at a turn's
-// opening (Claude Code's), as many as reach its end within the page's
+// opening (chat.TurnCutter), as many as reach its end within the page's
 // bounds, and the whole conversation from its start otherwise. With the
 // conversation a page was read from, the lines after req.After. A cursor
 // for another conversation, past the file's end or not where a line starts
@@ -32,20 +33,15 @@ import (
 // and drops the Restarted that comes back. Only whole lines are read: one the
 // CLI is still writing waits for the next page.
 func (r *Reader) ReadPage(session domain.Session, req app.TranscriptPageRequest) (app.TranscriptPage, error) {
-	if session.Agent.ServesConversation() {
-		return app.TranscriptPage{}, app.ErrNoChat
+	agent := r.agents[session.Agent]
+	if own, ok := agent.(chat.Pager); ok {
+		return own.ReadPage(session, req)
 	}
-	if session.Agent == domain.AgentHermes {
-		if r.hermes.db == "" {
-			return app.TranscriptPage{}, app.ErrNoChat
-		}
-		return readHermesPage(r.hermes, session, req)
-	}
-	source, ok := r.chats[session.Agent]
+	source, ok := agent.(chat.Source)
 	if !ok {
 		return app.TranscriptPage{}, app.ErrNoChat
 	}
-	find, ok := source.finder(session)
+	find, ok := source.Finder(session)
 	if !ok {
 		return app.TranscriptPage{}, app.ErrNoChat
 	}
@@ -63,9 +59,9 @@ func (r *Reader) ReadPage(session domain.Session, req app.TranscriptPageRequest)
 	}
 	size, conversation := info.Size(), conversationName(path)
 	read := func(start int64) (app.TranscriptPage, error) {
-		t := source.transcriber()
-		if paged, ok := source.(pageSource); ok {
-			t = paged.pageTranscriber()
+		t := source.Transcriber()
+		if paged, ok := source.(chat.PageSource); ok {
+			t = paged.PageTranscriber()
 		}
 		page, err := readPage(path, start, size, info.ModTime(), t, req)
 		page.Conversation = conversation
@@ -73,14 +69,14 @@ func (r *Reader) ReadPage(session domain.Session, req app.TranscriptPageRequest)
 	}
 
 	if req.Conversation == "" {
-		cut, ok := source.(turnCutter)
+		cut, ok := source.(chat.TurnCutter)
 		if !ok {
 			return read(0)
 		}
 		// The fewest turns back that still reach the end, from tailTurns
 		// down: a page that stops short of the end is not its tail.
 		for turns := tailTurns; ; turns /= 2 {
-			start, err := pageStart(path, size, turns, cut.opensTurn)
+			start, err := pageStart(path, size, turns, cut.OpensTurn)
 			if err != nil {
 				return app.TranscriptPage{}, err
 			}
@@ -115,17 +111,17 @@ func conversationName(path string) string {
 // line, so a cursor always moves. What a page holds and where it ends is
 // pageTally's (`page_tally.go`).
 //
-// A transcriber that holds lines back (Grok's, whose reply arrives in
+// A transcriber that holds lines back (one whose agent's reply arrives in
 // chunks) is asked for them at the end only once the file has been quiet as
 // long as the chat view waits, by its last write: a reply still being
 // written is not cut in two. Whatever it still holds is not on the page,
 // which then ends after the last line that left it holding nothing, so the
 // next page reads those lines again whole; AtEnd still says the read
 // reached the end of what is written.
-func readPage(path string, start, size int64, modified time.Time, t chatTranscriber, req app.TranscriptPageRequest) (app.TranscriptPage, error) {
+func readPage(path string, start, size int64, modified time.Time, t chat.Transcriber, req app.TranscriptPageRequest) (app.TranscriptPage, error) {
 	page := app.TranscriptPage{Entries: []string{}, From: start, Next: start}
-	_, byLine := t.(lineByLine)
-	_, byLines := t.(lineEntries)
+	_, byLine := t.(chat.LineByLine)
+	_, byLines := t.(chat.LineEntries)
 	page.Partial = !byLine && !byLines && start > 0
 	file, err := os.Open(path) //nolint:gosec // the conversation's own file, found by the source's finder
 	if err != nil {
@@ -151,20 +147,20 @@ func readPage(path string, start, size int64, modified time.Time, t chatTranscri
 		}
 		var out [][]byte
 		if !line.long {
-			out = t.line(line.text, req.EntryMax)
+			out = t.Line(line.text, req.EntryMax)
 		}
-		if !p.line(out, line.long, line.size, t.holds()) {
+		if !p.line(out, line.long, line.size, t.Holds()) {
 			full = true
 			break
 		}
 	}
-	if atEnd && t.holds() {
-		out := t.quiet(time.Since(modified), req.EntryMax)
-		if !p.quiet(out, t.holds()) {
+	if atEnd && t.Holds() {
+		out := t.Quiet(time.Since(modified), req.EntryMax)
+		if !p.quiet(out, t.Holds()) {
 			full, atEnd = true, false
 		}
 	}
-	if p.finish(t.holds(), atEnd) {
+	if p.finish(t.Holds(), atEnd) {
 		page.Partial = true
 	}
 	page.Entries, page.Dropped, page.Next = p.entries, p.dropped, p.next

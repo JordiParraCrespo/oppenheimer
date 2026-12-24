@@ -1,8 +1,9 @@
-import type { ConfigService } from '@nestjs/config';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { FIELD_BOUNDS } from '@oppenheimer/shared';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { FindHostQuery } from '../../../hosts/queries/find-host/find-host.query';
 import { AnswerSessionDecisionCommand } from '../../../sessions/commands/answer-session-decision/answer-session-decision.command';
 import { CloseSessionCommand } from '../../../sessions/commands/close-session/close-session.command';
@@ -18,17 +19,23 @@ import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity'
 import { FindSessionQuery } from '../../../sessions/queries/find-session/find-session.query';
 import { LinkTaskSessionCommand } from '../../../tasks/commands/link-task-session/link-task-session.command';
 import { FindTaskQuery } from '../../../tasks/queries/find-task/find-task.query';
-import { BOT_APPROVAL_RESULT_MAX } from '../../domain/bot-approval.entity';
-import { BotToolPermissionEntity } from '../../domain/bot-tool-permission.entity';
-import { NO_PERMISSIONS, permissionsOf } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotSessionLinkResolver } from '../bot-session-link.resolver';
-import { BotSessionStartResolver } from '../bot-session-start.resolver';
-import { BotSessionToolsFactory } from '../bot-session-tools.factory';
-import { BotSessionWaitResolver } from '../bot-session-wait.resolver';
-import type { BotSessionWatchResolver } from '../bot-session-watch.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+import {
+  approvedWriteFake,
+  botSessionWatchResolverFake,
+} from '../../__tests__/bots-chat-collaborators.spec-support';
+import { BOT_APPROVAL_RESULT_MAX } from '../../domain/approvals/bot-approval.entity';
+import { BotToolPermissionEntity } from '../../domain/approvals/bot-tool-permission.entity';
+import { NO_PERMISSIONS, permissionsOf } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotSessionLinkResolver } from '../sessions/bot-session-link.resolver';
+import { BotSessionStartResolver } from '../sessions/bot-session-start.resolver';
+import { BotSessionToolsFactory } from '../sessions/bot-session-tools.factory';
+import { BotSessionWaitResolver } from '../sessions/bot-session-wait.resolver';
+import type { BotSessionWatchResolver } from '../sessions/bot-session-watch.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * Starting, prompting, answering and stopping sessions reach the owner's
@@ -60,6 +67,7 @@ const context = (
   permissions: NO_PERMISSIONS,
   approvals,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
 });
 
 const project = {
@@ -221,7 +229,7 @@ function setup(
 ) {
   const session = blockedSession();
   const queryBus = {
-    execute: vi.fn(async (query: unknown) => {
+    execute: vi.fn(async (query: unknown): Promise<unknown> => {
       if (query instanceof FindHostQuery) return { host: { name: 'build-02' }, online: true };
       if (query instanceof FindSessionQuery) return session;
       return project;
@@ -235,7 +243,13 @@ function setup(
   };
   const commandBus = {
     // A prompt or an answer comes back with the log entry it was recorded as.
-    execute: vi.fn(async () => ({ sessionId: 'session-1', hints: [] as string[], seq: 7 })),
+    execute: vi.fn(
+      async (_command: unknown): Promise<{ sessionId: string; hints: string[]; seq?: number }> => ({
+        sessionId: 'session-1',
+        hints: [],
+        seq: 7,
+      }),
+    ),
   };
   const watches = {
     follow: vi.fn<BotSessionWatchResolver['follow']>(async (_context, _sessionId, from, watch) =>
@@ -247,18 +261,17 @@ function setup(
     ),
   };
   const factory = new BotSessionToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
-    watches as unknown as BotSessionWatchResolver,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
+    botSessionWatchResolverFake(watches),
     new BotSessionStartResolver(
-      queryBus as unknown as QueryBus,
-      commandBus as unknown as CommandBus,
-      watches as unknown as BotSessionWatchResolver,
-      new BotSessionWaitResolver(queryBus as unknown as QueryBus),
-      new BotSessionLinkResolver({ getOrThrow: () => 'https://console.example' } as Pick<
-        ConfigService,
-        'getOrThrow'
-      > as ConfigService),
+      queryBusFake(queryBus.execute),
+      commandBusFake(commandBus.execute),
+      botSessionWatchResolverFake(watches),
+      new BotSessionWaitResolver(queryBusFake(queryBus.execute)),
+      new BotSessionLinkResolver(
+        new ConfigService({ 'app.frontendUrl': 'https://console.example' }),
+      ),
     ),
   );
   const call = (name: string, input: unknown) => {
@@ -698,6 +711,7 @@ describe('BotSessionToolsFactory', () => {
             ...context('auto', started.approvals),
             credentialScopes,
             approvalId: 'approval-1',
+            ...watch(approvedWriteFake()),
           },
           new AbortController().signal,
         );
@@ -1248,7 +1262,11 @@ describe('BotSessionToolsFactory', () => {
       const same = { task: 'Same brief', project_id: PROJECT };
       await definition.runApproved(
         { sessions: [same, same], wait_seconds: 0 },
-        { ...context('auto', started.approvals), approvalId: 'approval-9' },
+        {
+          ...context('auto', started.approvals),
+          approvalId: 'approval-9',
+          ...watch(approvedWriteFake()),
+        },
         new AbortController().signal,
       );
       const keys = started.commandBus.execute.mock.calls.map(

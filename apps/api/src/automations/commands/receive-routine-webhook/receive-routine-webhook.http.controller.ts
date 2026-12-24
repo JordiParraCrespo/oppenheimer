@@ -8,15 +8,15 @@ import {
   ApiSecurity,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiProblemResponse, AppError } from '@oppenheimer/backend-core';
+import { ApiProblemResponse } from '@oppenheimer/backend-core';
 import { WEBHOOK_SIGNATURE_HEADER } from '@oppenheimer/shared/automations';
 import type { Request } from 'express';
 import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
 import { isBodyTooLarge, rawBodyOf } from '../../../config/raw-body-parser';
-import { AutomationMapper } from '../../automation.mapper';
-import { AutomationErrors } from '../../domain/automations.errors';
+import { AutomationWebhookBodyTooLargeError } from '../../application/automation-errors.factory';
 import type { ReceivedWebhook } from '../../domain/routine-webhook.types';
 import { RoutineWebhookReceivedResponseDto } from '../../dtos/routine-webhook.response.dto';
+import { RoutineWebhookMapper } from '../../routine-webhook.mapper';
 import { ReceiveRoutineWebhookCommand } from './receive-routine-webhook.command';
 
 /**
@@ -31,10 +31,7 @@ import { ReceiveRoutineWebhookCommand } from './receive-routine-webhook.command'
 @ApiSecurity('none')
 @Controller('routine-webhooks')
 export class ReceiveRoutineWebhookHttpController {
-  constructor(
-    private readonly commandBus: CommandBus,
-    private readonly mapper: AutomationMapper,
-  ) {}
+  constructor(private readonly commandBus: CommandBus) {}
 
   @Post(':token')
   @NoPolicy('authenticated by the routine webhook’s token and signature, not by a user')
@@ -64,7 +61,7 @@ export class ReceiveRoutineWebhookHttpController {
     @Headers(WEBHOOK_SIGNATURE_HEADER) signature: string | undefined,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<RoutineWebhookReceivedResponseDto> {
-    if (isBodyTooLarge(request)) throw new AppError(AutomationErrors.WEBHOOK_BODY_TOO_LARGE);
+    if (isBodyTooLarge(request)) throw new AutomationWebhookBodyTooLargeError();
     const received = await this.commandBus.execute<ReceiveRoutineWebhookCommand, ReceivedWebhook>(
       new ReceiveRoutineWebhookCommand({
         token,
@@ -74,6 +71,6 @@ export class ReceiveRoutineWebhookHttpController {
         idempotencyKey,
       }),
     );
-    return this.mapper.receivedWebhookToResponse(received);
+    return RoutineWebhookMapper.receivedToResponse(received);
   }
 }

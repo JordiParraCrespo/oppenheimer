@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PAGINATION } from '../constants/index.js';
 import { githubInstallationIdSchema } from './primitives.js';
+import { uuidSchema } from './scalars.js';
 
 /**
  * GitHub App installation shapes. There is no repository schema and no
@@ -76,7 +77,7 @@ export const renameGithubTokenSchema = z.object({ label: githubTokenLabelSchema 
 export type RenameGithubTokenDto = z.infer<typeof renameGithubTokenSchema>;
 
 /** `PUT /github/tokens/pins/:githubRepoId`: which of the caller's tokens reads the repository. */
-export const pinGithubTokenSchema = z.object({ tokenId: z.string().uuid() });
+export const pinGithubTokenSchema = z.object({ tokenId: uuidSchema });
 export type PinGithubTokenDto = z.infer<typeof pinGithubTokenSchema>;
 
 /** A page of an installation's repositories when the reader asks for no other size. */
@@ -105,12 +106,12 @@ export const listInstallationRepositoriesQuerySchema = z.object({
   ids: z
     .preprocess(
       (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
-      z.array(z.coerce.number().int().positive()).min(1).max(REPOSITORY_IDS_MAX),
+      z.array(z.coerce.number<number>().int().positive()).min(1).max(REPOSITORY_IDS_MAX),
     )
     .optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  page: z.coerce.number<number>().int().min(1).max(10_000).default(1),
   limit: z.coerce
-    .number()
+    .number<number>()
     .int()
     .min(1)
     .max(PAGINATION.MAX_LIMIT)
@@ -128,8 +129,13 @@ export type ListInstallationRepositoriesQueryDto = z.infer<
  */
 export const listRepositoryBranchesQuerySchema = z.object({
   q: listingQ,
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-  limit: z.coerce.number().int().min(1).max(PAGINATION.MAX_LIMIT).default(BRANCHES_PAGE_SIZE),
+  page: z.coerce.number<number>().int().min(1).max(10_000).default(1),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(PAGINATION.MAX_LIMIT)
+    .default(BRANCHES_PAGE_SIZE),
 });
 
 export type ListRepositoryBranchesQueryDto = z.infer<typeof listRepositoryBranchesQuerySchema>;

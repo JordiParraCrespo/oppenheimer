@@ -1,5 +1,9 @@
-/** The Redis namespace of desktop tickets, `desktop:<random>`. */
-export const DESKTOP_TICKET_PREFIX = 'desktop:';
+import { type CacheKey, cacheKey } from '@oppenheimer/backend-cache';
+
+/** Where a desktop ticket is kept in the cache, until it is redeemed. */
+export function desktopTicketKey(ticket: string): CacheKey<DesktopTicket> {
+  return cacheKey('desktop', ticket);
+}
 
 /** The path the console opens a desktop's socket on, on this API's own origin. */
 export const DESKTOP_SOCKET_PATH = '/api/v1/relay/desktop';

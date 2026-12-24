@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { BOT_NOTICE_TEXT_MAX, type WorkspaceBotNotice } from '@oppenheimer/shared';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 
 /** A bot's latest notice, read across the workspace's bots (the Inbox). */
 export class WorkspaceBotNoticeResponseDto implements WorkspaceBotNotice {
@@ -21,3 +22,8 @@ export class WorkspaceBotNoticeResponseDto implements WorkspaceBotNotice {
   @ApiProperty({ format: 'date-time', description: 'When it came.' })
   at!: string;
 }
+
+/** One page of a workspace’s bot notices, newest first. */
+export class WorkspaceBotNoticePageResponseDto extends ListPageResponseDto(
+  WorkspaceBotNoticeResponseDto,
+) {}

@@ -1,4 +1,4 @@
-import type { DataSource, EntityManager, Repository } from 'typeorm';
+import { type EntityManager, Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { DomainEvent } from '../domain-event.base';
 import { VersionConflictException } from '../exceptions';
@@ -6,6 +6,7 @@ import { OutboxService } from '../outbox/outbox.service';
 import { TypeOrmRepositoryBase } from '../typeorm-repository.base';
 import { VersionedAggregateRoot } from '../versioned-aggregate-root.base';
 import { retryOnVersionConflict } from '../versioned-write';
+import { dataSourceFake, entityManagerFake } from './typeorm-fakes.spec-support';
 
 /**
  * The versioned write's contract as its callers see it: the statement it
@@ -37,7 +38,7 @@ interface NoteRecord {
 
 /** A non-tenant repository on the base's default write. */
 class NoteRepository extends TypeOrmRepositoryBase<Note, NoteRecord> {
-  protected readonly repository = { target: NoteTarget } as unknown as Repository<NoteRecord>;
+  protected readonly repository = new Repository<NoteRecord>(NoteTarget, entityManagerFake({}));
   protected readonly mapper = {
     toPersistence: (note: Note): NoteRecord => ({
       id: note.id,
@@ -61,18 +62,18 @@ class NoteRepository extends TypeOrmRepositoryBase<Note, NoteRecord> {
 /** A manager whose one `UPDATE` affects `affected` rows, and an outbox over it. */
 function harness(affected: number) {
   const builder = {
-    update: vi.fn(() => builder),
-    set: vi.fn(() => builder),
-    where: vi.fn(() => builder),
+    update: vi.fn().mockReturnThis(),
+    set: vi.fn<(values: Record<string, unknown>) => unknown>().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
     execute: vi.fn(async () => ({ affected })),
   };
   const outboxInsert = vi.fn().mockResolvedValue(undefined);
-  const manager = {
+  const manager = entityManagerFake({
     createQueryBuilder: vi.fn(() => builder),
     getRepository: vi.fn(() => ({ insert: outboxInsert })),
-  } as unknown as EntityManager;
+  });
   const transaction = vi.fn(async (work: (m: EntityManager) => Promise<unknown>) => work(manager));
-  const outbox = new OutboxService({ transaction, manager } as unknown as DataSource);
+  const outbox = new OutboxService(dataSourceFake({ transaction, manager }));
   return { builder, outbox, outboxInsert };
 }
 
@@ -88,7 +89,7 @@ describe('writeVersioned, through TypeOrmRepositoryBase.saveVersioned', () => {
 
     await save(outbox, note);
 
-    const [set] = builder.set.mock.calls[0] as unknown as [Record<string, unknown>];
+    const [set] = builder.set.mock.calls[0];
     expect(Object.keys(set).sort()).toEqual(['text', 'version']);
     expect(set.text).toBe('after');
     expect((set.version as () => string)()).toBe('"version" + 1');

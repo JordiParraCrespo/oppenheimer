@@ -1,6 +1,6 @@
 import { SessionChat } from '@oppenheimer/frontend-consumer';
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import {
   answerTextOf,
   blocksOf,
@@ -51,8 +51,7 @@ function turnOf(content: unknown[]) {
   return turn;
 }
 
-const t = ((key: string, options?: { count?: number }) =>
-  `${key.split('.').at(-1)}×${options?.count}`) as unknown as TFunction;
+const t = echoTranslator((key, values) => `${key.split('.').at(-1)}×${values?.count}`);
 
 describe('blocksOf', () => {
   it('puts the images a run of calls read after the run, which they do not split, and leaves out one the host only named', () => {
@@ -292,6 +291,19 @@ describe('the markers', () => {
       { kind: 'notice', id: 'n1', notice: 'interrupted' },
     ];
     expect(foldedBlocks(blocks).map((block) => block.id)).toEqual(['r1', 'n1']);
+  });
+
+  // Breaks if folding a turn hides a visual the agent showed, or the answer
+  // a visual closes.
+  it('keeps the visuals it showed, and the answer one of them closes', () => {
+    const blocks: ChatBlock[] = [
+      { kind: 'visual', id: 'v1', spec: {} },
+      { kind: 'tools', id: 'c1', calls: [] },
+      { kind: 'reply', id: 'r1', text: 'Eight done.' },
+      { kind: 'visual', id: 'v2', spec: {} },
+    ];
+    expect(foldedBlocks(blocks).map((block) => block.id)).toEqual(['v1', 'r1', 'v2']);
+    expect(answerTextOf(blocks)).toBe('Eight done.');
   });
 
   // Breaks if a background task that ends after the answer takes its place in the folded turn.

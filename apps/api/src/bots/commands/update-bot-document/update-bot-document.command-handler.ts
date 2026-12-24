@@ -1,13 +1,16 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  BotDocumentConflictError,
+  BotDocumentNotFoundError,
+} from '../../application/bot-errors.factory';
 import { BotHomeDocumentPolicy } from '../../application/bot-home-document.policy';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_DOCUMENT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotDocumentRepositoryPort } from '../../database/bot-document.repository.port';
 import { userActor } from '../../domain/bot.types';
-import { BotErrors } from '../../domain/bots.errors';
 import { UpdateBotDocumentCommand } from './update-bot-document.command';
 
 /**
@@ -35,7 +38,7 @@ export class UpdateBotDocumentCommandHandler
     const bot = await this.lookup.bot(scope, botId);
     const document = requireFound(
       await this.documents.findOne(scope, bot.id, documentName),
-      BotErrors.DOCUMENT_NOT_FOUND,
+      BotDocumentNotFoundError,
     );
     // What Settings showed, so the host refuses a save over an edit the bot
     // made there that has not reached this record yet.
@@ -47,7 +50,7 @@ export class UpdateBotDocumentCommandHandler
       note: input.note,
     });
     if (outcome === 'stale') {
-      throw new AppError(BotErrors.DOCUMENT_CONFLICT, {
+      throw new BotDocumentConflictError({
         detail: `${documentName} is at revision ${document.revision}, not ${input.baseRevision}`,
         extensions: { revision: document.revision },
       });
@@ -60,7 +63,7 @@ export class UpdateBotDocumentCommandHandler
       });
     }
     if (outcome === 'written' && (await this.documents.save(document)) === 'conflict') {
-      throw new AppError(BotErrors.DOCUMENT_CONFLICT, {
+      throw new BotDocumentConflictError({
         detail: `${documentName} was saved by someone else at the same time`,
       });
     }

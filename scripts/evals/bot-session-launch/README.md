@@ -64,7 +64,7 @@ for evals, not one whose chat you want to keep.
 
 It prints PASS or FAIL per case, with why, and writes everything the bot
 did to `reports/` (git-ignored). Run it again with `--repeat` after
-changing the bot's prompt (`bots-chat/domain/bot-prompt.policy.ts`) or
+changing the bot's prompt (`bots-chat/domain/tools/bot-prompt.policy.ts`) or
 `sessions_start`'s description, and on each provider and model bots run on:
 a pass on one model says little about another.
 

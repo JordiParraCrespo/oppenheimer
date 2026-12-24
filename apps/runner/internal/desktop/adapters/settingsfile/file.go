@@ -16,6 +16,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 var (
@@ -58,23 +59,7 @@ func (f File) Save(settings domain.Settings) error {
 	if err := os.MkdirAll(filepath.Dir(f.Path), 0o700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(f.Path), "."+filepath.Base(f.Path)+".*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name()) //nolint:errcheck // best effort on the failure path
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), f.Path)
+	return atomicfile.Write(f.Path, append(raw, '\n'), 0o600)
 }
 
 // Password is the first line of the file at path, which no other account may

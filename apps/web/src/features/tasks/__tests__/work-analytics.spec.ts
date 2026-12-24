@@ -7,15 +7,32 @@ const daysFrom = (start: string, count: number) =>
     new Date(Date.parse(`${start}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10),
   );
 
-const analytics = (days: string[], patch: Partial<WorkAnalytics> = {}): WorkAnalytics =>
-  ({
-    days,
-    createdByDay: days.map(() => 1),
-    completedByPersonByDay: days.map(() => 2),
-    completedByAgentByDay: days.map(() => 0),
-    todo: [],
-    ...patch,
-  }) as unknown as WorkAnalytics;
+const analytics = (days: string[], patch: Partial<WorkAnalytics> = {}): WorkAnalytics => ({
+  from: days[0] ?? '',
+  to: days.at(-1) ?? '',
+  days,
+  weeks: [],
+  tiles: {
+    completed: 0,
+    created: 0,
+    cycleTime: { medianHours: null, p75Hours: null, count: 0 },
+    reopened: 0,
+    blockedNow: 0,
+    onTime: { onTime: 0, withDueDate: 0 },
+    doneByAgents: 0,
+    costPerCompleted: { costUsd: null, reason: 'none_completed' },
+  },
+  stages: [],
+  openMilestones: 0,
+  todoMeasuredFrom: null,
+  projects: [],
+  milestoneRows: [],
+  createdByDay: days.map(() => 1),
+  completedByPersonByDay: days.map(() => 2),
+  completedByAgentByDay: days.map(() => 0),
+  todo: [],
+  ...patch,
+});
 
 describe('the Work tab’s throughput bars', () => {
   it('draws a bar a day over a fortnight', () => {

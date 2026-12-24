@@ -34,7 +34,11 @@ export class CreateRoleHttpController {
   @Version('1')
   @CheckPolicies({ action: 'create', subject: 'Role' })
   @RequireScopes('roles:write')
-  @ApiOperation({ summary: 'Create role' })
+  @ApiOperation({
+    summary: 'Create role',
+    description:
+      'Created in the active organization; with none, a platform admin (`manage all`) creates a global role. Conditions compare fields with a value or with `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$all`, `$size`, `$exists`, `$regex` and `$elemMatch`; `$or`, `$and`, `$nor` and `$not` are refused.',
+  })
   @ApiResponse({ status: 201, type: RoleResponseDto })
   @ApiProblemResponse({
     status: 409,
@@ -43,8 +47,14 @@ export class CreateRoleHttpController {
   })
   @ApiProblemResponse({
     status: 400,
-    description: 'No active organization, and the caller cannot create a global role',
-    code: 'ROLE_008',
+    description:
+      'A rule is malformed or its conditions use something the permission engine ignores; or there is no active organization, and the caller cannot create a global role',
+    code: ['VALIDATION_FAILED', 'ROLE_008'],
+  })
+  @ApiProblemResponse({
+    status: 403,
+    description: 'The role grants more than the caller holds',
+    code: 'ROLE_005',
   })
   async create(
     @Body() body: CreateRoleRequest,

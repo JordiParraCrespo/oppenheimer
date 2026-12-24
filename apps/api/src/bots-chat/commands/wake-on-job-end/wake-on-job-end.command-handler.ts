@@ -2,11 +2,11 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
-import { BotOwnerScopeResolver } from '../../application/bot-owner-scope.resolver';
+import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../bot-turn.mapper';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { jobWakeTurn } from '../../domain/bot-job-wake.policy';
+import { jobWakeTurn } from '../../domain/turns/bot-job-wake.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { WakeOnJobEndCommand } from './wake-on-job-end.command';
 

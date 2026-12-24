@@ -1,5 +1,6 @@
 import type { SessionDecision } from '@oppenheimer/shared/schemas/session-decision';
 import { describe, expect, it } from 'vitest';
+import { taskEntity } from '../../../testing';
 import { AutomationRunEntity } from '../../automations/automation.entity';
 import {
   BotApprovalEntity,
@@ -175,9 +176,9 @@ function run(id: string, minutesAgo: number, projectId: string | null = 'p-app')
     automationDeleted: false,
     projectId,
     status: 'failed',
-    outcome: 'failed' as never,
+    outcome: 'dispatched',
     skipReason: null,
-    cause: 'schedule' as never,
+    cause: 'schedule',
     causeSummary: { label: 'Schedule', text: 'Every night', eventType: 'schedule' },
     title: 'Audit',
     sessionId: null,
@@ -680,26 +681,18 @@ describe('composeInbox: a task an agent made', () => {
       minutesAgo?: number;
     } = {},
   ) =>
-    new TaskEntity(
+    taskEntity({
       id,
       projectId,
-      null,
       status,
-      'a0',
-      `Task ${id}`,
-      '',
-      null,
-      null,
-      status === 'done' ? at(1) : null,
-      [],
-      at(minutesAgo),
-      at(minutesAgo),
-      null,
-      1,
-      null,
+      rank: 'a0',
+      title: `Task ${id}`,
+      completedAt: status === 'done' ? at(1) : null,
+      createdAt: at(minutesAgo),
+      updatedAt: at(minutesAgo),
       origin,
       triagedAt,
-    );
+    });
 
   it('lists one waiting for its person, by when it was made, under its project', () => {
     const view = composeInbox(sources({ tasks: [task('t-1')] }), [], NOW);

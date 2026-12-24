@@ -1,9 +1,10 @@
 import {
   BOT_TOOL_OUTPUT_MAX,
+  clippedForCard,
   cut,
   fenceUntrusted,
   fitToolOutput,
-} from '../domain/bot-tool-text.policy';
+} from '../domain/tools/bot-tool-text.policy';
 
 /**
  * Text from outside is fenced so the prompt's rule (fenced text is data)
@@ -74,5 +75,12 @@ describe('fitToolOutput', () => {
     const fitted = fitToolOutput(answer);
     expect(fitted).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
     expect(fitted).not.toMatch(/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
+  });
+});
+
+describe('a task on a card', () => {
+  it('cuts the task to 200 characters, the mark among them', () => {
+    expect(clippedForCard(`${'x'.repeat(200)}  `)).toBe('x'.repeat(200));
+    expect(clippedForCard('x'.repeat(201))).toBe(`${'x'.repeat(199)}…`);
   });
 });

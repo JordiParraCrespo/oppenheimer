@@ -1,7 +1,8 @@
 import { generateKeyPairSync } from 'node:crypto';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { CapabilitiesService } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { GithubErrors } from '../../domain/github.errors';
 import { type GithubFetch, GithubHttp } from '../github-http.adapter';
 import { GithubIssuesAdapter } from '../github-issues.adapter';
 import { GithubPullsAdapter } from '../github-pulls.adapter';
@@ -34,7 +35,7 @@ const CONFIG: Record<string, string> = {
 };
 
 function configWith(values: Record<string, string> = CONFIG): ConfigService {
-  return { get: (key: string) => values[key] } as ConfigService;
+  return new ConfigService(values);
 }
 
 interface Answer {
@@ -47,21 +48,15 @@ interface Answer {
 /** Records every call and answers them in order. */
 function fakeFetch(answers: Answer[]) {
   const calls: { url: string; init: RequestInit }[] = [];
-  const impl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+  const impl = vi.fn<GithubFetch>(async (url, init) => {
     calls.push({ url: String(url), init: init ?? {} });
     const answer = answers.shift() ?? { body: {} };
-    return {
-      ok: (answer.status ?? 200) < 400,
+    return new Response(JSON.stringify(answer.body ?? {}), {
       status: answer.status ?? 200,
-      json: async () => answer.body ?? {},
-      text: async () => JSON.stringify(answer.body ?? {}),
-      headers: {
-        get: (name: string) =>
-          name === 'link' ? (answer.link ?? null) : (answer.headers?.[name] ?? null),
-      },
-    } as unknown as Response;
+      headers: { ...answer.headers, ...(answer.link ? { link: answer.link } : {}) },
+    });
   });
-  return { impl: impl as unknown as GithubFetch, calls, raw: impl };
+  return { impl, calls, raw: impl };
 }
 
 function build(answers: Answer[], options: { configured?: boolean } = {}) {
@@ -219,9 +214,9 @@ describe('minting a repository token', () => {
   });
 
   it('reports a request GitHub never answered as upstream trouble', async () => {
-    const failing = (async () => {
+    const failing: GithubFetch = async () => {
       throw new Error('The operation was aborted due to timeout');
-    }) as unknown as GithubFetch;
+    };
     const adapter = new GithubRestAdapter(
       configWith(),
       new CapabilitiesService({ github_app: true }),
@@ -232,6 +227,19 @@ describe('minting a repository token', () => {
       code: 'GITHUB_009',
     });
   });
+
+  // What breaks this: a proxy's HTML page under a 200 answering as this API's own 500.
+  it('reports a success that is not JSON as upstream trouble, with the status it came under', async () => {
+    const html: GithubFetch = async () => new Response('<html>proxy</html>');
+    const http = new GithubHttp(configWith(), html);
+
+    await expect(
+      http.request('https://api.github.com/user', {
+        bucket: 'app',
+        unauthorized: GithubErrors.APP_NOT_CONFIGURED,
+      }),
+    ).rejects.toMatchObject({ code: 'GITHUB_009', extensions: { upstreamStatus: 200 } });
+  });
 });
 
 describe('listing an installation’s repositories', () => {
@@ -240,14 +248,16 @@ describe('listing an installation’s repositories', () => {
       TOKEN_ANSWER,
       {
         body: { total_count: 2, repositories: [REPOSITORY] },
-        link: '<https://api.github.com/installation/repositories?per_page=100&page=2>; rel="next", <…>; rel="last"',
+        link: '<https://api.github.com/installation/repositories?per_page=100&page=2>; rel="next", <https://api.github.com/installation/repositories?per_page=100&page=2>; rel="last"',
       },
       { body: { total_count: 2, repositories: [{ ...REPOSITORY, id: 2, name: 'two' }] } },
     ]);
 
-    const repositories = await adapter.listInstallationRepositories(45678901);
+    const { items: repositories, stoppedShort } =
+      await adapter.listInstallationRepositories(45678901);
 
     expect(repositories.map((r) => r.githubRepoId)).toEqual([831004242, 2]);
+    expect(stoppedShort).toBe(false);
     expect(http.calls[1].url).toBe('https://api.github.com/installation/repositories?per_page=100');
     expect(http.calls[2].url).toContain('page=2');
     expect(repositories[0]).toMatchObject({
@@ -260,7 +270,10 @@ describe('listing an installation’s repositories', () => {
   it('stops when GitHub offers no next link', async () => {
     const { adapter, http } = build([
       TOKEN_ANSWER,
-      { body: { total_count: 1, repositories: [REPOSITORY] }, link: '<…>; rel="last"' },
+      {
+        body: { total_count: 1, repositories: [REPOSITORY] },
+        link: '<https://api.github.com/installation/repositories?per_page=100&page=2>; rel="last"',
+      },
     ]);
 
     await adapter.listInstallationRepositories(45678901);
@@ -292,7 +305,7 @@ describe('listing a repository’s branches', () => {
       'https://api.github.com/repos/acme-labs/oppenheimer/branches?per_page=100',
     );
     expect(listing.defaultBranch).toBe('main');
-    expect(listing.branches).toEqual([
+    expect(listing.items).toEqual([
       { name: 'main', commitSha: 'aaa', protected: true },
       { name: 'feature', commitSha: 'bbb', protected: false },
     ]);
@@ -328,7 +341,7 @@ describe('the installation claim proof', () => {
     // The user token authenticates the listing, and never leaves this adapter.
     expect(headerOf(http.calls[1].init, 'authorization')).toBe('Bearer ghu_user');
     // Visibility only. What the installation *is* comes from the App's own read.
-    expect(authorization.installations).toEqual([{ githubInstallationId: 45678901 }]);
+    expect(authorization.installations.items).toEqual([{ githubInstallationId: 45678901 }]);
     // Who authorized, and the tokens kept (sealed) to act in their name.
     expect(authorization.user).toEqual({ githubUserId: 583231, login: 'ana' });
     expect(authorization.tokens).toMatchObject({
@@ -386,7 +399,7 @@ describe('the installation claim proof', () => {
 
 describe('reading the authorizing person’s organization membership', () => {
   const AUTHORIZATION = {
-    installations: [{ githubInstallationId: 45678901 }],
+    installations: { items: [{ githubInstallationId: 45678901 }], stoppedShort: false },
     user: { githubUserId: 583231, login: 'ana' },
     tokens: {
       accessToken: 'ghu_ana',
@@ -496,7 +509,9 @@ describe('GitHub’s rate limit', () => {
       TOKEN_ANSWER,
     ]);
 
-    await expect(adapter.listInstallationRepositories(45678901)).resolves.toHaveLength(1);
+    await expect(adapter.listInstallationRepositories(45678901)).resolves.toMatchObject({
+      items: [{ githubRepoId: REPOSITORY.id }],
+    });
     await expect(adapter.listInstallationRepositories(45678901)).rejects.toMatchObject({
       code: 'GITHUB_015',
     });
@@ -668,8 +683,8 @@ describe('issues', () => {
       1,
     );
 
-    expect(issues.map((issue) => issue.number)).toEqual([7]);
-    expect(issues[0]).toMatchObject({
+    expect(issues.items.map((issue) => issue.number)).toEqual([7]);
+    expect(issues.items[0]).toMatchObject({
       labels: ['bug', 'p1'],
       assignees: ['jordi'],
       authorLogin: 'ana',
@@ -698,7 +713,7 @@ describe('issues', () => {
       2,
     );
 
-    expect(issues.map((issue) => issue.number)).toEqual([7, 8]);
+    expect(issues.items.map((issue) => issue.number)).toEqual([7, 8]);
     expect(http.calls).toHaveLength(2);
   });
 

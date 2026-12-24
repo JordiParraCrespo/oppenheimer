@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import { Repository } from 'typeorm';
+import {
+  byInstant,
+  type ListPage,
+  type ListPageRequest,
+  readListPage,
+} from '../../config/list-page';
 import { GithubTokenOrmEntity } from './github-token.orm-entity';
 import type {
   GithubTokenCheck,
@@ -10,9 +17,9 @@ import type {
 } from './github-token.repository.port';
 import { GithubTokenPinOrmEntity } from './github-token-pin.orm-entity';
 
-/** Postgres' code for a unique violation. */
-const UNIQUE_VIOLATION = '23505';
 const LABEL_KEY = 'UQ_github_token_user_label';
+
+const TOKENS_ORDER = byInstant('token', 'ASC');
 
 @Injectable()
 export class GithubTokenRepository implements GithubTokenRepositoryPort {
@@ -26,6 +33,14 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
   async findOwn(userId: string): Promise<GithubTokenRecord[]> {
     const rows = await this.tokens.find({ where: { userId }, order: { createdAt: 'ASC' } });
     return rows.map(toRecord);
+  }
+
+  findOwnPage(userId: string, page: ListPageRequest): Promise<ListPage<GithubTokenRecord>> {
+    // IDX_github_token_user_created.
+    const query = this.tokens
+      .createQueryBuilder('token')
+      .where('token.userId = :userId', { userId });
+    return readListPage(query, TOKENS_ORDER, page, toRecord);
   }
 
   async findOneOwn(userId: string, id: string): Promise<GithubTokenRecord | null> {
@@ -46,7 +61,7 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
       );
       return { id: saved.id };
     } catch (error) {
-      if (isLabelTaken(error)) return 'label_taken';
+      if (uniqueViolationOf(error) === LABEL_KEY) return 'label_taken';
       throw error;
     }
   }
@@ -56,7 +71,7 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
       const result = await this.tokens.update({ userId, id }, { label });
       return result.affected === 1;
     } catch (error) {
-      if (isLabelTaken(error)) return 'label_taken';
+      if (uniqueViolationOf(error) === LABEL_KEY) return 'label_taken';
       throw error;
     }
   }
@@ -93,12 +108,6 @@ export class GithubTokenRepository implements GithubTokenRepositoryPort {
   async unpin(userId: string, githubRepoId: number): Promise<void> {
     await this.pins.delete({ userId, githubRepoId: String(githubRepoId) });
   }
-}
-
-function isLabelTaken(error: unknown): boolean {
-  if (!(error instanceof QueryFailedError)) return false;
-  const driver = error.driverError as { code?: string; constraint?: string };
-  return driver.code === UNIQUE_VIOLATION && driver.constraint === LABEL_KEY;
 }
 
 function toRecord(row: GithubTokenOrmEntity): GithubTokenRecord {

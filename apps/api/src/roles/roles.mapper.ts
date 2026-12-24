@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
+import { userRoleCursor } from './application/user-role-cursor.policy';
 import { RoleOrmEntity } from './database/role.orm-entity';
 import { RoleEntity } from './domain/role.entity';
 import { Permission } from './domain/value-objects/permission.value-object';
+import type { UserRolePageResponseDto } from './dtos/role.response.dto';
 import { RoleResponseDto } from './dtos/role.response.dto';
 
 @Injectable()
@@ -46,5 +50,9 @@ export class RoleMapper implements Mapper<RoleEntity, RoleOrmEntity, RoleRespons
     dto.createdAt = entity.createdAt;
     dto.updatedAt = entity.updatedAt;
     return dto;
+  }
+
+  toPageResponse(page: ListPage<RoleEntity>, limit: number): UserRolePageResponseDto {
+    return toListPageResponse(page, limit, userRoleCursor.encode, (row) => this.toResponse(row));
   }
 }

@@ -20,7 +20,8 @@ its documentation. Never add a per-package `.env` or `.env.example`.
   containers. `vercel env pull` writes `.env.local`, which therefore silently
   overrides `.env`.
 - Entry points load it as their first import: `import '@oppenheimer/env/load';`
-  (`main.ts`, `config/data-source.ts`, `database/seed.ts`,
+  (`config/instrument.ts`, itself `main.ts`'s first import,
+  `config/data-source.ts`, `database/seed.ts`,
   `openapi-env.ts` (for `generate-openapi.ts`), `auth/infrastructure/better-auth.config.ts`). Do not import `dotenv/config` —
   it resolves `.env` against `process.cwd()`, which is exactly the fragility
   `@oppenheimer/env` replaces.
@@ -50,10 +51,10 @@ config**, and the code must work without it. Model absence honestly:
   module scope, reads the same parsed section through `databaseConfigFromEnv()`
   rather than `process.env`.
 - Declare the feature in `resolveCapabilities()`
-  (`src/capabilities/capabilities.module.ts`). The resolved set — currently
-  `google_oauth`, `github_oauth`, `github_app`, `s3_storage`,
-  `email_delivery`, `hosts`, `session_namer` — is computed once at boot and
-  logged at startup, so a self-hoster learns what the deployment can do from
+  (`src/capabilities/capabilities.module.ts`). The resolved set, whose names are
+  `DEPLOYMENT_CAPABILITIES` in
+  `packages/shared/src/types/deployment-capabilities.ts`, is computed once at
+  boot and logged at startup, so a self-hoster learns what the deployment can do from
   the log. Only the **client-facing subset** (`CLIENT_CAPABILITIES` in
   `@oppenheimer/shared`) is served by `GET /health/capabilities`, so clients
   can hide UI for capabilities that are off. Server-internal
@@ -172,11 +173,11 @@ needs a name no other module uses (`FindThingsHttpController`, never
 ## Validation
 
 - Request DTOs use Zod schemas from `packages/shared`
-- All user input is sanitized via `SanitizePipe` (strips HTML) and validated via
-  `nestjs-zod`'s `ZodValidationPipe`; both are registered globally in `apps/api/src/main.ts`.
-  A body whose strings are code or a transcript (JSON in a string, a message to an agent)
-  marks its DTO `@KeepsMarkup()`: stripping `<…>` there corrupts it, and it is never
-  rendered as HTML
+- All user input goes through `SanitizePipe` and then `nestjs-zod`'s
+  `ZodValidationPipe`, both registered globally in `apps/api/src/main.ts`. The first
+  only makes text storable: it drops NUL and replaces a lone surrogate half, which
+  Postgres refuses. It keeps `<`, `>` and markup as typed and leaves a field named
+  `…password` untouched, so whoever writes user text into HTML escapes it there
 - Paginated list queries extend `paginationSchema` from `@oppenheimer/shared` (its bounds are
   `PAGINATION`); the controller builds the response `meta` with `toPageMeta` from
   `@oppenheimer/backend-core`
@@ -184,9 +185,13 @@ needs a name no other module uses (`FindThingsHttpController`, never
   (`type: [FooResponseDto]`) names what keeps it small on a
   `// Bounded: <why>` line among its decorators (a cap enforced on write, a
   catalog in code, a vendor's own page). `pnpm check:api-structure` fails one
-  that does not; its `LEDGER` holds the routes still owed a page
+  that does not; its `LEDGER` holds the arrays kept beside their page
 
 ## Rate limiting
+
+A route with a `@Throttle` of its own must document its 429 (`RATE_001`). The global
+limit is not repeated on every route: `apps/docs/docs/errors.md` says any route can
+answer it.
 
 Apply `@Throttle()` on public-facing endpoints:
 
@@ -259,13 +264,16 @@ Request logging comes from `LoggingModule` in `@oppenheimer/backend-core`
   this.logger.log({ message: "Saved user", userId });
   ```
 
-- **Errors pass the stack as the second argument.** Passing the error object
-  itself loses the trace:
+- **Errors pass the stack as the second argument, through `loggedStack`.**
+  Passing the error object itself loses the trace, and a raw stack or message
+  can quote a bound value or a model provider's answer. `loggedStack(error)` and
+  `loggedError(error)` (`@oppenheimer/backend-core`) cap the text and leave that
+  out:
 
   ```typescript
   this.logger.error(
     { message: "Subscription sync failed", subscriptionId },
-    error instanceof Error ? error.stack : String(error),
+    loggedStack(error),
   );
   ```
 

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { UsageReportedPayload } from '@oppenheimer/shared/protocol';
+import { PLAN_LIMIT_WINDOWS, type UsageReportedPayload } from '@oppenheimer/shared/protocol';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { SessionMeterRepositoryPort } from './session-meter.repository.port';
 
@@ -148,7 +148,10 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
 
   /**
    * Q5 on PK_plan_limit_sample: a reading sent twice lands once. Then the
-   * host's readings past retention, a bounded batch picked through the key.
+   * host's readings past retention, a bounded batch picked through the key:
+   * the host's agents one probe each, then each agent's and window's oldest
+   * readings. `observedAt` is the key's last column, so without the two before
+   * it every reading the host keeps is walked, on nearly every report.
    */
   private async writeLimits(
     manager: EntityManager,
@@ -175,10 +178,25 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
       ],
     );
     await manager.query(
-      `DELETE FROM "plan_limit_sample" WHERE ctid = ANY (ARRAY(
-         SELECT ctid FROM "plan_limit_sample"
-         WHERE "hostId" = $1 AND "observedAt" < now() - $2::interval LIMIT $3))`,
-      [hostId, PLAN_LIMIT_RETENTION, PLAN_LIMIT_RETENTION_BATCH],
+      `WITH RECURSIVE agents AS (
+         (SELECT "agent" FROM "plan_limit_sample" WHERE "hostId" = $1 ORDER BY "agent" LIMIT 1)
+         UNION ALL
+         SELECT (SELECT s."agent" FROM "plan_limit_sample" s
+                  WHERE s."hostId" = $1 AND s."agent" > agents."agent"
+                  ORDER BY s."agent" LIMIT 1)
+           FROM agents WHERE agents."agent" IS NOT NULL
+       )
+       DELETE FROM "plan_limit_sample" WHERE ctid = ANY (ARRAY(
+         SELECT old.ctid
+           FROM agents
+           CROSS JOIN unnest($4::varchar[]) AS kept("window")
+           CROSS JOIN LATERAL (
+             SELECT s.ctid FROM "plan_limit_sample" s
+              WHERE s."hostId" = $1 AND s."agent" = agents."agent" AND s."window" = kept."window"
+                AND s."observedAt" < now() - $2::interval
+              ORDER BY s."observedAt" LIMIT $3) old
+          LIMIT $3))`,
+      [hostId, PLAN_LIMIT_RETENTION, PLAN_LIMIT_RETENTION_BATCH, PLAN_LIMIT_WINDOWS],
     );
   }
 }

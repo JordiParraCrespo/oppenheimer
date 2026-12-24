@@ -2,10 +2,11 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { BotApprovalStatus } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
-import type { BotApprovalEntity } from '../domain/bot-approval.entity';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
-import type { BotToolPermissionEntity } from '../domain/bot-tool-permission.entity';
-import type { BotTurnEntity } from '../domain/bot-turn.entity';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
+import type { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import type { BotToolPermissionEntity } from '../domain/approvals/bot-tool-permission.entity';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import type { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
 /** What a decision owes, written in the same transaction as the move itself. */
 export interface BotApprovalEffects {
@@ -21,6 +22,12 @@ export interface BotApprovalEffects {
    * `maxGrants` is `BOTS_034`, and the decision is not written either.
    */
   standing?: { permission: BotToolPermissionEntity; maxGrants: number };
+}
+
+/** One approval of the workspace's, with the name of the bot that asked. */
+export interface NamedBotApproval {
+  approval: BotApprovalEntity;
+  botName: string;
 }
 
 export interface BotApprovalRepositoryPort {
@@ -64,10 +71,31 @@ export interface BotApprovalRepositoryPort {
     status: BotApprovalStatus,
     limit: number | null,
   ): Promise<BotApprovalEntity[]>;
+  /** The caller's bots with a card pending, newest card first: what the sidebar asks, no card read. */
+  findPendingBotIds(scope: AccessScope): Promise<string[]>;
+
+  /**
+   * One page of the workspace's approvals in one status, newest first, each
+   * with its bot's name, and how many there are in all. No status is capped.
+   */
+  findWorkspacePage(
+    scope: AccessScope,
+    status: BotApprovalStatus,
+    page: ListPageRequest,
+  ): Promise<ListPage<NamedBotApproval>>;
+
+  /**
+   * Claims the one outside write of an approved call, committed before it is
+   * sent. True for one caller only, ever: `false` means a worker already began
+   * it (or the call ended), and it must not be sent again. The approval then
+   * holds the claim, which is what lets it write the call's result.
+   */
+  startCall(approval: BotApprovalEntity, at: Date): Promise<boolean>;
 
   /**
    * Stores a move, conditioned on the status the approval was loaded in (and,
-   * for a result, on there being none yet), with what it owes in the same
+   * for a result, on there being none yet and on no claim but the one this
+   * approval holds or was loaded with), with what it owes in the same
    * transaction: the turn that reports back, or the job that runs the call,
    * and the outcome it leaves in the bots' ledger (a call that fails after
    * its yes moves it on). Whether this write won: `false` means another got

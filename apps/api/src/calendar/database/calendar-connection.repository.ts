@@ -42,14 +42,23 @@ export class CalendarConnectionRepository
     await this.repository.insert(this.mapper.toPersistence(connection));
   }
 
-  async save(connection: CalendarConnectionEntity): Promise<void> {
-    const { id, organizationId, userId, ...changes } = this.mapper.toPersistence(connection);
-    await this.repository.update({ id, organizationId, userId }, changes);
+  async saveGrant(connection: CalendarConnectionEntity): Promise<void> {
+    const record = this.mapper.toPersistence(connection);
+    const { id, organizationId, userId } = record;
+    const { accountEmail, accountSubject, refreshTokenSealed, scopes, status } = record;
+    await this.repository.update(
+      { id, organizationId, userId },
+      { accountEmail, accountSubject, refreshTokenSealed, scopes, status },
+    );
   }
 
   async markRevoked(connection: CalendarConnectionEntity): Promise<void> {
     await this.repository.update(
-      { id: connection.id, organizationId: connection.organizationId },
+      {
+        id: connection.id,
+        organizationId: connection.organizationId,
+        refreshTokenSealed: connection.refreshTokenSealed,
+      },
       { status: 'revoked' },
     );
   }

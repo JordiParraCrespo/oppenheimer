@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 import { FlagConditionDto } from './feature-flag.response.dto';
 
 export class FlagSegmentResponseDto {
@@ -23,3 +24,6 @@ export class FlagSegmentResponseDto {
   @ApiProperty()
   updatedAt!: Date;
 }
+
+/** One page of the flag segments, by key. */
+export class FlagSegmentPageResponseDto extends ListPageResponseDto(FlagSegmentResponseDto) {}

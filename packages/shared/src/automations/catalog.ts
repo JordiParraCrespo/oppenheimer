@@ -1,3 +1,5 @@
+import { Duration } from '../time/index.js';
+
 /**
  * The trigger catalog: every event an automation can start on, as data.
  *
@@ -176,7 +178,7 @@ export const WEBHOOK_BODY_KEPT_CHARS = 16 * 1024;
  * How far a signed webhook's timestamp may be from the server's clock, in
  * seconds, before it is refused as stale (a replay of an old request).
  */
-export const WEBHOOK_SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
+export const WEBHOOK_SIGNATURE_TOLERANCE_SECONDS = Duration.minutes(5).toSeconds();
 
 /** The header a signed webhook carries: `t=<unix seconds>,v1=<hex HMAC-SHA256>`. */
 export const WEBHOOK_SIGNATURE_HEADER = 'x-oppenheimer-signature';
@@ -193,14 +195,6 @@ export type ExternalEventType = GithubEventType | GmailEventType | SlackEventTyp
  */
 export const TRIGGER_FILTER_FIELDS = ['baseBranch', 'branch', 'label', 'query', 'author'] as const;
 export type TriggerFilterField = (typeof TRIGGER_FILTER_FIELDS)[number];
-
-/**
- * How a filter compares. The frames offer one value or "any"; product/archive/github-experience.md's
- * `contains`, `one_of` and `regex` are operators to add here, not a change to
- * any stored shape.
- */
-export const TRIGGER_FILTER_OPS = ['any', 'equals'] as const;
-export type TriggerFilterOp = (typeof TRIGGER_FILTER_OPS)[number];
 
 /**
  * Where a run's worktree starts, decided by what fired it. The prompt can
@@ -410,13 +404,6 @@ export function externalEventDefinition(
   type: string,
 ): ExternalEventDefinition | undefined {
   return BY_TYPE.get(`${source}:${type}`);
-}
-
-/** The event types a source defines, in catalog order. */
-export function externalEventTypesOf(source: ExternalTriggerSource): readonly ExternalEventType[] {
-  return EXTERNAL_EVENT_CATALOG.filter((definition) => definition.source === source).map(
-    (definition) => definition.type,
-  );
 }
 
 /**
@@ -649,4 +636,3 @@ export const RUN_WINDOW_DAYS: Readonly<Record<RunWindow, number>> = {
 
 /** How far back the history chart and the editor's GitHub preview look. */
 export const RUN_HISTORY_DAYS = 30;
-export const TRIGGER_PREVIEW_DAYS = 7;

@@ -1,7 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import {
+  CalendarGoogleAccountLimitReachedError,
+  CalendarGoogleNotConfiguredError,
+  CalendarGoogleNotConnectedError,
+} from '../../application/calendar-errors.factory';
 import { GoogleConnectStateResolver } from '../../application/google-connect-state.resolver';
 import {
   CALENDAR_CONNECTION_REPOSITORY,
@@ -9,7 +13,6 @@ import {
   TOKEN_SEALER,
 } from '../../calendar.di-tokens';
 import type { CalendarConnectionRepositoryPort } from '../../database/calendar-connection.repository.port';
-import { CalendarErrors } from '../../domain/calendar.errors';
 import { canConnectAnotherAccount } from '../../domain/calendar-accounts.policy';
 import type { CalendarProviderPort } from '../../infrastructure/calendar-provider.port';
 import type { TokenSealerPort } from '../../infrastructure/token-sealer.port';
@@ -48,7 +51,7 @@ export class StartGoogleCalendarConnectionCommandHandler
   }: StartGoogleCalendarConnectionCommand): Promise<StartedGoogleConnection> {
     requireTenant(scope);
     if (!this.provider.isConfigured() || !this.sealer.isConfigured()) {
-      throw new AppError(CalendarErrors.GOOGLE_NOT_CONFIGURED);
+      throw new CalendarGoogleNotConfiguredError();
     }
     const loginHint = await this.loginHint(scope, input.connectionId);
     const { state, expiresAt } = await this.states.mint(scope.userId, scope.organizationId);
@@ -62,11 +65,12 @@ export class StartGoogleCalendarConnectionCommandHandler
   ): Promise<string | undefined> {
     if (connectionId) {
       const found = await this.connections.findOwnById(scope, connectionId);
-      return requireFound(found, CalendarErrors.GOOGLE_NOT_CONNECTED).accountEmail;
+      if (found.isNone()) throw new CalendarGoogleNotConnectedError();
+      return found.unwrap().accountEmail;
     }
     const held = await this.connections.findAllOwn(scope);
     if (!canConnectAnotherAccount(held.length)) {
-      throw new AppError(CalendarErrors.GOOGLE_ACCOUNT_LIMIT_REACHED);
+      throw new CalendarGoogleAccountLimitReachedError();
     }
     return undefined;
   }

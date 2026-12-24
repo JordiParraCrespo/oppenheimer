@@ -2,7 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { describeError } from '@oppenheimer/backend-core';
+import { loggedError, loggedStack } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { MembershipAccessPolicy } from '../../application/membership-access.policy';
 import { OrganizationCreatedDomainEvent } from '../../domain/events/organization-created.domain-event';
@@ -70,7 +70,7 @@ export class CreateOrganizationCommandHandler
       this.logger.warn({
         message: 'Could not provision the default workspace for a new organization',
         organizationId,
-        reason: describeError(error),
+        reason: loggedError(error),
       });
     }
   }
@@ -85,7 +85,7 @@ export class CreateOrganizationCommandHandler
     } catch (error) {
       this.logger.error(
         { message: 'A listener failed on a new organization', organizationId },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
     }
   }

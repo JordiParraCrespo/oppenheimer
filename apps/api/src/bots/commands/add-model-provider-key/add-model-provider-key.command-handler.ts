@@ -1,13 +1,15 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { MODEL_PROVIDER_CATALOG, MODEL_PROVIDER_KEYS_MAX } from '@oppenheimer/shared';
+import {
+  BotChatgptSignInOnlyError,
+  BotProviderKeysFullError,
+} from '../../application/bot-errors.factory';
 import { ModelProviderResolver } from '../../application/model-provider.resolver';
 import { MODEL_PROVIDER_CREDENTIAL_REPOSITORY, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../database/model-provider-credential.repository.port';
-import { BotErrors } from '../../domain/bots.errors';
 import {
   keyHintOf,
   ModelProviderCredentialEntity,
@@ -37,7 +39,7 @@ export class AddModelProviderKeyCommandHandler
   async execute({ scope, provider, apiKey }: AddModelProviderKeyCommand): Promise<AggregateID> {
     const known = this.providers.provider(provider);
     if (MODEL_PROVIDER_CATALOG[known].auth !== 'api_key') {
-      throw new AppError(BotErrors.CHATGPT_SIGN_IN_ONLY);
+      throw new BotChatgptSignInOnlyError();
     }
     requireTenant(scope);
     this.providers.assertConfigured();
@@ -49,7 +51,7 @@ export class AddModelProviderKeyCommandHandler
       updatedByUserId: scope.userId,
     });
     if ((await this.credentials.add(credential)) === 'full') {
-      throw new AppError(BotErrors.PROVIDER_KEYS_FULL, {
+      throw new BotProviderKeysFullError({
         detail: `A provider holds ${MODEL_PROVIDER_KEYS_MAX} keys at most`,
       });
     }

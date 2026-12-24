@@ -1,17 +1,9 @@
-import type { ProjectEntity, SessionEntity } from '@oppenheimer/frontend-consumer';
-import {
-  useMoveSession,
-  useProjectsSnapshot,
-  useSession,
-  useSetSessionHidden,
-  useSetSessionsMuted,
-} from '@oppenheimer/frontend-consumer/react';
-import { notifySuccess } from '@oppenheimer/frontend-web';
-import { useRef } from 'react';
-import { useTranslation } from 'react-i18next';
+import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import { useSession } from '@oppenheimer/frontend-consumer/react';
 import { SessionMenuContent, type SessionMenuPane } from '../components/session-menu-content';
 import { SessionTabCloseItems } from '../components/session-tab-close-items';
 import { SessionTabMenu } from '../components/session-tab-menu';
+import { useSessionMenuWrites } from '../hooks/use-session-menu-writes';
 import { useSessionPins } from '../hooks/use-session-pins';
 import { useSessionUnread } from '../hooks/use-session-unread';
 import type { CloseTabs } from '../lib/open-tabs';
@@ -57,37 +49,10 @@ export function SessionTabSessionMenu({
   /** A write this menu made settled: its error, or null when it landed. */
   onWrite: (error: Error | null) => void;
 }) {
-  const { t } = useTranslation();
   const { data: session } = useSession(sessionId);
   const { pins, setPinned } = useSessionPins();
   const unread = useSessionUnread(sessionId);
-  // Read, not subscribed to: only a move's toast names a project.
-  const projectsSnapshot = useProjectsSnapshot();
-  const mute = useSetSessionsMuted({
-    onSuccess: ({ reason }) => onWrite(reason),
-    onError: onWrite,
-  });
-  // The toasts say where it went: the session's row lands somewhere in the sidebar, out of sight.
-  const movedTo = useRef<ProjectEntity | null>(null);
-  const move = useMoveSession({
-    onSuccess: (moved, { projectId }) => {
-      onWrite(null);
-      // The pick, which may be past the walk of every project; else the walk.
-      const target =
-        (movedTo.current?.id === projectId ? movedTo.current : undefined) ??
-        projectsSnapshot()?.find((project) => project.id === projectId);
-      const project = target?.isUnassigned ? t('projects.unassigned') : (target?.name ?? '');
-      notifySuccess('sessionMoved', { name: moved.name, project });
-    },
-    onError: onWrite,
-  });
-  const visibility = useSetSessionHidden({
-    onSuccess: (changed, { hidden }) => {
-      onWrite(null);
-      notifySuccess(hidden ? 'sessionHidden' : 'sessionShown', { name: changed.name });
-    },
-    onError: onWrite,
-  });
+  const writes = useSessionMenuWrites(onWrite);
 
   if (!session) {
     return <SessionTabMenu at={at} index={index} count={count} onClose={onClose} />;
@@ -105,10 +70,10 @@ export function SessionTabSessionMenu({
       unread={unread.unread}
       onUnreadChange={unread.setUnread}
       muted={session.muted}
-      onMutedChange={(next) => mute.mutate({ ids: [session.id], muted: next })}
+      onMutedChange={(muted) => writes.setMuted(session, muted)}
       hidden={session.hidden}
-      onHiddenChange={(hidden) => visibility.mutate({ id: session.id, hidden })}
-      onMove={(projectId) => move.mutate({ id: session.id, projectId })}
+      onHiddenChange={(hidden) => writes.setHidden(session, hidden)}
+      onMove={(projectId) => writes.move(session, projectId)}
       onShare={session.isCloud ? undefined : () => onShare(session)}
       onDelete={() => onDelete(session)}
       moveList={(onPick) => (
@@ -116,7 +81,7 @@ export function SessionTabSessionMenu({
           size="sm"
           current={session.projectId}
           onPick={(project) => {
-            movedTo.current = project;
+            writes.pickProject(project);
             onPick(project.id);
           }}
         />

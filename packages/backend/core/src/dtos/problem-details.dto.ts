@@ -8,7 +8,7 @@ export class InvalidParamDto {
   name!: string;
 
   @ApiProperty({
-    example: 'Invalid email',
+    example: 'Invalid email address',
     description: 'Why the value was rejected',
   })
   reason!: string;

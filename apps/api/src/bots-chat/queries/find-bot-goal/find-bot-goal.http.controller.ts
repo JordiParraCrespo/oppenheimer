@@ -18,7 +18,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotGoalMapper } from '../../bot-goal.mapper';
-import type { BotGoalEntity } from '../../domain/bot-goal.entity';
+import type { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
 import { BotGoalStateResponseDto } from '../../dtos/bot-goal.response.dto';
 import { FindBotGoalQuery } from './find-bot-goal.query';
 
@@ -52,8 +52,6 @@ export class FindBotGoalHttpController {
     const goal = await this.queryBus.execute<FindBotGoalQuery, BotGoalEntity | null>(
       new FindBotGoalQuery(scope, botId),
     );
-    const dto = new BotGoalStateResponseDto();
-    dto.goal = goal ? this.mapper.toResponse(goal) : null;
-    return dto;
+    return this.mapper.toStateResponse(goal);
   }
 }

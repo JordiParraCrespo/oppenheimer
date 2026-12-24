@@ -1,15 +1,16 @@
-import type { CommandBus } from '@nestjs/cqrs';
-import type { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { LlmRateLimitError } from '@oppenheimer/backend-llm';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { type ConnectionOptions, Queue, Worker } from 'bullmq';
-import { DataSource, type Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { createTestDatabase, useTestRedis } from '../../__tests__/integration-services';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
 import { DURABLE_JOB_OPTIONS } from '../../config/queue-options.config';
 import { OutboxRelayService } from '../../outbox/infrastructure/outbox-relay.adapter';
-import type { BotConversationSummaryMapper } from '../bot-conversation-summary.mapper';
-import type { BotConversationSummaryOrmEntity } from '../database/bot-conversation-summary.orm-entity';
+import { BotConversationSummaryMapper } from '../bot-conversation-summary.mapper';
+import { BotConversationSummaryOrmEntity } from '../database/bot-conversation-summary.orm-entity';
 import { BotConversationSummaryRepository } from '../database/bot-conversation-summary.repository';
 import { BotSummariesProcessor } from '../infrastructure/bot-summaries.processor';
 
@@ -56,16 +57,16 @@ describe('bot summary jobs (integration)', () => {
     });
     relay = new OutboxRelayService(
       outbox,
-      {} as EventEmitter2,
+      new EventEmitter2(),
       new Map([[QUEUE_NAMES.BOT_SUMMARIES, queue]]),
       new Set([QUEUE_NAMES.BOT_SUMMARIES]),
     );
     relay.onApplicationBootstrap();
     // Staging reads nothing but the outbox.
     summaries = new BotConversationSummaryRepository(
-      {} as Repository<BotConversationSummaryOrmEntity>,
+      ormRepositoryFake(BotConversationSummaryOrmEntity, {}),
       outbox,
-      {} as BotConversationSummaryMapper,
+      new BotConversationSummaryMapper(),
     );
   }, 180000);
 
@@ -77,7 +78,7 @@ describe('bot summary jobs (integration)', () => {
   });
 
   afterAll(async () => {
-    await relay?.onApplicationShutdown();
+    await relay?.beforeApplicationShutdown();
     await queue?.close();
     await dataSource?.destroy();
   });
@@ -95,7 +96,7 @@ describe('bot summary jobs (integration)', () => {
   /** A worker that runs the real processor over a command bus that does `execute`. */
   function work(execute: () => Promise<void>): void {
     const commandBus = { execute };
-    const processor = new BotSummariesProcessor(commandBus as unknown as CommandBus);
+    const processor = new BotSummariesProcessor(commandBusFake(commandBus.execute));
     worker = new Worker(QUEUE_NAMES.BOT_SUMMARIES, (job, token) => processor.process(job, token), {
       connection,
       concurrency: 1,

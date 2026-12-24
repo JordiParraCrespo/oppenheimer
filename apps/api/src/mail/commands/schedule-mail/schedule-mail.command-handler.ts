@@ -1,10 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { GmailCallResolver } from '../../application/gmail-call.resolver';
+import {
+  MailScheduleFilesRefusedError,
+  MailScheduleTimeRefusedError,
+} from '../../application/mail-errors.factory';
 import type { MailSendRepositoryPort } from '../../database/mail-send.repository.port';
-import { MailErrors } from '../../domain/mail.errors';
 import { MailSendEntity } from '../../domain/mail-send.entity';
 import { scheduleRefusal } from '../../domain/mail-send.policy';
 import { MAIL_SEND_REPOSITORY } from '../../mail.di-tokens';
@@ -37,9 +39,9 @@ export class ScheduleMailCommandHandler
     const prior = await this.sends.findByApproval(approvalId);
     if (prior.isSome()) return prior.unwrap().id;
     const refusal = scheduleRefusal(sendAt, new Date());
-    if (refusal) throw new AppError(MailErrors.SCHEDULE_TIME_REFUSED, { detail: refusal });
+    if (refusal) throw new MailScheduleTimeRefusedError({ detail: refusal });
     if (plan.attachments.some((file) => file.source !== 'mail')) {
-      throw new AppError(MailErrors.SCHEDULE_FILES_REFUSED, {
+      throw new MailScheduleFilesRefusedError({
         detail: 'Attach files from mail, or send it now',
       });
     }

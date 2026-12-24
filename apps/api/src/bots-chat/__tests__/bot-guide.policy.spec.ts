@@ -12,10 +12,10 @@
  * @oppenheimer/docs check:guide`.
  */
 import { GUIDE_PAGES } from '@oppenheimer/shared/guide';
-import { guideIndexText, guidePageText } from '../domain/bot-guide.policy';
-import { type BotPromptInput, composeBotSystemPrompt } from '../domain/bot-prompt.policy';
-import { OPPENHEIMER_SKILL, withBuiltInSkills } from '../domain/bot-skill.policy';
-import { BOT_TOOL_OUTPUT_MAX } from '../domain/bot-tool-text.policy';
+import { OPPENHEIMER_SKILL, withBuiltInSkills } from '../domain/skills/bot-skill.policy';
+import { guideIndexText, guidePageText } from '../domain/tools/bot-guide.policy';
+import { type BotPromptInput, composeBotSystemPrompt } from '../domain/tools/bot-prompt.policy';
+import { BOT_TOOL_OUTPUT_MAX } from '../domain/tools/bot-tool-text.policy';
 
 const tool = (name: string) => ({ name, description: `Does ${name}.` });
 

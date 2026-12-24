@@ -1,8 +1,10 @@
+import { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { cloudRunsFake } from '../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../cloud-agents/domain/cloud-agents.errors';
-import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
+import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
 import { SessionCloudRunEntity } from '../../domain/session-cloud-run.entity';
 import { mintSessionSlug } from '../../domain/session-slug.policy';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
@@ -42,12 +44,12 @@ function cloudSession(minutesAgo: number, status: 'running' | 'finished' = 'runn
 }
 
 function setup(read: CloudRunsPort['read']) {
-  const runs: CloudRunsPort = { launch: vi.fn(), read: vi.fn(read) };
-  const sessions: Pick<WorkSessionRepositoryPort, 'saveCloudRunIf' | 'appendEvents'> = {
-    saveCloudRunIf: vi.fn().mockResolvedValue(true),
-    appendEvents: vi.fn(),
-  };
-  const resolver = new CloudSessionSyncResolver(runs, sessions as WorkSessionRepositoryPort);
+  const runs = cloudRunsFake({ read });
+  const sessions = workSessionRepositoryFake({
+    saveCloudRunIf: async () => true,
+    appendEvents: async () => ({ accepted: [], rejected: [], appended: [] }),
+  });
+  const resolver = new CloudSessionSyncResolver(runs, sessions);
   return { resolver, runs, sessions };
 }
 
@@ -85,7 +87,7 @@ describe('CloudSessionSyncResolver', () => {
 
     expect(sessions.saveCloudRunIf).toHaveBeenCalledWith(session.cloudRun, 'run-1');
     expect(session.cloudRun).toMatchObject({ status: 'finished', branch: 'cursor/fix' });
-    expect(vi.mocked(sessions.appendEvents).mock.calls[0][1].map((e) => e.idempotencyKey)).toEqual([
+    expect(sessions.appendEvents.mock.calls[0][1].map((e) => e.idempotencyKey)).toEqual([
       'cloud:run-1:started',
       'cloud:run-1:observed:done',
     ]);
@@ -103,5 +105,32 @@ describe('CloudSessionSyncResolver', () => {
     vi.mocked(runs.read).mockClear();
     await resolver.syncOne(cloudSession(0), NOW);
     expect(runs.read).not.toHaveBeenCalled();
+  });
+
+  // The vendor's words can repeat the prompt the run was launched with.
+  it('logs a refusal once by its codes, never in the vendor’s words', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { resolver } = setup(async () => {
+      throw new AppError(CloudAgentErrors.REQUEST_REFUSED, {
+        detail: 'Cursor: cannot run "fix the payroll for Ana"',
+        extensions: { upstreamCode: 'usage_limit_exceeded' },
+      });
+    });
+    const session = cloudSession(5);
+
+    await resolver.syncOne(session, NOW);
+
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'A cloud session could not be synced; showing what was last heard',
+          sessionId: session.id,
+          provider: 'cursor',
+          code: CloudAgentErrors.REQUEST_REFUSED.code,
+          upstreamCode: 'usage_limit_exceeded',
+        },
+      ],
+    ]);
+    warn.mockRestore();
   });
 });

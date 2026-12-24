@@ -3,10 +3,12 @@ import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
+import { Duration } from '@oppenheimer/backend-core';
 import { BotProductOfferMapper } from '../bot-product-offer.mapper';
-import { promptText } from '../domain/bot-prompt-text.policy';
-import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
-import { readPage } from '../domain/web-page-text.policy';
+import { promptText } from '../domain/tools/bot-prompt-text.policy';
+import { isPublicAddress, refuseUrl } from '../domain/web/web-address.policy';
+import { readPage } from '../domain/web/web-page-text.policy';
+import { untilAborted } from './until-aborted.util';
 import type { WebImageResult, WebPagePort, WebPageResult } from './web-page.port';
 
 /** Redirects followed before giving up. */
@@ -80,8 +82,8 @@ export class GuardedWebPageAdapter implements WebPagePort {
       if (refusal) return { kind: 'refused', reason: refusal };
       let pinned: Awaited<ReturnType<GuardedWebPageAdapter['resolve']>>;
       try {
-        pinned = await beforeDeadline(
-          this.resolve(current.hostname.replace(/^\[|\]$/g, '')),
+        pinned = await untilAborted(
+          () => this.resolve(current.hostname.replace(/^\[|\]$/g, '')),
           deadline,
         );
       } catch {
@@ -127,9 +129,8 @@ export class GuardedWebPageAdapter implements WebPagePort {
     signal: AbortSignal,
   ): Promise<Response> {
     const pin: LookupFunction = (_hostname, options, callback) => {
-      if ((options as { all?: boolean }).all) {
-        (callback as unknown as (error: null, addresses: object[]) => void)(null, [pinned]);
-      } else callback(null, pinned.address, pinned.family);
+      if (options.all) callback(null, [pinned]);
+      else callback(null, pinned.address, pinned.family);
     };
     const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
     return new Promise((resolve, reject) => {
@@ -211,27 +212,9 @@ function readBody(incoming: IncomingMessage, maxBytes: number): Promise<Response
   });
 }
 
-/** `work`, or a rejection once `signal` aborts: a slow name lookup is held to the fetch's deadline. */
-function beforeDeadline<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(signal.reason);
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason);
-    signal.addEventListener('abort', onAbort, { once: true });
-    work.then(
-      (value) => {
-        signal.removeEventListener('abort', onAbort);
-        resolve(value);
-      },
-      (error) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
-  });
-}
-
 function describeNetworkError(error: unknown, signal: AbortSignal): string {
-  if (signal.aborted) return `No answer within ${FETCH_TIMEOUT_MS / 1000} seconds.`;
+  if (signal.aborted)
+    return `No answer within ${Duration.milliseconds(FETCH_TIMEOUT_MS).toSeconds()} seconds.`;
   const code = (error as { code?: string }).code;
   return code ? `The connection failed (${code}).` : 'The connection failed.';
 }

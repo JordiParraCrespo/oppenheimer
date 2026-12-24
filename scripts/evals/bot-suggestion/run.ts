@@ -4,7 +4,7 @@
 // Once a bot has answered, the composer offers a guess at the person's next
 // message (`GET /bots/:id/suggestion`): the bot's own model is sent the end
 // of the chat (`composeSuggestionRequest` in
-// `apps/api/src/bots-chat/domain/bot-suggestion.policy.ts`, its words in
+// `apps/api/src/bots-chat/domain/messages/bot-suggestion.policy.ts`, its words in
 // `apps/api/src/bots-chat/domain/prompts/core/job-suggestion.md`), and its answer
 // is shown only when `suggestionText` keeps it. A change to those is what
 // this eval is for.
@@ -46,7 +46,7 @@ import {
   composeSuggestionRequest,
   type SuggestionMessage,
   suggestionText,
-} from '../../../apps/api/src/bots-chat/domain/bot-suggestion.policy';
+} from '../../../apps/api/src/bots-chat/domain/messages/bot-suggestion.policy';
 import { arg, pool, type Transport, transport, writeReport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

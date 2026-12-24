@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { absoluteUrlSchema } from './scalars.js';
 
 /**
  * A visual an agent shows in the chat: a title and a list of typed blocks the
@@ -208,10 +209,8 @@ const calloutBlock = z
   })
   .strict();
 
-const httpsUrl = z
-  .string()
+const httpsUrl = absoluteUrlSchema
   .max(2048)
-  .url()
   .refine((value) => /^https?:\/\//i.test(value), { params: { visual: 'https' } });
 
 /** The most characters of HTML one `html` block carries. */
@@ -298,7 +297,7 @@ export const visualSchema = z
         block.series.forEach((series, s) => {
           if (series.values.length !== block.labels.length) {
             ctx.addIssue({
-              code: z.ZodIssueCode.custom,
+              code: 'custom',
               path: ['blocks', index, 'series', s, 'values'],
               params: { visual: 'per-label', got: series.values.length, want: block.labels.length },
             });
@@ -309,7 +308,7 @@ export const visualSchema = z
         block.rows.forEach((row, r) => {
           if (row.length !== block.columns.length) {
             ctx.addIssue({
-              code: z.ZodIssueCode.custom,
+              code: 'custom',
               path: ['blocks', index, 'rows', r],
               params: { visual: 'per-column', got: row.length, want: block.columns.length },
             });
@@ -322,9 +321,10 @@ export const visualSchema = z
 export type Visual = z.infer<typeof visualSchema>;
 
 /** A path as the agent wrote it: `blocks[2].series[0].values`. */
-function pathOf(path: readonly (string | number)[]): string {
+function pathOf(path: readonly PropertyKey[]): string {
   return path.reduce<string>(
-    (out, part) => (typeof part === 'number' ? `${out}[${part}]` : out ? `${out}.${part}` : part),
+    (out, part) =>
+      typeof part === 'number' ? `${out}[${part}]` : out ? `${out}.${String(part)}` : String(part),
     '',
   );
 }
@@ -337,10 +337,10 @@ function pathOf(path: readonly (string | number)[]): string {
 export function visualErrors(error: z.ZodError): string[] {
   return error.issues.slice(0, 8).map((issue) => {
     const at = pathOf(issue.path) || 'visual';
-    if (issue.code === z.ZodIssueCode.invalid_union_discriminator) {
+    if (issue.code === 'invalid_union' && issue.discriminator !== undefined) {
       return `${at}: unknown block type; use one of ${visualBlockTypes.join(', ')}`;
     }
-    if (issue.code === z.ZodIssueCode.custom) {
+    if (issue.code === 'custom') {
       const { visual, got, want } = (issue.params ?? {}) as {
         visual?: string;
         got?: number;

@@ -1,14 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { CreateSessionDto } from '@oppenheimer/shared';
 import type { StagedFileReaderPort } from '../../links/application/staged-file-reader.port';
 import { STAGED_FILE_READER } from '../../links/links.di-tokens';
 import type { SessionLaunchFile } from '../domain/session-launch-file.types';
-import { SessionErrors } from '../domain/sessions.errors';
 import { CLOUD_FILES } from '../sessions.di-tokens';
 import type { CloudFilesPort } from './cloud-files.port';
 import { CloudTaskFactory } from './cloud-task.factory';
+import {
+  SessionAttachmentNotFoundError,
+  SessionCloudTaskTooLongError,
+} from './session-errors.factory';
 
 /**
  * Turns a cloud session's `attachmentIds` into files kept for its agent, or
@@ -44,12 +46,12 @@ export class CloudAttachmentsResolver {
       userId,
     });
     if (!files) {
-      throw new AppError(SessionErrors.ATTACHMENT_NOT_FOUND, {
+      throw new SessionAttachmentNotFoundError({
         detail: 'An attached file expired or was never uploaded here; attach it again.',
       });
     }
     if (!this.tasks.fits(prompt ?? '', files)) {
-      throw new AppError(SessionErrors.CLOUD_TASK_TOO_LONG, {
+      throw new SessionCloudTaskTooLongError({
         detail: `Each file adds a download link to the task, and with ${files.length} the task passes 2 KB. Shorten the task or attach fewer files.`,
       });
     }

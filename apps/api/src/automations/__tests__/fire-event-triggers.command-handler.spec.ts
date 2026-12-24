@@ -1,20 +1,22 @@
-import type { ConfigService } from '@nestjs/config';
-import type { QueryBus } from '@nestjs/cqrs';
+import { ConfigService } from '@nestjs/config';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
+import { queryBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { FindBranchSessionBotsQuery } from '../../sessions/queries/find-branch-session-bots/find-branch-session-bots.query';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import { BranchSessionBotsResolver } from '../application/branch-session-bots.resolver';
-import type { AutomationRunMapper } from '../automation-run.mapper';
 import { FireEventTriggersCommand } from '../commands/fire-event-triggers/fire-event-triggers.command';
 import { FireEventTriggersCommandHandler } from '../commands/fire-event-triggers/fire-event-triggers.command-handler';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
-import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
-import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import { storedEvent } from './automation-rows.spec-support';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+  automationSettingsRepositoryFake,
+} from './automations-ports.spec-support';
 
 const now = new Date('2026-09-27T10:00:00Z');
 
@@ -152,9 +154,9 @@ function setup(
   ],
   branchBots: string[] = [],
 ) {
-  const automations = {
+  const automations = automationRepositoryFake({
     findEventCandidates: vi.fn(async () => candidates),
-  } as unknown as AutomationRepositoryPort;
+  });
   const decided: AutomationRunEntity[] = [];
   const fireUnderCaps = vi.fn(
     async (
@@ -162,39 +164,26 @@ function setup(
       _automationId: string,
       _since: Date,
       decide: (counted: { automation: number; workspace: number }) => AutomationRunEntity,
+      _correlationId: string,
     ) => {
       const run = decide(recent);
       decided.push(run);
       return { run, runId: run.id, inserted: true };
     },
   );
-  const runs = { fireUnderCaps } as unknown as AutomationRunRepositoryPort;
-  const events = {
-    findOne: vi.fn(async () => Some({ subject: { name: 'acme/atlas' } })),
-  } as unknown as InboundEventLookupPort;
+  const runs = automationRunRepositoryFake({ fireUnderCaps });
+  const events = inboundEventLookupFake({
+    findOne: vi.fn(async () => Some(storedEvent())),
+  });
   const find = vi.fn(async () => ({ maxRunsPerWorkspaceHour: 7 }));
-  const settings: AutomationSettingsRepositoryPort = { find, upsert: vi.fn() };
-  const config = { get: () => undefined } as unknown as ConfigService;
-  const mapper = {
-    eventViewOf: () => ({
-      type: 'pr_opened',
-      source: 'github',
-      subjectRef: '101',
-      subjectName: 'acme/atlas',
-      actorLogin: 'octocat',
-      attributes: {},
-      context: {},
-    }),
-  } as unknown as AutomationRunMapper;
-  const queryBus = {
-    execute: vi.fn(async () => branchBots),
-  } as unknown as QueryBus & { execute: ReturnType<typeof vi.fn> };
+  const settings = automationSettingsRepositoryFake({ find });
+  const config = new ConfigService({});
+  const queryBus = queryBusFake(async () => branchBots);
   const handler = new FireEventTriggersCommandHandler(
     automations,
     runs,
     events,
     new AutomationLimitsResolver(settings, config),
-    mapper,
     new BranchSessionBotsResolver(queryBus),
   );
   return { handler, candidates, fireUnderCaps, find, decided, queryBus };

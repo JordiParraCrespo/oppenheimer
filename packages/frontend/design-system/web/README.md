@@ -31,9 +31,9 @@ Wire the styles into the app's CSS entry alongside Tailwind:
   `@theme` mapping. Utilities: `figures` (tabular mono), `eyebrow` (the 11px
   uppercase label), `glass`, `scrollbar-thin`, `scrollbar-strong` (the chat's
   bar, in muted ink with a longer thumb).
-- No vendored faces: `--font-sans` / `--font-display` / `--font-mono` are the
-  system stacks (SF Pro and SF Mono on Apple platforms, the platform's UI face
-  elsewhere)
+- One vendored face: `--font-sans` / `--font-display` are Inter, its variable
+  files in `src/assets/fonts/`; `--font-mono` is the system stack (SF Mono on
+  Apple platforms)
 - `src/assets/imagery/` — the auth carousel photographs.
 - `src/hooks/` — the generic React hooks every UI layer shares, exported from
   the root: `useControlled` (a controlled/uncontrolled `value`, written once),

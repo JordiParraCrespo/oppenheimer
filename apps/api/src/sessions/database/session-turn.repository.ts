@@ -22,7 +22,8 @@ export class SessionTurnRepository {
   /**
    * Each session's latest turn, for the sessions a read loads: what its task
    * is doing now, which a bot's wake and its looks decide from. One query for
-   * the page, newest turn per session.
+   * the page, one backward probe of `UQ_session_turn_session_seq` per session:
+   * its earlier turns, each with its whole prompt and result, are never read.
    */
   async findLatestForSessions(
     manager: EntityManager,
@@ -30,9 +31,10 @@ export class SessionTurnRepository {
   ): Promise<Map<string, SessionTurnFold>> {
     if (sessionIds.length === 0) return new Map();
     const rows: SessionTurnOrmEntity[] = await manager.query(
-      `SELECT DISTINCT ON ("sessionId") * FROM "session_turn"
-        WHERE "sessionId" = ANY($1::uuid[])
-        ORDER BY "sessionId", "seq" DESC`,
+      `SELECT turn.* FROM unnest($1::uuid[]) AS session(id)
+        CROSS JOIN LATERAL (
+          SELECT * FROM "session_turn" WHERE "sessionId" = session.id
+           ORDER BY "seq" DESC LIMIT 1) turn`,
       [sessionIds],
     );
     return new Map(rows.map((row) => [row.sessionId, SessionTurnMapper.toDomain(row)]));

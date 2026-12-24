@@ -10,6 +10,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { TelegramAccountNotFoundError } from '../../application/telegram-errors.factory';
 import { TelegramAccountResponseDto } from '../../dtos/telegram-account.response.dto';
 import {
   FindTelegramAccountsQuery,
@@ -42,10 +43,16 @@ export class LinkTelegramHttpController {
       'Hands the host’s runner the token @BotFather gave for a bot; the runner checks it with Telegram, keeps it, and long-polls the Bot API with it. The token is never stored by the control plane. Read the account back: `connected` once the host polls, `revoked` with a reason when Telegram refused the token. The caller’s Telegram bot already on that host takes the new token, keeping its messages.',
   })
   @ApiResponse({ status: 201, type: TelegramAccountResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TELEGRAM_002' })
   @ApiProblemResponse({
     status: 404,
     description: 'No such host of the caller’s',
     code: 'HOSTS_001',
+  })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The Telegram bot was disconnected again meanwhile',
+    code: 'TELEGRAM_001',
   })
   @ApiProblemResponse({ status: 409, description: 'The host is offline', code: 'TELEGRAM_004' })
   @ApiProblemResponse({
@@ -78,7 +85,8 @@ export class LinkTelegramHttpController {
     const [view] = await this.queryBus.execute<FindTelegramAccountsQuery, TelegramAccountView[]>(
       new FindTelegramAccountsQuery({ scope, id }),
     );
-    if (!view) throw new Error('a connected Telegram bot could not be read back');
+    // Removed since it was written.
+    if (!view) throw new TelegramAccountNotFoundError({ extensions: { accountId: id } });
     return this.mapper.toResponse(view.account, view.hostOnline);
   }
 }

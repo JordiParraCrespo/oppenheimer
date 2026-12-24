@@ -1,23 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { filesIn, sessionFilesIn } from '../lib/session-files';
-
-/** A DataTransfer-shaped object: jsdom's own does not carry files. */
-function transfer({
-  items = [],
-  files = [],
-}: {
-  items?: { kind: string; type: string; file?: File }[];
-  files?: File[];
-}): DataTransfer {
-  return {
-    items: items.map((item) => ({
-      kind: item.kind,
-      type: item.type,
-      getAsFile: () => item.file ?? null,
-    })),
-    files,
-  } as unknown as DataTransfer;
-}
+import { dataTransfer as transfer } from './data-transfer.spec-support';
 
 const shot = new File([new Uint8Array([0x89, 0x50])], 'shot.png', { type: 'image/png' });
 const jpeg = new File([new Uint8Array([0xff, 0xd8])], 'b.jpg', { type: 'image/jpeg' });

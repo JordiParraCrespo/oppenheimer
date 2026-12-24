@@ -23,12 +23,15 @@ export class DeleteRoleHttpController {
   @Version('1')
   @CheckPolicies({ action: 'delete', subject: 'Role' })
   @RequireScopes('roles:write')
-  @ApiOperation({ summary: 'Delete role' })
+  @ApiOperation({
+    summary: 'Delete role',
+    description: 'Everyone who holds the role loses what it granted.',
+  })
   @ApiResponse({ status: 200 })
   @ApiProblemResponse({
     status: 403,
-    description: 'System roles cannot be deleted',
-    code: 'ROLE_003',
+    description: 'A system role, or a role that is not the active organization’s to delete',
+    code: ['ROLE_003', 'ROLE_006'],
   })
   @ApiProblemResponse({ status: 404, description: 'Role not found', code: 'ROLE_001' })
   async remove(

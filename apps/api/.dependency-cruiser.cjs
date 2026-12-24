@@ -38,6 +38,7 @@ const CROSS_MODULE_PUBLIC_SURFACE = [
   '\\.repository\\.port\\.ts$', // the port itself
   '^src/[^/]+/infrastructure/[^/]+\\.port\\.ts$', // ports for non-database adapters
   '^src/[^/]+/application/[^/]+\\.port\\.ts$', // ports an application layer publishes
+  '^src/[^/]+/application/[^/]+/[^/]+\\.port\\.ts$', // the same, in a capability folder
   '^src/[^/]+/domain/', // entities, value objects, events, errors
   '^src/[^/]+/dtos/', // the response contracts it publishes
   '\\.(command|query)\\.ts$', // a bus message, to dispatch it
@@ -64,6 +65,14 @@ module.exports = {
       to: { circular: true },
     },
     {
+      name: 'production-imports-no-tests',
+      comment:
+        'Production code imports no test code (TESTS: a spec, or a file under a module’s or src’s own __tests__/, where the spec helpers live), type-only and re-exports included. tsconfig.build.json leaves them out of the build, so such an import ships test code in the app or names a module the built app cannot find. A test may import whatever it likes.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: TESTS },
+      to: { path: TESTS },
+    },
+    {
       name: 'domain-stays-pure',
       comment:
         'The domain layer may only depend on @oppenheimer/backend-ddd, @oppenheimer/backend-authz, @oppenheimer/shared and node core. No NestJS, TypeORM, oxide.ts, @oppenheimer/backend-core, or any other infrastructure.',
@@ -72,6 +81,17 @@ module.exports = {
       to: {
         dependencyTypesNot: ['core'],
         pathNot: ['^src/[^/]+/domain/', 'packages/(backend/ddd|backend/authz|shared)/'],
+      },
+    },
+    {
+      name: 'domain-loads-ddd-domain',
+      comment:
+        'A domain loads @oppenheimer/backend-ddd/domain, the pure building blocks, and ./paging. The package root re-exports ./persistence, which loads TypeORM, so a runtime import of the root or of ./persistence brings TypeORM into the domain; a type-only import loads nothing and is allowed. A cursor policy takes the cursor contract (CursorCodec, keysetCursorOf, listCursorOf, isPrintedTimestamptz) from ./paging, which loads nothing either.',
+      severity: 'error',
+      from: { path: '^src/[^/]+/domain/' },
+      to: {
+        path: 'packages/backend/ddd/(dist|src)/(index|persistence)(\\.d)?\\.(js|ts)$',
+        dependencyTypesNot: ['type-only'],
       },
     },
     {
@@ -116,7 +136,7 @@ module.exports = {
         'TypeORM persistence models (*.orm-entity.ts) belong to the database layer. Outer layers use the domain entity instead. (The mapper and module wiring are exempt.)',
       severity: 'error',
       from: {
-        path: '^src/[^/]+/(domain|commands|queries|dtos)/',
+        path: '^src/[^/]+/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/',
       },
       to: { path: '\\.orm-entity\\.ts$' },
     },
@@ -126,16 +146,7 @@ module.exports = {
         'TypeORM is a detail of the persistence adapter. Everything inside it — including application-layer policies and resolvers — asks a repository port instead, so the store can change without them noticing.',
       severity: 'error',
       from: {
-        path: '^src/[^/]+/(domain|commands|queries|application|dtos)/',
-        // Ledger: the policy and the resolver read ORM repositories directly
-        // and still need a port. Both reach across into organizations'/roles'
-        // tables, which is what makes the port worth defining rather than
-        // inlining. active-organization.resolver.ts no longer exists.
-        pathNot: [
-          '^src/authz/application/active-organization\\.resolver\\.ts$',
-          '^src/authz/application/principal-residency\\.policy\\.ts$',
-          '^src/authz/application/scope\\.resolver\\.ts$',
-        ],
+        path: '^src/[^/]+/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/',
       },
       to: { path: 'node_modules/(typeorm|@nestjs/typeorm)/' },
     },
@@ -209,6 +220,25 @@ module.exports = {
         path: '^src/$1/(commands|queries)/([^/]+)/',
         pathNot: ['^src/$1/(commands|queries)/$3/', '\\.(command|query)\\.ts$'],
       },
+    },
+    {
+      name: 'only-wiring-imports-a-module',
+      comment:
+        'Only a *.module.ts imports another module’s *.module.ts. The class drags in everything that module binds, so a handler, a resolver or an adapter that needs something of it takes the port or the token it publishes.',
+      severity: 'error',
+      from: {
+        path: '^src/([^/]+)/',
+        pathNot: ['^src/[^/]+/[^/]+\\.module\\.ts$', ...TESTS],
+      },
+      to: { path: '^src/(?!$1/)[^/]+/[^/]+\\.module\\.ts$' },
+    },
+    {
+      name: 'config-imports-no-module',
+      comment:
+        'src/config is read by every module and belongs to none, so it imports none. An import here ties two modules together where `module-graph.json`, which leaves src/config out, cannot see it.',
+      severity: 'error',
+      from: { path: '^src/config/', pathNot: TESTS },
+      to: { path: '^src/(?!config/)[^/]+/' },
     },
     {
       name: 'no-cross-module-internals',

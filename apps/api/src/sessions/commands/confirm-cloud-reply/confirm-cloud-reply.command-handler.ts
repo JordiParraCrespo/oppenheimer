@@ -1,8 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { SessionNoActiveOrganizationError } from '../../application/session-errors.factory';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_CLOUD_CHAT_REPOSITORY } from '../../sessions.di-tokens';
 import { ConfirmCloudReplyCommand } from './confirm-cloud-reply.command';
 
@@ -23,7 +22,7 @@ export class ConfirmCloudReplyCommandHandler
 
   async execute(command: ConfirmCloudReplyCommand): Promise<boolean> {
     const organizationId = command.scope.organizationId;
-    if (!organizationId) throw new AppError(SessionErrors.NO_ACTIVE_ORGANIZATION);
+    if (!organizationId) throw new SessionNoActiveOrganizationError();
     return this.chat.confirmBrowserDelivery(organizationId, command.userId, command.replyId);
   }
 }

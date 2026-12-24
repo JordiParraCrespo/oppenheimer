@@ -1,13 +1,14 @@
-import type { ConfigService } from '@nestjs/config';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { SESSION_TRANSCRIPT_PAGE_MAX } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { UpdateHostRunnerCommand } from '../../../hosts/commands/update-host-runner/update-host-runner.command';
 import { FindHostQuery } from '../../../hosts/queries/find-host/find-host.query';
 import { FindHostsQuery } from '../../../hosts/queries/find-hosts/find-hosts.query';
 import { FindProjectsQuery } from '../../../projects/queries/find-projects/find-projects.query';
+import { workSessionRepositoryFake } from '../../../sessions/__tests__/session-repository.spec-support';
 import { SessionLoaderResolver } from '../../../sessions/application/session-loader.resolver';
 import { SESSION_EVENT_KINDS } from '../../../sessions/domain/session-state.policy';
 import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
@@ -19,17 +20,19 @@ import { FindSessionTranscriptQuery } from '../../../sessions/queries/find-sessi
 import { FindSessionTranscriptQueryHandler } from '../../../sessions/queries/find-session-transcript/find-session-transcript.query-handler';
 import { FindSessionsQuery } from '../../../sessions/queries/find-sessions/find-sessions.query';
 import { SearchSessionsQuery } from '../../../sessions/queries/search-sessions/search-sessions.query';
+import { projectOf } from '../../__tests__/bot-entities.spec-support';
 import { projectPageOf } from '../../__tests__/project-page.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import {
   SESSION_READ_BUDGET_KEY,
   SESSION_READ_CHARS_PER_TURN,
-} from '../../domain/bot-session-read-budget.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BOT_TOOL_OUTPUT_MAX } from '../../domain/bot-tool-text.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotHostToolsFactory } from '../bot-host-tools.factory';
-import { BotSessionLinkResolver } from '../bot-session-link.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+} from '../../domain/sessions/bot-session-read-budget.policy';
+import { BOT_TOOL_OUTPUT_MAX } from '../../domain/tools/bot-tool-text.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotHostToolsFactory } from '../hosts/bot-host-tools.factory';
+import { BotSessionLinkResolver } from '../sessions/bot-session-link.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The host and session tools a bot reads through: each dispatches the
@@ -50,15 +53,16 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
 const PROJECT_ID = '44444444-4444-4444-8444-444444444444';
 
 /** Session links over the console's address, `app.frontendUrl`. */
-const links = new BotSessionLinkResolver({
-  getOrThrow: () => 'https://console.example',
-} as Pick<ConfigService, 'getOrThrow'> as ConfigService);
+const links = new BotSessionLinkResolver(
+  new ConfigService({ 'app.frontendUrl': 'https://console.example' }),
+);
 
 /** The owner's projects, unless a test answers the projects query itself. */
 function setup(
@@ -69,21 +73,26 @@ function setup(
   const queryBus = {
     execute: vi.fn(async (query: unknown) =>
       query instanceof FindProjectsQuery
-        ? projectPageOf([{ id: PROJECT_ID, name: 'Website' }], query)
+        ? projectPageOf([projectOf(PROJECT_ID, 'Website')], query)
         : answer(query),
     ),
   };
-  const commandBus = { execute: vi.fn(async () => undefined) };
-  const approvals = { request: vi.fn(async () => ({ status: 'requested', approvalId: 'a-1' })) };
+  const commandBus = { execute: vi.fn(async (_command: unknown): Promise<unknown> => undefined) };
+  const approvals = {
+    request: vi.fn<BotApprovalRequesterPort['request']>(async () => ({
+      status: 'requested',
+      approvalId: 'a-1',
+    })),
+  };
   const factory = new BotHostToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
     links,
   );
   const tool = (name: string) => {
     const found = factory.definitions().find((definition) => definition.name === name);
     if (!found) throw new Error(`no tool ${name}`);
-    return found.bind({ ...context, permission, approvals, conversationId } as BotToolContext);
+    return found.bind({ ...context, permission, approvals, conversationId });
   };
   const call = (name: string, input: unknown) =>
     tool(name).run(input, { signal: new AbortController().signal });
@@ -700,7 +709,9 @@ describe('BotHostToolsFactory', () => {
         })),
       };
       const sessions = new FindSessionTranscriptQueryHandler(
-        new SessionLoaderResolver({ findOneById: async () => Some(work) } as never),
+        new SessionLoaderResolver(
+          workSessionRepositoryFake({ findOneById: async () => Some(work) }),
+        ),
         port,
       );
       const { call } = setup((query) =>
@@ -860,7 +871,7 @@ describe('BotHostToolsFactory', () => {
     });
 
     it('is a read the toolbox may hand a delegate child, behind sessions:read', () => {
-      const factory = new BotHostToolsFactory({} as QueryBus, {} as CommandBus, links);
+      const factory = new BotHostToolsFactory(queryBusFake(), commandBusFake(), links);
       const definition = factory.definitions().find((tool) => tool.name === 'sessions_list');
       expect(definition?.readOnly).toBe(true);
       expect(definition?.scope).toBe('sessions:read');
@@ -902,14 +913,14 @@ describe('BotHostToolsFactory', () => {
         }),
       };
       const factory = new BotHostToolsFactory(
-        queryBus as unknown as QueryBus,
-        { execute: vi.fn() } as unknown as CommandBus,
+        queryBusFake(queryBus.execute),
+        commandBusFake(vi.fn()),
         links,
       );
       const bind = (name: string) => {
         const definition = factory.definitions().find((tool) => tool.name === name);
         if (!definition) throw new Error(`no tool ${name}`);
-        return definition.bind({ ...context, budget } as BotToolContext);
+        return definition.bind({ ...context, budget });
       };
       return (name: string, input: unknown) =>
         bind(name).run(input, { signal: new AbortController().signal });

@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const InboxErrors = {
   /** The path's key is not `<kind>:<id>` in the characters a key may hold. */

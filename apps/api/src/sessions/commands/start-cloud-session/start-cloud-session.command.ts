@@ -13,6 +13,11 @@ export class StartCloudSessionCommand extends CommandBase {
   readonly origin: SessionOrigin;
   /** The bot that asked, when origin is `bot`: the routines read it back (`ownSessionGuard`). */
   readonly botId?: string;
+  /**
+   * Record the agent an earlier request under this key started, and start
+   * none: `SESSIONS_001` when the vendor has no such agent.
+   */
+  readonly recoverOnly?: boolean;
 
   constructor(props: CommandProps<StartCloudSessionCommand>) {
     super(props);
@@ -22,5 +27,6 @@ export class StartCloudSessionCommand extends CommandBase {
     this.idempotencyKey = props.idempotencyKey;
     this.origin = props.origin;
     this.botId = props.botId;
+    this.recoverOnly = props.recoverOnly;
   }
 }

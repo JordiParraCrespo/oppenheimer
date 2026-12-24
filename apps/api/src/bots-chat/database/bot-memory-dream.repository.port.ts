@@ -1,4 +1,4 @@
-import type { DreamedFact, DreamState, StoredDream } from '../domain/bot-dream.policy';
+import type { DreamedFact, DreamState, StoredDream } from '../domain/memory/bot-dream.policy';
 
 /** What the trigger weighs: the facts a dream would rewrite, and the writes since the last one. */
 export interface DreamWeight {
@@ -39,6 +39,12 @@ export interface BotMemoryDreamRepositoryPort {
    * the bot's own oldest `log` facts making room past `max`. The dream as it was undone, or null when there is none to undo.
    */
   undo(organizationId: string, botId: string, max: number): Promise<StoredDream | null>;
+  /**
+   * Whether no curation was staged for the bot within `intervalMs`: the cheap
+   * question to ask before reading its skills. An answer, not a claim; the
+   * day is claimed by `stageCuration`.
+   */
+  isCurationDue(organizationId: string, botId: string, intervalMs: number): Promise<boolean>;
   /**
    * Stages the skill curator's run, `delayMs` from now so the bot is idle by
    * then, unless one was staged within `intervalMs`: the day is claimed in the

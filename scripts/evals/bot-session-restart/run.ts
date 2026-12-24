@@ -26,11 +26,11 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { RestartSessionCommand } from '../../../apps/api/src/sessions/commands/restart-session/restart-session.command';
 import { SendSessionPromptCommand } from '../../../apps/api/src/sessions/commands/send-session-prompt/send-session-prompt.command';
 import type { WorkSessionEntity } from '../../../apps/api/src/sessions/domain/work-session.entity';

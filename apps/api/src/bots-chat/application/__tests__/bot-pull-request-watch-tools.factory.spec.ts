@@ -5,22 +5,26 @@
  * per-bot limit is shared with sessions; and unwatch touches only the bot's own
  * subscription. The upsert and its unique index are the integration suite's.
  */
-import type { QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { listed, repositoryAccessFake } from '../../../github/__tests__/github-ports.spec-support';
 import type { GithubInstallationEntity } from '../../../github/domain/github-installation.entity';
 import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../../pull-requests/queries/find-pull-request/find-pull-request.query';
+import { botSubscriptionRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
-import { BotSubscriptionEntity } from '../../domain/bot-subscription.entity';
-import { BOT_SUBSCRIPTIONS_PER_BOT } from '../../domain/bot-subscription.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotPullRequestWatchResolver } from '../bot-pull-request-watch.resolver';
-import { BotPullRequestWatchToolsFactory } from '../bot-pull-request-watch-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
+import { BOT_SUBSCRIPTIONS_PER_BOT } from '../../domain/subscriptions/bot-subscription.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotPullRequestWatchResolver } from '../github/bot-pull-request-watch.resolver';
+import { BotPullRequestWatchToolsFactory } from '../github/bot-pull-request-watch-tools.factory';
+import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const owner = emptyScope('owner-1', 'org-1');
 const INSTALLATION = '11111111-1111-4111-8111-111111111111';
@@ -32,6 +36,8 @@ function setup(
     usable?: boolean;
     state?: 'open' | 'merged' | 'closed';
     following?: BotSubscriptionEntity[];
+    /** The listing ended before its last repository. */
+    stoppedShort?: boolean;
   } = {},
 ) {
   const subscriptions = {
@@ -50,7 +56,8 @@ function setup(
       if (query instanceof FindInstallationsQuery) {
         return [{ id: INSTALLATION, isUsable: options.usable ?? true } as GithubInstallationEntity];
       }
-      if (query instanceof ListInstallationRepositoriesQuery) return options.repositories ?? [REPO];
+      if (query instanceof ListInstallationRepositoriesQuery)
+        return listed(options.repositories ?? [REPO], options.stoppedShort);
       if (query instanceof FindPullRequestQuery) {
         return { number: 128, installationId: INSTALLATION, state: options.state ?? 'open' };
       }
@@ -59,15 +66,20 @@ function setup(
   };
   const factory = new BotPullRequestWatchToolsFactory(
     new BotPullRequestWatchResolver(
-      subscriptions as unknown as BotSubscriptionRepositoryPort,
-      queries as unknown as QueryBus,
+      botSubscriptionRepositoryFake(subscriptions),
+      queryBusFake(queries.execute),
       new BotSubscriptionMapper(),
+      new BotRepositoryLookupResolver(
+        queryBusFake(queries.execute),
+        repositoryAccessFake({ repositoryOf: async () => ({ ...REPO, archived: false }) as never }),
+      ),
     ),
   );
   const context: BotToolContext = {
     owner,
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'Europe/Madrid',
@@ -148,6 +160,26 @@ describe('BotPullRequestWatchToolsFactory', () => {
         .isError,
     ).toBe(true);
     expect(suspended.subscriptions.subscribe).not.toHaveBeenCalled();
+  });
+
+  // Regression: past the most repositories one read takes, the bot was told the
+  // repository was not one its owner can read.
+  it('follows a repository past a cut-short listing by its id, and by name says it may still exist', async () => {
+    const listedBefore = { githubRepoId: 1, fullName: 'acme-labs/web' };
+    const past = { repositories: [listedBefore], stoppedShort: true };
+    const byId = setup(past);
+    await byId.call('watch_pull_request', { repository: REPO.githubRepoId, number: 128 });
+    expect(byId.subscriptions.subscribe).toHaveBeenCalledOnce();
+
+    const byName = setup(past);
+    const result = await byName.call('watch_pull_request', {
+      repository: 'acme-labs/app',
+      number: 128,
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content).toContain('it may still be there');
+    expect(result.content).toContain('github_repo_id');
+    expect(byName.subscriptions.subscribe).not.toHaveBeenCalled();
   });
 
   it('refuses a pull request that is already merged or closed', async () => {

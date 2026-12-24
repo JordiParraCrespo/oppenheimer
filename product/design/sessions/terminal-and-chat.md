@@ -57,7 +57,7 @@ nothing reads or relays the person's Claude credentials.
   its signature) is dropped, and a tool's output and the file a tool wrote
   are cut (4 KB and 6 KB). An image, pasted with a prompt or in a tool's
   result (a screenshot the agent read), goes as a JPEG preview in the room
-  the entry has left under the link's 64 KB (`image_preview.go`: the
+  the entry has left under the link's 64 KB (`chat/preview.go`: the
   largest side from 1600px down that fits, on white where it was
   transparent); one with no room, or a WebP the standard library cannot
   read, is only named. The console shows the previews as tiles that open
@@ -103,12 +103,18 @@ nothing reads or relays the person's Claude credentials.
   the newest turn stays open and an older one folds to its words and cards;
   a live turn's clock and its call in flight tick ("Running `pnpm test`
   29s", in the present tense, under a sweeping shimmer); a group wears the
-  glyph its calls share; a file reads by its name with its folder after it;
+  glyph its calls share (until 2026-12-24, below); a file reads by its name with its folder after it;
   a failed call shows its first error line without opening it; thinking is
   open while it happens and then reads "Thought for 4s" (the gap to the next
   transcript line); a settled turn that changed files ends on Codex's
   changed-files card; folds animate their height; the chat, its frame and
   the page bar are one ground.
+- **Work and words are one column** (2026-12-24). A line of work (a run of
+  calls, a call on its own, a thought) is the reply's own 15px in muted ink,
+  on the reply's left edge and with no glyph; an open run rules its calls in
+  one hairline card, where each keeps its glyph. A finished subagent's dot is
+  grey, since blue read as still running. The chat scrolls with the pointer
+  anywhere over its pane, not only over the text.
 - **Since then** (2026-10-26): tool calls stay folded while the agent is in
   them, the call in flight on the line under the summary; a long
   conversation draws its latest 40 turns, the earlier ones a click away

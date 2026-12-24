@@ -5,9 +5,10 @@ import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { botFormSpecSchema, type PlanTaskEventKind } from '@oppenheimer/shared';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
+import { chatgptCredentialResolverFake } from '../../bots/__tests__/bots-collaborators.spec-support';
+import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotCopyRegistry } from '../../bots/application/bot-copy.registry';
-import type { ChatgptCredentialResolver } from '../../bots/application/chatgpt-credential.resolver';
-import type { TurnCredentialsPort } from '../../bots/application/turn-credentials.port';
 import { TurnCredentialsResolver } from '../../bots/application/turn-credentials.resolver';
 import { BotMapper } from '../../bots/bot.mapper';
 import { BotDocumentMapper } from '../../bots/bot-document.mapper';
@@ -32,27 +33,17 @@ import { BotSkillEntity } from '../../bots/domain/bot-skill.entity';
 import { ModelProviderCredentialEntity } from '../../bots/domain/model-provider-credential.entity';
 import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-key-sealer.port';
 import { ModelProviderCredentialMapper } from '../../bots/model-provider-credential.mapper';
-import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type { BotApprovalRequestFactory } from '../application/bot-approval-request.factory';
-import { BotApprovalStartedPolicy } from '../application/bot-approval-started.policy';
-import type { BotAutoReviewerFactory } from '../application/bot-auto-reviewer.factory';
-import { BotChannelWakeResolver } from '../application/bot-channel-wake.resolver';
-import type { BotHeldReplyResolver } from '../application/bot-held-reply.resolver';
-import { BotModelAccessResolver } from '../application/bot-model-access.resolver';
-import { BotOpeningMediaResolver } from '../application/bot-opening-media.resolver';
-import type { BotOwnerPermissionsResolver } from '../application/bot-owner-permissions.resolver';
-import type { BotOwnerScopeResolver } from '../application/bot-owner-scope.resolver';
-import type { BotPermissionsResolver } from '../application/bot-permissions.resolver';
-import type { BotRuleReviewerFactory } from '../application/bot-rule-reviewer.factory';
-import type { BotSubagentRunnerFactory } from '../application/bot-subagent-runner.factory';
-import type { BotToolboxFactory } from '../application/bot-toolbox.factory';
-import { BotTurnChannelPolicy } from '../application/bot-turn-channel.policy';
-import { BotTurnContextResolver } from '../application/bot-turn-context.resolver';
-import { BotTurnHoldPolicy } from '../application/bot-turn-hold.policy';
-import { BotTurnOpeningResolver } from '../application/bot-turn-opening.resolver';
-import type { BotVoiceReplyResolver } from '../application/bot-voice-reply.resolver';
-import { failureKindOf, TurnTranscript } from '../application/turn-transcript.policy';
-import { TurnWriteFactory } from '../application/turn-write.factory';
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import { BotApprovalStartedPolicy } from '../application/approvals/bot-approval-started.policy';
+import { BotChannelWakeResolver } from '../application/channels/bot-channel-wake.resolver';
+import { BotOpeningMediaResolver } from '../application/messages/bot-opening-media.resolver';
+import { BotModelAccessResolver } from '../application/turns/bot-model-access.resolver';
+import { BotTurnChannelPolicy } from '../application/turns/bot-turn-channel.policy';
+import { BotTurnContextResolver } from '../application/turns/bot-turn-context.resolver';
+import { BotTurnHoldPolicy } from '../application/turns/bot-turn-hold.policy';
+import { BotTurnOpeningResolver } from '../application/turns/bot-turn-opening.resolver';
+import { failureKindOf, TurnTranscript } from '../application/turns/turn-transcript.policy';
+import { TurnWriteFactory } from '../application/turns/turn-write.factory';
 import { BotApprovalMapper } from '../bot-approval.mapper';
 import { BotAttachmentMapper } from '../bot-attachment.mapper';
 import { BotConversationMapper } from '../bot-conversation.mapper';
@@ -81,7 +72,11 @@ import { BotGoalRepository } from '../database/bot-goal.repository';
 import { BotLoopOrmEntity } from '../database/bot-loop.orm-entity';
 import { BotLoopRepository } from '../database/bot-loop.repository';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
-import { BotMessageRepository, isDataException } from '../database/bot-message.repository';
+import {
+  BotMessageRepository,
+  insertMessageWithin,
+  isDataException,
+} from '../database/bot-message.repository';
 import { TurnGoneError } from '../database/bot-message.repository.port';
 import { BotModelCallOrmEntity } from '../database/bot-model-call.orm-entity';
 import { BotQuestionOrmEntity } from '../database/bot-question.orm-entity';
@@ -91,40 +86,44 @@ import { BotSubscriptionRepository } from '../database/bot-subscription.reposito
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import { BotTurnRepository } from '../database/bot-turn.repository';
 import { BotUsageRepository } from '../database/bot-usage.repository';
-import { BotApprovalEntity } from '../domain/bot-approval.entity';
-import { stoppedLine } from '../domain/bot-approval.policy';
-import { BotAttachmentEntity } from '../domain/bot-attachment.entity';
-import { BotConversationSummaryEntity } from '../domain/bot-conversation-summary.entity';
-import { BotFormEntity } from '../domain/bot-form.entity';
-import { BotGoalEntity } from '../domain/bot-goal.entity';
-import { goalContinuationTurn, goalEndLine, goalPauseLine } from '../domain/bot-goal.policy';
-import { botApprovalListCursor } from '../domain/bot-list-cursor.policy';
-import { BotLoopEntity } from '../domain/bot-loop.entity';
-import { loopEndLine, loopRunTurn } from '../domain/bot-loop-message.factory';
-import { BotMessageEntity } from '../domain/bot-message.entity';
-import { BotQuestionEntity } from '../domain/bot-question.entity';
+import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import { stoppedLine } from '../domain/approvals/bot-approval.policy';
+import { NO_PERMISSIONS } from '../domain/approvals/bot-tool-permission.policy';
+import { telegramSourceKey, telegramTurn } from '../domain/channels/bot-telegram-turn.policy';
+import { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
+import {
+  goalContinuationTurn,
+  goalEndLine,
+  goalPauseLine,
+} from '../domain/follow-ups/bot-goal.policy';
+import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
+import { loopEndLine, loopRunTurn } from '../domain/follow-ups/bot-loop-message.factory';
 import {
   routineActivityLine,
   routinePrefix,
   routineSourceKey,
   routineTurn,
-} from '../domain/bot-routine.policy';
-import { takesSteer } from '../domain/bot-steer.policy';
-import { BotSubscriptionEntity } from '../domain/bot-subscription.entity';
+} from '../domain/follow-ups/bot-routine.policy';
+import { BotConversationSummaryEntity } from '../domain/memory/bot-conversation-summary.entity';
+import { planSummary, type SummarizableMessage } from '../domain/memory/bot-summary.policy';
+import { BotAttachmentEntity } from '../domain/messages/bot-attachment.entity';
+import { botApprovalListCursor } from '../domain/messages/bot-list-cursor.policy';
+import { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import { BotFormEntity } from '../domain/questions/bot-form.entity';
+import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
+import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import {
   BOT_SUBSCRIPTION_WAKE_LIMIT,
   type SessionWake,
   sessionWakeTurn,
-} from '../domain/bot-subscription.policy';
-import { planSummary, type SummarizableMessage } from '../domain/bot-summary.policy';
-import { telegramSourceKey, telegramTurn } from '../domain/bot-telegram-turn.policy';
-import { NO_PERMISSIONS } from '../domain/bot-tool-permission.policy';
-import { BotTurnEntity } from '../domain/bot-turn.entity';
-import type { BotStreamPort } from '../infrastructure/bot-stream.port';
+} from '../domain/subscriptions/bot-subscription.policy';
+import { takesSteer } from '../domain/turns/bot-steer.policy';
+import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import { OutboxBotStallChecksAdapter } from '../infrastructure/outbox-bot-stall-checks.adapter';
 import type { OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 import { FindBotTurnQuery } from '../queries/find-bot-turn/find-bot-turn.query';
 import { FindBotTurnQueryHandler } from '../queries/find-bot-turn/find-bot-turn.query-handler';
+import { botStreamFake } from './bot-chat-ports.spec-support';
 import {
   botTurnRepository,
   insertBot,
@@ -132,6 +131,18 @@ import {
   insertOrganization as insertWorkspace,
   sentTurn,
 } from './bot-rows.spec-support';
+import { botToolboxOver } from './bot-toolbox.spec-support';
+import {
+  botApprovalRequestFactoryFake,
+  botAutoReviewerFactoryFake,
+  botHeldReplyResolverFake,
+  botOwnerPermissionsResolverFake,
+  botOwnerScopeResolverFake,
+  botPermissionsResolverFake,
+  botRuleReviewerFactoryFake,
+  botSubagentRunnerFactoryFake,
+  botVoiceReplyResolverFake,
+} from './bots-chat-collaborators.spec-support';
 
 /**
  * A bot's chat against a real Postgres: one running turn per bot and the next
@@ -614,6 +625,9 @@ describe('bots chat (integration)', () => {
     });
     const other = await create('Unmetered');
     expect(await turns.findLastContext(other.organizationId, other.id)).toBeNull();
+    // Asked before every turn: one row, not every turn the bot ever had.
+    const [read] = await sentStatements(() => turns.findLastContext(bot.organizationId, bot.id));
+    expect(read?.sql).toMatch(/LIMIT 1$/);
   });
 
   // What breaks this: a heartbeat that reads its own turns, another routine's
@@ -737,6 +751,92 @@ describe('bots chat (integration)', () => {
     expect(await turns.findLastOnProvider(bot.organizationId, bot.id, 'anthropic')).toBeNull();
     const answered = await ended('Two', 'completed', { inputTokens: 10, outputTokens: 2 });
     expect((await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm'))?.id).toBe(answered);
+    // By when it ended, whatever order they were sent in; and read off that
+    // order's own index, not by sorting every turn the bot ever had.
+    await dataSource.query(
+      `UPDATE bot_turn SET "endedAt" = now() + interval '1 minute' WHERE id = $1`,
+      [refused],
+    );
+    expect((await turns.findLastOnProvider(bot.organizationId, bot.id, 'glm'))?.id).toBe(refused);
+    const [read] = await sentStatements(() =>
+      turns.findLastOnProvider(bot.organizationId, bot.id, 'glm'),
+    );
+    if (!read) throw new Error('the read sends one statement');
+    expect(await planOf(dataSource, read)).toContain('IDX_bot_turn_ended');
+  });
+
+  // What breaks this: a turn's line stored outside its turn's conversation, or
+  // a look for the bot's console conversation before each of them.
+  it('stores a turn’s line in the turn’s conversation without looking for the console’s', async () => {
+    const bot = await create('Writer');
+    const { turn, message } = sent(bot, 'One');
+    await turns.enqueue(turn, message, null);
+    const line = BotMessageEntity.createNew({
+      organizationId: bot.organizationId,
+      botId: bot.id,
+      turnId: turn.id,
+      role: 'user',
+      content: 'Two',
+      steps: [],
+      position: 1,
+    });
+    const statements = await sentStatements(() =>
+      dataSource.transaction((manager) =>
+        insertMessageWithin(manager, new BotMessageMapper(), line),
+      ),
+    );
+    expect(statements.filter(({ sql }) => /bot_conversation/.test(sql))).toEqual([]);
+    const stored: { same: boolean }[] = await dataSource.query(
+      `SELECT m."conversationId" = t."conversationId" AS same
+         FROM bot_message m JOIN bot_turn t ON t.id = m."turnId" WHERE m.id = $1`,
+      [line.id],
+    );
+    expect(stored).toEqual([{ same: true }]);
+  });
+
+  // What breaks this: a contact past the hour's cap still reaching the bot, a
+  // quiet chat paying for a busy one, or yesterday's messages counted.
+  it('caps the turns a conversation starts in an hour, counting only its own and only that hour’s', async () => {
+    const bot = await create('Capped');
+    const [{ id: chat }]: { id: string }[] = await dataSource.query(
+      `INSERT INTO bot_conversation ("organizationId", "botId", kind, "telegramAccountId", "chatId", "startsAtMessageId")
+       VALUES ($1, $2, 'telegram', $3, '123', 0) RETURNING id`,
+      [bot.organizationId, bot.id, await insertTelegramAccount()],
+    );
+    const write = async (sourceKey: string, conversationId: string) => {
+      const turn = BotTurnEntity.queue({
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        requestedByUserId: userId,
+        provider: 'glm',
+        model: 'glm-5.3',
+        effort: null,
+        sourceKey,
+        conversationId,
+      });
+      const opening = BotMessageEntity.createNew({
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        conversationId,
+        turnId: turn.id,
+        role: 'user',
+        content: sourceKey,
+        steps: [],
+        position: 0,
+      });
+      return (await turns.enqueueOnce(turn, opening, null, null, 2)).outcome;
+    };
+    await write('cap:other', bot.id);
+    expect(await write('cap:one', chat)).toBe('waiting');
+    expect(await write('cap:two', chat)).toBe('waiting');
+    expect(await write('cap:three', chat)).toBe('busy');
+    expect(await write('cap:other-again', bot.id)).toBe('waiting');
+    await dataSource.query(
+      `UPDATE bot_turn SET "createdAt" = now() - interval '2 hours'
+        WHERE "botId" = $1 AND "sourceKey" = 'cap:one'`,
+      [bot.id],
+    );
+    expect(await write('cap:four', chat)).toBe('waiting');
   });
 
   it('makes the end of a turn wait for the bot row a send holds', async () => {
@@ -907,7 +1007,7 @@ describe('bots chat (integration)', () => {
       bot = await create('Juno');
       accountId = await insertTelegramAccount();
       // The real bot lookup; a wake never reads a credential.
-      const access = new BotModelAccessResolver(bots, {} as TurnCredentialsPort);
+      const access = new BotModelAccessResolver(bots, turnCredentialsFake());
       wakeOn = new WakeOnTelegramCommandHandler(
         new BotChannelWakeResolver(
           new BotConversationRepository(dataSource, new BotConversationMapper()),
@@ -1507,7 +1607,7 @@ describe('bots chat (integration)', () => {
     await turns.enqueue(turn, message, null);
     const transcript = new TurnTranscript(turn);
     const stream = { write: vi.fn(), settle: vi.fn(), publish: vi.fn() };
-    const write = new TurnWriteFactory(messages, stream as unknown as BotStreamPort).writer(turn);
+    const write = new TurnWriteFactory(messages, botStreamFake(stream)).writer(turn);
     const events: BotEngineEvent[] = [
       {
         type: 'tool.started',
@@ -1547,7 +1647,7 @@ describe('bots chat (integration)', () => {
     const turn = await runningTurn(bot);
     const transcript = new TurnTranscript(turn);
     const stream = { write: vi.fn(), settle: vi.fn(), publish: vi.fn() };
-    const write = new TurnWriteFactory(messages, stream as unknown as BotStreamPort).writer(turn);
+    const write = new TurnWriteFactory(messages, botStreamFake(stream)).writer(turn);
     expect(await bots.delete(bot)).toBe('deleted');
 
     let refused: unknown = null;
@@ -1745,9 +1845,9 @@ describe('bots chat (integration)', () => {
       open: (sealed) => sealed.toString().replace(/^sealed:/, ''),
     };
     // A key provider's turn never asks the ChatGPT resolver.
-    const chatgpt = {} as ChatgptCredentialResolver;
+    const chatgpt = chatgptCredentialResolverFake();
     // An owner who is no longer a member: the turn still runs, reading no hosts.
-    const owners = { resolve: async () => null } as unknown as BotOwnerScopeResolver;
+    const owners = botOwnerScopeResolverFake({ resolve: async () => null });
     const files = {
       store: async () => undefined,
       read: async (key: string) => Buffer.from(key),
@@ -1780,9 +1880,9 @@ describe('bots chat (integration)', () => {
       new BotTurnChannelPolicy(
         new BotConversationRepository(dataSource, new BotConversationMapper()),
       ),
-      { tools: () => [], catalog: () => [] } as unknown as BotToolboxFactory,
-      {} as BotApprovalRequestFactory,
-      { heldScopes: async () => new Set() } as unknown as BotOwnerPermissionsResolver,
+      botToolboxOver(),
+      botApprovalRequestFactoryFake(),
+      botOwnerPermissionsResolverFake({ heldScopes: async () => new Set() }),
       new BotTurnOpeningResolver(
         messages,
         attachments,
@@ -1790,26 +1890,36 @@ describe('bots chat (integration)', () => {
         new BotAttachmentMapper(),
         new BotOpeningMediaResolver(messages, attachments, files, []),
       ),
-      { create: () => ({ run: async () => [] }) } as unknown as BotSubagentRunnerFactory,
-      { forBot: async () => NO_PERMISSIONS } as unknown as BotPermissionsResolver,
-      {
+      botSubagentRunnerFactoryFake({ create: () => ({ run: async () => [] }) }),
+      botPermissionsResolverFake({ forBot: async () => NO_PERMISSIONS }),
+      botRuleReviewerFactoryFake({
         create: () => ({ review: async () => ({ effect: 'none' }) }),
-      } as unknown as BotRuleReviewerFactory,
-      {
-        create: () => ({ review: async () => ({ outcome: 'ask', reason: 'unused' }) }),
-      } as unknown as BotAutoReviewerFactory,
+      }),
+      botAutoReviewerFactoryFake({
+        create: () => ({
+          review: async () => ({
+            outcome: 'ask',
+            risk: 'high',
+            authorization: 'none',
+            reason: 'unused',
+          }),
+        }),
+      }),
       new BotApprovalStartedPolicy(approvals),
-      new BotTurnHoldPolicy(turns, {
-        keyLeftAfter: async () => false,
-      } as unknown as TurnCredentialsPort),
+      new BotTurnHoldPolicy(
+        turns,
+        turnCredentialsFake({
+          keyLeftAfter: async () => false,
+        }),
+      ),
       // No turn here is a contact's on WhatsApp, so none is offered a voice reply.
-      { maxChars: async () => null } as unknown as BotVoiceReplyResolver,
+      botVoiceReplyResolverFake({ maxChars: async () => null }),
       // No turn here is on a channel, so none has an answer held before it.
-      { before: async () => null } as unknown as BotHeldReplyResolver,
+      botHeldReplyResolverFake({ before: async () => null }),
       // No bot here runs on its host.
       { find: async () => null, remember: async () => {} },
       // Every turn here runs on the agent SDK, `bot_engine`'s default.
-      { valueOf: () => 'sdk' } as unknown as FlagEvaluatorPort,
+      flagEvaluatorFake({}, { bot_engine: 'sdk' }),
     );
   }
 
@@ -2145,7 +2255,7 @@ describe('bots chat (integration)', () => {
       summary: `Card ${index + 1}`,
       createdAt: new Date(Date.UTC(2026, 10, 1, 9, 0, 0, Math.floor(index / 2))),
     }));
-    await dataSource.getRepository(BotApprovalOrmEntity).insert(copies);
+    await dataSource.getRepository(BotApprovalOrmEntity).save(copies);
     expect(await approvals.insertPending(await asked(bot, 'Waiting'))).toBe('inserted');
 
     const walk = async (status: 'denied' | undefined) => {
@@ -2190,6 +2300,8 @@ describe('bots chat (integration)', () => {
       (await approvals.findInWorkspace(scope(), 'pending', limit)).map((card) => card.id);
     expect(await pendingIds()).toEqual([second.id, first.id]);
     expect(await pendingIds(1)).toEqual([second.id]);
+    // The sidebar's own read: the same cards' bots, in the same order, no card read.
+    expect(await approvals.findPendingBotIds(scope())).toEqual([docs.id, ops.id]);
 
     const stale = (await approvals.findOne(scope(), ops.id, first.id)).unwrap();
     const decided = (await approvals.findOne(scope(), ops.id, first.id)).unwrap();
@@ -3214,10 +3326,38 @@ describe('bots chat (integration)', () => {
     const later = new Date(Date.now() + 60_000);
     const unclaimed = await attachments.findUnclaimedBefore(later, 100);
     // Earlier specs leave unclaimed uploads of their own; this one's two must be among them.
-    expect(unclaimed.map((image) => image.id)).toEqual(
+    expect(unclaimed.items.map((image) => image.id)).toEqual(
       expect.arrayContaining(images.map((i) => i.id)),
     );
     expect(await attachments.deleteUnclaimed(images.map((image) => image.id))).toBe(2);
+  });
+
+  it('pages the sweep after its cursor, oldest first, ties on the same microsecond included', async () => {
+    const bot = await create('Swept');
+    const images = [await uploaded(bot), await uploaded(bot), await uploaded(bot)];
+    const [newer, claimed] = [await uploaded(bot), await uploaded(bot)];
+    const { turn, message } = sentWith(bot, [claimed]);
+    await turns.enqueue(turn, message, null);
+    // Far older than anything another spec leaves, so the page holds only these.
+    const stamp = '2001-02-03 04:05:06.123456+00';
+    await dataSource.query(
+      `UPDATE bot_attachment SET "createdAt" = $2 WHERE id = ANY($1::uuid[])`,
+      [[...images, claimed].map((image) => image.id), stamp],
+    );
+    await dataSource.query(`UPDATE bot_attachment SET "createdAt" = $2 WHERE id = $1`, [
+      newer.id,
+      '2001-02-03 04:05:07+00',
+    ]);
+    const cutoff = new Date('2001-02-03T04:05:07Z');
+    const inOrder = images.map((image) => image.id).sort();
+
+    const first = await attachments.findUnclaimedBefore(cutoff, 2);
+    expect(first.items.map((image) => image.id)).toEqual(inOrder.slice(0, 2));
+    expect(first.next).toEqual({ key: stamp, id: inOrder[1] });
+    const second = await attachments.findUnclaimedBefore(cutoff, 2, first.next ?? undefined);
+    expect(second.items.map((image) => image.id)).toEqual(inOrder.slice(2));
+    expect(second.next).toBeNull();
+    await attachments.deleteUnclaimed(inOrder);
   });
   it('claims for the bot’s message only the images it showed, never a person’s upload, and leaves the sidebar’s last words', async () => {
     const bot = await create('Shows');
@@ -3285,7 +3425,14 @@ describe('bots chat (integration)', () => {
       const stored = await subscriptions.subscribe(watching(bot));
       const at = new Date(Date.now() + 5 * 60_000);
       await new OutboxBotStallChecksAdapter(new OutboxService(dataSource)).schedule(
-        { subscriptionId: stored.id, botId: bot.id, sessionId: SESSION, turn: 1 },
+        {
+          subscriptionId: stored.id,
+          botId: bot.id,
+          sessionId: SESSION,
+          turn: 1,
+          check: 1,
+          look: null,
+        },
         at,
         'corr-1',
       );
@@ -3396,7 +3543,7 @@ describe('bots chat (integration)', () => {
           128,
         ),
       ).toEqual([]);
-      expect(await subscriptions.countForBot(bot.organizationId, bot.id)).toBe(3);
+      expect(await subscriptions.findForBot(bot.organizationId, bot.id, 10)).toHaveLength(3);
 
       expect(
         await subscriptions.unsubscribePullRequest(bot.organizationId, bot.id, {
@@ -3519,7 +3666,7 @@ describe('bots chat (integration)', () => {
       expect(
         await subscriptions.unsubscribePlan(bot.organizationId, bot.id, 'project', project),
       ).toBe(true);
-      expect(await subscriptions.countForBot(bot.organizationId, bot.id)).toBe(0);
+      expect(await subscriptions.findForBot(bot.organizationId, bot.id, 10)).toHaveLength(0);
     });
 
     it('names a terminal watch, answers the one it replaced, finds it by the watch, and keeps the newest count', async () => {

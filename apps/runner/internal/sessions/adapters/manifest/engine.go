@@ -20,7 +20,8 @@ var _ app.Classifier = (*Classifier)(nil)
 
 // bundled are the manifests compiled into the binary. They are the floor: a
 // runner with no control plane, no network and an empty disk still classifies
-// its sessions. Anything newer is loaded over the top (see Options.Dir).
+// its sessions. Anything newer is loaded over the top (see Options.Dir). An
+// agent with a folder of its own keeps its manifest there (agentScreens).
 //
 //go:embed manifests/*.json
 var bundled embed.FS
@@ -53,6 +54,9 @@ func New(opts Options) *Classifier {
 	c := &Classifier{byAgent: map[domain.Agent]*Manifest{}, logger: logger}
 
 	c.load(bundled, "manifests", "bundled")
+	for file, raw := range agentScreens() {
+		c.add(raw, "bundled", file)
+	}
 	if opts.Dir != "" {
 		c.load(os.DirFS(opts.Dir), ".", opts.Dir)
 	}
@@ -77,14 +81,20 @@ func (c *Classifier) load(fsys fs.FS, dir, source string) {
 				slog.String("source", source), slog.String("file", entry.Name()), slog.Any("error", err))
 			continue
 		}
-		parsed, err := Parse(raw)
-		if err != nil {
-			c.logger.Warn("ignoring a manifest",
-				slog.String("source", source), slog.String("file", entry.Name()), slog.Any("error", err))
-			continue
-		}
-		c.byAgent[parsed.Agent] = parsed
+		c.add(raw, source, entry.Name())
 	}
+}
+
+// add takes in one manifest, over any its agent had, or skips it with the
+// reason it does not parse.
+func (c *Classifier) add(raw []byte, source, file string) {
+	parsed, err := Parse(raw)
+	if err != nil {
+		c.logger.Warn("ignoring a manifest",
+			slog.String("source", source), slog.String("file", file), slog.Any("error", err))
+		return
+	}
+	c.byAgent[parsed.Agent] = parsed
 }
 
 // Manifest returns the rules loaded for an agent, so a test can see which
@@ -214,6 +224,13 @@ func Bundled() ([]*Manifest, error) {
 		parsed, err := Parse(raw)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", entry.Name(), err)
+		}
+		out = append(out, parsed)
+	}
+	for file, raw := range agentScreens() {
+		parsed, err := Parse(raw)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", file, err)
 		}
 		out = append(out, parsed)
 	}

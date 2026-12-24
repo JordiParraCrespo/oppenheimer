@@ -1,11 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { BotDefaultProviderKeyMissingError } from '../../application/bot-errors.factory';
 import { ModelProviderResolver } from '../../application/model-provider.resolver';
 import { MODEL_PROVIDER_CREDENTIAL_REPOSITORY } from '../../bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../database/model-provider-credential.repository.port';
-import { BotErrors } from '../../domain/bots.errors';
 import { SetDefaultModelProviderCommand } from './set-default-model-provider.command';
 
 /**
@@ -27,7 +26,7 @@ export class SetDefaultModelProviderCommandHandler
     const known = this.providers.botProvider(provider);
     requireTenant(scope);
     if (!(await this.credentials.setDefault(scope, known))) {
-      throw new AppError(BotErrors.DEFAULT_PROVIDER_KEY_MISSING, {
+      throw new BotDefaultProviderKeyMissingError({
         detail: `Store a key for ${known} first`,
       });
     }

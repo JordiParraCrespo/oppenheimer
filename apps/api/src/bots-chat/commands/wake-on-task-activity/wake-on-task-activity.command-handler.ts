@@ -1,13 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotPlanWatchResolver } from '../../application/bot-plan-watch.resolver';
-import { BotSessionWakeResolver } from '../../application/bot-session-wake.resolver';
-import { BotSubscriptionSubjectResolver } from '../../application/bot-subscription-subject.resolver';
+import { BotPlanWatchResolver } from '../../application/projects/bot-plan-watch.resolver';
+import { BotSessionWakeResolver } from '../../application/sessions/bot-session-wake.resolver';
+import { BotSubscriptionSubjectResolver } from '../../application/subscriptions/bot-subscription-subject.resolver';
 import { toTaskWake } from '../../bot-plan-tool.mapper';
 import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
-import { taskWakeFor, taskWakeTurn } from '../../domain/bot-task-wake.policy';
+import { taskWakeFor, taskWakeTurn } from '../../domain/subscriptions/bot-task-wake.policy';
 import { WakeOnTaskActivityCommand } from './wake-on-task-activity.command';
 
 /**

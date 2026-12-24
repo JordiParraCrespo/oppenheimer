@@ -17,9 +17,10 @@ bootstrap belongs to the platform kit.
 | Package                   | Name                      | Holds                                                                                                  |
 | ------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `packages/frontend/core`      | `@oppenheimer/frontend-core`      | The kernel: `auth`, `users`, `user-settings`, `capabilities`, `analytics`, the InversifyJS container (`OppenheimerApp`, `TOKENS`), `validation/` |
-| `packages/frontend/consumer`  | `@oppenheimer/frontend-consumer`  | The product: `sessions`, `hosts`, `installations`, and the account chrome (`organizations`, `profile`, `api-tokens`) |
+| `packages/frontend/consumer`  | `@oppenheimer/frontend-consumer`  | The product (`sessions`, `hosts`, `projects`, `bots`, `tasks` and the rest of its `src/modules/`) and the account chrome (`organizations`, `profile`, `permissions`) |
 | `packages/frontend/api-client`| `@oppenheimer/api-client`         | The typed client generated from the API's OpenAPI spec                                                |
-| `packages/frontend/web`       | `@oppenheimer/frontend-web`       | The web platform kit, by concern: `shell`, `auth`, `table`, `layout`, `forms`, `theme`, `i18n`, `analytics`, `platform`, `roles`, `hosts` |
+| `packages/frontend/web`       | `@oppenheimer/frontend-web`       | The web platform kit, by concern: `shell`, `auth`, `layout`, `forms`, `theme`, `i18n`, `chat` and the others in its `src/index.ts` |
+| `packages/frontend/mobile`    | `@oppenheimer/frontend-mobile`    | The Expo platform kit, under the same rules                                                           |
 
 Imports run one way:
 
@@ -44,8 +45,8 @@ component sideways to the kit.
 ## Inside an app: routes compose, features contain
 
 An app is its routes, its features and a small `lib/`. A feature is named after
-a module of the kernel or of the app's product package (or one of the app's
-allowlisted names, such as `dashboard` and `public` in `apps/web`), and holds
+a module of the kernel or of the app's product package (or the one
+name allowlisted in `apps/web`, `public`), and holds
 kind directories and nothing else:
 
 ```
@@ -109,13 +110,15 @@ reads `useOppenheimerApp().auth`.
 The query cache follows the same shape. The kernel ships the policy
 (`defaultQueryClientOptions`, `createQueryPersistOptions`,
 `shouldDehydrateQuery`); the app supplies the platform's persister and names
-its product's sensitive features:
+the product's features that may be stored:
 
 ```typescript
 createQueryPersistOptions(__APP_VERSION__, {
-  nonPersistedFeatures: CONSUMER_NON_PERSISTED_FEATURES,
+  persistedFeatures: CONSUMER_PERSISTED_FEATURES,
 });
 ```
+
+Nothing else is stored, unless one read opts in with `meta: PERSIST_META`.
 
 See [React Query Keys](./query-keys.md) for the key convention and the
 persistence policy.
@@ -135,7 +138,7 @@ persistence policy.
 The full rules are `.agents/rules/frontend-architecture.md` and
 `packages/frontend/ARCHITECTURE.md`.
 
-## Accounts, workspaces and invitations (web)
+## Accounts and the workspace (web)
 
 The consumer app's account flows sit under `apps/web/src/routes`:
 
@@ -143,16 +146,14 @@ The consumer app's account flows sit under `apps/web/src/routes`:
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | `/login`, `/register`     | Email/password plus the social providers the deployment exposes. Only `/register` passes the sign-up intent; a provider identity with no account here is refused on `/login` (`?error=signup_disabled`) and redirected to `/register`. | `features/auth`                |
 | `/forgot-password`, `/reset-password` | Requests a reset link and consumes it; the link's `token` and any `error` come in through the search params.                                                                                | `features/auth`                |
-| `/onboarding`             | Where a signed-in account with no workspace lands. It creates the first organization or accepts an invitation already addressed to the account. `_authenticated` redirects here once the organizations list resolves empty. | `features/organizations`       |
-| `/accept-invitation`      | Invitation links carry `id`, `email`, `name`, `role` and `inviter`. A newcomer registers from the link and the acceptance completes in the same submission; an existing account signs in and is returned to the link. | `features/organizations`       |
-| `/profile`                | The signed-in user's own account, as four panes: details, password, sessions and preferences. Theme and language apply to the device at once and the saved copy becomes the default elsewhere.        | `features/profile`             |
-| `/settings`               | Three panes, with the open one in `?section=`: the workspace's name and mark (`general`), the reader's sessions (`security`), and their API keys (`api`).                                              | `features/organizations`, `features/profile`, `features/api-tokens` |
+| `/onboarding`             | The steps a new account goes through: its workspace, GitHub, a first host. `WorkspaceGate` also sends here an account whose workspace was not made at sign-up. | `features/organizations`       |
+| `/settings/profile`       | The signed-in user's own account. | `features/profile`             |
+| `/settings`               | Goes to `/settings/profile`. Every other section is a route of its own beside it (`hosts`, `repositories`, `model-providers`, `memory`…), under `apps/web/src/routes/_authenticated/settings/`. | the section's feature |
 | `/oauth/consent`          | The consent screen an OAuth client is sent to.                                                                                                                                                         | `features/auth`                |
 
-The sidebar and command palette are gated by the caller's permissions: each nav
-row takes its policies from `ENDPOINT_POLICIES` in `@oppenheimer/shared/permissions`
-— the same catalog the API's `@CheckPolicies` decorators are asserted against —
-keyed by the endpoint that row's screen reads, so a route the caller cannot
-open is never offered. The rows live in
-`apps/web/src/lib/nav.ts`, and the kit's shell filters them with the caller's
-ability (`useAbilityState` in the kit's `shell` concern).
+The sidebar and command palette read their rows from `apps/web/src/lib/nav.ts`.
+No row is gated today: a workspace is personal, so its owner reaches everything
+in it. A row that needs a permission takes its policies from
+`ENDPOINT_POLICIES` in `@oppenheimer/shared/permissions`, the catalog the API's
+`@CheckPolicies` decorators are asserted against, and the kit's shell filters
+it with the caller's ability.

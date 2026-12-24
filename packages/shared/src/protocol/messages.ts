@@ -1,4 +1,4 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import {
   type HostCloudAgentId,
   isHostCloudAgent,
@@ -40,6 +40,7 @@ import {
   deviceInputSchema,
   deviceSelectSchema,
 } from './devices.js';
+import { wireInstant, wireUuid } from './formats.js';
 import { hintSchema } from './hint.js';
 import {
   HOST_DEVICE_SCREEN_WIDTH_PATTERN,
@@ -118,7 +119,7 @@ import {
 
 /**
  * The runner link's message vocabulary, as Zod — one source of truth, with JSON
- * Schema emitted from it (`pnpm --filter @oppenheimer/shared build`)
+ * Schema emitted from it (`pnpm --filter @oppenheimer/shared generate`)
  * and the Go structs generated from that. Zod because it is what this repo
  * already uses for DTOs, so the wire is not a second schema language.
  *
@@ -481,7 +482,7 @@ export type HelloMessage = z.infer<typeof helloSchema>;
 /** Every 15 s. What changes about a host and its sessions while nothing is asked of it. */
 export const heartbeatSchema = z.object({
   type: z.literal('heartbeat'),
-  sentAt: z.iso.datetime(),
+  sentAt: wireInstant(),
   /** The update channel this host follows, so the control plane can offer the right release. */
   channel: z.string().min(1).max(64),
   /**
@@ -535,7 +536,7 @@ export const sessionEventSchema = z.object({
    * control plane parses this and stores jsonb; the wire carries text.
    */
   payload: z.string().max(PROTOCOL_MAX_EVENT_PAYLOAD_BYTES),
-  occurredAt: z.iso.datetime(),
+  occurredAt: wireInstant(),
 });
 
 export type SessionEvent = z.infer<typeof sessionEventSchema>;
@@ -618,7 +619,7 @@ export const sessionCreateSchema = z
      * an id, because a path never changes after it is made and a slug can be
      * edited. The account is not here: it is the pairing's.
      */
-    workspaceId: z.uuid(),
+    workspaceId: wireUuid(),
     sessionSlug: gitRefSchema,
     agent: protocolAgentSchema,
     /**
@@ -719,7 +720,7 @@ export const sessionCreateSchema = z
       .object({
         /** The installation token, sealed to the host's Ed25519 identity. Base64. */
         sealed: z.base64(),
-        expiresAt: z.iso.datetime(),
+        expiresAt: wireInstant(),
       })
       .optional(),
     /**
@@ -1015,7 +1016,7 @@ export const sessionWatchSchema = z.object({
   type: z.literal('session.watch'),
   commandId: commandIdSchema,
   sessionId: sessionIdSchema,
-  watchId: z.uuid(),
+  watchId: wireUuid(),
   pattern: z.string().min(1).max(TERMINAL_WATCH_PATTERN_MAX),
   /**
    * The count already reported for this watch, when the control plane sends
@@ -1033,7 +1034,7 @@ export const sessionUnwatchSchema = z.object({
   type: z.literal('session.unwatch'),
   commandId: commandIdSchema,
   sessionId: sessionIdSchema,
-  watchId: z.uuid(),
+  watchId: wireUuid(),
 });
 
 export type SessionUnwatchMessage = z.infer<typeof sessionUnwatchSchema>;
@@ -1090,13 +1091,13 @@ export const repositoryPrepareSchema = z.object({
    * Whose stores to warm: the work folder's `<account>/<workspace>/repos/`,
    * the account being the one the runner was paired with.
    */
-  workspaceId: z.uuid(),
+  workspaceId: wireUuid(),
   githubRepoId: githubRepoIdSchema,
   repositoryFullName: gitRefSchema,
   baseBranch: gitRefSchema,
   /** The installation token, sealed to the host's Ed25519 identity. Base64. */
   sealed: z.base64(),
-  expiresAt: z.iso.datetime(),
+  expiresAt: wireInstant(),
 });
 
 export type RepositoryPrepareMessage = z.infer<typeof repositoryPrepareSchema>;
@@ -1799,7 +1800,7 @@ export const credentialsGrantSchema = z.object({
   checkoutId: checkoutIdSchema,
   /** The token, sealed to the host's Ed25519 identity. Base64. */
   sealed: z.base64(),
-  expiresAt: z.iso.datetime(),
+  expiresAt: wireInstant(),
 });
 
 export type CredentialsGrantMessage = z.infer<typeof credentialsGrantSchema>;

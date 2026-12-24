@@ -213,5 +213,5 @@ Biome (`overrides` in `biome.json`) — no `useEffect` outside `hooks/`, no
   (`ENDPOINT_POLICIES['GET /tokens']`), never a literal rule list.
 
 The query client is a provider, not a lib file: `src/providers/query-provider.tsx`
-applies the kernel's persistence policy with `CONSUMER_NON_PERSISTED_FEATURES`,
+applies the kernel's persistence policy with `CONSUMER_PERSISTED_FEATURES`,
 and `src/providers/oppenheimer-provider.tsx` puts `app` in context.

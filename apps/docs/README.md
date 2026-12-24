@@ -1,7 +1,7 @@
 # @oppenheimer/docs
 
 The Docusaurus documentation site: getting started, the architecture guides,
-the error catalog and the deployment tiers. What the root `README.md` and the
+the error catalog and deployment. What the root `README.md` and the
 per-package docs say in short, this says in full, for a reader who is not in
 the editor.
 
@@ -18,9 +18,10 @@ pnpm --filter @oppenheimer/docs lint
 ```
 docs/
 ├── getting-started/     # setup, project structure
-├── architecture/        # backend, frontend, query keys, analytics, authorization
-├── deployment/          # tier 1 (VPS) and tier 2 (Kubernetes)
-├── tooling/             # CLI, MCP, permissions
+├── guide/               # the user guide; the bots read it (pnpm generate:guide)
+├── architecture/        # overview, backend, frontend, query keys, analytics, errors, Go
+├── deployment/          # tier 1 (VPS), monitoring
+├── tooling/             # CLI, MCP
 └── errors.md            # the RFC 7807 error catalog, one row per code
 sidebars.ts              # the navigation
 ```

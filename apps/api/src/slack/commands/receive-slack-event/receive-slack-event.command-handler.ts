@@ -1,11 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { SlackChannelWatchResolver } from '../../application/slack-channel-watch.resolver';
+import { SlackSignatureInvalidError } from '../../application/slack-errors.factory';
 import { SlackLineResolver } from '../../application/slack-line.resolver';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
 import { SlackOwnerWroteDomainEvent } from '../../domain/events/slack-owner-wrote.domain-event';
-import { SlackErrors } from '../../domain/slack.errors';
 import type { SlackAccountEntity } from '../../domain/slack-account.entity';
 import { hashSlackOwnerCode } from '../../domain/slack-account.entity';
 import {
@@ -63,7 +62,7 @@ export class ReceiveSlackEventCommandHandler
     const account = found.unwrap();
     const secret = this.sealer.open(account.sealedSigningSecret);
     if (!isSlackSigned(secret, command, new Date())) {
-      throw new AppError(SlackErrors.SIGNATURE_INVALID, { extensions: { botId: command.botId } });
+      throw new SlackSignatureInvalidError({ extensions: { botId: command.botId } });
     }
     if (payload.type !== 'event_callback' || payload.team_id !== account.teamId) return {};
     const event = (payload.event ?? {}) as SlackEvent;

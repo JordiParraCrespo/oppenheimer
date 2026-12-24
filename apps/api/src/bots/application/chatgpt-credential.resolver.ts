@@ -1,6 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
+import { acquireLock, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import {
   CHATGPT_AUTH,
   MODEL_PROVIDER_CREDENTIAL_REPOSITORY,
@@ -8,7 +7,6 @@ import {
 } from '../bots.di-tokens';
 import { ChatgptSignInMapper } from '../chatgpt-sign-in.mapper';
 import type { ModelProviderCredentialRepositoryPort } from '../database/model-provider-credential.repository.port';
-import { BotErrors } from '../domain/bots.errors';
 import { isChatgptTokenFresh } from '../domain/chatgpt-login.policy';
 import {
   keyHintOf,
@@ -20,6 +18,7 @@ import {
   type ChatgptTokens,
 } from '../infrastructure/chatgpt-auth.port';
 import type { ProviderKeySealerPort } from '../infrastructure/provider-key-sealer.port';
+import { BotChatgptRefreshingError, BotProviderKeyMissingError } from './bot-errors.factory';
 import type { TurnCredential } from './turn-credentials.port';
 
 /**
@@ -77,13 +76,12 @@ export class ChatgptCredentialResolver {
 
   /** What a turn of a bot in `organizationId` runs on, refreshed first when it is about to lapse. */
   async turnCredential(organizationId: string, now: Date): Promise<TurnCredential> {
-    const credential = await this.read(organizationId);
-    const tokens = this.tokensOf(credential);
+    const tokens = this.tokensOf(await this.read(organizationId));
     if (isChatgptTokenFresh(tokens.expiresAt, now)) return credentialOf(tokens);
 
     const running = this.refreshing.get(organizationId);
     if (running) return running;
-    const refresh = this.refreshOnce(credential, tokens, now).finally(() =>
+    const refresh = this.refreshOnce(organizationId, now).finally(() =>
       this.refreshing.delete(organizationId),
     );
     this.refreshing.set(organizationId, refresh);
@@ -91,21 +89,22 @@ export class ChatgptCredentialResolver {
   }
 
   /** The one refresh across replicas, or the token another replica's refresh already stored. */
-  private async refreshOnce(
-    credential: ModelProviderCredentialEntity,
-    tokens: ChatgptTokens,
-    now: Date,
-  ): Promise<TurnCredential> {
-    const lock = `bots:chatgpt:refresh:${credential.organizationId}`;
-    if (!(await this.cache.setIfAbsent(lock, 1, REFRESH_LOCK_SECONDS))) {
-      const stored = this.tokensOf(await this.read(credential.organizationId));
-      if (isChatgptTokenFresh(stored.expiresAt, now)) return credentialOf(stored);
-      throw new AppError(BotErrors.CHATGPT_REFRESHING);
-    }
+  private async refreshOnce(organizationId: string, now: Date): Promise<TurnCredential> {
+    const lock = await acquireLock(
+      this.cache,
+      cacheKey('bots:chatgpt:refresh', organizationId),
+      REFRESH_LOCK_SECONDS,
+    );
     try {
+      // Read again either way: a refresh that ended since the first read has
+      // spent that refresh token, and presenting it twice can end the sign-in.
+      const credential = await this.read(organizationId);
+      const tokens = this.tokensOf(credential);
+      if (isChatgptTokenFresh(tokens.expiresAt, now)) return credentialOf(tokens);
+      if (!lock) throw new BotChatgptRefreshingError();
       return await this.refresh(credential, tokens);
     } finally {
-      await this.cache.del(lock);
+      await lock?.release();
     }
   }
 
@@ -125,8 +124,9 @@ export class ChatgptCredentialResolver {
         removed,
       });
       if (!removed) return credentialOf(this.tokensOf(await this.read(credential.organizationId)));
-      throw new AppError(BotErrors.PROVIDER_KEY_MISSING, {
+      throw new BotProviderKeyMissingError({
         detail: 'The ChatGPT sign-in has lapsed. Sign in again in Settings → Model providers.',
+        cause: error,
       });
     }
     const stored = await this.credentials.replaceSecretIfUnchanged(
@@ -141,7 +141,7 @@ export class ChatgptCredentialResolver {
   private async read(organizationId: string): Promise<ModelProviderCredentialEntity> {
     const stored = await this.credentials.findForRun(organizationId, 'chatgpt');
     if (stored.isNone() || !this.sealer.isConfigured()) {
-      throw new AppError(BotErrors.PROVIDER_KEY_MISSING);
+      throw new BotProviderKeyMissingError();
     }
     return stored.unwrap();
   }
@@ -149,15 +149,17 @@ export class ChatgptCredentialResolver {
   /** A secret that does not open to tokens (sealed under a replaced key, written by hand) is no sign-in. */
   private tokensOf(credential: ModelProviderCredentialEntity): ChatgptTokens {
     let tokens: ChatgptTokens | null = null;
+    let cause: unknown;
     try {
       tokens = this.mapper.tokensOf(this.sealer.open(credential.sealedKey));
-    } catch {
-      tokens = null;
+    } catch (error) {
+      cause = error;
     }
     if (!tokens) {
-      throw new AppError(BotErrors.PROVIDER_KEY_MISSING, {
+      throw new BotProviderKeyMissingError({
         detail:
           'The stored ChatGPT sign-in cannot be read. Sign in again in Settings → Model providers.',
+        cause,
       });
     }
     return tokens;

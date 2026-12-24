@@ -1,9 +1,8 @@
+import { Duration, Time } from '@oppenheimer/shared/time';
 import type { ExternalEvent } from './external-event.types';
 
 /** Raw bodies: the replay window. */
 export const DELIVERY_RETENTION_DAYS = 7;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Whether an event is too old to have arrived in a genuine delivery, relative to when
@@ -17,6 +16,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * window is the only control.
  */
 export function isBeyondReplayWindow(event: Pick<ExternalEvent, 'occurredAt'>, receivedAt: Date) {
-  const windowMs = (DELIVERY_RETENTION_DAYS - 1) * DAY_MS;
-  return receivedAt.getTime() - event.occurredAt.getTime() > windowMs;
+  const window = Duration.days(DELIVERY_RETENTION_DAYS - 1);
+  return Time.fromDate(receivedAt).since(Time.fromDate(event.occurredAt)).compareTo(window) > 0;
 }

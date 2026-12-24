@@ -20,6 +20,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { SessionShareNotFoundError } from '../../application/session-errors.factory';
 import { SessionShareResponseDto } from '../../dtos/session-share.response.dto';
 import {
   FindSessionShareQuery,
@@ -55,6 +56,11 @@ export class PutSessionShareHttpController {
   })
   @ApiResponse({ status: 200, type: SessionShareResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Session not found', code: 'SESSIONS_001' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'Sharing was stopped before this answered',
+    code: 'SESSIONS_021',
+  })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
   @ApiProblemResponse({ status: 409, description: 'That session is closed', code: 'SESSIONS_005' })
   async put(
@@ -69,8 +75,7 @@ export class PutSessionShareHttpController {
     const found = await this.queryBus.execute<FindSessionShareQuery, FoundSessionShare | null>(
       new FindSessionShareQuery({ scope, sessionId: id }),
     );
-    // Just written in the same scope; absent only if the session vanished between.
-    if (!found) throw new Error('a session share was written and could not be read back');
+    if (!found) throw new SessionShareNotFoundError();
     return this.mapper.toResponse(found.share, found.owner);
   }
 }

@@ -1,4 +1,5 @@
 import { registerAs } from '@nestjs/config';
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv } from './env';
 
@@ -33,14 +34,14 @@ const schema = z.object({
    * real env var win over `.env`, so inside Actions that name would silently replace an
    * e2e stub with the real github.com.
    */
-  apiBaseUrl: z.string().url().default('https://api.github.com'),
+  apiBaseUrl: absoluteUrlSchema.default('https://api.github.com'),
   /**
    * Where the OAuth code is exchanged. A different host from the API on
    * github.com, and on Enterprise Server a different path on the same one, so
    * it is stated separately rather than derived. Prefixed for the same reason
    * as the one above.
    */
-  oauthBaseUrl: z.string().url().default('https://github.com'),
+  oauthBaseUrl: absoluteUrlSchema.default('https://github.com'),
   /**
    * The AES-256-GCM key a person's GitHub user token is sealed under, 32 bytes as
    * base64. Optional: without it nothing is stored from the install's user

@@ -1,9 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { z } from 'zod';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
-import type { BotToolboxFactory } from '../../../application/bot-toolbox.factory';
+import { botToolPermissionRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
+import { botToolboxOver } from '../../../__tests__/bot-toolbox.spec-support';
+import { defineBotTool } from '../../../application/tools/bot-tool.factory';
 import type { BotToolPermissionRepositoryPort } from '../../../database/bot-tool-permission.repository.port';
-import type { BotToolPermissionEntity } from '../../../domain/bot-tool-permission.entity';
 import { SetBotToolDecisionCommand } from '../set-bot-tool-decision.command';
 import { SetBotToolDecisionCommandHandler } from '../set-bot-tool-decision.command-handler';
 
@@ -14,24 +16,31 @@ import { SetBotToolDecisionCommandHandler } from '../set-bot-tool-decision.comma
  * one. The upsert itself is the integration suite's.
  */
 const scope = emptyScope('owner-1', 'org-1');
-const bot = { id: 'bot-1', organizationId: 'org-1', permission: 'auto' } as BotEntity;
-const listed = (name: string, perCallOnly = false) => ({
-  group: 'github' as const,
-  definition: { name, permissions: [{ name, asks: true, perCallOnly }] },
-});
+const bot = storedBot();
+const listed = (name: string, perCallOnly = false) =>
+  defineBotTool({
+    name,
+    scope: 'pulls:write',
+    asks: true,
+    perCallOnly,
+    description: 'Acts on a pull request.',
+    input: z.object({}),
+    run: async () => 'Done.',
+  });
 
 function setup() {
   const settings = {
     setDecision: vi.fn<BotToolPermissionRepositoryPort['setDecision']>(async () => 'saved'),
     clearDecision: vi.fn<BotToolPermissionRepositoryPort['clearDecision']>(async () => {}),
   };
-  const toolbox = {
-    listed: () => [listed('comment_on_pull_request'), listed('merge_pull_request', true)],
-  };
+  const toolbox = botToolboxOver({
+    group: 'github',
+    definitions: () => [listed('comment_on_pull_request'), listed('merge_pull_request', true)],
+  });
   const handler = new SetBotToolDecisionCommandHandler(
     { bot: async () => bot } satisfies BotLookupPort,
-    settings as unknown as BotToolPermissionRepositoryPort,
-    toolbox as unknown as BotToolboxFactory,
+    botToolPermissionRepositoryFake(settings),
+    toolbox,
   );
   const set = (tool: string, decision: SetBotToolDecisionCommand['decision']) =>
     handler.execute(new SetBotToolDecisionCommand({ scope, botId: bot.id, tool, decision }));
@@ -42,7 +51,7 @@ describe('SetBotToolDecisionCommandHandler', () => {
   it('stores the owner’s decision for the tool, as theirs', async () => {
     const { settings, set } = setup();
     await set('comment_on_pull_request', 'off');
-    const stored = settings.setDecision.mock.calls[0][0] as BotToolPermissionEntity;
+    const stored = settings.setDecision.mock.calls[0][0];
     expect(stored.getProps()).toMatchObject({
       organizationId: 'org-1',
       botId: 'bot-1',

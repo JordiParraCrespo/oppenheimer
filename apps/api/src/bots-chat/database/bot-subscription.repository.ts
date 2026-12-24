@@ -5,7 +5,7 @@ import type { BotPlanWatchScope } from '@oppenheimer/shared';
 import { type FindOptionsWhere, In, type Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import { BotSubscriptionMapper } from '../bot-subscription.mapper';
-import type { BotSubscriptionEntity } from '../domain/bot-subscription.entity';
+import type { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import { BotSubscriptionOrmEntity } from './bot-subscription.orm-entity';
 import type { BotSubscriptionRepositoryPort } from './bot-subscription.repository.port';
 
@@ -220,10 +220,6 @@ export class BotSubscriptionRepository
       take: limit,
     });
     return records.map((record) => this.mapper.toDomain(record));
-  }
-
-  countForBot(organizationId: string, botId: string): Promise<number> {
-    return this.repository.count({ where: { organizationId, botId } });
   }
 
   async recordWake(subscription: BotSubscriptionEntity): Promise<boolean> {

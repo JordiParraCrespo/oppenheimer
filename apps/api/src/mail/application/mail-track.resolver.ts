@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
-import type { TrackedWatch } from '../../automations/domain/automation-read.types';
+import { loggedError } from '@oppenheimer/backend-core';
 import { ReceiveInboundDeliveryCommand } from '../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import type { TrackedWatch } from '../../inbound-events/domain/watched-subject.types';
 import type { MailWatchStateRepositoryPort } from '../database/mail-watch-state.repository.port';
 import type { GmailConnectionEntity } from '../domain/gmail-connection.entity';
 import {
@@ -25,6 +26,7 @@ import type { GmailMessageSummary } from '../infrastructure/gmail-provider.port'
 import { MAIL_WATCH_STATE_REPOSITORY } from '../mail.di-tokens';
 import { GmailCallResolver } from './gmail-call.resolver';
 import type { MailWatchRead } from './mail-watch.resolver';
+import { trackedMailUnreadableLog } from './watched-mail-log.factory';
 
 /**
  * The tracked watches of one account, after its history was read: each
@@ -73,12 +75,13 @@ export class MailTrackResolver {
       try {
         if (await this.one(connection, watch, state, read, now)) told += 1;
       } catch (error) {
-        this.logger.warn({
-          message: 'A tracked mail watch could not be read',
-          connectionId: connection.id,
-          triggerId: watch.triggerId,
-          error: error instanceof Error ? error.message : String(error),
-        });
+        this.logger.warn(
+          trackedMailUnreadableLog({
+            connectionId: connection.id,
+            triggerId: watch.triggerId,
+            error: loggedError(error),
+          }),
+        );
         failure ??= error;
       }
     }

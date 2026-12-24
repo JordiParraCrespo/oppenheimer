@@ -1,12 +1,15 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { AppError } from '@oppenheimer/backend-core';
 import { isOrganizationAllowed, missingScopes, type Scope } from '@oppenheimer/shared';
+import {
+  AuthEndpointNotTokenAccessibleError,
+  AuthInsufficientScopeError,
+  AuthOrganizationOutOfScopeError,
+} from '../application/auth-errors.factory';
 import type { CredentialScopePort } from '../application/credential-scope.port';
 import type { RequestTenantPort } from '../application/request-tenant.port';
 import { CREDENTIAL_SCOPE, REQUEST_TENANT } from '../auth.di-tokens';
 import { ALLOW_ANY_SCOPE_KEY, REQUIRE_SCOPES_KEY } from '../decorators/require-scopes.decorator';
-import { AuthErrors } from '../domain/auth.errors';
 import type { ScopeContext, ScopedRequest } from '../domain/scope-context.types';
 
 /**
@@ -59,7 +62,7 @@ export class ScopesGuard implements CanActivate {
     ]);
 
     if (!required || required.length === 0) {
-      throw new AppError(AuthErrors.ENDPOINT_NOT_TOKEN_ACCESSIBLE);
+      throw new AuthEndpointNotTokenAccessibleError();
     }
 
     const missing = missingScopes(scopeContext.scopes, required);
@@ -67,7 +70,7 @@ export class ScopesGuard implements CanActivate {
       // Which scopes are missing varies per request, so it belongs in the
       // problem's `detail` (and as an extension a client can act on), never in
       // the catalog message that titles the problem type.
-      throw new AppError(AuthErrors.INSUFFICIENT_SCOPE, {
+      throw new AuthInsufficientScopeError({
         detail: `This credential is missing: ${missing.join(', ')}`,
         extensions: { missingScopes: missing },
       });
@@ -88,7 +91,7 @@ export class ScopesGuard implements CanActivate {
 
     const { organizationId } = this.tenants.stamp(context, request, scopeContext);
     if (!isOrganizationAllowed(scopeContext.resourceScope, organizationId)) {
-      throw new AppError(AuthErrors.ORGANIZATION_OUT_OF_SCOPE);
+      throw new AuthOrganizationOutOfScopeError();
     }
   }
 }

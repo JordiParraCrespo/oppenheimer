@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { MODEL_PROVIDERS, type ModelProvider } from '@oppenheimer/shared';
 
 export interface ModelProviderCredentialProps {
