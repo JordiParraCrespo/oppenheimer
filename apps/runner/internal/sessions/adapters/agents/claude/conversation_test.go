@@ -4,14 +4,47 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
 func firstPrompt(projects string) string {
 	return readerOf(projects).FirstPrompt(domain.AgentClaude, conversation)
+}
+
+// A conversation Claude Code 2.1.358 wrote (testdata, answered by a stand-in
+// for the model; its paths scrubbed, and of its lines only the ones a chat
+// could show kept): a file read and a command that failed, a command and a
+// new file approved, a question answered, a subagent, a command and a reply
+// the person stopped. Regression: a version of Claude Code that writes any of
+// these another way, read as an empty or a partial chat.
+func TestASavedClaudeConversationReadsAsItsSavedChat(t *testing.T) {
+	saved := func(name string) string {
+		raw, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(raw))
+	}
+	projects := write(t, saved("conversation.jsonl"))
+	subagents := filepath.Join(projects, "-w-sessions-bold-otter-3f9a7k-oppenheimer", conversation, "subagents")
+	if err := os.MkdirAll(subagents, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(subagents, "agent-a49b9a20b48262631.jsonl"), saved("subagent.jsonl"))
+	writeFile(t, filepath.Join(subagents, "agent-a49b9a20b48262631.meta.json"), saved("subagent.meta.json"))
+
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, readerOf(projects), session, sink)
+	chattest.Eventually(t, "the conversation and its subagent's", func() bool {
+		_, lines := chattest.Subagents(sink)
+		return sink.HistoryEnded() && len(lines["a49b9a20b48262631"]) == 2
+	})
+	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
 }
 
 func TestTheFirstMessageIsWhatThePersonTyped(t *testing.T) {
