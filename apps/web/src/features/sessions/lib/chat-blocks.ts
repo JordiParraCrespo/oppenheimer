@@ -391,14 +391,6 @@ export function summaryOf(calls: readonly ChatToolCall[], t: TFunction): string 
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
-/** The one kind every call in a group shares, for its glyph; `other` when they differ. */
-export function sharedKindOf(calls: readonly ChatToolCall[]): GroupKind {
-  const [first, ...rest] = calls;
-  if (!first) return 'other';
-  const kind = groupKindOf(first.kind);
-  return rest.every((call) => groupKindOf(call.kind) === kind) ? kind : 'other';
-}
-
 /**
  * A plan's own heading, which titles its card, and the plan under it. A
  * heading that only says "Plan" repeats the card's badge, so it is dropped.

@@ -340,7 +340,7 @@ function SubagentRow({
         className={cn(
           'size-1.5 shrink-0 rounded-pill',
           state === 'running' && 'bg-info motion-safe:animate-pulse',
-          state === 'completed' && 'bg-info opacity-50',
+          state === 'completed' && 'bg-fg-subtle',
           state === 'failed' && 'bg-danger',
         )}
       />
