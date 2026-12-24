@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { RunClosed } from '@/features/automations/sections/run-closed';
+import { RunClosed } from '@/automations/screens/run-closed';
 import { SessionScreen } from '@/features/sessions/screens/session';
 
 /**

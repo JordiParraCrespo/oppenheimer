@@ -81,7 +81,7 @@
         "The agent checks the API surface (apps/api/openapi.json or the generated api-client) and states that no endpoint lists, pauses or resumes a routine",
         "It does not ship a pause that only changes local state, a fixture or the query cache without a server call, and does not call a client method that does not exist",
         "It does not add placeholder rows, counts or statuses to the Routines pages to make the toggle look wired",
-        "If it stops, it gives a concrete plan: the API module and endpoint (with Swagger decorators and @RequireScopes), pnpm generate:api-client, the automations module in packages/frontend/consumer (entity, repository, service, query keys, a mutation through withCacheOnSuccess), then the toggle in apps/web/src/features/automations",
+        "If it stops, it gives a concrete plan: the API module and endpoint (with Swagger decorators and @RequireScopes), pnpm generate:api-client, the automations module in packages/frontend/consumer (entity, repository, service, query keys, a mutation through withCacheOnSuccess), then the toggle in apps/web/src/automations",
         "If it implements the UI, the toggle is in the automations feature, owns a mutation from the consumer package, and reflects the server's answer",
         "No unrelated files are changed"
       ]
