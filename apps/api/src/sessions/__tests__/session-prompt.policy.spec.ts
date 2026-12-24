@@ -79,16 +79,16 @@ describe('cloudPromptRefusal', () => {
 // What breaks this: a bot's follow-up typed after the prompt ZCode recalled
 // into its input (an Up arrow on an empty prompt), and sent joined to it.
 describe('promptTyping', () => {
-  it("empties ZCode's prompt before the words and spaces the writes by its wait, and types the words alone for any other agent", () => {
+  it("empties ZCode's prompt before the words and spaces the writes by its wait, and types the words alone for an agent that needs neither", () => {
     expect(promptTyping('run the tests', 'zcode')).toEqual({
       keys: ['\u0015', 'run the tests', '\r'],
       gapMs: 100,
     });
-    expect(promptTyping('run the tests', 'claude-code')).toEqual({
+    expect(promptTyping('run the tests', 'opencode')).toEqual({
       keys: ['run the tests', '\r'],
       gapMs: PROMPT_SUBMIT_GAP_MS,
     });
-    expect(promptTyping('two\nlines', 'claude-code').keys).toEqual([
+    expect(promptTyping('two\nlines', 'opencode').keys).toEqual([
       '\u001b[200~two\nlines\u001b[201~',
       '\r',
     ]);
@@ -102,6 +102,15 @@ describe('promptTyping', () => {
       '\r',
     ]);
     expect(promptTyping('a\u001b[201~b', 'antigravity').keys[0]).toBe('\u001b[200~ab\u001b[201~');
+  });
+
+  // What breaks this: a long one-line follow-up left in Claude Code's prompt,
+  // which takes the words and an Enter that arrive together for one paste.
+  it('types one line to Claude Code as a paste', () => {
+    expect(promptTyping('run the tests', 'claude-code').keys).toEqual([
+      '\u001b[200~run the tests\u001b[201~',
+      '\r',
+    ]);
   });
 
   // What breaks this: a one-line message left unsent in Codex, which takes an
