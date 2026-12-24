@@ -16,14 +16,14 @@ export class ChannelChangesDomainEventHandler {
     private readonly bus: WorkspaceEventBusPort,
   ) {}
 
-  @OnEvent(WhatsappConnectionChangedDomainEvent.name)
+  @OnEvent(WhatsappConnectionChangedDomainEvent.name, { suppressErrors: false })
   async onWhatsapp(
     event: Pick<WhatsappConnectionChangedDomainEvent, 'aggregateId' | 'userId'>,
   ): Promise<void> {
     await this.changed('whatsappAccount.changed', event);
   }
 
-  @OnEvent(GmailConnectionChangedDomainEvent.name)
+  @OnEvent(GmailConnectionChangedDomainEvent.name, { suppressErrors: false })
   async onGmail(
     event: Pick<GmailConnectionChangedDomainEvent, 'aggregateId' | 'userId'>,
   ): Promise<void> {
