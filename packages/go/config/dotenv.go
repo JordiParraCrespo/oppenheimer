@@ -100,6 +100,7 @@ func unquote(v string) string {
 	return v
 }
 
+// isSpace is what JavaScript trims: a byte order mark is a space there, a NEL is not.
 func isSpace(r rune) bool {
-	return r == '\uFEFF' || unicode.IsSpace(r)
+	return r == '\uFEFF' || (r != '\u0085' && unicode.IsSpace(r))
 }
