@@ -100,6 +100,17 @@ describe('OpenAiChatgptAuthAdapter', () => {
     await expect(adapter.refresh('refresh-spent')).rejects.toMatchObject({ code: 'BOTS_020' });
   });
 
+  // Breaks if the network error's own words, which can quote the request, reach the public answer.
+  it('says only that ChatGPT could not be reached, and keeps why as the cause', async () => {
+    const failure = new TypeError('connect failed for refresh-secret');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
+    await expect(new OpenAiChatgptAuthAdapter().refresh('refresh-secret')).rejects.toMatchObject({
+      code: 'BOTS_020',
+      detail: 'ChatGPT could not be reached',
+      cause: failure,
+    });
+  });
+
   it('refuses a token answer that names no account, rather than storing a sign-in turns cannot use', async () => {
     vi.stubGlobal(
       'fetch',

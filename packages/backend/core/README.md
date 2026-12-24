@@ -97,7 +97,8 @@ try {
   return parse(await response.text()); // rejects here when the body stalled, dropped or passed the cap
 } catch (error) {
   if (error instanceof AppError) throw error; // the rate limit, or the refusal above
-  throw new VendorUnavailableError({ detail: describeError(error), cause: error }); // the log prints the cause
+  // `detail` is public: our words, never the error's, which can quote the request. The log prints the cause.
+  throw new VendorUnavailableError({ detail: "The vendor could not be reached", cause: error });
 }
 ```
 
