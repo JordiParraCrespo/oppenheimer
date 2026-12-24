@@ -2,9 +2,8 @@
 
 import { Button } from '@oppenheimer/design-system-web/button';
 import { DragProvider, type SortableGroups, SortableItem, useSortableGroups } from '@oppenheimer/design-system-web/drag';
-import { MilestoneCard, MilestoneGrid } from '@oppenheimer/design-system-web/milestone-card';
 import { IconButton } from '@oppenheimer/design-system-web/icon-button';
-import { EllipsisIcon, PlusIcon, Trash2Icon, XIcon } from '@oppenheimer/design-system-web/icons';
+import { PlusIcon, Trash2Icon, XIcon } from '@oppenheimer/design-system-web/icons';
 import {
   PageHeader,
   PageHeaderMeta,
@@ -56,16 +55,10 @@ const TASKS: Record<string, Task> = {
   t9: { id: 't9', title: 'flama-ai landing copy', project: 'Client sites', session: { state: 'completed', word: 'Completed', name: 'First version of the landing' } },
 };
 
-
-const MILESTONES = [
-  { id: 'Ship XRP Mobile 2.0 to TestFlight', meta: ['XRP Mobile', 'Nov 1'] },
-  { id: 'Atlas public beta', meta: ['Atlas', 'Nov 16'] },
-];
-
 /**
- * Plan's Tasks page as the design system draws it: the display header, the
- * milestones (picking one narrows the board), and the board itself — drag a card
- * within or across columns, check one off, add one at a column's foot.
+ * Plan's Tasks page as the design system draws it: the display header and
+ * the board itself — drag a card within or across columns, check one off, add
+ * one at a column's foot.
  */
 export function TaskBoardDemo() {
   const [tasks, setTasks] = React.useState(TASKS);
@@ -75,28 +68,12 @@ export function TaskBoardDemo() {
     review: ['t7'],
     done: ['t8', 't9'],
   });
-  const [milestone, setMilestone] = React.useState<string | null>(null);
   const [composing, setComposing] = React.useState<TaskStatus | null>(null);
   const [draft, setDraft] = React.useState('');
   // Done holds more than its first page: Load more stands for the read of the next one.
   const [loadingMore, setLoadingMore] = React.useState(false);
 
-  const visible = (ids: readonly string[]) => (milestone ? ids.filter((id) => tasks[id]?.milestone === milestone) : ids);
-  const shown: SortableGroups = Object.fromEntries(Object.entries(groups).map(([k, ids]) => [k, visible(ids)]));
-  // A narrowed board moves the cards it shows; the hidden ones keep their place at the end.
-  const sortable = useSortableGroups(shown, (next) =>
-    setGroups((current) =>
-      Object.fromEntries(
-        Object.entries(current).map(([k, ids]) => {
-          const moved = next[k] ?? [];
-          const hidden = ids.filter((id) => !Object.values(next).some((list) => list.includes(id)));
-          return [k, [...moved, ...hidden]];
-        }),
-      ),
-    ),
-    undefined,
-    { live: true },
-  );
+  const sortable = useSortableGroups(groups, setGroups, undefined, { live: true });
 
   const doneIds = groups.done ?? [];
   const open = Object.values(groups).flat().length - doneIds.length;
@@ -136,42 +113,6 @@ export function TaskBoardDemo() {
           </PageHeaderStat>
         </PageHeaderMeta>
       </PageHeader>
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center px-1">
-          <span className="eyebrow flex-1">Milestones</span>
-          <Button variant="ghost" size="sm">
-            <PlusIcon />
-            New milestone
-          </Button>
-        </div>
-        <MilestoneGrid>
-          {MILESTONES.map((g) => {
-            const linked = Object.values(tasks).filter((t) => t.milestone === g.id);
-            const done = linked.filter((t) => doneIds.includes(t.id)).length;
-            return (
-              <MilestoneCard
-                key={g.id}
-                name={g.id}
-                meta={
-                  <>
-                    {g.meta[0]} <span className="text-fg-subtle">·</span> <span className="figures">{g.meta[1]}</span>
-                  </>
-                }
-                done={done}
-                total={linked.length}
-                countLabel={`${done} / ${linked.length} tasks`}
-                selected={milestone === g.id}
-                onSelect={() => setMilestone((current) => (current === g.id ? null : g.id))}
-                action={
-                  <IconButton size="sm" aria-label="Edit milestone">
-                    <EllipsisIcon />
-                  </IconButton>
-                }
-              />
-            );
-          })}
-        </MilestoneGrid>
-      </section>
       <DragProvider
         live
         {...sortable}
@@ -187,8 +128,8 @@ export function TaskBoardDemo() {
               id={column.id}
               status={column.id}
               label={column.label}
-              count={(shown[column.id] ?? []).length}
-              items={shown[column.id] ?? []}
+              count={(groups[column.id] ?? []).length}
+              items={groups[column.id] ?? []}
               onAdd={() => setComposing(column.id)}
               addLabel={`Add task to ${column.label}`}
               foot={
@@ -214,14 +155,14 @@ export function TaskBoardDemo() {
                       onValueChange={setDraft}
                       label="Task title"
                       placeholder="What needs doing?"
-                      hint={milestone ? `In ${milestone}` : 'In all projects'}
+                      hint="In all projects"
                       onCancel={() => {
                         setComposing(null);
                         setDraft('');
                       }}
                       onSubmit={(title) => {
                         const id = `n${Date.now()}`;
-                        setTasks((current) => ({ ...current, [id]: { id, title, milestone: milestone ?? undefined } }));
+                        setTasks((current) => ({ ...current, [id]: { id, title } }));
                         setGroups((current) => ({ ...current, [column.id]: [...(current[column.id] ?? []), id] }));
                         setDraft('');
                       }}
@@ -232,12 +173,12 @@ export function TaskBoardDemo() {
                 </>
               }
             >
-              {(shown[column.id] ?? []).map((id) => {
+              {(groups[column.id] ?? []).map((id) => {
                 const task = tasks[id];
                 if (!task) return null;
                 return (
                   <SortableItem key={id} id={id} data={{ type: 'task', label: task.title }}>
-                    <Card task={task} done={column.id === 'done'} onToggle={() => toggle(id)} hideMilestone={milestone !== null} />
+                    <Card task={task} done={column.id === 'done'} onToggle={() => toggle(id)} />
                   </SortableItem>
                 );
               })}
@@ -253,9 +194,8 @@ function Card({
   task,
   done,
   onToggle,
-  hideMilestone,
   lifted,
-}: { task: Task; done: boolean; onToggle?: () => void; hideMilestone?: boolean; lifted?: boolean }) {
+}: { task: Task; done: boolean; onToggle?: () => void; lifted?: boolean }) {
   return (
     <TaskCard
       title={task.title}
@@ -264,7 +204,7 @@ function Card({
       onToggleDone={onToggle}
       checkLabel={done ? 'Mark as not done' : 'Mark as done'}
       project={task.project}
-      milestone={hideMilestone ? undefined : task.milestone}
+      milestone={task.milestone}
       due={task.due}
       dueTone={task.dueTone}
       priority={task.priority ?? null}

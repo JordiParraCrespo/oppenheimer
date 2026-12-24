@@ -128,28 +128,11 @@ describe('Formatter', () => {
     });
   });
 
-  describe('dayBucket', () => {
-    const now = new Date('2026-08-08T12:00:00Z');
-
-    it('buckets by the reader’s calendar day', () => {
-      expect(formatter.dayBucket(new Date('2026-08-08T01:00:00Z'), now, 'UTC')).toBe('today');
-      expect(formatter.dayBucket(new Date('2026-08-07T23:00:00Z'), now, 'UTC')).toBe('yesterday');
-      expect(formatter.dayBucket(new Date('2026-08-01T12:00:00Z'), now, 'UTC')).toBe('earlier');
-    });
-
-    it('moves a late-night notification across the boundary with the timezone', () => {
-      // 23:30 UTC on the 7th is already the 8th in Madrid (UTC+2 in August).
-      const lateNight = new Date('2026-08-07T23:30:00Z');
-      expect(formatter.dayBucket(lateNight, now, 'UTC')).toBe('yesterday');
-      expect(formatter.dayBucket(lateNight, now, 'Europe/Madrid')).toBe('today');
-    });
-  });
-
   describe('dates', () => {
     it('formats in the requested zone, not the server’s', () => {
       const value = new Date('2026-08-07T23:30:00Z');
-      expect(formatter.isoDay(value, 'UTC')).toBe('2026-08-07');
-      expect(formatter.isoDay(value, 'Europe/Madrid')).toBe('2026-08-08');
+      expect(normalize(formatter.date('en', value, 'UTC'))).toBe('Aug 7, 2026');
+      expect(normalize(formatter.date('en', value, 'Europe/Madrid'))).toBe('Aug 8, 2026');
     });
 
     it('orders date parts per locale', () => {

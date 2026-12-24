@@ -1,0 +1,1006 @@
+diff --git a/.changeset/github-status.md b/.changeset/github-status.md
+new file mode 100644
+index 00000000..730469cf
+--- /dev/null
++++ b/.changeset/github-status.md
+@@ -0,0 +1,8 @@
++---
++"@oppenheimer/api": minor
++"@oppenheimer/shared": minor
++"@oppenheimer/api-client": minor
++"@oppenheimer/translations": minor
++---
++
++`GET /v1/github/status` says whether GitHub is having an incident: the overall indicator and its description, and the open incidents with their name, impact and link, read from githubstatus.com at most once a minute. A status page that cannot be read is `GITHUB_024`, never "all good".
+diff --git a/apps/api/openapi.json b/apps/api/openapi.json
+index 62f609c3..bc5e89fe 100644
+--- a/apps/api/openapi.json
++++ b/apps/api/openapi.json
+@@ -6464,6 +6464,74 @@
+         ]
+       }
+     },
++    "/api/v1/github/status": {
++      "get": {
++        "description": "What GitHub’s public status page (githubstatus.com) says, at most a minute old. An error means the status is unknown, never that all is good: `GITHUB_024` when the page could not be read, `GITHUB_015` when it asked us to wait.",
++        "operationId": "findGithubStatus",
++        "parameters": [],
++        "responses": {
++          "200": {
++            "description": "",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/GithubStatusResponseDto"
++                }
++              }
++            }
++          },
++          "401": {
++            "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          },
++          "403": {
++            "description": "AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          },
++          "429": {
++            "description": "GITHUB_015 — The status page refused us for asking too often",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          },
++          "502": {
++            "description": "GITHUB_024 — The status page could not be read",
++            "content": {
++              "application/problem+json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ProblemDetailsDto"
++                }
++              }
++            }
++          }
++        },
++        "security": [
++          {
++            "bearer": []
++          }
++        ],
++        "summary": "Whether GitHub is having an incident",
++        "tags": [
++          "GitHub status"
++        ]
++      }
++    },
+     "/api/v1/github/tokens": {
+       "get": {
+         "description": "The tokens you added for repositories the GitHub App is not installed on, oldest first, with what each opens. A token’s secret is never answered.",
+@@ -36721,6 +36789,68 @@
+           "meta"
+         ]
+       },
++      "GithubIncidentDto": {
++        "type": "object",
++        "properties": {
++          "name": {
++            "type": "string",
++            "example": "Incident with Actions"
++          },
++          "impact": {
++            "type": "string",
++            "enum": [
++              "none",
++              "maintenance",
++              "minor",
++              "major",
++              "critical"
++            ]
++          },
++          "url": {
++            "type": "string",
++            "description": "The incident’s page on githubstatus.com.",
++            "example": "https://stspg.io/6hn9y7hqh2y4"
++          }
++        },
++        "required": [
++          "name",
++          "impact",
++          "url"
++        ]
++      },
++      "GithubStatusResponseDto": {
++        "type": "object",
++        "properties": {
++          "indicator": {
++            "type": "string",
++            "enum": [
++              "none",
++              "maintenance",
++              "minor",
++              "major",
++              "critical"
++            ],
++            "description": "How GitHub is overall; `none` is all good."
++          },
++          "description": {
++            "type": "string",
++            "description": "The status page’s own words for the indicator, in English.",
++            "example": "Partially Degraded Service"
++          },
++          "incidents": {
++            "description": "The incidents not resolved yet.",
++            "type": "array",
++            "items": {
++              "$ref": "#/components/schemas/GithubIncidentDto"
++            }
++          }
++        },
++        "required": [
++          "indicator",
++          "description",
++          "incidents"
++        ]
++      },
+       "GithubTokenRepositoryDto": {
+         "type": "object",
+         "properties": {
+diff --git a/apps/api/src/__tests__/cache-key-owners.spec.ts b/apps/api/src/__tests__/cache-key-owners.spec.ts
+index 898a1ec5..12919501 100644
+--- a/apps/api/src/__tests__/cache-key-owners.spec.ts
++++ b/apps/api/src/__tests__/cache-key-owners.spec.ts
+@@ -47,6 +47,7 @@ const OWNERS: Record<string, string> = {
+   'github:pulls:snapshot:nochecks': 'github/application/pull-request-cache.policy.ts',
+   'github:repositories': 'github/application/repository-cache.policy.ts',
+   'github:repository': 'github/application/repository-cache.policy.ts',
++  'github:status': 'github/queries/find-github-status/find-github-status.query-handler.ts',
+   'github:user-grant:refresh': 'github/application/github-user-grant.resolver.ts',
+   'host-assertion:jti': 'hosts/application/host-assertion.resolver.ts',
+   'mail:gmail-state': 'mail/application/gmail-connect-state.resolver.ts',
+diff --git a/apps/api/src/__tests__/route-scope-coverage.spec.ts b/apps/api/src/__tests__/route-scope-coverage.spec.ts
+index 0cdabba1..fa08b44e 100644
+--- a/apps/api/src/__tests__/route-scope-coverage.spec.ts
++++ b/apps/api/src/__tests__/route-scope-coverage.spec.ts
+@@ -35,6 +35,7 @@ const ANY_SCOPE: Record<string, string> = {
+   'GET /v1/me/credential': 'describes the credential presenting it, and nothing else',
+   'GET /v1/health/capabilities': 'served to anonymous callers; the login page reads it',
+   'GET /v1/feature-flags': "the caller's own evaluated flags, which every client reads",
++  'GET /v1/github/status': 'GitHub’s public status page, served to anonymous callers by GitHub',
+   'GET /v1/events': "the caller's own workspace change feed, filtered by what they may read",
+   'DELETE /v1/hosts/self': "a host's own credential unpairing that host, and only it",
+   'GET /v1/hosts/self/images/:commandId': 'a host fetching an image for its own command',
+diff --git a/apps/api/src/__tests__/route-scopes.inventory.json b/apps/api/src/__tests__/route-scopes.inventory.json
+index 2c974f13..e7baa18c 100644
+--- a/apps/api/src/__tests__/route-scopes.inventory.json
++++ b/apps/api/src/__tests__/route-scopes.inventory.json
+@@ -133,6 +133,7 @@
+   "GET /v1/feature-flags/changes": ["flags:read"],
+   "GET /v1/feature-flags/segments": ["flags:read"],
+   "GET /v1/feature-flags/segments/page": ["flags:read"],
++  "GET /v1/github/status": "any",
+   "GET /v1/github/tokens": ["pulls:read"],
+   "GET /v1/github/tokens/page": ["pulls:read"],
+   "GET /v1/github/tokens/repositories": ["pulls:read"],
+diff --git a/apps/api/src/github/__tests__/github-ports.spec-support.ts b/apps/api/src/github/__tests__/github-ports.spec-support.ts
+index 49623849..9baca0e7 100644
+--- a/apps/api/src/github/__tests__/github-ports.spec-support.ts
++++ b/apps/api/src/github/__tests__/github-ports.spec-support.ts
+@@ -10,6 +10,7 @@ import type { GithubTokenRepositoryPort } from '../database/github-token.reposit
+ import type { GithubUserGrantRepositoryPort } from '../database/github-user-grant.repository.port';
+ import type { GithubAppPort } from '../infrastructure/github-app.port';
+ import type { GithubPullsPort } from '../infrastructure/github-pulls.port';
++import type { GithubStatusPort } from '../infrastructure/github-status.port';
+ import type { GithubTokensPort } from '../infrastructure/github-tokens.port';
+ import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.port';
+ 
+@@ -230,3 +231,10 @@ export function repositoryAccessFake(
+     ),
+   });
+ }
++
++export type GithubStatusFake = PortFake<GithubStatusPort>;
++
++export function githubStatusFake(answers: Partial<GithubStatusPort> = {}): GithubStatusFake {
++  const fake = fakeOf<GithubStatusPort>('GithubStatusPort');
++  return fake.track({ read: vi.fn(answers.read ?? fake.unexpected('read')) });
++}
+diff --git a/apps/api/src/github/application/github-errors.factory.ts b/apps/api/src/github/application/github-errors.factory.ts
+index 14661d6e..9a30f21a 100644
+--- a/apps/api/src/github/application/github-errors.factory.ts
++++ b/apps/api/src/github/application/github-errors.factory.ts
+@@ -28,6 +28,7 @@ export const GithubTokenNotFoundError = classes.TOKEN_NOT_FOUND;
+ export const GithubTokenLabelTakenError = classes.TOKEN_LABEL_TAKEN;
+ export const GithubTokensNotConfiguredError = classes.TOKENS_NOT_CONFIGURED;
+ export const GithubNoTokenForRepositoryError = classes.NO_TOKEN_FOR_REPOSITORY;
++export const GithubStatusUnavailableError = classes.STATUS_UNAVAILABLE;
+ 
+ /** The error of an entry chosen while running, as the same class a direct throw uses. */
+ export const githubErrorOf = raise;
+diff --git a/apps/api/src/github/domain/github.errors.ts b/apps/api/src/github/domain/github.errors.ts
+index 3d24b008..3a9af0cc 100644
+--- a/apps/api/src/github/domain/github.errors.ts
++++ b/apps/api/src/github/domain/github.errors.ts
+@@ -199,4 +199,13 @@ export const GithubErrors = {
+     message: 'None of your GitHub tokens opens this repository',
+     httpStatus: 404,
+   },
++  /**
++   * GitHub's public status page did not answer, or not with a summary we can
++   * read. Says nothing about GitHub itself: never read it as "all good".
++   */
++  STATUS_UNAVAILABLE: {
++    code: 'GITHUB_024',
++    message: "GitHub's status page could not be read",
++    httpStatus: 502,
++  },
+ } as const satisfies Record<string, ErrorDefinition>;
+diff --git a/apps/api/src/github/dtos/github-status.response.dto.ts b/apps/api/src/github/dtos/github-status.response.dto.ts
+new file mode 100644
+index 00000000..e18563d0
+--- /dev/null
++++ b/apps/api/src/github/dtos/github-status.response.dto.ts
+@@ -0,0 +1,34 @@
++import { ApiProperty } from '@nestjs/swagger';
++import { GITHUB_STATUS_LEVELS, type GithubStatusLevel } from '@oppenheimer/shared';
++
++export class GithubIncidentDto {
++  @ApiProperty({ example: 'Incident with Actions' })
++  name!: string;
++
++  @ApiProperty({ enum: GITHUB_STATUS_LEVELS })
++  impact!: GithubStatusLevel;
++
++  @ApiProperty({
++    description: 'The incident’s page on githubstatus.com.',
++    example: 'https://stspg.io/6hn9y7hqh2y4',
++  })
++  url!: string;
++}
++
++/** What GitHub's status page says now. */
++export class GithubStatusResponseDto {
++  @ApiProperty({
++    enum: GITHUB_STATUS_LEVELS,
++    description: 'How GitHub is overall; `none` is all good.',
++  })
++  indicator!: GithubStatusLevel;
++
++  @ApiProperty({
++    description: 'The status page’s own words for the indicator, in English.',
++    example: 'Partially Degraded Service',
++  })
++  description!: string;
++
++  @ApiProperty({ type: [GithubIncidentDto], description: 'The incidents not resolved yet.' })
++  incidents!: GithubIncidentDto[];
++}
+diff --git a/apps/api/src/github/github-status.mapper.ts b/apps/api/src/github/github-status.mapper.ts
+new file mode 100644
+index 00000000..d67aa942
+--- /dev/null
++++ b/apps/api/src/github/github-status.mapper.ts
+@@ -0,0 +1,34 @@
++import { absoluteUrlSchema, GITHUB_STATUS_LEVELS } from '@oppenheimer/shared';
++import { z } from 'zod';
++import type { GithubStatus } from './infrastructure/github-status.port';
++
++const levelSchema = z.enum(GITHUB_STATUS_LEVELS);
++
++/**
++ * The part of a Statuspage summary we read. `incidents` holds only unresolved
++ * ones; planned maintenance is a list of its own and is not read. A client
++ * links to `shortlink`, so anything but an `https` address is refused.
++ */
++const summarySchema = z.object({
++  status: z.object({ indicator: levelSchema, description: z.string() }),
++  incidents: z.array(
++    z.object({
++      name: z.string(),
++      impact: levelSchema,
++      shortlink: absoluteUrlSchema.refine((url) => url.startsWith('https://')),
++    }),
++  ),
++});
++
++/** GitHub's status page in our shape. Pure: no DI, no I/O. */
++export class GithubStatusMapper {
++  /** Throws on a body that is not the summary, so a changed page never reads as "no incidents". */
++  static toStatus(body: unknown): GithubStatus {
++    const { status, incidents } = summarySchema.parse(body);
++    return {
++      indicator: status.indicator,
++      description: status.description,
++      incidents: incidents.map(({ name, impact, shortlink }) => ({ name, impact, url: shortlink })),
++    };
++  }
++}
+diff --git a/apps/api/src/github/github.di-tokens.ts b/apps/api/src/github/github.di-tokens.ts
+index d9fe982a..baa91eb7 100644
+--- a/apps/api/src/github/github.di-tokens.ts
++++ b/apps/api/src/github/github.di-tokens.ts
+@@ -39,3 +39,5 @@ export const ISSUE_ACCESS = Symbol('ISSUE_ACCESS');
+ export const GITHUB_TOKEN_REPOSITORY = Symbol('GITHUB_TOKEN_REPOSITORY');
+ /** `GithubTokensPort`: what GitHub says about a person's own token. */
+ export const GITHUB_TOKENS = Symbol('GITHUB_TOKENS');
++/** `GithubStatusPort`: what GitHub's public status page says. */
++export const GITHUB_STATUS = Symbol('GITHUB_STATUS');
+diff --git a/apps/api/src/github/github.module.ts b/apps/api/src/github/github.module.ts
+index 56f085c2..71be99b3 100644
+--- a/apps/api/src/github/github.module.ts
++++ b/apps/api/src/github/github.module.ts
+@@ -54,6 +54,7 @@ import {
+   GITHUB_INSTALLATION_REPOSITORY,
+   GITHUB_ISSUES,
+   GITHUB_PULLS,
++  GITHUB_STATUS,
+   GITHUB_TOKEN_REPOSITORY,
+   GITHUB_TOKENS,
+   GITHUB_USER_GRANT_REPOSITORY,
+@@ -74,9 +75,12 @@ import { GithubHttp } from './infrastructure/github-http.adapter';
+ import { GithubIssuesAdapter } from './infrastructure/github-issues.adapter';
+ import { GithubPullsAdapter } from './infrastructure/github-pulls.adapter';
+ import { GithubRestAdapter } from './infrastructure/github-rest.adapter';
++import { GithubStatusGateway } from './infrastructure/github-status.gateway';
+ import { GithubTokensAdapter } from './infrastructure/github-tokens.adapter';
+ import { mountGithubWebhookBodyParser } from './infrastructure/github-webhook-body.util';
+ import { FindGithubLoginQueryHandler } from './queries/find-github-login/find-github-login.query-handler';
++import { FindGithubStatusHttpController } from './queries/find-github-status/find-github-status.http.controller';
++import { FindGithubStatusQueryHandler } from './queries/find-github-status/find-github-status.query-handler';
+ import { FindGithubTokenQueryHandler } from './queries/find-github-token/find-github-token.query-handler';
+ import { FindGithubTokenReadsHttpController } from './queries/find-github-token-reads/find-github-token-reads.http.controller';
+ import { FindGithubTokenReadsQueryHandler } from './queries/find-github-token-reads/find-github-token-reads.query-handler';
+@@ -110,6 +114,7 @@ const httpControllers = [
+   ListInstallationRepositoriesHttpController,
+   ListRepositoryBranchesHttpController,
+   DisconnectInstallationHttpController,
++  FindGithubStatusHttpController,
+   // `github/tokens`: the static `repositories` and `pins/…` before `:id`.
+   FindGithubTokensHttpController,
+   FindGithubTokensPageHttpController,
+@@ -141,6 +146,7 @@ const commandHandlers: Provider[] = [
+ 
+ const queryHandlers: Provider[] = [
+   FindGithubLoginQueryHandler,
++  FindGithubStatusQueryHandler,
+   FindGithubUserIdsQueryHandler,
+   FindGithubTokenQueryHandler,
+   FindGithubTokenReadsQueryHandler,
+@@ -178,6 +184,7 @@ const adapters: Provider[] = [
+   { provide: ISSUE_ACCESS, useClass: IssueAccessResolver },
+   { provide: GITHUB_TOKEN_REPOSITORY, useClass: GithubTokenRepository },
+   { provide: GITHUB_TOKENS, useClass: GithubTokensAdapter },
++  { provide: GITHUB_STATUS, useClass: GithubStatusGateway },
+   // The installation tokens and the caller's own token, shared by both accesses.
+   GithubAccessResolver,
+   // The one client both GitHub adapters send through: one in-flight cap, one pause per bucket.
+diff --git a/apps/api/src/github/infrastructure/__tests__/github-status.gateway.spec.ts b/apps/api/src/github/infrastructure/__tests__/github-status.gateway.spec.ts
+new file mode 100644
+index 00000000..47a8f3f9
+--- /dev/null
++++ b/apps/api/src/github/infrastructure/__tests__/github-status.gateway.spec.ts
+@@ -0,0 +1,84 @@
++import { describe, expect, it, vi } from 'vitest';
++import type { GithubFetch } from '../github-http.adapter';
++import { GithubStatusGateway } from '../github-status.gateway';
++
++/**
++ * Reading GitHub's status page, against a `fetch` double answering Statuspage's
++ * own shape. What matters is that nothing but a whole summary reads as a
++ * status: a page that is down or changed must not come out as "no incidents".
++ */
++const INCIDENT = {
++  id: '6hn9y7hqh2y4',
++  name: 'Incident with Actions',
++  status: 'investigating',
++  impact: 'major',
++  shortlink: 'https://stspg.io/6hn9y7hqh2y4',
++  incident_updates: [],
++};
++const SUMMARY = {
++  page: { id: 'kctbh9vrtdwd', name: 'GitHub', url: 'https://www.githubstatus.com' },
++  components: [],
++  incidents: [INCIDENT],
++  scheduled_maintenances: [],
++  status: { indicator: 'major', description: 'Partial System Outage' },
++};
++
++function build(answer: () => Response) {
++  const fetch = vi.fn<GithubFetch>(async () => answer());
++  return { gateway: new GithubStatusGateway(fetch), fetch };
++}
++
++describe('reading GitHub’s status page', () => {
++  it('answers the indicator, its description and the open incidents', async () => {
++    const { gateway, fetch } = build(() => Response.json(SUMMARY));
++
++    await expect(gateway.read()).resolves.toEqual({
++      indicator: 'major',
++      description: 'Partial System Outage',
++      incidents: [
++        {
++          name: 'Incident with Actions',
++          impact: 'major',
++          url: 'https://stspg.io/6hn9y7hqh2y4',
++        },
++      ],
++    });
++    expect(fetch.mock.calls[0][0]).toBe('https://www.githubstatus.com/api/v2/summary.json');
++  });
++
++  it.each<[string, () => Response]>([
++    ['an error', () => new Response('down', { status: 503 })],
++    ['a page that is not JSON', () => new Response('<html>')],
++    ['a summary without its incidents', () => Response.json({ ...SUMMARY, incidents: undefined })],
++    [
++      'an indicator we do not know',
++      () => Response.json({ ...SUMMARY, status: { indicator: 'odd', description: 'Odd' } }),
++    ],
++    [
++      'an incident linking to a script',
++      () =>
++        Response.json({
++          ...SUMMARY,
++          incidents: [{ ...INCIDENT, shortlink: 'javascript:alert(1)' }],
++        }),
++    ],
++    [
++      'no connection',
++      () => {
++        throw new TypeError('fetch failed');
++      },
++    ],
++  ])('answers null, not a status, for %s', async (_case, answer) => {
++    await expect(build(answer).gateway.read()).resolves.toBeNull();
++  });
++
++  it('answers a 429 as GITHUB_015 and does not call again while paused', async () => {
++    const { gateway, fetch } = build(
++      () => new Response('', { status: 429, headers: { 'retry-after': '30' } }),
++    );
++
++    await expect(gateway.read()).rejects.toMatchObject({ code: 'GITHUB_015' });
++    await expect(gateway.read()).rejects.toMatchObject({ code: 'GITHUB_015' });
++    expect(fetch).toHaveBeenCalledTimes(1);
++  });
++});
+diff --git a/apps/api/src/github/infrastructure/github-status.gateway.ts b/apps/api/src/github/infrastructure/github-status.gateway.ts
+new file mode 100644
+index 00000000..e90898fa
+--- /dev/null
++++ b/apps/api/src/github/infrastructure/github-status.gateway.ts
+@@ -0,0 +1,67 @@
++import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
++import { CacheService } from '@oppenheimer/backend-cache';
++import {
++  fetchUpstream,
++  loggedStack,
++  UpstreamLimiter,
++  upstreamRateLimitOf,
++} from '@oppenheimer/backend-core';
++import { GithubRateLimitedError } from '../application/github-errors.factory';
++import { GITHUB_FETCH } from '../github.di-tokens';
++import { GithubStatusMapper } from '../github-status.mapper';
++import type { GithubFetch } from './github-http.adapter';
++import type { GithubStatus, GithubStatusPort } from './github-status.port';
++
++const SUMMARY_URL = 'https://www.githubstatus.com/api/v2/summary.json';
++/** A page load waits on this, so it gives up sooner than a call to GitHub's API. */
++const TIMEOUT_MS = 5_000;
++/** The largest answer read: a summary with several incidents open is tens of kilobytes. */
++const MAX_ANSWER_BYTES = 1024 * 1024;
++const LIMITS = { maxInFlight: 2, maxQueued: 20, maxWaitMs: 5_000 };
++/** The page takes no credential, so it can only count us by address. */
++const BUCKET = 'client';
++
++/**
++ * GitHub's public status page, an Atlassian Statuspage hosted apart from GitHub.
++ *
++ * The rate-limit budget: the page publishes none and names none in its headers,
++ * so there is no number to keep ahead of. It says stop with a `429`, which
++ * pauses the one bucket on every replica and answers `GITHUB_015`. A read is
++ * one call, and the query caches it for a minute, a failed one included: about
++ * one call a minute per replica, however many consoles ask.
++ */
++@Injectable()
++export class GithubStatusGateway implements GithubStatusPort {
++  private readonly logger = new Logger(GithubStatusGateway.name);
++  private readonly fetch: GithubFetch | undefined;
++  private readonly limiter: UpstreamLimiter;
++
++  constructor(
++    @Optional()
++    @Inject(GITHUB_FETCH)
++    fetchImpl?: GithubFetch,
++    @Optional()
++    cache?: CacheService,
++  ) {
++    this.fetch = fetchImpl;
++    this.limiter = new UpstreamLimiter('GitHub status', GithubRateLimitedError, cache, LIMITS);
++  }
++
++  async read(): Promise<GithubStatus | null> {
++    try {
++      const { response } = await this.limiter.exchange(BUCKET, () =>
++        fetchUpstream(
++          SUMMARY_URL,
++          { headers: { accept: 'application/json', 'user-agent': 'oppenheimer-control-plane' } },
++          { timeoutMs: TIMEOUT_MS, maxBytes: MAX_ANSWER_BYTES, fetch: this.fetch },
++        ),
++      );
++      if (!response.ok) throw new Error(`the status page answered ${response.status}`);
++      return GithubStatusMapper.toStatus(JSON.parse(await response.text()));
++    } catch (error) {
++      if (upstreamRateLimitOf(error)) throw error;
++      this.logger.warn({ message: "GitHub's status page could not be read" }, loggedStack(error));
++      return null;
++    }
++  }
++}
+diff --git a/apps/api/src/github/infrastructure/github-status.port.ts b/apps/api/src/github/infrastructure/github-status.port.ts
+new file mode 100644
+index 00000000..f098f126
+--- /dev/null
++++ b/apps/api/src/github/infrastructure/github-status.port.ts
+@@ -0,0 +1,25 @@
++import type { GithubStatusLevel } from '@oppenheimer/shared';
++
++export interface GithubIncident {
++  name: string;
++  impact: GithubStatusLevel;
++  /** The incident's own page, always `https`. */
++  url: string;
++}
++
++/** What GitHub's status page says now. */
++export interface GithubStatus {
++  indicator: GithubStatusLevel;
++  /** The page's own sentence for the indicator, in English. */
++  description: string;
++  /** The incidents not resolved yet. */
++  incidents: GithubIncident[];
++}
++
++export interface GithubStatusPort {
++  /**
++   * Reads the status page. Null when it could not be read, which is not "all
++   * good"; a rate limit is `GITHUB_015` as everywhere.
++   */
++  read(): Promise<GithubStatus | null>;
++}
+diff --git a/apps/api/src/github/queries/find-github-status/__tests__/find-github-status.query-handler.spec.ts b/apps/api/src/github/queries/find-github-status/__tests__/find-github-status.query-handler.spec.ts
+new file mode 100644
+index 00000000..247634b0
+--- /dev/null
++++ b/apps/api/src/github/queries/find-github-status/__tests__/find-github-status.query-handler.spec.ts
+@@ -0,0 +1,44 @@
++import { describe, expect, it } from 'vitest';
++import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
++import { githubStatusFake } from '../../../__tests__/github-ports.spec-support';
++import type { GithubStatus } from '../../../infrastructure/github-status.port';
++import { FindGithubStatusQueryHandler } from '../find-github-status.query-handler';
++
++/**
++ * Every console asks on every page load, so the status page is asked once a
++ * minute, whether it answered or not, and a page that could not be read stays
++ * an error for as long as it is remembered. How the page is read is
++ * `github-status.gateway.spec.ts`.
++ */
++const ALL_GOOD: GithubStatus = {
++  indicator: 'none',
++  description: 'All Systems Operational',
++  incidents: [],
++};
++
++function build(answer: GithubStatus | null) {
++  const statusPage = githubStatusFake({ read: async () => answer });
++  const cache = memoryCacheFake();
++  return { handler: new FindGithubStatusQueryHandler(statusPage, cache), statusPage, cache };
++}
++
++describe('finding GitHub’s status', () => {
++  it('reads the status page once and reuses it for a minute', async () => {
++    const { handler, statusPage, cache } = build(ALL_GOOD);
++
++    await expect(handler.execute()).resolves.toEqual(ALL_GOOD);
++    await expect(handler.execute()).resolves.toEqual(ALL_GOOD);
++
++    expect(statusPage.read).toHaveBeenCalledTimes(1);
++    expect(cache.getOrSet.mock.calls[0][1]).toBe(60);
++  });
++
++  it('answers GITHUB_024 for a page that could not be read, and does not ask it again', async () => {
++    const { handler, statusPage } = build(null);
++
++    await expect(handler.execute()).rejects.toMatchObject({ code: 'GITHUB_024' });
++    await expect(handler.execute()).rejects.toMatchObject({ code: 'GITHUB_024' });
++
++    expect(statusPage.read).toHaveBeenCalledTimes(1);
++  });
++});
+diff --git a/apps/api/src/github/queries/find-github-status/find-github-status.http.controller.ts b/apps/api/src/github/queries/find-github-status/find-github-status.http.controller.ts
+new file mode 100644
+index 00000000..bad56d9a
+--- /dev/null
++++ b/apps/api/src/github/queries/find-github-status/find-github-status.http.controller.ts
+@@ -0,0 +1,42 @@
++import { Controller, Get, UseGuards, Version } from '@nestjs/common';
++import { QueryBus } from '@nestjs/cqrs';
++import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
++import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
++import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
++import { AllowAnyScope } from '../../../auth/decorators/require-scopes.decorator';
++import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
++import { GithubStatusResponseDto } from '../../dtos/github-status.response.dto';
++import { FindGithubStatusQuery } from './find-github-status.query';
++
++@ApiTags('GitHub status')
++@ApiBearerAuth()
++@ApiAuthProblemResponses()
++@UseGuards(ApiAuthGuard)
++@Controller('github/status')
++export class FindGithubStatusHttpController {
++  constructor(private readonly queryBus: QueryBus) {}
++
++  @Get()
++  @Version('1')
++  @NoPolicy('GitHub’s public status page, the same for every signed-in person')
++  @AllowAnyScope()
++  @ApiOperation({
++    summary: 'Whether GitHub is having an incident',
++    description:
++      'What GitHub’s public status page (githubstatus.com) says, at most a minute old. An error means the status is unknown, never that all is good: `GITHUB_024` when the page could not be read, `GITHUB_015` when it asked us to wait.',
++  })
++  @ApiResponse({ status: 200, type: GithubStatusResponseDto })
++  @ApiProblemResponse({
++    status: 429,
++    description: 'The status page refused us for asking too often',
++    code: 'GITHUB_015',
++  })
++  @ApiProblemResponse({
++    status: 502,
++    description: 'The status page could not be read',
++    code: 'GITHUB_024',
++  })
++  find(): Promise<GithubStatusResponseDto> {
++    return this.queryBus.execute(new FindGithubStatusQuery());
++  }
++}
+diff --git a/apps/api/src/github/queries/find-github-status/find-github-status.query-handler.ts b/apps/api/src/github/queries/find-github-status/find-github-status.query-handler.ts
+new file mode 100644
+index 00000000..3c80a3c2
+--- /dev/null
++++ b/apps/api/src/github/queries/find-github-status/find-github-status.query-handler.ts
+@@ -0,0 +1,40 @@
++import { Inject } from '@nestjs/common';
++import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
++import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
++import { GithubStatusUnavailableError } from '../../application/github-errors.factory';
++import { GITHUB_STATUS } from '../../github.di-tokens';
++import type { GithubStatus, GithubStatusPort } from '../../infrastructure/github-status.port';
++import { FindGithubStatusQuery } from './find-github-status.query';
++
++/** Every console asks on every page load; the status page is asked once a minute. */
++const CACHE_TTL_SECONDS = 60;
++
++/** One entry for everyone: the page says the same to all. Null remembers a read that failed. */
++const STATUS_KEY = cacheKey<GithubStatus | null>('github:status');
++
++/**
++ * What GitHub's status page says, at most a minute old. A read that failed is
++ * kept as long as one that worked: with the page down, each page load would
++ * otherwise wait out its deadline and call it again.
++ */
++@QueryHandler(FindGithubStatusQuery)
++export class FindGithubStatusQueryHandler
++  implements IQueryHandler<FindGithubStatusQuery, GithubStatus>
++{
++  constructor(
++    @Inject(GITHUB_STATUS) private readonly statusPage: GithubStatusPort,
++    private readonly cache: CacheService,
++  ) {}
++
++  async execute(): Promise<GithubStatus> {
++    const status = await this.cache.getOrSet(STATUS_KEY, CACHE_TTL_SECONDS, () =>
++      this.statusPage.read(),
++    );
++    if (!status) {
++      throw new GithubStatusUnavailableError({
++        detail: "GitHub's status page did not answer with a status, so GitHub's is unknown.",
++      });
++    }
++    return status;
++  }
++}
+diff --git a/apps/api/src/github/queries/find-github-status/find-github-status.query.ts b/apps/api/src/github/queries/find-github-status/find-github-status.query.ts
+new file mode 100644
+index 00000000..e22bf80d
+--- /dev/null
++++ b/apps/api/src/github/queries/find-github-status/find-github-status.query.ts
+@@ -0,0 +1,3 @@
++import { QueryBase } from '@oppenheimer/backend-ddd';
++
++export class FindGithubStatusQuery extends QueryBase {}
+diff --git a/apps/docs/docs/errors.md b/apps/docs/docs/errors.md
+index 15ac11eb..155df00a 100644
+--- a/apps/docs/docs/errors.md
++++ b/apps/docs/docs/errors.md
+@@ -400,6 +400,7 @@ session asks.
+ | `GITHUB_021` <a id="github_021" /> | GitHub tokens are not configured on this server                | 503  |
+ | `GITHUB_022` <a id="github_022" /> | This repository is read through your token; act on it on GitHub | 409  |
+ | `GITHUB_023` <a id="github_023" /> | None of your GitHub tokens opens this repository               | 404  |
++| `GITHUB_024` <a id="github_024" /> | GitHub's status page could not be read                         | 502  |
+ 
+ `GITHUB_001` is also returned for an installation that exists but belongs to
+ another workspace; distinguishing the two would confirm the id.
+@@ -488,6 +489,13 @@ on a repository read through a token: those happen on GitHub. `GITHUB_023`
+ means no token of the person's that GitHub still accepts opens the
+ repository, or a pin names a token that does not open it.
+ 
++`GITHUB_024` comes from `GET /github/status`, which reads GitHub's public
++status page (githubstatus.com): the page did not answer, or answered with
++something that is not a status. It means GitHub's status is unknown, not that
++GitHub is fine or down. The answer, this one included, is kept for a minute,
++so asking again sooner gives the same one. On that route `GITHUB_015` is the
++status page's own rate limit, apart from the budgets of GitHub's API.
++
+ ## Pull requests
+ 
+ Pull requests (the Inbox's cards, Analytics' GitHub tab and the bots' GitHub
+diff --git a/packages/frontend/api-client/src/generated/index.ts b/packages/frontend/api-client/src/generated/index.ts
+index fd97e56b..e2c973a7 100644
+--- a/packages/frontend/api-client/src/generated/index.ts
++++ b/packages/frontend/api-client/src/generated/index.ts
+@@ -142,6 +142,7 @@ export {
+   findFlagChanges,
+   findFlagSegments,
+   findFlagSegmentsPage,
++  findGithubStatus,
+   findGithubTokenReads,
+   findGithubTokenReadsPage,
+   findGithubTokens,
+@@ -1322,6 +1323,11 @@ export type {
+   FindFlagSegmentsPageResponses,
+   FindFlagSegmentsResponse,
+   FindFlagSegmentsResponses,
++  FindGithubStatusData,
++  FindGithubStatusError,
++  FindGithubStatusErrors,
++  FindGithubStatusResponse,
++  FindGithubStatusResponses,
+   FindGithubTokenReadsData,
+   FindGithubTokenReadsError,
+   FindGithubTokenReadsErrors,
+@@ -1797,6 +1803,8 @@ export type {
+   GetUserSettingsErrors,
+   GetUserSettingsResponse,
+   GetUserSettingsResponses,
++  GithubIncidentDto,
++  GithubStatusResponseDto,
+   GithubTokenPageResponseDto,
+   GithubTokenReadsPageResponseDto,
+   GithubTokenReadsResponseDto,
+diff --git a/packages/frontend/api-client/src/generated/sdk.gen.ts b/packages/frontend/api-client/src/generated/sdk.gen.ts
+index f53c2322..511bcb8a 100644
+--- a/packages/frontend/api-client/src/generated/sdk.gen.ts
++++ b/packages/frontend/api-client/src/generated/sdk.gen.ts
+@@ -2,7 +2,7 @@
+ 
+ import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
+ import { client } from './client.gen';
+-import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AcknowledgeBotData, AcknowledgeBotErrors, AcknowledgeBotResponses, AcknowledgeSessionReportData, AcknowledgeSessionReportErrors, AcknowledgeSessionReportResponses, AddCheckoutData, AddCheckoutErrors, AddCheckoutResponses, AddGithubTokenData, AddGithubTokenErrors, AddGithubTokenResponses, AddMemberData, AddMemberErrors, AddMemberResponses, AddModelProviderKeyData, AddModelProviderKeyErrors, AddModelProviderKeyResponses, AddWorkspaceMemberData, AddWorkspaceMemberErrors, AddWorkspaceMemberResponses, AdminUpdateUserData, AdminUpdateUserErrors, AdminUpdateUserResponses, AllowWhatsappChatData, AllowWhatsappChatErrors, AllowWhatsappChatResponses, AnswerBotQuestionData, AnswerBotQuestionErrors, AnswerBotQuestionResponses, AnswerInboxReportData, AnswerInboxReportErrors, AnswerInboxReportResponses, AnswerSessionDecisionData, AnswerSessionDecisionErrors, AnswerSessionDecisionResponses, AppendCloudTranscriptData, AppendCloudTranscriptErrors, AppendCloudTranscriptResponses, ArchiveProjectData, ArchiveProjectErrors, ArchiveProjectResponses, AssignUserRolesData, AssignUserRolesErrors, AssignUserRolesResponses, BanUserData, BanUserErrors, BanUserResponses, CancelBotFollowUpData, CancelBotFollowUpErrors, CancelBotFollowUpResponses, CancelBotTurnData, CancelBotTurnErrors, CancelBotTurnResponses, CancelInvitationData, CancelInvitationErrors, CancelInvitationResponses, CancelScheduledMailData, CancelScheduledMailErrors, CancelScheduledMailResponses, ChangeEmailData, ChangeEmailErrors, ChangeEmailResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckData, CheckGithubTokenData, CheckGithubTokenErrors, CheckGithubTokenResponses, CheckResponses, CheckSlugData, CheckSlugErrors, CheckSlugResponses, ClaimCloudRepliesData, ClaimCloudRepliesErrors, ClaimCloudRepliesResponses, ClearBotConversationData, ClearBotConversationErrors, ClearBotConversationResponses, ClearBotGoalData, ClearBotGoalErrors, ClearBotGoalResponses, ClearBotLoopData, ClearBotLoopErrors, ClearBotLoopResponses, ClearBotMemoryData, ClearBotMemoryErrors, ClearBotMemoryResponses, CloseSessionData, CloseSessionErrors, CloseSessionResponses, CloseSessionWindowData, CloseSessionWindowErrors, CloseSessionWindowResponses, CollectCloudReplyData, CollectCloudReplyErrors, CollectCloudReplyResponses, CollectSessionImageData, CollectSessionImageErrors, CollectSessionImageResponses, ConfirmCloudReplyData, ConfirmCloudReplyErrors, ConfirmCloudReplyResponses, ConfirmWhatsappOwnerData, ConfirmWhatsappOwnerErrors, ConfirmWhatsappOwnerResponses, ConnectGmailData, ConnectGmailErrors, ConnectGmailResponses, ConnectGoogleCalendarData, ConnectGoogleCalendarErrors, ConnectGoogleCalendarResponses, ConnectInstallationData, ConnectInstallationErrors, ConnectInstallationResponses, ConnectSlackData, ConnectSlackErrors, ConnectSlackResponses, CreateAccessGrantData, CreateAccessGrantErrors, CreateAccessGrantResponses, CreateApiTokenData, CreateApiTokenErrors, CreateApiTokenResponses, CreateAutomationData, CreateAutomationErrors, CreateAutomationResponses, CreateBotData, CreateBotErrors, CreateBotGroupData, CreateBotGroupErrors, CreateBotGroupResponses, CreateBotMemoryFactData, CreateBotMemoryFactErrors, CreateBotMemoryFactResponses, CreateBotPermissionRuleData, CreateBotPermissionRuleErrors, CreateBotPermissionRuleResponses, CreateBotResponses, CreateBotSkillData, CreateBotSkillErrors, CreateBotSkillResponses, CreateCalendarEventData, CreateCalendarEventErrors, CreateCalendarEventResponses, CreateFlagSegmentData, CreateFlagSegmentErrors, CreateFlagSegmentResponses, CreateMilestoneData, CreateMilestoneErrors, CreateMilestoneResponses, CreateOrganizationData, CreateOrganizationErrors, CreateOrganizationResponses, CreateProjectData, CreateProjectErrors, CreateProjectResponses, CreateRoleData, CreateRoleErrors, CreateRoleResponses, CreateSessionData, CreateSessionErrors, CreateSessionResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateUserData, CreateUserErrors, CreateUserResponses, CreateWorkspaceData, CreateWorkspaceErrors, CreateWorkspaceResponses, DecideBotApprovalData, DecideBotApprovalErrors, DecideBotApprovalResponses, DeleteArtifactData, DeleteArtifactErrors, DeleteArtifactResponses, DeleteAutomationData, DeleteAutomationErrors, DeleteAutomationResponses, DeleteAvatarData, DeleteAvatarErrors, DeleteAvatarResponses, DeleteBotData, DeleteBotErrors, DeleteBotGroupData, DeleteBotGroupErrors, DeleteBotGroupResponses, DeleteBotMemoryFactData, DeleteBotMemoryFactErrors, DeleteBotMemoryFactResponses, DeleteBotPermissionRuleData, DeleteBotPermissionRuleErrors, DeleteBotPermissionRuleResponses, DeleteBotResponses, DeleteBotRoutineData, DeleteBotRoutineErrors, DeleteBotRoutineResponses, DeleteBotSkillData, DeleteBotSkillErrors, DeleteBotSkillResponses, DeleteBotToolGrantData, DeleteBotToolGrantErrors, DeleteBotToolGrantResponses, DeleteCalendarEventData, DeleteCalendarEventErrors, DeleteCalendarEventResponses, DeleteFlagSegmentData, DeleteFlagSegmentErrors, DeleteFlagSegmentResponses, DeleteInboxMarkData, DeleteInboxMarkErrors, DeleteInboxMarkResponses, DeleteMilestoneData, DeleteMilestoneErrors, DeleteMilestoneResponses, DeleteModelProviderCredentialData, DeleteModelProviderCredentialErrors, DeleteModelProviderCredentialResponses, DeleteModelProviderKeyData, DeleteModelProviderKeyErrors, DeleteModelProviderKeyResponses, DeleteOrganizationData, DeleteOrganizationErrors, DeleteOrganizationResponses, DeleteOwnAccountData, DeleteOwnAccountErrors, DeleteOwnAccountResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, DeleteTaskData, DeleteTaskErrors, DeleteTaskResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DeleteWorkspaceData, DeleteWorkspaceErrors, DeleteWorkspaceResponses, DeploymentCapabilitiesData, DeploymentCapabilitiesResponses, DisconnectInstallationData, DisconnectInstallationErrors, DisconnectInstallationResponses, DismissBotFormData, DismissBotFormErrors, DismissBotFormResponses, DismissBotQuestionData, DismissBotQuestionErrors, DismissBotQuestionResponses, DuplicateAutomationData, DuplicateAutomationErrors, DuplicateAutomationResponses, DuplicateBotData, DuplicateBotErrors, DuplicateBotResponses, EvaluateFeatureFlagData, EvaluateFeatureFlagErrors, EvaluateFeatureFlagResponses, ExportBotConversationData, ExportBotConversationErrors, ExportBotConversationResponses, FindAccessGrantsData, FindAccessGrantsErrors, FindAccessGrantsResponses, FindAnalyticsBreakdownData, FindAnalyticsBreakdownErrors, FindAnalyticsBreakdownResponses, FindAnalyticsData, FindAnalyticsErrors, FindAnalyticsResponses, FindApiTokensData, FindApiTokensErrors, FindApiTokensPageData, FindApiTokensPageErrors, FindApiTokensPageResponses, FindApiTokensResponses, FindApiVersionData, FindApiVersionErrors, FindApiVersionResponses, FindArtifactData, FindArtifactErrors, FindArtifactResponses, FindArtifactsData, FindArtifactsErrors, FindArtifactsResponses, FindAuthzCatalogData, FindAuthzCatalogErrors, FindAuthzCatalogResponses, FindAutomationData, FindAutomationErrors, FindAutomationResponses, FindAutomationRunData, FindAutomationRunErrors, FindAutomationRunResponses, FindAutomationRunsData, FindAutomationRunsErrors, FindAutomationRunsResponses, FindAutomationsData, FindAutomationsErrors, FindAutomationSettingsData, FindAutomationSettingsErrors, FindAutomationSettingsResponses, FindAutomationsResponses, FindBotActivityData, FindBotActivityErrors, FindBotActivityResponses, FindBotAnalyticsData, FindBotAnalyticsErrors, FindBotAnalyticsResponses, FindBotApprovalsData, FindBotApprovalsErrors, FindBotApprovalsResponses, FindBotComputerData, FindBotComputerErrors, FindBotComputerFileData, FindBotComputerFileErrors, FindBotComputerFileResponses, FindBotComputerResponses, FindBotConversationData, FindBotConversationErrors, FindBotConversationResponses, FindBotData, FindBotDocumentRevisionsData, FindBotDocumentRevisionsErrors, FindBotDocumentRevisionsResponses, FindBotDocumentsData, FindBotDocumentsErrors, FindBotDocumentsResponses, FindBotErrors, FindBotFollowUpsData, FindBotFollowUpsErrors, FindBotFollowUpsResponses, FindBotGoalData, FindBotGoalErrors, FindBotGoalResponses, FindBotGroupsData, FindBotGroupsErrors, FindBotGroupsResponses, FindBotHomeData, FindBotHomeErrors, FindBotHomeResponses, FindBotJobLogData, FindBotJobLogErrors, FindBotJobLogResponses, FindBotLoopData, FindBotLoopErrors, FindBotLoopResponses, FindBotMemoryData, FindBotMemoryDreamData, FindBotMemoryDreamErrors, FindBotMemoryDreamResponses, FindBotMemoryErrors, FindBotMemoryPageData, FindBotMemoryPageErrors, FindBotMemoryPageResponses, FindBotMemoryResponses, FindBotPermissionsData, FindBotPermissionsErrors, FindBotPermissionsResponses, FindBotResponses, FindBotRoutinesData, FindBotRoutinesErrors, FindBotRoutinesResponses, FindBotsData, FindBotsErrors, FindBotSkillsData, FindBotSkillsErrors, FindBotSkillsResponses, FindBotsResponses, FindBotSuggestionData, FindBotSuggestionErrors, FindBotSuggestionResponses, FindBotUsageData, FindBotUsageErrors, FindBotUsageResponses, FindCalendarEventsData, FindCalendarEventsErrors, FindCalendarEventsPageData, FindCalendarEventsPageErrors, FindCalendarEventsPageResponses, FindCalendarEventsResponses, FindCloudAgentModelsData, FindCloudAgentModelsErrors, FindCloudAgentModelsResponses, FindCloudAgentRepositoriesData, FindCloudAgentRepositoriesErrors, FindCloudAgentRepositoriesPageData, FindCloudAgentRepositoriesPageErrors, FindCloudAgentRepositoriesPageResponses, FindCloudAgentRepositoriesResponses, FindCloudAgentStatusData, FindCloudAgentStatusErrors, FindCloudAgentStatusResponses, FindCloudChatData, FindCloudChatErrors, FindCloudChatResponses, FindCurrentCredentialData, FindCurrentCredentialErrors, FindCurrentCredentialResponses, FindFeatureFlagData, FindFeatureFlagErrors, FindFeatureFlagResponses, FindFeatureFlagsData, FindFeatureFlagsErrors, FindFeatureFlagsResponses, FindFlagChangesData, FindFlagChangesErrors, FindFlagChangesResponses, FindFlagSegmentsData, FindFlagSegmentsErrors, FindFlagSegmentsPageData, FindFlagSegmentsPageErrors, FindFlagSegmentsPageResponses, FindFlagSegmentsResponses, FindGithubTokenReadsData, FindGithubTokenReadsErrors, FindGithubTokenReadsPageData, FindGithubTokenReadsPageErrors, FindGithubTokenReadsPageResponses, FindGithubTokenReadsResponses, FindGithubTokensData, FindGithubTokensErrors, FindGithubTokensPageData, FindGithubTokensPageErrors, FindGithubTokensPageResponses, FindGithubTokensResponses, FindGmailConnectionsData, FindGmailConnectionsErrors, FindGmailConnectionsResponses, FindGoogleCalendarConnectionsData, FindGoogleCalendarConnectionsErrors, FindGoogleCalendarConnectionsResponses, FindGoogleCalendarEventsData, FindGoogleCalendarEventsErrors, FindGoogleCalendarEventsResponses, FindGrantablePermissionsData, FindGrantablePermissionsErrors, FindGrantablePermissionsResponses, FindHostData, FindHostErrors, FindHostFoldersData, FindHostFoldersErrors, FindHostFoldersResponses, FindHostPreferencesData, FindHostPreferencesErrors, FindHostPreferencesResponses, FindHostResponses, FindHostsData, FindHostsErrors, FindHostsPageData, FindHostsPageErrors, FindHostsPageResponses, FindHostsResponses, FindHostTimelineData, FindHostTimelineErrors, FindHostTimelineResponses, FindInboxMarksData, FindInboxMarksErrors, FindInboxMarksPageData, FindInboxMarksPageErrors, FindInboxMarksPageResponses, FindInboxMarksResponses, FindInboxReportData, FindInboxReportErrors, FindInboxReportResponses, FindInboxReportsData, FindInboxReportsErrors, FindInboxReportsResponses, FindInstallationsData, FindInstallationsErrors, FindInstallationsPageData, FindInstallationsPageErrors, FindInstallationsPageResponses, FindInstallationsResponses, FindLimitAnalyticsData, FindLimitAnalyticsErrors, FindLimitAnalyticsResponses, FindMilestoneData, FindMilestoneErrors, FindMilestoneResponses, FindMilestonesData, FindMilestonesErrors, FindMilestonesResponses, FindModelProviderCredentialsData, FindModelProviderCredentialsErrors, FindModelProviderCredentialsResponses, FindPairingTokenData, FindPairingTokenErrors, FindPairingTokenResponses, FindPairingTokensData, FindPairingTokensErrors, FindPairingTokensPageData, FindPairingTokensPageErrors, FindPairingTokensPageResponses, FindPairingTokensResponses, FindPendingBotFormData, FindPendingBotFormErrors, FindPendingBotFormResponses, FindPendingBotQuestionData, FindPendingBotQuestionErrors, FindPendingBotQuestionResponses, FindPersonAboutData, FindPersonAboutErrors, FindPersonAboutResponses, FindPersonFactsData, FindPersonFactsErrors, FindPersonFactsResponses, FindPlacesUsageData, FindPlacesUsageErrors, FindPlacesUsageResponses, FindPlanStatsData, FindPlanStatsErrors, FindPlanStatsResponses, FindProfileSessionsData, FindProfileSessionsErrors, FindProfileSessionsPageData, FindProfileSessionsPageErrors, FindProfileSessionsPageResponses, FindProfileSessionsResponses, FindProjectData, FindProjectErrors, FindProjectResponses, FindProjectsData, FindProjectsErrors, FindProjectsResponses, FindPullRequestAnalyticsData, FindPullRequestAnalyticsErrors, FindPullRequestAnalyticsResponses, FindPullRequestsData, FindPullRequestsErrors, FindPullRequestsResponses, FindRoleByIdData, FindRoleByIdErrors, FindRoleByIdResponses, FindRolesData, FindRolesErrors, FindRolesResponses, FindRoutinesData, FindRoutinesErrors, FindRoutinesResponses, FindRunHistoryData, FindRunHistoryErrors, FindRunHistoryResponses, FindScheduledMailData, FindScheduledMailErrors, FindScheduledMailResponses, FindSessionAnalyticsBreakdownData, FindSessionAnalyticsBreakdownErrors, FindSessionAnalyticsBreakdownResponses, FindSessionAnalyticsData, FindSessionAnalyticsErrors, FindSessionAnalyticsResponses, FindSessionChangesData, FindSessionChangesErrors, FindSessionChangesResponses, FindSessionData, FindSessionErrors, FindSessionEventsData, FindSessionEventsErrors, FindSessionEventsResponses, FindSessionPortsData, FindSessionPortsErrors, FindSessionPortsResponses, FindSessionResponses, FindSessionsData, FindSessionsErrors, FindSessionShareData, FindSessionShareErrors, FindSessionShareResponses, FindSessionsResponses, FindSessionTranscriptData, FindSessionTranscriptErrors, FindSessionTranscriptResponses, FindSessionWindowsData, FindSessionWindowsErrors, FindSessionWindowsResponses, FindSharedArtifactData, FindSharedArtifactErrors, FindSharedArtifactResponses, FindSharedSessionData, FindSharedSessionErrors, FindSharedSessionResponses, FindSlackAccountsData, FindSlackAccountsErrors, FindSlackAccountsPageData, FindSlackAccountsPageErrors, FindSlackAccountsPageResponses, FindSlackAccountsResponses, FindSlackAppSetupData, FindSlackAppSetupErrors, FindSlackAppSetupResponses, FindTaskBreakdownData, FindTaskBreakdownErrors, FindTaskBreakdownResponses, FindTaskColumnData, FindTaskColumnErrors, FindTaskColumnResponses, FindTaskCountsData, FindTaskCountsErrors, FindTaskCountsResponses, FindTaskData, FindTaskErrors, FindTaskResponses, FindTasksData, FindTasksErrors, FindTasksResponses, FindTelegramAccountsData, FindTelegramAccountsErrors, FindTelegramAccountsResponses, FindToolAnalyticsBreakdownData, FindToolAnalyticsBreakdownErrors, FindToolAnalyticsBreakdownResponses, FindToolAnalyticsData, FindToolAnalyticsErrors, FindToolAnalyticsResponses, FindUserByIdData, FindUserByIdErrors, FindUserByIdResponses, FindUserRolesData, FindUserRolesErrors, FindUserRolesPageData, FindUserRolesPageErrors, FindUserRolesPageResponses, FindUserRolesResponses, FindUsersData, FindUsersErrors, FindUsersResponses, FindUtilityModelData, FindUtilityModelErrors, FindUtilityModelResponses, FindVoiceSettingsData, FindVoiceSettingsErrors, FindVoiceSettingsResponses, FindVoiceStatusData, FindVoiceStatusErrors, FindVoiceStatusResponses, FindWatchedRepositoriesData, FindWatchedRepositoriesErrors, FindWatchedRepositoriesResponses, FindWhatsappAccountsData, FindWhatsappAccountsErrors, FindWhatsappAccountsResponses, FindWhatsappChatGrantsData, FindWhatsappChatGrantsErrors, FindWhatsappChatGrantsResponses, FindWhatsappChatRoutesData, FindWhatsappChatRoutesErrors, FindWhatsappChatRoutesResponses, FindWorkAnalyticsData, FindWorkAnalyticsErrors, FindWorkAnalyticsResponses, FindWorkMilestonesData, FindWorkMilestonesErrors, FindWorkMilestonesResponses, FindWorkspaceBotApprovalsData, FindWorkspaceBotApprovalsErrors, FindWorkspaceBotApprovalsPageData, FindWorkspaceBotApprovalsPageErrors, FindWorkspaceBotApprovalsPageResponses, FindWorkspaceBotApprovalsResponses, FindWorkspaceBotNoticesData, FindWorkspaceBotNoticesErrors, FindWorkspaceBotNoticesPageData, FindWorkspaceBotNoticesPageErrors, FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesResponses, GetClientFeatureFlagsData, GetClientFeatureFlagsResponses, GetInvitationData, GetInvitationErrors, GetInvitationResponses, GetMeData, GetMeErrors, GetMembershipData, GetMembershipErrors, GetMembershipResponses, GetMeResponses, GetMyPermissionsData, GetMyPermissionsErrors, GetMyPermissionsResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetProfileData, GetProfileErrors, GetProfileResponses, GetUserData, GetUserErrors, GetUserResponses, GetUserSettingsData, GetUserSettingsErrors, GetUserSettingsResponses, ImpersonateUserData, ImpersonateUserErrors, ImpersonateUserResponses, InviteMemberData, InviteMemberErrors, InviteMemberResponses, IssueAttachTicketData, IssueAttachTicketErrors, IssueAttachTicketResponses, IssueDesktopTicketData, IssueDesktopTicketErrors, IssueDesktopTicketResponses, IssueRoutineWebhookData, IssueRoutineWebhookErrors, IssueRoutineWebhookResponses, IssueSessionPreviewData, IssueSessionPreviewErrors, IssueSessionPreviewResponses, IssueSharedAttachTicketData, IssueSharedAttachTicketErrors, IssueSharedAttachTicketResponses, KeepBotHomeData, KeepBotHomeErrors, KeepBotHomeResponses, LeaveOrganizationData, LeaveOrganizationErrors, LeaveOrganizationResponses, LinkTaskSessionData, LinkTaskSessionErrors, LinkTaskSessionResponses, LinkTelegramData, LinkTelegramErrors, LinkTelegramResponses, LinkWhatsappData, LinkWhatsappErrors, LinkWhatsappResponses, ListDeviceAccountsData, ListDeviceAccountsErrors, ListDeviceAccountsResponses, ListInstallationRepositoriesData, ListInstallationRepositoriesErrors, ListInstallationRepositoriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyInvitationsData, ListMyInvitationsErrors, ListMyInvitationsPageData, ListMyInvitationsPageErrors, ListMyInvitationsPageResponses, ListMyInvitationsResponses, ListMyWorkspacesData, ListMyWorkspacesErrors, ListMyWorkspacesPageData, ListMyWorkspacesPageErrors, ListMyWorkspacesPageResponses, ListMyWorkspacesResponses, ListOrganizationInvitationsData, ListOrganizationInvitationsErrors, ListOrganizationInvitationsPageData, ListOrganizationInvitationsPageErrors, ListOrganizationInvitationsPageResponses, ListOrganizationInvitationsResponses, ListOrganizationsData, ListOrganizationsErrors, ListOrganizationsPageData, ListOrganizationsPageErrors, ListOrganizationsPageResponses, ListOrganizationsResponses, ListRepositoryBranchesData, ListRepositoryBranchesErrors, ListRepositoryBranchesResponses, ListUsersData, ListUsersErrors, ListUserSessionsData, ListUserSessionsErrors, ListUserSessionsPageData, ListUserSessionsPageErrors, ListUserSessionsPageResponses, ListUserSessionsResponses, ListUsersResponses, ListWorkspaceMembersData, ListWorkspaceMembersErrors, ListWorkspaceMembersResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesPageData, ListWorkspacesPageErrors, ListWorkspacesPageResponses, ListWorkspacesResponses, LookupInboxMarksData, LookupInboxMarksErrors, LookupInboxMarksResponses, MergePullRequestData, MergePullRequestErrors, MergePullRequestResponses, MintPairingTokenData, MintPairingTokenErrors, MintPairingTokenResponses, MoveSessionData, MoveSessionErrors, MoveSessionResponses, MoveTaskData, MoveTaskErrors, MoveTaskResponses, OpenSessionWindowData, OpenSessionWindowErrors, OpenSessionWindowResponses, OpenSlackOwnerLinkData, OpenSlackOwnerLinkErrors, OpenSlackOwnerLinkResponses, OpenTelegramOwnerLinkData, OpenTelegramOwnerLinkErrors, OpenTelegramOwnerLinkResponses, PasteSessionImageData, PasteSessionImageErrors, PasteSessionImageResponses, PauseAutomationData, PauseAutomationErrors, PauseAutomationResponses, PinGithubTokenData, PinGithubTokenErrors, PinGithubTokenResponses, PollChatgptLoginData, PollChatgptLoginErrors, PollChatgptLoginResponses, PostInboxReportData, PostInboxReportErrors, PostInboxReportResponses, PrepareSessionData, PrepareSessionErrors, PrepareSessionResponses, PreviewTriggerData, PreviewTriggerErrors, PreviewTriggerResponses, PutCloudAgentCredentialData, PutCloudAgentCredentialErrors, PutCloudAgentCredentialResponses, PutInboxMarkData, PutInboxMarkErrors, PutInboxMarkResponses, PutInboxMarksData, PutInboxMarksErrors, PutInboxMarksResponses, PutModelProviderCredentialData, PutModelProviderCredentialErrors, PutModelProviderCredentialResponses, PutSessionShareData, PutSessionShareErrors, PutSessionShareResponses, ReactToBotMessageData, ReactToBotMessageErrors, ReactToBotMessageResponses, ReadBotAttachmentData, ReadBotAttachmentErrors, ReadBotAttachmentResponses, ReadInboxReportImageData, ReadInboxReportImageErrors, ReadInboxReportImageResponses, ReadinessData, ReadinessErrors, ReadinessResponses, ReceiveRoutineWebhookData, ReceiveRoutineWebhookErrors, ReceiveRoutineWebhookResponses, RecordCloudEventsData, RecordCloudEventsErrors, RecordCloudEventsResponses, RecordCloudStatusData, RecordCloudStatusErrors, RecordCloudStatusResponses, RecordSessionAttentionData, RecordSessionAttentionErrors, RecordSessionAttentionResponses, RegisterHostData, RegisterHostErrors, RegisterHostResponses, RejectInvitationData, RejectInvitationErrors, RejectInvitationResponses, ReleaseCloudReplyData, ReleaseCloudReplyErrors, ReleaseCloudReplyResponses, RemoveCheckoutData, RemoveCheckoutErrors, RemoveCheckoutResponses, RemoveCloudAgentCredentialData, RemoveCloudAgentCredentialErrors, RemoveCloudAgentCredentialResponses, RemoveGithubTokenData, RemoveGithubTokenErrors, RemoveGithubTokenResponses, RemoveGmailConnectionData, RemoveGmailConnectionErrors, RemoveGmailConnectionResponses, RemoveGoogleCalendarConnectionData, RemoveGoogleCalendarConnectionErrors, RemoveGoogleCalendarConnectionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RemoveSlackAccountData, RemoveSlackAccountErrors, RemoveSlackAccountResponses, RemoveTelegramAccountData, RemoveTelegramAccountErrors, RemoveTelegramAccountResponses, RemoveUserData, RemoveUserErrors, RemoveUserResponses, RemoveWhatsappAccountData, RemoveWhatsappAccountErrors, RemoveWhatsappAccountResponses, RemoveWorkspaceMemberData, RemoveWorkspaceMemberErrors, RemoveWorkspaceMemberResponses, RenameGithubTokenData, RenameGithubTokenErrors, RenameGithubTokenResponses, RenameHostData, RenameHostErrors, RenameHostResponses, RenameSessionData, RenameSessionErrors, RenameSessionResponses, RenameWorkspaceData, RenameWorkspaceErrors, RenameWorkspaceResponses, ReplaceModelProviderKeyData, ReplaceModelProviderKeyErrors, ReplaceModelProviderKeyResponses, RequestBotMemoryDreamData, RequestBotMemoryDreamErrors, RequestBotMemoryDreamResponses, RequestWhatsappOwnerData, RequestWhatsappOwnerErrors, RequestWhatsappOwnerResponses, RestartSessionData, RestartSessionErrors, RestartSessionResponses, RestoreProjectData, RestoreProjectErrors, RestoreProjectResponses, ResumeAutomationData, ResumeAutomationErrors, ResumeAutomationResponses, ResumeBotGoalData, ResumeBotGoalErrors, ResumeBotGoalResponses, RetrySessionData, RetrySessionErrors, RetrySessionResponses, RevertBotDocumentData, RevertBotDocumentErrors, RevertBotDocumentResponses, RevokeAccessGrantData, RevokeAccessGrantErrors, RevokeAccessGrantResponses, RevokeApiTokenData, RevokeApiTokenErrors, RevokeApiTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokePairingTokenData, RevokePairingTokenErrors, RevokePairingTokenResponses, RevokeProfileSessionData, RevokeProfileSessionErrors, RevokeProfileSessionResponses, RevokeRoutineWebhookData, RevokeRoutineWebhookErrors, RevokeRoutineWebhookResponses, RevokeUserSessionData, RevokeUserSessionErrors, RevokeUserSessionResponses, RevokeUserSessionsData, RevokeUserSessionsErrors, RevokeUserSessionsResponses, RevokeWhatsappChatData, RevokeWhatsappChatErrors, RevokeWhatsappChatResponses, RouteWhatsappChatsData, RouteWhatsappChatsErrors, RouteWhatsappChatsResponses, RunAutomationData, RunAutomationErrors, RunAutomationResponses, RunBotRoutineData, RunBotRoutineErrors, RunBotRoutineResponses, SearchHostFoldersData, SearchHostFoldersErrors, SearchHostFoldersResponses, SendBotMessageData, SendBotMessageErrors, SendBotMessageResponses, SendCloudReplyData, SendCloudReplyErrors, SendCloudReplyResponses, SendSessionPromptData, SendSessionPromptErrors, SendSessionPromptResponses, SetActiveOrganizationData, SetActiveOrganizationErrors, SetActiveOrganizationResponses, SetActiveWorkspaceData, SetActiveWorkspaceErrors, SetActiveWorkspaceResponses, SetAttentionIdleData, SetAttentionIdleErrors, SetAttentionIdleResponses, SetBotToolDecisionData, SetBotToolDecisionErrors, SetBotToolDecisionResponses, SetClaudeRemoteControlData, SetClaudeRemoteControlErrors, SetClaudeRemoteControlResponses, SetDefaultModelProviderData, SetDefaultModelProviderErrors, SetDefaultModelProviderResponses, SetRepositoryWatchData, SetRepositoryWatchErrors, SetRepositoryWatchResponses, SetSessionMuteData, SetSessionMuteErrors, SetSessionMuteResponses, SetSessionSharePeopleData, SetSessionSharePeopleErrors, SetSessionSharePeopleResponses, SetSessionVisibilityData, SetSessionVisibilityErrors, SetSessionVisibilityResponses, SetUserPasswordData, SetUserPasswordErrors, SetUserPasswordResponses, SetUserRoleData, SetUserRoleErrors, SetUserRoleResponses, ShareArtifactData, ShareArtifactErrors, ShareArtifactResponses, SignOutAllDeviceAccountsData, SignOutAllDeviceAccountsErrors, SignOutAllDeviceAccountsResponses, SignOutDeviceAccountData, SignOutDeviceAccountErrors, SignOutDeviceAccountResponses, StartChatgptLoginData, StartChatgptLoginErrors, StartChatgptLoginResponses, StartCloudSessionData, StartCloudSessionErrors, StartCloudSessionResponses, StartGmailConnectionData, StartGmailConnectionErrors, StartGmailConnectionResponses, StartGoogleCalendarConnectionData, StartGoogleCalendarConnectionErrors, StartGoogleCalendarConnectionResponses, StartInstallationData, StartInstallationErrors, StartInstallationResponses, StartTaskCloudSessionData, StartTaskCloudSessionErrors, StartTaskCloudSessionResponses, StartTaskSessionData, StartTaskSessionErrors, StartTaskSessionResponses, StopImpersonatingData, StopImpersonatingErrors, StopImpersonatingResponses, StopSessionData, StopSessionErrors, StopSessionResponses, StopSessionShareData, StopSessionShareErrors, StopSessionShareResponses, StreamBotData, StreamBotErrors, StreamBotResponses, StreamWorkspaceEventsData, StreamWorkspaceEventsErrors, StreamWorkspaceEventsResponses, SubmitBotFormData, SubmitBotFormErrors, SubmitBotFormResponses, ToggleFeatureFlagData, ToggleFeatureFlagErrors, ToggleFeatureFlagResponses, TranscribeVoiceData, TranscribeVoiceErrors, TranscribeVoiceResponses, TriageTaskData, TriageTaskErrors, TriageTaskResponses, TrustWhatsappOwnerData, TrustWhatsappOwnerErrors, TrustWhatsappOwnerResponses, UnbanUserData, UnbanUserErrors, UnbanUserResponses, UndoBotMemoryDreamData, UndoBotMemoryDreamErrors, UndoBotMemoryDreamResponses, UninstallHostData, UninstallHostErrors, UninstallHostResponses, UnlinkTaskSessionData, UnlinkTaskSessionErrors, UnlinkTaskSessionResponses, UnpairHostData, UnpairHostErrors, UnpairHostResponses, UnpinGithubTokenData, UnpinGithubTokenErrors, UnpinGithubTokenResponses, UnshareArtifactData, UnshareArtifactErrors, UnshareArtifactResponses, UpdateAutomationData, UpdateAutomationErrors, UpdateAutomationResponses, UpdateAutomationSettingsData, UpdateAutomationSettingsErrors, UpdateAutomationSettingsResponses, UpdateBotData, UpdateBotDocumentData, UpdateBotDocumentErrors, UpdateBotDocumentResponses, UpdateBotErrors, UpdateBotGroupData, UpdateBotGroupErrors, UpdateBotGroupResponses, UpdateBotMemoryFactData, UpdateBotMemoryFactErrors, UpdateBotMemoryFactResponses, UpdateBotResponses, UpdateBotRoutineData, UpdateBotRoutineErrors, UpdateBotRoutineResponses, UpdateBotSkillData, UpdateBotSkillErrors, UpdateBotSkillResponses, UpdateCalendarEventData, UpdateCalendarEventErrors, UpdateCalendarEventResponses, UpdateFeatureFlagData, UpdateFeatureFlagErrors, UpdateFeatureFlagResponses, UpdateFlagSegmentData, UpdateFlagSegmentErrors, UpdateFlagSegmentResponses, UpdateGmailConnectionData, UpdateGmailConnectionErrors, UpdateGmailConnectionResponses, UpdateHostPreferencesData, UpdateHostPreferencesErrors, UpdateHostPreferencesResponses, UpdateHostRunnerData, UpdateHostRunnerErrors, UpdateHostRunnerResponses, UpdateMemberRoleData, UpdateMemberRoleErrors, UpdateMemberRoleResponses, UpdateMilestoneData, UpdateMilestoneErrors, UpdateMilestoneResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses, UpdatePersonAboutData, UpdatePersonAboutErrors, UpdatePersonAboutResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateRoleData, UpdateRoleErrors, UpdateRolePermissionsData, UpdateRolePermissionsErrors, UpdateRolePermissionsResponses, UpdateRoleResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTelegramAccountData, UpdateTelegramAccountErrors, UpdateTelegramAccountResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpdateUserSettingsData, UpdateUserSettingsErrors, UpdateUserSettingsResponses, UpdateUtilityModelData, UpdateUtilityModelErrors, UpdateUtilityModelResponses, UpdateVoiceSettingsData, UpdateVoiceSettingsErrors, UpdateVoiceSettingsResponses, UpdateWhatsappAccountData, UpdateWhatsappAccountErrors, UpdateWhatsappAccountResponses, UpdateWhatsappChatGrantData, UpdateWhatsappChatGrantErrors, UpdateWhatsappChatGrantResponses, UploadAvatarData, UploadAvatarErrors, UploadAvatarResponses, UploadBotAttachmentData, UploadBotAttachmentErrors, UploadBotAttachmentResponses, UploadSessionAttachmentData, UploadSessionAttachmentErrors, UploadSessionAttachmentResponses, WipeHostData, WipeHostErrors, WipeHostResponses } from './types.gen';
++import type { AcceptInvitationData, AcceptInvitationErrors, AcceptInvitationResponses, AcknowledgeBotData, AcknowledgeBotErrors, AcknowledgeBotResponses, AcknowledgeSessionReportData, AcknowledgeSessionReportErrors, AcknowledgeSessionReportResponses, AddCheckoutData, AddCheckoutErrors, AddCheckoutResponses, AddGithubTokenData, AddGithubTokenErrors, AddGithubTokenResponses, AddMemberData, AddMemberErrors, AddMemberResponses, AddModelProviderKeyData, AddModelProviderKeyErrors, AddModelProviderKeyResponses, AddWorkspaceMemberData, AddWorkspaceMemberErrors, AddWorkspaceMemberResponses, AdminUpdateUserData, AdminUpdateUserErrors, AdminUpdateUserResponses, AllowWhatsappChatData, AllowWhatsappChatErrors, AllowWhatsappChatResponses, AnswerBotQuestionData, AnswerBotQuestionErrors, AnswerBotQuestionResponses, AnswerInboxReportData, AnswerInboxReportErrors, AnswerInboxReportResponses, AnswerSessionDecisionData, AnswerSessionDecisionErrors, AnswerSessionDecisionResponses, AppendCloudTranscriptData, AppendCloudTranscriptErrors, AppendCloudTranscriptResponses, ArchiveProjectData, ArchiveProjectErrors, ArchiveProjectResponses, AssignUserRolesData, AssignUserRolesErrors, AssignUserRolesResponses, BanUserData, BanUserErrors, BanUserResponses, CancelBotFollowUpData, CancelBotFollowUpErrors, CancelBotFollowUpResponses, CancelBotTurnData, CancelBotTurnErrors, CancelBotTurnResponses, CancelInvitationData, CancelInvitationErrors, CancelInvitationResponses, CancelScheduledMailData, CancelScheduledMailErrors, CancelScheduledMailResponses, ChangeEmailData, ChangeEmailErrors, ChangeEmailResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckData, CheckGithubTokenData, CheckGithubTokenErrors, CheckGithubTokenResponses, CheckResponses, CheckSlugData, CheckSlugErrors, CheckSlugResponses, ClaimCloudRepliesData, ClaimCloudRepliesErrors, ClaimCloudRepliesResponses, ClearBotConversationData, ClearBotConversationErrors, ClearBotConversationResponses, ClearBotGoalData, ClearBotGoalErrors, ClearBotGoalResponses, ClearBotLoopData, ClearBotLoopErrors, ClearBotLoopResponses, ClearBotMemoryData, ClearBotMemoryErrors, ClearBotMemoryResponses, CloseSessionData, CloseSessionErrors, CloseSessionResponses, CloseSessionWindowData, CloseSessionWindowErrors, CloseSessionWindowResponses, CollectCloudReplyData, CollectCloudReplyErrors, CollectCloudReplyResponses, CollectSessionImageData, CollectSessionImageErrors, CollectSessionImageResponses, ConfirmCloudReplyData, ConfirmCloudReplyErrors, ConfirmCloudReplyResponses, ConfirmWhatsappOwnerData, ConfirmWhatsappOwnerErrors, ConfirmWhatsappOwnerResponses, ConnectGmailData, ConnectGmailErrors, ConnectGmailResponses, ConnectGoogleCalendarData, ConnectGoogleCalendarErrors, ConnectGoogleCalendarResponses, ConnectInstallationData, ConnectInstallationErrors, ConnectInstallationResponses, ConnectSlackData, ConnectSlackErrors, ConnectSlackResponses, CreateAccessGrantData, CreateAccessGrantErrors, CreateAccessGrantResponses, CreateApiTokenData, CreateApiTokenErrors, CreateApiTokenResponses, CreateAutomationData, CreateAutomationErrors, CreateAutomationResponses, CreateBotData, CreateBotErrors, CreateBotGroupData, CreateBotGroupErrors, CreateBotGroupResponses, CreateBotMemoryFactData, CreateBotMemoryFactErrors, CreateBotMemoryFactResponses, CreateBotPermissionRuleData, CreateBotPermissionRuleErrors, CreateBotPermissionRuleResponses, CreateBotResponses, CreateBotSkillData, CreateBotSkillErrors, CreateBotSkillResponses, CreateCalendarEventData, CreateCalendarEventErrors, CreateCalendarEventResponses, CreateFlagSegmentData, CreateFlagSegmentErrors, CreateFlagSegmentResponses, CreateMilestoneData, CreateMilestoneErrors, CreateMilestoneResponses, CreateOrganizationData, CreateOrganizationErrors, CreateOrganizationResponses, CreateProjectData, CreateProjectErrors, CreateProjectResponses, CreateRoleData, CreateRoleErrors, CreateRoleResponses, CreateSessionData, CreateSessionErrors, CreateSessionResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateUserData, CreateUserErrors, CreateUserResponses, CreateWorkspaceData, CreateWorkspaceErrors, CreateWorkspaceResponses, DecideBotApprovalData, DecideBotApprovalErrors, DecideBotApprovalResponses, DeleteArtifactData, DeleteArtifactErrors, DeleteArtifactResponses, DeleteAutomationData, DeleteAutomationErrors, DeleteAutomationResponses, DeleteAvatarData, DeleteAvatarErrors, DeleteAvatarResponses, DeleteBotData, DeleteBotErrors, DeleteBotGroupData, DeleteBotGroupErrors, DeleteBotGroupResponses, DeleteBotMemoryFactData, DeleteBotMemoryFactErrors, DeleteBotMemoryFactResponses, DeleteBotPermissionRuleData, DeleteBotPermissionRuleErrors, DeleteBotPermissionRuleResponses, DeleteBotResponses, DeleteBotRoutineData, DeleteBotRoutineErrors, DeleteBotRoutineResponses, DeleteBotSkillData, DeleteBotSkillErrors, DeleteBotSkillResponses, DeleteBotToolGrantData, DeleteBotToolGrantErrors, DeleteBotToolGrantResponses, DeleteCalendarEventData, DeleteCalendarEventErrors, DeleteCalendarEventResponses, DeleteFlagSegmentData, DeleteFlagSegmentErrors, DeleteFlagSegmentResponses, DeleteInboxMarkData, DeleteInboxMarkErrors, DeleteInboxMarkResponses, DeleteMilestoneData, DeleteMilestoneErrors, DeleteMilestoneResponses, DeleteModelProviderCredentialData, DeleteModelProviderCredentialErrors, DeleteModelProviderCredentialResponses, DeleteModelProviderKeyData, DeleteModelProviderKeyErrors, DeleteModelProviderKeyResponses, DeleteOrganizationData, DeleteOrganizationErrors, DeleteOrganizationResponses, DeleteOwnAccountData, DeleteOwnAccountErrors, DeleteOwnAccountResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, DeleteTaskData, DeleteTaskErrors, DeleteTaskResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DeleteWorkspaceData, DeleteWorkspaceErrors, DeleteWorkspaceResponses, DeploymentCapabilitiesData, DeploymentCapabilitiesResponses, DisconnectInstallationData, DisconnectInstallationErrors, DisconnectInstallationResponses, DismissBotFormData, DismissBotFormErrors, DismissBotFormResponses, DismissBotQuestionData, DismissBotQuestionErrors, DismissBotQuestionResponses, DuplicateAutomationData, DuplicateAutomationErrors, DuplicateAutomationResponses, DuplicateBotData, DuplicateBotErrors, DuplicateBotResponses, EvaluateFeatureFlagData, EvaluateFeatureFlagErrors, EvaluateFeatureFlagResponses, ExportBotConversationData, ExportBotConversationErrors, ExportBotConversationResponses, FindAccessGrantsData, FindAccessGrantsErrors, FindAccessGrantsResponses, FindAnalyticsBreakdownData, FindAnalyticsBreakdownErrors, FindAnalyticsBreakdownResponses, FindAnalyticsData, FindAnalyticsErrors, FindAnalyticsResponses, FindApiTokensData, FindApiTokensErrors, FindApiTokensPageData, FindApiTokensPageErrors, FindApiTokensPageResponses, FindApiTokensResponses, FindApiVersionData, FindApiVersionErrors, FindApiVersionResponses, FindArtifactData, FindArtifactErrors, FindArtifactResponses, FindArtifactsData, FindArtifactsErrors, FindArtifactsResponses, FindAuthzCatalogData, FindAuthzCatalogErrors, FindAuthzCatalogResponses, FindAutomationData, FindAutomationErrors, FindAutomationResponses, FindAutomationRunData, FindAutomationRunErrors, FindAutomationRunResponses, FindAutomationRunsData, FindAutomationRunsErrors, FindAutomationRunsResponses, FindAutomationsData, FindAutomationsErrors, FindAutomationSettingsData, FindAutomationSettingsErrors, FindAutomationSettingsResponses, FindAutomationsResponses, FindBotActivityData, FindBotActivityErrors, FindBotActivityResponses, FindBotAnalyticsData, FindBotAnalyticsErrors, FindBotAnalyticsResponses, FindBotApprovalsData, FindBotApprovalsErrors, FindBotApprovalsResponses, FindBotComputerData, FindBotComputerErrors, FindBotComputerFileData, FindBotComputerFileErrors, FindBotComputerFileResponses, FindBotComputerResponses, FindBotConversationData, FindBotConversationErrors, FindBotConversationResponses, FindBotData, FindBotDocumentRevisionsData, FindBotDocumentRevisionsErrors, FindBotDocumentRevisionsResponses, FindBotDocumentsData, FindBotDocumentsErrors, FindBotDocumentsResponses, FindBotErrors, FindBotFollowUpsData, FindBotFollowUpsErrors, FindBotFollowUpsResponses, FindBotGoalData, FindBotGoalErrors, FindBotGoalResponses, FindBotGroupsData, FindBotGroupsErrors, FindBotGroupsResponses, FindBotHomeData, FindBotHomeErrors, FindBotHomeResponses, FindBotJobLogData, FindBotJobLogErrors, FindBotJobLogResponses, FindBotLoopData, FindBotLoopErrors, FindBotLoopResponses, FindBotMemoryData, FindBotMemoryDreamData, FindBotMemoryDreamErrors, FindBotMemoryDreamResponses, FindBotMemoryErrors, FindBotMemoryPageData, FindBotMemoryPageErrors, FindBotMemoryPageResponses, FindBotMemoryResponses, FindBotPermissionsData, FindBotPermissionsErrors, FindBotPermissionsResponses, FindBotResponses, FindBotRoutinesData, FindBotRoutinesErrors, FindBotRoutinesResponses, FindBotsData, FindBotsErrors, FindBotSkillsData, FindBotSkillsErrors, FindBotSkillsResponses, FindBotsResponses, FindBotSuggestionData, FindBotSuggestionErrors, FindBotSuggestionResponses, FindBotUsageData, FindBotUsageErrors, FindBotUsageResponses, FindCalendarEventsData, FindCalendarEventsErrors, FindCalendarEventsPageData, FindCalendarEventsPageErrors, FindCalendarEventsPageResponses, FindCalendarEventsResponses, FindCloudAgentModelsData, FindCloudAgentModelsErrors, FindCloudAgentModelsResponses, FindCloudAgentRepositoriesData, FindCloudAgentRepositoriesErrors, FindCloudAgentRepositoriesPageData, FindCloudAgentRepositoriesPageErrors, FindCloudAgentRepositoriesPageResponses, FindCloudAgentRepositoriesResponses, FindCloudAgentStatusData, FindCloudAgentStatusErrors, FindCloudAgentStatusResponses, FindCloudChatData, FindCloudChatErrors, FindCloudChatResponses, FindCurrentCredentialData, FindCurrentCredentialErrors, FindCurrentCredentialResponses, FindFeatureFlagData, FindFeatureFlagErrors, FindFeatureFlagResponses, FindFeatureFlagsData, FindFeatureFlagsErrors, FindFeatureFlagsResponses, FindFlagChangesData, FindFlagChangesErrors, FindFlagChangesResponses, FindFlagSegmentsData, FindFlagSegmentsErrors, FindFlagSegmentsPageData, FindFlagSegmentsPageErrors, FindFlagSegmentsPageResponses, FindFlagSegmentsResponses, FindGithubStatusData, FindGithubStatusErrors, FindGithubStatusResponses, FindGithubTokenReadsData, FindGithubTokenReadsErrors, FindGithubTokenReadsPageData, FindGithubTokenReadsPageErrors, FindGithubTokenReadsPageResponses, FindGithubTokenReadsResponses, FindGithubTokensData, FindGithubTokensErrors, FindGithubTokensPageData, FindGithubTokensPageErrors, FindGithubTokensPageResponses, FindGithubTokensResponses, FindGmailConnectionsData, FindGmailConnectionsErrors, FindGmailConnectionsResponses, FindGoogleCalendarConnectionsData, FindGoogleCalendarConnectionsErrors, FindGoogleCalendarConnectionsResponses, FindGoogleCalendarEventsData, FindGoogleCalendarEventsErrors, FindGoogleCalendarEventsResponses, FindGrantablePermissionsData, FindGrantablePermissionsErrors, FindGrantablePermissionsResponses, FindHostData, FindHostErrors, FindHostFoldersData, FindHostFoldersErrors, FindHostFoldersResponses, FindHostPreferencesData, FindHostPreferencesErrors, FindHostPreferencesResponses, FindHostResponses, FindHostsData, FindHostsErrors, FindHostsPageData, FindHostsPageErrors, FindHostsPageResponses, FindHostsResponses, FindHostTimelineData, FindHostTimelineErrors, FindHostTimelineResponses, FindInboxMarksData, FindInboxMarksErrors, FindInboxMarksPageData, FindInboxMarksPageErrors, FindInboxMarksPageResponses, FindInboxMarksResponses, FindInboxReportData, FindInboxReportErrors, FindInboxReportResponses, FindInboxReportsData, FindInboxReportsErrors, FindInboxReportsResponses, FindInstallationsData, FindInstallationsErrors, FindInstallationsPageData, FindInstallationsPageErrors, FindInstallationsPageResponses, FindInstallationsResponses, FindLimitAnalyticsData, FindLimitAnalyticsErrors, FindLimitAnalyticsResponses, FindMilestoneData, FindMilestoneErrors, FindMilestoneResponses, FindMilestonesData, FindMilestonesErrors, FindMilestonesResponses, FindModelProviderCredentialsData, FindModelProviderCredentialsErrors, FindModelProviderCredentialsResponses, FindPairingTokenData, FindPairingTokenErrors, FindPairingTokenResponses, FindPairingTokensData, FindPairingTokensErrors, FindPairingTokensPageData, FindPairingTokensPageErrors, FindPairingTokensPageResponses, FindPairingTokensResponses, FindPendingBotFormData, FindPendingBotFormErrors, FindPendingBotFormResponses, FindPendingBotQuestionData, FindPendingBotQuestionErrors, FindPendingBotQuestionResponses, FindPersonAboutData, FindPersonAboutErrors, FindPersonAboutResponses, FindPersonFactsData, FindPersonFactsErrors, FindPersonFactsResponses, FindPlacesUsageData, FindPlacesUsageErrors, FindPlacesUsageResponses, FindPlanStatsData, FindPlanStatsErrors, FindPlanStatsResponses, FindProfileSessionsData, FindProfileSessionsErrors, FindProfileSessionsPageData, FindProfileSessionsPageErrors, FindProfileSessionsPageResponses, FindProfileSessionsResponses, FindProjectData, FindProjectErrors, FindProjectResponses, FindProjectsData, FindProjectsErrors, FindProjectsResponses, FindPullRequestAnalyticsData, FindPullRequestAnalyticsErrors, FindPullRequestAnalyticsResponses, FindPullRequestsData, FindPullRequestsErrors, FindPullRequestsResponses, FindRoleByIdData, FindRoleByIdErrors, FindRoleByIdResponses, FindRolesData, FindRolesErrors, FindRolesResponses, FindRoutinesData, FindRoutinesErrors, FindRoutinesResponses, FindRunHistoryData, FindRunHistoryErrors, FindRunHistoryResponses, FindScheduledMailData, FindScheduledMailErrors, FindScheduledMailResponses, FindSessionAnalyticsBreakdownData, FindSessionAnalyticsBreakdownErrors, FindSessionAnalyticsBreakdownResponses, FindSessionAnalyticsData, FindSessionAnalyticsErrors, FindSessionAnalyticsResponses, FindSessionChangesData, FindSessionChangesErrors, FindSessionChangesResponses, FindSessionData, FindSessionErrors, FindSessionEventsData, FindSessionEventsErrors, FindSessionEventsResponses, FindSessionPortsData, FindSessionPortsErrors, FindSessionPortsResponses, FindSessionResponses, FindSessionsData, FindSessionsErrors, FindSessionShareData, FindSessionShareErrors, FindSessionShareResponses, FindSessionsResponses, FindSessionTranscriptData, FindSessionTranscriptErrors, FindSessionTranscriptResponses, FindSessionWindowsData, FindSessionWindowsErrors, FindSessionWindowsResponses, FindSharedArtifactData, FindSharedArtifactErrors, FindSharedArtifactResponses, FindSharedSessionData, FindSharedSessionErrors, FindSharedSessionResponses, FindSlackAccountsData, FindSlackAccountsErrors, FindSlackAccountsPageData, FindSlackAccountsPageErrors, FindSlackAccountsPageResponses, FindSlackAccountsResponses, FindSlackAppSetupData, FindSlackAppSetupErrors, FindSlackAppSetupResponses, FindTaskBreakdownData, FindTaskBreakdownErrors, FindTaskBreakdownResponses, FindTaskColumnData, FindTaskColumnErrors, FindTaskColumnResponses, FindTaskCountsData, FindTaskCountsErrors, FindTaskCountsResponses, FindTaskData, FindTaskErrors, FindTaskResponses, FindTasksData, FindTasksErrors, FindTasksResponses, FindTelegramAccountsData, FindTelegramAccountsErrors, FindTelegramAccountsResponses, FindToolAnalyticsBreakdownData, FindToolAnalyticsBreakdownErrors, FindToolAnalyticsBreakdownResponses, FindToolAnalyticsData, FindToolAnalyticsErrors, FindToolAnalyticsResponses, FindUserByIdData, FindUserByIdErrors, FindUserByIdResponses, FindUserRolesData, FindUserRolesErrors, FindUserRolesPageData, FindUserRolesPageErrors, FindUserRolesPageResponses, FindUserRolesResponses, FindUsersData, FindUsersErrors, FindUsersResponses, FindUtilityModelData, FindUtilityModelErrors, FindUtilityModelResponses, FindVoiceSettingsData, FindVoiceSettingsErrors, FindVoiceSettingsResponses, FindVoiceStatusData, FindVoiceStatusErrors, FindVoiceStatusResponses, FindWatchedRepositoriesData, FindWatchedRepositoriesErrors, FindWatchedRepositoriesResponses, FindWhatsappAccountsData, FindWhatsappAccountsErrors, FindWhatsappAccountsResponses, FindWhatsappChatGrantsData, FindWhatsappChatGrantsErrors, FindWhatsappChatGrantsResponses, FindWhatsappChatRoutesData, FindWhatsappChatRoutesErrors, FindWhatsappChatRoutesResponses, FindWorkAnalyticsData, FindWorkAnalyticsErrors, FindWorkAnalyticsResponses, FindWorkMilestonesData, FindWorkMilestonesErrors, FindWorkMilestonesResponses, FindWorkspaceBotApprovalsData, FindWorkspaceBotApprovalsErrors, FindWorkspaceBotApprovalsPageData, FindWorkspaceBotApprovalsPageErrors, FindWorkspaceBotApprovalsPageResponses, FindWorkspaceBotApprovalsResponses, FindWorkspaceBotNoticesData, FindWorkspaceBotNoticesErrors, FindWorkspaceBotNoticesPageData, FindWorkspaceBotNoticesPageErrors, FindWorkspaceBotNoticesPageResponses, FindWorkspaceBotNoticesResponses, GetClientFeatureFlagsData, GetClientFeatureFlagsResponses, GetInvitationData, GetInvitationErrors, GetInvitationResponses, GetMeData, GetMeErrors, GetMembershipData, GetMembershipErrors, GetMembershipResponses, GetMeResponses, GetMyPermissionsData, GetMyPermissionsErrors, GetMyPermissionsResponses, GetOrganizationData, GetOrganizationErrors, GetOrganizationResponses, GetProfileData, GetProfileErrors, GetProfileResponses, GetUserData, GetUserErrors, GetUserResponses, GetUserSettingsData, GetUserSettingsErrors, GetUserSettingsResponses, ImpersonateUserData, ImpersonateUserErrors, ImpersonateUserResponses, InviteMemberData, InviteMemberErrors, InviteMemberResponses, IssueAttachTicketData, IssueAttachTicketErrors, IssueAttachTicketResponses, IssueDesktopTicketData, IssueDesktopTicketErrors, IssueDesktopTicketResponses, IssueRoutineWebhookData, IssueRoutineWebhookErrors, IssueRoutineWebhookResponses, IssueSessionPreviewData, IssueSessionPreviewErrors, IssueSessionPreviewResponses, IssueSharedAttachTicketData, IssueSharedAttachTicketErrors, IssueSharedAttachTicketResponses, KeepBotHomeData, KeepBotHomeErrors, KeepBotHomeResponses, LeaveOrganizationData, LeaveOrganizationErrors, LeaveOrganizationResponses, LinkTaskSessionData, LinkTaskSessionErrors, LinkTaskSessionResponses, LinkTelegramData, LinkTelegramErrors, LinkTelegramResponses, LinkWhatsappData, LinkWhatsappErrors, LinkWhatsappResponses, ListDeviceAccountsData, ListDeviceAccountsErrors, ListDeviceAccountsResponses, ListInstallationRepositoriesData, ListInstallationRepositoriesErrors, ListInstallationRepositoriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyInvitationsData, ListMyInvitationsErrors, ListMyInvitationsPageData, ListMyInvitationsPageErrors, ListMyInvitationsPageResponses, ListMyInvitationsResponses, ListMyWorkspacesData, ListMyWorkspacesErrors, ListMyWorkspacesPageData, ListMyWorkspacesPageErrors, ListMyWorkspacesPageResponses, ListMyWorkspacesResponses, ListOrganizationInvitationsData, ListOrganizationInvitationsErrors, ListOrganizationInvitationsPageData, ListOrganizationInvitationsPageErrors, ListOrganizationInvitationsPageResponses, ListOrganizationInvitationsResponses, ListOrganizationsData, ListOrganizationsErrors, ListOrganizationsPageData, ListOrganizationsPageErrors, ListOrganizationsPageResponses, ListOrganizationsResponses, ListRepositoryBranchesData, ListRepositoryBranchesErrors, ListRepositoryBranchesResponses, ListUsersData, ListUsersErrors, ListUserSessionsData, ListUserSessionsErrors, ListUserSessionsPageData, ListUserSessionsPageErrors, ListUserSessionsPageResponses, ListUserSessionsResponses, ListUsersResponses, ListWorkspaceMembersData, ListWorkspaceMembersErrors, ListWorkspaceMembersResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesPageData, ListWorkspacesPageErrors, ListWorkspacesPageResponses, ListWorkspacesResponses, LookupInboxMarksData, LookupInboxMarksErrors, LookupInboxMarksResponses, MergePullRequestData, MergePullRequestErrors, MergePullRequestResponses, MintPairingTokenData, MintPairingTokenErrors, MintPairingTokenResponses, MoveSessionData, MoveSessionErrors, MoveSessionResponses, MoveTaskData, MoveTaskErrors, MoveTaskResponses, OpenSessionWindowData, OpenSessionWindowErrors, OpenSessionWindowResponses, OpenSlackOwnerLinkData, OpenSlackOwnerLinkErrors, OpenSlackOwnerLinkResponses, OpenTelegramOwnerLinkData, OpenTelegramOwnerLinkErrors, OpenTelegramOwnerLinkResponses, PasteSessionImageData, PasteSessionImageErrors, PasteSessionImageResponses, PauseAutomationData, PauseAutomationErrors, PauseAutomationResponses, PinGithubTokenData, PinGithubTokenErrors, PinGithubTokenResponses, PollChatgptLoginData, PollChatgptLoginErrors, PollChatgptLoginResponses, PostInboxReportData, PostInboxReportErrors, PostInboxReportResponses, PrepareSessionData, PrepareSessionErrors, PrepareSessionResponses, PreviewTriggerData, PreviewTriggerErrors, PreviewTriggerResponses, PutCloudAgentCredentialData, PutCloudAgentCredentialErrors, PutCloudAgentCredentialResponses, PutInboxMarkData, PutInboxMarkErrors, PutInboxMarkResponses, PutInboxMarksData, PutInboxMarksErrors, PutInboxMarksResponses, PutModelProviderCredentialData, PutModelProviderCredentialErrors, PutModelProviderCredentialResponses, PutSessionShareData, PutSessionShareErrors, PutSessionShareResponses, ReactToBotMessageData, ReactToBotMessageErrors, ReactToBotMessageResponses, ReadBotAttachmentData, ReadBotAttachmentErrors, ReadBotAttachmentResponses, ReadInboxReportImageData, ReadInboxReportImageErrors, ReadInboxReportImageResponses, ReadinessData, ReadinessErrors, ReadinessResponses, ReceiveRoutineWebhookData, ReceiveRoutineWebhookErrors, ReceiveRoutineWebhookResponses, RecordCloudEventsData, RecordCloudEventsErrors, RecordCloudEventsResponses, RecordCloudStatusData, RecordCloudStatusErrors, RecordCloudStatusResponses, RecordSessionAttentionData, RecordSessionAttentionErrors, RecordSessionAttentionResponses, RegisterHostData, RegisterHostErrors, RegisterHostResponses, RejectInvitationData, RejectInvitationErrors, RejectInvitationResponses, ReleaseCloudReplyData, ReleaseCloudReplyErrors, ReleaseCloudReplyResponses, RemoveCheckoutData, RemoveCheckoutErrors, RemoveCheckoutResponses, RemoveCloudAgentCredentialData, RemoveCloudAgentCredentialErrors, RemoveCloudAgentCredentialResponses, RemoveGithubTokenData, RemoveGithubTokenErrors, RemoveGithubTokenResponses, RemoveGmailConnectionData, RemoveGmailConnectionErrors, RemoveGmailConnectionResponses, RemoveGoogleCalendarConnectionData, RemoveGoogleCalendarConnectionErrors, RemoveGoogleCalendarConnectionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RemoveSlackAccountData, RemoveSlackAccountErrors, RemoveSlackAccountResponses, RemoveTelegramAccountData, RemoveTelegramAccountErrors, RemoveTelegramAccountResponses, RemoveUserData, RemoveUserErrors, RemoveUserResponses, RemoveWhatsappAccountData, RemoveWhatsappAccountErrors, RemoveWhatsappAccountResponses, RemoveWorkspaceMemberData, RemoveWorkspaceMemberErrors, RemoveWorkspaceMemberResponses, RenameGithubTokenData, RenameGithubTokenErrors, RenameGithubTokenResponses, RenameHostData, RenameHostErrors, RenameHostResponses, RenameSessionData, RenameSessionErrors, RenameSessionResponses, RenameWorkspaceData, RenameWorkspaceErrors, RenameWorkspaceResponses, ReplaceModelProviderKeyData, ReplaceModelProviderKeyErrors, ReplaceModelProviderKeyResponses, RequestBotMemoryDreamData, RequestBotMemoryDreamErrors, RequestBotMemoryDreamResponses, RequestWhatsappOwnerData, RequestWhatsappOwnerErrors, RequestWhatsappOwnerResponses, RestartSessionData, RestartSessionErrors, RestartSessionResponses, RestoreProjectData, RestoreProjectErrors, RestoreProjectResponses, ResumeAutomationData, ResumeAutomationErrors, ResumeAutomationResponses, ResumeBotGoalData, ResumeBotGoalErrors, ResumeBotGoalResponses, RetrySessionData, RetrySessionErrors, RetrySessionResponses, RevertBotDocumentData, RevertBotDocumentErrors, RevertBotDocumentResponses, RevokeAccessGrantData, RevokeAccessGrantErrors, RevokeAccessGrantResponses, RevokeApiTokenData, RevokeApiTokenErrors, RevokeApiTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokePairingTokenData, RevokePairingTokenErrors, RevokePairingTokenResponses, RevokeProfileSessionData, RevokeProfileSessionErrors, RevokeProfileSessionResponses, RevokeRoutineWebhookData, RevokeRoutineWebhookErrors, RevokeRoutineWebhookResponses, RevokeUserSessionData, RevokeUserSessionErrors, RevokeUserSessionResponses, RevokeUserSessionsData, RevokeUserSessionsErrors, RevokeUserSessionsResponses, RevokeWhatsappChatData, RevokeWhatsappChatErrors, RevokeWhatsappChatResponses, RouteWhatsappChatsData, RouteWhatsappChatsErrors, RouteWhatsappChatsResponses, RunAutomationData, RunAutomationErrors, RunAutomationResponses, RunBotRoutineData, RunBotRoutineErrors, RunBotRoutineResponses, SearchHostFoldersData, SearchHostFoldersErrors, SearchHostFoldersResponses, SendBotMessageData, SendBotMessageErrors, SendBotMessageResponses, SendCloudReplyData, SendCloudReplyErrors, SendCloudReplyResponses, SendSessionPromptData, SendSessionPromptErrors, SendSessionPromptResponses, SetActiveOrganizationData, SetActiveOrganizationErrors, SetActiveOrganizationResponses, SetActiveWorkspaceData, SetActiveWorkspaceErrors, SetActiveWorkspaceResponses, SetAttentionIdleData, SetAttentionIdleErrors, SetAttentionIdleResponses, SetBotToolDecisionData, SetBotToolDecisionErrors, SetBotToolDecisionResponses, SetClaudeRemoteControlData, SetClaudeRemoteControlErrors, SetClaudeRemoteControlResponses, SetDefaultModelProviderData, SetDefaultModelProviderErrors, SetDefaultModelProviderResponses, SetRepositoryWatchData, SetRepositoryWatchErrors, SetRepositoryWatchResponses, SetSessionMuteData, SetSessionMuteErrors, SetSessionMuteResponses, SetSessionSharePeopleData, SetSessionSharePeopleErrors, SetSessionSharePeopleResponses, SetSessionVisibilityData, SetSessionVisibilityErrors, SetSessionVisibilityResponses, SetUserPasswordData, SetUserPasswordErrors, SetUserPasswordResponses, SetUserRoleData, SetUserRoleErrors, SetUserRoleResponses, ShareArtifactData, ShareArtifactErrors, ShareArtifactResponses, SignOutAllDeviceAccountsData, SignOutAllDeviceAccountsErrors, SignOutAllDeviceAccountsResponses, SignOutDeviceAccountData, SignOutDeviceAccountErrors, SignOutDeviceAccountResponses, StartChatgptLoginData, StartChatgptLoginErrors, StartChatgptLoginResponses, StartCloudSessionData, StartCloudSessionErrors, StartCloudSessionResponses, StartGmailConnectionData, StartGmailConnectionErrors, StartGmailConnectionResponses, StartGoogleCalendarConnectionData, StartGoogleCalendarConnectionErrors, StartGoogleCalendarConnectionResponses, StartInstallationData, StartInstallationErrors, StartInstallationResponses, StartTaskCloudSessionData, StartTaskCloudSessionErrors, StartTaskCloudSessionResponses, StartTaskSessionData, StartTaskSessionErrors, StartTaskSessionResponses, StopImpersonatingData, StopImpersonatingErrors, StopImpersonatingResponses, StopSessionData, StopSessionErrors, StopSessionResponses, StopSessionShareData, StopSessionShareErrors, StopSessionShareResponses, StreamBotData, StreamBotErrors, StreamBotResponses, StreamWorkspaceEventsData, StreamWorkspaceEventsErrors, StreamWorkspaceEventsResponses, SubmitBotFormData, SubmitBotFormErrors, SubmitBotFormResponses, ToggleFeatureFlagData, ToggleFeatureFlagErrors, ToggleFeatureFlagResponses, TranscribeVoiceData, TranscribeVoiceErrors, TranscribeVoiceResponses, TriageTaskData, TriageTaskErrors, TriageTaskResponses, TrustWhatsappOwnerData, TrustWhatsappOwnerErrors, TrustWhatsappOwnerResponses, UnbanUserData, UnbanUserErrors, UnbanUserResponses, UndoBotMemoryDreamData, UndoBotMemoryDreamErrors, UndoBotMemoryDreamResponses, UninstallHostData, UninstallHostErrors, UninstallHostResponses, UnlinkTaskSessionData, UnlinkTaskSessionErrors, UnlinkTaskSessionResponses, UnpairHostData, UnpairHostErrors, UnpairHostResponses, UnpinGithubTokenData, UnpinGithubTokenErrors, UnpinGithubTokenResponses, UnshareArtifactData, UnshareArtifactErrors, UnshareArtifactResponses, UpdateAutomationData, UpdateAutomationErrors, UpdateAutomationResponses, UpdateAutomationSettingsData, UpdateAutomationSettingsErrors, UpdateAutomationSettingsResponses, UpdateBotData, UpdateBotDocumentData, UpdateBotDocumentErrors, UpdateBotDocumentResponses, UpdateBotErrors, UpdateBotGroupData, UpdateBotGroupErrors, UpdateBotGroupResponses, UpdateBotMemoryFactData, UpdateBotMemoryFactErrors, UpdateBotMemoryFactResponses, UpdateBotResponses, UpdateBotRoutineData, UpdateBotRoutineErrors, UpdateBotRoutineResponses, UpdateBotSkillData, UpdateBotSkillErrors, UpdateBotSkillResponses, UpdateCalendarEventData, UpdateCalendarEventErrors, UpdateCalendarEventResponses, UpdateFeatureFlagData, UpdateFeatureFlagErrors, UpdateFeatureFlagResponses, UpdateFlagSegmentData, UpdateFlagSegmentErrors, UpdateFlagSegmentResponses, UpdateGmailConnectionData, UpdateGmailConnectionErrors, UpdateGmailConnectionResponses, UpdateHostPreferencesData, UpdateHostPreferencesErrors, UpdateHostPreferencesResponses, UpdateHostRunnerData, UpdateHostRunnerErrors, UpdateHostRunnerResponses, UpdateMemberRoleData, UpdateMemberRoleErrors, UpdateMemberRoleResponses, UpdateMilestoneData, UpdateMilestoneErrors, UpdateMilestoneResponses, UpdateOrganizationData, UpdateOrganizationErrors, UpdateOrganizationResponses, UpdatePersonAboutData, UpdatePersonAboutErrors, UpdatePersonAboutResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateRoleData, UpdateRoleErrors, UpdateRolePermissionsData, UpdateRolePermissionsErrors, UpdateRolePermissionsResponses, UpdateRoleResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTelegramAccountData, UpdateTelegramAccountErrors, UpdateTelegramAccountResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpdateUserSettingsData, UpdateUserSettingsErrors, UpdateUserSettingsResponses, UpdateUtilityModelData, UpdateUtilityModelErrors, UpdateUtilityModelResponses, UpdateVoiceSettingsData, UpdateVoiceSettingsErrors, UpdateVoiceSettingsResponses, UpdateWhatsappAccountData, UpdateWhatsappAccountErrors, UpdateWhatsappAccountResponses, UpdateWhatsappChatGrantData, UpdateWhatsappChatGrantErrors, UpdateWhatsappChatGrantResponses, UploadAvatarData, UploadAvatarErrors, UploadAvatarResponses, UploadBotAttachmentData, UploadBotAttachmentErrors, UploadBotAttachmentResponses, UploadSessionAttachmentData, UploadSessionAttachmentErrors, UploadSessionAttachmentResponses, WipeHostData, WipeHostErrors, WipeHostResponses } from './types.gen';
+ 
+ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
+     /**
+@@ -945,6 +945,17 @@ export const disconnectInstallation = <ThrowOnError extends boolean = false>(opt
+     ...options
+ });
+ 
++/**
++ * Whether GitHub is having an incident
++ *
++ * What GitHub’s public status page (githubstatus.com) says, at most a minute old. An error means the status is unknown, never that all is good: `GITHUB_024` when the page could not be read, `GITHUB_015` when it asked us to wait.
++ */
++export const findGithubStatus = <ThrowOnError extends boolean = false>(options?: Options<FindGithubStatusData, ThrowOnError>): RequestResult<FindGithubStatusResponses, FindGithubStatusErrors, ThrowOnError> => (options?.client ?? client).get<FindGithubStatusResponses, FindGithubStatusErrors, ThrowOnError>({
++    security: [{ scheme: 'bearer', type: 'http' }],
++    url: '/api/v1/github/status',
++    ...options
++});
++
+ /**
+  * Your own GitHub tokens
+  *
+diff --git a/packages/frontend/api-client/src/generated/types.gen.ts b/packages/frontend/api-client/src/generated/types.gen.ts
+index e1d6132a..b25d02b3 100644
+--- a/packages/frontend/api-client/src/generated/types.gen.ts
++++ b/packages/frontend/api-client/src/generated/types.gen.ts
+@@ -835,6 +835,30 @@ export type RepositoryBranchPageResponseDto = {
+     meta: RepositoryListMetaDto;
+ };
+ 
++export type GithubIncidentDto = {
++    name: string;
++    impact: 'none' | 'maintenance' | 'minor' | 'major' | 'critical';
++    /**
++     * The incident’s page on githubstatus.com.
++     */
++    url: string;
++};
++
++export type GithubStatusResponseDto = {
++    /**
++     * How GitHub is overall; `none` is all good.
++     */
++    indicator: 'none' | 'maintenance' | 'minor' | 'major' | 'critical';
++    /**
++     * The status page’s own words for the indicator, in English.
++     */
++    description: string;
++    /**
++     * The incidents not resolved yet.
++     */
++    incidents: Array<GithubIncidentDto>;
++};
++
+ export type GithubTokenRepositoryDto = {
+     /**
+      * GitHub’s own repository id.
+@@ -11288,6 +11312,40 @@ export type DisconnectInstallationResponses = {
+ 
+ export type DisconnectInstallationResponse = DisconnectInstallationResponses[keyof DisconnectInstallationResponses];
+ 
++export type FindGithubStatusData = {
++    body?: never;
++    path?: never;
++    query?: never;
++    url: '/api/v1/github/status';
++};
++
++export type FindGithubStatusErrors = {
++    /**
++     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
++     */
++    401: ProblemDetailsDto;
++    /**
++     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
++     */
++    403: ProblemDetailsDto;
++    /**
++     * GITHUB_015 — The status page refused us for asking too often
++     */
++    429: ProblemDetailsDto;
++    /**
++     * GITHUB_024 — The status page could not be read
++     */
++    502: ProblemDetailsDto;
++};
++
++export type FindGithubStatusError = FindGithubStatusErrors[keyof FindGithubStatusErrors];
++
++export type FindGithubStatusResponses = {
++    200: GithubStatusResponseDto;
++};
++
++export type FindGithubStatusResponse = FindGithubStatusResponses[keyof FindGithubStatusResponses];
++
+ export type FindGithubTokensData = {
+     body?: never;
+     path?: never;
+diff --git a/packages/frontend/api-client/src/index.ts b/packages/frontend/api-client/src/index.ts
+index 9a4b88e3..9a7d4d1b 100644
+--- a/packages/frontend/api-client/src/index.ts
++++ b/packages/frontend/api-client/src/index.ts
+@@ -229,6 +229,8 @@ export type {
+   FlagServeDto,
+   FlagSplitArmDto,
+   FullOrganizationResponseDto,
++  GithubIncidentDto,
++  GithubStatusResponseDto,
+   GithubTokenPageResponseDto,
+   GithubTokenReadsPageResponseDto,
+   GithubTokenReadsResponseDto,
+diff --git a/packages/shared/src/schemas/github.schema.ts b/packages/shared/src/schemas/github.schema.ts
+index cefa0094..46aa65f5 100644
+--- a/packages/shared/src/schemas/github.schema.ts
++++ b/packages/shared/src/schemas/github.schema.ts
+@@ -57,6 +57,13 @@ export type ConnectInstallationDto = z.infer<typeof connectInstallationSchema>;
+ export const GITHUB_TOKEN_KINDS = ['fine_grained', 'classic', 'other'] as const;
+ export type GithubTokenKind = (typeof GITHUB_TOKEN_KINDS)[number];
+ 
++/**
++ * How bad GitHub's status page says things are: the overall indicator, and each
++ * incident's impact. The words are Atlassian Statuspage's; `none` is all good.
++ */
++export const GITHUB_STATUS_LEVELS = ['none', 'maintenance', 'minor', 'major', 'critical'] as const;
++export type GithubStatusLevel = (typeof GITHUB_STATUS_LEVELS)[number];
++
+ /** The name a person gives a token so the picker can tell them apart. */
+ export const githubTokenLabelSchema = z.string().trim().min(1).max(80);
+ 
+diff --git a/packages/translations/en/browser.json b/packages/translations/en/browser.json
+index 82650dd5..429f5371 100644
+--- a/packages/translations/en/browser.json
++++ b/packages/translations/en/browser.json
+@@ -461,6 +461,7 @@
+       "GITHUB_021": "GitHub tokens are not set up on this server: it has no key to keep them encrypted with.",
+       "GITHUB_022": "This repository is read through your own token, so reviewing, commenting and merging happen on GitHub.",
+       "GITHUB_023": "None of your GitHub tokens opens this repository. Add or replace a token in Settings.",
++      "GITHUB_024": "GitHub's status page could not be read, so we can't tell whether GitHub is having problems.",
+       "PROJECTS_001": "That project could not be found.",
+       "PROJECTS_003": "Projects cannot be archived right now. Try again in a moment.",
+       "PROJECTS_004": "That project is archived, so no new work can go in it.",
+diff --git a/packages/translations/en/errors.json b/packages/translations/en/errors.json
+index 489b3cb5..533bfbc0 100644
+--- a/packages/translations/en/errors.json
++++ b/packages/translations/en/errors.json
+@@ -99,6 +99,7 @@
+     "GITHUB_021": "GitHub tokens are not set up on this server: it has no key to keep them encrypted with.",
+     "GITHUB_022": "This repository is read through your own token, so reviewing, commenting and merging happen on GitHub.",
+     "GITHUB_023": "None of your GitHub tokens opens this repository. Add or replace a token in Settings.",
++    "GITHUB_024": "GitHub's status page could not be read, so we can't tell whether GitHub is having problems.",
+     "PROJECTS_001": "That project could not be found.",
+     "PROJECTS_003": "Projects cannot be archived right now. Try again in a moment.",
+     "PROJECTS_004": "That project is archived, so no new work can go in it.",
+diff --git a/packages/translations/en/index.json b/packages/translations/en/index.json
+index f4ee3172..54e59bd5 100644
+--- a/packages/translations/en/index.json
++++ b/packages/translations/en/index.json
+@@ -461,6 +461,7 @@
+       "GITHUB_021": "GitHub tokens are not set up on this server: it has no key to keep them encrypted with.",
+       "GITHUB_022": "This repository is read through your own token, so reviewing, commenting and merging happen on GitHub.",
+       "GITHUB_023": "None of your GitHub tokens opens this repository. Add or replace a token in Settings.",
++      "GITHUB_024": "GitHub's status page could not be read, so we can't tell whether GitHub is having problems.",
+       "PROJECTS_001": "That project could not be found.",
+       "PROJECTS_003": "Projects cannot be archived right now. Try again in a moment.",
+       "PROJECTS_004": "That project is archived, so no new work can go in it.",
+diff --git a/packages/translations/es/browser.json b/packages/translations/es/browser.json
+index 1a3d7117..cb5530be 100644
+--- a/packages/translations/es/browser.json
++++ b/packages/translations/es/browser.json
+@@ -469,6 +469,7 @@
+       "GITHUB_021": "Los tokens de GitHub no están configurados en este servidor: no tiene una clave con la que guardarlos cifrados.",
+       "GITHUB_022": "Este repositorio se lee con tu propio token, así que revisar, comentar y fusionar se hace en GitHub.",
+       "GITHUB_023": "Ninguno de tus tokens de GitHub abre este repositorio. Añade o sustituye un token en Ajustes.",
++      "GITHUB_024": "No se ha podido leer la página de estado de GitHub, así que no sabemos si GitHub tiene problemas.",
+       "PROJECTS_001": "No se ha encontrado ese proyecto.",
+       "PROJECTS_003": "Ahora mismo no se pueden archivar proyectos. Inténtalo en un momento.",
+       "PROJECTS_004": "Ese proyecto está archivado, así que no admite trabajo nuevo.",
+diff --git a/packages/translations/es/errors.json b/packages/translations/es/errors.json
+index 07aab9bc..23fd20a9 100644
+--- a/packages/translations/es/errors.json
++++ b/packages/translations/es/errors.json
+@@ -99,6 +99,7 @@
+     "GITHUB_021": "Los tokens de GitHub no están configurados en este servidor: no tiene una clave con la que guardarlos cifrados.",
+     "GITHUB_022": "Este repositorio se lee con tu propio token, así que revisar, comentar y fusionar se hace en GitHub.",
+     "GITHUB_023": "Ninguno de tus tokens de GitHub abre este repositorio. Añade o sustituye un token en Ajustes.",
++    "GITHUB_024": "No se ha podido leer la página de estado de GitHub, así que no sabemos si GitHub tiene problemas.",
+     "PROJECTS_001": "No se ha encontrado ese proyecto.",
+     "PROJECTS_003": "Ahora mismo no se pueden archivar proyectos. Inténtalo en un momento.",
+     "PROJECTS_004": "Ese proyecto está archivado, así que no admite trabajo nuevo.",
+diff --git a/packages/translations/es/index.json b/packages/translations/es/index.json
+index 836a5042..88f081a0 100644
+--- a/packages/translations/es/index.json
++++ b/packages/translations/es/index.json
+@@ -469,6 +469,7 @@
+       "GITHUB_021": "Los tokens de GitHub no están configurados en este servidor: no tiene una clave con la que guardarlos cifrados.",
+       "GITHUB_022": "Este repositorio se lee con tu propio token, así que revisar, comentar y fusionar se hace en GitHub.",
+       "GITHUB_023": "Ninguno de tus tokens de GitHub abre este repositorio. Añade o sustituye un token en Ajustes.",
++      "GITHUB_024": "No se ha podido leer la página de estado de GitHub, así que no sabemos si GitHub tiene problemas.",
+       "PROJECTS_001": "No se ha encontrado ese proyecto.",
+       "PROJECTS_003": "Ahora mismo no se pueden archivar proyectos. Inténtalo en un momento.",
+       "PROJECTS_004": "Ese proyecto está archivado, así que no admite trabajo nuevo.",
