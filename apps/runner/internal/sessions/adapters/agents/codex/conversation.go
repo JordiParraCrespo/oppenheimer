@@ -70,7 +70,7 @@ func (c Conversations) Finder(session domain.Session) (func() string, bool) {
 
 // Transcriber implements chat.Transcriber.
 func (Conversations) Transcriber() chat.Transcriber {
-	return &chatReader{calls: map[string][]string{}, left: map[string]int{}}
+	return &chatReader{calls: map[string][]string{}}
 }
 
 // rolloutScan finds one session's rollout, and remembers each rollout's
@@ -271,7 +271,9 @@ type rolloutPayload struct {
 	Images  []string `json:"images"`
 	// Item is what an `item_completed` finished.
 	Item *completedItem `json:"item"`
-	Info *struct {
+	// StartedAt is when that began, in milliseconds.
+	StartedAt int64 `json:"started_at_ms"`
+	Info      *struct {
 		LastTokenUsage *struct {
 			InputTokens  int64 `json:"input_tokens"`
 			OutputTokens int64 `json:"output_tokens"`
@@ -299,10 +301,9 @@ type chatReader struct {
 	model string
 	lines int
 	calls map[string][]string
-	// scripts are the `exec` calls still running, and left the commands whose
-	// script ended before they did (`script.go`).
+	// scripts are the `exec` calls still running, and those whose command
+	// still is (`script.go`).
 	scripts []*script
-	left    map[string]int
 	// typed is the last thing the person typed, while nothing has followed
 	// it in its turn, so a version that writes the message both ways shows it
 	// once.
@@ -376,7 +377,7 @@ func (c *chatReader) event(id, at string, p rolloutPayload) [][]byte {
 		return c.typedBy(id, at, p.Message, len(p.Images))
 	case "item_completed":
 		if !p.Item.typed() {
-			return c.ran(id, at, p.Item)
+			return c.ran(id, at, p.StartedAt, p.Item)
 		}
 		var parts []string
 		images := 0
@@ -524,6 +525,10 @@ func (c *chatReader) use(id, at, callID string, uses []chat.ToolUse) [][]byte {
 // result is a call's output on each entry the call became, as `tool_result`
 // on a user line, which is where the chat pairs it.
 func (c *chatReader) result(at, callID, text string, failed bool) [][]byte {
+	return c.resultAs(callID+":result", at, callID, text, failed)
+}
+
+func (c *chatReader) resultAs(id, at, callID, text string, failed bool) [][]byte {
 	ids := c.calls[callID]
 	if len(ids) == 0 {
 		ids = []string{callID}
@@ -534,7 +539,7 @@ func (c *chatReader) result(at, callID, text string, failed bool) [][]byte {
 	for n, useID := range ids {
 		blocks[n] = chat.Block{Type: "tool_result", ToolUseID: useID, IsError: failed, Content: content, Truncated: cut}
 	}
-	return chat.UserEntry(callID+":result", at, blocks)
+	return chat.UserEntry(id, at, blocks)
 }
 
 // statusEntry is a token count as the chat's status entry (`status.go`'s

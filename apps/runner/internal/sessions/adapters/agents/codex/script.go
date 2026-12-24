@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 )
@@ -24,13 +25,15 @@ const scriptTool = "exec"
 // the call.
 const nestedPrefix = "exec-"
 
-// script is one `exec` call still running.
+// script is one `exec` call: still running, or ended before its command did.
 type script struct {
 	id, at, callID, input string
+	// started and ended are when, in milliseconds; ended is 0 while it runs.
+	started, ended int64
 	// command is the script's one command, drawn when the script starts so a
 	// long one is seen running; "" when that cannot be told.
 	command string
-	// open is whether that command is drawn and has no result yet.
+	// open is whether that command is drawn and has not ended.
 	open bool
 	// ran is whether anything the script ran has been drawn.
 	ran bool
@@ -61,10 +64,17 @@ type fileChange struct {
 // typed is whether the item is a message the person typed.
 func (i *completedItem) typed() bool { return i != nil && i.Type == "UserMessage" }
 
+// began is whether the script started a command that began at at (0 when
+// the rollout does not say): the same command may still run from an earlier
+// script, and the rollout does not say which script ran it.
+func (s *script) began(at int64) bool {
+	return at == 0 || s.started <= at && (s.ended == 0 || at <= s.ended)
+}
+
 // script is the running script callID started; nil for any other call.
 func (c *chatReader) script(callID string) *script {
 	for _, s := range c.scripts {
-		if s.callID == callID {
+		if s.callID == callID && s.ended == 0 {
 			return s
 		}
 	}
@@ -75,7 +85,7 @@ func (c *chatReader) startScript(id, at, callID, input string) [][]byte {
 	if callID == "" {
 		callID = id
 	}
-	s := &script{id: id, at: at, callID: callID, input: input, command: onlyCommand(input)}
+	s := &script{id: id, at: at, callID: callID, input: input, started: millis(at), command: onlyCommand(input)}
 	c.scripts = append(c.scripts, s)
 	if s.command == "" {
 		return nil
@@ -85,7 +95,7 @@ func (c *chatReader) startScript(id, at, callID, input string) [][]byte {
 }
 
 // ran is a command a script ran or a patch it applied, with its result.
-func (c *chatReader) ran(id, at string, item *completedItem) [][]byte {
+func (c *chatReader) ran(id, at string, began int64, item *completedItem) [][]byte {
 	if item == nil || !strings.HasPrefix(item.ID, nestedPrefix) {
 		return nil
 	}
@@ -93,15 +103,18 @@ func (c *chatReader) ran(id, at string, item *completedItem) [][]byte {
 	switch item.Type {
 	case "CommandExecution":
 		command := commandText(item.Command)
-		for _, s := range c.scripts {
-			if s.open && s.command == command {
-				s.open = false
+		// The latest first: of two running at once, the later one began it.
+		for _, s := range slices.Backward(c.scripts) {
+			if !s.open || s.command != command || !s.began(began) {
+				continue
+			}
+			s.open = false
+			if s.ended == 0 {
 				return c.result(at, s.callID, item.Output, failed)
 			}
-		}
-		if c.left[command] > 0 {
-			c.left[command]--
-			return nil
+			// The chat has what it had printed when its script ended; this replaces it.
+			c.scripts = without(c.scripts, s)
+			return c.resultAs(s.callID+":end", at, s.callID, item.Output, failed)
 		}
 		return c.nested(id, at, item.ID, toolUses("exec_command", map[string]any{"cmd": command}), item.Output, failed)
 	case "FileChange":
@@ -117,20 +130,27 @@ func (c *chatReader) ran(id, at string, item *completedItem) [][]byte {
 }
 
 func (c *chatReader) nested(id, at, callID string, uses []chat.ToolUse, output string, failed bool) [][]byte {
-	// The rollout does not say which script ran it.
+	// With several running, the rollout does not say which one ran it, and
+	// each is drawn too rather than one's output lost.
+	var running []*script
 	for _, s := range c.scripts {
-		s.ran = true
+		if s.ended == 0 {
+			running = append(running, s)
+		}
+	}
+	if len(running) == 1 {
+		running[0].ran = true
 	}
 	return append(c.use(id, at, callID, uses), c.result(at, callID, output, failed)...)
 }
 
 func (c *chatReader) endScript(at string, s *script, output string, failed bool) [][]byte {
-	c.scripts = slices.DeleteFunc(c.scripts, func(other *script) bool { return other == s })
 	if s.open {
-		// Stopped, or still running after its script: its own end adds nothing.
-		c.left[s.command]++
+		// Stopped, or still running after its script: kept for its own end.
+		s.ended = max(millis(at), 1)
 		return c.result(at, s.callID, output, failed)
 	}
+	c.scripts = without(c.scripts, s)
 	if s.ran && !failed {
 		return nil
 	}
@@ -138,13 +158,28 @@ func (c *chatReader) endScript(at string, s *script, output string, failed bool)
 	return append(c.call(callID, s.at, callID, scriptTool, map[string]any{"input": s.input}), c.result(at, callID, output, failed)...)
 }
 
+func without(scripts []*script, gone *script) []*script {
+	return slices.DeleteFunc(scripts, func(s *script) bool { return s == gone })
+}
+
+// millis is a rollout line's time in milliseconds; 0 when it has none.
+func millis(at string) int64 {
+	t, err := time.Parse(time.RFC3339Nano, at)
+	if err != nil {
+		return 0
+	}
+	return t.UnixMilli()
+}
+
 var (
-	scriptCalls   = regexp.MustCompile(`\btools\s*[.\[]`)
-	scriptCommand = regexp.MustCompile(`\btools\.exec_command\(\s*\{[^{}]*?\b"?cmd"?\s*:\s*("(?:[^"\\]|\\.)*")\s*[,}]`)
+	scriptCalls = regexp.MustCompile(`\btools\s*[.\[]`)
+	// At the start of an unindented statement, so not in a comment, a branch
+	// or a loop, which may not run it.
+	scriptCommand = regexp.MustCompile(`(?m)^(?:(?:const|let|var) [^=;\n]+= *)?(?:text\()?\(*(?:await )?tools\.exec_command\(\s*\{[^{}]*?\b"?cmd"?\s*:\s*("(?:[^"\\]|\\.)*")\s*[,}]`)
 )
 
-// onlyCommand is the command of a script that calls one tool, a command
-// written out in it; "" for any other.
+// onlyCommand is the command of a script that calls one tool, always, with a
+// command written out in it; "" for any other.
 func onlyCommand(input string) string {
 	if len(scriptCalls.FindAllStringIndex(input, 2)) != 1 {
 		return ""
@@ -177,10 +212,10 @@ func patchOf(changes map[string]fileChange) string {
 }
 
 // scriptOutput is what a script printed, and whether it failed. Codex puts a
-// part of its own first: `Script completed`, or `Script failed`, and the time.
+// part of its own first: `Script completed` or `Script failed`, and the time.
 func scriptOutput(items []textPart) (string, bool) {
 	failed := false
-	if len(items) > 0 && strings.HasPrefix(items[0].Text, "Script ") {
+	if len(items) > 0 && strings.HasPrefix(items[0].Text, "Script ") && strings.Contains(items[0].Text, "\nWall time ") {
 		failed = strings.HasPrefix(items[0].Text, "Script failed")
 		items = items[1:]
 	}
