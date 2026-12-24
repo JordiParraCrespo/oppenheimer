@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Write the runner's visual contract from the shared schema.
  *
@@ -6,13 +5,13 @@
  * spec's shape before it keeps one (`runner sessions show`), so the agent hears
  * of a fault at once; rather than a hand-kept twin of the block types and
  * their required fields, they are read off the schema here, as part of
- * `pnpm --filter @oppenheimer/shared build`, and committed.
+ * `pnpm --filter @oppenheimer/shared generate`, and committed.
  * `visual.schema.spec.ts` fails when the committed file is stale. The rules
  * between fields (a value per label, under zero) stay the console's: it parses
  * every spec with the schema itself.
  */
 
-const { emit, runnerPath } = require('./emitter.cjs');
+const { runnerPath } = require('./emitter.cjs');
 const {
   visualSchema,
   visualBlockTypes,
@@ -67,8 +66,6 @@ function render() {
   ].join('\n');
 }
 
-if (require.main === module) {
-  emit('runner visual contract', [[outputPath, render()]]);
-}
+const outputs = () => [[outputPath, render()]];
 
-module.exports = { outputPath, render };
+module.exports = { outputs, outputPath, render };

@@ -69,27 +69,32 @@ src/
   parses a literal sample of the Go output against both.
 - **The wire protocol** (`protocol/`): the runner link's control messages as
   Zod, with `protocolMessageSchema` the discriminated union over `type`. It is
-  the **only** description of the wire: `pnpm build` emits
+  the **only** description of the wire: `generate` emits
   `protocol-schema/protocol.schema.json` from it and the Go structs are
   generated from that, so never hand-write a twin in either language. Changing
-  a message means rebuilding and committing the artifact —
+  a message means running `generate` and committing what it writes —
   `src/protocol/__tests__/` fails if you forget. The emitter
   (`src/protocol/json-schema.ts`) is build-only and deliberately not exported
   from `src/protocol/index.ts`, and so is `src/protocol/samples.ts`, one
-  message of every type. The build writes the samples to
-  `protocol-schema/samples.json`, and `scripts/emit-link-protocol.cjs` reads
-  the schema (with the link's constants under `x-constants`) and writes the
+  message of every type. The samples go to
+  `protocol-schema/samples.json`, and `scripts/emit-link-protocol.cjs` renders
+  the schema (with the link's constants under `x-constants`) into the
   runner's `apps/runner/internal/link/protocol.gen.go`; the runner's
   `protocol_test.go` decodes every sample strictly into it. A new integer on
   the wire needs a Go width in that emitter's `INTEGER_TYPES`, which fails
-  the build rather than guess. What the nine `scripts/emit-*.cjs` generators
-  share is `scripts/emitter.cjs`: the runner's paths, the gofmt alignment, and
-  `emit()`, which writes the files or, with `--check`, names every stale one
-  and exits 1. A new generator renders its own file and hands it to `emit()`.
-  Every one of them writes only when run, never on `require()`: the specs
-  compare the committed file with `render()`, and a require that rewrote it
-  first would always pass.
-  `pnpm --filter @oppenheimer/shared check:generated` is the same check CI runs.
+  the generation rather than guess.
+- **`build` compiles, `generate` writes the committed files.** Turborepo caches
+  `build` and restores only `dist/`, so nothing in `build` may write outside it.
+  After a change to a source the runner's Go or the protocol schema comes from,
+  run `pnpm --filter @oppenheimer/shared generate` (it builds first, on a clean
+  checkout too) and commit what it writes; a green build says nothing about
+  those files. `pnpm --filter @oppenheimer/shared check:generated` is the check
+  CI runs: it writes nothing, names every missing or stale file and exits 1. It
+  compares with the `dist/` already built, so build first when `src/` changed.
+  `scripts/generate.cjs` is both, over every `scripts/emit-*.cjs`; a new
+  generator is a new `emit-*.cjs` that exports `outputs()`, its
+  `[path, content]` pairs, and writes nothing itself. `scripts/emitter.cjs` has
+  the runner's paths and the gofmt alignment they share.
 
   **The link only grows.** `protocol-schema/released.schema.json` is the
   schema as the last runner release (`runner-v*`) shipped it, and
@@ -195,5 +200,7 @@ Full context in [`.agents/rules/forms.md`](../../.agents/rules/forms.md).
 
 ```bash
 pnpm --filter @oppenheimer/shared... build   # and @oppenheimer/math, which it imports
+pnpm --filter @oppenheimer/shared generate   # build, then write the committed schema and Go files
+pnpm --filter @oppenheimer/shared check:generated   # name the missing and stale ones, write nothing
 pnpm --filter @oppenheimer/shared dev
 ```

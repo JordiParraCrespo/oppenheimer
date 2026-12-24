@@ -119,7 +119,7 @@ import {
 
 /**
  * The runner link's message vocabulary, as Zod — one source of truth, with JSON
- * Schema emitted from it (`pnpm --filter @oppenheimer/shared build`)
+ * Schema emitted from it (`pnpm --filter @oppenheimer/shared generate`)
  * and the Go structs generated from that. Zod because it is what this repo
  * already uses for DTOs, so the wire is not a second schema language.
  *
