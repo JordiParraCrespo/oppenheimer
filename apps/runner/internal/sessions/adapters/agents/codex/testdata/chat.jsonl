@@ -1,25 +1,25 @@
 {"message":{"content":[{"text":"hello there","type":"text"}],"role":"user"},"timestamp":"2026-12-24T14:40:19.479Z","type":"user","uuid":"codex-12"}
-{"message":{"content":[{"text":"Hello from the stub.","type":"text"}],"role":"assistant"},"timestamp":"2026-12-24T14:40:19.517Z","type":"assistant","uuid":"codex-14"}
+{"message":{"content":[{"text":"Hello from the stub.","type":"text"}],"model":"gpt-6-sol","role":"assistant"},"timestamp":"2026-12-24T14:40:19.517Z","type":"assistant","uuid":"codex-14"}
 {"context_window":{"context_window_size":258400,"used_percentage":0.5959752321981424},"type":"oppenheimer.status"}
 {"message":{"content":[{"text":"run it please","type":"text"}],"role":"user"},"timestamp":"2026-12-24T14:40:24.085Z","type":"user","uuid":"codex-22"}
-{"message":{"content":[{"thinking":"**Reading the wallet**\n\nThe total has no start value.","type":"thinking"}],"role":"assistant"},"timestamp":"2026-12-24T14:40:24.112Z","type":"assistant","uuid":"codex-24"}
-{"message":{"content":[{"text":"Let me run it.","type":"text"}],"role":"assistant"},"timestamp":"2026-12-24T14:40:24.118Z","type":"assistant","uuid":"codex-26"}
-{"message":{"content":[{"id":"call_3","input":{"command":"cat wallet.js && exit 3"},"name":"Bash","type":"tool_use"}],"role":"assistant"},"timestamp":"2026-12-24T14:40:24.120Z","type":"assistant","uuid":"codex-27"}
+{"message":{"content":[{"thinking":"**Reading the wallet**\n\nThe total has no start value.","type":"thinking"}],"model":"gpt-6-sol","role":"assistant"},"timestamp":"2026-12-24T14:40:24.112Z","type":"assistant","uuid":"codex-24"}
+{"message":{"content":[{"text":"Let me run it.","type":"text"}],"model":"gpt-6-sol","role":"assistant"},"timestamp":"2026-12-24T14:40:24.118Z","type":"assistant","uuid":"codex-26"}
+{"message":{"content":[{"id":"call_3","input":{"command":"cat wallet.js && exit 3"},"name":"Bash","type":"tool_use"}],"model":"gpt-6-sol","role":"assistant"},"timestamp":"2026-12-24T14:40:24.120Z","type":"assistant","uuid":"codex-27"}
 {"message":{"content":[{"content":"export const total = (rows) => rows.reduce((a, b) => a + b);\n","is_error":true,"tool_use_id":"call_3","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T14:40:24.193Z","type":"user","uuid":"call_3:result"}
 {"context_window":{"context_window_size":258400,"used_percentage":0.8281733746130031},"type":"oppenheimer.status"}
-{"message":{"content":[{"text":"Done with that.","type":"text"}],"role":"assistant"},"timestamp":"2026-12-24T14:40:24.223Z","type":"assistant","uuid":"codex-33"}
+{"message":{"content":[{"text":"Done with that.","type":"text"}],"model":"gpt-6-sol","role":"assistant"},"timestamp":"2026-12-24T14:40:24.223Z","type":"assistant","uuid":"codex-33"}
 {"context_window":{"context_window_size":258400,"used_percentage":0.9442724458204335},"type":"oppenheimer.status"}
 {"message":{"content":[{"text":"patch it please","type":"text"}],"role":"user"},"timestamp":"2026-12-24T14:40:28.701Z","type":"user","uuid":"codex-41"}
-{"message":{"content":[{"id":"call_5","input":{"file_path":"wallet.js","new_string":"export const total = (rows) => rows.reduce((a, b) => a + b, 0);","old_string":"export const total = (rows) => rows.reduce((a, b) => a + b);"},"name":"Edit","type":"tool_use"},{"id":"call_5#2","input":{"content":"An empty wallet adds up to 0.","file_path":"notes.md"},"name":"Write","type":"tool_use"}],"role":"assistant"},"timestamp":"2026-12-24T14:40:28.725Z","type":"assistant","uuid":"codex-42"}
+{"message":{"content":[{"id":"call_5","input":{"file_path":"wallet.js","new_string":"export const total = (rows) => rows.reduce((a, b) => a + b, 0);","old_string":"export const total = (rows) => rows.reduce((a, b) => a + b);"},"name":"Edit","type":"tool_use"},{"id":"call_5#2","input":{"content":"An empty wallet adds up to 0.","file_path":"notes.md"},"name":"Write","type":"tool_use"}],"model":"gpt-6-sol","role":"assistant"},"timestamp":"2026-12-24T14:40:28.725Z","type":"assistant","uuid":"codex-42"}
 {"message":{"content":[{"content":"Success. Updated the following files:\nA notes.md\nM wallet.js\n","tool_use_id":"call_5","type":"tool_result"},{"content":"Success. Updated the following files:\nA notes.md\nM wallet.js\n","tool_use_id":"call_5#2","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T14:40:28.839Z","type":"user","uuid":"call_5:result"}
 {"context_window":{"context_window_size":258400,"used_percentage":1.0603715170278638},"type":"oppenheimer.status"}
-{"message":{"content":[{"text":"Done with that.","type":"text"}],"role":"assistant"},"timestamp":"2026-12-24T14:40:28.875Z","type":"assistant","uuid":"codex-48"}
+{"message":{"content":[{"text":"Done with that.","type":"text"}],"model":"gpt-6-sol","role":"assistant"},"timestamp":"2026-12-24T14:40:28.875Z","type":"assistant","uuid":"codex-48"}
 {"context_window":{"context_window_size":258400,"used_percentage":1.1764705882352942},"type":"oppenheimer.status"}
 {"message":{"content":[{"text":"wait for it","type":"text"}],"role":"user"},"timestamp":"2026-12-24T14:40:33.317Z","type":"user","uuid":"codex-56"}
-{"message":{"content":[{"id":"call_7","input":{"command":"sleep 60"},"name":"Bash","type":"tool_use"}],"role":"assistant"},"timestamp":"2026-12-24T14:40:33.345Z","type":"assistant","uuid":"codex-57"}
+{"message":{"content":[{"id":"call_7","input":{"command":"sleep 60"},"name":"Bash","type":"tool_use"}],"model":"gpt-6-sol","role":"assistant"},"timestamp":"2026-12-24T14:40:33.345Z","type":"assistant","uuid":"codex-57"}
 {"message":{"content":[{"content":"Wall time: 4.0 seconds\naborted by user","tool_use_id":"call_7","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T14:40:37.310Z","type":"user","uuid":"call_7:result"}
 {"context_window":{"context_window_size":258400,"used_percentage":1.2925696594427245},"type":"oppenheimer.status"}
 {"message":{"content":"[Request interrupted by user]","role":"user"},"timestamp":"2026-12-24T14:40:37.325Z","type":"user","uuid":"codex-62"}
 {"message":{"content":[{"text":"hello again","type":"text"}],"role":"user"},"timestamp":"2026-12-24T14:40:39.954Z","type":"user","uuid":"codex-68"}
-{"message":{"content":[{"text":"Hello from the stub.","type":"text"}],"role":"assistant"},"timestamp":"2026-12-24T14:40:39.991Z","type":"assistant","uuid":"codex-70"}
+{"message":{"content":[{"text":"Hello from the stub.","type":"text"}],"model":"gpt-6-sol","role":"assistant"},"timestamp":"2026-12-24T14:40:39.991Z","type":"assistant","uuid":"codex-70"}
 {"context_window":{"context_window_size":258400,"used_percentage":1.4086687306501549},"type":"oppenheimer.status"}

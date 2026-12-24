@@ -40,12 +40,7 @@ func (p linkPort) SendFrame(ctx context.Context, attachmentID uint32, bytes []by
 
 // route hands the messages a context takes to it, in the order registered.
 func (h *linkHandler) route(r link.Route) {
-	if h.routeByType == nil {
-		h.routeByType = map[string]link.Route{}
-	}
-	for _, t := range r.Types() {
-		h.routeByType[t] = r
-	}
+	h.messages().Add(r.Takes()...)
 	h.routes = append(h.routes, r)
 }
 

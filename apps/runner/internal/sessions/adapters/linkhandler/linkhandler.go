@@ -78,44 +78,32 @@ func New(opts Options, port link.Port) *Handler {
 	return &Handler{opts: opts, port: port}
 }
 
-func (h *Handler) Types() []string {
-	return []string{link.TypeTranscriptRead, link.TypeSessionChangesRead, link.TypeCloudReply, link.TypeTerminalDrive}
-}
-
 // Capabilities is empty: these are named in the hello's fixed list, which
 // every runner sends.
 func (h *Handler) Capabilities() []string { return nil }
 
 func (h *Handler) LinkUp() {}
 
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypeTranscriptRead:
-		var m link.TranscriptRead
-		if msg.Decode(&m) == nil {
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.TranscriptRead) {
 			h.port.Run(laneTranscriptRead, func() { h.transcriptRead(m) })
-		}
-	case link.TypeSessionChangesRead:
-		var m link.SessionChangesRead
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.SessionChangesRead) {
 			// The read's time starts now, not when it leaves the lane: the
 			// control plane's wait does, and reads queue behind each other.
 			arrived := time.Now()
 			h.port.Run(laneChangesRead, func() { h.ChangesRead(h.port.Life(), arrived, m) })
-		}
-	case link.TypeCloudReply:
-		var m link.CloudReply
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.CloudReply) {
 			// A round trip to claude.ai, and its budget starts on arrival.
 			received := time.Now()
 			h.port.Run(laneCloudReply+m.CloudSessionID, func() { h.CloudReply(h.port.Life(), m, received) })
-		}
-	case link.TypeTerminalDrive:
-		var m link.TerminalDrive
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.TerminalDrive) {
 			// One lane per session, so two drives of one terminal type in
 			// the order they were sent and never into each other.
 			h.port.Run(laneTerminal+m.SessionID, func() { h.driveTerminal(h.port.Life(), m) })
-		}
+		}),
 	}
 }

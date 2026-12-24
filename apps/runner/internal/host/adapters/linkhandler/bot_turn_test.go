@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,6 +16,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link/linktest"
 )
 
 // recordingPort is the link as the handler sees it: what it sent, what it
@@ -164,7 +164,7 @@ func turnMessage(t *testing.T, id string) link.Message {
 func TestATurnsLinesArriveInOrderAndTheEndCountsTheBatches(t *testing.T) {
 	const lines = link.BotTurnOutputMaxLines*2 + 7
 	handler, port := turnHandler(t, fullExec{}, scriptedTurns{count: lines})
-	handler.Handle(turnMessage(t, "turn-1"))
+	linktest.Deliver(t, handler, turnMessage(t, "turn-1"))
 	port.jobs.Wait()
 
 	sent := port.messages()
@@ -196,10 +196,10 @@ func TestATurnsLinesArriveInOrderAndTheEndCountsTheBatches(t *testing.T) {
 func TestAStoppedTurnEndsAsStopped(t *testing.T) {
 	started := make(chan struct{}, 1)
 	handler, port := turnHandler(t, fullExec{}, scriptedTurns{count: 1, hold: true, started: started})
-	handler.Handle(turnMessage(t, "turn-2"))
+	linktest.Deliver(t, handler, turnMessage(t, "turn-2"))
 	<-started
 	body, _ := json.Marshal(link.BotTurnStop{Type: link.TypeBotTurnStop, CommandID: "turn-2"})
-	handler.Handle(link.Message{Type: link.TypeBotTurnStop, Raw: body})
+	linktest.Deliver(t, handler, link.Message{Type: link.TypeBotTurnStop, Raw: body})
 
 	waited := make(chan struct{})
 	go func() { port.jobs.Wait(); close(waited) }()
@@ -218,7 +218,7 @@ func TestAStoppedTurnEndsAsStopped(t *testing.T) {
 // A turn the host refuses is answered with command.failed and nothing else.
 func TestARefusedTurnIsAFailedCommand(t *testing.T) {
 	handler, port := turnHandler(t, modeOff{}, scriptedTurns{count: 1})
-	handler.Handle(turnMessage(t, "turn-3"))
+	linktest.Deliver(t, handler, turnMessage(t, "turn-3"))
 	port.jobs.Wait()
 	if len(port.failed) != 1 || port.failed[0] != "turn-3" || len(port.messages()) != 0 {
 		t.Fatalf("failed %v sent %v", port.failed, port.messages())
@@ -251,8 +251,8 @@ func waitJobs(t *testing.T, port *recordingPort) {
 func TestAStopBeforeTheTurnStartsEndsItUnrun(t *testing.T) {
 	var ran atomic.Int32
 	handler, port := turnHandler(t, fullExec{}, scriptedTurns{count: 1, ran: &ran})
-	handler.Handle(stopMessage("turn-4"))
-	handler.Handle(turnMessage(t, "turn-4"))
+	linktest.Deliver(t, handler, stopMessage("turn-4"))
+	linktest.Deliver(t, handler, turnMessage(t, "turn-4"))
 	waitJobs(t, port)
 	sent := port.messages()
 	end, ok := sent[len(sent)-1].(link.BotTurnEnded)
@@ -267,7 +267,7 @@ func TestAStopBeforeTheTurnStartsEndsItUnrun(t *testing.T) {
 func TestANewLinkEndsTheTurnsOfTheLinkBefore(t *testing.T) {
 	started := make(chan struct{}, 1)
 	handler, port := turnHandler(t, fullExec{}, scriptedTurns{hold: true, started: started})
-	handler.Handle(turnMessage(t, "turn-5"))
+	linktest.Deliver(t, handler, turnMessage(t, "turn-5"))
 	<-started
 	handler.LinkUp()
 	waitJobs(t, port)
@@ -285,7 +285,7 @@ func TestOutputFramesStayInsideTheLinkFrame(t *testing.T) {
 	quotes := strings.Repeat(`"`, 100_000)
 	tooBig := strings.Repeat("\x01", 100_000)
 	handler, port := turnHandler(t, fullExec{}, scriptedTurns{lines: []string{quotes, quotes, quotes, tooBig, quotes}})
-	handler.Handle(turnMessage(t, "turn-6"))
+	linktest.Deliver(t, handler, turnMessage(t, "turn-6"))
 	waitJobs(t, port)
 	lines := 0
 	for _, message := range port.messages() {
@@ -310,7 +310,7 @@ func TestAnOutputTheLinkRefusesEndsTheTurn(t *testing.T) {
 	started := make(chan struct{}, 1)
 	handler, port := turnHandler(t, fullExec{}, scriptedTurns{count: 1, hold: true, started: started})
 	port.down = true
-	handler.Handle(turnMessage(t, "turn-7"))
+	linktest.Deliver(t, handler, turnMessage(t, "turn-7"))
 	<-started
 	waitJobs(t, port)
 }
@@ -322,7 +322,7 @@ func TestATurnFromTheLinkBeforeDoesNotStartOnTheNext(t *testing.T) {
 	var ran atomic.Int32
 	handler, port := turnHandler(t, fullExec{}, scriptedTurns{count: 1, ran: &ran})
 	port.queued = make(chan struct{})
-	handler.Handle(turnMessage(t, "turn-8"))
+	linktest.Deliver(t, handler, turnMessage(t, "turn-8"))
 	handler.LinkUp()
 	close(port.queued)
 	waitJobs(t, port)
@@ -337,9 +337,6 @@ func TestATurnFromTheLinkBeforeDoesNotStartOnTheNext(t *testing.T) {
 // timeout), or a write answered before it is on disk.
 func TestAHomeWriteFromTheLinkIsAnsweredThenBackedUp(t *testing.T) {
 	handler, port := turnHandler(t, fullExec{}, scriptedTurns{})
-	if !slices.Contains(handler.Types(), link.TypeBotHomeWrite) {
-		t.Fatalf("Types() = %v, want %s claimed", handler.Types(), link.TypeBotHomeWrite)
-	}
 	turn, err := json.Marshal(link.BotTurn{
 		Type: link.TypeBotTurn, CommandID: "turn-1", Home: "juno", Message: "hi", Model: "model-placeholder", MaxSeconds: 60,
 		TurnID: "t-1", Bot: &link.BotTurnBot{ID: "5f0c6f3e-1111-4c5d-8e6f-70819203b4c5", Name: "Ledger", WorkspaceID: "ws-1"},
@@ -348,7 +345,7 @@ func TestAHomeWriteFromTheLinkIsAnsweredThenBackedUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler.Handle(link.Message{Type: link.TypeBotTurn, Raw: turn})
+	linktest.Deliver(t, handler, link.Message{Type: link.TypeBotTurn, Raw: turn})
 	port.jobs.Wait()
 	write, err := json.Marshal(link.BotHomeWrite{
 		Type: link.TypeBotHomeWrite, CommandID: "write-1", Home: "juno", Bot: "5f0c6f3e-1111-4c5d-8e6f-70819203b4c5",
@@ -357,7 +354,7 @@ func TestAHomeWriteFromTheLinkIsAnsweredThenBackedUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler.Handle(link.Message{Type: link.TypeBotHomeWrite, Raw: write})
+	linktest.Deliver(t, handler, link.Message{Type: link.TypeBotHomeWrite, Raw: write})
 	port.jobs.Wait()
 
 	if len(port.failed) != 0 {

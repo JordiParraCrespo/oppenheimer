@@ -16,7 +16,12 @@ import (
 
 // changesRoute is the route the harness's handler reads changes through.
 func changesRoute(p *placesHarness) *sessionslink.Handler {
-	return p.h.routeByType[link.TypeSessionChangesRead].(*sessionslink.Handler)
+	for _, route := range p.h.routes {
+		if h, ok := route.(*sessionslink.Handler); ok {
+			return h
+		}
+	}
+	return nil
 }
 
 func isSessionChanges(commandID string) func(any) bool {

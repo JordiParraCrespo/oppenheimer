@@ -54,10 +54,6 @@ func New(opts Options, port link.Port) *Handler {
 	return &Handler{opts: opts, port: port}
 }
 
-func (h *Handler) Types() []string {
-	return []string{link.TypeDesktopOpen, link.TypeDesktopControl, link.TypeDesktopClose}
-}
-
 func (h *Handler) Capabilities() []string {
 	if h.opts.Desktop == nil {
 		return nil
@@ -67,11 +63,9 @@ func (h *Handler) Capabilities() []string {
 
 func (h *Handler) LinkUp() {}
 
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypeDesktopOpen:
-		var m link.DesktopOpen
-		if msg.Decode(&m) == nil {
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.DesktopOpen) {
 			// Signing in to the server is a round trip or two: off the read
 			// loop, and known as dialling from here, as a port is.
 			streams := h.port.Streams()
@@ -82,18 +76,14 @@ func (h *Handler) Handle(msg link.Message) {
 					h.open(m, epoch)
 				}
 			}()
-		}
-	case link.TypeDesktopControl:
-		var m link.DesktopControl
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.DesktopControl) {
 			h.control(m)
-		}
-	case link.TypeDesktopClose:
-		var m link.DesktopClose
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.DesktopClose) {
 			// A desktop is a tunnel with a viewer: it closes the same way.
 			link.HangUpTunnel(h.port.Streams(), m.AttachmentID)
-		}
+		}),
 	}
 }
 

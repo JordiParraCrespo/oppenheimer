@@ -94,14 +94,6 @@ func (h *Handler) WithTools(bridge *ToolBridge) *Handler {
 	return h
 }
 
-func (h *Handler) Types() []string {
-	return []string{
-		link.TypeHostExec, link.TypeComputerAct, link.TypeBrowserAct, link.TypeHostSettingsSet,
-		link.TypeFsList, link.TypeFsFind, link.TypeBotTurn, link.TypeBotTurnStop, link.TypeBotHomeWrite,
-		link.TypeBotToolListed, link.TypeBotToolResult, link.TypeBotComputerLook, link.TypeBotComputerRead,
-	}
-}
-
 // Capabilities is empty: what the host offers is named in the hello's fixed
 // list, which every runner sends.
 func (h *Handler) Capabilities() []string { return nil }
@@ -116,75 +108,53 @@ func (h *Handler) LinkUp() {
 	go h.retellJobs()
 }
 
-// Handle runs each command on the daemon's context, not the link's: a run
-// outlives the link it was asked on and answers on the next.
-func (h *Handler) Handle(msg link.Message) {
-	switch msg.Type {
-	case link.TypeHostExec:
-		var m link.HostExec
-		if msg.Decode(&m) == nil {
+// Takes is the host's commands, each run on the daemon's context, not the
+// link's: a run outlives the link it was asked on and answers on the next.
+func (h *Handler) Takes() []link.Take {
+	return []link.Take{
+		link.On(func(m link.HostExec) {
 			h.port.Run(laneExec+m.CommandID, func() { h.exec(h.port.Life(), m) })
-		}
-	case link.TypeComputerAct:
-		var m link.ComputerAct
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.ComputerAct) {
 			h.port.Run(laneComputer, func() { h.computerAct(h.port.Life(), m) })
-		}
-	case link.TypeBrowserAct:
-		var m link.BrowserAct
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.BrowserAct) {
 			h.port.Run(laneBrowser+m.Browser, func() { h.browserAct(h.port.Life(), m) })
-		}
-	case link.TypeHostSettingsSet:
-		var m link.HostSettingsSet
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.HostSettingsSet) {
 			h.port.Run(laneSettings, func() { h.setSettings(m) })
-		}
-	case link.TypeFsList:
-		var m link.FsList
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.FsList) {
 			h.port.Run(laneFsList, func() { h.listFolders(m) })
-		}
-	case link.TypeBotTurn:
-		var m link.BotTurn
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.BotTurn) {
 			onLink := h.turns.linkNow()
 			h.port.Run(laneBotTurn+m.CommandID, func() { h.botTurn(m, onLink) })
-		}
-	case link.TypeBotComputerLook:
-		var m link.BotComputerLook
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.BotComputerLook) {
 			h.port.Run(laneBotComputer, func() { h.botComputerLook(m) })
-		}
-	case link.TypeBotComputerRead:
-		var m link.BotComputerRead
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.BotComputerRead) {
 			h.port.Run(laneBotComputer, func() { h.botComputerRead(m) })
-		}
-	case link.TypeBotHomeWrite:
-		var m link.BotHomeWrite
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.BotHomeWrite) {
 			h.port.Run(laneBotTurn+m.CommandID, func() { h.botHomeWrite(m) })
-		}
-	case link.TypeBotTurnStop:
-		var m link.BotTurnStop
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.BotTurnStop) {
 			h.turns.stop(m.CommandID)
-		}
-	case link.TypeBotToolListed:
-		var m link.BotToolListed
-		if msg.Decode(&m) == nil && h.tools != nil {
-			h.tools.answered(m.RequestID, toolAnswer{listed: &m})
-		}
-	case link.TypeBotToolResult:
-		var m link.BotToolResult
-		if msg.Decode(&m) == nil && h.tools != nil {
-			h.tools.answered(m.RequestID, toolAnswer{result: &m})
-		}
-	case link.TypeFsFind:
-		var m link.FsFind
-		if msg.Decode(&m) == nil {
+		}),
+		link.On(func(m link.BotToolListed) {
+			if h.tools != nil {
+				h.tools.answered(m.RequestID, toolAnswer{listed: &m})
+			}
+		}),
+		link.On(func(m link.BotToolResult) {
+			if h.tools != nil {
+				h.tools.answered(m.RequestID, toolAnswer{result: &m})
+			}
+		}),
+		link.On(func(m link.FsFind) {
 			h.port.Run(laneFsFind, func() { h.findFolders(m) })
-		}
+		}),
 	}
 }
