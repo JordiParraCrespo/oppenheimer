@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import type { BotEngine, BotEngineTool, BotTurnRequest } from '@oppenheimer/backend-agents';
+import { Time } from '@oppenheimer/backend-core';
 import type { BotSubagentProgress, BotSubagentRun } from '@oppenheimer/shared';
 import { BOT_ENGINE, BOT_STREAM } from '../bots-chat.di-tokens';
 import {
@@ -98,7 +99,7 @@ export class BotSubagentRunnerFactory {
     progress: ChildProgress,
   ): Promise<BotSubagentRun> {
     const tally: Tally = {
-      started: Date.now(),
+      started: performance.now(),
       texts: [],
       toolCalls: [],
       input: 0,
@@ -108,7 +109,7 @@ export class BotSubagentRunnerFactory {
     };
     // A child still waiting for a slot when the turn is stopped never starts.
     if (turn.aborted) return progress.ended(ended(task, 'cancelled', null, tally));
-    progress.started(tally.started);
+    progress.started(Time.now());
     const clock = AbortSignal.timeout(SUBAGENT_TIME_LIMIT_MS);
     const signal = AbortSignal.any([turn, clock]);
     let reason: 'completed' | 'cancelled' | 'max_steps' | 'failed' = 'failed';
@@ -152,7 +153,7 @@ export class BotSubagentRunnerFactory {
 
 /** One child's hand on the board: what it reports as it moves. */
 interface ChildProgress {
-  started(at: number): void;
+  started(at: Time): void;
   called(tool: string): void;
   /** Records the end and hands the run back. */
   ended(run: BotSubagentRun): BotSubagentRun;
@@ -182,7 +183,7 @@ class ProgressBoard {
     return {
       started: (at) => {
         run.state = 'running';
-        run.startedAt = new Date(at).toISOString();
+        run.startedAt = at.toISOString();
         this.publish();
       },
       called: (tool) => {
@@ -201,6 +202,7 @@ class ProgressBoard {
 
 /** What a child did as it ran: when it started, what it wrote and called, what it cost. */
 interface Tally {
+  /** On the monotonic clock, which no correction of the wall clock moves: only ever subtracted. */
   started: number;
   texts: string[];
   toolCalls: string[];
@@ -232,7 +234,7 @@ function ended(
     outputTokens: tally.output,
     cacheReadTokens: tally.cacheRead,
     cacheWriteTokens: tally.cacheWrite,
-    durationMs: Date.now() - tally.started,
+    durationMs: Math.round(performance.now() - tally.started),
   };
 }
 

@@ -47,7 +47,7 @@ export function whatsappMessageRepositoryFake(
     findChats: vi.fn(answers.findChats ?? fake.unexpected('findChats')),
     findInChat: vi.fn(answers.findInChat ?? fake.unexpected('findInChat')),
     search: vi.fn(answers.search ?? fake.unexpected('search')),
-    findByExternalId: vi.fn(answers.findByExternalId ?? fake.unexpected('findByExternalId')),
+    findByExternalIds: vi.fn(answers.findByExternalIds ?? fake.unexpected('findByExternalIds')),
     findById: vi.fn(answers.findById ?? fake.unexpected('findById')),
     saveTranscript: vi.fn(answers.saveTranscript ?? fake.unexpected('saveTranscript')),
     findSwitchedBot: vi.fn(answers.findSwitchedBot ?? fake.unexpected('findSwitchedBot')),
