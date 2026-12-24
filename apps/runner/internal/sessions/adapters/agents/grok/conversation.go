@@ -231,12 +231,13 @@ func (g *chatReader) say(id, at string, blocks ...chat.Block) [][]byte {
 	})
 }
 
-// stop ends the calls a stopped turn leaves open: Grok writes no end for them.
+// stop ends the calls a stopped turn leaves open, as ones that did not finish:
+// Grok writes no end for them.
 func (g *chatReader) stop(at string) [][]byte {
 	var out [][]byte
 	for _, id := range slices.Sorted(maps.Keys(g.tools)) {
 		if g.tools[id].drawn {
-			out = append(out, chat.UserEntry(id+":result", at, []chat.Block{{Type: "tool_result", ToolUseID: id}})...)
+			out = append(out, chat.UserEntry(id+":result", at, []chat.Block{{Type: "tool_result", ToolUseID: id, IsError: true}})...)
 		}
 	}
 	clear(g.tools)
@@ -303,7 +304,7 @@ func (g *chatReader) call(update *acpUpdate, at string) [][]byte {
 		}
 		return nil
 	}
-	edits := call.kind == "edit" || call.kind == "delete" || call.name == "search_replace" || call.name == "write"
+	edits := call.does() == "edit" || call.does() == "delete"
 	var out [][]byte
 	// A call is sent once it runs; an edit once it has ended, with its diff.
 	runs := call.status == "in_progress" || ended || len(call.input) > 0
@@ -345,6 +346,14 @@ var kinds = map[string]string{
 	"list_dir":             "search",
 }
 
+// does is the ACP kind of what the call does.
+func (c *toolCall) does() string {
+	if kind := kinds[c.name]; kind != "" {
+		return kind
+	}
+	return c.kind
+}
+
 // toolUse is a call as the chat knows it, by its ACP kind and its raw input:
 // commands as `Bash`, reads as `Read`, edits as `Edit` (a `Write` for a new
 // file), searches as `Grep` or `LS`, the web as `WebFetch` or `WebSearch`, a
@@ -370,11 +379,7 @@ func toolUse(call *toolCall) (string, map[string]any) {
 		// words picks an option.
 		return call.name, in
 	}
-	kind := kinds[call.name]
-	if kind == "" {
-		kind = call.kind
-	}
-	switch kind {
+	switch call.does() {
 	case "execute":
 		command := field(in, "command", "cmd")
 		if command == "" {

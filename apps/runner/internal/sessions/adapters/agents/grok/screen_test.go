@@ -45,6 +45,24 @@ func TestTheScreensReadWithoutTheirTitles(t *testing.T) {
 	}
 }
 
+// A long draft pushes the line that says a turn runs out of the rows read for
+// it, and only the footer still tells. Regression: with no title it read as
+// idle, on a guard written as a pattern where the words themselves are matched.
+func TestALongDraftDoesNotHideATurn(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("testdata", "screens", "working.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const prompt = "  │ ❯ "
+	if !strings.Contains(string(body), prompt) {
+		t.Fatal("the saved screen has no prompt to draft in")
+	}
+	drafted := strings.Replace(string(body), prompt, strings.Repeat("  │ a line of the draft │\n", 12)+prompt, 1)
+	if got, _ := manifest.New(manifest.Options{}).Classify(app.Screen{Body: drafted}, domain.AgentGrok); got == domain.StateIdle {
+		t.Error("a turn under a long draft reads as idle")
+	}
+}
+
 // Grok puts the session's name, made from the person's prompt, in its title,
 // and an agent may talk about its dialogs: neither is a wait.
 func TestWordsAboutAWaitAreNoWait(t *testing.T) {
