@@ -26,8 +26,8 @@
       "state": "blocked",
       "priority": 990,
       "region": "bottom:3",
-      "any": ["(?m)^\\s*┃.*\\benter (submit|toggle|confirm)\\s+esc dismiss\\s*$"],
-      "note": "The question dialog's last row, `↑↓ select  enter submit  esc dismiss`; the verb is `toggle` when several answers may be picked and `confirm` between questions (read in 1.19.6, only `submit` was watched)."
+      "any": ["(?m)^\\s*┃.*\\benter\\b.*\\besc\\b(.*\\n\\s*┃)?.*\\bdismiss\\s*$"],
+      "note": "The question dialog's last row, `↑↓ select  enter submit  esc dismiss`; the verb is `toggle` when several answers may be picked and `confirm` between questions. Below about 50 columns, a phone's, each hint wraps inside its own column onto a second row."
     },
     {
       "id": "working",
