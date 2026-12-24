@@ -6,7 +6,9 @@ import {
 } from '@oppenheimer/design-system-web';
 import type { HostEntity } from '@oppenheimer/frontend-consumer';
 import {
+  DROP_TYPED,
   ErrorAlert,
+  KEEP_TYPED,
   type ResolvedErrorMessage,
   SettingsFormSaveRow,
   useZodResolver,
@@ -30,7 +32,8 @@ const NONE = 'none';
  * pick is a draft; the save row (Cancel, Save) appears only when it differs
  * from the saved host, and reads Saved after a save until the next pick. An
  * offline host stays pickable: a session started there waits for it, which
- * is what offline means for a session too. `values` is the saved bot.
+ * is what offline means for a session too. `values` is the saved bot: a refetch
+ * keeps an unsaved pick.
  */
 export function BotHomeHostForm({
   hosts,
@@ -46,19 +49,25 @@ export function BotHomeHostForm({
   pending: boolean;
   saved: boolean;
   error?: ResolvedErrorMessage;
-  onSubmit: (values: { homeHostId: string | null }) => void;
+  /** `onSaved` takes what the save answered, so the card is clean on it. */
+  onSubmit: (
+    values: { homeHostId: string | null },
+    onSaved: (saved: BotHomeHostValues) => void,
+  ) => void;
   onDiscard: () => void;
 }) {
   const { t } = useTranslation();
   const { control, handleSubmit, reset } = useForm<BotHomeHostValues>({
     resolver: useZodResolver(botHomeHostSchema),
     values,
+    resetOptions: KEEP_TYPED,
   });
+  const resetTo = (to: BotHomeHostValues) => reset(to, DROP_TYPED);
 
   return (
     <SettingsForm
       noValidate
-      onSubmit={handleSubmit((form) => onSubmit(botHomeHostSchema.parse(form)))}
+      onSubmit={handleSubmit((form) => onSubmit(botHomeHostSchema.parse(form), resetTo))}
     >
       <div className="p-1.5">
         <Controller
@@ -116,7 +125,7 @@ export function BotHomeHostForm({
           saved: t('bots.settings.homeHost.saved'),
         }}
         onDiscard={() => {
-          reset(values);
+          resetTo(values);
           onDiscard();
         }}
       />

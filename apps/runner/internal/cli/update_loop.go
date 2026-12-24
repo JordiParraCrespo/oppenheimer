@@ -1,0 +1,160 @@
+package cli
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	updstate "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/state"
+	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
+	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
+)
+
+// noteBoot counts this start against an update still waiting for its health
+// gate, and goes back to the previous version when the new one has used up its
+// attempts. rolledBack then tells the caller to end the process, so the
+// service manager starts the version that worked.
+//
+// stopped is for the caller to defer: it takes the count back when the
+// process ends because it was asked to.
+func (a *App) noteBoot(ctx context.Context, logger *slog.Logger) (stopped func(), rolledBack bool) {
+	updates := a.Updates
+	if updates == nil {
+		// The identity did not read, which may be the new version's own
+		// fault. Counting a boot and rolling back need no identity.
+		updates = updapp.New(updapp.Options{
+			Binaries: a.Binaries, Restarter: a.Service, State: updstate.New(a.Paths.State()), Version: a.Version,
+		})
+	}
+	state, err := updates.NoteBoot(ctx)
+	if err != nil {
+		logger.Error("update bookkeeping failed", slog.Any("error", err))
+	}
+	if state.ShouldRollBack(a.Version) {
+		// Ending the process starts the previous version even where the
+		// service manager refused the restart. Not when the rollback itself
+		// failed: this version is then the only one there is.
+		if after, err := updates.State(); err == nil && after.Phase == upddomain.PhaseRolled {
+			logger.Warn("update rolled back",
+				slog.String("from", state.To), slog.String("to", state.From), slog.Int("attempts", state.Attempts))
+			return nil, true
+		}
+	} else if state.Phase == upddomain.PhasePending {
+		logger.Info("update pending its health gate",
+			slog.String("from", state.From), slog.String("to", state.To),
+			slog.Int("attempt", state.Attempts))
+	}
+	return func() {
+		if ctx.Err() == nil {
+			return
+		}
+		if err := updates.NoteStop(); err != nil {
+			logger.Warn("could not take back this start's attempt", slog.Any("error", err))
+		}
+	}, false
+}
+
+// hostActivity is what an update waits for: agents at work and terminals
+// someone is looking at.
+type hostActivity struct {
+	sessions interface {
+		List() []sessionsdomain.Session
+	}
+	clients sessionsapp.TerminalClients
+}
+
+var _ updapp.Activities = hostActivity{}
+
+// Snapshot implements updapp.Activities.
+func (h hostActivity) Snapshot(ctx context.Context) upddomain.Activity {
+	var activity upddomain.Activity
+	for _, session := range h.sessions.List() {
+		if session.State == sessionsdomain.StateWorking || session.State == sessionsdomain.StateStarting {
+			activity.WorkingSessions++
+		}
+	}
+	attached, err := h.clients.Clients(ctx)
+	if err != nil {
+		activity.Unknown = true
+		return activity
+	}
+	for _, n := range attached {
+		activity.AttachedClients += n
+	}
+	return activity
+}
+
+// updateLoop keeps the host current: the health gate first, then a check at
+// boot and every CheckInterval. It looks again sooner while an update waits
+// for a quiet moment, and when the control plane refuses this version. A check
+// that fails is logged and retried at the next tick — an unreachable release
+// server is not an incident.
+func (a *App) updateLoop(ctx context.Context, logger *slog.Logger) {
+	gate := time.NewTimer(upddomain.HealthGate)
+	defer gate.Stop()
+	select {
+	case <-ctx.Done():
+		return
+	case <-gate.C:
+		if err := a.Updates.MarkHealthy(); err != nil {
+			logger.Error("could not close the pending update", slog.Any("error", err))
+		}
+	}
+
+	next := time.NewTimer(0)
+	defer next.Stop()
+	var checked time.Time
+	refused := false
+	waiting := ""
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-a.Updates.Refused():
+			refused = true
+			next.Reset(time.Until(checked.Add(upddomain.RefusedInterval)))
+			continue
+		case <-next.C:
+		}
+		plan := a.checkForUpdate(ctx, logger, refused, waiting)
+		// A runner still refused hears so again on its next redial.
+		checked, refused = time.Now(), false
+		switch plan.Action {
+		case upddomain.ActionUpdate:
+			waiting = plan.To
+		case "":
+			// The release could not be read, so an update that waited still does.
+		default:
+			waiting = ""
+		}
+		if waiting != "" {
+			next.Reset(upddomain.QuietInterval)
+		} else {
+			next.Reset(upddomain.CheckInterval)
+		}
+	}
+}
+
+// checkForUpdate applies the newest release if the host may take it now.
+// waiting is the version the last check left waiting for a quiet moment, which
+// is not logged again.
+func (a *App) checkForUpdate(ctx context.Context, logger *slog.Logger, refused bool, waiting string) upddomain.Plan {
+	opts := applyOptions()
+	opts.Refused = refused
+	a.downloads.Lock()
+	plan, err := a.Updates.Apply(ctx, opts)
+	a.downloads.Unlock()
+	switch {
+	case plan.Action == upddomain.ActionBlocked:
+		logger.Info("update available but not applied", slog.String("to", plan.To), slog.String("reason", plan.Reason))
+	case err != nil:
+		logger.Warn("update check failed", slog.Any("error", err))
+	case plan.Action == upddomain.ActionUpdate && plan.To != waiting:
+		logger.Info("update waiting for a quiet moment", slog.String("to", plan.To), slog.String("reason", plan.Reason))
+	case plan.Action == upddomain.ActionUpdateNow:
+		logger.Info("update applied", slog.String("from", plan.From), slog.String("to", plan.To))
+	}
+	return plan
+}

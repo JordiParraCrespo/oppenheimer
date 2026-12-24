@@ -12,6 +12,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/selfupdate"
 )
 
 var _ app.StateStore = (*Store)(nil)
@@ -55,5 +56,10 @@ func (s *Store) Save(state domain.State) error {
 	if err != nil {
 		return err
 	}
-	return atomicfile.Write(s.path, append(raw, '\n'), 0o600)
+	if err := atomicfile.Write(s.path, append(raw, '\n'), 0o600); err != nil {
+		return err
+	}
+	// The rename has to be on disk before `current` moves: after a power cut,
+	// a new version with no record would never be rolled back.
+	return selfupdate.SyncDir(filepath.Dir(s.path))
 }
