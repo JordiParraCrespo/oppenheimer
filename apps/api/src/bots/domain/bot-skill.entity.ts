@@ -48,12 +48,33 @@ export type BotSkillChange = Partial<
   usedAt?: Date;
 };
 
+const SKILL_FIELDS = [
+  'name',
+  'description',
+  'body',
+  'userInvocable',
+  'modelInvocable',
+  'source',
+  'pinned',
+  'archivedAt',
+] as const satisfies readonly (keyof BotSkillProps)[];
+
+/** A column an edit can set on its own. When it was last used is apart: a use never moves it back. */
+export type BotSkillEditedField = (typeof SKILL_FIELDS)[number];
+
 /**
  * A reusable way of doing one task, saved under a name (OpenClaw's skills,
  * Grok Bot's saved skills). A skill nobody may invoke, the person or the bot,
  * would be dead weight in every prompt, so at least one of the two is on.
  */
 export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
+  /**
+   * The columns an edit changed, and only those: of two edits made at once (the
+   * bot's new steps, its owner's rename) each writes what it changed, so the
+   * later never puts back what the earlier changed from its stale copy.
+   */
+  private readonly edited = new Set<BotSkillEditedField>();
+
   static create(create: CreateEntityProps<BotSkillProps>): BotSkillEntity {
     return new BotSkillEntity(create);
   }
@@ -133,12 +154,19 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
     return this.props.lastUsedAt;
   }
 
+  /** The columns this instance's edits changed, for the write that stores them. */
+  get editedFields(): ReadonlySet<BotSkillEditedField> {
+    return this.edited;
+  }
+
   /** Pinned: kept out of the curator. Pinning an archived skill brings it back. */
   pin(pinned: boolean): void {
+    const before = { ...this.props };
     if (pinned && this.props.archivedAt) this.used(new Date());
     this.props.pinned = pinned;
     if (pinned) this.props.archivedAt = null;
     this.setUpdatedAt(new Date());
+    this.noteChanges(before);
   }
 
   /**
@@ -146,12 +174,14 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
    * back counts as a use, so the curator does not put it away again as unused.
    */
   archive(archived: boolean, now: Date): void {
+    const before = { ...this.props };
     if (archived && this.props.pinned) {
       throw new ArgumentInvalidException('A pinned skill cannot be archived; unpin it first');
     }
     if (!archived && this.props.archivedAt) this.used(now);
     this.props.archivedAt = archived ? (this.props.archivedAt ?? now) : null;
     this.setUpdatedAt(now);
+    this.noteChanges(before);
   }
 
   /** Used at `at`; a use never moves its last use back. */
@@ -165,7 +195,7 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
    * works, and pinning brings back what the same change archived.
    */
   edit(change: BotSkillChange, actor: BotActor): void {
-    const renamed = change.name !== undefined && change.name.trim() !== this.props.name;
+    const before = { ...this.props };
     if (change.name !== undefined) this.props.name = change.name.trim();
     if (change.description !== undefined) this.props.description = change.description.trim();
     if (change.body !== undefined) this.props.body = change.body.trim();
@@ -181,10 +211,31 @@ export class BotSkillEntity extends AggregateRoot<BotSkillProps> {
       change.body !== undefined
     ) {
       this.props.source = authorOf(actor).author;
+      // Written even when it is who the copy read names: another edit may have changed it since.
+      this.edited.add('source');
     }
     this.setUpdatedAt(new Date());
     this.validate();
-    if (renamed) this.refuseReservedName();
+    if (before.name !== this.props.name) this.refuseReservedName();
+    this.noteChanges(before);
+  }
+
+  /**
+   * What changed from `before`. Two rules span two columns, and a change that
+   * could break one against a row edited since writes both: a skill turned off
+   * for one stays on for the other, and an archived one is not pinned.
+   */
+  private noteChanges(before: BotSkillProps): void {
+    for (const field of SKILL_FIELDS) {
+      if (this.props[field] !== before[field]) this.edited.add(field);
+    }
+    const turnedOff =
+      (before.userInvocable && !this.props.userInvocable) ||
+      (before.modelInvocable && !this.props.modelInvocable);
+    if (turnedOff) this.edited.add('userInvocable').add('modelInvocable');
+    const pinnedNow = !before.pinned && this.props.pinned;
+    const archivedNow = before.archivedAt === null && this.props.archivedAt !== null;
+    if (pinnedNow || archivedNow) this.edited.add('pinned').add('archivedAt');
   }
 
   /**

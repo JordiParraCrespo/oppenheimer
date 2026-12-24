@@ -1052,16 +1052,16 @@ describe('tasks: the board (integration)', () => {
     await tasks.attach(byPerson, { ...link, sessionId: await insertSession() }, 'doing');
     expect((await reload(fromAgent.id)).triagedAt).toBeInstanceOf(Date);
 
-    // A dismissal writes only that; a copy read before it does not put it back.
+    // A dismissal writes only that; an edit of a copy read before it does not land over it.
     const dismissed = await make('dismissed');
     const stale = await reload(dismissed.id);
     const dismissing = await reload(dismissed.id);
     dismissing.triage('person');
     await tasks.saveTriage(dismissing);
     stale.edit({ title: 'renamed after' });
-    expect(await tasks.saveFields(stale)).toBe('saved');
+    expect(await tasks.saveFields(stale)).toBe('version-conflict');
     const after = await reload(dismissed.id);
-    expect([after.title, after.triagedAt]).toEqual(['renamed after', expect.any(Date)]);
+    expect([after.title, after.triagedAt]).toEqual(['dismissed', expect.any(Date)]);
 
     // The database refuses a person's task that waits.
     await expect(

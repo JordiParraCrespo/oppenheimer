@@ -100,18 +100,15 @@ export class BotSkillRepository
     expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date },
   ): Promise<'saved' | 'taken' | 'missing'> {
     try {
+      // Only what this edit changed: a concurrent edit's columns are left as it wrote them.
+      const changes = Object.fromEntries(
+        [...skill.editedFields].map((field) => [field, skill[field]]),
+      ) as Partial<BotSkillOrmEntity>;
       const query = this.repository
         .createQueryBuilder()
         .update(BotSkillOrmEntity)
         .set({
-          name: skill.name,
-          description: skill.description,
-          body: skill.body,
-          userInvocable: skill.userInvocable,
-          modelInvocable: skill.modelInvocable,
-          source: skill.source,
-          pinned: skill.pinned,
-          archivedAt: skill.archivedAt,
+          ...changes,
           // A use the entity knows of (a restore, a merge) never moves the stored one back.
           ...(skill.lastUsedAt && {
             lastUsedAt: () => 'GREATEST("lastUsedAt", :lastUsedAt)',

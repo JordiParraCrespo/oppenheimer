@@ -195,6 +195,11 @@ export class TaskEntity extends AggregateRoot<TaskProps> {
     return this.changes;
   }
 
+  /** Whether this write files it under another project or milestone. */
+  get refiled(): boolean {
+    return this.changes.some((change) => change.kind === 'reassigned');
+  }
+
   clearChanges(): void {
     this.changes = [];
   }

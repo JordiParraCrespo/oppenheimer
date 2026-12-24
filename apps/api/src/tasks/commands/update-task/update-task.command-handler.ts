@@ -2,9 +2,10 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { editOverRivals } from '../../application/edit-over-rivals.policy';
 import { TaskNotFoundError, TaskVersionConflictError } from '../../application/task-errors.factory';
 import { TaskFilingResolver } from '../../application/task-filing.resolver';
-import type { TaskRepositoryPort } from '../../database/task.repository.port';
+import type { TaskRepositoryPort, TaskWriteOutcome } from '../../database/task.repository.port';
 import { TASK_REPOSITORY } from '../../tasks.di-tokens';
 import { UpdateTaskCommand } from './update-task.command';
 
@@ -21,13 +22,24 @@ export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskComma
     private readonly filing: TaskFilingResolver,
   ) {}
 
-  async execute({
+  async execute(command: UpdateTaskCommand): Promise<AggregateID> {
+    const { taskId, changes } = command;
+    const outcome = await editOverRivals(changes.expectedVersion, () => this.edit(command));
+    if (outcome === 'version-conflict') {
+      throw new TaskVersionConflictError({
+        detail: `Task ${taskId} is no longer at the version this edit was made on`,
+      });
+    }
+    return taskId;
+  }
+
+  private async edit({
     scope,
     actor,
     origin,
     taskId,
     changes,
-  }: UpdateTaskCommand): Promise<AggregateID> {
+  }: UpdateTaskCommand): Promise<TaskWriteOutcome> {
     const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskNotFoundError, {
       detail: `No task with id ${taskId}`,
     });
@@ -52,12 +64,6 @@ export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskComma
       task.file(filed.projectId, filed.milestoneId);
     }
     if (changes.blockedReason !== undefined) task.block(changes.blockedReason);
-    const outcome = await this.tasks.saveFields(task);
-    if (outcome === 'version-conflict') {
-      throw new TaskVersionConflictError({
-        detail: `Task ${task.id} is no longer at version ${task.expectedVersion}`,
-      });
-    }
-    return task.id;
+    return this.tasks.saveFields(task);
   }
 }
