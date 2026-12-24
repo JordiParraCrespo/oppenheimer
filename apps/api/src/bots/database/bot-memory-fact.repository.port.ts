@@ -48,6 +48,7 @@ export interface BotMemoryFactRepositoryPort {
     max: number,
     makeRoom?: boolean,
   ): Promise<'inserted' | 'full' | 'missing'>;
+  /** Write what the fact's edits changed; the rest keeps what a concurrent edit wrote. */
   save(fact: BotMemoryFactEntity): Promise<'saved' | 'missing'>;
   delete(fact: BotMemoryFactEntity): Promise<void>;
   /** Every fact of the bot, and its latest dream, which an undo would bring them back from. */
