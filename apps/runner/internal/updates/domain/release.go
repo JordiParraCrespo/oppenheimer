@@ -18,6 +18,12 @@ const (
 	// CheckInterval is how often a runner asks whether there is a newer
 	// version, on top of the check at boot and any heartbeat hint.
 	CheckInterval = 6 * time.Hour
+	// QuietInterval is how often a runner holding an update back looks again
+	// for a quiet moment.
+	QuietInterval = 5 * time.Minute
+	// RefusedInterval is the least time between two checks of a runner the
+	// control plane refuses, which hears so again on every redial.
+	RefusedInterval = 5 * time.Minute
 	// SafeWindowCap is how long an update waits for a quiet moment before
 	// applying anyway. A day of busy sessions is not a reason to run an old
 	// runner forever.
@@ -28,8 +34,9 @@ const (
 	BootDeadline = 60 * time.Second
 	// HealthGate is how long it must stay up before the update counts.
 	HealthGate = 5 * time.Minute
-	// MaxAttempts is how many times a pending update may boot before the
-	// runner decides the new version is the problem and rolls back.
+	// MaxAttempts is how many times a pending update may boot, without being
+	// asked to stop, before the runner decides the new version is the problem
+	// and rolls back.
 	MaxAttempts = 2
 	// KeepVersions is how many installed versions survive a prune: the
 	// running one and the one a rollback returns to.
@@ -63,17 +70,21 @@ type Release struct {
 }
 
 // Activity is what the host is doing right now, and the only input to the
-// safe window. Nothing feeds it from the sessions context yet, so every host
-// reads as idle and an update does not wait for a working session.
+// safe window.
 type Activity struct {
 	WorkingSessions int
 	AttachedClients int
+	// Unknown is a host whose activity could not be read. It is not quiet:
+	// the cap on the wait is what keeps it from never updating.
+	Unknown bool
 }
 
 // Quiet reports a moment where restarting the runner costs nothing visible.
 // Sessions themselves survive either way — they live in tmux — but a person
 // watching a terminal would see a reconnect, and that is worth waiting out.
-func (a Activity) Quiet() bool { return a.WorkingSessions == 0 && a.AttachedClients == 0 }
+func (a Activity) Quiet() bool {
+	return !a.Unknown && a.WorkingSessions == 0 && a.AttachedClients == 0
+}
 
 // Action is what Plan decided.
 type Action string
@@ -98,36 +109,69 @@ type Plan struct {
 	To      string
 	Reason  string
 	Release Release
+	// RolledBack marks a plan blocked because this release already failed on
+	// this host. A person asking may try it again; the loop may not.
+	RolledBack bool
+}
+
+// Host is what the decision needs to know about the machine it is for.
+type Host struct {
+	// Version is the running one.
+	Version string
+	// Pinned is the version the host is held at, if any.
+	Pinned string
+	// Refused is a control plane that will not talk to Version.
+	Refused  bool
+	Activity Activity
+	// State is the last update's record.
+	State State
 }
 
 // Decide answers whether this host takes this release.
 //
 // The order matters. A runner the control plane refuses to talk to is broken
 // now, so it updates whatever else is true — including a pin, which is a
-// preference, not a reason to stay unreachable.
-func Decide(current string, release Release, pinned string, activity Activity, waitedSince time.Time, now time.Time) Plan {
+// preference, not a reason to stay unreachable. Only a release that already
+// rolled back here is not taken even then: installing it again ends in the
+// same rollback.
+func Decide(host Host, release Release, now time.Time) Plan {
+	current := host.Version
 	plan := Plan{From: current, To: release.Version, Release: release}
 	if release.Version == "" {
 		plan.Action, plan.Reason = ActionNone, "no release is available for this host"
 		return plan
 	}
-	required := release.MinSupported != "" && Compare(current, release.MinSupported) < 0
-	if required {
-		plan.Action = ActionUpdateNow
-		plan.Reason = fmt.Sprintf("this runner is %s and the control plane requires at least %s", current, release.MinSupported)
-		return plan
+	newer := Compare(release.Version, current) > 0
+	rolledBack := newer && host.State.rolledBackFrom(release.Version)
+	if !rolledBack {
+		if release.MinSupported != "" && Compare(current, release.MinSupported) < 0 {
+			plan.Action = ActionUpdateNow
+			plan.Reason = fmt.Sprintf("this runner is %s and the control plane requires at least %s", current, release.MinSupported)
+			return plan
+		}
+		if host.Refused && newer {
+			plan.Action = ActionUpdateNow
+			plan.Reason = fmt.Sprintf("the control plane refuses %s as too old", current)
+			return plan
+		}
 	}
-	if pinned != "" {
+	if host.Pinned != "" {
 		plan.Action = ActionBlocked
-		plan.To = pinned
-		plan.Reason = fmt.Sprintf("this host is pinned to %s; run `runner update --unpin` to follow the channel again", pinned)
+		plan.To = host.Pinned
+		plan.Reason = fmt.Sprintf("this host is pinned to %s; run `runner update --unpin` to follow the channel again", host.Pinned)
 		return plan
 	}
-	if Compare(release.Version, current) <= 0 {
+	if !newer {
 		plan.Action, plan.Reason = ActionNone, fmt.Sprintf("%s is already the newest version on the %s channel", current, release.Channel)
 		return plan
 	}
-	return whenToApply(plan, release, activity, waitedSince, now)
+	if rolledBack {
+		plan.Action, plan.RolledBack = ActionBlocked, true
+		plan.Reason = fmt.Sprintf("%s was rolled back on this host (%s), so it waits for a newer release; `runner update --force` installs it again",
+			release.Version, host.State.Error)
+		return plan
+	}
+	return whenToApply(plan, release, host.Activity, host.State.WaitingSince, now)
 }
 
 // DecideReinstall answers when to install the running version again, for a
@@ -157,6 +201,8 @@ func whenToApply(plan Plan, release Release, activity Activity, waitedSince time
 		plan.Action, plan.Reason = ActionUpdateNow, "no session is working and nobody is attached"
 	case !waitedSince.IsZero() && now.Sub(waitedSince) >= SafeWindowCap:
 		plan.Action, plan.Reason = ActionUpdateNow, fmt.Sprintf("waited %s for a quiet moment", SafeWindowCap)
+	case activity.Unknown:
+		plan.Action, plan.Reason = ActionUpdate, "could not tell whether the host is in use; waiting for a quiet moment"
 	default:
 		plan.Action = ActionUpdate
 		plan.Reason = fmt.Sprintf("%d session(s) working, %d client(s) attached; waiting for a quiet moment",
@@ -195,6 +241,11 @@ type State struct {
 // new binary booted, did not reach the health gate, and booted again.
 func (s State) ShouldRollBack(running string) bool {
 	return s.Phase == PhasePending && s.To == running && s.From != "" && s.Attempts >= MaxAttempts
+}
+
+// rolledBackFrom reports that the last update was to version and was undone.
+func (s State) rolledBackFrom(version string) bool {
+	return s.Phase == PhaseRolled && s.To != "" && Compare(s.To, version) == 0
 }
 
 // Healthy returns the state marked good.
