@@ -209,7 +209,11 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
     res: ServerResponse,
     address: PreviewAddress,
   ): Promise<void> {
-    const url = new URL(req.url ?? '/', 'http://preview.invalid');
+    const url = requestUrl(req);
+    if (!url) {
+      page(res, 400, 'Not a request this preview can read.');
+      return;
+    }
     if (url.pathname === PREVIEW_ENTER_PATH) {
       await this.enter(req, res, url, address);
       return;
@@ -241,6 +245,9 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
           partitionCookies: this.secureCookies,
         }),
       );
+      // The host went away, or the app hung up, partway: a cut connection is
+      // how the browser learns the answer is not whole.
+      answer.on('error', () => res.destroy());
       answer.pipe(res);
     });
     upstream.on('error', (error) => {
@@ -408,6 +415,12 @@ class PortAgent extends Agent {
   override createConnection(): Duplex {
     return LinkPortStream.toPort(this.link, this.address.sessionId, this.address.port);
   }
+}
+
+/** Where a request goes, or null for a target that is no URL. A path may open with `//`, which is no host here. */
+function requestUrl(req: IncomingMessage): URL | null {
+  const target = req.url ?? '/';
+  return URL.parse(target.startsWith('/') ? `http://preview.invalid${target}` : target);
 }
 
 /** A plain page for what the preview origin says itself, never cached. */
