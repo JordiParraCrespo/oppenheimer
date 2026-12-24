@@ -101,8 +101,9 @@ func (h *Handler) Capabilities() []string {
 
 func (h *Handler) LinkUp() {}
 
-// Takes runs on the link's read loop and never waits: opening a PTY and
-// answering an offer go off it, a session's commands to its lane.
+// Takes is the attachments' messages. None waits on the link's read loop:
+// opening a PTY and answering an offer go off it, a session's commands to its
+// lane.
 func (h *Handler) Takes() []link.Take {
 	return []link.Take{
 		link.On(func(m link.SessionAttach) {

@@ -486,10 +486,21 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 	}
 	h.logger.Warn("a message from the control plane was not taken", slog.String("type", msg.Type), slog.Any("error", err))
 	var m addressed
-	// A failure is an answer, and is never answered itself.
-	if msg.Type != link.TypeCommandFailed && msg.Decode(&m) == nil && m.CommandID != "" {
+	if !answersThisHost(msg.Type) && msg.Decode(&m) == nil && m.CommandID != "" {
 		h.fail(m.CommandID, fmt.Errorf("%s: %w", msg.Type, err))
 	}
+}
+
+// answersThisHost reports whether a message answers something this host asked.
+// An answer is never answered: its command id is the ask's, or the running
+// bot turn's, which a failure would end.
+func answersThisHost(messageType string) bool {
+	switch messageType {
+	case link.TypeCommandFailed, link.TypeCredentialsGrant, link.TypeSessionSpawned,
+		link.TypeBotToolListed, link.TypeBotToolResult:
+		return true
+	}
+	return false
 }
 
 // messages is the link's one table of what takes each message: this

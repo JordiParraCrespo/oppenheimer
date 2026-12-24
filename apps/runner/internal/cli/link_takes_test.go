@@ -42,12 +42,16 @@ func TestACommandNobodyTakesIsAnsweredAsFailed(t *testing.T) {
 }
 
 // What breaks this: a failure answered with a failure, which two ends that
-// disagree on its shape would send each other for ever; or a message that
+// disagree on its shape would send each other for ever; a bot's tool answer
+// that does not read answered under its turn, which ends the turn; or a message that
 // carries no command answered under an empty one, which the API refuses.
 func TestWhatIsNoCommandIsNeverAnswered(t *testing.T) {
 	p := newPlacesHarness(t, t.TempDir(), "acct")
 	p.h.Message(context.Background(), link.Message{
 		Type: link.TypeCommandFailed, Raw: json.RawMessage(`{"commandId":"c-1","code":7}`),
+	})
+	p.h.Message(context.Background(), link.Message{
+		Type: link.TypeBotToolResult, Raw: json.RawMessage(`{"commandId":"the running turn's","requestId":7}`),
 	})
 	p.h.Message(context.Background(), link.Message{Type: "hint.future", Raw: json.RawMessage(`{}`)})
 	if got := failures(p); len(got) != 0 {

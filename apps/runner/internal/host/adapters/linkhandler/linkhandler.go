@@ -108,8 +108,8 @@ func (h *Handler) LinkUp() {
 	go h.retellJobs()
 }
 
-// Takes runs each command on the daemon's context, not the link's: a run
-// outlives the link it was asked on and answers on the next.
+// Takes is the host's commands, each run on the daemon's context, not the
+// link's: a run outlives the link it was asked on and answers on the next.
 func (h *Handler) Takes() []link.Take {
 	return []link.Take{
 		link.On(func(m link.HostExec) {
