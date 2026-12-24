@@ -100,10 +100,10 @@ describe('slack (integration)', () => {
     tokenHint: token.slice(-4),
   });
 
-  const connect = (token = 'first', identity = slackApp(), bot = botId) =>
+  const connect = (token = 'first', identity = slackApp(), bot = botId, userId = ana) =>
     SlackAccountEntity.connect({
       organizationId,
-      userId: ana,
+      userId,
       botId: bot,
       ...credentials(token, identity),
     });
@@ -150,6 +150,32 @@ describe('slack (integration)', () => {
       expect(await accounts.put(connect('other', identityOf(mine), other))).toBe('taken');
       expect((await accounts.findByBotForSystem(other)).isNone()).toBe(true);
       expect((await stored()).id).toBe(mine.id);
+    });
+
+    // What breaks this: the app left with who connected it first, so the
+    // colleague who just did is told it does not exist.
+    it('becomes a colleague’s who connects the same bot, with no owner and no open code', async () => {
+      const mine = connect();
+      await accounts.put(mine);
+      const { code } = mine.openOwnerLink(new Date());
+      await accounts.saveOwnerLink(mine);
+      const claiming = await stored();
+      claiming.claimOwner(code, 'U0ANA', new Date());
+      await accounts.saveOwner(claiming, hashSlackOwnerCode(code));
+      const reopened = await stored();
+      reopened.openOwnerLink(new Date());
+      await accounts.saveOwnerLink(reopened);
+
+      expect(await accounts.put(connect('bens', identityOf(mine), botId, ben))).toEqual({
+        id: mine.id,
+      });
+
+      expect((await accounts.findOwnById(scopeOf(ana), mine.id)).isNone()).toBe(true);
+      expect((await accounts.findOwnById(scopeOf(ben), mine.id)).unwrap()).toMatchObject({
+        ownerSlackUserId: null,
+        ownerLinkCodeHash: null,
+        ownerLinkExpiresAt: null,
+      });
     });
 
     // What breaks this: a caught unique violation read as "taken" whatever it names.

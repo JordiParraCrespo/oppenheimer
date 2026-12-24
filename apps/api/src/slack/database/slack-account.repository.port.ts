@@ -28,9 +28,9 @@ export interface SlackAccountRepositoryPort {
   findByIdForSystem(organizationId: string, id: string): Promise<Option<SlackAccountEntity>>;
   /**
    * Inserts a new app, or writes new credentials over the bot's one, which
-   * keeps its id. Its owner stays while it is the same Slack app, as the row
-   * has them, and is forgotten when it is another; the open code is never
-   * written. Answers the app's id, or `taken` when the Slack app is another bot's.
+   * keeps its id and becomes the caller's. As the row has them, its owner stays
+   * while it is the same Slack app and the same person's, and its open code
+   * while it is the same person's; both are forgotten otherwise. Answers the app's id, or `taken` when the Slack app is another bot's.
    */
   put(account: SlackAccountEntity): Promise<{ id: AggregateID } | 'taken'>;
   /**

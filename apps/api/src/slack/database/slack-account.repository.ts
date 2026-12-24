@@ -21,8 +21,9 @@ import { SlackAccountMapper } from '../slack-account.mapper';
 import { SlackAccountOrmEntity } from './slack-account.orm-entity';
 import type { SlackAccountRepositoryPort } from './slack-account.repository.port';
 
-/** What connecting writes over a bot's app: never its id, its owner or its open code. */
+/** What connecting writes over a bot's app: never its id, its Slack owner or its open code. */
 const CREDENTIAL_COLUMNS = [
+  'userId',
   'status',
   'statusReason',
   'teamId',
@@ -100,13 +101,21 @@ export class SlackAccountRepository
     const record = this.mapper.toPersistence(account);
     try {
       return await this.repository.manager.transaction(async (manager) => {
-        // By the app the row holds now, not the one the caller loaded.
+        // By the app and the person the row holds now, not the ones the caller loaded.
+        const ofBot = '"botId" = :botId AND "organizationId" = :organizationId';
         await manager
           .createQueryBuilder()
           .update(SlackAccountOrmEntity)
           .set({ ownerSlackUserId: null })
-          .where('"botId" = :botId AND "organizationId" = :organizationId', record)
+          .where(ofBot, record)
           .andWhere('("teamId" <> :teamId OR "botUserId" <> :botUserId)', record)
+          .execute();
+        await manager
+          .createQueryBuilder()
+          .update(SlackAccountOrmEntity)
+          .set({ ownerSlackUserId: null, ownerLinkCodeHash: null, ownerLinkExpiresAt: null })
+          .where(ofBot, record)
+          .andWhere('"userId" <> :userId', record)
           .execute();
         // UQ_slack_account_bot: a bot's app is written over, never doubled.
         const result = await manager

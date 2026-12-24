@@ -28,7 +28,9 @@ export function whatsappAccountRepositoryFake(
     saveRepair: vi.fn(answers.saveRepair ?? fake.unexpected('saveRepair')),
     saveAnswering: vi.fn(answers.saveAnswering ?? fake.unexpected('saveAnswering')),
     saveOwnerCode: vi.fn(answers.saveOwnerCode ?? fake.unexpected('saveOwnerCode')),
-    saveOwnerMove: vi.fn(answers.saveOwnerMove ?? fake.unexpected('saveOwnerMove')),
+    saveOwnerMoved: vi.fn(answers.saveOwnerMoved ?? fake.unexpected('saveOwnerMoved')),
+    saveOwnerTold: vi.fn(answers.saveOwnerTold ?? fake.unexpected('saveOwnerTold')),
+    saveOwnerTrusted: vi.fn(answers.saveOwnerTrusted ?? fake.unexpected('saveOwnerTrusted')),
     saveOwner: vi.fn(answers.saveOwner ?? fake.unexpected('saveOwner')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
   });

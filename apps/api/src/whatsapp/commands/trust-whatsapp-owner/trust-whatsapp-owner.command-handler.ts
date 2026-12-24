@@ -34,7 +34,7 @@ export class TrustWhatsappOwnerCommandHandler
     if (!account.ownerPhone) throw new WhatsappOwnerNotConfirmedError();
     if (!account.isOwnerHeld) return account.id;
     account.trustOwner(new Date());
-    await this.accounts.saveOwnerMove(account);
+    await this.accounts.saveOwnerTrusted(account);
     return account.id;
   }
 }

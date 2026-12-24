@@ -309,8 +309,11 @@ export class WhatsappAnswerResolver {
         null,
       );
     }
-    if (held && account.tellOwnerMoved(new Date())) {
-      await this.accounts.saveOwnerMove(account);
+    if (
+      held &&
+      account.tellOwnerMoved(new Date()) &&
+      (await this.accounts.saveOwnerTold(account))
+    ) {
       await this.replies.send(
         account,
         { chatId: held.chatId, quote: null },

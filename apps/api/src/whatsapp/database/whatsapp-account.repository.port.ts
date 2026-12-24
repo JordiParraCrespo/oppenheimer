@@ -34,8 +34,19 @@ export interface WhatsappAccountRepositoryPort {
    * so forgetting a code whose send failed never drops a newer one.
    */
   saveOwnerCode(account: WhatsappAccountEntity, whileCodeHash?: string): Promise<void>;
-  /** Writes whether the owner's number moved to another phone, when they were last confirmed and told. */
-  saveOwnerMove(account: WhatsappAccountEntity): Promise<void>;
+  /**
+   * Writes that the owner's number moved to another phone (`ownerMoved`), only
+   * while the row holds that owner and neither confirmed them nor kept a move
+   * since. Answers whether this write landed.
+   */
+  saveOwnerMoved(account: WhatsappAccountEntity): Promise<boolean>;
+  /**
+   * Writes when the held owner was told (`tellOwnerMoved`), only while the row
+   * still holds them for the same move. Answers whether this write landed.
+   */
+  saveOwnerTold(account: WhatsappAccountEntity): Promise<boolean>;
+  /** Writes that the owner said it is them (`trustOwner`), and nothing else. */
+  saveOwnerTrusted(account: WhatsappAccountEntity): Promise<void>;
   /**
    * Writes what entering a code came to (`confirmOwner`: the owner, or one
    * more wrong try), only while the code it was checked against is still the

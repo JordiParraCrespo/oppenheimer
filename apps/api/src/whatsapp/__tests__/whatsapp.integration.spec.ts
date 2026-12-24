@@ -1056,7 +1056,7 @@ describe('whatsapp (integration)', () => {
 
       const held = await read();
       expect(held.ownerMoved([{ phone: OWNER, at: new Date(Date.now() + 60_000) }])).toBe(true);
-      await accounts.saveOwnerMove(held);
+      expect(await accounts.saveOwnerMoved(held)).toBe(true);
       expect((await read()).isOwnerHeld).toBe(true);
 
       const again = await read();
@@ -1066,6 +1066,49 @@ describe('whatsapp (integration)', () => {
       again.confirmOwner(renamed?.code ?? '', new Date());
       await accounts.saveOwner(again, hash);
       expect((await read()).isOwnerHeld).toBe(false);
+    });
+
+    describe('once held', () => {
+      const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
+      const later = (ms: number) => new Date(Date.now() + ms);
+
+      beforeEach(async () => {
+        const named = mine.nameOwner(OWNER, new Date());
+        await accounts.saveOwnerCode(mine);
+        const hash = mine.ownerCodeHash ?? '';
+        mine.confirmOwner(named?.code ?? '', new Date());
+        await accounts.saveOwner(mine, hash);
+        const moving = await read();
+        moving.ownerMoved([{ phone: OWNER, at: later(60_000) }]);
+        await accounts.saveOwnerMoved(moving);
+      });
+
+      // What breaks this: a write of all three times from a copy loaded before
+      // "It's me", which holds the owner again as soon as they are trusted.
+      it('stays trusted when a line telling them, or an older move, lands after "It’s me"', async () => {
+        const [telling, moving, trusting] = [await read(), await read(), await read()];
+        trusting.trustOwner(later(120_000));
+        await accounts.saveOwnerTrusted(trusting);
+
+        expect(telling.tellOwnerMoved(new Date())).toBe(true);
+        expect(await accounts.saveOwnerTold(telling)).toBe(false);
+        expect(moving.ownerMoved([{ phone: OWNER, at: later(90_000) }])).toBe(true);
+        expect(await accounts.saveOwnerMoved(moving)).toBe(false);
+
+        expect(await read()).toMatchObject({ isOwnerHeld: false, ownerMovedToldAt: null });
+      });
+
+      it('keeps a move heard while the line telling them was on its way', async () => {
+        const [telling, moving] = [await read(), await read()];
+        const at = later(90_000);
+        moving.ownerMoved([{ phone: OWNER, at }]);
+        expect(await accounts.saveOwnerMoved(moving)).toBe(true);
+
+        telling.tellOwnerMoved(new Date());
+        expect(await accounts.saveOwnerTold(telling)).toBe(false);
+
+        expect(await read()).toMatchObject({ ownerMovedAt: at, ownerMovedToldAt: null });
+      });
     });
   });
 });
