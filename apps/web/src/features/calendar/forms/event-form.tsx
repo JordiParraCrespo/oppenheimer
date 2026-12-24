@@ -12,6 +12,7 @@ import {
   DictationField,
   dictateIntoField,
   ErrorAlert,
+  type LiveEdit,
   type ResolvedErrorMessage,
   TimeField,
   useDatePickerCopy,
@@ -29,8 +30,10 @@ import type { input } from 'zod';
 
 export type EventFormValues = input<typeof createCalendarEventSchema>;
 
-/** The hours are one setting: all day, or a start and its end. */
-const TOGETHER = [['allDay', 'startTime', 'endTime']] as const;
+const HOURS = ['allDay', 'startTime', 'endTime'] as const;
+
+/** The hours are one setting, all day or a start and its end: an edit to one keeps all three. */
+const holds = ({ edited }: LiveEdit<EventFormValues>) => (HOURS.some(edited) ? HOURS : []);
 
 /**
  * A personal event: a title, a day, all day or from a start to an end on
@@ -64,7 +67,7 @@ export function EventForm({
     resolver: useZodResolver(createCalendarEventSchema),
     defaultValues: values,
   });
-  useLiveValues(form, values, TOGETHER);
+  useLiveValues(form, values, holds);
   const { register, control, handleSubmit, getValues, setValue, formState } = form;
   const allDay = useWatch({ control, name: 'allDay' });
   const startTime = useWatch({ control, name: 'startTime' });

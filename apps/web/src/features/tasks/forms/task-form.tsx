@@ -22,16 +22,15 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ChoiceRow } from '../components/choice-row';
 import { type ProjectFieldSearch, ProjectSelectRow } from '../components/project-select-row';
-import type { TaskFormInput, TaskFormOutput, TaskFormValues } from '../lib/task-form';
+import {
+  type TaskFormInput,
+  type TaskFormOutput,
+  type TaskFormValues,
+  taskHolds,
+} from '../lib/task-form';
 import { TaskDueRow } from './task-due-row';
 import { TaskFocusRow } from './task-focus-row';
 import { type MilestoneFieldSearch, TaskMilestoneRow } from './task-milestone-row';
-
-/** A time is of its day, and a milestone of its project. */
-const TOGETHER = [
-  ['dueDate', 'dueTime'],
-  ['projectId', 'milestoneId'],
-] as const;
 
 /**
  * The task dialog's form: the title and notes as the design system's labelled fields, then the rows
@@ -81,7 +80,7 @@ export function TaskForm({
     resolver: useZodResolver(createTaskSchema),
     defaultValues: values,
   });
-  useLiveValues(form, values, TOGETHER);
+  useLiveValues(form, values, taskHolds);
   const { register, control, handleSubmit, setValue, getValues, formState } = form;
   // The milestone picked from the search: named, and kept on a project pick, past `milestones`.
   const [pickedMilestone, setPickedMilestone] = useState<{

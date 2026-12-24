@@ -1,5 +1,5 @@
 import type { TaskEntity, TaskInput } from '@oppenheimer/frontend-consumer';
-import { addDays, changedFields, weekdayOf } from '@oppenheimer/frontend-web';
+import { addDays, changedFields, type LiveEdit, weekdayOf } from '@oppenheimer/frontend-web';
 import type { CreateTaskDto, createTaskSchema, TaskStatus } from '@oppenheimer/shared/schemas/task';
 import type { input } from 'zod';
 
@@ -62,6 +62,20 @@ export function taskChangesOf(saved: TaskEntity, values: TaskFormOutput): Partia
   const next = taskInputOf(values);
   const changes = changedFields(taskInputOf(taskValues(saved)), next);
   return changes.dueTime ? { ...changes, dueDate: next.dueDate } : changes;
+}
+
+/**
+ * The fields that stay as shown when the task changes elsewhere, because what
+ * was edited here needs them: a time its day, a day taken off no time, a
+ * milestone its project, and a move to a project no milestone of the old one.
+ */
+export function taskHolds({ shown, saved, edited }: LiveEdit<TaskFormInput>) {
+  const held: ('dueDate' | 'dueTime' | 'projectId' | 'milestoneId')[] = [];
+  if (edited('dueTime') && shown.dueTime && !saved.dueDate) held.push('dueDate');
+  if (edited('dueDate') && !shown.dueDate) held.push('dueTime');
+  if (edited('milestoneId') && shown.milestoneId) held.push('projectId');
+  if (edited('projectId') && shown.projectId !== saved.projectId) held.push('milestoneId');
+  return held;
 }
 
 /** The due date's one-click days: today, tomorrow, next Monday. */
