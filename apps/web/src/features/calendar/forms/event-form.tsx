@@ -27,13 +27,12 @@ import {
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { input } from 'zod';
+import { EVENT_HOURS } from '../lib/event-changes';
 
 export type EventFormValues = input<typeof createCalendarEventSchema>;
 
-const HOURS = ['allDay', 'startTime', 'endTime'] as const;
-
-/** The hours are one setting, all day or a start and its end: an edit to one keeps all three. */
-const holds = ({ edited }: LiveEdit<EventFormValues>) => (HOURS.some(edited) ? HOURS : []);
+const holds = ({ edited }: LiveEdit<EventFormValues>) =>
+  EVENT_HOURS.some(edited) ? EVENT_HOURS : [];
 
 /**
  * A personal event: a title, a day, all day or from a start to an end on

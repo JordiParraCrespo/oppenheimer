@@ -65,6 +65,7 @@ export function MilestoneDialog({
   // The form waits for both: drawn without the milestone it would be a New milestone, and without
   // a project past the walk the field would say Choose project over the id it saves. Once drawn it
   // stays: waiting again, for a project it was moved to meanwhile, would take away what was typed.
+  // A read that fails then is said above it.
   const [drawn, setDrawn] = useState(false);
   const needsPicked =
     startsOn !== undefined &&
@@ -75,9 +76,8 @@ export function MilestoneDialog({
   const waiting =
     !drawn &&
     ((needsMilestone && milestoneRead.isPending) || (needsPicked && pickedRead.isPending));
-  const failedRead = drawn
-    ? undefined
-    : needsMilestone && milestoneRead.isError
+  const failedRead =
+    needsMilestone && milestoneRead.isError
       ? milestoneRead
       : needsPicked && pickedRead.isError
         ? pickedRead
@@ -130,10 +130,9 @@ export function MilestoneDialog({
           </DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <div className="pb-6">
-            {waiting ? (
-              <LoadingStatus />
-            ) : failedRead ? (
+          <div className="flex flex-col gap-4 pb-6">
+            {waiting ? <LoadingStatus /> : null}
+            {failedRead ? (
               <ErrorAlert
                 error={failedRead.error}
                 fallback={t('tasks.milestone.loadFailed')}
@@ -143,7 +142,8 @@ export function MilestoneDialog({
                   </Button>
                 }
               />
-            ) : (
+            ) : null}
+            {drawn ? (
               <MilestoneForm
                 values={values}
                 projects={projects ?? []}
@@ -156,7 +156,7 @@ export function MilestoneDialog({
                 onCancel={onClose}
                 onDelete={milestone ? () => setDeleting(true) : undefined}
               />
-            )}
+            ) : null}
           </div>
         </DialogBody>
       </DialogContent>

@@ -126,7 +126,8 @@ export function TaskEditor({
   // And for the project it starts on, past the walk.
   if (!drawn && needsFiledIn && filedInRead.isPending)
     return <TaskEditorSkeleton existing={Boolean(task)} />;
-  // Any of these reads failing would draw the form filed elsewhere, so the dialog says so instead.
+  // Any of these reads failing would draw the form filed elsewhere, so the dialog says so
+  // instead; a form already drawn stays, under the same alert.
   const filingRead =
     wanted !== undefined && !walked && filedUnder.isError && !filedUnder.data
       ? filedUnder
@@ -135,18 +136,18 @@ export function TaskEditor({
         : needsFiledIn && filedInRead.isError
           ? filedInRead
           : undefined;
-  if (filingRead && !drawn)
-    return (
-      <ErrorAlert
-        error={filingRead.error}
-        fallback={t('tasks.dialog.loadFailed')}
-        action={
-          <Button variant="ghost" size="sm" onClick={() => void filingRead.refetch()}>
-            {t('common.retry')}
-          </Button>
-        }
-      />
-    );
+  const filingAlert = filingRead ? (
+    <ErrorAlert
+      error={filingRead.error}
+      fallback={t('tasks.dialog.loadFailed')}
+      action={
+        <Button variant="ghost" size="sm" onClick={() => void filingRead.refetch()}>
+          {t('common.retry')}
+        </Button>
+      }
+    />
+  ) : null;
+  if (filingAlert && !drawn) return filingAlert;
 
   if (!drawn) setDrawn(true);
 
@@ -181,6 +182,7 @@ export function TaskEditor({
   return (
     <>
       {alert}
+      {filingAlert}
       <TaskForm
         values={values}
         projects={choices}

@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   /** The walk of the projects is still on its way. */
   walkPending: false,
   targetDate: null as string | null,
+  projectId: P_FAR,
   refetch: vi.fn(),
   mutate: vi.fn(),
 }));
@@ -64,7 +65,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => {
               data: {
                 id,
                 name: 'Launch',
-                projectId: P_FAR,
+                projectId: state.projectId,
                 startDate: null,
                 targetDate: state.targetDate,
               },
@@ -83,6 +84,7 @@ afterEach(() => {
   state.projectFails = false;
   state.walkPending = false;
   state.targetDate = null;
+  state.projectId = P_FAR;
   state.refetch.mockClear();
   state.mutate.mockClear();
 });
@@ -130,6 +132,21 @@ describe('A milestone that changes while its dialog is open', () => {
     await waitFor(() =>
       expect(state.mutate).toHaveBeenCalledWith({ id: 'm-1', input: { name: 'Launch day' } }),
     );
+  });
+
+  it('says when the project it was moved to did not load, beside the name being typed', () => {
+    const dialog = () => (
+      <MilestoneDialog milestoneId="m-1" onClose={vi.fn()} onDeleted={vi.fn()} />
+    );
+    state.projectId = 'p-near';
+    const { rerender } = render(dialog());
+    fireEvent.change(name(), { target: { value: 'Launch day' } });
+    state.projectId = P_FAR;
+    state.projectFails = true;
+    rerender(dialog());
+    expect(name().value).toBe('Launch day');
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(state.refetch).toHaveBeenCalled();
   });
 
   it('starts a new one on the first project once the walk answers, and keeps its name', () => {

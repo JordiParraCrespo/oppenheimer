@@ -415,6 +415,18 @@ describe('TaskEditor: a task that changes while it is open', () => {
     );
   });
 
+  it('says when the milestone it was moved to cannot be read, beside the title being typed', () => {
+    state.task = task();
+    const { rerender } = render(editor());
+    fireEvent.change(title(), { target: { value: 'Ship it today' } });
+    state.farFailed = true;
+    state.task = task({ milestoneId: M_FAR, projectId: P_FAR });
+    rerender(editor());
+    expect(title().value).toBe('Ship it today');
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(state.refetchMilestone).toHaveBeenCalled();
+  });
+
   // A task opened again draws the copy read last time, and the newer one lands just after.
   it('adds to the notes as they are now, not as they were cached', async () => {
     state.task = task();
