@@ -1,10 +1,11 @@
-import type { InboxItem } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import { inboxCopy } from '../lib/inbox-copy';
 import { InboxGmailCard } from '../sections/inbox-gmail-card';
 import { InboxWhatsappCard } from '../sections/inbox-whatsapp-card';
+import { gmailItem, whatsappItem } from './inbox-items.spec-support';
 
 /**
  * A dropped connection's card is the way back: Gmail's Reconnect must name the
@@ -30,16 +31,9 @@ vi.mock('@oppenheimer/frontend-web', () => ({
   readableDetail: (text: string) => text,
 }));
 
-const t = ((key: string) => key) as never;
-const whatsapp = (hostOnline: boolean) =>
-  ({
-    kind: 'whatsapp',
-    account: { label: 'Shop', number: '+34600111222', statusReason: null, hostOnline },
-  }) as unknown as Extract<InboxItem, { kind: 'whatsapp' }>;
-const gmail = {
-  kind: 'gmail',
-  connection: { id: 'gm-1', label: 'Work', accountEmail: 'ana@gmail.test' },
-} as unknown as Extract<InboxItem, { kind: 'gmail' }>;
+const t = echoTranslator();
+const whatsapp = (hostOnline: boolean) => whatsappItem({}, { hostOnline });
+const gmail = gmailItem();
 
 afterEach(() => {
   cleanup();
