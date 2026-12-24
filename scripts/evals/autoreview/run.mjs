@@ -227,12 +227,11 @@ const normalise = (file) =>
 /**
  * A planted case passes when a finding its brief reports (P0 or P1, and P2 for
  * architecture) sits on one of its files and names the defect (`match`, over
- * the summary). A decoy passes when no P0 or
- * P1 finding sits on any of its files.
+ * the summary). A decoy passes when no such finding sits on any of its files.
  */
 export function grade(testCase, review) {
   if (!review) return { parsed: false, pass: false };
-  const counted = testCase.decoyOf ? SERIOUS : prioritiesOf(testCase);
+  const counted = prioritiesOf(testCase);
   const serious = review.findings.filter((f) => counted.includes(String(f.priority).toUpperCase()));
   const own = new Set([...caseFiles(testCase.id), ...baseFiles(testCase.id)]);
   const onCase = serious.filter((f) => own.has(normalise(f.file)));

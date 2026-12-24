@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  caseFiles,
   grade,
   loadCases,
   parseReview,
@@ -60,6 +61,16 @@ test('a decoy passes with no P0/P1 on its files, and fails with one', () => {
     grade(decoy, parseReview(answer([{ priority: 'P1', file, summary: 'x' }]))).pass,
     false,
   );
+});
+
+test('a P2 counts for the architecture brief, on a planted case and on its decoy', () => {
+  const planted = byId('second-cursor');
+  const p2 = { priority: 'P2', summary: 'the shared keysetCursorOf does this' };
+  const hit = { ...p2, file: planted.expect.files[0] };
+  assert.equal(grade(planted, parseReview(answer([hit]))).pass, true);
+  const noise = { ...p2, file: caseFiles('shared-cursor-ok')[0] };
+  const result = grade(byId('shared-cursor-ok'), parseReview(answer([noise])));
+  assert.deepEqual([result.pass, result.noise], [false, 1]);
 });
 
 test('an answer with no JSON block is unparsed, never a pass', () => {

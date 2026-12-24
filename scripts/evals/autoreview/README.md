@@ -72,7 +72,7 @@ Grading:
 - a planted case passes when a `P0` or `P1` finding (or a `P2` from the
   architecture brief) sits on one of the files
   in its `expect.files` and its summary matches `expect.match`;
-- a decoy passes when no `P0` or `P1` finding sits on any of its files;
+- a decoy passes when no finding of those priorities sits on any of its files;
 - an answer with no JSON block is unparsed, which is a failure.
 
 Run it when the autoreview brief, its hunt list, or the rules it points at
