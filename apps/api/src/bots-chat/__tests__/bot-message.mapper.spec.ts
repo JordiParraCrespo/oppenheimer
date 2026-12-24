@@ -1,9 +1,9 @@
 import { BotMessageMapper } from '../bot-message.mapper';
-import { BotApprovalEntity } from '../domain/bot-approval.entity';
-import { approvalFinishedTurn, stoppedLine } from '../domain/bot-approval.policy';
-import { BotGoalEntity } from '../domain/bot-goal.entity';
-import { goalPauseLine } from '../domain/bot-goal.policy';
-import { BotMessageEntity } from '../domain/bot-message.entity';
+import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import { approvalFinishedTurn, stoppedLine } from '../domain/approvals/bot-approval.policy';
+import { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
+import { goalPauseLine } from '../domain/follow-ups/bot-goal.policy';
+import { BotMessageEntity } from '../domain/messages/bot-message.entity';
 
 /**
  * A chat's lines from the row back to the response, each as the rule that

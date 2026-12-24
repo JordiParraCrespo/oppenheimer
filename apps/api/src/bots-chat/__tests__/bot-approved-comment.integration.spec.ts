@@ -22,9 +22,9 @@ import { GithubPullsAdapter } from '../../github/infrastructure/github-pulls.ada
 import { FindIssueQuery } from '../../github/queries/find-issue/find-issue.query';
 import { AddPullRequestCommentCommand } from '../../pull-requests/commands/add-pull-request-comment/add-pull-request-comment.command';
 import { AddPullRequestConversationCommentCommand } from '../../pull-requests/commands/add-pull-request-conversation-comment/add-pull-request-conversation-comment.command';
-import { BotApprovedCallResolver } from '../application/bot-approved-call.resolver';
-import { BotIssueToolsFactory } from '../application/bot-issue-tools.factory';
-import { BotPullRequestToolsFactory } from '../application/bot-pull-request-tools.factory';
+import { BotApprovedCallResolver } from '../application/approvals/bot-approved-call.resolver';
+import { BotIssueToolsFactory } from '../application/github/bot-issue-tools.factory';
+import { BotPullRequestToolsFactory } from '../application/github/bot-pull-request-tools.factory';
 import { BotApprovalMapper } from '../bot-approval.mapper';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
@@ -37,8 +37,8 @@ import { BotDecisionOrmEntity } from '../database/bot-decision.orm-entity';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import type { BotTurnRepository } from '../database/bot-turn.repository';
-import { BotApprovalEntity } from '../domain/bot-approval.entity';
-import { NO_PERMISSIONS } from '../domain/bot-tool-permission.policy';
+import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import { NO_PERMISSIONS } from '../domain/approvals/bot-tool-permission.policy';
 import { botStreamFake } from './bot-chat-ports.spec-support';
 import {
   botTurnRepository,

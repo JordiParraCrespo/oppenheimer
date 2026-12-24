@@ -1,11 +1,11 @@
 import { Duration, Time } from '@oppenheimer/backend-core';
-import { promptText } from './domain/bot-prompt-text.policy';
 import type {
   WeatherForecast,
   WeatherInstant,
   WeatherInterval,
-} from './domain/weather-forecast.policy';
-import type { WorldWeatherPlace } from './domain/weather-place.policy';
+} from './domain/places/weather-forecast.policy';
+import type { WorldWeatherPlace } from './domain/places/weather-place.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
 
 const HOUR = Duration.hours(1).toMilliseconds();
 

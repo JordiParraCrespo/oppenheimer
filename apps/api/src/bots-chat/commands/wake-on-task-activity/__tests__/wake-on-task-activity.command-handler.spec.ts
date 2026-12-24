@@ -23,12 +23,12 @@ import {
   botOwnerScopeResolverFake,
   botSessionWatchResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import { BotPlanWatchResolver } from '../../../application/bot-plan-watch.resolver';
-import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
-import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
+import { BotPlanWatchResolver } from '../../../application/projects/bot-plan-watch.resolver';
+import { BotSessionWakeResolver } from '../../../application/sessions/bot-session-wake.resolver';
+import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
-import { BotSubscriptionEntity } from '../../../domain/bot-subscription.entity';
-import type { TaskActivityFields } from '../../../domain/bot-task-wake.policy';
+import { BotSubscriptionEntity } from '../../../domain/subscriptions/bot-subscription.entity';
+import type { TaskActivityFields } from '../../../domain/subscriptions/bot-task-wake.policy';
 import { WakeOnTaskActivityCommand } from '../wake-on-task-activity.command';
 import { WakeOnTaskActivityCommandHandler } from '../wake-on-task-activity.command-handler';
 

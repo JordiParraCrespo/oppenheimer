@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SCOPES, type Scope } from '@oppenheimer/shared';
 import { BotLoopOrmEntity } from './database/bot-loop.orm-entity';
-import { BotLoopEntity } from './domain/bot-loop.entity';
+import { BotLoopEntity } from './domain/follow-ups/bot-loop.entity';
 import { BotLoopResponseDto, BotLoopStateResponseDto } from './dtos/bot-loop.response.dto';
 
 @Injectable()

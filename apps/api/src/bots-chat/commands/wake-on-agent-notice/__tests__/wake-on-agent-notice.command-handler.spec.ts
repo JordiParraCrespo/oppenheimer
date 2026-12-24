@@ -26,16 +26,16 @@ import {
   botOwnerScopeResolverFake,
   botSessionWatchResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
-import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
+import { BotSessionWakeResolver } from '../../../application/sessions/bot-session-wake.resolver';
+import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
-import type { BotMessageEntity } from '../../../domain/bot-message.entity';
+import type { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
 import {
   BotSubscriptionEntity,
   type BotSubscriptionProps,
-} from '../../../domain/bot-subscription.entity';
-import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/bot-subscription.policy';
-import type { BotTurnEntity } from '../../../domain/bot-turn.entity';
+} from '../../../domain/subscriptions/bot-subscription.entity';
+import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/subscriptions/bot-subscription.policy';
+import type { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { WakeOnAgentNoticeCommand } from '../wake-on-agent-notice.command';
 import { WakeOnAgentNoticeCommandHandler } from '../wake-on-agent-notice.command-handler';
 

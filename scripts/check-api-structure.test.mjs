@@ -284,6 +284,33 @@ test('a file the layer does not admit reports its kind, wherever it is', () => {
   ]);
 });
 
+test('domain/ and application/ sort files into folders by capability, one level deep', () => {
+  assert.deepEqual(
+    check({
+      ...CONFORMING,
+      'widget/domain/follow-ups/widget-reminder.entity.ts': '',
+      'widget/domain/places/municipalities.data.ts': '',
+      'widget/application/follow-ups/widget-reminder.resolver.ts': '',
+      'widget/application/follow-ups/widget-reminder.port.ts': '',
+    }).outstanding,
+    [],
+  );
+  for (const [file, kind] of [
+    ['widget/domain/follow-ups/widget-reminder.resolver.ts', 'file-name-not-admitted'],
+    ['widget/application/follow-ups/widget-reminder.entity.ts', 'file-name-not-admitted'],
+    ['widget/application/follow-ups/index.ts', 'barrel-file'],
+    ['widget/domain/follow-ups/late/widget-late.policy.ts', 'layer-too-deep'],
+    ['widget/domain/followUps/widget-reminder.policy.ts', 'layer-dir-not-admitted'],
+    // A bucket, or another layer, is not a capability.
+    ['widget/application/helpers/widget.policy.ts', 'layer-dir-not-admitted'],
+    ['widget/application/domain/widget.policy.ts', 'layer-dir-not-admitted'],
+    // Only the two layers that grow by capability are grouped.
+    ['widget/database/follow-ups/widget-reminder.repository.ts', 'layer-dir-not-admitted'],
+  ]) {
+    assert.deepEqual(kinds(check({ ...CONFORMING, [file]: '' })), [kind], file);
+  }
+});
+
 test('domain/prompts/ holds prose and the module generated from it, and no code of its own', () => {
   const prompts = {
     ...CONFORMING,

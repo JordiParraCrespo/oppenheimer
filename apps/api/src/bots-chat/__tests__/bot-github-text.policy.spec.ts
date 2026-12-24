@@ -5,7 +5,7 @@ import {
   describeTarget,
   type RepositoryView,
   untrusted,
-} from '../application/bot-github-text.policy';
+} from '../application/github/bot-github-text.policy';
 import { context } from './github-text.spec-support';
 
 /**

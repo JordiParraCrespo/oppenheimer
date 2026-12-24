@@ -5,7 +5,7 @@ import {
   modelNamed,
   newestOfFamily,
   planBotSessionLaunch,
-} from '../domain/bot-session-launch.policy';
+} from '../domain/sessions/bot-session-launch.policy';
 
 /**
  * A bot launches a session the way the console's composer does: any model

@@ -67,7 +67,7 @@ holding only the file names that layer admits:
 
 | Directory                     | Holds                                                                                    |
 | ----------------------------- | ---------------------------------------------------------------------------------------- |
-| `domain/`                     | `*.entity.ts`, `*.errors.ts`, `*.policy.ts`, `*.factory.ts`, `*.types.ts`, and `value-objects/*.value-object.ts`, `events/*.domain-event.ts`, `prompts/*.md` with its `prompts.gen.ts`, in folders one level deep (`prompts/core/*.md`) |
+| `domain/`                     | `*.entity.ts`, `*.errors.ts`, `*.policy.ts`, `*.factory.ts`, `*.types.ts`, `*.data.ts` (a table of facts, no rule in it), and `value-objects/*.value-object.ts`, `events/*.domain-event.ts`, `prompts/*.md` with its `prompts.gen.ts`, in folders one level deep (`prompts/core/*.md`) |
 | `database/`                   | `*.orm-entity.ts`, `*.repository.port.ts`, `*.repository.ts`, and `migrations/<13-digit timestamp>-<Name>.ts` |
 | `infrastructure/`             | `*.port.ts`, `*.adapter.ts`, `*.gateway.ts`, `*.processor.ts`, `*.config.ts`, `*.util.ts`, `*.types.ts` |
 | `commands/<use-case>/`        | `<use-case>.command.ts`, `.command-handler.ts`, `.http.controller.ts`, `.request.dto.ts`   |
@@ -79,6 +79,13 @@ holding only the file names that layer admits:
 | `interceptors/`               | `*.interceptor.ts`                                                                         |
 | `probes/`                     | `*.probe.controller.ts`, `*.indicator.ts`                                                  |
 | `__tests__/`                  | `*.spec.ts` (`*.integration.spec.ts` needs Docker), `*.spec-support.ts` for helpers its specs share — and each layer may have its own `*.spec.ts` |
+
+`domain/` and `application/` may sort their files into folders named for a
+capability, in kebab-case and one level deep (`bots-chat/domain/approvals/`,
+`bots-chat/application/approvals/`), once a flat list no longer says what is in
+it. The folder holds what the layer holds, the same name means the same
+capability in both layers, and `domain/events/`, `application/event-handlers/`
+and the specs stay where they are.
 
 Six rules follow from the table and are worth stating on their own, because
 they are the ones that decay first:

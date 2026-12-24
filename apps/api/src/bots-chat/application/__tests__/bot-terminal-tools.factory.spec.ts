@@ -2,11 +2,11 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { DriveSessionTerminalCommand } from '../../../sessions/commands/drive-session-terminal/drive-session-terminal.command';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotHostTargetResolver } from '../bot-host-target.resolver';
-import { BotTerminalToolsFactory } from '../bot-terminal-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
+import { BotTerminalToolsFactory } from '../sessions/bot-terminal-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';

@@ -22,7 +22,7 @@ import { BotApprovalMapper } from '../bot-approval.mapper';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { BotToolPermissionMapper } from '../bot-tool-permission.mapper';
 import { BotTurnMapper } from '../bot-turn.mapper';
-import type { BotApprovalEntity } from '../domain/bot-approval.entity';
+import type { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
 import { BotApprovalOrmEntity } from './bot-approval.orm-entity';
 import type {
   BotApprovalEffects,

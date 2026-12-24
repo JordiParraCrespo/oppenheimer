@@ -2,15 +2,15 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotToolboxFactory } from '../../application/bot-toolbox.factory';
 import {
   BotsChatNotFoundError,
   BotsChatToolPerCallError,
   BotsChatToolUnknownError,
 } from '../../application/bots-chat-errors.factory';
+import { BotToolboxFactory } from '../../application/tools/bot-toolbox.factory';
 import { BOT_TOOL_PERMISSION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotToolPermissionRepositoryPort } from '../../database/bot-tool-permission.repository.port';
-import { BotToolPermissionEntity } from '../../domain/bot-tool-permission.entity';
+import { BotToolPermissionEntity } from '../../domain/approvals/bot-tool-permission.entity';
 import { SetBotToolDecisionCommand } from './set-bot-tool-decision.command';
 
 /**

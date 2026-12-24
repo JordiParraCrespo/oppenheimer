@@ -1,7 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
 import { abilityFactoryFake } from '../../../roles/__tests__/roles-collaborators.spec-support';
-import { BotOwnerPermissionsResolver } from '../bot-owner-permissions.resolver';
+import { BotOwnerPermissionsResolver } from '../approvals/bot-owner-permissions.resolver';
 
 /**
  * What a bot may do is what its owner's roles let them grant a token, in

@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { type ListPage, listPageRequestOf } from '../../../config/list-page';
-import { botNoticeCursor } from '../../application/bot-notice-cursor.policy';
+import { botNoticeCursor } from '../../application/notices/bot-notice-cursor.policy';
 import { BOT_NOTICE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type {
   BotNoticeRepositoryPort,

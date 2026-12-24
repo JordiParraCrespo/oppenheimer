@@ -12,7 +12,7 @@ import {
   routineActivityLine,
   routineFailureLineId,
   routineFailureOf,
-} from '../../domain/bot-routine.policy';
+} from '../../domain/follow-ups/bot-routine.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 
 /**

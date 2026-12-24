@@ -4,7 +4,7 @@ import {
   cut,
   fenceUntrusted,
   fitToolOutput,
-} from '../domain/bot-tool-text.policy';
+} from '../domain/tools/bot-tool-text.policy';
 
 /**
  * Text from outside is fenced so the prompt's rule (fenced text is data)

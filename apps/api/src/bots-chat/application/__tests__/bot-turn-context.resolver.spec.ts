@@ -37,21 +37,24 @@ import {
 import type { BotChannelChat } from '../../database/bot-conversation.repository.port';
 import type { BotHostConversationRepositoryPort } from '../../database/bot-host-conversation.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import { BotApprovalEntity } from '../../domain/bot-approval.entity';
-import { BotConversationSummaryEntity } from '../../domain/bot-conversation-summary.entity';
-import { BotMessageEntity } from '../../domain/bot-message.entity';
-import { telegramTurn } from '../../domain/bot-telegram-turn.policy';
-import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { type BotTurnContext, BotTurnEntity } from '../../domain/bot-turn.entity';
-import { offeredWhereTurnRuns } from '../../domain/bot-turn-runtime.policy';
-import { whatsappContactTurn } from '../../domain/bot-whatsapp-turn.policy';
+import { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
+import {
+  type BotPermissions,
+  NO_PERMISSIONS,
+} from '../../domain/approvals/bot-tool-permission.policy';
+import { telegramTurn } from '../../domain/channels/bot-telegram-turn.policy';
+import { whatsappContactTurn } from '../../domain/channels/bot-whatsapp-turn.policy';
+import { BotConversationSummaryEntity } from '../../domain/memory/bot-conversation-summary.entity';
+import { BotMessageEntity } from '../../domain/messages/bot-message.entity';
+import { type BotTurnContext, BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { offeredWhereTurnRuns } from '../../domain/turns/bot-turn-runtime.policy';
 import type { OwnerHostsPort } from '../../infrastructure/owner-hosts.port';
-import { BotApprovalStartedPolicy } from '../bot-approval-started.policy';
-import { BotModelAccessResolver } from '../bot-model-access.resolver';
-import { BotTurnChannelPolicy } from '../bot-turn-channel.policy';
-import { BotTurnContextResolver } from '../bot-turn-context.resolver';
-import { BotTurnHoldPolicy } from '../bot-turn-hold.policy';
-import { BotVoiceReplyResolver } from '../bot-voice-reply.resolver';
+import { BotApprovalStartedPolicy } from '../approvals/bot-approval-started.policy';
+import { BotVoiceReplyResolver } from '../channels/bot-voice-reply.resolver';
+import { BotModelAccessResolver } from '../turns/bot-model-access.resolver';
+import { BotTurnChannelPolicy } from '../turns/bot-turn-channel.policy';
+import { BotTurnContextResolver } from '../turns/bot-turn-context.resolver';
+import { BotTurnHoldPolicy } from '../turns/bot-turn-hold.policy';
 
 /**
  * How a turn's moment is read and where it goes: the owner's hosts in their

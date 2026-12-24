@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { ListPage } from '../config/list-page';
 import { toListPageResponse } from '../config/list-page.dto';
-import { botNoticeCursor } from './application/bot-notice-cursor.policy';
+import { botNoticeCursor } from './application/notices/bot-notice-cursor.policy';
 import { BotNoticeOrmEntity } from './database/bot-notice.orm-entity';
 import type { NamedBotNotice } from './database/bot-notice.repository.port';
-import { BotNoticeEntity } from './domain/bot-notice.entity';
+import { BotNoticeEntity } from './domain/notices/bot-notice.entity';
 import type { WorkspaceBotNoticePageResponseDto } from './dtos/workspace-bot-notice.response.dto';
 import { WorkspaceBotNoticeResponseDto } from './dtos/workspace-bot-notice.response.dto';
 

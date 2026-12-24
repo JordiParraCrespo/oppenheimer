@@ -6,12 +6,15 @@ import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.ent
 import type { GmailLabel } from '../../../mail/infrastructure/gmail-provider.port';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { FindMailLabelsQuery } from '../../../mail/queries/find-mail-labels/find-mail-labels.query';
-import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
-import { BotMailOrganizeToolsFactory } from '../bot-mail-organize-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import {
+  type BotPermissions,
+  NO_PERMISSIONS,
+} from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { BotMailOrganizeToolsFactory } from '../mail/bot-mail-organize-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * Organizing as a bot's turn sees it: marking under Approve everything runs

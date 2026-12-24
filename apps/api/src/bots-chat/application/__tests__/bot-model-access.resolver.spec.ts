@@ -7,7 +7,7 @@ import {
 import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { botOf } from '../../__tests__/bot-entities.spec-support';
-import { BotModelAccessResolver } from '../bot-model-access.resolver';
+import { BotModelAccessResolver } from '../turns/bot-model-access.resolver';
 
 /**
  * The one place a bot's model call gets its bot and its credential, for a

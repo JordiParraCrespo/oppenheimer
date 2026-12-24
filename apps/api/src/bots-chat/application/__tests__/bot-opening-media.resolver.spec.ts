@@ -23,21 +23,21 @@ import {
 } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import type { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
 import {
   WHATSAPP_IMAGE_OPENING,
   WHATSAPP_VOICE_NOTE_OPENING,
   whatsappContactTurn,
   whatsappTurn,
-} from '../../domain/bot-whatsapp-turn.policy';
+} from '../../domain/channels/bot-whatsapp-turn.policy';
+import type { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
-import { BotOpeningMediaResolver } from '../bot-opening-media.resolver';
+import { BotWhatsappImageResolver } from '../channels/bot-whatsapp-image.resolver';
+import { BotWhatsappVoiceNoteResolver } from '../channels/bot-whatsapp-voice-note.resolver';
+import { BotOpeningMediaResolver } from '../messages/bot-opening-media.resolver';
 import type {
   BotOpeningMediaReaderPort,
   BotOpeningMediaReading,
-} from '../bot-opening-media-reader.port';
-import { BotWhatsappImageResolver } from '../bot-whatsapp-image.resolver';
-import { BotWhatsappVoiceNoteResolver } from '../bot-whatsapp-voice-note.resolver';
+} from '../messages/bot-opening-media-reader.port';
 
 const organizationId = randomUUID();
 const whatsappAccountId = randomUUID();

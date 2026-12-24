@@ -6,7 +6,7 @@ import {
   botMessageRepositoryFake,
   botStreamFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
-import { type StoredDream, undoLineId } from '../../../domain/bot-dream.policy';
+import { type StoredDream, undoLineId } from '../../../domain/memory/bot-dream.policy';
 import { UndoBotMemoryDreamCommand } from '../undo-bot-memory-dream.command';
 import { UndoBotMemoryDreamCommandHandler } from '../undo-bot-memory-dream.command-handler';
 

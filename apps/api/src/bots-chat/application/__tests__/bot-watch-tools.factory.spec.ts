@@ -24,19 +24,19 @@ import {
 import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import { WakeSubscribedBotCommand } from '../../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
-import type { BotSubscriptionEntity } from '../../domain/bot-subscription.entity';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import type { BotSubscriptionEntity } from '../../domain/subscriptions/bot-subscription.entity';
 import {
   BOT_STALL_CHECK_DELAY_MS,
   BOT_SUBSCRIPTIONS_PER_BOT,
-} from '../../domain/bot-subscription.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+} from '../../domain/subscriptions/bot-subscription.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotStallChecksPort } from '../../infrastructure/bot-stall-checks.port';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotSessionWaitResolver } from '../bot-session-wait.resolver';
-import { BotSessionWatchResolver } from '../bot-session-watch.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
-import { BotWatchToolsFactory } from '../bot-watch-tools.factory';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotSessionWaitResolver } from '../sessions/bot-session-wait.resolver';
+import { BotSessionWatchResolver } from '../sessions/bot-session-watch.resolver';
+import { BotWatchToolsFactory } from '../subscriptions/bot-watch-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const owner = emptyScope('owner-1', 'org-1');
 const SESSION = '33333333-3333-4333-8333-333333333333';

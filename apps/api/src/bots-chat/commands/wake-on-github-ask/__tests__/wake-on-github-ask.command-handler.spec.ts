@@ -11,7 +11,7 @@ import {
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botGithubAskResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotGithubAskResolver } from '../../../application/bot-github-ask.resolver';
+import type { BotGithubAskResolver } from '../../../application/github/bot-github-ask.resolver';
 import { WakeOnGithubAskCommand } from '../wake-on-github-ask.command';
 import { WakeOnGithubAskCommandHandler } from '../wake-on-github-ask.command-handler';
 

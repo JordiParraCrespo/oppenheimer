@@ -38,6 +38,7 @@ const CROSS_MODULE_PUBLIC_SURFACE = [
   '\\.repository\\.port\\.ts$', // the port itself
   '^src/[^/]+/infrastructure/[^/]+\\.port\\.ts$', // ports for non-database adapters
   '^src/[^/]+/application/[^/]+\\.port\\.ts$', // ports an application layer publishes
+  '^src/[^/]+/application/[^/]+/[^/]+\\.port\\.ts$', // the same, in a capability folder
   '^src/[^/]+/domain/', // entities, value objects, events, errors
   '^src/[^/]+/dtos/', // the response contracts it publishes
   '\\.(command|query)\\.ts$', // a bus message, to dispatch it

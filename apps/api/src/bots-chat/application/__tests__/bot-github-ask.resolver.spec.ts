@@ -11,7 +11,7 @@ import type { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.qu
 import { listed } from '../../../github/__tests__/github-ports.spec-support';
 import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import type { ListInstallationRepositoriesQueryHandler } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query-handler';
-import { BotGithubAskResolver, type GithubAskOwner } from '../bot-github-ask.resolver';
+import { BotGithubAskResolver, type GithubAskOwner } from '../github/bot-github-ask.resolver';
 
 const owner: GithubAskOwner = {
   userId: 'owner-1',

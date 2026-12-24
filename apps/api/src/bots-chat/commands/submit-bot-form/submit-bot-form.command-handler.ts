@@ -1,6 +1,6 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotFormDecisionResolver } from '../../application/bot-form-decision.resolver';
 import { BotsChatFormValuesInvalidError } from '../../application/bots-chat-errors.factory';
+import { BotFormDecisionResolver } from '../../application/questions/bot-form-decision.resolver';
 import { SubmitBotFormCommand } from './submit-bot-form.command';
 
 /**

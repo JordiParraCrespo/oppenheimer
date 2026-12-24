@@ -22,17 +22,17 @@ import { FindSessionsQuery } from '../../../sessions/queries/find-sessions/find-
 import { SearchSessionsQuery } from '../../../sessions/queries/search-sessions/search-sessions.query';
 import { projectOf } from '../../__tests__/bot-entities.spec-support';
 import { projectPageOf } from '../../__tests__/project-page.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import {
   SESSION_READ_BUDGET_KEY,
   SESSION_READ_CHARS_PER_TURN,
-} from '../../domain/bot-session-read-budget.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BOT_TOOL_OUTPUT_MAX } from '../../domain/bot-tool-text.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotHostToolsFactory } from '../bot-host-tools.factory';
-import { BotSessionLinkResolver } from '../bot-session-link.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+} from '../../domain/sessions/bot-session-read-budget.policy';
+import { BOT_TOOL_OUTPUT_MAX } from '../../domain/tools/bot-tool-text.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotHostToolsFactory } from '../hosts/bot-host-tools.factory';
+import { BotSessionLinkResolver } from '../sessions/bot-session-link.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The host and session tools a bot reads through: each dispatches the

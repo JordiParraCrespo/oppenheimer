@@ -4,12 +4,12 @@ import {
   GEOCODING_ANSWERS,
   MET_NORWAY_LISBON,
 } from '../../__tests__/world-weather-feeds.spec-support';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { AemetWeatherGateway } from '../../infrastructure/aemet-weather.gateway';
 import { WorldWeatherGateway } from '../../infrastructure/world-weather.gateway';
-import type { BotToolContext } from '../bot-tool.factory';
-import { BotWeatherToolsFactory } from '../bot-weather-tools.factory';
+import { BotWeatherToolsFactory } from '../places/bot-weather-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * `weather_forecast` as the model reads it, over AEMET's real files of

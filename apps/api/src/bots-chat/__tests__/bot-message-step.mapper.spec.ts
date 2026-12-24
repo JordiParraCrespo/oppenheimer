@@ -2,10 +2,10 @@ import type { Visual } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
-import { toMailDraft } from '../domain/bot-mail-draft.policy';
-import { toShownImages } from '../domain/bot-shown-image.policy';
-import { toSubagentRuns } from '../domain/bot-subagent.policy';
-import { toVisual } from '../domain/bot-visual.policy';
+import { toMailDraft } from '../domain/mail/bot-mail-draft.policy';
+import { toShownImages } from '../domain/messages/bot-shown-image.policy';
+import { toVisual } from '../domain/messages/bot-visual.policy';
+import { toSubagentRuns } from '../domain/turns/bot-subagent.policy';
 
 /**
  * What a message holds besides its words, read from jsonb whatever a row

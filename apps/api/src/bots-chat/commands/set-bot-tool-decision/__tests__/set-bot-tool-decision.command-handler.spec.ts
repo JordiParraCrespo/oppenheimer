@@ -4,7 +4,7 @@ import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { botToolPermissionRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botToolboxOver } from '../../../__tests__/bot-toolbox.spec-support';
-import { defineBotTool } from '../../../application/bot-tool.factory';
+import { defineBotTool } from '../../../application/tools/bot-tool.factory';
 import type { BotToolPermissionRepositoryPort } from '../../../database/bot-tool-permission.repository.port';
 import { SetBotToolDecisionCommand } from '../set-bot-tool-decision.command';
 import { SetBotToolDecisionCommandHandler } from '../set-bot-tool-decision.command-handler';

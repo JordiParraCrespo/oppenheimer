@@ -22,21 +22,24 @@ import { BotLoopMapper } from '../bot-loop.mapper';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { BotTurnMapper } from '../bot-turn.mapper';
 import { BOT_CONVERSATION_REPOSITORY } from '../bots-chat.di-tokens';
-import type { BotChainState, BotChainVerdict } from '../domain/bot-chain.policy';
-import { sendsAsItGoes } from '../domain/bot-channel-turn.policy';
-import type { BotGoalEntity } from '../domain/bot-goal.entity';
-import { HEARTBEAT_QUIET_ORIGINS, type HeartbeatView } from '../domain/bot-heartbeat.policy';
-import { turnLedgerEntry } from '../domain/bot-ledger.policy';
-import type { BotLoopEntity } from '../domain/bot-loop.entity';
-import { loopKeyPrefix } from '../domain/bot-loop.policy';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
-import { heldBy } from '../domain/bot-rate-limit.policy';
+import { sendsAsItGoes } from '../domain/channels/bot-channel-turn.policy';
+import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
+import {
+  HEARTBEAT_QUIET_ORIGINS,
+  type HeartbeatView,
+} from '../domain/follow-ups/bot-heartbeat.policy';
+import type { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
+import { loopKeyPrefix } from '../domain/follow-ups/bot-loop.policy';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import type { BotChainState, BotChainVerdict } from '../domain/turns/bot-chain.policy';
+import { turnLedgerEntry } from '../domain/turns/bot-ledger.policy';
+import { heldBy } from '../domain/turns/bot-rate-limit.policy';
 import {
   type BotTurnContext,
   type BotTurnEntity,
   ENDED_TURN_STATUSES,
-} from '../domain/bot-turn.entity';
-import { type TurnEndDelivery, turnEndDeliveries } from '../domain/bot-turn-end.policy';
+} from '../domain/turns/bot-turn.entity';
+import { type TurnEndDelivery, turnEndDeliveries } from '../domain/turns/bot-turn-end.policy';
 import { claimAttachmentsWithin, claimShownWithin } from './bot-attachment.repository';
 import type { BotConversationRepositoryPort } from './bot-conversation.repository.port';
 import { clearConsoleChatWithin } from './bot-conversation-clear.repository';

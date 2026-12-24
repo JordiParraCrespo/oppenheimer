@@ -14,8 +14,8 @@ import {
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botLoopResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotLoopRepositoryPort } from '../../../database/bot-loop.repository.port';
-import { BotLoopEntity } from '../../../domain/bot-loop.entity';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import { BotLoopEntity } from '../../../domain/follow-ups/bot-loop.entity';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { FinishBotLoopRunCommand } from '../finish-bot-loop-run.command';
 import { FinishBotLoopRunCommandHandler } from '../finish-bot-loop-run.command-handler';
 

@@ -9,12 +9,12 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { botFormRepositoryFake, botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
-import type { BotFormEntity } from '../../domain/bot-form.entity';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotFormToolsFactory } from '../bot-form-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import type { BotFormEntity } from '../../domain/questions/bot-form.entity';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotFormToolsFactory } from '../questions/bot-form-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const FORM = {
   title: 'Release details',

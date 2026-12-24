@@ -1,4 +1,4 @@
-import { currentToolCall, currentToolName } from '../domain/bot-tool-names.policy';
+import { currentToolCall, currentToolName } from '../domain/tools/bot-tool-names.policy';
 
 // What breaks these: a card raised under a tool's old name that runs as
 // nothing ("there is no longer a tool …") once the tools are renamed, or runs

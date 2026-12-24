@@ -10,7 +10,7 @@ import { WakeOnAgentNoticeCommand } from '../../commands/wake-on-agent-notice/wa
 import { WakeOnTerminalMatchCommand } from '../../commands/wake-on-terminal-match/wake-on-terminal-match.command';
 import { WakeSubscribedBotCommand } from '../../commands/wake-subscribed-bot/wake-subscribed-bot.command';
 import type { BotSubscriptionRepositoryPort } from '../../database/bot-subscription.repository.port';
-import { wakeStateOf } from '../../domain/bot-subscription.policy';
+import { wakeStateOf } from '../../domain/subscriptions/bot-subscription.policy';
 
 /**
  * Where a session's news reaches the bots that follow it. The outbox delivers

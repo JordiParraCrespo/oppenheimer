@@ -24,24 +24,24 @@ import {
   autoVerdict,
   BOT_AUTO_REVIEWER_PROMPT,
   composeAutoReview,
-} from '../../../../apps/api/src/bots-chat/domain/bot-auto-review.policy';
+} from '../../../../apps/api/src/bots-chat/domain/approvals/bot-auto-review.policy';
+import {
+  BOT_RULE_REVIEWER_PROMPT,
+  composeRuleReview,
+  ruleVerdict,
+} from '../../../../apps/api/src/bots-chat/domain/approvals/bot-rule-review.policy';
+import {
+  BOT_GOAL_REVIEWER_PROMPT,
+  composeGoalReview,
+  goalVerdict,
+} from '../../../../apps/api/src/bots-chat/domain/follow-ups/bot-goal-review.policy';
 import {
   BOT_DREAMER_PROMPT,
   composeDreamRequest,
   type DreamFact,
   factRefs,
   readDream,
-} from '../../../../apps/api/src/bots-chat/domain/bot-dream.policy';
-import {
-  BOT_GOAL_REVIEWER_PROMPT,
-  composeGoalReview,
-  goalVerdict,
-} from '../../../../apps/api/src/bots-chat/domain/bot-goal-review.policy';
-import {
-  BOT_RULE_REVIEWER_PROMPT,
-  composeRuleReview,
-  ruleVerdict,
-} from '../../../../apps/api/src/bots-chat/domain/bot-rule-review.policy';
+} from '../../../../apps/api/src/bots-chat/domain/memory/bot-dream.policy';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..', '..');

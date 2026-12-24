@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { BOT_GOAL_PAUSE_REASONS, SCOPES, type Scope } from '@oppenheimer/shared';
 import { BotGoalOrmEntity } from './database/bot-goal.orm-entity';
-import { BotGoalEntity } from './domain/bot-goal.entity';
-import { promptText } from './domain/bot-prompt-text.policy';
+import { BotGoalEntity } from './domain/follow-ups/bot-goal.entity';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
 import { BotGoalResponseDto, BotGoalStateResponseDto } from './dtos/bot-goal.response.dto';
 
 @Injectable()

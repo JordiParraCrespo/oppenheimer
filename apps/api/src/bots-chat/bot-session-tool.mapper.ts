@@ -4,10 +4,10 @@ import {
   repositoryOf,
   type StartSessionInput,
   sessionAgentOf,
-} from './application/bot-session-plan.policy';
-import type { NamedSession } from './domain/bot-session-decision.policy';
-import { launchPhrase } from './domain/bot-session-launch.policy';
-import { clippedForCard } from './domain/bot-tool-text.policy';
+} from './application/sessions/bot-session-plan.policy';
+import type { NamedSession } from './domain/sessions/bot-session-decision.policy';
+import { launchPhrase } from './domain/sessions/bot-session-launch.policy';
+import { clippedForCard } from './domain/tools/bot-tool-text.policy';
 
 /**
  * A session tool's call as the line on the Needs input card, for the person

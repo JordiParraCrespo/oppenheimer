@@ -8,11 +8,11 @@ import { GithubErrors } from '../../../github/domain/github.errors';
 import { FindIssueQuery } from '../../../github/queries/find-issue/find-issue.query';
 import { FindIssueCommentsQuery } from '../../../github/queries/find-issue-comments/find-issue-comments.query';
 import { FindIssuesQuery } from '../../../github/queries/find-issues/find-issues.query';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotIssueToolsFactory } from '../bot-issue-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotIssueToolsFactory } from '../github/bot-issue-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The issue tools: reads dispatch the github module's queries in the owner's

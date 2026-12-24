@@ -16,7 +16,7 @@ import {
   type BotTurnMessage,
   LINK_MAX_FRAME_BYTES,
 } from '@oppenheimer/shared/protocol';
-import { promptText } from './domain/bot-prompt-text.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
 
 /** How long the host may run a turn: the protocol's ceiling. */
 export const BOT_HOST_TURN_SECONDS = BOT_TURN_MAX_SECONDS;

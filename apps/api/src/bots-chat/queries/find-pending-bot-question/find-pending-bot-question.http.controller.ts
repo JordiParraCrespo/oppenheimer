@@ -18,7 +18,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotQuestionMapper } from '../../bot-question.mapper';
-import type { BotQuestionEntity } from '../../domain/bot-question.entity';
+import type { BotQuestionEntity } from '../../domain/questions/bot-question.entity';
 import { BotPendingQuestionResponseDto } from '../../dtos/bot-question.response.dto';
 import { FindPendingBotQuestionQuery } from './find-pending-bot-question.query';
 

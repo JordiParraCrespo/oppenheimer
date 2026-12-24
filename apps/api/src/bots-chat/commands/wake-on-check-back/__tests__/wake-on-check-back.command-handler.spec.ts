@@ -17,8 +17,8 @@ import {
   botModelAccessResolverFake,
   botOwnerScopeResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
+import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
+import type { BotOwnerScopeResolver } from '../../../application/turns/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
 import type { CheckBack } from '../../../infrastructure/bot-check-backs.port';
 import { WakeOnCheckBackCommand } from '../wake-on-check-back.command';

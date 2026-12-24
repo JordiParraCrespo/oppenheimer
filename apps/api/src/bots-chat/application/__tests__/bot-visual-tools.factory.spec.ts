@@ -7,12 +7,16 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { flagEvaluatorFake } from '../../../feature-flags/__tests__/feature-flags-ports.spec-support';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { toVisual, VISUAL_DATA_KEY, VISUALS_PER_TURN } from '../../domain/bot-visual.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import type { BotToolContext } from '../bot-tool.factory';
-import { BotVisualToolsFactory } from '../bot-visual-tools.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import {
+  toVisual,
+  VISUAL_DATA_KEY,
+  VISUALS_PER_TURN,
+} from '../../domain/messages/bot-visual.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotVisualToolsFactory } from '../messages/bot-visual-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 function setup() {
   const context: BotToolContext = {

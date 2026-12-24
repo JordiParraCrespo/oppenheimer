@@ -10,10 +10,10 @@ import {
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botModelAccessResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
+import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { telegramTurn } from '../../../domain/bot-telegram-turn.policy';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import { telegramTurn } from '../../../domain/channels/bot-telegram-turn.policy';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { DeliverBotAnswerCommand } from '../deliver-bot-answer.command';
 import { DeliverBotAnswerCommandHandler } from '../deliver-bot-answer.command-handler';
 

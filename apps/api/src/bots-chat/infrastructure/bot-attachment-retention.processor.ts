@@ -11,7 +11,7 @@ import type { BotAttachmentRepositoryPort } from '../database/bot-attachment.rep
 import {
   BOT_ATTACHMENT_UNSENT_TTL_MS,
   type BotAttachmentEntity,
-} from '../domain/bot-attachment.entity';
+} from '../domain/messages/bot-attachment.entity';
 import type { BotAttachmentFilesPort } from './bot-attachment-files.port';
 
 const SCHEDULER_ID = 'bot-attachment-retention-daily';

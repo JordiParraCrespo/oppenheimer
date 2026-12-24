@@ -4,10 +4,13 @@ import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
 import { botUsageRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { botModelAccessResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotUsageRepositoryPort } from '../../database/bot-usage.repository.port';
-import { BOT_SUGGESTER_PROMPT, type SuggestionMessage } from '../../domain/bot-suggestion.policy';
-import { BotCompletionResolver } from '../bot-completion.resolver';
-import type { BotModelAccessResolver } from '../bot-model-access.resolver';
-import { BotSuggestionResolver } from '../bot-suggestion.resolver';
+import {
+  BOT_SUGGESTER_PROMPT,
+  type SuggestionMessage,
+} from '../../domain/messages/bot-suggestion.policy';
+import { BotSuggestionResolver } from '../messages/bot-suggestion.resolver';
+import { BotCompletionResolver } from '../turns/bot-completion.resolver';
+import type { BotModelAccessResolver } from '../turns/bot-model-access.resolver';
 
 /**
  * Where a suggestion spends: the bot's own model, with no tools, once per

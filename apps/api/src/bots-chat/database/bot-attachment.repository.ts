@@ -16,8 +16,8 @@ import { BotAttachmentMapper } from '../bot-attachment.mapper';
 import {
   BOT_ATTACHMENT_SEND_WINDOW_MS,
   type BotAttachmentEntity,
-} from '../domain/bot-attachment.entity';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
+} from '../domain/messages/bot-attachment.entity';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import { BotAttachmentOrmEntity } from './bot-attachment.orm-entity';
 import type { BotAttachmentRepositoryPort } from './bot-attachment.repository.port';
 

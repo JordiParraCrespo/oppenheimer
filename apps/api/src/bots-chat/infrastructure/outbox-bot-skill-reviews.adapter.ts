@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
-import { BOT_SKILL_REVIEW_DELAY_MS } from '../domain/bot-skill-review.policy';
+import { BOT_SKILL_REVIEW_DELAY_MS } from '../domain/skills/bot-skill-review.policy';
 import type { BotSkillReviewsPort, SkillReviewDue } from './bot-skill-reviews.port';
 
 /** The job that reviews a turn's skills; its payload is `{ organizationId, botId, turnId }`. */

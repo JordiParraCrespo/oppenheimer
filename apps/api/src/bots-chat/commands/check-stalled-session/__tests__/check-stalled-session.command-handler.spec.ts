@@ -26,11 +26,11 @@ import {
   botModelAccessResolverFake,
   botOwnerScopeResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
+import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
+import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
-import { activityMarkOf, type LookState } from '../../../domain/bot-session-look.policy';
-import { BotSubscriptionEntity } from '../../../domain/bot-subscription.entity';
+import { activityMarkOf, type LookState } from '../../../domain/sessions/bot-session-look.policy';
+import { BotSubscriptionEntity } from '../../../domain/subscriptions/bot-subscription.entity';
 import type { BotStallChecksPort } from '../../../infrastructure/bot-stall-checks.port';
 import { CheckStalledSessionCommand } from '../check-stalled-session.command';
 import { CheckStalledSessionCommandHandler } from '../check-stalled-session.command-handler';

@@ -8,13 +8,13 @@ import {
   sendsAsItGoes,
   waitingCardNoticeOf,
   withoutHeldMark,
-} from '../domain/bot-channel-turn.policy';
-import { BotTurnEntity } from '../domain/bot-turn.entity';
+} from '../domain/channels/bot-channel-turn.policy';
 import {
   WHATSAPP_VOICE_NOTE_OPENING,
   whatsappContactTurn,
   whatsappTurn,
-} from '../domain/bot-whatsapp-turn.policy';
+} from '../domain/channels/bot-whatsapp-turn.policy';
+import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
 /**
  * A channel's chat (Telegram, WhatsApp) is a run of conversations, each from

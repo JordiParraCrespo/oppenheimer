@@ -6,7 +6,7 @@
  */
 import { type BotTurnRequest, FakeBotEngine } from '@oppenheimer/backend-agents';
 import { botUsageRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
-import { BotCompletionResolver } from '../bot-completion.resolver';
+import { BotCompletionResolver } from '../turns/bot-completion.resolver';
 
 const REQUEST = {
   provider: 'anthropic' as const,

@@ -78,12 +78,23 @@ const DOMAIN_EVENT_IMPORT = /^\s*import\s[^;]*?from\s+['"][^'"]*\.domain-event['
  * The layer directories a module may have, each with the file names it may
  * hold and the sub-directories it may nest. `files` are matched against the
  * basename; a directory with no entry here does not exist as far as the
- * contract is concerned.
+ * contract is concerned, except in a `grouped` layer: that one may also sort
+ * its files into folders named for a capability, one level deep, each holding
+ * what the layer itself may hold.
  */
 const LAYERS = {
   domain: {
     what: 'the pure domain: aggregates, value objects, domain events, errors, and the rules and types that need nothing but them',
-    files: [/\.entity\.ts$/, /\.errors\.ts$/, /\.policy\.ts$/, /\.factory\.ts$/, /\.types\.ts$/],
+    files: [
+      /\.entity\.ts$/,
+      /\.errors\.ts$/,
+      /\.policy\.ts$/,
+      /\.factory\.ts$/,
+      /\.types\.ts$/,
+      // A table of facts and nothing that decides: what a policy reads, apart from it.
+      /\.data\.ts$/,
+    ],
+    grouped: true,
     dirs: {
       'value-objects': { files: [/\.value-object\.ts$/] },
       events: { files: [/\.domain-event\.ts$/] },
@@ -129,6 +140,7 @@ const LAYERS = {
   application: {
     what: 'the work that needs ports but is not a use case: a *.factory.ts that builds something from them, a *.policy.ts that asserts a rule with them, a *.resolver.ts that answers what a request acts on, a *.registry.ts that collects what other modules contribute — and the *.port.ts another module injects one of them through',
     files: [/\.factory\.ts$/, /\.policy\.ts$/, /\.resolver\.ts$/, /\.registry\.ts$/, /\.port\.ts$/],
+    grouped: true,
     dirs: {
       'event-handlers': {
         what: 'what reacts to a domain event after it is committed',
@@ -542,11 +554,32 @@ function checkSlices(dir, label, kind) {
   }
 }
 
+/**
+ * A name a layer's files may be sorted under: what they are about, in
+ * kebab-case. A bucket or another layer's name says nothing of that.
+ */
+function isCapability(name) {
+  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && !DISSOLVED_DIRS[name] && !LAYERS[name];
+}
+
 function checkLayer(dir, label, spec) {
   checkFiles(dir, label, spec.files, spec.what);
   for (const sub of subDirs(dir)) {
     const subSpec = spec.dirs[sub.name];
     const subLabel = `${label}/${sub.name}`;
+    if (!subSpec && spec.grouped && isCapability(sub.name)) {
+      const groupDir = join(dir, sub.name);
+      if (!requireNonEmpty(groupDir, subLabel)) continue;
+      checkFiles(groupDir, subLabel, spec.files, spec.what);
+      for (const deeper of subDirs(groupDir)) {
+        fail(
+          `${subLabel}/${deeper.name}`,
+          'layer-too-deep',
+          `${subLabel}/${deeper.name}: a capability folder holds files and no folders`,
+        );
+      }
+      continue;
+    }
     if (!subSpec) {
       const allowed = Object.keys(spec.dirs);
       fail(

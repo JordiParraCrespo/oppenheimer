@@ -13,7 +13,7 @@ import {
   botStreamFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import type { BotMessageEntity } from '../../domain/bot-message.entity';
+import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { BotRoutineActivityDomainEventHandler } from '../event-handlers/bot-routine-activity.domain-event-handler';
 

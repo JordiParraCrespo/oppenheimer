@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readAfterHint, sentTurnOf } from '../domain/bot-session-prompt.policy';
+import { readAfterHint, sentTurnOf } from '../domain/sessions/bot-session-prompt.policy';
 
 /** What a bot is told after it typed into a session: the task its words land in, and where to read on. */
 

@@ -1,4 +1,8 @@
-import { placesBillingMonthOf, placesSkuOf, placesUsageOf } from '../domain/places-usage.policy';
+import {
+  placesBillingMonthOf,
+  placesSkuOf,
+  placesUsageOf,
+} from '../domain/places/places-usage.policy';
 
 /**
  * Which SKU a Places call is counted as, and which billing month a moment

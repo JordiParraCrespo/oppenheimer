@@ -4,10 +4,10 @@ import { TelegramAccountEntity } from '../../../telegram/domain/telegram-account
 import type { TelegramMessage } from '../../../telegram/domain/telegram-message.types';
 import { FindTelegramAccountsQuery } from '../../../telegram/queries/find-telegram-accounts/find-telegram-accounts.query';
 import { ReadTelegramChatQuery } from '../../../telegram/queries/read-telegram-chat/read-telegram-chat.query';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotTelegramToolsFactory } from '../bot-telegram-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotTelegramToolsFactory } from '../channels/bot-telegram-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The Telegram tools as the model sees them: a Telegram bot named by its name,

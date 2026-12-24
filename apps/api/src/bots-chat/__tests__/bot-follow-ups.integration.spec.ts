@@ -6,8 +6,12 @@ import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotFollowUpMapper } from '../bot-follow-up.mapper';
 import { BotFollowUpOrmEntity } from '../database/bot-follow-up.orm-entity';
 import { BotFollowUpRepository } from '../database/bot-follow-up.repository';
-import { BotFollowUpEntity } from '../domain/bot-follow-up.entity';
-import { FOLLOW_UP_JOB, firstFollowUpJob, nextFollowUpJob } from '../domain/bot-follow-up.policy';
+import { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
+import {
+  FOLLOW_UP_JOB,
+  firstFollowUpJob,
+  nextFollowUpJob,
+} from '../domain/follow-ups/bot-follow-up.policy';
 
 /**
  * The follow-up table on a real Postgres, through its repository: a promise

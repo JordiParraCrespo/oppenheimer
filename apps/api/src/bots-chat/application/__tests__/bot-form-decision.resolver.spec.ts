@@ -15,9 +15,9 @@ import { SubmitBotFormCommand } from '../../commands/submit-bot-form/submit-bot-
 import { SubmitBotFormCommandHandler } from '../../commands/submit-bot-form/submit-bot-form.command-handler';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { BotFormEntity } from '../../domain/bot-form.entity';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
-import { BotFormDecisionResolver } from '../bot-form-decision.resolver';
+import { BotFormEntity } from '../../domain/questions/bot-form.entity';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { BotFormDecisionResolver } from '../questions/bot-form-decision.resolver';
 
 /**
  * Submitting or dismissing a bot's form, the tool's resume. Either decision

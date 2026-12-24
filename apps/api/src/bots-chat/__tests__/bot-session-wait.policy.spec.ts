@@ -2,7 +2,7 @@ import {
   sessionWaitAnswer,
   sessionWaitOutcome,
   waitViewOf,
-} from '../domain/bot-session-wait.policy';
+} from '../domain/sessions/bot-session-wait.policy';
 
 /**
  * When a bot's in-turn wait on a session is over. What

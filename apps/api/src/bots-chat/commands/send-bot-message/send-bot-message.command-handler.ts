@@ -10,20 +10,20 @@ import {
 } from '../../../bots/bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../../bots/database/model-provider-credential.repository.port';
 import type { ProviderKeySealerPort } from '../../../bots/infrastructure/provider-key-sealer.port';
-import { BotMessageAttachmentsResolver } from '../../application/bot-message-attachments.resolver';
-import { BotSentTurnResolver } from '../../application/bot-sent-turn.resolver';
-import { BotWaitingCardResolver } from '../../application/bot-waiting-card.resolver';
+import { BotWaitingCardResolver } from '../../application/approvals/bot-waiting-card.resolver';
 import {
   BotsChatAttachmentUnsendableError,
   BotsChatNotFoundError,
   BotsChatProviderKeyMissingError,
   BotsChatProvidersNotConfiguredError,
 } from '../../application/bots-chat-errors.factory';
+import { BotMessageAttachmentsResolver } from '../../application/messages/bot-message-attachments.resolver';
+import { BotSentTurnResolver } from '../../application/turns/bot-sent-turn.resolver';
 import { BOT_STREAM } from '../../bots-chat.di-tokens';
-import { refuseConsoleCommand } from '../../domain/bot-built-in.policy';
-import { BotMessageEntity } from '../../domain/bot-message.entity';
-import { maySteer } from '../../domain/bot-steer.policy';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { BotMessageEntity } from '../../domain/messages/bot-message.entity';
+import { refuseConsoleCommand } from '../../domain/tools/bot-built-in.policy';
+import { maySteer } from '../../domain/turns/bot-steer.policy';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { SendBotMessageCommand } from './send-bot-message.command';
 
