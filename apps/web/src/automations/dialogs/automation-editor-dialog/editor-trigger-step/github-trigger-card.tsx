@@ -14,11 +14,11 @@ import {
   GITHUB_EVENT_TYPES,
   type GithubEventType,
 } from '@oppenheimer/shared/automations';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ChoiceToken } from '../../../components/choice-token';
 import { defaultFilter, type GithubCard } from '../lib/automation-draft';
 import { FilterToken } from './filter-token';
+import { listeningText, reposLabelOf } from './lib/github-card-text';
 import { MultiToken } from './multi-token';
 
 /** The word before the filter, by the attribute the event narrows on. */
@@ -29,18 +29,6 @@ const FILTER_WORD = {
   query: 'automations.editor.matching',
   author: 'automations.editor.from',
 } as const;
-
-/**
- * The repositories token: none to pick from yet, the one picked, all of
- * them, or how many.
- */
-function reposLabelOf(offered: number, picked: { name: string }[], t: TFunction): string {
-  if (!offered) return t('automations.editor.reposToPick');
-  if (picked.length === 1) return picked[0]?.name ?? '';
-  return picked.length === offered
-    ? t('automations.editor.anyOfRepos', { count: picked.length })
-    : t('automations.editor.someRepos', { count: picked.length });
-}
 
 /**
  * A GitHub trigger as a sentence (the frame's editor): "[Pull request opened]
@@ -71,17 +59,8 @@ export function GithubTriggerCard({
 
   const picked = repositories.filter((repository) => card.repositories.includes(repository.id));
   const reposLabel = reposLabelOf(repositories.length, picked, t);
-  const listeningOn =
-    picked.length === 1
-      ? (picked[0]?.name ?? '')
-      : t('automations.editor.someRepos', { count: picked.length });
-
   const matches = preview.data?.matches ?? [];
-  const summary = preview.data
-    ? preview.data.count
-      ? t('automations.editor.listening', { repos: listeningOn, count: preview.data.count })
-      : t('automations.editor.listeningNone', { repos: listeningOn })
-    : null;
+  const summary = preview.data ? listeningText(preview.data.count, picked, t) : null;
 
   return (
     <TriggerCard

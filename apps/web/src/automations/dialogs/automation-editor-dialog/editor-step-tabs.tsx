@@ -1,6 +1,7 @@
 import { Check } from '@oppenheimer/design-system-web/icons';
 import { cn } from '@oppenheimer/design-system-web/utils';
 import { useTranslation } from 'react-i18next';
+import { markTone } from './lib/step-mark';
 
 export const EDITOR_STEPS = ['task', 'trigger', 'where'] as const;
 export type EditorStep = (typeof EDITOR_STEPS)[number];
@@ -49,11 +50,7 @@ export function EditorStepTabs({
             <span
               className={cn(
                 'figures flex size-4 items-center justify-center rounded-pill text-micro',
-                ticked
-                  ? 'bg-success text-popover'
-                  : on
-                    ? 'bg-fg text-popover'
-                    : 'bg-border-subtle text-fg-muted',
+                markTone(ticked, on),
               )}
             >
               {ticked ? <Check className="size-2.75" strokeWidth={3} /> : index + 1}

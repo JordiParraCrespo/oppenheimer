@@ -11,14 +11,14 @@ import {
   type AutomationTaskDto,
   automationTaskSchema,
 } from '@oppenheimer/shared/schemas/automation';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { AutomationTaskFields } from './automation-task-fields';
 import { EditorFooter } from './editor-footer';
 import { type EditorStep, EditorSteps } from './editor-steps';
 import { EditorTriggerStep } from './editor-trigger-step/editor-trigger-step';
-import { EditorWhereStep } from './editor-where-step';
+import { EditorWhereStep } from './editor-where-step/editor-where-step';
 import { type AutomationDraft, draftRepoIds, fitCards, whereGap } from './lib/automation-draft';
 
 /**
@@ -83,6 +83,27 @@ export function AutomationEditor({
         : next;
     });
 
+  // The open step's fields; only that one is mounted.
+  const fields: Record<EditorStep, ReactNode> = {
+    task: (
+      <AutomationTaskFields
+        register={form.register}
+        errors={form.formState.errors}
+        voice={voice}
+        onDictatePrompt={dictateIntoField(form, 'prompt')}
+        autoFocus={!editing}
+      />
+    ),
+    trigger: (
+      <EditorTriggerStep
+        triggers={draft.triggers}
+        repositories={repositories}
+        onChange={(triggers) => setDraft((current) => ({ ...current, triggers }))}
+      />
+    ),
+    where: <EditorWhereStep draft={draft} onChange={patchWhere} />,
+  };
+
   return (
     <form
       noValidate
@@ -110,23 +131,7 @@ export function AutomationEditor({
           correlationId={failure?.correlationId}
           className="mb-4"
         />
-        {step === 'task' ? (
-          <AutomationTaskFields
-            register={form.register}
-            errors={form.formState.errors}
-            voice={voice}
-            onDictatePrompt={dictateIntoField(form, 'prompt')}
-            autoFocus={!editing}
-          />
-        ) : step === 'trigger' ? (
-          <EditorTriggerStep
-            triggers={draft.triggers}
-            repositories={repositories}
-            onChange={(triggers) => setDraft((current) => ({ ...current, triggers }))}
-          />
-        ) : (
-          <EditorWhereStep draft={draft} onChange={patchWhere} />
-        )}
+        {fields[step]}
       </DialogBody>
       <EditorFooter
         step={step}

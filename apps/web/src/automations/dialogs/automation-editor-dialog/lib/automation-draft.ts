@@ -223,6 +223,16 @@ export function fitCards(triggers: TriggerCard[], repositories: number[]): Trigg
 /** What still blocks each step, or `null` when it is complete. */
 export type DraftGap = 'name' | 'prompt' | 'trigger' | 'where' | null;
 
+/** The first thing the draft still lacks, in the order the steps ask for it. */
+export function firstGap(
+  taskGap: 'name' | 'prompt' | null,
+  done: { trigger: boolean; where: boolean },
+): DraftGap {
+  if (taskGap) return taskGap;
+  if (!done.trigger) return 'trigger';
+  return done.where ? null : 'where';
+}
+
 export function whereGap(draft: AutomationDraft): DraftGap {
   const placed = isVendorPlace(draft.place) || Boolean(draft.hostId);
   return draft.projectId && draft.repositoryKeys.length && placed ? null : 'where';
