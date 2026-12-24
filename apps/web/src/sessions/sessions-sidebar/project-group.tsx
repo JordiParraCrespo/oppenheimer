@@ -1,6 +1,5 @@
 import {
   IconButton,
-  SidebarEmptyRow,
   SidebarProjectGroup,
   SidebarProjectHeader,
   SortableGroup,
@@ -10,9 +9,9 @@ import { Plus } from '@oppenheimer/design-system-web/icons';
 import type { ProjectEntity, SessionEntity } from '@oppenheimer/frontend-consumer';
 import { useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { emptyMessage } from '../lib/session-groups';
+import { groupLabel } from '../lib/session-groups';
 import { useGroupSessionsMenu } from './hooks/use-group-sessions-menu';
-import { SessionRows } from './session-rows';
+import { ProjectGroupBody } from './project-group-body';
 
 /**
  * One project's group in the sidebar; `project` is null for sessions whose
@@ -61,11 +60,7 @@ export function ProjectGroup({
   onWrite: (error: Error | null) => void;
 }) {
   const { t } = useTranslation();
-  const label = project
-    ? project.isUnassigned
-      ? t('projects.unassigned')
-      : project.name
-    : t('sessions.sidebar.unfiled');
+  const label = groupLabel(t, project);
   const menu = useGroupSessionsMenu({ label, sessions, onDeleteAll, onWrite });
   const current = useRouterState({
     select: (state) =>
@@ -108,24 +103,18 @@ export function ProjectGroup({
           ) : undefined
         }
       />
-      {!open ? null : sessions.length === 0 ? (
-        <SidebarEmptyRow>
-          {emptyMessage(t, narrowed, query)}{' '}
-          {project && !narrowed ? (
-            <button type="button" onClick={() => onNewSessionHere(project)}>
-              {t('sessions.sidebar.startOne')}
-            </button>
-          ) : null}
-        </SidebarEmptyRow>
-      ) : (
-        <SessionRows
+      {open ? (
+        <ProjectGroupBody
+          project={project}
           sessions={sessions}
-          dragDisabled={!project}
+          narrowed={narrowed}
+          query={query}
+          onNewSessionHere={onNewSessionHere}
           onShare={onShare}
           onDelete={onDelete}
           onWrite={onWrite}
         />
-      )}
+      ) : null}
     </SortableGroup>
   );
 

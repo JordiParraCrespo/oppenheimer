@@ -15,6 +15,7 @@ import {
   repositoryOptions,
   type SessionFacet,
   type SessionFilters,
+  tickedRows,
   withoutChip,
 } from '../sessions-sidebar/lib/session-filters';
 
@@ -263,6 +264,13 @@ describe('picking', () => {
     expect(
       facetLabel(filters({ repository: ['acme/api', 'acme/web'] }), 'repository', options, several),
     ).toBe('2 picked');
+  });
+
+  it('ticks the "all" row of a facet with nothing picked, so its list never opens with no tick', () => {
+    expect(tickedRows([], false)).toBe(ALL);
+    expect(tickedRows([], true)).toEqual([ALL]);
+    expect(tickedRows(['acme/api'], false)).toBe('acme/api');
+    expect(tickedRows(['acme/api', 'acme/web'], true)).toEqual(['acme/api', 'acme/web']);
   });
 
   it('draws a chip per picked value, and each chip drops only its own', () => {

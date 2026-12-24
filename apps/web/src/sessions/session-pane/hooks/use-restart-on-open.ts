@@ -8,8 +8,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   asksOnOpen,
   type RestartFacts,
-  type RestartRequest,
   type RestartStatus,
+  restartRequest,
   restartStatus,
 } from '../lib/restart-status';
 
@@ -61,13 +61,7 @@ export function useRestartOnOpen(session: RestartOnOpenSession, auto: boolean): 
   const [answered, setAnswered] = useState<number | null>(null);
   const [timedOut, setTimedOut] = useState(false);
   const stoppedAt = session.stoppedAt?.getTime() ?? null;
-  const request: RestartRequest = isPending
-    ? { state: 'pending' }
-    : error
-      ? { state: 'failed', error }
-      : isSuccess
-        ? { state: 'sent', answered }
-        : { state: 'none' };
+  const request = restartRequest({ isPending, isSuccess, error }, answered);
   const facts: RestartFacts = {
     auto,
     qualifies,

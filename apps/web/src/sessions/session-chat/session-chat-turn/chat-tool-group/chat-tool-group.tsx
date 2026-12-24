@@ -11,6 +11,7 @@ import {
 } from '../../../lib/chat-blocks';
 import { exploredPartsOf } from '../../../lib/explored';
 import { ChatCommandTail } from './chat-command-tail';
+import { ChatExploredTitle } from './chat-explored-title';
 import { ChatToolRow } from './chat-tool-row';
 import { ChatToolTarget } from './chat-tool-target';
 
@@ -48,18 +49,11 @@ export function ChatToolGroup({
 
   return (
     <div className="flex flex-col gap-1">
-      {!grouped && only ? (
-        <ChatToolRow call={only} />
-      ) : grouped ? (
+      {!grouped && only ? <ChatToolRow call={only} /> : null}
+      {grouped ? (
         <ToolCallGroup
           summary={
-            !explored ? (
-              summaryOf(done, t)
-            ) : running ? (
-              <span className="motion-safe:animate-shimmer">{t('sessions.chat.exploring')}</span>
-            ) : (
-              t('sessions.chat.explored.title')
-            )
+            explored ? <ChatExploredTitle live={running !== undefined} /> : summaryOf(done, t)
           }
           detail={explored ? exploredLine(exploredPartsOf(done)) : undefined}
           failed={failed > 0 ? t('sessions.chat.failed', { count: failed }) : undefined}

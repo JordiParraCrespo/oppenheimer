@@ -4,23 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChatPermissionDetail } from './chat-permission-detail';
 import { type PermissionChoice, permissionChoices } from './lib/permission-choices';
-
-/** The card's words for each kind of row; an "always" or a "decline" row adds the agent's own after. */
-const LABELS = {
-  once: 'sessions.chat.permission.allowOnce',
-  always: 'sessions.chat.permission.alwaysAllow',
-  decline: 'sessions.chat.permission.deny',
-  deny: 'sessions.chat.permission.deny',
-  mode: 'sessions.chat.permission.allowOnce',
-} as const;
-
-/** The question the card asks, by the kind of call; the agent's own when it names none. */
-const TITLES = {
-  command: 'sessions.chat.permission.command',
-  edit: 'sessions.chat.permission.edit',
-  write: 'sessions.chat.permission.write',
-  web: 'sessions.chat.permission.web',
-} as const;
+import { permissionRow, permissionStatus, permissionTitle } from './lib/permission-copy';
 
 /**
  * The permission the agent stopped on, answered where the composer was:
@@ -56,51 +40,22 @@ export function ChatPermissionCard({
   const choices = permissionChoices(prompt);
   const refusal = choices.find((choice) => choice.kind === 'deny') ?? null;
   const answered = picked !== null;
-  const pickedKind = choices.find((choice) => choice.option === picked)?.kind ?? null;
   const caution = call?.kind === 'command' && call.target ? riskyCommand(call.target) : false;
-  const title =
-    call && call.kind in TITLES
-      ? t(TITLES[call.kind as keyof typeof TITLES])
-      : call
-        ? t('sessions.chat.permission.tool')
-        : prompt.title;
 
   function choose(choice: PermissionChoice | undefined, words: string | null = null) {
     if (!choice || answered) return;
     onAnswer(choice.option, words);
   }
 
-  const status = answered
-    ? t(
-        pickedKind === 'once' || pickedKind === 'always'
-          ? 'sessions.chat.permission.allowed'
-          : 'sessions.chat.permission.denied',
-        { agent: agentName },
-      )
-    : caution
-      ? t('sessions.chat.permission.caution')
-      : t('sessions.chat.permission.keys', { first: 1, last: choices.length });
-
   return (
     <ApprovalPanel
       autoFocus={!noting}
       tone={caution ? 'caution' : 'default'}
       className="motion-safe:animate-appear"
-      title={title}
+      title={permissionTitle(pending, t)}
       tool={call?.label ?? prompt.head ?? undefined}
       detail={<ChatPermissionDetail pending={pending} />}
-      choices={choices.map((choice) => ({
-        // A refusal that lets the agent go on is said in the agent's words,
-        // so it reads apart from Deny.
-        label: choice.kind === 'decline' && choice.words ? choice.words : t(LABELS[choice.kind]),
-        description:
-          choice.kind === 'deny'
-            ? t('sessions.chat.permission.denyHint', { agent: agentName })
-            : choice.kind === 'always'
-              ? (choice.words ?? undefined)
-              : undefined,
-        tone: choice.kind === 'once' ? 'primary' : choice.kind === 'deny' ? 'danger' : 'default',
-      }))}
+      choices={choices.map((choice) => permissionRow(choice, agentName, t))}
       picked={answered ? choices.findIndex((choice) => choice.option === picked) : null}
       disabled={answered || noting}
       onChoose={(index) => choose(choices[index])}
@@ -145,7 +100,7 @@ export function ChatPermissionCard({
         ) : (
           <>
             <span className="flex-1" aria-live="polite">
-              {status}
+              {permissionStatus({ choices, picked, caution, agent: agentName }, t)}
             </span>
             {refusal && !answered ? (
               <Button variant="ghost" size="sm" onClick={() => setNoting(true)}>

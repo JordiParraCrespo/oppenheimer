@@ -49,12 +49,7 @@ export function provisioningSteps(
   context: ProvisioningContext,
   t: TFunction,
 ): Step[] {
-  const shown: readonly ShownStep[] = context.folder
-    ? folderSteps(steps)
-    : context.skipsCheckout
-      ? cloudSteps(steps)
-      : steps;
-  return shown.map((step) => {
+  return shownSteps(steps, context).map((step) => {
     const key = `sessions.provisioning.steps.${step.id}` as const;
     const label =
       step.id === 'agent' && context.shell
@@ -67,6 +62,14 @@ export function provisioningSteps(
           });
     return { id: step.id, label, meta: meta(step, context, t), state: step.state };
   });
+}
+
+function shownSteps(
+  steps: readonly SessionStartStep[],
+  context: ProvisioningContext,
+): readonly ShownStep[] {
+  if (context.folder) return folderSteps(steps);
+  return context.skipsCheckout ? cloudSteps(steps) : steps;
 }
 
 /**
@@ -92,23 +95,35 @@ function cloudSteps(steps: readonly SessionStartStep[]): ShownStep[] {
  * A folder session's start: the host, then the folder — the one step that
  * stands for what a worktree session spends on the clone and the branch,
  * which a runner reports for a folder only if it reports them at all — then
- * the agent. Opening the folder is done once the agent has started, under way
- * once the host has the session, and failed when either of its steps did.
+ * the agent.
  */
 function folderSteps(steps: readonly SessionStartStep[]): ShownStep[] {
   const byId = new Map(steps.map((step) => [step.id, step]));
   const host = byId.get('host');
   const agent = byId.get('agent');
   const opening = [byId.get('clone'), byId.get('worktree')].filter((step) => step !== undefined);
-  const state: SessionStartStep['state'] = opening.some((step) => step.state === 'failed')
-    ? 'failed'
-    : agent && agent.state !== 'pending'
-      ? 'done'
-      : opening.some((step) => step.state === 'running') || host?.state === 'done'
-        ? 'running'
-        : 'pending';
-  const open: ShownStep = { id: 'open', state, durationMs: null, download: false };
+  const open: ShownStep = {
+    id: 'open',
+    state: openingState(host, opening, agent),
+    durationMs: null,
+    download: false,
+  };
   return [host, open, agent].filter((step) => step !== undefined);
+}
+
+/**
+ * Opening the folder is done once the agent has started, under way once the
+ * host has the session, and failed when either of its steps did.
+ */
+function openingState(
+  host: SessionStartStep | undefined,
+  opening: readonly SessionStartStep[],
+  agent: SessionStartStep | undefined,
+): SessionStartStep['state'] {
+  if (opening.some((step) => step.state === 'failed')) return 'failed';
+  if (agent && agent.state !== 'pending') return 'done';
+  if (host?.state === 'done' || opening.some((step) => step.state === 'running')) return 'running';
+  return 'pending';
 }
 
 function meta(step: ShownStep, context: ProvisioningContext, t: TFunction) {

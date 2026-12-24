@@ -23,8 +23,9 @@ import {
 import type { FileHandOff } from '../../lib/file-hand-off';
 import { ChatFeedbackDraftCard } from './chat-feedback-draft';
 import { ChatPermissionCard } from './chat-permission-card';
+import type { ChatSendResult } from './hooks/use-chat-message';
 import { usePermissionAnswer } from './hooks/use-permission-answer';
-import { type ChatSendResult, SessionChatComposer } from './session-chat-composer';
+import { SessionChatComposer } from './session-chat-composer';
 
 /**
  * How long the words wait after the last file's upload answers. The upload

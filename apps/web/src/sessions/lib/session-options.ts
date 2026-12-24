@@ -263,6 +263,16 @@ export function engineFor(agent: CodingAgentId): { agent: CodingAgentId; model: 
   return { agent, model: defaultModelFor(agent) };
 }
 
+/** Why `host` cannot start `agent`'s cloud; null when it can. */
+function startRefusal(
+  host: HostEntity,
+  agent: HostCloudAgentId,
+  labels: { offline: string; cannot: string },
+): string | null {
+  if (!host.online) return labels.offline;
+  return host.details.startsCloud[agent] === false ? labels.cannot : null;
+}
+
 /**
  * A cloud row's Start from pane: every host, the ones that cannot start
  * `agent`'s cloud disabled and saying why — offline, or a runner the API says
@@ -276,11 +286,7 @@ export function toStartFromOptions(
   labels: { offline: string; cannot: string },
 ): StartFromHost[] {
   return hosts.map((host) => {
-    const reason = !host.online
-      ? labels.offline
-      : host.details.startsCloud[agent] === false
-        ? labels.cannot
-        : null;
+    const reason = startRefusal(host, agent, labels);
     const account = agent === 'claude-code' ? host.details.claudeAccount : null;
     return {
       value: host.id,

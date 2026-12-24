@@ -3,6 +3,7 @@ import { useCloseSession } from '@oppenheimer/frontend-consumer/react';
 import { ConfirmDialog, ErrorAlert } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { closeRefusalReason } from '../lib/close-refusal';
 
 /** What deleting does, per place. */
 const DESCRIPTION = {
@@ -49,12 +50,6 @@ export function DeleteSessionDialog({
   // Only a worktree holds work of ours that a delete could lose.
   const hasWork = session.place === 'worktree';
   const refusal = session.closeRefusal;
-  const refusalKey = refusal ? `errors.byCode.${refusal.code}` : null;
-  const refusalReason = refusalKey
-    ? i18n.exists(refusalKey)
-      ? (i18n.t(refusalKey as never) as string)
-      : t('sessions.deleteSession.refusedUnknown')
-    : null;
 
   return (
     <ConfirmDialog
@@ -87,7 +82,9 @@ export function DeleteSessionDialog({
       {refusal ? (
         <ErrorAlert
           title={t('sessions.deleteSession.refused')}
-          message={[refusalReason, refusal.detail].filter(Boolean).join(' ')}
+          message={[closeRefusalReason(refusal.code, t, i18n), refusal.detail]
+            .filter(Boolean)
+            .join(' ')}
         />
       ) : null}
       {hasWork ? (

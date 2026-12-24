@@ -117,6 +117,13 @@ export function settingsOf(share: SessionShare, now: number): ShareSettings {
   };
 }
 
+/** Who a share for specific people is with: the one address, or how many; empty for any other share. */
+export function sharedWith(share: SessionShare | null, t: TFunction): string {
+  if (share?.audience !== 'people') return '';
+  if (share.people.length === 1) return share.people[0];
+  return t('sessions.share.writeWarningCount', { count: share.people.length });
+}
+
 /** Whether what someone typed is a whole email address. */
 function isEmail(text: string): boolean {
   return z.string().email().safeParse(text.trim()).success;
