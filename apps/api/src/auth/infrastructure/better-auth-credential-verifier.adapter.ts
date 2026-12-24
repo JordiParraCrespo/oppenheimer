@@ -50,7 +50,7 @@ export class BetterAuthCredentialVerifierAdapter implements CredentialVerifierPo
   async verifySession(headers: IncomingHttpHeaders): Promise<VerifiedSession | null> {
     try {
       const found = await auth.api.getSession({ headers: betterAuthHeaders(headers) });
-      return found ? (found as unknown as VerifiedSession) : null;
+      return found;
     } catch (error) {
       if (error instanceof APIError && Number(asRecord(error).statusCode) < 500) return null;
       throw error;
