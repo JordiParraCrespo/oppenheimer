@@ -24,6 +24,7 @@ type message struct {
 // no ping is ever answered.
 type peer struct {
 	pings    atomic.Int32
+	pongWait atomic.Int64 // how long, in nanoseconds, a ping waits for its answer
 	messages chan message
 }
 
@@ -36,6 +37,7 @@ func dial(t *testing.T, read bool) (*websocket.Conn, *peer) {
 		c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 			OnPingReceived: func(context.Context, []byte) bool {
 				p.pings.Add(1)
+				time.Sleep(time.Duration(p.pongWait.Load()))
 				return true
 			},
 		})
@@ -92,6 +94,34 @@ func (s *listSource) Next() (Frame, <-chan struct{}, error) {
 type busySource struct{}
 
 func (busySource) Next() (Frame, <-chan struct{}, error) {
+	return Frame{Data: []byte("x")}, nil, nil
+}
+
+// steadySource has a frame every few milliseconds, as a terminal printing
+// does, and keeps the longest time between two the pump took.
+type steadySource struct {
+	mu      sync.Mutex
+	last    time.Time
+	longest time.Duration
+	taken   int
+}
+
+const steadyEvery = 5 * time.Millisecond
+
+func (s *steadySource) Next() (Frame, <-chan struct{}, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	if wait := steadyEvery - now.Sub(s.last); wait > 0 {
+		ready := make(chan struct{})
+		time.AfterFunc(wait, func() { close(ready) })
+		return Frame{}, ready, nil
+	}
+	if !s.last.IsZero() {
+		s.longest = max(s.longest, now.Sub(s.last))
+	}
+	s.last = now
+	s.taken++
 	return Frame{Data: []byte("x")}, nil, nil
 }
 
@@ -182,6 +212,41 @@ func TestPumpEndsWhenAPingGoesUnanswered(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Pump kept going on a peer that answers no ping")
+	}
+}
+
+// Output keeps flowing while a ping waits for its pong. A pump that waits for
+// it holds every terminal on the socket for a round trip at each ping.
+func TestPumpKeepsWritingWhileAPingWaitsForItsPong(t *testing.T) {
+	const roundTrip = 400 * time.Millisecond
+	conn, p := dial(t, true)
+	p.pongWait.Store(int64(roundTrip))
+	src := &steadySource{}
+	ctx, cancel := context.WithTimeout(context.Background(), 900*time.Millisecond)
+	defer cancel()
+	opts := PumpOptions{PingInterval: 50 * time.Millisecond, PingTimeout: 5 * time.Second, WriteTimeout: time.Second}
+	if err := Pump(ctx, conn, src, opts); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Pump = %v, want ctx's error", err)
+	}
+	if p.pings.Load() == 0 {
+		t.Fatal("no ping was sent, so nothing was measured")
+	}
+	src.mu.Lock()
+	defer src.mu.Unlock()
+	if src.longest > roundTrip/2 {
+		t.Fatalf("output stopped for %s while a ping waited %s for its pong (%d frames)", src.longest, roundTrip, src.taken)
+	}
+}
+
+// Output that still leaves does not hide a dead peer: the socket's buffer
+// takes writes long after the far end stopped answering.
+func TestPumpEndsWhenAPingGoesUnansweredUnderOutput(t *testing.T) {
+	conn, _ := dial(t, false)
+	opts := PumpOptions{PingInterval: 20 * time.Millisecond, PingTimeout: 100 * time.Millisecond, WriteTimeout: time.Second}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := Pump(ctx, conn, &steadySource{}, opts); !errors.Is(err, ErrPing) {
+		t.Fatalf("Pump = %v, want a ping failure", err)
 	}
 }
 

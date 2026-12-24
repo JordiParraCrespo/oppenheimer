@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -27,8 +28,8 @@ type Source interface {
 type PumpOptions struct {
 	// PingInterval is how often a ping is written; zero writes none.
 	PingInterval time.Duration
-	// PingTimeout bounds a ping: it waits for its pong, so on a dead peer
-	// this is what ends the pump.
+	// PingTimeout bounds a ping, from its wait for the frame being written to
+	// its pong: on a dead peer this is what ends the pump.
 	PingTimeout time.Duration
 	// WriteTimeout bounds one frame's write.
 	WriteTimeout time.Duration
@@ -51,12 +52,13 @@ func failedWrite(ctx context.Context, err, kind error) error {
 	return fmt.Errorf("%w: %w", kind, err)
 }
 
-// Pump is the one goroutine that writes to conn: frames from src in the order
-// src gives them, and a ping every PingInterval. A busy socket still pings: a
-// tick that fired while frames were waiting is served between two of them.
+// Pump writes to conn: frames from src in the order src gives them, and a
+// ping every PingInterval. The pings run beside the frames, since a ping
+// waits for its pong and the frames must not wait with it; the socket lets a
+// ping in between two frames, so a busy one still pings.
 // It returns the first write or ping error, src's error, or ctx's. A write or
 // ping that fails once ctx is done reports ctx's error: that is shutdown, not
-// a failed peer.
+// a failed peer. No ping is left running when it returns.
 func Pump(ctx context.Context, conn *websocket.Conn, src Source, opts PumpOptions) error {
 	return pump(ctx, conn, &sourceAdapter{src: src}, opts)
 }
@@ -75,57 +77,73 @@ func PumpChan(ctx context.Context, conn *websocket.Conn, frames <-chan []byte, d
 }
 
 // source is what the one loop reads from: a frame now if there is one, and
-// otherwise a wait for a frame, the ping tick or ctx.
+// otherwise a wait for a frame or ctx.
 type source interface {
 	poll() (frame Frame, ok bool, err error)
-	wait(ctx context.Context, tick <-chan time.Time) (frame Frame, ok, ticked bool, err error)
+	wait(ctx context.Context) (frame Frame, ok bool, err error)
 }
 
 func pump(ctx context.Context, conn *websocket.Conn, src source, opts PumpOptions) error {
-	var tick <-chan time.Time
-	if opts.PingInterval > 0 {
-		ticker := time.NewTicker(opts.PingInterval)
-		defer ticker.Stop()
-		tick = ticker.C
+	if opts.PingInterval <= 0 {
+		return writeFrames(ctx, conn, src, opts)
 	}
-	ping := func() error {
+	// A failed ping ends the frames, with the failure as pinged's cause.
+	pinged, stop := context.WithCancelCause(ctx)
+	var pings sync.WaitGroup
+	pings.Add(1)
+	go func() {
+		defer pings.Done()
+		if err := pingEvery(pinged, conn, opts); err != nil {
+			stop(err)
+		}
+	}()
+	err := writeFrames(pinged, conn, src, opts)
+	stop(nil)
+	pings.Wait()
+	if cause := context.Cause(pinged); ctx.Err() == nil && errors.Is(cause, ErrPing) {
+		return cause
+	}
+	return err
+}
+
+// pingEvery pings conn until one fails, or until ctx ends, which is no
+// failure.
+func pingEvery(ctx context.Context, conn *websocket.Conn, opts PumpOptions) error {
+	ticker := time.NewTicker(opts.PingInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+		}
 		pingCtx, cancel := context.WithTimeout(ctx, opts.PingTimeout)
-		defer cancel()
-		if err := conn.Ping(pingCtx); err != nil {
+		err := conn.Ping(pingCtx)
+		cancel()
+		if ctx.Err() != nil {
+			return nil
+		}
+		if err != nil {
 			return failedWrite(ctx, err, ErrPing)
 		}
-		return nil
 	}
+}
+
+func writeFrames(ctx context.Context, conn *websocket.Conn, src source, opts PumpOptions) error {
 	for {
 		// A busy source never waits, so this is where it sees ctx end.
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		frame, ok, err := src.poll()
+		if err == nil && !ok {
+			frame, ok, err = src.wait(ctx)
+		}
 		if err != nil {
 			return err
 		}
 		if !ok {
-			var ticked bool
-			frame, ok, ticked, err = src.wait(ctx, tick)
-			switch {
-			case err != nil:
-				return err
-			case ticked:
-				if err := ping(); err != nil {
-					return err
-				}
-				continue
-			case !ok:
-				continue
-			}
-		}
-		select {
-		case <-tick:
-			if err := ping(); err != nil {
-				return err
-			}
-		default:
+			continue
 		}
 		kind := websocket.MessageText
 		if frame.Binary {
@@ -156,14 +174,12 @@ func (a *sourceAdapter) poll() (Frame, bool, error) {
 	return frame, ready == nil, nil
 }
 
-func (a *sourceAdapter) wait(ctx context.Context, tick <-chan time.Time) (Frame, bool, bool, error) {
+func (a *sourceAdapter) wait(ctx context.Context) (Frame, bool, error) {
 	select {
 	case <-ctx.Done():
-		return Frame{}, false, false, ctx.Err()
+		return Frame{}, false, ctx.Err()
 	case <-a.ready:
-		return Frame{}, false, false, nil
-	case <-tick:
-		return Frame{}, false, true, nil
+		return Frame{}, false, nil
 	}
 }
 
@@ -189,18 +205,16 @@ func (c chanSource) poll() (Frame, bool, error) {
 	}
 }
 
-func (c chanSource) wait(ctx context.Context, tick <-chan time.Time) (Frame, bool, bool, error) {
+func (c chanSource) wait(ctx context.Context) (Frame, bool, error) {
 	select {
 	case <-c.done:
-		return Frame{}, false, false, errStopped
+		return Frame{}, false, errStopped
 	case <-ctx.Done():
-		return Frame{}, false, false, ctx.Err()
+		return Frame{}, false, ctx.Err()
 	case data, open := <-c.frames:
 		if !open {
-			return Frame{}, false, false, errStopped
+			return Frame{}, false, errStopped
 		}
-		return Frame{Data: data}, true, false, nil
-	case <-tick:
-		return Frame{}, false, true, nil
+		return Frame{Data: data}, true, nil
 	}
 }
