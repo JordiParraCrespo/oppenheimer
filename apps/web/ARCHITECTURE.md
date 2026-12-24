@@ -61,6 +61,35 @@ the kernel or the kit imports it back.
 columns: the section, dialog or screen above them fetches and passes the
 result down.
 
+## A module in the unit layout
+
+The console is moving from features to modules directly under `src/`, one at a
+time, each whole. A module groups its files by the view that owns them instead
+of by kind; the features not moved yet keep the layout above, and new work goes
+where its module already is.
+
+```
+src/<module>/
+├── screens/  tables/  dialogs/  forms/   # units: one file, or a folder
+├── <unit>/                               # a unit outside those families, a sidebar for one
+├── components/  hooks/  lib/             # what several units use
+└── __tests__/
+```
+
+- A folder unit is entered through the file with its name:
+  `tables/runs-table/runs-table.tsx`. Its rows, facets, hooks and lib sit
+  beside it, and a unit may hold another.
+- Outside the unit, only the entry and `<name>-skeleton` may be imported.
+  Inside it, only the entry and `use-*` hooks read data or the router.
+  `units.cjs` lists the exceptions, a unit at a time: `exposes` and `reads`.
+- `components/`, `forms/` and the files directly in `tables/` take props and
+  never read. An effect or a manual memo lives in a `use-*` file.
+- A module imports no other module and no feature. A route mounts units and
+  reads search schemas; a provider mounts dialogs.
+
+`scripts/module-boundaries.test.mjs` has an example of each import that passes
+and each that fails.
+
 ## A route file composes
 
 A route file holds the `Route` — `beforeLoad`, `validateSearch`, `staticData`,

@@ -1,0 +1,136 @@
+/**
+ * The module layout under an app's `src/`, checked: what a module may hold,
+ * where a folder unit's entry is, and that the app's `units.cjs` names only
+ * what exists. The layout itself is `packages/tsconfig/depcruise/frontend-modules.cjs`,
+ * which the import rules read too. Used by `check-frontend-structure.mjs`.
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, relative } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const {
+  FAMILIES,
+  SHARED,
+  modulesIn,
+  nameOf,
+  unitsIn,
+} = require('../packages/tsconfig/depcruise/frontend-modules.cjs');
+
+const LAYOUT = `${FAMILIES.join(', ')}, ${SHARED.join(', ')}, or a folder entered through the file with its name`;
+const fileFor = (dir, name) =>
+  ['tsx', 'ts'].map((extension) => join(dir, `${name}.${extension}`)).find(existsSync);
+
+/** The modules of an app: their directories, and what the app declares for their units. */
+export function modulesOfApp(appDir) {
+  const src = join(appDir, 'src');
+  const manifest = join(appDir, 'units.cjs');
+  return {
+    src,
+    names: modulesIn(src),
+    declared: existsSync(manifest) ? require(manifest) : {},
+  };
+}
+
+/** What is wrong with the layout of an app's modules. `allowed` holds the names a module may take. */
+export function moduleLayoutProblems(appDir, { app, features, allowed }) {
+  const { src, names, declared } = modulesOfApp(appDir);
+  const problems = [];
+  const known = new Set();
+
+  for (const name of names) {
+    const moduleDir = join(src, name);
+    const label = `${app}/src/${name}`;
+    if (!allowed.has(name)) {
+      problems.push(
+        `${label}: a directory of src/ beside the app's own is a module, named after one of the kernel or the product package`,
+      );
+      continue;
+    }
+    if (existsSync(join(appDir, features, name))) {
+      problems.push(
+        `${label}: ${features}/${name} is there too — a module lives in one place; move the rest of it`,
+      );
+    }
+    for (const entry of readdirSync(moduleDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) {
+        problems.push(`${label}/${entry.name}: a module holds no loose file (${LAYOUT})`);
+      } else if (SHARED.includes(entry.name) && entry.name !== '__tests__') {
+        for (const inner of readdirSync(join(moduleDir, entry.name), { withFileTypes: true })) {
+          if (inner.isDirectory()) {
+            problems.push(
+              `${label}/${entry.name}/${inner.name}: ${entry.name}/ holds files several units use; a piece with private files is a unit of its own`,
+            );
+          }
+        }
+      }
+    }
+    for (const unit of unitsIn(moduleDir)) {
+      known.add(`${name}/${unit}`);
+      if (!fileFor(join(moduleDir, unit), nameOf(unit))) {
+        problems.push(
+          `${label}/${unit}: no ${nameOf(unit)}.tsx — a folder is entered through the file with its name; a module holds ${LAYOUT}`,
+        );
+      }
+    }
+    for (const entry of readdirSync(moduleDir, { recursive: true })) {
+      if (/(^|\/)index\.tsx?$/.test(entry)) {
+        problems.push(`${label}/${entry}: no barrels inside a module; import the file by its path`);
+      }
+    }
+  }
+
+  for (const [unit, { exposes = [], reads = [] }] of Object.entries(declared)) {
+    if (!known.has(unit)) {
+      problems.push(`${app}/units.cjs: '${unit}' is not a folder unit of a module`);
+      continue;
+    }
+    for (const file of [...exposes, ...reads]) {
+      if (!fileFor(join(src, unit), file)) {
+        problems.push(`${app}/units.cjs: '${unit}' declares ${file}, which it does not hold`);
+      }
+    }
+  }
+  return problems;
+}
+
+/** Whether a module's component may read data itself, by its file: the same line the import rules draw. */
+function mayRead(path, declared) {
+  const parts = path.replace(/\.tsx?$/, '').split('/');
+  const file = parts.pop();
+  const [, group] = parts;
+  if (SHARED.includes(group) || group === 'forms') return false;
+  if (parts.length === 2 && FAMILIES.includes(group)) return group !== 'tables';
+  return file === parts.at(-1) || (declared[parts.join('/')]?.reads ?? []).includes(file);
+}
+
+/**
+ * Every component file of the app's modules, with the components it imports
+ * from its own module and whether each may read for itself.
+ */
+export function* moduleComponents(appDir) {
+  const { src, names, declared } = modulesOfApp(appDir);
+  for (const name of names) {
+    for (const entry of readdirSync(join(src, name), { recursive: true })) {
+      if (!entry.endsWith('.tsx') || entry.includes('__tests__/')) continue;
+      const file = join(src, name, entry);
+      const source = readFileSync(file, 'utf8');
+      const locals = new Map();
+      for (const [, imported, from] of source.matchAll(
+        /import\s*{([^}]*)}\s*from\s*'((?:\.|@\/)[^']*)'/g,
+      )) {
+        const target = from.startsWith('@/') ? join(src, from.slice(2)) : join(dirname(file), from);
+        const path = relative(src, target);
+        if (!path.startsWith(`${name}/`)) continue;
+        for (const part of imported.split(',')) {
+          const local = part
+            .trim()
+            .split(/\s+as\s+/)
+            .pop();
+          if (/^[A-Z]/.test(local)) locals.set(local, { path, reads: mayRead(path, declared) });
+        }
+      }
+      yield { file, source, locals };
+    }
+  }
+}

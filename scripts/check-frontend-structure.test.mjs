@@ -32,12 +32,19 @@ function check(files, extra = {}) {
   for (const script of [
     'check-frontend-structure.mjs',
     'list-reads.mjs',
+    'module-layout.mjs',
     'query-state-slots.mjs',
     'skeleton-shape.mjs',
     'skeleton-slab-debt.mjs',
   ]) {
     copyFileSync(new URL(`./${script}`, import.meta.url), join(root, 'scripts', script));
   }
+  const depcruise = 'packages/tsconfig/depcruise';
+  mkdirSync(join(root, depcruise), { recursive: true });
+  copyFileSync(
+    new URL(`../${depcruise}/frontend-modules.cjs`, import.meta.url),
+    join(root, depcruise, 'frontend-modules.cjs'),
+  );
   // A feature is named after a module of the kernel or of the product package.
   mkdirSync(join(root, 'packages/frontend/core/src/modules/users'), { recursive: true });
   mkdirSync(join(root, 'packages/frontend/consumer/src/modules/things'), { recursive: true });
@@ -198,6 +205,90 @@ test('a feature holds only flat kind directories, with no barrel and no loose fi
   assert.match(report, /features\/things\/screens\/index\.ts: no barrels inside a feature/);
   assert.match(report, /features\/things\/things\.tsx: a feature holds kind directories/);
   assert.match(report, /features\/loose\.tsx: a feature is a directory named after a module/);
+});
+
+const THINGS_TABLE = {
+  'src/things/tables/things-table/things-table.tsx': 'export function ThingsTable() {}\n',
+  'src/things/tables/things-table/things-search.ts': 'export const SEARCH = {};\n',
+  'src/things/tables/list-page-foot.tsx': 'export function ListPageFoot() {}\n',
+};
+
+test('a module in the unit layout passes, beside a feature in the old one', () => {
+  const { status, report } = check({
+    ...THINGS_TABLE,
+    'units.cjs':
+      "module.exports = { 'things/tables/things-table': { exposes: ['things-search'] } };\n",
+    'src/things/things-sidebar/things-sidebar.tsx': 'export function ThingsSidebar() {}\n',
+    'src/things/screens/things.tsx': 'export function ThingsScreen() {}\n',
+    'src/things/lib/time.ts': 'export const HOUR = 1;\n',
+    'src/things/__tests__/fixtures/rows.ts': 'export const rows = [];\n',
+    'src/features/users/screens/users.tsx': 'export function UsersScreen() {}\n',
+  });
+  assert.equal(status, 0, report);
+});
+
+test('a module holds units and what they share, each folder with its entry', () => {
+  const { report } = check({
+    ...THINGS_TABLE,
+    'src/things/loose.tsx': 'export function Loose() {}\n',
+    'src/things/sections/thing-list.tsx': 'export function ThingList() {}\n',
+    'src/things/tables/things-table/parts/cell.tsx': 'export function Cell() {}\n',
+    'src/things/components/rows/row.tsx': 'export function Row() {}\n',
+    'src/things/screens/index.ts': "export * from './things';\n",
+    'src/features/things/screens/things.tsx': 'export function ThingsScreen() {}\n',
+    'src/settings/screens/settings.tsx': 'export function SettingsScreen() {}\n',
+  });
+  assert.match(report, /src\/things\/loose\.tsx: a module holds no loose file/);
+  assert.match(report, /src\/things\/sections: no sections\.tsx/);
+  assert.match(report, /src\/things\/tables\/things-table\/parts: no parts\.tsx/);
+  assert.match(report, /src\/things\/components\/rows: components\/ holds files/);
+  assert.match(report, /src\/things\/screens\/index\.ts: no barrels inside a module/);
+  assert.match(report, /src\/things: src\/features\/things is there too/);
+  assert.match(report, /src\/settings: a directory of src\/ beside the app's own is a module/);
+});
+
+test('units.cjs may name only a unit and files that are there', () => {
+  const { report } = check({
+    ...THINGS_TABLE,
+    'units.cjs': `module.exports = {
+  'things/tables/things-table': { exposes: ['things-search', 'gone'], reads: ['moved'] },
+  'things/tables/old-table': {},
+};
+`,
+  });
+  assert.match(report, /'things\/tables\/things-table' declares gone, which it does not hold/);
+  assert.match(report, /'things\/tables\/things-table' declares moved/);
+  assert.match(report, /'things\/tables\/old-table' is not a folder unit/);
+  assert.doesNotMatch(report, /declares things-search/);
+});
+
+test('in a module, a query handed to one unit that may read is reported; to a private row, it passes', () => {
+  const screen = (from) => `import { useThings } from '@oppenheimer/frontend-consumer/react';
+import { ThingList } from '${from}';
+export function Things() {
+  const things = useThings();
+  return <ThingList rows={things.data} />;
+}
+`;
+  const { report } = check({
+    'src/things/screens/things.tsx': screen('../tables/thing-list/thing-list'),
+    'src/things/tables/thing-list/thing-list.tsx': LIST_SECTION,
+    'src/things/tables/other/other.tsx': screen('./thing-list'),
+    'src/things/tables/other/thing-list.tsx': LIST_SECTION,
+  });
+  assert.match(
+    report,
+    /screens\/things\.tsx: subscribes to `things` only to hand it to <ThingList \/> \(things\/tables\/thing-list\/thing-list\)/,
+  );
+  assert.doesNotMatch(report, /other\.tsx: subscribes/);
+});
+
+test('a module file the kit already ships is reported', () => {
+  const { report } = check(
+    { 'src/things/components/empty.tsx': 'export function Empty() {}\n' },
+    { 'packages/frontend/web/src/layout/components/empty.tsx': 'export function Empty() {}\n' },
+  );
+  assert.match(report, /things\/components\/empty\.tsx: @oppenheimer\/frontend-web already ships/);
 });
 
 test('a route file past 120 lines is reported, and one at the cap passes', () => {

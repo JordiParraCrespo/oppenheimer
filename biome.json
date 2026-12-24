@@ -125,6 +125,8 @@
         "apps/*/lib/**",
         "packages/frontend/*/src/**",
         "!**/hooks/**",
+        "!apps/web/src/**/use-*.ts",
+        "!apps/web/src/**/use-*.tsx",
         "!packages/frontend/*/src/react/**"
       ],
       "linter": {
@@ -153,6 +155,8 @@
         "apps/*/lib/**",
         "packages/frontend/*/src/**",
         "!**/hooks/**",
+        "!apps/web/src/**/use-*.ts",
+        "!apps/web/src/**/use-*.tsx",
         "!apps/*/app/**/_layout.tsx",
         "!packages/frontend/*/src/react/**"
       ],
