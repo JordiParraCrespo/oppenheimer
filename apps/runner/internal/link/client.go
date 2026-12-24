@@ -364,16 +364,14 @@ func (c *Client) readLoop(ctx context.Context, conn *websocket.Conn) error {
 	}
 }
 
-// writeLoop is the one goroutine that writes: every send is queued, so a PTY
+// writeLoop writes everything the link sends: every send is queued, so a PTY
 // reader and a heartbeat never interleave a frame, and the outbox decides the
-// order (control first, then attachments in turn). Pings are written here too,
-// by the same pump as `packages/go/ws/conn.go`'s, so nothing else ever writes
-// to the socket.
+// order (control first, then attachments in turn). Pings go out between two
+// frames, by the same pump as `packages/go/ws/conn.go`'s.
 //
-// A ping waits for its pong, which holds the writer for one round trip every
-// interval; on a link that has died it holds it until the timeout, which is
-// what ends the link. The read loop is what receives the pong, so a ping
-// cannot complete on a link nobody reads.
+// A ping waits for its pong without holding the frames up; on a link that has
+// died it waits until the timeout, which is what ends the link. The read loop
+// is what receives the pong, so a ping cannot complete on a link nobody reads.
 func (c *Client) writeLoop(ctx context.Context, conn *websocket.Conn, out *outbox) error {
 	return ws.Pump(ctx, conn, outboxSource{out}, ws.PumpOptions{
 		PingInterval: c.opts.Ping,

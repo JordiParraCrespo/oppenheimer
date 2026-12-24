@@ -298,3 +298,32 @@ func TestProcessesStartingOnADamagedMapSetItAsideOnce(t *testing.T) {
 		t.Fatalf("set aside = %v, want the one damaged file", kept)
 	}
 }
+
+// A create one process gave up leaves the map, and a second process that
+// loaded it meanwhile does not write it back: it holds the first task of a
+// session that never was. Every other session either holds stays.
+func TestACreateGivenUpLeavesTheMapForEveryProcess(t *testing.T) {
+	dir := t.TempDir()
+	daemon, cli := state.New(dir), state.New(dir)
+	working := domain.Session{ID: "s-1", State: domain.StateWorking}
+	creating := domain.Session{ID: "s-2", State: domain.StateCreating, Unfinished: &domain.Unfinished{}}
+	if err := daemon.Save([]domain.Session{working, creating}); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := cli.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := daemon.Save([]domain.Session{working}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cli.Save(append(loaded, domain.Session{ID: "s-3", State: domain.StateWorking})); err != nil {
+		t.Fatal(err)
+	}
+
+	got := byID(t, state.New(dir))
+	if _, kept := got["s-2"]; kept || len(got) != 2 {
+		t.Fatalf("the map holds %v, want s-1 and s-3", got)
+	}
+}

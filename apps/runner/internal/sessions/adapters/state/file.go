@@ -172,11 +172,17 @@ func (s *Store) Save(sessions []domain.Session) error {
 // own over them. Mine is one this process changed since it last saw it
 // (seen); a session it hands over as it saw it is the file's to keep, and
 // so is one another process closed since, which this one would write back
-// open. written is what this process wrote, by id, for its next seen.
+// open. A create this process saw unfinished and no longer hands over is one
+// it gave up, and goes; nothing else leaves the map. written is what this
+// process wrote, by id, for its next seen.
 func merge(seen map[string][]byte, onDisk, mine []domain.Session) (merged []domain.Session, written map[string][]byte) {
 	merged = slices.Clone(onDisk)
-	at := make(map[string]int, len(onDisk))
-	for i, session := range onDisk {
+	merged = slices.DeleteFunc(merged, func(session domain.Session) bool {
+		return session.State == domain.StateCreating && seen[session.ID] != nil &&
+			!slices.ContainsFunc(mine, func(m domain.Session) bool { return m.ID == session.ID })
+	})
+	at := make(map[string]int, len(merged))
+	for i, session := range merged {
 		at[session.ID] = i
 	}
 	written = map[string][]byte{}
@@ -184,6 +190,9 @@ func merge(seen map[string][]byte, onDisk, mine []domain.Session) (merged []doma
 		encoded := encode(session)
 		i, there := at[session.ID]
 		switch {
+		case !there && session.State == domain.StateCreating && bytes.Equal(seen[session.ID], encoded):
+			// The process making it gave it up since.
+			continue
 		case !there:
 			at[session.ID] = len(merged)
 			merged = append(merged, session)

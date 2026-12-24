@@ -271,6 +271,9 @@ func withApp(ctx context.Context, env Env, fn func(context.Context, *cli.App) er
 	if err != nil {
 		return cli.ExitFailure, err
 	}
+	// A command that ended a parent, or saw it end, is still ending the
+	// children: this process is what does it.
+	defer app.Children.Settle()
 	return outcome(fn(ctx, app))
 }
 

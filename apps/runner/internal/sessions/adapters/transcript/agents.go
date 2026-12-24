@@ -50,7 +50,7 @@ func agentReaders(opts Options) map[domain.Agent]any {
 	agents := map[domain.Agent]any{domain.AgentOpenCode: openCodeAgent{owners: newOpenCodeOwners()}}
 	if opts.ClaudeProjects != "" {
 		agents[domain.AgentClaude] = claudeAgent{
-			claudeReader: claudeReader{projects: opts.ClaudeProjects, statusDir: opts.StatusDir},
+			claudeReader: claudeReader{projects: opts.ClaudeProjects, statusDir: opts.StatusDir, paths: newClaudePaths()},
 			questions:    &claudeQuestions{watches: map[string]*questionWatch{}},
 		}
 	}
