@@ -829,6 +829,7 @@
       "search": "Search hosts…",
       "empty": "No host matches.",
       "offline": "offline",
+      "pickedOffline": "{{host}} is offline. Pick another host, or wait for it to come back.",
       "noHost": "No host is online. Start the runner on one of your machines, or run the command below yourself.",
       "start": "Continue on host",
       "starting": "Starting…",

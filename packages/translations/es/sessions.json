@@ -854,6 +854,7 @@
       "search": "Buscar equipos…",
       "empty": "Ningún equipo coincide.",
       "offline": "sin conexión",
+      "pickedOffline": "{{host}} está sin conexión. Elige otro equipo o espera a que vuelva.",
       "noHost": "No hay ningún equipo conectado. Inicia el runner en una de tus máquinas, o ejecuta tú el comando de abajo.",
       "start": "Continuar en el equipo",
       "starting": "Iniciando…",
