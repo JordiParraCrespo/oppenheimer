@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@oppenheimer/design-system-web';
+import type { MilestoneEntity } from '@oppenheimer/frontend-consumer';
 import {
   useCreateMilestone,
   useDeleteMilestone,
@@ -15,7 +16,14 @@ import {
   useUpdateMilestone,
 } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
-import { ConfirmDialog, ErrorAlert, LoadingStatus, notifySuccess } from '@oppenheimer/frontend-web';
+import {
+  ConfirmDialog,
+  changedFields,
+  ErrorAlert,
+  LoadingStatus,
+  notifySuccess,
+} from '@oppenheimer/frontend-web';
+import type { CreateMilestoneDto } from '@oppenheimer/shared/schemas/task';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MilestoneForm, type MilestoneFormValues } from '../forms/milestone-form';
@@ -23,9 +31,10 @@ import { useProjectFieldSearch } from '../hooks/use-project-field-search';
 import { useToday } from '../hooks/use-today';
 
 /**
- * New milestone and Edit milestone. Moving a milestone to another project
- * moves its tasks with it; deleting one keeps its tasks and clears their
- * milestone, which the confirmation says.
+ * New milestone and Edit milestone, which sends only what changed since it
+ * opened. Moving a milestone to another project moves its tasks with it;
+ * deleting one keeps its tasks and clears their milestone, which the
+ * confirmation says.
  */
 export function MilestoneDialog({
   milestoneId,
@@ -44,18 +53,24 @@ export function MilestoneDialog({
   const today = useToday();
   // Read by id: the milestone edited may be past any page a list holds.
   const milestoneRead = useMilestone(milestoneId);
-  const milestone = milestoneRead.data;
+  // Held from its first answer: the read follows every refetch, and what the person changed is
+  // told against what they were shown.
+  const [held, setHeld] = useState<MilestoneEntity>();
+  if (milestoneRead.data && !held) setHeld(milestoneRead.data);
+  const milestone = held ?? milestoneRead.data;
   const nameOf = (row: { id: string; name: string; isUnassigned: boolean }) => ({
     id: row.id,
     name: row.isUnassigned ? t('tasks.sidebar.unassigned') : row.name,
   });
-  const { data: walked } = useProjects({ select: (rows) => rows.map(nameOf) });
+  const walk = useProjects({ select: (rows) => rows.map(nameOf) });
+  const walked = walk.data;
   // The project the field starts on, read by id so it is named past the walk of every project.
   const startsOn = milestone?.projectId ?? projectId;
   const pickedRead = useProject(startsOn);
   const picked = pickedRead.data;
-  // The form waits for both: drawn without the milestone it would be a New milestone, and without
-  // a project past the walk the field would say Choose project over the id it saves.
+  // The form takes its values once, so it waits for them: drawn without the milestone it would be
+  // a New milestone, and without a project past the walk the field would say Choose project over
+  // the id it saves. A new one no project was named for starts on the walk's first.
   const needsPicked =
     startsOn !== undefined &&
     walked !== undefined &&
@@ -63,7 +78,9 @@ export function MilestoneDialog({
     picked === undefined;
   const needsMilestone = milestoneId !== undefined && milestone === undefined;
   const waiting =
-    (needsMilestone && milestoneRead.isPending) || (needsPicked && pickedRead.isPending);
+    (needsMilestone && milestoneRead.isPending) ||
+    (needsPicked && pickedRead.isPending) ||
+    (milestoneId === undefined && projectId === undefined && walk.isPending);
   const failedRead =
     needsMilestone && milestoneRead.isError
       ? milestoneRead
@@ -98,6 +115,15 @@ export function MilestoneDialog({
         startDate: null,
         targetDate: null,
       };
+  const save = (input: CreateMilestoneDto) => {
+    if (!milestone) {
+      create.mutate(input);
+      return;
+    }
+    const changes = changedFields<MilestoneFormValues>(values, input);
+    if (Object.keys(changes).length === 0) onClose();
+    else update.mutate({ id: milestone.id, input: changes });
+  };
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
@@ -130,9 +156,7 @@ export function MilestoneDialog({
                 pending={create.isPending || update.isPending}
                 error={failure ? resolveError(failure, t('tasks.milestone.saveFailed')) : null}
                 submitLabel={t(milestone ? 'tasks.dialog.save' : 'tasks.milestone.add')}
-                onSubmit={(input) =>
-                  milestone ? update.mutate({ id: milestone.id, input }) : create.mutate(input)
-                }
+                onSubmit={save}
                 onCancel={onClose}
                 onDelete={milestone ? () => setDeleting(true) : undefined}
               />

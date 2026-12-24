@@ -31,7 +31,8 @@ export type EventFormValues = input<typeof createCalendarEventSchema>;
 /**
  * A personal event: a title, a day, all day or from a start to an end on
  * it, and notes, which can be dictated. An end that is not after the start
- * is refused on the end field.
+ * is refused on the end field. It starts from `values` once: a refetch never
+ * resets what was typed.
  */
 export function EventForm({
   values,
@@ -61,7 +62,7 @@ export function EventForm({
     CreateCalendarEventDto
   >({
     resolver: useZodResolver(createCalendarEventSchema),
-    values,
+    defaultValues: values,
   });
   const allDay = useWatch({ control, name: 'allDay' });
   const startTime = useWatch({ control, name: 'startTime' });

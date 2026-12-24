@@ -1,5 +1,6 @@
 import { useSuspenseAutomation } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAutomationSave } from '../hooks/use-automation-save';
 import { draftOf, toUpdateInput } from '../lib/automation-draft';
@@ -8,7 +9,8 @@ import { AutomationEditor } from './automation-editor';
 /**
  * Edit automation, in `AutomationEditorDialog`'s `QueryState.Data`: the
  * automation read under Suspense seeds the draft once, then the editor owns
- * it. A refetch that fails keeps the editor and says so above it.
+ * it. The save names the version that draft was made from, so one over
+ * somebody else's is refused, and the editor stays open saying so.
  */
 export function EditAutomation({
   automationId,
@@ -23,19 +25,22 @@ export function EditAutomation({
   const resolveError = useErrorMessage();
   // A refetch that fails is not drawn here: the editor's draft was seeded once.
   const { data: automation } = useSuspenseAutomation(automationId);
+  // `automation` follows every refetch and its version with it: sent with this
+  // older draft, that version would pass the conflict check and undo the newer save.
+  const [opened] = useState(automation);
   const { update, saving, failure } = useAutomationSave(onSaved);
 
   return (
     <AutomationEditor
-      initialDraft={draftOf(automation)}
-      initialTask={{ name: automation.name, prompt: automation.revision.prompt }}
+      initialDraft={draftOf(opened)}
+      initialTask={{ name: opened.name, prompt: opened.revision.prompt }}
       editing
       saving={saving}
       failure={failure ? resolveError(failure, t('automations.editor.saveFailed')) : null}
       onCancel={onClose}
       onSubmit={(draft, task) => {
-        const input = toUpdateInput(draft, task, automation.version);
-        if (input) update.mutate({ id: automation.id, input });
+        const input = toUpdateInput(draft, task, opened.version);
+        if (input) update.mutate({ id: opened.id, input });
       }}
     />
   );

@@ -13,7 +13,8 @@ export type MilestoneFormValues = input<typeof createMilestoneSchema>;
 /**
  * New milestone and Edit milestone: the name, the project (a milestone always has
  * one), and the days it runs: a start with Today, and an end with End of month
- * and In 3 months. Either can be empty; an end before the start is refused.
+ * and In 3 months. Either can be empty; an end before the start is refused. It starts
+ * from `values` once: a refetch never resets what was typed.
  */
 export function MilestoneForm({
   values,
@@ -46,7 +47,7 @@ export function MilestoneForm({
     CreateMilestoneDto
   >({
     resolver: useZodResolver(createMilestoneSchema),
-    values,
+    defaultValues: values,
   });
   const quick = targetQuickDays(today);
 

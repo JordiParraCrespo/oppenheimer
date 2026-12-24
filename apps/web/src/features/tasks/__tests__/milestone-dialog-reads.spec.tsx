@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MilestoneDialog } from '../dialogs/milestone';
 
@@ -18,10 +18,15 @@ vi.mock('@oppenheimer/frontend-core/react', () => ({
   useErrorMessage: () => (_error: unknown, fallback: string) => ({ message: fallback }),
 }));
 
+const P_FAR = vi.hoisted(() => '00000000-0000-4000-8000-000000000001');
 const state = vi.hoisted(() => ({
   milestoneFails: false,
   projectFails: false,
+  /** The walk of the projects is still on its way. */
+  walkPending: false,
+  targetDate: null as string | null,
   refetch: vi.fn(),
+  mutate: vi.fn(),
 }));
 
 const failed = (refetch: () => unknown) => ({
@@ -33,7 +38,7 @@ const failed = (refetch: () => unknown) => ({
 });
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => {
-  const writer = { mutate: vi.fn(), isPending: false, error: null };
+  const writer = { mutate: state.mutate, isPending: false, error: null };
   const walk = { data: [{ id: 'p-near', name: 'Near' }] };
   const picker = {
     items: [],
@@ -48,7 +53,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => {
     useCreateMilestone: () => writer,
     useUpdateMilestone: () => writer,
     useDeleteMilestone: () => writer,
-    useProjects: () => walk,
+    useProjects: () => (state.walkPending ? { data: undefined, isPending: true } : walk),
     useProjectPicker: () => picker,
     useMilestone: (id: string | undefined) =>
       id === undefined
@@ -56,13 +61,19 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => {
         : state.milestoneFails
           ? failed(state.refetch)
           : {
-              data: { id, name: 'Launch', projectId: 'p-far', startDate: null, targetDate: null },
+              data: {
+                id,
+                name: 'Launch',
+                projectId: P_FAR,
+                startDate: null,
+                targetDate: state.targetDate,
+              },
               isPending: false,
             },
     useProject: (id: string | undefined) =>
-      id === 'p-far' && state.projectFails
+      id === P_FAR && state.projectFails
         ? failed(state.refetch)
-        : { data: id === 'p-far' ? { id, name: 'Far', isUnassigned: false } : undefined },
+        : { data: id === P_FAR ? { id, name: 'Far', isUnassigned: false } : undefined },
   };
 });
 
@@ -70,7 +81,10 @@ afterEach(() => {
   cleanup();
   state.milestoneFails = false;
   state.projectFails = false;
+  state.walkPending = false;
+  state.targetDate = null;
   state.refetch.mockClear();
+  state.mutate.mockClear();
 });
 
 function open() {
@@ -92,5 +106,41 @@ describe('Edit milestone when a read by id fails', () => {
     expect(screen.queryByText('tasks.dialog.chooseProject')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
     expect(state.refetch).toHaveBeenCalled();
+  });
+});
+
+/**
+ * Regressions: a refetch reset the name being typed, and Save sent the whole
+ * form, which put the old end back over the one someone else had set.
+ */
+describe('A milestone that changes while its dialog is open', () => {
+  const name = () => screen.getByLabelText<HTMLInputElement>('tasks.milestone.name');
+
+  it('keeps the name being typed, and sends only the name', async () => {
+    const dialog = () => (
+      <MilestoneDialog milestoneId="m-1" onClose={vi.fn()} onDeleted={vi.fn()} />
+    );
+    const { rerender } = render(dialog());
+    fireEvent.change(name(), { target: { value: 'Launch day' } });
+    state.targetDate = '2027-01-15';
+    rerender(dialog());
+    expect(name().value).toBe('Launch day');
+
+    fireEvent.click(screen.getByText('tasks.dialog.save'));
+    await waitFor(() =>
+      expect(state.mutate).toHaveBeenCalledWith({ id: 'm-1', input: { name: 'Launch day' } }),
+    );
+  });
+
+  it('waits for the first project before drawing a new one, whose form takes it once', () => {
+    state.walkPending = true;
+    const dialog = () => <MilestoneDialog onClose={vi.fn()} onDeleted={vi.fn()} />;
+    const { rerender } = render(dialog());
+    expect(screen.queryByLabelText('tasks.milestone.name')).toBeNull();
+    state.walkPending = false;
+    rerender(dialog());
+    expect(screen.getByRole('button', { name: 'tasks.dialog.project' }).textContent).toContain(
+      'Near',
+    );
   });
 });

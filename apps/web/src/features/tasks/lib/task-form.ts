@@ -1,5 +1,5 @@
-import type { TaskEntity } from '@oppenheimer/frontend-consumer';
-import { addDays, weekdayOf } from '@oppenheimer/frontend-web';
+import type { TaskEntity, TaskInput } from '@oppenheimer/frontend-consumer';
+import { addDays, changedFields, weekdayOf } from '@oppenheimer/frontend-web';
 import type { CreateTaskDto, createTaskSchema, TaskStatus } from '@oppenheimer/shared/schemas/task';
 import type { input } from 'zod';
 
@@ -46,6 +46,22 @@ export function taskValues(task: TaskEntity): TaskFormValues {
     focusDate: task.focusDate,
     priority: task.priority,
   };
+}
+
+/** What the form saves: every field, the notes without the space around them. */
+export function taskInputOf(values: TaskFormOutput): TaskInput {
+  return { ...values, notes: values.notes?.trim() ?? '' };
+}
+
+/**
+ * What Save sends for a task that exists: only the fields that differ from
+ * `opened`, the task as the dialog opened it. A time is of a day, and the API
+ * refuses one without the other, so a new time brings its day.
+ */
+export function taskChangesOf(opened: TaskEntity, values: TaskFormOutput): Partial<TaskInput> {
+  const next = taskInputOf(values);
+  const changes = changedFields(taskInputOf(taskValues(opened)), next);
+  return changes.dueTime ? { ...changes, dueDate: next.dueDate } : changes;
 }
 
 /** The due date's one-click days: today, tomorrow, next Monday. */

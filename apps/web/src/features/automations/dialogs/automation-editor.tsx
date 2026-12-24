@@ -75,7 +75,12 @@ export function AutomationEditorDialog({
           </QueryState.Error>
           <QueryState.Data>
             {automationId ? (
-              <EditAutomation automationId={automationId} onClose={onClose} onSaved={onSaved} />
+              <EditAutomation
+                key={automationId}
+                automationId={automationId}
+                onClose={onClose}
+                onSaved={onSaved}
+              />
             ) : (
               <NewAutomation projectId={projectId} onClose={onClose} onSaved={onSaved} />
             )}

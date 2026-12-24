@@ -24,14 +24,21 @@ import { TaskForm } from '../forms/task-form';
 import { useMilestoneFieldSearch } from '../hooks/use-milestone-field-search';
 import { useProjectFieldSearch } from '../hooks/use-project-field-search';
 import { useToday } from '../hooks/use-today';
-import { newTaskValues, type TaskFormOutput, taskValues } from '../lib/task-form';
+import {
+  newTaskValues,
+  type TaskFormOutput,
+  taskChangesOf,
+  taskInputOf,
+  taskValues,
+} from '../lib/task-form';
 import { TaskSessionsRow } from './task-sessions-row';
 import { TaskWorkedByRow } from './task-worked-by-row';
 
 /**
  * The task dialog's body: the task, read by its id (or a new one's values, filed where the
  * board is filtered), the projects and milestones its rows offer, and the three
- * writes. The form takes values and hands them back. It reads under
+ * writes. The form takes values and hands them back; an edit sends only what
+ * changed since the dialog opened. It reads under
  * Suspense, in the dialog's `QueryState`; a refetch that fails keeps the
  * form and says so above it.
  */
@@ -51,15 +58,20 @@ export function TaskEditor({
   const voice = useVoiceDictation();
   const today = useToday();
   const { task, projects, milestones, error } = useSuspenseTaskDialog(taskId);
+  // Held from the open: `task` follows every refetch, and what the person changed is told
+  // against what they were shown. The reads below wait on it too, so a task someone else files
+  // elsewhere does not take the form away while it is being typed in.
+  const [first] = useState(task);
+  const opened = first ?? task;
   const projectSearch = useProjectFieldSearch();
   // The task's milestone, or for a new task the one the board is filtered to, read by id: the
   // walk of the milestones may have stopped before it.
-  const wanted = taskId ? (task?.milestoneId ?? undefined) : filter.milestoneId;
+  const wanted = taskId ? (opened?.milestoneId ?? undefined) : filter.milestoneId;
   const filedUnder = useMilestone(wanted);
   const walked = wanted !== undefined && milestones.some((row) => row.id === wanted);
   const offered = filedUnder.data && !walked ? [...milestones, filedUnder.data] : milestones;
   // The project the field starts on, read by id so it is named past the walk of every project.
-  const startsIn = task?.projectId ?? filedUnder.data?.projectId ?? filter.projectIds?.[0];
+  const startsIn = opened?.projectId ?? filedUnder.data?.projectId ?? filter.projectIds?.[0];
   const filedInRead = useProject(startsIn);
   const filedIn = filedInRead.data;
   // A project past the walk the form starts on: until it is read, the field could not name it.
@@ -149,19 +161,21 @@ export function TaskEditor({
       : []),
   ];
   const filing = filingOf(filter, offered, unassigned?.id);
-  const values = task
-    ? taskValues(task)
+  const values = opened
+    ? taskValues(opened)
     : newTaskValues(filing.projectId ?? '', filing.milestoneId);
   const pending = create.isPending || update.isPending;
   const failure = create.error ?? update.error;
   const submit = (next: TaskFormOutput) => {
-    const input = { ...next, notes: next.notes?.trim() ?? '' };
-    if (task)
-      update.mutate({
-        id: task.id,
-        input: removed ? { ...input, offTodo: true } : input,
-      });
-    else create.mutate(input);
+    if (!opened) {
+      create.mutate(taskInputOf(next));
+      return;
+    }
+    const changes = taskChangesOf(opened, next);
+    // Remove from TODO takes the day off too, one somebody gave it meanwhile included.
+    const input = removed ? { ...changes, focusDate: null, offTodo: true } : changes;
+    if (Object.keys(input).length === 0) onClose();
+    else update.mutate({ id: opened.id, input });
   };
 
   return (

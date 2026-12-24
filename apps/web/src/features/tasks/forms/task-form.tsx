@@ -29,7 +29,8 @@ import { type MilestoneFieldSearch, TaskMilestoneRow } from './task-milestone-ro
 /**
  * The task dialog's form: the title and notes as the design system's labelled fields, then the rows
  * — Status, Priority, Project, Milestone, the sessions (the dialog's, passed in), To do (the day it is on To
- * do from), Due — and the footer. Enter in the title saves. The notes can be dictated.
+ * do from), Due — and the footer. Enter in the title saves. The notes can be dictated. It starts
+ * from `values` once: a refetch never resets what was typed.
  */
 export function TaskForm({
   values,
@@ -75,7 +76,7 @@ export function TaskForm({
     TaskFormOutput
   >({
     resolver: useZodResolver(createTaskSchema),
-    values,
+    defaultValues: values,
   });
   // The milestone picked from the search: named, and kept on a project pick, past `milestones`.
   const [pickedMilestone, setPickedMilestone] = useState<{

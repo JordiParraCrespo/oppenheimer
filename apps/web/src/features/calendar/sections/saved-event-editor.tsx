@@ -23,7 +23,7 @@ export function SavedEventEditor({ eventId }: { eventId: string }) {
     <>
       <ErrorAlert error={error} fallback={t('calendar.event.loadFailed')} />
       {event ? (
-        <EventEditor event={event} />
+        <EventEditor key={event.id} event={event} />
       ) : (
         <FieldDescription>{t('calendar.event.gone')}</FieldDescription>
       )}
