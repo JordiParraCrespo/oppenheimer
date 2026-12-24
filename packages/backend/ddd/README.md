@@ -31,6 +31,10 @@ rules.
   `VersionConflictException`), `TypeOrmRepositoryBase.saveVersioned` (the
   same inside `writeWithEvents`), and `retryOnVersionConflict` for the
   handler that decides again on a fresh read.
+- **Constraint violations**: `uniqueViolationOf(error)` and
+  `foreignKeyViolationOf(error)`, the name of the constraint a refused write
+  broke, or `null` when it failed for another reason. A repository compares it
+  with the constraint it expects and rethrows the rest.
 - **Exceptions**: `ExceptionBase`, `NotFoundException`,
   `ConflictException`, `VersionConflictException`, `ArgumentInvalidException`, `ArgumentNotProvidedException`,
   `ArgumentOutOfRangeException`.
@@ -44,7 +48,8 @@ rules.
   `OutboxService` is the whole API, and the statements on stored rows sit in
   the internal `OutboxDeliveryRepository`, which no entrypoint exports),
   `OutboxRelay` (a drain loop that runs one drain at a time and folds wakes
-  into one more pass, + publisher contract), `OutboxMessageSchema`
+  into one more pass, and whose `stop()` waits for the batch being delivered
+  and leaves the rest pending, + publisher contract), `OutboxMessageSchema`
   (decorator-free `EntitySchema` for the `outbox_message` table), and
   `TIMESTAMP_COLUMN_TYPE` — `timestamptz`, the type its dates and every date
   column of the API's ORM entities are stored as.
@@ -75,7 +80,7 @@ with):
 | --- | --- | --- |
 | `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService` | Node built-ins only |
 | `@oppenheimer/backend-ddd/paging` | the cursor contract: `CursorCodec`, `keysetCursorOf`, `listCursorOf`, `isPrintedTimestamptz`, `KeysetCursor` and the policy types | Node built-ins only |
-| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `PersistenceMapper`, `writeVersioned`, `retryOnVersionConflict`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
+| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `PersistenceMapper`, `writeVersioned`, `retryOnVersionConflict`, `uniqueViolationOf`, `foreignKeyViolationOf`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
 | `@oppenheimer/backend-ddd` | `./domain` and `./persistence`, so everything | TypeORM |
 
 A domain layer imports `/domain`, and `/paging` in a cursor policy; so does a

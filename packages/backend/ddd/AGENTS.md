@@ -25,6 +25,7 @@ src/
 ├── typeorm-repository.base.ts  # non-tenant TypeORM adapter base: the port's four methods over writeWithEvents, saveVersioned (the default), saveIf (conditional write)
 ├── versioned-aggregate-root.base.ts # VersionedAggregateRoot: the aggregate carries the version its row was loaded at
 ├── versioned-write.ts          # writeVersioned (UPDATE … WHERE id AND version, else VersionConflictException), retryOnVersionConflict
+├── constraint-violation.ts     # uniqueViolationOf, foreignKeyViolationOf: the constraint a refused write broke
 ├── mapper.interface.ts         # PersistenceMapper (toPersistence, toDomain), ResponseMapper (toResponse), and Mapper, which is both
 ├── outbox/
 │   ├── outbox-message.ts       # outbox row types + EntitySchema (outbox_message), TIMESTAMP_COLUMN_TYPE
@@ -78,7 +79,8 @@ src/
   the lease (`extendLease`, a heartbeat at a third of the lease), and the marks
   that end a delivery only touch rows the relay still owns. `wake()` is fire-and-forget: it asks the
   relay for a drain and returns without waiting for delivery; at most one
-  drain runs, and wakes during it collapse into one more pass. Delivery is at
+  drain runs, and wakes during it collapse into one more pass. `stop()` waits for
+  the batch being delivered and claims no other. Delivery is at
   least once. `stageJob` takes the correlation id from its caller (a command's
   or an event's `metadata.correlationId`, `null` for a sweep) and never reads
   ambient context; `backlog()` reads how many rows are pending and failed, and

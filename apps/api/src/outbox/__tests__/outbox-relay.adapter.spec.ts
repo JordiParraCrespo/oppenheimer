@@ -1,4 +1,5 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Test } from '@nestjs/testing';
 import type { OutboxMessageRecord } from '@oppenheimer/backend-ddd';
 import type { Queue } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
@@ -55,7 +56,7 @@ describe('OutboxRelayService delivery', () => {
       claimed.push({ ...ROW, ...message });
       relay.onApplicationBootstrap();
       const delivered = await drain?.();
-      await relay.onApplicationShutdown();
+      await relay.beforeApplicationShutdown();
       const failure = outbox.markFailed.mock.lastCall;
       if (failure) throw new Error(failure[1]);
       expect(delivered).toBe(1);
@@ -122,5 +123,51 @@ describe('OutboxRelayService delivery', () => {
     await publish({ channel: 'event', eventName: 'TaskMovedDomainEvent', topic: null });
 
     expect(emitter.emitAsync).toHaveBeenCalledWith('TaskMovedDomainEvent', { a: 1 });
+  });
+
+  // Regression: the relay stopped in the phase that closes the queues, so the
+  // rows it held failed on a closed queue.
+  it('delivers the batch it holds before anything it delivers to is closed', async () => {
+    const steps: string[] = [];
+    const queue = queueFake({
+      add: vi.fn(async () => {
+        steps.push('added');
+      }),
+    });
+    const claimed = [{ ...ROW, topic: 'bot-turns' }];
+    let drain: (() => Promise<unknown>) | undefined;
+    const outbox = outboxServiceFake({
+      registerDrainer: (drainer) => {
+        drain = drainer;
+      },
+      claim: async () => claimed.splice(0),
+      markProcessed: async (ids) => {
+        steps.push('marked');
+        return [...ids];
+      },
+    });
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        {
+          provide: OutboxRelayService,
+          useValue: new OutboxRelayService(
+            outbox,
+            new EventEmitter2(),
+            new Map([['bot-turns', queue]]),
+            new Set(),
+          ),
+        },
+        {
+          provide: 'QUEUES',
+          useValue: { onApplicationShutdown: () => steps.push('queues closed') },
+        },
+      ],
+    }).compile();
+    await moduleRef.init();
+
+    void drain?.();
+    await moduleRef.close();
+
+    expect(steps).toEqual(['added', 'marked', 'queues closed']);
   });
 });

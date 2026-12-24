@@ -38,7 +38,7 @@ describe('a use case dispatched from an auth hook', () => {
     bridge.onModuleInit();
   });
   afterEach(() => {
-    bridge.onModuleDestroy();
+    bridge.onApplicationShutdown();
     error.mockRestore();
   });
 
