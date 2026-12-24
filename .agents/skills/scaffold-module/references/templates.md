@@ -106,7 +106,7 @@ import {
   ArgumentInvalidException,
   type CreateVersionedEntityProps,
   VersionedAggregateRoot,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { BookmarkRenamedDomainEvent } from './events/bookmark-renamed.domain-event';
 
 export interface BookmarkProps {
@@ -156,7 +156,7 @@ export class BookmarkEntity extends VersionedAggregateRoot<BookmarkProps> {
 ## The event: `domain/events/bookmark-renamed.domain-event.ts`
 
 ```typescript
-import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
+import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
 
 export class BookmarkRenamedDomainEvent extends DomainEvent {
   readonly organizationId: string;
@@ -175,7 +175,7 @@ export class BookmarkRenamedDomainEvent extends DomainEvent {
 The `message` is the problem title and never varies; what does goes in `detail`.
 
 ```typescript
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const BookmarkErrors = {
   NOT_FOUND: { code: 'BOOKMARK_001', message: 'Bookmark not found', httpStatus: 404 },

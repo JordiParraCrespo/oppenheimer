@@ -30,8 +30,9 @@ a review that says "covers X" points at that test.
 - **Text bound for Postgres goes through `storableText`** (`storableJson` for
   JSON; `@oppenheimer/backend-core`), which drops NUL (`\u0000`) and replaces a
   lone surrogate half. The global pipe does it for a request's body, query and
-  route parameters; every other path that writes text calls it: transcripts, tool
-  output, webhook bodies read raw, a vendor's answer.
+  route parameters; every other path that writes text calls it, in its adapter or
+  mapper (`domain/` may not import the package): transcripts, tool output, webhook
+  bodies read raw, a vendor's answer.
 - **Offsets survive case folding only when the folding keeps the length.**
   `'İ'.toLowerCase()` is two code units, so a range built on the folded
   string lands past the end of the original. Fold one character at a

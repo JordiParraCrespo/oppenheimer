@@ -104,8 +104,10 @@ there; do not lean on the check to catch it.
 
 ## Layer rules (the Stop hook + CI enforce these)
 
-- `domain/` imports **only** `@oppenheimer/backend-ddd`, `@oppenheimer/backend-authz` and
-  `@oppenheimer/shared` plus node core. No `@nestjs/*`, no `typeorm`, no `oxide.ts`,
+- `domain/` imports **only** `@oppenheimer/backend-ddd/domain` (a cursor policy also
+  `@oppenheimer/backend-ddd/paging`; the package root for types alone, because it
+  loads TypeORM), `@oppenheimer/backend-authz` and `@oppenheimer/shared`, plus
+  another module's `domain/` and node core. No `@nestjs/*`, no `typeorm`, no `oxide.ts`,
   no `express`.
 - Handlers inject the **port** via its DI token — never a `*.repository.ts`,
   `*.adapter.ts` or `*.gateway.ts`. Every adapter you generate gets a

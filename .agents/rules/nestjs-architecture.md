@@ -147,8 +147,8 @@ concurrency**, and that is the default for a new one:
 row and writes every column the loaded copy holds, so a copy loaded before
 someone else's change puts the old values back. That is how a host renamed
 from a copy loaded before it was unpaired came back trusted. `hosts` is the
-module on `writeVersioned`; `automations` and `tasks` version their rows with
-their own SQL.
+module on `writeVersioned`; `automations`, `tasks`, and the bots' follow-ups and
+conversation summaries version their rows with their own SQL.
 
 A table with no version column keeps both of two edits in one of two ways:
 
