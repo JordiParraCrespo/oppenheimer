@@ -4,12 +4,14 @@ import (
 	"log/slog"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/antigravity"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/claude"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
 // Options names the files the store edits.
 type Options struct {
+	// ClaudeConfig is Claude Code's `.claude.json`; empty leaves it to ask.
 	ClaudeConfig string
 	// ClaudeProjects is Claude Code's `projects` folder, which Forget clears a
 	// removed folder's conversations from; empty leaves it alone.
@@ -25,20 +27,13 @@ type Options struct {
 
 // trusters is what each agent offers of the contract in `trust`: the one list
 // of the agents whose CLI asks whether a folder is trusted.
-func (s *Store) trusters(opts Options) map[domain.Agent]any {
-	agents := map[domain.Agent]any{domain.AgentCodex: codex.NewConfig(opts.CodexConfig)}
-	if opts.ClaudeConfig != "" {
-		agents[domain.AgentClaude] = trustFunc(s.trustClaude)
+func trusters(opts Options) map[domain.Agent]any {
+	agents := map[domain.Agent]any{
+		domain.AgentClaude: claude.NewState(opts.ClaudeConfig, opts.ClaudeProjects),
+		domain.AgentCodex:  codex.NewConfig(opts.CodexConfig),
 	}
 	if opts.AntigravitySettings != "" {
 		agents[domain.AgentAntigravity] = antigravity.NewSettings(opts.AntigravitySettings)
 	}
 	return agents
 }
-
-// trustFunc is a trust.Truster for an agent whose answer this package still
-// writes.
-type trustFunc func(dir string) error
-
-// Trust implements trust.Truster.
-func (f trustFunc) Trust(dir string) error { return f(dir) }

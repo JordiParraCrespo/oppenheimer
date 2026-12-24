@@ -1,4 +1,4 @@
-package transcript
+package claude
 
 import (
 	"encoding/json"
@@ -6,9 +6,9 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 )
 
-// claudeChatLine is the part of a Claude Code transcript line the chat view
+// chatLine is the part of a Claude Code transcript line the chat view
 // reads.
-type claudeChatLine struct {
+type chatLine struct {
 	Type             string `json:"type"`
 	UUID             string `json:"uuid"`
 	Timestamp        string `json:"timestamp"`
@@ -24,9 +24,9 @@ type claudeChatLine struct {
 	} `json:"message"`
 }
 
-// claudeBlock is one content block, read loosely: each type uses a few of
+// contentBlock is one content block, read loosely: each type uses a few of
 // these fields.
-type claudeBlock struct {
+type contentBlock struct {
 	Type      string          `json:"type"`
 	Text      string          `json:"text"`
 	Thinking  string          `json:"thinking"`
@@ -46,8 +46,8 @@ type claudeBlock struct {
 // block marked truncated. An image, pasted or in a tool's result, is sent as
 // a preview the entry's bytes still have room for, under max, and only named
 // when none fits.
-func (claudeReader) chatEntry(line []byte, max int) ([]byte, bool) {
-	var in claudeChatLine
+func (Conversations) chatEntry(line []byte, max int) ([]byte, bool) {
+	var in chatLine
 	if json.Unmarshal(line, &in) != nil || in.Message == nil {
 		return nil, false
 	}
@@ -70,7 +70,7 @@ func (claudeReader) chatEntry(line []byte, max int) ([]byte, bool) {
 		cut, _ := chat.Truncate(text, chat.TextMax)
 		out.Message.Content = cut
 	} else {
-		var blocks []claudeBlock
+		var blocks []contentBlock
 		if json.Unmarshal(in.Message.Content, &blocks) != nil {
 			return nil, false
 		}
@@ -122,7 +122,7 @@ func withPreviews(out chat.Entry, kept []chat.Block, bare []byte, images, max in
 	return encoded, true
 }
 
-func compactBlock(block claudeBlock) (chat.Block, bool) {
+func compactBlock(block contentBlock) (chat.Block, bool) {
 	switch block.Type {
 	case "text":
 		if block.Text == "" {
@@ -164,7 +164,7 @@ func resultText(raw json.RawMessage) string {
 	if json.Unmarshal(raw, &text) == nil {
 		return text
 	}
-	var blocks []claudeBlock
+	var blocks []contentBlock
 	if json.Unmarshal(raw, &blocks) != nil {
 		return ""
 	}
@@ -188,7 +188,7 @@ func resultText(raw json.RawMessage) string {
 // resultImages is the source of each image a tool's result carries, in
 // order: none for a result that is text.
 func resultImages(raw json.RawMessage) []json.RawMessage {
-	var blocks []claudeBlock
+	var blocks []contentBlock
 	if json.Unmarshal(raw, &blocks) != nil {
 		return nil
 	}

@@ -150,7 +150,7 @@ describe('typedText', () => {
     readFileSync(
       join(
         __dirname,
-        '../../../../runner/internal/sessions/adapters/transcript/testdata/typed-prompts.json',
+        '../../../../runner/internal/sessions/adapters/agents/claude/testdata/typed-prompts.json',
       ),
       'utf8',
     ),

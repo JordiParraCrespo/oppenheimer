@@ -1,4 +1,4 @@
-package transcript
+package claude
 
 import (
 	"fmt"
@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -38,14 +37,12 @@ func putConversation(tb testing.TB, projects, folder string) string {
 	return file
 }
 
-func claudeFinder(tb testing.TB, projects string) func() string {
+// notReported is an agent that said nothing of the conversation it is in.
+func notReported(string) string { return "" }
+
+func finder(tb testing.TB, projects string) func() string {
 	tb.Helper()
-	reader := New(Options{ClaudeProjects: projects})
-	source, ok := reader.agents[domain.AgentClaude].(chat.Source)
-	if !ok {
-		tb.Fatal("Claude Code has no conversation reader")
-	}
-	find, ok := source.Finder(domain.Session{
+	find, ok := New(projects, notReported).Finder(domain.Session{
 		Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: pathConversation},
 	})
 	if !ok {
@@ -60,7 +57,7 @@ func claudeFinder(tb testing.TB, projects string) func() string {
 func TestAKnownTranscriptIsFoundWithoutListingEveryProject(t *testing.T) {
 	looks := func(folders int) float64 {
 		projects, file := projectsWith(t, folders)
-		find := claudeFinder(t, projects)
+		find := finder(t, projects)
 		if got := find(); got != file {
 			t.Fatalf("found %q, want %q", got, file)
 		}
@@ -74,7 +71,7 @@ func TestAKnownTranscriptIsFoundWithoutListingEveryProject(t *testing.T) {
 // A transcript that went from where it was is looked for again at once.
 func TestATranscriptThatMovedIsFoundAgain(t *testing.T) {
 	projects, file := projectsWith(t, 2)
-	find := claudeFinder(t, projects)
+	find := finder(t, projects)
 	if got := find(); got != file {
 		t.Fatalf("found %q, want %q", got, file)
 	}
@@ -94,9 +91,9 @@ func TestATranscriptThatMovedIsFoundAgain(t *testing.T) {
 // there, though the file in the first folder stays.
 func TestATranscriptWrittenInANewFolderIsFollowedThere(t *testing.T) {
 	projects, older := projectsWith(t, 2)
-	paths, now := newClaudePaths(), time.Now()
+	paths, now := newPathCache(), time.Now()
 	paths.now = func() time.Time { return now }
-	reader := claudeReader{projects: projects, paths: paths}
+	reader := Conversations{projects: projects, paths: paths}
 	if got := reader.path(pathConversation); got != older {
 		t.Fatalf("found %q, want %q", got, older)
 	}
@@ -105,7 +102,7 @@ func TestATranscriptWrittenInANewFolderIsFollowedThere(t *testing.T) {
 		t.Fatal(err)
 	}
 	newer := putConversation(t, projects, "-w-renamed")
-	now = now.Add(claudePathTTL)
+	now = now.Add(foundPathTTL)
 	if got := reader.path(pathConversation); got != newer {
 		t.Fatalf("found %q, want the folder written last, %q", got, newer)
 	}
@@ -115,7 +112,7 @@ func BenchmarkFindTranscript(b *testing.B) {
 	for _, folders := range []int{20, 300} {
 		b.Run(fmt.Sprintf("%dfolders", folders), func(b *testing.B) {
 			projects, _ := projectsWith(b, folders)
-			find := claudeFinder(b, projects)
+			find := finder(b, projects)
 			for b.Loop() {
 				find()
 			}

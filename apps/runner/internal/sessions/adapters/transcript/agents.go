@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/antigravity"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/claude"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/hermes"
@@ -55,10 +56,9 @@ type Options struct {
 func agentReaders(opts Options) map[domain.Agent]any {
 	agents := map[domain.Agent]any{domain.AgentOpenCode: opencode.New()}
 	if opts.ClaudeProjects != "" {
-		agents[domain.AgentClaude] = claudeAgent{
-			claudeReader: claudeReader{projects: opts.ClaudeProjects, statusDir: opts.StatusDir, paths: newClaudePaths()},
-			questions:    &claudeQuestions{watches: map[string]*questionWatch{}},
-		}
+		agents[domain.AgentClaude] = claude.New(opts.ClaudeProjects, func(session string) string {
+			return ReportedConversation(opts.StatusDir, session)
+		})
 	}
 	if opts.CodexSessions != "" {
 		agents[domain.AgentCodex] = codex.New(opts.CodexSessions)

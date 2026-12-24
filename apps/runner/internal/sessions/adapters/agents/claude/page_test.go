@@ -1,4 +1,4 @@
-package transcript_test
+package claude_test
 
 import (
 	"encoding/json"

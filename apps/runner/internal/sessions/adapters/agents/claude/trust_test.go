@@ -1,4 +1,4 @@
-package agenttrust_test
+package claude_test
 
 import (
 	"encoding/json"

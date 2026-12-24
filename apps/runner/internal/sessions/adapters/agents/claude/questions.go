@@ -1,4 +1,4 @@
-package transcript
+package claude
 
 import (
 	"bytes"
@@ -19,6 +19,9 @@ const askUserQuestion = "AskUserQuestion"
 // this never saw, and the oldest is the one to forget.
 const questionsOpenMax = 8
 
+// questionsReadMax bounds one read, so a long history is read in parts.
+const questionsReadMax = 4 << 20
+
 // questionWatch is one conversation's read position and the AskUserQuestion
 // calls it has seen with no result yet, oldest first.
 type questionWatch struct {
@@ -28,17 +31,22 @@ type questionWatch struct {
 	open    []domain.Decision
 }
 
-// claudeQuestions is each conversation's watch, asked from the poll loop.
-type claudeQuestions struct {
+// questions is each conversation's watch, asked from the poll loop.
+type questions struct {
 	mu      sync.Mutex
 	watches map[string]*questionWatch
+}
+
+// OpenQuestion implements chat.QuestionReader.
+func (c Conversations) OpenQuestion(conversation string) (domain.Decision, bool) {
+	return c.questions.open(conversation, c.path(conversation))
 }
 
 // open is the latest AskUserQuestion call in the conversation, whose file is
 // at path, whose result is not in the transcript yet. Each call reads only
 // what the CLI appended since the last one, so asking on every poll costs a
 // stat once the history has been read.
-func (q *claudeQuestions) open(conversation, path string) (domain.Decision, bool) {
+func (q *questions) open(conversation, path string) (domain.Decision, bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	watch := q.watches[conversation]
@@ -78,7 +86,7 @@ func (w *questionWatch) read(path string) {
 		return
 	}
 	for {
-		chunk, err := io.ReadAll(io.LimitReader(file, followReadMax))
+		chunk, err := io.ReadAll(io.LimitReader(file, questionsReadMax))
 		if err != nil && !errors.Is(err, io.EOF) {
 			return
 		}
@@ -105,11 +113,11 @@ func (w *questionWatch) line(line []byte) {
 	if !bytes.Contains(line, []byte(`"tool_`)) {
 		return
 	}
-	var in claudeChatLine
+	var in chatLine
 	if json.Unmarshal(line, &in) != nil || in.Message == nil {
 		return
 	}
-	var blocks []claudeBlock
+	var blocks []contentBlock
 	if json.Unmarshal(in.Message.Content, &blocks) != nil {
 		return
 	}

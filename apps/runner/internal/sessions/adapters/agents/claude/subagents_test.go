@@ -1,4 +1,4 @@
-package transcript_test
+package claude_test
 
 import (
 	"os"
@@ -35,9 +35,9 @@ func TestAClaudeCodeSubagentsWorkReachesTheChatUnderItsCall(t *testing.T) {
 		`{"type":"user","isSidechain":true,"agentId":"b2","message":{"role":"user","content":"Too soon"}}`)
 	writeFile(t, meta, `{"agentType":"Explore","description":"Find the picker","toolUseId":"toolu_agent","spawnDepth":1,"finished":false}`)
 
-	sink := &batches{}
-	follow(t, projects, sink)
-	eventually(t, "the subagent's lines", func() bool {
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, readerOf(projects), session, sink)
+	chattest.Eventually(t, "the subagent's lines", func() bool {
 		_, lines := chattest.Subagents(sink)
 		return len(lines["aefc16f829bffe71f"]) == 2
 	})
@@ -49,7 +49,7 @@ func TestAClaudeCodeSubagentsWorkReachesTheChatUnderItsCall(t *testing.T) {
 	if _, ok := metas["b2"]; ok || len(lines["b2"]) > 0 {
 		t.Fatal("a subagent with no meta was sent")
 	}
-	if call := blockOf(lines["aefc16f829bffe71f"][1]); call["name"] != "Grep" {
+	if call := chattest.Block(lines["aefc16f829bffe71f"][1]); call["name"] != "Grep" {
 		t.Fatalf("the subagent's call = %v", call)
 	}
 	for _, entry := range sink.Entries()[:2] {
@@ -60,7 +60,7 @@ func TestAClaudeCodeSubagentsWorkReachesTheChatUnderItsCall(t *testing.T) {
 
 	chattest.Append(t, child, `{"type":"user","isSidechain":true,"agentId":"aefc16f829bffe71f","uuid":"s-3","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_grep","content":"src/repo-picker.tsx"}]}}`)
 	writeFile(t, meta, `{"agentType":"Explore","description":"Find the picker","toolUseId":"toolu_agent","spawnDepth":1,"finished":true}`)
-	eventually(t, "the subagent's end", func() bool {
+	chattest.Eventually(t, "the subagent's end", func() bool {
 		metas, lines := chattest.Subagents(sink)
 		return metas["aefc16f829bffe71f"]["state"] == "completed" && len(lines["aefc16f829bffe71f"]) == 3
 	})

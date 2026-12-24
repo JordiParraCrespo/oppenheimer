@@ -1,11 +1,10 @@
-package transcript_test
+package claude_test
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -16,7 +15,7 @@ const (
 
 func TestAnAskUserQuestionWithNoResultIsTheOpenQuestion(t *testing.T) {
 	projects := write(t, promptLine, askLine)
-	reader := transcript.New(transcript.Options{ClaudeProjects: projects})
+	reader := readerOf(projects)
 
 	decision, ok := reader.OpenQuestion(domain.AgentClaude, conversation)
 	if !ok || decision.ID != "toolu_ask" || decision.Kind != domain.DecisionQuestionKind {
@@ -34,7 +33,7 @@ func TestAnAskUserQuestionWithNoResultIsTheOpenQuestion(t *testing.T) {
 }
 
 func TestATranscriptWithNoQuestionHasNoneOpen(t *testing.T) {
-	reader := transcript.New(transcript.Options{ClaudeProjects: write(t, promptLine, answerLine)})
+	reader := readerOf(write(t, promptLine, answerLine))
 	if _, ok := reader.OpenQuestion(domain.AgentClaude, conversation); ok {
 		t.Fatal("a question with none asked")
 	}

@@ -1,4 +1,4 @@
-package transcript
+package claude
 
 import (
 	"bytes"
@@ -57,7 +57,7 @@ func TestImagesReachTheChatAsPreviewsUnderTheEntryBound(t *testing.T) {
 		`{"type":"user","uuid":"u","message":{"role":"user","content":[{"type":"text","text":"like this"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + shot + `"}}]}}`,
 		`{"type":"user","uuid":"r","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + shot + `"}},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + shot + `"}}]}]}}`,
 	}
-	var reader claudeReader
+	var reader Conversations
 	var entries []map[string]any
 	for _, line := range lines {
 		encoded, ok := reader.chatEntry([]byte(line), max)
@@ -97,7 +97,7 @@ func TestImagesReachTheChatAsPreviewsUnderTheEntryBound(t *testing.T) {
 func TestAnImageWithNoRoomIsNamedOnly(t *testing.T) {
 	line := `{"type":"user","uuid":"u","message":{"role":"user","content":[{"type":"text","text":"look"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + screenshot(t, 400, 300) + `"}},{"type":"image","source":{"type":"base64","media_type":"image/webp","data":"UklGRg=="}}]}}`
 	const max = 10 << 10
-	encoded, ok := claudeReader{}.chatEntry([]byte(line), max)
+	encoded, ok := Conversations{}.chatEntry([]byte(line), max)
 	if !ok || len(encoded) > max {
 		t.Fatalf("entry: %d bytes, %v", len(encoded), ok)
 	}

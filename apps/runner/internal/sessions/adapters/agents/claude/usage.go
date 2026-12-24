@@ -1,4 +1,4 @@
-package transcript
+package claude
 
 import (
 	"bytes"
@@ -11,23 +11,28 @@ import (
 // (an interruption, an API error), which no model answered.
 const syntheticModel = "<synthetic>"
 
-// claudeMeter reads Claude Code's lines. A message is written as one line
+// meter reads Claude Code's lines. A message is written as one line
 // per content block, each repeating its usage as it stood then, so a
 // message is counted once, by its id, at the largest figures any of its
 // lines gave.
-type claudeMeter struct {
-	messages map[string]*claudeCounted
+type meter struct {
+	messages map[string]*countedMessage
 	// calls is each tool call's bucket, by its id, for the result that
 	// says whether it failed.
 	calls map[string]chat.ToolKey
 }
 
-type claudeCounted struct {
+// NewMeter implements chat.UsageSource.
+func (Conversations) NewMeter() chat.LineMeter {
+	return &meter{messages: map[string]*countedMessage{}, calls: map[string]chat.ToolKey{}}
+}
+
+type countedMessage struct {
 	key   chat.TokenKey
 	usage chat.Usage
 }
 
-type claudeMeterLine struct {
+type meterLine struct {
 	Type      string `json:"type"`
 	Timestamp string `json:"timestamp"`
 	Message   *struct {
@@ -38,12 +43,12 @@ type claudeMeterLine struct {
 	} `json:"message"`
 }
 
-func (c *claudeMeter) Line(line []byte, into chat.Tally, source string) {
+func (c *meter) Line(line []byte, into chat.Tally, source string) {
 	// Most lines are messages; a summary or a snapshot is not worth decoding.
 	if !bytes.Contains(line, []byte(`"message"`)) {
 		return
 	}
-	var l claudeMeterLine
+	var l meterLine
 	if json.Unmarshal(line, &l) != nil || l.Message == nil {
 		return
 	}
@@ -56,7 +61,7 @@ func (c *claudeMeter) Line(line []byte, into chat.Tally, source string) {
 	}
 }
 
-func (c *claudeMeter) assistant(l claudeMeterLine, hour int64, into chat.Tally, source string) {
+func (c *meter) assistant(l meterLine, hour int64, into chat.Tally, source string) {
 	msg := l.Message
 	if msg.Usage != nil && msg.Model != "" && msg.Model != syntheticModel {
 		id := msg.ID
@@ -65,7 +70,7 @@ func (c *claudeMeter) assistant(l claudeMeterLine, hour int64, into chat.Tally, 
 		}
 		seen := c.messages[id]
 		if seen == nil {
-			seen = &claudeCounted{key: chat.TokenKey{Source: source, Hour: hour, Model: msg.Model}}
+			seen = &countedMessage{key: chat.TokenKey{Source: source, Hour: hour, Model: msg.Model}}
 			c.messages[id] = seen
 			into.AddTokens(seen.key, 1, 0, 0, 0, 0)
 		}
@@ -82,7 +87,7 @@ func (c *claudeMeter) assistant(l claudeMeterLine, hour int64, into chat.Tally, 
 			next.CacheCreationInputTokens-seen.usage.CacheCreationInputTokens)
 		seen.usage = next
 	}
-	var blocks []claudeBlock
+	var blocks []contentBlock
 	if json.Unmarshal(msg.Content, &blocks) != nil {
 		return
 	}
@@ -100,11 +105,11 @@ func (c *claudeMeter) assistant(l claudeMeterLine, hour int64, into chat.Tally, 
 }
 
 // results marks the calls whose result says they failed.
-func (c *claudeMeter) results(content json.RawMessage, into chat.Tally) {
+func (c *meter) results(content json.RawMessage, into chat.Tally) {
 	if len(content) == 0 || content[0] != '[' {
 		return
 	}
-	var blocks []claudeBlock
+	var blocks []contentBlock
 	if json.Unmarshal(content, &blocks) != nil {
 		return
 	}

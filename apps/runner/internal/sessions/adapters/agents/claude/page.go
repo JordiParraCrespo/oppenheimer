@@ -1,4 +1,4 @@
-package transcript
+package claude
 
 import (
 	"encoding/json"
@@ -19,12 +19,12 @@ import (
 // reader that does not join them still says the text goes on.
 
 // PageTranscriber implements chat.PageSource for Claude Code.
-func (c claudeReader) PageTranscriber() chat.Transcriber { return chat.LineEntries(c.pageEntries) }
+func (c Conversations) PageTranscriber() chat.Transcriber { return chat.LineEntries(c.pageEntries) }
 
 // pageEntries is a line's entries on a page: the chat view's one entry,
 // unless the line has a text over chat.TextMax, which is split instead of cut.
-func (c claudeReader) pageEntries(line []byte, max int) [][]byte {
-	var in claudeChatLine
+func (c Conversations) pageEntries(line []byte, max int) [][]byte {
+	var in chatLine
 	if json.Unmarshal(line, &in) != nil || in.Message == nil || (in.Type != "user" && in.Type != "assistant") {
 		return nil
 	}
@@ -56,7 +56,7 @@ func pageBlocks(raw json.RawMessage) ([]pageBlock, bool) {
 		}
 		return []pageBlock{longText(text)}, true
 	}
-	var blocks []claudeBlock
+	var blocks []contentBlock
 	if json.Unmarshal(raw, &blocks) != nil {
 		return nil, false
 	}

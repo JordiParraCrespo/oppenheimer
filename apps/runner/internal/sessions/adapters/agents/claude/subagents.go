@@ -1,4 +1,4 @@
-package transcript
+package claude
 
 import (
 	"encoding/json"
@@ -20,25 +20,23 @@ import (
 // subagent with no meta yet is left until it has one, since nothing else
 // says which call it belongs to.
 
-// claudeAgentFile is a subagent's conversation file; anything else in the
+// agentFile is a subagent's conversation file; anything else in the
 // folder (its meta, its prompt cache's record) is not.
-var claudeAgentFile = regexp.MustCompile(`^agent-([0-9A-Za-z_-]{1,64})\.jsonl$`)
+var agentFile = regexp.MustCompile(`^agent-([0-9A-Za-z_-]{1,64})\.jsonl$`)
 
-// claudeSubagentMetaMax bounds the read of a subagent's meta file.
-const claudeSubagentMetaMax = 64 << 10
+// subagentMetaMax bounds the read of a subagent's meta file.
+const subagentMetaMax = 64 << 10
 
-// claudeSubagentMeta is the part of Claude Code's meta file the chat reads.
-type claudeSubagentMeta struct {
+// subagentMeta is the part of Claude Code's meta file the chat reads.
+type subagentMeta struct {
 	AgentType   string `json:"agentType"`
 	Description string `json:"description"`
 	ToolUseID   string `json:"toolUseId"`
 	Finished    bool   `json:"finished"`
 }
 
-var _ chat.SubagentSource = claudeReader{}
-
 // Subagents implements chat.SubagentSource.
-func (claudeReader) Subagents(main string) []chat.Subagent {
+func (Conversations) Subagents(main string) []chat.Subagent {
 	if !strings.HasSuffix(main, ".jsonl") {
 		return nil
 	}
@@ -49,12 +47,12 @@ func (claudeReader) Subagents(main string) []chat.Subagent {
 	}
 	var files []chat.Subagent
 	for _, item := range items {
-		match := claudeAgentFile.FindStringSubmatch(item.Name())
+		match := agentFile.FindStringSubmatch(item.Name())
 		if match == nil || !item.Type().IsRegular() {
 			continue
 		}
 		id := match[1]
-		meta, ok := claudeMetaOf(filepath.Join(dir, "agent-"+id+".meta.json"))
+		meta, ok := metaOf(filepath.Join(dir, "agent-"+id+".meta.json"))
 		if !ok || meta.ToolUseID == "" {
 			continue
 		}
@@ -73,22 +71,22 @@ func (claudeReader) Subagents(main string) []chat.Subagent {
 	return files
 }
 
-func claudeMetaOf(path string) (claudeSubagentMeta, bool) {
+func metaOf(path string) (subagentMeta, bool) {
 	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > claudeSubagentMetaMax {
-		return claudeSubagentMeta{}, false
+	if err != nil || !info.Mode().IsRegular() || info.Size() > subagentMetaMax {
+		return subagentMeta{}, false
 	}
 	raw, err := os.ReadFile(path) //nolint:gosec // a meta file in Claude Code's own subagents folder, its name checked
 	if err != nil {
-		return claudeSubagentMeta{}, false
+		return subagentMeta{}, false
 	}
-	var meta claudeSubagentMeta
+	var meta subagentMeta
 	if json.Unmarshal(raw, &meta) != nil {
-		return claudeSubagentMeta{}, false
+		return subagentMeta{}, false
 	}
 	return meta, true
 }
 
 // SubagentLine implements chat.SubagentSource: Claude Code's meta says how a
 // subagent stands, and its lines' usage is counted in the console.
-func (claudeReader) SubagentLine([]byte) (string, int64) { return "", 0 }
+func (Conversations) SubagentLine([]byte) (string, int64) { return "", 0 }
