@@ -14,10 +14,13 @@ export interface ApiTokenListFilter {
 }
 
 /**
- * Not `RepositoryPort.insert`: a token is only ever written through
- * `insertWithinLimit`, so there is no unlimited path to it.
+ * Not `RepositoryPort`'s writes. A token is only ever inserted through
+ * `insertWithinLimit`, so there is no unlimited path to it, and is kept once
+ * revoked, so nothing deletes one. No `save`: a use is stamped on the row while
+ * a request holds a copy, and saving that copy would put `lastUsedAt` back.
  */
-export interface ApiTokenRepositoryPort extends Omit<RepositoryPort<ApiTokenEntity>, 'insert'> {
+export interface ApiTokenRepositoryPort
+  extends Omit<RepositoryPort<ApiTokenEntity>, 'insert' | 'save' | 'delete'> {
   /** Look a token up by the SHA-256 digest of the presented secret. */
   findOneByHash(tokenHash: string): Promise<Option<ApiTokenEntity>>;
 
@@ -51,6 +54,14 @@ export interface ApiTokenRepositoryPort extends Omit<RepositoryPort<ApiTokenEnti
    * replicas write it at most once a minute.
    */
   touchLastUsedAt(id: string, at: Date): Promise<void>;
+
+  /**
+   * Revoke the token at `now`, in one transaction that stages its
+   * `ApiTokenRevokedDomainEvent` and writes `revokedAt` alone. Resolves whether
+   * this call revoked it: one already revoked keeps its first timestamp and
+   * stages nothing.
+   */
+  revoke(id: string, now: Date): Promise<boolean>;
 
   /**
    * Revoke every token of `userId` that still authenticates at `now` and whose
