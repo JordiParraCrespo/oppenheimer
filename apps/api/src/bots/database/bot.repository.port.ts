@@ -49,6 +49,9 @@ export interface BotListPage {
   total: number;
 }
 
+/** By name as `comparableBotName` writes it: the bot that is the only one of that name. */
+export type SoleBotsByName = ReadonlyMap<string, { id: string; name: string }>;
+
 /**
  * Reads take an {@link AccessScope}; writes take a bot the caller already read
  * through one. A write that moves a bot renumbers its group in the same
@@ -70,6 +73,17 @@ export interface BotRepositoryPort {
     offset: number,
     limit: number,
   ): Promise<BotListPage>;
+  /**
+   * Of `names`, compared as `comparableBotName` compares them, those that are
+   * exactly one of `createdByUserId`'s bots. A name of none, or of several, is
+   * left out. One statement, answering at most a row a name however many bots
+   * share one, so the caller bounds `names` and nothing else.
+   */
+  findSoleByNames(
+    scope: AccessScope,
+    names: readonly string[],
+    createdByUserId: string,
+  ): Promise<SoleBotsByName>;
   /** `None` for a missing or out-of-scope bot. */
   findOneById(scope: AccessScope, id: string): Promise<Option<BotEntity>>;
   /**
