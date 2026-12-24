@@ -1,28 +1,17 @@
-import { FieldSelect, SettingsGroup, SettingsListRow } from '@oppenheimer/design-system-web';
+import { SettingsGroup } from '@oppenheimer/design-system-web';
 import {
   useSuspenseVoiceSettings,
   useUpdateVoiceSettings,
 } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import {
-  MODEL_PROVIDER_CATALOG,
-  type ModelProvider,
-} from '@oppenheimer/shared/schemas/model-provider';
-import { POLISH_OFF, type VoiceSettings } from '@oppenheimer/shared/schemas/voice';
+import type { VoiceSettings } from '@oppenheimer/shared/schemas/voice';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SynthesisVoiceDialog } from '../../../dialogs/synthesis-voice/synthesis-voice';
-import {
-  AUTOMATIC,
-  settingsOf,
-  shownModel,
-  synthesisModels,
-  synthesisVoices,
-  voiceRows,
-} from '../lib/voice-settings';
-
-/** A select's value for "a voice of the account's own", which opens the voice id dialog. */
-const OWN_VOICE = '__own_voice__';
+import { settingsOf, voiceRows } from '../lib/voice-settings';
+import { OWN_VOICE, synthesisVoiceSelect } from './lib/voice-options';
+import { VoiceSelect } from './voice-select';
+import { VoiceSettingsRow } from './voice-settings-row';
 
 /**
  * Settings → Model providers, Voice: how the workspace hears and speaks, one
@@ -42,38 +31,7 @@ export function VoiceSettingsSection() {
   const [ownVoiceOpen, setOwnVoiceOpen] = useState(false);
   const settings = settingsOf(data);
   const save = (next: VoiceSettings) => update.mutate(next);
-
-  const providerLabel = (provider: string) =>
-    provider === 'speech_key'
-      ? t('settings.modelProviders.voice.server')
-      : MODEL_PROVIDER_CATALOG[provider as ModelProvider].label;
-  const selectText = {
-    searchPlaceholder: t('settings.modelProviders.voice.search'),
-    emptyText: (query: string) => t('settings.modelProviders.voice.noMatch', { query }),
-    disabled: update.isPending,
-  };
-
-  const voices = synthesisVoices(
-    settings.synthesisProvider,
-    shownModel(synthesisModels(settings.synthesisProvider), settings.synthesisModel),
-  );
-  const shownVoice = settings.synthesisVoice ?? voices?.default ?? null;
-  const voiceOptions = voices
-    ? [
-        ...voices.voices.map((row) => ({ value: row.id, label: row.label })),
-        ...(shownVoice && !voices.voices.some((row) => row.id === shownVoice)
-          ? [
-              {
-                value: shownVoice,
-                label: t('settings.modelProviders.voice.synthesis.own', { id: shownVoice }),
-              },
-            ]
-          : []),
-        ...(voices.custom
-          ? [{ value: OWN_VOICE, label: t('settings.modelProviders.voice.synthesis.ownVoice') }]
-          : []),
-      ]
-    : [];
+  const voice = synthesisVoiceSelect(settings, t);
 
   return (
     <section
@@ -90,71 +48,27 @@ export function VoiceSettingsSection() {
       />
       <SettingsGroup>
         {voiceRows(data).map((row) => (
-          <SettingsListRow
+          <VoiceSettingsRow
             key={row.id}
-            align="center"
-            data-testid={`voice-${row.id}`}
-            meta={t(`settings.modelProviders.voice.${row.id}.meta`)}
-            actions={
-              <>
-                <FieldSelect
-                  variant="quiet"
-                  aria-label={t(`settings.modelProviders.voice.${row.id}.providerLabel`)}
-                  value={row.provider}
-                  options={[
-                    { value: AUTOMATIC, label: t('settings.modelProviders.voice.automatic') },
-                    ...row.choices.map(({ value, available }) => ({
-                      value,
-                      label: available
-                        ? providerLabel(value)
-                        : t('settings.modelProviders.voice.notConnected', {
-                            provider: providerLabel(value),
-                          }),
-                    })),
-                    ...(row.off
-                      ? [
-                          {
-                            value: POLISH_OFF,
-                            label: t('settings.modelProviders.voice.polish.off'),
-                          },
-                        ]
-                      : []),
-                  ]}
-                  placeholder={t('settings.modelProviders.voice.automatic')}
-                  onValueChange={(value) => save(row.withProvider(settings, value))}
-                  {...selectText}
-                />
-                {row.models.length > 1 ? (
-                  <FieldSelect
-                    variant="quiet"
-                    aria-label={t(`settings.modelProviders.voice.${row.id}.modelLabel`)}
-                    value={row.model}
-                    options={row.models.map((model) => ({ value: model.id, label: model.label }))}
-                    placeholder={t(`settings.modelProviders.voice.${row.id}.modelLabel`)}
-                    onValueChange={(model) => save(row.withModel(settings, model))}
-                    {...selectText}
-                  />
-                ) : null}
-                {row.id === 'synthesis' && voiceOptions.length > 0 ? (
-                  <FieldSelect
-                    variant="quiet"
-                    aria-label={t('settings.modelProviders.voice.synthesis.voiceLabel')}
-                    value={shownVoice}
-                    options={voiceOptions}
-                    placeholder={t('settings.modelProviders.voice.synthesis.voiceLabel')}
-                    onValueChange={(value) =>
-                      value === OWN_VOICE
-                        ? setOwnVoiceOpen(true)
-                        : save({ ...settings, synthesisVoice: value })
-                    }
-                    {...selectText}
-                  />
-                ) : null}
-              </>
-            }
+            row={row}
+            settings={settings}
+            disabled={update.isPending}
+            onSave={save}
           >
-            {t(`settings.modelProviders.voice.${row.id}.title`)}
-          </SettingsListRow>
+            {row.id === 'synthesis' && voice.options.length > 0 ? (
+              <VoiceSelect
+                label={t('settings.modelProviders.voice.synthesis.voiceLabel')}
+                value={voice.value}
+                options={voice.options}
+                disabled={update.isPending}
+                onValueChange={(value) =>
+                  value === OWN_VOICE
+                    ? setOwnVoiceOpen(true)
+                    : save({ ...settings, synthesisVoice: value })
+                }
+              />
+            ) : null}
+          </VoiceSettingsRow>
         ))}
       </SettingsGroup>
       {ownVoiceOpen ? (
