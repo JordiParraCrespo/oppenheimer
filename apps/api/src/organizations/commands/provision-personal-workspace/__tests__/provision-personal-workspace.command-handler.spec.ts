@@ -2,6 +2,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionCachePort } from '../../../../auth/application/session-cache.port';
+import { roleRepositoryFake } from '../../../../roles/__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../../roles/database/role.repository.port';
 import { RoleErrors } from '../../../../roles/domain/role.errors';
 import type { PersonalWorkspaceRepositoryPort } from '../../../database/personal-workspace.repository.port';
@@ -33,7 +34,7 @@ describe('ProvisionPersonalWorkspaceCommandHandler', () => {
     };
     service = new ProvisionPersonalWorkspaceCommandHandler(
       workspaces,
-      roles as unknown as RoleRepositoryPort,
+      roleRepositoryFake(roles),
       sessionCache,
     );
   });

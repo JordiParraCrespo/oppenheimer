@@ -1,6 +1,6 @@
 import { botFormSpecSchema } from '@oppenheimer/shared';
 import { BotFormMapper } from '../bot-form.mapper';
-import { BotFormEntity } from '../domain/bot-form.entity';
+import { BotFormEntity } from '../domain/questions/bot-form.entity';
 
 /**
  * What a form stores is what Postgres takes. What breaks this: a NUL byte in

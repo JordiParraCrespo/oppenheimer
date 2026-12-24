@@ -13,7 +13,7 @@ import {
   type Scope,
 } from '@oppenheimer/shared';
 import { BotFormOrmEntity } from './database/bot-form.orm-entity';
-import { BotFormEntity } from './domain/bot-form.entity';
+import { BotFormEntity } from './domain/questions/bot-form.entity';
 import {
   BotFormFieldResponseDto,
   BotFormResponseDto,

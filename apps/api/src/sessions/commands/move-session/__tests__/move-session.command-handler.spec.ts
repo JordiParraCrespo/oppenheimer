@@ -1,10 +1,14 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
+import {
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../../__tests__/session-repository.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SessionCheckoutEntity } from '../../../domain/session-checkout.entity';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
@@ -70,19 +74,19 @@ function session(githubRepoIds: string[]): WorkSessionEntity {
 
 describe('MoveSessionCommandHandler', () => {
   let work: WorkSessionEntity;
-  let sessions: WorkSessionRepositoryPort;
+  let sessions: WorkSessionRepositoryFake;
   let projects: ProjectLookupPort;
   let handler: MoveSessionCommandHandler;
 
   beforeEach(() => {
     work = session(['42']);
-    sessions = {
-      findOneById: vi.fn(async () => Some(work)),
-      appendMove: vi.fn().mockResolvedValue('moved'),
-    } as unknown as WorkSessionRepositoryPort;
-    projects = {
+    sessions = workSessionRepositoryFake({
+      findOneById: async () => Some(work),
+      appendMove: async () => 'moved',
+    });
+    projects = projectLookupFake({
       findOneById: vi.fn(async (_scope: AccessScope, id: string) => Some(project(id, ['7']))),
-    } as unknown as ProjectLookupPort;
+    });
     handler = new MoveSessionCommandHandler(
       new SessionLoaderResolver(sessions),
       sessions,
@@ -134,7 +138,7 @@ describe('MoveSessionCommandHandler', () => {
   });
 
   it('refuses when an archive of the target committed first', async () => {
-    vi.mocked(sessions.appendMove).mockResolvedValue('project-archived');
+    sessions.appendMove.mockResolvedValue('project-archived');
 
     await expect(move('wide')).rejects.toMatchObject({ code: 'SESSIONS_006' });
   });

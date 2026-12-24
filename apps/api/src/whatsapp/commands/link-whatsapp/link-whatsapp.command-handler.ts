@@ -1,14 +1,20 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
+import {
+  WhatsappAccountLimitReachedError,
+  WhatsappAccountNotFoundError,
+  WhatsappHostOfflineError,
+  WhatsappHostTakenError,
+  WhatsappHostUnsupportedError,
+  WhatsappNoActiveOrganizationError,
+} from '../../application/whatsapp-errors.factory';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
-import { WhatsappErrors } from '../../domain/whatsapp.errors';
 import { WhatsappAccountEntity } from '../../domain/whatsapp-account.entity';
 import { WHATSAPP_ACCOUNT_REPOSITORY, WHATSAPP_DEVICE } from '../../whatsapp.di-tokens';
 import { LinkWhatsappCommand } from './link-whatsapp.command';
@@ -38,15 +44,15 @@ export class LinkWhatsappCommandHandler
 
   async execute({ scope, hostId, label }: LinkWhatsappCommand): Promise<AggregateID> {
     const organizationId = scope.organizationId;
-    if (!organizationId) throw new AppError(WhatsappErrors.NO_ACTIVE_ORGANIZATION);
+    if (!organizationId) throw new WhatsappNoActiveOrganizationError();
     await this.hosts.assertUsable(scope, hostId);
     const reach = this.device.reach(hostId);
-    if (reach === 'offline') throw new AppError(WhatsappErrors.HOST_OFFLINE);
-    if (reach === 'unsupported') throw new AppError(WhatsappErrors.HOST_UNSUPPORTED);
+    if (reach === 'offline') throw new WhatsappHostOfflineError();
+    if (reach === 'unsupported') throw new WhatsappHostUnsupportedError();
 
     const account = await this.accountFor(scope, organizationId, hostId, label);
     if (!PAIRABLE.has(account.status)) return account.id;
-    if (!this.device.link(hostId)) throw new AppError(WhatsappErrors.HOST_OFFLINE);
+    if (!this.device.link(hostId)) throw new WhatsappHostOfflineError();
     return account.id;
   }
 
@@ -56,21 +62,11 @@ export class LinkWhatsappCommandHandler
     hostId: string,
     label: string | undefined,
   ): Promise<WhatsappAccountEntity> {
-    const found = await this.accounts.findByHostForSystem(hostId);
-    if (found.isSome()) {
-      const account = found.unwrap();
-      if (account.userId !== scope.userId || account.organizationId !== organizationId) {
-        throw new AppError(WhatsappErrors.HOST_TAKEN);
-      }
-      if (PAIRABLE.has(account.status)) {
-        account.repair(label);
-        await this.accounts.save(account);
-      }
-      return account;
-    }
+    const held = await this.heldBy(scope, hostId, label);
+    if (held) return held;
     const own = await this.accounts.findAllOwn(scope);
     if (own.length >= WHATSAPP_ACCOUNTS_MAX) {
-      throw new AppError(WhatsappErrors.ACCOUNT_LIMIT_REACHED, {
+      throw new WhatsappAccountLimitReachedError({
         detail: `A person links at most ${WHATSAPP_ACCOUNTS_MAX} numbers.`,
       });
     }
@@ -80,7 +76,29 @@ export class LinkWhatsappCommandHandler
       hostId,
       label: label ?? '',
     });
-    await this.accounts.insert(account);
+    if (await this.accounts.insert(account)) return account;
+    // Another link of this host landed first: this one is answered as if it came after.
+    const first = await this.heldBy(scope, hostId, label);
+    if (!first) throw new WhatsappAccountNotFoundError({ extensions: { hostId } });
+    return first;
+  }
+
+  /** The caller's number already on the host, asked to pair again when it can; null for a free host. */
+  private async heldBy(
+    scope: AccessScope,
+    hostId: string,
+    label: string | undefined,
+  ): Promise<WhatsappAccountEntity | null> {
+    const found = await this.accounts.findByHostForSystem(hostId);
+    if (found.isNone()) return null;
+    const account = found.unwrap();
+    if (account.userId !== scope.userId || account.organizationId !== scope.organizationId) {
+      throw new WhatsappHostTakenError();
+    }
+    if (PAIRABLE.has(account.status)) {
+      account.repair(label);
+      await this.accounts.saveRepair(account);
+    }
     return account;
   }
 }

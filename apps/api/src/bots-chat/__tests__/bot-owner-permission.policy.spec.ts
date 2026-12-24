@@ -1,5 +1,8 @@
 import { SCOPES } from '@oppenheimer/shared';
-import { ownerLacksPermission, permissionName } from '../domain/bot-owner-permission.policy';
+import {
+  ownerLacksPermission,
+  permissionName,
+} from '../domain/approvals/bot-owner-permission.policy';
 
 /**
  * The refusal a bot reads when its owner's roles do not cover a tool: it

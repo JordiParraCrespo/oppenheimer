@@ -1,0 +1,78 @@
+import { expect, test } from '@playwright/test';
+import { signedUpContext } from '../../support/auth';
+import { type FleetHost, pairedHosts } from '../../support/fleet';
+import { connectInstallation, createSession, waitForLifecycle } from '../../support/sessions';
+
+/**
+ * A runner that dies at a bad moment, on a real host: while a session is
+ * being created, and with its session list damaged. The session must come
+ * back with its first task, and a session it forgot must end when it is
+ * deleted, not only read as deleted.
+ */
+test.describe.configure({ timeout: 180_000 });
+
+const FIRST_TASK = 'fix the empty wallet screen';
+
+/** The tmux sessions up on the host, by name. */
+function terminals(host: FleetHost): string[] {
+  return host
+    .exec(`tmux -L oppenheimer list-sessions -F '#{session_name}' 2>/dev/null || true`)
+    .split('\n')
+    .filter(Boolean);
+}
+
+/** Every clone hangs until the returned release: its remote is an ssh that only sleeps. */
+function stallClones(host: FleetHost): () => void {
+  host.exec(`git config --global url.ssh://stalled/.insteadOf https://github.com/acme-labs/`);
+  host.exec(`git config --global core.sshCommand 'sleep 120; false'`);
+  return () => {
+    host.exec(`git config --global --remove-section url.ssh://stalled/`);
+    host.exec(`git config --global --unset core.sshCommand`);
+  };
+}
+
+test('a session whose runner is killed mid-create starts on its first task', async () => {
+  const { api } = await signedUpContext('fleetcut');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'cut');
+
+  const release = stallClones(box.host);
+  const id = await createSession(api, box.id, installationId, { prompt: FIRST_TASK });
+  await expect.poll(() => terminals(box.host), { timeout: 60_000 }).toContain(`opp-${id}`);
+  release();
+  box.host.killRunner();
+
+  // The row opened with the terminal, so the console shows a stopped session
+  // and restarts it.
+  await expect
+    .poll(async () => (await waitForLifecycle(api, id, 'open')).stoppedAt, { timeout: 60_000 })
+    .not.toBeNull();
+  expect((await api.post(`/api/v1/sessions/${id}/restart`)).status()).toBeLessThan(300);
+
+  const starts = () =>
+    box.host.exec(`grep -c '${FIRST_TASK}' "$HOME/claude-argv.log" 2>/dev/null || true`).trim();
+  await expect.poll(starts, { timeout: 60_000 }).toBe('1');
+  expect((await waitForLifecycle(api, id, 'open')).stoppedAt).toBeNull();
+});
+
+test('deleting a session its runner forgot ends the agent', async () => {
+  const { api } = await signedUpContext('fleetforgot');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'forgot');
+  const id = await createSession(api, box.id, installationId);
+  await waitForLifecycle(api, id, 'open');
+
+  // The list is damaged while no runner holds it, as a crash mid-write would.
+  const list = box.host.exec(`find "$HOME" -name sessions.json -path '*state*' 2>/dev/null`).trim();
+  expect(list).not.toBe('');
+  box.host.killRunner();
+  box.host.exec(`printf '{' > '${list}'`);
+  await expect
+    .poll(() => box.host.exec(`ls '${list}'.damaged-* 2>/dev/null || true`), { timeout: 30_000 })
+    .not.toBe('');
+  expect(terminals(box.host)).toContain(`opp-${id}`);
+
+  expect((await api.delete(`/api/v1/sessions/${id}`)).status()).toBeLessThan(300);
+  await waitForLifecycle(api, id, 'resolved', 60_000);
+  expect(terminals(box.host)).not.toContain(`opp-${id}`);
+});

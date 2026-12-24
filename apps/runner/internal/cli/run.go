@@ -7,11 +7,13 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"sync"
+	"slices"
 	"time"
 
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/httpx"
 )
@@ -20,7 +22,9 @@ import (
 type RunOptions struct {
 	// ErrorTypeBaseURL is where problem `type` URIs point, shared with the API.
 	ErrorTypeBaseURL string
-	ShutdownTimeout  time.Duration
+	// ShutdownTimeout bounds the whole stop. launchd kills a job 20 seconds
+	// after asking it to stop, systemd after the unit's 30.
+	ShutdownTimeout time.Duration
 }
 
 // Run is the host agent: the process the service unit starts and keeps alive.
@@ -36,6 +40,14 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 		return problem.ErrConflict.WithDetail("%v", err).WithCause(err)
 	}
 	defer release()
+
+	// Before anything else that can fail: a new version that crashes here is
+	// only rolled back if the crash was counted.
+	stopped, rolledBack := a.noteBoot(ctx, logger)
+	if rolledBack {
+		return nil
+	}
+	defer stopped()
 
 	// The daemon is the one process that looks for the host's running
 	// devices: New offered only those RUNNER_DEVICES names (hostDevices).
@@ -61,37 +73,98 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 	if err != nil {
 		return err
 	}
-	// The loops below are part of this process's lifecycle: shutdown waits
-	// for them, so a stopping runner never leaves a `capture-pane` or a
-	// half-finished update behind it.
-	ctx, stopLoops := context.WithCancel(ctx)
-	defer stopLoops()
-	var loops sync.WaitGroup
-
 	logger.Info("runner starting",
 		slog.String("version", a.Version),
 		slog.String("controlPlane", identity.ControlPlaneURL),
 		slog.String("channel", string(identity.Channel)))
 
-	// An update that restarted us is still open until this process proves it
-	// can run: count the boot, and roll back if the new binary has used up
-	// its attempts.
-	if a.Updates != nil {
-		state, err := a.Updates.NoteBoot(ctx)
-		if err != nil {
-			logger.Error("update bookkeeping failed", slog.Any("error", err))
-		} else if state.Phase == upddomain.PhasePending {
-			logger.Info("update pending its health gate",
-				slog.String("from", state.From), slog.String("to", state.To),
-				slog.Int("attempt", state.Attempts))
-		}
-		loops.Add(1)
-		go func() {
-			defer loops.Done()
-			a.updateLoop(ctx, logger)
-		}()
-	}
+	daemon := lifecycle.New(logger, opts.ShutdownTimeout)
+	daemon.Add(a.parts(logger, opts)...)
+	err = daemon.Run(ctx)
+	logger.Info("runner stopped")
+	return err
+}
 
+// parts is everything the daemon runs, in the order it starts; it stops in
+// reverse, so nothing new comes in while what serves it is going.
+func (a *App) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
+	loop := func(run func(context.Context, *slog.Logger)) func(context.Context) error {
+		return func(ctx context.Context) error {
+			run(ctx, logger)
+			return nil
+		}
+	}
+	parts := []lifecycle.Part{
+		{Name: "work folder", Start: func(context.Context) error {
+			a.prepareWorkFolder(logger)
+			return nil
+		}},
+		{Name: "sessions", Start: func(ctx context.Context) error {
+			a.adoptSessions(ctx, logger)
+			return nil
+		}, Run: loop(a.sessionLoop), Stop: func(context.Context) error {
+			// The children being ended because their parent did.
+			a.Children.Settle()
+			return nil
+		}},
+		{Name: "stray agents", Run: loop(a.strayWrapperLoop)},
+	}
+	idleAfter, idleProblem := IdleStop(a.setting(EnvIdleStop))
+	if idleProblem != "" {
+		logger.Warn("idle stop setting ignored", slog.String("problem", idleProblem), slog.Duration("after", idleAfter))
+	}
+	if idleAfter > 0 {
+		parts = append(parts, lifecycle.Part{Name: "idle stop", Run: func(ctx context.Context) error {
+			a.idleStopLoop(ctx, logger, idleAfter)
+			return nil
+		}})
+	} else {
+		logger.Info("idle sessions are never stopped", slog.String("by", EnvIdleStop))
+	}
+	if AgentUpdatesEnabled(a.setting(EnvAgentUpdates)) {
+		parts = append(parts, lifecycle.Part{Name: "agent updates", Run: loop(a.agentUpdateLoop)})
+	} else {
+		logger.Info("agent updates are off", slog.String("by", EnvAgentUpdates))
+	}
+	if a.Updates != nil {
+		a.Updates.WaitFor(hostActivity{sessions: a.Sessions, clients: a.Terminals})
+		parts = append(parts, lifecycle.Part{Name: "updates", Run: loop(a.updateLoop)})
+	}
+	var listener net.Listener
+	return append(parts,
+		// One outbound socket per paired account, each redialled for as long
+		// as this process lives. Sessions do not wait for them: tmux does not
+		// care whether the control plane can see it.
+		lifecycle.Part{Name: "links", Run: loop(a.identityLoop)},
+		lifecycle.Part{Name: "host check", Start: func(ctx context.Context) error {
+			a.checkHost(ctx, logger)
+			return nil
+		}},
+		lifecycle.Part{
+			Name: "local socket", Critical: true,
+			Start: func(ctx context.Context) (err error) {
+				if listener, err = a.listen(ctx); err == nil {
+					logger.Info("local socket ready", slog.String("socket", a.Paths.Socket()))
+				}
+				return err
+			},
+			Run: func(ctx context.Context) error {
+				return httpx.Serve(ctx, logger, httpx.ServerOptions{
+					Listener:          listener,
+					ShutdownTimeout:   socketDrain,
+					ReadHeaderTimeout: 10 * time.Second,
+					IdleTimeout:       120 * time.Second,
+				}, a.localRouter(opts.ErrorTypeBaseURL, logger))
+			},
+		},
+	)
+}
+
+// socketDrain is how long the local socket's last requests get to answer once
+// they are cancelled.
+const socketDrain = 3 * time.Second
+
+func (a *App) prepareWorkFolder(logger *slog.Logger) {
 	// Every boot, not only at pairing: a host paired before the runner knew to
 	// ask gets the opt-out the first time it starts, a default root no session
 	// has made yet is created to hold it, and a workspace root the user
@@ -100,21 +173,23 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 		logger.Warn("could not keep the workspaces out of the desktop search index",
 			slog.String("dir", a.Paths.Workspaces), slog.Any("error", err))
 	}
-
+	if a.WorkFolder == nil {
+		return
+	}
 	// The work folder says which layout it is on before anything is made in
 	// it.
-	if a.WorkFolder != nil {
-		if err := a.WorkFolder.Init(); err != nil {
-			logger.Warn("could not prepare the work folder",
-				slog.String("dir", a.Paths.Workspaces), slog.Any("error", err))
-		}
-		// Every level's README.md and AGENTS.md, for a folder an older runner
-		// made and for anything that changed while none was running.
-		a.WorkFolder.WriteGuides()
+	if err := a.WorkFolder.Init(); err != nil {
+		logger.Warn("could not prepare the work folder",
+			slog.String("dir", a.Paths.Workspaces), slog.Any("error", err))
 	}
+	// Every level's README.md and AGENTS.md, for a folder an older runner
+	// made and for anything that changed while none was running.
+	a.WorkFolder.WriteGuides()
+}
 
-	// Sessions live in tmux, which outlived this process being replaced.
-	// Take them back over before anything else looks at them.
+// adoptSessions takes back over the sessions that outlived the last process
+// in tmux, before anything else looks at them.
+func (a *App) adoptSessions(ctx context.Context, logger *slog.Logger) {
 	if adopted, err := a.Sessions.Adopt(ctx); err != nil {
 		logger.Warn("could not adopt sessions", slog.Any("error", err))
 	} else if len(adopted) > 0 {
@@ -124,72 +199,19 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 	if orphans, err := a.Sessions.Orphans(ctx); err == nil && len(orphans) > 0 {
 		logger.Warn("tmux sessions this runner does not recognise", slog.Any("sessions", orphans))
 	}
-	loops.Add(1)
-	go func() {
-		defer loops.Done()
-		a.sessionLoop(ctx, logger)
-	}()
-	loops.Add(1)
-	go func() {
-		defer loops.Done()
-		a.strayWrapperLoop(ctx, logger)
-	}()
-	idleAfter, idleProblem := IdleStop(a.setting(EnvIdleStop))
-	if idleProblem != "" {
-		logger.Warn("idle stop setting ignored", slog.String("problem", idleProblem), slog.Duration("after", idleAfter))
-	}
-	if idleAfter > 0 {
-		loops.Add(1)
-		go func() {
-			defer loops.Done()
-			a.idleStopLoop(ctx, logger, idleAfter)
-		}()
-	} else {
-		logger.Info("idle sessions are never stopped", slog.String("by", EnvIdleStop))
-	}
-	if AgentUpdatesEnabled(a.setting(EnvAgentUpdates)) {
-		loops.Add(1)
-		go func() {
-			defer loops.Done()
-			a.agentUpdateLoop(ctx, logger)
-		}()
-	} else {
-		logger.Info("agent updates are off", slog.String("by", EnvAgentUpdates))
-	}
-	// The links: one outbound socket per paired account, each redialled for
-	// as long as this process lives. Sessions do not wait for them — tmux
-	// does not care whether the control plane can see it.
-	loops.Add(1)
-	go func() {
-		defer loops.Done()
-		a.identityLoop(ctx, logger)
-	}()
+}
 
-	if facts, err := a.Host.Collect(ctx); err == nil {
-		if err := facts.Validate(); err != nil {
-			// Not fatal: a host missing tmux still reports, and the console
-			// shows what to install rather than an offline host.
-			logger.Warn("host is not ready for sessions", slog.Any("error", err))
-		}
-	}
-
-	listener, err := a.listen(ctx)
+// checkHost logs what keeps this host from running sessions. Not fatal: a
+// host missing tmux still reports, and the console shows what to install
+// rather than an offline host.
+func (a *App) checkHost(ctx context.Context, logger *slog.Logger) {
+	facts, err := a.Host.Collect(ctx)
 	if err != nil {
-		return err
+		return
 	}
-	logger.Info("local socket ready", slog.String("socket", a.Paths.Socket()))
-
-	err = httpx.Serve(ctx, logger, httpx.ServerOptions{
-		Listener:          listener,
-		ShutdownTimeout:   opts.ShutdownTimeout,
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       120 * time.Second,
-	}, a.localRouter(opts.ErrorTypeBaseURL, logger))
-
-	stopLoops()
-	loops.Wait()
-	logger.Info("runner stopped")
-	return err
+	if err := facts.Validate(); err != nil {
+		logger.Warn("host is not ready for sessions", slog.Any("error", err))
+	}
 }
 
 // listen opens the Unix socket 0600. A stale socket from a killed runner is
@@ -314,8 +336,18 @@ func (a *App) localRouter(errorTypeBaseURL string, logger *slog.Logger) http.Han
 //
 // An agent seen to block is looked at again when its confirmation is due
 // rather than a whole interval on: that second look is what tells the person.
+//
+// The first look is taken as soon as the links are made (awaitLinks), not an
+// interval later: the sessions just adopted read unknown until then.
 func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
-	timer := time.NewTimer(sessionLoopInterval)
+	refresh := func() {
+		if _, err := a.Sessions.RefreshAll(ctx); err != nil {
+			logger.Warn("could not refresh every session", slog.Any("error", err))
+		}
+	}
+	a.awaitLinks(ctx)
+	refresh()
+	timer := time.NewTimer(nextSessionLook(a.Sessions.NextConfirmation()))
 	defer timer.Stop()
 	for {
 		select {
@@ -323,9 +355,7 @@ func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
 			return
 		case <-timer.C:
 		}
-		if _, err := a.Sessions.RefreshAll(ctx); err != nil {
-			logger.Warn("could not refresh every session", slog.Any("error", err))
-		}
+		refresh()
 		timer.Reset(nextSessionLook(a.Sessions.NextConfirmation()))
 		// A kept session the host's reboot stopped is brought back.
 		for _, session := range a.Sessions.RecoverKept(ctx) {
@@ -346,6 +376,32 @@ func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
 		// What each session's agent spent, read off its own transcript,
 		// once a minute, whether or not anyone is attached.
 		a.Sessions.ReportUsage()
+	}
+}
+
+// awaitLinks waits until every paired account has its link made, dialled or
+// not: what a look sees change is reported once, to the session's own
+// account's link, and is lost when there is none yet to hold it. A link that
+// is never made costs one interval.
+func (a *App) awaitLinks(ctx context.Context) {
+	if a.links == nil || a.Identities == nil {
+		return
+	}
+	a.Sessions.SetPublisher(a.links)
+	identities, _ := a.Identities.All()
+	made := func() bool {
+		return !slices.ContainsFunc(identities, func(identity pairdomain.Identity) bool {
+			return !identity.Revoked() && a.links.get(identity.Account()) == nil
+		})
+	}
+	ctx, cancel := context.WithTimeout(ctx, sessionLoopInterval)
+	defer cancel()
+	for !made() {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 }
 
@@ -416,33 +472,6 @@ func (a *App) idleStopLoop(ctx context.Context, logger *slog.Logger, after time.
 	}
 }
 
-// updateLoop keeps the host current: the health gate first, then a check at
-// boot and every CheckInterval. A check that fails is logged and retried at
-// the next tick — an unreachable release server is not an incident.
-func (a *App) updateLoop(ctx context.Context, logger *slog.Logger) {
-	gate := time.NewTimer(upddomain.HealthGate)
-	defer gate.Stop()
-	select {
-	case <-ctx.Done():
-		return
-	case <-gate.C:
-		if err := a.Updates.MarkHealthy(); err != nil {
-			logger.Error("could not close the pending update", slog.Any("error", err))
-		}
-	}
-
-	ticker := time.NewTicker(upddomain.CheckInterval)
-	defer ticker.Stop()
-	for {
-		a.checkForUpdate(ctx, logger)
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
 // agentUpdateAfterBoot is how long `run` waits before the first round of
 // agent updates: long enough that a boot, an adoption and the first dial are
 // not competing with a download, short enough that a host that was off when
@@ -471,9 +500,11 @@ func (a *App) agentUpdateLoop(ctx context.Context, logger *slog.Logger) {
 }
 
 func (a *App) updateAgents(ctx context.Context, logger *slog.Logger) {
-	a.downloads.Lock()
+	if !a.downloads.take(ctx) {
+		return
+	}
 	results := a.Host.UpdateAgents(ctx)
-	a.downloads.Unlock()
+	a.downloads.release()
 	for _, result := range results {
 		attrs := []any{slog.String("agent", result.Tool), slog.String("from", result.From), slog.String("to", result.To)}
 		switch result.Outcome {
@@ -484,25 +515,6 @@ func (a *App) updateAgents(ctx context.Context, logger *slog.Logger) {
 		case hostdomain.AgentCurrent:
 			logger.Debug("agent is current", attrs...)
 		}
-	}
-}
-
-func (a *App) checkForUpdate(ctx context.Context, logger *slog.Logger) {
-	a.downloads.Lock()
-	plan, err := a.Updates.Apply(ctx, applyOptions())
-	a.downloads.Unlock()
-	if err != nil {
-		logger.Warn("update check failed", slog.Any("error", err))
-		return
-	}
-	switch plan.Action {
-	case upddomain.ActionNone:
-	case upddomain.ActionBlocked:
-		logger.Info("update available but not applied", slog.String("to", plan.To), slog.String("reason", plan.Reason))
-	case upddomain.ActionUpdate:
-		logger.Info("update waiting for a quiet moment", slog.String("to", plan.To), slog.String("reason", plan.Reason))
-	case upddomain.ActionUpdateNow:
-		logger.Info("update applied", slog.String("from", plan.From), slog.String("to", plan.To))
 	}
 }
 

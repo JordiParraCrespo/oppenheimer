@@ -38,7 +38,11 @@ export class FindTaskHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Task' })
   @RequireScopes('tasks:read')
-  @ApiOperation({ summary: 'Read one task, with the sessions on it' })
+  @ApiOperation({
+    summary: 'Read one task, with the sessions on it',
+    description:
+      'The task with the ids of the sessions attached to it and its `version`, which a write sends back to change the task only if nobody else has.',
+  })
   @ApiResponse({ status: 200, type: TaskResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Task not found', code: 'TASKS_001' })
   async find(

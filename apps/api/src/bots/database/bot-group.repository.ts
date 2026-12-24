@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { likeContains } from '@oppenheimer/backend-core';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { None, type Option, Some } from 'oxide.ts';
 import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { BotGroupMapper } from '../bot-group.mapper';
@@ -9,7 +10,7 @@ import { BotResource } from '../bots.resource';
 import type { Placement } from '../domain/bot.types';
 import type { BotGroupEntity } from '../domain/bot-group.entity';
 import { placeInOrder } from '../domain/bot-order.policy';
-import { NO_ID, renumber, violated } from './bot.repository';
+import { NO_ID, renumber } from './bot.repository';
 import { BotGroupOrmEntity } from './bot-group.orm-entity';
 import type {
   BotGroupListFilter,
@@ -17,7 +18,6 @@ import type {
   BotGroupWriteOutcome,
 } from './bot-group.repository.port';
 
-const UNIQUE_VIOLATION = '23505';
 const NAME_CONSTRAINT = 'UQ_bot_group_name';
 
 @Injectable()
@@ -143,7 +143,7 @@ export class BotGroupRepository
         return outcome;
       });
     } catch (error) {
-      if (violated(error, UNIQUE_VIOLATION, NAME_CONSTRAINT)) return 'name-taken';
+      if (uniqueViolationOf(error) === NAME_CONSTRAINT) return 'name-taken';
       throw error;
     }
   }

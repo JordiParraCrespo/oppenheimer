@@ -1,39 +1,40 @@
-import { z } from 'zod/v4';
-import {
-  CODING_AGENT_IDS,
-  CODING_AGENTS,
-  SESSION_EFFORTS,
-  SESSION_PERMISSIONS,
-} from '../agents/catalog.js';
+import { z } from 'zod';
+import { CODING_AGENTS, SESSION_EFFORTS, SESSION_PERMISSIONS } from '../agents/catalog.js';
 import { loginUrlPattern } from '../agents/login.js';
 import {
   CLOUD_SESSION_ID_PATTERN,
+  codexEnvironmentSchema,
+  codingAgentSchema,
+  githubRepoIdSchema as dtoGithubRepoIdSchema,
+  gitRefSchema as dtoGitRefSchema,
+  hostFactsSchema as dtoHostFactsSchema,
+  hostPathSchema as dtoHostPathSchema,
+  hostToolSchema as dtoHostToolSchema,
+  windowIndexSchema as dtoWindowIndexSchema,
   FIELD_BOUNDS,
   fitsPromptBound,
-  HOST_PLATFORMS,
   PRINTABLE_PATTERN,
 } from '../schemas/primitives.js';
+import { wireEmail, wireOffsetInstant, wireUuid } from './formats.js';
 
 /**
  * The pieces more than one message is built from. Nothing here is a message:
  * every message lives in `./messages.ts` and carries a `type` discriminator.
  *
- * The bounds come from `../schemas/primitives`, so a length written down for a
- * DTO is the same length on the wire. The schema *objects* cannot be shared —
- * this module is built on `zod/v4` so the JSON Schema emitter can read it, the
- * DTOs on classic `zod` — and `src/__tests__/cross-version-primitives.spec.ts`
- * is what holds the two in step until the package is on one Zod line.
+ * What a DTO spells too comes from `../schemas/primitives`, as a `clone()`: the
+ * registry at the end of this file names the wire's objects, and an id on the
+ * DTO's own object would rename it in the API's OpenAPI document.
  */
 
 /** A control-plane id. Every table in the design has a UUID primary key. */
-export const sessionIdSchema = z.uuid();
-export const checkoutIdSchema = z.uuid();
+export const sessionIdSchema = wireUuid();
+export const checkoutIdSchema = wireUuid();
 
 /**
  * Every command is idempotent by session id and command id, because a reconnect
  * may redeliver it.
  */
-export const commandIdSchema = z.uuid();
+export const commandIdSchema = wireUuid();
 
 /**
  * An **attachment** is one PTY on one window for one browser connection. It is
@@ -43,22 +44,18 @@ export const commandIdSchema = z.uuid();
 export const attachmentIdSchema = z.number().int().min(0).max(0xffffffff);
 
 /** A tmux window index. Tabs are tmux windows, so a ticket authorises one window. */
-export const windowIndexSchema = z.number().int().min(0);
+export const windowIndexSchema = dtoWindowIndexSchema.clone();
 
 /**
  * An absolute path on a host (macOS or Linux). Only the shape is checked here;
  * what is at the path is the runner's to find out, on the machine that has it.
  */
-export const hostPathSchema = z
-  .string()
-  .min(FIELD_BOUNDS.hostPath.min)
-  .max(FIELD_BOUNDS.hostPath.max)
-  .regex(/^\/[^\0]*$/);
+export const hostPathSchema = dtoHostPathSchema.clone();
 
 /** GitHub's own numeric repository id. */
-export const githubRepoIdSchema = z.number().int().positive();
+export const githubRepoIdSchema = dtoGithubRepoIdSchema.clone();
 
-export const protocolAgentSchema = z.enum(CODING_AGENT_IDS);
+export const protocolAgentSchema = codingAgentSchema.clone();
 
 /**
  * A coding agent a session can start beside its own, in a window of its
@@ -102,7 +99,7 @@ export const launchOptionsSchema = z.object({
    * `resume` reopens that conversation instead of starting one, and carries no
    * first task — the conversation already holds it.
    */
-  conversation: z.string().uuid().optional(),
+  conversation: wireUuid().optional(),
   resume: z.boolean().optional(),
   /**
    * A Claude Code cloud session to continue here: the agent starts with its
@@ -131,7 +128,7 @@ export type LaunchOptions = z.infer<typeof launchOptionsSchema>;
  */
 export const gitAuthorSchema = z.object({
   name: z.string().min(1).max(FIELD_BOUNDS.displayName.max).regex(PRINTABLE_PATTERN),
-  email: z.email().max(254).optional(),
+  email: wireEmail().max(254).optional(),
 });
 
 export type GitAuthor = z.infer<typeof gitAuthorSchema>;
@@ -172,7 +169,7 @@ const AGENT_LOGIN_URL = new Map(
 );
 
 /** A git ref or a slug — a short, non-empty, path-safe string on the wire. */
-export const gitRefSchema = z.string().min(FIELD_BOUNDS.gitRef.min).max(FIELD_BOUNDS.gitRef.max);
+export const gitRefSchema = dtoGitRefSchema.clone();
 
 /** A full git object id, SHA-1 or SHA-256, as `git rev-parse` prints it. */
 export const commitIdSchema = z.string().regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/);
@@ -181,12 +178,7 @@ export const commitIdSchema = z.string().regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/);
  * A Codex cloud environment's id, as ChatGPT's Codex Cloud settings show it
  * (`asenvcfg_…`). Printable text only.
  */
-export const codexEnvironmentRefSchema = z
-  .string()
-  .trim()
-  .min(FIELD_BOUNDS.codexEnvironment.min)
-  .max(FIELD_BOUNDS.codexEnvironment.max)
-  .regex(PRINTABLE_PATTERN);
+export const codexEnvironmentRefSchema = codexEnvironmentSchema.clone();
 
 /**
  * The protocol range a runner speaks. The control plane reconciles against it at
@@ -197,59 +189,20 @@ export const protocolRangeSchema = z.object({
   max: z.number().int().min(1),
 });
 
-/**
- * One probed executable. The wire half of `hostToolSchema` in
- * `../schemas/primitives`; see there for why `path` absent means "not found" and
- * why an agent is just a tool.
- */
-export const hostToolSchema = z.object({
-  name: z.string(),
-  path: z.string().optional(),
-  version: z.string().optional(),
-  required: z.boolean(),
-});
+/** One probed executable, as `hostToolSchema` in `../schemas/primitives` says. */
+export const hostToolSchema = dtoHostToolSchema.clone();
 
 /**
- * What the runner last saw about the machine — the wire half of
- * `hostFactsSchema` in `../schemas/primitives`, which registration uses.
- *
- * Both mirror `Facts` in `apps/runner/internal/host/domain/facts.go` verbatim,
- * because the runner marshals that struct whole into both `POST /hosts/register`
- * and this link. Keep the two identical; the conformance spec fails otherwise.
+ * What the runner last saw about the machine: the shape registration takes,
+ * since the runner marshals one Go struct into both. Only `bootedAt` is the
+ * wire's own, for the pattern released runners were generated from.
  */
-export const hostFactsSchema = z.object({
-  platform: z.enum(HOST_PLATFORMS),
-  osVersion: z.string().optional(),
-  arch: z.string(),
-  hostname: z.string(),
-  user: z.string(),
-  home: z.string(),
-  root: z.boolean(),
-  /** `null` when the Go slice was nil, normalised so consumers never branch on it. */
+export const hostFactsSchema = dtoHostFactsSchema.extend({
   tools: z
     .array(hostToolSchema)
     .nullable()
     .transform((tools) => tools ?? []),
-  workspacePath: z.string(),
-  diskFreeBytes: z.number().int().min(0),
-  cpus: z.number().int().min(1).optional(),
-  runnerVersion: z.string(),
-  osName: z.string().max(80).optional(),
-  kernelVersion: z.string().max(64).optional(),
-  cpuModel: z.string().max(128).optional(),
-  memoryTotalBytes: z.number().int().min(1).optional(),
-  diskTotalBytes: z.number().int().min(1).optional(),
-  virtualization: z.string().max(24).optional(),
-  cloudProvider: z.string().max(24).optional(),
-  timezone: z.string().max(64).optional(),
-  bootedAt: z.iso.datetime({ offset: true }).optional(),
-  serviceManager: z.string().max(16).optional(),
-  /**
-   * The claude.ai account the host's `claude` is signed in as (its email): the
-   * account a Claude Code cloud session started there runs on. Omitted when it
-   * is not signed in, and by runners before it.
-   */
-  claudeAccount: z.string().max(320).optional(),
+  bootedAt: wireOffsetInstant().optional(),
 });
 
 /**

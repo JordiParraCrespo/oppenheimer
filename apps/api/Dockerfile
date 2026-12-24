@@ -13,6 +13,7 @@ COPY packages/auth/package.json ./packages/auth/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/tsconfig/package.json ./packages/tsconfig/
 COPY packages/env/package.json ./packages/env/
+COPY packages/math/package.json ./packages/math/
 COPY packages/translations/package.json ./packages/translations/
 COPY packages/backend/authz/package.json ./packages/backend/authz/
 COPY packages/backend/core/package.json ./packages/backend/core/
@@ -23,7 +24,7 @@ COPY packages/backend/error-reporting/package.json ./packages/backend/error-repo
 COPY packages/backend/i18n/package.json ./packages/backend/i18n/
 COPY packages/backend/llm/package.json ./packages/backend/llm/
 COPY packages/backend/agents/package.json ./packages/backend/agents/
-COPY packages/backend/engine/package.json ./packages/backend/engine/
+COPY packages/agents-sdk/package.json ./packages/agents-sdk/
 COPY packages/backend/storage/package.json ./packages/backend/storage/
 
 # Everything the build needs, devDependencies included.

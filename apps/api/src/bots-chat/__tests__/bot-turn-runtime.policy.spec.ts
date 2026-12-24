@@ -3,7 +3,7 @@
  * else's on the host as a guest, outside the home. The resolver's spec covers
  * what a host turn then carries.
  */
-import { turnPlace } from '../domain/bot-turn-runtime.policy';
+import { turnPlace } from '../domain/turns/bot-turn-runtime.policy';
 
 describe('turnPlace', () => {
   it('sends the owner’s turn on Anthropic or GLM to the home', () => {

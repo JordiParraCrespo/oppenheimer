@@ -1,8 +1,17 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
-import { SlackErrors } from '../domain/slack.errors';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import {
+  AppError,
+  fetchUpstream,
+  type RefusalReader,
+  UpstreamLimiter,
+} from '@oppenheimer/backend-core';
+import {
+  SlackRateLimitedError,
+  SlackTokenRefusedError,
+  SlackUnavailableError,
+} from '../application/slack-errors.factory';
 import type { SlackIdentity } from '../domain/slack-account.entity';
 import { isSlackFileUrl, slackUserName } from '../domain/slack-inbound.policy';
 import type {
@@ -13,6 +22,8 @@ import type {
 } from './slack-web-api.port';
 
 const TIMEOUT_MS = 15_000;
+/** The largest method's answer read: a message, a person or a channel is a few kilobytes. */
+const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
 /** A name looked up while Slack waits for its event's answer: short, or the id stands. */
 const NAME_TIMEOUT_MS = 1_500;
 /** How long a person's name is kept: a renamed person reads by their old name for up to a day. */
@@ -82,7 +93,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     private readonly configService: ConfigService,
     @Optional() private readonly cache?: CacheService,
   ) {
-    this.limiter = new UpstreamLimiter('Slack', SlackErrors.RATE_LIMITED, cache, {
+    this.limiter = new UpstreamLimiter('Slack', SlackRateLimitedError, cache, {
       ...LIMITS,
       budget: BUDGET,
     });
@@ -98,7 +109,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     const teamId = stringOf(body.team_id);
     const botUserId = stringOf(body.user_id);
     if (!teamId || !botUserId || !stringOf(body.bot_id)) {
-      throw new AppError(SlackErrors.TOKEN_REFUSED, {
+      throw new SlackTokenRefusedError({
         detail: 'That token is not a bot token: use the Bot User OAuth Token (xoxb-…).',
       });
     }
@@ -126,12 +137,16 @@ export class SlackWebApiGateway implements SlackWebApiPort {
   }
 
   async userName(access: SlackAppAccess, userId: string): Promise<string | null> {
-    const unscoped = `slack:unscoped-names:${access.bucket}`;
-    if (await this.cache?.get<boolean>(unscoped)) return null;
+    const unscoped = cacheKey<boolean>('slack:unscoped-names', access.bucket);
+    if (await this.cache?.get(unscoped)) return null;
     const load = async () => (await this.lookUpName(access, userId)) ?? '';
     try {
       const name = this.cache
-        ? await this.cache.getOrSet(`slack:name:${access.bucket}:${userId}`, NAME_TTL_SECONDS, load)
+        ? await this.cache.getOrSet(
+            cacheKey<string>('slack:name', access.bucket, userId),
+            NAME_TTL_SECONDS,
+            load,
+          )
         : await load();
       return name || null;
     } catch (error) {
@@ -169,27 +184,42 @@ export class SlackWebApiGateway implements SlackWebApiPort {
 
   async download(access: SlackAppAccess, url: string, maxBytes: number): Promise<Buffer> {
     if (!isSlackFileUrl(url)) {
-      throw new AppError(SlackErrors.UNAVAILABLE, { detail: 'Not a file on Slack’s file host' });
+      throw new SlackUnavailableError({ detail: 'Not a file on Slack’s file host' });
     }
     const files = `${access.bucket}:files`;
-    // The body is read inside the limiter's slot, so a slot covers the whole download.
-    const { response, errorBody } = await this.limiter
-      .exchange(files, () => this.fetchFile(access, url, maxBytes), readRefusal)
-      .catch((error: unknown) => {
-        if (error instanceof AppError) throw error;
-        throw new AppError(SlackErrors.UNAVAILABLE, {
-          detail: `Slack did not hand over a file: ${error instanceof Error ? error.message : String(error)}`,
+    try {
+      const { response, errorBody } = await this.limiter.exchange(
+        files,
+        () =>
+          fetchUpstream(
+            url,
+            {
+              headers: { Authorization: `Bearer ${access.botToken}` },
+              // A redirect would take the token, or a sign-in page, somewhere else.
+              redirect: 'error',
+            },
+            { timeoutMs: TIMEOUT_MS, maxBytes },
+          ),
+        readRefusal,
+      );
+      if (errorBody !== null) {
+        throw new SlackUnavailableError({
+          detail: `Slack answered a file with ${response.status}`,
         });
-      });
-    if (errorBody !== null) {
-      throw new AppError(SlackErrors.UNAVAILABLE, {
-        detail: `Slack answered a file with ${response.status}`,
+      }
+      if (response.tooLarge) {
+        throw new SlackUnavailableError({
+          detail: `The file is over ${maxBytes} bytes`,
+        });
+      }
+      return response.bytes();
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new SlackUnavailableError({
+        detail: 'Slack did not hand over a file',
+        cause: error,
       });
     }
-    if (!response.bytes) {
-      throw new AppError(SlackErrors.UNAVAILABLE, { detail: `The file is over ${maxBytes} bytes` });
-    }
-    return response.bytes;
   }
 
   async channel(access: SlackAppAccess, channelId: string): Promise<SlackChannelInfo | null> {
@@ -221,32 +251,6 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     };
   }
 
-  /** One file's answer, its bytes already read up to `maxBytes` (null past it) when it succeeded. */
-  private async fetchFile(
-    access: SlackAppAccess,
-    url: string,
-    maxBytes: number,
-  ): Promise<FileAnswer> {
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${access.botToken}` },
-      // A redirect would take the token, or a sign-in page, somewhere else.
-      redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (response.status >= 400) {
-      return {
-        status: response.status,
-        headers: response.headers,
-        text: () => response.text(),
-        bytes: null,
-      };
-    }
-    const declared = Number(response.headers.get('content-length') ?? '0');
-    const bytes =
-      declared > maxBytes ? await cancelled(response) : await readCapped(response, maxBytes);
-    return { status: response.status, headers: response.headers, text: async () => '', bytes };
-  }
-
   private async call(
     access: SlackAppAccess,
     method: string,
@@ -256,54 +260,52 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     encoding: 'json' | 'form' = 'json',
   ): Promise<Record<string, unknown>> {
     const url = `${this.configService.get<string>('slack.apiUrl') ?? 'https://slack.com/api'}/${method}`;
-    const { response, errorBody } = await this.limiter
-      .exchange(
+    const form = encoding === 'form';
+    let text: string;
+    try {
+      const { response, errorBody } = await this.limiter.exchange(
         access.bucket,
         () =>
-          fetch(url, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${access.botToken}`,
-              'Content-Type':
-                encoding === 'form'
+          fetchUpstream(
+            url,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${access.botToken}`,
+                'Content-Type': form
                   ? 'application/x-www-form-urlencoded'
                   : 'application/json; charset=utf-8',
+              },
+              body: form ? formOf(payload) : JSON.stringify(payload),
             },
-            body:
-              encoding === 'form'
-                ? new URLSearchParams(
-                    Object.entries(payload).map(([key, value]): [string, string] => [
-                      key,
-                      String(value),
-                    ]),
-                  ).toString()
-                : JSON.stringify(payload),
-            signal: AbortSignal.timeout(timeoutMs),
-          }),
+            { timeoutMs, maxBytes: MAX_ANSWER_BYTES },
+          ),
         readRefusal,
         cost,
-      )
-      .catch((error: unknown) => {
-        if (error instanceof AppError) throw error;
-        throw new AppError(SlackErrors.UNAVAILABLE, {
-          detail: `Slack did not answer ${method}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      if (errorBody !== null) {
+        throw new SlackUnavailableError({
+          detail: `Slack answered ${method} with ${response.status}`,
         });
-      });
-    if (errorBody !== null) {
-      throw new AppError(SlackErrors.UNAVAILABLE, {
-        detail: `Slack answered ${method} with ${response.status}`,
+      }
+      text = await response.text();
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new SlackUnavailableError({
+        detail: `Slack did not answer ${method}`,
+        cause: error,
       });
     }
-    const body = recordOf(await response.json().catch(() => null));
+    const body = jsonOf(text);
     if (body.ok === true) return body;
-    const error = stringOf(body.error) ?? 'unknown_error';
+    const error = errorCodeOf(body.error);
     if (REFUSED_TOKEN.has(error)) {
-      throw new AppError(SlackErrors.TOKEN_REFUSED, {
+      throw new SlackTokenRefusedError({
         detail: `Slack refused the bot token: ${error}`,
         extensions: { upstreamCode: error },
       });
     }
-    throw new AppError(SlackErrors.UNAVAILABLE, {
+    throw new SlackUnavailableError({
       detail: `Slack refused ${method}: ${error}`,
       extensions: { upstreamCode: error },
     });
@@ -315,38 +317,28 @@ const readRefusal: RefusalReader = (body) => ({
   limited: /"error"\s*:\s*"ratelimited"/.test(body),
 });
 
-interface FileAnswer {
-  status: number;
-  headers: Headers;
-  text(): Promise<string>;
-  bytes: Buffer | null;
+function formOf(payload: Record<string, unknown>): string {
+  return new URLSearchParams(
+    Object.entries(payload).map(([key, value]): [string, string] => [key, String(value)]),
+  ).toString();
 }
 
-async function cancelled(response: Response): Promise<null> {
-  await response.body?.cancel().catch(() => undefined);
-  return null;
-}
-
-/** A response's body, read no further than `maxBytes`: null past it, the rest left unread. */
-async function readCapped(response: Response, maxBytes: number): Promise<Buffer | null> {
-  if (!response.body) return Buffer.alloc(0);
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return Buffer.concat(chunks);
-    size += value.byteLength;
-    if (size > maxBytes) {
-      await reader.cancel().catch(() => undefined);
-      return null;
-    }
-    chunks.push(value);
+/** A body as a record; one that is not JSON reads as empty, which `call` answers as an unknown error. */
+function jsonOf(text: string): Record<string, unknown> {
+  try {
+    return recordOf(JSON.parse(text));
+  } catch {
+    return {};
   }
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+
+/** Slack's error code; anything not shaped like one is text, which no answer repeats. */
+function errorCodeOf(value: unknown): string {
+  return typeof value === 'string' && /^[a-z0-9_]{1,64}$/.test(value) ? value : 'unknown_error';
 }
 
 function stringOf(value: unknown): string | null {

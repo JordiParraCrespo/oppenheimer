@@ -16,6 +16,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 var _ app.Store = (*Store)(nil)
@@ -85,7 +86,7 @@ func (s *Store) Save(identity domain.Identity, key ed25519.PrivateKey) error {
 		return err
 	}
 	encoded := base64.StdEncoding.EncodeToString(key)
-	if err := writeAtomic(s.KeyPath(), []byte(encoded+"\n"), 0o600); err != nil {
+	if err := atomicfile.Write(s.KeyPath(), []byte(encoded+"\n"), 0o600); err != nil {
 		return err
 	}
 	return s.SaveIdentity(identity)
@@ -100,7 +101,7 @@ func (s *Store) SaveIdentity(identity domain.Identity) error {
 	if err != nil {
 		return err
 	}
-	return writeAtomic(s.ConfigPath(), append(raw, '\n'), 0o600)
+	return atomicfile.Write(s.ConfigPath(), append(raw, '\n'), 0o600)
 }
 
 // Clear removes the identity and the key, and nothing else: the runner home
@@ -114,24 +115,4 @@ func (s *Store) Clear() error {
 		}
 	}
 	return errors.Join(errs...)
-}
-
-func writeAtomic(path string, content []byte, mode os.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name()) //nolint:errcheck // best effort on the failure path
-	if err := tmp.Chmod(mode); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(content); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
 }

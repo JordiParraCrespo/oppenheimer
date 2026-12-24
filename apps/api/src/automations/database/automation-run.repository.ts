@@ -4,8 +4,10 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import {
+  AUTOMATION_PLACES,
   type AutomationRunStatus,
   type AutomationSkipReason,
+  isVendorPlace,
   LISTED_RUN_STATUSES,
 } from '@oppenheimer/shared/automations';
 import { None, type Option, Some } from 'oxide.ts';
@@ -26,10 +28,13 @@ import type {
   LiveRun,
   RunDayRange,
   RunFilters,
+  StartedSession,
 } from './automation-run.repository.port';
 
 /** The job name the runs worker dispatches a pending run under. */
 export const DISPATCH_RUN_JOB = 'dispatch';
+
+const VENDOR_PLACES = AUTOMATION_PLACES.filter(isVendorPlace);
 
 const LIVE_TURN = `('queued', 'in_progress', 'requires_action')`;
 
@@ -394,8 +399,9 @@ export class AutomationRunRepository
           RETURNING r."id", r."automationId", r."cause"`,
           [staleBefore, batch],
         );
-      for (const row of due) {
-        await this.outbox.stageJob(manager, {
+      await this.outbox.stageJobs(
+        manager,
+        due.map((row) => ({
           queue: QUEUE_NAMES.AUTOMATION_RUNS,
           jobName: DISPATCH_RUN_JOB,
           payload: { runId: row.id },
@@ -403,8 +409,8 @@ export class AutomationRunRepository
           aggregateId: row.id,
           // A sweep: no request owes this job, so it carries no correlation.
           correlationId: null,
-        });
-      }
+        })),
+      );
       return due.length;
     });
   }
@@ -419,15 +425,43 @@ export class AutomationRunRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
+  async findStartedSessionForSystem(
+    runId: string,
+    idempotencyKey: string,
+  ): Promise<Option<StartedSession>> {
+    // UQ_work_session_organization_idempotency. The revision is read with the
+    // session, not off a copy of the run another job may have claimed since.
+    const [started]: StartedSession[] = await this.dataSource.query(
+      `SELECT ws."id" AS "sessionId", run."revisionId"
+         FROM "automation_run" run
+         JOIN "automation" a ON a."id" = run."automationId"
+         JOIN "work_session" ws ON ws."organizationId" = run."organizationId"
+          AND ws."idempotencyKey" = $2 AND ws."origin" = 'automation'
+          AND ws."createdByUserId" = a."ownerUserId"
+        WHERE run."id" = $1`,
+      [runId, idempotencyKey],
+    );
+    return started ? Some(started) : None;
+  }
+
+  async findClaimedAtForSystem(runId: string): Promise<Option<Date>> {
+    const [claimed]: { claimedAt: Date }[] = await this.dataSource.query(
+      `SELECT "claimedAt" FROM "automation_run"
+        WHERE "id" = $1 AND "outcome" = 'pending' AND "claimedAt" IS NOT NULL`,
+      [runId],
+    );
+    return claimed ? Some(claimed.claimedAt) : None;
+  }
+
   async save(run: AutomationRunEntity, correlationId: string): Promise<void> {
     const record = this.mapper.toRecord(run);
     await this.outbox.transaction(async (manager) => {
-      await manager.query(
+      const [, affected]: [unknown[], number] = await manager.query(
         `UPDATE "automation_run"
             SET "outcome" = $2, "skipReason" = $3, "availableAt" = $4, "attempts" = $5,
-                "sessionId" = $6, "dispatchedAt" = $7, "revisionId" = $8, "botTurnId" = $9,
+                "sessionId" = $6, "dispatchedAt" = $7, "revisionId" = COALESCE($8, "revisionId"), "botTurnId" = $9,
                 "updatedAt" = now()
-          WHERE "id" = $1`,
+          WHERE "id" = $1 AND "outcome" = ANY($10)`,
         [
           record.id,
           record.outcome,
@@ -436,10 +470,15 @@ export class AutomationRunRepository
           record.attempts,
           record.sessionId,
           record.dispatchedAt,
-          record.revisionId,
+          // Until it is launched, the revision is the slot claim's to write.
+          record.outcome === 'dispatched' ? record.revisionId : null,
           record.botTurnId,
+          // Another job may have settled the run first, and that stands, except
+          // that a session that did start is recorded over a skip or an expiry.
+          record.outcome === 'dispatched' ? ['pending', 'skipped', 'expired'] : ['pending'],
         ],
       );
+      if (affected === 0) return;
       // A deferral owes another look later; the delay rides the outbox row.
       if (run.isPending) await stageDispatch(manager, this.outbox, run, correlationId);
       await this.outbox.stageEvents(manager, run.domainEvents);
@@ -511,6 +550,7 @@ export class AutomationRunRepository
    * update.
    */
   async claimSlot(params: {
+    revisionId: string;
     runId: string;
     automationId: string;
     hostId: string | null;
@@ -523,6 +563,11 @@ export class AutomationRunRepository
     return this.outbox.transaction(async (manager) => {
       // With no host, the runs that could contend are the automation's own.
       await lockHostDispatch(manager, params.hostId ?? `automation:${params.automationId}`);
+      // Each arm names its outcome, which is what lets Postgres answer it from
+      // IDX_automation_run_dispatched and IDX_automation_run_claimed instead of
+      // reading every run ever kept, under the host's lock. A run is dispatched
+      // after its claim, so one a fresh claim admits was dispatched since the
+      // earlier of the two floors; the two floors themselves still decide.
       const countable = `(${LIVE_WHERE} OR (run."outcome" = 'pending' AND run."claimedAt" >= $5))`;
       const [counts]: { automation: string; host: string }[] = await manager.query(
         `SELECT
@@ -532,6 +577,9 @@ export class AutomationRunRepository
            JOIN "automation_revision" rev ON rev."id" = run."revisionId"
            ${LIVE_JOINS}
           WHERE run."id" <> $3
+            AND ((run."outcome" = 'dispatched'
+                  AND run."dispatchedAt" >= LEAST($4::timestamptz, $5::timestamptz))
+              OR (run."outcome" = 'pending' AND run."claimedAt" >= $5))
             AND (run."dispatchedAt" >= $4 OR run."claimedAt" >= $5)
             AND ${countable}`,
         [params.automationId, params.hostId, params.runId, params.liveSince, params.claimFloor],
@@ -539,10 +587,19 @@ export class AutomationRunRepository
       if (params.overlap === 'skip' && Number(counts.automation) > 0) return false;
       if (Number(counts.host) >= params.liveRunsPerHost) return false;
 
+      // Two jobs for one run can both have read it before either claimed it. A
+      // vendor's revision is kept from the first claim on, since its agent may be
+      // running, and a host's from a vendor while its claim is fresh, since its
+      // session may be starting. The job that lost comes back.
       const [, affected]: [unknown[], number] = await manager.query(
-        `UPDATE "automation_run" SET "claimedAt" = $2, "updatedAt" = now()
-          WHERE "id" = $1 AND "outcome" = 'pending'`,
-        [params.runId, params.now],
+        `UPDATE "automation_run" SET "claimedAt" = $2, "revisionId" = $3, "updatedAt" = now()
+          WHERE "id" = $1 AND "outcome" = 'pending'
+            AND ("claimedAt" IS NULL OR "revisionId" = $3
+              OR NOT EXISTS (SELECT 1 FROM "automation_revision" kept
+                              WHERE kept."place" = ANY($4)
+                                AND (kept."id" = "automation_run"."revisionId"
+                                  OR (kept."id" = $3 AND "claimedAt" >= $5))))`,
+        [params.runId, params.now, params.revisionId, VENDOR_PLACES, params.claimFloor],
       );
       return affected > 0;
     });

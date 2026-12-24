@@ -1,16 +1,20 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import { BotAttachmentMapper } from '../../bot-attachment.mapper';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
-import { VIEWED_IMAGES_PER_TURN } from '../../domain/bot-image-view.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
+import { VIEWED_IMAGES_PER_TURN } from '../../domain/messages/bot-image-view.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
-import { BotChatImageResolver } from '../bot-chat-image.resolver';
-import { BotImageToolsFactory } from '../bot-image-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { BotChatImageResolver } from '../messages/bot-chat-image.resolver';
+import { BotImageToolsFactory } from '../messages/bot-image-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * `view_image` as the model sees it: an image a message of this conversation
@@ -70,10 +74,7 @@ function setup(found: BotAttachmentEntity | null, bytes: Buffer | Error = PNG) {
     }),
   };
   const [tool] = new BotImageToolsFactory(
-    new BotChatImageResolver(
-      images as unknown as BotAttachmentRepositoryPort,
-      files as unknown as BotAttachmentFilesPort,
-    ),
+    new BotChatImageResolver(botAttachmentRepositoryFake(images), botAttachmentFilesFake(files)),
     new BotAttachmentMapper(),
   ).definitions();
   if (!tool) throw new Error('no view_image');

@@ -3,7 +3,19 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { None, type Option, Some } from 'oxide.ts';
 import { MoreThan, type Repository } from 'typeorm';
 import { Session } from '../../auth/database/session.orm-entity';
+import {
+  byInstant,
+  type ListPage,
+  type ListPageRequest,
+  readListPage,
+} from '../../config/list-page';
 import type { OwnedSession, SessionReaderPort } from './session.repository.port';
+
+/**
+ * Newest sign-in first. Not the last-seen instant the whole list is ordered by:
+ * every request moves that one, and a session moved mid-walk is skipped.
+ */
+const SIGNED_IN_ORDER = byInstant('session', 'DESC');
 
 /**
  * Expired rows are filtered out: Better Auth leaves them until cleanup, and a
@@ -27,6 +39,15 @@ export class SessionRepository implements SessionReaderPort {
       order: { updatedAt: 'DESC' },
     });
     return records.map(toOwnedSession);
+  }
+
+  findActivePage(userId: string, page: ListPageRequest): Promise<ListPage<OwnedSession>> {
+    // IDX_session_userId.
+    const query = this.repository
+      .createQueryBuilder('session')
+      .where('session.userId = :userId AND session.delegated = false', { userId })
+      .andWhere('session.expiresAt > :now', { now: new Date() });
+    return readListPage(query, SIGNED_IN_ORDER, page, toOwnedSession);
   }
 
   async findOneById(sessionId: string): Promise<Option<OwnedSession>> {

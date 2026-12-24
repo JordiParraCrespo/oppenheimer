@@ -1,4 +1,4 @@
-import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { projectEntity, sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { cleanup, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -34,6 +34,13 @@ const lists = vi.hoisted(() => ({
 }));
 const navigate = vi.hoisted(() => vi.fn());
 const writes = vi.hoisted(() => ({ mute: vi.fn(), hide: vi.fn(), move: vi.fn() }));
+const answers = vi.hoisted(() => ({ refusal: null as Error | null }));
+const notifySuccess = vi.hoisted(() => vi.fn());
+
+vi.mock('@oppenheimer/frontend-web', async (original) => ({
+  ...(await original<typeof import('@oppenheimer/frontend-web')>()),
+  notifySuccess,
+}));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useSessions: ({ select }: { select: (list: { id: string }[]) => unknown }) =>
@@ -49,10 +56,30 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
     data: select(lists.bots),
   }),
   useBotsStoppedShort: () => lists.botsShort,
-  useSetSessionsMuted: () => ({ mutate: writes.mute }),
+  // Answers as the API does: with why not, or with nothing to say.
+  useSetSessionsMuted: (options: { onSuccess: (answer: { reason: Error | null }) => void }) => ({
+    mutate: (write: unknown) => {
+      writes.mute(write);
+      options.onSuccess({ reason: answers.refusal });
+    },
+  }),
   useSetSessionHidden: () => ({ mutate: writes.hide }),
-  useMoveSession: () => ({ mutate: writes.move }),
+  useMoveSession: (options: { onSuccess: (moved: { name: string }, write: unknown) => void }) => ({
+    mutate: (write: unknown) => {
+      writes.move(write);
+      options.onSuccess({ name: 'New website' }, write);
+    },
+  }),
   useProjectsSnapshot: () => () => [],
+}));
+
+// Its search is held by `session-row-menu.spec.tsx`; this one offers one project.
+vi.mock('../sections/move-project-picker', () => ({
+  MoveProjectPicker: ({ onPick }: { onPick: (project: unknown) => void }) => (
+    <button type="button" onClick={() => onPick(projectEntity('Console'))}>
+      Console
+    </button>
+  ),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -80,6 +107,8 @@ afterEach(() => {
   lists.sessionsPending = false;
   lists.botsShort = null;
   for (const write of Object.values(writes)) write.mockReset();
+  notifySuccess.mockReset();
+  answers.refusal = null;
 });
 
 // The strip opens the console's dialogs (Share), mounted at the authenticated layout.
@@ -310,5 +339,45 @@ describe('the tabs over Sessions', () => {
       'Fix login',
       'New website',
     ]);
+  });
+
+  /** Right-clicks the tab that is not on screen, and picks from its menu. */
+  async function pickOnTab(item: string, state: { muted?: boolean; hidden?: boolean } = {}) {
+    lists.sessions = [
+      sessionEntity({ id: 'a', name: 'Fix login' }),
+      sessionEntity({ id: 'b', name: 'New website', ...state }),
+    ];
+    openFirst('a', 'b');
+    render(<SessionTabs shown={{ kind: 'session', id: 'a' }} bot={noBot} />);
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'New website' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: item }));
+  }
+
+  // The projects' walk holds none here, so the toast's name is the pick's own.
+  it("moves the tab's session to the project picked, names it, and shuts the menu", async () => {
+    await pickOnTab('sessions.sidebar.move');
+    fireEvent.click(await screen.findByRole('button', { name: 'Console' }));
+
+    expect(writes.move.mock.calls).toEqual([[{ id: 'b', projectId: 'Console' }]]);
+    expect(notifySuccess).toHaveBeenCalledWith('sessionMoved', {
+      name: 'New website',
+      project: 'Console',
+    });
+    await shut();
+  });
+
+  it('unmutes a muted session and shows a hidden one from its tab', async () => {
+    await pickOnTab('sessions.sidebar.unmute', { muted: true });
+    expect(writes.mute.mock.calls).toEqual([[{ ids: ['b'], muted: false }]]);
+
+    cleanup();
+    await pickOnTab('sessions.sidebar.show', { hidden: true });
+    expect(writes.hide.mock.calls).toEqual([[{ id: 'b', hidden: false }]]);
+  });
+
+  it('shows a refused write where the menu was', async () => {
+    answers.refusal = new Error('refused');
+    await pickOnTab('sessions.sidebar.mute');
+    expect(await screen.findByRole('alert')).toBeTruthy();
   });
 });

@@ -13,7 +13,9 @@ own `internal/config` is the list of what it reads.
 
 - `FindWorkspaceRoot(dir)` walks up until it finds `pnpm-workspace.yaml`.
 - `LoadDotenv(root)` applies `.env.local` then `.env`; a value already in the
-  environment is never touched, a missing file is not an error.
+  environment is never touched, a missing file is not an error. Values are read
+  as `dotenv` reads them for the Node apps (quotes, comments, several lines);
+  `packages/env/fixtures/dotenv-cases.json` holds both to it.
 
 `env.go`
 
@@ -65,7 +67,8 @@ pnpm --filter @oppenheimer/go-config build   # go build ./...
 
 ## Dependencies
 
-Standard library only; it imports no sibling module. Consumed by
+Standard library only; it imports no sibling module (`@oppenheimer/env` is a
+devDependency for the fixture its test shares). Consumed by
 `apps/runner/internal/config`, and by `cmd/runner/main.go` through it. The
 variables themselves are documented in the root `.env.example` under
 "Runner (apps/runner)".

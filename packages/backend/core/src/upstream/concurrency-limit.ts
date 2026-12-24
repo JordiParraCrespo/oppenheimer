@@ -12,7 +12,6 @@ export interface ConcurrencyLimitOptions {
 
 interface Waiter {
   start: () => void;
-  timer: ReturnType<typeof setTimeout>;
 }
 
 /**
@@ -40,11 +39,13 @@ export class ConcurrencyLimit {
     }
   }
 
-  async run<T>(task: () => Promise<T>): Promise<T> {
+  /** Runs `task` in a slot. A caller whose `signal` aborts while it waits leaves the queue with its reason. */
+  async run<T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    signal?.throwIfAborted();
     if (this.active < this.limit) {
       this.active += 1;
     } else {
-      await this.wait();
+      await this.wait(signal);
     }
     try {
       return await task();
@@ -57,24 +58,36 @@ export class ConcurrencyLimit {
    * Wait for a finishing call to hand its slot over. The slot moves straight to
    * the waiter, so `active` never dips and a newcomer cannot take it.
    */
-  private wait(): Promise<void> {
+  private wait(signal?: AbortSignal): Promise<void> {
     if (this.waiting.length >= this.options.maxQueued) {
       return Promise.reject(
         new ConcurrencyLimitSaturatedError(`${this.waiting.length} calls already waiting`),
       );
     }
     return new Promise<void>((resolve, reject) => {
+      const settle = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', cancelled);
+      };
       const waiter: Waiter = {
         start: () => {
-          clearTimeout(waiter.timer);
+          settle();
           resolve();
         },
-        timer: setTimeout(() => {
-          const index = this.waiting.indexOf(waiter);
-          if (index >= 0) this.waiting.splice(index, 1);
-          reject(new ConcurrencyLimitSaturatedError(`No slot within ${this.options.maxWaitMs}ms`));
-        }, this.options.maxWaitMs),
       };
+      const leave = (reason: unknown) => {
+        settle();
+        const index = this.waiting.indexOf(waiter);
+        if (index >= 0) this.waiting.splice(index, 1);
+        reject(reason);
+      };
+      const cancelled = () => leave(signal?.reason);
+      const timer = setTimeout(
+        () =>
+          leave(new ConcurrencyLimitSaturatedError(`No slot within ${this.options.maxWaitMs}ms`)),
+        this.options.maxWaitMs,
+      );
+      signal?.addEventListener('abort', cancelled, { once: true });
       this.waiting.push(waiter);
     });
   }

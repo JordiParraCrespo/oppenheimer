@@ -202,6 +202,7 @@ const SETTLED_KINDS = new Set<ChatBlock['kind']>([
   'changes',
   'images',
   'file',
+  'visual',
   'subagents',
 ]);
 
@@ -389,14 +390,6 @@ export function summaryOf(calls: readonly ChatToolCall[], t: TFunction): string 
   });
   const sentence = parts.join(', ');
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
-}
-
-/** The one kind every call in a group shares, for its glyph; `other` when they differ. */
-export function sharedKindOf(calls: readonly ChatToolCall[]): GroupKind {
-  const [first, ...rest] = calls;
-  if (!first) return 'other';
-  const kind = groupKindOf(first.kind);
-  return rest.every((call) => groupKindOf(call.kind) === kind) ? kind : 'other';
 }
 
 /**

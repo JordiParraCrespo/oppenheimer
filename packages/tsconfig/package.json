@@ -8,5 +8,11 @@
     "vite-chunks.d.mts",
     "vite-chunks.mjs",
     "vitest-frontend.mjs"
-  ]
+  ],
+  "scripts": {
+    "test": "node --test depcruise/*.test.mjs"
+  },
+  "devDependencies": {
+    "dependency-cruiser": "^18.1.0"
+  }
 }

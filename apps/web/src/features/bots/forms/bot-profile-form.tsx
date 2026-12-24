@@ -7,7 +7,10 @@ import {
   Textarea,
 } from '@oppenheimer/design-system-web';
 import {
+  changedFields,
+  DROP_TYPED,
   ErrorAlert,
+  KEEP_TYPED,
   type ResolvedErrorMessage,
   SettingsFormSaveRow,
   useZodResolver,
@@ -31,27 +34,14 @@ export type BotProfileValues = z.input<typeof botProfileSchema>;
 export type BotProfileChanges = Partial<z.output<typeof botProfileSchema>>;
 export type BotProfileControl = Control<BotProfileValues>;
 
-/** What differs from the saved bot: only those fields are sent, so an unchanged group keeps its place. */
-function changesFrom(saved: BotProfileValues, edited: z.output<typeof botProfileSchema>) {
-  const changes: BotProfileChanges = {};
-  if (edited.name !== saved.name) changes.name = edited.name;
-  if (edited.description !== saved.description) changes.description = edited.description;
-  if (edited.avatarColor !== saved.avatarColor) changes.avatarColor = edited.avatarColor;
-  if (JSON.stringify(edited.avatarFace) !== JSON.stringify(saved.avatarFace)) {
-    changes.avatarFace = edited.avatarFace;
-  }
-  if (edited.groupId !== saved.groupId) changes.groupId = edited.groupId;
-  return changes;
-}
-
 /**
  * The Profile card as one form: Name and Description stacked, then the card's
  * other rows (`children`, handed the form's `control`: the colour, the face
  * and the sidebar group, each binding its own field), then the save row that
  * appears only when something changed and reads Saved after a save until the
- * next edit. Nothing saves before Save. `values` is the saved bot: the form
- * follows it, so a save or a refetch resets the card to what the server
- * holds.
+ * next edit. Nothing saves before Save, which sends only the fields that
+ * changed, so an unchanged group keeps its place. `values` is the saved bot: a
+ * refetch updates the fields nobody edited and keeps what was typed.
  */
 export function BotProfileForm({
   values,
@@ -66,7 +56,8 @@ export function BotProfileForm({
   pending: boolean;
   saved: boolean;
   error?: ResolvedErrorMessage;
-  onSubmit: (changes: BotProfileChanges) => void;
+  /** `onSaved` takes what the save answered, so the card is clean on it. */
+  onSubmit: (changes: BotProfileChanges, onSaved: (saved: BotProfileValues) => void) => void;
   onDiscard: () => void;
   children?: (control: BotProfileControl) => ReactNode;
 }) {
@@ -76,13 +67,18 @@ export function BotProfileForm({
   const { control, handleSubmit, reset } = useForm<BotProfileValues>({
     resolver: useZodResolver(botProfileSchema),
     values,
+    resetOptions: KEEP_TYPED,
+  });
+  const resetTo = (to: BotProfileValues) => reset(to, DROP_TYPED);
+  const submit = handleSubmit((form) => {
+    const changes = changedFields(values, botProfileSchema.parse(form));
+    // Only space around the name, or what somebody else already saved: nothing to send.
+    if (Object.keys(changes).length === 0) resetTo(values);
+    else onSubmit(changes, resetTo);
   });
 
   return (
-    <SettingsForm
-      noValidate
-      onSubmit={handleSubmit((form) => onSubmit(changesFrom(values, botProfileSchema.parse(form))))}
-    >
+    <SettingsForm noValidate onSubmit={submit}>
       <Controller
         control={control}
         name="name"
@@ -141,7 +137,7 @@ export function BotProfileForm({
           saved: t('bots.settings.profile.saved'),
         }}
         onDiscard={() => {
-          reset(values);
+          resetTo(values);
           onDiscard();
         }}
       />

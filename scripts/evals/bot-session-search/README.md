@@ -23,7 +23,7 @@ if the model:
   on.
 
 The words live in the tool's description
-(`apps/api/src/bots-chat/application/bot-host-tools.factory.ts`,
+(`apps/api/src/bots-chat/application/hosts/bot-host-tools.factory.ts`,
 `searchSessions`), its answer (`bot-session-search.policy.ts`), `show_session`'s description
 and result, and one
 sentence of the system prompt's *Working with sessions* section

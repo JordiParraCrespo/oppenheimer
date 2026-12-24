@@ -1,11 +1,15 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import {
+  sessionDispatchFake,
+  sessionWakesFake,
+} from '../../../__tests__/sessions-ports.spec-support';
 import { SessionPromptTyperResolver } from '../../../application/session-prompt-typer.resolver';
-import type { SessionWake, SessionWakesPort } from '../../../application/session-wakes.port';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
+import type { SessionWake } from '../../../application/session-wakes.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
+import { WorkSessionEventEntity } from '../../../domain/work-session-event.entity';
 import { DeliverSessionWakeCommand } from '../deliver-session-wake.command';
 import {
   DeliverSessionWakeCommandHandler,
@@ -51,21 +55,32 @@ function harness(
   found: WorkSessionEntity | null,
   { claimedBefore = false, delivered = true } = {},
 ) {
-  const sessions = {
-    findOneByIdForMachine: vi.fn().mockResolvedValue(found ? Some(found) : None),
-    appendEvents: vi.fn().mockResolvedValue({ accepted: [], rejected: [], appended: [] }),
-    appendEventsIf: vi
-      .fn()
-      .mockImplementation(async (session: WorkSessionEntity, _events, holds) =>
-        holds(session.fold, session.latestTurn)
-          ? { accepted: [], rejected: [], appended: claimedBefore ? [] : [{ seq: 9 }] }
-          : null,
-      ),
-  } as unknown as WorkSessionRepositoryPort;
-  const dispatch = {
+  const sessions = workSessionRepositoryFake({
+    findOneByIdForMachine: async () => (found ? Some(found) : None),
+    appendEvents: async () => ({ accepted: [], rejected: [], appended: [] }),
+    appendEventsIf: async (session, _events, holds) =>
+      holds(session.fold, session.latestTurn)
+        ? {
+            accepted: [],
+            rejected: [],
+            appended: claimedBefore
+              ? []
+              : [
+                  WorkSessionEventEntity.createNew({
+                    sessionId: session.id,
+                    seq: 9,
+                    idempotencyKey: 'claimed',
+                    source: 'api',
+                    kind: SESSION_EVENT_KINDS.PROMPT_SENT,
+                  }),
+                ],
+          }
+        : null,
+  });
+  const dispatch = sessionDispatchFake({
     typeKeys: vi.fn().mockResolvedValue({ delivered, hints: delivered ? [] : ['host_offline'] }),
-  } as unknown as SessionDispatchPort;
-  const wakes = { schedule: vi.fn().mockResolvedValue(undefined) } as unknown as SessionWakesPort;
+  });
+  const wakes = sessionWakesFake({ schedule: vi.fn().mockResolvedValue(undefined) });
   const handler = new DeliverSessionWakeCommandHandler(
     sessions,
     wakes,

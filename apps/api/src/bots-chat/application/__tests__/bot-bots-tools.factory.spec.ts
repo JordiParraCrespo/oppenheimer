@@ -1,6 +1,7 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_AVATAR_COLORS } from '@oppenheimer/shared';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { botGroupPageOf, botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import { CreateBotCommand } from '../../../bots/commands/create-bot/create-bot.command';
 import { UpdateBotCommand } from '../../../bots/commands/update-bot/update-bot.command';
@@ -11,15 +12,18 @@ import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
 import { FindBotGroupsQuery } from '../../../bots/queries/find-bot-groups/find-bot-groups.query';
 import { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
 import { FindModelProviderCredentialsQuery } from '../../../bots/queries/find-model-provider-credentials/find-model-provider-credentials.query';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import {
   SendBotPeerMessageCommand,
   type SendBotPeerMessageResult,
 } from '../../commands/send-bot-peer-message/send-bot-peer-message.command';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotPeerToolsFactory } from '../bot-bots-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotPeerToolsFactory } from '../peers/bot-bots-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * The tools a bot reaches the workspace's other bots through: the reads
@@ -40,12 +44,14 @@ const context: BotToolContext = {
   owner,
   organizationId: 'org-1',
   botId: SELF_ID,
+  conversationId: SELF_ID,
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'Europe/Madrid',
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
@@ -66,6 +72,7 @@ function bot(id: string, name: string, description: string): BotEntity {
       effort: null,
       permission: 'auto',
       learnAutomatically: true,
+      urgentNoticesTo: null,
     },
   });
 }
@@ -74,8 +81,8 @@ function setup(answer: (query: unknown) => unknown) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answer(query)) };
   const commandBus = { execute: vi.fn() };
   const factory = new BotPeerToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
@@ -175,6 +182,7 @@ function creator(permission: BotEntity['permission'] = 'auto'): BotEntity {
       effort: 'high',
       permission,
       learnAutomatically: true,
+      urgentNoticesTo: null,
     },
   });
 }
@@ -197,6 +205,7 @@ function created(command: CreateBotCommand): BotEntity {
       effort: command.effort ?? null,
       permission: command.permission ?? 'auto',
       learnAutomatically: true,
+      urgentNoticesTo: null,
     },
   });
 }
@@ -242,8 +251,8 @@ describe('create_bot', () => {
       })),
     };
     const factory = new BotPeerToolsFactory(
-      queryBus as unknown as QueryBus,
-      commandBus as unknown as CommandBus,
+      queryBusFake(queryBus.execute),
+      commandBusFake(commandBus.execute),
     );
     const definition = factory.definitions().find((candidate) => candidate.name === 'create_bot');
     if (!definition) throw new Error('no create_bot');
@@ -254,7 +263,7 @@ describe('create_bot', () => {
     const approved = (input: Record<string, unknown>, approvalId: string) =>
       definition.runApproved(
         input,
-        { ...context, permission, approvalId },
+        { ...context, permission, approvalId, ...watch(approvedWriteFake()) },
         new AbortController().signal,
       );
     const command = (index = 0) => commandBus.execute.mock.calls[index][0] as CreateBotCommand;
@@ -523,8 +532,8 @@ describe('update_bot', () => {
       })),
     };
     const factory = new BotPeerToolsFactory(
-      queryBus as unknown as QueryBus,
-      commandBus as unknown as CommandBus,
+      queryBusFake(queryBus.execute),
+      commandBusFake(commandBus.execute),
     );
     const definition = factory.definitions().find((candidate) => candidate.name === 'update_bot');
     if (!definition) throw new Error('no update_bot');
@@ -576,9 +585,10 @@ describe('update_bot', () => {
   it('names the bots it changed and the one whose write failed, when a bot goes between the plan and the write', async () => {
     const { commandBus, call } = updating('full');
     const write = commandBus.execute.getMockImplementation();
+    if (!write) throw new Error('update_bot dispatches to no command');
     commandBus.execute.mockImplementation(async (command: unknown) => {
       if ((command as UpdateBotCommand).botId === COVERD) throw new Error('No bot with that id');
-      return write?.(command);
+      return write(command);
     });
     const result = await call({ bot_ids: [ZENGUE, COVERD], model: 'glm-5.3' });
     expect(result.isError).toBe(false);
@@ -659,10 +669,10 @@ describe('update_bot', () => {
 
 describe('BotPeerToolsFactory: message_bot and ask_bot', () => {
   function peerSetup(result: SendBotPeerMessageResult) {
-    const commandBus = { execute: vi.fn(async () => result) };
+    const commandBus = { execute: vi.fn(async (_command: SendBotPeerMessageCommand) => result) };
     const factory = new BotPeerToolsFactory(
-      { execute: vi.fn() } as unknown as QueryBus,
-      commandBus as unknown as CommandBus,
+      queryBusFake(vi.fn()),
+      commandBusFake(commandBus.execute),
     );
     const own: BotToolContext = { ...context, budget: new BotTurnBudget() };
     const call = (name: string, input: unknown) => {
@@ -680,9 +690,7 @@ describe('BotPeerToolsFactory: message_bot and ask_bot', () => {
       bot_id: PEER_ID,
       message: 'Heads-up: PR 412 merged.',
     });
-    const [ask, tell] = commandBus.execute.mock.calls.map(
-      ([command]) => command as SendBotPeerMessageCommand,
-    );
+    const [ask, tell] = commandBus.execute.mock.calls.map(([command]) => command);
     expect(ask).toBeInstanceOf(SendBotPeerMessageCommand);
     expect(ask).toMatchObject({
       owner,

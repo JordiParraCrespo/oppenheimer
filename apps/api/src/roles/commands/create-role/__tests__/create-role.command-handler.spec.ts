@@ -1,6 +1,7 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RoleGrantPolicy } from '../../../application/role-grant.policy';
+import { roleGrantPolicyFake } from '../../../__tests__/roles-collaborators.spec-support';
+import { roleRepositoryFake } from '../../../__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../database/role.repository.port';
 import { RoleEntity } from '../../../domain/role.entity';
 import { RoleErrors } from '../../../domain/role.errors';
@@ -10,24 +11,18 @@ import { CreateRoleCommandHandler } from '../create-role.command-handler';
 describe('CreateRoleCommandHandler', () => {
   let service: CreateRoleCommandHandler;
   let repo: Pick<RoleRepositoryPort, 'findOneByName' | 'insert'>;
-  let policy: {
-    assertGrantable: ReturnType<typeof vi.fn>;
-    assertCanCreateGlobal: ReturnType<typeof vi.fn>;
-  };
+  let policy: ReturnType<typeof roleGrantPolicyFake>;
 
   beforeEach(() => {
     repo = {
       findOneByName: vi.fn().mockResolvedValue(None),
       insert: vi.fn().mockResolvedValue(undefined),
     };
-    policy = {
-      assertGrantable: vi.fn().mockResolvedValue(undefined),
-      assertCanCreateGlobal: vi.fn().mockResolvedValue(undefined),
-    };
-    service = new CreateRoleCommandHandler(
-      repo as RoleRepositoryPort,
-      policy as unknown as RoleGrantPolicy,
-    );
+    policy = roleGrantPolicyFake({
+      assertGrantable: async () => undefined,
+      assertCanCreateGlobal: async () => undefined,
+    });
+    service = new CreateRoleCommandHandler(roleRepositoryFake(repo), policy);
   });
 
   it('creates a non-system role with its permissions', async () => {

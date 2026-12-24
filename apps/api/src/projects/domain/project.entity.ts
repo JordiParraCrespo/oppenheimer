@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { ProjectArchivedDomainEvent } from './events/project-archived.domain-event';
 import { ProjectChangedDomainEvent } from './events/project-changed.domain-event';
 import {
@@ -96,6 +96,16 @@ export interface ProjectSettings {
   defaultAgent?: string | null;
 }
 
+const PROJECT_SETTINGS = [
+  'name',
+  'repositories',
+  'defaultHostId',
+  'defaultAgent',
+] as const satisfies readonly (keyof ProjectSettings)[];
+
+/** A setting an edit can change on its own. */
+export type ProjectSetting = (typeof PROJECT_SETTINGS)[number];
+
 /**
  * Project aggregate root — a saved scope a person creates: the repositories its
  * sessions usually work on, and the host and agent a new session is offered.
@@ -106,6 +116,13 @@ export interface ProjectSettings {
  * keeps it, so it is never reissued.
  */
 export class ProjectEntity extends AggregateRoot<ProjectProps> {
+  /**
+   * The settings an edit changed, and only those: of two edits made at once (a
+   * new name, a default agent) each writes what it changed, so the later never
+   * puts back what the earlier changed from its stale copy.
+   */
+  private readonly edited = new Set<ProjectSetting>();
+
   /** Rehydrate an existing project (used by the mapper). */
   static create(create: CreateEntityProps<ProjectProps>): ProjectEntity {
     return new ProjectEntity(create);
@@ -173,6 +190,11 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
     return this.props.isUnassigned;
   }
 
+  /** The settings this instance's edits changed, for the write that stores them. */
+  get editedSettings(): ReadonlySet<ProjectSetting> {
+    return this.edited;
+  }
+
   /**
    * Change what a person may change: the name, the repositories as a whole set
    * and the defaults. Never the slug, and never the Unassigned project's name.
@@ -181,7 +203,7 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
    * every call rather than after the last of several.
    */
   configure(settings: ProjectSettings): void {
-    const before = this.settingsKey();
+    const before = { ...this.props };
     if (settings.name !== undefined && settings.name !== this.props.name) {
       this.assertNotUnassigned('renamed');
       assertNameFree(settings.name);
@@ -195,16 +217,13 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
     if (settings.defaultAgent !== undefined) this.props.defaultAgent = settings.defaultAgent;
     this.setUpdatedAt(new Date());
     this.validate();
-    // Only a real change is announced: the console re-reads on it.
-    if (this.settingsKey() !== before) {
-      this.announceChange("A project's settings changed; the console re-reads it");
-    }
-  }
-
-  /** What `configure` may change, as one comparable value. */
-  private settingsKey(): string {
-    const { name, repositories, defaultHostId, defaultAgent } = this.props;
-    return JSON.stringify({ name, repositories, defaultHostId, defaultAgent });
+    // Only a real change is written and announced: the console re-reads on it.
+    const changed = PROJECT_SETTINGS.filter(
+      (setting) => JSON.stringify(this.props[setting]) !== JSON.stringify(before[setting]),
+    );
+    if (changed.length === 0) return;
+    for (const setting of changed) this.edited.add(setting);
+    this.announceChange("A project's settings changed; the console re-reads it");
   }
 
   /**
@@ -233,6 +252,7 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
     if (name !== this.props.name) {
       this.assertNotUnassigned('renamed');
       assertNameFree(name);
+      this.edited.add('name');
     }
     this.props.name = name;
     this.setUpdatedAt(new Date());

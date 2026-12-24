@@ -1,3 +1,4 @@
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { rememberSidePane, storedSidePane } from './side-pane';
 
 /**
@@ -8,13 +9,13 @@ import { rememberSidePane, storedSidePane } from './side-pane';
  * pane that has not loaded yet opens on it, and a terminal still dialling
  * runs it when it connects. It is taken once: reopening the pane, or a
  * reconnect, does not run the command again. An ask no terminal takes within
- * {@link REQUEST_TTL_MS} (the pane was closed, the window had gone) is
+ * {@link REQUEST_TTL} (the pane was closed, the window had gone) is
  * dropped, so it never lands later in whatever terminal reuses that index.
  */
-const typing = new Map<string, { input: string; at: number }>();
+const typing = new Map<string, { input: string; at: Time }>();
 
 /** How long an ask waits for its terminal to go live. */
-const REQUEST_TTL_MS = 30_000;
+const REQUEST_TTL = Duration.seconds(30);
 
 /** ^U: the shell drops a half-typed line before the command is typed after it. */
 const CLEAR_LINE = '\x15';
@@ -30,7 +31,7 @@ export function requestTerminal(sessionId: string, window: number, command?: str
   if (command) {
     typing.set(terminalKey(sessionId, window), {
       input: `${CLEAR_LINE}${command}\r`,
-      at: Date.now(),
+      at: Time.now(),
     });
   }
   rememberSidePane(sessionId, { ...storedSidePane(sessionId), active: `terminal:${window}` });
@@ -42,7 +43,7 @@ export function takeTerminalInput(sessionId: string, window: number): string | u
   const key = terminalKey(sessionId, window);
   const asked = typing.get(key);
   typing.delete(key);
-  if (!asked || Date.now() - asked.at > REQUEST_TTL_MS) return undefined;
+  if (!asked || Time.now().since(asked.at).compareTo(REQUEST_TTL) > 0) return undefined;
   return asked.input;
 }
 

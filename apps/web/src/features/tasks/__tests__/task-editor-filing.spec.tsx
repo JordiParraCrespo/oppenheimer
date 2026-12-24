@@ -1,4 +1,4 @@
-import type { MilestoneEntity, ProjectEntity } from '@oppenheimer/frontend-consumer';
+import type { MilestoneEntity } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TaskEditor } from '../sections/task-editor';
@@ -30,9 +30,24 @@ const { P_FAR, M_FAR, P_NEAR, M_NEAR, P_NONE, M_PAST, P_FOUND } = vi.hoisted(() 
   P_FOUND: '00000000-0000-4000-8000-000000000007',
 }));
 
+const FAR = vi.hoisted(
+  (): MilestoneEntity => ({
+    id: M_FAR,
+    projectId: P_FAR,
+    name: 'Far milestone',
+    startDate: null,
+    targetDate: null,
+    doneCount: 0,
+    totalCount: 1,
+    createdAt: new Date('2026-10-15T09:00:00Z'),
+    percent: 0,
+    isComplete: false,
+  }),
+);
+
 const state = vi.hoisted(() => ({
   create: vi.fn(),
-  far: { id: M_FAR, name: 'Far milestone', projectId: P_FAR } as unknown as MilestoneEntity,
+  far: FAR,
   farPending: false,
   /** Whether the walk of the projects reached Unassigned, the oldest. */
   walkHasUnassigned: true,
@@ -60,6 +75,10 @@ vi.mock('../sections/task-sessions-row', () => ({ TaskSessionsRow: () => null })
 
 vi.mock('@oppenheimer/frontend-consumer/react', async () => {
   const { useState } = await import('react');
+  const { ProjectEntity } = await import('@oppenheimer/frontend-consumer');
+  const at = new Date('2026-10-15T09:00:00Z');
+  const project = (id: string, name: string, isUnassigned = false) =>
+    new ProjectEntity(id, name, name.toLowerCase(), isUnassigned, null, null, [], at, at);
   return {
     useCreateTask: () => writer(),
     useUpdateTask: () => writer(),
@@ -68,11 +87,9 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
     useSuspenseTaskDialog: () => ({
       task: state.task,
       projects: [
-        ...(state.walkHasUnassigned
-          ? [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }]
-          : []),
-        { id: P_NEAR, name: 'Near', isUnassigned: false },
-      ] as unknown as ProjectEntity[],
+        ...(state.walkHasUnassigned ? [project(P_NONE, 'Unassigned', true)] : []),
+        project(P_NEAR, 'Near'),
+      ],
       milestones: [{ id: M_NEAR, name: 'Near milestone', projectId: P_NEAR }],
       error: null,
     }),
@@ -88,9 +105,9 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
         : {
             data:
               id === P_FAR
-                ? { id: P_FAR, name: 'Far project', isUnassigned: false }
+                ? project(P_FAR, 'Far project')
                 : id === P_NONE
-                  ? { id: P_NONE, name: 'Unassigned', isUnassigned: true }
+                  ? project(P_NONE, 'Unassigned', true)
                   : undefined,
           },
     useProjectsBySlugs: (slugs: string[]) =>
@@ -105,7 +122,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
           }
         : slugs.includes('unassigned') && !state.unassignedPending
           ? {
-              data: [{ id: P_NONE, name: 'Unassigned', isUnassigned: true }],
+              data: [project(P_NONE, 'Unassigned', true)],
               isPlaceholderData: false,
               isFetching: false,
             }
@@ -142,9 +159,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', async () => {
       const [query, search] = useState('');
       return {
         items:
-          query && 'far found'.includes(query.toLowerCase())
-            ? [{ id: P_FOUND, name: 'Far found', isUnassigned: false }]
-            : [],
+          query && 'far found'.includes(query.toLowerCase()) ? [project(P_FOUND, 'Far found')] : [],
         search,
         query,
         loading: false,
@@ -353,5 +368,135 @@ describe('TaskEditor: editing a task filed past the walk', () => {
     expect(screen.getByRole('button', { name: 'tasks.dialog.project' }).textContent).toContain(
       'tasks.sidebar.unassigned',
     );
+  });
+});
+
+/**
+ * A task open in the dialog while someone else, a bot included, edits it.
+ * Regressions: each refetch reset what was being typed, Save sent the whole
+ * form and put the old notes back, and a task refiled elsewhere took the form
+ * away while its new milestone was read.
+ */
+describe('TaskEditor: a task that changes while it is open', () => {
+  const onClose = vi.fn();
+  const editor = () => <TaskEditor taskId="t-1" onClose={onClose} onStartSession={vi.fn()} />;
+  const task = (fields: object = {}) => ({
+    id: 't-1',
+    title: 'Ship it',
+    notes: 'Old notes',
+    status: 'todo',
+    projectId: P_NEAR,
+    milestoneId: null,
+    dueDate: null,
+    dueTime: null,
+    focusDate: null,
+    priority: null,
+    isDone: false,
+    offTodo: false,
+    ...fields,
+  });
+  const title = () => screen.getByLabelText<HTMLInputElement>('tasks.dialog.titleLabel');
+  const notes = () => screen.getByLabelText<HTMLTextAreaElement>('tasks.dialog.notesLabel');
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'tasks.dialog.save' }));
+
+  it('keeps the title being typed, and sends only the title', async () => {
+    state.task = task();
+    const { rerender } = render(editor());
+    fireEvent.change(title(), { target: { value: 'Ship it today' } });
+    state.farPending = true;
+    state.task = task({ notes: 'New notes', milestoneId: M_FAR, projectId: P_FAR });
+    rerender(editor());
+    expect(title().value).toBe('Ship it today');
+    expect(notes().value).toBe('New notes');
+
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({ id: 't-1', input: { title: 'Ship it today' } }),
+    );
+  });
+
+  it('says when the milestone it was moved to cannot be read, beside the title being typed', () => {
+    state.task = task();
+    const { rerender } = render(editor());
+    fireEvent.change(title(), { target: { value: 'Ship it today' } });
+    state.farFailed = true;
+    state.task = task({ milestoneId: M_FAR, projectId: P_FAR });
+    rerender(editor());
+    expect(title().value).toBe('Ship it today');
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(state.refetchMilestone).toHaveBeenCalled();
+  });
+
+  // A task opened again draws the copy read last time, and the newer one lands just after.
+  it('adds to the notes as they are now, not as they were cached', async () => {
+    state.task = task();
+    const { rerender } = render(editor());
+    state.task = task({ notes: 'New notes' });
+    rerender(editor());
+    fireEvent.change(notes(), { target: { value: `${notes().value} and mine` } });
+
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({
+        id: 't-1',
+        input: { notes: 'New notes and mine' },
+      }),
+    );
+  });
+
+  it('keeps the project a milestone was picked in when the task is moved elsewhere', async () => {
+    state.task = task({ projectId: P_NEAR });
+    const { rerender } = render(editor());
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.dialog.milestone' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Past the walk' }));
+    state.task = task({ projectId: P_FAR });
+    rerender(editor());
+    expect(screen.getByRole('button', { name: 'tasks.dialog.project' }).textContent).toContain(
+      'Near',
+    );
+
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({
+        id: 't-1',
+        input: { projectId: P_NEAR, milestoneId: M_PAST },
+      }),
+    );
+  });
+
+  it('leaves a due date cleared elsewhere cleared when only the notes were edited', async () => {
+    state.task = task({ dueDate: '2026-12-30', dueTime: null });
+    const { rerender } = render(editor());
+    fireEvent.change(notes(), { target: { value: 'Mine' } });
+    state.task = task({ dueDate: null, dueTime: null });
+    rerender(editor());
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({ id: 't-1', input: { notes: 'Mine' } }),
+    );
+  });
+
+  it('takes it off To do with a day someone gave it meanwhile', async () => {
+    state.task = task();
+    const { rerender } = render(editor());
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.todo.removeTitle' }));
+    state.task = task({ focusDate: '2026-12-24' });
+    rerender(editor());
+
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({
+        id: 't-1',
+        input: { focusDate: null, offTodo: true },
+      }),
+    );
+  });
+
+  it('closes without a request when nothing was changed', async () => {
+    state.task = task();
+    render(editor());
+    save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(state.create).not.toHaveBeenCalled();
   });
 });

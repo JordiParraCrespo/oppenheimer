@@ -1,4 +1,5 @@
 import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
+import { compareCosts } from '../../sessions/domain/session-cost.policy';
 import { type AnalyticsSessionRow, type AnalyticsTotals, rollUp } from './analytics-report.policy';
 
 /** One row of a breakdown: a session, a task or a project, and its figures. */
@@ -21,7 +22,7 @@ export interface AnalyticsBreakdownPage<Row = AnalyticsBreakdownRow> {
 
 const byAttended = (a: AnalyticsBreakdownRow, b: AnalyticsBreakdownRow) =>
   b.attendedSeconds - a.attendedSeconds ||
-  (b.costUsd ?? 0) - (a.costUsd ?? 0) ||
+  compareCosts(b.costUsd ?? '0', a.costUsd ?? '0') ||
   a.id.localeCompare(b.id);
 
 /**

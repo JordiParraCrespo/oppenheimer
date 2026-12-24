@@ -1,12 +1,13 @@
-import { promptText } from './domain/bot-prompt-text.policy';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type {
   WeatherForecast,
   WeatherInstant,
   WeatherInterval,
-} from './domain/weather-forecast.policy';
-import type { WorldWeatherPlace } from './domain/weather-place.policy';
+} from './domain/places/weather-forecast.policy';
+import type { WorldWeatherPlace } from './domain/places/weather-place.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
 
-const HOUR = 3_600_000;
+const HOUR = Duration.hours(1).toMilliseconds();
 
 /** A feed that is not what the provider publishes: its shape changed, or the body is not the feed. */
 export class WorldWeatherUnreadableError extends Error {}
@@ -104,7 +105,7 @@ export class WorldWeatherMapper {
       const data = record(item.data);
       const nextHour = data.next_1_hours === undefined ? null : record(data.next_1_hours);
       if (!at || !nextHour) continue;
-      const end = new Date(at.getTime() + HOUR);
+      const end = Time.fromDate(at).add(Duration.hours(1)).toDate();
       const hour = record(nextHour.details);
       temperature.push({ at, value: number(record(record(data.instant).details).air_temperature) });
       precipitation.push({ start: at, end, value: number(hour.precipitation_amount) });

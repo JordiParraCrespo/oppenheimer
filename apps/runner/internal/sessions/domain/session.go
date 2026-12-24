@@ -35,9 +35,10 @@ type State string
 // lifecycle.
 const (
 	// StateCreating is a session whose create is still running: its store,
-	// worktree or tmux session may not exist yet. It is only ever held in
-	// memory, never saved and never reported, so a runner that dies
-	// mid-create leaves no record claiming a session it never finished.
+	// worktree or tmux session may not exist yet. It is saved with what the
+	// create needs to be finished (Session.Unfinished), since the runner may
+	// die mid-create, and never listed or reported: nothing claims a session
+	// that was never finished.
 	StateCreating State = "creating"
 	StateStarting State = "starting"
 	StateWorking  State = "working"
@@ -297,6 +298,30 @@ type Session struct {
 	Quiet         bool   `json:"quiet,omitempty"`
 	// Keep brings the session back on its own after a reboot (app/keep.go).
 	Keep bool `json:"keep,omitempty"`
+	// Unfinished is what finishing the session's create takes beyond the
+	// session itself, while it is `creating`; nil once it landed. It is
+	// replaced whole, never edited.
+	Unfinished *Unfinished `json:"unfinished,omitempty"`
+}
+
+// Unfinished is the part of a create that only making the session needs.
+type Unfinished struct {
+	// Existing checks out Branch as it is instead of creating it.
+	Existing bool `json:"existing,omitempty"`
+	// WorkspaceSlug is recorded in the workspace folder's marker.
+	WorkspaceSlug string `json:"workspaceSlug,omitempty"`
+	// Sources is where each checkout comes from, in Session.Checkouts' order.
+	Sources []Source `json:"sources,omitempty"`
+	// Files are the paths of the first task's files, already on this host:
+	// the control plane hands each over once.
+	Files []string `json:"files,omitempty"`
+}
+
+// Source is what one checkout is fetched from and cut from.
+type Source struct {
+	// Remote holds no credential: git's helper answers for it.
+	Remote      string `json:"remote,omitempty"`
+	StartCommit string `json:"startCommit,omitempty"`
 }
 
 var (

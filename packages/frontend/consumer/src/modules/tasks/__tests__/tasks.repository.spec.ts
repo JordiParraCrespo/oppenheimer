@@ -1,12 +1,18 @@
 import { heyApiSdk } from '@oppenheimer/api-client';
-import { AppError } from '@oppenheimer/frontend-core';
+import { AppError } from '@oppenheimer/frontend-core/kernel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ok, refused } from '../../../__tests__/sdk-answers';
 import type { MilestoneEntity, MilestonePage } from '../task.entity';
 import { TasksErrors } from '../tasks.errors';
 import { TasksRepository } from '../tasks.repository';
 
 vi.mock('@oppenheimer/api-client', () => ({
-  heyApiSdk: { findWorkMilestones: vi.fn(), findMilestones: vi.fn() },
+  heyApiSdk: {
+    findWorkMilestones: vi.fn(),
+    findMilestones: vi.fn(),
+    updateTask: vi.fn(),
+    moveTask: vi.fn(),
+  },
 }));
 
 /**
@@ -15,9 +21,6 @@ vi.mock('@oppenheimer/api-client', () => ({
  * for goes to the API, and the pager reads where the answer sits in the whole
  * from its `meta`, so a page past the end draws the one the API answered.
  */
-
-/** What the generated SDK resolves to on success. */
-const ok = (data: unknown) => ({ data, response: { status: 200 } }) as never;
 
 const query = {
   from: '2026-12-01',
@@ -131,5 +134,48 @@ describe('TasksRepository milestones, a page at a time', () => {
     expect(walk.items.map((row) => row.id)).toEqual(['m-1']);
     expect((walk.stoppedShort as AppError).code).toBe(TasksErrors.MILESTONES_STOPPED_SHORT.code);
     expect(findMilestonePage.mock.calls[1]?.[0]).toEqual({ cursor: 'c-1', limit: 100 });
+  });
+});
+
+/**
+ * The API takes a new status as a move. Regression: Edit task's Save dropped
+ * the status and closed as if it had been saved.
+ */
+describe('TasksRepository.update', () => {
+  const answer = (fields: object) =>
+    ok({ id: 't-1', sessions: [], sessionIds: [], ...fields }) as never;
+  const sent = (call: 'updateTask' | 'moveTask') =>
+    vi.mocked(heyApiSdk[call]).mock.calls.map(([request]) => request.body);
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('saves the other fields, then moves the task to the end of its new column', async () => {
+    vi.mocked(heyApiSdk.updateTask).mockResolvedValueOnce(answer({ status: 'todo' }));
+    vi.mocked(heyApiSdk.moveTask).mockResolvedValueOnce(answer({ status: 'review' }));
+
+    const saved = await new TasksRepository().update('t-1', { title: 'Ship', status: 'review' });
+
+    expect(sent('updateTask')).toEqual([{ title: 'Ship' }]);
+    expect(sent('moveTask')).toEqual([{ status: 'review', position: 'end' }]);
+    expect(saved.status).toBe('review');
+  });
+
+  it('only moves it when only the status changed, and only edits it when it did not', async () => {
+    vi.mocked(heyApiSdk.moveTask).mockResolvedValueOnce(answer({ status: 'done' }));
+    await new TasksRepository().update('t-1', { status: 'done' });
+    expect(heyApiSdk.updateTask).not.toHaveBeenCalled();
+
+    vi.mocked(heyApiSdk.updateTask).mockResolvedValueOnce(answer({ status: 'done' }));
+    await new TasksRepository().update('t-1', { title: 'Ship' });
+    expect(heyApiSdk.moveTask).toHaveBeenCalledOnce();
+  });
+
+  it('moves nothing when the edit is refused', async () => {
+    vi.mocked(heyApiSdk.updateTask).mockResolvedValueOnce(refused(409) as never);
+    const save = new TasksRepository().update('t-1', { title: 'Ship', status: 'done' });
+    await expect(save).rejects.toBeInstanceOf(AppError);
+    expect(heyApiSdk.moveTask).not.toHaveBeenCalled();
   });
 });

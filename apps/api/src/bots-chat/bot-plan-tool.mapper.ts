@@ -8,16 +8,16 @@ import {
   type TaskStatus,
 } from '@oppenheimer/shared';
 import { type ProjectPlanSummary } from '@oppenheimer/shared/plan';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import type { ProjectEntity } from './../projects/domain/project.entity';
 import type { PlanActor } from './../tasks/domain/plan-change.types';
 import type { TaskEntity } from './../tasks/domain/task.entity';
-import { type BotToolCallContext } from './application/bot-tool.factory';
-import { promptText } from './domain/bot-prompt-text.policy';
-import type { BotSubscriptionEntity } from './domain/bot-subscription.entity';
-import { BOT_SUBSCRIPTION_PURPOSE_MAX } from './domain/bot-subscription.policy';
-import type { TaskActivityFields, TaskWake } from './domain/bot-task-wake.policy';
-import { cut, formatToolTime } from './domain/bot-tool-text.policy';
+import { type BotToolCallContext } from './application/tools/bot-tool.factory';
+import type { BotSubscriptionEntity } from './domain/subscriptions/bot-subscription.entity';
+import { BOT_SUBSCRIPTION_PURPOSE_MAX } from './domain/subscriptions/bot-subscription.policy';
+import type { TaskActivityFields, TaskWake } from './domain/subscriptions/bot-task-wake.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
+import { cut, formatToolTime } from './domain/tools/bot-tool-text.policy';
 
 /**
  * How the plan tools write what they read: tasks,

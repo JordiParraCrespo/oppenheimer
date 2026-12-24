@@ -1,3 +1,8 @@
+import {
+  whatsappAccountRepositoryFake,
+  whatsappDeviceFake,
+  whatsappMessageRepositoryFake,
+} from './whatsapp-ports.spec-support';
 import 'reflect-metadata';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
@@ -77,22 +82,15 @@ function fakeAccounts(account: WhatsappAccountEntity) {
       return true;
     }),
   };
-  return { repository: repository as WhatsappAccountRepositoryPort, row };
+  return { repository: whatsappAccountRepositoryFake(repository), row };
 }
 
 function fakeMessages(): WhatsappMessageRepositoryPort {
-  return { recordBotSend: vi.fn(async () => {}) } as unknown as WhatsappMessageRepositoryPort;
+  return whatsappMessageRepositoryFake({ recordBotSend: vi.fn(async () => {}) });
 }
 
 function fakeDevice(send: WhatsappDevicePort['send']): WhatsappDevicePort {
-  return {
-    reach: vi.fn(),
-    link: vi.fn(),
-    unlink: vi.fn(),
-    send: vi.fn(send),
-    sendVoice: vi.fn(),
-    voiceNote: vi.fn(),
-  };
+  return whatsappDeviceFake({ send });
 }
 
 async function codeOf(promise: Promise<unknown>): Promise<string | undefined> {

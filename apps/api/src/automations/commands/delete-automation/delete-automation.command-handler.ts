@@ -1,10 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  AutomationNotFoundError,
+  AutomationVersionConflictError,
+} from '../../application/automation-errors.factory';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
-import { AutomationErrors } from '../../domain/automations.errors';
 import { DeleteAutomationCommand } from './delete-automation.command';
 
 /** Delete: a tombstone. Its triggers stop now; past runs are kept and read “Deleted automation”. */
@@ -20,11 +23,11 @@ export class DeleteAutomationCommandHandler
   async execute(command: DeleteAutomationCommand): Promise<AggregateID> {
     const automation = requireFound(
       await this.automations.findOneById(command.scope, command.automationId),
-      AutomationErrors.NOT_FOUND,
+      AutomationNotFoundError,
     );
     automation.delete(new Date());
     if ((await this.automations.save(automation, automation.version)) === 'conflict') {
-      throw new AppError(AutomationErrors.VERSION_CONFLICT);
+      throw new AutomationVersionConflictError();
     }
     return automation.id;
   }

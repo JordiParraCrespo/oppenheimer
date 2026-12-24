@@ -1,25 +1,42 @@
 import { AppError } from '@oppenheimer/backend-core';
+import type { CreateSessionDto, SessionCheckoutInputDto } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
+import {
+  type HostAccessFake,
+  hostAccessFake,
+} from '../../../../hosts/__tests__/hosts-ports.spec-support';
+import { runnerLinkFake } from '../../../../links/__tests__/runner-link.spec-support';
 import type {
   LinkRegistryPort,
   RunnerLink,
 } from '../../../../links/application/link-registry.port';
 import type { ParkedFilePort, StagedFile } from '../../../../links/application/parked-file.port';
 import type { StagedFileReaderPort } from '../../../../links/application/staged-file-reader.port';
+import { workspaceLookupFake } from '../../../../organizations/__tests__/organizations-ports.spec-support';
+import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
 import { ProjectEntity } from '../../../../projects/domain/project.entity';
-import type { UserRepositoryPort } from '../../../../users/database/user.repository.port';
+import { userRepositoryFake } from '../../../../users/__tests__/users-ports.spec-support';
+import {
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../../__tests__/session-repository.spec-support';
+import {
+  sessionLaunchCredentialsFake,
+  sessionNamingResolverFake,
+  sessionPlanFactoryFake,
+} from '../../../__tests__/sessions-collaborators.spec-support';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { CloudAttachmentsResolver } from '../../../application/cloud-attachments.resolver';
 import type { CloudFilesPort } from '../../../application/cloud-files.port';
 import { CloudTaskFactory } from '../../../application/cloud-task.factory';
 import { SessionAttachmentsResolver } from '../../../application/session-attachments.resolver';
 import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import { SessionLaunchSpecFactory } from '../../../application/session-launch.factory';
-import type { SessionLaunchCredentials } from '../../../application/session-launch-credentials.resolver';
-import type { SessionNamingResolver } from '../../../application/session-naming.resolver';
+import type { SessionNameProposal } from '../../../application/session-naming.resolver';
 import { SessionPlanFactory } from '../../../application/session-plan.factory';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
+import { SessionCheckoutEntity } from '../../../domain/session-checkout.entity';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { CreateSessionCommand } from '../create-session.command';
 import { CreateSessionCommandHandler } from '../create-session.command-handler';
@@ -62,16 +79,25 @@ function project() {
   });
 }
 
+function checkoutOf(sessionId: string, input: SessionCheckoutInputDto): SessionCheckoutEntity {
+  return SessionCheckoutEntity.createNew({
+    organizationId: 'org-acme',
+    sessionId,
+    installationId: 'installation-1',
+    githubRepoId: String(input.githubRepoId),
+    repositoryFullName: 'acme/xrp-mobile',
+    directoryName: 'xrp-mobile',
+    baseBranch: 'main',
+    branch: 'oppenheimer/swift-wren-7gyezw',
+  });
+}
+
 function launches(cloudFiles: CloudFilesPort): SessionLaunchSpecFactory {
   return new SessionLaunchSpecFactory(
-    {
-      slugOf: vi.fn().mockResolvedValue('jordi'),
-      isMember: vi.fn(),
-      ownedBy: vi.fn().mockResolvedValue([]),
-    },
-    { for: vi.fn().mockResolvedValue({}) } as unknown as SessionLaunchCredentials,
+    workspaceLookupFake({ slugOf: async () => 'jordi' }),
+    sessionLaunchCredentialsFake({ for: vi.fn().mockResolvedValue({}) }),
     new CloudTaskFactory(cloudFiles),
-    { findOneById: vi.fn().mockResolvedValue(None) } as unknown as UserRepositoryPort,
+    userRepositoryFake({ findOneById: async () => None }),
   );
 }
 
@@ -120,16 +146,16 @@ function linksWith(capabilities: RunnerLink['capabilities'] | null): LinkRegistr
     register: vi.fn(),
     unregister: vi.fn(),
     nextEpoch: vi.fn(),
-    find: vi.fn(() => (capabilities ? ({ capabilities } as unknown as RunnerLink) : undefined)),
+    find: vi.fn(() => (capabilities ? runnerLinkFake({ capabilities }) : undefined)),
   };
 }
 
 describe('CreateSessionCommandHandler', () => {
-  let sessions: WorkSessionRepositoryPort;
-  let hosts: { assertUsable: ReturnType<typeof vi.fn> };
+  let sessions: WorkSessionRepositoryFake;
+  let hosts: HostAccessFake;
   let dispatch: SessionDispatchPort;
   let plan: SessionPlanFactory;
-  let naming: { propose: ReturnType<typeof vi.fn>; record: ReturnType<typeof vi.fn> };
+  let naming: ReturnType<typeof sessionNamingResolverFake>;
   let store: ReturnType<typeof imageStore>;
   let cloudFiles: ReturnType<typeof cloudStore>;
   let links: LinkRegistryPort;
@@ -139,30 +165,24 @@ describe('CreateSessionCommandHandler', () => {
     store = imageStore();
     cloudFiles = cloudStore();
     links = linksWith(['session.image', 'session.create.images']);
-    sessions = {
-      findOneByIdempotencyKey: vi.fn().mockResolvedValue(None),
-      createIfUnclaimed: vi.fn().mockImplementation(async (session: WorkSessionEntity) => ({
-        session,
-        created: true,
-        refused: null,
-      })),
-    } as unknown as WorkSessionRepositoryPort;
-    hosts = {
-      assertUsable: vi.fn().mockResolvedValue({ probedTools: null }),
-    };
-    dispatch = {
+    sessions = workSessionRepositoryFake({
+      findOneByIdempotencyKey: async () => None,
+      createIfUnclaimed: async (session) => ({ session, created: true, refused: null }),
+    });
+    hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+    dispatch = sessionDispatchFake({
       create: vi.fn().mockResolvedValue({ delivered: false, hints: [] }),
-    } as unknown as SessionDispatchPort;
-    plan = {
+    });
+    plan = sessionPlanFactoryFake({
       resolveProject: vi.fn().mockResolvedValue(project()),
-      attachCheckout: vi.fn().mockResolvedValue(undefined),
+      attachCheckout: async (_scope, session, input) => checkoutOf(session.id, input),
       cwdCheckoutIdFor: vi.fn().mockReturnValue(null),
-    } as unknown as SessionPlanFactory;
+    });
 
-    naming = {
-      propose: vi.fn().mockResolvedValue(null),
-      record: vi.fn().mockResolvedValue(undefined),
-    };
+    naming = sessionNamingResolverFake({
+      propose: async () => null,
+      record: async () => undefined,
+    });
 
     handler = rebuild();
   });
@@ -171,11 +191,11 @@ describe('CreateSessionCommandHandler', () => {
   function rebuild() {
     return new CreateSessionCommandHandler(
       sessions,
-      hosts as unknown as HostAccessPort,
+      hosts,
       dispatch,
       plan,
       launches(cloudFiles),
-      naming as unknown as SessionNamingResolver,
+      naming,
       new SessionAttachmentsResolver(store, links),
       new CloudAttachmentsResolver(store, cloudFiles, new CloudTaskFactory(cloudFiles)),
       links,
@@ -377,17 +397,17 @@ describe('CreateSessionCommandHandler', () => {
   it('checks out several repositories, one directory each, and starts the agent in the first', async () => {
     // The real factory over a fake GitHub: two repositories sharing a short name
     // must not land in one directory, and the agent starts in the one asked first.
+    const found = { name: 'app', private: true, archived: false, pushedAt: null };
     const repositories = {
-      acme: { githubRepoId: 42, fullName: 'acme/app', defaultBranch: 'main' },
-      other: { githubRepoId: 77, fullName: 'other/app', defaultBranch: 'trunk' },
+      acme: { ...found, githubRepoId: 42, fullName: 'acme/app', defaultBranch: 'main' },
+      other: { ...found, githubRepoId: 77, fullName: 'other/app', defaultBranch: 'trunk' },
     };
     plan = new SessionPlanFactory(
-      {
-        repositoryOf: vi.fn(async (_scope, _installation, githubRepoId: number) =>
+      repositoryAccessFake({
+        repositoryOf: async (_scope, _installation, githubRepoId) =>
           githubRepoId === 42 ? repositories.acme : repositories.other,
-        ),
-      } as never,
-      { findOneById: vi.fn().mockResolvedValue(Some(project())) } as never,
+      }),
+      projectLookupFake({ findOneById: vi.fn().mockResolvedValue(Some(project())) }),
     );
     handler = rebuild();
 
@@ -612,8 +632,8 @@ describe('CreateSessionCommandHandler', () => {
    * that log and writing them any other way would be a second truth.
    */
   describe('the launch and the first task', () => {
-    const run = (input: Record<string, unknown>) =>
-      handler.execute(command({ input: { ...INPUT, ...input } as never, idempotencyKey: null }));
+    const run = (input: Partial<CreateSessionDto>) =>
+      handler.execute(command({ input: { ...INPUT, ...input }, idempotencyKey: null }));
 
     function requestPayload() {
       const [, events] = vi.mocked(sessions.createIfUnclaimed).mock.calls[0];
@@ -716,7 +736,7 @@ describe('CreateSessionCommandHandler', () => {
     });
 
     it('names the session from that task, keyed on the entry that carried it', async () => {
-      const proposal = { name: 'Wallet list empty state', source: 'model' };
+      const proposal = { name: 'Wallet list empty state', source: 'model' as const };
       naming.propose.mockResolvedValue(proposal);
 
       await run({ prompt: 'Fix the wallet list empty state' });
@@ -738,9 +758,9 @@ describe('CreateSessionCommandHandler', () => {
       // The model's round trip overlaps the dispatch rather than following it, and
       // the create waits for the proposal — which the resolver bounds by its
       // deadline — so the response carries the name.
-      let answer: (value: unknown) => void = () => {};
+      let answer: (value: SessionNameProposal) => void = () => {};
       naming.propose.mockReturnValue(
-        new Promise((resolve) => {
+        new Promise<SessionNameProposal>((resolve) => {
           answer = resolve;
         }),
       );

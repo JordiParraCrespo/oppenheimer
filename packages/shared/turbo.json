@@ -2,10 +2,18 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "!protocol-schema/**"]
+    },
     "test": {
       "cache": true,
       "dependsOn": ["transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/apps/runner/internal/**/*.gen.go",
+        "$TURBO_ROOT$/apps/runner/internal/**/*_gen_test.go"
+      ],
       "env": ["VITE_*", "CI", "TZ"],
       "outputs": []
     }

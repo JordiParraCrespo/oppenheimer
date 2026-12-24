@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
@@ -64,8 +65,14 @@ export class TelegramAccountRepository
     return result.affected === 1;
   }
 
-  async insert(account: TelegramAccountEntity): Promise<void> {
-    await this.repository.insert(this.mapper.toPersistence(account));
+  async insert(account: TelegramAccountEntity): Promise<boolean> {
+    try {
+      await this.repository.insert(this.mapper.toPersistence(account));
+      return true;
+    } catch (error) {
+      if (uniqueViolationOf(error) === 'UQ_telegram_account_host') return false;
+      throw error;
+    }
   }
 
   async save(account: TelegramAccountEntity): Promise<void> {
@@ -74,6 +81,7 @@ export class TelegramAccountRepository
       organizationId,
       userId,
       hostId: _hostId,
+      label: _label,
       answeringBotId: _answeringBotId,
       ownerTelegramId: _ownerTelegramId,
       ownerLinkCodeHash: _ownerLinkCodeHash,
@@ -83,6 +91,13 @@ export class TelegramAccountRepository
     await this.repository.update(
       { id, organizationId, userId },
       account.ownerForgotten ? { ...changes, ownerTelegramId: null } : changes,
+    );
+  }
+
+  async saveReconnect(account: TelegramAccountEntity): Promise<void> {
+    await this.repository.update(
+      { id: account.id, organizationId: account.organizationId, userId: account.userId },
+      { label: account.label, status: account.status, statusReason: account.statusReason },
     );
   }
 

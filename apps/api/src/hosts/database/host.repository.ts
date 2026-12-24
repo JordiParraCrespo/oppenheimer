@@ -5,6 +5,12 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { OutboxService, writeVersioned } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
+import {
+  byInstant,
+  type ListPage,
+  type ListPageRequest,
+  readListPage,
+} from '../../config/list-page';
 import type { HostEntity } from '../domain/host.entity';
 import { HostMapper } from '../host.mapper';
 import { HostResource } from '../hosts.resource';
@@ -17,6 +23,8 @@ import {
 } from './host.repository.port';
 import { HostMetadataRepository } from './host-metadata.repository';
 import { HostPairingTokenOrmEntity } from './host-pairing-token.orm-entity';
+
+const HOSTS_ORDER = byInstant('host', 'DESC');
 
 /**
  * Note what is absent from the reads: no owner test and no tenant filter.
@@ -50,6 +58,18 @@ export class HostRepository
     const query = this.scopedQuery(scope).orderBy('host.createdAt', 'DESC');
     if (!options.includeUnpaired) query.andWhere('host.unpairedAt IS NULL');
     return this.withMetadata(await query.getMany());
+  }
+
+  async findPageWithPresence(
+    scope: AccessScope,
+    options: { includeUnpaired: boolean },
+    page: ListPageRequest,
+  ): Promise<ListPage<HostPresence>> {
+    const query = this.scopedQuery(scope);
+    if (!options.includeUnpaired) query.andWhere('host.unpairedAt IS NULL');
+    const found = await readListPage(query, HOSTS_ORDER, page, (record) => record);
+    // The page's hosts and no others: presence, inventory and network cost what is shown.
+    return { ...found, items: await this.withMetadata(found.items) };
   }
 
   async findOneByIdWithPresence(scope: AccessScope, id: string): Promise<Option<HostPresence>> {
@@ -124,7 +144,7 @@ export class HostRepository
    * the rolled-back transaction.
    */
   async save(entity: HostEntity): Promise<HostEntity> {
-    const entries = this.mapper.toTimelineEntries(entity.domainEvents);
+    const entries = entity.timelineEntries();
     const at = new Date();
     await this.outbox.writeWithEvents([entity], async (manager) => {
       await writeVersioned(manager, HostOrmEntity, entity, this.mapper.toPersistence(entity));
@@ -209,12 +229,7 @@ export class HostRepository
           ],
         );
       }
-      await this.metadata.insertTimeline(
-        manager,
-        host.id,
-        this.mapper.toTimelineEntries(host.domainEvents),
-        input.now,
-      );
+      await this.metadata.insertTimeline(manager, host.id, host.timelineEntries(), input.now);
       await this.outbox.stageEvents(manager, host.domainEvents);
       return host;
     });

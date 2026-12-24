@@ -6,34 +6,34 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const findMany = vi.hoisted(() => vi.fn());
 const findOne = vi.hoisted(() => vi.fn());
 
+const api = vi.hoisted(() => ({
+  listUsers: vi.fn(),
+  getUser: vi.fn(),
+  createUser: vi.fn(),
+  adminUpdateUser: vi.fn(),
+  setRole: vi.fn(),
+  banUser: vi.fn(),
+  unbanUser: vi.fn(),
+  removeUser: vi.fn(),
+  userHasPermission: vi.fn(),
+  revokeUserSession: vi.fn(),
+  revokeUserSessions: vi.fn(),
+  setUserPassword: vi.fn(),
+  impersonateUser: vi.fn(),
+  stopImpersonating: vi.fn(),
+}));
+
 vi.mock('../../../auth/infrastructure/better-auth.config', () => ({
   auth: {
     // Better Auth's database adapter: the session rows, never the Redis copy.
     $context: Promise.resolve({ adapter: { findMany, findOne } }),
-    api: {
-      listUsers: vi.fn(),
-      getUser: vi.fn(),
-      createUser: vi.fn(),
-      adminUpdateUser: vi.fn(),
-      setRole: vi.fn(),
-      banUser: vi.fn(),
-      unbanUser: vi.fn(),
-      removeUser: vi.fn(),
-      userHasPermission: vi.fn(),
-      revokeUserSession: vi.fn(),
-      revokeUserSessions: vi.fn(),
-      setUserPassword: vi.fn(),
-      impersonateUser: vi.fn(),
-      stopImpersonating: vi.fn(),
-    },
+    api,
   },
 }));
 
-import { auth } from '../../../auth/infrastructure/better-auth.config';
 import type { DelegatedSessionPort } from '../../../auth/infrastructure/delegated-session.port';
 import { AdminAuthGateway } from '../admin-auth.gateway';
 
-const api = auth.api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const headers: IncomingHttpHeaders = {
   authorization: 'Bearer token',
   cookie: 'session=abc',
@@ -228,7 +228,12 @@ describe('AdminAuthGateway', () => {
   it('reads every page, so no live session is past the end of the list', async () => {
     api.userHasPermission.mockResolvedValue({ success: true });
     const page = (from: number, size: number) =>
-      Array.from({ length: size }, (_, i) => ({ id: `s${from + i}`, userId: 'u1' }));
+      Array.from({ length: size }, (_, i) => ({
+        id: `s${from + i}`,
+        userId: 'u1',
+        expiresAt: '2024-02-01T00:00:00.000Z',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      }));
     findMany.mockReset();
     findMany.mockResolvedValueOnce(page(0, 500)).mockResolvedValueOnce(page(500, 3));
 
@@ -272,6 +277,18 @@ describe('AdminAuthGateway', () => {
     expect(api.revokeUserSession).toHaveBeenCalledWith(
       expect.objectContaining({ body: { sessionToken: 'token-2' } }),
     );
+  });
+
+  // Better Auth answers success for a token no session has, so revoking by the
+  // text "undefined" would report a live session as ended.
+  it('revokes nothing, and says so, when the session row carries no token', async () => {
+    api.userHasPermission.mockResolvedValue({ success: true });
+    findOne.mockResolvedValue({ id: 's2', userId: 'u1' });
+
+    await expect(gateway.revokeSessionById(headers, 'u1', 's2')).rejects.toMatchObject({
+      code: 'ADMIN_008',
+    });
+    expect(api.revokeUserSession).not.toHaveBeenCalled();
   });
 
   it('answers SESSION_NOT_FOUND for an id the user does not hold', async () => {

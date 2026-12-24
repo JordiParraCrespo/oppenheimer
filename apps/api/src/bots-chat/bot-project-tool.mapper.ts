@@ -5,8 +5,8 @@ import {
   updateProjectSchema,
 } from '@oppenheimer/shared';
 import type { CodingAgentId } from '@oppenheimer/shared/agents';
-import type { ZodType as SharedSchema, ZodTypeDef } from 'zod';
-import { promptText } from './domain/bot-prompt-text.policy';
+import type { ZodType } from 'zod';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
 
 /**
  * How the project tools' input becomes the body the projects' own commands
@@ -65,10 +65,7 @@ function repositoriesOf(input: ProjectToolInput) {
   }));
 }
 
-function checked<Dto>(
-  schema: SharedSchema<Dto, ZodTypeDef, unknown>,
-  body: Record<string, unknown>,
-): ProjectBody<Dto> {
+function checked<Dto>(schema: ZodType<Dto>, body: Record<string, unknown>): ProjectBody<Dto> {
   const defined = Object.fromEntries(
     Object.entries(body).filter(([, value]) => value !== undefined),
   );

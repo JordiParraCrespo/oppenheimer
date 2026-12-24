@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { BOT_GROUP_NAME_MAX } from '@oppenheimer/shared';
 import type { Placement } from './bot.types';
 

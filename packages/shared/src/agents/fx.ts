@@ -6,7 +6,7 @@
  * Everything below is read off fx v0.0.17: its docs (`fx.sh/docs`) and the
  * usage strings in the released Linux binary.
  */
-import type { CodingAgentDefinition, CodingAgentModel } from './catalog.js';
+import type { CodingAgentDefinition, CodingAgentModel } from './definition.js';
 import { CLAUDE_LEVELS, CODEX_LEVELS, GROK_LEVELS, levels } from './effort-levels.js';
 import { RELEASE_TEMP_DIR, type ReleasePlatform, sha256Verifier } from './release-install.js';
 import { TYPED_INPUT } from './typed-input.js';

@@ -21,7 +21,6 @@ import { CheckSlackChannelsQuery } from '../../slack/queries/check-slack-channel
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationRepository, AutomationTriggerProps } from '../domain/automation.types';
 import { automationAgentSupported } from '../domain/automation-agent.policy';
-import { AutomationErrors } from '../domain/automations.errors';
 import {
   neverFires,
   rebindSlackTriggers,
@@ -29,6 +28,13 @@ import {
   slackChannelsOf,
   triggerFromInput,
 } from '../domain/trigger-config.policy';
+import {
+  AutomationAgentUnsupportedError,
+  AutomationMailAccountUnavailableError,
+  AutomationProjectUnavailableError,
+  AutomationSlackChannelUnavailableError,
+  AutomationTriggerNeverFiresError,
+} from './automation-errors.factory';
 
 /**
  * Confirms what an editor save names, through the ports of the modules that
@@ -51,9 +57,9 @@ export class AutomationPlanFactory {
 
   async assertProject(scope: AccessScope, projectId: string): Promise<void> {
     const found = await this.projects.findOneById(scope, projectId);
-    const project = requireFound(found, AutomationErrors.PROJECT_UNAVAILABLE);
+    const project = requireFound(found, AutomationProjectUnavailableError);
     if (project.isArchived || project.isUnassigned) {
-      throw new AppError(AutomationErrors.PROJECT_UNAVAILABLE, {
+      throw new AutomationProjectUnavailableError({
         detail: project.isArchived ? 'The project is archived' : 'Unassigned holds no automations',
       });
     }
@@ -90,7 +96,7 @@ export class AutomationPlanFactory {
     where: { place: AutomationPlace; agent: string; hostId: string | null },
   ): Promise<void> {
     if (!automationPlaceFits(where)) {
-      throw new AppError(AutomationErrors.AGENT_UNSUPPORTED, {
+      throw new AutomationAgentUnsupportedError({
         detail: `${where.agent} cannot run in ${where.place} ${where.hostId ? 'from a host' : 'with no host'}`,
       });
     }
@@ -100,7 +106,7 @@ export class AutomationPlanFactory {
 
   private assertAgent(agent: string): void {
     if (!automationAgentSupported(agent)) {
-      throw new AppError(AutomationErrors.AGENT_UNSUPPORTED, {
+      throw new AutomationAgentUnsupportedError({
         detail: `${agent} has no unattended mode`,
       });
     }
@@ -125,7 +131,7 @@ export class AutomationPlanFactory {
           throw error;
         });
       if (!connection?.isActive) {
-        throw new AppError(AutomationErrors.MAIL_ACCOUNT_UNAVAILABLE, {
+        throw new AutomationMailAccountUnavailableError({
           detail: `No connected Gmail account of yours has the id ${input.connectionId}`,
         });
       }
@@ -182,7 +188,7 @@ export class AutomationPlanFactory {
     );
     const refused = check.channels.filter((channel) => channel.access !== 'readable');
     if (!check.accountId || refused.length > 0) {
-      throw new AppError(AutomationErrors.SLACK_CHANNEL_UNAVAILABLE, {
+      throw new AutomationSlackChannelUnavailableError({
         detail: refused
           .map(({ channel, name, access }) => {
             const why = access === 'readable' ? '' : SLACK_CHANNEL_ACCESS_TEXT[access];
@@ -206,7 +212,7 @@ export class AutomationPlanFactory {
       triggerFromInput(input, position, slackAccountId),
     );
     if (triggers.some((trigger) => neverFires(trigger, now))) {
-      throw new AppError(AutomationErrors.TRIGGER_NEVER_FIRES, {
+      throw new AutomationTriggerNeverFiresError({
         detail: 'A schedule trigger has no time left to fire at',
       });
     }

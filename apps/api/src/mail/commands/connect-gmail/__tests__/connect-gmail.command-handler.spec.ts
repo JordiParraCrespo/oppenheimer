@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { gmailConnectStateResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
+import {
+  gmailConnectionRepositoryFake,
+  gmailProviderFake,
+  tokenSealerFake,
+} from '../../../__tests__/mail-ports.spec-support';
 import type { GmailConnectStateResolver } from '../../../application/gmail-connect-state.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
 import { GmailConnectionEntity } from '../../../domain/gmail-connection.entity';
@@ -51,10 +57,10 @@ function held(
 }
 
 function build(rows: GmailConnectionEntity[], grant: GmailGrant = GRANT) {
-  const connections: Pick<GmailConnectionRepositoryPort, 'findAllOwn' | 'insert' | 'save'> = {
+  const connections: Pick<GmailConnectionRepositoryPort, 'findAllOwn' | 'insert' | 'saveGrant'> = {
     findAllOwn: vi.fn(async () => rows),
     insert: vi.fn(async () => undefined),
-    save: vi.fn(async () => undefined),
+    saveGrant: vi.fn(async () => undefined),
   };
   const provider: Pick<GmailProviderPort, 'isConfigured' | 'exchange'> = {
     isConfigured: () => true,
@@ -68,10 +74,10 @@ function build(rows: GmailConnectionEntity[], grant: GmailGrant = GRANT) {
     redeem: vi.fn(async () => undefined),
   };
   const handler = new ConnectGmailCommandHandler(
-    provider as GmailProviderPort,
-    sealer as TokenSealerPort,
-    connections as GmailConnectionRepositoryPort,
-    states as GmailConnectStateResolver,
+    gmailProviderFake(provider),
+    tokenSealerFake(sealer),
+    gmailConnectionRepositoryFake(connections),
+    gmailConnectStateResolverFake(states),
   );
   const connect = () =>
     handler.execute(new ConnectGmailCommand({ scope, input: { code: 'c', state: 's' } }));
@@ -107,7 +113,7 @@ describe('ConnectGmailCommandHandler', () => {
     await expect(connect()).resolves.toBe(work.id);
 
     expect(connections.insert).not.toHaveBeenCalled();
-    expect(connections.save).toHaveBeenCalledWith(work);
+    expect(connections.saveGrant).toHaveBeenCalledWith(work);
     expect(work).toMatchObject({
       label: 'Work',
       accountEmail: 'ana@work.example',

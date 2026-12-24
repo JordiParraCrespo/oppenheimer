@@ -32,7 +32,7 @@ describe('opp sessions list', () => {
   async function sessionsUrl(...args: string[]): Promise<URL> {
     const fetch = vi.fn(async (url: string) =>
       String(url).includes('/hosts')
-        ? json([])
+        ? json({ data: [], meta: { limit: 100, nextCursor: null, total: 0 } })
         : json({ data: [], meta: { limit: 25, nextCursor: null } }),
     );
     vi.stubGlobal('fetch', fetch);

@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { loggedError } from '@oppenheimer/backend-core';
 import { ExternalEventSourceRegistry } from '../../application/external-event-source.registry';
 import type { InboundEventRepositoryPort } from '../../database/inbound-event.repository.port';
 import { isBeyondReplayWindow } from '../../domain/delivery-retention.policy';
@@ -50,7 +51,7 @@ export class ProcessInboundDeliveryCommandHandler
       this.logger.error({
         message: 'A delivery could not be normalized',
         id: delivery.id,
-        error: message,
+        error: loggedError(error),
       });
       return 0;
     }

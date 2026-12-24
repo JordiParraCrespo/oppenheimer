@@ -1,4 +1,4 @@
-import type { Paginated } from '@oppenheimer/backend-ddd';
+import type { Paginated } from '@oppenheimer/backend-ddd/domain';
 
 /** Where the caller is in a counted result set: the `meta` of a paginated response. */
 export interface PageMeta {

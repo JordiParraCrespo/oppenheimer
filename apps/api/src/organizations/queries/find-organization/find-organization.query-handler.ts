@@ -2,8 +2,8 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { OrganizationRepositoryPort } from '../../database/organization.repository.port';
-import { OrganizationErrors } from '../../domain/organization.errors';
 import type { Organization } from '../../domain/organization.types';
+import { OrganizationNotFoundError } from '../../infrastructure/organization-error.util';
 import { ORGANIZATION_REPOSITORY } from '../../organizations.di-tokens';
 import { FindOrganizationQuery } from './find-organization.query';
 
@@ -21,6 +21,6 @@ export class FindOrganizationQueryHandler
 
   async execute(query: FindOrganizationQuery): Promise<Organization> {
     const found = await this.organizations.findOrganization(query.organizationId);
-    return requireFound(found, OrganizationErrors.NOT_FOUND);
+    return requireFound(found, OrganizationNotFoundError);
   }
 }

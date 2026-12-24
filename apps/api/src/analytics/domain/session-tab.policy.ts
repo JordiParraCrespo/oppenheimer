@@ -1,12 +1,13 @@
 import type { AnalyticsBreakdownGroup } from '@oppenheimer/shared';
 import type { SessionActivityRow } from '../../sessions/domain/session-activity.policy';
+import { sumCosts } from '../../sessions/domain/session-cost.policy';
 import type { AnalyticsSessionRow } from './analytics-report.policy';
 
 /** A session's row on the Sessions tab: its activity, your time on it, its cost, the tasks holding it. */
 export interface SessionTabRow extends SessionActivityRow {
   attendedSeconds: number;
-  /** Null when the meter reported no tokens for it, or none of its models has a price. */
-  costUsd: number | null;
+  /** Null when the meter reported no tokens for it, or none of its models has a price; else exact dollars. */
+  costUsd: string | null;
   taskIds: string[];
 }
 
@@ -20,7 +21,7 @@ export interface SessionTabGroup {
   restarts: number;
   pullsFollowed: number;
   attendedSeconds: number;
-  costUsd: number | null;
+  costUsd: string | null;
 }
 
 /** One row of the tab's table: a session, a task or a project, and its figures. */
@@ -143,6 +144,7 @@ function knownSum(values: readonly (number | null)[]): number | null {
 
 function sumGroup(rows: readonly SessionTabRow[]): SessionTabGroup {
   const known = (pick: (row: SessionTabRow) => number | null) => knownSum(rows.map(pick));
+  const costs = rows.map((row) => row.costUsd).filter((cost) => cost !== null);
   return {
     sessions: rows.length,
     durationSeconds: rows.reduce((sum, row) => sum + row.durationSeconds, 0),
@@ -151,6 +153,6 @@ function sumGroup(rows: readonly SessionTabRow[]): SessionTabGroup {
     restarts: rows.reduce((sum, row) => sum + row.restarts, 0),
     pullsFollowed: new Set(rows.flatMap((row) => row.pulls)).size,
     attendedSeconds: rows.reduce((sum, row) => sum + row.attendedSeconds, 0),
-    costUsd: known((row) => row.costUsd),
+    costUsd: costs.length === 0 ? null : sumCosts(costs),
   };
 }

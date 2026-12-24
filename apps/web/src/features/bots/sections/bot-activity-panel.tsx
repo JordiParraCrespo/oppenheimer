@@ -25,6 +25,7 @@ import {
   useBotNextRoutines,
 } from '@oppenheimer/frontend-consumer/react';
 import { dateFormatter, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
+import { Duration } from '@oppenheimer/shared/time';
 import type * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -35,7 +36,7 @@ import {
   wakeActivityOf,
 } from '@/features/bots/lib/wake-activity';
 
-const MINUTE = 60_000;
+const MINUTE = Duration.minutes(1).toMilliseconds();
 
 /** The summary's counts in the order the rows say them, those with none left out. */
 const SUMMARY_KEYS = {

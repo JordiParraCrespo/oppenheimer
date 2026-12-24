@@ -1,7 +1,15 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
-import { BotErrors } from '../domain/bots.errors';
+import {
+  AppError,
+  fetchUpstream,
+  type RefusalReader,
+  UpstreamLimiter,
+} from '@oppenheimer/backend-core';
+import {
+  BotChatgptRateLimitedError,
+  BotChatgptUnreachableError,
+} from '../application/bot-errors.factory';
 import {
   type ChatgptAuthPort,
   ChatgptAuthRefusedError,
@@ -18,6 +26,8 @@ const CLIENT_ID = 'app_EMoamEEZ73f0CkXaXp7hrann';
 const DEVICE_REDIRECT_URI = `${ISSUER}/deviceauth/callback`;
 const DEFAULT_INTERVAL_SECONDS = 5;
 const TIMEOUT_MS = 10_000;
+/** The largest answer read: three tokens are a few kilobytes. */
+const MAX_ANSWER_BYTES = 1024 * 1024;
 /**
  * A sign-in is one device code and a poll every five seconds while the
  * dialog is open (a few dozen calls at most), and a turn refreshes its token
@@ -57,7 +67,7 @@ export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
   constructor(@Optional() cache?: CacheService) {
     this.limiter = new UpstreamLimiter(
       'ChatGPT sign-in',
-      BotErrors.CHATGPT_RATE_LIMITED,
+      BotChatgptRateLimitedError,
       cache,
       LIMITS,
     );
@@ -67,11 +77,11 @@ export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
     const { body, refused } = await this.post('/api/accounts/deviceauth/usercode', {
       json: { client_id: CLIENT_ID },
     });
-    if (refused) throw new AppError(BotErrors.CHATGPT_UNREACHABLE, { detail: refused });
+    if (refused) throw new BotChatgptUnreachableError({ detail: refused });
     const deviceAuthId = body.device_auth_id;
     const userCode = body.user_code ?? body.usercode;
     if (typeof deviceAuthId !== 'string' || typeof userCode !== 'string') {
-      throw new AppError(BotErrors.CHATGPT_UNREACHABLE, { detail: 'No device code in the answer' });
+      throw new BotChatgptUnreachableError({ detail: 'No device code in the answer' });
     }
     const interval = Number.parseInt(String(body.interval ?? ''), 10);
     return {
@@ -91,10 +101,10 @@ export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
       json: { device_auth_id: deviceAuthId, user_code: userCode },
     });
     if (refused && PENDING_STATUSES.has(status)) return { status: 'pending' };
-    if (refused) throw new AppError(BotErrors.CHATGPT_UNREACHABLE, { detail: refused });
+    if (refused) throw new BotChatgptUnreachableError({ detail: refused });
     const { authorization_code: code, code_verifier: verifier } = body;
     if (typeof code !== 'string' || typeof verifier !== 'string') {
-      throw new AppError(BotErrors.CHATGPT_UNREACHABLE, {
+      throw new BotChatgptUnreachableError({
         detail: 'No authorization code in the answer',
       });
     }
@@ -117,10 +127,10 @@ export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
       form: { client_id: CLIENT_ID, ...fields },
     });
     if (refused && status >= 400 && status < 500) throw new ChatgptAuthRefusedError(refused);
-    if (refused) throw new AppError(BotErrors.CHATGPT_UNREACHABLE, { detail: refused });
+    if (refused) throw new BotChatgptUnreachableError({ detail: refused });
     const tokens = chatgptTokensOf(body, Date.now());
     if (!tokens) {
-      throw new AppError(BotErrors.CHATGPT_UNREACHABLE, {
+      throw new BotChatgptUnreachableError({
         detail: 'The token answer is missing a part',
       });
     }
@@ -136,7 +146,7 @@ export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
     path: string,
     payload: { json: Record<string, string> } | { form: Record<string, string> },
   ): Promise<{ body: Record<string, unknown>; status: number; refused: string | null }> {
-    const init: RequestInit =
+    const init =
       'json' in payload
         ? {
             method: 'POST',
@@ -151,7 +161,11 @@ export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
     try {
       const { response, errorBody } = await this.limiter.exchange(
         [CLIENT_BUCKET],
-        () => fetch(`${ISSUER}${path}`, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) }),
+        () =>
+          fetchUpstream(`${ISSUER}${path}`, init, {
+            timeoutMs: TIMEOUT_MS,
+            maxBytes: MAX_ANSWER_BYTES,
+          }),
         readRateRefusal,
       );
       if (errorBody !== null) {
@@ -164,8 +178,9 @@ export class OpenAiChatgptAuthAdapter implements ChatgptAuthPort {
       return { body: jsonOf(await response.text()), status: response.status, refused: null };
     } catch (error) {
       if (error instanceof AppError) throw error;
-      throw new AppError(BotErrors.CHATGPT_UNREACHABLE, {
-        detail: error instanceof Error ? error.message : 'ChatGPT unreachable',
+      throw new BotChatgptUnreachableError({
+        detail: 'ChatGPT could not be reached',
+        cause: error,
       });
     }
   }

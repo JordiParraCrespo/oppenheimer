@@ -34,6 +34,11 @@ type Children struct {
 	program ProgramStatus
 	now     func() time.Time
 
+	// ending holds a place for each child being ended, endingAtOnce of them;
+	// ended waits for them all (Settle).
+	ending chan struct{}
+	ended  sync.WaitGroup
+
 	mu sync.Mutex
 	// worked holds the sessions seen working since they started, which is
 	// what tells a child that finished from one not started yet.
@@ -52,6 +57,7 @@ func NewChildren(opts ChildrenOptions) *Children {
 	c := &Children{
 		sessions: opts.Sessions, terminals: opts.Terminals, program: opts.ProgramStatus,
 		now: opts.Sessions.now, worked: map[string]bool{},
+		ending: make(chan struct{}, endingAtOnce),
 	}
 	opts.Sessions.Listen(c)
 	return c
@@ -89,6 +95,10 @@ const (
 	startedWithin = 5 * time.Second
 	// pollEvery is how often a wait or a readiness check looks again.
 	pollEvery = 250 * time.Millisecond
+	// endWithin bounds ending one child whose parent ended, and endingAtOnce
+	// how many are ended side by side.
+	endWithin    = 30 * time.Second
+	endingAtOnce = 4
 )
 
 // DelegateInput is one child a session's agent starts.
@@ -583,16 +593,30 @@ func (c *Children) noteParent(child domain.Session) {
 
 // endChildren stops a session's children that were not asked to outlive it,
 // once it has ended. Their checkouts stay, as any stop leaves them.
+//
+// Which children is settled here, so one started after the parent came back
+// is not among them; ending them runs on its own, side by side: a terminal
+// that will not end must not hold the refresh that noticed, which every other
+// session's state waits on.
 func (c *Children) endChildren(parent string) {
 	for _, child := range c.Of(parent) {
 		if child.OutliveParent || !child.State.Live() {
 			continue
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		_, _ = c.sessions.Stop(ctx, child.ID)
-		cancel()
+		c.ended.Go(func() {
+			c.ending <- struct{}{}
+			defer func() { <-c.ending }()
+			ctx, cancel := context.WithTimeout(context.Background(), endWithin)
+			defer cancel()
+			_, _ = c.sessions.Stop(ctx, child.ID)
+		})
 	}
 }
+
+// Settle waits for the children being ended because their parent did: a
+// runner that exits before then would leave them running, with nothing to
+// end them later.
+func (c *Children) Settle() { c.ended.Wait() }
 
 // note is a child's message as its parent reads it: marked as the child's,
 // with the state it came to when the runner wrote it.

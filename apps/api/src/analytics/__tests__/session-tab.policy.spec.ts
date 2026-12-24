@@ -33,7 +33,7 @@ const activity = (
 const measured = (
   sessionId: string,
   tokens: number,
-  costUsd: number | null,
+  costUsd: string | null,
 ): AnalyticsSessionRow => ({
   sessionId,
   projectId: 'p1',
@@ -56,11 +56,11 @@ describe('the Sessions tab rows', () => {
   it('leaves the cost of a session the meter reported nothing for unknown, not 0', () => {
     const rows = sessionTabRows(
       [activity('metered'), activity('cloud', { hostId: null, place: 'cloud' })],
-      [measured('metered', 1000, 0.5)],
+      [measured('metered', 1000, '0.5')],
       new Map(),
     );
     expect(Object.fromEntries(rows.map((row) => [row.sessionId, row.costUsd]))).toEqual({
-      metered: 0.5,
+      metered: '0.5',
       cloud: null,
     });
     expect(rows.find((row) => row.sessionId === 'cloud')?.attendedSeconds).toBe(0);

@@ -42,6 +42,7 @@ import { BetterAuthCredentialVerifierAdapter } from './infrastructure/better-aut
 import { BetterAuthSessionCacheAdapter } from './infrastructure/better-auth-session-cache.adapter';
 import { DelegatedSessionAdapter } from './infrastructure/delegated-session.adapter';
 import { DeviceAccountsGateway } from './infrastructure/device-accounts.gateway';
+import { AuthEmailQueue, emailQueue } from './infrastructure/email-queue.util';
 import { ListDeviceAccountsHttpController } from './queries/list-device-accounts/list-device-accounts.http.controller';
 import { ListDeviceAccountsQueryHandler } from './queries/list-device-accounts/list-device-accounts.query-handler';
 
@@ -90,6 +91,8 @@ import { ListDeviceAccountsQueryHandler } from './queries/list-device-accounts/l
     // Hands the running app's CommandBus to the Better Auth hooks; see
     // `dispatchFromAuthHook` in auth-command-bus.util.ts.
     AuthCommandBusBridge,
+    // The instance the Better Auth hooks queue on, provided so it closes with the app.
+    { provide: AuthEmailQueue, useValue: emailQueue },
     CompleteSignUpCommandHandler,
     CompletePasswordResetCommandHandler,
     RotateDelegatedSessionsCommandHandler,

@@ -1,4 +1,4 @@
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
 import {
   BOT_PERMISSIONS,
   BOT_PROVIDER_PREFERENCE,

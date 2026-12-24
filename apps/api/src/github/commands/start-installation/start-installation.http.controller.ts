@@ -2,14 +2,14 @@ import { Controller, HttpCode, Post, UseGuards, UseInterceptors, Version } from 
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, ApiProblemResponse, AppError } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { GithubErrors } from '../../domain/github.errors';
+import { GithubNoActiveOrganizationError } from '../../application/github-errors.factory';
 import { InstallStartResponseDto } from '../../dtos/install-start.response.dto';
 import { StartInstallationCommand } from './start-installation.command';
 import type { StartedInstallation } from './start-installation.command-handler';
@@ -46,7 +46,7 @@ export class StartInstallationHttpController {
     // The state is bound to the scope's workspace, so connect can refuse one
     // minted in another — even by the same person.
     if (!scope.organizationId) {
-      throw new AppError(GithubErrors.NO_ACTIVE_ORGANIZATION);
+      throw new GithubNoActiveOrganizationError();
     }
     return this.commandBus.execute<StartInstallationCommand, StartedInstallation>(
       new StartInstallationCommand({ organizationId: scope.organizationId, userId: scope.userId }),

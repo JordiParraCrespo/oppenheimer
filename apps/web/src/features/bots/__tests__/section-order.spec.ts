@@ -1,4 +1,5 @@
 import { BotEntity } from '@oppenheimer/frontend-consumer';
+import { botEntity } from '@oppenheimer/frontend-consumer/testing';
 import { describe, expect, it } from 'vitest';
 import { placementInSection } from '../lib/section-order';
 
@@ -11,25 +12,16 @@ import { placementInSection } from '../lib/section-order';
 
 function bot(id: string, groupId: string | null, position: number): BotEntity {
   const at = new Date('2026-10-29T09:00:00Z');
-  return new BotEntity(
+  return botEntity({
     id,
-    id,
-    '',
-    'mint',
+    name: id,
     groupId,
     position,
-    null,
-    'anthropic',
-    null,
-    null,
-    'auto',
-    true,
-    at,
-    at,
-    at,
-    null,
-    ['automations'],
-  );
+    createdAt: at,
+    updatedAt: at,
+    lastActivityAt: at,
+    sections: ['automations'],
+  });
 }
 
 // Employees: Ops [a, b, c], Design [d, e], Ungrouped [f].

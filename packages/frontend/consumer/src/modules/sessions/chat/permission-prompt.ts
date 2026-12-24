@@ -3,7 +3,7 @@ import type {
   PermissionOption,
   PermissionPromptSpec,
 } from '@oppenheimer/shared/sessions';
-import type { ChatToolCall, ChatTurn } from './session-chat';
+import type { ChatToolCall, ChatTurn } from './session-chat-types';
 
 /**
  * The permission dialog the agent draws before a tool runs, as the terminal

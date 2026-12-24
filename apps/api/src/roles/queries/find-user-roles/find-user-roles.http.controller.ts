@@ -1,7 +1,7 @@
 import { Controller, Get, Param, ParseUUIDPipe, Req, UseGuards, Version } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
@@ -28,8 +28,13 @@ export class FindUserRolesHttpController {
   @Version('1')
   @CheckPolicies({ action: 'manage', subject: 'User' })
   @RequireScopes('roles:read')
-  @ApiOperation({ summary: "List a user's assigned roles" })
+  @ApiOperation({
+    summary: "List a user's assigned roles",
+    description:
+      'By name: the roles held globally, and those held in the workspace the request acts in. A user who holds none, or does not exist, answers an empty list.',
+  })
   @ApiResponse({ status: 200, type: [RoleResponseDto] })
+  @ApiProblemResponse({ status: 400, description: 'The user id is not a UUID' })
   async findUserRoles(
     @Param('userId', ParseUUIDPipe) userId: string,
     @Req() request: ScopedRequest,

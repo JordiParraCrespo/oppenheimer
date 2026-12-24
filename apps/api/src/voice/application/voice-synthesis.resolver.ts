@@ -1,5 +1,4 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import {
   SYNTHESIS_MODELS,
   type SynthesisProvider,
@@ -12,6 +11,7 @@ import type { SpokenAudioPort } from '../infrastructure/spoken-audio.port';
 import { SPOKEN_AUDIO } from '../voice.di-tokens';
 import { firstProviderAnswer } from './provider-fallback.policy';
 import { SynthesisProviderRegistry } from './synthesis-provider.registry';
+import { VoiceSynthesisUnavailableError } from './voice-errors.factory';
 
 /** The provider, model and voice the workspace chose to speak with; null is automatic. */
 export interface SynthesisSettings {
@@ -75,7 +75,7 @@ export class VoiceSynthesisResolver {
         });
         const seconds = oggOpusSeconds(audio);
         if (seconds === null) {
-          throw new AppError(VoiceErrors.SYNTHESIS_UNAVAILABLE, {
+          throw new VoiceSynthesisUnavailableError({
             detail: `The text-to-speech provider (${provider.id}) did not answer Ogg/Opus audio.`,
           });
         }
@@ -89,7 +89,7 @@ export class VoiceSynthesisResolver {
           peak: peak === null ? null : Number(peak.toFixed(4)),
         });
         if (spokeNothing(peak)) {
-          throw new AppError(VoiceErrors.SYNTHESIS_UNAVAILABLE, {
+          throw new VoiceSynthesisUnavailableError({
             detail: `The text-to-speech provider (${provider.id}) answered audio that plays no sound.`,
           });
         }

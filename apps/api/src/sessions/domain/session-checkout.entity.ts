@@ -3,7 +3,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
   Entity,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 
 export type CheckoutMode = 'worktree' | 'clone';
 
@@ -151,16 +151,6 @@ export class SessionCheckoutEntity extends Entity<SessionCheckoutProps> {
 
   get isRemoved(): boolean {
     return this.props.removedAt !== null;
-  }
-
-  reportCreated(mode: CheckoutMode, storeDirectoryName: string, at: Date): void {
-    this.props.mode = mode;
-    this.props.storeDirectoryName = storeDirectoryName;
-    this.props.worktreeCreatedAt = at;
-  }
-
-  markPushed(at: Date): void {
-    this.props.pushedAt = at;
   }
 
   /** Idempotent: the first removal is the one that counts. */

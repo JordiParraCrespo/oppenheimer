@@ -9,9 +9,10 @@ import type { BotSkillChange, BotSkillEntity } from '../../../bots/domain/bot-sk
 import {
   BotSkillCurationResolver,
   type SkillCuration,
-} from '../../application/bot-skill-curation.resolver';
-import { mergedUsedAt } from '../../domain/bot-skill-curation.policy';
-import { isFinalRefusal } from '../../domain/bot-skill-review.policy';
+} from '../../application/skills/bot-skill-curation.resolver';
+import { skillCurationWriteRefusedLog } from '../../application/skills/bot-skill-curation-log.factory';
+import { mergedUsedAt } from '../../domain/skills/bot-skill-curation.policy';
+import { isFinalRefusal } from '../../domain/skills/bot-skill-review.policy';
 import { CurateBotSkillsCommand } from './curate-bot-skills.command';
 
 /**
@@ -85,7 +86,7 @@ export class CurateBotSkillsCommandHandler
     } catch (error) {
       // A pin since (the entity refuses to archive a pinned skill), or a change since.
       if (!(error instanceof AppError) && !(error instanceof ArgumentInvalidException)) throw error;
-      this.logger.log({ message: 'A skill curation write was refused', skill: skill.name });
+      this.logger.log(skillCurationWriteRefusedLog({ botId: skill.botId, skillId: skill.id }));
       return false;
     }
   }

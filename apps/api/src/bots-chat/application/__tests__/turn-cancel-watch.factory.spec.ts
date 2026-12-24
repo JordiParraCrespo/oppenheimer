@@ -1,7 +1,11 @@
 import { LOOP_GUARD_DATA_KEY } from '@oppenheimer/backend-agents';
+import { botTurnRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { BOT_TURN_LOOP_REFUSALS, BOT_TURN_NO_PROGRESS_CALLS } from '../../domain/bot-turn.entity';
-import { CANCEL_POLL_MS, TurnCancelWatchFactory } from '../turn-cancel-watch.factory';
+import {
+  BOT_TURN_LOOP_REFUSALS,
+  BOT_TURN_NO_PROGRESS_CALLS,
+} from '../../domain/turns/bot-turn.entity';
+import { CANCEL_POLL_MS, TurnCancelWatchFactory } from '../turns/turn-cancel-watch.factory';
 
 /**
  * The watch a running turn keeps for Stop, a silent model and a loop: one
@@ -17,7 +21,7 @@ function setup(isCancelRequested: () => Promise<boolean>, idleLimitMs?: number) 
     BotTurnRepositoryPort,
     'isCancelRequested'
   >;
-  const factory = new TurnCancelWatchFactory(turns as unknown as BotTurnRepositoryPort);
+  const factory = new TurnCancelWatchFactory(botTurnRepositoryFake(turns));
   return { turns, watch: factory.watch('turn-1', idleLimitMs) };
 }
 
@@ -209,7 +213,7 @@ describe('TurnCancelWatchFactory', () => {
 function call(
   watch: ReturnType<typeof setup>['watch'],
   n: number,
-  extra: { data?: Record<string, unknown> } = {},
+  extra: { data?: Record<string, string> } = {},
 ): void {
   watch.saw({ type: 'tool.started', callId: `c${n}`, name: 'sessions_read', input: { n } });
   watch.saw({

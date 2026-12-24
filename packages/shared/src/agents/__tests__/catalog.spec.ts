@@ -464,7 +464,7 @@ describe('the runner launch table', () => {
     const { readFileSync } = await import('node:fs');
     const { createRequire } = await import('node:module');
     const require = createRequire(import.meta.url);
-    // The generator reads the built catalog, as the shared build does; the
+    // The generator reads the built catalog, as `check:generated` does; the
     // committed Go file must be byte-identical to what it renders now.
     const {
       outputPath,

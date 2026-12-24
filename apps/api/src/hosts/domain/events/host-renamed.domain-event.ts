@@ -1,4 +1,4 @@
-import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
+import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
 
 /** Raised when a host is renamed; the host's timeline records it. */
 export class HostRenamedDomainEvent extends DomainEvent {

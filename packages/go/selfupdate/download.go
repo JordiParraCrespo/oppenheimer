@@ -81,7 +81,8 @@ func Fetch(ctx context.Context, client *http.Client, a Artifact, dest string) er
 
 // Unpack extracts one regular file from a .tar.gz into dest with mode 0700,
 // the mode a binary about to be executed by its owner needs. Anything else in
-// the archive is ignored, and a member path that tries to escape is refused.
+// the archive is ignored, and a member path that tries to escape is refused. A
+// member larger than a release can be is ErrSize, never a binary cut short.
 func Unpack(archivePath, member, dest string) error {
 	f, err := os.Open(archivePath) //nolint:gosec // archivePath is the file this package just wrote and verified
 	if err != nil {
@@ -106,6 +107,11 @@ func Unpack(archivePath, member, dest string) error {
 		if hdr.Typeflag != tar.TypeReg || path.Base(path.Clean(hdr.Name)) != member {
 			continue
 		}
+		// Refused by its declared size, before anything is written: the limit on
+		// the copy below would cut it short and call that success.
+		if hdr.Size > maxArtifact {
+			return fmt.Errorf("%w: %s unpacks to %d bytes", ErrSize, member, hdr.Size)
+		}
 		//nolint:gosec // dest is the caller's staging path, and 0700 is what an executable needs
 		out, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o700)
 		if err != nil {
@@ -116,7 +122,9 @@ func Unpack(archivePath, member, dest string) error {
 			_ = os.Remove(dest)
 			return err
 		}
-		if err := out.Close(); err != nil {
+		// On disk before anything points at it: the code that would undo a bad
+		// update is inside this file.
+		if err := errors.Join(out.Sync(), out.Close()); err != nil {
 			_ = os.Remove(dest)
 			return err
 		}
