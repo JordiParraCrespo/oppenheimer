@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
@@ -148,5 +150,27 @@ func TestACommandThatOutlivesItsScriptTakesItsOwnEnd(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+// A command from an earlier script that ends while a later one runs is not
+// the later one's. Regression: the later script, which only printed, dropped
+// with its output.
+func TestAnEarlierScriptsCommandLeavesTheRunningOneItsOutput(t *testing.T) {
+	reader := codex.New("").Transcriber()
+	feed := func(at, kind, payload string) string {
+		var out []string
+		for _, entry := range reader.Line([]byte(`{"timestamp":"2026-11-02T10:00:`+at+`Z","type":"`+kind+`","payload":`+payload+`}`), 0) {
+			out = append(out, string(entry))
+		}
+		return strings.Join(out, "\n")
+	}
+	feed("00", "response_item", `{"type":"custom_tool_call","call_id":"a","name":"exec","input":"for (const c of cs) { tools.exec_command({cmd: c}); }"}`)
+	feed("01", "response_item", `{"type":"custom_tool_call_output","call_id":"a","output":"started"}`)
+	feed("05", "response_item", `{"type":"custom_tool_call","call_id":"b","name":"exec","input":"text(1 + 1);"}`)
+	began := time.Date(2026, 11, 2, 10, 0, 0, 500e6, time.UTC).UnixMilli()
+	feed("06", "event_msg", fmt.Sprintf(`{"type":"item_completed","started_at_ms":%d,"item":{"type":"CommandExecution","id":"exec-1","command":["bash","-lc","ls"],"status":"completed"}}`, began))
+	if got := feed("07", "response_item", `{"type":"custom_tool_call_output","call_id":"b","output":"two"}`); !strings.Contains(got, `"content":"two"`) {
+		t.Fatalf("the running script = %s, want its output", got)
 	}
 }

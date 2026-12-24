@@ -116,25 +116,25 @@ func (c *chatReader) ran(id, at string, began int64, item *completedItem) [][]by
 			c.scripts = without(c.scripts, s)
 			return c.resultAs(s.callID+":end", at, s.callID, item.Output, failed)
 		}
-		return c.nested(id, at, item.ID, toolUses("exec_command", map[string]any{"cmd": command}), item.Output, failed)
+		return c.nested(id, at, began, item.ID, toolUses("exec_command", map[string]any{"cmd": command}), item.Output, failed)
 	case "FileChange":
 		output := item.Stdout
 		if failed && item.Stderr != "" {
 			output = item.Stderr
 		}
 		if uses := chat.PatchUses(patchOf(item.Changes)); len(uses) > 0 {
-			return c.nested(id, at, item.ID, uses, output, failed)
+			return c.nested(id, at, began, item.ID, uses, output, failed)
 		}
 	}
 	return nil
 }
 
-func (c *chatReader) nested(id, at, callID string, uses []chat.ToolUse, output string, failed bool) [][]byte {
-	// With several running, the rollout does not say which one ran it, and
+func (c *chatReader) nested(id, at string, began int64, callID string, uses []chat.ToolUse, output string, failed bool) [][]byte {
+	// With several that may have, the rollout does not say which ran it, and
 	// each is drawn too rather than one's output lost.
 	var running []*script
 	for _, s := range c.scripts {
-		if s.ended == 0 {
+		if s.ended == 0 && s.began(began) {
 			running = append(running, s)
 		}
 	}
