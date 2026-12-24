@@ -823,12 +823,6 @@ func (s *Service) promptReported(id string) {
 // instead: its agent never started, so there is no conversation to reopen and
 // its first task is still to be given.
 func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error) {
-	return s.restartFor(ctx, id, "")
-}
-
-// restartFor is Restart asked by account, or by the host itself with "": who
-// hears of a session nobody has a record of (gone).
-func (s *Service) restartFor(ctx context.Context, id, account string) (domain.Session, error) {
 	defer s.hold(id)()
 	if left, ok := s.leftUnfinished(id); ok {
 		return s.finish(ctx, left)
@@ -839,7 +833,7 @@ func (s *Service) restartFor(ctx context.Context, id, account string) (domain.Se
 		return domain.Session{}, domain.ErrNotRunning.WithDetail(
 			"this host lost its record of session %s, and its agent is still running in tmux; close the session to end it", id)
 	}
-	session, over, err := s.gone(ctx, id, account)
+	session, over, err := s.gone(ctx, id, "")
 	if err != nil {
 		return domain.Session{}, err
 	}
@@ -930,21 +924,26 @@ type CloseInput struct {
 // says otherwise. A folder session only loses its terminal: its folder is the
 // person's, and nothing in it is pushed, checked or removed.
 //
-// A session with no record here, or whose create was never finished, only
-// loses its terminal: what is on disk is left there, since nothing says it is
-// not work.
+// A session with no record here only loses its terminal, and so does one
+// whose create was never finished unless Force: what is on disk is left
+// there, since nothing says it is not work.
 func (s *Service) Close(ctx context.Context, id string, in CloseInput) (domain.Session, error) {
 	return s.closeFor(ctx, id, "", in)
 }
 
-// closeFor is Close asked by account, or by the host itself with ""
-// (restartFor).
+// closeFor is Close asked by account, or by the host itself with "": who
+// hears of a session nobody has a record of (gone).
 func (s *Service) closeFor(ctx context.Context, id, account string, in CloseInput) (domain.Session, error) {
 	defer s.hold(id)()
 	ctx = domain.WithSession(ctx, id)
 	if left, ok := s.leftUnfinished(id); ok {
 		if err := s.endTerminal(ctx, left); err != nil {
 			return domain.Session{}, err
+		}
+		if in.Force {
+			if err := s.removeUnfinished(ctx, left); err != nil {
+				return domain.Session{}, err
+			}
 		}
 		s.discardFiles(id)
 		left.Unfinished = nil
@@ -1022,6 +1021,32 @@ func (s *Service) leftUnfinished(id string) (domain.Session, bool) {
 	}
 	left, ok := s.unfinished[id]
 	return left.Clone(), ok
+}
+
+// held is every session here to be ended: the recorded ones, and the ones
+// left unfinished.
+func (s *Service) held() []domain.Session {
+	held := s.List()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, left := range s.unfinished {
+		if _, running := s.creating[id]; !running {
+			held = append(held, left.Clone())
+		}
+	}
+	return held
+}
+
+// terminalEnded records that a session's terminal was ended with the rest of
+// the host's. One left unfinished stays as it was, without its files.
+func (s *Service) terminalEnded(session domain.Session) {
+	switch session.State {
+	case domain.StateClosed:
+	case domain.StateCreating:
+		s.discardFiles(session.ID)
+	default:
+		s.decide(session, domain.StateStopped, "")
+	}
 }
 
 // leave saves the session of a create that is starting, so that whatever
@@ -1149,7 +1174,7 @@ func (s *Service) EndAll(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	byTmux := map[string]domain.Session{}
-	for _, session := range s.List() {
+	for _, session := range s.held() {
 		byTmux[session.TmuxName()] = session
 	}
 	var ended []string
@@ -1160,8 +1185,8 @@ func (s *Service) EndAll(ctx context.Context) ([]string, error) {
 			continue
 		}
 		ended = append(ended, name)
-		if session, ok := byTmux[name]; ok && session.State != domain.StateClosed {
-			s.decide(session, domain.StateStopped, "")
+		if session, ok := byTmux[name]; ok {
+			s.terminalEnded(session)
 		}
 	}
 	// Their agents go with them: an uninstalled runner is not there to
@@ -1206,7 +1231,7 @@ func (s *Service) EndWhere(ctx context.Context, match func(domain.Session) bool)
 	var ended []string
 	var errs []error
 	ids := map[string]bool{}
-	for _, session := range s.List() {
+	for _, session := range s.held() {
 		if !match(session) || !live[session.TmuxName()] {
 			continue
 		}
@@ -1216,9 +1241,7 @@ func (s *Service) EndWhere(ctx context.Context, match func(domain.Session) bool)
 		}
 		ended = append(ended, session.TmuxName())
 		ids[session.ID] = true
-		if session.State != domain.StateClosed {
-			s.decide(session, domain.StateStopped, "")
-		}
+		s.terminalEnded(session)
 	}
 	_ = s.endSessions(ctx, ids)
 	return ended, errors.Join(errs...)
@@ -1235,7 +1258,7 @@ func (s *Service) WipeWhere(ctx context.Context, match func(domain.Session) bool
 func (s *Service) closeWhere(ctx context.Context, match func(domain.Session) bool) ([]string, error) {
 	var closed []string
 	var errs []error
-	for _, session := range s.List() {
+	for _, session := range s.held() {
 		if session.State == domain.StateClosed || !match(session) {
 			continue
 		}

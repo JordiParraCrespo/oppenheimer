@@ -322,3 +322,46 @@ func TestRestartLeavesARunningSessionThisHostForgot(t *testing.T) {
 		t.Fatalf("published %q for a session still running", h.events.states)
 	}
 }
+
+// A restart asked over the link of a session with no record is refused, and
+// nothing is announced: the console restarts a stopped session when it is
+// opened, and an answer of closed would end a row whose work is still on disk.
+func TestARestartOfASessionThisHostForgotDoesNotCloseIt(t *testing.T) {
+	h := newFakeHarness(t)
+
+	_, err := h.svc.ForAccount("acct_a", nil).Restart(context.Background(), creatingID)
+	if err == nil || problem.From(err).Code != domain.ErrNotFound.Code {
+		t.Fatalf("restart = %v, want %s", err, domain.ErrNotFound.Code)
+	}
+	if len(h.events.states) != 0 {
+		t.Fatalf("published %q, want nothing", h.events.states)
+	}
+}
+
+// Removing the host ends a create cut short as it ends a session: its
+// terminal and its files go, and a wipe closes it and removes what it made.
+func TestRemovingTheHostEndsACreateCutShort(t *testing.T) {
+	for _, wipe := range []bool{false, true} {
+		h := killedMidClone(t, taskInput())
+		view := h.boot(t, h.worktrees).ForAccount("acct_a", nil)
+		ctx := context.Background()
+		end := view.EndAll
+		if wipe {
+			end = view.WipeAll
+		}
+
+		if ended, err := end(ctx); err != nil || len(ended) != 1 {
+			t.Fatalf("wipe %v: ended %v, err %v", wipe, ended, err)
+		}
+		if names, _ := h.terminals.List(ctx); len(names) != 0 {
+			t.Fatalf("wipe %v: terminals still up: %v", wipe, names)
+		}
+		if len(h.files.Discarded) == 0 {
+			t.Fatalf("wipe %v: its first task's files were kept", wipe)
+		}
+		held, err := state.New(h.dir).Load()
+		if err != nil || len(held) != 1 || (held[0].State == domain.StateClosed) != wipe {
+			t.Fatalf("wipe %v: the map holds %+v (err %v)", wipe, held, err)
+		}
+	}
+}

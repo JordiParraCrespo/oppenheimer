@@ -121,31 +121,24 @@ func (v *AccountSessions) Stop(ctx context.Context, id string) (domain.Session, 
 	return v.svc.Stop(ctx, id)
 }
 
-// Restart is Service.Restart on one of the account's sessions, or on an id
-// this host holds no record of, as Close is.
+// Restart is Service.Restart on one of the account's sessions, one whose
+// create was not finished included. An id this host holds no record of is
+// refused, never answered closed: only a close may end a session's row.
 func (v *AccountSessions) Restart(ctx context.Context, id string) (domain.Session, error) {
-	if err := v.checkUnlessForgotten(id); err != nil {
-		return domain.Session{}, err
+	if owner, held := v.svc.ownerOf(id); !held || owner != v.account {
+		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", id)
 	}
-	return v.svc.restartFor(ctx, id, v.account)
+	return v.svc.Restart(ctx, id)
 }
 
 // Close is Service.Close on one of the account's sessions, or on an id this
 // host holds no record of: the service answers that one closed, which is what
 // resolves its row.
 func (v *AccountSessions) Close(ctx context.Context, id string, in CloseInput) (domain.Session, error) {
-	if err := v.checkUnlessForgotten(id); err != nil {
-		return domain.Session{}, err
+	if owner, held := v.svc.ownerOf(id); held && owner != v.account {
+		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", id)
 	}
 	return v.svc.closeFor(ctx, id, v.account, in)
-}
-
-// checkUnlessForgotten is check, passing an id nobody holds.
-func (v *AccountSessions) checkUnlessForgotten(id string) error {
-	if owner, held := v.svc.ownerOf(id); held && owner != v.account {
-		return domain.ErrNotFound.WithDetail("no session %q on this host", id)
-	}
-	return nil
 }
 
 // HoldsFiles reports whether the files a create for id came with are on this

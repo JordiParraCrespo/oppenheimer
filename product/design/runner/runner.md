@@ -804,7 +804,7 @@ offline. Logs never contain PTY bytes or tokens.
 | Runner killed or updated while a session is being created | The create is on disk with its first task and files. Sent again, it takes over the terminal and checkout left behind; when the console already shows the session, it shows stopped, and Restart finishes the create |
 | Host rebooted | Sessions stopped, worktrees intact, Restart recreates window 0; a kept session is restarted on its own (§5) |
 | A session left finished and unwatched | Stopped after `RUNNER_IDLE_STOP` (2 h), never closed; opening it restarts it (§5) |
-| `state/sessions.json` damaged | Set aside as `sessions.json.damaged-<time>`, logged, never written over. A running runner writes back every session it holds; one that starts on a damaged list starts empty, and what tmux still runs shows as unclaimed. Closing such a session ends its terminal; Restart is refused while its agent still runs |
+| `state/sessions.json` damaged | Set aside as `sessions.json.damaged-<time>`, logged, never written over. A running runner writes back every session it holds; one that starts on a damaged list starts empty, and what tmux still runs shows as unclaimed. Closing such a session from the console ends its terminal; Restart of one is refused, and leaves its row as it is |
 | `tmux` missing | Sessions refuse to start with `TMUX_001`; the UI shows the fix |
 | `claude` missing | Session starts; the terminal shows the install hint |
 | Disk nearly full | Status event and a banner before the failure, refuse new sessions under the floor |

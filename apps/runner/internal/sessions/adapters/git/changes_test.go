@@ -324,3 +324,45 @@ func TestReadingTheChangesNeverTakesTheAgentsIndexLock(t *testing.T) {
 		}
 	}
 }
+
+// An edit made in the same second as the commit before it, to the same
+// length, is listed. The regression this guards: git tells such an edit by
+// the index's own time, which a copy of the index made later has lost.
+func TestAnEditInTheSecondOfItsCommitIsAChange(t *testing.T) {
+	_, worktree := changedWorktree(t)
+	c, _ := client(t)
+	index := strings.TrimSpace(git(t, worktree, "rev-parse", "--path-format=absolute", "--git-path", "index"))
+	second := time.Now().Add(-time.Hour).Truncate(time.Second)
+	at := func(path string) {
+		t.Helper()
+		if err := os.Chtimes(path, second, second); err != nil {
+			t.Fatal(err)
+		}
+	}
+	racy := filepath.Join(worktree, "racy.txt")
+	write(t, worktree, "racy.txt", "aaaa\n")
+	at(racy)
+	git(t, worktree, "add", "racy.txt")
+	// git compares the time a file's entry changed too, which no test can set.
+	git(t, worktree, "config", "core.trustctime", "false")
+	git(t, worktree, "commit", "-q", "-m", "racy")
+	overwrite(t, racy, "bbbb\n")
+	at(racy)
+	at(index)
+
+	changes, err := c.Changes(context.Background(), worktree, "main", true, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, listed := byPath(changes.Files)["racy.txt"]; !listed {
+		t.Fatalf("files = %+v, want racy.txt", changes.Files)
+	}
+}
+
+// overwrite rewrites a file in place, so it stays the same inode.
+func overwrite(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -115,13 +115,20 @@ func (c *Client) copyIndex(ctx context.Context, path string) (index string, rele
 		return failed(err)
 	}
 	defer func() { _ = source.Close() }()
+	saved, err := source.Stat()
+	if err != nil {
+		release()
+		return failed(err)
+	}
 	target, err := os.CreateTemp(dir, "index-")
 	if err != nil {
 		release()
 		return failed(err)
 	}
 	_, err = io.Copy(target, source)
-	if err = errors.Join(err, target.Close()); err != nil {
+	// The copy keeps the index's own time. git reads again any file as new as
+	// its index, which is how it finds an edit made in the second of a commit.
+	if err = errors.Join(err, target.Close(), os.Chtimes(target.Name(), saved.ModTime(), saved.ModTime())); err != nil {
 		release()
 		return failed(err)
 	}
