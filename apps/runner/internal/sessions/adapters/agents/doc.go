@@ -6,12 +6,14 @@
 //     engine in `sessions/adapters/manifest`;
 //   - its conversation reader, when it has one, under the contract in
 //     `sessions/adapters/transcript/chat`;
+//   - how its CLI is told a folder is trusted, when it asks, under the contract
+//     in `sessions/adapters/agenttrust/trust`;
 //   - `testdata/screens/<state>.txt` or `<state>-<what>.txt`, screens it drew,
 //     each beside a `.title` when the pane had one;
 //   - `testdata/chat.jsonl`, for an agent with a reader, the chat a saved
 //     conversation reads as (`chattest.Saved`).
 //
-// An agent imports the contract and never another agent. The tests in
+// An agent imports the contracts and never another agent. The tests in
 // `internal/arch` keep its name out of everything else, and the test here
 // fails an agent with no saved examples. Agents that have not moved yet are
 // listed there.

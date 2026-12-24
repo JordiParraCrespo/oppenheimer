@@ -1,4 +1,4 @@
-package transcript
+package codex
 
 import (
 	"encoding/json"
@@ -8,29 +8,29 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-var _ chat.UsageSource = codexSource{}
+var _ chat.UsageSource = Conversations{}
 
 // NewMeter implements chat.UsageSource.
-func (codexSource) NewMeter() chat.LineMeter {
-	return &codexMeter{calls: map[string]chat.ToolKey{}}
+func (Conversations) NewMeter() chat.LineMeter {
+	return &usageReader{calls: map[string]chat.ToolKey{}}
 }
 
-// codexMeter reads a Codex rollout. Codex reports the conversation's tokens
+// usageReader reads a Codex rollout. Codex reports the conversation's tokens
 // so far on each `token_count`, so a message's tokens are what that total
 // grew by; the model is the turn's (`turn_context`).
-type codexMeter struct {
+type usageReader struct {
 	model string
-	total codexTotals
+	total tokenTotals
 	calls map[string]chat.ToolKey
 }
 
-type codexTotals struct {
+type tokenTotals struct {
 	InputTokens       int64 `json:"input_tokens"`
 	CachedInputTokens int64 `json:"cached_input_tokens"`
 	OutputTokens      int64 `json:"output_tokens"`
 }
 
-type codexMeterPayload struct {
+type meterPayload struct {
 	Type   string          `json:"type"`
 	Model  string          `json:"model"`
 	Name   string          `json:"name"`
@@ -38,24 +38,24 @@ type codexMeterPayload struct {
 	ID     string          `json:"id"`
 	Output json.RawMessage `json:"output"`
 	Info   *struct {
-		TotalTokenUsage *codexTotals `json:"total_token_usage"`
+		TotalTokenUsage *tokenTotals `json:"total_token_usage"`
 	} `json:"info"`
 	RateLimits *struct {
-		Primary   *codexWindow `json:"primary"`
-		Secondary *codexWindow `json:"secondary"`
+		Primary   *planWindow `json:"primary"`
+		Secondary *planWindow `json:"secondary"`
 	} `json:"rate_limits"`
 }
 
-func (c *codexMeter) Line(line []byte, into chat.Tally, source string) {
-	var l codexLine
+func (c *usageReader) Line(line []byte, into chat.Tally, source string) {
+	var l rolloutLine
 	if json.Unmarshal(line, &l) != nil {
 		return
 	}
-	var p codexMeterPayload
+	var p meterPayload
 	if json.Unmarshal(l.Payload, &p) != nil {
 		return
 	}
-	hour := hourOf(l.Timestamp)
+	hour := chat.HourOf(l.Timestamp)
 	switch {
 	case l.Type == "turn_context" && p.Model != "":
 		c.model = p.Model
@@ -67,7 +67,7 @@ func (c *codexMeter) Line(line []byte, into chat.Tally, source string) {
 	}
 }
 
-func (c *codexMeter) tokens(p codexMeterPayload, hour int64, into chat.Tally, source string) {
+func (c *usageReader) tokens(p meterPayload, hour int64, into chat.Tally, source string) {
 	if p.Info == nil || p.Info.TotalTokenUsage == nil {
 		return
 	}
@@ -75,7 +75,7 @@ func (c *codexMeter) tokens(p codexMeterPayload, hour int64, into chat.Tally, so
 	if now.InputTokens < c.total.InputTokens || now.OutputTokens < c.total.OutputTokens || now.CachedInputTokens < c.total.CachedInputTokens {
 		// The total started over (a new conversation in the same file):
 		// what it says now is all new.
-		c.total = codexTotals{}
+		c.total = tokenTotals{}
 	}
 	// Codex's input counts the cached part too; the report keeps them apart.
 	uncached := max(now.InputTokens-now.CachedInputTokens, 0) - max(c.total.InputTokens-c.total.CachedInputTokens, 0)
@@ -92,7 +92,7 @@ func (c *codexMeter) tokens(p codexMeterPayload, hour int64, into chat.Tally, so
 	into.AddTokens(chat.TokenKey{Source: source, Hour: hour, Model: model}, 1, max(uncached, 0), output, cached, 0)
 }
 
-func (c *codexMeter) limits(p codexMeterPayload, at string, into chat.Tally) {
+func (c *usageReader) limits(p meterPayload, at string, into chat.Tally) {
 	if p.RateLimits == nil {
 		return
 	}
@@ -100,7 +100,7 @@ func (c *codexMeter) limits(p codexMeterPayload, at string, into chat.Tally) {
 	if err != nil {
 		return
 	}
-	for n, window := range []*codexWindow{p.RateLimits.Primary, p.RateLimits.Secondary} {
+	for n, window := range []*planWindow{p.RateLimits.Primary, p.RateLimits.Secondary} {
 		if window == nil {
 			continue
 		}
@@ -112,7 +112,7 @@ func (c *codexMeter) limits(p codexMeterPayload, at string, into chat.Tally) {
 	}
 }
 
-func (c *codexMeter) item(p codexMeterPayload, hour int64, into chat.Tally, source string) {
+func (c *usageReader) item(p meterPayload, hour int64, into chat.Tally, source string) {
 	switch p.Type {
 	case "function_call", "custom_tool_call":
 		c.called(p.CallID, p.Name, hour, into, source)
@@ -126,13 +126,13 @@ func (c *codexMeter) item(p codexMeterPayload, hour int64, into chat.Tally, sour
 			return
 		}
 		delete(c.calls, p.CallID)
-		if _, failed := codexOutput(p.Output); failed {
+		if _, failed := callOutput(p.Output); failed {
 			into.Failed(key)
 		}
 	}
 }
 
-func (c *codexMeter) called(id, name string, hour int64, into chat.Tally, source string) {
+func (c *usageReader) called(id, name string, hour int64, into chat.Tally, source string) {
 	if name == "" {
 		return
 	}
