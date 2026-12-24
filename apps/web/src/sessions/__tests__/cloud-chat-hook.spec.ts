@@ -28,7 +28,7 @@ describe('the hook this repository runs', () => {
     // Breaks if a change lands in one copy only: the tests here read the
     // served one. Not a symlink, because the hook runs only when the path it
     // was started by is its own (`isEntry`), and a link's is not.
-    const repo = resolve(__dirname, '../../../../../..');
+    const repo = resolve(__dirname, '../../../../..');
     expect(readFileSync(join(repo, '.claude/hooks/oppenheimer-cloud-chat.mjs'), 'utf8')).toBe(
       readFileSync(join(repo, 'apps/web/public/cloud-chat-hook.mjs'), 'utf8'),
     );

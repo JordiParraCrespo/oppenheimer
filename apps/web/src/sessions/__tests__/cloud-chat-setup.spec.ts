@@ -23,7 +23,7 @@ describe('the cloud chat setup the panel hands out', () => {
       `node "$CLAUDE_PROJECT_DIR"/${CLOUD_CHAT_HOOK_PATH} session-start`,
       `node "$CLAUDE_PROJECT_DIR"/${CLOUD_CHAT_HOOK_PATH} stop`,
     ]);
-    const hook = readFileSync(resolve(__dirname, '../../../../public/cloud-chat-hook.mjs'), 'utf8');
+    const hook = readFileSync(resolve(__dirname, '../../../public/cloud-chat-hook.mjs'), 'utf8');
     expect(hook).toContain("mode === 'stop'");
     // The Stop hook's own timeout outlasts the longest wait it asks the API for.
     expect(settings.hooks.Stop[0].hooks[0].timeout).toBeGreaterThan(120);
