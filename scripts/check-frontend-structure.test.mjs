@@ -336,29 +336,43 @@ export function EditThing() {
   assert.match(feature.report, /edit-thing\.tsx: subscribes to `thing`/);
 });
 
-test('a query an element beside the one consumer reads too passes; one a wrapper carries to it does not', () => {
-  const run = (body) =>
+test('a query a control of the parent waits on passes; one the parent only draws the failure of does not', () => {
+  const run = (body, hook = 'useThing') =>
     check({
-      'src/things/screens/thing.tsx': `import { useThing } from '@oppenheimer/frontend-consumer/react';
+      'src/things/screens/thing.tsx': `import { ${hook} } from '@oppenheimer/frontend-consumer/react';
 import { DeleteThing } from '../dialogs/delete-thing';
 export function Thing() {
-  const thing = useThing();
+  const thing = ${hook}();
   return ${body};
 }
 `,
     }).report;
+  const reported = /thing\.tsx: subscribes to `thing`/;
+  const child = '<DeleteThing thing={thing.data} />';
+  assert.match(run(`<Page><Button disabled={!thing.data}>x</Button>${child}</Page>`), /conform/);
+  assert.match(run(`<Page><Button>x</Button>${child}</Page>`), reported);
+  assert.match(run(`<Page><ErrorAlert error={thing.error} />${child}</Page>`), reported);
   assert.match(
-    run('<Page><Button disabled={!thing.data}>x</Button><DeleteThing thing={thing.data} /></Page>'),
-    /conform/,
+    run(
+      `<QueryState query={thing}><QueryState.Error onRetry={() => thing.refetch()} /><QueryState.Data>${child}</QueryState.Data></QueryState>`,
+    ),
+    reported,
   );
-  assert.match(
-    run('<QueryState query={thing}><DeleteThing thing={thing.data} /></QueryState>'),
-    /thing\.tsx: subscribes to `thing`/,
-  );
-  assert.match(
-    run('<Page><Button>x</Button><DeleteThing thing={thing.data} /></Page>'),
-    /thing\.tsx: subscribes to `thing`/,
-  );
+});
+
+test('a mutation the parent calls too passes; one only its dialog calls does not', () => {
+  const run = (button) =>
+    check({
+      'src/things/screens/thing.tsx': `import { useSaveThing } from '@oppenheimer/frontend-consumer/react';
+import { EditThing } from '../dialogs/edit-thing';
+export function Thing() {
+  const save = useSaveThing();
+  return <Page>${button}<EditThing onSave={(name) => save.mutate(name)} isPending={save.isPending} /></Page>;
+}
+`,
+    }).report;
+  assert.match(run('<Button onClick={() => save.mutate(null)}>x</Button>'), /conform/);
+  assert.match(run('<Button>x</Button>'), /thing\.tsx: subscribes to `save`/);
 });
 
 test('a module file the kit already ships is reported', () => {

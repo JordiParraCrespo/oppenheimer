@@ -16,7 +16,7 @@ type CloudChatHook = {
   }): Promise<void>;
 };
 const { followTranscript, outcomeOf }: CloudChatHook = await import(
-  '../../../../public/cloud-chat-hook.mjs' as string
+  '../../../public/cloud-chat-hook.mjs' as string
 );
 
 const MINUTE = 60_000;

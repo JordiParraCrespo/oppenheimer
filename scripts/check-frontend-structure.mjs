@@ -171,22 +171,18 @@ function withoutSeeds(tag) {
 }
 
 /**
- * Whether an element beside `<consumer>` reads `binding` in its own tag, as a
- * button's `disabled={!email}` does: the parent then holds the query for
- * itself too. An element wrapped around the consumer (`<QueryState>`) only
- * carries the value to it, and does not count.
+ * Whether the parent uses `binding` for itself, beside handing it to
+ * `<consumer>`: a control of its own waits on the value, as a button's
+ * `disabled={!email}` does, or it calls the mutation. Drawing the query's
+ * loading or its failure is not a use: the consumer that fetches draws those.
  */
-function readBeside(source, binding, consumer) {
-  const used = [...source.matchAll(new RegExp(`<${consumer}\\b`, 'g'))].map(({ index }) => index);
-  for (const { 0: open, 1: name, index } of source.matchAll(/<([A-Z][\w.]*)(?=[\s/>])/g)) {
-    if (name === consumer) continue;
-    const from = index + open.length;
-    const tag = openingTag(source, from);
-    if (!new RegExp(`=\\s*{[^{}]*\\b${binding}\\b`).test(tag)) continue;
-    const close = tag.endsWith('/') ? -1 : source.indexOf(`</${name}>`, from);
-    if (!used.some((at) => at > index && at < close)) return true;
-  }
-  return false;
+function usedByParent(source, binding, consumer) {
+  let own = source;
+  for (const tag of jsxUsages(source, consumer)) own = own.replace(tag, '');
+  return (
+    new RegExp(`\\bdisabled={[^{}]*\\b${binding}\\b[^{}]*}`).test(own) ||
+    new RegExp(`\\b${binding}\\.mutate(?:Async)?\\b`).test(own)
+  );
 }
 
 /** The names a file imports from a product package's React entrypoint — its query and mutation hooks. */
@@ -308,7 +304,7 @@ function checkQueryStaysHome(source, label, locals, readTag = (tag) => tag) {
   for (const [binding, readers] of consumers) {
     if (readers.size !== 1) continue;
     const [component, { path, reads }] = [...readers][0];
-    if (!reads || readBeside(source, binding, component)) continue;
+    if (!reads || usedByParent(source, binding, component)) continue;
     fail(
       `${label}: subscribes to \`${binding}\` only to hand it to <${component} /> (${path}), its one consumer. It may fetch — let it call the hook, so a settle of this query stops re-rendering everything beside it. See .agents/rules/frontend-architecture.md`,
     );
