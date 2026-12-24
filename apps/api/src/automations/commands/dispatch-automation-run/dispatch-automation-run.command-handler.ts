@@ -16,11 +16,10 @@ import { DispatchAutomationRunCommand } from './dispatch-automation-run.command'
 
 /**
  * Dispatch: the guards decide, and a run that passes is launched by its
- * automation's target **as the owner** — a
- * session today. The target's launch is idempotent on the run's id, so a job
- * the queue runs twice — or a crash between the launch and the write below —
- * finds what it launched instead of launching a second, whatever became of
- * the automation in between.
+ * automation's target **as the owner**. The target's launch is idempotent on
+ * the run's id, so a job the queue runs twice — or a crash between the launch
+ * and the write below — finds what it launched instead of launching a second,
+ * whatever became of the automation in between.
  */
 @CommandHandler(DispatchAutomationRunCommand)
 export class DispatchAutomationRunCommandHandler
@@ -112,11 +111,9 @@ export class DispatchAutomationRunCommandHandler
   ): Promise<void> {
     if (automation.isDeleted || automation.isPaused) return;
     automation.pause(reason, now);
-    try {
-      await this.automations.saveForSystem(automation);
-    } catch (error) {
+    await this.automations.saveForSystem(automation).catch((error: unknown) => {
       // Edited since it was read: what is stored now was not refused, and its next run finds out.
       if (!(error instanceof VersionConflictException)) throw error;
-    }
+    });
   }
 }
