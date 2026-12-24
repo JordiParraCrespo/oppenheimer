@@ -43,6 +43,20 @@ export const offsetInstantSchema = z.stringFormat(
   new RegExp(`^${CALENDAR_DATE}T(?:${CLOCK_TIME}(?:Z|([+-]\\d{2}:?\\d{2})))$`),
 );
 
+/** A calendar day, `YYYY-MM-DD`, that is a real date. */
+export const calendarDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    );
+  });
+
 /** The runtime's own; this package's types carry neither the DOM nor Node. */
 declare const URL: new (value: string) => unknown;
 

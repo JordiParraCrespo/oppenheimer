@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { absoluteUrlSchema, uuidSchema } from './scalars.js';
+import { uuidSchema } from './scalars.js';
 
 /**
  * Telegram: a bot the person made with
@@ -46,26 +46,6 @@ export const linkTelegramSchema = z.object({
 
 export type LinkTelegramDto = z.infer<typeof linkTelegramSchema>;
 
-/** One of the caller's connected Telegram bots, as Settings lists it. The token is never part of it. */
-export const telegramAccountSchema = z.object({
-  id: uuidSchema,
-  hostId: uuidSchema,
-  label: z.string(),
-  status: z.enum(TELEGRAM_ACCOUNT_STATUSES),
-  hostOnline: z.boolean(),
-  botId: z.string().nullable(),
-  username: z.string().nullable(),
-  displayName: z.string().nullable(),
-  statusReason: z.string().nullable(),
-  /** The Oppenheimer bot that answers the owner here; null while none does. */
-  answeringBotId: uuidSchema.nullable(),
-  /** Whether the owner's Telegram account is recorded, by the one-time `start` link. */
-  ownerLinked: z.boolean(),
-  linkedAt: z.string(),
-});
-
-export type TelegramAccount = z.infer<typeof telegramAccountSchema>;
-
 /**
  * `PATCH /telegram/accounts/:id`: which of the caller's Oppenheimer bots
  * answers them on this Telegram bot; null for none.
@@ -75,14 +55,3 @@ export const updateTelegramAccountSchema = z.object({
 });
 
 export type UpdateTelegramAccountDto = z.infer<typeof updateTelegramAccountSchema>;
-
-/**
- * `POST /telegram/accounts/:id/owner-link`: a one-time link that records
- * whoever opens it in Telegram as the bot's owner, for ten minutes.
- */
-export const telegramOwnerLinkSchema = z.object({
-  url: absoluteUrlSchema,
-  expiresAt: z.string(),
-});
-
-export type TelegramOwnerLink = z.infer<typeof telegramOwnerLinkSchema>;

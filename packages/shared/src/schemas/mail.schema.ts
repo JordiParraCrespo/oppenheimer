@@ -77,17 +77,6 @@ export const findScheduledMailSchema = z.object({
 });
 export type FindScheduledMailDto = z.infer<typeof findScheduledMailSchema>;
 
-/** One of the caller's Gmail accounts, as Settings lists it. Never the token. */
-export const gmailConnectionSchema = z.object({
-  id: uuidSchema,
-  accountEmail: z.string(),
-  label: z.string(),
-  status: z.enum(['active', 'revoked']),
-  connectedAt: z.string(),
-});
-
-export type GmailConnection = z.infer<typeof gmailConnectionSchema>;
-
 /**
  * Sending and drafts. A bot never sends to more than this many people at once,
  * and never more than {@link MAIL_SENDS_PER_DAY} messages a day from one

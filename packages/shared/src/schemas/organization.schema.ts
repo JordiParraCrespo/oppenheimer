@@ -84,20 +84,6 @@ export const inviteMemberSchema = z.object({
   teamId: uuidSchema.optional(),
 });
 
-export const inviteMembersFormSchema = z.object({
-  emails: z
-    .string()
-    .min(1)
-    .transform((value) =>
-      value
-        .split(/[\n,]+/)
-        .map((email) => email.trim())
-        .filter(Boolean),
-    )
-    .pipe(z.array(z.string().email()).min(1).max(25)),
-  role: organizationRole,
-});
-
 /** Directly add an existing user as a member (server-side add, no invitation). */
 export const addMemberSchema = z.object({
   userId: uuidSchema,
@@ -130,8 +116,6 @@ export type UpdateOrganizationDto = z.infer<typeof updateOrganizationSchema>;
 export type CheckSlugDto = z.infer<typeof checkSlugSchema>;
 export type ListMembersDto = z.output<typeof listMembersSchema>;
 export type InviteMemberDto = z.infer<typeof inviteMemberSchema>;
-export type InviteMembersFormInput = z.input<typeof inviteMembersFormSchema>;
-export type InviteMembersFormDto = z.output<typeof inviteMembersFormSchema>;
 export type AddMemberDto = z.infer<typeof addMemberSchema>;
 export type UpdateMemberRoleDto = z.infer<typeof updateMemberRoleSchema>;
 export type CreateWorkspaceDto = z.infer<typeof createWorkspaceSchema>;

@@ -58,6 +58,7 @@ export const codingAgentSchema = z.enum(CODING_AGENT_IDS);
 
 export const hostNameSchema = z
   .string()
+  .trim()
   .min(FIELD_BOUNDS.hostName.min)
   .max(FIELD_BOUNDS.hostName.max);
 

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { SCOPES, type Scope } from '../scopes/index.js';
 import { listPageSchema } from './pagination.schema.js';
-import { instantSchema, uuidSchema } from './scalars.js';
+import { uuidSchema } from './scalars.js';
 
 /** Zod enum over the scope catalog, so DTOs reject anything unknown. */
 export const scopeSchema = z.enum(SCOPES as unknown as [Scope, ...Scope[]]);
@@ -58,29 +58,4 @@ export const createApiTokenSchema = z.object({
   ipAllowlist: z.array(ipOrCidrSchema).max(20).optional(),
 });
 
-export const apiTokenResponseSchema = z.object({
-  id: uuidSchema,
-  name: z.string(),
-  /** Non-secret display prefix, e.g. `oppenheimer_pat_a1b2c3d4`. */
-  prefix: z.string(),
-  scopes: z.array(scopeSchema),
-  /** `null` when the token follows the owner's organization memberships. */
-  organizationIds: z.array(uuidSchema).nullable(),
-  ipAllowlist: z.array(z.string()).nullable(),
-  expiresAt: instantSchema.nullable(),
-  lastUsedAt: instantSchema.nullable(),
-  revokedAt: instantSchema.nullable(),
-  createdAt: instantSchema,
-});
-
-/**
- * Returned only by the create call. The secret is shown once and never stored
- * in recoverable form — only a SHA-256 digest is persisted.
- */
-export const createApiTokenResponseSchema = apiTokenResponseSchema.extend({
-  token: z.string(),
-});
-
 export type CreateApiTokenDto = z.infer<typeof createApiTokenSchema>;
-export type ApiTokenResponse = z.infer<typeof apiTokenResponseSchema>;
-export type CreateApiTokenResponse = z.infer<typeof createApiTokenResponseSchema>;

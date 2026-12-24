@@ -48,31 +48,6 @@ export const linkWhatsappSchema = z.object({
 
 export type LinkWhatsappDto = z.infer<typeof linkWhatsappSchema>;
 
-/** One of the caller's linked numbers, as Settings lists it. */
-export const whatsappAccountSchema = z.object({
-  id: uuidSchema,
-  hostId: uuidSchema,
-  label: z.string(),
-  status: z.enum(WHATSAPP_ACCOUNT_STATUSES),
-  hostOnline: z.boolean(),
-  phone: z.string().nullable(),
-  displayName: z.string().nullable(),
-  qr: z.string().nullable(),
-  qrExpiresAt: z.string().nullable(),
-  statusReason: z.string().nullable(),
-  /** The Oppenheimer bot that answers the owner on this number; null while none does. */
-  answeringBotId: uuidSchema.nullable(),
-  /** The owner's own number, confirmed by the code it received, as `+digits`; null before. */
-  ownerNumber: z.string().nullable(),
-  /** The number a code was sent to and is waiting to be entered, as `+digits`. */
-  ownerPendingNumber: z.string().nullable(),
-  /** When the code waiting to be entered stops working. */
-  ownerCodeExpiresAt: z.string().nullable(),
-  linkedAt: z.string(),
-});
-
-export type WhatsappAccount = z.infer<typeof whatsappAccountSchema>;
-
 /**
  * `PATCH /whatsapp/accounts/:id`: which of the caller's Oppenheimer bots
  * answers them on this number by default; null for none.
@@ -232,27 +207,6 @@ export const WHATSAPP_CHAT_KINDS = ['direct', 'group'] as const;
 export const WHATSAPP_CHAT_HEALTHS = ['ok', 'unanswered', 'stopped'] as const;
 export type WhatsappChatHealth = (typeof WHATSAPP_CHAT_HEALTHS)[number];
 export type WhatsappChatKind = (typeof WHATSAPP_CHAT_KINDS)[number];
-
-/**
- * A chat the owner allowed on one of their numbers (Settings → WhatsApp,
- * "Allowed chats"): a group or a person besides the owner, and the bot that
- * answers there, or the number's default bot when `botId` is null.
- */
-export const whatsappChatGrantSchema = z.object({
-  id: uuidSchema,
-  accountId: uuidSchema,
-  chatId: z.string(),
-  chatKind: z.enum(WHATSAPP_CHAT_KINDS),
-  /** The group's or person's name as the number last saw it; null when it has none yet. */
-  chatName: z.string().nullable(),
-  /** The bot that answers in this chat; null for the number's default bot. */
-  botId: uuidSchema.nullable(),
-  /** The bot whose tool allowed it, in the owner's own chat with it; null when allowed in Settings. */
-  grantedByBotId: uuidSchema.nullable(),
-  grantedAt: z.string(),
-});
-
-export type WhatsappChatGrant = z.infer<typeof whatsappChatGrantSchema>;
 
 /**
  * `POST /whatsapp/accounts/:id/grants`: allow a chat on the number, by its

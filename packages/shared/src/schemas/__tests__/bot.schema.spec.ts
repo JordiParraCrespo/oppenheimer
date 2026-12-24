@@ -3,10 +3,18 @@ import {
   BOT_PROVIDER_PREFERENCE,
   BOT_PROVIDERS,
   botModelContextWindow,
+  botSoulFor,
   decideBotApprovalSchema,
   namedBotApprovalDecision,
   preferredKeyedProvider,
 } from '../bot.schema.js';
+
+describe('a new bot’s soul', () => {
+  it.each(['Ana', '$$', "Cash $' Co", '$&', '$`'])('says the name %s as it was typed', (name) => {
+    expect(botSoulFor(name)).toContain(`\nYou are ${name}. You are becoming someone`);
+    expect(botSoulFor(name)).toHaveLength(botSoulFor('').length + name.length);
+  });
+});
 
 describe('bot provider preference', () => {
   // A provider added to the catalog and not here would never be fallen back to.

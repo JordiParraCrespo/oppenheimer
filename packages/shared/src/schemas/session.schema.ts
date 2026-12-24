@@ -111,7 +111,6 @@ export type SessionCheckoutInputDto = z.infer<typeof sessionCheckoutInputSchema>
  */
 export const SESSION_PLACES = ['worktree', 'folder', 'cloud'] as const;
 export type SessionPlace = (typeof SESSION_PLACES)[number];
-export const sessionPlaceSchema = z.enum(SESSION_PLACES);
 
 /**
  * What a session runs: a coding agent a host launches (the runner's catalog,
