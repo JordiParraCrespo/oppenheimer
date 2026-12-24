@@ -35,26 +35,22 @@ export function ChatToolRow({ call }: { call: ChatToolCall }) {
     />
   );
   return (
-    <div className="flex flex-col">
-      <ToolCallRow
-        icon={<Icon />}
-        verb={verb}
-        target={
-          purpose && call.target ? (
-            <span title={call.target} className="text-fg-subtle">
-              {call.target}
-            </span>
-          ) : (
-            <ChatToolTarget call={call} />
-          )
-        }
-        meta={meta}
-        tone={failed ? 'danger' : 'default'}
-        output={output}
-      />
-      {excerpt ? (
-        <p className="m-0 truncate pl-7.75 font-mono text-[12px] text-danger">{excerpt}</p>
-      ) : null}
-    </div>
+    <ToolCallRow
+      icon={<Icon />}
+      verb={verb}
+      target={
+        purpose && call.target ? (
+          <span title={call.target} className="text-fg-subtle">
+            {call.target}
+          </span>
+        ) : (
+          <ChatToolTarget call={call} />
+        )
+      }
+      meta={meta}
+      tone={failed ? 'danger' : 'default'}
+      error={excerpt}
+      output={output}
+    />
   );
 }

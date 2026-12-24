@@ -7,18 +7,16 @@ import {
   commandPurposeOf,
   formatChatElapsed,
   groupKindOf,
-  sharedKindOf,
   summaryOf,
 } from '../../../lib/chat-blocks';
 import { exploredPartsOf } from '../../../lib/explored';
 import { ChatCommandTail } from './chat-command-tail';
 import { ChatToolRow } from './chat-tool-row';
 import { ChatToolTarget } from './chat-tool-target';
-import { chatToolIcon } from './lib/chat-icons';
 
 /**
  * A run of calls the agent made one after another, folded into one line that
- * counts them by verb under the glyph they share, the failures in red; the
+ * counts them by verb, the failures in red; the
  * line opens to the calls. It stays folded while the agent is still in it,
  * so a long run never pushes its words off screen: the call in flight is the
  * line under it, saying what it is doing now, in the present tense, with its
@@ -41,7 +39,6 @@ export function ChatToolGroup({
   const running = live ? [...calls].reverse().find((call) => call.status === 'running') : undefined;
   const done = calls.filter((call) => call !== running);
   const failed = calls.filter((call) => call.status === 'failed').length;
-  const Icon = chatToolIcon(explored ? 'search' : sharedKindOf(calls));
   const runningKind = running ? groupKindOf(running.kind) : 'other';
   // As on a settled row: a command's own words lead, the command goes quiet.
   const runningPurpose = running ? commandPurposeOf(running) : null;
@@ -55,7 +52,6 @@ export function ChatToolGroup({
         <ChatToolRow call={only} />
       ) : grouped ? (
         <ToolCallGroup
-          icon={<Icon />}
           summary={
             !explored ? (
               summaryOf(done, t)
