@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { changePasswordSchema } from './auth.schema.js';
-import { absoluteUrlSchema, instantSchema, uuidSchema } from './scalars.js';
+import { absoluteUrlSchema } from './scalars.js';
 
 /**
  * The caller's own account: the profile fields they may edit themselves.
@@ -53,8 +53,8 @@ export const usernameSchema = z
  * `null` to clear them; omitting a field leaves it untouched.
  */
 export const updateProfileSchema = z.object({
-  firstName: z.string().min(1).max(100).optional(),
-  lastName: z.string().min(1).max(100).optional(),
+  firstName: z.string().trim().min(1).max(100).optional(),
+  lastName: z.string().trim().min(1).max(100).optional(),
   phone: z.string().min(1).max(32).nullable().optional(),
   jobTitle: z.string().min(1).max(120).nullable().optional(),
   /** Unique across accounts; `null` clears it. */
@@ -109,41 +109,6 @@ export const updateUserSettingsSchema = z.object({
   productUpdates: z.boolean(),
 });
 
-/** Alias kept for callers that think of the whole record as "the settings". */
-export const userSettingsSchema = updateUserSettingsSchema;
-
-export const profileResponseSchema = z.object({
-  id: uuidSchema,
-  email: z.string().email(),
-  firstName: z.string(),
-  lastName: z.string(),
-  phone: z.string().nullable(),
-  jobTitle: z.string().nullable(),
-  username: z.string().nullable(),
-  avatarUrl: z.string().nullable(),
-  role: z.string(),
-  emailVerified: z.boolean(),
-  /**
-   * Always `false` for now — the Better Auth `twoFactor` plugin is not enabled
-   * on this deployment. Present so the settings screen can render the row in
-   * its off state without branching on whether the field exists.
-   */
-  twoFactorEnabled: z.boolean(),
-  createdAt: instantSchema,
-  updatedAt: instantSchema,
-});
-
-export const userSessionResponseSchema = z.object({
-  id: uuidSchema,
-  ipAddress: z.string().nullable(),
-  userAgent: z.string().nullable(),
-  /** True for the session the request was made with — it cannot be revoked. */
-  current: z.boolean(),
-  createdAt: instantSchema,
-  updatedAt: instantSchema,
-  expiresAt: instantSchema,
-});
-
 /**
  * "Show sessions in the Claude app": whether the account's hosts start their
  * Claude Code sessions with Remote Control. Its own route (`claude-app:write`), not
@@ -165,25 +130,13 @@ export const updateAttentionIdleSchema = z.object({
   seconds: z.number().int().min(ATTENTION_IDLE_SECONDS.min).max(ATTENTION_IDLE_SECONDS.max),
 });
 
-export const userSettingsResponseSchema = updateUserSettingsSchema.extend({
-  userId: uuidSchema,
-  claudeRemoteControl: z.boolean(),
-  attentionIdleSeconds: z.number().int(),
-  createdAt: instantSchema,
-  updatedAt: instantSchema,
-});
-
 export type UpdateProfileDto = z.infer<typeof updateProfileSchema>;
 export type UpdateUserSettingsDto = z.infer<typeof updateUserSettingsSchema>;
-export type UserSettingsDto = UpdateUserSettingsDto;
-export type UserSettingsResponse = z.infer<typeof userSettingsResponseSchema>;
 export type UpdateClaudeRemoteControlDto = z.infer<typeof updateClaudeRemoteControlSchema>;
 export type UpdateAttentionIdleDto = z.infer<typeof updateAttentionIdleSchema>;
 export type ChangeEmailDto = z.infer<typeof changeEmailSchema>;
 export type DeleteAccountDto = z.infer<typeof deleteAccountSchema>;
 export type ChangeOwnPasswordDto = z.infer<typeof changeOwnPasswordSchema>;
-export type ProfileResponse = z.infer<typeof profileResponseSchema>;
-export type UserSessionResponse = z.infer<typeof userSessionResponseSchema>;
 
 /**
  * The preferences a user has before they ever open the settings pane. The API

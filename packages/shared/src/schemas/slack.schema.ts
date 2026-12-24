@@ -95,28 +95,6 @@ export const connectSlackSchema = z.object({
 
 export type ConnectSlackDto = z.infer<typeof connectSlackSchema>;
 
-/** A bot's connected Slack app, as its settings show it. Never its token or secret. */
-export const slackAccountSchema = z.object({
-  id: uuidSchema,
-  /** The Oppenheimer bot the app is. */
-  botId: uuidSchema,
-  status: z.enum(SLACK_ACCOUNT_STATUSES),
-  statusReason: z.string().nullable(),
-  /** The Slack workspace it is installed in. */
-  teamId: z.string(),
-  teamName: z.string(),
-  /** The app's bot user, as Slack names it (`@juno`). */
-  botUserId: z.string(),
-  botName: z.string(),
-  /** The last characters of the bot token, to tell two apart. */
-  tokenHint: z.string(),
-  /** Whether the owner's Slack user is recorded, by the one-time `link` code. */
-  ownerLinked: z.boolean(),
-  linkedAt: z.string(),
-});
-
-export type SlackAccount = z.infer<typeof slackAccountSchema>;
-
 /**
  * `POST /slack/accounts/:id/owner-link`: a one-time code; whoever sends
  * `link <code>` to the app in a direct message within ten minutes is recorded

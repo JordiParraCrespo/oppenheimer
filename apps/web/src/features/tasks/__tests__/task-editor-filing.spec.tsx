@@ -370,3 +370,133 @@ describe('TaskEditor: editing a task filed past the walk', () => {
     );
   });
 });
+
+/**
+ * A task open in the dialog while someone else, a bot included, edits it.
+ * Regressions: each refetch reset what was being typed, Save sent the whole
+ * form and put the old notes back, and a task refiled elsewhere took the form
+ * away while its new milestone was read.
+ */
+describe('TaskEditor: a task that changes while it is open', () => {
+  const onClose = vi.fn();
+  const editor = () => <TaskEditor taskId="t-1" onClose={onClose} onStartSession={vi.fn()} />;
+  const task = (fields: object = {}) => ({
+    id: 't-1',
+    title: 'Ship it',
+    notes: 'Old notes',
+    status: 'todo',
+    projectId: P_NEAR,
+    milestoneId: null,
+    dueDate: null,
+    dueTime: null,
+    focusDate: null,
+    priority: null,
+    isDone: false,
+    offTodo: false,
+    ...fields,
+  });
+  const title = () => screen.getByLabelText<HTMLInputElement>('tasks.dialog.titleLabel');
+  const notes = () => screen.getByLabelText<HTMLTextAreaElement>('tasks.dialog.notesLabel');
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'tasks.dialog.save' }));
+
+  it('keeps the title being typed, and sends only the title', async () => {
+    state.task = task();
+    const { rerender } = render(editor());
+    fireEvent.change(title(), { target: { value: 'Ship it today' } });
+    state.farPending = true;
+    state.task = task({ notes: 'New notes', milestoneId: M_FAR, projectId: P_FAR });
+    rerender(editor());
+    expect(title().value).toBe('Ship it today');
+    expect(notes().value).toBe('New notes');
+
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({ id: 't-1', input: { title: 'Ship it today' } }),
+    );
+  });
+
+  it('says when the milestone it was moved to cannot be read, beside the title being typed', () => {
+    state.task = task();
+    const { rerender } = render(editor());
+    fireEvent.change(title(), { target: { value: 'Ship it today' } });
+    state.farFailed = true;
+    state.task = task({ milestoneId: M_FAR, projectId: P_FAR });
+    rerender(editor());
+    expect(title().value).toBe('Ship it today');
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    expect(state.refetchMilestone).toHaveBeenCalled();
+  });
+
+  // A task opened again draws the copy read last time, and the newer one lands just after.
+  it('adds to the notes as they are now, not as they were cached', async () => {
+    state.task = task();
+    const { rerender } = render(editor());
+    state.task = task({ notes: 'New notes' });
+    rerender(editor());
+    fireEvent.change(notes(), { target: { value: `${notes().value} and mine` } });
+
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({
+        id: 't-1',
+        input: { notes: 'New notes and mine' },
+      }),
+    );
+  });
+
+  it('keeps the project a milestone was picked in when the task is moved elsewhere', async () => {
+    state.task = task({ projectId: P_NEAR });
+    const { rerender } = render(editor());
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.dialog.milestone' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Past the walk' }));
+    state.task = task({ projectId: P_FAR });
+    rerender(editor());
+    expect(screen.getByRole('button', { name: 'tasks.dialog.project' }).textContent).toContain(
+      'Near',
+    );
+
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({
+        id: 't-1',
+        input: { projectId: P_NEAR, milestoneId: M_PAST },
+      }),
+    );
+  });
+
+  it('leaves a due date cleared elsewhere cleared when only the notes were edited', async () => {
+    state.task = task({ dueDate: '2026-12-30', dueTime: null });
+    const { rerender } = render(editor());
+    fireEvent.change(notes(), { target: { value: 'Mine' } });
+    state.task = task({ dueDate: null, dueTime: null });
+    rerender(editor());
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({ id: 't-1', input: { notes: 'Mine' } }),
+    );
+  });
+
+  it('takes it off To do with a day someone gave it meanwhile', async () => {
+    state.task = task();
+    const { rerender } = render(editor());
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.todo.removeTitle' }));
+    state.task = task({ focusDate: '2026-12-24' });
+    rerender(editor());
+
+    save();
+    await waitFor(() =>
+      expect(state.create).toHaveBeenCalledWith({
+        id: 't-1',
+        input: { focusDate: null, offTodo: true },
+      }),
+    );
+  });
+
+  it('closes without a request when nothing was changed', async () => {
+    state.task = task();
+    render(editor());
+    save();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(state.create).not.toHaveBeenCalled();
+  });
+});
