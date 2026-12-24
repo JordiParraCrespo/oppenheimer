@@ -18,9 +18,11 @@ const ShareSessionDialog = lazy(() =>
   })),
 );
 const AutomationEditorDialog = lazy(() =>
-  import('@/features/automations/dialogs/automation-editor').then((module) => ({
-    default: module.AutomationEditorDialog,
-  })),
+  import('@/automations/dialogs/automation-editor-dialog/automation-editor-dialog').then(
+    (module) => ({
+      default: module.AutomationEditorDialog,
+    }),
+  ),
 );
 
 /**

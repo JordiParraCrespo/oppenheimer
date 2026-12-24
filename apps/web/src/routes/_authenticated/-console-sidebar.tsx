@@ -9,7 +9,7 @@ import type { ConsoleList } from '@/lib/console';
  * board have no business on their first load.
  */
 const AutomationsSidebar = lazy(() =>
-  import('@/features/automations/sections/automations-sidebar').then((module) => ({
+  import('@/automations/automations-sidebar/automations-sidebar').then((module) => ({
     default: module.AutomationsSidebar,
   })),
 );

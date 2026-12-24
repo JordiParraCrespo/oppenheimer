@@ -72,7 +72,7 @@ A route's search is a Zod object from the feature's `lib/`; what it does not
 name is dropped:
 
 ```ts
-// features/automations/lib/runs-search.ts
+// automations/tables/runs-table/runs-search.ts
 export const runsSearchSchema = z.object({
   status: z.enum(RUN_STATUS_TABS).optional().catch(undefined),
   project: searchText,

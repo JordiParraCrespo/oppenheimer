@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { runsSearchSchema } from '@/features/automations/lib/runs-search';
-import { RunsOverviewScreen } from '@/features/automations/screens/runs-overview';
+import { RunsOverviewScreen } from '@/automations/screens/runs-overview';
+import { runsSearchSchema } from '@/automations/tables/runs-table/runs-search';
 
 export const Route = createFileRoute('/_authenticated/automations/runs')({
   validateSearch: runsSearchSchema,
