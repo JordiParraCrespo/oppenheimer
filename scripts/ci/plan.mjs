@@ -13,6 +13,7 @@
 
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -57,8 +58,8 @@ const STACK_UP = 'services/stack up';
  *   `GITHUB_ACTIONS`, which caps the unit tests' concurrency)
  */
 export function plan(
-  { scope, packages, filters, lintOnly = [], apiSuites = true },
-  { dirty = false, skip = new Set(), env = process.env } = {},
+  { scope, packages, filters, lintOnly = [], apiSuites = true, auditEval = true },
+  { dirty = false, skip = new Set(), env = process.env, cores = availableParallelism() } = {},
 ) {
   const touches = (name) => packages.includes(name);
   const any = packages.length > 0;
@@ -78,21 +79,27 @@ export function plan(
   const needsPublicApi =
     scope === 'all' || packages.some((name) => name.startsWith('@oppenheimer/backend-'));
 
-  // lint — always.
+  // The checks that read the API alone have nothing to say about a change to
+  // the console; an edit to a check itself (`lintOnly`) runs them all.
+  const backend = scope === 'all' || lintOnly.length > 0 || apiChanged || needsPublicApi;
+
+  // lint — always. Its steps are independent reads of the tree, so they run in
+  // lanes: one after another they were the longest job of a small change.
   // `pnpm check` is the contributor's command and writes the fixes it can; a
   // drift Biome could fix would then pass. Check without writing.
   add('lint', 'Biome', 'pnpm', ['exec', 'biome', 'check', '.']);
   add('lint', 'pnpm check:biome-plugins', 'pnpm', ['check:biome-plugins']);
   add('lint', 'Design-system lint (reports, never fails)', 'pnpm', ['lint:design']);
-  add('lint', 'API structure', 'pnpm', ['check:api-structure']);
+  if (backend) add('lint', 'API structure', 'pnpm', ['check:api-structure'], { lane: 'lint api' });
   // What a model is told is prose in a module's prompt files, never a sentence in its code.
-  add('lint', 'Prompt strings', 'pnpm', ['check:prompt-strings']);
+  if (backend)
+    add('lint', 'Prompt strings', 'pnpm', ['check:prompt-strings'], { lane: 'lint api' });
   // The comment standard (`.claude/skills/deslop/SKILL.md`): its five mechanical shapes.
-  add('lint', 'Comment standard', 'pnpm', ['check:comments']);
+  add('lint', 'Comment standard', 'pnpm', ['check:comments'], { lane: 'lint repo' });
   add('lint', 'Feature flags', 'pnpm', ['check:flags']);
   // The agent git guard (`.agents/hooks/git-guard.mjs`): its policy, case by case.
-  add('lint', 'Agent git guard', 'pnpm', ['check:hooks']);
-  add('lint', 'Dev bootstrap', 'pnpm', ['check:bootstrap']);
+  add('lint', 'Agent git guard', 'pnpm', ['check:hooks'], { lane: 'lint repo' });
+  add('lint', 'Dev bootstrap', 'pnpm', ['check:bootstrap'], { lane: 'lint repo' });
   // The bot launch eval's grader and cases (`scripts/evals/bot-session-launch/`):
   // the eval itself needs a bot on a model, so it runs by hand.
   add('lint', 'Bot launch eval grader', 'node', [
@@ -107,28 +114,30 @@ export function plan(
     'scripts/evals/autoreview/run.test.mjs',
   ]);
   // This pipeline's own selection and runner.
-  add('lint', 'CI selection and runner', 'pnpm', ['check:ci']);
+  add('lint', 'CI selection and runner', 'pnpm', ['check:ci'], { lane: 'lint repo' });
   // The pending changesets assemble into the plan the Release workflow builds
   // on main; a changeset mixing an ignored package with versioned ones fails here.
   add('lint', 'Changesets', 'pnpm', ['check:changesets']);
   // How much of the code is a copy, held under `scripts/duplication-budget.json`;
   // raising a ceiling is the user's call, like the bundle budget's.
-  add('lint', 'Duplication budget', 'pnpm', ['check:duplication']);
+  add('lint', 'Duplication budget', 'pnpm', ['check:duplication'], { lane: 'lint repo' });
   // The runner release path's refusals: no keys, unsigned, tampered.
-  add('lint', 'Runner release publishing', 'pnpm', ['check:runner-release']);
-  add('lint', 'Frontend structure', 'pnpm', ['check:structure']);
+  add('lint', 'Runner release publishing', 'pnpm', ['check:runner-release'], { lane: 'lint repo' });
+  add('lint', 'Frontend structure', 'pnpm', ['check:structure'], { lane: 'lint web' });
   // The design-system catalog names only public components, and every
   // component has a row or an `// uncatalogued:` reason (`scripts/ui-catalog.mjs`).
-  add('lint', 'UI catalog', 'pnpm', ['check:ui-catalog']);
+  add('lint', 'UI catalog', 'pnpm', ['check:ui-catalog'], { lane: 'lint web' });
   // Every control stands on the 28 / 34 / 42 ramp; a hand-written height
   // fails beyond its debt (`scripts/control-heights.mjs`).
-  add('lint', 'Control heights', 'pnpm', ['check:control-heights']);
+  add('lint', 'Control heights', 'pnpm', ['check:control-heights'], { lane: 'lint web' });
   // The React Compiler gives up silently on a function it cannot compile (the
   // build prints nothing). The web tier is at zero bail-outs; keep it.
-  add('lint', 'React Compiler bail-outs', 'pnpm', ['check:compiler', '--strict']);
+  add('lint', 'React Compiler bail-outs', 'pnpm', ['check:compiler', '--strict'], {
+    lane: 'lint web',
+  });
   // Unused exports, files and dependencies in the console and the frontend
   // packages (knip, `knip.json`): an export nobody imports is deleted.
-  add('lint', 'Unused code', 'pnpm', ['check:unused']);
+  add('lint', 'Unused code', 'pnpm', ['check:unused'], { lane: 'lint web' });
   // `pnpm check:singletons`: apps/web's module-state libraries, once each.
   if (touches('@oppenheimer/web')) {
     add('lint', 'One copy of each React singleton', 'pnpm', ['check:singletons']);
@@ -178,10 +187,7 @@ export function plan(
   // worktree and a typecheck per case, six minutes), so it is a job of its
   // own, and runs when the eval changes and on the scheduled run, which
   // catches the console moving under a case.
-  if (
-    !dirty &&
-    (scope === 'all' || lintOnly.some((f) => f.startsWith('scripts/evals/frontend-audit/')))
-  ) {
+  if (!dirty && auditEval) {
     // After the unit tests, not beside them: the two are the run's heaviest
     // CPU, and together on four cores a synchronous 300ms test hit vitest's
     // five-second timeout.
@@ -197,17 +203,18 @@ export function plan(
   // `packages/backend/*` that neither the API nor another package imports is
   // deleted. The API's own files and the authz, llm, agents and engine
   // packages are read for what they import but not reported on (its `ignore`).
-  add('lint', 'Unused backend exports', 'pnpm', ['check:unused:backend']);
+  if (backend)
+    add('lint', 'Unused backend exports', 'pnpm', ['check:unused:backend'], { lane: 'lint api' });
   // Last: both read the workspace packages' `dist/`, so they wait for the build.
   if (any) {
-    add(
-      'lint',
-      'Architecture boundaries',
-      'pnpm',
-      ['turbo', 'run', 'arch', ...filters],
-      afterBuild(),
-    );
-    add('lint', 'Typecheck', 'pnpm', ['turbo', 'run', 'typecheck', ...filters], afterBuild());
+    add('lint', 'Architecture boundaries', 'pnpm', ['turbo', 'run', 'arch', ...filters], {
+      ...afterBuild(),
+      lane: 'lint built',
+    });
+    add('lint', 'Typecheck', 'pnpm', ['turbo', 'run', 'typecheck', ...filters], {
+      ...afterBuild(),
+      lane: 'lint built',
+    });
   }
 
   if (dirty) return steps;
@@ -278,8 +285,13 @@ export function plan(
     // ten: each runs its own pool of workers, and ten at once starved the VM
     // until a test on the real clock ran past its timeout and the runner was
     // lost (main-red #1066, as #595 was for every job at once). A
-    // contributor's machine keeps the default.
-    const testConcurrency = env.GITHUB_ACTIONS ? ['--concurrency=2'] : [];
+    // contributor's machine takes half its cores, unless `TURBO_CONCURRENCY`
+    // says otherwise: at Turborepo's fifteen, four cores time tests out too.
+    const testConcurrency = env.GITHUB_ACTIONS
+      ? ['--concurrency=2']
+      : env.TURBO_CONCURRENCY
+        ? []
+        : [`--concurrency=${Math.max(2, Math.floor(cores / 2))}`];
     add('test', 'turbo test', 'pnpm', [
       'turbo',
       'run',

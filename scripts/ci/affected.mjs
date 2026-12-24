@@ -21,6 +21,8 @@
  *   lint_only JSON array of the changed files only the lint job reads
  *   api_suites "false" when the API is affected only through copy it never
  *             reads, so its integration and e2e suites have nothing to check
+ *   audit_eval "false" when neither the frontend audit eval nor a check it
+ *             uses changed; always "true" without a base
  *
  *   node scripts/ci/affected.mjs                 # in CI: reads GITHUB_* env
  *   node scripts/ci/affected.mjs --base origin/main   # locally
@@ -29,8 +31,8 @@
  * Which paths outside the packages count, and how, is `selection.mjs`.
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
-import { apiSuitesNeeded, classify } from './selection.mjs';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { apiSuitesNeeded, auditEvalNeeded, classify, rootManifestChange } from './selection.mjs';
 
 /** App directory under apps/ → the workspace package the image is built from. */
 const IMAGES = {
@@ -87,6 +89,8 @@ let reason = 'push to the default branch';
 let packages;
 let lintOnly = [];
 let apiSuites = true;
+/** The scheduled run has no base, and always validates the audit eval. */
+let auditEval = true;
 
 /** The files the branch changes: committed, and with `--dirty` uncommitted and untracked too. */
 function changedFiles() {
@@ -97,9 +101,17 @@ function changedFiles() {
   return [...new Set([...tracked, ...untracked])].filter(Boolean);
 }
 
+function manifestChange(changed) {
+  if (!changed.includes('package.json')) return undefined;
+  const before = git('show', `${git('merge-base', base, 'HEAD')}:package.json`);
+  const after = dirty ? readFileSync('package.json', 'utf8') : git('show', 'HEAD:package.json');
+  return rootManifestChange(before, after);
+}
+
 if (base) {
   const changed = changedFiles();
-  const sorted = classify(changed);
+  const sorted = classify(changed, { manifest: manifestChange(changed) });
+  auditEval = auditEvalNeeded(changed);
   lintOnly = sorted.lintOnly;
   if (sorted.global.length > 0) {
     const { global } = sorted;
@@ -131,6 +143,7 @@ const outputs = {
   images: JSON.stringify(images),
   lint_only: JSON.stringify(lintOnly),
   api_suites: String(apiSuites),
+  audit_eval: String(auditEval),
 };
 
 const summary = [

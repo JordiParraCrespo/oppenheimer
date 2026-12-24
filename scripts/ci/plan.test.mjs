@@ -10,6 +10,7 @@ const affected = (...packages) => ({
   scope: 'affected',
   packages,
   filters: packages.map((name) => `--filter=${name}`),
+  auditEval: false,
 });
 const everything = (...packages) => ({ scope: 'all', packages, filters: [] });
 const names = (steps) => steps.map((s) => s.id);
@@ -79,11 +80,9 @@ test('a translations change checks the assembled catalogs', () => {
 test('the frontend audit eval runs when its cases change and on a full run, not otherwise', () => {
   const id = 'evals/Frontend audit eval fixtures';
   assert.equal(step(plan(affected('@oppenheimer/web')), id), undefined);
-  const edited = {
-    ...affected(),
-    lintOnly: ['scripts/evals/frontend-audit/cases/u7-slab/case.json'],
-  };
-  assert.ok(step(plan(edited), id));
+  assert.ok(step(plan({ ...affected(), auditEval: true }), id));
+  // A branch that forces a full run without touching the eval leaves it out.
+  assert.equal(step(plan({ ...everything('@oppenheimer/web'), auditEval: false }), id), undefined);
   // After the unit tests: run beside them it starved them past their timeouts.
   assert.deepEqual(step(plan(everything('@oppenheimer/web')), id).after, ['test/turbo test']);
 });
@@ -149,9 +148,23 @@ test('Go waits for every step that rewrites the generated Go files', () => {
   ]);
 });
 
-test("on GitHub's VM the unit tests run two packages at a time, and a contributor's machine keeps the default", () => {
-  const onGitHub = plan(everything('@oppenheimer/web'), { env: { GITHUB_ACTIONS: 'true' } });
-  assert.ok(step(onGitHub, 'test/turbo test').args.includes('--concurrency=2'));
-  const local = plan(everything('@oppenheimer/web'), { env: {} });
-  assert.ok(!step(local, 'test/turbo test').args.some((arg) => arg.startsWith('--concurrency')));
+test("the unit tests take half a machine's cores, two on GitHub's VM, and what TURBO_CONCURRENCY says", () => {
+  const args = (options) =>
+    step(plan(everything('@oppenheimer/web'), options), 'test/turbo test').args;
+  assert.ok(args({ env: { GITHUB_ACTIONS: 'true' }, cores: 16 }).includes('--concurrency=2'));
+  assert.ok(args({ env: {}, cores: 4 }).includes('--concurrency=2'));
+  assert.ok(args({ env: {}, cores: 12 }).includes('--concurrency=6'));
+  const chosen = args({ env: { TURBO_CONCURRENCY: '3' }, cores: 12 });
+  assert.ok(!chosen.some((arg) => arg.startsWith('--concurrency')));
+});
+
+test('a console change leaves out the checks that read the API alone', () => {
+  const ids = ['lint/API structure', 'lint/Prompt strings', 'lint/Unused backend exports'];
+  const has = (steps) => ids.map((id) => Boolean(step(steps, id)));
+  assert.deepEqual(has(plan(affected('@oppenheimer/web'))), [false, false, false]);
+  assert.deepEqual(has(plan(affected('@oppenheimer/api'))), [true, true, true]);
+  assert.deepEqual(has(plan(affected('@oppenheimer/backend-core'))), [true, true, true]);
+  const check = { ...affected(), lintOnly: ['scripts/check-api-structure.mjs'] };
+  assert.deepEqual(has(plan(check)), [true, true, true]);
+  assert.deepEqual(has(plan(everything('@oppenheimer/web'))), [true, true, true]);
 });

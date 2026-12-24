@@ -27,7 +27,6 @@ export const GLOBAL_PATHS = [
   /^pnpm-lock\.yaml$/,
   /^pnpm-workspace\.yaml$/,
   /^\.npmrc$/,
-  /^\.env\.example$/,
   /^biome\.json$/,
   /^biome-plugins\//,
   /^tsconfig\.base\.json$/,
@@ -44,7 +43,10 @@ export const GLOBAL_PATHS = [
 export const LINT_ONLY_PATHS = [
   /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
   /^scripts\/check-(frontend-structure|react-compiler|singletons)(\.test)?\.mjs$/,
+  /^scripts\/check-(api-module-graph|changesets|comments|duplication)(\.test)?\.mjs$/,
   /^scripts\/(query-state-slots|skeleton-shape|skeleton-slab-debt|ui-catalog)(\.test)?\.mjs$/,
+  /^scripts\/(control-heights|control-height-debt|list-reads)(\.test)?\.mjs$/,
+  /^scripts\/duplication-budget\.json$/,
   /^scripts\/evals\//,
 ];
 
@@ -52,18 +54,25 @@ export const LINT_ONLY_PATHS = [
 export const OWNED_PATHS = [
   // `First-load budgets`, a step of the web app's.
   [/^scripts\/check-bundle-size\.mjs$/, '@oppenheimer/web'],
+  // Read by the API's own tests and by the stack its suites run against.
+  [/^\.env\.example$/, '@oppenheimer/api'],
 ];
 
 /**
  * Sorts the changed files. `global` is the files that force a full run,
  * `owners` the packages the owned scripts select, `lintOnly` the files that
- * select nothing.
+ * select nothing. `manifest` is what the root package.json's edit amounts to
+ * (`rootManifestChange`); without it the edit is global.
  */
-export function classify(changed) {
+export function classify(changed, { manifest = 'global' } = {}) {
   const global = [];
   const lintOnly = [];
   const owners = new Set();
   for (const file of changed) {
+    if (file === 'package.json' && manifest === 'lint-only') {
+      lintOnly.push(file);
+      continue;
+    }
     if (LINT_ONLY_PATHS.some((re) => re.test(file))) {
       lintOnly.push(file);
       continue;
@@ -76,6 +85,42 @@ export function classify(changed) {
     if (GLOBAL_PATHS.some((re) => re.test(file))) global.push(file);
   }
   return { global, lintOnly, owners: [...owners].sort() };
+}
+
+/** Root scripts no job but lint runs: the repo checks, and the evals run by hand. */
+const LINT_ONLY_SCRIPT = /^(eval:|check:(?!bundle$|public-api$))/;
+
+/**
+ * What an edit to the root package.json means: `lint-only` when all that
+ * changed is scripts that only the lint job, or a person, runs; `global` for
+ * anything else (a dependency, an override, a script other jobs call).
+ */
+export function rootManifestChange(before, after) {
+  const { scripts: was = {}, ...restBefore } = JSON.parse(before);
+  const { scripts: is = {}, ...restAfter } = JSON.parse(after);
+  if (JSON.stringify(restBefore) !== JSON.stringify(restAfter)) return 'global';
+  const edited = Object.keys({ ...was, ...is }).filter((name) => was[name] !== is[name]);
+  return edited.every((name) => LINT_ONLY_SCRIPT.test(name)) ? 'lint-only' : 'global';
+}
+
+/**
+ * What the frontend audit eval's `--validate` runs: its cases, and the checks
+ * it holds them to. The console's code moving under a case is caught by the
+ * scheduled run on main.
+ */
+const AUDIT_PATHS = [
+  /^scripts\/evals\/frontend-audit\//,
+  /^scripts\/(check-frontend-structure|check-react-compiler)\.mjs$/,
+  /^scripts\/(list-reads|query-state-slots|skeleton-shape|skeleton-slab-debt)\.mjs$/,
+  /^apps\/web\/\.dependency-cruiser\.cjs$/,
+  /^packages\/tsconfig\/depcruise\//,
+  /^packages\/frontend\/design-system\/web\/oxlint\.design\.json$/,
+  /^biome\.json$/,
+  /^biome-plugins\//,
+];
+
+export function auditEvalNeeded(changed) {
+  return changed.some((file) => AUDIT_PATHS.some((re) => re.test(file)));
 }
 
 /** The namespaces the API renders (email copy, problem documents); the rest is the browsers'. */
@@ -100,6 +145,8 @@ export function isCopyTheApiSkips(file) {
  */
 export function apiSuitesNeeded(changed, apiDirs) {
   return changed.some(
-    (file) => apiDirs.some((dir) => file.startsWith(`${dir}/`)) && !isCopyTheApiSkips(file),
+    (file) =>
+      file === '.env.example' ||
+      (apiDirs.some((dir) => file.startsWith(`${dir}/`)) && !isCopyTheApiSkips(file)),
   );
 }
