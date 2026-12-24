@@ -1,0 +1,7 @@
+────────────────────────────────────────
+>   Type your message or @path/to/file
+────────────────────────────────────────
+  ➜ work · git:(master) · fake-model
+  Press Esc again to rewind conversation.
+
+
