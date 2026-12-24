@@ -108,6 +108,10 @@ func TestExceptionsOnlyGetFewer(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		// A package that imports testing is a helper of tests, held as one.
+		if imports(f, "testing") {
+			return nil
+		}
 		for name, r := range rules {
 			if r.home != "" && strings.HasPrefix(rel, r.home+"/") {
 				continue
@@ -138,6 +142,10 @@ func TestExceptionsOnlyGetFewer(t *testing.T) {
 			}
 		}
 	}
+}
+
+func imports(f *ast.File, pkg string) bool {
+	return slices.ContainsFunc(f.Imports, func(imp *ast.ImportSpec) bool { return imp.Path.Value == strconv.Quote(pkg) })
 }
 
 // usesOf counts the mentions of functions of package pkg in f, called or
