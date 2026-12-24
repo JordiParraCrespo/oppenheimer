@@ -36,20 +36,21 @@ export function percentOf(share: number): number {
   return Math.round(share * 100);
 }
 
+/** Which week is the tightest, by how its pace stands. */
+const PACE_RANK = {
+  ranOut: 0,
+  runsOut: 1,
+  doesNotRunOut: 2,
+  notMeasured: 3,
+} as const satisfies Record<LimitPace['status'], number>;
+
 /**
  * The account whose week runs out first, the headline of the Limits page:
  * one that ran out, then the earliest run-out, then one that lasts, then one
  * not measured. `undefined` when no account reports a weekly window.
  */
 export function tightestPace(pace: readonly LimitPace[]): LimitPace | undefined {
-  const rank = (row: LimitPace) =>
-    row.status === 'ranOut'
-      ? 0
-      : row.status === 'runsOut'
-        ? 1
-        : row.status === 'doesNotRunOut'
-          ? 2
-          : 3;
+  const rank = (row: LimitPace) => PACE_RANK[row.status];
   return [...pace].sort(
     (a, b) =>
       rank(a) - rank(b) ||

@@ -38,7 +38,37 @@ export function BotsOverview() {
           to: formatCalendarDay(data.to, locale),
           days: data.days.length,
         });
-  const state = botsTabState(data);
+
+  function page() {
+    switch (botsTabState(data)) {
+      case 'measured':
+        return (
+          <>
+            <BotsTiles data={data} locale={locale} artifactsOn={artifactsOn} />
+            <BotsCharts data={data} locale={locale} />
+            <BotsWaiting data={data} locale={locale} />
+            <BotsAutomations data={data} locale={locale} />
+            <BotsBreakdown data={data} locale={locale} />
+          </>
+        );
+      case 'noBots':
+        return <BotsNoBots />;
+      default:
+        return (
+          <EmptyState>
+            <EmptyState.Header>
+              <EmptyState.Media variant="icon">
+                <Bot />
+              </EmptyState.Media>
+              <EmptyState.Title>{t('analytics.bots.empty.title')}</EmptyState.Title>
+              <EmptyState.Description>
+                {t('analytics.bots.empty.description')}
+              </EmptyState.Description>
+            </EmptyState.Header>
+          </EmptyState>
+        );
+    }
+  }
 
   return (
     <>
@@ -48,27 +78,7 @@ export function BotsOverview() {
         <span>{t('analytics.bots.periodNote')}</span>
       </PageHeaderMeta>
       <ErrorAlert error={error} fallback={t('analytics.bots.loadFailed')} />
-      {state === 'measured' ? (
-        <>
-          <BotsTiles data={data} locale={locale} artifactsOn={artifactsOn} />
-          <BotsCharts data={data} locale={locale} />
-          <BotsWaiting data={data} locale={locale} />
-          <BotsAutomations data={data} locale={locale} />
-          <BotsBreakdown data={data} locale={locale} />
-        </>
-      ) : state === 'noBots' ? (
-        <BotsNoBots />
-      ) : (
-        <EmptyState>
-          <EmptyState.Header>
-            <EmptyState.Media variant="icon">
-              <Bot />
-            </EmptyState.Media>
-            <EmptyState.Title>{t('analytics.bots.empty.title')}</EmptyState.Title>
-            <EmptyState.Description>{t('analytics.bots.empty.description')}</EmptyState.Description>
-          </EmptyState.Header>
-        </EmptyState>
-      )}
+      {page()}
     </>
   );
 }
