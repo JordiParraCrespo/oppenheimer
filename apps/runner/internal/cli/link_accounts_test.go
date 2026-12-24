@@ -171,10 +171,9 @@ func TestACommandForAnotherAccountsSessionIsRefused(t *testing.T) {
 	}
 }
 
-// A close or a restart of a session this host holds no record of answers
-// closed on the link too, which is what resolves the console's row. The
-// regression this guards: the account's view refused the id as unknown before
-// the service could answer, so the row could be neither closed nor restarted.
+// A close of a session this host holds no record of is answered closed on the
+// link that asked. The regression this guards: it was refused as another
+// account's, and the console's row could not be deleted.
 func TestACloseOfASessionThisHostForgotResolvesItsRow(t *testing.T) {
 	const forgotten = "99999999-9999-4999-8999-999999999999"
 	m := newTwoAccounts(t)
