@@ -28,10 +28,11 @@ export function VisualTable({ block }: { block: Table }) {
   const rows = sortVisualRows(block.rows, sort);
   const shown = open ? rows : rows.slice(0, FOLD);
   const columns = keyed(block.columns, (column) => column.label);
-  // A column the agent aligned keeps it, as a Markdown table's `:--:` does; the rest read as the chat's tables, from the start.
+  // A column the agent aligned keeps it, as a Markdown table's `:--:` does; a column of numbers lines up on the right; the rest read from the start.
   const alignOf = (c: number) => {
     const align = block.columns[c]?.align;
-    return align ? { textAlign: align } : undefined;
+    if (align) return { textAlign: align };
+    return numeric[c] ? { textAlign: 'right' as const } : undefined;
   };
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -57,7 +58,11 @@ export function VisualTable({ block }: { block: Table }) {
                       type="button"
                       onClick={() => setSort(nextVisualSort(sort, c, numeric[c] ?? false))}
                       title={t('common.visual.sortBy', { column: column.label })}
-                      className="group/sort inline-flex items-center gap-1 whitespace-nowrap rounded-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={cn(
+                        'group/sort inline-flex items-center gap-1 whitespace-nowrap rounded-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        // The sort glyph's room goes before a right-hand label, so the label ends where its numbers do.
+                        alignOf(c)?.textAlign === 'right' && 'flex-row-reverse',
+                      )}
                     >
                       {column.label}
                       <Icon

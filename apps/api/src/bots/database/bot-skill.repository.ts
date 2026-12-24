@@ -100,24 +100,33 @@ export class BotSkillRepository
     expected?: { body: string; source: BotAuthor; pinned?: boolean; unusedSince?: Date },
   ): Promise<'saved' | 'taken' | 'missing'> {
     try {
+      // Only what this edit changed: a concurrent edit's columns are left as it wrote them.
+      const changes = Object.fromEntries(
+        [...skill.editedFields].map((field) => [field, skill[field]]),
+      ) as Partial<BotSkillOrmEntity>;
       const query = this.repository
         .createQueryBuilder()
         .update(BotSkillOrmEntity)
         .set({
-          name: skill.name,
-          description: skill.description,
-          body: skill.body,
-          userInvocable: skill.userInvocable,
-          modelInvocable: skill.modelInvocable,
-          source: skill.source,
-          pinned: skill.pinned,
-          archivedAt: skill.archivedAt,
+          ...changes,
+          // The bot is named only over the words it read: words a person wrote
+          // since stay theirs, or the curator would rewrite them.
+          ...(changes.source === 'bot' && {
+            source: () =>
+              'CASE WHEN name = :readName AND description = :readDescription AND body = :readBody THEN :bot ELSE source END',
+          }),
           // A use the entity knows of (a restore, a merge) never moves the stored one back.
           ...(skill.lastUsedAt && {
             lastUsedAt: () => 'GREATEST("lastUsedAt", :lastUsedAt)',
           }),
         })
-        .setParameter('lastUsedAt', skill.lastUsedAt)
+        .setParameters({
+          lastUsedAt: skill.lastUsedAt,
+          readName: skill.wordsRead?.name,
+          readDescription: skill.wordsRead?.description,
+          readBody: skill.wordsRead?.body,
+          bot: 'bot',
+        })
         .where('id = :id AND "organizationId" = :organizationId AND "botId" = :botId', {
           id: skill.id,
           organizationId: skill.organizationId,

@@ -91,7 +91,10 @@ nothing reads or relays the person's Claude credentials.
   first, or an update names a task they never made, the chat draws no list
   rather than part of one, until the earlier turns are read.
 - **Typing in the chat** types into the same PTY: a line as it is, several
-  lines as one bracketed paste, then Enter; Stop presses Escape. The chat
+  lines as one bracketed paste, then Enter; Stop presses Escape. Claude Code,
+  Codex and Antigravity get one line as a paste too (Claude Code since
+  2026-12-24): each can take an Enter that arrives with typed words for part
+  of a paste, and leave the message unsent. The chat
   never reaches the agent any way the terminal could not. The protocol is
   `SessionChat`'s (`send`, `interrupt`); the terminal's stream lends it its
   input (`connect`), and the session pane, not the terminal, owns the chat
@@ -100,12 +103,18 @@ nothing reads or relays the person's Claude credentials.
   the newest turn stays open and an older one folds to its words and cards;
   a live turn's clock and its call in flight tick ("Running `pnpm test`
   29s", in the present tense, under a sweeping shimmer); a group wears the
-  glyph its calls share; a file reads by its name with its folder after it;
+  glyph its calls share (until 2026-12-24, below); a file reads by its name with its folder after it;
   a failed call shows its first error line without opening it; thinking is
   open while it happens and then reads "Thought for 4s" (the gap to the next
   transcript line); a settled turn that changed files ends on Codex's
   changed-files card; folds animate their height; the chat, its frame and
   the page bar are one ground.
+- **Work and words are one column** (2026-12-24). A line of work (a run of
+  calls, a call on its own, a thought) is the reply's own 15px in muted ink,
+  on the reply's left edge and with no glyph; an open run rules its calls in
+  one hairline card, where each keeps its glyph. A finished subagent's dot is
+  grey, since blue read as still running. The chat scrolls with the pointer
+  anywhere over its pane, not only over the text.
 - **Since then** (2026-10-26): tool calls stay folded while the agent is in
   them, the call in flight on the line under the summary; a long
   conversation draws its latest 40 turns, the earlier ones a click away

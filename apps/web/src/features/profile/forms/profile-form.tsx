@@ -23,6 +23,7 @@ import type * as React from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { useSettledFields } from '../hooks/use-settled-fields';
 
 /**
  * The name fields as the form holds them: the username is a string, and an
@@ -37,6 +38,22 @@ const profileFormSchema = z.object({
 });
 
 export type ProfileFormValues = z.input<typeof profileFormSchema>;
+
+/**
+ * A saved profile arriving updates the fields nobody edited and leaves the
+ * edits as they are, with what was said about them.
+ */
+const KEEP_EDITS = {
+  ...KEEP_TYPED,
+  keepErrors: true,
+  keepIsSubmitted: true,
+};
+const DROP_EDITS = {
+  keepDirtyValues: false,
+  keepDirty: false,
+  keepErrors: false,
+  keepIsSubmitted: false,
+};
 
 /**
  * The profile card as one form: the rows above the fields (`children` —
@@ -74,6 +91,8 @@ export function ProfileForm({
   const {
     setError,
     getValues,
+    getFieldState,
+    resetField,
     control,
     handleSubmit,
     reset,
@@ -81,11 +100,11 @@ export function ProfileForm({
   } = useForm<ProfileFormValues>({
     resolver: useZodResolver(profileFormSchema),
     values,
-    resetOptions: KEEP_TYPED,
+    resetOptions: KEEP_EDITS,
   });
+  useSettledFields({ getValues, getFieldState, resetField }, values);
   /** Every field to `to`: `reset` alone would take `resetOptions` and keep what was typed. */
-  const resetTo = (to: ProfileFormValues) =>
-    reset(to, { keepDirtyValues: false, keepDirty: false });
+  const resetTo = (to: ProfileFormValues) => reset(to, DROP_EDITS);
   // Fields the server refused are marked on the fields; the alert keeps the rest.
   const { showAlert } = useServerFieldErrors({ setError, getValues }, error);
 

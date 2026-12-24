@@ -93,7 +93,7 @@ describe('UtilityModelSection', () => {
     const model = screen.getByRole('listbox', {
       name: 'settings.modelProviders.utility.modelLabel',
     });
-    expect(model.dataset.value).toBe('claude-opus-5-5');
+    expect(model.dataset.value).toBe('claude-opus-5-6');
   });
 
   it('saves a new provider with its model back to the default, and Off as off', () => {

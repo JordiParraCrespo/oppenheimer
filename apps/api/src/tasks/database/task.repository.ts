@@ -233,20 +233,25 @@ export class TaskRepository
 
   async saveFields(task: TaskEntity): Promise<TaskWriteOutcome> {
     return this.writing(task, (manager) =>
-      this.writeRow(manager, task, {
-        title: task.title,
-        notes: task.notes,
-        dueDate: task.dueDate,
-        dueTime: task.dueTime,
-        focusDate: task.focusDate,
-        offTodo: task.offTodo,
-        priority: task.priority,
-        projectId: task.projectId,
-        milestoneId: task.milestoneId,
-        blockedReason: task.blockedReason,
-        blockedAt: task.blockedAt,
-        ...triaged(task),
-      }),
+      this.writeRow(
+        manager,
+        task,
+        {
+          title: task.title,
+          notes: task.notes,
+          dueDate: task.dueDate,
+          dueTime: task.dueTime,
+          focusDate: task.focusDate,
+          offTodo: task.offTodo,
+          priority: task.priority,
+          projectId: task.projectId,
+          milestoneId: task.milestoneId,
+          blockedReason: task.blockedReason,
+          blockedAt: task.blockedAt,
+          ...triaged(task),
+        },
+        { version: task.expectedVersion ?? task.version, ...task.filingRead },
+      ),
     );
   }
 
@@ -381,13 +386,16 @@ export class TaskRepository
   }
 
   /**
-   * Update the task's row and bump its version, only while it holds the version
-   * the writer named when it named one.
+   * Update the task's row and bump its version, only while it holds what
+   * `expected` names: the version the writer named, if any, unless told otherwise.
    */
   private async writeRow(
     manager: EntityManager,
     task: TaskEntity,
     set: Partial<Omit<TaskOrmEntity, 'version'>>,
+    expected: Partial<Pick<TaskOrmEntity, 'version' | 'projectId' | 'milestoneId'>> = {
+      version: task.expectedVersion ?? undefined,
+    },
   ): Promise<void> {
     const query = manager
       .createQueryBuilder()
@@ -397,8 +405,14 @@ export class TaskRepository
         id: task.id,
         organizationId: task.organizationId,
       });
-    if (task.expectedVersion !== null) {
-      query.andWhere('version = :expected', { expected: task.expectedVersion });
+    const { version, projectId, milestoneId } = expected;
+    if (version !== undefined) query.andWhere('version = :version', { version });
+    if (projectId !== undefined)
+      query.andWhere('"projectId" = :readProject', { readProject: projectId });
+    if (milestoneId !== undefined) {
+      query.andWhere('"milestoneId" IS NOT DISTINCT FROM CAST(:readMilestone AS uuid)', {
+        readMilestone: milestoneId,
+      });
     }
     const result = await query.execute();
     if (result.affected !== 1) throw new VersionConflict();
@@ -465,8 +479,8 @@ export class TaskRepository
       status: task.status,
       rank: task.rank,
       completedAt: task.completedAt,
-      blockedReason: task.blockedReason,
-      blockedAt: task.blockedAt,
+      // Only Done unblocks: elsewhere a block made since the task was read stays.
+      ...(task.status === 'done' && { blockedReason: null, blockedAt: null }),
     });
   }
 
