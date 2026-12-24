@@ -73,7 +73,7 @@ components/secret-panel.tsx      a one-time value shown after success (if any)
   option. No effect.
 - Success: `toast.success(t('toasts.thingCreated'))`, or a panel for a
   one-time secret (an API token, a pairing command). Not both. A secret's
-  module is on `CONSUMER_NON_PERSISTED_FEATURES`.
+  module never joins `CONSUMER_PERSISTED_FEATURES`.
 
 **Common mistake:** the screen calls `useThingCatalog()` and threads it
 through the card into the form. This is the API-keys case the render rules

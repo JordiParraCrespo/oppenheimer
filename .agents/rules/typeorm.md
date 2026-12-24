@@ -90,8 +90,9 @@ one `UPDATE … SET <record>, "version" = "version" + 1 WHERE id = $1 AND
 row. The `SET` list is the mapper's record minus its id, its version and
 every `undefined` field. How a handler answers the conflict is
 `nestjs-architecture.md` ("Writing an existing aggregate: versioned by
-default"). `save` stays for the repositories that predate this, until they
-move.
+default"). An aggregate without a version writes one of the other two ways
+there (the edited columns only, or an edit under a row lock), never a `save` of
+the copy it read.
 
 ## A racing state transition is a conditional `UPDATE`, not a `save`
 

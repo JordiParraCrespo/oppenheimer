@@ -32,6 +32,8 @@ bookmarks/
 │   ├── bookmark.entity.ts
 │   ├── bookmarks.errors.ts
 │   └── events/bookmark-renamed.domain-event.ts
+├── application/
+│   └── bookmark-errors.factory.ts
 ├── database/
 │   ├── bookmark.orm-entity.ts
 │   ├── bookmark.repository.port.ts
@@ -104,7 +106,7 @@ import {
   ArgumentInvalidException,
   type CreateVersionedEntityProps,
   VersionedAggregateRoot,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { BookmarkRenamedDomainEvent } from './events/bookmark-renamed.domain-event';
 
 export interface BookmarkProps {
@@ -154,7 +156,7 @@ export class BookmarkEntity extends VersionedAggregateRoot<BookmarkProps> {
 ## The event: `domain/events/bookmark-renamed.domain-event.ts`
 
 ```typescript
-import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
+import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
 
 export class BookmarkRenamedDomainEvent extends DomainEvent {
   readonly organizationId: string;
@@ -173,7 +175,7 @@ export class BookmarkRenamedDomainEvent extends DomainEvent {
 The `message` is the problem title and never varies; what does goes in `detail`.
 
 ```typescript
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const BookmarkErrors = {
   NOT_FOUND: { code: 'BOOKMARK_001', message: 'Bookmark not found', httpStatus: 404 },
@@ -184,6 +186,24 @@ export const BookmarkErrors = {
     httpStatus: 409,
   },
 } satisfies Record<string, ErrorDefinition>;
+```
+
+## The named errors: `application/bookmark-errors.factory.ts`
+
+The module raises its own catalog through named classes; a plain
+`new AppError(BookmarkErrors…)` inside it fails `named-errors.spec.ts`. Each
+class is an `AppError` of its entry, so the problem document is the same. Code
+outside the module compares `error.code` with the catalog entry instead.
+
+```typescript
+import { namedCatalogErrors } from '@oppenheimer/backend-core';
+import { BookmarkErrors } from '../domain/bookmarks.errors';
+
+const { classes } = namedCatalogErrors('Bookmark', BookmarkErrors);
+
+/** The named classes of the `BookmarkErrors` entries this module raises. */
+export const BookmarkNotFoundError = classes.NOT_FOUND;
+export const BookmarkChangedMeanwhileError = classes.CHANGED_MEANWHILE;
 ```
 
 ## The persistence model: `database/bookmark.orm-entity.ts`
@@ -568,10 +588,10 @@ A slice with a handler and no controller is reachable: the bus dispatches it.
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
+import { BookmarkNotFoundError } from '../../application/bookmark-errors.factory';
 import { BOOKMARK_REPOSITORY } from '../../bookmarks.di-tokens';
 import type { BookmarkRepositoryPort } from '../../database/bookmark.repository.port';
 import type { BookmarkEntity } from '../../domain/bookmark.entity';
-import { BookmarkErrors } from '../../domain/bookmarks.errors';
 import { FindBookmarkQuery } from './find-bookmark.query';
 
 @QueryHandler(FindBookmarkQuery)
@@ -584,7 +604,7 @@ export class FindBookmarkQueryHandler implements IQueryHandler<FindBookmarkQuery
   async execute(query: FindBookmarkQuery): Promise<BookmarkEntity> {
     return requireFound(
       await this.bookmarks.findOneById(query.scope, query.bookmarkId),
-      BookmarkErrors.NOT_FOUND,
+      BookmarkNotFoundError,
       { detail: `No bookmark with id ${query.bookmarkId}` },
     );
   }
@@ -618,15 +638,18 @@ Load through the port, decide in the domain, save through the port, answer the i
 ```typescript
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import {
   type AggregateID,
   retryOnVersionConflict,
   VersionConflictException,
 } from '@oppenheimer/backend-ddd';
+import {
+  BookmarkChangedMeanwhileError,
+  BookmarkNotFoundError,
+} from '../../application/bookmark-errors.factory';
 import { BOOKMARK_REPOSITORY } from '../../bookmarks.di-tokens';
 import type { BookmarkRepositoryPort } from '../../database/bookmark.repository.port';
-import { BookmarkErrors } from '../../domain/bookmarks.errors';
 import { RenameBookmarkCommand } from './rename-bookmark.command';
 
 /** A rename that loses to another write is made once more on a fresh read. */
@@ -644,7 +667,7 @@ export class RenameBookmarkCommandHandler
       return await retryOnVersionConflict(async () => {
         const bookmark = requireFound(
           await this.bookmarks.findOneById(command.scope, command.bookmarkId),
-          BookmarkErrors.NOT_FOUND,
+          BookmarkNotFoundError,
           { detail: `No bookmark with id ${command.bookmarkId}` },
         );
         bookmark.rename(command.title);
@@ -653,7 +676,7 @@ export class RenameBookmarkCommandHandler
       });
     } catch (error) {
       if (error instanceof VersionConflictException) {
-        throw new AppError(BookmarkErrors.CHANGED_MEANWHILE);
+        throw new BookmarkChangedMeanwhileError();
       }
       throw error;
     }

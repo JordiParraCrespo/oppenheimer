@@ -246,9 +246,9 @@ export function plan(
       '-c',
       `if [ "$(go env CGO_ENABLED)" = 1 ]; then race=-race; else echo 'no C compiler: running without the race detector'; fi; go test $race -count=1 github.com/jordiparracrespo/oppenheimer/...`,
     ]);
-    // On a full run only. An advisory is published whenever someone finds a
-    // hole, whatever this branch changed, so it belongs to the scheduled run
-    // on main and its `main-red` issue.
+    // On a full run only: an advisory is published whenever someone finds a
+    // hole, whatever a branch changed. The scheduled run on main is the one
+    // meant to find it; a branch that touches no one package runs it too.
     if (scope === 'all') {
       add('go', 'known vulnerabilities', 'sh', [
         '-c',

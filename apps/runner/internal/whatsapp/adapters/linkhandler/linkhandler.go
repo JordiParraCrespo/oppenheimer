@@ -10,7 +10,7 @@ package linkhandler
 import (
 	"context"
 	"encoding/base64"
-	"log/slog"
+	"fmt"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
@@ -62,17 +62,16 @@ func New(device *app.Service, port link.Port) *Handler {
 	return h
 }
 
-// Start opens the device on the daemon's context, off the caller's
-// goroutine.
-func (h *Handler) Start(logger *slog.Logger) {
+// Run keeps the device open until ctx ends. A host that offers none has
+// nothing to run.
+func (h *Handler) Run(ctx context.Context) error {
 	if h.device == nil {
-		return
+		return nil
 	}
-	go func() {
-		if err := h.device.Start(h.port.Life()); err != nil {
-			logger.Error("whatsapp: the device store could not be opened; WhatsApp is off on this host", slog.Any("error", err))
-		}
-	}()
+	if err := h.device.Run(ctx); err != nil {
+		return fmt.Errorf("the device store could not be opened; WhatsApp is off on this host: %w", err)
+	}
+	return nil
 }
 
 func (h *Handler) Types() []string {

@@ -79,13 +79,20 @@ else under a layer fails `layer-dir-not-admitted`, inside a slice
 | the module root         | the layer directories, and `__tests__/`    | the root itself holds only `*.module.ts`, `*.mapper.ts`, `*.di-tokens.ts`, `*.resource.ts` |
 | `commands/`, `queries/` | one directory per use case, kebab-case     | the slice's files; no loose file in `commands/` or `queries/` |
 | a use-case slice        | `__tests__/` only                          | `*.spec.ts`                                               |
-| `domain/`               | `value-objects/`, `events/`, `prompts/`, `__tests__/` | `*.value-object.ts`, `*.domain-event.ts`, `*.md` + `prompts.gen.ts`, `*.spec.ts` |
+| `domain/`               | `value-objects/`, `events/`, `prompts/`, `__tests__/`, and capability folders (below) | `*.value-object.ts`, `*.domain-event.ts`, `*.md` + `prompts.gen.ts`, `*.spec.ts`; a capability folder holds what `domain/` itself holds, `*.data.ts` (a table of facts, no rule in it) included |
 | `domain/prompts/`       | one level of folders                       | `*.md`, named for where the words are sent                |
 | `database/`             | `migrations/`, `__tests__/`                | `<13-digit timestamp>-<Name>.ts`, `*.spec.ts`             |
-| `application/`          | `event-handlers/`, `__tests__/`            | `*.domain-event-handler.ts`, `*.spec.ts`                  |
+| `application/`          | `event-handlers/`, `__tests__/`, and capability folders (below) | `*.domain-event-handler.ts`, `*.spec.ts`; a capability folder holds what `application/` itself holds |
 | `infrastructure/`, `guards/`, `decorators/`, `interceptors/`, `probes/` | `__tests__/` only | `*.spec.ts` |
 | the module's `__tests__/` | nothing                                  | `*.spec.ts`, `*.spec-support.ts`                          |
 | `dtos/`                 | nothing                                    | `*.response.dto.ts`                                       |
+
+**Capability folders.** A new module starts flat. Once a flat list no longer says
+what is in it, `domain/` and `application/` may sort their files into folders named
+for a capability, in kebab-case and one level deep (`bots-chat/domain/approvals/`).
+The same capability has the same name in both layers. Specs, `events/`,
+`event-handlers/` and `prompts/` stay where they are, and a capability cannot take
+one of those names.
 
 Every other nested directory is one level deep and nests nothing
 (`domain/value-objects/<x>/` fails). There are no barrels: an `index.ts`
@@ -97,8 +104,10 @@ there; do not lean on the check to catch it.
 
 ## Layer rules (the Stop hook + CI enforce these)
 
-- `domain/` imports **only** `@oppenheimer/backend-ddd`, `@oppenheimer/backend-authz` and
-  `@oppenheimer/shared` plus node core. No `@nestjs/*`, no `typeorm`, no `oxide.ts`,
+- `domain/` imports **only** `@oppenheimer/backend-ddd/domain` (a cursor policy also
+  `@oppenheimer/backend-ddd/paging`; the package root for types alone, because it
+  loads TypeORM), `@oppenheimer/backend-authz` and `@oppenheimer/shared`, plus
+  another module's `domain/` and node core. No `@nestjs/*`, no `typeorm`, no `oxide.ts`,
   no `express`.
 - Handlers inject the **port** via its DI token — never a `*.repository.ts`,
   `*.adapter.ts` or `*.gateway.ts`. Every adapter you generate gets a
@@ -172,7 +181,9 @@ there; do not lean on the check to catch it.
 │   ├── <use-case>.query-handler.ts    # @QueryHandler; asks the port
 │   ├── <use-case>.http.controller.ts
 │   └── <use-case>.request.dto.ts      # a list's extends paginationSchema
-├── application/event-handlers/        # <event>.domain-event-handler.ts (only if there are any)
+├── application/
+│   ├── <module>-errors.factory.ts     # namedCatalogErrors: the classes this module throws, never a plain AppError of its own catalog
+│   └── event-handlers/                # <event>.domain-event-handler.ts (only if there are any)
 ├── dtos/<module>.response.dto.ts      # @ApiProperty fields, and the PaginatedResponseDto subclass a list answers; never expose sensitive data
 ├── <module>.mapper.ts                 # implements Mapper<Entity, OrmEntity, ResponseDto>; translation only
 ├── <module>.resource.ts               # tenant-scoped only: defineResource({ subject, keys, scopes, … }), registered by the module

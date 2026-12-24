@@ -317,7 +317,7 @@ History uses tuple comparisons in some paths. The after-summary filter at line 4
 
 **Acceptance.** Tied rows survive prompt assembly exactly once. A failed removal leaves its own record retryable and later batches progress. Long histories preserve ordering and memory limits. Repeat runtime fixtures with an alternate host.
 
-[bot-message.repository.ts](../../../../apps/api/src/bots-chat/database/bot-message.repository.ts) · [bot-conversation-summary.repository.ts](../../../../apps/api/src/bots-chat/database/bot-conversation-summary.repository.ts) · [bot-attachment-retention.processor.ts](../../../../apps/api/src/bots-chat/infrastructure/bot-attachment-retention.processor.ts) · [bot-bots-tools.factory.ts](../../../../apps/api/src/bots-chat/application/bot-bots-tools.factory.ts)
+[bot-message.repository.ts](../../../../apps/api/src/bots-chat/database/bot-message.repository.ts) · [bot-conversation-summary.repository.ts](../../../../apps/api/src/bots-chat/database/bot-conversation-summary.repository.ts) · [bot-attachment-retention.processor.ts](../../../../apps/api/src/bots-chat/infrastructure/bot-attachment-retention.processor.ts) · [bot-bots-tools.factory.ts](../../../../apps/api/src/bots-chat/application/peers/bot-bots-tools.factory.ts)
 
 ### 8. Auth · Standardize
 
