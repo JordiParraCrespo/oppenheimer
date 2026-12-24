@@ -1,15 +1,11 @@
 import {
   DragProvider,
-  dragIgnore,
   EmptyState,
-  IconButton,
   SortableGroup,
   SortableTodoRow,
-  StatusDot,
-  TaskSessionChip,
   TodoRow,
 } from '@oppenheimer/design-system-web';
-import { ListFilter, Play, X } from '@oppenheimer/design-system-web/icons';
+import { ListFilter } from '@oppenheimer/design-system-web/icons';
 import { taskSessionsOf } from '@oppenheimer/frontend-consumer';
 import { useMoveTask, useSuspenseTodo, useUpdateTask } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatCalendarDay, useDragLabels, useLocale } from '@oppenheimer/frontend-web';
@@ -17,7 +13,6 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useScopeProject } from '../../../hooks/use-scope-project';
 import { useTodoDay } from '../../../hooks/use-todo-day';
-import { SESSION_STATUS } from '../../../lib/session-state';
 import {
   heldByDeadline,
   type TodoEntry,
@@ -27,7 +22,8 @@ import {
 } from '../../../lib/todo';
 import { TODO_GROUP, useTodoOrder } from './hooks/use-todo-order';
 import { todoStatusOf } from './lib/todo-status';
-import { TodoMove } from './todo-move';
+import { TodoActions } from './todo-actions';
+import { TodoStatus } from './todo-status';
 
 const todo = getRouteApi('/_authenticated/plan/todo');
 
@@ -82,69 +78,25 @@ export function TodoList() {
     entries.map((entry) => entry.task.id),
   );
 
-  // Where the task stands (`todoStatusOf`): the session its place names, as a
-  // chip that opens it, or a dot.
-  const statusOf = (entry: TodoEntry) => {
-    const place = places.get(entry.task.id) ?? todoPlaceOf(entry.task, []);
-    const status = todoStatusOf(entry.task, place);
-    if (status.kind === 'session') {
-      const { session } = status.session;
-      return (
-        <TaskSessionChip
-          state={SESSION_STATUS[status.session.state]}
-          word={t(status.label)}
-          name={session.name}
-          aria-label={t('tasks.card.openSession', { name: session.name })}
-          className="w-auto max-w-56 shrink"
-          onClick={() => go({ to: '/sessions/$sessionId', params: { sessionId: session.id } })}
-        />
-      );
-    }
-    return (
-      <StatusDot state={status.state} density="compact" className="shrink-0 text-sm text-fg-muted">
-        {t(status.label)}
-      </StatusDot>
-    );
-  };
-
   const toggle = (entry: TodoEntry) => {
     const { task } = entry;
     move.mutate({ id: task.id, status: task.isDone ? 'todo' : 'done', afterTaskId: null });
   };
 
-  const actionOf = (entry: TodoEntry) => {
-    const { task } = entry;
+  const actionOf = ({ task }: TodoEntry) => {
     if (task.isDone) return undefined;
     return (
-      <>
-        {heldByDeadline(task, day, options) ? null : (
-          <TodoMove
-            title={task.title}
-            today={today}
-            onMove={(next) => update.mutate({ id: task.id, input: { focusDate: next } })}
-          />
-        )}
-        <IconButton
-          {...dragIgnore}
-          type="button"
-          size="sm"
-          aria-label={t('tasks.todo.remove', { title: task.title })}
-          title={t('tasks.todo.removeTitle')}
-          onClick={() => remove.mutate({ id: task.id, input: REMOVE_FROM_TODO })}
-        >
-          <X />
-        </IconButton>
-        <IconButton
-          {...dragIgnore}
-          type="button"
-          size="sm"
-          aria-label={t('tasks.todo.startSession', { title: task.title })}
-          title={t('tasks.dialog.startSession')}
-          onClick={() => navigate({ search: (previous) => ({ ...previous, start: task.id }) })}
-        >
-          <Play />
-        </IconButton>
-      </>
+      <TodoActions
+        title={task.title}
+        today={today}
+        onMove={
+          heldByDeadline(task, day, options)
+            ? undefined
+            : (next) => update.mutate({ id: task.id, input: { focusDate: next } })
+        }
+        onRemove={() => remove.mutate({ id: task.id, input: REMOVE_FROM_TODO })}
+        onStart={() => navigate({ search: (previous) => ({ ...previous, start: task.id }) })}
+      />
     );
   };
 
@@ -156,6 +108,7 @@ export function TodoList() {
 
   const rowOf = (entry: TodoEntry) => {
     const { task } = entry;
+    const place = places.get(task.id) ?? todoPlaceOf(task, []);
     const project = projects.get(task.projectId);
     const milestone = task.milestoneId ? milestones.get(task.milestoneId) : undefined;
     const when = todoLabels(entry, day, today).map((label) =>
@@ -169,7 +122,12 @@ export function TodoList() {
       time: (task.dueDate === day && task.dueTime) || undefined,
       tag: project && !project.isUnassigned ? project.name : undefined,
       done: task.isDone,
-      status: statusOf(entry),
+      status: (
+        <TodoStatus
+          status={todoStatusOf(task, place)}
+          onOpenSession={(sessionId) => go({ to: '/sessions/$sessionId', params: { sessionId } })}
+        />
+      ),
       toggleLabel: t(task.isDone ? 'tasks.card.markNotDone' : 'tasks.card.markDone'),
     };
   };
