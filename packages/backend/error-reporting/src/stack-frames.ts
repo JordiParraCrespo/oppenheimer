@@ -1,5 +1,8 @@
-/** A frame as V8 prints one: indented, `at`, and where the code is. */
-const FRAME_LINE = /^\s+at \S/;
+/**
+ * A frame as V8 prints one: indented, `at`, and where the code is. Never one with
+ * `(error: …)`, which the SDK rewrites before it reads the position.
+ */
+const FRAME_LINE = /^\s+at (?!.*\(error: )\S/;
 
 /** A line and a column as a frame writes them, each pair of a longer run (`:5:3:4`) included. */
 const POSITION = /(?=:(\d+):(\d+))/g;

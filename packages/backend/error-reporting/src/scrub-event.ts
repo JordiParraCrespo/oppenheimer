@@ -133,7 +133,8 @@ export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
 function scrubMessages(event: ScrubbableEvent): void {
   const exceptions = event.exception?.values ?? [];
   // Read off the event, not the error: the SDK also reports a thrown string and an error held in an object.
-  const quoted = positionsQuotedBy(exceptions.map(({ value }) => value ?? ''));
+  // It copies a message as it is, so one that is no string is made one.
+  const quoted = positionsQuotedBy(exceptions.map(({ value }) => String(value ?? '')));
   if (event.message) event.message = REDACTED;
   delete event.logentry;
   for (const exception of exceptions) {

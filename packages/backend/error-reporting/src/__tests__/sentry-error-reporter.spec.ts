@@ -180,10 +180,28 @@ describe('ErrorReportingModule with a DSN', () => {
     const secret = ['private', 'plan'].join('-');
     reporter.capture(thrown(`failed:\n    at ${secret} (${__filename}:5:3:4)`));
     reporter.capture(thrown(`failed:\n    at ${secret} (${__filename}:5:3)`));
+    reporter.capture(thrown(`failed:\n    at ${secret} (${__filename}:5:(error: 3))`));
     await reporter.flush(500);
 
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(3);
     expect(JSON.stringify(sent)).not.toContain(secret);
+  });
+
+  // Regression: a library's message that is no string made the scrubber throw,
+  // and Sentry got that failure in place of the error and its cause.
+  it('reports an error whose message, or whose cause’s, is not a string', async () => {
+    sent.length = 0;
+    const odd = (name: string) =>
+      Object.assign(named(name), { message: { detail: ['private', 'plan'].join('-') } });
+    reporter.capture(odd('Odd'));
+    reporter.capture(named('Wrapping', 'x', odd('OddCause')));
+    await reporter.flush(500);
+
+    expect(sent.map((event) => event.exception?.values?.map(({ type }) => type))).toEqual([
+      ['Odd'],
+      ['OddCause', 'Wrapping'],
+    ]);
+    expect(JSON.stringify(sent)).not.toContain(['private', 'plan'].join('-'));
   });
 
   // Regression: the stack keeps the message an error was made with, so one
