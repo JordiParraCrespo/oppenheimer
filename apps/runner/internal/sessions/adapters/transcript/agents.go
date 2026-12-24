@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/qwen"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -59,7 +60,7 @@ func agentReaders(opts Options) map[domain.Agent]any {
 		agents[domain.AgentCodex] = codex.New(opts.CodexSessions)
 	}
 	if opts.GrokSessions != "" {
-		agents[domain.AgentGrok] = grokSource{sessions: opts.GrokSessions}
+		agents[domain.AgentGrok] = grok.Conversations{Sessions: opts.GrokSessions}
 	}
 	if opts.QwenProjects != "" {
 		agents[domain.AgentQwen] = qwen.Conversations{Projects: opts.QwenProjects}
