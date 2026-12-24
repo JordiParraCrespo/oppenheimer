@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -258,5 +259,68 @@ func TestABinaryUntrackedFileIsBinaryWhereverItsFirstNULIsInTheSniff(t *testing.
 	}
 	if f := byPath(changes.Files)["late-nul.bin"]; !f.Binary || f.Additions != 0 {
 		t.Fatalf("late-nul.bin = %+v; want binary, uncounted", f)
+	}
+}
+
+// Reading a session's changes writes nothing in its worktree, and a file only
+// touched is not a change. The regression this guards: `git diff` saves a
+// refreshed index when it meets a touched file, taking `index.lock`, and the
+// agent's own `git add` or `git commit` at that moment fails with "index.lock
+// exists".
+func TestReadingTheChangesNeverTakesTheAgentsIndexLock(t *testing.T) {
+	_, worktree := changedWorktree(t)
+	c, _ := client(t)
+	index := strings.TrimSpace(git(t, worktree, "rev-parse", "--path-format=absolute", "--git-path", "index"))
+	// A text file and a binary one, committed and then touched.
+	write(t, worktree, "logo.bin", "\x00\x01")
+	git(t, worktree, "add", "README.md", "logo.bin")
+	git(t, worktree, "commit", "-q", "-m", "a binary")
+	past := time.Now().Add(-time.Hour)
+	for _, name := range []string{"README.md", "logo.bin"} {
+		if err := os.Chtimes(filepath.Join(worktree, name), past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Held open, so a file that replaces it cannot take over its inode.
+	held, err := os.Open(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Close() }()
+	before, err := held.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	changes, err := c.Changes(context.Background(), worktree, "main", true, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, listed := byPath(changes.Files)["kept.txt"]
+	if !listed {
+		t.Fatalf("files = %+v, want the edited kept.txt", changes.Files)
+	}
+	if _, _, err := c.Patch(context.Background(), worktree, changes.Base, kept, 1<<20); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := c.Patch(context.Background(), worktree, changes.Base, domain.ChangedFile{Path: "README.md", Status: domain.ChangeModified}, 1<<20); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Dirty(context.Background(), worktree); err != nil {
+		t.Fatal(err)
+	}
+
+	after, err := os.Stat(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// git replaces the index by renaming its lock over it.
+	if !os.SameFile(before, after) {
+		t.Fatal("a read rewrote the worktree's index, so it held index.lock")
+	}
+	for _, name := range []string{"README.md", "logo.bin"} {
+		if _, listed := byPath(changes.Files)[name]; listed {
+			t.Fatalf("%s was only touched, and is listed as changed", name)
+		}
 	}
 }

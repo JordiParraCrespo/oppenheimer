@@ -121,20 +121,43 @@ func (v *AccountSessions) Stop(ctx context.Context, id string) (domain.Session, 
 	return v.svc.Stop(ctx, id)
 }
 
-// Restart is Service.Restart on one of the account's sessions.
+// Restart is Service.Restart on one of the account's sessions, or on an id
+// this host holds no record of, as Close is.
 func (v *AccountSessions) Restart(ctx context.Context, id string) (domain.Session, error) {
-	if err := v.check(id); err != nil {
+	if err := v.checkUnlessForgotten(id); err != nil {
 		return domain.Session{}, err
 	}
-	return v.svc.Restart(ctx, id)
+	return v.svc.restartFor(ctx, id, v.account)
 }
 
-// Close is Service.Close on one of the account's sessions.
+// Close is Service.Close on one of the account's sessions, or on an id this
+// host holds no record of: the service answers that one closed, which is what
+// resolves its row.
 func (v *AccountSessions) Close(ctx context.Context, id string, in CloseInput) (domain.Session, error) {
-	if err := v.check(id); err != nil {
+	if err := v.checkUnlessForgotten(id); err != nil {
 		return domain.Session{}, err
 	}
-	return v.svc.Close(ctx, id, in)
+	return v.svc.closeFor(ctx, id, v.account, in)
+}
+
+// checkUnlessForgotten is check, passing an id nobody holds.
+func (v *AccountSessions) checkUnlessForgotten(id string) error {
+	if owner, held := v.svc.ownerOf(id); held && owner != v.account {
+		return domain.ErrNotFound.WithDetail("no session %q on this host", id)
+	}
+	return nil
+}
+
+// HoldsFiles reports whether the files a create for id came with are on this
+// host already: with the session, or with a create of it that was not
+// finished. The control plane hands each over once, so they are not asked for
+// again.
+func (v *AccountSessions) HoldsFiles(id string) bool {
+	if _, err := v.Get(id); err == nil {
+		return true
+	}
+	left, ok := v.svc.leftUnfinished(id)
+	return ok && v.owns(left) && len(left.Unfinished.Files) > 0
 }
 
 // OpenWindow is Service.OpenWindow on one of the account's sessions.
@@ -262,6 +285,16 @@ func (a AccountConversations) ReadTranscript(id string, req TranscriptPageReques
 		return TranscriptPage{}, err
 	}
 	return a.conversations.ReadTranscript(id, req)
+}
+
+// ownerOf is the account of whatever this host holds under id, a create not
+// finished included; false when it holds nothing.
+func (s *Service) ownerOf(id string) (string, bool) {
+	if session, err := s.Get(id); err == nil {
+		return session.Owner, true
+	}
+	left, ok := s.leftUnfinished(id)
+	return left.Owner, ok
 }
 
 // Claim records an owner on each session an older runner made with none:

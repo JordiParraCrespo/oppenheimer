@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -167,6 +168,30 @@ func TestACommandForAnotherAccountsSessionIsRefused(t *testing.T) {
 	}
 	if len(m.sentB.all()) != 0 {
 		t.Fatal("a command on A's link reached B's")
+	}
+}
+
+// A close or a restart of a session this host holds no record of answers
+// closed on the link too, which is what resolves the console's row. The
+// regression this guards: the account's view refused the id as unknown before
+// the service could answer, so the row could be neither closed nor restarted.
+func TestACloseOfASessionThisHostForgotResolvesItsRow(t *testing.T) {
+	for _, kind := range []string{"session.close", "session.restart"} {
+		t.Run(kind, func(t *testing.T) {
+			const forgotten = "99999999-9999-4999-8999-999999999999"
+			m := newTwoAccounts(t)
+			m.a.credentials = newCredentialBroker(m.sentA, nil, m.svc.Get)
+			m.a.Message(context.Background(), message(t, kind, map[string]any{
+				"commandId": "eeeeeeee-5555-4555-8555-555555555555", "sessionId": forgotten,
+			}))
+
+			m.sentA.waitFor(t, "session.closed", func(sent any) bool {
+				batch, ok := sent.(link.EventsAppend)
+				return ok && slices.ContainsFunc(batch.Events, func(e link.Event) bool {
+					return batch.SessionID == forgotten && e.Kind == "session.closed"
+				})
+			})
+		})
 	}
 }
 
