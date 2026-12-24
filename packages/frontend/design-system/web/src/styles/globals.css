@@ -34,6 +34,45 @@
 }
 
 /* =============================================================================
+   Inter
+   =============================================================================
+   The interface's one face, on every platform, so a weight and a line break
+   are the same for everyone. Variable: every weight between 100 and 900 is
+   drawn, not rounded to the nearest file. Latin and Latin Extended; any other
+   script falls to the platform's own face.
+   ========================================================================== */
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/InterVariable-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/InterVariable-latin-ext.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/InterVariable-latin-italic.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* =============================================================================
    Oppenheimer design system — foundations
    =============================================================================
    Ported from the Claude Design export's tokens, with the version-1
@@ -224,6 +263,8 @@
        white ground without a hairline. A pane that stands its chat on that
        same grey (a bot's) sets the wash to the card on its own root. */
     --chat-wash: var(--op-gray-50);
+    /* Inline code in a chat: ink of its own and no fill, as a terminal draws it. */
+    --chat-code: #2b4c7e;
     /* The agent's word for what it is doing, under a session's chat while it
        works ("✻ Mustering…"): Claude's clay, the hue its own terminal draws
        the spinner in. The glyph is decoration and wears the mark's orange;
@@ -383,18 +424,18 @@
     --rail-blur: blur(20px) saturate(1.8);
 
     /* =====================================================================
-       Typography — the system stack, doing every job; the system mono for
-       figures. No face is vendored: on Apple platforms the stack resolves to
-       SF Pro and SF Mono, which is what the design was drawn in, and elsewhere
-       to the platform's own UI face.
+       Typography — Inter, doing every job; the system mono for figures. The
+       platform's own face stands behind it, for the scripts Inter's files
+       leave out and while it loads.
        ================================================================== */
     --font-sans:
-      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
     --font-display: var(--font-sans);
     --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
     --weight-regular: 400;
     --weight-medium: 500;
+    --weight-strong: 550; /* a bold phrase inside a paragraph, a step under a heading */
     --weight-semibold: 600; /* the ceiling; 700 reads as panic */
 
     /* Tracking follows the inverse-size rule: the larger, the tighter. */
@@ -694,6 +735,7 @@
     --term-accent: var(--op-blue-400);
     --chat-ground: var(--term-bg);
     --chat-wash: #242427;
+    --chat-code: #b7d6fc;
     --chat-spinner: #d97757;
     --chat-verb: #e3896a;
     --chat-verb-glint: #ffd6c4;
@@ -965,6 +1007,7 @@
   --color-device-screen-fg-muted: var(--device-screen-fg-muted);
   --color-chat-ground: var(--chat-ground);
   --color-chat-wash: var(--chat-wash);
+  --color-chat-code: var(--chat-code);
   --color-chat-spinner: var(--chat-spinner);
   --color-chat-verb: var(--chat-verb);
   --color-term-success: var(--term-success);
