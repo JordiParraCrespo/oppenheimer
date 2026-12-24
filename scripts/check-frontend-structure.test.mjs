@@ -21,7 +21,8 @@ after(() => {
 });
 
 /**
- * A scratch repo holding `apps/web` with `files` (paths under the app), the
+ * A scratch repo holding `files` (paths under `apps/web`, and under
+ * `apps/mobile`, which keeps kind directories, for those in `features/`), the
  * kernel module `users` and the product module `things`, and the checker's
  * report on it. `extra` holds files at other paths of the repo.
  */
@@ -51,11 +52,17 @@ function check(files, extra = {}) {
   // Every frontend surface carries an ARCHITECTURE.md; give the fixture its own.
   const docs = {
     'apps/web/ARCHITECTURE.md': '# web\n',
+    'apps/mobile/ARCHITECTURE.md': '# mobile\n',
     'packages/frontend/ARCHITECTURE.md': '# frontend\n',
   };
   const all = {
     ...docs,
-    ...Object.fromEntries(Object.entries(files).map(([path, body]) => [`apps/web/${path}`, body])),
+    ...Object.fromEntries(
+      Object.entries(files).map(([path, body]) => [
+        `apps/${path.startsWith('features/') ? 'mobile' : 'web'}/${path}`,
+        body,
+      ]),
+    ),
     ...extra,
   };
   for (const [path, contents] of Object.entries(all)) {
@@ -76,18 +83,18 @@ const LIST_SECTION = `export function ThingList({ rows }: { rows: string[] }) {
 
 test('a conforming feature passes', () => {
   const { status, report } = check({
-    'src/features/things/screens/things.tsx': `import { ThingList } from '@/features/things/sections/thing-list';
+    'features/things/screens/things.tsx': `import { ThingList } from '@/features/things/sections/thing-list';
 export function ThingsScreen() {
   return <ThingList />;
 }
 `,
-    'src/features/things/sections/thing-list.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
+    'features/things/sections/thing-list.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
 export function ThingList() {
   const things = useThings();
   return <ul>{things.data?.map((thing) => <li key={thing}>{thing}</li>)}</ul>;
 }
 `,
-    'src/features/things/__tests__/fixtures/rows.ts': 'export const rows = [];\n',
+    'features/things/__tests__/fixtures/rows.ts': 'export const rows = [];\n',
     'src/routes/things.tsx': "export const Route = 'things';\n",
     'src/lib/nav.ts': 'export const NAV = [];\n',
   });
@@ -98,7 +105,7 @@ export function ThingList() {
 // Two pickers sent `{ limit: 100 }` and could not reach the 101st project.
 test('a fixed limit in a client, the product package included, is reported unless a note bounds it', () => {
   const capped = check(
-    { 'src/features/things/hooks/use-thing-names.ts': 'export const QUERY = { limit: 100 };\n' },
+    { 'src/things/hooks/use-thing-names.ts': 'export const QUERY = { limit: 100 };\n' },
     {
       'packages/frontend/consumer/src/modules/things/things.repository.ts':
         'export const FIRST = { limit: 50 };\n',
@@ -109,7 +116,7 @@ test('a fixed limit in a client, the product package included, is reported unles
   assert.match(capped.report, /things\.repository\.ts:1: a fixed `limit`/);
 
   const bounded = check({
-    'src/features/things/hooks/use-thing-names.ts':
+    'src/things/hooks/use-thing-names.ts':
       '// Bounded: three are named and the total counts the rest\nexport const QUERY = { limit: 3 };\n',
   });
   assert.equal(bounded.status, 0, bounded.report);
@@ -117,14 +124,14 @@ test('a fixed limit in a client, the product package included, is reported unles
 
 test('a screen that subscribes only to feed one section is reported', () => {
   const { status, report } = check({
-    'src/features/things/screens/things.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
+    'features/things/screens/things.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
 import { ThingList } from '@/features/things/sections/thing-list';
 export function ThingsScreen() {
   const things = useThings();
   return <ThingList rows={things.data} />;
 }
 `,
-    'src/features/things/sections/thing-list.tsx': LIST_SECTION,
+    'features/things/sections/thing-list.tsx': LIST_SECTION,
   });
   assert.equal(status, 1);
   assert.match(
@@ -135,7 +142,7 @@ export function ThingsScreen() {
 
 test('a value derived from the query counts as the query', () => {
   const { report } = check({
-    'src/features/things/screens/things.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
+    'features/things/screens/things.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
 import { ThingList } from '@/features/things/sections/thing-list';
 export function ThingsScreen() {
   const things = useThings();
@@ -149,7 +156,7 @@ export function ThingsScreen() {
 
 test('handing a mutation to a form is the prescribed shape: a form cannot fetch', () => {
   const { report } = check({
-    'src/features/things/sections/create-thing.tsx': `import { useCreateThing } from '@oppenheimer/frontend-consumer/react';
+    'features/things/sections/create-thing.tsx': `import { useCreateThing } from '@oppenheimer/frontend-consumer/react';
 import { ThingForm } from '@/features/things/forms/thing-form';
 export function CreateThing() {
   const create = useCreateThing();
@@ -162,7 +169,7 @@ export function CreateThing() {
 
 test('two siblings sharing one result pass', () => {
   const { report } = check({
-    'src/features/things/screens/things.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
+    'features/things/screens/things.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
 import { ThingCount } from '@/features/things/sections/thing-count';
 import { ThingList } from '@/features/things/sections/thing-list';
 export function ThingsScreen() {
@@ -179,26 +186,25 @@ export function ThingsScreen() {
   assert.doesNotMatch(report, /subscribes to/);
 });
 
-test('a feature named after a page is reported; a module or an allowlisted name passes', () => {
+test('a feature named after a page is reported; a module passes', () => {
   const { report } = check({
-    'src/features/settings/screens/settings.tsx': 'export function SettingsScreen() {}\n',
-    'src/features/users/screens/users.tsx': 'export function UsersScreen() {}\n',
-    'src/features/public/screens/about.tsx': 'export function AboutScreen() {}\n',
+    'features/settings/screens/settings.tsx': 'export function SettingsScreen() {}\n',
+    'features/users/screens/users.tsx': 'export function UsersScreen() {}\n',
   });
   assert.match(
     report,
     /features\/settings: not a module of @oppenheimer\/frontend-core or @oppenheimer\/frontend-consumer/,
   );
-  assert.doesNotMatch(report, /features\/(users|public): not a module/);
+  assert.doesNotMatch(report, /features\/users: not a module/);
 });
 
 test('a feature holds only flat kind directories, with no barrel and no loose file', () => {
   const { report } = check({
-    'src/features/things/panels/thing.tsx': 'export function Thing() {}\n',
-    'src/features/things/components/rows/thing-row.tsx': 'export function ThingRow() {}\n',
-    'src/features/things/screens/index.ts': "export * from './things';\n",
-    'src/features/things/things.tsx': 'export function Things() {}\n',
-    'src/features/loose.tsx': 'export function Loose() {}\n',
+    'features/things/panels/thing.tsx': 'export function Thing() {}\n',
+    'features/things/components/rows/thing-row.tsx': 'export function ThingRow() {}\n',
+    'features/things/screens/index.ts': "export * from './things';\n",
+    'features/things/things.tsx': 'export function Things() {}\n',
+    'features/loose.tsx': 'export function Loose() {}\n',
   });
   assert.match(report, /features\/things\/panels: not a kind directory/);
   assert.match(report, /features\/things\/components\/rows: a kind directory holds files/);
@@ -222,7 +228,7 @@ test('a module in the unit layout passes, beside a feature in the old one', () =
     'src/things/screens/things.tsx': 'export function ThingsScreen() {}\n',
     'src/things/lib/time.ts': 'export const HOUR = 1;\n',
     'src/things/__tests__/fixtures/rows.ts': 'export const rows = [];\n',
-    'src/features/users/screens/users.tsx': 'export function UsersScreen() {}\n',
+    'features/users/screens/users.tsx': 'export function UsersScreen() {}\n',
   });
   assert.equal(status, 0, report);
 });
@@ -243,7 +249,7 @@ test('a module holds units and what they share, each folder with its entry', () 
   assert.match(report, /src\/things\/tables\/things-table\/parts: no parts\.tsx/);
   assert.match(report, /src\/things\/components\/rows: components\/ holds files/);
   assert.match(report, /src\/things\/screens\/index\.ts: no barrels inside a module/);
-  assert.match(report, /src\/things: src\/features\/things is there too/);
+  assert.match(report, /apps\/web\/src\/features: a module lives directly under src/);
   assert.match(report, /src\/settings: a directory of src\/ beside the app's own is a module/);
 });
 
@@ -323,7 +329,7 @@ export function EditThing() {
   );
 
   const feature = check({
-    'src/features/things/screens/edit-thing.tsx': editor(
+    'features/things/screens/edit-thing.tsx': editor(
       'initialDraft={toDraft({ ...thing.data })}',
     ).replace('../dialogs', '@/features/things/dialogs'),
   });
@@ -384,7 +390,7 @@ test("an app's lib/ holds configuration only", () => {
 
 test('an app file the kit already ships is reported', () => {
   const { report } = check(
-    { 'src/features/things/components/page-head.tsx': 'export function PageHead() {}\n' },
+    { 'src/things/components/page-head.tsx': 'export function PageHead() {}\n' },
     {
       'packages/frontend/web/src/layout/components/page-head.tsx':
         'export function PageHead() {}\n',
@@ -392,13 +398,13 @@ test('an app file the kit already ships is reported', () => {
   );
   assert.match(
     report,
-    /features\/things\/components\/page-head\.tsx: @oppenheimer\/frontend-web already ships page-head\.tsx/,
+    /src\/things\/components\/page-head\.tsx: @oppenheimer\/frontend-web already ships page-head\.tsx/,
   );
 });
 
-test('components/ at the app root is the pre-features layout', () => {
+test('components/ at the app root belongs to no module', () => {
   const { report } = check({ 'src/components/thing.tsx': 'export function Thing() {}\n' });
-  assert.match(report, /apps\/web\/src\/components: components live in src\/features/);
+  assert.match(report, /apps\/web\/src\/components: components live in src\/<module>\/ or/);
 });
 test("a product query hook on TanStack's own useQuery is reported; the core's passes", () => {
   const { report } = check(
@@ -419,7 +425,7 @@ export const useOther = () => useQuery({ queryKey: ['other'], queryFn: () => [] 
 test('a poll is LIVE_POLL: a raw refetchInterval fails, a hook that spreads pollWhile passes', () => {
   const { report } = check(
     {
-      'src/features/things/sections/thing-list.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
+      'src/things/thing-list/thing-list.tsx': `import { useThings } from '@oppenheimer/frontend-consumer/react';
 export function ThingList() {
   const things = useThings({ refetchInterval: 2000 });
   return <ul>{things.data?.map((row) => <li key={row}>{row}</li>)}</ul>;
@@ -440,7 +446,7 @@ export const useThings = (options) =>
 `,
     },
   );
-  assert.match(report, /features\/things\/sections\/thing-list\.tsx: sets refetchInterval/);
+  assert.match(report, /src\/things\/thing-list\/thing-list\.tsx: sets refetchInterval/);
   assert.match(report, /raw\.queries\.ts: sets refetchInterval/);
   assert.doesNotMatch(report, /things\.queries\.ts: sets refetchInterval/);
   assert.doesNotMatch(report, /live-poll\.ts: sets/);
@@ -448,7 +454,7 @@ export const useThings = (options) =>
 
 test('a screen that paints the ground or draws the page frame is reported; public pages pass', () => {
   const painted = check({
-    'src/features/things/screens/things.tsx': `export function ThingsScreen() {
+    'src/things/screens/things.tsx': `export function ThingsScreen() {
   return <div className="min-h-0 flex-1 overflow-y-auto bg-canvas-recessed">things</div>;
 }
 `,
@@ -465,12 +471,12 @@ export const Route = () => <EditorPage><EditorPageBody size="wide" /></EditorPag
   assert.match(framed.report, /routes\/things\.tsx: `<EditorPage`/);
 
   const content = check({
-    'src/features/things/screens/thing.tsx': `import { EditorPageBack } from '@oppenheimer/design-system-web';
+    'src/things/screens/thing.tsx': `import { EditorPageBack } from '@oppenheimer/design-system-web';
 export function ThingScreen() {
   return <EditorPageBack href="/things">Back</EditorPageBack>;
 }
 `,
-    'src/features/public/sections/public-layout.tsx': `export function PublicLayout() {
+    'src/public/public-layout/public-layout.tsx': `export function PublicLayout() {
   return <div className="min-h-svh bg-canvas">page</div>;
 }
 `,
@@ -480,7 +486,7 @@ export function ThingScreen() {
 
 test('a scroller around a centred column is reported, through cn() too; a scroller beside one, a comment and PageFrame pass', () => {
   const rebuilt = check({
-    'src/features/things/screens/thing.tsx': `export function ThingScreen() {
+    'src/things/screens/thing.tsx': `export function ThingScreen() {
   return (
     <div className="flex min-h-0 flex-1 overflow-y-auto">
       <div className="m-auto mx-auto w-full max-w-180 px-8 py-12">thing</div>
@@ -493,7 +499,7 @@ test('a scroller around a centred column is reported, through cn() too; a scroll
   assert.match(rebuilt.report, /screens\/thing\.tsx: an element that scrolls around a centred/);
 
   const throughCn = check({
-    'src/features/things/screens/thing.tsx': `import { cn } from '@/lib/cn';
+    'src/things/screens/thing.tsx': `import { cn } from '@/lib/cn';
 export function ThingScreen({ wide }: { wide: boolean }) {
   return (
     <section className={cn('min-h-0 flex-1', 'overflow-y-auto')}>
@@ -508,7 +514,7 @@ export function ThingScreen({ wide }: { wide: boolean }) {
   assert.match(throughCn.report, /an element that scrolls around a centred/);
 
   const fine = check({
-    'src/features/things/sections/thing-sidebar.tsx': `export function ThingSidebar() {
+    'src/things/thing-sidebar/thing-sidebar.tsx': `export function ThingSidebar() {
   return (
     <div>
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-5">rows</div>
@@ -517,7 +523,7 @@ export function ThingScreen({ wide }: { wide: boolean }) {
   );
 }
 `,
-    'src/features/things/sections/thing-status.tsx': `import { PageFrame } from '@oppenheimer/frontend-web';
+    'src/things/thing-status/thing-status.tsx': `import { PageFrame } from '@oppenheimer/frontend-web';
 // Not \`bg-canvas-recessed\`: the shell paints the ground.
 export function ThingStatus() {
   return (
@@ -534,7 +540,7 @@ export function ThingStatus() {
 
 test('two components side by side in an app file are reported; one passes', () => {
   const { report } = check({
-    'src/features/things/sections/two.tsx': `export function ThingList() {
+    'src/things/two/two.tsx': `export function ThingList() {
   return null;
 }
 
@@ -542,25 +548,25 @@ function ThingRow() {
   return null;
 }
 `,
-    'src/features/things/sections/typed.tsx': `export const ThingList: FC = () => null;
+    'src/things/typed/typed.tsx': `export const ThingList: FC = () => null;
 const ThingRow = memo(function Row() {
   return null;
 });
 `,
-    'src/features/things/sections/one.tsx': `const LIMIT = 3;
+    'src/things/one/one.tsx': `const LIMIT = 3;
 export function ThingCount() {
   return LIMIT;
 }
 `,
   });
-  assert.match(report, /sections\/two\.tsx: 2 components \(ThingList, ThingRow\)/);
-  assert.match(report, /sections\/typed\.tsx: 2 components \(ThingList, ThingRow\)/);
-  assert.doesNotMatch(report, /sections\/one\.tsx/);
+  assert.match(report, /things\/two\/two\.tsx: 2 components \(ThingList, ThingRow\)/);
+  assert.match(report, /things\/typed\/typed\.tsx: 2 components \(ThingList, ThingRow\)/);
+  assert.doesNotMatch(report, /things\/one\/one\.tsx/);
 });
 
 test('a QueryState missing a rung is reported with its file and line', () => {
   const { report } = check({
-    'src/features/things/sections/no-error.tsx': `export function ThingList({ things }: { things: Source }) {
+    'src/things/no-error/no-error.tsx': `export function ThingList({ things }: { things: Source }) {
   return (
     <QueryState>
       <QueryState.Pending>loading</QueryState.Pending>
@@ -570,7 +576,10 @@ test('a QueryState missing a rung is reported with its file and line', () => {
 }
 `,
   });
-  assert.match(report, /sections\/no-error\.tsx:3: <QueryState> without QueryState\.Error —/);
+  assert.match(
+    report,
+    /things\/no-error\/no-error\.tsx:3: <QueryState> without QueryState\.Error —/,
+  );
 });
 const slabbed = (...pendings) => `export function ThingList() {
   return (
@@ -591,14 +600,14 @@ ${pendings
 const SLAB = '<Skeleton className="h-60 w-full" />';
 // A file the fixture's own SLAB_DEBT holds to one slab: the repository's
 // list is empty, so the count is exercised on a list written for the case.
-const DEBTOR = 'src/features/things/sections/old-list.tsx';
+const DEBTOR = 'src/things/old-list/old-list.tsx';
 const DEBT = {
   'scripts/skeleton-slab-debt.mjs': `export const SLAB_DEBT = new Map([['apps/web/${DEBTOR}', 1]]);\n`,
 };
 
 test('a slab placeholder is reported with its file and line', () => {
-  const { report } = check({ 'src/features/things/sections/thing-list.tsx': slabbed(SLAB) });
-  assert.match(report, /sections\/thing-list\.tsx:5: Skeleton is a slab \(h-60 w-full\)/);
+  const { report } = check({ 'src/things/thing-list/thing-list.tsx': slabbed(SLAB) });
+  assert.match(report, /things\/thing-list\/thing-list\.tsx:5: Skeleton is a slab \(h-60 w-full\)/);
 });
 
 test('a debt-listed file is held to its count: one more slab is reported, as many pass', () => {
@@ -633,14 +642,14 @@ export function ThingRows() {
     '  // A refetch that fails is not drawn here: the rows are a snapshot.\n  const { data, error }',
   );
   const { report } = check({
-    'src/features/things/sections/silent-rows.tsx': rows(false),
-    'src/features/things/sections/thing-rows.tsx': rows(true),
-    'src/features/things/sections/snapshot-rows.tsx': reasoned,
+    'src/things/silent-rows/silent-rows.tsx': rows(false),
+    'src/things/thing-rows/thing-rows.tsx': rows(true),
+    'src/things/snapshot-rows/snapshot-rows.tsx': reasoned,
   });
   assert.match(
     report,
-    /sections\/silent-rows\.tsx: reads through useSuspenseThings and draws no ErrorAlert/,
+    /things\/silent-rows\/silent-rows\.tsx: reads through useSuspenseThings and draws no ErrorAlert/,
   );
-  assert.doesNotMatch(report, /sections\/thing-rows\.tsx/);
-  assert.doesNotMatch(report, /sections\/snapshot-rows\.tsx/);
+  assert.doesNotMatch(report, /things\/thing-rows\/thing-rows\.tsx/);
+  assert.doesNotMatch(report, /things\/snapshot-rows\/snapshot-rows\.tsx/);
 });

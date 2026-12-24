@@ -64,8 +64,7 @@ const APPS = [
   {
     app: 'apps/web',
     routes: 'src/routes',
-    features: 'src/features',
-    // Holds modules in the unit layout too; the phone app keeps the kinds.
+    // Its modules sit directly under src/, in the unit layout; the phone app keeps features/.
     src: 'src',
     product: 'consumer',
     // `public`: pages that render no entity.
@@ -320,10 +319,15 @@ for (const { app, routes, features, src, product, allow, kit } of APPS) {
   const appDir = join(root, app);
   if (!existsSync(appDir)) continue;
   const allowed = new Set([...kernel, ...modulesOf(product), ...allow]);
+  const home = `${features ?? src}/<module>`;
 
   // features: names, kinds, flatness
-  const featuresDir = join(appDir, features);
-  if (existsSync(featuresDir)) {
+  const featuresDir = join(appDir, features ?? 'src/features');
+  if (!features && existsSync(featuresDir)) {
+    fail(
+      `${app}/src/features: a module lives directly under src/, as src/<module>/ (${app}/ARCHITECTURE.md)`,
+    );
+  } else if (existsSync(featuresDir)) {
     for (const name of readdirSync(featuresDir)) {
       const featureDir = join(featuresDir, name);
       if (!statSync(featureDir).isDirectory()) {
@@ -371,10 +375,10 @@ for (const { app, routes, features, src, product, allow, kit } of APPS) {
     }
   }
 
-  // modules: the unit layout, beside features/ while features move into it
+  // modules: the unit layout
   const modules = src ? modulesOfApp(appDir).names : [];
   if (src) {
-    for (const problem of moduleLayoutProblems(appDir, { app, features, allowed })) fail(problem);
+    for (const problem of moduleLayoutProblems(appDir, { app, allowed })) fail(problem);
     for (const { file, source, locals } of moduleComponents(appDir)) {
       checkQueryStaysHome(source, relative(root, file), locals, withoutSeeds);
     }
@@ -388,7 +392,7 @@ for (const { app, routes, features, src, product, allow, kit } of APPS) {
       const lines = readFileSync(file, 'utf8').split('\n').length;
       if (lines > ROUTE_LINE_CAP) {
         fail(
-          `${relative(root, file)}: ${lines} lines; a route file composes (cap ${ROUTE_LINE_CAP}). Move the body into ${features}/<module>/screens/`,
+          `${relative(root, file)}: ${lines} lines; a route file composes (cap ${ROUTE_LINE_CAP}). Move the body into ${home}/screens/`,
         );
       }
     }
@@ -411,7 +415,7 @@ for (const { app, routes, features, src, product, allow, kit } of APPS) {
   // no second copy of something the kit ships
   const shipped = kitBasenames(kit);
   for (const sub of [
-    features,
+    ...(features ? [features] : []),
     ...modules.map((name) => `src/${name}`),
     'src/components',
     'components',
@@ -428,11 +432,11 @@ for (const { app, routes, features, src, product, allow, kit } of APPS) {
     }
   }
 
-  // components/ at the app root is the pre-features layout
+  // components/ at the app root belongs to no module
   for (const legacy of ['src/components', 'components']) {
     if (existsSync(join(appDir, legacy)))
       fail(
-        `${app}/${legacy}: components live in ${features}/<module>/<kind>/ or in the platform kit, not at the app root`,
+        `${app}/${legacy}: components live in ${home}/ or in the platform kit, not at the app root`,
       );
   }
 }
@@ -456,7 +460,7 @@ for (const { app } of APPS) {
     );
     if (names.length > 1) {
       fail(
-        `${relative(root, file)}: ${names.length} components (${names.join(', ')}) — one component per file; give each its own file in the kind it belongs to`,
+        `${relative(root, file)}: ${names.length} components (${names.join(', ')}) — one component per file; give each its own file`,
       );
     }
   }
@@ -534,12 +538,10 @@ function rebuiltFrame(source) {
   return false;
 }
 
-for (const { app, features } of APPS) {
+for (const { app, features, src: modules } of APPS) {
   const src = join(root, app, 'src');
   if (!existsSync(src)) continue;
-  const owners = GROUND_OWNERS.flatMap((name) =>
-    [features, 'src'].map((layout) => `${join(root, app, layout, name)}/`),
-  );
+  const owners = GROUND_OWNERS.map((name) => `${join(root, app, features ?? modules, name)}/`);
   for (const file of walk(src)) {
     if (!file.endsWith('.tsx') || /\.(spec|test)\.tsx$/.test(file) || file.includes('/__tests__/'))
       continue;

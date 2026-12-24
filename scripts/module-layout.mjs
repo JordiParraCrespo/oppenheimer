@@ -61,7 +61,7 @@ function placeProblem(path) {
 }
 
 /** What is wrong with the layout of an app's modules. `allowed` holds the names a module may take. */
-export function moduleLayoutProblems(appDir, { app, features, allowed }) {
+export function moduleLayoutProblems(appDir, { app, allowed }) {
   const { src, names, declared } = modulesOfApp(appDir);
   const problems = [];
   const known = new Set();
@@ -74,11 +74,6 @@ export function moduleLayoutProblems(appDir, { app, features, allowed }) {
         `${label}: a directory of src/ beside the app's own is a module, named after one of the kernel or the product package`,
       );
       continue;
-    }
-    if (existsSync(join(appDir, features, name))) {
-      problems.push(
-        `${label}: ${features}/${name} is there too — a module lives in one place; move the rest of it`,
-      );
     }
     for (const entry of readdirSync(moduleDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) {
