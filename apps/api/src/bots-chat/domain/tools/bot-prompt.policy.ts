@@ -103,7 +103,10 @@ function rememberedSection(general: readonly string[], own: readonly string[]): 
     listed(own, (facts) => promptText('core/system-documents.own-memory', { facts })),
   ].filter((part): part is string => part !== null);
   return parts.length
-    ? promptText('core/system-documents.memory', { parts: parts.join('\n\n') })
+    ? promptText('core/system-documents.memory', {
+        parts: parts.join('\n\n'),
+        language: promptText('core/system-documents.language-note'),
+      })
     : null;
 }
 

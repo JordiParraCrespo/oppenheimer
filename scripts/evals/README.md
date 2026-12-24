@@ -58,6 +58,7 @@ green exit), and add a `pnpm eval:<name>` script.
 | A WhatsApp group: who a line is for, answering or keeping out (`core/turn-context.contact-group*`, `contactReplyOf`) | `pnpm eval:bot-group-chat` |
 | Local businesses: `places_search`, `place_details`, `web/tools-places.md`, `place-hours.policy.ts` | `pnpm eval:bot-places` |
 | An answer held back when the owner writes again before it went (`core/turn-context.held-reply`, `[replaces]`, `BotHeldReplyResolver`) | `pnpm eval:bot-held-reply` |
+| Which language a reply is in: the message's over a saved preference, an explicit ask or the job over both (`core/system-tone`, `core/system-documents.language-note`) | `pnpm eval:bot-language` |
 | Getting started, a new bot's first reply | `pnpm eval:bot-first-chat` |
 | Product lookup: `product_lookup`, `web/tools-product-lookup.md`, `bot-product-lookup.policy.ts` | `pnpm eval:bot-product-lookup` |
 | Reactions: `react`, the reaction line of how a turn goes | `pnpm eval:bot-react` |

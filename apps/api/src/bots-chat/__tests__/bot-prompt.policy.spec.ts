@@ -43,6 +43,22 @@ describe('composeBotSystemPrompt', () => {
     expect(composeBotSystemPrompt(base)).not.toContain('## Shared with your teammates');
   });
 
+  // What breaks this: "Hola!" answered in English because a note said the
+  // person prefers English (scripts/evals/bot-language runs it on a model).
+  it('ranks the language of the message over a saved preference, in the rules and beside the notes', () => {
+    const note = 'Prefers replies in English in this chat.';
+    const caveat = 'A note that they prefer a language is only for a message that shows none';
+    for (const kept of [{ personFacts: [note] }, { facts: [note] }]) {
+      const prompt = composeBotSystemPrompt({ ...base, ...kept });
+      expect(prompt).toContain(
+        "Reply in the language they're writing in now, from the first hello",
+      );
+      expect(prompt).toContain('only when they ask for it in this chat or your job says so');
+      expect(prompt.indexOf(caveat)).toBeGreaterThan(prompt.indexOf(note));
+    }
+    expect(composeBotSystemPrompt({ ...base, facts: [] })).not.toContain(caveat);
+  });
+
   // What breaks this: a bot that reads mail and can save routines but is
   // never told it may watch the inbox (2026-11-23), or one told so on every
   // turn: it is a skill, listed by its one line only to a turn that can follow it.
