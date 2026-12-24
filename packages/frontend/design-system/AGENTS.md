@@ -27,11 +27,12 @@ sentence still holds:
   so a theme switch moves aliases only and no component holds a conditional
   colour. Dark is the version-1 artboards' lifted ramp (`#121213` canvas), not
   the export's true black.
-- **One typeface.** The system stack (SF Pro on Apple platforms) does every
-  job; Display is the same family at 600 with tighter tracking from 21px up.
-  Weight never exceeds 600. Every number a human compares is the system mono
-  (SF Mono on Apple platforms), tabular (`figures` utility). Nothing is
-  vendored: the fonts are the reader's own.
+- **One typeface.** Inter does every job, on every platform; Display is the
+  same family at 600 with tighter tracking from 21px up. Weight never exceeds
+  600, and a bold phrase inside a chat reply is 550 (`--weight-strong`). Every
+  number a human compares is the system mono (SF Mono on Apple platforms),
+  tabular (`figures` utility). Inter is vendored (`web/src/assets/fonts/`);
+  the mono is the reader's own.
 - **One control ramp**: 28 / 34 / 42px (`--control-h-sm|md|lg`) for every
   control you press or type into: Button, IconButton, Input, the selects
   (FieldSelect, FacetSelect, ChipSelect), PillTabs, PillGroup,

@@ -151,7 +151,7 @@ describe('botGroupSections', () => {
 
 describe('botModel and botEffort', () => {
   it('names the provider’s default model for a bot that has not picked one', () => {
-    expect(botModel('anthropic', null)).toBe('claude-opus-5-5');
+    expect(botModel('anthropic', null)).toBe('claude-opus-5-6');
     expect(botModel('glm', null)).toBe('glm-5.4');
     expect(botModel('anthropic', 'claude-haiku-4-5')).toBe('claude-haiku-4-5');
   });
@@ -181,7 +181,7 @@ describe('the model button', () => {
     expect(providerOfMark('shell')).toBeUndefined();
     expect(botEngineValue('anthropic', null)).toEqual({
       agent: 'claude-code',
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
     });
   });
 });

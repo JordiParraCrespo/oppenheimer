@@ -2,9 +2,10 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 /**
  * How long the spinner at the top of a chat shows before the earlier turns
- * it stands for are drawn: long enough to read as loading, not as a flicker.
+ * it stands for are drawn. The chat holds them already, so it waits only
+ * long enough that a scroll passing the top does not draw a page.
  */
-const EARLIER_AFTER_MS = 1000;
+const EARLIER_AFTER_MS = 200;
 
 /**
  * Draws a chat's earlier turns once the reader scrolls up to the element

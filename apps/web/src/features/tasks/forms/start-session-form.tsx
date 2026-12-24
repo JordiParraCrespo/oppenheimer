@@ -17,7 +17,7 @@ import {
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
 import { AUTOMATION_PLACE_RULES, isVendorPlace } from '@oppenheimer/shared/automations';
-import { type ReactNode, useState } from 'react';
+import { type BaseSyntheticEvent, type ReactNode, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { defaultModelFor } from '../lib/agent-options';
@@ -159,17 +159,19 @@ export function StartSessionForm({
     hostRuns: rule.host === 'runs',
     t,
   });
-  const submit = handleSubmit(onSubmit);
+  const ready = hold === null && !pending;
+  // The shortcut reaches this past the disabled button, so it asks the same question.
+  const submit = (event: BaseSyntheticEvent) => {
+    event.preventDefault();
+    if (ready) void handleSubmit(onSubmit)(event);
+  };
   return (
     <form
       className="flex flex-col gap-4"
       noValidate
       onSubmit={submit}
       onKeyDown={(event) => {
-        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-          event.preventDefault();
-          void submit();
-        }
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit(event);
       }}
     >
       <Field>
@@ -291,7 +293,7 @@ export function StartSessionForm({
         <Button type="button" variant="ghost" onClick={onCancel}>
           {t('common.cancel')}
         </Button>
-        <Button type="submit" pending={pending} disabled={hold !== null}>
+        <Button type="submit" pending={pending} disabled={!ready}>
           {queues ? t('tasks.start.queue') : t('tasks.start.start')}
         </Button>
       </div>
