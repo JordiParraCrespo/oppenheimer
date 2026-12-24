@@ -39,7 +39,7 @@ const namespaces = JSON.parse(readFileSync(join(root, 'namespaces.json'), 'utf8'
  *
  * A screen that starts reading a namespace on this list takes it off.
  */
-const NOT_IN_BROWSER = ['emails', 'extension'];
+const NOT_IN_BROWSER = ['emails', 'extension', 'desktop'];
 
 for (const locale of readdirSync(root, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && /^[a-z]{2}$/.test(entry.name))
