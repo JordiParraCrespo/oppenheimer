@@ -1,4 +1,5 @@
 import { BotEntity } from '@oppenheimer/frontend-consumer';
+import { botEntity } from '@oppenheimer/frontend-consumer/testing';
 import { activeAccountStore } from '@oppenheimer/frontend-core';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -36,27 +37,16 @@ afterEach(() => {
 
 function bot(unread: boolean): BotEntity {
   const at = new Date('2026-11-20T09:00:00Z');
-  return new BotEntity(
-    'b1',
-    'Release Bot',
-    'Ships releases',
-    'mint',
-    null,
-    0,
-    null,
-    'anthropic',
-    null,
-    null,
-    'auto',
-    true,
-    at,
-    at,
-    at,
-    'Shipped.',
-    [],
-    null,
+  return botEntity({
+    id: 'b1',
+    name: 'Release Bot',
+    description: 'Ships releases',
+    createdAt: at,
+    updatedAt: at,
+    lastActivityAt: at,
+    lastMessagePreview: 'Shipped.',
     unread,
-  );
+  });
 }
 
 const state = (unread: boolean) => {
