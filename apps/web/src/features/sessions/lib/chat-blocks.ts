@@ -189,12 +189,13 @@ function blockOf(step: ChatStep, next: ChatStep | undefined): ChatBlock | null {
 /**
  * What a folded turn keeps besides its answer: its cards and its pictures,
  * what was asked and answered among them, what a slash command printed,
- * which is that command's whole answer, and a move to another model, which
- * holds for the turns after it. The words it said on the way there fold
- * with the work they narrated.
+ * which is that command's whole answer, that it was stopped or compacted,
+ * and a move to another model, which holds for the turns after it. The
+ * words it said on the way there fold with the work they narrated.
  */
 const SETTLED_KINDS = new Set<ChatBlock['kind']>([
   'model',
+  'notice',
   'output',
   'plan',
   'question',
@@ -221,7 +222,8 @@ function answerOf(blocks: ChatBlock[]): Extract<ChatBlock, { kind: 'reply' }>[] 
   for (let index = blocks.length - 1; index >= 0; index--) {
     const block = blocks[index];
     if (block.kind === 'reply') answer.unshift(block);
-    else if (!SETTLED_KINDS.has(block.kind)) break;
+    // A background task that ends after the answer brings words of its own: both are kept.
+    else if (block.kind !== 'task' && !SETTLED_KINDS.has(block.kind)) break;
   }
   return answer;
 }
@@ -395,6 +397,17 @@ export function sharedKindOf(calls: readonly ChatToolCall[]): GroupKind {
   if (!first) return 'other';
   const kind = groupKindOf(first.kind);
   return rest.every((call) => groupKindOf(call.kind) === kind) ? kind : 'other';
+}
+
+/**
+ * A plan's own heading, which titles its card, and the plan under it. A
+ * heading that only says "Plan" repeats the card's badge, so it is dropped.
+ */
+export function planParts(plan: string): { title: string | null; body: string } {
+  const [, heading, body] = /^\s*#{1,3}[ \t]+(\S.*)\n([\s\S]*)$/.exec(plan) ?? [];
+  if (heading === undefined || body === undefined) return { title: null, body: plan };
+  const title = heading.trim();
+  return { title: /^(the )?plan$/i.test(title) ? null : title, body: body.trim() };
 }
 
 /** A path as the eye reads it: the file's name first, its folder after it. */

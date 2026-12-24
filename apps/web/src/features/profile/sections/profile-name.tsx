@@ -3,7 +3,15 @@ import { useUpdateMyProfile } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import type * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ProfileForm } from '../forms/profile-form';
+import { ProfileForm, type ProfileFormValues } from '../forms/profile-form';
+
+function savedValues(profile: ProfileEntity): ProfileFormValues {
+  return {
+    firstName: profile.firstName,
+    lastName: profile.lastName,
+    username: profile.username ?? '',
+  };
+}
 
 /**
  * The profile card: its rows, then full name and username and the save row
@@ -25,17 +33,15 @@ export function ProfileNameSection({
 
   return (
     <ProfileForm
-      values={{
-        firstName: profile.firstName,
-        lastName: profile.lastName,
-        username: profile.username ?? '',
-      }}
+      values={savedValues(profile)}
       isPending={update.isPending}
       saved={update.isSuccess}
       error={
         update.isError ? resolveError(update.error, t('settings.profile.saveFailed')) : undefined
       }
-      onSubmit={(values) => update.mutate(values)}
+      onSubmit={(dto, onSaved) =>
+        update.mutate(dto, { onSuccess: (saved) => onSaved(savedValues(saved)) })
+      }
       onDiscard={() => update.reset()}
     >
       {children}
