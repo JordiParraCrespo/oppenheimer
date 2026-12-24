@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { costOf, priceOf } from '../index';
+import { CostTally, costOf, costWeightOf, priceOf } from '../index';
 
 const tokens = (over: Partial<Parameters<typeof costOf>[0]['tokens']> = {}) => ({
   inputTokens: 0,
@@ -43,6 +43,70 @@ describe('costOf', () => {
   it('answers null for a model with no row', () => {
     expect(costOf({ model: 'gpt-5.3-codex', tokens: tokens({ outputTokens: 1000 }) })).toBeNull();
     expect(costOf({ model: null, tokens: tokens({ outputTokens: 1000 }) })).toBeNull();
+  });
+});
+
+describe('exact costs', () => {
+  // Regression: as floats, 3 input and 3 cached tokens cost 3.3000000000000007e-7.
+  it('prices a few tokens and a great many to the last digit', () => {
+    expect(
+      costOf({
+        model: 'claude-haiku-5-5',
+        tokens: tokens({ inputTokens: 3, cacheReadTokens: 3 }),
+      }),
+    ).toBe(0.00000033);
+    expect(
+      costOf({ model: 'claude-haiku-5-5', tokens: tokens({ cacheReadTokens: 2 ** 53 }) }),
+    ).toBe(90_071_992.54740992);
+  });
+
+  // Regression: adding each row's cost as it came drifted from the price of the tokens.
+  it('totals many rows as the price of their tokens', () => {
+    const tally = new CostTally();
+    for (let i = 0; i < 1000; i++) {
+      tally.add('claude-sonnet-4-5', tokens({ cacheReadTokens: 1, cacheWriteTokens: 1 }));
+      tally.add('claude-sonnet-4-5-20250929', tokens({ outputTokens: 1 }));
+    }
+    expect(tally.usd()).toBe(0.01905);
+  });
+
+  // No price is not a price of zero, and no tokens of a priced model is.
+  // $134,217,728.00499999 is a digit more than a number holds. What breaks
+  // this: the decimal read back off the number instead of summed.
+  it('hands on every digit as a decimal, where the number has fewer', () => {
+    const tally = new CostTally();
+    expect(tally.usdDecimal()).toBeNull();
+    tally.add('claude-opus-4-5', tokens({ outputTokens: 5_368_709_120_199 }));
+    tally.add('claude-haiku-5-5', tokens({ cacheReadTokens: 2_499 }));
+    expect(tally.usdDecimal()).toBe('134217728.00499999');
+    expect(tally.usd()).toBe(134217728.005);
+  });
+
+  it('tells nothing priced from a cost of zero, and leaves the caller its counts', () => {
+    const tally = new CostTally();
+    expect(tally.add('some-new-model', tokens({ outputTokens: 5 }))).toBe(false);
+    expect(tally.usd()).toBeNull();
+    const row = tokens();
+    expect(tally.add('claude-opus-5-5', row)).toBe(true);
+    expect(tally.usd()).toBe(0);
+    tally.add('claude-opus-5-5', tokens({ outputTokens: 1 }));
+    expect(row.outputTokens).toBe(0);
+  });
+});
+
+describe('costWeightOf', () => {
+  // The plan's share is split by it. Regression: a rate left out or swapped here
+  // would split the week by other prices than the ones the screen shows.
+  it('weighs tokens as costOf prices them, and answers null with no price', () => {
+    const spent = tokens({
+      inputTokens: 1_234,
+      outputTokens: 567,
+      cacheReadTokens: 89_012,
+      cacheWriteTokens: 3_456,
+    });
+    const cost = costOf({ model: 'claude-opus-5-5', tokens: spent });
+    expect(costWeightOf('claude-opus-5-5', spent)).toBeCloseTo(cost ?? 0, 12);
+    expect(costWeightOf('some-new-model', spent)).toBeNull();
   });
 });
 

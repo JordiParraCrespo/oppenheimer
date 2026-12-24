@@ -5,6 +5,10 @@ import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import { WHATSAPP_DEVICE, WHATSAPP_MESSAGE_REPOSITORY } from '../whatsapp.di-tokens';
 import { WhatsappMessageMapper } from '../whatsapp-message.mapper';
+import {
+  whatsappReplyNotSentLog,
+  whatsappVoiceReplyNotSentLog,
+} from './whatsapp-delivery-log.factory';
 import type { WhatsappDevicePort, WhatsappQuote } from './whatsapp-device.port';
 
 type BotSend = Parameters<WhatsappMessageMapper['fromBotSend']>[0];
@@ -50,12 +54,7 @@ export class WhatsappReplyResolver {
       const quote = index === 0 ? (target.quote ?? undefined) : undefined;
       const outcome = await this.device.send(account.hostId, target.chatId, part, quote);
       if (outcome.kind !== 'sent') {
-        this.logger.warn({
-          message: 'A WhatsApp reply was not sent',
-          accountId: account.id,
-          outcome: outcome.kind,
-          ...(outcome.kind === 'failed' ? { code: outcome.code } : {}),
-        });
+        this.logger.warn(whatsappReplyNotSentLog({ accountId: account.id, outcome }));
         return sentParts;
       }
       await this.recordReply(account, target, part, outcome, botId, {
@@ -87,12 +86,7 @@ export class WhatsappReplyResolver {
       voice.seconds,
     );
     if (outcome.kind !== 'sent') {
-      this.logger.warn({
-        message: 'A WhatsApp voice reply was not sent',
-        accountId: account.id,
-        outcome: outcome.kind,
-        ...(outcome.kind === 'failed' ? { code: outcome.code } : {}),
-      });
+      this.logger.warn(whatsappVoiceReplyNotSentLog({ accountId: account.id, outcome }));
       return outcome.kind === 'timed_out' ? 1 : 0;
     }
     await this.recordReply(account, target, text, outcome, botId, { voiceSeconds: voice.seconds });

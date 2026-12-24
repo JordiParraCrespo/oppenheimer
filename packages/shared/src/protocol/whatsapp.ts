@@ -1,4 +1,5 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
+import { wireInstant } from './formats.js';
 import { commandIdSchema } from './primitives.js';
 
 /**
@@ -85,7 +86,7 @@ export const whatsappStateSchema = z.object({
   /** The QR code's text while `pairing`, which the console draws. */
   qr: z.string().min(1).max(1024).optional(),
   /** When `qr` stops being valid. */
-  qrExpiresAt: z.iso.datetime().optional(),
+  qrExpiresAt: wireInstant().optional(),
   /** The paired number's JID, once paired. */
   phone: jid().optional(),
   /** The paired account's own WhatsApp name, once known. */
@@ -153,7 +154,7 @@ export const whatsappInboundSchema = z.object({
    * before it sends none, and its voice notes stay `[audio]`.
    */
   voiceSeconds: z.number().int().min(0).max(86_400).optional(),
-  sentAt: z.iso.datetime(),
+  sentAt: wireInstant(),
 });
 
 export type WhatsappInbound = z.infer<typeof whatsappInboundSchema>;
@@ -208,7 +209,7 @@ export const WHATSAPP_IDENTITIES_MAX = 200;
 export const whatsappIdentityChangeSchema = z.object({
   /** The number's JID, by phone number where the runner knows it. */
   phone: jid(),
-  at: z.iso.datetime(),
+  at: wireInstant(),
 });
 
 export type WhatsappIdentityChange = z.infer<typeof whatsappIdentityChangeSchema>;
@@ -295,7 +296,7 @@ export const whatsappSentSchema = z.object({
   type: z.literal('whatsapp.sent'),
   commandId: commandIdSchema,
   id: z.string().min(1).max(128),
-  sentAt: z.iso.datetime(),
+  sentAt: wireInstant(),
 });
 
 export type WhatsappSentMessage = z.infer<typeof whatsappSentSchema>;

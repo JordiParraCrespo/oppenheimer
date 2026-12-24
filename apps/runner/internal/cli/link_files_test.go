@@ -171,3 +171,28 @@ func waitForLive(t *testing.T, svc *sessionsapp.Service) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+// The file that could not be pulled is the reason a create fails, not the
+// pulls that failure cancelled. The regression this guards: the first error by
+// position was answered, so the person read "context canceled" for a file
+// that was fine.
+func TestPullCreateFilesAnswersWithTheFileThatFailed(t *testing.T) {
+	const slow, missing = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	started := make(chan struct{})
+	h := pullHandler(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, slow) {
+			close(started)
+			<-r.Context().Done()
+			return
+		}
+		<-started
+		http.Error(w, "gone", http.StatusNotFound)
+	})
+
+	_, err := h.pullCreateFiles(context.Background(), []link.SessionCreateImages{
+		{ImageID: slow, MediaType: "image/png"}, {ImageID: missing, MediaType: "image/png"},
+	})
+	if err == nil || !strings.Contains(err.Error(), "404") {
+		t.Fatalf("err = %v, want the missing file's 404", err)
+	}
+}

@@ -16,20 +16,20 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BotAutomationToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-automation-tools.factory';
-import { BotAutomationWriteToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-automation-write-tools.factory';
-import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-routine-tools.factory';
+import { BotAutomationToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-automation-tools.factory';
+import { BotAutomationWriteToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-automation-write-tools.factory';
+import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory';
 import type {
   BotToolContext,
   BotToolDefinition,
-} from '../../../apps/api/src/bots-chat/application/bot-tool.factory';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/bot-turn-budget.policy';
+} from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
+import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { arg, type EvalTool, fromApi, pool, transport, writeReport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

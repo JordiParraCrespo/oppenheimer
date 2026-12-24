@@ -46,13 +46,23 @@ export class GmailConnectionRepository
     await this.repository.insert(this.mapper.toPersistence(connection));
   }
 
-  async save(connection: GmailConnectionEntity): Promise<void> {
-    const { id, organizationId, userId, ...changes } = this.mapper.toPersistence(connection);
+  async saveGrant(connection: GmailConnectionEntity): Promise<void> {
+    const record = this.mapper.toPersistence(connection);
+    const { id, organizationId, userId } = record;
+    const { googleSubject, accountEmail, refreshTokenSealed, scopes, status, disconnectedAt } =
+      record;
     await this.outbox.writeWithEvents([connection], async (manager) => {
       await manager
         .getRepository(GmailConnectionOrmEntity)
-        .update({ id, organizationId, userId }, changes);
+        .update(
+          { id, organizationId, userId },
+          { googleSubject, accountEmail, refreshTokenSealed, scopes, status, disconnectedAt },
+        );
     });
+  }
+
+  async saveLabel({ id, organizationId, userId, label }: GmailConnectionEntity): Promise<void> {
+    await this.repository.update({ id, organizationId, userId }, { label });
   }
 
   async markHistory(connection: GmailConnectionEntity, historyId: string): Promise<boolean> {

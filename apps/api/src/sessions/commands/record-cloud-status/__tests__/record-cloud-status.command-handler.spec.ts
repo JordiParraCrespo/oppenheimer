@@ -1,5 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../../__tests__/session-repository.spec-support';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { RecordCloudStatusCommand } from '../record-cloud-status.command';
@@ -40,32 +43,26 @@ function startedCloudSession(): WorkSessionEntity {
 
 describe('RecordCloudStatusCommandHandler', () => {
   let session: WorkSessionEntity;
-  let sessions: {
-    findCloudByCloudIds: ReturnType<typeof vi.fn>;
-    appendEvents: ReturnType<typeof vi.fn>;
-  };
+  let sessions: WorkSessionRepositoryFake;
   let handler: RecordCloudStatusCommandHandler;
 
   beforeEach(() => {
     session = startedCloudSession();
-    sessions = {
-      findCloudByCloudIds: vi.fn().mockResolvedValue([session]),
-      appendEvents: vi
-        .fn()
-        .mockImplementation(
-          async (target: WorkSessionEntity, events: { kind: string; payload: unknown }[]) => {
-            for (const [index, event] of events.entries()) {
-              target.recordEvent({
-                seq: 10 + index,
-                kind: event.kind,
-                payload: event.payload,
-                occurredAt: new Date(),
-              });
-            }
-          },
-        ),
-    };
-    handler = new RecordCloudStatusCommandHandler(sessions as unknown as WorkSessionRepositoryPort);
+    sessions = workSessionRepositoryFake({
+      findCloudByCloudIds: async () => [session],
+      appendEvents: async (target, events) => {
+        for (const [index, event] of events.entries()) {
+          target.recordEvent({
+            seq: 10 + index,
+            kind: event.kind,
+            payload: event.payload,
+            occurredAt: new Date(),
+          });
+        }
+        return { accepted: [], rejected: [], appended: [] };
+      },
+    });
+    handler = new RecordCloudStatusCommandHandler(sessions);
   });
 
   const report = (state: 'running' | 'needs-input' | 'failed' | 'done' | 'stopped') =>

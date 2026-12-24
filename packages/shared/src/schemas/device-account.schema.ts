@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { uuidSchema } from './scalars.js';
 
 /**
  * The header a console tab names its account with: the user id of one of the
@@ -16,7 +17,7 @@ export const ACCOUNT_QUERY_PARAM = 'account';
 /** How many accounts one device holds at once (Better Auth's `multiSession` cap). */
 export const DEVICE_ACCOUNTS_MAX = 5;
 
-export const accountIdSchema = z.string().uuid();
+export const accountIdSchema = uuidSchema;
 
 /** One account signed in on this device. Never carries a session token. */
 export const deviceAccountSchema = z.object({
@@ -32,9 +33,3 @@ export const deviceAccountSchema = z.object({
 });
 
 export type DeviceAccount = z.infer<typeof deviceAccountSchema>;
-
-export const deviceAccountsResponseSchema = z.object({
-  accounts: z.array(deviceAccountSchema),
-});
-
-export type DeviceAccountsResponse = z.infer<typeof deviceAccountsResponseSchema>;

@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotPermissionRuleEntity } from '../domain/bot-permission-rule.entity';
+import type { BotPermissionRuleEntity } from '../domain/approvals/bot-permission-rule.entity';
 
 export interface BotPermissionRuleRepositoryPort {
   /** A bot's rules, oldest first, as its owner's workspace reads them. */

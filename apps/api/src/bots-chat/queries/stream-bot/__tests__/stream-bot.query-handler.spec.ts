@@ -1,8 +1,8 @@
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { BotStreamEvent, BotStreamSnapshot } from '@oppenheimer/shared';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
 import { BotErrors } from '../../../../bots/domain/bots.errors';
 import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { StreamBotQuery } from '../stream-bot.query';
@@ -14,7 +14,7 @@ import { type BotStreamFrame, StreamBotQueryHandler } from '../stream-bot.query-
  * channel carried while that was read, then the channel live. The snapshot
  * read and the channel are the adapter's (`bot-stream.integration.spec.ts`).
  */
-const scope = {} as AccessScope;
+const scope = emptyScope('owner-1', 'org-1');
 const snapshot: BotStreamSnapshot = {
   type: 'snapshot',
   turnId: 't1',
@@ -50,7 +50,7 @@ function setup() {
       return unsubscribe;
     }),
   } satisfies BotStreamPort;
-  const lookup = { bot: vi.fn(async () => ({}) as BotEntity) } satisfies BotLookupPort;
+  const lookup = { bot: vi.fn(async () => storedBot()) } satisfies BotLookupPort;
   const handler = new StreamBotQueryHandler(lookup, stream);
   return {
     handler,

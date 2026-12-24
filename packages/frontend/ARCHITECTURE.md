@@ -25,8 +25,8 @@ imports it.
 
 **By platform, for UI and glue.** A component, a hook over a browser API, an
 i18n bootstrap belong to a platform kit. `web` is the web kit (`shell`,
-`auth`, `layout`, `forms`, `theme`, `i18n`, `analytics`, `platform`,
-`pairing`). A kit is organised by concern, each concern with the kind
+`auth`, `layout`, `forms`, `theme`, `chat` and the others its `src/index.ts`
+lists) and `mobile` the Expo one, held to the same rules. A kit is organised by concern, each concern with the kind
 directories a feature has.
 
 The split by product keeps logic free of the DOM and testable without one;
@@ -39,7 +39,8 @@ packages/frontend/
 ├── core/        @oppenheimer/frontend-core      modules/ react/ di/ validation/
 ├── consumer/    @oppenheimer/frontend-consumer  modules/ react/ di/
 ├── api-client/  @oppenheimer/api-client         generated from the API's OpenAPI spec
-└── web/         @oppenheimer/frontend-web       <concern>/{components,dialogs,hooks,lib}/
+├── web/         @oppenheimer/frontend-web       <concern>/{components,dialogs,hooks,lib}/
+└── mobile/      @oppenheimer/frontend-mobile    <concern>/…, the Expo kit
 ```
 
 ## The placement grid
@@ -89,6 +90,9 @@ that needed both composes them.
   its package name.
 - Inside a domain package, `modules/` never imports `react/`; the React
   bindings sit on top of the domain and read it through the container.
+- A product's `modules/` and `di/` import the kernel as
+  `@oppenheimer/frontend-core/kernel`, the entry that loads without React. The
+  root is that entry plus `/react`.
 
 ## How an app assembles itself
 
@@ -105,9 +109,9 @@ export const app = OppenheimerApp.create({
 });
 ```
 
-`OppenheimerApp` binds the kernel (`createCoreModule`, `AnalyticsModule`,
-`AuthModule`, `CapabilitiesModule`, `UsersModule`, `UserSettingsModule`) and
-then whatever `modules` the app passes. `OppenheimerProvider` puts the app in
+`OppenheimerApp` binds the kernel (`createCoreModule`, `AuthModule`,
+`CapabilitiesModule`, `FeatureFlagsModule` and the others in
+`core/src/di/oppenheimer-app.ts`) and then whatever `modules` the app passes. `OppenheimerProvider` puts the app in
 context; `useOppenheimerApp()` reads it. The kernel only knows kernel services, so a
 product resolves its own through a wrapper over the same container:
 `ConsumerApp.for(app)` behind `useConsumerApp()`. A product query hook reads `useConsumerApp().sessions`
@@ -162,7 +166,8 @@ Nothing moves before its second consumer appears; nothing is written twice.
 `things` in the consumer package:
 
 1. `src/modules/things/thing.entity.ts` — plain classes with readonly fields,
-   as the UI needs them (`OrganizationEntity`).
+   as the UI needs them (`OrganizationEntity`). A wide one is made from named
+   props through `assignProps` (`SessionEntity`), never a long positional list.
 2. `src/modules/things/things.errors.ts` — client-side fallbacks, `as const
    satisfies Record<string, ErrorDefinition>`, codes `THINGS_CLIENT_001…`.
    They apply only when the API sent no problem document; `toAppError` keeps
@@ -170,6 +175,8 @@ Nothing moves before its second consumer appears; nothing is written twice.
 3. `src/modules/things/things.repository.ts` — `@injectable()`, each
    method one `callApi(ThingsErrors.X, async (api) => …)` that calls
    `heyApiSdk` through `api.body` / `api.result` and maps DTOs to entities.
+   The mapping is functions at the top of the file; once it outgrows them it
+   moves to `<name>.mappers.ts` beside it, as `bots` has.
 4. **A service only when there is a use case to hold.**
    `src/modules/things/things.service.ts` — `@injectable()`, injects the
    repository through `TOKENS.ThingsRepository` — exists when a method does
@@ -177,8 +184,9 @@ Nothing moves before its second consumer appears; nothing is written twice.
    progress), owns a stream (`openStream`), or holds a rule
    (`organizations.claimPersonalWorkspace`). A module whose every method
    would be `return this.repository.same(…)` has none, and the hooks call the
-   repository: hosts, projects, installations, automations and API tokens are
-   that shape. A service that only forwards is a second place to add every
+   repository: projects, installations and automations are that shape. `hosts`
+   has both: the repository for its reads and writes, and a service that dials
+   a host's desktop. A service that only forwards is a second place to add every
    method, and Inversify already lets a test swap the repository.
 5. `src/modules/things/things.module.ts` — a `ContainerModule` binding
    `TOKENS.ThingsRepository` (and `TOKENS.ThingsService`, if there is one) in
@@ -196,8 +204,8 @@ Nothing moves before its second consumer appears; nothing is written twice.
 9. `src/react/things.keys.ts` — `thingsKeys` (every key derived from
    `all: ['things']`), alone in its file so the persistence list (or anything
    else on the entry) can name it without loading the hooks; `src/react/things.queries.ts` — query and
-   mutation hooks over `useConsumerApp()`; mutations invalidate by prefix in
-   `onSuccess`.
+   mutation hooks over `useConsumerApp()`; mutations invalidate by prefix
+   through `...withCacheOnSuccess(options, update)`.
 10. `src/react/index.ts` — export by name the hooks the app imports. The key
     factory stays in its file: nothing outside the package names a key, and
     `pnpm check:unused` fails an export nobody imports.
@@ -241,7 +249,7 @@ in `packages/tsconfig/depcruise/`.
   `/api/auth` are not in the SDK: they go through the Better Auth client
   (`modules/auth/auth.client.ts`).
 
-`frontend-kit.cjs` (`web`):
+`frontend-kit.cjs` (`web`, `mobile`):
 
 - `no-circular`.
 - `leaves-stay-leaves` — a leaf concern never imports a middle or top one.
@@ -268,7 +276,7 @@ every package here carries a `README.md`, an `AGENTS.md` linking a rule file,
 and — for the tier and the kits — an `ARCHITECTURE.md`.
 
 `pnpm check:unused` (knip, `knip.json`) fails on an unused file, dependency or
-export in `apps/web` and every package here, checked through the barrels, so a
+export in `apps/web` and the `core`, `consumer` and `web` packages, checked through the barrels, so a
 package exports what the app imports. A documented kernel contract with no
 caller yet carries `/** @public <why> */` on its barrel line. The rule is "Nothing is kept for later" in
 `.agents/rules/frontend-architecture.md`.

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 var _ app.Registry = (*Registry)(nil)
@@ -94,7 +95,7 @@ func (r *Registry) write(idx index) error {
 	if err != nil {
 		return err
 	}
-	return writeAtomic(r.indexPath(), append(raw, '\n'), 0o600)
+	return atomicfile.Write(r.indexPath(), append(raw, '\n'), 0o600)
 }
 
 // Version is the layout the machine is on: 2 once migrated, 1 while an older

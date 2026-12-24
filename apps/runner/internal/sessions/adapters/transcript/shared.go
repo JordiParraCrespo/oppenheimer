@@ -15,6 +15,10 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // SharedEntryType names the chat entry for a file an agent showed the person
@@ -41,16 +45,16 @@ const (
 
 // Shared is one file an agent shared, as the chat entry the console reads.
 type Shared struct {
-	Type      string           `json:"type"`
-	ID        string           `json:"id"`
-	Timestamp string           `json:"timestamp"`
-	Name      string           `json:"name"`
-	Path      string           `json:"path"`
-	Size      int64            `json:"size"`
-	MediaType string           `json:"media_type"`
-	Caption   string           `json:"caption,omitempty"`
-	Preview   *chatImageSource `json:"preview,omitempty"`
-	Text      *string          `json:"text,omitempty"`
+	Type      string            `json:"type"`
+	ID        string            `json:"id"`
+	Timestamp string            `json:"timestamp"`
+	Name      string            `json:"name"`
+	Path      string            `json:"path"`
+	Size      int64             `json:"size"`
+	MediaType string            `json:"media_type"`
+	Caption   string            `json:"caption,omitempty"`
+	Preview   *chat.ImageSource `json:"preview,omitempty"`
+	Text      *string           `json:"text,omitempty"`
 }
 
 // Errors a share is refused with; the session service turns each into the
@@ -67,7 +71,7 @@ var (
 // The id only ever matches a name in the session's own folder, never joins a
 // path, so no id reaches outside it.
 func ReadShared(filesDir, sessionID, id string) (Shared, error) {
-	if !conversationPattern.MatchString(sessionID) || !conversationPattern.MatchString(id) {
+	if !chat.ConversationPattern.MatchString(sessionID) || !chat.ConversationPattern.MatchString(id) {
 		return Shared{}, ErrSharedMissing
 	}
 	dir := SharedDir(filesDir, sessionID)
@@ -101,7 +105,7 @@ func ReadShared(filesDir, sessionID, id string) (Shared, error) {
 // the session's folder in filesDir, written whole (a temp file, renamed) so
 // the follower never reads half of one. now names when it was shared.
 func SaveShared(filesDir, sessionID, path, caption string, now time.Time) (Shared, error) {
-	if !conversationPattern.MatchString(sessionID) {
+	if !chat.ConversationPattern.MatchString(sessionID) {
 		return Shared{}, fmt.Errorf("session id %q", sessionID)
 	}
 	info, err := os.Stat(path)
@@ -118,7 +122,7 @@ func SaveShared(filesDir, sessionID, path, caption string, now time.Time) (Share
 	shared := Shared{
 		Type: SharedEntryType, ID: id, Timestamp: now.UTC().Format(time.RFC3339Nano),
 		Name: filepath.Base(path), Path: path, Size: info.Size(),
-		Caption: clip(strings.TrimSpace(caption), sharedCaptionMax),
+		Caption: wiretext.FitBytes(strings.TrimSpace(caption), sharedCaptionMax),
 	}
 	var data []byte
 	if info.Size() <= SharedReadMax {
@@ -145,21 +149,9 @@ func SaveShared(filesDir, sessionID, path, caption string, now time.Time) (Share
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return Shared{}, err
 	}
-	temp, err := os.CreateTemp(dir, ".shared-*")
-	if err != nil {
-		return Shared{}, err
-	}
-	defer func() { _ = os.Remove(temp.Name()) }()
-	if _, err := temp.Write(encoded); err != nil {
-		_ = temp.Close()
-		return Shared{}, err
-	}
-	if err := temp.Close(); err != nil {
-		return Shared{}, err
-	}
 	// Named by when, so a listing reads them in the order they were shared.
 	name := fmt.Sprintf("%020d-%s.json", now.UnixNano(), id)
-	if err := os.Rename(temp.Name(), filepath.Join(dir, name)); err != nil {
+	if err := atomicfile.Write(filepath.Join(dir, name), encoded, 0o600); err != nil {
 		return Shared{}, err
 	}
 	return shared, nil
@@ -175,9 +167,9 @@ func fill(shared *Shared, data []byte) {
 	if err != nil {
 		return
 	}
-	room := SharedEntryMax - len(bare) - previewOverhead
-	if strings.HasPrefix(shared.MediaType, "image/") && room >= previewMinBytes {
-		shared.Preview = previewBytes(data, room)
+	room := SharedEntryMax - len(bare) - chat.PreviewOverhead
+	if strings.HasPrefix(shared.MediaType, "image/") && room >= chat.PreviewMinBytes {
+		shared.Preview = chat.PreviewBytes(data, room)
 		return
 	}
 	if isText(shared.MediaType) && len(data) <= sharedTextMax && utf8.Valid(data) {
@@ -229,17 +221,6 @@ func sharedID() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(raw[:]), nil
-}
-
-// clip cuts s to at most max bytes, on a rune boundary.
-func clip(s string, max int) string {
-	if len(s) <= max {
-		return s
-	}
-	for max > 0 && !utf8.RuneStart(s[max]) {
-		max--
-	}
-	return s[:max]
 }
 
 // sharedEntries is every entry saved under dir that seen does not hold, in

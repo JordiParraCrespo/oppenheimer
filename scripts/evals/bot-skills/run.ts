@@ -39,19 +39,19 @@ import { UpdateBotSkillCommand } from '../../../apps/api/src/bots/commands/updat
 import { BotErrors } from '../../../apps/api/src/bots/domain/bots.errors';
 import { FindBotSkillQuery } from '../../../apps/api/src/bots/queries/find-bot-skill/find-bot-skill.query';
 import { FindBotSkillsQuery } from '../../../apps/api/src/bots/queries/find-bot-skills/find-bot-skills.query';
-import { describeHostCommand } from '../../../apps/api/src/bots-chat/application/bot-host-command.policy';
-import { BotHostCommandToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-host-command-tools.factory';
-import { BotSkillToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-skill-tools.factory';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
+import { describeHostCommand } from '../../../apps/api/src/bots-chat/application/hosts/bot-host-command.policy';
+import { BotHostCommandToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-host-command-tools.factory';
+import { BotSkillToolsFactory } from '../../../apps/api/src/bots-chat/application/skills/bot-skill-tools.factory';
 import {
   BotSkillNudge,
   carrySkillNudge,
   SKILL_NUDGE,
-} from '../../../apps/api/src/bots-chat/domain/bot-skill-learning.policy';
+} from '../../../apps/api/src/bots-chat/domain/skills/bot-skill-learning.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import {
   arg,
   type EvalTool,

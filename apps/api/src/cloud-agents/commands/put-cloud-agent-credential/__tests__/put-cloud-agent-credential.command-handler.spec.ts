@@ -1,8 +1,13 @@
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
-import type { CloudAgentResolver } from '../../../application/cloud-agent.resolver';
+import {
+  cloudAgentCredentialRepositoryFake,
+  cloudAgentProviderFake,
+} from '../../../__tests__/cloud-agents-ports.spec-support';
+import { CloudAgentResolver } from '../../../application/cloud-agent.resolver';
 import type { CloudAgentProvider } from '../../../application/cloud-agent-provider.port';
+import { CloudAgentProviderRegistry } from '../../../application/cloud-agent-provider.registry';
 import type { CloudAgentCredentialRepositoryPort } from '../../../database/cloud-agent-credential.repository.port';
 import { CloudAgentErrors } from '../../../domain/cloud-agents.errors';
 import type { KeySealerPort } from '../../../infrastructure/key-sealer.port';
@@ -15,11 +20,12 @@ import { PutCloudAgentCredentialCommandHandler } from '../put-cloud-agent-creden
  * vendor's answer beside it and only its last four characters in the clear.
  */
 
-const scope = { organizationId: 'org-1', userId: 'user-1' } as unknown as AccessScope;
+const scope = emptyScope('user-1', 'org-1');
 
 function setup(identify: CloudAgentProvider['identify'], configured = true) {
-  const provider = { id: 'cursor', identify } as unknown as CloudAgentProvider;
-  const resolver = { providerFor: vi.fn(() => provider) } as unknown as CloudAgentResolver;
+  const resolver = new CloudAgentResolver(
+    new CloudAgentProviderRegistry([cloudAgentProviderFake({ identify })]),
+  );
   const sealer: KeySealerPort = {
     isConfigured: () => configured,
     seal: (plain) => Buffer.from(`sealed:${plain.length}`),
@@ -29,7 +35,7 @@ function setup(identify: CloudAgentProvider['identify'], configured = true) {
   const handler = new PutCloudAgentCredentialCommandHandler(
     resolver,
     sealer,
-    credentials as CloudAgentCredentialRepositoryPort,
+    cloudAgentCredentialRepositoryFake(credentials),
   );
   return { handler, credentials };
 }

@@ -169,7 +169,8 @@ export class LinkPortStream extends Duplex {
 
   private onClosed(reason: AttachmentClosedReason): void {
     this.remoteEnded = true;
-    if (!this.open) {
+    // A lost link is not the port hanging up: ended here, what had arrived would read as whole.
+    if (!this.open || reason === 'link_lost') {
       this.destroy(new PortClosedError(reason));
       return;
     }

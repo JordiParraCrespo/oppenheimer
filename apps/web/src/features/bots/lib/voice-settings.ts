@@ -128,6 +128,24 @@ export function settingsOf(dto: VoiceSettings): VoiceSettings {
   };
 }
 
+/**
+ * One row's own choices out of the settings, which is all a pick on that row
+ * saves. A model is one of its provider's and a voice one its model speaks, so
+ * they go together.
+ */
+export function rowChoicesOf(row: VoiceRowId, settings: VoiceSettings): Partial<VoiceSettings> {
+  if (row === 'transcription') {
+    const { transcriptionProvider, transcriptionModel } = settings;
+    return { transcriptionProvider, transcriptionModel };
+  }
+  if (row === 'synthesis') {
+    const { synthesisProvider, synthesisModel, synthesisVoice } = settings;
+    return { synthesisProvider, synthesisModel, synthesisVoice };
+  }
+  const { polishProvider, polishModel } = settings;
+  return { polishProvider, polishModel };
+}
+
 /** The Voice section's rows, in the order drawn; each names its copy (`settings.modelProviders.voice.<id>.*`). */
 export type VoiceRowId = 'transcription' | 'synthesis' | 'polish';
 

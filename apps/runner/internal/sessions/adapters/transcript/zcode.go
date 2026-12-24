@@ -9,12 +9,14 @@ import (
 	"os"
 	"slices"
 	"sync"
-	"time"
 
 	// ZCode's database is SQLite; this driver is pure Go, as the runner is.
 	_ "modernc.org/sqlite"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 )
 
 // ZCode (`zai-org/ZCode`) keeps every conversation in one SQLite database,
@@ -45,18 +47,22 @@ type zcodeStore struct {
 
 var _ openCodeStore = (*zcodeStore)(nil)
 
-// followZCode follows the session's conversation in ZCode's database until
+// zcodeAgent is ZCode's reader under the contract, over its database.
+type zcodeAgent struct{ database string }
+
+var _ chat.Follower = zcodeAgent{}
+
+// Follow implements chat.Follower: it follows the session's conversation in ZCode's database until
 // ctx ends: the newest root conversation in its directory touched since it
 // launched, which a restart (a fresh ZCode, since it reopens none) moves to.
-func followZCode(ctx context.Context, path string, since int64, directory string, entryMax, batchMax int, emit func(app.ChatBatch) error) {
-	store := &zcodeStore{path: path}
+func (z zcodeAgent) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
+	since, directory := session.Created.UnixMilli(), openCodeDirectory(session.Cwd())
+	store := &zcodeStore{path: z.database}
 	defer store.close()
 	for {
 		_ = newOpenCodeFollower(store, since, directory, entryMax, batchMax, emit).run(ctx)
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(openCodeRetryEvery):
+		if retry.Wait(ctx, openCodeRetryEvery) != nil {
+			return nil
 		}
 	}
 }

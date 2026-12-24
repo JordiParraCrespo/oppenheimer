@@ -1,6 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostPairingTokenRepositoryPort } from '../../../database/host-pairing-token.repository.port';
 import { HostPairingTokenEntity } from '../../../domain/host-pairing-token.entity';
 import { RevokePairingTokenCommand } from '../revoke-pairing-token.command';
@@ -36,15 +37,15 @@ function token(revokedAt: Date | null = null) {
 }
 
 describe('RevokePairingTokenCommandHandler', () => {
-  let tokens: Pick<HostPairingTokenRepositoryPort, 'findOneById' | 'save'>;
+  let tokens: Pick<HostPairingTokenRepositoryPort, 'findOneById' | 'revoke'>;
   let handler: RevokePairingTokenCommandHandler;
 
   beforeEach(() => {
     tokens = {
       findOneById: vi.fn().mockResolvedValue(Some(token())),
-      save: vi.fn(async (entity) => entity),
+      revoke: vi.fn().mockResolvedValue(undefined),
     };
-    handler = new RevokePairingTokenCommandHandler(tokens as HostPairingTokenRepositoryPort);
+    handler = new RevokePairingTokenCommandHandler(hostPairingTokenRepositoryFake(tokens));
   });
 
   const command = () => new RevokePairingTokenCommand({ scope: scope(), tokenId: 'token-1' });
@@ -52,8 +53,8 @@ describe('RevokePairingTokenCommandHandler', () => {
   it('writes the column the redemption statement reads', async () => {
     await handler.execute(command());
 
-    const [saved] = vi.mocked(tokens.save).mock.calls[0];
-    expect(saved.revokedAt).toBeInstanceOf(Date);
+    const [revoked] = vi.mocked(tokens.revoke).mock.calls[0];
+    expect(revoked.revokedAt).toBeInstanceOf(Date);
   });
 
   it('reads through the caller’s own scope', async () => {
@@ -71,8 +72,8 @@ describe('RevokePairingTokenCommandHandler', () => {
 
     await handler.execute(command());
 
-    const [saved] = vi.mocked(tokens.save).mock.calls[0];
-    expect(saved.revokedAt).toEqual(already);
+    const [revoked] = vi.mocked(tokens.revoke).mock.calls[0];
+    expect(revoked.revokedAt).toEqual(already);
   });
 
   it('reports somebody else’s token as missing', async () => {

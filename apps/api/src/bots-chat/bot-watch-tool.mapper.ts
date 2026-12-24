@@ -1,9 +1,9 @@
 import type { WorkSessionEntity } from '../sessions/domain/work-session.entity';
 import { describePlanWatch } from './bot-plan-tool.mapper';
-import { promptText } from './domain/bot-prompt-text.policy';
-import type { BotSubscriptionEntity } from './domain/bot-subscription.entity';
-import { BOT_SUBSCRIPTION_WAKE_LIMIT } from './domain/bot-subscription.policy';
-import { formatToolTime, RUNNER_TOO_OLD_ADVICE } from './domain/bot-tool-text.policy';
+import type { BotSubscriptionEntity } from './domain/subscriptions/bot-subscription.entity';
+import { BOT_SUBSCRIPTION_WAKE_LIMIT } from './domain/subscriptions/bot-subscription.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
+import { formatToolTime, RUNNER_TOO_OLD_ADVICE } from './domain/tools/bot-tool-text.policy';
 
 /**
  * How the watch tools word a subscription: what `watch_session` answers and

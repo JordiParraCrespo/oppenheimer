@@ -25,6 +25,7 @@ import {
   useBotNextRoutines,
 } from '@oppenheimer/frontend-consumer/react';
 import { dateFormatter, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
+import { Duration } from '@oppenheimer/shared/time';
 import type * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -35,7 +36,7 @@ import {
   wakeActivityOf,
 } from '@/features/bots/lib/wake-activity';
 
-const MINUTE = 60_000;
+const MINUTE = Duration.minutes(1).toMilliseconds();
 
 /** The summary's counts in the order the rows say them, those with none left out. */
 const SUMMARY_KEYS = {
@@ -88,6 +89,8 @@ export function BotActivityPanel({ botId, onOpenFeed }: { botId: string; onOpenF
   const routinesRead = useBotNextRoutines(botId);
   // A read that failed is said where its section stands, never drawn as an empty one.
   const failed = followUpsRead.error ?? routinesRead.error;
+  // The conversation is null until it lands, so a read on its way is never drawn as empty either.
+  const landed = conversation && followUpsRead.data && routinesRead.data;
 
   const items = conversation ? wakeActivityOf(conversation) : [];
   const live = nowOf(items);
@@ -202,7 +205,7 @@ export function BotActivityPanel({ botId, onOpenFeed }: { botId: string; onOpenF
           />
         </ActivityPanelSection>
       ) : null}
-      {!failed && items.length === 0 && watched.length === 0 && scheduled.length === 0 ? (
+      {landed && !failed && items.length === 0 && watched.length === 0 && scheduled.length === 0 ? (
         <ActivityPanelSection label={t('bots.chat.panel.label')}>
           <ActivityPanelText>{t('bots.chat.panel.feed.empty')}</ActivityPanelText>
         </ActivityPanelSection>

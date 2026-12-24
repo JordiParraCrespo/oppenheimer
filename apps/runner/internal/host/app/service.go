@@ -161,12 +161,7 @@ func (s *Service) Collect(ctx context.Context) (domain.Facts, error) {
 		CPUs:          cpus(),
 		RunnerVersion: s.version,
 	}
-	for _, name := range domain.ProbedTools {
-		tool := s.prober.Tool(ctx, name)
-		tool.Name = name
-		tool.Required = required(name)
-		facts.Tools = append(facts.Tools, tool)
-	}
+	facts.Tools = s.probeTools(ctx)
 	if s.workspace != "" {
 		if free, err := s.prober.DiskFree(filepath.Clean(s.workspace)); err == nil {
 			facts.DiskFreeBytes = free
@@ -181,6 +176,30 @@ func (s *Service) Collect(ctx context.Context) (domain.Facts, error) {
 		facts.ClaudeAccount = s.account()
 	}
 	return facts, nil
+}
+
+// probesAtOnce is how many tools are asked for their version side by side:
+// most are Node programs, whose start keeps a core busy.
+const probesAtOnce = 4
+
+// probeTools asks for every tool of the inventory, in its order. A tool may
+// take a second to answer, and the control plane waits ten for the hello that
+// carries them all.
+func (s *Service) probeTools(ctx context.Context) []domain.Tool {
+	tools := make([]domain.Tool, len(domain.ProbedTools))
+	places := make(chan struct{}, probesAtOnce)
+	var probes sync.WaitGroup
+	for i, name := range domain.ProbedTools {
+		places <- struct{}{}
+		probes.Go(func() {
+			defer func() { <-places }()
+			tool := s.prober.Tool(ctx, name)
+			tool.Name, tool.Required = name, required(name)
+			tools[i] = tool
+		})
+	}
+	probes.Wait()
+	return tools
 }
 
 // Preflight collects the facts afresh, bypassing anything the prober cached,

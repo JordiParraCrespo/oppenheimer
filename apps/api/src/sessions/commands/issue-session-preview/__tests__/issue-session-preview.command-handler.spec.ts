@@ -1,13 +1,19 @@
-import type { ConfigService } from '@nestjs/config';
-import type { CacheService } from '@oppenheimer/backend-cache';
+import { ConfigService } from '@nestjs/config';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
+import {
+  type HostAccessFake,
+  hostAccessFake,
+} from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
+import {
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../../__tests__/session-repository.spec-support';
 import { AttachTicketFactory } from '../../../application/attach-ticket.factory';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { previewAddressOf } from '../../../domain/session-preview.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { IssueSessionPreviewCommand } from '../issue-session-preview.command';
@@ -30,10 +36,9 @@ const SCOPE = {
 const BASE = 'https://preview.example.test';
 
 describe('IssueSessionPreviewCommandHandler', () => {
-  let hosts: { assertUsable: ReturnType<typeof vi.fn> };
-  let cache: { setIfAbsent: ReturnType<typeof vi.fn> };
-  let settings: Record<string, string | undefined>;
-  let handler: IssueSessionPreviewCommandHandler;
+  let hosts: HostAccessFake;
+  let cache: ReturnType<typeof memoryCacheFake>;
+  let sessions: WorkSessionRepositoryFake;
   let work: WorkSessionEntity;
 
   beforeEach(() => {
@@ -45,19 +50,18 @@ describe('IssueSessionPreviewCommandHandler', () => {
       slug: 'bold-otter-3f9a7k',
       agent: 'claude-code',
     });
-    const sessions = {
-      findOneById: vi.fn().mockResolvedValue(Some(work)),
-    } as unknown as WorkSessionRepositoryPort;
-    hosts = { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) };
-    cache = { setIfAbsent: vi.fn().mockResolvedValue(true) };
-    settings = { 'relay.previewBaseUrl': BASE };
-    handler = new IssueSessionPreviewCommandHandler(
-      new SessionLoaderResolver(sessions),
-      hosts as unknown as HostAccessPort,
-      new AttachTicketFactory(cache as unknown as CacheService),
-      { get: (key: string) => settings[key] } as unknown as ConfigService,
-    );
+    sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
+    hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+    cache = memoryCacheFake();
   });
+
+  const handlerOn = (previewBaseUrl: string | undefined) =>
+    new IssueSessionPreviewCommandHandler(
+      new SessionLoaderResolver(sessions),
+      hosts,
+      new AttachTicketFactory(cache),
+      new ConfigService({ 'relay.previewBaseUrl': previewBaseUrl }),
+    );
 
   const command = () =>
     new IssueSessionPreviewCommand({
@@ -70,12 +74,12 @@ describe('IssueSessionPreviewCommandHandler', () => {
     });
 
   it("opens on the port's own origin with a ticket that names the port", async () => {
-    const issued = await handler.execute(command());
+    const issued = await handlerOn(BASE).execute(command());
 
     const url = new URL(issued.url);
     expect(previewAddressOf(BASE, url.host)).toEqual({ sessionId: work.id, port: 5173 });
     expect(url.searchParams.get('path')).toBe('/docs');
-    const [, claim] = cache.setIfAbsent.mock.calls[0] as [string, Record<string, unknown>];
+    const [, claim] = cache.setIfAbsent.mock.calls[0];
     expect(claim).toMatchObject({
       sessionId: work.id,
       userId: 'user-1',
@@ -85,16 +89,16 @@ describe('IssueSessionPreviewCommandHandler', () => {
   });
 
   it('refuses with SESSIONS_035, and mints nothing, with no preview domain', async () => {
-    settings['relay.previewBaseUrl'] = undefined;
-
-    await expect(handler.execute(command())).rejects.toMatchObject({ code: 'SESSIONS_035' });
+    await expect(handlerOn(undefined).execute(command())).rejects.toMatchObject({
+      code: 'SESSIONS_035',
+    });
     expect(cache.setIfAbsent).not.toHaveBeenCalled();
   });
 
   it('refuses with HOSTS_001, and mints nothing, once the host is out of reach', async () => {
     hosts.assertUsable.mockRejectedValue(new AppError(HostErrors.NOT_FOUND));
 
-    await expect(handler.execute(command())).rejects.toMatchObject({ code: 'HOSTS_001' });
+    await expect(handlerOn(BASE).execute(command())).rejects.toMatchObject({ code: 'HOSTS_001' });
     expect(cache.setIfAbsent).not.toHaveBeenCalled();
   });
 });

@@ -25,7 +25,11 @@ export class FindFlagSegmentsHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'FeatureFlag' })
   @RequireScopes('flags:read')
-  @ApiOperation({ summary: 'List flag segments and the flags that target them' })
+  @ApiOperation({
+    summary: 'List flag segments and the flags that target them',
+    description:
+      'Every segment, by key, each with its conditions and, in `usedBy`, the flags whose rules target it. A segment any flag uses cannot be deleted.',
+  })
   @ApiResponse({ status: 200, type: [FlagSegmentResponseDto] })
   async findFlagSegments(): Promise<FlagSegmentResponseDto[]> {
     const views = await this.queryBus.execute<FindFlagSegmentsQuery, FlagSegmentView[]>(

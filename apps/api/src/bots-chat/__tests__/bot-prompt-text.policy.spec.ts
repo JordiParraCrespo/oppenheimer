@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { promptText } from '../domain/bot-prompt-text.policy';
+import { promptText } from '../domain/tools/bot-prompt-text.policy';
 
 /**
  * `promptText` is the one way a prompt's words reach the code: by id, with

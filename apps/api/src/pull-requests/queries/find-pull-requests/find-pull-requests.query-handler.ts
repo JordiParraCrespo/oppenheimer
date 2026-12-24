@@ -1,14 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { PullRequestDirectoryPort } from '../../../github/application/pull-request-directory.port';
 import { PULL_REQUEST_DIRECTORY } from '../../../github/github.di-tokens';
+import { PullRequestNoActiveOrganizationError } from '../../application/pull-request-errors.factory';
 import type {
   PullRequestQueueFilter,
   PullRequestRepositoryPort,
 } from '../../database/pull-request.repository.port';
 import type { WatchedRepositoryRepositoryPort } from '../../database/watched-repository.repository.port';
-import { PullRequestsErrors } from '../../domain/pull-requests.errors';
 import type { PullRequestQueueResponseDto } from '../../dtos/pull-request.response.dto';
 import { PullRequestQueueMapper } from '../../pull-request-queue.mapper';
 import {
@@ -40,7 +39,7 @@ export class FindPullRequestsQueryHandler
   ) {}
 
   async execute({ scope, filter }: FindPullRequestsQuery): Promise<PullRequestQueueResponseDto> {
-    if (!scope.organizationId) throw new AppError(PullRequestsErrors.NO_ACTIVE_ORGANIZATION);
+    if (!scope.organizationId) throw new PullRequestNoActiveOrganizationError();
     const [watches, viewerLogin] = await Promise.all([
       this.watches.findOwn(scope),
       this.directory.viewerLogin(scope),

@@ -8,18 +8,19 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { CHAT_EFFECTS } from '@oppenheimer/shared';
-import { EFFECTS_PER_TURN } from '../../domain/bot-effect.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotEffectToolsFactory } from '../bot-effect-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { EFFECTS_PER_TURN } from '../../domain/messages/bot-effect.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotEffectToolsFactory } from '../messages/bot-effect-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 function setup() {
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',

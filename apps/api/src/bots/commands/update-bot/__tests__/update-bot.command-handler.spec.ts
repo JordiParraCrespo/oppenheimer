@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import { vi } from 'vitest';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import {
+  botGroupRepositoryFake,
+  botRepositoryFake,
+} from '../../../__tests__/bots-ports.spec-support';
 import { BotLookupResolver } from '../../../application/bot-lookup.resolver';
-import type { BotRepositoryPort } from '../../../database/bot.repository.port';
-import type { BotGroupRepositoryPort } from '../../../database/bot-group.repository.port';
 import { BotEntity } from '../../../domain/bot.entity';
 import { BotGroupEntity } from '../../../domain/bot-group.entity';
 import { UpdateBotCommand } from '../update-bot.command';
@@ -36,22 +39,15 @@ function setup() {
     provider: 'anthropic',
   });
   bot.placed(0);
-  const bots = {
-    findOneById: vi.fn<BotRepositoryPort['findOneById']>(async () => Some(bot)),
-    save: vi.fn<BotRepositoryPort['save']>(async () => 'saved'),
-  } satisfies Pick<BotRepositoryPort, 'findOneById' | 'save'>;
-  const groups = {
-    findOneById: vi.fn<BotGroupRepositoryPort['findOneById']>(async () => None),
-  } satisfies Pick<BotGroupRepositoryPort, 'findOneById'>;
+  const bots = botRepositoryFake({
+    findOneById: async () => Some(bot),
+    save: async () => 'saved',
+  });
+  const groups = botGroupRepositoryFake({ findOneById: async () => None });
   const hosts = {
     assertUsable: vi.fn<HostAccessPort['assertUsable']>(async () => ({ probedTools: null })),
   } satisfies HostAccessPort;
-  const handler = new UpdateBotCommandHandler(
-    new BotLookupResolver(bots as unknown as BotRepositoryPort),
-    bots as unknown as BotRepositoryPort,
-    groups as unknown as BotGroupRepositoryPort,
-    hosts,
-  );
+  const handler = new UpdateBotCommandHandler(new BotLookupResolver(bots), bots, groups, hosts);
   const update = (input: UpdateBotCommand['input']) =>
     handler.execute(new UpdateBotCommand({ scope, botId: bot.id, input }));
   return { bot, bots, groups, hosts, update };

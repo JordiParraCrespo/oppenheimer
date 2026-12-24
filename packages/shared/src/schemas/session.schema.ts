@@ -26,7 +26,9 @@ import {
   hostPathSchema,
   installationIdSchema,
   promptSchema,
+  windowIndexSchema,
 } from './primitives.js';
+import { instantSchema, uuidSchema } from './scalars.js';
 
 /**
  * A session is one piece of work inside a project: a terminal, an agent, and a
@@ -109,7 +111,6 @@ export type SessionCheckoutInputDto = z.infer<typeof sessionCheckoutInputSchema>
  */
 export const SESSION_PLACES = ['worktree', 'folder', 'cloud'] as const;
 export type SessionPlace = (typeof SESSION_PLACES)[number];
-export const sessionPlaceSchema = z.enum(SESSION_PLACES);
 
 /**
  * What a session runs: a coding agent a host launches (the runner's catalog,
@@ -141,13 +142,13 @@ export const SESSION_CHILD_MAX_RUNNING = 8;
 export const cloudSessionIdSchema = z.string().regex(CLOUD_SESSION_ID_PATTERN);
 
 const createSessionFields = z.object({
-  hostId: z.string().uuid(),
+  hostId: uuidSchema,
   agent: codingAgentSchema,
   /**
    * The project the session is listed under. Absent lists it in the workspace's
    * Unassigned project; a project is never derived from a repository.
    */
-  projectId: z.string().uuid().optional(),
+  projectId: uuidSchema.optional(),
   name: displayNameSchema.optional(),
   /**
    * A worktree session's repositories, each a worktree of its own in the session's
@@ -209,7 +210,7 @@ const createSessionFields = z.object({
    * a cloud session's become a download link each in its task instead, since
    * the host only starts it.
    */
-  attachmentIds: z.array(z.string().uuid()).max(SESSION_CREATE_MAX_FILES).optional(),
+  attachmentIds: z.array(uuidSchema).max(SESSION_CREATE_MAX_FILES).optional(),
   /**
    * Start it hidden: the console's sidebar leaves it out until the person shows
    * hidden sessions, and it runs like any other. For a bot, a script or an
@@ -294,7 +295,7 @@ export type CreateSessionDto = z.infer<typeof createSessionSchema>;
 export const startCloudSessionSchema = z.object({
   provider: cloudAgentProviderSchema,
   /** Absent lists it in the workspace's Unassigned project, as a host session. */
-  projectId: z.string().uuid().optional(),
+  projectId: uuidSchema.optional(),
   name: displayNameSchema.optional(),
   checkout: sessionCheckoutInputSchema,
   /** A vendor's agent runs on a task, so it is required, unlike a host session's. */
@@ -363,7 +364,7 @@ export const addCheckoutSchema = sessionCheckoutInputSchema;
  * repository are picked. Nothing is recorded.
  */
 export const prepareSessionSchema = z.object({
-  hostId: z.string().uuid(),
+  hostId: uuidSchema,
   checkouts: z.array(sessionCheckoutInputSchema).min(1).max(MAX_SESSION_CHECKOUTS),
 });
 
@@ -410,7 +411,7 @@ export const ATTENTION_SPAN_MAX_HOURS = 48;
  */
 export const attentionBucketSchema = z
   .object({
-    hourStart: z.string().datetime(),
+    hourStart: instantSchema,
     openSeconds: z.number().int().min(0).max(SECONDS_PER_HOUR),
     attendedSeconds: z.number().int().min(0).max(SECONDS_PER_HOUR),
   })
@@ -481,17 +482,6 @@ export const sessionGroupSchema = z.enum(SESSION_GROUPS);
 export type SessionGroup = z.infer<typeof sessionGroupSchema>;
 
 /**
- * A tmux window index — tabs are tmux windows, so an attach ticket authorises
- * one window.
- *
- * Written out rather than imported from `../protocol/primitives`, whose schema
- * objects are `zod/v4` and cannot be used from a classic `zod` schema (see
- * `./primitives`), and whose load registers JSON-Schema ids, a side effect no
- * browser bundle should carry. Keep the two in step; there is one number to keep.
- */
-const sessionWindowSchema = z.number().int().min(0);
-
-/**
  * `POST /sessions/{id}/attach-ticket`.
  *
  * A ticket authorises one window, so the window is what the body names; absent,
@@ -499,7 +489,7 @@ const sessionWindowSchema = z.number().int().min(0);
  * opens a tab.
  */
 export const issueAttachTicketSchema = z.object({
-  window: sessionWindowSchema.optional(),
+  window: windowIndexSchema.optional(),
   /**
    * What the socket opens: the window's terminal (absent), or the session's
    * device, a simulator or emulator its host gives it, whose screen streams
@@ -531,7 +521,7 @@ export type IssueSessionPreviewDto = z.infer<typeof issueSessionPreviewSchema>;
  * field arrives as text, so the window is coerced; absent, it is the agent's.
  */
 export const pasteSessionImageSchema = z.object({
-  window: z.coerce.number().int().min(0).optional(),
+  window: z.coerce.number<number>().int().min(0).optional(),
 });
 
 export type PasteSessionImageDto = z.infer<typeof pasteSessionImageSchema>;
@@ -543,7 +533,7 @@ export type PasteSessionImageDto = z.infer<typeof pasteSessionImageSchema>;
  * names expires on its own.
  */
 export const sessionAttachmentSchema = z.object({
-  id: z.string().uuid(),
+  id: uuidSchema,
   mediaType: z.enum(SESSION_FILE_MEDIA_TYPES as [SessionFileMediaType, ...SessionFileMediaType[]]),
   size: z.number().int().min(1).max(SESSION_FILE_MAX_BYTES),
 });
@@ -584,7 +574,7 @@ export type CloseSessionDto = z.infer<typeof closeSessionSchema>;
  * never name it.
  */
 export const moveSessionSchema = z.object({
-  projectId: z.string().uuid(),
+  projectId: uuidSchema,
 });
 
 export type MoveSessionDto = z.infer<typeof moveSessionSchema>;
@@ -630,10 +620,10 @@ export type SessionSortDto = z.infer<typeof sessionSortSchema>;
  * sidebar's search, asked of the API for the closed sessions it does not hold.
  */
 export const listSessionsQuerySchema = paginationSchema.extend({
-  projectId: z.string().uuid().optional(),
-  hostId: z.string().uuid().optional(),
+  projectId: uuidSchema.optional(),
+  hostId: uuidSchema.optional(),
   state: sessionStateSchema.optional(),
-  githubRepoId: z.coerce.number().int().positive().optional(),
+  githubRepoId: z.coerce.number<number>().int().positive().optional(),
   agent: codingAgentSchema.optional(),
   sort: sessionSortSchema.optional(),
   cursor: z.string().min(1).max(512).optional(),
@@ -644,8 +634,8 @@ export const listSessionsQuerySchema = paginationSchema.extend({
    */
   resolved: z
     .enum(['true', 'false'])
-    .optional()
-    .transform((value) => (value === undefined ? undefined : value === 'true')),
+    .transform((value) => value === 'true')
+    .optional(),
   // A NUL can come in a query string and Postgres refuses it in a text parameter.
   q: z
     .string()
@@ -668,8 +658,13 @@ export type ListSessionsQueryDto = z.infer<typeof listSessionsQuerySchema>;
  * the moment anything is appended.
  */
 export const listSessionEventsQuerySchema = z.object({
-  afterSeq: z.coerce.number().int().min(0).optional(),
-  limit: z.coerce.number().int().min(1).max(PAGINATION.MAX_LIMIT).default(PAGINATION.DEFAULT_LIMIT),
+  afterSeq: z.coerce.number<number>().int().min(0).optional(),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(PAGINATION.MAX_LIMIT)
+    .default(PAGINATION.DEFAULT_LIMIT),
 });
 
 export type ListSessionEventsQueryDto = z.infer<typeof listSessionEventsQuerySchema>;

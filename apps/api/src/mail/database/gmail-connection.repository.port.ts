@@ -13,8 +13,10 @@ export interface GmailConnectionRepositoryPort {
   /** One of the caller's own; someone else's is none. */
   findOwnById(scope: AccessScope, id: string): Promise<Option<GmailConnectionEntity>>;
   insert(connection: GmailConnectionEntity): Promise<void>;
-  /** Writes a reconnect or a rename: the grant, the account, the label and the status. */
-  save(connection: GmailConnectionEntity): Promise<void>;
+  /** Writes a reconnect: the new grant, its account and the status (with when it was lost), nothing else. */
+  saveGrant(connection: GmailConnectionEntity): Promise<void>;
+  /** Writes a rename: the label, nothing else. */
+  saveLabel(connection: GmailConnectionEntity): Promise<void>;
   /**
    * Moves the poll's history mark, only from the mark the connection was read
    * with: a poll that overlapped another and lost answers false and moves

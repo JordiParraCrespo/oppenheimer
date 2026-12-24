@@ -1,31 +1,45 @@
+import { emptyScope } from '@oppenheimer/backend-authz';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
+import { botOf } from '../../__tests__/bot-entities.spec-support';
+import {
+  botOwnerScopeResolverFake,
+  botRepositoryLookupResolverFake,
+} from '../../__tests__/bots-chat-collaborators.spec-support';
 import 'reflect-metadata';
-import type { QueryBus } from '@nestjs/cqrs';
 import { describe, expect, it, vi } from 'vitest';
 import { botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import { BOTS_READ_MAX } from '../../../bots/domain/bot-list.policy';
 import type { FindBotsQuery } from '../../../bots/queries/find-bots/find-bots.query';
-import type { WorkspaceLookupPort } from '../../../organizations/application/workspace-lookup.port';
-import { BotGithubAskResolver, type GithubAskOwner } from '../bot-github-ask.resolver';
-import type { BotOwnerScopeResolver } from '../bot-owner-scope.resolver';
+import { listed, repositoryAccessFake } from '../../../github/__tests__/github-ports.spec-support';
+import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
+import type { ListInstallationRepositoriesQueryHandler } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query-handler';
+import { BotGithubAskResolver, type GithubAskOwner } from '../github/bot-github-ask.resolver';
+import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.resolver';
 
-const owner: GithubAskOwner = { userId: 'owner-1', scope: {} as never, login: 'octocat' };
+const owner: GithubAskOwner = {
+  userId: 'owner-1',
+  scope: emptyScope('owner-1', 'org-1'),
+  login: 'octocat',
+};
 
 /** The owner's bots: a thousand before the one asked, and one of someone else's of its name. */
 const bots = [
-  ...Array.from({ length: BOTS_READ_MAX }, (_, at) => ({
-    id: `filler-${at}`,
-    name: `Filler ${at}`,
-    createdByUserId: 'owner-1',
-  })),
-  { id: 'feynman', name: 'Feynman', createdByUserId: 'owner-1' },
-  { id: 'theirs', name: 'Feynman', createdByUserId: 'someone-else' },
+  ...Array.from({ length: BOTS_READ_MAX }, (_, at) =>
+    botOf({ id: `filler-${at}`, name: `Filler ${at}` }),
+  ),
+  botOf({ id: 'feynman', name: 'Feynman' }),
+  botOf({ id: 'theirs', name: 'Feynman', createdByUserId: 'someone-else' }),
 ];
 
 function resolver() {
-  const queryBus = {
-    execute: vi.fn(async (query: FindBotsQuery) => botPageOf(bots, query)),
-  } as unknown as QueryBus;
-  return new BotGithubAskResolver({} as WorkspaceLookupPort, {} as BotOwnerScopeResolver, queryBus);
+  const queryBus = queryBusFake(vi.fn(async (query: FindBotsQuery) => botPageOf(bots, query)));
+  return new BotGithubAskResolver(
+    workspaceLookupFake(),
+    botOwnerScopeResolverFake(),
+    queryBus,
+    botRepositoryLookupResolverFake(),
+  );
 }
 
 describe('BotGithubAskResolver.botsAsked', () => {
@@ -41,5 +55,77 @@ describe('BotGithubAskResolver.botsAsked', () => {
     const byLabel = await asks.botsAsked(owner, { via: 'label', label: 'bot:Feynman' });
     expect(byLabel.map((bot) => bot.id)).toEqual(['feynman']);
     expect(await asks.botsAsked(owner, { via: 'mention', body: 'no mention here' })).toEqual([]);
+  });
+});
+
+describe('BotGithubAskResolver.installationCovering', () => {
+  // Breaks if the listing is read in another shape than its query answers: no
+  // mention on GitHub would wake a bot.
+  it('names the usable installation that covers the repository, or none', async () => {
+    const installation = (id: string, isUsable: boolean) => ({ id, isUsable });
+    const covers: Record<string, number[]> = { 'inst-1': [1], 'inst-2': [2, 3], suspended: [4] };
+    const answers: Pick<ListInstallationRepositoriesQueryHandler, 'execute'> = {
+      execute: async ({ installationId }) =>
+        listed(
+          (covers[installationId] ?? []).map((githubRepoId) => ({
+            githubRepoId,
+            name: 'api',
+            fullName: 'acme/api',
+            defaultBranch: 'main',
+            private: true,
+            archived: false,
+            pushedAt: null,
+          })),
+        ),
+    };
+    const queryBus = queryBusFake(
+      vi.fn(async (query: unknown) =>
+        query instanceof ListInstallationRepositoriesQuery
+          ? answers.execute(query)
+          : [
+              installation('inst-1', true),
+              installation('inst-2', true),
+              installation('suspended', false),
+            ],
+      ),
+    );
+    const asks = new BotGithubAskResolver(
+      workspaceLookupFake(),
+      botOwnerScopeResolverFake(),
+      queryBus,
+      new BotRepositoryLookupResolver(queryBus, repositoryAccessFake()),
+    );
+
+    expect(await asks.installationCovering(owner.scope, 3)).toBe('inst-2');
+    expect(await asks.installationCovering(owner.scope, 4)).toBeNull();
+  });
+
+  // Regression: a read that failed was taken for "not covered" and the mention
+  // was dropped, where throwing has the event delivered again.
+  it('throws when an installation could not be read and no other covers the repository', async () => {
+    const asks = (find: BotRepositoryLookupResolver['find']) =>
+      new BotGithubAskResolver(
+        workspaceLookupFake(),
+        botOwnerScopeResolverFake(),
+        queryBusFake(async () => [{ id: 'inst-1', isUsable: true }]),
+        botRepositoryLookupResolverFake({ find }),
+      );
+    const down = new Error('GitHub is down');
+    const repository = { githubRepoId: 3, fullName: 'acme/api', archived: false };
+
+    await expect(
+      asks(async () => ({
+        found: null,
+        failures: [down],
+        stoppedShort: false,
+      })).installationCovering(owner.scope, 3),
+    ).rejects.toBe(down);
+    expect(
+      await asks(async () => ({
+        found: { installationId: 'inst-1', repository: repository as never },
+        failures: [down],
+        stoppedShort: false,
+      })).installationCovering(owner.scope, 3),
+    ).toBe('inst-1');
   });
 });

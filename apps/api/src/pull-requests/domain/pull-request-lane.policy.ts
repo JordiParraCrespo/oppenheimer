@@ -13,6 +13,36 @@ export type LaneReason =
   /** GitHub did not give the paths, so no risky path can be ruled out: never quick. */
   | { code: 'files_unread'; lines: number };
 
+type LaneReasonFields = {
+  [C in LaneReason['code']]: Omit<Extract<LaneReason, { code: C }>, 'code'>;
+};
+
+/** What each code carries besides itself, and the kind of value each field is. */
+const LANE_REASON_FIELDS: {
+  [C in LaneReason['code']]: {
+    [F in keyof LaneReasonFields[C]]: LaneReasonFields[C][F] extends string ? 'string' : 'number';
+  };
+} = {
+  risky_path: { path: 'string' },
+  large_change: { lines: 'number' },
+  docs_tests_config: { files: 'number' },
+  small_change: { lines: 'number', files: 'number' },
+  medium_change: { lines: 'number', files: 'number' },
+  files_unread: { lines: 'number' },
+};
+
+/** `value` as a lane reason, or null when it is none: a code unknown here, or one without its fields. */
+export function laneReasonOf(value: unknown): LaneReason | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const reason = value as Record<string, unknown>;
+  if (typeof reason.code !== 'string' || !Object.hasOwn(LANE_REASON_FIELDS, reason.code))
+    return null;
+  const fields = Object.entries(LANE_REASON_FIELDS[reason.code as LaneReason['code']]);
+  return fields.every(([field, kind]) => typeof reason[field] === kind)
+    ? (value as LaneReason)
+    : null;
+}
+
 export interface LaneDecision {
   lane: PullRequestLane;
   reason: LaneReason;
@@ -69,6 +99,16 @@ export function decideLane(
     return { lane: 'quick', reason: { code: 'small_change', lines, files: paths.length } };
   }
   return { lane: 'medium', reason: { code: 'medium_change', lines, files: paths.length } };
+}
+
+/** Top-level directories, most-touched first; a file at the root counts as `/`. */
+export function foldersOf(paths: readonly string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const path of paths) {
+    const folder = path.includes('/') ? `${path.split('/')[0]}/` : '/';
+    counts.set(folder, (counts.get(folder) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([folder]) => folder);
 }
 
 /** `apps/api/src/auth/guard.ts` → `auth/`: the directory the rule matched, as the reader thinks of it. */

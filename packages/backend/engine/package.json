@@ -19,6 +19,9 @@
     "test:watch": "vitest",
     "arch": "depcruise src --config .dependency-cruiser.cjs"
   },
+  "dependencies": {
+    "@oppenheimer/agents-sdk": "workspace:*"
+  },
   "devDependencies": {
     "@oppenheimer/tsconfig": "workspace:^",
     "@types/node": "^22.20.1",

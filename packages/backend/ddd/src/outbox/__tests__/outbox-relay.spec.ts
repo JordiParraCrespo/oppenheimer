@@ -1,5 +1,5 @@
-import type { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dataSourceFake } from '../../__tests__/typeorm-fakes.spec-support';
 import { OutboxService } from '../outbox.service';
 import type { OutboxMessageRecord } from '../outbox-message';
 import { OutboxRelay } from '../outbox-relay';
@@ -26,26 +26,23 @@ describe('OutboxRelay', () => {
     ...overrides,
   });
 
-  let outbox: {
-    claim: ReturnType<typeof vi.fn>;
-    markProcessed: ReturnType<typeof vi.fn>;
-    markFailed: ReturnType<typeof vi.fn>;
-    extendLease: ReturnType<typeof vi.fn>;
-    registerDrainer: ReturnType<typeof vi.fn>;
-  };
+  /** The service with nothing due, whose marks and renewals keep every row they are given. */
+  const emptyOutbox = () =>
+    Object.assign(new OutboxService(dataSourceFake({})), {
+      claim: vi.fn<OutboxService['claim']>(async () => []),
+      markProcessed: vi.fn<OutboxService['markProcessed']>(async (ids) => [...ids]),
+      markFailed: vi.fn<OutboxService['markFailed']>(async () => {}),
+      extendLease: vi.fn<OutboxService['extendLease']>(async (_owner, ids) => [...ids]),
+      registerDrainer: vi.fn<OutboxService['registerDrainer']>(),
+    });
+  let outbox: ReturnType<typeof emptyOutbox>;
 
   beforeEach(() => {
-    outbox = {
-      claim: vi.fn().mockResolvedValue([]),
-      markProcessed: vi.fn(async (ids: string[]) => ids),
-      markFailed: vi.fn().mockResolvedValue(undefined),
-      extendLease: vi.fn(async (_owner: string, ids: string[]) => ids),
-      registerDrainer: vi.fn(),
-    };
+    outbox = emptyOutbox();
   });
 
   const relayWith = (publisher: (m: OutboxMessageRecord) => Promise<void>) =>
-    new OutboxRelay(outbox as unknown as OutboxService, publisher, {
+    new OutboxRelay(outbox, publisher, {
       owner: 'test:1',
     });
 
@@ -113,9 +110,7 @@ describe('OutboxRelay', () => {
     outbox.claim.mockResolvedValueOnce(rows).mockResolvedValue([]);
     // Another relay claimed `stolen` while it was delivered: the fenced mark
     // leaves it alone and does not return it.
-    outbox.markProcessed.mockImplementationOnce(async (ids: string[]) =>
-      ids.filter((id) => id !== 'stolen'),
-    );
+    outbox.markProcessed.mockImplementationOnce(async (ids) => ids.filter((id) => id !== 'stolen'));
     const relay = relayWith(async () => {});
 
     await expect(relay.drainOnce()).resolves.toBe(2);
@@ -254,7 +249,7 @@ describe('OutboxRelay', () => {
     const slow = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const service = new OutboxService({} as DataSource);
+    const service = new OutboxService(dataSourceFake({}));
     vi.spyOn(service, 'claim')
       .mockResolvedValueOnce([message({ id: 'slow' })])
       .mockResolvedValue([]);
@@ -296,8 +291,40 @@ describe('OutboxRelay', () => {
     expect(outbox.markProcessed).toHaveBeenCalledWith(['a'], 'test:1');
   });
 
+  // Regression: a stop drained the whole backlog first, however long that took.
+  it('stop() ends the drain after the batch being delivered, whatever is still due', async () => {
+    const service = new OutboxService(dataSourceFake({}));
+    const batch = (name: string) => [message({ id: `${name}-1` }), message({ id: `${name}-2` })];
+    const claim = vi
+      .spyOn(service, 'claim')
+      .mockResolvedValueOnce(batch('first'))
+      .mockResolvedValue(batch('next'));
+    const markProcessed = vi
+      .spyOn(service, 'markProcessed')
+      .mockImplementation(async (ids) => [...ids]);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const relay = new OutboxRelay(service, () => gate, { owner: 'test:1', batchSize: 2 });
+    relay.start();
+    service.wake();
+    await vi.waitFor(() => expect(claim).toHaveBeenCalled());
+    // A wake that landed meanwhile asked for one more pass; it is not owed one.
+    service.wake();
+
+    const stopping = relay.stop();
+    release();
+    await stopping;
+
+    expect(markProcessed.mock.calls).toEqual([[['first-1', 'first-2'], 'test:1']]);
+    expect(claim).toHaveBeenCalledTimes(1);
+    await expect(relay.requestDrain()).resolves.toBe(0);
+    expect(claim).toHaveBeenCalledTimes(1);
+  });
+
   it('drains on a wake once started, and no longer once stopped', async () => {
-    const service = new OutboxService({} as DataSource);
+    const service = new OutboxService(dataSourceFake({}));
     const claim = vi.spyOn(service, 'claim').mockResolvedValue([]);
     const relay = new OutboxRelay(service, async () => {}, { owner: 'test:1' });
 
@@ -337,7 +364,7 @@ describe('OutboxRelay', () => {
       });
       const logger = { warn: vi.fn() };
       const relay = new OutboxRelay(
-        outbox as unknown as OutboxService,
+        outbox,
         (m) => (m.id === 'bad' ? Promise.reject(new Error('listener threw')) : gate),
         { owner: 'test:1', logger, ...options },
       );
@@ -377,6 +404,46 @@ describe('OutboxRelay', () => {
       await drain;
     });
 
+    it('warns once for a delivery that failed, by its row and what caused it, never its payload', async () => {
+      outbox.claim
+        .mockResolvedValueOnce([
+          message({ id: 'bad', correlationId: 'req-1', payload: { email: 'ana@example.com' } }),
+        ])
+        .mockResolvedValue([]);
+      const { relay, logger } = slowRelay();
+
+      await relay.requestDrain();
+
+      expect(logger.warn.mock.calls).toStrictEqual([
+        [
+          {
+            message: 'Outbox delivery failed',
+            eventName: message({ id: 'bad' }).eventName,
+            rowId: 'bad',
+            correlationId: 'req-1',
+            error: 'listener threw',
+          },
+        ],
+      ]);
+    });
+
+    it('logs a failure without the value it quotes, and keeps the whole reason on the row', async () => {
+      const quoted = 'invalid input syntax for type uuid: "payroll for Ana"';
+      const fault = Object.assign(new Error(quoted), { code: '22P02', severity: 'ERROR' });
+      outbox.claim.mockResolvedValueOnce([message({ id: 'bad' })]).mockResolvedValue([]);
+      const logger = { warn: vi.fn() };
+      const relay = new OutboxRelay(outbox, vi.fn().mockRejectedValue(fault), {
+        owner: 'test:1',
+        logger,
+      });
+      await relay.requestDrain();
+
+      expect(logger.warn.mock.calls).toEqual([
+        [expect.objectContaining({ rowId: 'bad', error: 'database error 22P02' })],
+      ]);
+      expect(outbox.markFailed).toHaveBeenCalledWith(expect.anything(), quoted);
+    });
+
     it('logs a row whose lease was lost and stops renewing it', async () => {
       vi.useFakeTimers();
       outbox.claim
@@ -387,7 +454,10 @@ describe('OutboxRelay', () => {
       const drain = relay.requestDrain();
 
       await vi.advanceTimersByTimeAsync(600);
-      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('lease lost on 1 row(s)'));
+      expect(logger.warn).toHaveBeenCalledWith({
+        message: 'Outbox lease lost on rows still being delivered',
+        rowIds: ['b'],
+      });
       expect(outbox.extendLease).toHaveBeenLastCalledWith('test:1', ['a'], 900);
 
       release();
@@ -402,7 +472,10 @@ describe('OutboxRelay', () => {
       const drain = relay.requestDrain();
 
       await vi.advanceTimersByTimeAsync(600);
-      expect(logger.warn).toHaveBeenCalledWith('Outbox lease renewal failed: connection reset');
+      expect(logger.warn).toHaveBeenCalledWith({
+        message: 'Outbox lease renewal failed',
+        error: 'connection reset',
+      });
       expect(outbox.extendLease).toHaveBeenCalledTimes(2);
 
       release();

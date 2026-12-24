@@ -19,8 +19,12 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import type { TimelinePage } from '../../database/host-metadata.repository.port';
+import {
+  decodeTimelineCursor,
+  encodeTimelineCursor,
+} from '../../domain/host-timeline-cursor.policy';
 import { HostTimelinePageResponseDto } from '../../dtos/host-metadata.response.dto';
-import { HostMapper } from '../../host.mapper';
+import { HostMetadataMapper } from '../../host-metadata.mapper';
 import { FindHostTimelineQuery } from './find-host-timeline.query';
 import { FindHostTimelineRequest } from './find-host-timeline.request.dto';
 
@@ -31,10 +35,7 @@ import { FindHostTimelineRequest } from './find-host-timeline.request.dto';
 @UseInterceptors(AccessScopeInterceptor)
 @Controller('hosts')
 export class FindHostTimelineHttpController {
-  constructor(
-    private readonly queryBus: QueryBus,
-    private readonly mapper: HostMapper,
-  ) {}
+  constructor(private readonly queryBus: QueryBus) {}
 
   @Get(':id/timeline')
   @Version('1')
@@ -56,13 +57,13 @@ export class FindHostTimelineHttpController {
       new FindHostTimelineQuery({
         scope,
         hostId: id,
-        before: this.mapper.decodeTimelineCursor(query.before),
+        before: decodeTimelineCursor(query.before),
         limit: query.limit,
       }),
     );
     return {
-      entries: page.entries.map((entry) => this.mapper.toTimelineResponse(entry)),
-      next: this.mapper.encodeTimelineCursor(page.next),
+      entries: page.entries.map((entry) => HostMetadataMapper.toTimelineResponse(entry)),
+      next: encodeTimelineCursor(page.next),
     };
   }
 }

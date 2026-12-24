@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const ArtifactsErrors = {
   /** No such artifact in the workspace, or, for a bot revising one, not one it published. */

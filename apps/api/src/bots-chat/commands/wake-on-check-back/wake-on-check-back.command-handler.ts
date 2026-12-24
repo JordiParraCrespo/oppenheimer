@@ -1,11 +1,11 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotModelAccessResolver } from '../../application/bot-model-access.resolver';
-import { BotOwnerScopeResolver } from '../../application/bot-owner-scope.resolver';
+import { BotModelAccessResolver } from '../../application/turns/bot-model-access.resolver';
+import { BotOwnerScopeResolver } from '../../application/turns/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../bot-turn.mapper';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { checkBackTurn } from '../../domain/bot-check-back.policy';
+import { checkBackTurn } from '../../domain/follow-ups/bot-check-back.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { WakeOnCheckBackCommand } from './wake-on-check-back.command';
 

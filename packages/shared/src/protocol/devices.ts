@@ -1,4 +1,4 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { DEVICE_BUTTONS, DEVICE_INPUT_KINDS, DEVICE_KEYS } from './link.js';
 import { attachmentIdSchema, commandIdSchema, sessionIdSchema } from './primitives.js';
 

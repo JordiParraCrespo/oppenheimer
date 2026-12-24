@@ -2,18 +2,20 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotPeerMessageEvent } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { modelProviderCredentialRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
-import type { ModelProviderCredentialRepositoryPort } from '../../../../bots/database/model-provider-credential.repository.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import type {
-  BotPeerImagesResolver,
-  BotPeerImagesResult,
-} from '../../../application/bot-peer-images.resolver';
+import { ModelProviderCredentialEntity } from '../../../../bots/domain/model-provider-credential.entity';
+import {
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botPeerImagesResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import type { BotPeerImagesResult } from '../../../application/peers/bot-peer-images.resolver';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import type { BotChainState, BotChainVerdict } from '../../../domain/bot-chain.policy';
-import type { BotMessageEntity } from '../../../domain/bot-message.entity';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import type { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
+import type { BotChainState, BotChainVerdict } from '../../../domain/turns/bot-chain.policy';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { SendBotPeerMessageCommand } from '../send-bot-peer-message.command';
 import { SendBotPeerMessageCommandHandler } from '../send-bot-peer-message.command-handler';
 
@@ -74,9 +76,16 @@ function setup(
   const lookup: BotLookupPort = {
     bot: vi.fn(async (_scope: AccessScope, id: string) => (id === ada.id ? ada : grace)),
   };
-  const credentials = {
-    findOne: vi.fn(async () => ((options.key ?? true) ? Some({}) : None)),
-  } as unknown as ModelProviderCredentialRepositoryPort;
+  const stored = ModelProviderCredentialEntity.createNew({
+    organizationId,
+    provider: grace.provider,
+    sealedKey: Buffer.from('sealed'),
+    keyHint: 'k3y4',
+    updatedByUserId: owner.userId,
+  });
+  const credentials = modelProviderCredentialRepositoryFake({
+    findOne: vi.fn(async () => ((options.key ?? true) ? Some(stored) : None)),
+  });
   let verdict: BotChainVerdict | undefined;
   const enqueueFromBot = vi.fn(
     async (
@@ -95,16 +104,16 @@ function setup(
     findForRun: vi.fn(async (id: string) => (id === asking.id ? Some(asking) : None)),
     enqueueFromBot,
   } satisfies Partial<BotTurnRepositoryPort>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const stream = botStreamFake({ publish: async () => undefined });
   const images = {
     copy: vi.fn(async () => options.images ?? { images: [] }),
   };
   const handler = new SendBotPeerMessageCommandHandler(
     lookup,
     credentials,
-    turns as unknown as BotTurnRepositoryPort,
+    botTurnRepositoryFake(turns),
     stream,
-    images as unknown as BotPeerImagesResolver,
+    botPeerImagesResolverFake(images),
   );
   const send = (
     content: string,

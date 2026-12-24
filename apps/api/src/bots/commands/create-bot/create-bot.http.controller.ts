@@ -44,6 +44,11 @@ export class CreateBotHttpController {
     description: 'No active workspace',
     code: 'TENANT_001',
   })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The bot was deleted before it could be read back',
+    code: 'BOTS_001',
+  })
   @ApiProblemResponse({ status: 404, description: 'Bot group not found', code: 'BOTS_003' })
   @ApiProblemResponse({ status: 404, description: 'Host not found', code: 'HOSTS_001' })
   async create(

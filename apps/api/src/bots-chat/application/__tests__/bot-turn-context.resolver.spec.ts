@@ -1,51 +1,60 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { parseBotSlashCommand } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
-import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
-import type { BotDocumentRepositoryPort } from '../../../bots/database/bot-document.repository.port';
-import type { BotMemoryFactRepositoryPort } from '../../../bots/database/bot-memory-fact.repository.port';
-import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
-import type { PersonMemoryRepositoryPort } from '../../../bots/database/person-memory.repository.port';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import {
+  botDocumentRepositoryFake,
+  botMemoryFactRepositoryFake,
+  botRepositoryFake,
+  botSkillRepositoryFake,
+  personMemoryRepositoryFake,
+  turnCredentialsFake,
+} from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
-import type { FlagEvaluatorPort } from '../../../feature-flags/application/flag-evaluator.port';
-import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
-import type { BotConversationRepositoryPort } from '../../database/bot-conversation.repository.port';
-import type { BotConversationSummaryRepositoryPort } from '../../database/bot-conversation-summary.repository.port';
+import { flagEvaluatorFake } from '../../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import {
+  botApprovalRepositoryFake,
+  botConversationRepositoryFake,
+  botConversationSummaryRepositoryFake,
+  botMessageRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
+import { botOf } from '../../__tests__/bot-entities.spec-support';
+import { botToolboxOver } from '../../__tests__/bot-toolbox.spec-support';
+import {
+  botApprovalRequestFactoryFake,
+  botAutoReviewerFactoryFake,
+  botHeldReplyResolverFake,
+  botOwnerPermissionsResolverFake,
+  botOwnerScopeResolverFake,
+  botPermissionsResolverFake,
+  botRuleReviewerFactoryFake,
+  botSubagentRunnerFactoryFake,
+  botTurnOpeningResolverFake,
+} from '../../__tests__/bots-chat-collaborators.spec-support';
+import type { BotChannelChat } from '../../database/bot-conversation.repository.port';
 import type { BotHostConversationRepositoryPort } from '../../database/bot-host-conversation.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
-import { BotConversationSummaryEntity } from '../../domain/bot-conversation-summary.entity';
-import { BotMessageEntity } from '../../domain/bot-message.entity';
-import { telegramTurn } from '../../domain/bot-telegram-turn.policy';
-import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
+import { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
 import {
-  BOT_TURN_MAX_STEPS,
-  type BotTurnContext,
-  BotTurnEntity,
-} from '../../domain/bot-turn.entity';
-import { offeredWhereTurnRuns } from '../../domain/bot-turn-runtime.policy';
-import { whatsappContactTurn } from '../../domain/bot-whatsapp-turn.policy';
+  type BotPermissions,
+  NO_PERMISSIONS,
+} from '../../domain/approvals/bot-tool-permission.policy';
+import { telegramTurn } from '../../domain/channels/bot-telegram-turn.policy';
+import { whatsappContactTurn } from '../../domain/channels/bot-whatsapp-turn.policy';
+import { BotConversationSummaryEntity } from '../../domain/memory/bot-conversation-summary.entity';
+import { BotMessageEntity } from '../../domain/messages/bot-message.entity';
+import { type BotTurnContext, BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { offeredWhereTurnRuns } from '../../domain/turns/bot-turn-runtime.policy';
 import type { OwnerHostsPort } from '../../infrastructure/owner-hosts.port';
-import type { BotApprovalRequestFactory } from '../bot-approval-request.factory';
-import { BotApprovalStartedPolicy } from '../bot-approval-started.policy';
-import type { BotAutoReviewerFactory } from '../bot-auto-reviewer.factory';
-import type { BotHeldReplyResolver } from '../bot-held-reply.resolver';
-import { BotModelAccessResolver } from '../bot-model-access.resolver';
-import type { BotOwnerPermissionsResolver } from '../bot-owner-permissions.resolver';
-import type { BotOwnerScopeResolver } from '../bot-owner-scope.resolver';
-import type { BotPermissionsResolver } from '../bot-permissions.resolver';
-import type { BotRuleReviewerFactory } from '../bot-rule-reviewer.factory';
-import type { BotSubagentRunnerFactory } from '../bot-subagent-runner.factory';
-import type { BotToolboxFactory } from '../bot-toolbox.factory';
-import { BotTurnChannelPolicy } from '../bot-turn-channel.policy';
-import { BotTurnContextResolver } from '../bot-turn-context.resolver';
-import { BotTurnHoldPolicy } from '../bot-turn-hold.policy';
-import type { BotTurnOpeningResolver } from '../bot-turn-opening.resolver';
-import { BotVoiceReplyResolver } from '../bot-voice-reply.resolver';
+import { BotApprovalStartedPolicy } from '../approvals/bot-approval-started.policy';
+import { BotVoiceReplyResolver } from '../channels/bot-voice-reply.resolver';
+import { BotModelAccessResolver } from '../turns/bot-model-access.resolver';
+import { BotTurnChannelPolicy } from '../turns/bot-turn-channel.policy';
+import { BotTurnContextResolver } from '../turns/bot-turn-context.resolver';
+import { BotTurnHoldPolicy } from '../turns/bot-turn-hold.policy';
 
 /**
  * How a turn's moment is read and where it goes: the owner's hosts in their
@@ -57,6 +66,16 @@ import { BotVoiceReplyResolver } from '../bot-voice-reply.resolver';
  * own rows are the integration spec's.
  */
 const HOME = '11111111-1111-4111-8111-111111111111';
+
+const watched = watchUnexpectedCalls();
+
+/** The WhatsApp chat a contact's turn answers in, on the linked number the contact turns name. */
+function whatsappChat(
+  chatId: string,
+  whatsappAccountId = '0b3e2a1c-6666-4c5d-8e6f-70819203b4c5',
+): BotChannelChat {
+  return { kind: 'whatsapp', organizationId: 'org-1', botId: 'bot-1', whatsappAccountId, chatId };
+}
 
 function skill(
   name: string,
@@ -93,7 +112,7 @@ function setup(
     /** The bot's last turn that reached the provider or failed. */
     lastOnProvider?: BotTurnEntity;
     /** The channel chat a channel's turn answers in; none by default. */
-    channelChat?: { chatId: string; kind?: 'whatsapp'; whatsappAccountId?: string };
+    channelChat?: BotChannelChat;
     /** What the owner set for the bot's tools; nothing by default. */
     permissions?: BotPermissions;
     /** The GLM model the turn runs on; one the catalog does not list by default. */
@@ -114,64 +133,73 @@ function setup(
   const skills = conversation.skills ?? [];
   const offered = (conversation.offered ?? []).map((name) => ({ name, description: `${name}.` }));
   const owner = emptyScope('owner-1', 'org-1');
-  const bot = {
-    id: 'bot-1',
+  const bot = botOf({
     name: 'Ops',
-    description: '',
-    createdByUserId: 'owner-1',
     homeHostId: conversation.homeHostId === undefined ? HOME : conversation.homeHostId,
     permission: 'auto',
     runtime: conversation.runtime ?? 'oppenheimer',
-  };
+  });
+  const approval = BotApprovalEntity.request({
+    organizationId: 'org-1',
+    botId: 'bot-1',
+    turnId: 't-1',
+    tool: 'archive_mail',
+    input: {},
+    summary: 'Archive 25 threads',
+  });
+  approval.approve('owner-1', new Date('2026-10-15T08:59:00Z'));
+  if (conversation.approval === 'ran') approval.recordResult('Archived 25 threads.', false);
   const hostConversations = {
     find: vi.fn(async () => conversation.hostConversation ?? null),
     remember: vi.fn(async () => {}),
   } satisfies BotHostConversationRepositoryPort;
+  const conversations = watched(
+    botConversationRepositoryFake({
+      findChannelChat: async () => conversation.channelChat ?? null,
+    }),
+  );
   const access = new BotModelAccessResolver(
-    { findForTurn: async () => Some(bot) } as unknown as BotRepositoryPort,
-    {
+    botRepositoryFake({ findForTurn: async () => Some(bot) }),
+    turnCredentialsFake({
       forTurn: async () => ({ apiKey: 'key' }),
       has: async () => true,
-    } satisfies TurnCredentialsPort,
+    }),
   );
-  const turns = {
-    findLastContext: async () => conversation.lastContext ?? null,
-    findLastOnProvider: async () => conversation.lastOnProvider ?? null,
-  } satisfies Pick<
-    BotTurnRepositoryPort,
-    'findLastContext' | 'findLastOnProvider'
-  > as unknown as BotTurnRepositoryPort;
+  const turns = watched(
+    botTurnRepositoryFake({
+      findLastContext: async () => conversation.lastContext ?? null,
+      findLastOnProvider: async () => conversation.lastOnProvider ?? null,
+    }),
+  );
   const resolver = new BotTurnContextResolver(
     access,
-    { findAllForTurn: async () => [] } as unknown as BotDocumentRepositoryPort,
-    { findAllForTurn: async () => [] } as unknown as BotMemoryFactRepositoryPort,
-    {
+    botDocumentRepositoryFake({ findAllForTurn: async () => [] }),
+    botMemoryFactRepositoryFake({ findAllForTurn: async () => [] }),
+    botSkillRepositoryFake({
       findAllForTurn: async () => skills,
       markUsed: async () => undefined,
-    } as unknown as BotSkillRepositoryPort,
-    {
+    }),
+    personMemoryRepositoryFake({
       find: async (organizationId: string, userId: string) => ({
         organizationId,
         userId,
         about: userId === 'owner-1' ? (conversation.about ?? '') : 'Not the owner.',
         updatedAt: null,
       }),
-    } as unknown as PersonMemoryRepositoryPort,
-    {
-      findHistory: conversation.findHistory ?? (async () => []),
-    } as unknown as BotMessageRepositoryPort,
-    {
+    }),
+    watched(
+      botMessageRepositoryFake({ findHistory: conversation.findHistory ?? (async () => []) }),
+    ),
+    botConversationSummaryRepositoryFake({
       findForBot: async () => (conversation.summary ? Some(conversation.summary) : None),
-    } as unknown as BotConversationSummaryRepositoryPort,
-    {
+    }),
+    botOwnerScopeResolverFake({
       resolve: async () => (conversation.ownerLeft ? null : owner),
-    } as unknown as BotOwnerScopeResolver,
+    }),
     { hostsOf: vi.fn(hostsOf) },
     turns,
-    new BotTurnChannelPolicy({
-      findChannelChat: async () => conversation.channelChat ?? null,
-    } as unknown as BotConversationRepositoryPort),
-    {
+    new BotTurnChannelPolicy(conversations),
+    Object.assign(botToolboxOver(), {
       tools: () => [
         {
           name: 'archive_mail',
@@ -184,47 +212,58 @@ function setup(
       // The toolbox's own rule for a home's turn, so the prompt shows what it offers.
       catalog: (_granted: unknown, standing: { onHost?: boolean }) =>
         offered.filter((tool) => offeredWhereTurnRuns(tool.name, standing.onHost === true)),
-    } as unknown as BotToolboxFactory,
-    {} as BotApprovalRequestFactory,
-    { heldScopes: async () => new Set() } as unknown as BotOwnerPermissionsResolver,
-    {
+    }),
+    botApprovalRequestFactoryFake(),
+    botOwnerPermissionsResolverFake({ heldScopes: async () => new Set() }),
+    botTurnOpeningResolverFake({
       resolve: async () => ({
         prompt: opening,
         images: [],
         command: parseBotSlashCommand(opening),
         message: conversation.message ?? null,
       }),
-    } as unknown as BotTurnOpeningResolver,
-    { create: () => ({ run: async () => [] }) } as unknown as BotSubagentRunnerFactory,
-    {
+    }),
+    botSubagentRunnerFactoryFake({ create: () => ({ run: async () => [] }) }),
+    botPermissionsResolverFake({
       forBot: async () => conversation.permissions ?? NO_PERMISSIONS,
-    } as unknown as BotPermissionsResolver,
-    {
+    }),
+    botRuleReviewerFactoryFake({
       create: () => ({ review: async () => ({ effect: 'none' }) }),
-    } as unknown as BotRuleReviewerFactory,
-    {
-      create: () => ({ review: async () => ({ outcome: 'ask', reason: 'unused' }) }),
-    } as unknown as BotAutoReviewerFactory,
-    new BotApprovalStartedPolicy({
-      findForRun: async () =>
-        Some({ running: conversation.approval !== 'ran' } as BotApprovalEntity),
-    } as unknown as BotApprovalRepositoryPort),
-    new BotTurnHoldPolicy(turns, {
-      keyLeftAfter: async () => false,
-    } as unknown as TurnCredentialsPort),
+    }),
+    botAutoReviewerFactoryFake({
+      create: () => ({
+        review: async () => ({
+          outcome: 'ask',
+          risk: 'low',
+          authorization: 'none',
+          reason: 'unused',
+        }),
+      }),
+    }),
+    new BotApprovalStartedPolicy(
+      watched(
+        botApprovalRepositoryFake({
+          findForRun: async () => Some(approval),
+        }),
+      ),
+    ),
+    new BotTurnHoldPolicy(
+      turns,
+      turnCredentialsFake({
+        keyLeftAfter: async () => false,
+      }),
+    ),
     new BotVoiceReplyResolver(
-      {
-        findChannelChat: async () => conversation.channelChat ?? null,
-      } as unknown as BotConversationRepositoryPort,
-      {} as BotPermissionsResolver,
+      conversations,
+      botPermissionsResolverFake(),
       access,
-      { execute: async () => true } as unknown as QueryBus,
-      {} as CommandBus,
+      queryBusFake(async () => true),
+      commandBusFake(),
     ),
     // No answer is held back here (`deliver-channel-reply.command-handler.spec.ts`).
-    { before: async () => null } as unknown as BotHeldReplyResolver,
+    botHeldReplyResolverFake({ before: async () => null }),
     hostConversations,
-    { valueOf: () => conversation.engine ?? 'sdk' } as unknown as FlagEvaluatorPort,
+    flagEvaluatorFake({}, { bot_engine: conversation.engine ?? 'sdk' }),
   );
   const turnFrom = (timeZone: string | null) =>
     BotTurnEntity.queue({
@@ -242,6 +281,7 @@ function setup(
     shape,
     resolver,
     hostConversations,
+    conversations,
     /** What the engine is sent, for a turn that runs. */
     resolve: async (at?: Date, timeZone: string | null = null) => {
       const shaped = await shape(at, timeZone);
@@ -257,7 +297,7 @@ describe('BotTurnContextResolver', () => {
   it('hands every turn to the approval-started policy: a message of yours runs as read', async () => {
     const usual = await setup(async () => []).shape();
     expect(usual?.takesSteers).toBe(true);
-    expect(usual?.request.maxSteps).toBe(BOT_TURN_MAX_STEPS);
+    expect(usual?.request.maxSteps).toBeUndefined();
 
     const started = BotMessageEntity.createNew({
       organizationId: 'org-1',
@@ -397,7 +437,7 @@ describe('BotTurnContextResolver', () => {
       skills: [skill('triage', { userInvocable: true })],
       offered: ['archive_mail'],
       opening: '/triage',
-      channelChat: { chatId: '120363000000000001@g.us' },
+      channelChat: whatsappChat('120363000000000001@g.us'),
       findHistory,
     });
     const { turn } = whatsappContactTurn(
@@ -444,7 +484,7 @@ describe('BotTurnContextResolver', () => {
   it('runs a contact’s turn of a host bot on the host as a guest: no home, no tools, no manual of the owner’s, no conversation of the home’s', async () => {
     const { resolver, hostConversations } = setup(async () => [], {
       runtime: 'host',
-      channelChat: { chatId: '120363000000000001@g.us' },
+      channelChat: whatsappChat('120363000000000001@g.us'),
       hostConversation: '5f0c6f3e-1111-4c5d-8e6f-70819203b4c5',
     });
     const { turn } = whatsappContactTurn(
@@ -497,7 +537,7 @@ describe('BotTurnContextResolver', () => {
     });
     const greeting = (permissions: BotPermissions) => {
       const { resolver } = setup(async () => [], {
-        channelChat: { kind: 'whatsapp', whatsappAccountId: accountId, chatId: groupId },
+        channelChat: whatsappChat(groupId, accountId),
         permissions,
       });
       const { turn } = whatsappContactTurn(
@@ -534,7 +574,7 @@ describe('BotTurnContextResolver', () => {
   // What breaks this: a Telegram turn queued before its Telegram bot was
   // disconnected running anyway, with the owner's tools, for nobody.
   it('ends a Telegram turn at once when its Telegram bot was disconnected', async () => {
-    const { resolver } = setup(async () => []);
+    const { resolver, conversations } = setup(async () => []);
     const { turn } = telegramTurn(
       {
         organizationId: 'org-1',
@@ -553,6 +593,10 @@ describe('BotTurnContextResolver', () => {
       },
     );
     expect(await resolver.resolve(turn, new Date())).toBeNull();
+    expect(conversations.findChannelChat).toHaveBeenCalledWith(
+      'org-1',
+      '0b3e2a1c-5555-4c5d-8e6f-70819203b4c5',
+    );
   });
 
   // What breaks this: a routine run or a wake reaching a provider that just

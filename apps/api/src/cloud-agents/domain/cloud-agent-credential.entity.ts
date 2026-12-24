@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AggregateRoot, type CreateEntityProps } from '@oppenheimer/backend-ddd';
+import { AggregateRoot, type CreateEntityProps } from '@oppenheimer/backend-ddd/domain';
 import type { CloudAgentProviderId } from '@oppenheimer/shared';
 
 export interface CloudAgentCredentialProps {

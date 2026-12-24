@@ -159,7 +159,7 @@ describe('Gmail connection history marks (integration)', () => {
         refreshTokenSealed: Buffer.from('new grant'),
         scopes: [],
       });
-      await connections.save(fresh);
+      await connections.saveGrant(fresh);
 
       stale.revoke();
       await connections.markRevoked(stale);

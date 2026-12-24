@@ -17,11 +17,19 @@ function agentSdksLiveInAgents(from = {}) {
 }
 
 /**
+ * Test code: a spec, and whatever lives under a `__tests__` folder (its
+ * fixtures included). A package's `testing/` folder is not in it: that is a
+ * public entrypoint other packages' tests import (`backend-authz`'s
+ * `expectAbility`), shipped like any other production file.
+ */
+const TEST_CODE = '\\.(spec|test)\\.ts$|/__tests__/';
+
+/**
  * Dependency-cruiser rules for a backend package (`packages/backend/*`). A
  * package is a seam the API builds on: it stays inside its own folder, names
  * every package it uses in its package.json, knows nothing of the apps or the
- * console, and the agent SDKs stay in `agents`, the one package whose job is
- * to wrap them.
+ * console, keeps its tests out of what it ships, and the agent SDKs stay in
+ * `agents`, the one package whose job is to wrap them.
  *
  * @param {object} options
  * @param {string} options.name the package's folder under packages/backend
@@ -61,8 +69,16 @@ module.exports = function backendPackage({ name }) {
       comment:
         'Production code that loads a devDependency works here and fails where only dependencies are installed. A type-only import is erased at build and may name one.',
       severity: 'error',
-      from: { pathNot: '\\.(spec|test)\\.ts$|/__tests__/|/testing/' },
+      from: { pathNot: `${TEST_CODE}|/testing/` },
       to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only', 'npm-peer'] },
+    },
+    {
+      name: 'no-test-code-at-runtime',
+      comment:
+        'Production code that reaches a spec or a __tests__ file, directly or through another file, ships test code and breaks when the build leaves tests out. Share it from a testing/ entrypoint instead.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: TEST_CODE },
+      to: { path: TEST_CODE, reachable: true },
     },
     {
       name: 'knows-no-app-or-client',

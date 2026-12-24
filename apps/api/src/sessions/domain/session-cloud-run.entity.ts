@@ -1,4 +1,8 @@
-import { ArgumentInvalidException, type CreateEntityProps, Entity } from '@oppenheimer/backend-ddd';
+import {
+  ArgumentInvalidException,
+  type CreateEntityProps,
+  Entity,
+} from '@oppenheimer/backend-ddd/domain';
 import {
   CLOUD_AGENT_STATUSES,
   type CloudAgentProviderId,

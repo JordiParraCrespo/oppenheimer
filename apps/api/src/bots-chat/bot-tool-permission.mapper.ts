@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { BotToolDecision } from '@oppenheimer/shared';
 import { BotToolPermissionOrmEntity } from './database/bot-tool-permission.orm-entity';
-import { BotToolPermissionEntity } from './domain/bot-tool-permission.entity';
-import type { BotPermissionsView } from './domain/bot-tool-permission.policy';
+import { BotToolPermissionEntity } from './domain/approvals/bot-tool-permission.entity';
+import type { BotPermissionsView } from './domain/approvals/bot-tool-permission.policy';
 import {
   type BotPermissionRuleDto,
   BotPermissionsResponseDto,

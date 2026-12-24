@@ -3,7 +3,7 @@ import type {
   PlacePeriod,
   PlaceTime,
   PlaceTypedHours,
-} from '../domain/place-hours.policy';
+} from '../domain/places/place-hours.policy';
 import type { PlaceCandidate, PlaceDetails } from './places.port';
 
 /**

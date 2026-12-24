@@ -1,8 +1,13 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
-import type { WatchedSubject } from '../../../../automations/domain/automation-read.types';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchedSubjectsFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { ReceiveInboundDeliveryCommand } from '../../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
-import type { GmailCallResolver } from '../../../application/gmail-call.resolver';
+import type { WatchedSubject } from '../../../../inbound-events/domain/watched-subject.types';
+import { gmailCallResolverFake } from '../../../__tests__/mail-collaborators.spec-support';
+import {
+  gmailConnectionRepositoryFake,
+  gmailProviderFake,
+} from '../../../__tests__/mail-ports.spec-support';
 import { MailTrackResolver } from '../../../application/mail-track.resolver';
 import { MailWatchResolver } from '../../../application/mail-watch.resolver';
 import type { GmailConnectionRepositoryPort } from '../../../database/gmail-connection.repository.port';
@@ -59,7 +64,7 @@ function setup(
   connections: GmailConnectionEntity[],
   watched: (connections: GmailConnectionEntity[]) => WatchedSubject[],
 ) {
-  const provider = {
+  const provider = gmailProviderFake({
     currentHistoryId: vi.fn(async () => '500'),
     newMessages: vi.fn<GmailProviderPort['newMessages']>(async () => ({
       messageIds: ['m1', 'm2'],
@@ -72,13 +77,14 @@ function setup(
     readSummaries: vi.fn<GmailProviderPort['readSummaries']>(async (_grant, ids) =>
       ids.map((id) => summary(id)),
     ),
-  };
-  const gmail = {
-    call: vi.fn(
-      async (_connection: GmailConnectionEntity, run: (p: unknown, g: unknown) => unknown) =>
-        run(provider, { accessToken: 'token' }),
-    ),
-  } as unknown as GmailCallResolver;
+  });
+  const gmailCalled = vi.fn();
+  const gmail = gmailCallResolverFake({
+    call: async (connection, run) => {
+      gmailCalled(connection.id);
+      return run(provider, { connectionId: connection.id, refreshToken: '1//ana' });
+    },
+  });
   const repository: Pick<
     GmailConnectionRepositoryPort,
     | 'findManyForSystem'
@@ -95,20 +101,22 @@ function setup(
     recordWatchRead: vi.fn(async () => undefined),
     recordWatchFailure: vi.fn(async () => undefined),
   };
-  const queryBus = { execute: vi.fn(async () => watched(connections)) } as unknown as QueryBus;
-  const commands = vi.fn(async () => undefined);
+  const subjects = watchedSubjectsFake({
+    findWatchedSubjects: async () => watched(connections),
+  });
+  const commands = vi.fn(async (_command: ReceiveInboundDeliveryCommand) => undefined);
   const handler = new PollWatchedMailCommandHandler(
-    queryBus,
-    { execute: commands } as unknown as CommandBus,
+    subjects,
+    commandBusFake(commands),
     new MailWatchResolver(gmail),
-    new MailTrackResolver(gmail, { execute: commands } as unknown as CommandBus, {
+    new MailTrackResolver(gmail, commandBusFake(commands), {
       findMany: vi.fn(async () => []),
       write: vi.fn(async () => true),
     }),
-    repository as GmailConnectionRepositoryPort,
+    gmailConnectionRepositoryFake(repository),
   );
   const poll = () => handler.execute(new PollWatchedMailCommand({ now: NOW }));
-  return { poll, provider, repository, commands, gmail };
+  return { poll, provider, repository, commands, gmailCalled };
 }
 
 const watching =
@@ -170,7 +178,7 @@ describe('PollWatchedMailCommandHandler', () => {
       ['m1', 'm2'],
     );
     expect(provider.readSummaries).toHaveBeenCalledWith(expect.anything(), ['m2']);
-    const [delivery] = commands.mock.calls[0] as unknown as [ReceiveInboundDeliveryCommand];
+    const [delivery] = commands.mock.calls[0];
     expect(delivery).toBeInstanceOf(ReceiveInboundDeliveryCommand);
     expect(delivery).toMatchObject({
       source: 'gmail',
@@ -226,7 +234,7 @@ describe('PollWatchedMailCommandHandler', () => {
     provider.matchingIds.mockResolvedValueOnce(['archived']);
 
     expect(await poll()).toBe(2);
-    const [delivery] = commands.mock.calls[0] as unknown as [ReceiveInboundDeliveryCommand];
+    const [delivery] = commands.mock.calls[0];
     expect(delivery.payload).toMatchObject({
       messages: [
         expect.objectContaining({ id: 'archived', matched: ['label:invoices'], inbox: false }),
@@ -247,7 +255,7 @@ describe('PollWatchedMailCommandHandler', () => {
     ]);
 
     expect(await poll()).toBe(1);
-    const [delivery] = commands.mock.calls[0] as unknown as [ReceiveInboundDeliveryCommand];
+    const [delivery] = commands.mock.calls[0];
     expect(delivery.payload).toMatchObject({ messages: [expect.objectContaining({ id: 'm2' })] });
     expect(repository.markHistory).toHaveBeenCalledWith(connection, '200');
   });
@@ -307,10 +315,10 @@ describe('PollWatchedMailCommandHandler', () => {
 
   it("never reads an account for another workspace's trigger", async () => {
     const connection = account({ organizationId: 'org-2' });
-    const { poll, gmail } = setup([connection], watching([null]));
+    const { poll, gmailCalled } = setup([connection], watching([null]));
 
     expect(await poll()).toBe(0);
-    expect(gmail.call).not.toHaveBeenCalled();
+    expect(gmailCalled).not.toHaveBeenCalled();
   });
 
   it('reads the other accounts when one fails', async () => {

@@ -3,6 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import * as Calendar from '../../application/calendar-errors.factory';
 import { GoogleConnectStateResolver } from '../../application/google-connect-state.resolver';
 import {
   CALENDAR_CONNECTION_REPOSITORY,
@@ -10,7 +11,6 @@ import {
   TOKEN_SEALER,
 } from '../../calendar.di-tokens';
 import type { CalendarConnectionRepositoryPort } from '../../database/calendar-connection.repository.port';
-import { CalendarErrors } from '../../domain/calendar.errors';
 import { canConnectAnotherAccount, nextColorIndex } from '../../domain/calendar-accounts.policy';
 import {
   CalendarConnectionEntity,
@@ -52,22 +52,20 @@ export class ConnectGoogleCalendarCommandHandler
   async execute({ scope, input }: ConnectGoogleCalendarCommand): Promise<AggregateID> {
     requireTenant(scope);
     if (!this.provider.isConfigured() || !this.sealer.isConfigured()) {
-      throw new AppError(CalendarErrors.GOOGLE_NOT_CONFIGURED);
+      throw new Calendar.CalendarGoogleNotConfiguredError();
     }
     await this.states.redeem(input.state, scope.userId, scope.organizationId);
 
     const grant = await this.exchange(input.code);
     if (!grant.refreshToken || !grant.scopes.includes(GOOGLE_CALENDAR_SCOPE)) {
-      throw new AppError(CalendarErrors.GOOGLE_GRANT_REFUSED, {
-        detail: grant.refreshToken
+      throw refused(
+        grant.refreshToken
           ? 'The calendar permission was not granted'
           : 'Google returned no refresh token',
-      });
+      );
     }
     if (!grant.account) {
-      throw new AppError(CalendarErrors.GOOGLE_GRANT_REFUSED, {
-        detail: 'Google returned no ID token naming the account',
-      });
+      throw refused('Google returned no ID token naming the account');
     }
     return this.keep(scope, scope.organizationId, {
       accountEmail: grant.account.email,
@@ -88,12 +86,12 @@ export class ConnectGoogleCalendarCommandHandler
       held.find((row) => row.isAccountOf(grant));
     if (same) {
       same.reconnect(grant);
-      await this.connections.save(same);
+      await this.connections.saveGrant(same);
       return same.id;
     }
     const colorIndex = nextColorIndex(held.map((row) => row.colorIndex));
     if (!canConnectAnotherAccount(held.length) || colorIndex === null) {
-      throw new AppError(CalendarErrors.GOOGLE_ACCOUNT_LIMIT_REACHED);
+      throw new Calendar.CalendarGoogleAccountLimitReachedError();
     }
     const connection = CalendarConnectionEntity.connect({
       organizationId,
@@ -111,9 +109,11 @@ export class ConnectGoogleCalendarCommandHandler
     } catch (error) {
       // Google's quota (`CALENDAR_010`) is not a refused code.
       if (error instanceof AppError) throw error;
-      throw new AppError(CalendarErrors.GOOGLE_GRANT_REFUSED, {
-        detail: 'Google refused the authorization code',
-      });
+      throw refused('Google refused the authorization code', error);
     }
   }
+}
+
+function refused(detail: string, cause?: unknown) {
+  return new Calendar.CalendarGoogleGrantRefusedError({ detail, cause });
 }

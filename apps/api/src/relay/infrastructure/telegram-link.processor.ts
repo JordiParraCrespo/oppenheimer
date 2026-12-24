@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
+import { Duration } from '@oppenheimer/backend-core';
 import type { TelegramMessagesMessage, TelegramStateMessage } from '@oppenheimer/shared/protocol';
 import type { RunnerLink } from '../../links/application/link-registry.port';
 import { ReceiveTelegramMessagesCommand } from '../../telegram/commands/receive-telegram-messages/receive-telegram-messages.command';
@@ -19,7 +20,7 @@ export const TELEGRAM_INTAKE_QUEUE_MAX = 4;
  */
 export const TELEGRAM_INTAKE_PER_MINUTE = 600;
 
-const MINUTE_MS = 60_000;
+const MINUTE_MS = Duration.minutes(1).toMilliseconds();
 
 interface LinkIntake {
   tail: Promise<void>;

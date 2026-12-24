@@ -28,7 +28,10 @@ export class FindRoleByIdHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Role' })
   @RequireScopes('roles:read')
-  @ApiOperation({ summary: 'Get role by ID' })
+  @ApiOperation({
+    summary: 'Get role by ID',
+    description: 'A global role, or one of the active organization’s; another’s is not found.',
+  })
   @ApiResponse({ status: 200, type: RoleResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Role not found', code: 'ROLE_001' })
   async findOne(

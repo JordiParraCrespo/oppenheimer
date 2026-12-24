@@ -1,24 +1,32 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { Scope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import { z } from 'zod/v4';
+import { z } from 'zod';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { botRepositoryFake } from '../../../../bots/__tests__/bots-ports.spec-support';
 import type { BotRepositoryPort } from '../../../../bots/database/bot.repository.port';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import { BotApprovedCallResolver } from '../../../application/bot-approved-call.resolver';
-import type { BotOwnerPermissionsResolver } from '../../../application/bot-owner-permissions.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
-import { BotPermissionsResolver } from '../../../application/bot-permissions.resolver';
-import { type BotToolArea, defineBotTool } from '../../../application/bot-tool.factory';
-import { BotToolboxFactory } from '../../../application/bot-toolbox.factory';
-import type {
-  BotApprovalEffects,
-  BotApprovalRepositoryPort,
-} from '../../../database/bot-approval.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
-import { NO_PERMISSIONS } from '../../../domain/bot-tool-permission.policy';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import {
+  botApprovalRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botToolboxOver } from '../../../__tests__/bot-toolbox.spec-support';
+import {
+  botOwnerPermissionsResolverFake,
+  botOwnerScopeResolverFake,
+  botPermissionsResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { BotApprovedCallResolver } from '../../../application/approvals/bot-approved-call.resolver';
+import {
+  type BotToolArea,
+  type BotToolCallContext,
+  defineBotTool,
+} from '../../../application/tools/bot-tool.factory';
+import type { BotApprovalEffects } from '../../../database/bot-approval.repository.port';
+import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
+import { NO_PERMISSIONS } from '../../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { RunApprovedCallCommand } from '../run-approved-call.command';
 import { RunApprovedCallCommandHandler } from '../run-approved-call.command-handler';
 
@@ -34,6 +42,8 @@ import { RunApprovedCallCommandHandler } from '../run-approved-call.command-hand
  */
 const OWNER = 'owner-1';
 const SESSION = '0b6c3f0e-5a7d-4c1e-9f2a-1d2e3f4a5b6c';
+
+const watched = watchUnexpectedCalls();
 
 function setup(
   options: {
@@ -75,11 +85,12 @@ function setup(
   approval.markPersisted();
   if (options.alreadyRan) approval.recordResult('Started session s-0.', false);
 
-  const run = vi.fn(async (input: { task: string }) => {
+  const run = vi.fn(async (input: { task: string }, _context: BotToolCallContext) => {
     if (options.fails) throw new Error('boom');
     return { content: `Started session for ${input.task}.`, sessionId: SESSION };
   });
   const area: BotToolArea = {
+    group: 'sessions',
     definitions: () => [
       defineBotTool({
         name: 'sessions_start',
@@ -91,44 +102,36 @@ function setup(
       }),
     ],
   };
-  const none: BotToolArea = { definitions: () => [] };
-  // Every other positional area offers nothing, however many the toolbox takes.
-  const areas = Array.from({ length: BotToolboxFactory.length }, (_, i) => (i === 0 ? area : none));
-  const toolbox = new (
-    BotToolboxFactory as unknown as new (
-      ...areas: BotToolArea[]
-    ) => BotToolboxFactory
-  )(...areas);
-  const owners = {
+  const toolbox = botToolboxOver(area);
+  const owners = botOwnerScopeResolverFake({
     resolve: vi.fn(async () => emptyScope(OWNER, 'org-1')),
-  } as unknown as BotOwnerScopeResolver;
+  });
 
-  const approvals = {
-    findForRun: vi.fn(async () => Some(approval)),
-    saveTransition: vi.fn(
-      async (_approval: BotApprovalEntity, _effects?: BotApprovalEffects) => true,
-    ),
-  } satisfies Partial<BotApprovalRepositoryPort>;
+  const approvals = watched(
+    botApprovalRepositoryFake({
+      findForRun: async () => Some(approval),
+      saveTransition: async () => true,
+    }),
+  );
   const bots = { findForTurn: vi.fn(async () => Some(bot)) } satisfies Partial<BotRepositoryPort>;
-  const turns = {
-    findForRun: vi.fn(async () => Some(asked)),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const turns = watched(botTurnRepositoryFake({ findForRun: async () => Some(asked) }));
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const handler = new RunApprovedCallCommandHandler(
-    approvals as unknown as BotApprovalRepositoryPort,
-    bots as unknown as BotRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
+    approvals,
+    botRepositoryFake(bots),
+    turns,
     stream,
     new BotApprovedCallResolver(
       owners,
       toolbox,
-      {
+      botOwnerPermissionsResolverFake({
         // The owner's roles cover the tool: what runs is the scopes' call.
         heldScopes: async () => new Set<Scope>(['sessions:read', 'sessions:write']),
-      } as unknown as BotOwnerPermissionsResolver,
-      {
+      }),
+      botPermissionsResolverFake({
         forBot: async () => NO_PERMISSIONS,
-      } as unknown as BotPermissionsResolver,
+      }),
+      approvals,
     ),
   );
   const execute = () =>

@@ -3,8 +3,9 @@ import {
   AggregateRoot,
   ArgumentInvalidException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { WHATSAPP_LABEL_MAX, type WhatsappAccountStatus } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { WhatsappConnectionChangedDomainEvent } from './events/whatsapp-connection-changed.domain-event';
 import { sameWhatsappNumber } from './whatsapp-number.policy';
 import {
@@ -220,7 +221,8 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   tellOwnerMoved(now: Date): boolean {
     if (!this.isOwnerHeld) return false;
     const told = this.props.ownerMovedToldAt;
-    if (told && now.getTime() - told.getTime() < 24 * 60 * 60 * 1000) return false;
+    if (told && Time.fromDate(now).since(Time.fromDate(told)).compareTo(Duration.days(1)) < 0)
+      return false;
     this.props.ownerMovedToldAt = now;
     return true;
   }
@@ -251,7 +253,9 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   nameOwner(jid: string, now: Date): { code: string; expiresAt: Date } | null {
     if (!isWhatsappPhoneJid(jid) || jid === this.props.phone) return null;
     const code = generateWhatsappOwnerCode();
-    const expiresAt = new Date(now.getTime() + WHATSAPP_OWNER_CODE_TTL_MS);
+    const expiresAt = Time.fromDate(now)
+      .add(Duration.milliseconds(WHATSAPP_OWNER_CODE_TTL_MS))
+      .toDate();
     this.props.ownerPendingPhone = jid;
     this.props.ownerCodeHash = hashWhatsappOwnerCode(code);
     this.props.ownerCodeExpiresAt = expiresAt;

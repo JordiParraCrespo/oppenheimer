@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import { slackAppManifest } from '@oppenheimer/shared';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
+import { slackAccountCursor } from './application/slack-account-cursor.policy';
 import { SlackAccountOrmEntity } from './database/slack-account.orm-entity';
 import { SlackAccountEntity } from './domain/slack-account.entity';
+import type { SlackAccountPageResponseDto } from './dtos/slack-account.response.dto';
 import { SlackAccountResponseDto } from './dtos/slack-account.response.dto';
 import { SlackAppSetupResponseDto } from './dtos/slack-app-setup.response.dto';
 import { SlackOwnerLinkResponseDto } from './dtos/slack-owner-link.response.dto';
@@ -104,5 +108,11 @@ export class SlackAccountMapper
     dto.url = link.url;
     dto.expiresAt = link.expiresAt.toISOString();
     return dto;
+  }
+
+  toPageResponse(page: ListPage<SlackAccountEntity>, limit: number): SlackAccountPageResponseDto {
+    return toListPageResponse(page, limit, slackAccountCursor.encode, (row) =>
+      this.toResponse(row),
+    );
   }
 }

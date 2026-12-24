@@ -14,7 +14,7 @@ import { BotEntity } from '../../bots/domain/bot.entity';
 import { BotNoticeMapper } from '../bot-notice.mapper';
 import { BotNoticeOrmEntity } from '../database/bot-notice.orm-entity';
 import { BotNoticeRepository } from '../database/bot-notice.repository';
-import { BotNoticeEntity } from '../domain/bot-notice.entity';
+import { BotNoticeEntity } from '../domain/notices/bot-notice.entity';
 import { insertBot, insertOrganization, insertUser } from './bot-rows.spec-support';
 
 /**

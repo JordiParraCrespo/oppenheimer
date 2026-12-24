@@ -8,7 +8,7 @@
   dates, relative time) are `src/formatter.ts`; `src/i18n.service.ts` is what
   a NestJS provider injects; `src/i18n.module.ts` takes the bundles.
 - This package owns no copy. A new string goes in
-  `packages/translations/<locale>/index.json`, in every locale, and the API
+  `packages/translations/<locale>/<area>.json`, in every locale, and the API
   passes the bundles in `app.module.ts`.
 
 ## Before pushing

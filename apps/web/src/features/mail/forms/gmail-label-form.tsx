@@ -7,7 +7,11 @@ import {
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-/** One field: the account's name, over the shared schema's bounds. A blank name falls back to the address. */
+/**
+ * One field: the account's name, over the shared schema's bounds. A blank name
+ * falls back to the address. It starts from the saved name and does not follow
+ * it: a rename that answers late would replace what is being typed.
+ */
 export function GmailLabelForm({
   label,
   isPending,
@@ -26,7 +30,7 @@ export function GmailLabelForm({
     formState: { errors },
   } = useForm<UpdateGmailConnectionDto>({
     resolver: useZodResolver(updateGmailConnectionSchema),
-    values: { label },
+    defaultValues: { label },
   });
 
   return (

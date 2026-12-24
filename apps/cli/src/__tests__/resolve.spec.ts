@@ -104,10 +104,13 @@ describe('resolveRepository', () => {
   it('falls back to the installations when no project holds it, asking the owner’s first', async () => {
     const fetchImpl = respond({
       '/projects': { data: [], meta: { total: 0, limit: 100, nextCursor: null } },
-      '/installations': [
-        { id: 'inst-other', accountLogin: 'someone' },
-        { id: 'inst-acme', accountLogin: 'acme' },
-      ],
+      '/installations/page': {
+        data: [
+          { id: 'inst-other', accountLogin: 'someone' },
+          { id: 'inst-acme', accountLogin: 'acme' },
+        ],
+        meta: { total: 2, limit: 100, nextCursor: null },
+      },
       '/installations/inst-acme/repositories': {
         data: [
           { githubRepoId: 98, fullName: 'acme/api-docs', defaultBranch: 'main' },

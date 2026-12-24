@@ -2,7 +2,7 @@ import {
   ArgumentInvalidException,
   type DomainPrimitive,
   ValueObject,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 
 export class Email extends ValueObject<string> {
   // Pragmatic RFC 5322-ish check — good enough to reject obvious garbage.

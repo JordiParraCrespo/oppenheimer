@@ -83,3 +83,9 @@ export interface StoredHostTimelineEntry extends HostTimelineEntry {
   id: string;
   occurredAt: Date;
 }
+
+/** Where a walk down a host's timeline stands: the last entry's instant and its id, which breaks ties. */
+export interface TimelineCursor {
+  occurredAt: Date;
+  id: string;
+}

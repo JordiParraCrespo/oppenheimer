@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { Option } from 'oxide.ts';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { HostPairingTokenEntity } from '../domain/host-pairing-token.entity';
 
 export interface MintFence {
@@ -16,9 +17,17 @@ export interface MintFence {
  * verb rather than a noun of its own.
  */
 export interface HostPairingTokenRepositoryPort {
-  save(entity: HostPairingTokenEntity): Promise<HostPairingTokenEntity>;
+  /**
+   * Stores that `entity` was revoked and nothing else of it: a host may have
+   * redeemed the token since it was loaded, and its `redeemedHostId` is what a
+   * retried registration is answered from. A token revoked already keeps its
+   * first revocation.
+   */
+  revoke(entity: HostPairingTokenEntity): Promise<void>;
   /** Tokens the caller minted, newest first. */
   findAll(scope: AccessScope): Promise<HostPairingTokenEntity[]>;
+  /** One page of them, and how many there are in all. */
+  findPage(scope: AccessScope, page: ListPageRequest): Promise<ListPage<HostPairingTokenEntity>>;
   /** `None` both for a missing token and for someone else's. */
   findOneById(scope: AccessScope, id: string): Promise<Option<HostPairingTokenEntity>>;
   /**

@@ -39,7 +39,11 @@ export class FindMilestoneHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Task' })
   @RequireScopes('tasks:read')
-  @ApiOperation({ summary: 'Get one milestone, with its progress' })
+  @ApiOperation({
+    summary: 'Get one milestone, with its progress',
+    description:
+      'The milestone with how many of its tasks are Done and how many it has. One in another workspace is not found.',
+  })
   @ApiResponse({ status: 200, type: MilestoneResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Milestone not found', code: 'TASKS_002' })
   async get(

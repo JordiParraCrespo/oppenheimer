@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -96,7 +97,7 @@ func TestATailPageIsTheLastTurnsThatReachTheEnd(t *testing.T) {
 func TestAPageAfterACursorIsOnlyWhatCameAfterIt(t *testing.T) {
 	projects := write(t, turnLines(2)...)
 	first := pageOf(t, projects, app.TranscriptPageRequest{})
-	appendLines(t, claudeFile(projects),
+	chattest.Append(t, claudeFile(projects),
 		`{"type":"user","uuid":"p2","message":{"role":"user","content":"Prompt 2"}}`,
 		`{"type":"assistant","uuid":"a2","message":{"role":"assistant","content":[{"type":"text","text":"Reply 2"}]}}`)
 
@@ -182,7 +183,7 @@ func TestALineStillBeingWrittenIsLeftForTheNextPage(t *testing.T) {
 	if got := entryUUIDs(page.Entries); len(got) != 4 || page.Next != offsetOf(lines, len(lines)) || !page.AtEnd {
 		t.Fatalf("page = %v, next %d, at end %v", got, page.Next, page.AtEnd)
 	}
-	appendLines(t, claudeFile(projects), half[20:])
+	chattest.Append(t, claudeFile(projects), half[20:])
 	next := pageOf(t, projects, app.TranscriptPageRequest{Conversation: page.Conversation, After: page.Next})
 	if got := entryUUIDs(next.Entries); !slices.Equal(got, []string{"p1"}) {
 		t.Fatalf("the finished line read as %v", got)
@@ -255,7 +256,7 @@ func TestAReplyStillBeingWrittenWaitsForTheNextPage(t *testing.T) {
 		}
 	}
 
-	appendLines(t, path, chunk("agent_message_chunk", "it had no initial value."))
+	chattest.Append(t, path, chunk("agent_message_chunk", "it had no initial value."))
 	quiet := time.Now().Add(-time.Minute)
 	if err := os.Chtimes(path, quiet, quiet); err != nil {
 		t.Fatal(err)

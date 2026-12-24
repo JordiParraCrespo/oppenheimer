@@ -1,4 +1,4 @@
-import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
+import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
 import type { TaskStatus } from '@oppenheimer/shared';
 import type { PlanActor } from '../plan-change.types';
 import type { TaskActivityKind } from '../task-activity.policy';

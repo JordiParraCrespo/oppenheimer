@@ -426,6 +426,23 @@ describe('launch mapping', () => {
     }
   });
 
+  // A default behind "More models" would start every new session on a model
+  // the picker's first list does not show.
+  it('defaults every agent to a current model, never an earlier generation', () => {
+    for (const id of CODING_AGENT_IDS) {
+      expect(CODING_AGENTS[id].models.find((model) => model.default)?.legacy, id).toBeUndefined();
+    }
+  });
+
+  // Dropped from the list, a session saved on one would lose its effort.
+  it('keeps the earlier Claude models behind More models in Pi and Oh My Pi', () => {
+    for (const id of ['pi', 'omp'] as const) {
+      expect(
+        CODING_AGENTS[id].models.filter((model) => model.legacy).map((model) => model.label),
+      ).toEqual(['Opus 5.5', 'Sonnet 5.5', 'Fable 5.1']);
+    }
+  });
+
   it('is frozen, like the rest of the catalog', () => {
     for (const id of CODING_AGENT_IDS) {
       expect(Object.isFrozen(CODING_AGENTS[id].launch)).toBe(true);
@@ -447,7 +464,7 @@ describe('the runner launch table', () => {
     const { readFileSync } = await import('node:fs');
     const { createRequire } = await import('node:module');
     const require = createRequire(import.meta.url);
-    // The generator reads the built catalog, as the shared build does; the
+    // The generator reads the built catalog, as `check:generated` does; the
     // committed Go file must be byte-identical to what it renders now.
     const {
       outputPath,

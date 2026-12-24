@@ -1,7 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { canAccess } from '@oppenheimer/shared';
+import type { AbilityRequest } from '../../auth/application/ability.port';
 import { AuthErrors } from '../../auth/domain/auth.errors';
-import type { AbilityRequest } from '../../roles/application/ability.factory';
 import type { UserEntity } from '../domain/user.entity';
 
 /**

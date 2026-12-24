@@ -1,5 +1,11 @@
 import type { SessionDecision } from '@oppenheimer/shared';
-import { answerNeedsPerson, isDestructiveDecision } from '../domain/bot-session-decision.policy';
+import {
+  answerNeedsPerson,
+  decisionAnswerOf,
+  decisionAnswerSummary,
+  describeDecision,
+  isDestructiveDecision,
+} from '../domain/sessions/bot-session-decision.policy';
 
 /**
  * A bot unblocks the sessions it follows on its own, except one answer:
@@ -146,5 +152,176 @@ describe('answerNeedsPerson', () => {
     expect(answerNeedsPerson(waiting(null), { decisionId: 'perm-1', option: 0 }, 'auto')).toBe(
       false,
     );
+  });
+});
+
+function dialog(
+  overrides: Partial<Extract<SessionDecision, { kind: 'permission' }>> = {},
+): SessionDecision {
+  return {
+    kind: 'permission',
+    id: 'dialog-1',
+    title: 'Run pnpm test?',
+    detail: 'pnpm test',
+    options: [{ label: 'Yes' }, { label: 'No' }],
+    ...overrides,
+  };
+}
+
+function questions(): Extract<SessionDecision, { kind: 'question' }> {
+  return {
+    kind: 'question',
+    id: 'ask-1',
+    questions: [
+      {
+        header: 'Scope',
+        question: 'Which package?',
+        multiSelect: false,
+        options: [
+          { label: 'api', description: 'd'.repeat(121) },
+          { label: 'web', description: null },
+        ],
+      },
+      {
+        header: null,
+        question: 'Which checks?',
+        multiSelect: true,
+        options: [
+          { label: 'lint', description: null },
+          { label: 'test', description: 'Unit only' },
+        ],
+      },
+    ],
+  };
+}
+
+describe('a decision a session waits on, as the bot reads it', () => {
+  it('lists a permission dialog’s options by the number the answer takes', () => {
+    expect(describeDecision(dialog())).toEqual([
+      '- waiting on a permission dialog (decision dialog-1): Run pnpm test?',
+      '  about: pnpm test',
+      '  option 0: Yes',
+      '  option 1: No',
+    ]);
+    expect(describeDecision(dialog({ detail: null }))).toHaveLength(3);
+    expect(describeDecision(dialog({ detail: 'x'.repeat(501) }))[1]).toBe(
+      `  about: ${'x'.repeat(500)}… (cut)`,
+    );
+  });
+
+  it('lists each question, its picks, and which take several', () => {
+    expect(describeDecision(questions())).toEqual([
+      '- waiting on 2 questions (decision ask-1):',
+      '  question 0: Which package?',
+      `    pick 0: api (${'d'.repeat(120)}… (cut))`,
+      '    pick 1: web',
+      '  question 1 (several may be picked): Which checks?',
+      '    pick 0: lint',
+      '    pick 1: test (Unit only)',
+    ]);
+    const one = { ...questions(), questions: questions().questions.slice(1) };
+    expect(describeDecision(one)[0]).toBe('- waiting on a question (decision ask-1):');
+  });
+});
+
+describe('an answer to a decision', () => {
+  const session = (pendingDecision: SessionDecision | null) => ({
+    id: 'session-1',
+    name: 'Fix login',
+    pendingDecision,
+  });
+
+  it('goes on the card by the labels it picks, never their numbers', () => {
+    expect(
+      decisionAnswerSummary({ decision_id: 'dialog-1', option: 0 }, session(dialog())),
+    ).toEqual({ line: 'Answer "Fix login"\'s dialog "Run pnpm test?": Yes' });
+    expect(
+      decisionAnswerSummary(
+        {
+          decision_id: 'ask-1',
+          answers: [{ picks: [], other: '  the CLI ' }, { picks: [0, 1, 5] }],
+        },
+        session(questions()),
+      ),
+    ).toEqual({
+      line: 'Answer "Fix login": Which package? "the CLI"; Which checks? lint, test, option 5',
+    });
+    expect(
+      decisionAnswerSummary(
+        { decision_id: 'ask-1', answers: [{ picks: [1] }, { picks: [], other: ' ' }] },
+        session(questions()),
+      ),
+    ).toEqual({ line: 'Answer "Fix login": Which package? web; Which checks? (nothing)' });
+  });
+
+  it('is cut to 200 characters on the card', () => {
+    const long = dialog({ title: `Run ${'x'.repeat(200)}` });
+    expect(decisionAnswerSummary({ decision_id: 'dialog-1', option: 1 }, session(long))).toEqual({
+      line: `Answer "Fix login"'s dialog "Run ${'x'.repeat(195)}…": No`,
+    });
+  });
+
+  it('is refused when it is for another decision, or none waits', () => {
+    expect(
+      decisionAnswerSummary({ decision_id: 'dialog-0', option: 0 }, session(dialog())),
+    ).toEqual({
+      refusal:
+        'Session session-1 now waits on decision dialog-1, not dialog-0. Read it again with get_session, then answer that one.',
+    });
+    expect(decisionAnswerSummary({ decision_id: 'dialog-1', option: 0 }, session(null))).toEqual({
+      refusal:
+        'Session session-1 waits on no decision now. Read it again with get_session to see where it is.',
+    });
+  });
+
+  it('is refused when it does not fit what was asked', () => {
+    const needsOption = {
+      refusal: 'A permission dialog takes option, one of 0 to 1. Call again with option.',
+    };
+    expect(
+      decisionAnswerSummary({ decision_id: 'dialog-1', option: 2 }, session(dialog())),
+    ).toEqual(needsOption);
+    expect(decisionAnswerSummary({ decision_id: 'dialog-1' }, session(dialog()))).toEqual(
+      needsOption,
+    );
+    const needsAnswers = {
+      refusal:
+        'That decision has 2 question(s): give one answer for each, in order, and call again.',
+    };
+    expect(decisionAnswerSummary({ decision_id: 'ask-1' }, session(questions()))).toEqual(
+      needsAnswers,
+    );
+    expect(
+      decisionAnswerSummary(
+        { decision_id: 'ask-1', answers: [{ picks: [0] }] },
+        session(questions()),
+      ),
+    ).toEqual(needsAnswers);
+  });
+
+  it('reaches the session with its own words trimmed, and none as null', () => {
+    expect(
+      decisionAnswerOf({
+        decision_id: 'ask-1',
+        answers: [
+          { picks: [1], other: '  only the API ' },
+          { picks: [0], other: ' ' },
+          { picks: [] },
+        ],
+      }),
+    ).toEqual({
+      id: 'ask-1',
+      answers: [
+        { picks: [1], other: 'only the API' },
+        { picks: [0], other: null },
+        { picks: [], other: null },
+      ],
+      option: undefined,
+    });
+    expect(decisionAnswerOf({ decision_id: 'dialog-1', option: 1 })).toEqual({
+      id: 'dialog-1',
+      answers: undefined,
+      option: 1,
+    });
   });
 });

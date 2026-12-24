@@ -44,6 +44,13 @@ export interface CloudAgentModel {
   label: string;
 }
 
+/** The repositories a vendor reaches for a person, as URLs. */
+export interface CloudAgentRepositoryListing {
+  urls: string[];
+  /** The vendor said it has more: one missing from `urls` may still be reachable. */
+  stoppedShort: boolean;
+}
+
 /**
  * One vendor that runs coding agents in its cloud. Adding a vendor is a class
  * implementing this, its id in `CLOUD_AGENT_PROVIDERS` (`@oppenheimer/shared`),
@@ -69,9 +76,11 @@ export interface CloudAgentProvider<G = unknown> {
   identify(apiKey: string): Promise<CloudAgentKeyOwner>;
   grantFor(organizationId: string, userId: string): Promise<G>;
   launch(grant: G, launch: CloudAgentLaunch): Promise<LaunchedCloudAgent>;
+  /** The agent already started under a launch's `id`, or null when there is none. Starts nothing. */
+  find(grant: G, id: string): Promise<LaunchedCloudAgent | null>;
   read(grant: G, externalId: string, runId: string): Promise<CloudAgentRunState>;
   /** A next instruction as a new run; `CLOUD_AGENTS_012` while the agent is on one. */
   followUp(grant: G, externalId: string, prompt: string): Promise<CloudAgentRunState>;
   models(grant: G): Promise<CloudAgentModel[]>;
-  repositories(grant: G): Promise<string[]>;
+  repositories(grant: G): Promise<CloudAgentRepositoryListing>;
 }

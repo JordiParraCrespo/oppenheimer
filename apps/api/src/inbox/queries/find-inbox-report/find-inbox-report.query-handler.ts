@@ -2,8 +2,8 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
 import { requireFound } from '@oppenheimer/backend-core';
+import { InboxReportNotFoundError } from '../../application/inbox-errors.factory';
 import type { InboxReportRepositoryPort } from '../../database/inbox-report.repository.port';
-import { InboxErrors } from '../../domain/inbox.errors';
 import type { InboxReportEntity } from '../../domain/inbox-report.entity';
 import { INBOX_REPORT_REPOSITORY } from '../../inbox.di-tokens';
 import { FindInboxReportQuery } from './find-inbox-report.query';
@@ -24,7 +24,7 @@ export class FindInboxReportQueryHandler
     requireOrganization(organizationId);
     return requireFound(
       await this.reports.findOne(organizationId, reportId),
-      InboxErrors.REPORT_NOT_FOUND,
+      InboxReportNotFoundError,
       { detail: `No report ${reportId}` },
     );
   }

@@ -3,6 +3,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { planOf, sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { WhatsappAccountOrmEntity } from '../database/whatsapp-account.orm-entity';
 import { WhatsappAccountRepository } from '../database/whatsapp-account.repository';
 import { WhatsappChatGrantOrmEntity } from '../database/whatsapp-chat-grant.orm-entity';
@@ -193,6 +194,133 @@ describe('whatsapp (integration)', () => {
     expect(await grants.count(of)).toBe(0);
   });
 
+  async function insertBot(): Promise<string> {
+    const [{ id }]: { id: string }[] = await dataSource.query(
+      `INSERT INTO bot ("organizationId", "name") VALUES ($1, 'Juno') RETURNING id`,
+      [organizationId],
+    );
+    return id;
+  }
+
+  describe('a change of who answers a set of chats', () => {
+    let of: { organizationId: string; accountId: string };
+    const allowed = (chatId: string, botId: string | null = null) =>
+      WhatsappChatGrantEntity.allow({
+        ...of,
+        chatId,
+        chatKind: 'direct',
+        chatName: chatId,
+        botId,
+        grantedByBotId: null,
+      });
+    const standing = async () =>
+      new Map((await grants.findAll(of)).map((grant) => [grant.chatId, grant]));
+
+    beforeEach(async () => {
+      const mine = number(ana);
+      await accounts.insert(mine);
+      of = { organizationId, accountId: mine.id };
+    });
+
+    // What breaks this: a route that fails half way leaving some chats answered
+    // by the new bot and the rest by the old one.
+    it('writes none of it when one chat cannot be written, and all of it on the retry', async () => {
+      const [gone, moved] = [allowed('1@s.whatsapp.net'), allowed('2@s.whatsapp.net')];
+      for (const grant of [gone, moved]) await grants.insert(grant);
+      const bot = await insertBot();
+      moved.answerAs(bot);
+      const changes = (botId: string) => ({
+        delete: [gone],
+        save: [moved],
+        insert: [allowed('3@s.whatsapp.net', bot), allowed('4@s.whatsapp.net', botId)],
+      });
+
+      await expect(grants.route(of, changes(randomUUID()))).rejects.toThrow();
+      let now = await standing();
+      expect([...now.keys()].sort()).toEqual(['1@s.whatsapp.net', '2@s.whatsapp.net']);
+      expect(now.get('2@s.whatsapp.net')?.botId).toBeNull();
+
+      // Twice: a request sent again changes nothing the first did not.
+      for (const _ of [1, 2]) await grants.route(of, changes(bot));
+      now = await standing();
+      expect([...now].map(([chatId, grant]) => [chatId, grant.botId]).sort()).toEqual([
+        ['2@s.whatsapp.net', bot],
+        ['3@s.whatsapp.net', bot],
+        ['4@s.whatsapp.net', bot],
+      ]);
+    });
+
+    // What breaks this: a chat a bot allowed meanwhile losing who allowed it or
+    // the stop its person asked for.
+    it('keeps the grant a chat was given meanwhile, its stop included, with this change’s bot', async () => {
+      const raced = allowed('1@s.whatsapp.net');
+      raced.stop(new Date());
+      await grants.insert(raced);
+      await grants.save(raced, ['stoppedAt']);
+      const bot = await insertBot();
+
+      await grants.route(of, { delete: [], save: [], insert: [allowed('1@s.whatsapp.net', bot)] });
+
+      const kept = (await standing()).get('1@s.whatsapp.net');
+      expect(kept?.id).toBe(raced.id);
+      expect(kept?.isStopped).toBe(true);
+      expect(kept?.botId).toBe(bot);
+    });
+
+    describe('while the person asks the number to stop', () => {
+      const chatId = '1@s.whatsapp.net';
+      const read = async () => (await grants.findByChat(of, chatId)).unwrap();
+
+      beforeEach(async () => {
+        await grants.insert(allowed(chatId));
+      });
+
+      // What breaks this: a write putting back the columns it only read, so a bot
+      // writes to a person who asked it to stop, or the old bot answers again.
+      it.each([
+        ['one chat’s bot', (grant: WhatsappChatGrantEntity) => grants.save(grant, ['botId'])],
+        [
+          'a set of chats’ bot',
+          (grant: WhatsappChatGrantEntity) =>
+            grants.route(of, { delete: [], save: [grant], insert: [] }),
+        ],
+      ])('keeps the stop and the new bot when %s changes at once', async (_what, choose) => {
+        const bot = await insertBot();
+        for (const stopFirst of [true, false]) {
+          const [choosing, stopping] = [await read(), await read()];
+          choosing.answerAs(stopFirst ? bot : null);
+          if (stopFirst) stopping.stop(new Date());
+          else stopping.resume();
+          const writes = [() => grants.save(stopping, ['stoppedAt']), () => choose(choosing)];
+          for (const write of stopFirst ? writes : writes.reverse()) await write();
+
+          const now = await read();
+          expect([now.isStopped, now.botId]).toEqual([stopFirst, stopFirst ? bot : null]);
+        }
+      });
+    });
+
+    // What breaks this: two changes taking the same rows in two orders, which
+    // Postgres ends by failing one of them.
+    it('lets changes of the same chats at once wait for each other, never deadlock', async () => {
+      const chats = Array.from({ length: 20 }, (_, n) => `${n}@s.whatsapp.net`);
+      const [one, two] = [await insertBot(), await insertBot()];
+      for (let round = 0; round < 5; round++) {
+        await Promise.all([
+          grants.route(of, { delete: [], save: [], insert: chats.map((c) => allowed(c, one)) }),
+          grants.route(of, {
+            delete: [],
+            save: [],
+            insert: [...chats].reverse().map((c) => allowed(c, two)),
+          }),
+        ]);
+        const bots = new Set([...(await standing()).values()].map((grant) => grant.botId));
+        expect(bots.size).toBe(1);
+      }
+      expect((await standing()).size).toBe(20);
+    });
+  });
+
   // What breaks this: a report sent again adding twins, a renamed group
   // keeping its old name, a device reporting without bound, a group left
   // kept forever and filling the cap, or a number's chats outliving it.
@@ -249,8 +377,10 @@ describe('whatsapp (integration)', () => {
   });
 
   it('holds one number per host', async () => {
-    await accounts.insert(number(ana));
-    await expect(accounts.insert(number(ben))).rejects.toThrow(/UQ_whatsapp_account_host/);
+    const landed = await Promise.all([number(ana), number(ben)].map((one) => accounts.insert(one)));
+    expect([...landed].sort()).toEqual([false, true]);
+    const holder = landed[0] ? ana : ben;
+    expect((await accounts.findByHostForSystem(hostId)).unwrap().userId).toBe(holder);
   });
 
   it('keeps the host’s report across a save', async () => {
@@ -260,6 +390,31 @@ describe('whatsapp (integration)', () => {
     await accounts.save(mine);
     expect((await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap()).toMatchObject({
       status: 'connected',
+      phone: '34600111222@s.whatsapp.net',
+      displayName: 'Ana',
+    });
+  });
+
+  // What breaks this: a report, or a pairing, writing back what it only read of
+  // the other: the label just typed, or the number just learned.
+  it('keeps the label of a pairing and the number of a report that land at once', async () => {
+    const mine = number(ana);
+    await accounts.insert(mine);
+    const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
+    const [reporting, pairing] = [await read(), await read()];
+
+    pairing.repair('Travel');
+    await accounts.saveRepair(pairing);
+    reporting.report({ state: 'connected', phone: '34600111222@s.whatsapp.net', name: 'Ana' });
+    await accounts.save(reporting);
+    expect(await read()).toMatchObject({ label: 'Travel', status: 'connected' });
+
+    const again = pairing;
+    again.repair('Shop');
+    await accounts.saveRepair(again);
+    expect(await read()).toMatchObject({
+      label: 'Shop',
+      status: 'pairing',
       phone: '34600111222@s.whatsapp.net',
       displayName: 'Ana',
     });
@@ -328,7 +483,7 @@ describe('whatsapp (integration)', () => {
     });
     await grants.insert(marta);
     marta.stop(new Date());
-    await grants.save(marta);
+    await grants.save(marta, ['stoppedAt']);
     expect((await grants.findByChat(ref, silent)).unwrap().isStopped).toBe(true);
   });
 
@@ -380,6 +535,9 @@ describe('whatsapp (integration)', () => {
       ['1203@g.us', 'Family', 1],
     ]);
     expect(chats[0]?.last.text).toBe('latest from Marta');
+    expect((await messages.findChats(ref, 1)).map((chat) => chat.chatId)).toEqual([
+      '34600333444@s.whatsapp.net',
+    ]);
   });
 
   it('searches text ignoring case, taking % literally', async () => {
@@ -416,6 +574,9 @@ describe('whatsapp (integration)', () => {
       message(mine, { sentAt: new Date(Date.now() - 3_000), text: 'older' }),
       message(mine, { sentAt: new Date(Date.now() - 2_000), text: 'newer' }),
     ]);
+    // Within the cap, as nearly every batch is, nothing is picked to delete.
+    const within = await sentStatements(() => messages.pruneBeyond(ref, 3, 500));
+    expect(within.filter(({ sql }) => sql.startsWith('DELETE'))).toEqual([]);
     expect(await messages.pruneBeyond(ref, 2, 500)).toBe(1);
     expect(
       (await messages.findInChat(ref, '34600333444@s.whatsapp.net', 10, null)).map(
@@ -430,6 +591,152 @@ describe('whatsapp (integration)', () => {
     );
     expect(count).toBe(0);
   });
+
+  // WhatsApp dates a message to the second, so many share an instant. What breaks this:
+  // an ORDER BY that stops at `sentAt`, which leaves the plan and the order the
+  // rows were stored in to say which message is kept and which chat is listed.
+  // Each case stores the same rows both ways round.
+  describe.each(['lowest id first', 'highest id first'])(
+    'messages of one instant, stored %s',
+    (stored) => {
+      const instant = new Date('2026-06-01T12:00:00Z');
+
+      /** `count` ids in ascending order, told apart from every other test's. */
+      function idsOf(count: number): string[] {
+        const prefix = randomUUID().slice(0, 24);
+        return Array.from({ length: count }, (_, n) => `${prefix}${String(n).padStart(12, '0')}`);
+      }
+
+      /** Stores one row per override, its id the next in order; answers the ids. */
+      async function store(
+        account: WhatsappAccountEntity,
+        overrides: Partial<WhatsappMessageDraft>[],
+      ): Promise<string[]> {
+        const ids = idsOf(overrides.length);
+        const mapper = new WhatsappMessageMapper();
+        const rows = overrides.map((override, n) => ({
+          ...mapper.toPersistence(message(account, { sentAt: instant, ...override })),
+          id: ids[n],
+        }));
+        if (stored === 'highest id first') rows.reverse();
+        await dataSource.getRepository(WhatsappMessageOrmEntity).insert(rows);
+        return ids;
+      }
+
+      async function keptOf(accountId: string): Promise<string[]> {
+        const rows: { id: string }[] = await dataSource.query(
+          `SELECT id FROM whatsapp_message WHERE "accountId" = $1 ORDER BY id`,
+          [accountId],
+        );
+        return rows.map((row) => row.id);
+      }
+
+      async function twoAccounts() {
+        const mine = number(ana);
+        const other = number(ana, await insertHost(ana));
+        await accounts.insert(mine);
+        await accounts.insert(other);
+        return { mine, other, ref: { organizationId, accountId: mine.id } };
+      }
+
+      /** The same number, asked for from a workspace that does not hold it. */
+      const elsewhere = (ref: { accountId: string }) => ({ ...ref, organizationId: randomUUID() });
+
+      it('keeps the highest ids past the cap, a batch at a time, in that account alone', async () => {
+        const { mine, other, ref } = await twoAccounts();
+        const ids = await store(
+          mine,
+          Array.from({ length: 12 }, () => ({})),
+        );
+        const others = await store(
+          other,
+          Array.from({ length: 12 }, () => ({})),
+        );
+        const newest = ids.slice(-5);
+
+        expect(await messages.pruneBeyond(elsewhere(ref), 5, 3)).toBe(0);
+        expect(await keptOf(mine.id)).toEqual(ids);
+
+        const deleted: number[] = [];
+        const sent = await sentStatements(async () => {
+          deleted.push(await messages.pruneBeyond(ref, 5, 3));
+        });
+        expect(sent).toHaveLength(2);
+        expect(await planOf(dataSource, sent[1])).toContain('IDX_whatsapp_message_account_sent');
+        expect(await keptOf(mine.id)).toEqual(expect.arrayContaining(newest));
+        for (let batch = 0; batch < 3; batch++) deleted.push(await messages.pruneBeyond(ref, 5, 3));
+
+        expect(deleted).toEqual([3, 3, 1, 0]);
+        expect(await keptOf(mine.id)).toEqual(newest);
+        expect(await keptOf(other.id)).toEqual(others);
+      });
+
+      it('deletes what is too old from the lowest id up, a batch at a time, in that account alone', async () => {
+        const { mine, other, ref } = await twoAccounts();
+        const ids = await store(
+          mine,
+          Array.from({ length: 7 }, () => ({})),
+        );
+        const others = await store(
+          other,
+          Array.from({ length: 7 }, () => ({})),
+        );
+        const after = new Date(instant.getTime() + 1);
+
+        expect(await messages.pruneBefore(ref, instant, 3)).toBe(0);
+        expect(await messages.pruneBefore(elsewhere(ref), after, 3)).toBe(0);
+        const sent = await sentStatements(async () => {
+          expect(await messages.pruneBefore(ref, after, 3)).toBe(3);
+        });
+        expect(sent).toHaveLength(1);
+        expect(await planOf(dataSource, sent[0])).toContain('IDX_whatsapp_message_account_sent');
+        expect(await keptOf(mine.id)).toEqual(ids.slice(3));
+        expect(await messages.pruneBefore(ref, after, 3)).toBe(3);
+        expect(await keptOf(mine.id)).toEqual(ids.slice(6));
+        expect(await messages.pruneBefore(ref, after, 3)).toBe(1);
+        expect(await keptOf(other.id)).toEqual(others);
+      });
+
+      it('lists the chats of the highest last ids, the same on every read, in that account alone', async () => {
+        const { mine, other, ref } = await twoAccounts();
+        const chatOf = (n: number) => `${500 - n}@s.whatsapp.net`;
+        const ids = await store(
+          mine,
+          Array.from({ length: 9 }, (_, n) => ({ chatId: chatOf(n) })),
+        );
+        await store(other, [{ chatId: chatOf(100) }]);
+
+        const read = async (limit: number) =>
+          (await messages.findChats(ref, limit)).map((chat) => [chat.chatId, chat.last.id]);
+        const newestFirst = ids.map((id, n) => [chatOf(n), id]).reverse();
+
+        const sent = await sentStatements(async () => {
+          expect(await read(4)).toEqual(newestFirst.slice(0, 4));
+        });
+        expect(sent).toHaveLength(1);
+        expect(await read(4)).toEqual(newestFirst.slice(0, 4));
+        expect(await read(9)).toEqual(newestFirst);
+        expect(await messages.findChats(elsewhere(ref), 9)).toEqual([]);
+      });
+
+      it('takes a chat’s last message and its name from the highest id that has one', async () => {
+        const { mine, ref } = await twoAccounts();
+        const chatId = '700@s.whatsapp.net';
+        const ids = await store(mine, [
+          { chatId, chatName: 'Older name' },
+          { chatId, chatName: 'Newer name' },
+          { chatId, chatName: null, text: 'last' },
+        ]);
+        const expected = {
+          chatName: 'Newer name',
+          messageCount: 3,
+          last: { id: ids[2], text: 'last' },
+        };
+
+        expect(await messages.findChats(ref, 10)).toMatchObject([expected]);
+      });
+    },
+  );
 
   describe('the owner’s chat', () => {
     const OWNER = '34600999888@s.whatsapp.net';
@@ -474,6 +781,7 @@ describe('whatsapp (integration)', () => {
           startsHere: place.startsAt === stored.seq,
           command: 'message',
           text: stored.text,
+          image: false,
           voiceNote: false,
         }),
     });
@@ -526,6 +834,7 @@ describe('whatsapp (integration)', () => {
                 seq: stored.seq,
                 botId: defaultBot,
                 text: stored.text,
+                image: false,
               })
             : null,
       });
@@ -594,7 +903,7 @@ describe('whatsapp (integration)', () => {
         brazil(),
       );
 
-      expect(after?.place.startsAt).toBe(renewed?.seq);
+      expect(after?.place?.startsAt).toBe(renewed?.seq);
     });
 
     // What breaks this: a "Name: …" for the bot already answering counted as a switch, so an
@@ -750,7 +1059,7 @@ describe('whatsapp (integration)', () => {
 
       const held = await read();
       expect(held.ownerMoved([{ phone: OWNER, at: new Date(Date.now() + 60_000) }])).toBe(true);
-      await accounts.saveOwnerMove(held);
+      expect(await accounts.saveOwnerMoved(held)).toBe(true);
       expect((await read()).isOwnerHeld).toBe(true);
 
       const again = await read();
@@ -760,6 +1069,49 @@ describe('whatsapp (integration)', () => {
       again.confirmOwner(renamed?.code ?? '', new Date());
       await accounts.saveOwner(again, hash);
       expect((await read()).isOwnerHeld).toBe(false);
+    });
+
+    describe('once held', () => {
+      const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
+      const later = (ms: number) => new Date(Date.now() + ms);
+
+      beforeEach(async () => {
+        const named = mine.nameOwner(OWNER, new Date());
+        await accounts.saveOwnerCode(mine);
+        const hash = mine.ownerCodeHash ?? '';
+        mine.confirmOwner(named?.code ?? '', new Date());
+        await accounts.saveOwner(mine, hash);
+        const moving = await read();
+        moving.ownerMoved([{ phone: OWNER, at: later(60_000) }]);
+        await accounts.saveOwnerMoved(moving);
+      });
+
+      // What breaks this: a write of all three times from a copy loaded before
+      // "It's me", which holds the owner again as soon as they are trusted.
+      it('stays trusted when a line telling them, or an older move, lands after "It’s me"', async () => {
+        const [telling, moving, trusting] = [await read(), await read(), await read()];
+        trusting.trustOwner(later(120_000));
+        await accounts.saveOwnerTrusted(trusting);
+
+        expect(telling.tellOwnerMoved(new Date())).toBe(true);
+        expect(await accounts.saveOwnerTold(telling)).toBe(false);
+        expect(moving.ownerMoved([{ phone: OWNER, at: later(90_000) }])).toBe(true);
+        expect(await accounts.saveOwnerMoved(moving)).toBe(false);
+
+        expect(await read()).toMatchObject({ isOwnerHeld: false, ownerMovedToldAt: null });
+      });
+
+      it('keeps a move heard while the line telling them was on its way', async () => {
+        const [telling, moving] = [await read(), await read()];
+        const at = later(90_000);
+        moving.ownerMoved([{ phone: OWNER, at }]);
+        expect(await accounts.saveOwnerMoved(moving)).toBe(true);
+
+        telling.tellOwnerMoved(new Date());
+        expect(await accounts.saveOwnerTold(telling)).toBe(false);
+
+        expect(await read()).toMatchObject({ ownerMovedAt: at, ownerMovedToldAt: null });
+      });
     });
   });
 });

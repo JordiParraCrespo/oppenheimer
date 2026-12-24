@@ -1,10 +1,16 @@
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
+import {
+  type WorkSessionRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../../__tests__/session-repository.spec-support';
+import {
+  type SessionShareRepositoryFake,
+  sessionShareRepositoryFake,
+} from '../../../__tests__/sessions-ports.spec-support';
 import { AttachTicketFactory } from '../../../application/attach-ticket.factory';
 import { SessionShareAccessResolver } from '../../../application/session-share-access.resolver';
-import type { SessionShareRepositoryPort } from '../../../database/session-share.repository.port';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SessionShareEntity } from '../../../domain/session-share.entity';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { IssueSharedAttachTicketCommand } from '../issue-shared-attach-ticket.command';
@@ -32,9 +38,9 @@ function session(organizationId = 'org-1') {
 describe('IssueSharedAttachTicketCommandHandler', () => {
   let work: WorkSessionEntity;
   let share: SessionShareEntity;
-  let shares: { findOneBySlug: ReturnType<typeof vi.fn> };
-  let sessions: { findOneByIdForMachine: ReturnType<typeof vi.fn> };
-  let cache: { setIfAbsent: ReturnType<typeof vi.fn> };
+  let shares: SessionShareRepositoryFake;
+  let sessions: WorkSessionRepositoryFake;
+  let cache: ReturnType<typeof memoryCacheFake>;
   let handler: IssueSharedAttachTicketCommandHandler;
 
   beforeEach(() => {
@@ -45,15 +51,12 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
       sharedByUserId: 'u-owner',
       settings: { audience: 'link', access: 'read', lifetime: '24h' },
     });
-    shares = { findOneBySlug: vi.fn().mockResolvedValue(Some(share)) };
-    sessions = { findOneByIdForMachine: vi.fn().mockResolvedValue(Some(work)) };
-    cache = { setIfAbsent: vi.fn().mockResolvedValue(true) };
+    shares = sessionShareRepositoryFake({ findOneBySlug: async () => Some(share) });
+    sessions = workSessionRepositoryFake({ findOneByIdForMachine: async () => Some(work) });
+    cache = memoryCacheFake();
     handler = new IssueSharedAttachTicketCommandHandler(
-      new SessionShareAccessResolver(
-        shares as unknown as SessionShareRepositoryPort,
-        sessions as unknown as WorkSessionRepositoryPort,
-      ),
-      new AttachTicketFactory(cache as unknown as CacheService),
+      new SessionShareAccessResolver(shares, sessions),
+      new AttachTicketFactory(cache),
     );
   });
 
@@ -89,11 +92,16 @@ describe('IssueSharedAttachTicketCommandHandler', () => {
   });
 
   it('mints nothing for someone a people share does not name', async () => {
-    share.reshare('u-owner', {
-      audience: 'people',
-      access: 'write',
-      people: ['ada@example.com'],
-      lifetime: '1h',
+    share = SessionShareEntity.share({
+      organizationId: 'org-1',
+      sessionId: work.id,
+      sharedByUserId: 'u-owner',
+      settings: {
+        audience: 'people',
+        access: 'write',
+        people: ['ada@example.com'],
+        lifetime: '1h',
+      },
     });
     await expect(handler.execute(command())).rejects.toMatchObject({ code: 'SESSIONS_023' });
     expect(cache.setIfAbsent).not.toHaveBeenCalled();

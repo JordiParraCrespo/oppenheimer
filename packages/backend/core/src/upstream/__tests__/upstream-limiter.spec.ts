@@ -143,4 +143,58 @@ describe('UpstreamLimiter', () => {
     ).rejects.toMatchObject({ code: 'X_001' });
     expect(send).toHaveBeenCalledTimes(1);
   });
+
+  // What breaks this: a stopped turn's calls still taking a place in the queue and units of the budget.
+  it('lets a cancelled call leave the queue at once, unsent and spending nothing', async () => {
+    const limiter = new UpstreamLimiter('Example', LIMITED, undefined, {
+      ...OPTIONS,
+      maxQueued: 1,
+      budget: { units: 2, windowMs: 3_600_000 },
+    });
+    let release!: (value: ReturnType<typeof answer>) => void;
+    const busy = limiter.exchange(
+      'app',
+      () => new Promise<ReturnType<typeof answer>>((resolve) => (release = resolve)),
+    );
+    const turn = new AbortController();
+    const send = vi.fn(async () => answer(200));
+    const cancelled = limiter.exchange('app', send, undefined, 1, turn.signal);
+    turn.abort(new Error('turn stopped'));
+    await expect(cancelled).rejects.toThrow('turn stopped');
+
+    // Its place is free for another caller while the first call still runs, and its unit unspent.
+    const next = limiter.exchange('app', send);
+    release(answer(200));
+    await busy;
+    await expect(next).resolves.toMatchObject({ errorBody: null });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  // What breaks this: a turn stopped while the store is asked for a pause still sending its call.
+  it('sends nothing for a call cancelled while its pause is looked up, and frees the slot', async () => {
+    const turn = new AbortController();
+    const store = {
+      get: async () => {
+        turn.abort(new Error('turn stopped'));
+        return undefined;
+      },
+      setMax: async (_key: string, value: number) => value,
+      incrementBy: vi.fn(async (_key: string, by: number) => by),
+    };
+    const limiter = new UpstreamLimiter('Example', LIMITED, store, {
+      ...OPTIONS,
+      maxInFlight: 1,
+      budget: { units: 2, windowMs: 3_600_000 },
+    });
+    const send = vi.fn(async () => answer(200));
+
+    await expect(limiter.exchange('app', send, undefined, 1, turn.signal)).rejects.toThrow(
+      'turn stopped',
+    );
+    expect(send).not.toHaveBeenCalled();
+    expect(store.incrementBy).not.toHaveBeenCalled();
+
+    await limiter.exchange('app', send);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });

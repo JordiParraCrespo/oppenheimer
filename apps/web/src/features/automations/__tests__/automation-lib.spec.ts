@@ -1,5 +1,4 @@
 import {
-  AutomationEntity,
   type AutomationTrigger,
   daysText,
   HostEntity,
@@ -8,9 +7,10 @@ import {
   runState,
   scheduleText,
 } from '@oppenheimer/frontend-consumer';
+import { automationEntity } from '@oppenheimer/frontend-consumer/testing';
 import { dayOffset } from '@oppenheimer/frontend-web';
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import {
   AUTOMATION_AGENTS,
   draftOf,
@@ -34,8 +34,7 @@ import { automationTriggerText } from '../lib/trigger-text';
  */
 
 // Key plus arguments, so an assertion reads which string and with what.
-const t = ((key: string, args?: Record<string, unknown>) =>
-  args ? `${key}${JSON.stringify(args)}` : key) as unknown as TFunction;
+const t = echoTranslator((key, args) => (args ? `${key}${JSON.stringify(args)}` : key));
 
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const NOW = Date.UTC(2026, 8, 28, 10, 0); // Mon 28 Sep 2026, 10:00Z
@@ -79,16 +78,14 @@ function automation(
     runCount: number;
   }> = {},
 ) {
-  return new AutomationEntity(
-    'a-1',
-    'p-1',
-    'Nightly audit',
-    true,
-    overrides.status ?? 'active',
-    overrides.status === 'paused' ? new Date(NOW) : null,
-    null,
-    overrides.nextRunAt === undefined ? new Date(NOW + 3_600_000) : overrides.nextRunAt,
-    {
+  return automationEntity({
+    id: 'a-1',
+    projectId: 'p-1',
+    name: 'Nightly audit',
+    status: overrides.status ?? 'active',
+    pausedAt: overrides.status === 'paused' ? new Date(NOW) : null,
+    nextRunAt: overrides.nextRunAt === undefined ? new Date(NOW + 3_600_000) : overrides.nextRunAt,
+    revision: {
       id: 'r-1',
       number: 1,
       place: 'host',
@@ -101,7 +98,7 @@ function automation(
       repositories: [{ installationId: 'i-1', githubRepoId: '101', fullName: 'acme/mobile' }],
       createdAt: new Date(NOW),
     },
-    overrides.triggers ?? [
+    triggers: overrides.triggers ?? [
       {
         source: 'schedule',
         id: 't-1',
@@ -112,14 +109,11 @@ function automation(
         nextFireAt: null,
       },
     ],
-    null,
-    null,
-    3,
-    overrides.runCount ?? 0,
-    [],
-    new Date(NOW),
-    new Date(NOW),
-  );
+    version: 3,
+    runCount: overrides.runCount ?? 0,
+    createdAt: new Date(NOW),
+    updatedAt: new Date(NOW),
+  });
 }
 
 describe('time', () => {
@@ -227,6 +221,23 @@ describe('the draft', () => {
     expect(monthly).toMatchObject({ frequency: 'monthly', hour: 7, dayOfMonth: 1 });
     expect('days' in monthly).toBe(false);
     expect(withFrequency(card, 'once', NOW).date).toBe('2026-09-29');
+  });
+
+  // Tomorrow is a calendar day, not 24 hours: a 23-hour day skipped one, a 25-hour day stayed put.
+  it.each([
+    ['an ordinary day', 'UTC', '2026-09-28T10:00:00Z', '2026-09-29'],
+    [
+      'the night before clocks go forward',
+      'America/New_York',
+      '2026-03-08T04:30:00Z',
+      '2026-03-08',
+    ],
+    ['the morning clocks go back', 'America/New_York', '2026-11-01T04:15:00Z', '2026-11-02'],
+    ['a month’s end', 'UTC', '2026-04-30T12:00:00Z', '2026-05-01'],
+    ['a year’s end', 'UTC', '2026-12-31T12:00:00Z', '2027-01-01'],
+    ['a zone already on the next day', 'Asia/Tokyo', '2026-12-31T16:00:00Z', '2027-01-02'],
+  ])('starts a one-time schedule on the zone’s next day: %s', (_case, zone, at, date) => {
+    expect(scheduleCard('once', Date.parse(at), zone).date).toBe(date);
   });
 
   it('starts a GitHub card on its event’s default filter, on every repository', () => {

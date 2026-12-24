@@ -5,8 +5,8 @@ import { type ReactNode, Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
 import { InboxMarkEntity } from '../../modules/inbox/inbox-mark.entity';
-import { TaskEntity } from '../../modules/tasks/task.entity';
 import type { TaskWalk } from '../../modules/tasks/task-list';
+import { taskEntity } from '../../testing';
 import { botsKeys } from '../bots.keys';
 import { useInboxCount, usePutInboxMark, useSuspenseInbox } from '../inbox.queries';
 import { fakeKernel } from './fake-kernel';
@@ -218,26 +218,15 @@ describe('the Inbox and its marks', () => {
   });
 
   it('lists the agents’ tasks it asked the API for, and says when their walk stopped short', async () => {
-    const made = new TaskEntity(
-      't-1',
-      'p-1',
-      null,
-      'todo',
-      'V',
-      'Rotate the keys',
-      '',
-      null,
-      null,
-      null,
-      [],
-      LONG_AGO,
-      LONG_AGO,
-      null,
-      1,
-      null,
-      'agent',
-      null,
-    );
+    const made = taskEntity({
+      id: 't-1',
+      projectId: 'p-1',
+      rank: 'V',
+      title: 'Rotate the keys',
+      createdAt: LONG_AGO,
+      updatedAt: LONG_AGO,
+      origin: 'agent',
+    });
     const short = new Error('Not every task could be loaded');
     const { result, findEvery } = setupInbox(() => [], { tasks: [made], stoppedShort: short });
 
