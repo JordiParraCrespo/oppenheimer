@@ -193,11 +193,14 @@ func (s *store) Messages(ctx context.Context, session string, limit int) ([]part
 	return messages, nil
 }
 
-// readParts fills in each message's parts, in the order ZCode wrote them:
+// readParts fills in each message's parts, in the order the model said them
+// (`blockIndex`: a quick call's row can be written before the thought that led
+// to it):
 // the conversation's parts written since oldest, kept for the messages read.
 func (s *store) readParts(ctx context.Context, db *sql.DB, session string, oldest int64, messages []parts.Message, byID map[string]int) error {
 	rows, err := db.QueryContext(ctx,
-		`SELECT message_id, id, data FROM part WHERE session_id = ? AND time_created >= ? ORDER BY COALESCE(sequence, 0), time_created, id`,
+		`SELECT message_id, id, data FROM part WHERE session_id = ? AND time_created >= ? 
+		ORDER BY COALESCE(json_extract(data, '$.blockIndex'), sequence, 0), time_created, id`,
 		session, oldest)
 	if err != nil {
 		return err
@@ -213,6 +216,12 @@ func (s *store) readParts(ctx context.Context, db *sql.DB, session string, oldes
 			continue
 		}
 		part.ID = id
+		if part.Tool == "AskUserQuestion" {
+			// The console answers a call of that name with the keys of Claude
+			// Code's picker; in ZCode's an `s` in the person's own words skips
+			// the question.
+			part.Tool = "question"
+		}
 		if i, ok := byID[messageID]; ok {
 			messages[i].Parts = append(messages[i].Parts, part)
 		}

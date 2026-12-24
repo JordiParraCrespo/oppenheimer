@@ -1,9 +1,9 @@
 {
   "schema": "oppenheimer.manifest/v1",
   "agent": "zcode",
-  "version": "2026.11.24.1",
+  "version": "2026.12.24.1",
   "minEngine": 1,
-  "notes": "Three rules. The approval and working rules were read off ZCode 4.0.0's TUI (CLI 0.18.0) in `zai-org/ZCode`; all three were then watched on CLI 0.18.0 in tmux, sampled every half second through a turn with a shell command and a write: the status line carries `esc to interrupt` (`activeStatusHint`), the tool-approval dialog offers `Allow once`, `Always allow in this project` and `Deny`, and the input box is titled with the mode (`formatInputModeLabel`). Its sign-in screen is not covered.",
+  "notes": "The approval and working rules were read off ZCode 4.0.0's TUI (CLI 0.18.0) in `zai-org/ZCode`; the approval, working and prompt rules were then watched on CLI 0.18.0 in tmux, sampled every half second through a turn with a shell command and a write: the status line carries `esc to interrupt` (`activeStatusHint`), the tool-approval dialog offers `Allow once`, `Always allow in this project` and `Deny`, and the input box is titled with the mode (`formatInputModeLabel`). The question rule and the narrow screens were watched on 0.18.4 on 2026-12-24. Its sign-in screen is not covered.",
   "rules": [
     {
       "id": "approval",
@@ -12,6 +12,17 @@
       "region": "bottom:12",
       "any": ["(?i)\\b(allow once|always allow in this project)\\b"],
       "note": "ZCode's tool-approval dialog: `Allow once`, `Always allow in this project` (or `Always allow Computer Use in this project`) and `Deny`. Read off the 4.0.0 source and watched on 0.18.0."
+    },
+    {
+      "id": "question",
+      "state": "blocked",
+      "priority": 990,
+      "region": "bottom:14",
+      "any": [
+        "(?m)^\\s*│ Enter answers, s skips",
+        "(?m)^\\s*│ Enter submits, Tab edits, Esc"
+      ],
+      "note": "ZCode's question dialog, `Enter answers, s skips, o edits Other, Esc declines`, and the review of the answers after it, `Enter submits, Tab edits, Esc declines`. Watched on 0.18.4 at 120 and 44 columns, where the hint wraps after `o edits Other,`."
     },
     {
       "id": "working",
