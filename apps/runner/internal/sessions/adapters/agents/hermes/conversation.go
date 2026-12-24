@@ -200,8 +200,11 @@ func (h Conversations) ReadPage(session domain.Session, req app.TranscriptPageRe
 	}
 	read := newReading()
 	page.From, page.Next = after, after
-	bytes := 0
+	bytes, undecided := 0, heldFrom(messages)
 	for _, m := range messages {
+		if undecided != 0 && m.id >= undecided {
+			break
+		}
 		entries := read.entries(m, req.EntryMax)
 		if m.id <= after {
 			continue
@@ -210,7 +213,9 @@ func (h Conversations) ReadPage(session domain.Session, req app.TranscriptPageRe
 		for _, entry := range entries {
 			size += len(entry)
 		}
-		if (req.Limit > 0 && len(page.Entries)+len(entries) > req.Limit) || (req.BytesMax > 0 && bytes+size > req.BytesMax) {
+		// A row can be two entries: alone on a page it goes past the limit,
+		// or a limit of one would never get past it.
+		if (req.Limit > 0 && len(page.Entries) > 0 && len(page.Entries)+len(entries) > req.Limit) || (req.BytesMax > 0 && bytes+size > req.BytesMax) {
 			page.AtEnd = false
 			break
 		}
@@ -221,4 +226,22 @@ func (h Conversations) ReadPage(session domain.Session, req app.TranscriptPageRe
 		page.Next = m.id
 	}
 	return page, nil
+}
+
+// heldFrom is the first row Hermes has yet to show or hide for good, 0 for
+// none: a page stops before it, because its cursor never comes back to a row.
+// A held row with a later turn's reply after it was left behind by a Hermes
+// that died, and holds nothing.
+func heldFrom(messages []message) int64 {
+	var from int64
+	for _, m := range messages {
+		switch {
+		case !m.active && !m.compacted:
+		case m.held && from == 0:
+			from = m.id
+		case m.role == "assistant" && !m.held:
+			from = 0
+		}
+	}
+	return from
 }

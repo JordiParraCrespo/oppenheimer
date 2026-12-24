@@ -31,7 +31,7 @@
 {"message":{"content":[{"text":"wait for it","type":"text"}],"role":"user"},"timestamp":"2026-12-24T16:26:38.979Z","type":"user","uuid":"hermes:31"}
 {"message":{"content":[{"thinking":"The total has no start value.","type":"thinking"},{"text":"Let me look.","type":"text"},{"id":"call_16","input":{"command":"tail -f wallet.js"},"name":"Bash","type":"tool_use"}],"role":"assistant"},"timestamp":"2026-12-24T16:26:39.444Z","type":"assistant","uuid":"hermes:32"}
 {"message":{"content":[{"content":"export const total = (rows) => rows.reduce((a, b) => a + b, 0);\n\n[Command interrupted]","is_error":true,"tool_use_id":"call_16","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T16:26:45.796Z","type":"user","uuid":"hermes:33"}
-{"message":{"content":"[Request interrupted by user]","role":"user"},"timestamp":"2026-12-24T16:26:45.81Z","type":"user","uuid":"hermes:34"}
+{"message":{"content":"[Request interrupted by user]","role":"user"},"timestamp":"2026-12-24T16:26:45.81Z","type":"user","uuid":"hermes:34:interrupted"}
 {"message":{"content":[{"text":"run it","type":"text"}],"role":"user"},"timestamp":"2026-12-24T16:27:02.053Z","type":"user","uuid":"hermes:35"}
 {"message":{"content":[{"thinking":"The total has no start value.","type":"thinking"},{"text":"Let me look.","type":"text"},{"id":"call_17","input":{"command":"cat wallet.js && exit 3"},"name":"Bash","type":"tool_use"}],"role":"assistant"},"timestamp":"2026-12-24T16:27:02.53Z","type":"assistant","uuid":"hermes:36"}
 {"message":{"content":[{"content":"export const total = (rows) => rows.reduce((a, b) => a + b, 0);","is_error":true,"tool_use_id":"call_17","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T16:27:02.621Z","type":"user","uuid":"hermes:37"}

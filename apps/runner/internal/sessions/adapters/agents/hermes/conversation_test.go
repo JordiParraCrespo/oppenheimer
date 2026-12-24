@@ -279,6 +279,106 @@ func TestAHermesConversationReadsAPageAtATime(t *testing.T) {
 	}
 }
 
+// said is what a page of entries says, in order.
+func said(t *testing.T, page app.TranscriptPage) []string {
+	t.Helper()
+	var texts []string
+	for _, raw := range page.Entries {
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(raw), &entry); err != nil {
+			t.Fatal(err)
+		}
+		if text, ok := entry["message"].(map[string]any)["content"].(string); ok {
+			texts = append(texts, text)
+			continue
+		}
+		for _, block := range chattest.Blocks(entry) {
+			text, _ := block["text"].(string)
+			texts = append(texts, text)
+		}
+	}
+	return texts
+}
+
+// displayed is a Hermes home whose rows say how they are shown, with one
+// conversation, "s1", in the session's worktree.
+func displayed(t *testing.T) (*sql.DB, *transcript.Reader, domain.Session) {
+	t.Helper()
+	path, db := home(t)
+	exec(t, db, `ALTER TABLE messages ADD COLUMN display_kind TEXT`)
+	exec(t, db, `ALTER TABLE messages ADD COLUMN display_metadata TEXT`)
+	worktree := t.TempDir()
+	conversation(t, db, "s1", "cli", worktree, time.Now())
+	return db, transcript.New(transcript.Options{HermesState: path}),
+		domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: time.Now().Add(-time.Minute)}
+}
+
+// A turn stopped while Hermes was replying keeps what it had said, then reads
+// as stopped, and a reader taking one entry at a time gets past it.
+// Regression: the partial reply gone from the chat while the terminal shows it.
+func TestAHermesReplyStoppedHalfwayKeepsWhatItSaid(t *testing.T) {
+	db, reader, session := displayed(t)
+	message(t, db, "s1", "user", "Explain the wallet", nil)
+	message(t, db, "s1", "assistant", "The wallet adds", nil)
+	exec(t, db, `UPDATE messages SET display_metadata = '{"interrupted": true}' WHERE role = 'assistant'`)
+	message(t, db, "s1", "user", "Shorter", nil)
+
+	want := []string{"Explain the wallet", "The wallet adds", "[Request interrupted by user]", "Shorter"}
+	var got []string
+	req := app.TranscriptPageRequest{Limit: 1}
+	for range want {
+		page, err := reader.ReadPage(session, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, said(t, page)...)
+		if page.AtEnd {
+			break
+		}
+		req.Conversation, req.After = page.Conversation, page.Next
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("read %q, want %q", got, want)
+	}
+}
+
+// In the turn after a background result Hermes hides each reply until the
+// turn ends, then shows it in place. A page stops before such a row, so its
+// cursor still meets it, unless a later reply says that turn is over.
+// Regression: a bot that never read the answer to its background task.
+func TestAHermesPageWaitsForAReplyHeldBack(t *testing.T) {
+	db, reader, session := displayed(t)
+	message(t, db, "s1", "user", "Check it in the background", nil)
+	message(t, db, "s1", "assistant", "It passes.", nil)
+	exec(t, db, `UPDATE messages SET display_kind = 'hidden', display_metadata = '{"pending_silence_turn": "t1"}' WHERE role = 'assistant'`)
+
+	read := func(req app.TranscriptPageRequest) app.TranscriptPage {
+		t.Helper()
+		page, err := reader.ReadPage(session, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+	first := read(app.TranscriptPageRequest{Limit: 10})
+	if got := said(t, first); !slices.Equal(got, []string{"Check it in the background"}) || !first.AtEnd {
+		t.Fatalf("while the reply is held: %q, at end %v; want the prompt alone, and nothing more yet", got, first.AtEnd)
+	}
+	next := app.TranscriptPageRequest{Conversation: first.Conversation, After: first.Next, Limit: 10}
+
+	exec(t, db, `UPDATE messages SET display_kind = NULL, display_metadata = '{"settled_silence_turn": "t1"}' WHERE role = 'assistant'`)
+	if got := said(t, read(next)); !slices.Equal(got, []string{"It passes."}) {
+		t.Fatalf("once shown: %q, want the reply", got)
+	}
+
+	exec(t, db, `UPDATE messages SET display_kind = 'hidden', display_metadata = '{"pending_silence_turn": "t1"}' WHERE role = 'assistant'`)
+	message(t, db, "s1", "user", "Still there?", nil)
+	message(t, db, "s1", "assistant", "Yes.", nil)
+	if got := said(t, read(next)); !slices.Equal(got, []string{"Still there?", "Yes."}) {
+		t.Fatalf("after a hold left behind: %q, want the next turn", got)
+	}
+}
+
 // Hermes' default compaction is in place: it archives the conversation's rows
 // (`active = 0, compacted = 1`), then writes the turns it keeps again as live
 // rows, a tool's reply rewritten to a stub under the same `message_uid`, and a

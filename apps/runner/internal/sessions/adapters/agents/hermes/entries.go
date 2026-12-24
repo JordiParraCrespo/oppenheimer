@@ -44,13 +44,30 @@ func (c *reading) copied(m message) bool {
 func (c *reading) entries(m message, max int) [][]byte {
 	id := "hermes:" + strconv.FormatInt(m.id, 10)
 	at := stamp(m.at)
-	if m.interrupted && (m.active || m.compacted) && !c.copied(m) {
-		return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
-	}
-	if !m.visible() || c.copied(m) {
+	if !m.active && !m.compacted || !m.visible() && !m.interrupted || c.copied(m) {
 		return nil
 	}
 	var out [][]byte
+	if m.visible() {
+		out = c.said(m, id, at)
+	}
+	if m.interrupted {
+		out = append(out, chat.Encode(chat.Entry{
+			Type: "user", UUID: id + ":interrupted", Timestamp: at,
+			Message: chat.Message{Role: "user", Content: chat.Interrupted},
+		})...)
+	}
+	kept := out[:0]
+	for _, entry := range out {
+		if max <= 0 || len(entry) <= max {
+			kept = append(kept, entry)
+		}
+	}
+	return kept
+}
+
+// said is what a row the chat shows says, as the chat's entries.
+func (c *reading) said(m message, id, at string) [][]byte {
 	switch m.role {
 	case "user":
 		text := textOf(m.content)
@@ -58,7 +75,7 @@ func (c *reading) entries(m message, max int) [][]byte {
 			return nil
 		}
 		clipped, cut := chat.Truncate(text, chat.TextMax)
-		out = chat.UserEntry(id, at, []chat.Block{{Type: "text", Text: clipped, Truncated: cut}})
+		return chat.UserEntry(id, at, []chat.Block{{Type: "text", Text: clipped, Truncated: cut}})
 	case "assistant":
 		var blocks []chat.Block
 		if strings.TrimSpace(m.reasoning) != "" {
@@ -73,7 +90,7 @@ func (c *reading) entries(m message, max int) [][]byte {
 		if len(blocks) == 0 {
 			return nil
 		}
-		out = chat.Encode(chat.Entry{Type: "assistant", UUID: id, Timestamp: at, Message: chat.Message{Role: "assistant", Content: blocks}})
+		return chat.Encode(chat.Entry{Type: "assistant", UUID: id, Timestamp: at, Message: chat.Message{Role: "assistant", Content: blocks}})
 	case "tool":
 		callID := m.toolCallID
 		if callID == "" {
@@ -81,17 +98,11 @@ func (c *reading) entries(m message, max int) [][]byte {
 		}
 		text := textOf(m.content)
 		content, cut := chat.Truncate(outputOf(text), chat.ToolResultMax)
-		out = chat.UserEntry(id, at, []chat.Block{{
+		return chat.UserEntry(id, at, []chat.Block{{
 			Type: "tool_result", ToolUseID: callID, IsError: failed(text), Content: content, Truncated: cut,
 		}})
 	}
-	kept := out[:0]
-	for _, entry := range out {
-		if max <= 0 || len(entry) <= max {
-			kept = append(kept, entry)
-		}
-	}
-	return kept
+	return nil
 }
 
 // calls are an assistant row's tool calls as `tool_use` blocks.
