@@ -109,7 +109,7 @@ visible; do not open a second assignment for it from here.
 | Decision | What is open | Where it is tracked |
 | --- | --- | --- |
 | D6, exact money | Costs are still numbers on the wire. Stage 1 of the six-stage move to decimal strings is done (#1510); stages 2 to 6 are not started | [`packages/math`](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) |
-| D7, the bot SDK | The bot-memory eval on our own loop passed at `e0c89a3c`. It is **required again on the commit that merges to `main`** | [scorecard, "Required before `main`"](./SCORECARD.md#required-before-main) |
+| D7, the bot SDK | The bot-memory eval on our own loop passed on the final candidate, `16ff965f`. A later change to the bots needs it again before `main` | [scorecard, "Required before `main`"](./SCORECARD.md#required-before-main) |
 | D7, the bot SDK | No product outside the API uses `packages/agents-sdk`. The API imports it through the older `@oppenheimer/backend-agents/sdk` name, a re-export kept for compatibility | REF-063 in the [scorecard](./SCORECARD.md#shipped-and-pending) |
 
 ## Compatibility holds
