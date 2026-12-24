@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { BotChatScreen } from '@/features/bots/screens/bot-chat';
-import { BotOpenTab } from '@/features/bots/sections/bot-open-tab';
+import { BotChatScreen } from '@/bots/screens/bot-chat/bot-chat';
+import { BotOpenTab } from '@/bots/bot-open-tab/bot-open-tab';
 import { SessionTabs } from '@/sessions/session-tabs/session-tabs';
 
 /**

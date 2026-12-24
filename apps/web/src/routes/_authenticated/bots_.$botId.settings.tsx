@@ -1,6 +1,6 @@
 import { SettingsShell } from '@oppenheimer/design-system-web';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
-import { BotSettingsScreen } from '@/features/bots/screens/bot-settings';
+import { BotSettingsScreen } from '@/bots/screens/bot-settings/bot-settings';
 import { ConsoleRail } from '@/sessions/console-rail/console-rail';
 
 /**

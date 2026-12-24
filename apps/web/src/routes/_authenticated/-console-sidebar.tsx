@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { SearchableSectionBotsSkeleton } from '@/features/bots/sections/searchable-section-bots-skeleton';
+import { SearchableSectionBotsSkeleton } from '@/bots/searchable-section-bots/searchable-section-bots-skeleton';
 import type { ConsoleList } from '@/lib/console';
 import { SessionsSidebar } from '@/sessions/sessions-sidebar/sessions-sidebar';
 
@@ -14,7 +14,7 @@ const AutomationsSidebar = lazy(() =>
   })),
 );
 const BotsSidebar = lazy(() =>
-  import('@/features/bots/sections/bots-sidebar').then((module) => ({
+  import('@/bots/bots-sidebar/bots-sidebar').then((module) => ({
     default: module.BotsSidebar,
   })),
 );
@@ -40,13 +40,13 @@ const CalendarSidebar = lazy(() =>
 );
 /** A section's Bots heading, lazy like the sidebars: it is the bots feature's, not the shell's. */
 const SectionBots = lazy(() =>
-  import('@/features/bots/sections/section-bots').then((module) => ({
+  import('@/bots/section-bots/section-bots').then((module) => ({
     default: module.SectionBots,
   })),
 );
 /** Sessions' Bots heading, which searches its rows. */
 const SearchableSectionBots = lazy(() =>
-  import('@/features/bots/sections/searchable-section-bots').then((module) => ({
+  import('@/bots/searchable-section-bots/searchable-section-bots').then((module) => ({
     default: module.SearchableSectionBots,
   })),
 );

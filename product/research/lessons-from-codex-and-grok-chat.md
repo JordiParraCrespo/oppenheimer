@@ -1,7 +1,7 @@
 # Lessons from Codex's and Grok's chat
 
 One question, read on 2026-10-31: what do Codex and Grok do better than
-our two chat stacks (the bots chat in `apps/web/src/features/bots/` and the
+our two chat stacks (the bots chat in `apps/web/src/bots/` and the
 session chat over a Claude Code transcript in `…/sessions/`), and
 how do they organise the code behind it?
 

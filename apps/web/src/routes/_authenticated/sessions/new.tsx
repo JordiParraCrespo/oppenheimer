@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { BotOpenTab } from '@/features/bots/sections/bot-open-tab';
+import { BotOpenTab } from '@/bots/bot-open-tab/bot-open-tab';
 import { newSessionSearchSchema } from '@/sessions/lib/new-session-search';
 import { NewSessionScreen } from '@/sessions/screens/new-session/new-session';
 import { SessionTabs } from '@/sessions/session-tabs/session-tabs';

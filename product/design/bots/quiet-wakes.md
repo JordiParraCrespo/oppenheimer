@@ -23,7 +23,7 @@ one line"), §4.2, §7.1 and §7.3, and `bots.md` §4.6's queue (`BotQueueLanes`
   event is drawn: three "Checked on session …" lines in a row, with nothing
   under any of them. Of the events that wake a bot, the quiet chat (tool
   calls hidden, the default) hides only `task` (`TOOL_EVENT_KINDS` in
-  `apps/web/src/features/bots/lib/chat-turns.ts`); `compaction` is hidden
+  `apps/web/src/bots/lib/chat-turns.ts`); `compaction` is hidden
   in both views, and a `routine` shows only when it needs the owner.
 - **One turn per event.** Three sessions ending are three turns, three
   lines and three openings ("Let me confirm the merge on GitHub."), each
@@ -210,7 +210,7 @@ quiet chat (slice 1) and the card and the feed (slice 3) were built first,
 with no change to the API:
 
 - **The chat** hides the first row of §4's table while the tool calls are
-  hidden (`isWakeEvent` in `apps/web/src/features/bots/lib/chat-turns.ts`).
+  hidden (`isWakeEvent` in `apps/web/src/bots/lib/chat-turns.ts`).
   The guide says so (`routines-and-watches.md`).
 - **The panel** is `ActivityPanel` in the design system, drawn by
   `BotActivityPanel`: a full-height 320px column at the chat's right, a

@@ -31,6 +31,92 @@ module.exports = {
     exposes: ['lib/runs-search', 'hooks/use-runs-filters', 'hooks/use-run-period-label'],
     reads: ['runs-facets'],
   },
+  'bots/bot-chat-body': {
+    reads: ['bot-engine', 'bot-question-card', 'bot-usage'],
+  },
+  'bots/bot-chat-body/bot-usage-card': {
+    reads: ['bot-usage-summary'],
+  },
+  // The composer owns the draft its images go with: it adds, clears and sends them.
+  'bots/bot-composer/bot-composer-image': {
+    exposes: ['hooks/use-bot-images', 'lib/bot-images'],
+  },
+  'bots/bot-composer/bot-composer-top': {
+    reads: ['bot-goal-notice', 'bot-loop-notice'],
+  },
+  // The composer hands its keys to the menu, so it holds the menu's state.
+  'bots/bot-composer/bot-mention-menu': {
+    exposes: ['hooks/use-mention-menu'],
+  },
+  // The composer hands its keys to the menu, so it holds the menu's state.
+  'bots/bot-composer/bot-slash-menu': {
+    exposes: ['hooks/use-slash-menu'],
+  },
+  'bots/bot-open-tab': {
+    reads: ['bot-tab', 'listed-bot-tab', 'shown-bot-tab'],
+  },
+  'bots/bot-side-chat': {
+    reads: ['bot-side-chat-body'],
+  },
+  'bots/bot-transcript': {
+    reads: ['bot-message-images'],
+  },
+  'bots/bots-sidebar': {
+    reads: ['bots-sidebar-list', 'new-group'],
+  },
+  'bots/dialogs/add-bot-whatsapp-chats': {
+    reads: ['bot-whatsapp-chat-candidates'],
+  },
+  // The chat's pane shows the feed in the panel's place, over the same wakes.
+  'bots/screens/bot-chat/bot-chat-pane/bot-activity-panel': {
+    exposes: ['bot-activity-feed'],
+    reads: ['bot-activity-feed'],
+  },
+  'bots/screens/bot-gateways': {
+    reads: ['bot-urgent-notices'],
+  },
+  'bots/screens/bot-gateways/bot-slack-panel': {
+    reads: ['bot-slack', 'slack-owner-link', 'slack-setup'],
+  },
+  'bots/screens/bot-gateways/bot-telegram-panel': {
+    reads: ['bot-telegram-gateways'],
+  },
+  'bots/screens/bot-gateways/bot-whatsapp-panel': {
+    reads: ['bot-whatsapp-chat-row', 'bot-whatsapp-gateways', 'bot-whatsapp-number'],
+  },
+  'bots/screens/bot-instructions/bot-documents': {
+    reads: ['bot-document-editor', 'bot-revisions'],
+  },
+  'bots/screens/bot-memory': {
+    reads: ['bot-dreaming', 'bot-learning'],
+  },
+  'bots/screens/bot-permissions': {
+    reads: ['bot-permission-rules', 'bot-tool-grants'],
+  },
+  'bots/screens/bot-profile/bot-profile-settings': {
+    reads: ['bot-keepsakes', 'bot-shows-in'],
+  },
+  'bots/screens/bot-profile/bot-profile-settings/bot-profile-card': {
+    reads: ['bot-group-select'],
+  },
+  'bots/screens/bot-settings': {
+    reads: ['bot-settings-nav', 'bot-settings-top-bar', 'bot-settings-top-bar-skeleton'],
+  },
+  'bots/screens/model-providers-settings': {
+    reads: ['connected-providers-count', 'utility-model'],
+  },
+  'bots/screens/model-providers-settings/model-providers': {
+    reads: ['places-usage-line'],
+  },
+  'bots/screens/person-memory': {
+    reads: ['kept-fact-row', 'person-about', 'person-facts'],
+  },
+  'bots/section-bots': {
+    reads: ['section-bots-list', 'section-bots-menu'],
+  },
+  'bots/section-bots/section-bot-faces': {
+    reads: ['section-bot-face'],
+  },
   'sessions/screens/agents-settings': {
     reads: ['claude-remote-control'],
   },
