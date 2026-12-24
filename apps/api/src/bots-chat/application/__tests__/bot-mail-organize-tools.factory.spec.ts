@@ -1,16 +1,20 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { OrganizeMailCommand } from '../../../mail/commands/organize-mail/organize-mail.command';
 import { TrashMailCommand } from '../../../mail/commands/trash-mail/trash-mail.command';
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import type { GmailLabel } from '../../../mail/infrastructure/gmail-provider.port';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { FindMailLabelsQuery } from '../../../mail/queries/find-mail-labels/find-mail-labels.query';
-import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
-import { BotMailOrganizeToolsFactory } from '../bot-mail-organize-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import {
+  type BotPermissions,
+  NO_PERMISSIONS,
+} from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { BotMailOrganizeToolsFactory } from '../mail/bot-mail-organize-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * Organizing as a bot's turn sees it: marking under Approve everything runs
@@ -55,11 +59,15 @@ function setup(
   permission: BotToolContext['permission'],
   permissions: BotPermissions = NO_PERMISSIONS,
 ) {
-  const request = vi.fn(async () => ({ status: 'requested' as const }));
+  const request = vi.fn<BotApprovalRequesterPort['request']>(async () => ({
+    status: 'requested',
+    approvalId: 'approval-1',
+  }));
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',
@@ -69,13 +77,13 @@ function setup(
     credentialScopes: null,
     approvals: { request },
   };
-  const queryBus = {
-    execute: vi.fn(async (query: unknown) => {
+  const queryBus = queryBusFake(
+    vi.fn(async (query: unknown) => {
       if (query instanceof FindGmailConnectionsQuery) return [ACCOUNT];
       if (query instanceof FindMailLabelsQuery) return LABELS;
       throw new Error('unexpected query');
     }),
-  } as unknown as QueryBus;
+  );
   const commands = vi.fn(async (command: unknown) =>
     command instanceof TrashMailCommand || command instanceof OrganizeMailCommand
       ? { changed: ['t1'], missing: ['gone'] }
@@ -83,7 +91,7 @@ function setup(
   );
   const tools = new BotMailOrganizeToolsFactory(
     queryBus,
-    { execute: commands } as unknown as CommandBus,
+    commandBusFake(commands),
     new BotMailAccountsResolver(queryBus),
   ).definitions();
   const tool = (name: string) => {

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource, type EntityManager } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import { SessionCheckoutOrmEntity } from '../database/session-checkout.orm-entity';
 import { SessionCloudRunOrmEntity } from '../database/session-cloud-run.orm-entity';
 import { WorkSessionOrmEntity } from '../database/work-session.orm-entity';
@@ -48,11 +48,11 @@ describe('sessions: searching names and logs (integration)', () => {
   const scope = () => scopeOf(organizationId);
 
   const outbox = () =>
-    ({
-      transaction: (work: (manager: EntityManager) => Promise<unknown>) =>
+    outboxServiceFake({
+      transaction: <T>(work: (manager: EntityManager) => Promise<T>) =>
         dataSource.transaction(work),
       stageEvents: async () => undefined,
-    }) as unknown as OutboxService;
+    });
 
   beforeAll(async () => {
     const db = await useTestDatabase();

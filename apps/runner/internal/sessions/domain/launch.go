@@ -180,9 +180,10 @@ func (l Launch) ServerEnv(agent Agent) map[string]string {
 // (`packages/shared/src/agents/catalog.ts`): argument *vectors* per choice, so
 // the runner concatenates and never parses, and a value needing quoting cannot
 // become a second word. The table itself is `launch_catalog.gen.go`, written
-// from the catalog by `packages/shared/scripts/emit-agent-catalog.cjs` at the
-// shared package's build and checked against it by `catalog.spec.ts`, so the
-// next catalog edit reaches this host or fails the build — never drifts.
+// from the catalog by `packages/shared/scripts/emit-agent-catalog.cjs` in
+// `pnpm --filter @oppenheimer/shared generate` and checked against it by
+// `catalog.spec.ts`, so the next catalog edit reaches this host or fails CI,
+// never drifts.
 type launchMap struct {
 	command string
 	// configDirEnv is the variable that moves the agent's whole home, its

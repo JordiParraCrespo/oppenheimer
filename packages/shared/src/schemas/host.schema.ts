@@ -8,7 +8,9 @@ import {
   type HostPreferenceSwitch,
   type HostReleaseChannel,
 } from '../protocol/host-preferences.js';
+import { listPageSchema } from './pagination.schema.js';
 import { hostFactsSchema, hostNameSchema, hostPathSchema } from './primitives.js';
+import { uuidSchema } from './scalars.js';
 
 /**
  * A host belongs to a **person**, not a workspace: one laptop is paired once
@@ -27,7 +29,7 @@ export const mintPairingTokenSchema = z.object({
    * in the same write that mints the new one, so a failed mint leaves it
    * spendable and a failed revoke mints nothing.
    */
-  replaces: z.string().uuid().optional(),
+  replaces: uuidSchema.optional(),
 });
 
 export type MintPairingTokenDto = z.infer<typeof mintPairingTokenSchema>;
@@ -79,8 +81,6 @@ export const HOST_STATUSES = ['running', 'idle', 'offline', 'unpaired'] as const
 
 export type HostStatus = (typeof HOST_STATUSES)[number];
 
-export const hostStatusSchema = z.enum(HOST_STATUSES);
-
 /**
  * `GET /hosts`. Unpaired hosts are left out unless asked for: Settings lists
  * the machines a session can still start on, and a removed host there reads
@@ -93,13 +93,18 @@ export const listHostsQuerySchema = z.object({
 
 export type ListHostsQueryDto = z.infer<typeof listHostsQuerySchema>;
 
+/** `GET /hosts/page`: the same hosts, walked by cursor. */
+export const listHostsPageQuerySchema = listHostsQuerySchema.extend(listPageSchema.shape);
+
+export type ListHostsPageQueryDto = z.infer<typeof listHostsPageQuerySchema>;
+
 /**
  * `GET /hosts/{id}/timeline`: newest first, keyset-paginated. `before` is the
  * opaque `next` of the previous page.
  */
 export const hostTimelineQuerySchema = z.object({
   before: z.string().min(1).max(200).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
+  limit: z.coerce.number<number>().int().min(1).max(100).default(50),
 });
 
 export type HostTimelineQueryDto = z.infer<typeof hostTimelineQuerySchema>;

@@ -7,64 +7,69 @@
  * `bot-check-back-tools.factory.spec.ts`; the table's constraints are
  * `bot-follow-ups.integration.spec.ts`.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import {
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { FollowUpStore } from '../../../__tests__/follow-up-store.spec-support';
-import { BotFollowUpResolver } from '../../../application/bot-follow-up.resolver';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
+import { BotFollowUpResolver } from '../../../application/follow-ups/bot-follow-up.resolver';
+import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
+import type { BotOwnerScopeResolver } from '../../../application/turns/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotFollowUpEntity } from '../../../domain/bot-follow-up.entity';
-import { type FollowUpJob, firstFollowUpJob } from '../../../domain/bot-follow-up.policy';
-import type { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import { BotFollowUpEntity } from '../../../domain/follow-ups/bot-follow-up.entity';
+import {
+  type FollowUpJob,
+  firstFollowUpJob,
+} from '../../../domain/follow-ups/bot-follow-up.policy';
+import type { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { WakeOnFollowUpCommand } from '../wake-on-follow-up.command';
 import { WakeOnFollowUpCommandHandler } from '../wake-on-follow-up.command-handler';
 
-const BOT = {
-  id: 'bot-1',
-  createdByUserId: 'owner-1',
-  provider: 'anthropic',
-  model: 'claude-sonnet-5-5',
-  effort: null,
-};
+const watched = watchUnexpectedCalls();
 
-function setup(options: { bot?: typeof BOT | null; member?: boolean } = {}) {
+function setup(options: { bot?: BotEntity | null; member?: boolean } = {}) {
   const store = new FollowUpStore();
   const queued: BotTurnEntity[] = [];
-  const turns = {
-    enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => {
-      // UQ_bot_turn_source: a key already queued is that turn.
-      const same = queued.find((candidate) => candidate.sourceKey === turn.sourceKey);
-      if (same) return { outcome: 'existing', turnId: same.id };
-      queued.push(turn);
-      return { outcome: 'staged', turnId: turn.id };
-    }),
-    findQueuedBySourcePrefix: vi.fn<BotTurnRepositoryPort['findQueuedBySourcePrefix']>(
-      async (_organizationId, _botId, prefix) =>
+  const turns = watched(
+    botTurnRepositoryFake({
+      enqueueOnce: async (turn) => {
+        // UQ_bot_turn_source: a key already queued is that turn.
+        const same = queued.find((candidate) => candidate.sourceKey === turn.sourceKey);
+        if (same) return { outcome: 'existing', turnId: same.id };
+        queued.push(turn);
+        return { outcome: 'staged', turnId: turn.id };
+      },
+      findQueuedBySourcePrefix: async (_organizationId, _botId, prefix) =>
         queued.filter((turn) => turn.status === 'queued' && turn.sourceKey?.startsWith(prefix)),
-    ),
-    findRunningIn: vi.fn<BotTurnRepositoryPort['findRunningIn']>(async () => null),
-    finish: vi.fn<BotTurnRepositoryPort['finish']>(async () => true),
-    requestCancel: vi.fn<BotTurnRepositoryPort['requestCancel']>(async () => true),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
-  const bot = options.bot === undefined ? BOT : options.bot;
+      findRunningIn: async () => null,
+      finish: async () => true,
+      requestCancel: async () => true,
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
+  const bot = options.bot === undefined ? storedBot() : options.bot;
   const access = {
-    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot as unknown as BotEntity),
+    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot),
   };
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>
       options.member === false ? null : emptyScope('owner-1', 'org-1'),
     ),
   };
-  const repository = turns as unknown as BotTurnRepositoryPort;
   const handler = new WakeOnFollowUpCommandHandler(
     store,
-    access as unknown as BotModelAccessResolver,
-    owners as unknown as BotOwnerScopeResolver,
-    new BotFollowUpResolver(store, repository, stream, new BotTurnMapper()),
+    botModelAccessResolverFake(access),
+    botOwnerScopeResolverFake(owners),
+    new BotFollowUpResolver(store, turns, stream, new BotTurnMapper()),
   );
   const run = (job: FollowUpJob) => handler.execute(new WakeOnFollowUpCommand({ job }));
 

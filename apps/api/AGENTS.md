@@ -2,7 +2,9 @@
 
 NestJS **Domain-Driven Hexagon** API. The authoritative references are
 [`ARCHITECTURE.md`](./ARCHITECTURE.md) (layer model, module anatomy, the
-"add a module" cookbook) and the scoped rules in `.agents/rules/`
+"add a module" cookbook), [`CONTRIBUTING.md`](./CONTRIBUTING.md) (which file to
+copy for each kind of change, what checks it and what is only partly adopted)
+and the scoped rules in `.agents/rules/`
 (`nestjs-architecture.md`, `nestjs-di.md`, `typeorm.md`, `database-design.md`, `api-config.md`,
 `rbac-roles.md`). Boundaries are enforced by `.dependency-cruiser.cjs`
 (`pnpm --filter @oppenheimer/api arch`). This file adds the conventions that are easy
@@ -86,7 +88,7 @@ says which, when a capability has several (`mail/tools-write.md`,
 `sessions/wake-failed.md`). Folder and file are the id
 (`core/system-rules`), so a new capability is a new folder, and everything
 it tells a model is in it, plus one row in `BOT_CAPABILITIES`
-(`bots-chat/domain/bot-capability.policy.ts`): its "What you can do"
+(`bots-chat/domain/tools/bot-capability.policy.ts`): its "What you can do"
 label, what a new bot's hello says of it, the sections that hold on every
 turn offering its tools, and its built-in skills. The prompt's core names
 no capability; it reads that list. A module with few prompts (`src/sessions/`) keeps one
@@ -98,7 +100,7 @@ whoever edits the file (why a sentence is there, the incident behind it) and
 is never sent. `apps/api/scripts/prompt-files.mjs` says the rest.
 
 The code reads the words by id through the module's `promptText`
-(`bots-chat/domain/bot-prompt-text.policy.ts`), typed by
+(`bots-chat/domain/tools/bot-prompt-text.policy.ts`), typed by
 `prompts/prompts.gen.ts`: a prompt renamed or a slot left unfilled does not
 compile. After editing a `.md`, run
 `pnpm --filter @oppenheimer/api generate:prompts` and commit the module
@@ -217,6 +219,20 @@ catalog so the response is a proper problem document with an `ORG_*`/`ADMIN_*`
 code, keeping the upstream code as an `upstreamCode` extension. Throwing a bare
 `HttpException` here loses the code entirely — see "Structured errors" in
 `.agents/rules/nestjs-architecture.md`.
+
+## Raise a catalog entry as its named class
+
+A module raises its own `<module>.errors.ts` entries as classes. Its
+`application/<module>-errors.factory.ts` builds one for every entry with
+`namedCatalogErrors`, and exports the ones the code throws
+(`throw new SessionNotFoundError({ detail })`,
+`requireFound(found, SessionNotFoundError)`); the three Better Auth façades
+keep theirs beside the invoker. An entry picked while running goes through the
+factory's `raise` (`throw sessionErrorOf(refusal, { detail })`) and is the same
+class. Another module's entry is `new AppError(XErrors.KEY, …)`, so a caller
+matches `error.code` and never a class from elsewhere.
+`src/__tests__/named-errors.spec.ts` holds this; what stays plain, and why, is
+in `apps/docs/docs/errors.md`.
 
 ## Third-party services are providers
 

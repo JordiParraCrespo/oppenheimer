@@ -17,7 +17,7 @@ export class PlanChangesDomainEventHandler {
     private readonly bus: WorkspaceEventBusPort,
   ) {}
 
-  @OnEvent(TaskChangedDomainEvent.name)
+  @OnEvent(TaskChangedDomainEvent.name, { suppressErrors: false })
   async task(event: Pick<TaskChangedDomainEvent, 'aggregateId' | 'organizationId'>) {
     await this.bus.publish(
       { organizationId: event.organizationId },
@@ -25,7 +25,7 @@ export class PlanChangesDomainEventHandler {
     );
   }
 
-  @OnEvent(MilestoneChangedDomainEvent.name)
+  @OnEvent(MilestoneChangedDomainEvent.name, { suppressErrors: false })
   async milestone(event: Pick<MilestoneChangedDomainEvent, 'aggregateId' | 'organizationId'>) {
     await this.bus.publish(
       { organizationId: event.organizationId },

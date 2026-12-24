@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeTerminal, terminalTypeSummary } from '../application/bot-terminal.policy';
+import { describeTerminal, terminalTypeSummary } from '../application/sessions/bot-terminal.policy';
 
 describe('describeTerminal', () => {
   // The screen is whatever programs printed: fenced so it cannot close the

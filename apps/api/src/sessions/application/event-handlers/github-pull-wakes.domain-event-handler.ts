@@ -4,6 +4,7 @@ import { followedPullEvent } from '../../../github/domain/github-pull-event.poli
 import { ExternalEventReceivedDomainEvent } from '../../../inbound-events/domain/events/external-event-received.domain-event';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import { githubWakeText, isOwnersOwnWord, wakeIds } from '../../domain/session-wake.policy';
+import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SESSION_WAKES, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { SessionOwnerGithubResolver } from '../session-owner-github.resolver';
 import type { SessionWakesPort } from '../session-wakes.port';
@@ -49,11 +50,6 @@ export class GithubPullWakesDomainEventHandler {
     const pull = followedPullEvent(event);
     if (!pull) return;
     const { githubRepoId, number, type } = pull;
-    const watching = await this.sessions.findWatchingPullForSystem(
-      event.organizationId,
-      githubRepoId,
-      number,
-    );
     const actor = event.actorId ?? null;
     // Only a comment or a review with an id can be the owner's own word:
     // nothing else reads their accounts, and each owner's are read once.
@@ -65,34 +61,40 @@ export class GithubPullWakesDomainEventHandler {
       accounts.set(userId, read);
       return read;
     };
-    const owned = await Promise.all(
-      watching.map(async (session) =>
-        isOwnersOwnWord(type, actor, await ownerIds(session.createdByUserId)),
-      ),
+    const wake = async (session: WorkSessionEntity) => {
+      if (isOwnersOwnWord(type, actor, await ownerIds(session.createdByUserId))) return;
+      await this.wakes.schedule(
+        {
+          sessionId: session.id,
+          wakeId: wakeIds.github(event.aggregateId),
+          source: 'github',
+          text: githubWakeText(
+            type,
+            number,
+            event.attributes ?? {},
+            event.actorLogin ?? null,
+            session.checkouts.find((checkout) => checkout.githubRepoId === githubRepoId)
+              ?.repositoryFullName ?? null,
+          ),
+          attempt: 0,
+        },
+        new Date(),
+        event.metadata.correlationId ?? null,
+      );
+    };
+    // Each wake is an outbox row of its own, so one that fails holds back no
+    // other: its failure is thrown after them, and the redelivery tries it again.
+    const failures: unknown[] = [];
+    const watching = this.sessions.findWatchingPullForSystem(
+      event.organizationId,
+      githubRepoId,
+      number,
     );
-    const woken = watching.filter((_, index) => !owned[index]);
-    // Each wake on its own outbox row: the stages do not depend on each other.
-    await Promise.all(
-      woken.map((session) =>
-        this.wakes.schedule(
-          {
-            sessionId: session.id,
-            wakeId: wakeIds.github(event.aggregateId),
-            source: 'github',
-            text: githubWakeText(
-              type,
-              number,
-              event.attributes ?? {},
-              event.actorLogin ?? null,
-              session.checkouts.find((checkout) => checkout.githubRepoId === githubRepoId)
-                ?.repositoryFullName ?? null,
-            ),
-            attempt: 0,
-          },
-          new Date(),
-          event.metadata.correlationId ?? null,
-        ),
-      ),
-    );
+    for await (const batch of watching) {
+      for (const outcome of await Promise.allSettled(batch.map(wake))) {
+        if (outcome.status === 'rejected') failures.push(outcome.reason);
+      }
+    }
+    if (failures.length > 0) throw failures[0];
   }
 }

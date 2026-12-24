@@ -41,9 +41,7 @@ interface ProvidedFactory {
 }
 
 function provider(configured: string | undefined): EmailService {
-  const config = {
-    get: (key: string) => (key === 'email.provider' ? configured : undefined),
-  } as unknown as ConfigService;
+  const config = new ConfigService({ email: { provider: configured } });
 
   const [provided] = (EmailModule.register().providers ?? []) as ProvidedFactory[];
   // Destructured under another name: `useFactory(...)` reads as a React hook

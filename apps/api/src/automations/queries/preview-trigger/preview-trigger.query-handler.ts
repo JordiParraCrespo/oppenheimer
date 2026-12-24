@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { externalEventDefinition } from '@oppenheimer/shared/automations';
 import type { InboundEventLookupPort } from '../../../inbound-events/application/inbound-event-lookup.port';
 import { INBOUND_EVENT_LOOKUP } from '../../../inbound-events/inbound-events.di-tokens';
@@ -36,7 +37,7 @@ export class PreviewTriggerQueryHandler
       source: input.source,
       eventType: input.event,
       subjectRefs: input.repositories.map(String),
-      since: new Date(Date.now() - input.days * 86_400_000),
+      since: Time.now().subtract(Duration.days(input.days)).toDate(),
       attribute:
         definition.filterField && input.filter.op === 'equals'
           ? { field: definition.filterField, value: input.filter.value }

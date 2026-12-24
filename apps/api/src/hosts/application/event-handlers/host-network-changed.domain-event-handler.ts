@@ -4,8 +4,8 @@ import { ConfigService } from '@nestjs/config';
 import { OnEvent } from '@nestjs/event-emitter';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
-import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
-import { USER_REPOSITORY } from '../../../users/user.di-tokens';
+import type { UserLookupPort } from '../../../users/application/user-lookup.port';
+import { USER_LOOKUP } from '../../../users/user.di-tokens';
 import { HostNetworkChangedDomainEvent } from '../../domain/events/host-network-changed.domain-event';
 
 /** The fields of the event this handler reads, as the outbox delivers them. */
@@ -29,14 +29,15 @@ export class HostNetworkChangedDomainEventHandler {
   private readonly logger = new Logger(HostNetworkChangedDomainEventHandler.name);
 
   constructor(
-    @Inject(USER_REPOSITORY)
-    private readonly users: UserRepositoryPort,
+    @Inject(USER_LOOKUP)
+    private readonly users: UserLookupPort,
     @InjectQueue(QUEUE_NAMES.EMAIL)
     private readonly emails: Queue,
     private readonly configService: ConfigService,
   ) {}
 
-  @OnEvent(HostNetworkChangedDomainEvent.name)
+  // `suppressErrors: false`: nothing else tells the owner, so a refused add is tried again.
+  @OnEvent(HostNetworkChangedDomainEvent.name, { suppressErrors: false })
   async handle(event: ChangedNetwork): Promise<void> {
     const url = this.frontendUrl;
     if (!url) {

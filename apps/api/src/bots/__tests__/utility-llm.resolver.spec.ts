@@ -6,16 +6,33 @@
  * provider that cannot be used (no key yet, no sealing key on the server)
  * quietly sends the workspace's prompts to the server's model.
  */
-import type { BotEngine } from '@oppenheimer/backend-agents';
-import type { LlmService } from '@oppenheimer/backend-llm';
+
+import { type LlmCompletion, LlmService } from '@oppenheimer/backend-llm';
 import type { UtilityModelSettings } from '@oppenheimer/shared';
 import { botDefaultModel } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { botEngineFake } from '../../__tests__/platform-fakes.spec-support';
 import type { TurnCredentialsPort } from '../application/turn-credentials.port';
 import { UtilityLlmResolver } from '../application/utility-llm.resolver';
 import type { UtilityModelSettingsRepositoryPort } from '../database/utility-model-settings.repository.port';
+import { turnCredentialsFake } from './bots-ports.spec-support';
 
 const NOW = new Date('2026-11-29T12:00:00Z');
+
+/** The server's own model, configured or not; no spec here asks it for words. */
+class ServerLlm extends LlmService {
+  readonly provider = 'anthropic';
+  readonly defaultModel = 'server-model';
+  constructor(private readonly configured: boolean) {
+    super();
+  }
+  isConfigured(): boolean {
+    return this.configured;
+  }
+  async complete(): Promise<LlmCompletion> {
+    throw new Error("The server's model was asked, and this test did not expect it");
+  }
+}
 
 function resolverWith(options: {
   choice?: UtilityModelSettings | Error;
@@ -37,14 +54,11 @@ function resolverWith(options: {
       return { apiKey: 'sk-workspace' };
     }),
   };
-  const server = {
-    isConfigured: () => options.server ?? false,
-    defaultModel: 'server-model',
-  } as LlmService;
+  const server = new ServerLlm(options.server ?? false);
   const resolver = new UtilityLlmResolver(
     settings,
-    credentials as TurnCredentialsPort,
-    {} as BotEngine,
+    turnCredentialsFake(credentials),
+    botEngineFake(),
     server,
   );
   return { resolver, server, credentials };

@@ -1,8 +1,11 @@
 import { bracketedOf } from '@oppenheimer/shared/agents';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
-import { type ChatStep, classify, SessionChat, toTurns } from '../session-chat';
+import { SessionChat } from '../session-chat';
+import { classify } from '../session-chat-entries';
 import { latestTodos } from '../session-chat-tasks';
+import { toTurns } from '../session-chat-turns';
+import type { ChatStep } from '../session-chat-types';
 
 /**
  * The chat view's reading of a Claude Code transcript: prompts open turns,
@@ -1231,7 +1234,8 @@ describe('typing into the session', () => {
 
   // What breaks this: a one-line message to Antigravity left unsent. agy takes
   // an Enter within 10 ms of typed keys for a newline in a paste, and the
-  // relay can hand the words and the Enter over together.
+  // relay can hand the words and the Enter over together. Claude Code leaves a
+  // long line there the same way.
   it('types every message to an agent that needs it as a paste, one line too', () => {
     vi.useFakeTimers();
     const typed: string[] = [];
@@ -1248,6 +1252,13 @@ describe('typing into the session', () => {
       bracketed: bracketedOf('claude-code'),
     });
     claude.send('/usage');
+    vi.runAllTimers();
+    expect(typed.splice(2)).toEqual(['\u001b[200~/usage\u001b[201~', '\r']);
+    const opencode = new SessionChat();
+    opencode.connect((data) => typed.push(data), undefined, {
+      bracketed: bracketedOf('opencode'),
+    });
+    opencode.send('/usage');
     vi.runAllTimers();
     expect(typed.slice(2)).toEqual(['/usage', '\r']);
     vi.useRealTimers();

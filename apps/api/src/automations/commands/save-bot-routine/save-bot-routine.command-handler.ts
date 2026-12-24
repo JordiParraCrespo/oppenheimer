@@ -1,14 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import { type AggregateID, ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import { AutomationVersionConflictError } from '../../application/automation-errors.factory';
 import { AutomationPlanFactory } from '../../application/automation-plan.factory';
 import { BotRoutineResolver } from '../../application/bot-routine.resolver';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import { AutomationEntity } from '../../domain/automation.entity';
-import { AutomationErrors } from '../../domain/automations.errors';
 import { SaveBotRoutineCommand } from './save-bot-routine.command';
 
 /**
@@ -89,7 +88,7 @@ export class SaveBotRoutineCommandHandler
       routine.resume(now);
     }
     const outcome = await this.automations.save(routine, version);
-    if (outcome === 'conflict') throw new AppError(AutomationErrors.VERSION_CONFLICT);
+    if (outcome === 'conflict') throw new AutomationVersionConflictError();
     return routine.id;
   }
 }

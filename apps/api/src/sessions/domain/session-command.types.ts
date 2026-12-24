@@ -1,4 +1,4 @@
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import type { AggregateID } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * What a command that talks to a host answers with.

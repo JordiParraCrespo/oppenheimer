@@ -1,8 +1,8 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { botTakesImages } from '@oppenheimer/shared';
-import { BotChannelWakeResolver } from '../../application/bot-channel-wake.resolver';
-import { BotSlackImagesResolver } from '../../application/bot-slack-images.resolver';
-import { slackOpeningText, slackTurn } from '../../domain/bot-slack-turn.policy';
+import { BotChannelWakeResolver } from '../../application/channels/bot-channel-wake.resolver';
+import { BotSlackImagesResolver } from '../../application/channels/bot-slack-images.resolver';
+import { slackOpeningText, slackTurn } from '../../domain/channels/bot-slack-turn.policy';
 import { WakeOnSlackCommand } from './wake-on-slack.command';
 
 /**

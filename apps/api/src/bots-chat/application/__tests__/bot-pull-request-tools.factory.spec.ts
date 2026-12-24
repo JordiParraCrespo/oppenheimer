@@ -1,17 +1,24 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { AddPullRequestCommentCommand } from '../../../pull-requests/commands/add-pull-request-comment/add-pull-request-comment.command';
 import { AddPullRequestConversationCommentCommand } from '../../../pull-requests/commands/add-pull-request-conversation-comment/add-pull-request-conversation-comment.command';
 import { MergePullRequestCommand } from '../../../pull-requests/commands/merge-pull-request/merge-pull-request.command';
 import { RecordCiFindingsCommand } from '../../../pull-requests/commands/record-ci-findings/record-ci-findings.command';
 import { StartReviewSessionCommand } from '../../../pull-requests/commands/start-review-session/start-review-session.command';
 import { SubmitPullRequestReviewCommand } from '../../../pull-requests/commands/submit-pull-request-review/submit-pull-request-review.command';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotPullRequestToolsFactory } from '../bot-pull-request-tools.factory';
-import type { BotSessionWatchResolver } from '../bot-session-watch.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+import {
+  approvedWriteFake,
+  botSessionWatchResolverFake,
+} from '../../__tests__/bots-chat-collaborators.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotPullRequestToolsFactory } from '../github/bot-pull-request-tools.factory';
+import type { BotSessionWatchResolver } from '../sessions/bot-session-watch.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * Commenting, reviewing, merging and review sessions reach GitHub or a host
@@ -62,6 +69,7 @@ function setup(
     owner,
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId,
     timeZone: 'UTC',
@@ -69,14 +77,15 @@ function setup(
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
   };
   const watches = {
     follow: vi.fn<BotSessionWatchResolver['follow']>(async () => 'You are subscribed to it.'),
   };
   const factory = new BotPullRequestToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
-    watches as unknown as BotSessionWatchResolver,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
+    botSessionWatchResolverFake(watches),
   );
   const definition = (name: string) => {
     const found = factory.definitions().find((candidate) => candidate.name === name);
@@ -161,7 +170,7 @@ describe('BotPullRequestToolsFactory carrying out an approved call', () => {
 
     const result = await definition('merge_pull_request').runApproved(
       { ...PR, method: 'squash', head_sha: HEAD },
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       new AbortController().signal,
     );
 
@@ -183,7 +192,7 @@ describe('BotPullRequestToolsFactory carrying out an approved call', () => {
 
     const result = await definition('start_review_session').runApproved(
       { ...PR, host_id: HOME },
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       new AbortController().signal,
     );
 

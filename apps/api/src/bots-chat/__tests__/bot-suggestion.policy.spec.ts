@@ -4,7 +4,7 @@ import {
   type SuggestionMessage,
   suggestionAnchor,
   suggestionText,
-} from '../domain/bot-suggestion.policy';
+} from '../domain/messages/bot-suggestion.policy';
 
 /**
  * The composer's suggested next message: which message it answers (only the

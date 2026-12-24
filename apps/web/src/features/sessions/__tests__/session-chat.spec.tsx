@@ -14,7 +14,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { useChatState } from '../hooks/use-session-chat';
 import { createFileHandOff } from '../lib/file-hand-off';
 import { SessionChat } from '../sections/session-chat';
@@ -46,12 +47,8 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
-beforeAll(() => {
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    disconnect() {}
-    unobserve() {}
-  } as unknown as typeof ResizeObserver;
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   // jsdom lays nothing out, so it has no element scrolling to stub around.
   Element.prototype.scrollTo ??= () => {};
 });
@@ -252,6 +249,30 @@ describe('a settled turn', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /sessions\.chat\.turn\.worked/ }));
     expect(screen.getByText('sessions.chat.thoughtFor{"seconds":4}')).toBeTruthy();
+  });
+
+  // Breaks if a plan's heading shows its backticks and asterisks as the card's title.
+  it('titles a plan with its heading, drawn as Markdown', () => {
+    const plan = '# 1. Move `api` to **Loki**\n\nAdd the driver.';
+    const chat = new Chat();
+    chat.apply({
+      reset: true,
+      entries: [
+        entry({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'Plan it' } }),
+        entry({
+          type: 'assistant',
+          uuid: 'a1',
+          message: {
+            role: 'assistant',
+            content: [{ type: 'tool_use', id: 't', name: 'ExitPlanMode', input: { plan } }],
+          },
+        }),
+      ],
+    });
+    render(<SessionChat chat={chat} agent="claude-code" readOnly />);
+    expect(screen.getByText('api').tagName).toBe('CODE');
+    expect(screen.queryByText(/[`*]/)).toBeNull();
+    expect(screen.getByText(/^1\. Move/)).toBeTruthy();
   });
 
   // Regression: a folded turn kept only the last text block of its answer,

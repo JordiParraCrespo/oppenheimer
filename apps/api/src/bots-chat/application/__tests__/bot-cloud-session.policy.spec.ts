@@ -1,7 +1,7 @@
-import type { ProjectEntity } from '../../../projects/domain/project.entity';
 import { SessionCloudRunEntity } from '../../../sessions/domain/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../sessions/domain/session-state.policy';
 import { WorkSessionEntity } from '../../../sessions/domain/work-session.entity';
+import { projectOf, projectRepositoriesOf } from '../../__tests__/bot-entities.spec-support';
 import {
   CLOUD_SESSIONS_WAIT_MAX_SECONDS,
   type CloudSessionPlan,
@@ -12,7 +12,7 @@ import {
   describeCloudSession,
   sessionStartFormOf,
   sessionStartOf,
-} from '../bot-cloud-session.policy';
+} from '../sessions/bot-cloud-session.policy';
 
 /**
  * One describer for a session's cloud half, whichever kind it is: what
@@ -118,10 +118,9 @@ describe('the cloud half of a session', () => {
  * on code points so the stored summary never holds half an emoji.
  */
 describe('a batch of cloud sessions on its card', () => {
-  const project = {
-    id: 'project-1',
-    repositories: [{ repositoryFullName: 'acme/app', isDefault: true }],
-  } as unknown as ProjectEntity;
+  const project = projectOf('project-1', 'App', {
+    repositories: projectRepositoriesOf('acme/app'),
+  });
 
   it('names the place each session runs when they differ, with the entries it holds', () => {
     const summary = cloudSessionsSummary(
@@ -165,13 +164,11 @@ describe('a batch of cloud sessions on its card', () => {
   // What breaks this: the places alone passing the card's limit (one entry
   // per repository, or per host), so the stored card is cut mid-place.
   it('names places more coarsely when each one would not fit, keeping the cloud and the key', () => {
-    const repos = {
-      id: 'project-1',
-      repositories: Array.from({ length: 10 }, (_, index) => ({
-        repositoryFullName: `acme-corp/service-${'x'.repeat(20)}-${index}`,
-        isDefault: index === 0,
-      })),
-    } as unknown as ProjectEntity;
+    const repos = projectOf('project-1', 'Services', {
+      repositories: projectRepositoriesOf(
+        ...Array.from({ length: 10 }, (_, index) => `acme-corp/service-${'x'.repeat(20)}-${index}`),
+      ),
+    });
     const perRepository = Array.from({ length: 10 }, (_, index) => ({
       input: {
         task: `Review ${index}`,
@@ -202,13 +199,11 @@ describe('a batch of cloud sessions on its card', () => {
   });
 
   it('merges a vendor key’s entries across models when nothing finer fits, counting the models', () => {
-    const repos = {
-      id: 'project-1',
-      repositories: Array.from({ length: 10 }, (_, index) => ({
-        repositoryFullName: `acme-corp/service-${index}`,
-        isDefault: index === 0,
-      })),
-    } as unknown as ProjectEntity;
+    const repos = projectOf('project-1', 'Services', {
+      repositories: projectRepositoriesOf(
+        ...Array.from({ length: 10 }, (_, index) => `acme-corp/service-${index}`),
+      ),
+    });
     const models = ['m-a', 'm-b', 'm-c', 'm-d', 'm-e', 'm-f'].map((m) => `${m}-${'x'.repeat(44)}`);
     const items = Array.from({ length: 10 }, (_, index) => ({
       input: {
@@ -260,7 +255,9 @@ describe('where sessions_start runs a session', () => {
   });
 
   it('runs on a host when the call says so, without its cloud-only fields', () => {
-    const start = sessionStartOf({ task, project_id: 'p', where: 'host', wait_seconds: 60 });
+    const form = sessionStartFormOf({ task, project_id: 'p', where: 'host', wait_seconds: 60 });
+    if (!('input' in form)) throw new Error('the call was not read as one session');
+    const start = sessionStartOf(form.input);
     expect(start).toMatchObject({ where: 'host', input: { project_id: 'p' } });
     expect('input' in start && 'where' in start.input).toBe(false);
   });

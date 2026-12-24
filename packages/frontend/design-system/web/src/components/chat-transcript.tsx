@@ -370,14 +370,15 @@ function TurnHeader({
 /**
  * How a table reads in the chat: a framed card, its 10px corners on a
  * hairline; the header row on the wash over a hairline, hairlines between
- * rows and columns. One set of rules for a reply's Markdown tables
+ * rows and columns. A column keeps the alignment its Markdown gives it, so
+ * numbers line up on the right. One set of rules for a reply's Markdown tables
  * (`ChatReply`) and every other table the chat draws (`ChatTable`), so the two
  * never drift apart.
  */
 const CHAT_TABLE_RULES = cn(
   '[&_table]:w-full [&_table]:border-separate [&_table]:border-spacing-0 [&_table]:rounded-sm [&_table]:border [&_table]:border-border-subtle [&_table]:text-[14px] [&_table]:leading-normal [&_table]:tabular-nums',
-  '[&_:is(th,td)]:border-border-subtle [&_:is(th,td):not(:last-child)]:border-e [&_:is(th,td)]:px-3 [&_:is(th,td)]:text-start',
-  '[&_th]:border-b [&_th]:bg-chat-wash [&_th]:py-2 [&_th]:font-semibold',
+  '[&_:is(th,td)]:border-border-subtle [&_:is(th,td):not(:last-child)]:border-e [&_:is(th,td)]:px-3 [&_:is(th,td):not([align])]:text-start',
+  '[&_th]:border-b [&_th]:bg-chat-wash [&_th]:py-2 [&_th]:font-medium',
   '[&_thead_tr:first-child_th:first-child]:rounded-ss-[9px] [&_thead_tr:first-child_th:last-child]:rounded-se-[9px]',
   '[&_td]:border-b [&_td]:py-2.5 [&_td]:align-top [&_tbody_tr:last-child_td]:border-b-0',
 );
@@ -399,11 +400,13 @@ function ChatTable({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 /**
- * The agent's answer, unboxed: markdown at 15px on 1.7 across the chat's
- * column, its blocks 14px apart. Pass the rendered markdown as children; it
- * styles the elements the way `Prose` does at a chat's scale: headings a step
- * or two over the text, lists with muted markers, links in the link blue,
- * a quote behind a 2px rule, inline code on the chat's wash, and tables full
+ * The agent's answer, unboxed: markdown at 15px on 1.6 across the chat's
+ * column, its blocks a whole line (24px) apart. Pass the rendered markdown as
+ * children; it styles the elements the way `Prose` does at a chat's scale:
+ * headings a step or two over the text, bold at `--weight-strong`, so an
+ * agent that bolds a lot stays calm, lists with muted markers, underlined
+ * links in the link blue, a quote behind a 2px rule, inline code in its own
+ * ink with no fill, and tables full
  * width as a framed card (a hairline round its 10px corners and between its
  * rows and columns, the header row on the same wash), each scrolling
  * sideways in its own box when it is wider than the column. A fenced block is a `ChatCodeBlock` the renderer draws.
@@ -413,22 +416,22 @@ function ChatReply({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="chat-reply"
       className={cn(
-        'flex min-w-0 flex-col gap-3.5 text-[15px] leading-[1.7] tracking-[-0.011em] text-pretty wrap-anywhere text-fg',
+        'flex min-w-0 flex-col gap-6 text-[15px] leading-[1.6] tracking-[-0.011em] text-pretty wrap-anywhere text-fg',
         // Headings
-        '[&_:is(h1,h2,h3,h4,h5,h6)]:m-0 [&_:is(h1,h2,h3,h4,h5,h6)]:mt-1.5 [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_:is(h1,h2,h3,h4,h5,h6)]:tracking-[-0.014em]',
+        '[&_:is(h1,h2,h3,h4,h5,h6)]:m-0 [&>:is(h1,h2,h3,h4,h5,h6)]:-mb-3 [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_:is(h1,h2,h3,h4,h5,h6)]:tracking-[-0.014em]',
         '[&_h1]:text-[20px] [&_h2]:text-[18px] [&_h3]:text-[17px] [&_:is(h4,h5,h6)]:text-[15px]',
         // Text, lists, quotes, rules
-        '[&_p]:m-0 [&_strong]:font-semibold [&_b]:font-semibold [&_em]:italic',
-        '[&_:is(ul,ol)]:m-0 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mt-1.5 [&_li:first-child]:mt-0 [&_li]:ps-0.5 [&_li]:marker:text-fg-subtle',
-        '[&_li_:is(ul,ol)]:mt-1.5 [&_li>p+p]:mt-2',
+        '[&_p]:m-0 [&_strong]:font-(--weight-strong) [&_b]:font-(--weight-strong) [&_em]:italic',
+        '[&_:is(ul,ol)]:m-0 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mt-0.5 [&_li:first-child]:mt-0 [&_li]:ps-0.5 [&_li]:marker:text-fg-subtle',
+        '[&_li_:is(ul,ol)]:mt-0.5 [&_li>p+p]:mt-2',
         '[&_[data-task-list]]:pl-0.5 [&_[data-task-list]>li]:flex [&_[data-task-list]>li]:list-none [&_[data-task-list]>li]:items-baseline [&_[data-task-list]>li]:gap-2 [&_[data-task-list]_input]:m-0 [&_[data-task-list]_input]:accent-primary',
         '[&_blockquote]:m-0 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3.5 [&_blockquote]:text-fg-muted',
         '[&_hr]:my-1 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-border-subtle',
-        '[&_a]:text-link [&_a]:underline-offset-2 [&_a:hover]:underline',
+        '[&_a]:text-link [&_a]:underline [&_a]:decoration-link/40 [&_a]:underline-offset-3 [&_a:hover]:decoration-link',
         '[&_img]:block [&_img]:h-auto [&_img]:max-h-[min(60vh,32rem)] [&_img]:max-w-full [&_img]:rounded-sm',
         '[&_summary]:cursor-pointer [&_summary]:font-medium',
-        // Inline code, on the chat's wash (a fenced block is a `ChatCodeBlock`)
-        '[&_:not(pre)>code]:rounded-[5px] [&_:not(pre)>code]:bg-chat-wash [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.86em]',
+        // Inline code, in its own ink with no fill (a fenced block is a `ChatCodeBlock`)
+        '[&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.9em] [&_:not(pre)>code]:text-chat-code',
         CHAT_TABLE_RULES,
         className,
       )}

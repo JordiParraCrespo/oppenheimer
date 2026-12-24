@@ -1,11 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { HostRepositoryPort } from '../database/host.repository.port';
-import { HostErrors } from '../domain/hosts.errors';
-import { HostMapper } from '../host.mapper';
+import { probedToolsOf } from '../domain/host-tools.policy';
 import { HOST_REPOSITORY } from '../hosts.di-tokens';
 import type { HostAccessPort, UsableHost } from './host-access.port';
+import { HostNotFoundError } from './host-errors.factory';
 
 /**
  * The scoped read is the same predicate a listing uses, so a host a caller
@@ -16,14 +15,13 @@ export class HostAccessResolver implements HostAccessPort {
   constructor(
     @Inject(HOST_REPOSITORY)
     private readonly hosts: HostRepositoryPort,
-    private readonly mapper: HostMapper,
   ) {}
 
   async assertUsable(scope: AccessScope, hostId: string): Promise<UsableHost> {
     const found = await this.hosts.findOneById(scope, hostId);
     if (found.isNone() || found.unwrap().isUnpaired) {
-      throw new AppError(HostErrors.NOT_FOUND, { detail: `No usable host with id ${hostId}` });
+      throw new HostNotFoundError({ detail: `No usable host with id ${hostId}` });
     }
-    return { probedTools: this.mapper.toProbedTools(found.unwrap().capabilities) };
+    return { probedTools: probedToolsOf(found.unwrap().capabilities) };
   }
 }

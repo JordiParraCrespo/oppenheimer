@@ -2,7 +2,7 @@ import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { InboundEventLookupPort } from '../../../inbound-events/application/inbound-event-lookup.port';
 import { INBOUND_EVENT_LOOKUP } from '../../../inbound-events/inbound-events.di-tokens';
-import { BotGithubAskResolver } from '../../application/bot-github-ask.resolver';
+import { BotGithubAskResolver } from '../../application/github/bot-github-ask.resolver';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import {
@@ -10,7 +10,7 @@ import {
   githubAskEventOf,
   githubAskTurn,
   mayAskOnGithub,
-} from '../../domain/bot-github-ask.policy';
+} from '../../domain/github/bot-github-ask.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { WakeOnGithubAskCommand } from './wake-on-github-ask.command';
 

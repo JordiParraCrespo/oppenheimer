@@ -23,8 +23,8 @@ import { ArtifactFilters } from './artifact-filters';
  * The workspace's artifacts as cards, last changed first: each one's kind,
  * title, the bot that published it and when. A card opens the page. It reads
  * under Suspense, in the screen's `QueryState`; a refetch that fails keeps
- * the cards and says so above them. A bot's name is a plain read beside it,
- * so the cards never wait on the bots.
+ * what was last read, cards or none, and says so above it. A bot's name is a
+ * plain read beside it, so the cards never wait on the bots.
  *
  * The filter row narrows the cards (`search`, kept in the address). Each card
  * has a Delete on hover, and a checkbox: while any is picked, a click on a
@@ -51,22 +51,27 @@ export function ArtifactGallery({
   const [deleting, setDeleting] = useState<ArtifactSummary | null>(null);
   const [deletingMany, setDeletingMany] = useState<ArtifactSummary[] | null>(null);
 
+  const failure = <ErrorAlert error={error} fallback={t('artifacts.list.failed')} />;
+
   if (all.length === 0) {
     return (
-      <EmptyState>
-        <EmptyState.Header>
-          <EmptyState.Media variant="icon">
-            <FileCode2 />
-          </EmptyState.Media>
-          <EmptyState.Title>{t('artifacts.list.emptyTitle')}</EmptyState.Title>
-          <EmptyState.Description>{t('artifacts.list.empty')}</EmptyState.Description>
-        </EmptyState.Header>
-      </EmptyState>
+      <div className="flex flex-col gap-4">
+        {failure}
+        <EmptyState>
+          <EmptyState.Header>
+            <EmptyState.Media variant="icon">
+              <FileCode2 />
+            </EmptyState.Media>
+            <EmptyState.Title>{t('artifacts.list.emptyTitle')}</EmptyState.Title>
+            <EmptyState.Description>{t('artifacts.list.empty')}</EmptyState.Description>
+          </EmptyState.Header>
+        </EmptyState>
+      </div>
     );
   }
   return (
     <div className="flex flex-col gap-4">
-      {error ? <ErrorAlert error={error} fallback={t('artifacts.list.failed')} /> : null}
+      {failure}
       <ArtifactFilters
         artifacts={all}
         botNames={botNames}

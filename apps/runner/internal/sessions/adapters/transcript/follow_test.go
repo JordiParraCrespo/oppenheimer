@@ -2,92 +2,47 @@ package transcript_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-// batches records what Follow emitted, and can refuse like a full link queue.
-type batches struct {
-	mu      sync.Mutex
-	got     []app.ChatBatch
-	refuse  int
-	refused int
-}
+// The follower's test kit, by the names these tests know it by.
+type batches = chattest.Recorder
 
-func (b *batches) emit(batch app.ChatBatch) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.refused < b.refuse {
-		b.refused++
-		return errors.New("backpressure")
-	}
-	b.got = append(b.got, app.ChatBatch{
-		Reset: batch.Reset, History: batch.History, Before: batch.Before, Older: batch.Older,
-		Entries: append([]string(nil), batch.Entries...),
-	})
-	return nil
-}
+var (
+	eventually = chattest.Eventually
+	blockOf    = chattest.Block
+	blocksOf   = chattest.Blocks
+)
 
-// entries is every entry received since the last reset, older pages left out.
-func (b *batches) entries() []map[string]any {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	var out []map[string]any
-	for _, batch := range b.got {
-		if batch.Reset {
-			out = nil
-		}
-		if batch.Older != "" {
-			continue
-		}
-		for _, entry := range batch.Entries {
-			var decoded map[string]any
-			_ = json.Unmarshal([]byte(entry), &decoded)
-			out = append(out, decoded)
-		}
-	}
-	return out
+// followSession follows a session's chat with the reader opts make, until
+// the test ends.
+func followSession(t *testing.T, opts transcript.Options, session domain.Session, sink *batches) {
+	t.Helper()
+	chattest.Follow(t, transcript.New(opts), session, sink)
 }
 
 func follow(t *testing.T, projects string, sink *batches) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_ = transcript.New(transcript.Options{ClaudeProjects: projects}).
-			Follow(ctx, domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, 64<<10, 256, nil, sink.emit)
-	}()
-	t.Cleanup(func() { cancel(); <-done })
-}
-
-func eventually(t *testing.T, what string, ok func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for !ok() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	followSession(t, transcript.Options{ClaudeProjects: projects},
+		domain.Session{Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}}, sink)
 }
 
 func TestTheChatIsTheHistoryThenEachLineTheAgentAppends(t *testing.T) {
 	projects := write(t, snapshotLine, promptLine, answerLine)
 	sink := &batches{}
 	follow(t, projects, sink)
-	eventually(t, "the history", func() bool { return len(sink.entries()) == 2 })
-	if !sink.got[0].Reset {
+	eventually(t, "the history", func() bool { return len(sink.Entries()) == 2 })
+	if !sink.Got[0].Reset {
 		t.Fatal("the history must start with a reset")
 	}
 
@@ -101,12 +56,12 @@ func TestTheChatIsTheHistoryThenEachLineTheAgentAppends(t *testing.T) {
 	half := `{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Done."}]}}`
 	_, _ = file.WriteString(half[:20])
 	time.Sleep(700 * time.Millisecond)
-	if n := len(sink.entries()); n != 2 {
+	if n := len(sink.Entries()); n != 2 {
 		t.Fatalf("a half-written line was sent: %d entries", n)
 	}
 	_, _ = file.WriteString(half[20:] + "\n")
-	eventually(t, "the appended line", func() bool { return len(sink.entries()) == 3 })
-	if text := sink.entries()[2]["message"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"]; text != "Done." {
+	eventually(t, "the appended line", func() bool { return len(sink.Entries()) == 3 })
+	if text := sink.Entries()[2]["message"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"]; text != "Done." {
 		t.Fatalf("appended entry: %v", text)
 	}
 }
@@ -126,21 +81,21 @@ func TestAHistoryLongerThanOneReadSaysWhereItEnds(t *testing.T) {
 	sink := &batches{}
 	follow(t, projects, sink)
 	ended := func() bool {
-		sink.mu.Lock()
-		defer sink.mu.Unlock()
-		return len(sink.got) > 0 && sink.got[len(sink.got)-1].History == app.HistoryEnd
+		sink.Mu.Lock()
+		defer sink.Mu.Unlock()
+		return len(sink.Got) > 0 && sink.Got[len(sink.Got)-1].History == app.HistoryEnd
 	}
 	eventually(t, "the end of the history", ended)
-	if n := len(sink.entries()); n != len(lines) {
+	if n := len(sink.Entries()); n != len(lines) {
 		t.Fatalf("the history ended after %d of %d lines", n, len(lines))
 	}
-	sink.mu.Lock()
-	for i, batch := range sink.got[:len(sink.got)-1] {
+	sink.Mu.Lock()
+	for i, batch := range sink.Got[:len(sink.Got)-1] {
 		if batch.History != app.HistoryMore {
 			t.Fatalf("batch %d of the history says %q, not that more is coming", i, batch.History)
 		}
 	}
-	sink.mu.Unlock()
+	sink.Mu.Unlock()
 
 	path := filepath.Join(projects, "-w-sessions-bold-otter-3f9a7k-oppenheimer", conversation+".jsonl")
 	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
@@ -149,10 +104,10 @@ func TestAHistoryLongerThanOneReadSaysWhereItEnds(t *testing.T) {
 	}
 	defer func() { _ = file.Close() }()
 	_, _ = file.WriteString(answerLine + "\n")
-	eventually(t, "the appended line", func() bool { return len(sink.entries()) == len(lines)+1 })
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
-	if last := sink.got[len(sink.got)-1]; last.History != "" {
+	eventually(t, "the appended line", func() bool { return len(sink.Entries()) == len(lines)+1 })
+	sink.Mu.Lock()
+	defer sink.Mu.Unlock()
+	if last := sink.Got[len(sink.Got)-1]; last.History != "" {
 		t.Fatalf("a line appended after the history says %q", last.History)
 	}
 }
@@ -163,19 +118,19 @@ func TestAShortHistoryEndsOnItsFirstBatch(t *testing.T) {
 	projects := write(t, promptLine, answerLine)
 	sink := &batches{}
 	follow(t, projects, sink)
-	eventually(t, "the history", func() bool { return len(sink.entries()) == 2 })
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
-	if first := sink.got[0]; !first.Reset || first.History != app.HistoryEnd {
+	eventually(t, "the history", func() bool { return len(sink.Entries()) == 2 })
+	sink.Mu.Lock()
+	defer sink.Mu.Unlock()
+	if first := sink.Got[0]; !first.Reset || first.History != app.HistoryEnd {
 		t.Fatalf("first batch: reset %v, history %q", first.Reset, first.History)
 	}
 }
 
 func TestABatchTheLinkRefusesIsOfferedAgain(t *testing.T) {
 	projects := write(t, promptLine, answerLine)
-	sink := &batches{refuse: 2}
+	sink := &batches{Refuse: 2}
 	follow(t, projects, sink)
-	eventually(t, "the history after the refusals", func() bool { return len(sink.entries()) == 2 })
+	eventually(t, "the history after the refusals", func() bool { return len(sink.Entries()) == 2 })
 }
 
 func TestAConversationNotWrittenYetSaysSoAndWaits(t *testing.T) {
@@ -183,9 +138,9 @@ func TestAConversationNotWrittenYetSaysSoAndWaits(t *testing.T) {
 	sink := &batches{}
 	follow(t, projects, sink)
 	eventually(t, "an empty reset", func() bool {
-		sink.mu.Lock()
-		defer sink.mu.Unlock()
-		return len(sink.got) == 1 && sink.got[0].Reset && len(sink.got[0].Entries) == 0
+		sink.Mu.Lock()
+		defer sink.Mu.Unlock()
+		return len(sink.Got) == 1 && sink.Got[0].Reset && len(sink.Got[0].Entries) == 0
 	})
 	dir := filepath.Join(projects, "-w")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -194,7 +149,7 @@ func TestAConversationNotWrittenYetSaysSoAndWaits(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, conversation+".jsonl"), []byte(promptLine+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the first message", func() bool { return len(sink.entries()) == 1 })
+	eventually(t, "the first message", func() bool { return len(sink.Entries()) == 1 })
 }
 
 func TestTheChatCarriesNoImageBytesSignaturesOrWholeFiles(t *testing.T) {
@@ -207,15 +162,15 @@ func TestTheChatCarriesNoImageBytesSignaturesOrWholeFiles(t *testing.T) {
 	}
 	sink := &batches{}
 	follow(t, write(t, lines...), sink)
-	eventually(t, "three entries", func() bool { return len(sink.entries()) == 3 })
-	for _, batch := range sink.got {
+	eventually(t, "three entries", func() bool { return len(sink.Entries()) == 3 })
+	for _, batch := range sink.Got {
 		for _, entry := range batch.Entries {
 			if len(entry) > 16<<10 {
 				t.Fatalf("an entry of %d bytes left the host", len(entry))
 			}
 		}
 	}
-	content := func(i int) []any { return sink.entries()[i]["message"].(map[string]any)["content"].([]any) }
+	content := func(i int) []any { return sink.Entries()[i]["message"].(map[string]any)["content"].([]any) }
 	if image := content(0)[1].(map[string]any); image["type"] != "image" || image["source"] != nil {
 		t.Fatalf("image: %v", image)
 	}
@@ -234,8 +189,8 @@ func TestTheChatCarriesTheTokensAnAnswerWasSent(t *testing.T) {
 	}
 	sink := &batches{}
 	follow(t, write(t, lines...), sink)
-	eventually(t, "two entries", func() bool { return len(sink.entries()) == 2 })
-	message := func(i int) map[string]any { return sink.entries()[i]["message"].(map[string]any) }
+	eventually(t, "two entries", func() bool { return len(sink.Entries()) == 2 })
+	message := func(i int) map[string]any { return sink.Entries()[i]["message"].(map[string]any) }
 	if usage, ok := message(0)["usage"]; ok {
 		t.Fatalf("a prompt carries no usage: %v", usage)
 	}

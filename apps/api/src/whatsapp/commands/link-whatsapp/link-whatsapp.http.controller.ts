@@ -10,6 +10,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { WhatsappAccountNotFoundError } from '../../application/whatsapp-errors.factory';
 import { WhatsappAccountResponseDto } from '../../dtos/whatsapp-account.response.dto';
 import {
   FindWhatsappAccountsQuery,
@@ -42,10 +43,16 @@ export class LinkWhatsappHttpController {
       'Asks the host’s runner to pair a new WhatsApp linked device, the way WhatsApp Web pairs: read the account back until it carries a QR code, then scan it from the phone’s Settings → Linked devices. The caller’s number already on that host is paired again; a connected one is left as it is. Use a number you can lose: WhatsApp does not allow unofficial clients.',
   })
   @ApiResponse({ status: 201, type: WhatsappAccountResponseDto })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'WHATSAPP_002' })
   @ApiProblemResponse({
     status: 404,
     description: 'No such host of the caller’s',
     code: 'HOSTS_001',
+  })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The number was unlinked again meanwhile',
+    code: 'WHATSAPP_001',
   })
   @ApiProblemResponse({ status: 409, description: 'The host is offline', code: 'WHATSAPP_004' })
   @ApiProblemResponse({
@@ -73,7 +80,8 @@ export class LinkWhatsappHttpController {
     const [view] = await this.queryBus.execute<FindWhatsappAccountsQuery, WhatsappAccountView[]>(
       new FindWhatsappAccountsQuery({ scope, id }),
     );
-    if (!view) throw new Error('a linked number could not be read back');
+    // Removed since it was written.
+    if (!view) throw new WhatsappAccountNotFoundError({ extensions: { accountId: id } });
     return this.mapper.toResponse(view.account, view.hostOnline);
   }
 }

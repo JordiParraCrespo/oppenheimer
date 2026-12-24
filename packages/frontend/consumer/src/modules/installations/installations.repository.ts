@@ -4,9 +4,10 @@ import {
   type RepositoryBranchResponseDto,
   type RepositoryResponseDto,
 } from '@oppenheimer/api-client';
-import { callApi, searchQueryOf } from '@oppenheimer/frontend-core';
+import { callApi, searchQueryOf } from '@oppenheimer/frontend-core/kernel';
 import { INSTALLATION_REPOSITORIES_QUERY_MAX } from '@oppenheimer/shared/schemas/github';
 import { injectable } from 'inversify';
+import { readEvery } from '../read-every';
 import {
   BranchEntity,
   type BranchListFilter,
@@ -54,7 +55,7 @@ export class InstallationsRepository {
       // An absent body is a failed read, not an empty list — returning `[]` would
       // render "GitHub is not connected" over a request that never succeeded,
       // and send somebody to reinstall an App they already have.
-      const data = await api.body(heyApiSdk.findInstallations());
+      const data = await readEvery(api, (query) => heyApiSdk.findInstallationsPage({ query }));
       return data.map(toEntity);
     });
   }

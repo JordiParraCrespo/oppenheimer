@@ -16,14 +16,17 @@ export interface TelegramAccountRepositoryPort {
   findByHostForSystem(hostId: string): Promise<Option<TelegramAccountEntity>>;
   /** A Telegram bot by its id, whoever's: for a reply its owner's bot owes them. */
   findByIdForSystem(organizationId: string, id: string): Promise<Option<TelegramAccountEntity>>;
-  insert(account: TelegramAccountEntity): Promise<void>;
+  /** Inserts a new one, or answers `false`, changing nothing, when its host already holds one. */
+  insert(account: TelegramAccountEntity): Promise<boolean>;
   /**
-   * Writes the label and the bot's state, and the owner's forgetting when a
-   * report of another Telegram bot forgot them. Never the answering bot, the
-   * owner or the open link, which each have their own write, so a copy
+   * Writes what the host said of the bot (`report`, `refuseToken`), and the
+   * owner's forgetting when a report of another Telegram bot forgot them.
+   * Never the label, the answering bot, the owner or the open link, which each have their own write, so a copy
    * loaded before one of them changed does not put it back.
    */
   save(account: TelegramAccountEntity): Promise<void>;
+  /** Writes a connect asked for again (`reconnect`), and nothing the host reports of its bot. */
+  saveReconnect(account: TelegramAccountEntity): Promise<void>;
   /** Writes which Oppenheimer bot answers here, and nothing else. */
   saveAnswering(account: TelegramAccountEntity): Promise<void>;
   /** Writes the open `start` link (`openOwnerLink`), and nothing else. */

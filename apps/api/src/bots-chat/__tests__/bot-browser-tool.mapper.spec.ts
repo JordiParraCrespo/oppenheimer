@@ -4,7 +4,7 @@
  * tool's own spec covers the rest of a call.
  */
 import { browserActSchema } from '@oppenheimer/shared/protocol';
-import { BROWSER_ACTION_SPECS } from '../application/bot-browser.policy';
+import { BROWSER_ACTION_SPECS } from '../application/hosts/bot-browser.policy';
 import { toHostBrowserRequest } from '../bot-browser-tool.mapper';
 
 describe('toHostBrowserRequest', () => {

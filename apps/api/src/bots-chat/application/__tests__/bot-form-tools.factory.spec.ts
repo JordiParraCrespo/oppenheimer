@@ -5,15 +5,16 @@
  * together (two fields with one id) put in front of the person; the tool
  * offered on a turn nobody is waiting on.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { botFormRepositoryFake, botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
-import type { BotFormEntity } from '../../domain/bot-form.entity';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotFormToolsFactory } from '../bot-form-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import type { BotFormEntity } from '../../domain/questions/bot-form.entity';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotFormToolsFactory } from '../questions/bot-form-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const FORM = {
   title: 'Release details',
@@ -29,16 +30,17 @@ function setup(stored: 'inserted' | { waiting: string } = 'inserted') {
   const forms = {
     insertPending: vi.fn<BotFormRepositoryPort['insertPending']>(async () => stored),
   } satisfies Partial<BotFormRepositoryPort>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const stream = botStreamFake({ publish: async () => undefined });
   const approvals = { request: vi.fn<BotApprovalRequesterPort['request']>() };
-  const factory = new BotFormToolsFactory(forms as unknown as BotFormRepositoryPort, stream);
+  const factory = new BotFormToolsFactory(botFormRepositoryFake(forms), stream);
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
-    timeZone: null,
+    timeZone: 'UTC',
     permission: 'auto',
     permissions: NO_PERMISSIONS,
     approvals,

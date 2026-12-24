@@ -1,4 +1,4 @@
-import type { PlaceHours, PlaceTypedHours } from '../domain/place-hours.policy';
+import type { PlaceHours, PlaceTypedHours } from '../domain/places/place-hours.policy';
 
 /** Results a search returns: enough to see every branch of a name in an area. */
 export const PLACES_SEARCH_RESULTS = 5;

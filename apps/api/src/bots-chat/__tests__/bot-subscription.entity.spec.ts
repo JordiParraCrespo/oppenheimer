@@ -5,7 +5,7 @@
  * integration suite's.
  */
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
-import { BotSubscriptionEntity } from '../domain/bot-subscription.entity';
+import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 
 type SubscribeProps = Parameters<typeof BotSubscriptionEntity.subscribe>[0];
 

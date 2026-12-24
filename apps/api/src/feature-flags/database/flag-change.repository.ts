@@ -45,7 +45,9 @@ export class FlagChangeRepository implements FlagChangeRepositoryPort {
       where,
       skip: (params.page - 1) * params.limit,
       take: params.limit,
-      order: { createdAt: 'DESC' },
+      // `id` breaks ties, so a page boundary between same-instant changes
+      // neither repeats a row nor skips one.
+      order: { createdAt: 'DESC', id: 'DESC' },
     });
 
     return new Paginated({

@@ -5,9 +5,18 @@ import {
   OutboxMessageSchema,
   OutboxService,
 } from '@oppenheimer/backend-ddd';
-import { type TodoDayTask, todoReasonsOf } from '@oppenheimer/shared/plan';
-import { DataSource } from 'typeorm';
+import type { UpdateMilestoneDto, UpdateTaskDto } from '@oppenheimer/shared';
+import { summarizePlan, type TodoDayTask, todoReasonsOf } from '@oppenheimer/shared/plan';
+import { Some } from 'oxide.ts';
+import { DataSource, type Logger } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import type { ProjectLookupPort } from '../../projects/application/project-lookup.port';
+import { TaskVersionConflictError } from '../application/task-errors.factory';
+import { TaskFilingResolver } from '../application/task-filing.resolver';
+import { UpdateMilestoneCommand } from '../commands/update-milestone/update-milestone.command';
+import { UpdateMilestoneCommandHandler } from '../commands/update-milestone/update-milestone.command-handler';
+import { UpdateTaskCommand } from '../commands/update-task/update-task.command';
+import { UpdateTaskCommandHandler } from '../commands/update-task/update-task.command-handler';
 import { MilestoneOrmEntity } from '../database/milestone.orm-entity';
 import { MilestoneRepository } from '../database/milestone.repository';
 import { PlanEventOrmEntity } from '../database/plan-event.orm-entity';
@@ -41,6 +50,8 @@ describe('tasks: the board (integration)', () => {
   let userId: string;
   let projectId: string;
   let otherProjectId: string;
+  /** The SQL statements sent while set; see `statementsOf`. */
+  let recording: string[] | null = null;
 
   const scope = (): AccessScope => ({
     userId,
@@ -64,6 +75,14 @@ describe('tasks: the board (integration)', () => {
         OutboxMessageSchema,
       ],
       synchronize: false,
+      logger: {
+        logQuery: (query) => recording?.push(query),
+        logQueryError: () => {},
+        logQuerySlow: () => {},
+        logSchemaBuild: () => {},
+        logMigration: () => {},
+        log: () => {},
+      } satisfies Logger,
     });
     await dataSource.initialize();
     const outbox = new OutboxService(dataSource);
@@ -170,6 +189,17 @@ describe('tasks: the board (integration)', () => {
   /** Every task the filter keeps, as one page as large as the API allows. */
   const listed = async (filter: TaskListFilter, within = scope()) =>
     (await tasks.findPage(within, filter, 200)).items;
+
+  /** What `run` answers, and every SQL statement it sent. */
+  async function statementsOf<T>(run: () => Promise<T>): Promise<{ result: T; sql: string[] }> {
+    recording = [];
+    try {
+      const result = await run();
+      return { result, sql: recording };
+    } finally {
+      recording = null;
+    }
+  }
 
   const column = async (status: TaskEntity['status']) =>
     (await listed({ statuses: [status] })).map((t) => t.title);
@@ -1022,16 +1052,16 @@ describe('tasks: the board (integration)', () => {
     await tasks.attach(byPerson, { ...link, sessionId: await insertSession() }, 'doing');
     expect((await reload(fromAgent.id)).triagedAt).toBeInstanceOf(Date);
 
-    // A dismissal writes only that; a copy read before it does not put it back.
+    // A dismissal writes only that; an edit of a copy read before it does not land over it.
     const dismissed = await make('dismissed');
     const stale = await reload(dismissed.id);
     const dismissing = await reload(dismissed.id);
     dismissing.triage('person');
     await tasks.saveTriage(dismissing);
     stale.edit({ title: 'renamed after' });
-    expect(await tasks.saveFields(stale)).toBe('saved');
+    expect(await tasks.saveFields(stale)).toBe('version-conflict');
     const after = await reload(dismissed.id);
-    expect([after.title, after.triagedAt]).toEqual(['renamed after', expect.any(Date)]);
+    expect([after.title, after.triagedAt]).toEqual(['dismissed', expect.any(Date)]);
 
     // The database refuses a person's task that waits.
     await expect(
@@ -1075,6 +1105,176 @@ describe('tasks: the board (integration)', () => {
     );
     expect(await tasks.delete((await reload(a.id)).expectVersion(1))).toBe('version-conflict');
     expect(await tasks.delete((await reload(a.id)).expectVersion(2))).toBe('saved');
+  });
+
+  describe('two edits at once', () => {
+    /** `repository`, with `rival` landing right after its first read: the other request won the race. */
+    function overtaken<
+      R extends { findOneById: TaskRepository['findOneById'] | MilestoneRepository['findOneById'] },
+    >(repository: R, rival: () => Promise<unknown>): R {
+      let pending: typeof rival | null = rival;
+      return new Proxy(repository, {
+        get(target, key) {
+          const member = Reflect.get(target, key);
+          if (typeof member !== 'function') return member;
+          if (key !== 'findOneById') return member.bind(target);
+          return async (...args: unknown[]) => {
+            const read = await Reflect.apply(member, target, args);
+            const now = pending;
+            pending = null;
+            await now?.();
+            return read;
+          };
+        },
+      });
+    }
+
+    const filing = () =>
+      new TaskFilingResolver(
+        {
+          findOneById: async (_scope: AccessScope, id: string) => Some({ id }),
+        } as unknown as ProjectLookupPort,
+        milestones,
+      );
+    const editTask = (taskId: string, changes: UpdateTaskDto, repository = tasks) =>
+      new UpdateTaskCommandHandler(repository, filing()).execute(
+        new UpdateTaskCommand({
+          scope: scope(),
+          actor: userActor(userId),
+          origin: 'person',
+          taskId,
+          changes,
+        }),
+      );
+    const editMilestone = (
+      milestoneId: string,
+      changes: UpdateMilestoneDto,
+      repository = milestones,
+    ) =>
+      new UpdateMilestoneCommandHandler(repository, filing()).execute(
+        new UpdateMilestoneCommand({
+          scope: scope(),
+          actor: userActor(userId),
+          milestoneId,
+          changes,
+        }),
+      );
+    async function addMilestone(dates: { startDate?: string; targetDate?: string } = {}) {
+      const milestone = MilestoneEntity.createNew({
+        organizationId,
+        projectId,
+        name: 'Beta',
+        startDate: dates.startDate ?? null,
+        targetDate: dates.targetDate ?? null,
+        createdByUserId: userId,
+        actor: userActor(userId),
+      });
+      expect(await milestones.insert(milestone)).toBe('inserted');
+      return milestone;
+    }
+
+    it('keeps a task’s rename and the priority set from the same copy', async () => {
+      const { id } = await add('a');
+      const rename = () => editTask(id, { title: 'renamed' });
+      await editTask(id, { priority: 'high' }, overtaken(tasks, rename));
+      const after = await reload(id);
+      expect([after.title, after.priority, after.version]).toEqual(['renamed', 'high', 3]);
+    });
+
+    it('logs a reschedule from the day the other edit left, not the one first read', async () => {
+      const { id } = await add('a');
+      await editTask(
+        id,
+        { dueDate: '2026-12-10' },
+        overtaken(tasks, () => editTask(id, { dueDate: '2026-12-05', dueTime: '09:00' })),
+      );
+      const moves = (await eventsOf(id)).filter((event) => event.kind === 'rescheduled');
+      expect(moves.map((event) => event.payload.from)).toEqual([
+        { dueDate: null, dueTime: null },
+        { dueDate: '2026-12-05', dueTime: '09:00' },
+      ]);
+    });
+
+    it('refuses a due time once the other edit cleared the date, as it would one after the other', async () => {
+      const { id } = await add('a');
+      await editTask(id, { dueDate: '2026-12-10' });
+      await expect(
+        editTask(
+          id,
+          { dueTime: '09:00' },
+          overtaken(tasks, () => editTask(id, { dueDate: null })),
+        ),
+      ).rejects.toThrow(ArgumentInvalidException);
+      expect((await reload(id)).dueDate).toBeNull();
+    });
+
+    // What breaks this: the milestone's move leaves the task's version alone, so
+    // an edit held to the version only logs the project it left, and that
+    // project's followers are woken instead of the new one's.
+    it('edits and logs a task in the project its milestone just moved it to', async () => {
+      const milestone = await addMilestone();
+      const { id } = await add('a', 'todo', milestone.id);
+      await editTask(
+        id,
+        { title: 'renamed', blockedReason: 'Waiting on legal' },
+        overtaken(tasks, () => editMilestone(milestone.id, { projectId: otherProjectId })),
+      );
+      expect(
+        await dataSource.query(
+          `SELECT "projectId" FROM plan_event WHERE "subjectId" = $1 AND kind = 'blocked'`,
+          [id],
+        ),
+      ).toEqual([{ projectId: otherProjectId }]);
+      const after = await reload(id);
+      expect([after.title, after.projectId, after.milestoneId]).toEqual([
+        'renamed',
+        otherProjectId,
+        milestone.id,
+      ]);
+    });
+
+    it('keeps a task blocked while it is dragged to another column', async () => {
+      const { id } = await add('a');
+      const dragged = await reload(id);
+      await editTask(id, { blockedReason: 'Waiting on legal' });
+      expect(await tasks.move(dragged, { status: 'doing', after: { kind: 'first' } })).toBe(
+        'placed',
+      );
+      const after = await reload(id);
+      expect([after.status, after.blockedReason]).toEqual(['doing', 'Waiting on legal']);
+    });
+
+    it('refuses a write that named its version instead of applying it to what the other left', async () => {
+      const { id } = await add('a');
+      await expect(
+        editTask(
+          id,
+          { priority: 'high', expectedVersion: 1 },
+          overtaken(tasks, () => editTask(id, { title: 'renamed' })),
+        ),
+      ).rejects.toThrow(TaskVersionConflictError);
+      const after = await reload(id);
+      expect([after.title, after.priority]).toEqual(['renamed', null]);
+    });
+
+    it('keeps a milestone’s rename and the date set from the same copy', async () => {
+      const { id } = await addMilestone();
+      const rename = () => editMilestone(id, { name: 'Public beta' });
+      await editMilestone(id, { targetDate: '2026-12-10' }, overtaken(milestones, rename));
+      const after = (await milestones.findOneById(scope(), id)).unwrap();
+      expect([after.name, after.targetDate]).toEqual(['Public beta', '2026-12-10']);
+    });
+
+    it('refuses a milestone’s end once the other edit moved its start past it', async () => {
+      const { id } = await addMilestone({ startDate: '2026-12-01', targetDate: '2026-12-20' });
+      await expect(
+        editMilestone(
+          id,
+          { targetDate: '2026-12-05' },
+          overtaken(milestones, () => editMilestone(id, { startDate: '2026-12-10' })),
+        ),
+      ).rejects.toThrow(ArgumentInvalidException);
+    });
   });
 
   it('makes one task for a create retried with the same idempotency key', async () => {
@@ -1236,5 +1436,150 @@ describe('tasks: the board (integration)', () => {
     );
     expect(held).toHaveLength(2);
     await expect(taskSessions.tasksOfSessions(randomUUID(), [shared])).resolves.toEqual([]);
+  });
+
+  // The links are read by ("organizationId", "taskId"), grouped per workspace:
+  // a group keyed to the wrong workspace, or a read across workspaces that
+  // kept only one group, drops a task's sessions here.
+  it('reads each task’s own sessions on the list, the column and the detail, in one workspace and across workspaces', async () => {
+    const link = (sessionId: string) => ({
+      sessionId,
+      origin: 'started' as const,
+      linkedByUserId: userId,
+      linkedAt: new Date(),
+    });
+    const busy = await add('busy');
+    const idle = await add('idle');
+    const first = await insertSession();
+    const second = await insertSession();
+    await tasks.attach(busy, link(first), 'todo');
+    await tasks.attach(await reload(busy.id), link(second), 'doing');
+    const home = { organizationId, projectId, scope: scope() };
+
+    // A second workspace with a linked task of its own.
+    organizationId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Globex', $2)`,
+      [organizationId, `globex-${organizationId.slice(0, 8)}`],
+    );
+    projectId = await insertProject('beacon');
+    const elsewhere = await add('elsewhere');
+    const theirs = await insertSession();
+    await tasks.attach(elsewhere, link(theirs), 'todo');
+    const away = { organizationId, projectId };
+
+    const sessionsOf = (read: TaskEntity[]) =>
+      Object.fromEntries(read.map((task) => [task.title, task.sessions.map((s) => s.sessionId)]));
+    const mine = { busy: [first, second], idle: [] };
+
+    expect(sessionsOf(await listed({ projectId: home.projectId }, home.scope))).toEqual(mine);
+    expect(sessionsOf((await tasks.findColumnPage(home.scope, 'doing', {}, 50)).items)).toEqual({
+      busy: [first, second],
+    });
+    expect((await tasks.findOneById(home.scope, busy.id)).unwrap().sessions).toHaveLength(2);
+    expect((await tasks.findOneById(home.scope, idle.id)).unwrap().sessions).toEqual([]);
+    expect((await tasks.findOneById(home.scope, elsewhere.id)).isNone()).toBe(true);
+
+    const everywhere: AccessScope = { ...home.scope, organizationId: null, bypass: true };
+    const across = await tasks.findColumnPage(
+      everywhere,
+      'doing',
+      { projectIds: [home.projectId, away.projectId] },
+      50,
+    );
+    expect(sessionsOf(across.items)).toEqual({ busy: [first, second], elsewhere: [theirs] });
+    expect((await tasks.findOneById(everywhere, elsewhere.id)).unwrap().sessions).toHaveLength(1);
+  });
+  it('reads the plan summary’s tasks in one statement, without their sessions, as the full read gives them', async () => {
+    const goal = MilestoneEntity.createNew({
+      organizationId,
+      projectId,
+      name: 'Beta',
+      startDate: null,
+      targetDate: '2026-12-20',
+      createdByUserId: userId,
+      actor: userActor(userId),
+    });
+    await milestones.insert(goal);
+    await add('in the milestone', 'done', goal.id);
+    const doing = await add('started', 'todo', goal.id);
+    await tasks.attach(
+      doing,
+      {
+        sessionId: await insertSession(),
+        origin: 'started',
+        linkedByUserId: userId,
+        linkedAt: new Date(),
+      },
+      'todo',
+    );
+    const blocked = await add('waiting', 'review');
+    blocked.block('Which logo?');
+    blocked.edit({ dueDate: '2026-12-01' });
+    await tasks.saveFields(blocked);
+    const late = await add('late');
+    late.edit({ dueDate: '2026-12-02' });
+    await tasks.saveFields(late);
+    await add('unassigned and done', 'done');
+    const archived = TaskEntity.createNew({
+      organizationId,
+      projectId: otherProjectId,
+      milestoneId: null,
+      status: 'todo',
+      title: 'in an archived project',
+      createdByUserId: userId,
+      actor: userActor(userId),
+      origin: 'person',
+    });
+    await tasks.insert(archived, { status: 'todo', after: { kind: 'last' } });
+    await dataSource.query(`UPDATE project SET "archivedAt" = now() WHERE id = $1`, [
+      otherProjectId,
+    ]);
+    const home = { organizationId, scope: scope() };
+
+    // Another workspace's task, which no read of this one may count.
+    organizationId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Globex', $2)`,
+      [organizationId, `globex-${organizationId.slice(0, 8)}`],
+    );
+    projectId = await insertProject('beacon');
+    await add('theirs');
+    const empty: AccessScope = { ...home.scope, organizationId: randomUUID() };
+
+    const asSummary = (read: TaskEntity[]) =>
+      read.map(({ id, projectId, milestoneId, status, title, dueDate, blockedReason }) => ({
+        id,
+        projectId,
+        milestoneId,
+        status,
+        title,
+        dueDate,
+        blockedReason,
+      }));
+    const today = '2026-12-10';
+    for (const filter of [{}, { projectId: otherProjectId }]) {
+      const full = asSummary(await listed(filter, home.scope));
+      const { result, sql } = await statementsOf(() => tasks.findSummaryTasks(home.scope, filter));
+      expect(result).toEqual(full);
+      expect(sql).toHaveLength(1);
+      expect(sql[0]).not.toContain('task_session');
+      expect(summarizePlan(result, [], today)).toEqual(summarizePlan(full, [], today));
+    }
+    const everything = await tasks.findSummaryTasks(home.scope, {});
+    expect(everything.map((task) => task.title)).toEqual([
+      'started',
+      'in the milestone',
+      'unassigned and done',
+      'waiting',
+      'late',
+      'in an archived project',
+    ]);
+    expect(everything.find((task) => task.title === 'waiting')).toMatchObject({
+      milestoneId: null,
+      blockedReason: 'Which logo?',
+      dueDate: '2026-12-01',
+    });
+    expect(await tasks.findSummaryTasks(empty, {})).toEqual([]);
   });
 });

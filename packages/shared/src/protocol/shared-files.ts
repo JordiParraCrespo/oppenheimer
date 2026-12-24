@@ -1,4 +1,4 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { commandIdSchema, sessionIdSchema } from './primitives.js';
 
 /**

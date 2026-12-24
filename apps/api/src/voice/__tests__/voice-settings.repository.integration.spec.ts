@@ -1,0 +1,67 @@
+import { randomUUID } from 'node:crypto';
+import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared';
+import { DataSource } from 'typeorm';
+import { createTestDatabase } from '../../__tests__/integration-services';
+import { VoiceSettingsOrmEntity } from '../database/voice-settings.orm-entity';
+import { VoiceSettingsRepository } from '../database/voice-settings.repository';
+
+/**
+ * A workspace's voice choices on the migrated table. A save replaces the row whole: what
+ * breaks this is a choice set back to automatic keeping its old value, a second save
+ * failing on the key, or one workspace's choices reaching another. Synthetic data.
+ */
+describe('VoiceSettingsRepository (integration)', () => {
+  let dataSource: DataSource;
+  let settings: VoiceSettingsRepository;
+
+  const chosen: VoiceSettings = {
+    transcriptionProvider: 'groq',
+    transcriptionModel: 'whisper-large-v3',
+    synthesisProvider: 'openai',
+    synthesisModel: 'gpt-4o-mini-tts',
+    synthesisVoice: 'alloy',
+    polishProvider: 'off',
+    polishModel: null,
+  };
+
+  async function workspace(): Promise<string> {
+    const id = randomUUID();
+    await dataSource.query(
+      `INSERT INTO "organization" ("id", "name", "slug") VALUES ($1, 'Acme', $2)`,
+      [id, `acme-${id}`],
+    );
+    return id;
+  }
+
+  beforeAll(async () => {
+    const db = await createTestDatabase();
+    dataSource = new DataSource({
+      type: 'postgres',
+      url: db.url,
+      entities: [VoiceSettingsOrmEntity],
+    });
+    await dataSource.initialize();
+    settings = new VoiceSettingsRepository(dataSource.getRepository(VoiceSettingsOrmEntity));
+  });
+
+  afterAll(async () => {
+    await dataSource?.destroy();
+  });
+
+  it('answers every choice automatic until the workspace saves one, and another saving changes nothing', async () => {
+    const [mine, theirs] = [await workspace(), await workspace()];
+    await settings.put(theirs, chosen);
+
+    expect(await settings.find(mine)).toEqual(DEFAULT_VOICE_SETTINGS);
+    expect(await settings.find(theirs)).toEqual(chosen);
+  });
+
+  it('replaces the whole row, a choice set back to automatic included', async () => {
+    const mine = await workspace();
+    await settings.put(mine, chosen);
+    const next = { ...DEFAULT_VOICE_SETTINGS, synthesisProvider: 'elevenlabs' as const };
+    await settings.put(mine, next);
+
+    expect(await settings.find(mine)).toEqual(next);
+  });
+});

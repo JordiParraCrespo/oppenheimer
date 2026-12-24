@@ -1,20 +1,20 @@
 import { z } from 'zod';
 import { CODING_AGENT_IDS } from '../agents/catalog.js';
+import { offsetInstantSchema, uuidSchema } from './scalars.js';
 
 /**
  * The nouns more than one schema spells, defined once.
  *
- * The bare constants below are exported because the protocol module cannot
- * import these schema *objects* — it is built on a different Zod entry point —
- * but it can and does build its own from the same numbers and tuples, and
- * `src/__tests__/cross-version-primitives.spec.ts` asserts the two agree.
+ * The runner link builds on them too: `../protocol/primitives` clones the ones
+ * a message carries, and `src/__tests__/wire-primitives.spec.ts` asserts the two
+ * agree. The bare constants are for a rule a schema object cannot carry over.
  *
  * A schema in this folder states the constraint only, never a message: a stated
  * message defeats the translated error map. `ipOrCidrSchema`'s refine is the
  * one that still carries English.
  */
 
-/** Bounds shared with the wire. Change them here and the conformance spec follows. */
+/** Bounds shared with the wire. */
 export const FIELD_BOUNDS = {
   /** A host's display name, and the intended name a pairing token carries. */
   hostName: { min: 1, max: 80 },
@@ -46,7 +46,7 @@ export const PRINTABLE_PATTERN = /^[^\p{Cc}]+$/u;
  * numbers it minted. A connect-then-create flow touches both within a minute,
  * so they are never both called `installationId`.
  */
-export const installationIdSchema = z.string().uuid();
+export const installationIdSchema = uuidSchema;
 
 /** GitHub's installation id, as it arrives on the App redirect. */
 export const githubInstallationIdSchema = z.number().int().positive();
@@ -58,6 +58,7 @@ export const codingAgentSchema = z.enum(CODING_AGENT_IDS);
 
 export const hostNameSchema = z
   .string()
+  .trim()
   .min(FIELD_BOUNDS.hostName.min)
   .max(FIELD_BOUNDS.hostName.max);
 
@@ -67,6 +68,9 @@ export const hostPathSchema = z
   .min(FIELD_BOUNDS.hostPath.min)
   .max(FIELD_BOUNDS.hostPath.max)
   .regex(/^\/[^\0]*$/);
+
+/** A tmux window index: tabs are tmux windows, so an attach ticket names one window. */
+export const windowIndexSchema = z.number().int().min(0);
 
 export const displayNameSchema = z
   .string()
@@ -107,8 +111,8 @@ export function promptByteLength(value: string): number {
 
 /**
  * Whether a prompt fits the bound the log keeps. The one statement of the
- * rule: the DTO, the wire and the bots' `sessions_start` tool are built on
- * different Zod entry points, so they share this rather than a schema.
+ * rule: the DTO trims what a person typed and the wire takes the prompt as
+ * sent, so they share this rather than a schema.
  */
 export function fitsPromptBound(value: string): boolean {
   return promptByteLength(value) <= FIELD_BOUNDS.prompt.maxBytes;
@@ -229,7 +233,7 @@ export const hostFactsSchema = z.object({
   virtualization: z.string().max(24).optional(),
   cloudProvider: z.string().max(24).optional(),
   timezone: z.string().max(64).optional(),
-  bootedAt: z.string().datetime({ offset: true }).optional(),
+  bootedAt: offsetInstantSchema.optional(),
   serviceManager: z.string().max(16).optional(),
   /**
    * The claude.ai account the host's `claude` is signed in as (its email): the

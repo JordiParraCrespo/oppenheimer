@@ -11,7 +11,11 @@ import {
   toast,
 } from '@oppenheimer/design-system-web';
 import { Search } from '@oppenheimer/design-system-web/icons';
-import { useRepositorySearch, useSetRepositoryWatch } from '@oppenheimer/frontend-consumer/react';
+import {
+  type SetRepositoryWatchVariables,
+  useRepositorySearch,
+  useSetRepositoryWatch,
+} from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { useSearchDraft } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
@@ -23,8 +27,9 @@ import { useTranslation } from 'react-i18next';
  * its first matches for what was typed, once typing settles, and says how
  * many more there are to narrow down. Picking a row toggles it and the list
  * stays open, so several are chosen in one visit, the way a multi-select
- * quick pick works. A pick shows at once and holds until the refetch lands, so
- * a second click on the same row asks for the opposite of what it shows.
+ * quick pick works. A pick shows at once and holds until its own write settles,
+ * so a second click on the same row asks for the opposite of what it shows and
+ * an earlier write's answer does not flip it back.
  */
 export function WatchRepositorySearch() {
   const { t } = useTranslation();
@@ -32,14 +37,16 @@ export function WatchRepositorySearch() {
   const [open, setOpen] = useState(false);
   const [settled, setSettled] = useState('');
   const { draft, type } = useSearchDraft({ value: settled, onChange: setSettled });
-  const [picks, setPicks] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [picks, setPicks] = useState<ReadonlyMap<string, SetRepositoryWatchVariables>>(new Map());
   const search = useRepositorySearch(settled.trim());
   const watch = useSetRepositoryWatch({
     onError: (error) => toast.error(resolveError(error, t('pullRequests.watch.failed')).message),
-    onSettled: (_data, _error, { repository }) =>
+    onSettled: (_data, _error, pick) =>
       setPicks((current) => {
+        const key = keyOf(pick.repository);
+        if (current.get(key) !== pick) return current;
         const next = new Map(current);
-        next.delete(keyOf(repository));
+        next.delete(key);
         return next;
       }),
   });
@@ -68,7 +75,7 @@ export function WatchRepositorySearch() {
               <>
                 {options.map((repository) => {
                   const key = keyOf(repository);
-                  const watching = picks.get(key) ?? repository.watching;
+                  const watching = picks.get(key)?.watching ?? repository.watching;
                   return (
                     <ChipSelectItem
                       key={key}
@@ -79,8 +86,9 @@ export function WatchRepositorySearch() {
                         repository.isPrivate ? t('pullRequests.watch.private') : undefined
                       }
                       onClick={() => {
-                        setPicks((current) => new Map(current).set(key, !watching));
-                        watch.mutate({ repository, watching: !watching });
+                        const pick = { repository, watching: !watching };
+                        setPicks((current) => new Map(current).set(key, pick));
+                        watch.mutate(pick);
                       }}
                     >
                       {repository.fullName}

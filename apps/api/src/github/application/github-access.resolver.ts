@@ -1,13 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
-import { GithubErrors } from '../domain/github.errors';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../github.di-tokens';
-import type { GithubAppPort } from '../infrastructure/github-app.port';
+import type { GithubAppPort, GithubRepository } from '../infrastructure/github-app.port';
 import type { GithubCredential } from '../infrastructure/github-pulls.port';
+import {
+  GithubInstallationNotFoundError,
+  GithubInstallationSuspendedError,
+  GithubRepositoryNotInInstallationError,
+  GithubUserNotConnectedError,
+} from './github-errors.factory';
 import { GithubTokenResolver } from './github-token.resolver';
 import { GithubUserGrantResolver } from './github-user-grant.resolver';
 import type {
@@ -15,10 +20,14 @@ import type {
   RepositoryAddress,
   WorkspaceRepository,
 } from './pull-request-access.port';
+import {
+  installationRepositoriesKey,
+  REPOSITORIES_TTL_SECONDS,
+  repositoryKey,
+} from './repository-cache.policy';
 
-const REPOSITORIES_TTL_SECONDS = 60;
 /** An installation token is reused until this close to GitHub's one-hour expiry. */
-const TOKEN_MARGIN_MS = 5 * 60_000;
+const TOKEN_MARGIN = Duration.minutes(5);
 
 /**
  * What every scoped read and write of a workspace's repositories starts from,
@@ -31,7 +40,7 @@ const TOKEN_MARGIN_MS = 5 * 60_000;
  */
 @Injectable()
 export class GithubAccessResolver {
-  private readonly installationTokens = new Map<number, { token: string; expiresAt: number }>();
+  private readonly installationTokens = new Map<number, { token: string; expiresAt: Time }>();
 
   constructor(
     @Inject(GITHUB_INSTALLATION_REPOSITORY)
@@ -51,15 +60,17 @@ export class GithubAccessResolver {
     if (address.kind === 'tokens') return this.tokenRepositoryOf(scope, address.githubRepoId);
     const installation = await this.usableInstallation(scope, address.installationId);
     const repositories = await this.cache.getOrSet(
-      `github:repositories:${installation.id}`,
+      installationRepositoriesKey(installation.id),
       REPOSITORIES_TTL_SECONDS,
       () => this.github.listInstallationRepositories(installation.githubInstallationId),
     );
-    const repository = repositories.find(
-      (candidate) => candidate.githubRepoId === address.githubRepoId,
-    );
+    const repository =
+      repositories.items.find((candidate) => candidate.githubRepoId === address.githubRepoId) ??
+      (repositories.stoppedShort
+        ? await this.unlistedRepository(installation, address.githubRepoId)
+        : null);
     if (!repository) {
-      throw new AppError(GithubErrors.REPOSITORY_NOT_IN_INSTALLATION, {
+      throw new GithubRepositoryNotInInstallationError({
         detail: `Repository ${address.githubRepoId} is not covered by this installation`,
       });
     }
@@ -75,6 +86,26 @@ export class GithubAccessResolver {
   }
 
   /**
+   * A repository the installation's listing stopped short of, asked of GitHub by
+   * its id; null when GitHub says the installation does not cover it.
+   */
+  async unlistedRepository(
+    installation: GithubInstallationEntity,
+    githubRepoId: number,
+  ): Promise<GithubRepository | null> {
+    try {
+      return await this.cache.getOrSet(
+        repositoryKey(installation.githubInstallationId, githubRepoId),
+        REPOSITORIES_TTL_SECONDS,
+        () => this.github.readRepository(installation.githubInstallationId, githubRepoId),
+      );
+    } catch (error) {
+      if (error instanceof GithubRepositoryNotInInstallationError) return null;
+      throw error;
+    }
+  }
+
+  /**
    * What reads the repository: the installation's token, held for most of its
    * hour and counted against the installation, or the caller's own token that
    * opens it.
@@ -87,12 +118,19 @@ export class GithubAccessResolver {
     const githubInstallationId = installation.githubInstallationId;
     const bucket = `installation:${githubInstallationId}` as const;
     const held = this.installationTokens.get(githubInstallationId);
-    if (held && held.expiresAt - Date.now() > TOKEN_MARGIN_MS) return { token: held.token, bucket };
+    if (held?.expiresAt.subtract(TOKEN_MARGIN).isAfter(Time.now())) {
+      return { token: held.token, bucket };
+    }
     const minted = await this.github.mintInstallationToken(githubInstallationId);
-    this.installationTokens.set(githubInstallationId, {
-      token: minted.token,
-      expiresAt: minted.expiresAt.getTime(),
-    });
+    // An expiry GitHub sent that is no date leaves the token good for this read alone.
+    if (Number.isNaN(minted.expiresAt.getTime())) {
+      this.installationTokens.delete(githubInstallationId);
+    } else {
+      this.installationTokens.set(githubInstallationId, {
+        token: minted.token,
+        expiresAt: Time.fromDate(minted.expiresAt),
+      });
+    }
     return { token: minted.token, bucket };
   }
 
@@ -108,7 +146,7 @@ export class GithubAccessResolver {
   ): Promise<GithubCredential> {
     const actor = await this.userGrants.actorFor(userId);
     if (!actor) {
-      throw new AppError(GithubErrors.USER_NOT_CONNECTED, {
+      throw new GithubUserNotConnectedError({
         detail: 'Connect GitHub from Settings so reviews, merges and issues are made in your name.',
       });
     }
@@ -167,13 +205,13 @@ export class GithubAccessResolver {
   ): Promise<GithubInstallationEntity> {
     const found = await this.installations.findOneById(scope, installationId);
     if (found.isNone()) {
-      throw new AppError(GithubErrors.INSTALLATION_NOT_FOUND, {
+      throw new GithubInstallationNotFoundError({
         detail: `No GitHub installation with id ${installationId}`,
       });
     }
     const installation = found.unwrap();
     if (!installation.isUsable) {
-      throw new AppError(GithubErrors.INSTALLATION_SUSPENDED, {
+      throw new GithubInstallationSuspendedError({
         detail: `Installation ${installation.accountLogin} is suspended or no longer installed`,
       });
     }

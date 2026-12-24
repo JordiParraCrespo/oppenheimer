@@ -36,8 +36,6 @@ describe('Better Auth rate limit (integration)', () => {
 
   afterAll(async () => {
     await app?.close();
-    const { emailQueue } = await import('../infrastructure/email-queue.util');
-    await emailQueue.close().catch(() => {});
   });
 
   const signInFrom = (forwardedFor: string) =>

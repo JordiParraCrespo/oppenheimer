@@ -1,9 +1,11 @@
-import type { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
-import type { DataSource, EntityManager, Repository } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { describe, expect, it } from 'vitest';
-import type { AutomationRunMapper } from '../automation-run.mapper';
-import type { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
+import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
+import { outboxServiceFake } from '../../__tests__/platform-fakes.spec-support';
+import { entityManagerFake, ormRepositoryFake } from '../../__tests__/store-fakes.spec-support';
+import { AutomationRunMapper } from '../automation-run.mapper';
+import { AutomationRunOrmEntity } from '../database/automation-run.orm-entity';
 import { AutomationRunRepository } from '../database/automation-run.repository';
 
 /**
@@ -16,26 +18,23 @@ import { AutomationRunRepository } from '../database/automation-run.repository';
  */
 function harness(rows: { id: string; automationId: string; cause: string }[]) {
   const staged: { queue: string; jobName: string; payload: Record<string, unknown> }[] = [];
-  const manager = {
+  const manager = entityManagerFake({
     query: async (sql: string) => {
       if (!/^\s*UPDATE/i.test(sql)) throw new Error(`unexpected statement: ${sql}`);
       return [rows, rows.length];
     },
-  } as unknown as EntityManager;
-  const outbox = {
+  });
+  const outbox = outboxServiceFake({
     transaction: <T>(work: (manager: EntityManager) => Promise<T>) => work(manager),
-    stageJob: async (
-      _manager: EntityManager,
-      params: { queue: string; jobName: string; payload: Record<string, unknown> },
-    ) => {
-      staged.push({ queue: params.queue, jobName: params.jobName, payload: params.payload });
+    stageJobs: async (_manager, jobs) => {
+      for (const { queue, jobName, payload } of jobs) staged.push({ queue, jobName, payload });
     },
-  } as unknown as OutboxService;
+  });
   const repository = new AutomationRunRepository(
-    {} as Repository<AutomationRunOrmEntity>,
-    {} as DataSource,
+    ormRepositoryFake(AutomationRunOrmEntity, {}),
+    dataSourceFake(),
     outbox,
-    {} as AutomationRunMapper,
+    new AutomationRunMapper(),
   );
   return { repository, staged };
 }

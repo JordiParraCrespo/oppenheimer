@@ -1,13 +1,17 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { UseHostBrowserCommand } from '../../../sessions/commands/use-host-browser/use-host-browser.command';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { browserCommandIdOf } from '../bot-browser.policy';
-import { BotBrowserToolsFactory } from '../bot-browser-tools.factory';
-import { BotHostTargetResolver } from '../bot-host-target.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { browserCommandIdOf } from '../hosts/bot-browser.policy';
+import { BotBrowserToolsFactory } from '../hosts/bot-browser-tools.factory';
+import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 const BOT = 'A1B2C3D4-0000-4000-8000-00000000BEEF';
@@ -59,8 +63,8 @@ function setup(
     }),
   };
   const tool = new BotBrowserToolsFactory(
-    commandBus as unknown as CommandBus,
-    new BotHostTargetResolver(queryBus as unknown as QueryBus),
+    commandBusFake(commandBus.execute),
+    new BotHostTargetResolver(queryBusFake(queryBus.execute)),
   )
     .definitions()
     .find((definition) => definition.name === name);
@@ -143,7 +147,7 @@ describe('use_browser', () => {
     const { approvals: _approvals, permissions: _permissions, ...approved } = context;
     const result = await tool.runApproved(
       { action: 'click', ref: 'e2', host_id: HOST },
-      { ...approved, approvalId: 'approval-9' },
+      { ...approved, approvalId: 'approval-9', ...watch(approvedWriteFake()) },
       new AbortController().signal,
     );
     const command = commandBus.execute.mock.calls[0]?.[0];
@@ -255,7 +259,7 @@ describe('submit_in_browser', () => {
       run: () =>
         tool.runApproved(
           { ...SUBMIT, host_id: HOST },
-          { ...rest, approvalId: 'approval-7' },
+          { ...rest, approvalId: 'approval-7', ...watch(approvedWriteFake()) },
           new AbortController().signal,
         ),
     };

@@ -1,7 +1,7 @@
-import type { AccessScope } from '@oppenheimer/backend-authz';
-import { describe, expect, it, vi } from 'vitest';
+import { emptyScope } from '@oppenheimer/backend-authz';
+import { describe, expect, it } from 'vitest';
+import { cloudAgentProviderFake } from '../../__tests__/cloud-agents-ports.spec-support';
 import { CloudAgentResolver } from '../cloud-agent.resolver';
-import type { CloudAgentProvider } from '../cloud-agent-provider.port';
 import { CloudAgentProviderRegistry } from '../cloud-agent-provider.registry';
 
 /**
@@ -11,21 +11,13 @@ import { CloudAgentProviderRegistry } from '../cloud-agent-provider.registry';
  * grant is never asked for; an unknown name is `CLOUD_AGENTS_011`.
  */
 
-const scope = (organizationId: string | null = 'org-1') =>
-  ({ organizationId, userId: 'user-1' }) as unknown as AccessScope;
+const scope = (organizationId: string | null = 'org-1') => emptyScope('user-1', organizationId);
 
-function provider(available: boolean): CloudAgentProvider<string> {
-  return {
-    id: 'cursor',
-    availableFor: vi.fn().mockResolvedValue(available),
-    identify: vi.fn(),
-    grantFor: vi.fn().mockResolvedValue('grant'),
-    launch: vi.fn(),
-    read: vi.fn(),
-    models: vi.fn(),
-    repositories: vi.fn(),
-  };
-}
+const provider = (available: boolean) =>
+  cloudAgentProviderFake({
+    availableFor: async () => available,
+    grantFor: async () => 'grant',
+  });
 
 describe('CloudAgentResolver', () => {
   it('answers the named provider and the caller’s grant for it', async () => {

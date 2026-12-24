@@ -1,4 +1,5 @@
 import { BOT_MESSAGE_MAX, BOTS_QUERY_MAX, PAGINATION } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { z } from 'zod';
 import type { OppenheimerClient } from '../client';
 import { MAX_WAIT_SECONDS } from './sessions.tools';
@@ -32,7 +33,7 @@ export async function waitForTurn(
   seconds: number,
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ) {
-  const deadline = Date.now() + seconds * 1_000;
+  const deadline = Time.now().add(Duration.seconds(seconds));
   for (;;) {
     const [conversation, approvals] = await Promise.all([
       client.get<ConversationView>(`/bots/${botId}/conversation`),
@@ -48,7 +49,11 @@ export async function waitForTurn(
       .filter((approval) => approval.turnId === turnId && approval.status === 'pending')
       .map((approval) => approval.summary);
     const over = turn ? ['completed', 'failed', 'cancelled'].includes(turn.status) : false;
-    if (over || waitingOnApproval.length > 0 || Date.now() + 2_000 > deadline) {
+    if (
+      over ||
+      waitingOnApproval.length > 0 ||
+      Time.now().add(Duration.seconds(2)).isAfter(deadline)
+    ) {
       return {
         status: turn?.status ?? 'queued',
         error: turn?.error ?? null,

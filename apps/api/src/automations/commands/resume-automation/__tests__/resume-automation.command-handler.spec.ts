@@ -1,6 +1,10 @@
-import type { QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
+import { hostAccessFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
+import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
+import { automationRepositoryFake } from '../../../__tests__/automations-ports.spec-support';
 import { AutomationPlanFactory } from '../../../application/automation-plan.factory';
 import type { AutomationRepositoryPort } from '../../../database/automation.repository.port';
 import { AutomationEntity } from '../../../domain/automation.entity';
@@ -33,20 +37,18 @@ function routine(trigger: Parameters<typeof triggerFromInput>[0]) {
 
 function setup(automation: AutomationEntity, check: () => Promise<unknown>) {
   const save = vi.fn<AutomationRepositoryPort['save']>(async () => 'saved');
-  const automations = {
+  const automations = automationRepositoryFake({
     findOneById: vi.fn(async () => Some(automation)),
     save,
-  } as unknown as AutomationRepositoryPort;
+  });
   const execute = vi.fn(check);
   const handler = new ResumeAutomationCommandHandler(
     automations,
     new AutomationPlanFactory(
-      {} as never,
-      {} as never,
-      {} as never,
-      {
-        execute,
-      } as unknown as QueryBus,
+      projectLookupFake(),
+      repositoryAccessFake(),
+      hostAccessFake(),
+      queryBusFake(execute),
     ),
   );
   const resume = () =>

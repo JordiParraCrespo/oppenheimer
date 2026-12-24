@@ -10,7 +10,7 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-import { BOT_TURN_ERROR_MAX } from '../domain/bot-turn.entity';
+import { BOT_TURN_ERROR_MAX } from '../domain/turns/bot-turn.entity';
 
 /** `"planLimits"` as stored: each window's share used and its reset, ISO 8601. */
 export interface BotTurnPlanLimitsRecord {

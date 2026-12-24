@@ -1,7 +1,7 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { SessionShareRepositoryPort } from '../../database/session-share.repository.port';
-import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
+import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
+import { sessionShareRepositoryFake } from '../../__tests__/sessions-ports.spec-support';
 import { SessionShareEntity } from '../../domain/session-share.entity';
 import { SessionLookupResolver } from '../session-lookup.resolver';
 
@@ -13,21 +13,18 @@ import { SessionLookupResolver } from '../session-lookup.resolver';
 
 const GUEST = { userId: 'u-guest', email: 'ada@example.com', emailVerified: true };
 
-function writing() {
+function writing(sharedByUserId = 'u-owner') {
   return SessionShareEntity.share({
     organizationId: 'org-1',
     sessionId: 'session-1',
-    sharedByUserId: 'u-owner',
+    sharedByUserId,
     settings: { audience: 'people', access: 'write', people: [GUEST.email], lifetime: '1h' },
   });
 }
 
 function resolverOver(share: SessionShareEntity | null) {
   const shares = { findOneById: vi.fn().mockResolvedValue(share ? Some(share) : None) };
-  return new SessionLookupResolver(
-    {} as WorkSessionRepositoryPort,
-    shares as unknown as SessionShareRepositoryPort,
-  );
+  return new SessionLookupResolver(workSessionRepositoryFake(), sessionShareRepositoryFake(shares));
 }
 
 describe('SessionLookupResolver.shareAdmits', () => {
@@ -39,12 +36,11 @@ describe('SessionLookupResolver.shareAdmits', () => {
   });
 
   it('ends a typing ticket once the share is narrowed to watching, and keeps a watching one', async () => {
-    const share = writing();
-    share.reshare('u-owner', {
-      audience: 'people',
-      access: 'read',
-      people: [GUEST.email],
-      lifetime: '24h',
+    const share = SessionShareEntity.share({
+      organizationId: 'org-1',
+      sessionId: 'session-1',
+      sharedByUserId: 'u-owner',
+      settings: { audience: 'people', access: 'read', people: [GUEST.email], lifetime: '24h' },
     });
     const resolver = resolverOver(share);
     await expect(
@@ -67,13 +63,7 @@ describe('SessionLookupResolver.shareAdmits', () => {
   });
 
   it('ends a terminal opened as one member once another member shares it again', async () => {
-    const share = writing();
-    share.reshare('u-other', {
-      audience: 'people',
-      access: 'write',
-      people: [GUEST.email],
-      lifetime: '1h',
-    });
+    const share = writing('u-other');
     const resolver = resolverOver(share);
     await expect(
       resolver.shareAdmits(share.id, 'session-1', 'u-owner', GUEST, false),

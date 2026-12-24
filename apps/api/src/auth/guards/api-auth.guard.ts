@@ -6,13 +6,12 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { AppError } from '@oppenheimer/backend-core';
+import { AuthUnauthenticatedError } from '../application/auth-errors.factory';
 import type { CredentialScopePort } from '../application/credential-scope.port';
 import type { RequestTenantPort } from '../application/request-tenant.port';
 import { CREDENTIAL_SCOPE, DELEGATED_SESSION, REQUEST_TENANT } from '../auth.di-tokens';
 import { USES_BETTER_AUTH_SESSION_KEY } from '../decorators/uses-better-auth-session.decorator';
 import { isAccessAllowed } from '../domain/account-access.policy';
-import { AuthErrors } from '../domain/auth.errors';
 import {
   isHostCredential,
   pinnedOrganizationIdOf,
@@ -64,7 +63,7 @@ export class ApiAuthGuard implements CanActivate {
     // protects is closed to it. The routes a host may call carry their own guard
     // instead and read the same resolution through `CREDENTIAL_SCOPE`.
     if (isHostCredential(scopeContext)) {
-      throw new AppError(AuthErrors.UNAUTHENTICATED, {
+      throw new AuthUnauthenticatedError({
         detail: 'This endpoint requires a user credential; a machine credential acts for no user.',
       });
     }
@@ -130,7 +129,7 @@ export class ApiAuthGuard implements CanActivate {
       // authentication failure is something a client can branch on. A refused
       // account gets the same detail as no session at all, so the response
       // does not say the account is banned.
-      throw new AppError(AuthErrors.UNAUTHENTICATED, {
+      throw new AuthUnauthenticatedError({
         detail: 'No valid session cookie or bearer credential was presented.',
       });
     }

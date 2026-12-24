@@ -1,5 +1,5 @@
 import type { Option } from 'oxide.ts';
-import type { BotConversationSummaryEntity } from '../domain/bot-conversation-summary.entity';
+import type { BotConversationSummaryEntity } from '../domain/memory/bot-conversation-summary.entity';
 
 export interface BotConversationSummaryRepositoryPort {
   /** The bot's summary, read for a turn or a summarizing job: the workspace is theirs. */

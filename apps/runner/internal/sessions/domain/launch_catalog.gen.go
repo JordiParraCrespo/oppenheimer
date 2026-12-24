@@ -13,7 +13,7 @@ var launchCatalog = map[string]launchMap{
 		command:      "claude",
 		configDirEnv: "CLAUDE_CONFIG_DIR",
 		model:        []string{"--model", "<model>"},
-		defaultModel: "claude-opus-5-5",
+		defaultModel: "claude-opus-5-6",
 		permission: map[string]launchLevel{
 			"ask":  {argv: []string{"--permission-mode", "manual"}},
 			"auto": {argv: []string{"--permission-mode", "auto"}},
@@ -22,10 +22,10 @@ var launchCatalog = map[string]launchMap{
 		effort: launchLevel{argv: []string{"--effort", "<effort>"}},
 		effortLevels: map[string][]string{
 			"claude-opus-5-6":   {"low", "medium", "high", "xhigh", "max"},
-			"claude-opus-5-5":   {"low", "medium", "high", "xhigh", "max"},
 			"claude-fable-5-2":  {"low", "medium", "high", "xhigh", "max"},
 			"claude-sonnet-5-6": {"low", "medium", "high", "xhigh", "max"},
 			"claude-haiku-5-5":  {"low", "medium", "high", "xhigh", "max"},
+			"claude-opus-5-5":   {"low", "medium", "high", "xhigh", "max"},
 			"claude-sonnet-5-5": {"low", "medium", "high", "xhigh", "max"},
 			"claude-fable-5-1":  {"low", "medium", "high", "xhigh", "max"},
 			"claude-sonnet-5":   {"low", "medium", "high", "xhigh", "max"},
@@ -74,7 +74,7 @@ var launchCatalog = map[string]launchMap{
 	"opencode": {
 		command:      "opencode",
 		model:        []string{"--model", "<model>"},
-		defaultModel: "anthropic/claude-opus-5-5",
+		defaultModel: "anthropic/claude-opus-5-6",
 		permission: map[string]launchLevel{
 			"ask":  {env: map[string]string{"OPENCODE_PERMISSION": "{\"edit\":\"ask\",\"bash\":\"ask\",\"webfetch\":\"ask\",\"websearch\":\"ask\",\"codesearch\":\"ask\"}"}},
 			"auto": {env: map[string]string{"OPENCODE_PERMISSION": "{\"edit\":\"allow\",\"bash\":\"ask\",\"webfetch\":\"ask\",\"websearch\":\"ask\",\"codesearch\":\"ask\"}"}},
@@ -84,7 +84,6 @@ var launchCatalog = map[string]launchMap{
 		effortUnset: "none",
 		effortLevels: map[string][]string{
 			"anthropic/claude-opus-5-6":         {"low", "medium", "high", "xhigh", "max"},
-			"anthropic/claude-opus-5-5":         {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-fable-5-2":        {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-sonnet-5-6":       {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-haiku-5-5":        {"none", "low", "medium", "high", "xhigh", "max"},
@@ -113,6 +112,7 @@ var launchCatalog = map[string]launchMap{
 			"alibaba/qwen3.8-max":               {"low", "medium", "xhigh"},
 			"alibaba/qwen3.8-flash":             {"low", "medium", "xhigh"},
 			"minimax/MiniMax-M3.1-Flash":        {"low", "medium", "high", "xhigh", "max"},
+			"anthropic/claude-opus-5-5":         {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-sonnet-5-5":       {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-fable-5-1":        {"low", "medium", "high", "xhigh", "max"},
 		},
@@ -144,11 +144,10 @@ var launchCatalog = map[string]launchMap{
 		command:      "pi",
 		configDirEnv: "PI_CODING_AGENT_DIR",
 		model:        []string{"--model", "<model>"},
-		defaultModel: "anthropic/claude-opus-5-5",
+		defaultModel: "anthropic/claude-opus-5-6",
 		effort:       launchLevel{argv: []string{"--thinking", "<effort>"}},
 		effortLevels: map[string][]string{
 			"anthropic/claude-opus-5-6":   {"low", "medium", "high", "xhigh"},
-			"anthropic/claude-opus-5-5":   {"low", "medium", "high", "xhigh"},
 			"anthropic/claude-fable-5-2":  {"low", "medium", "high", "xhigh"},
 			"anthropic/claude-sonnet-5-6": {"low", "medium", "high", "xhigh"},
 			"anthropic/claude-haiku-5-5":  {"low", "medium", "high", "xhigh"},
@@ -167,6 +166,9 @@ var launchCatalog = map[string]launchMap{
 			"xai/grok-4.6":                {"low", "medium", "high", "xhigh"},
 			"google/gemini-4-argon":       {"low", "medium", "high"},
 			"google/gemini-3.8-flash":     {"low", "medium", "high"},
+			"anthropic/claude-opus-5-5":   {"low", "medium", "high", "xhigh"},
+			"anthropic/claude-sonnet-5-5": {"low", "medium", "high", "xhigh"},
+			"anthropic/claude-fable-5-1":  {"low", "medium", "high", "xhigh"},
 		},
 		prompt:             []string{"<prompt>"},
 		conversationResume: []string{"--continue"},
@@ -174,7 +176,7 @@ var launchCatalog = map[string]launchMap{
 	"omp": {
 		command:      "omp",
 		model:        []string{"--model", "<model>"},
-		defaultModel: "anthropic/claude-opus-5-5",
+		defaultModel: "anthropic/claude-opus-5-6",
 		permission: map[string]launchLevel{
 			"ask":  {argv: []string{"--approval-mode", "always-ask"}},
 			"auto": {argv: []string{"--approval-mode", "write"}},
@@ -183,7 +185,6 @@ var launchCatalog = map[string]launchMap{
 		effort: launchLevel{argv: []string{"--thinking", "<effort>"}},
 		effortLevels: map[string][]string{
 			"anthropic/claude-opus-5-6":   {"low", "medium", "high", "xhigh", "max"},
-			"anthropic/claude-opus-5-5":   {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-fable-5-2":  {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-sonnet-5-6": {"low", "medium", "high", "xhigh", "max"},
 			"anthropic/claude-haiku-5-5":  {"low", "medium", "high", "xhigh", "max"},
@@ -202,6 +203,9 @@ var launchCatalog = map[string]launchMap{
 			"xai/grok-4.6":                {"low", "medium", "high", "xhigh"},
 			"google/gemini-4-argon":       {"low", "medium", "high"},
 			"google/gemini-3.8-flash":     {"low", "medium", "high"},
+			"anthropic/claude-opus-5-5":   {"low", "medium", "high", "xhigh", "max"},
+			"anthropic/claude-sonnet-5-5": {"low", "medium", "high", "xhigh", "max"},
+			"anthropic/claude-fable-5-1":  {"low", "medium", "high", "xhigh", "max"},
 		},
 		prompt:             []string{"<prompt>"},
 		conversationResume: []string{"--continue"},

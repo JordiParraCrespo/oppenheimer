@@ -109,13 +109,12 @@ export const SIGNATURE_REPLAY_TTL_SECONDS = 2 * WEBHOOK_SIGNATURE_TOLERANCE_SECO
  * so anyone replaying a request could change it. `timestamp` is the one
  * `verifyWebhookSignature` checked, never parsed again from the header.
  */
-export function signatureReplayKey(
+export function signatureReplayParts(
   automationId: string,
   timestamp: string,
   rawBody: Buffer,
-): string {
-  const body = createHash('sha256').update(rawBody).digest('hex');
-  return `routine-webhook:signature:${automationId}:${timestamp}:${body}`;
+): [automationId: string, timestamp: string, bodyDigest: string] {
+  return [automationId, timestamp, createHash('sha256').update(rawBody).digest('hex')];
 }
 
 /**

@@ -110,12 +110,14 @@ func (a *App) Unpair(ctx context.Context, in io.Reader, out io.Writer, account s
 	}
 
 	var errs []error
-	if len(running) > 0 {
-		ended, err := view.EndAll(ctx)
+	// Asked with none running too: a create cut short leaves a terminal, and
+	// is not one of the sessions listed.
+	ended, err := view.EndAll(ctx)
+	if len(ended) > 0 {
 		p.printf("ended %d session(s)\n", len(ended))
-		if err != nil {
-			return errors.Join(err, p.err)
-		}
+	}
+	if err != nil {
+		return errors.Join(err, p.err)
 	}
 	result, err := a.Identities.Unpair(ctx, account)
 	switch {

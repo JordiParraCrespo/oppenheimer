@@ -96,8 +96,8 @@ func TestAnAntigravityConversationReadsAsTheChatsTranscript(t *testing.T) {
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
 
 	// 10 visible entries: user, planner(3 calls), 3 results, planner(2 calls), 2 results, checkpoint, final reply.
-	eventually(t, "the conversation", func() bool { return len(sink.entries()) == 10 })
-	got := sink.entries()
+	eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 10 })
+	got := sink.Entries()
 
 	for _, entry := range got {
 		if encoded, _ := json.Marshal(entry); strings.Contains(string(encoded), "SYSTEM_MESSAGE") {
@@ -219,8 +219,8 @@ func TestAntigravityFallsBackToSummariesDBAndSkipsSubagents(t *testing.T) {
 	followSession(t, transcript.Options{AntigravityHome: home},
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: created}, sink)
 
-	eventually(t, "fallback conversation", func() bool { return len(sink.entries()) == 1 })
-	if got := blockOf(sink.entries()[0]); got["text"] != "from summary db" {
+	eventually(t, "fallback conversation", func() bool { return len(sink.Entries()) == 1 })
+	if got := blockOf(sink.Entries()[0]); got["text"] != "from summary db" {
 		t.Fatalf("got %v, want own-conv from summary db (never old-conv or sub-conv)", got)
 	}
 }
@@ -245,18 +245,18 @@ func TestAntigravitySkipsStaleAndFollowsNewConversation(t *testing.T) {
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceFolder, Folder: dir, Created: created}, sink)
 
 	time.Sleep(400 * time.Millisecond)
-	if len(sink.entries()) != 0 {
-		t.Fatalf("stale conversation before session.Created leaked into chat: %v", sink.entries())
+	if len(sink.Entries()) != 0 {
+		t.Fatalf("stale conversation before session.Created leaked into chat: %v", sink.Entries())
 	}
 
 	writeAgyTranscript(t, home, "first-conv", `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","content":"first turn"}`+"\n", created.Add(time.Second))
 	writeAgyLastConversations(t, home, map[string]string{dir: "first-conv"})
-	eventually(t, "first conversation", func() bool { return len(sink.entries()) == 1 })
+	eventually(t, "first conversation", func() bool { return len(sink.Entries()) == 1 })
 
 	writeAgyTranscript(t, home, "second-conv", `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","content":"after new"}`+"\n", created.Add(2*time.Second))
 	writeAgyLastConversations(t, home, map[string]string{dir: "second-conv"})
 	eventually(t, "switched conversation", func() bool {
-		entries := sink.entries()
+		entries := sink.Entries()
 		return len(entries) == 1 && blockOf(entries[0])["text"] == "after new"
 	})
 }
@@ -517,9 +517,9 @@ func TestAntigravityStoppedAnswerEndsItsTurn(t *testing.T) {
 	followSession(t, transcript.Options{AntigravityHome: home},
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
 
-	eventually(t, "the stopped turn", func() bool { return len(sink.entries()) == 3 })
-	if got := interruptedEntries(sink.entries()); got != 1 || interruptedEntries(sink.entries()[2:]) != 1 {
-		t.Fatalf("entries = %v, want the thinking then one interruption last", sink.entries())
+	eventually(t, "the stopped turn", func() bool { return len(sink.Entries()) == 3 })
+	if got := interruptedEntries(sink.Entries()); got != 1 || interruptedEntries(sink.Entries()[2:]) != 1 {
+		t.Fatalf("entries = %v, want the thinking then one interruption last", sink.Entries())
 	}
 }
 
@@ -560,17 +560,17 @@ func TestAntigravityPromptStoppedBeforeAnyStepEndsItsTurnWhenAgyIsIdle(t *testin
 	followSession(t, transcript.Options{AntigravityHome: home},
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
 
-	eventually(t, "the conversation", func() bool { return len(sink.entries()) == 3 })
+	eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 3 })
 	time.Sleep(3 * time.Second)
-	if got := interruptedEntries(sink.entries()); got != 0 {
-		t.Fatalf("an interruption while agy runs: %v", sink.entries())
+	if got := interruptedEntries(sink.Entries()); got != 0 {
+		t.Fatalf("an interruption while agy runs: %v", sink.Entries())
 	}
 
 	if _, err := db.Exec(`UPDATE conversation_summaries SET status = 'CASCADE_RUN_STATUS_IDLE'`); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the stopped prompt's end", func() bool { return interruptedEntries(sink.entries()) == 1 })
-	if len(sink.entries()) != 4 {
-		t.Fatalf("entries = %v, want the interruption after the prompt", sink.entries())
+	eventually(t, "the stopped prompt's end", func() bool { return interruptedEntries(sink.Entries()) == 1 })
+	if len(sink.Entries()) != 4 {
+		t.Fatalf("entries = %v, want the interruption after the prompt", sink.Entries())
 	}
 }

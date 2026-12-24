@@ -28,8 +28,7 @@ export class RecordWhatsappIdentitiesCommandHandler
     const moved = account.ownerMoved(
       changes.map((change) => ({ phone: change.phone, at: new Date(change.at) })),
     );
-    if (!moved) return;
-    await this.accounts.saveOwnerMove(account);
+    if (!moved || !(await this.accounts.saveOwnerMoved(account))) return;
     this.logger.warn({
       message: 'The WhatsApp owner’s number moved to another phone; their messages are held',
       accountId: account.id,

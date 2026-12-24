@@ -8,15 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-)
 
-// StatusEntryType names the chat entry the runner adds beside a Claude Code
-// conversation's own: the figures the CLI hands its status line — how full
-// the context is, and how much of the plan's 5-hour and weekly limits the
-// account has used. The transcript has neither, and these are the CLI's own
-// numbers, read from it on this host: no credential is read and nothing is
-// asked of Anthropic.
-const StatusEntryType = "oppenheimer.status"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
+)
 
 // statusPayloadMax bounds what is read of one status line payload; the CLI's
 // is a few kilobytes.
@@ -82,10 +77,10 @@ func SaveStatus(dir string, payload []byte, session string) (Status, error) {
 	if err := json.Unmarshal(payload, &in); err != nil {
 		return Status{}, fmt.Errorf("read the status line payload: %w", err)
 	}
-	if !conversationPattern.MatchString(in.SessionID) {
+	if !chat.ConversationPattern.MatchString(in.SessionID) {
 		return Status{}, ErrNoStatus
 	}
-	status := Status{Type: StatusEntryType, ContextWindow: in.ContextWindow, RateLimits: cleanLimits(in.RateLimits)}
+	status := Status{Type: chat.StatusEntryType, ContextWindow: in.ContextWindow, RateLimits: cleanLimits(in.RateLimits)}
 	if c := status.ContextWindow; c != nil && c.UsedPercentage == nil && c.ContextWindowSize == 0 {
 		status.ContextWindow = nil
 	}
@@ -93,11 +88,18 @@ func SaveStatus(dir string, payload []byte, session string) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	if err := writeWhole(dir, statusPath(dir, in.SessionID), encoded); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return Status{}, err
 	}
-	if conversationPattern.MatchString(session) && ReportedConversation(dir, session) != in.SessionID {
-		if err := writeWhole(filepath.Join(dir, reportedDir), reportedPath(dir, session), []byte(in.SessionID)); err != nil {
+	// Claude Code sends a status several times a second while it works.
+	if err := atomicfile.WriteUnflushed(statusPath(dir, in.SessionID), encoded, 0o600); err != nil {
+		return Status{}, err
+	}
+	if chat.ConversationPattern.MatchString(session) && ReportedConversation(dir, session) != in.SessionID {
+		if err := os.MkdirAll(filepath.Join(dir, reportedDir), 0o700); err != nil {
+			return Status{}, err
+		}
+		if err := atomicfile.Write(reportedPath(dir, session), []byte(in.SessionID), 0o600); err != nil {
 			return Status{}, err
 		}
 	}
@@ -111,11 +113,11 @@ const reportedDir = "sessions"
 // ReportedConversation is the conversation the session's window-0 Claude
 // Code last said it is in (SaveStatus), or "" while it has said none.
 func ReportedConversation(dir, session string) string {
-	if dir == "" || !conversationPattern.MatchString(session) {
+	if dir == "" || !chat.ConversationPattern.MatchString(session) {
 		return ""
 	}
 	raw, err := os.ReadFile(reportedPath(dir, session)) //nolint:gosec // the runner's own state, under a checked session id
-	if err != nil || !conversationPattern.Match(raw) {
+	if err != nil || !chat.ConversationPattern.Match(raw) {
 		return ""
 	}
 	return string(raw)
@@ -123,27 +125,6 @@ func ReportedConversation(dir, session string) string {
 
 func reportedPath(dir, session string) string {
 	return filepath.Join(dir, reportedDir, session)
-}
-
-// writeWhole writes data at path, in folder, through a temp file renamed
-// over it, so a reader never sees half of it.
-func writeWhole(folder, path string, data []byte) error {
-	if err := os.MkdirAll(folder, 0o700); err != nil {
-		return err
-	}
-	temp, err := os.CreateTemp(folder, ".status-*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(temp.Name()) }()
-	if _, err := temp.Write(data); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temp.Name(), path)
 }
 
 // cleanLimits drops a window whose share is not a number the console can

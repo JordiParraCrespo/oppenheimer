@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { SCOPES, type Scope } from '@oppenheimer/shared';
 import { BotLoopOrmEntity } from './database/bot-loop.orm-entity';
-import { BotLoopEntity } from './domain/bot-loop.entity';
-import { BotLoopResponseDto } from './dtos/bot-loop.response.dto';
+import { BotLoopEntity } from './domain/follow-ups/bot-loop.entity';
+import { BotLoopResponseDto, BotLoopStateResponseDto } from './dtos/bot-loop.response.dto';
 
 @Injectable()
 export class BotLoopMapper {
@@ -51,6 +51,13 @@ export class BotLoopMapper {
     dto.nextRunAt = entity.nextRunAt?.toISOString() ?? null;
     dto.expiresAt = entity.expiresAt.toISOString();
     dto.createdAt = entity.createdAt.toISOString();
+    return dto;
+  }
+
+  /** The loop a bot runs, or null under its key when it has none. */
+  toStateResponse(loop: BotLoopEntity | null): BotLoopStateResponseDto {
+    const dto = new BotLoopStateResponseDto();
+    dto.loop = loop ? this.toResponse(loop) : null;
     return dto;
   }
 }

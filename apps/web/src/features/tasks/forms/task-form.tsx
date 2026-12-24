@@ -12,6 +12,7 @@ import {
   dictateIntoField,
   ErrorAlert,
   type ResolvedErrorMessage,
+  useLiveValues,
   useZodResolver,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
@@ -21,7 +22,12 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ChoiceRow } from '../components/choice-row';
 import { type ProjectFieldSearch, ProjectSelectRow } from '../components/project-select-row';
-import type { TaskFormInput, TaskFormOutput, TaskFormValues } from '../lib/task-form';
+import {
+  type TaskFormInput,
+  type TaskFormOutput,
+  type TaskFormValues,
+  taskHolds,
+} from '../lib/task-form';
 import { TaskDueRow } from './task-due-row';
 import { TaskFocusRow } from './task-focus-row';
 import { type MilestoneFieldSearch, TaskMilestoneRow } from './task-milestone-row';
@@ -29,7 +35,8 @@ import { type MilestoneFieldSearch, TaskMilestoneRow } from './task-milestone-ro
 /**
  * The task dialog's form: the title and notes as the design system's labelled fields, then the rows
  * — Status, Priority, Project, Milestone, the sessions (the dialog's, passed in), To do (the day it is on To
- * do from), Due — and the footer. Enter in the title saves. The notes can be dictated.
+ * do from), Due — and the footer. Enter in the title saves. The notes can be dictated. A refetch
+ * updates the fields nobody edited and keeps what was typed.
  */
 export function TaskForm({
   values,
@@ -69,14 +76,12 @@ export function TaskForm({
   offTodo?: { value: boolean; onChange: (off: boolean) => void };
 }) {
   const { t } = useTranslation();
-  const { register, control, handleSubmit, setValue, getValues, formState } = useForm<
-    TaskFormInput,
-    unknown,
-    TaskFormOutput
-  >({
+  const form = useForm<TaskFormInput, unknown, TaskFormOutput>({
     resolver: useZodResolver(createTaskSchema),
-    values,
+    defaultValues: values,
   });
+  useLiveValues(form, values, taskHolds);
+  const { register, control, handleSubmit, setValue, getValues, formState } = form;
   // The milestone picked from the search: named, and kept on a project pick, past `milestones`.
   const [pickedMilestone, setPickedMilestone] = useState<{
     id: string;
@@ -161,7 +166,7 @@ export function TaskForm({
                     (milestone) => milestone.id === milestoneId && milestone.projectId === value,
                   )
                 ) {
-                  setValue('milestoneId', null);
+                  setValue('milestoneId', null, { shouldDirty: true });
                 }
               }}
             />
@@ -172,7 +177,12 @@ export function TaskForm({
           milestones={milestones}
           search={milestoneSearch}
           picked={pickedMilestone}
-          onPicked={setPickedMilestone}
+          onPicked={(milestone) => {
+            setPickedMilestone(milestone);
+            // The search stays in the project the pick was made in, as the field does.
+            const projectId = getValues('projectId');
+            if (projectId) milestoneSearch?.onProjectChange(projectId);
+          }}
         />
         {sessions}
         <TaskFocusRow control={control} today={today} offTodo={offTodo} />

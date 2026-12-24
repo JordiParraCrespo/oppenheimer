@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { words } from '@/__tests__/support/words';
 import flakySignIn from './replay/flaky-sign-in.jsonl?raw';
 import { replaySessionChat } from './replay/session-chat-replay';
@@ -29,12 +30,8 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
-beforeAll(() => {
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    disconnect() {}
-    unobserve() {}
-  } as unknown as typeof ResizeObserver;
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   // jsdom lays nothing out, so it has no element scrolling to stub around.
   Element.prototype.scrollTo ??= () => {};
 });
@@ -109,7 +106,7 @@ describe('a session replayed from its transcript', () => {
       '… sessions.chat.turn.working 50s · sessions.chat.turn.speed{"rate":40}',
       '  thinking: sessions.chat.thoughtFor{"seconds":4}',
       '  call: sessions.chat.verb.read sign-in.spec.ts tests',
-      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall',
+      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall 3 of 20 runs failed',
       '  note: sessions.chat.question.waiting',
     ]);
     // The picker holds the terminal's input: a message typed now would land in it.
@@ -138,7 +135,7 @@ describe('a session replayed from its transcript', () => {
       '▾ sessions.chat.turn.worked 1m 20s · sessions.chat.turn.speed{"rate":36}',
       '  thinking: sessions.chat.thoughtFor{"seconds":4}',
       '  call: sessions.chat.verb.read sign-in.spec.ts tests',
-      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall',
+      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall 3 of 20 runs failed',
       '  answered: Which fix? Wait for the toast',
       '  call: sessions.chat.verb.edit sign-in.spec.ts tests +2 −1',
       '  reply: Fixed: the test now waits for the toast before it reads the URL.',
@@ -158,7 +155,7 @@ describe('a session replayed from its transcript', () => {
     // A read alone is its own row, and the failed command ends any run of reads.
     expect(outline(chat.container).slice(3, 5)).toEqual([
       '  call: sessions.chat.verb.read sign-in.spec.ts tests',
-      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall',
+      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall 3 of 20 runs failed',
     ]);
     expect(screen.queryByRole('button', { name: /sessions\.chat\.explored/ })).toBeNull();
     // Its first line in red under the row, and the whole output once it opens.
@@ -217,7 +214,7 @@ describe('a session replayed from its transcript', () => {
       '▾ sessions.chat.turn.worked 1m 20s · sessions.chat.turn.speed{"rate":36}',
       '  thinking: sessions.chat.thoughtFor{"seconds":4}',
       '  call: sessions.chat.verb.read sign-in.spec.ts tests',
-      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall',
+      '  call: Run it twenty times pnpm test sign-in --repeat 20 sessions.chat.failedCall 3 of 20 runs failed',
       '  answered: Which fix? Wait for the toast',
       '  call: sessions.chat.verb.edit sign-in.spec.ts tests +2 −1',
       '  reply: Fixed: the test now waits for the toast before it reads the URL.',

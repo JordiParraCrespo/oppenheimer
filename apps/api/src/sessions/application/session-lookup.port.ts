@@ -1,7 +1,10 @@
+import { type CacheKey, cacheKey } from '@oppenheimer/backend-cache';
 import type { SessionShareViewer } from '../domain/session-share.entity';
 
-/** The Redis namespace of attach tickets, `attach:<random>`. */
-export const ATTACH_TICKET_PREFIX = 'attach:';
+/** Where an attach ticket is kept in the cache, until it is redeemed. */
+export function attachTicketKey(ticket: string): CacheKey<AttachTicket> {
+  return cacheKey('attach', ticket);
+}
 
 /**
  * What an attach ticket authorises, as the issuing handler stores it and the

@@ -1,6 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { emptyScope } from '@oppenheimer/backend-authz';
+import { None, Some } from 'oxide.ts';
 import { describe, expect, it } from 'vitest';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { hostVitalsFake } from '../../hosts/__tests__/hosts-ports.spec-support';
+import { AutomationRunEntity } from '../domain/automation-run.entity';
+import { SessionRunTarget } from '../infrastructure/session-run-target.adapter';
+import { sessionAutomation, sessionRevision } from './automation-rows.spec-support';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+} from './automations-ports.spec-support';
 
 /**
  * The slot a run takes is reserved, not inferred from a count.
@@ -26,6 +37,35 @@ const repository = readFileSync(
   'utf8',
 );
 
+const LIMITS = {
+  maxRunsPerAutomationHour: 4,
+  maxRunsPerWorkspaceHour: 40,
+  liveRunsPerHost: 4,
+  overlap: 'skip' as const,
+  staleTtlSeconds: 3_600,
+  missedGraceSeconds: 600,
+  maxRunSeconds: 3_600,
+  diskFloorBytes: 0,
+};
+
+function firedRun(automationId: string, now: Date): AutomationRunEntity {
+  return AutomationRunEntity.fire(
+    {
+      organizationId: 'org-1',
+      automationId,
+      revisionId: 'revision-3',
+      triggerId: null,
+      cause: 'manual',
+      causeKey: 'manual:1',
+      causeSummary: { label: 'Nightly', text: '', eventType: 'manual' },
+      inboundEventId: null,
+      scheduledFor: null,
+      requestedByUserId: 'user-1',
+    },
+    now,
+  );
+}
+
 describe('reserving an automation run’s slot', () => {
   it('counts a fresh claim towards the guards, while the run is still pending', () => {
     expect(repository).toContain(`run."outcome" = 'pending' AND run."claimedAt" >= $5`);
@@ -46,14 +86,75 @@ describe('reserving an automation run’s slot', () => {
     expect(repository).toContain(`WHERE "id" = $1 AND "outcome" = 'pending'`);
   });
 
-  it('honours a claim only while it is fresh, so a dead process frees its slot', () => {
-    const target = readFileSync(
-      fileURLToPath(new URL('../infrastructure/session-run-target.adapter.ts', import.meta.url)),
-      'utf8',
+  it('honours a claim only while it is fresh, so a dead process frees its slot', async () => {
+    const now = new Date('2028-02-29T00:01:00.000Z');
+    const runs = automationRunRepositoryFake({
+      countLiveForAutomation: async () => 0,
+      claimSlot: async () => false,
+    });
+    const automations = automationRepositoryFake({
+      findOneClaimedByRunForSystem: async () => None,
+    });
+    const target = new SessionRunTarget(runs, automations, hostVitalsFake(), commandBusFake());
+    const automation = sessionAutomation({
+      target: {
+        kind: 'session',
+        projectId: 'project-1',
+        revision: { ...sessionRevision(), place: 'cursor', hostId: null, agent: 'cursor' },
+      },
+    });
+
+    const decision = await target.decide({
+      run: firedRun(automation.id, now),
+      automation,
+      scope: emptyScope('user-1', 'org-1'),
+      limits: LIMITS,
+      event: null,
+      now,
+    });
+
+    // Two minutes back, over the leap day's midnight; the run limit an hour back.
+    expect(runs.claimSlot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        claimFloor: new Date('2028-02-28T23:59:00.000Z'),
+        liveSince: new Date('2028-02-28T23:01:00.000Z'),
+        now,
+      }),
     );
-    expect(target).toContain('CLAIM_TTL_MS');
-    expect(target).toContain('claimFloor: new Date(now.getTime() - CLAIM_TTL_MS)');
+    expect(decision).toEqual({ kind: 'defer', until: new Date('2028-02-29T00:01:05.000Z') });
   });
+
+  // What breaks this: a stopped automation's run creating a host session because it once held a slot.
+  it.each(['host', 'claude-cloud'] as const)(
+    'recovers nothing, and asks for nothing, for a claim to launch on %s',
+    async (place) => {
+      const claimed = sessionAutomation({
+        target: {
+          kind: 'session',
+          projectId: 'project-1',
+          revision: { ...sessionRevision(), place, hostId: 'host-1', agent: 'claude-code' },
+        },
+      });
+      const now = new Date();
+      const target = new SessionRunTarget(
+        automationRunRepositoryFake(),
+        automationRepositoryFake({ findOneClaimedByRunForSystem: async () => Some(claimed) }),
+        hostVitalsFake(),
+        commandBusFake(),
+      );
+
+      await expect(
+        target.recover({
+          run: firedRun(claimed.id, now),
+          automation: claimed,
+          scope: emptyScope('user-1', 'org-1'),
+          limits: LIMITS,
+          event: null,
+          now,
+        }),
+      ).resolves.toBeNull();
+    },
+  );
 
   it('is namespaced per host, so other hosts dispatch in parallel', () => {
     expect(repository).toContain(`hashtext('automation-dispatch:' || $1::text)`);

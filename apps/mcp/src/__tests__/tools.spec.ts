@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { OppenheimerClient } from '../client';
 import { listAutomationsQuery } from '../tools/automations.tools';
 import { listBotsQuery, waitForTurn } from '../tools/bots.tools';
-import { listProjectsQuery } from '../tools/hosts.tools';
+import { hostTools, listProjectsQuery } from '../tools/hosts.tools';
 import { promptInput, sessionBody, waitForSession } from '../tools/sessions.tools';
 import { listTasksQuery } from '../tools/tasks.tools';
 
@@ -89,9 +89,11 @@ const clientAnswering = (answer: (path: string) => unknown) =>
   new OppenheimerClient({
     apiUrl: 'https://api.example.com',
     token: 't',
-    fetchImpl: vi.fn(async (url: string) =>
-      Response.json(answer(new URL(url).pathname.replace('/api/v1', ''))),
-    ) as unknown as typeof fetch,
+    fetchImpl: vi.fn<typeof fetch>(async (url) =>
+      Response.json(
+        answer(new URL(url instanceof Request ? url.url : url).pathname.replace('/api/v1', '')),
+      ),
+    ),
   });
 
 describe('waitForSession', () => {
@@ -244,6 +246,29 @@ describe('listProjectsQuery', () => {
       cursor: undefined,
       limit: 50,
     });
+  });
+});
+
+/**
+ * `list_hosts` answers one array, as it always has, until an agent asks for a
+ * page. Regression: an agent written against the array handed a page object,
+ * or a cursor that is dropped and reads the first page for ever.
+ */
+describe('list_hosts', () => {
+  const listHosts = hostTools.find((tool) => tool.name === 'list_hosts');
+  const asked = async (args: { cursor?: string; limit?: number }) => {
+    const get = vi.fn(async () => []);
+    await listHosts?.handler(args, { client: { get } as unknown as OppenheimerClient });
+    return get.mock.calls[0];
+  };
+
+  it('reads the whole array until a page is asked for, then the page', async () => {
+    expect(await asked({})).toEqual(['/hosts']);
+    expect(await asked({ limit: 20 })).toEqual(['/hosts/page', { cursor: undefined, limit: 20 }]);
+    expect(await asked({ cursor: 'next' })).toEqual([
+      '/hosts/page',
+      { cursor: 'next', limit: undefined },
+    ]);
   });
 });
 

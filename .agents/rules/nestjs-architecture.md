@@ -52,9 +52,11 @@ each of them and the question to ask instead. The command handler is
 
 This is the part that is local to writing code, rather than to laying it out:
 
-- `domain/` imports **only** `@oppenheimer/backend-ddd`, `@oppenheimer/backend-authz`,
-  `@oppenheimer/shared` and node core. No `@nestjs/*`, no `typeorm`, no `oxide.ts`,
-  no `express`.
+- `domain/` imports **only** `@oppenheimer/backend-ddd/domain` and, in a cursor
+  policy, `@oppenheimer/backend-ddd/paging` (the package root for types alone:
+  it loads TypeORM), `@oppenheimer/backend-authz`,
+  `@oppenheimer/shared`, another module's `domain/` and node core. No
+  `@nestjs/*`, no `typeorm`, no `oxide.ts`, no `express`.
 - Handlers (`commands/`, `queries/`, `application/`) inject the **port** via
   its DI token — never a `*.repository.ts`, `*.adapter.ts` or `*.gateway.ts`.
 - Only `database/` and `infrastructure/` name TypeORM; only `infrastructure/`
@@ -145,9 +147,22 @@ concurrency**, and that is the default for a new one:
 row and writes every column the loaded copy holds, so a copy loaded before
 someone else's change puts the old values back. That is how a host renamed
 from a copy loaded before it was unpaired came back trusted. `hosts` is the
-module on this path; the ones that predate it (`automations`, `tasks` with
-their own version columns, `sessions` and `projects` with conditional `*If`
-writes, the rest on `save`) move onto it as they are next touched.
+module on `writeVersioned`; `automations`, `tasks`, and the bots' follow-ups and
+conversation summaries version their rows with their own SQL.
+
+A table with no version column keeps both of two edits in one of two ways:
+
+- **Write only the columns this edit changed.** The entity records them as its
+  methods run, and the `UPDATE` sets those and no others
+  (`BotRepository.save`, `ProjectRepository.saveSettingsIfActive`). It fits
+  fields that do not depend on each other.
+- **Change the row as it is now, under its lock.** The port offers
+  `edit(id, change)` instead of `save`: the adapter reads the row with a lock,
+  runs `change` on it and saves in the same transaction (`UserRepository.edit`,
+  `RoleRepository.edit`). It fits a rule that reads what the row holds.
+
+Either way the proof is an integration spec: load two copies, change a
+different field on each, save both, and find both changes in the row.
 
 ### A transition two writers can race is a conditional write
 
@@ -187,12 +202,14 @@ repository) follows the same rules by hand.
 
 Versioned and conditional writes cover one row. The races around them:
 
-- **A cap is checked in the statement or the lock that inserts.** "Count,
+- **A cap is counted under the lock that inserts.** "Count,
   then insert if under 50" in two statements lets two requests both see 49. Serialize per owner in the insert's transaction
   (`SELECT … FOR UPDATE` on the owner's row, or
-  `pg_advisory_xact_lock(hashtext(owner))`), or make the insert one
-  statement that counts (`INSERT … SELECT … WHERE (SELECT count(*) …) < $cap`)
-  and read `affected`.
+  `pg_advisory_xact_lock(hashtext(owner))`). One
+  `INSERT … SELECT … WHERE (SELECT count(*) …) < $cap` is not enough: two at
+  once each miss the other's uncommitted row and both insert. A cap kept as a
+  counter needs no count: a conditional upsert on its row
+  (`bots-chat/database/places-usage.repository.ts`).
 - **What a save implies happens in the save's transaction, or through the
   outbox.** Revoking the URL a trigger used to have, clearing the code
   a request replaced: done as a call after the commit, a failure leaves the
@@ -223,18 +240,15 @@ Use the `Mapper<DomainEntity, OrmEntity, ResponseDto>` interface from
 
 **Shape-to-shape translation belongs in the mapper, not in handlers.** Any
 "copy these fields from representation A into representation B" logic — including
-mapping an external adapter's normalized shape into domain input props (e.g. a
-payment gateway's `NormalizedSubscription` → the aggregate's `SyncSubscriptionProps`)
-— is a mapper method (`toSyncProps(...)`), injected into the handler. Handlers
-orchestrate; they don't hand-assemble object literals field by field. A mapper
-may add methods beyond the three interface ones for these cross-boundary shapes.
+turning a vendor's answer into our own shape, as `OrganizationMapper` does with
+Better Auth's — is a mapper method. Handlers orchestrate; they don't
+hand-assemble object literals field by field. A mapper may add methods beyond the three interface ones for these cross-boundary shapes.
 
 **A mapper builds nothing the domain decides.** The events an aggregate raises,
 the entries a request owes its log, a default the domain picks: those are an
 entity method, a `domain/*.policy.ts` or a `domain/*.factory.ts`. A mapper
 imports no `*.domain-event.ts` and stays under 300 lines; `pnpm
-check:api-structure` holds both, and its `LEDGER` names the mappers still past
-them, each with its reason.
+check:api-structure` holds both, and no mapper is excused from either.
 
 ## Pluggable service pattern (backend packages)
 
@@ -254,14 +268,15 @@ see `backend-packages.md`.)
 
 Every error response is a **problem document** (`application/problem+json`,
 [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807)) produced by the
-global `AllExceptionsFilter`. Use `AppError` from `@oppenheimer/backend-core` with an
-error catalog per module in `domain/<module>.errors.ts`:
+global `AllExceptionsFilter`. Each module has an error catalog in
+`domain/<module>.errors.ts`, and raises its entries as the named classes its
+`application/<module>-errors.factory.ts` builds with `namedCatalogErrors`
+(`@oppenheimer/backend-core`). Each is an `AppError`:
 
 ```typescript
-import { AppError } from "@oppenheimer/backend-core";
-import { UserErrors } from "../../domain/user.errors";
+import { UserNotFoundError } from "../../application/user-errors.factory";
 
-throw new AppError(UserErrors.NOT_FOUND, {
+throw new UserNotFoundError({
   detail: `No user with id ${id}`, // specific to THIS request
   extensions: { userId: id }, // extra members on the problem document
 });
@@ -301,9 +316,15 @@ throw new ForbiddenException('No user found in request');
 // WRONG — the `code` is dropped; the filter does not read it off the body
 throw new HttpException({ message: 'Slug taken', code: 'SLUG_TAKEN' }, 409);
 
-// CORRECT
+// CORRECT: this module's own entry
+throw new UserNotFoundError({ detail });
+
+// CORRECT: another module's entry, whose factory may not be imported
 throw new AppError(AuthErrors.FORBIDDEN);
 ```
+
+`src/__tests__/named-errors.spec.ts` fails a module that raises its own entry
+plainly.
 
 A guard that returns `false` also yields Nest's own codeless 403 — throw the
 catalog error instead of returning `false`.
@@ -340,6 +361,10 @@ Document each failure on the controller so it reaches the OpenAPI document:
 ```typescript
 @ApiProblemResponse({ status: 404, description: 'User not found', code: 'USER_001' })
 ```
+
+A route that writes and then reads the row back documents the not-found of that
+read too: the row can be removed in between. `detail` is our own sentence, never
+the vendor's text, which belongs in `cause` and the log.
 
 The 401/403 every guarded route can produce are covered once at the **class**
 level by `@ApiAuthProblemResponses()` from `@oppenheimer/backend-core` — apply that to
@@ -385,10 +410,25 @@ what makes the pattern safe under horizontal scaling — and delivers them:
 - `channel: 'queue'` rows (staged with `OutboxService.stageJob`) → added to the
   BullMQ queue named by `topic`.
 
+**Every listener says what becomes of its failure.** Nest's default logs a
+listener's rejection and swallows it, so the relay sees a delivered row and
+retries nothing. `@OnEvent(X.name, { suppressErrors: false })` has the outbox
+deliver it again, and is the usual answer
+(`user-deactivated.domain-event-handler.ts` is the model).
+`{ suppressErrors: true }` accepts the loss, and needs its reason in
+`NOT_RETRIED` of `src/__tests__/event-listener-retry.spec.ts`, which fails a
+listener that says neither.
+
+**One failed row does not hold back the rest, and a late delivery reads the
+current state.** A listener over several rows tries them all and then throws the
+first failure. An event can arrive minutes late, so it checks that what it
+reports still holds before it acts, or it undoes what a person did since.
+`slack-access-lost.domain-event-handler.ts` does both.
+
 Delivery is at least once, so **listeners must be idempotent**: an event row
 is one delivery to every `@OnEvent` listener of that event, so when one
-listener throws, the retry runs all of them again; a process that stalls past
-the 30 s lease (a slow listener alone does not: the relay renews the lease
+listener throws (with that option), the retry runs all of them again; a
+process that stalls past the 30 s lease (a slow listener alone does not: the relay renews the lease
 while it delivers) lets another replica claim and run the row a second time;
 and a process that dies after publishing a batch but before marking it
 processed redelivers that batch.

@@ -65,4 +65,9 @@ Madrid reader and "yesterday" to a UTC one.
 says `12min` without a code change.
 
 **Money is minor units.** `currency(locale, 3_140_000, 'EUR')` → `€31,400.00`
-or `31.400,00 €`. No float ever holds a price.
+or `31.400,00 €`. The scale is the currency's ISO 4217 minor unit: `1234` is
+`¥1,234`, `€12.34` and `KWD 1.234`; how many digits show is the locale's. An
+integer of minor units is scaled exactly by `@oppenheimer/math`; pass one past
+2^53 as a string or a `bigint` (a `bigint` column's own shape). A code that
+table leaves out (XAU, a withdrawn code) scales by 100, and a `number` that is
+not a safe integer is divided as a float.

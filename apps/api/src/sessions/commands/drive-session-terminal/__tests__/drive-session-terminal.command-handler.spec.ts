@@ -1,8 +1,8 @@
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import type { SessionTerminalPort } from '../../../application/session-terminal.port';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { DriveSessionTerminalCommand } from '../drive-session-terminal.command';
 import { DriveSessionTerminalCommandHandler } from '../drive-session-terminal.command-handler';
@@ -27,9 +27,9 @@ function session(agent: 'shell' | 'claude-code'): WorkSessionEntity {
 }
 
 function harness(found: WorkSessionEntity | null) {
-  const sessions = {
-    findOneById: vi.fn(async () => (found ? Some(found) : None)),
-  } as unknown as WorkSessionRepositoryPort;
+  const sessions = workSessionRepositoryFake({
+    findOneById: async () => (found ? Some(found) : None),
+  });
   const terminals = {
     drive: vi.fn<SessionTerminalPort['drive']>(async () => ({
       kind: 'screen' as const,

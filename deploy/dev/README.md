@@ -435,8 +435,12 @@ What this does not cover:
   for those seconds, and breaks a rollback for good.
 - **WebSockets reconnect once.** The runners' links and an open terminal hang
   up when their container stops, and come back on the new one.
-- **A request in flight on the old API when it is killed fails.** The API does
-  not drain on `SIGTERM`, so `docker stop` kills it after ten seconds.
+- **A request still running four seconds after the old API is told to stop
+  fails.** On `SIGTERM` the API refuses new connections, finishes the requests
+  it is answering for up to four seconds, delivers the outbox batch it holds
+  and closes its queues, Redis and Postgres. It exits after eight seconds
+  whatever is left, under the ten `docker stop` allows: a bot's turn still
+  running then is cut, and fails when it is next picked up.
 
 Containers keep a number that grows with each replacement
 (`oppenheimer-dev-api-3`); `oppctl logs` and `status` go through compose and

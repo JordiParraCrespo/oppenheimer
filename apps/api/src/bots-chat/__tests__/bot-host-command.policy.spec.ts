@@ -4,7 +4,7 @@ import {
   describeHostCommand,
   hostCommandIdOf,
   hostCommandSummary,
-} from '../application/bot-host-command.policy';
+} from '../application/hosts/bot-host-command.policy';
 
 describe('describeHostCommand', () => {
   const run = {

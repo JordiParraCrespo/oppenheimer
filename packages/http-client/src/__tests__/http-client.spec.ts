@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { createServer, type RequestListener, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { setImmediate } from 'node:timers/promises';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpClient, HttpTransportError } from '../http-client';
 import { readProblem } from '../problem';
 
@@ -106,20 +109,156 @@ describe('no answer at all', () => {
   });
 
   it('is a timeout once the time runs out', async () => {
-    const fetchImpl = vi.fn(
-      (_url: string, init: RequestInit) =>
-        new Promise<Response>((_resolve, reject) => {
-          init.signal?.addEventListener('abort', () =>
+    const fetchImpl = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
             reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
           );
         }),
-    ) as unknown as typeof fetch;
+    );
     const client = new HttpClient({ apiUrl: 'https://api.example.com', timeoutMs: 10, fetchImpl });
 
     const error = await client.request({ method: 'GET', path: '/hosts' }).catch((e) => e);
 
     expect(error).toBeInstanceOf(HttpTransportError);
     expect((error as HttpTransportError).kind).toBe('timeout');
+  });
+});
+
+describe('an answer cut off, over a real connection', () => {
+  let server: Server;
+
+  const serve = async (listener: RequestListener, timeoutMs = 10_000) => {
+    server = createServer(listener);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const apiUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    return new HttpClient({ apiUrl, timeoutMs });
+  };
+
+  afterEach(async () => {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it('is read whole when it comes in chunks', async () => {
+    const client = await serve((_request, response) => {
+      response.write('{"data":');
+      setTimeout(() => response.end('[1]}'), 10);
+    });
+
+    const response = await client.request({ method: 'GET', path: '/hosts' });
+
+    expect(response.payload).toEqual({ data: [1] });
+  });
+
+  describe('when the time runs out', () => {
+    // The client's clock is moved by hand, once the request is where the test
+    // wants it, and the connection's end is awaited rather than given a
+    // deadline: a busy machine changes neither.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** A server that sends the start of a body and stalls; `closed` settles when its connection ends. */
+    const stall = async (init?: { signal: undefined }) => {
+      const closed = Promise.withResolvers<void>();
+      const headers = Promise.withResolvers<Response>();
+      const { apiUrl } = await serve((_request, response) => {
+        response.on('close', closed.resolve);
+        response.write('{"data":');
+      });
+      const client = new HttpClient({
+        apiUrl,
+        timeoutMs: 200,
+        fetchImpl: async (input, sent) => {
+          const response = await fetch(input, { ...sent, ...init });
+          headers.resolve(response);
+          return response;
+        },
+      });
+      return { client, closed: closed.promise, headers: headers.promise };
+    };
+
+    // What breaks this: a timeout cleared at the headers, so a command hangs on a stalled body.
+    it('is a timeout when the body stalls, and lets go of the connection', async () => {
+      const { client, closed, headers } = await stall();
+
+      const refused = expect(
+        client.request({ method: 'GET', path: '/hosts' }),
+      ).rejects.toMatchObject({ name: 'HttpTransportError', kind: 'timeout' });
+      await headers;
+      await setImmediate(); // the client is reading the body by now
+      vi.advanceTimersByTime(200);
+
+      await refused;
+      await closed;
+    });
+
+    // What breaks this: trusting `fetch` to carry the abort, which a garbage collection can undo.
+    it('is a timeout when the body stalls and fetch has let go of its signal', async () => {
+      const { client, closed, headers } = await stall({ signal: undefined });
+
+      const refused = expect(
+        client.request({ method: 'GET', path: '/hosts' }),
+      ).rejects.toMatchObject({ name: 'HttpTransportError', kind: 'timeout' });
+      await headers;
+      await setImmediate();
+      vi.advanceTimersByTime(200);
+
+      await refused;
+      await closed;
+    });
+
+    // What breaks this: the wait left to `fetch` alone, or a late answer kept open with nobody to read it.
+    it('is a timeout when the headers are late, and drops the answer when it comes', async () => {
+      const closed = Promise.withResolvers<void>();
+      const asked = Promise.withResolvers<() => void>();
+      const { apiUrl } = await serve((_request, response) => {
+        response.on('close', closed.resolve);
+        asked.resolve(() => response.write('{"data":'));
+      });
+      // Held here, so only the client can let go of the answer, never a garbage collection.
+      let sent: Promise<Response> | undefined;
+      const client = new HttpClient({
+        apiUrl,
+        timeoutMs: 200,
+        fetchImpl: (input, init) => {
+          sent = fetch(input, { ...init, signal: undefined });
+          return sent;
+        },
+      });
+
+      const refused = expect(
+        client.request({ method: 'GET', path: '/hosts' }),
+      ).rejects.toMatchObject({ kind: 'timeout' });
+      const answer = await asked.promise;
+      vi.advanceTimersByTime(200);
+      await refused;
+
+      answer();
+      await closed.promise;
+      await expect(sent).resolves.toBeInstanceOf(Response);
+    });
+  });
+
+  // What breaks this: a retry slipped into the transport, which cannot know a write is safe to repeat.
+  it('is unreachable when the connection drops, and a write is never sent twice', async () => {
+    let requests = 0;
+    const client = await serve((_request, response) => {
+      requests += 1;
+      response.write('{"id":');
+      setTimeout(() => response.destroy(), 5);
+    });
+
+    await expect(
+      client.request({ method: 'POST', path: '/sessions', body: { task: 't' } }),
+    ).rejects.toMatchObject({ name: 'HttpTransportError', kind: 'unreachable' });
+    expect(requests).toBe(1);
   });
 });
 

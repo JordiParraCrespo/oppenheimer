@@ -31,6 +31,9 @@ behind it.
   `Retry-After` has passed. `LlmRateLimitError` is also what
   `@oppenheimer/backend-agents` raises when a bot engine's provider refuses
   for rate, so a caller handles a rate limit the same way on either stack.
+  A body cut off by a dropped connection is `network`, and one over 16 MB is
+  `invalid_response`: the server may be any base URL, so its size is bounded.
+  Nothing is sent twice.
 - `createLlmService(config)` builds a client without Nest; `llmIsConfigured(config)`
   answers whether one could make a call, without building anything.
 - `LlmModule.forRoot(config)` / `forRootAsync({ inject, useFactory })` — a
@@ -62,7 +65,12 @@ const { text } = await this.llm.complete({
 
 A request may name its own `model` over the configured default, and pass a
 `signal` to cancel. Every failure throws: whether to fall back is the caller's
-decision, because only the caller knows what the fallback is.
+decision, because only the caller knows what the fallback is. A refusal or a
+cut-off is not a failure: it resolves with the provider's own `finishReason`
+(`refusal`, `content_filter`, `length`), which the caller reads. An
+OpenAI-shaped refusal that carries no content rejects as `invalid_response`.
+A bot engine behind this contract (`engineLlm`) differs;
+`../engine/CONTRACT.md` says how.
 
 In `apps/api` the settings come from `LLM_PROVIDER`, `LLM_API_KEY`,
 `LLM_BASE_URL`, `LLM_MODEL` and `LLM_TIMEOUT_MS` (`src/config/llm.config.ts`).
@@ -76,4 +84,5 @@ pnpm test    # vitest, against a real local HTTP server
 
 ## Consumed by
 
-`apps/api` (session naming).
+`apps/api` (session naming, the voice polish) and `@oppenheimer/backend-agents`
+(`LlmService`, `LlmRateLimitError`).

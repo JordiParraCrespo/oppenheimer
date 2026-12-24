@@ -40,7 +40,6 @@ test("a session tab's menu offers its sidebar row's actions, for that session", 
 
   await tab.click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Close tab', exact: true })).toBeVisible();
-  await page.getByRole('menuitem', { name: 'Notifications & read' }).click();
   await page.getByRole('menuitem', { name: 'Mute notifications' }).click();
   const row = page.getByRole('link', { name: new RegExp(name) }).filter({
     has: page.getByRole('img', { name: 'Notifications muted' }),

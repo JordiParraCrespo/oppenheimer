@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BotConversationSummaryOrmEntity } from './database/bot-conversation-summary.orm-entity';
-import { BotConversationSummaryEntity } from './domain/bot-conversation-summary.entity';
+import { BotConversationSummaryEntity } from './domain/memory/bot-conversation-summary.entity';
 
 /** A bot's conversation summary between its row and the aggregate; it has no response: no route reads it. */
 @Injectable()
