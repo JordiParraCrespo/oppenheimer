@@ -7,6 +7,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/opencode"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/qwen"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/zcode"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -70,7 +71,7 @@ func agentReaders(opts Options) map[domain.Agent]any {
 		agents[domain.AgentAntigravity] = antigravitySource{home: opts.AntigravityHome}
 	}
 	if opts.ZCodeDatabase != "" {
-		agents[domain.AgentZCode] = zcodeAgent{database: opts.ZCodeDatabase}
+		agents[domain.AgentZCode] = zcode.Conversations{Database: opts.ZCodeDatabase}
 	}
 	if opts.HermesState != "" {
 		agents[domain.AgentHermes] = hermesSource{db: opts.HermesState}

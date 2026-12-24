@@ -1,32 +1,35 @@
-package transcript_test
+package zcode_test
 
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	_ "modernc.org/sqlite"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/zcode"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-// zcodeDB is a ZCode database with the three tables the chat reads, laid out
+// database is a ZCode database with the three tables the chat reads, laid out
 // as ZCode 4.0.0 (CLI 0.18.0) writes them.
-type zcodeDB struct {
+type database struct {
 	path string
 	db   *sql.DB
 }
 
-func newZCodeDB(t *testing.T) *zcodeDB {
+func newDatabase(t *testing.T) *database {
 	t.Helper()
-	return newZCodeDBAt(t, filepath.Join(t.TempDir(), "db.sqlite"))
+	return newDatabaseAt(t, filepath.Join(t.TempDir(), "db.sqlite"))
 }
 
-func newZCodeDBAt(t *testing.T, path string) *zcodeDB {
+func newDatabaseAt(t *testing.T, path string) *database {
 	t.Helper()
 	// The chat may already be polling while ZCode creates its tables.
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(2000)&_pragma=journal_mode(WAL)")
@@ -43,23 +46,23 @@ func newZCodeDBAt(t *testing.T, path string) *zcodeDB {
 			t.Fatal(err)
 		}
 	}
-	return &zcodeDB{path: path, db: db}
+	return &database{path: path, db: db}
 }
 
-func (z *zcodeDB) exec(t *testing.T, stmt string, args ...any) {
+func (z *database) exec(t *testing.T, stmt string, args ...any) {
 	t.Helper()
 	if _, err := z.db.Exec(stmt, args...); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func (z *zcodeDB) conversation(t *testing.T, id, directory string, updated int64) {
+func (z *database) conversation(t *testing.T, id, directory string, updated int64) {
 	t.Helper()
 	z.exec(t, `INSERT INTO session (id, project_id, slug, directory, title, version, time_created, time_updated) VALUES (?, 'p', ?, ?, 't', '0.18.0', ?, ?)`,
 		id, id, directory, updated, updated)
 }
 
-func (z *zcodeDB) message(t *testing.T, session, id string, at int64, data string, parts ...string) {
+func (z *database) message(t *testing.T, session, id string, at int64, data string, parts ...string) {
 	t.Helper()
 	z.exec(t, `INSERT INTO message (id, session_id, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?)`, id, session, at, at, data)
 	for i, part := range parts {
@@ -68,15 +71,14 @@ func (z *zcodeDB) message(t *testing.T, session, id string, at int64, data strin
 	}
 }
 
-func followZCode(t *testing.T, db, directory string, created time.Time, sink *batches) {
+func follow(t *testing.T, db, directory string, created time.Time, sink *chattest.Recorder) {
 	t.Helper()
-	reader := transcript.New(transcript.Options{ZCodeDatabase: db})
 	session := domain.Session{Agent: domain.AgentZCode, Place: domain.PlaceFolder, Folder: directory, Created: created}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = reader.Follow(ctx, session, 64<<10, 256, nil, sink.Emit)
+		_ = zcode.Conversations{Database: db}.Follow(ctx, session, 64<<10, 256, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 }
@@ -89,7 +91,7 @@ func followZCode(t *testing.T, db, directory string, created time.Time, sink *ba
 // tool call missing, or a conversation in another folder taken for the
 // session's.
 func TestAZCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
-	z := newZCodeDB(t)
+	z := newDatabase(t)
 	dir := t.TempDir()
 	start := time.UnixMilli(1_795_000_000_000)
 	z.conversation(t, "sess_other", t.TempDir(), start.UnixMilli()+50)
@@ -109,21 +111,21 @@ func TestAZCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
 		`{"type":"text","text":"Done.","time":{"start":1795000000006,"end":1795000000008}}`,
 		`{"type":"step-finish","reason":"stop"}`)
 
-	sink := &batches{}
-	followZCode(t, z.path, dir, start, sink)
+	sink := &chattest.Recorder{}
+	follow(t, z.path, dir, start, sink)
 
-	eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 4 })
+	chattest.Eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 4 })
 	got := sink.Entries()
-	if block := blockOf(got[0]); got[0]["type"] != "user" || block["text"] != "Create HELLO.md" {
+	if block := chattest.Block(got[0]); got[0]["type"] != "user" || block["text"] != "Create HELLO.md" {
 		t.Fatalf("first entry = %v, want the person's words", got[0])
 	}
-	if block := blockOf(got[1]); block["type"] != "tool_use" || block["name"] != "Write" {
+	if block := chattest.Block(got[1]); block["type"] != "tool_use" || block["name"] != "Write" {
 		t.Fatalf("second entry = %v, want the Write call", got[1])
 	}
-	if block := blockOf(got[2]); block["type"] != "tool_result" || block["content"] != "Wrote 1 line" {
+	if block := chattest.Block(got[2]); block["type"] != "tool_result" || block["content"] != "Wrote 1 line" {
 		t.Fatalf("third entry = %v, want the Write result", got[2])
 	}
-	if block := blockOf(got[3]); block["text"] != "Done." {
+	if block := chattest.Block(got[3]); block["text"] != "Done." {
 		t.Fatalf("fourth entry = %v, want the reply", got[3])
 	}
 
@@ -132,7 +134,7 @@ func TestAZCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
 		`{"role":"assistant","time":{"created":1795000000020,"completed":1795000000021},"modelId":"glm-5.3"}`,
 		`{"type":"text","text":"Anything else?","time":{"start":1795000000020,"end":1795000000021}}`)
 	z.exec(t, `UPDATE session SET time_updated = ? WHERE id = 'sess_mine'`, start.UnixMilli()+21)
-	eventually(t, "the later reply", func() bool { return lastText(sink) == "Anything else?" })
+	chattest.Eventually(t, "the later reply", func() bool { return lastText(sink) == "Anything else?" })
 }
 
 // A session whose ZCode has not written its database yet waits for it, and
@@ -141,15 +143,15 @@ func TestAZCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
 func TestTheChatWaitsForZCodesFirstConversation(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(t.TempDir(), "db.sqlite")
-	sink := &batches{}
+	sink := &chattest.Recorder{}
 	start := time.UnixMilli(1_795_000_000_000)
-	followZCode(t, path, dir, start, sink)
+	follow(t, path, dir, start, sink)
 
-	z := newZCodeDBAt(t, path)
+	z := newDatabaseAt(t, path)
 	z.conversation(t, "sess_new", dir, start.UnixMilli()+5)
 	z.message(t, "sess_new", "msg_a", start.UnixMilli()+5, `{"role":"user","time":{"created":1795000000005}}`, `{"type":"text","text":"hello"}`)
 
-	eventually(t, "the first conversation", func() bool { return lastText(sink) == "hello" })
+	chattest.Eventually(t, "the first conversation", func() bool { return lastText(sink) == "hello" })
 }
 
 // A burst of turns after the chat opened all arrive. ZCode writes several
@@ -158,14 +160,14 @@ func TestTheChatWaitsForZCodesFirstConversation(t *testing.T) {
 // the whole conversation and what fell outside it is never sent.
 // Regression: twenty-five turns written between two reads, most of them lost.
 func TestABurstOfZCodeTurnsArrivesWhole(t *testing.T) {
-	z := newZCodeDB(t)
+	z := newDatabase(t)
 	dir := t.TempDir()
 	start := time.UnixMilli(1_795_000_000_000)
 	z.conversation(t, "sess_mine", dir, start.UnixMilli()+1)
 	z.message(t, "sess_mine", "msg_000", start.UnixMilli()+1, `{"role":"user","time":{"created":1795000000001}}`, `{"type":"text","text":"turn 0"}`)
-	sink := &batches{}
-	followZCode(t, z.path, dir, start, sink)
-	eventually(t, "the first turn", func() bool { return lastText(sink) == "turn 0" })
+	sink := &chattest.Recorder{}
+	follow(t, z.path, dir, start, sink)
+	chattest.Eventually(t, "the first turn", func() bool { return lastText(sink) == "turn 0" })
 
 	tx, err := z.db.Begin()
 	if err != nil {
@@ -193,10 +195,10 @@ func TestABurstOfZCodeTurnsArrivesWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	eventually(t, "every turn", func() bool { return lastText(sink) == "turn 25" })
+	chattest.Eventually(t, "every turn", func() bool { return lastText(sink) == "turn 25" })
 	seen := map[string]bool{}
 	for _, entry := range sink.Entries() {
-		if text, _ := blockOf(entry)["text"].(string); text != "" {
+		if text, _ := chattest.Block(entry)["text"].(string); text != "" {
 			seen[text] = true
 		}
 	}
@@ -218,11 +220,56 @@ func mustExec(t *testing.T, tx *sql.Tx, stmt string, args ...any) {
 }
 
 // lastText is the text of the chat's last entry, or "".
-func lastText(sink *batches) string {
+func lastText(sink *chattest.Recorder) string {
 	got := sink.Entries()
 	if len(got) == 0 {
 		return ""
 	}
-	text, _ := blockOf(got[len(got)-1])["text"].(string)
+	text, _ := chattest.Block(got[len(got)-1])["text"].(string)
 	return text
+}
+
+// A conversation ZCode 0.18.4 wrote (testdata, the rows of its database, its
+// paths scrubbed and what it tells the model alone cut to a line), its model a
+// stand-in: a command that failed, a read, an edit and a new file the person
+// allowed, a plan, a subagent, a question, a command stopped, one refused and
+// a question declined. The chat it reads as is saved beside it. Regression: a
+// change to the reader, or a new version of ZCode, that loses one of them.
+func TestASavedZCodeConversationReadsAsItsSavedChat(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "conversation.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	type row struct {
+		ID        string          `json:"id"`
+		ParentID  *string         `json:"parent_id"`
+		SessionID string          `json:"session_id"`
+		MessageID string          `json:"message_id"`
+		Directory string          `json:"directory"`
+		Created   int64           `json:"time_created"`
+		Updated   int64           `json:"time_updated"`
+		Data      json.RawMessage `json:"data"`
+		Sequence  *int            `json:"sequence"`
+	}
+	var saved struct{ Sessions, Messages, Parts []row }
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	z := newDatabase(t)
+	for _, r := range saved.Sessions {
+		z.exec(t, `INSERT INTO session (id, parent_id, project_id, slug, directory, title, version, time_created, time_updated) VALUES (?, ?, 'p', ?, ?, 't', '0.18.4', ?, ?)`,
+			r.ID, r.ParentID, r.ID, r.Directory, r.Created, r.Updated)
+	}
+	for _, r := range saved.Messages {
+		z.exec(t, `INSERT INTO message (id, session_id, time_created, time_updated, data, sequence) VALUES (?, ?, ?, ?, ?, ?)`,
+			r.ID, r.SessionID, r.Created, r.Created, string(r.Data), r.Sequence)
+	}
+	for _, r := range saved.Parts {
+		z.exec(t, `INSERT INTO part (id, message_id, session_id, time_created, time_updated, data, sequence) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			r.ID, r.MessageID, r.SessionID, r.Created, r.Created, string(r.Data), r.Sequence)
+	}
+	sink := &chattest.Recorder{}
+	follow(t, z.path, saved.Sessions[0].Directory, time.UnixMilli(saved.Sessions[0].Created), sink)
+	chattest.Eventually(t, "the conversation", func() bool { return len(sink.Entries()) > 0 })
+	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
 }
