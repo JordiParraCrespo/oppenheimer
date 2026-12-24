@@ -79,8 +79,8 @@ through a `Symbol` token.
 one that shows most of this guide: a tenant repository, a cursor policy, a
 mapper, named errors, a contribution registry and a typed test double. Its
 create, update and archive commands answer the entity: the one part not to copy
-([section 7](#7-dtos-and-mappers)). Start
-a new one with the `/scaffold-module` skill.
+([section 7](#7-dtos-and-mappers)). Start a new one with the
+`/scaffold-module` skill.
 
 Decisions worth knowing before you argue with them:
 
@@ -613,7 +613,8 @@ also what makes it testable. Time that passes inside one process (a timeout, a
 round trip) is measured on the monotonic clock, not with `Date.now()`, which
 jumps when the machine's clock is set: subtract two `performance.now()` readings.
 
-**Money and exact numbers.** Never add, divide or round a cost as a float.
+**Money and exact numbers.** Never add, subtract, divide or round a cost as a
+float: what is left of an amount is `sumExact([budget, -spent])`.
 
 | You hold | Use | Copy |
 | --- | --- | --- |
