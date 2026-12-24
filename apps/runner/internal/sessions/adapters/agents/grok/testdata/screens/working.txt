@@ -1,0 +1,40 @@
+
+  master /t/gk/app                                                                  28k / 500k │ [Dashboard]
+
+
+     ❯ wait for it                                                                                 3:28 PM
+
+
+     ◆ Thought for 0.2s
+
+     Let me look.                                                                                  3:28 PM
+
+     ◆ Running wait
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    ⠧ Wait… 2.1s                                                                       2.5s ⇣28.8k [↓][stop]
+
+  ╭────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ❯                                                                                                      │
+  ╰────────────────────────────────────────────────────────────────────────────────────── Grok 4.6 (high) ─╯
+
+  Shift+Tab:mode  │  Ctrl+c:cancel  │  Ctrl+b:send to bg  │  Ctrl+x:shortcuts
+
