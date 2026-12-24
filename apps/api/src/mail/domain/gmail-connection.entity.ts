@@ -5,6 +5,7 @@ import {
   type CreateEntityProps,
 } from '@oppenheimer/backend-ddd/domain';
 import { GMAIL_LABEL_MAX, type GmailWatchState } from '@oppenheimer/shared';
+import { GmailConnectionChangedDomainEvent } from './events/gmail-connection-changed.domain-event';
 import { type GmailWatchCheck, watchStateOf } from './mail-watch.policy';
 
 export type GmailConnectionStatus = 'active' | 'revoked';
@@ -22,6 +23,8 @@ export interface GmailConnectionProps {
   refreshTokenSealed: Buffer;
   scopes: string[];
   status: GmailConnectionStatus;
+  /** When Google dropped the grant; null while the account is active. */
+  disconnectedAt?: Date | null;
   /**
    * Where the poll for a watching routine last read the mailbox's history;
    * null until a routine first watches it. Written only by
@@ -81,6 +84,9 @@ export class GmailConnectionEntity extends AggregateRoot<GmailConnectionProps> {
   get status(): GmailConnectionStatus {
     return this.props.status;
   }
+  get disconnectedAt(): Date | null {
+    return this.props.disconnectedAt ?? null;
+  }
   get historyId(): string | null {
     return this.props.historyId ?? null;
   }
@@ -99,8 +105,12 @@ export class GmailConnectionEntity extends AggregateRoot<GmailConnectionProps> {
 
   /** Google said the grant is gone; Settings offers Reconnect. */
   revoke(): void {
+    if (!this.isActive) return;
+    const now = new Date();
     this.props.status = 'revoked';
-    this.setUpdatedAt(new Date());
+    this.props.disconnectedAt = now;
+    this.setUpdatedAt(now);
+    this.raiseChanged();
   }
 
   /**
@@ -113,8 +123,17 @@ export class GmailConnectionEntity extends AggregateRoot<GmailConnectionProps> {
     this.props.accountEmail = grant.accountEmail;
     this.props.refreshTokenSealed = grant.refreshTokenSealed;
     this.props.scopes = [...grant.scopes];
+    const wasRevoked = !this.isActive;
     this.props.status = 'active';
+    this.props.disconnectedAt = null;
     this.setUpdatedAt(new Date());
+    if (wasRevoked) this.raiseChanged();
+  }
+
+  private raiseChanged(): void {
+    this.addEvent(
+      new GmailConnectionChangedDomainEvent({ aggregateId: this.id, userId: this.userId }),
+    );
   }
 
   /** A blank label falls back to the address, so a bot can always name the account. */

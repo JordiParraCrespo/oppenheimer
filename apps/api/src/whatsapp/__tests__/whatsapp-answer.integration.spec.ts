@@ -86,6 +86,7 @@ describe('deciding a WhatsApp batch (integration)', () => {
     accounts = new WhatsappAccountRepository(
       dataSource.getRepository(WhatsappAccountOrmEntity),
       new WhatsappAccountMapper(),
+      new OutboxService(dataSource),
     );
     messages = new WhatsappMessageRepository(
       dataSource.getRepository(WhatsappMessageOrmEntity),

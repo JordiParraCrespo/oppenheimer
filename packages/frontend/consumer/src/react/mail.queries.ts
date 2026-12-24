@@ -12,13 +12,15 @@ import { usePollWhile } from './live-poll';
 import { mailKeys } from './mail.keys';
 import { mutation } from './mutation';
 
+/** The reader's own Gmail accounts, as every screen that lists them reads them. */
+export function useGmailConnectionsQuery() {
+  const app = useConsumerApp();
+  return { queryKey: mailKeys.connections(), queryFn: () => app.mail.findConnections() };
+}
+
 /** The reader's own Gmail accounts, oldest first, under a Suspense `QueryState`: Settings → Mail. */
 export function useSuspenseGmailConnections() {
-  const app = useConsumerApp();
-  return useSuspenseQuery<GmailConnectionEntity[], Error>({
-    queryKey: mailKeys.connections(),
-    queryFn: () => app.mail.findConnections(),
-  });
+  return useSuspenseQuery<GmailConnectionEntity[], Error>(useGmailConnectionsQuery());
 }
 
 /**
@@ -29,13 +31,11 @@ export function useSuspenseGmailConnections() {
  * not a blank page.
  */
 export function useGmailConnections({ enabled }: { enabled: boolean }) {
-  const app = useConsumerApp();
-  const queryKey = mailKeys.connections();
+  const query = useGmailConnectionsQuery();
   return useQuery<GmailConnectionEntity[], Error>({
-    queryKey,
-    queryFn: () => app.mail.findConnections(),
+    ...query,
     enabled,
-    ...usePollWhile('gmailWatch', queryKey, enabled),
+    ...usePollWhile('gmailWatch', query.queryKey, enabled),
   });
 }
 

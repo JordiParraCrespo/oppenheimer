@@ -60,6 +60,8 @@ function harness(
     [TOKENS.ProjectsRepository]: {
       findEvery: vi.fn().mockResolvedValue({ items: [], stoppedShort: null }),
     },
+    [TOKENS.WhatsappRepository]: { findAccounts: vi.fn().mockResolvedValue([]) },
+    [TOKENS.MailRepository]: { findConnections: vi.fn().mockResolvedValue([]) },
     [TOKENS.TasksRepository]: { findEvery },
     [TOKENS.PullRequestsRepository]: { queue: vi.fn() },
   });

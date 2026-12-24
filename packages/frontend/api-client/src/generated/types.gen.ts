@@ -7125,6 +7125,10 @@ export type GmailConnectionResponseDto = {
      */
     status: 'active' | 'revoked';
     /**
+     * When Google dropped the grant. Null while the account is active.
+     */
+    disconnectedAt: string | null;
+    /**
      * When it was first connected.
      */
     connectedAt: string;
@@ -7224,6 +7228,10 @@ export type WhatsappAccountResponseDto = {
      * Why the device is logged out or unlinked, in the host’s words.
      */
     statusReason: string | null;
+    /**
+     * When the paired number was lost (logged out, or unlinked on its host). Null while it is linked, and for a number never paired.
+     */
+    disconnectedAt: string | null;
     /**
      * The caller’s Oppenheimer bot that answers them on this number by default; null while none does. "Name: …" in the chat switches to another of their bots.
      */

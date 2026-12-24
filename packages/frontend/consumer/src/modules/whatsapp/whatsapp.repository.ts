@@ -32,6 +32,7 @@ function toAccount(data: WhatsappAccountResponseDto): WhatsappAccountEntity {
     data.ownerPendingNumber ?? null,
     data.ownerCodeExpiresAt ? new Date(data.ownerCodeExpiresAt) : null,
     data.ownerMovedAt ? new Date(data.ownerMovedAt) : null,
+    data.disconnectedAt ? new Date(data.disconnectedAt) : null,
   );
 }
 

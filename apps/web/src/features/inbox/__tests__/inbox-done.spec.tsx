@@ -19,6 +19,7 @@ import { InboxCurrent } from '../sections/inbox-current';
 import {
   approvalItem,
   botNoticeItem,
+  gmailItem,
   noticeItem,
   pullItem,
   reportItem,
@@ -26,6 +27,7 @@ import {
   sessionItem,
   taskItem,
   unattendedItem,
+  whatsappItem,
 } from './inbox-items.spec-support';
 
 /**
@@ -146,6 +148,8 @@ const EVERY_KIND: InboxItem[] = [
   runItem(),
   reportItem(),
   taskItem(),
+  whatsappItem(),
+  gmailItem(),
 ];
 
 const done = () => screen.getByRole('button', { name: 'inbox.dock.done' });

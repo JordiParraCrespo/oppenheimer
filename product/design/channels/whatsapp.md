@@ -255,3 +255,6 @@ A group of its own in Settings → Permissions, **WhatsApp**:
   host refused. A note whose answer timed out is not followed by the
   words, since it may have gone. The owner's own chat is unchanged: there
   the bot has the tool.
+- 2026-12-22: a paired number that is logged out or unlinked is an Inbox item until it is
+  back ([../console/inbox.md](../console/inbox.md), "A number or an account
+  that disconnects").

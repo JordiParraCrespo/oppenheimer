@@ -13,7 +13,19 @@ import type { ScopeContext } from '../../auth/domain/scope-context.types';
  */
 const READ_BY: Record<
   WorkspaceEventType,
-  { subject: 'Session' | 'Host' | 'Automation' | 'Task' | 'Project' | 'Bot' | null; scope: Scope }
+  {
+    subject:
+      | 'Session'
+      | 'Host'
+      | 'Automation'
+      | 'Task'
+      | 'Project'
+      | 'Bot'
+      | 'Whatsapp'
+      | 'Mail'
+      | null;
+    scope: Scope;
+  }
 > = {
   'session.changed': { subject: 'Session', scope: 'sessions:read' },
   'host.changed': { subject: 'Host', scope: 'hosts:read' },
@@ -28,6 +40,8 @@ const READ_BY: Record<
   'inboxMark.changed': { subject: null, scope: 'inbox:read' },
   'inboxReport.changed': { subject: null, scope: 'inbox-reports:read' },
   'artifact.changed': { subject: 'Bot', scope: 'artifacts:read' },
+  'whatsappAccount.changed': { subject: 'Whatsapp', scope: 'whatsapp:read' },
+  'gmailConnection.changed': { subject: 'Mail', scope: 'mail:read' },
 };
 
 /** The kinds of change this caller may read: its role's ability, and a credential's scopes on top. */

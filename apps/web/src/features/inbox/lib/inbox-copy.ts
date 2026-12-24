@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 
 /** What a row and the message say about an item, in the reader's language. */
 export interface InboxCopy {
-  /** Who it is from: the session, the bot, the pull request's author, the automation, a report's sender, an agent. */
+  /** Who it is from: the session, the bot, the pull request's author, the automation, a report's sender, an agent, a number's or an account's name. */
   sender: string;
   /** The row's subject. */
   short: string;
@@ -160,6 +160,28 @@ export function inboxCopy(item: InboxItem, t: TFunction): InboxCopy {
         source: t('inbox.from.task'),
         title: task.title,
         body: task.notes.trim() || t('inbox.task.body'),
+      };
+    }
+    case 'whatsapp': {
+      const { label, hostOnline } = item.account;
+      const title = t('inbox.whatsapp.title', { name: label });
+      return {
+        sender: label,
+        short: title,
+        source: t('inbox.from.whatsapp'),
+        title,
+        body: t(hostOnline ? 'inbox.whatsapp.body' : 'inbox.whatsapp.bodyHostOffline'),
+      };
+    }
+    case 'gmail': {
+      const { label } = item.connection;
+      const title = t('inbox.gmail.title', { name: label });
+      return {
+        sender: label,
+        short: title,
+        source: t('inbox.from.gmail'),
+        title,
+        body: t('inbox.gmail.body'),
       };
     }
     case 'report': {

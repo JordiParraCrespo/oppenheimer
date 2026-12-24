@@ -59,6 +59,15 @@ export class WhatsappAccountResponseDto {
 
   @ApiProperty({
     type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When the paired number was lost (logged out, or unlinked on its host). Null while it is linked, and for a number never paired.',
+  })
+  disconnectedAt!: string | null;
+
+  @ApiProperty({
+    type: String,
     format: 'uuid',
     nullable: true,
     description:
