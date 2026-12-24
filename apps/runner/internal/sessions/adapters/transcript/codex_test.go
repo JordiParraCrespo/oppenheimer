@@ -1,7 +1,6 @@
 package transcript_test
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -17,13 +17,7 @@ import (
 // the test ends.
 func followSession(t *testing.T, opts transcript.Options, session domain.Session, sink *batches) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_ = transcript.New(opts).Follow(ctx, session, 64<<10, 256, nil, sink.emit)
-	}()
-	t.Cleanup(func() { cancel(); <-done })
+	chattest.Follow(t, transcript.New(opts), session, sink)
 }
 
 // rolloutLine is one line of a Codex rollout, as the CLI writes it.
@@ -112,8 +106,8 @@ func TestACodexRolloutReadsAsTheChatsTranscript(t *testing.T) {
 	followSession(t, transcript.Options{CodexSessions: sessions},
 		domain.Session{Agent: domain.AgentCodex, Worktree: worktree, Created: created}, sink)
 
-	eventually(t, "the rollout", func() bool { return len(sink.entries()) == 8 })
-	got := sink.entries()
+	eventually(t, "the rollout", func() bool { return len(sink.Entries()) == 8 })
+	got := sink.Entries()
 	if block := blockOf(got[0]); got[0]["type"] != "user" || block["text"] != "Fix the wallet test" {
 		t.Fatalf("first entry = %v, want the person's prompt alone", got[0])
 	}
@@ -150,8 +144,8 @@ func TestACodexRolloutReadsAsTheChatsTranscript(t *testing.T) {
 	}
 
 	appendLines(t, path, rolloutLine("event_msg", map[string]any{"type": "turn_aborted", "reason": "interrupted"}))
-	eventually(t, "the stop", func() bool { return len(sink.entries()) == 9 })
-	if stop := blockOf(sink.entries()[8]); stop["text"] != "[Request interrupted by user]" {
+	eventually(t, "the stop", func() bool { return len(sink.Entries()) == 9 })
+	if stop := blockOf(sink.Entries()[8]); stop["text"] != "[Request interrupted by user]" {
 		t.Fatalf("last entry = %v, want the interrupted note", stop)
 	}
 }
@@ -193,9 +187,9 @@ func TestACodexMessageReadsFromTheItemCodexCompleted(t *testing.T) {
 	followSession(t, transcript.Options{CodexSessions: sessions},
 		domain.Session{Agent: domain.AgentCodex, Worktree: worktree, Created: time.Now().Add(-time.Minute)}, sink)
 
-	eventually(t, "both messages", func() bool { return len(sink.entries()) == 2 })
+	eventually(t, "both messages", func() bool { return len(sink.Entries()) == 2 })
 	time.Sleep(100 * time.Millisecond)
-	got := sink.entries()
+	got := sink.Entries()
 	if len(got) != 2 {
 		t.Fatalf("entries = %v, want the two turns' messages once each", got)
 	}
@@ -245,9 +239,9 @@ func TestACodexSessionsChatStaysOnThePersonsConversation(t *testing.T) {
 	followSession(t, transcript.Options{CodexSessions: sessions},
 		domain.Session{Agent: domain.AgentCodex, Worktree: worktree, Created: created}, sink)
 
-	eventually(t, "the conversation", func() bool { return len(sink.entries()) >= 2 })
+	eventually(t, "the conversation", func() bool { return len(sink.Entries()) >= 2 })
 	time.Sleep(200 * time.Millisecond)
-	got := sink.entries()
+	got := sink.Entries()
 	if len(got) != 2 || blockOf(got[0])["text"] != "Port this PR" || blockOf(got[1])["text"] != "Opened the PR." {
 		t.Fatalf("entries = %v, want the person's conversation alone", got)
 	}

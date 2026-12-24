@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -52,7 +53,7 @@ type codexSource struct {
 	heads *codexHeads
 }
 
-func (c codexSource) finder(session domain.Session) (func() string, bool) {
+func (c codexSource) Finder(session domain.Session) (func() string, bool) {
 	cwd := session.Cwd()
 	if cwd == "" {
 		return nil, false
@@ -61,7 +62,7 @@ func (c codexSource) finder(session domain.Session) (func() string, bool) {
 	return scan.find, true
 }
 
-func (codexSource) transcriber() chatTranscriber {
+func (codexSource) Transcriber() chat.Transcriber {
 	return &codexChat{calls: map[string][]string{}}
 }
 
@@ -311,11 +312,11 @@ type codexChat struct {
 	typed string
 }
 
-func (c *codexChat) quiet(time.Duration, int) [][]byte { return nil }
+func (c *codexChat) Quiet(time.Duration, int) [][]byte { return nil }
 
-func (c *codexChat) holds() bool { return false }
+func (c *codexChat) Holds() bool { return false }
 
-func (c *codexChat) line(raw []byte, _ int) [][]byte {
+func (c *codexChat) Line(raw []byte, _ int) [][]byte {
 	c.lines++
 	var line codexLine
 	if json.Unmarshal(raw, &line) != nil {
@@ -350,9 +351,9 @@ func (c *codexChat) entries(id, at, kind string, p codexPayload) [][]byte {
 		}
 		return nil
 	case "compacted":
-		return encode(chatEntry{
+		return chat.Encode(chat.Entry{
 			Type: "user", UUID: id, Timestamp: at, IsCompactSummary: true,
-			Message: chatMessage{Role: "user", Content: "compacted"},
+			Message: chat.Message{Role: "user", Content: "compacted"},
 		})
 	case "event_msg":
 		return c.event(id, at, p)
@@ -382,7 +383,7 @@ func (c *codexChat) event(id, at string, p codexPayload) [][]byte {
 		}
 		return c.typedBy(id, at, strings.Join(parts, ""), images)
 	case "turn_aborted":
-		return encode(chatEntry{Type: "user", UUID: id, Timestamp: at, Message: chatMessage{Role: "user", Content: interruptedText}})
+		return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: interruptedText}})
 	case "token_count":
 		return codexStatus(p)
 	}
@@ -404,8 +405,8 @@ func (c *codexChat) item(id, at string, p codexPayload) [][]byte {
 		if len(parts) == 0 {
 			return nil
 		}
-		text, cut := truncate(strings.Join(parts, "\n\n"), chatTextMax)
-		return c.say(id, at, chatBlock{Type: "text", Text: text, Truncated: cut})
+		text, cut := chat.Truncate(strings.Join(parts, "\n\n"), chat.TextMax)
+		return c.say(id, at, chat.Block{Type: "text", Text: text, Truncated: cut})
 	case "reasoning":
 		var parts []string
 		for _, part := range p.Summary {
@@ -416,8 +417,8 @@ func (c *codexChat) item(id, at string, p codexPayload) [][]byte {
 		if len(parts) == 0 {
 			return nil
 		}
-		text, cut := truncate(strings.Join(parts, "\n\n"), chatThinkingMax)
-		return c.say(id, at, chatBlock{Type: "thinking", Thinking: text, Truncated: cut})
+		text, cut := chat.Truncate(strings.Join(parts, "\n\n"), chat.ThinkingMax)
+		return c.say(id, at, chat.Block{Type: "thinking", Thinking: text, Truncated: cut})
 	case "function_call":
 		var args map[string]any
 		_ = json.Unmarshal([]byte(p.Arguments), &args)
@@ -462,22 +463,22 @@ func (c *codexChat) typedBy(id, at, message string, images int) [][]byte {
 		return nil
 	}
 	c.typed = key
-	blocks := []chatBlock{}
+	blocks := []chat.Block{}
 	if message != "" {
-		text, cut := truncate(message, chatTextMax)
-		blocks = append(blocks, chatBlock{Type: "text", Text: text, Truncated: cut})
+		text, cut := chat.Truncate(message, chat.TextMax)
+		blocks = append(blocks, chat.Block{Type: "text", Text: text, Truncated: cut})
 	}
 	for range images {
-		blocks = append(blocks, chatBlock{Type: "image"})
+		blocks = append(blocks, chat.Block{Type: "image"})
 	}
-	return userEntry(id, at, blocks)
+	return chat.UserEntry(id, at, blocks)
 }
 
 // say is one assistant entry.
-func (c *codexChat) say(id, at string, blocks ...chatBlock) [][]byte {
-	return encode(chatEntry{
+func (c *codexChat) say(id, at string, blocks ...chat.Block) [][]byte {
+	return chat.Encode(chat.Entry{
 		Type: "assistant", UUID: id, Timestamp: at,
-		Message: chatMessage{Role: "assistant", Model: c.model, Content: blocks},
+		Message: chat.Message{Role: "assistant", Model: c.model, Content: blocks},
 	})
 }
 
@@ -488,15 +489,15 @@ func (c *codexChat) call(id, at, callID, name string, args map[string]any) [][]b
 		callID = id
 	}
 	uses := codexTool(name, args)
-	blocks := make([]chatBlock, 0, len(uses))
+	blocks := make([]chat.Block, 0, len(uses))
 	ids := make([]string, 0, len(uses))
 	for n, use := range uses {
 		useID := callID
 		if n > 0 {
 			useID = callID + "#" + strconv.Itoa(n+1)
 		}
-		input, cut := compactValue(use.input, chatToolInputMax)
-		blocks = append(blocks, chatBlock{Type: "tool_use", ID: useID, Name: use.name, Input: input, Truncated: cut})
+		input, cut := chat.CompactValue(use.input, chat.ToolInputMax)
+		blocks = append(blocks, chat.Block{Type: "tool_use", ID: useID, Name: use.name, Input: input, Truncated: cut})
 		ids = append(ids, useID)
 	}
 	c.calls[callID] = ids
@@ -511,27 +512,12 @@ func (c *codexChat) result(at, callID, text string, failed bool) [][]byte {
 		ids = []string{callID}
 	}
 	delete(c.calls, callID)
-	content, cut := truncate(text, chatToolResultMax)
-	blocks := make([]chatBlock, len(ids))
+	content, cut := chat.Truncate(text, chat.ToolResultMax)
+	blocks := make([]chat.Block, len(ids))
 	for n, useID := range ids {
-		blocks[n] = chatBlock{Type: "tool_result", ToolUseID: useID, IsError: failed, Content: content, Truncated: cut}
+		blocks[n] = chat.Block{Type: "tool_result", ToolUseID: useID, IsError: failed, Content: content, Truncated: cut}
 	}
-	return userEntry(callID+":result", at, blocks)
-}
-
-func userEntry(id, at string, blocks []chatBlock) [][]byte {
-	if len(blocks) == 0 {
-		return nil
-	}
-	return encode(chatEntry{Type: "user", UUID: id, Timestamp: at, Message: chatMessage{Role: "user", Content: blocks}})
-}
-
-func encode(entry chatEntry) [][]byte {
-	encoded, err := json.Marshal(entry)
-	if err != nil {
-		return nil
-	}
-	return [][]byte{encoded}
+	return chat.UserEntry(callID+":result", at, blocks)
 }
 
 // codexStatus is a token count as the chat's status entry (`status.go`'s

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 )
 
 // Claude Code keeps each subagent's conversation beside the session's, in
@@ -33,10 +35,10 @@ type claudeSubagentMeta struct {
 	Finished    bool   `json:"finished"`
 }
 
-var _ subagentSource = claudeReader{}
+var _ chat.SubagentSource = claudeReader{}
 
-// subagents implements subagentSource.
-func (claudeReader) subagents(main string) []subagentFile {
+// Subagents implements chat.SubagentSource.
+func (claudeReader) Subagents(main string) []chat.Subagent {
 	if !strings.HasSuffix(main, ".jsonl") {
 		return nil
 	}
@@ -45,7 +47,7 @@ func (claudeReader) subagents(main string) []subagentFile {
 	if err != nil {
 		return nil
 	}
-	var files []subagentFile
+	var files []chat.Subagent
 	for _, item := range items {
 		match := claudeAgentFile.FindStringSubmatch(item.Name())
 		if match == nil || !item.Type().IsRegular() {
@@ -56,13 +58,13 @@ func (claudeReader) subagents(main string) []subagentFile {
 		if !ok || meta.ToolUseID == "" {
 			continue
 		}
-		state := subagentRunning
+		state := chat.SubagentRunning
 		if meta.Finished {
-			state = subagentCompleted
+			state = chat.SubagentCompleted
 		}
-		files = append(files, subagentFile{
-			path: filepath.Join(dir, item.Name()),
-			meta: subagentMeta{
+		files = append(files, chat.Subagent{
+			Path: filepath.Join(dir, item.Name()),
+			Meta: chat.SubagentMeta{
 				ID: id, ParentToolUseID: meta.ToolUseID, AgentType: meta.AgentType,
 				Description: meta.Description, State: state,
 			},
@@ -87,6 +89,6 @@ func claudeMetaOf(path string) (claudeSubagentMeta, bool) {
 	return meta, true
 }
 
-// subagentLine implements subagentSource: Claude Code's meta says how a
+// SubagentLine implements chat.SubagentSource: Claude Code's meta says how a
 // subagent stands, and its lines' usage is counted in the console.
-func (claudeReader) subagentLine([]byte) (string, int64) { return "", 0 }
+func (claudeReader) SubagentLine([]byte) (string, int64) { return "", 0 }

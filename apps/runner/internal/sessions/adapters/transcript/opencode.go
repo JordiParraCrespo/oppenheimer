@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
@@ -56,6 +57,34 @@ var openCodeIDPattern = regexp.MustCompile(`^[0-9A-Za-z_-]{1,128}$`)
 
 // interruptedText is the line the chat reads as a turn the person stopped.
 const interruptedText = "[Request interrupted by user]"
+
+// openCodeAgent is OpenCode's reader under the contract: owners is which
+// OpenCode works in which conversation.
+type openCodeAgent struct{ owners *openCodeOwners }
+
+var (
+	_ chat.Follower     = openCodeAgent{}
+	_ chat.ServedReader = openCodeAgent{}
+)
+
+// Follow implements chat.Follower; a session whose OpenCode was launched with
+// no API has no chat.
+func (o openCodeAgent) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
+	if session.Launch.Server == nil {
+		return app.ErrNoChat
+	}
+	followOpenCode(ctx, o.owners, *session.Launch.Server, entryMax, batchMax, emit)
+	return nil
+}
+
+// ServedConversation implements chat.ServedReader, through OpenCode's own
+// event stream (openCodeOwners).
+func (o openCodeAgent) ServedConversation(ctx context.Context, session domain.Session) string {
+	if session.Launch.Server == nil {
+		return ""
+	}
+	return o.owners.served(ctx, *session.Launch.Server)
+}
 
 // followOpenCode follows the session's conversation through OpenCode's API
 // until ctx ends. While OpenCode is not answering (starting, restarting) it
@@ -413,7 +442,7 @@ type openCodeFollower struct {
 	windowed bool
 
 	// agent is the subagent this follower reads for its parent, whose
-	// entries it marks as the subagent's (SubagentEntryType); "" for the
+	// entries it marks as the subagent's (chat.SubagentEntryType); "" for the
 	// session's own conversation.
 	agent string
 	// children are the subagents the conversation's `task` calls started,
@@ -425,7 +454,7 @@ type openCodeFollower struct {
 // openCodeChild is one subagent a `task` call started: what its entry says,
 // what was last sent of it, and its conversation's own read.
 type openCodeChild struct {
-	meta subagentMeta
+	meta chat.SubagentMeta
 	sent []byte
 	read *openCodeFollower
 	// done is a subagent that has ended and been read since, or whose
@@ -528,7 +557,7 @@ func (f *openCodeFollower) readChildren(ctx context.Context) error {
 	for _, id := range order {
 		child := f.children[id]
 		meta := child.meta
-		meta.Type = SubagentEntryType
+		meta.Type = chat.SubagentEntryType
 		if encoded, err := json.Marshal(meta); err == nil && !bytes.Equal(encoded, child.sent) && len(encoded) <= f.entryMax {
 			f.out.pending = append(f.out.pending, string(encoded))
 			child.sent = encoded
@@ -557,7 +586,7 @@ func (f *openCodeFollower) readChildren(ctx context.Context) error {
 		for _, message := range messages {
 			child.read.read(message)
 		}
-		child.done = meta.State != subagentRunning
+		child.done = meta.State != chat.SubagentRunning
 	}
 	return nil
 }
@@ -580,21 +609,21 @@ func (f *openCodeFollower) noteChild(part openCodePart, input any) {
 		value, _ := fields[key].(string)
 		return value
 	}
-	child.meta = subagentMeta{
+	child.meta = chat.SubagentMeta{
 		ID: id, ParentToolUseID: part.CallID,
 		AgentType: stringOf("subagent_type"), Description: stringOf("description"),
-		State: subagentRunning,
+		State: chat.SubagentRunning,
 	}
 	if model := state.Metadata.Model; model != nil {
 		child.meta.Model = model.ModelID
 	}
 	switch state.Status {
 	case "completed":
-		child.meta.State = subagentCompleted
+		child.meta.State = chat.SubagentCompleted
 	case "error":
-		child.meta.State = subagentFailed
+		child.meta.State = chat.SubagentFailed
 	}
-	if child.meta.State == subagentRunning {
+	if child.meta.State == chat.SubagentRunning {
 		// Running again (a `task_id` resumed it): read it again.
 		child.done = false
 	}
@@ -695,50 +724,50 @@ func (f *openCodeFollower) readUser(message openCodeMessage) {
 	}
 	f.sent[info.ID] = sentAll
 	at := openCodeStamp(info.Time.Created)
-	var blocks []chatBlock
+	var blocks []chat.Block
 	for _, part := range message.Parts {
 		switch part.Type {
 		case "text":
 			if part.Synthetic || part.Ignored || part.Text == "" {
 				continue
 			}
-			text, cut := truncate(part.Text, chatTextMax)
-			blocks = append(blocks, chatBlock{Type: "text", Text: text, Truncated: cut})
+			text, cut := chat.Truncate(part.Text, chat.TextMax)
+			blocks = append(blocks, chat.Block{Type: "text", Text: text, Truncated: cut})
 		case "file":
 			if len(part.Mime) > 6 && part.Mime[:6] == "image/" {
-				blocks = append(blocks, chatBlock{Type: "image"})
+				blocks = append(blocks, chat.Block{Type: "image"})
 			} else {
-				blocks = append(blocks, chatBlock{Type: "document"})
+				blocks = append(blocks, chat.Block{Type: "document"})
 			}
 		case "compaction":
-			f.add(chatEntry{
+			f.add(chat.Entry{
 				Type: "user", UUID: part.ID, Timestamp: at, IsCompactSummary: true,
-				Message: chatMessage{Role: "user", Content: "compacted"},
+				Message: chat.Message{Role: "user", Content: "compacted"},
 			})
 		}
 	}
 	if len(blocks) > 0 {
-		f.add(chatEntry{Type: "user", UUID: info.ID, Timestamp: at, Message: chatMessage{Role: "user", Content: blocks}})
+		f.add(chat.Entry{Type: "user", UUID: info.ID, Timestamp: at, Message: chat.Message{Role: "user", Content: blocks}})
 	}
 }
 
 func (f *openCodeFollower) readAssistant(message openCodeMessage) {
 	info := message.Info
 	settled := info.Time.Completed != 0 || info.Error != nil
-	var usage *chatUsage
+	var usage *chat.Usage
 	if t := info.Tokens; t != nil && t.Input+t.Cache.Read+t.Cache.Write > 0 {
-		usage = &chatUsage{
+		usage = &chat.Usage{
 			InputTokens: t.Input, CacheReadInputTokens: t.Cache.Read,
 			CacheCreationInputTokens: t.Cache.Write, OutputTokens: t.Output,
 		}
 	}
-	say := func(id string, at int64, block chatBlock) {
+	say := func(id string, at int64, block chat.Block) {
 		if at == 0 {
 			at = info.Time.Created
 		}
-		f.add(chatEntry{
+		f.add(chat.Entry{
 			Type: "assistant", UUID: id, Timestamp: openCodeStamp(at),
-			Message: chatMessage{ID: info.ID, Role: "assistant", Model: info.ModelID, Content: []chatBlock{block}, Usage: usage},
+			Message: chat.Message{ID: info.ID, Role: "assistant", Model: info.ModelID, Content: []chat.Block{block}, Usage: usage},
 		})
 	}
 	for _, part := range message.Parts {
@@ -759,11 +788,11 @@ func (f *openCodeFollower) readAssistant(message openCodeMessage) {
 				continue
 			}
 			if part.Type == "text" {
-				text, cut := truncate(part.Text, chatTextMax)
-				say(part.ID, start, chatBlock{Type: "text", Text: text, Truncated: cut})
+				text, cut := chat.Truncate(part.Text, chat.TextMax)
+				say(part.ID, start, chat.Block{Type: "text", Text: text, Truncated: cut})
 			} else {
-				text, cut := truncate(part.Text, chatThinkingMax)
-				say(part.ID, start, chatBlock{Type: "thinking", Thinking: text, Truncated: cut})
+				text, cut := chat.Truncate(part.Text, chat.ThinkingMax)
+				say(part.ID, start, chat.Block{Type: "thinking", Thinking: text, Truncated: cut})
 			}
 		case "tool":
 			f.readTool(part, say)
@@ -773,14 +802,14 @@ func (f *openCodeFollower) readAssistant(message openCodeMessage) {
 		f.sent["error:"+info.ID] = sentAll
 		at := openCodeStamp(info.Time.Completed)
 		if info.Error.Name == "MessageAbortedError" {
-			f.add(chatEntry{Type: "user", UUID: "error:" + info.ID, Timestamp: at, Message: chatMessage{Role: "user", Content: interruptedText}})
+			f.add(chat.Entry{Type: "user", UUID: "error:" + info.ID, Timestamp: at, Message: chat.Message{Role: "user", Content: interruptedText}})
 		} else {
 			reason := info.Error.Data.Message
 			if reason == "" {
 				reason = info.Error.Name
 			}
-			text, _ := truncate("**"+info.Error.Name+"**: "+reason, chatTextMax)
-			say("error:"+info.ID, info.Time.Completed, chatBlock{Type: "text", Text: text})
+			text, _ := chat.Truncate("**"+info.Error.Name+"**: "+reason, chat.TextMax)
+			say("error:"+info.ID, info.Time.Completed, chat.Block{Type: "text", Text: text})
 		}
 	}
 }
@@ -788,7 +817,7 @@ func (f *openCodeFollower) readAssistant(message openCodeMessage) {
 // readTool sends a call once it runs, as `tool_use`, and its result once it
 // has ended, as `tool_result` on a user line, which is where the chat pairs
 // them.
-func (f *openCodeFollower) readTool(part openCodePart, say func(id string, at int64, block chatBlock)) {
+func (f *openCodeFollower) readTool(part openCodePart, say func(id string, at int64, block chat.Block)) {
 	state := part.State
 	if state == nil || state.Status == "pending" || part.CallID == "" {
 		return
@@ -806,8 +835,8 @@ func (f *openCodeFollower) readTool(part openCodePart, say func(id string, at in
 		var input any
 		_ = json.Unmarshal(state.Input, &input)
 		name, input := openCodeTool(part.Tool, input)
-		input, cut := compactValue(input, chatToolInputMax)
-		say(part.ID, start, chatBlock{Type: "tool_use", ID: part.CallID, Name: name, Input: input, Truncated: cut})
+		input, cut := chat.CompactValue(input, chat.ToolInputMax)
+		say(part.ID, start, chat.Block{Type: "tool_use", ID: part.CallID, Name: name, Input: input, Truncated: cut})
 		f.sent[part.ID] = sentCall
 	}
 	if state.Status != "completed" && state.Status != "error" {
@@ -818,17 +847,17 @@ func (f *openCodeFollower) readTool(part openCodePart, say func(id string, at in
 	if failed {
 		output = state.Error
 	}
-	text, cut := truncate(output, chatToolResultMax)
-	f.add(chatEntry{
+	text, cut := chat.Truncate(output, chat.ToolResultMax)
+	f.add(chat.Entry{
 		Type: "user", UUID: part.ID + ":result", Timestamp: openCodeStamp(end),
-		Message: chatMessage{Role: "user", Content: []chatBlock{{
+		Message: chat.Message{Role: "user", Content: []chat.Block{{
 			Type: "tool_result", ToolUseID: part.CallID, IsError: failed, Content: text, Truncated: cut,
 		}}},
 	})
 }
 
 // add queues one entry, leaving out one that does not fit in a frame.
-func (f *openCodeFollower) add(entry chatEntry) {
+func (f *openCodeFollower) add(entry chat.Entry) {
 	if f.agent != "" {
 		entry.IsSidechain, entry.AgentID = true, f.agent
 	}

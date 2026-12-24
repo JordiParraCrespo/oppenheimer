@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -40,7 +41,11 @@ func putConversation(tb testing.TB, projects, folder string) string {
 func claudeFinder(tb testing.TB, projects string) func() string {
 	tb.Helper()
 	reader := New(Options{ClaudeProjects: projects})
-	find, ok := reader.chats[domain.AgentClaude].finder(domain.Session{
+	source, ok := reader.agents[domain.AgentClaude].(chat.Source)
+	if !ok {
+		tb.Fatal("Claude Code has no conversation reader")
+	}
+	find, ok := source.Finder(domain.Session{
 		Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: pathConversation},
 	})
 	if !ok {
