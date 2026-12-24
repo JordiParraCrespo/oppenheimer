@@ -71,6 +71,17 @@ test('Go tests run once, in the go job, not again under Turborepo', () => {
   assert.ok(test.includes('--filter=!@oppenheimer/runner'));
 });
 
+test('Go tests run under the race detector where there is a compiler for it', () => {
+  const { args } = step(plan(affected('@oppenheimer/runner')), 'go/go test');
+  assert.match(args.at(-1), /go test \$race/);
+});
+
+test("the vulnerability scan is the full run's, never a branch's", () => {
+  const id = 'go/known vulnerabilities';
+  assert.ok(step(plan(everything('@oppenheimer/runner')), id));
+  assert.equal(step(plan(affected('@oppenheimer/runner')), id), undefined);
+});
+
 test('a translations change checks the assembled catalogs', () => {
   const steps = plan(affected('@oppenheimer/translations'));
   assert.deepEqual(step(steps, 'lint/Translations assembled').args.at(-1), '--check');

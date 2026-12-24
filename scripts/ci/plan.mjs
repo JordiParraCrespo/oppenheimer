@@ -23,6 +23,7 @@ export const JOBS = ['lint', 'evals', 'go', 'test', 'services', 'integration', '
 export const SKIPPABLE = ['lint', 'evals', 'go', 'test', 'integration', 'e2e'];
 
 const BUILD = 'test/turbo build';
+const GOVULNCHECK = 'golang.org/x/vuln/cmd/govulncheck@v1.11.0';
 
 /**
  * A package's own Playwright suite, the one in `dir`. With `CI_EXTENSION_IN_DOCKER` set it runs
@@ -238,7 +239,22 @@ export function plan(
       '-c',
       `go list -m -f '{{.Dir}}/...' | tr '\\n' '\\0' | xargs -0 golangci-lint run`,
     ]);
-    add('go', 'go test', 'go', ['test', '-count=1', 'github.com/jordiparracrespo/oppenheimer/...']);
+    // Under the race detector wherever Go has a C compiler to build it with
+    // (`CGO_ENABLED` is 0 without one); a machine that lacks it says so in the
+    // step's log and runs the same tests plain.
+    add('go', 'go test', 'sh', [
+      '-c',
+      `if [ "$(go env CGO_ENABLED)" = 1 ]; then race=-race; else echo 'no C compiler: running without the race detector'; fi; go test $race -count=1 github.com/jordiparracrespo/oppenheimer/...`,
+    ]);
+    // On a full run only. An advisory is published whenever someone finds a
+    // hole, whatever this branch changed, so it belongs to the scheduled run
+    // on main and its `main-red` issue.
+    if (scope === 'all') {
+      add('go', 'known vulnerabilities', 'sh', [
+        '-c',
+        `go list -m -f '{{.Dir}}' | while IFS= read -r dir; do (cd "$dir" && go run ${GOVULNCHECK} ./...) || exit 1; done`,
+      ]);
+    }
     add('go', 'build the runner', 'sh', [
       '-c',
       'cd apps/runner && go build -trimpath -o /dev/null ./cmd/runner',
