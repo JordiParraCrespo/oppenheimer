@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { readySearchSchema } from '@/organizations/lib/onboarding-search';
-import { OnboardingReadyScreen } from '@/organizations/screens/onboarding-ready';
+import { OnboardingReadyScreen } from '@/organizations/screens/onboarding-ready/onboarding-ready';
 
 /**
  * The walk's landing. The search is what the steps produced — the
