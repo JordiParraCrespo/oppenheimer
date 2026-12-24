@@ -135,7 +135,7 @@ func (h hermesSource) conversation(ctx context.Context, db *sql.DB, session doma
 		return hermesConversation{}, nil
 	}
 	dirs := make([]string, 0, 2)
-	for dir := range sameDirectory(cwd) {
+	for dir := range chat.SameDirectory(cwd) {
 		dirs = append(dirs, dir)
 	}
 	var tip string
@@ -591,8 +591,8 @@ func (c *hermesChat) calls(m hermesMessage) []chat.Block {
 			if n > 0 {
 				useID = call.ID + "#" + strconv.Itoa(n+1)
 			}
-			input, cut := chat.CompactValue(use.input, chat.ToolInputMax)
-			blocks = append(blocks, chat.Block{Type: "tool_use", ID: useID, Name: use.name, Input: input, Truncated: cut})
+			input, cut := chat.CompactValue(use.Input, chat.ToolInputMax)
+			blocks = append(blocks, chat.Block{Type: "tool_use", ID: useID, Name: use.Name, Input: input, Truncated: cut})
 		}
 	}
 	return blocks
@@ -604,10 +604,10 @@ func (c *hermesChat) calls(m hermesMessage) []chat.Block {
 // in its `patch` mode), its search as `Grep` and its task list as
 // `TodoWrite`. Any other call keeps its name and its arguments. Read off
 // hermes-agent's tool schemas (`tools/`).
-func hermesTool(name string, args map[string]any) []codexUse {
+func hermesTool(name string, args map[string]any) []chat.ToolUse {
 	switch name {
 	case "terminal":
-		return []codexUse{{"Bash", map[string]any{"command": args["command"]}}}
+		return []chat.ToolUse{{Name: "Bash", Input: map[string]any{"command": args["command"]}}}
 	case "read_file":
 		input := map[string]any{"file_path": args["path"]}
 		for _, key := range []string{"offset", "limit"} {
@@ -615,27 +615,27 @@ func hermesTool(name string, args map[string]any) []codexUse {
 				input[key] = value
 			}
 		}
-		return []codexUse{{"Read", input}}
+		return []chat.ToolUse{{Name: "Read", Input: input}}
 	case "write_file":
-		return []codexUse{{"Write", map[string]any{"file_path": args["path"], "content": args["content"]}}}
+		return []chat.ToolUse{{Name: "Write", Input: map[string]any{"file_path": args["path"], "content": args["content"]}}}
 	case "patch":
 		if patch, _ := args["patch"].(string); patch != "" {
-			if files := codexPatch(patch); len(files) > 0 {
+			if files := chat.PatchUses(patch); len(files) > 0 {
 				return files
 			}
 		}
-		return []codexUse{{"Edit", map[string]any{
+		return []chat.ToolUse{{Name: "Edit", Input: map[string]any{
 			"file_path": args["path"], "old_string": args["old_string"], "new_string": args["new_string"],
 			"replace_all": args["replace_all"],
 		}}}
 	case "search_files":
-		return []codexUse{{"Grep", map[string]any{"pattern": args["pattern"], "path": args["path"], "glob": args["file_glob"]}}}
+		return []chat.ToolUse{{Name: "Grep", Input: map[string]any{"pattern": args["pattern"], "path": args["path"], "glob": args["file_glob"]}}}
 	case "todo", "todo_list":
-		return []codexUse{{"TodoWrite", map[string]any{"todos": args["todos"]}}}
+		return []chat.ToolUse{{Name: "TodoWrite", Input: map[string]any{"todos": args["todos"]}}}
 	case "web_search":
-		return []codexUse{{"WebSearch", map[string]any{"query": args["query"]}}}
+		return []chat.ToolUse{{Name: "WebSearch", Input: map[string]any{"query": args["query"]}}}
 	}
-	return []codexUse{{name, args}}
+	return []chat.ToolUse{{Name: name, Input: args}}
 }
 
 // hermesText is a row's content as text: Hermes keeps a message with images

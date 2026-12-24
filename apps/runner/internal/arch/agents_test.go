@@ -22,9 +22,12 @@ import (
 // agentsDeclaredIn is where the agents are declared, which names them all.
 const agentsDeclaredIn = "sessions/domain/session.go"
 
-// agentList is the one list of the agents' conversation readers, which names
+// agentLists are where a shared adapter lists the agents it asks, which name
 // each of them for good.
-const agentList = "sessions/adapters/transcript/agents.go"
+var agentLists = []string{
+	"sessions/adapters/agenttrust/agents.go",
+	"sessions/adapters/transcript/agents.go",
+}
 
 // agentNamesLeft is how often each file outside an agent's folder still
 // names one: a `domain.Agent<Name>` constant or the agent's id as a string.
@@ -42,8 +45,6 @@ var agentNamesLeft = map[string]int{
 	"host/app/bot_turn.go":                       1,
 	"host/domain/facts.go":                       11,
 	"sessions/adapters/agentmodel/agentmodel.go": 1,
-	"sessions/adapters/agenttrust/agenttrust.go": 3,
-	"sessions/adapters/agenttrust/codex.go":      1,
 	"sessions/adapters/cloud/cloud.go":           1,
 	"sessions/adapters/cloud/codex.go":           2,
 	"sessions/adapters/cloud/reply.go":           1,
@@ -60,10 +61,8 @@ var agentNamesLeft = map[string]int{
 var agentFilesLeft = []string{
 	"sessions/adapters/agentmodel/zcode.go",
 	"sessions/adapters/agenttrust/antigravity.go",
-	"sessions/adapters/agenttrust/codex.go",
 	"sessions/adapters/manifest/manifests/antigravity.json",
 	"sessions/adapters/manifest/manifests/claude.json",
-	"sessions/adapters/manifest/manifests/codex.json",
 	"sessions/adapters/manifest/manifests/fx.json",
 	"sessions/adapters/manifest/manifests/grok.json",
 	"sessions/adapters/manifest/manifests/hermes.json",
@@ -79,9 +78,6 @@ var agentFilesLeft = []string{
 	"sessions/adapters/transcript/claude_page.go",
 	"sessions/adapters/transcript/claude_subagents.go",
 	"sessions/adapters/transcript/claude_usage.go",
-	"sessions/adapters/transcript/codex.go",
-	"sessions/adapters/transcript/codex_subagents.go",
-	"sessions/adapters/transcript/codex_usage.go",
 	"sessions/adapters/transcript/grok.go",
 	"sessions/adapters/transcript/hermes.go",
 	"sessions/adapters/transcript/opencode.go",
@@ -94,7 +90,7 @@ func TestAgentsAreNamedOnlyInTheirFolders(t *testing.T) {
 	names, ids := declaredAgents(t)
 	found := map[string]int{}
 	walkSource(t, func(rel string, file *ast.File) {
-		if rel == agentsDeclaredIn || rel == agentList || strings.HasPrefix(rel, agentFolders) {
+		if rel == agentsDeclaredIn || slices.Contains(agentLists, rel) || strings.HasPrefix(rel, agentFolders) {
 			return
 		}
 		ast.Inspect(file, func(node ast.Node) bool {
