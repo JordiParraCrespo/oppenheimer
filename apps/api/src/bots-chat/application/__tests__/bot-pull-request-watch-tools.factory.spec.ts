@@ -54,13 +54,7 @@ function setup(
   const queries = {
     execute: vi.fn(async (query: unknown) => {
       if (query instanceof FindInstallationsQuery) {
-        return [
-          {
-            id: INSTALLATION,
-            accountLogin: 'acme-labs',
-            isUsable: options.usable ?? true,
-          } as GithubInstallationEntity,
-        ];
+        return [{ id: INSTALLATION, isUsable: options.usable ?? true } as GithubInstallationEntity];
       }
       if (query instanceof ListInstallationRepositoriesQuery)
         return listed(options.repositories ?? [REPO], options.stoppedShort);
@@ -171,7 +165,8 @@ describe('BotPullRequestWatchToolsFactory', () => {
   // Regression: past the most repositories one read takes, the bot was told the
   // repository was not one its owner can read.
   it('follows a repository past a cut-short listing by its id, and by name says it may still exist', async () => {
-    const past = { repositories: [], stoppedShort: true };
+    const listedBefore = { githubRepoId: 1, fullName: 'acme-labs/web' };
+    const past = { repositories: [listedBefore], stoppedShort: true };
     const byId = setup(past);
     await byId.call('watch_pull_request', { repository: REPO.githubRepoId, number: 128 });
     expect(byId.subscriptions.subscribe).toHaveBeenCalledOnce();

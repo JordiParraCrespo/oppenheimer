@@ -8,7 +8,6 @@ import type {
   GithubListRead,
   GithubRepository,
 } from '../../../github/infrastructure/github-app.port';
-import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
 import type { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.resolver';
 
@@ -30,21 +29,17 @@ const repository = (githubRepoId: number, fullName: string): GithubRepository =>
 });
 const API = repository(7, 'acme/api');
 const WEB = repository(8, 'acme/web');
+const OTHER = repository(9, 'globex/site');
 const notCovered = () =>
   new AppError(GithubErrors.REPOSITORY_NOT_IN_INSTALLATION, { detail: 'no' });
 
 function setup(
   listings: Record<string, GithubListRead<GithubRepository> | Error>,
   repositoryOf?: RepositoryAccessPort['repositoryOf'],
-  /** The account an installation is on, when not Acme. */
-  accounts: Record<string, string> = {},
 ) {
   const access = repositoryAccessFake({ repositoryOf });
   const resolver = new BotRepositoryLookupResolver(
-    queryBusFake(async (query: ListInstallationRepositoriesQuery | FindInstallationsQuery) => {
-      if (query instanceof FindInstallationsQuery) {
-        return Object.keys(listings).map((id) => ({ id, accountLogin: accounts[id] ?? 'Acme' }));
-      }
+    queryBusFake(async (query: ListInstallationRepositoriesQuery) => {
       const listing = listings[query.installationId];
       if (listing instanceof Error) throw listing;
       return listing;
@@ -83,16 +78,13 @@ describe('BotRepositoryLookupResolver', () => {
   // bot answered on GitHub through one that is not installed there, and lost it.
   it('does not take a public repository of another account for one the installation covers', async () => {
     const down = new Error('GitHub is down');
-    const other = { 'inst-1': 'Globex' };
     const coveringDown = setup(
-      { 'inst-1': listed([], true), 'inst-2': down },
+      { 'inst-1': listed([OTHER], true), 'inst-2': down },
       async () => API,
-      other,
     );
     const bothCut = setup(
-      { 'inst-1': listed([], true), 'inst-2': listed([], true) },
+      { 'inst-1': listed([OTHER], true), 'inst-2': listed([WEB], true) },
       async () => API,
-      other,
     );
 
     expect(await coveringDown.find(7)).toMatchObject({ found: null, failures: [down] });
@@ -101,7 +93,7 @@ describe('BotRepositoryLookupResolver', () => {
 
   it('prefers the installation that lists a repository to an earlier one that would answer for it by id', async () => {
     const { access, find } = setup(
-      { 'inst-1': listed([], true), 'inst-2': listed([API]) },
+      { 'inst-1': listed([WEB], true), 'inst-2': listed([API]) },
       async () => API,
     );
 
