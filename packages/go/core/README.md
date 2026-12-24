@@ -60,6 +60,14 @@ only the standard library.
   `Doubling(first, last)` builds the steps. `Wait(ctx, d)` waits, or returns
   ctx's error as soon as it ends.
 
+`lifecycle/lifecycle.go`
+
+- `New(logger, budget)` is a group of `Part{Name, Start, Run, Stop,
+  Critical}`. `Run(ctx)` starts them in the order added and, once ctx or a
+  critical part ends, stops them in reverse, each after the one before it has
+  stopped. The whole stop has one budget; a part that outlasts it is named in
+  the error.
+
 `batch/batch.go`
 
 - `Split(items, maxCount, maxBytes, size)`: in order, at most maxCount per
