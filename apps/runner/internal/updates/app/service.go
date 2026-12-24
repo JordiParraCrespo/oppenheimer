@@ -85,33 +85,40 @@ func (s *Service) Refused() <-chan struct{} { return s.refused }
 // without changing anything. It is what `runner update --check` prints and
 // the first step of Apply.
 func (s *Service) Check(ctx context.Context) (domain.Plan, error) {
-	return s.check(ctx, false)
+	plan, _, err := s.check(ctx, false)
+	return plan, err
 }
 
-func (s *Service) check(ctx context.Context, refused bool) (domain.Plan, error) {
+// check also answers the record the plan was made on.
+func (s *Service) check(ctx context.Context, refused bool) (domain.Plan, domain.State, error) {
 	release, err := s.releases.Fetch(ctx, s.channel)
 	if err != nil {
-		return domain.Plan{}, err
+		return domain.Plan{}, domain.State{}, err
 	}
-	state, _ := s.state.Load()
 	activity := s.activities.Snapshot(ctx)
+	state, _ := s.state.Load()
 	plan := domain.Decide(domain.Host{
 		Version: s.version, Pinned: s.pinned, Refused: refused, Activity: activity, State: state,
 	}, release, s.now())
 	if plan.Action == domain.ActionNone && release.Version == s.version && s.binaries.NeedsReinstall() {
 		plan = domain.DecideReinstall(s.version, release, state, activity, s.now())
 	}
+	return plan, state, nil
+}
 
-	// Remember when waiting started, so the 24-hour cap survives restarts.
-	if plan.Action == domain.ActionUpdate && state.WaitingSince.IsZero() {
+// noteWaiting remembers when waiting for a quiet moment started, so its cap
+// survives restarts. A plan to apply now leaves it alone: the update's own
+// record replaces it, and one that fails to download goes on waiting.
+func (s *Service) noteWaiting(plan domain.Plan, state domain.State) {
+	switch {
+	case plan.Action == domain.ActionUpdate && state.WaitingSince.IsZero():
 		state.WaitingSince = s.now().UTC()
-		_ = s.state.Save(state)
-	}
-	if plan.Action != domain.ActionUpdate && !state.WaitingSince.IsZero() {
+	case (plan.Action == domain.ActionNone || plan.Action == domain.ActionBlocked) && !state.WaitingSince.IsZero():
 		state.WaitingSince = time.Time{}
-		_ = s.state.Save(state)
+	default:
+		return
 	}
-	return plan, nil
+	_ = s.state.Save(state)
 }
 
 // ApplyOptions tune a manual run.
@@ -143,10 +150,11 @@ func (s *Service) Apply(ctx context.Context, opts ApplyOptions) (domain.Plan, er
 		return domain.Plan{}, err
 	}
 	defer s.unlock()
-	plan, err := s.check(ctx, opts.Refused)
+	plan, state, err := s.check(ctx, opts.Refused)
 	if err != nil {
 		return domain.Plan{}, err
 	}
+	s.noteWaiting(plan, state)
 	switch plan.Action {
 	case domain.ActionNone:
 		return plan, nil

@@ -11,6 +11,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/selfupdate"
 )
 
 var _ app.StateStore = (*Store)(nil)
@@ -67,8 +68,13 @@ func (s *Store) Save(state domain.State) error {
 		_ = tmp.Close()
 		return err
 	}
-	if err := tmp.Close(); err != nil {
+	// On disk before `current` moves: after a power cut, a new version with no
+	// record would never be rolled back.
+	if err := errors.Join(tmp.Sync(), tmp.Close()); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), s.path)
+	if err := os.Rename(tmp.Name(), s.path); err != nil {
+		return err
+	}
+	return selfupdate.SyncDir(filepath.Dir(s.path))
 }

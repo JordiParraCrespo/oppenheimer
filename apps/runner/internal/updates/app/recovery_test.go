@@ -193,3 +193,31 @@ func TestARefusedRunnerUpdatesPastTheWindowAndThePin(t *testing.T) {
 	wantBlocked(t, err)
 	h.wantCurrent(t, "1.0.0")
 }
+
+// The cap is what keeps a busy host from running an old version for ever.
+// Neither `runner update --check` from another process nor a download that
+// failed may start its day again.
+func TestTheWaitForAQuietMomentIsNotStartedAgain(t *testing.T) {
+	rs := newReleaseServer(t, "1.1.0")
+	h := newHarness(t, rs, "1.0.0")
+	h.svc.WaitFor(busyHost{})
+	if _, err := h.svc.Apply(context.Background(), app.ApplyOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waiting, _ := h.state.Load()
+	if waiting.WaitingSince.IsZero() {
+		t.Fatal("the wait was not recorded")
+	}
+
+	byHand := h.boot("1.0.0")
+	if _, err := byHand.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	rs.corrupt = true
+	if _, err := byHand.Apply(context.Background(), app.ApplyOptions{}); err == nil {
+		t.Fatal("the download was meant to fail")
+	}
+	if after, _ := h.state.Load(); !after.WaitingSince.Equal(waiting.WaitingSince) {
+		t.Fatalf("waiting since %v, want %v", after.WaitingSince, waiting.WaitingSince)
+	}
+}
