@@ -1,0 +1,1398 @@
+diff --git a/.changeset/a-project-has-a-description.md b/.changeset/a-project-has-a-description.md
+new file mode 100644
+index 00000000..fc719678
+--- /dev/null
++++ b/.changeset/a-project-has-a-description.md
+@@ -0,0 +1,13 @@
++---
++"@oppenheimer/shared": minor
++"@oppenheimer/api": minor
++"@oppenheimer/api-client": minor
++"@oppenheimer/frontend-consumer": minor
++"@oppenheimer/translations": minor
++"@oppenheimer/web": minor
++---
++
++A project takes an optional description, up to 500 characters: written in New
++project, changed or cleared in Project settings, and shown under the name on
++the project's page. `POST /v1/projects` and `PATCH /v1/projects/:id` take
++`description` (`null` clears it), and every project answers with it.
+diff --git a/apps/api/openapi.json b/apps/api/openapi.json
+index 62f609c3..27078499 100644
+--- a/apps/api/openapi.json
++++ b/apps/api/openapi.json
+@@ -11066,7 +11066,7 @@
+         ]
+       },
+       "post": {
+-        "description": "A saved scope: the repositories its sessions usually work on, each with a base branch and whether it is offered by default, plus the host and agent a new session starts with. The defaults are offered, never applied. The slug is derived from the name once and never changes.",
++        "description": "A saved scope: the repositories its sessions usually work on, each with a base branch and whether it is offered by default, plus the host and agent a new session starts with, and an optional description. The defaults are offered, never applied. The slug is derived from the name once and never changes.",
+         "operationId": "createProject",
+         "parameters": [],
+         "requestBody": {
+@@ -11228,7 +11228,7 @@
+         ]
+       },
+       "patch": {
+-        "description": "The name, the repositories (replaced as a whole set), and the default host and agent. Absent fields are left as they are and `null` clears a default. The slug is the project’s stable handle and cannot be changed, and the Unassigned project keeps its name. Running sessions are unaffected.",
++        "description": "The name, the description, the repositories (replaced as a whole set), and the default host and agent. Absent fields are left as they are and `null` clears the description or a default. The slug is the project’s stable handle and cannot be changed, and the Unassigned project keeps its name. Running sessions are unaffected.",
+         "operationId": "updateProject",
+         "parameters": [
+           {
+@@ -38942,6 +38942,13 @@
+             "description": "Display name. Free to change; the slug does not follow it.",
+             "example": "xrp-mobile"
+           },
++          "description": {
++            "type": "string",
++            "nullable": true,
++            "maxLength": 500,
++            "description": "What the project is about, in a person’s words. Null when there is none.",
++            "example": "The wallet app and the API behind it."
++          },
+           "slug": {
+             "type": "string",
+             "description": "The project’s stable handle, derived once from its first name. It never changes and is never reissued, archived projects included.",
+@@ -38998,6 +39005,7 @@
+           "id",
+           "organizationId",
+           "name",
++          "description",
+           "slug",
+           "repositories",
+           "isUnassigned",
+@@ -39055,6 +39063,11 @@
+             "minLength": 1,
+             "maxLength": 200
+           },
++          "description": {
++            "type": "string",
++            "maxLength": 500,
++            "nullable": true
++          },
+           "repositories": {
+             "maxItems": 20,
+             "type": "array",
+@@ -39129,6 +39142,11 @@
+             "minLength": 1,
+             "maxLength": 200
+           },
++          "description": {
++            "type": "string",
++            "maxLength": 500,
++            "nullable": true
++          },
+           "repositories": {
+             "maxItems": 20,
+             "type": "array",
+diff --git a/apps/api/src/bots-chat/__tests__/bot-entities.spec-support.ts b/apps/api/src/bots-chat/__tests__/bot-entities.spec-support.ts
+index c828c300..507d98ad 100644
+--- a/apps/api/src/bots-chat/__tests__/bot-entities.spec-support.ts
++++ b/apps/api/src/bots-chat/__tests__/bot-entities.spec-support.ts
+@@ -54,6 +54,7 @@ export function projectOf(
+     props: {
+       organizationId: 'org-1',
+       name,
++      description: null,
+       slug: name.toLowerCase().replace(/\s+/g, '-'),
+       archivedAt: null,
+       createdByUserId: 'owner-1',
+diff --git a/apps/api/src/bots-chat/__tests__/session-project.spec-support.ts b/apps/api/src/bots-chat/__tests__/session-project.spec-support.ts
+index 8f7d0b28..9f4f2d1d 100644
+--- a/apps/api/src/bots-chat/__tests__/session-project.spec-support.ts
++++ b/apps/api/src/bots-chat/__tests__/session-project.spec-support.ts
+@@ -33,6 +33,7 @@ export const project = (overrides: Partial<ProjectProps> = {}) =>
+     props: {
+       organizationId: 'org-1',
+       name: 'App',
++      description: null,
+       slug: 'app',
+       archivedAt: null,
+       createdByUserId: null,
+diff --git a/apps/api/src/bots-chat/application/__tests__/bot-plan-tools.factory.spec.ts b/apps/api/src/bots-chat/application/__tests__/bot-plan-tools.factory.spec.ts
+index 9d3f15dd..62f28247 100644
+--- a/apps/api/src/bots-chat/application/__tests__/bot-plan-tools.factory.spec.ts
++++ b/apps/api/src/bots-chat/application/__tests__/bot-plan-tools.factory.spec.ts
+@@ -97,6 +97,7 @@ const project = (name: string) =>
+     props: {
+       organizationId: 'org-1',
+       name,
++      description: null,
+       slug: 'website',
+       archivedAt: null,
+       createdByUserId: 'owner-1',
+diff --git a/apps/api/src/projects/__tests__/project.entity.spec.ts b/apps/api/src/projects/__tests__/project.entity.spec.ts
+index 0ba56464..9bb553f3 100644
+--- a/apps/api/src/projects/__tests__/project.entity.spec.ts
++++ b/apps/api/src/projects/__tests__/project.entity.spec.ts
+@@ -175,6 +175,40 @@ describe('a project’s repositories and defaults', () => {
+     expect(project.defaultAgent).toBe('codex');
+   });
+ 
++  it('keeps a description trimmed and storable, and a blank one as none', () => {
++    const project = ProjectEntity.createNew({ ...VALID, description: ' The wallet\u0000 app\n' });
++    expect(project.description).toBe('The wallet app');
++
++    project.configure({ defaultAgent: 'codex' });
++    expect(project.description).toBe('The wallet app');
++
++    for (const blank of [null, '', ' \n ', '\u0000 ']) {
++      project.configure({ description: 'Something' });
++      project.configure({ description: blank });
++      expect(project.description).toBeNull();
++    }
++  });
++
++  it('announces a change of description alone, so an open page re-reads it', () => {
++    const project = ProjectEntity.createNew(VALID);
++    project.clearEvents();
++
++    project.configure({ description: 'The wallet app' });
++
++    expect(project.domainEvents.map((event) => event.constructor.name)).toEqual([
++      'ProjectChangedDomainEvent',
++    ]);
++  });
++
++  it('refuses a description past 500 characters', () => {
++    expect(() => ProjectEntity.createNew({ ...VALID, description: 'a'.repeat(501) })).toThrow(
++      ArgumentInvalidException,
++    );
++    expect(() =>
++      ProjectEntity.createNew(VALID).configure({ description: 'a'.repeat(501) }),
++    ).toThrow(ArgumentInvalidException);
++  });
++
+   it('refuses the Unassigned project’s name, in any case, to any other project', () => {
+     for (const name of ['Unassigned', 'unassigned ', ' UNASSIGNED', 'Sin asignar', 'sin ASIGNAR']) {
+       expect(() => ProjectEntity.createNew({ ...VALID, name })).toThrow(ArgumentInvalidException);
+@@ -199,6 +233,7 @@ describe('a project’s repositories and defaults', () => {
+       props: {
+         organizationId: 'org-1',
+         name: 'Unassigned',
++        description: null,
+         slug: 'unassigned-0986fac9',
+         archivedAt: null,
+         createdByUserId: null,
+@@ -221,6 +256,7 @@ describe('a project’s repositories and defaults', () => {
+         props: {
+           organizationId: 'org-1',
+           name: 'Unassigned',
++          description: null,
+           slug: 'unassigned',
+           archivedAt: null,
+           createdByUserId: null,
+diff --git a/apps/api/src/projects/__tests__/projects.integration.spec.ts b/apps/api/src/projects/__tests__/projects.integration.spec.ts
+index 48210901..79fd9f47 100644
+--- a/apps/api/src/projects/__tests__/projects.integration.spec.ts
++++ b/apps/api/src/projects/__tests__/projects.integration.spec.ts
+@@ -285,6 +285,32 @@ describe('projects: the saved scope (integration)', () => {
+     expect(stored.isUnassigned).toBe(false);
+   });
+ 
++  it('stores a description, changes it on a save and clears it', async () => {
++    const caller = scope();
++    // Four bytes each: the column counts characters, and holds the API's longest.
++    const longest = '🚀'.repeat(250);
++    const project = ProjectEntity.createNew({
++      organizationId,
++      name: 'Orion',
++      slug: 'orion',
++      description: 'The\u0000 wallet',
++      repositories: [held('33')],
++    });
++    await repository.insert(project);
++    const stored = async () =>
++      (await repository.findOneById(caller, project.id)).unwrap().description;
++    expect(await stored()).toBe('The wallet');
++
++    project.configure({ description: longest });
++    const saved = (await repository.saveSettingsIfActive(caller, project)).unwrap();
++    expect(saved.description).toBe(longest);
++    expect(await stored()).toBe(longest);
++
++    project.configure({ description: null });
++    await repository.saveSettingsIfActive(caller, project);
++    expect(await stored()).toBeNull();
++  });
++
+   it('reports a taken directory name, and leaves no repository rows behind', async () => {
+     const first = ProjectEntity.createNew({
+       organizationId,
+diff --git a/apps/api/src/projects/commands/create-project/__tests__/create-project.command-handler.spec.ts b/apps/api/src/projects/commands/create-project/__tests__/create-project.command-handler.spec.ts
+index 737d7353..ba9da9a3 100644
+--- a/apps/api/src/projects/commands/create-project/__tests__/create-project.command-handler.spec.ts
++++ b/apps/api/src/projects/commands/create-project/__tests__/create-project.command-handler.spec.ts
+@@ -27,6 +27,7 @@ const scope = (overrides: Partial<AccessScope> = {}): AccessScope => ({
+ 
+ const INPUT = {
+   name: 'Client sites',
++  description: 'Sites we keep for clients',
+   repositories: [
+     { installationId: 'installation-1', githubRepoId: 7, baseBranch: 'main', isDefault: true },
+     { installationId: 'installation-1', githubRepoId: 42, baseBranch: 'dev', isDefault: false },
+@@ -66,12 +67,13 @@ describe('CreateProjectCommandHandler', () => {
+     handler = new CreateProjectCommandHandler(projects, projectSettingsResolverFake(settings));
+   });
+ 
+-  it('creates the project with its repositories and defaults', async () => {
++  it('creates the project with its description, repositories and defaults', async () => {
+     const project = await handler.execute(
+       new CreateProjectCommand({ scope: scope(), input: INPUT }),
+     );
+ 
+     expect(project.name).toBe('Client sites');
++    expect(project.description).toBe('Sites we keep for clients');
+     expect(project.slug).toBe('client-sites');
+     expect(project.organizationId).toBe('org-acme');
+     expect(project.createdByUserId).toBe('member-1');
+diff --git a/apps/api/src/projects/commands/create-project/create-project.command-handler.ts b/apps/api/src/projects/commands/create-project/create-project.command-handler.ts
+index d3dd20f1..b23731b5 100644
+--- a/apps/api/src/projects/commands/create-project/create-project.command-handler.ts
++++ b/apps/api/src/projects/commands/create-project/create-project.command-handler.ts
+@@ -14,8 +14,8 @@ import { PROJECT_REPOSITORY } from '../../projects.di-tokens';
+ import { CreateProjectCommand } from './create-project.command';
+ 
+ /**
+- * Creates a project a person asked for: a name, the repositories it holds and the
+- * defaults a new session is offered.
++ * Creates a project a person asked for: a name, what it is about, the repositories
++ * it holds and the defaults a new session is offered.
+  * The only other project is the workspace's Unassigned, which it is given.
+  *
+  * The slug is derived from the name, once. The id is minted first so the fallback slug
+@@ -50,6 +50,7 @@ export class CreateProjectCommandHandler
+         id,
+         organizationId,
+         name: input.name,
++        description: input.description,
+         slug,
+         repositories,
+         createdByUserId: scope.userId,
+diff --git a/apps/api/src/projects/commands/create-project/create-project.http.controller.ts b/apps/api/src/projects/commands/create-project/create-project.http.controller.ts
+index 5a80f3fc..b10d3583 100644
+--- a/apps/api/src/projects/commands/create-project/create-project.http.controller.ts
++++ b/apps/api/src/projects/commands/create-project/create-project.http.controller.ts
+@@ -34,7 +34,7 @@ export class CreateProjectHttpController {
+   @ApiOperation({
+     summary: 'Create a project',
+     description:
+-      'A saved scope: the repositories its sessions usually work on, each with a base branch and whether it is offered by default, plus the host and agent a new session starts with. The defaults are offered, never applied. The slug is derived from the name once and never changes.',
++      'A saved scope: the repositories its sessions usually work on, each with a base branch and whether it is offered by default, plus the host and agent a new session starts with, and an optional description. The defaults are offered, never applied. The slug is derived from the name once and never changes.',
+   })
+   @ApiResponse({ status: 201, type: ProjectResponseDto })
+   @ApiProblemResponse({
+diff --git a/apps/api/src/projects/commands/update-project/__tests__/update-project.command-handler.spec.ts b/apps/api/src/projects/commands/update-project/__tests__/update-project.command-handler.spec.ts
+index 3212e31d..169be865 100644
+--- a/apps/api/src/projects/commands/update-project/__tests__/update-project.command-handler.spec.ts
++++ b/apps/api/src/projects/commands/update-project/__tests__/update-project.command-handler.spec.ts
+@@ -95,6 +95,7 @@ describe('UpdateProjectCommandHandler', () => {
+       props: {
+         organizationId: 'org-acme',
+         name: 'Unassigned',
++        description: null,
+         slug: 'unassigned',
+         archivedAt: null,
+         createdByUserId: null,
+@@ -130,6 +131,14 @@ describe('UpdateProjectCommandHandler', () => {
+     expect(settings.repositories).not.toHaveBeenCalled();
+   });
+ 
++  it('changes the description, leaves it when absent and clears it given null', async () => {
++    expect((await handler.execute(command({ description: 'The wallet' }))).description).toBe(
++      'The wallet',
++    );
++    expect((await handler.execute(command({ name: 'Wallet' }))).description).toBe('The wallet');
++    expect((await handler.execute(command({ description: null }))).description).toBeNull();
++  });
++
+   it('replaces the repositories as a set, resolved live, in the order given', async () => {
+     const saved = await handler.execute(
+       command({
+diff --git a/apps/api/src/projects/commands/update-project/update-project.command-handler.ts b/apps/api/src/projects/commands/update-project/update-project.command-handler.ts
+index 86f22205..93207c8f 100644
+--- a/apps/api/src/projects/commands/update-project/update-project.command-handler.ts
++++ b/apps/api/src/projects/commands/update-project/update-project.command-handler.ts
+@@ -12,7 +12,7 @@ import { PROJECT_REPOSITORY } from '../../projects.di-tokens';
+ import { UpdateProjectCommand } from './update-project.command';
+ 
+ /**
+- * Changes a project's name, its repositories as a whole set and its defaults. Never the
++ * Changes a project's name, its description, its repositories as a whole set and its defaults. Never the
+  * slug, the project's stable handle, and never the Unassigned project's name
+  * (`PROJECTS_008`), nor another project's name to the Unassigned project's
+  * (`PROJECTS_009`). A session's checkout rows are its own, so an edit never reaches
+@@ -60,6 +60,7 @@ export class UpdateProjectCommandHandler
+     // authority on whether the project is still active.
+     project.configure({
+       name: changes.name,
++      description: changes.description,
+       repositories,
+       defaultHostId: changes.defaultHostId,
+       defaultAgent: changes.defaultAgent,
+diff --git a/apps/api/src/projects/commands/update-project/update-project.command.ts b/apps/api/src/projects/commands/update-project/update-project.command.ts
+index 19ca2564..266e67a6 100644
+--- a/apps/api/src/projects/commands/update-project/update-project.command.ts
++++ b/apps/api/src/projects/commands/update-project/update-project.command.ts
+@@ -6,7 +6,7 @@ export class UpdateProjectCommand extends CommandBase {
+   /** The write loads through the same scoped read the queries use. */
+   readonly scope: AccessScope;
+   readonly projectId: string;
+-  /** Absent fields are left as they are; `null` clears a default. */
++  /** Absent fields are left as they are; `null` clears the description or a default. */
+   readonly changes: UpdateProjectDto;
+ 
+   constructor(props: CommandProps<UpdateProjectCommand>) {
+diff --git a/apps/api/src/projects/commands/update-project/update-project.http.controller.ts b/apps/api/src/projects/commands/update-project/update-project.http.controller.ts
+index 24c059b6..0c959b0d 100644
+--- a/apps/api/src/projects/commands/update-project/update-project.http.controller.ts
++++ b/apps/api/src/projects/commands/update-project/update-project.http.controller.ts
+@@ -43,7 +43,7 @@ export class UpdateProjectHttpController {
+   @ApiOperation({
+     summary: 'Change a project',
+     description:
+-      'The name, the repositories (replaced as a whole set), and the default host and agent. Absent fields are left as they are and `null` clears a default. The slug is the project’s stable handle and cannot be changed, and the Unassigned project keeps its name. Running sessions are unaffected.',
++      'The name, the description, the repositories (replaced as a whole set), and the default host and agent. Absent fields are left as they are and `null` clears the description or a default. The slug is the project’s stable handle and cannot be changed, and the Unassigned project keeps its name. Running sessions are unaffected.',
+   })
+   @ApiResponse({ status: 200, type: ProjectResponseDto })
+   @ApiProblemResponse({
+diff --git a/apps/api/src/projects/database/migrations/1798104751554-AddProjectDescription.ts b/apps/api/src/projects/database/migrations/1798104751554-AddProjectDescription.ts
+new file mode 100644
+index 00000000..c99e9236
+--- /dev/null
++++ b/apps/api/src/projects/database/migrations/1798104751554-AddProjectDescription.ts
+@@ -0,0 +1,22 @@
++import type { MigrationInterface, QueryRunner } from 'typeorm';
++
++/**
++ * `project."description"`: what the project is about, in a person's words,
++ * shown under its name on its page.
++ *
++ * Nullable with no default: most projects have none, every stored one reads as
++ * "none written", and the table is not rewritten. The aggregate stores a blank
++ * one as null, so there is one way to have no description. The length is the
++ * API's own limit. No index: it is read with the row and never searched.
++ */
++export class AddProjectDescription1798104751554 implements MigrationInterface {
++  name = 'AddProjectDescription1798104751554';
++
++  public async up(queryRunner: QueryRunner): Promise<void> {
++    await queryRunner.query(`ALTER TABLE "project" ADD COLUMN "description" varchar(500)`);
++  }
++
++  public async down(queryRunner: QueryRunner): Promise<void> {
++    await queryRunner.query(`ALTER TABLE "project" DROP COLUMN "description"`);
++  }
++}
+diff --git a/apps/api/src/projects/database/project.orm-entity.ts b/apps/api/src/projects/database/project.orm-entity.ts
+index 4ae92abd..18e03285 100644
+--- a/apps/api/src/projects/database/project.orm-entity.ts
++++ b/apps/api/src/projects/database/project.orm-entity.ts
+@@ -36,6 +36,10 @@ export class ProjectOrmEntity {
+   @Column({ type: 'varchar' })
+   name!: string;
+ 
++  /** What the project is about, in a person's words. Null when nobody wrote one, never empty. */
++  @Column({ type: 'varchar', length: 500, nullable: true })
++  description!: string | null;
++
+   /** Lower-case kebab, derived from the name once and never changed or reissued. */
+   @Column({ type: 'varchar' })
+   slug!: string;
+diff --git a/apps/api/src/projects/database/project.repository.ts b/apps/api/src/projects/database/project.repository.ts
+index 284f1314..27bb251c 100644
+--- a/apps/api/src/projects/database/project.repository.ts
++++ b/apps/api/src/projects/database/project.repository.ts
+@@ -101,14 +101,22 @@ export class ProjectRepository
+       const [updated]: [ProjectOrmEntity[], number] = await manager.query(
+         `UPDATE "${table}"
+             SET "name" = $${at + 1},
+-                "defaultHostId" = $${at + 2},
+-                "defaultAgent" = $${at + 3},
++                "description" = $${at + 2},
++                "defaultHostId" = $${at + 3},
++                "defaultAgent" = $${at + 4},
+                 "updatedAt" = now()
+-          WHERE "id" = $${at + 4}
++          WHERE "id" = $${at + 5}
+             AND "archivedAt" IS NULL
+             AND "id" IN (${reachable})
+           RETURNING *`,
+-        [...parameters, entity.name, entity.defaultHostId, entity.defaultAgent, entity.id],
++        [
++          ...parameters,
++          entity.name,
++          entity.description,
++          entity.defaultHostId,
++          entity.defaultAgent,
++          entity.id,
++        ],
+       );
+       // Nothing written, nothing announced.
+       if (updated.length === 0) {
+diff --git a/apps/api/src/projects/domain/project.entity.ts b/apps/api/src/projects/domain/project.entity.ts
+index 73706bf8..b92959e5 100644
+--- a/apps/api/src/projects/domain/project.entity.ts
++++ b/apps/api/src/projects/domain/project.entity.ts
+@@ -5,6 +5,7 @@ import {
+   ArgumentNotProvidedException,
+   type CreateEntityProps,
+ } from '@oppenheimer/backend-ddd/domain';
++import { PROJECT_DESCRIPTION_MAX } from '@oppenheimer/shared';
+ import { ProjectArchivedDomainEvent } from './events/project-archived.domain-event';
+ import { ProjectChangedDomainEvent } from './events/project-changed.domain-event';
+ import {
+@@ -45,6 +46,8 @@ export interface ProjectProps {
+   organizationId: string;
+   /** Display name. Free to change. */
+   name: string;
++  /** What the project is about, in a person's words. Null when there is none, never empty. */
++  description: string | null;
+   /** The project's stable handle, derived from its first name. There is no setter. */
+   slug: string;
+   /**
+@@ -78,6 +81,7 @@ export interface ProjectProps {
+ export interface CreateProjectProps {
+   organizationId: string;
+   name: string;
++  description?: string | null;
+   slug: string;
+   /** May be empty; a list that is not holds a default among them. */
+   repositories: ProjectRepositoryProps[];
+@@ -91,6 +95,7 @@ export interface CreateProjectProps {
+ /** What a person may change about a project; absent leaves a field as it is. */
+ export interface ProjectSettings {
+   name?: string;
++  description?: string | null;
+   repositories?: ProjectRepositoryProps[];
+   defaultHostId?: string | null;
+   defaultAgent?: string | null;
+@@ -119,6 +124,7 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
+       props: {
+         organizationId: props.organizationId,
+         name: props.name,
++        description: descriptionOf(props.description),
+         slug: props.slug,
+         archivedAt: null,
+         createdByUserId: props.createdByUserId ?? null,
+@@ -140,6 +146,10 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
+     return this.props.name;
+   }
+ 
++  get description(): string | null {
++    return this.props.description;
++  }
++
+   get slug(): string {
+     return this.props.slug;
+   }
+@@ -174,8 +184,8 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
+   }
+ 
+   /**
+-   * Change what a person may change: the name, the repositories as a whole set
+-   * and the defaults. Never the slug, and never the Unassigned project's name.
++   * Change what a person may change: the name, the description, the repositories
++   * as a whole set and the defaults. Never the slug, and never the Unassigned project's name.
+    *
+    * The repositories are replaced, not merged, so the list's invariants hold after
+    * every call rather than after the last of several.
+@@ -191,6 +201,9 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
+       this.props.repositories = settings.repositories.map((repository) => ({ ...repository }));
+     }
+     if (settings.name !== undefined) this.props.name = settings.name;
++    if (settings.description !== undefined) {
++      this.props.description = descriptionOf(settings.description);
++    }
+     if (settings.defaultHostId !== undefined) this.props.defaultHostId = settings.defaultHostId;
+     if (settings.defaultAgent !== undefined) this.props.defaultAgent = settings.defaultAgent;
+     this.setUpdatedAt(new Date());
+@@ -203,8 +216,8 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
+ 
+   /** What `configure` may change, as one comparable value. */
+   private settingsKey(): string {
+-    const { name, repositories, defaultHostId, defaultAgent } = this.props;
+-    return JSON.stringify({ name, repositories, defaultHostId, defaultAgent });
++    const { name, description, repositories, defaultHostId, defaultAgent } = this.props;
++    return JSON.stringify({ name, description, repositories, defaultHostId, defaultAgent });
+   }
+ 
+   /**
+@@ -246,6 +259,11 @@ export class ProjectEntity extends AggregateRoot<ProjectProps> {
+     if (!this.props.name?.trim()) {
+       throw new ArgumentNotProvidedException('Project name cannot be empty');
+     }
++    if ((this.props.description?.length ?? 0) > PROJECT_DESCRIPTION_MAX) {
++      throw new ArgumentInvalidException(
++        `Project description must be at most ${PROJECT_DESCRIPTION_MAX} characters`,
++      );
++    }
+     // The slug is a handle that sits in URLs, so it is held to its shape here.
+     if (!PROJECT_SLUG_PATTERN.test(this.props.slug)) {
+       throw new ArgumentInvalidException(
+@@ -308,6 +326,11 @@ function assertNameFree(name: string): void {
+   }
+ }
+ 
++/** A description as the project keeps it: without the NUL Postgres refuses, trimmed, null when blank. */
++function descriptionOf(text: string | null | undefined): string | null {
++  return text?.replaceAll('\u0000', '').trim() || null;
++}
++
+ /** Refuse a repository list a project cannot hold, naming what is wrong with it. */
+ function assertHoldable(repositories: readonly ProjectRepositoryProps[]): void {
+   const problem = projectRepositoriesProblem(repositories);
+diff --git a/apps/api/src/projects/dtos/project.response.dto.ts b/apps/api/src/projects/dtos/project.response.dto.ts
+index f46c489c..bc098447 100644
+--- a/apps/api/src/projects/dtos/project.response.dto.ts
++++ b/apps/api/src/projects/dtos/project.response.dto.ts
+@@ -1,5 +1,6 @@
+ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+ import { nullableEnum, PaginatedResponseDto } from '@oppenheimer/backend-core';
++import { PROJECT_DESCRIPTION_MAX } from '@oppenheimer/shared';
+ import { CODING_AGENT_IDS } from '@oppenheimer/shared/agents';
+ 
+ /** One repository a project holds, in the project's order. */
+@@ -43,6 +44,15 @@ export class ProjectResponseDto {
+   })
+   name!: string;
+ 
++  @ApiProperty({
++    type: String,
++    nullable: true,
++    maxLength: PROJECT_DESCRIPTION_MAX,
++    description: 'What the project is about, in a person’s words. Null when there is none.',
++    example: 'The wallet app and the API behind it.',
++  })
++  description!: string | null;
++
+   @ApiProperty({
+     description:
+       'The project’s stable handle, derived once from its first name. It never changes and is never reissued, archived projects included.',
+diff --git a/apps/api/src/projects/project.mapper.ts b/apps/api/src/projects/project.mapper.ts
+index 5b051b0e..d7f31f85 100644
+--- a/apps/api/src/projects/project.mapper.ts
++++ b/apps/api/src/projects/project.mapper.ts
+@@ -18,6 +18,7 @@ export class ProjectMapper implements Mapper<ProjectEntity, ProjectOrmEntity, Pr
+     record.id = entity.id;
+     record.organizationId = entity.organizationId;
+     record.name = entity.name;
++    record.description = entity.description;
+     record.slug = entity.slug;
+     record.archivedAt = entity.archivedAt;
+     record.createdByUserId = entity.createdByUserId;
+@@ -59,6 +60,7 @@ export class ProjectMapper implements Mapper<ProjectEntity, ProjectOrmEntity, Pr
+       props: {
+         organizationId: record.organizationId,
+         name: record.name,
++        description: record.description ?? null,
+         slug: record.slug,
+         archivedAt: record.archivedAt,
+         createdByUserId: record.createdByUserId ?? null,
+@@ -83,6 +85,7 @@ export class ProjectMapper implements Mapper<ProjectEntity, ProjectOrmEntity, Pr
+     dto.id = entity.id;
+     dto.organizationId = entity.organizationId;
+     dto.name = entity.name;
++    dto.description = entity.description;
+     dto.slug = entity.slug;
+     dto.repositories = entity.repositories.map((repository) => {
+       const item = new ProjectRepositoryResponseDto();
+diff --git a/apps/api/src/pull-requests/queries/find-pull-request-analytics/__tests__/find-pull-request-analytics.query-handler.spec.ts b/apps/api/src/pull-requests/queries/find-pull-request-analytics/__tests__/find-pull-request-analytics.query-handler.spec.ts
+index ba867f62..1c27429d 100644
+--- a/apps/api/src/pull-requests/queries/find-pull-request-analytics/__tests__/find-pull-request-analytics.query-handler.spec.ts
++++ b/apps/api/src/pull-requests/queries/find-pull-request-analytics/__tests__/find-pull-request-analytics.query-handler.spec.ts
+@@ -73,6 +73,7 @@ const projectHolding = (repositories: ProjectRepositoryProps[]) =>
+     props: {
+       organizationId: 'org-1',
+       name: 'Website',
++      description: null,
+       slug: 'website',
+       archivedAt: null,
+       createdByUserId: 'user-1',
+diff --git a/apps/api/src/sessions/commands/move-session/__tests__/move-session.command-handler.spec.ts b/apps/api/src/sessions/commands/move-session/__tests__/move-session.command-handler.spec.ts
+index a3a81d95..d76d2d1c 100644
+--- a/apps/api/src/sessions/commands/move-session/__tests__/move-session.command-handler.spec.ts
++++ b/apps/api/src/sessions/commands/move-session/__tests__/move-session.command-handler.spec.ts
+@@ -29,6 +29,7 @@ function project(id: string, githubRepoIds: string[]): ProjectEntity {
+     props: {
+       organizationId: 'org-acme',
+       name: `Project ${id}`,
++      description: null,
+       slug: id,
+       archivedAt: null,
+       createdByUserId: 'user-1',
+diff --git a/apps/docs/docs/guide/projects-and-tasks.md b/apps/docs/docs/guide/projects-and-tasks.md
+index edecce6e..ffc880f0 100644
+--- a/apps/docs/docs/guide/projects-and-tasks.md
++++ b/apps/docs/docs/guide/projects-and-tasks.md
+@@ -8,13 +8,13 @@ sidebar_position: 4
+ 
+ ## Projects
+ 
+-A project is a saved scope with a name, zero or more repositories (each with a base branch), and defaults for new sessions: a host, an agent, and which repositories are cloned by default. Sessions, tasks, milestones and automations are filed under a project.
++A project is a saved scope with a name, an optional description, zero or more repositories (each with a base branch), and defaults for new sessions: a host, an agent, and which repositories are cloned by default. Sessions, tasks, milestones and automations are filed under a project.
+ 
+ - A project is metadata only. Moving a session to another project (**Move to project…** in the session's menu) changes nothing on the host: the folder, branch and running agent stay as they are.
+ - A session that names no project is listed under **Unassigned**, a project every workspace has. It cannot be deleted or renamed away.
+ - A project with no repositories is allowed: it holds folder sessions, terminal sessions, tasks and milestones.
+ 
+-**Plan → Projects** is where projects are made and edited: it lists each project with its repositories, **New project** in the header, and each project's settings. New session's project chip and the Project facet of the Sessions sidebar's filter menu also end in **New project…**; editing stays in Plan. The dialog has the name, the repositories (picked from what the GitHub App can reach; "Manage repository access" adds more on GitHub), and the optional defaults.
++**Plan → Projects** is where projects are made and edited: it lists each project with its repositories, **New project** in the header, and each project's settings. New session's project chip and the Project facet of the Sessions sidebar's filter menu also end in **New project…**; editing stays in Plan. The dialog has the name, an optional description (up to 500 characters, shown under the name on the project's page), the repositories (picked from what the GitHub App can reach; "Manage repository access" adds more on GitHub), and the optional defaults.
+ 
+ **Delete project** archives it: nothing new goes in it and the automations aimed at it are paused (they stay paused if it comes back). It is refused while the project has open sessions; move or delete them first. A deleted project's sessions and history stay.
+ 
+diff --git a/apps/web/src/features/projects/__tests__/project-description-field.spec.tsx b/apps/web/src/features/projects/__tests__/project-description-field.spec.tsx
+new file mode 100644
+index 00000000..a64939dc
+--- /dev/null
++++ b/apps/web/src/features/projects/__tests__/project-description-field.spec.tsx
+@@ -0,0 +1,70 @@
++import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { ProjectEditorDialog } from '../dialogs/project-editor';
++
++/**
++ * New project's description: optional, sent as written, and a text past the
++ * limit is refused under its field with everything typed still there, never
++ * cut and never sent.
++ */
++
++vi.mock('react-i18next', () => ({
++  useTranslation: () => ({ t: (key: string) => key }),
++  initReactI18next: { type: '3rdParty', init: () => {} },
++}));
++
++const create = vi.hoisted(() => vi.fn());
++
++vi.mock('@oppenheimer/frontend-consumer/react', () => ({
++  useCreateProject: () => ({ mutate: create, isPending: false, submittedAt: 0, error: null }),
++  useUpdateProject: () => ({ mutate: vi.fn(), isPending: false, submittedAt: 0, error: null }),
++  useVoiceDictation: () => ({ available: false, transcribe: vi.fn() }),
++  useHosts: () => ({ data: undefined }),
++}));
++
++vi.mock('../sections/project-repositories-field', () => ({ ProjectRepositoriesField: () => null }));
++
++vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
++  ...(await original<typeof import('@oppenheimer/frontend-core/react')>()),
++  useErrorMessage: () => (_error: unknown, fallback: string) => ({ message: fallback }),
++}));
++
++const box = () =>
++  screen.getByRole('textbox', { name: /projects\.dialog\.description/ }) as HTMLTextAreaElement;
++
++async function save(description: string) {
++  fireEvent.input(screen.getByPlaceholderText('projects.dialog.namePlaceholder'), {
++    target: { value: 'Wallet' },
++  });
++  fireEvent.input(box(), { target: { value: description } });
++  await act(async () => {
++    fireEvent.click(screen.getByRole('button', { name: 'projects.dialog.create' }));
++  });
++}
++
++beforeEach(() => {
++  create.mockClear();
++  render(<ProjectEditorDialog project={undefined} onClose={vi.fn()} onSaved={vi.fn()} />);
++});
++
++afterEach(cleanup);
++
++describe('the project description', () => {
++  it('is sent with the project, and null when left empty', async () => {
++    await save('The wallet app');
++    expect(create.mock.calls[0]?.[0]).toMatchObject({
++      name: 'Wallet',
++      description: 'The wallet app',
++    });
++    await save('');
++    expect(create.mock.calls[1]?.[0]).toMatchObject({ description: null });
++  });
++
++  it('is refused past 500 characters, keeping what was typed', async () => {
++    const long = 'a'.repeat(501);
++    await save(long);
++    expect(create).not.toHaveBeenCalled();
++    expect(box().getAttribute('aria-invalid')).toBe('true');
++    expect(box().value).toBe(long);
++  });
++});
+diff --git a/apps/web/src/features/projects/__tests__/project-dialog-render.spec.tsx b/apps/web/src/features/projects/__tests__/project-dialog-render.spec.tsx
+index 830b37c3..577213a4 100644
+--- a/apps/web/src/features/projects/__tests__/project-dialog-render.spec.tsx
++++ b/apps/web/src/features/projects/__tests__/project-dialog-render.spec.tsx
+@@ -68,6 +68,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
+   useRefreshInstallations: () => vi.fn(),
+   useHosts: () => ({ data: [{ id: 'host-1', name: 'mac-studio' }], isPending: false }),
+   useSuspenseHosts: () => ({ data: [{ id: 'host-1', name: 'mac-studio' }], error: null }),
++  useVoiceDictation: () => ({ available: false, transcribe: vi.fn() }),
+   useSessions: () => ({ data: 0 }),
+ }));
+ 
+diff --git a/apps/web/src/features/projects/__tests__/project-draft.spec.ts b/apps/web/src/features/projects/__tests__/project-draft.spec.ts
+index 0fea00b9..ea190262 100644
+--- a/apps/web/src/features/projects/__tests__/project-draft.spec.ts
++++ b/apps/web/src/features/projects/__tests__/project-draft.spec.ts
+@@ -24,6 +24,7 @@ describe('projectInputOf', () => {
+   const id = repositoryKey({ installationId: 'inst-1', githubRepoId: 2 });
+   const values = (rows: { id: string; isDefault: boolean; branch: string }[]) => ({
+     name: ' XRP ',
++    description: ' The wallet ',
+     rows,
+     defaultHostId: null,
+     defaultAgent: null,
+@@ -32,6 +33,7 @@ describe('projectInputOf', () => {
+   it('sends the trimmed name and every row with its base', () => {
+     expect(projectInputOf(values([{ id, isDefault: false, branch: 'develop' }]))).toEqual({
+       name: 'XRP',
++      description: 'The wallet',
+       repositories: [
+         { installationId: 'inst-1', githubRepoId: 2, isDefault: false, baseBranch: 'develop' },
+       ],
+@@ -48,9 +50,14 @@ describe('projectInputOf', () => {
+ 
+   it('sends no name for Unassigned, and an emptied list as empty', () => {
+     expect(projectInputOf(values([]), { fixed: true })).toEqual({
++      description: 'The wallet',
+       repositories: [],
+       defaultHostId: null,
+       defaultAgent: null,
+     });
+   });
++
++  it('sends an emptied description as null, so the save clears it', () => {
++    expect(projectInputOf({ ...values([]), description: ' \n ' }).description).toBeNull();
++  });
+ });
+diff --git a/apps/web/src/features/projects/components/project-editor-skeleton.tsx b/apps/web/src/features/projects/components/project-editor-skeleton.tsx
+index 8f4386b8..1b42a218 100644
+--- a/apps/web/src/features/projects/components/project-editor-skeleton.tsx
++++ b/apps/web/src/features/projects/components/project-editor-skeleton.tsx
+@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
+ 
+ /**
+  * Project settings before the project answers, laid out as the editor is:
+- * the Name and Repositories fields with their labels written and the
++ * the Name, Description and Repositories fields with their labels written and the
+  * controls at their heights, a repository row's place, the folded Defaults
+  * with its summary as a bar, and the footer's Delete, Cancel and Save drawn
+  * disabled, so the editor lands in the dialog without it changing height.
+@@ -39,6 +39,16 @@ export function ProjectEditorSkeleton({ onClose }: { onClose: () => void }) {
+                 <FieldLabel>{t('projects.dialog.name')}</FieldLabel>
+                 <Skeleton shape="sm" className="h-(--control-h-md) w-full" />
+               </Field>
++              <Field>
++                <FieldLabel className="w-full justify-between">
++                  {t('projects.dialog.description')}
++                  <span className="text-xs font-normal text-fg-subtle">
++                    {t('projects.dialog.optional')}
++                  </span>
++                </FieldLabel>
++                {/* A block stands in here: the description box, at its own height */}
++                <Skeleton shape="sm" className="h-22 w-full" />
++              </Field>
+               <Field>
+                 <FieldLabel>{t('projects.dialog.repositories')}</FieldLabel>
+                 <div aria-hidden className="flex flex-col gap-2.5">
+diff --git a/apps/web/src/features/projects/dialogs/project-editor.tsx b/apps/web/src/features/projects/dialogs/project-editor.tsx
+index e95faaf8..a947f514 100644
+--- a/apps/web/src/features/projects/dialogs/project-editor.tsx
++++ b/apps/web/src/features/projects/dialogs/project-editor.tsx
+@@ -36,6 +36,7 @@ import { ProjectClonedField } from '../sections/project-cloned-field';
+ import { ProjectDefaultsSummary } from '../sections/project-defaults-summary';
+ import { ProjectDeleteBlockedNote } from '../sections/project-delete-blocked-note';
+ import { ProjectDeleteButton } from '../sections/project-delete-button';
++import { ProjectDescriptionField } from '../sections/project-description-field';
+ import { ProjectHostField } from '../sections/project-host-field';
+ import { ProjectRepositoriesField } from '../sections/project-repositories-field';
+ import { DeleteProjectDialog } from './delete-project';
+@@ -64,7 +65,7 @@ export function ProjectEditorDialog({
+   const resolveError = useErrorMessage();
+   const editing = project !== undefined;
+   // The workspace's Unassigned project: its name is fixed and it cannot be
+-  // deleted (`PROJECTS_008`); its repositories and defaults edit like any other.
++  // deleted (`PROJECTS_008`); its description, repositories and defaults edit like any other.
+   const fixed = project?.isUnassigned === true;
+   const deletable = project && !fixed ? project : undefined;
+   const [deleting, setDeleting] = useState(false);
+@@ -135,6 +136,7 @@ export function ProjectEditorDialog({
+             <div className="flex flex-col gap-5.5">
+               <ErrorAlert error={showAlert ? saveFailure : null} fallback={saveFallback} />
+               <ProjectNameField form={form} fixed={fixed} pending={pending} />
++              <ProjectDescriptionField form={form} pending={pending} />
+               <ProjectRepositoriesField control={control} />
+               <Disclosure>
+                 <DisclosureTrigger
+diff --git a/apps/web/src/features/projects/lib/project-draft.ts b/apps/web/src/features/projects/lib/project-draft.ts
+index 1a8dd9c3..9d5c4965 100644
+--- a/apps/web/src/features/projects/lib/project-draft.ts
++++ b/apps/web/src/features/projects/lib/project-draft.ts
+@@ -17,6 +17,8 @@ import { z } from 'zod';
+  * a saved one its base.
+  */
+ export const projectFormSchema = createProjectSchema.pick({ name: true }).extend({
++  // The API's nullable text is a plain one here: an empty box is no description.
++  description: createProjectSchema.shape.description.unwrap().unwrap(),
+   rows: z.array(z.object({ id: z.string(), isDefault: z.boolean(), branch: z.string() })),
+   defaultHostId: z.string().nullable(),
+   defaultAgent: z.enum(CODING_AGENT_IDS).nullable(),
+@@ -44,6 +46,7 @@ export function projectBlock(
+ export function projectDraftOf(project: ProjectEntity | undefined): ProjectFormValues {
+   return {
+     name: project?.name ?? '',
++    description: project?.description ?? '',
+     rows: (project?.repositories ?? []).map((repository) => ({
+       id: repositoryKey({
+         installationId: repository.installationId,
+@@ -60,7 +63,7 @@ export function projectDraftOf(project: ProjectEntity | undefined): ProjectFormV
+ /**
+  * What a save sends. A row whose id no longer parses is dropped rather than
+  * sent. The workspace's Unassigned project (`fixed`) keeps its name, so the
+- * name is not sent for it. The list is always sent, so removing the last
++ * name is not sent for it. An emptied description is sent as `null`, which clears it. The list is always sent, so removing the last
+  * repository leaves the project with none.
+  */
+ export function projectInputOf(
+@@ -73,6 +76,7 @@ export function projectInputOf(
+   });
+   return {
+     ...(fixed ? {} : { name: values.name.trim() }),
++    description: values.description.trim() || null,
+     repositories,
+     defaultHostId: values.defaultHostId,
+     defaultAgent: values.defaultAgent,
+diff --git a/apps/web/src/features/projects/screens/project.tsx b/apps/web/src/features/projects/screens/project.tsx
+index 9d7b05db..02aad722 100644
+--- a/apps/web/src/features/projects/screens/project.tsx
++++ b/apps/web/src/features/projects/screens/project.tsx
+@@ -18,9 +18,9 @@ import { ProjectViewBody } from '../sections/project-view-body';
+ 
+ /**
+  * A project's page, opened from its card on Plan's Projects: the way back to
+- * the cards, the name, its settings (the console's project dialog), and its
++ * the cards, the name with its description under it, its settings (the console's project dialog), and its
+  * Overview or its Stats (`?view=stats`, with the period beside the switch)
+- * in `ProjectViewBody`. The name in the head is a plain read, so it never
++ * in `ProjectViewBody`. The head is a plain read, so it never
+  * blinks while a view loads.
+  */
+ export function ProjectScreen({ projectId }: { projectId: string }) {
+@@ -65,6 +65,11 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
+               ) : null
+             }
+           />
++          {project?.description ? (
++            <p className="m-0 max-w-prose text-sm text-pretty break-words whitespace-pre-line text-fg-muted">
++              {project.description}
++            </p>
++          ) : null}
+         </PageHeader>
+       </div>
+       <div className="flex flex-wrap items-center gap-3">
+diff --git a/apps/web/src/features/projects/sections/project-description-field.tsx b/apps/web/src/features/projects/sections/project-description-field.tsx
+new file mode 100644
+index 00000000..830a425a
+--- /dev/null
++++ b/apps/web/src/features/projects/sections/project-description-field.tsx
+@@ -0,0 +1,43 @@
++import { Field, FieldError, FieldLabel, Textarea } from '@oppenheimer/design-system-web';
++import { useVoiceDictation } from '@oppenheimer/frontend-consumer/react';
++import { DictationField, dictateIntoField } from '@oppenheimer/frontend-web';
++import { type UseFormReturn, useFormState } from 'react-hook-form';
++import { useTranslation } from 'react-i18next';
++import type { ProjectFormValues } from '../lib/project-draft';
++
++/**
++ * What the project is about, optional, typed or dictated. No `maxLength` on
++ * the box: it would cut a paste without a word, so a text too long is kept
++ * and its error says the limit.
++ */
++export function ProjectDescriptionField({
++  form,
++  pending,
++}: {
++  form: UseFormReturn<ProjectFormValues>;
++  pending: boolean;
++}) {
++  const { t } = useTranslation();
++  const voice = useVoiceDictation();
++  const { errors } = useFormState({ control: form.control, name: 'description' });
++
++  return (
++    <Field data-invalid={Boolean(errors.description)}>
++      <FieldLabel htmlFor="project-description" className="w-full justify-between">
++        {t('projects.dialog.description')}
++        <span className="text-xs font-normal text-fg-subtle">{t('projects.dialog.optional')}</span>
++      </FieldLabel>
++      <DictationField voice={voice} onText={dictateIntoField(form, 'description')}>
++        <Textarea
++          {...form.register('description')}
++          id="project-description"
++          rows={3}
++          placeholder={t('projects.dialog.descriptionPlaceholder')}
++          aria-invalid={Boolean(errors.description)}
++          disabled={pending}
++        />
++      </DictationField>
++      <FieldError errors={[errors.description]} />
++    </Field>
++  );
++}
+diff --git a/e2e/tests/web/projects.spec.ts b/e2e/tests/web/projects.spec.ts
+index 4574543d..1c7ab891 100644
+--- a/e2e/tests/web/projects.spec.ts
++++ b/e2e/tests/web/projects.spec.ts
+@@ -6,7 +6,7 @@ import { provisionedUser, signInAs } from '../../support/web';
+  * Projects are managed in Plan's Projects view, against the real control
+  * plane: reached from Plan's
+  * sidebar, a project is a card with its repositories that opens its page,
+- * where it is renamed and deleted from its settings; a delete goes back to
++ * where it is renamed, described and deleted from its settings; a delete goes back to
+  * the cards. The Sessions sidebar no longer makes or edits one. Only GitHub
+  * is faked.
+  */
+@@ -37,6 +37,20 @@ test('a project renamed and deleted from its page under Plan → Projects', asyn
+   await expect(settings).toHaveCount(0);
+   await expect(page.getByRole('heading', { name: 'Wallet app', level: 1 })).toBeVisible();
+ 
++  // A description shows under the name once saved, and is gone once cleared.
++  const description = 'The wallet app and the API behind it.';
++  await page.getByRole('button', { name: 'Settings' }).click();
++  await settings.getByLabel('Description').fill(description);
++  await settings.getByRole('button', { name: 'Save changes' }).click();
++  await expect(settings).toHaveCount(0);
++  await expect(page.getByText(description, { exact: true })).toBeVisible();
++  await page.getByRole('button', { name: 'Settings' }).click();
++  await expect(settings.getByLabel('Description')).toHaveValue(description);
++  await settings.getByLabel('Description').fill('');
++  await settings.getByRole('button', { name: 'Save changes' }).click();
++  await expect(settings).toHaveCount(0);
++  await expect(page.getByText(description, { exact: true })).toHaveCount(0);
++
+   await page.getByRole('button', { name: 'Settings' }).click();
+   await page
+     .getByRole('dialog', { name: 'Project settings' })
+diff --git a/packages/frontend/api-client/src/generated/sdk.gen.ts b/packages/frontend/api-client/src/generated/sdk.gen.ts
+index f53c2322..3b7654aa 100644
+--- a/packages/frontend/api-client/src/generated/sdk.gen.ts
++++ b/packages/frontend/api-client/src/generated/sdk.gen.ts
+@@ -1574,7 +1574,7 @@ export const findProjects = <ThrowOnError extends boolean = false>(options?: Opt
+ /**
+  * Create a project
+  *
+- * A saved scope: the repositories its sessions usually work on, each with a base branch and whether it is offered by default, plus the host and agent a new session starts with. The defaults are offered, never applied. The slug is derived from the name once and never changes.
++ * A saved scope: the repositories its sessions usually work on, each with a base branch and whether it is offered by default, plus the host and agent a new session starts with, and an optional description. The defaults are offered, never applied. The slug is derived from the name once and never changes.
+  */
+ export const createProject = <ThrowOnError extends boolean = false>(options: Options<CreateProjectData, ThrowOnError>): RequestResult<CreateProjectResponses, CreateProjectErrors, ThrowOnError> => (options.client ?? client).post<CreateProjectResponses, CreateProjectErrors, ThrowOnError>({
+     security: [{ scheme: 'bearer', type: 'http' }],
+@@ -1609,7 +1609,7 @@ export const findProject = <ThrowOnError extends boolean = false>(options: Optio
+ /**
+  * Change a project
+  *
+- * The name, the repositories (replaced as a whole set), and the default host and agent. Absent fields are left as they are and `null` clears a default. The slug is the project’s stable handle and cannot be changed, and the Unassigned project keeps its name. Running sessions are unaffected.
++ * The name, the description, the repositories (replaced as a whole set), and the default host and agent. Absent fields are left as they are and `null` clears the description or a default. The slug is the project’s stable handle and cannot be changed, and the Unassigned project keeps its name. Running sessions are unaffected.
+  */
+ export const updateProject = <ThrowOnError extends boolean = false>(options: Options<UpdateProjectData, ThrowOnError>): RequestResult<UpdateProjectResponses, UpdateProjectErrors, ThrowOnError> => (options.client ?? client).patch<UpdateProjectResponses, UpdateProjectErrors, ThrowOnError>({
+     security: [{ scheme: 'bearer', type: 'http' }],
+diff --git a/packages/frontend/api-client/src/generated/types.gen.ts b/packages/frontend/api-client/src/generated/types.gen.ts
+index e1d6132a..c37e63ea 100644
+--- a/packages/frontend/api-client/src/generated/types.gen.ts
++++ b/packages/frontend/api-client/src/generated/types.gen.ts
+@@ -1582,6 +1582,10 @@ export type ProjectResponseDto = {
+      * Display name. Free to change; the slug does not follow it.
+      */
+     name: string;
++    /**
++     * What the project is about, in a person’s words. Null when there is none.
++     */
++    description: string | null;
+     /**
+      * The project’s stable handle, derived once from its first name. It never changes and is never reissued, archived projects included.
+      */
+@@ -1625,6 +1629,7 @@ export type ProjectPageResponseDto = {
+ 
+ export type CreateProjectRequest = {
+     name: string;
++    description?: string | null;
+     repositories: Array<{
+         installationId: string;
+         githubRepoId: number;
+@@ -1637,6 +1642,7 @@ export type CreateProjectRequest = {
+ 
+ export type UpdateProjectRequest = {
+     name?: string;
++    description?: string | null;
+     repositories?: Array<{
+         installationId: string;
+         githubRepoId: number;
+diff --git a/packages/frontend/consumer/src/modules/projects/__tests__/projects.repository.spec.ts b/packages/frontend/consumer/src/modules/projects/__tests__/projects.repository.spec.ts
+index 45c44318..59113856 100644
+--- a/packages/frontend/consumer/src/modules/projects/__tests__/projects.repository.spec.ts
++++ b/packages/frontend/consumer/src/modules/projects/__tests__/projects.repository.spec.ts
+@@ -1,9 +1,14 @@
++import { heyApiSdk, type ProjectResponseDto } from '@oppenheimer/api-client';
+ import { AppError } from '@oppenheimer/frontend-core/kernel';
+ import { beforeEach, describe, expect, it, vi } from 'vitest';
+ import type { ProjectEntity, ProjectPage } from '../project.entity';
+ import { ProjectsErrors } from '../projects.errors';
+ import { ProjectsRepository } from '../projects.repository';
+ 
++vi.mock('@oppenheimer/api-client', () => ({
++  heyApiSdk: { createProject: vi.fn(), updateProject: vi.fn() },
++}));
++
+ /**
+  * The project lookups (a session row's project, the sidebar's groups) read
+  * every project in one request, with no bound; past the API's page they now
+@@ -88,3 +93,53 @@ describe('ProjectsRepository.findByIds', () => {
+     expect(findPage.mock.calls.map(([filter]) => filter?.limit)).toEqual([100, 50]);
+   });
+ });
++
++/** A dropped description is silent: the save succeeds and the page shows none. */
++describe('a project’s description', () => {
++  const answer = (description: string | null) => {
++    const data: ProjectResponseDto = {
++      id: 'p-1',
++      organizationId: 'org-1',
++      name: 'Wallet',
++      description,
++      slug: 'wallet',
++      repositories: [],
++      defaultHostId: null,
++      defaultAgent: null,
++      isUnassigned: false,
++      createdAt: '2026-12-24T09:00:00.000Z',
++      updatedAt: '2026-12-24T09:00:00.000Z',
++    };
++    return { data, response: new Response(null, { status: 200 }) } as never;
++  };
++
++  it('goes out with a create and comes back on the project', async () => {
++    vi.mocked(heyApiSdk.createProject).mockResolvedValueOnce(answer('The wallet app'));
++
++    const project = await new ProjectsRepository().create({
++      name: 'Wallet',
++      description: 'The wallet app',
++      repositories: [],
++    });
++
++    expect(vi.mocked(heyApiSdk.createProject).mock.calls[0]?.[0].body).toEqual({
++      name: 'Wallet',
++      description: 'The wallet app',
++      repositories: [],
++    });
++    expect(project.description).toBe('The wallet app');
++  });
++
++  it('is cleared by a null, and left alone when the update does not name it', async () => {
++    vi.mocked(heyApiSdk.updateProject).mockResolvedValue(answer(null));
++    const repository = new ProjectsRepository();
++
++    expect((await repository.update('p-1', { description: null })).description).toBeNull();
++    await repository.update('p-1', { name: 'Wallet' });
++
++    expect(vi.mocked(heyApiSdk.updateProject).mock.calls.map(([options]) => options.body)).toEqual([
++      { description: null },
++      { name: 'Wallet' },
++    ]);
++  });
++});
+diff --git a/packages/frontend/consumer/src/modules/projects/project.entity.ts b/packages/frontend/consumer/src/modules/projects/project.entity.ts
+index 8dca1058..7954a88b 100644
+--- a/packages/frontend/consumer/src/modules/projects/project.entity.ts
++++ b/packages/frontend/consumer/src/modules/projects/project.entity.ts
+@@ -35,6 +35,8 @@ export class ProjectEntity {
+     public readonly repositories: ProjectRepository[],
+     public readonly createdAt: Date,
+     public readonly updatedAt: Date,
++    /** What the project is about, in a person's words; `null` when there is none. */
++    public readonly description: string | null = null,
+   ) {}
+ 
+   /** The repositories every new session of the project clones, in the order listed. */
+@@ -76,14 +78,16 @@ export interface ProjectRepositoryInput {
+ 
+ export interface CreateProjectInput {
+   name: string;
++  description?: string | null;
+   repositories: ProjectRepositoryInput[];
+   defaultHostId?: string | null;
+   defaultAgent?: CodingAgentId | null;
+ }
+ 
+-/** Every field optional: only the given ones change, `null` clears a default. */
++/** Every field optional: only the given ones change, `null` clears the description or a default. */
+ export interface UpdateProjectInput {
+   name?: string;
++  description?: string | null;
+   repositories?: ProjectRepositoryInput[];
+   defaultHostId?: string | null;
+   defaultAgent?: CodingAgentId | null;
+diff --git a/packages/frontend/consumer/src/modules/projects/projects.repository.ts b/packages/frontend/consumer/src/modules/projects/projects.repository.ts
+index bd342d5c..0c8cccaa 100644
+--- a/packages/frontend/consumer/src/modules/projects/projects.repository.ts
++++ b/packages/frontend/consumer/src/modules/projects/projects.repository.ts
+@@ -42,6 +42,7 @@ function toEntity(data: ProjectResponseDto): ProjectEntity {
+     })),
+     new Date(data.createdAt),
+     new Date(data.updatedAt),
++    data.description,
+   );
+ }
+ 
+@@ -57,6 +58,7 @@ function toRepositoryRows(rows: ProjectRepositoryInput[]): CreateProjectRequest[
+ function toCreateRequest(input: CreateProjectInput): CreateProjectRequest {
+   return {
+     name: input.name,
++    ...(input.description ? { description: input.description } : {}),
+     repositories: toRepositoryRows(input.repositories),
+     ...(input.defaultHostId ? { defaultHostId: input.defaultHostId } : {}),
+     ...(input.defaultAgent ? { defaultAgent: input.defaultAgent } : {}),
+@@ -66,6 +68,7 @@ function toCreateRequest(input: CreateProjectInput): CreateProjectRequest {
+ function toUpdateRequest(input: UpdateProjectInput): UpdateProjectRequest {
+   return {
+     ...(input.name !== undefined ? { name: input.name } : {}),
++    ...(input.description !== undefined ? { description: input.description } : {}),
+     ...(input.repositories !== undefined
+       ? { repositories: toRepositoryRows(input.repositories) }
+       : {}),
+diff --git a/packages/shared/src/guide/guide-pages.gen.ts b/packages/shared/src/guide/guide-pages.gen.ts
+index 0954662e..3a11e57c 100644
+--- a/packages/shared/src/guide/guide-pages.gen.ts
++++ b/packages/shared/src/guide/guide-pages.gen.ts
+@@ -33,7 +33,7 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
+     id: "projects-and-tasks",
+     title: "Projects and tasks",
+     description: "Projects (repositories, default host and agent, the Unassigned project, making, editing and deleting them in Plan → Projects) and the rest of Plan as built, the Tasks board, starting a session from a task, Milestones, Analytics' Work tab, and the Calendar with Google Calendar.",
+-    body: "**Plan** is the rail item for organising work. Its sidebar has **Tasks**, **TODO**, **Milestones**, **Calendar** and **Projects**, and Plan opens on the one at the top. What needs you is in the [Inbox](./inbox.md), a rail item of its own.\n\n## Projects\n\nA project is a saved scope with a name, zero or more repositories (each with a base branch), and defaults for new sessions: a host, an agent, and which repositories are cloned by default. Sessions, tasks, milestones and automations are filed under a project.\n\n- A project is metadata only. Moving a session to another project (**Move to project…** in the session's menu) changes nothing on the host: the folder, branch and running agent stay as they are.\n- A session that names no project is listed under **Unassigned**, a project every workspace has. It cannot be deleted or renamed away.\n- A project with no repositories is allowed: it holds folder sessions, terminal sessions, tasks and milestones.\n\n**Plan → Projects** is where projects are made and edited: it lists each project with its repositories, **New project** in the header, and each project's settings. New session's project chip and the Project facet of the Sessions sidebar's filter menu also end in **New project…**; editing stays in Plan. The dialog has the name, the repositories (picked from what the GitHub App can reach; \"Manage repository access\" adds more on GitHub), and the optional defaults.\n\n**Delete project** archives it: nothing new goes in it and the automations aimed at it are paused (they stay paused if it comes back). It is refused while the project has open sessions; move or delete them first. A deleted project's sessions and history stay.\n\n## The Tasks board\n\n**Plan → Tasks** is one board for the workspace, filtered by **Project** and **Milestone** at the top (each view remembers its filter on this device). Columns, in order: **Not started**, **In progress**, **In review**, **Done**. The header counts open, in progress, done and overdue tasks.\n\n- **New task** (or `n`) opens the task dialog: title, notes, Status, Priority, Project, Milestone, Sessions, TODO day (the day it goes on your TODO list, apart from when it is due) and Due (a date with Today, Tomorrow, Next Monday, and an optional time).\n- **Add task** at a column's foot adds a one-line task to that column under the current filter.\n- Drag cards within and across columns. Ticking a card's checkbox moves it to Done.\n- A column shows its first 50 cards, and its head counts every card in it under the current filter. **Load more**, after its last card, shows the next 50; if they cannot be loaded, the column says so there with **Try again**.\n- A card shows its title, notes, priority, project, milestone, due date (red when overdue) and its session line.\n\n### Priority\n\nA task can have a priority: **Urgent**, **High**, **Medium** or **Low**, or none, which is where every task starts. Each level has its colour: Urgent is a red square with an exclamation mark; High (orange), Medium (blue) and Low (grey) are three bars with three, two or one of them lit. Set it in the task dialog's **Priority** row, or choose None to take it off.\n\nPriority never moves a card: a column keeps the order you dragged it into. **Add tasks** on TODO lists the most important first. A finished task no longer shows its priority.\n\nTasks have no assignee, since a workspace has one person. Tasks are Oppenheimer's own; there is no import from GitHub Issues or Linear.\n\n## TODO\n\n**Plan → TODO** is what you mean to work on, one day at a time (today unless you step to another day). A task's **TODO day** is separate from its **Due** date: a deadline does not have to be the day you work on it. For a day, the list shows:\n\n- the tasks put on that day and those due on it, timed ones first;\n- on today or a later day, open tasks put on an earlier day: they stay until they are done, so work that takes several days stays on the list (\"on TODO since …\");\n- with **Include overdue** on, open tasks due before today.\n\nA task ticked done stays on the day it was done. The dashed row at the foot adds a task put on that day with no due date, and **Add tasks** puts any open task on the day without changing its due date; it lists urgent work first. Clicking a task opens its dialog over TODO; clear its TODO day there to take it off the list.\n\nA row's calendar button moves its TODO day: **Tomorrow**, or any day picked on the month it opens. A task due on the day shown, or overdue while Include overdue is on, has no such button: its deadline keeps it on the list whatever its TODO day, so change its due date in its dialog instead.\n\n**Agents**: a task an agent is working on (one of its sessions running or queued) stays in its place on the list and shows its session's state. Other tasks with sessions show a mark saying why they need you, the most urgent first:\n\n- **waiting on you**: one of its sessions is waiting on your answer;\n- **failed**: one of its sessions failed;\n- **ready to review**: the task is in the board's In review column;\n- **agent stopped**: its sessions have stopped (idle or finished) and the task is still In progress.\n\nA session finishing does not finish the task or move it to In review; only you do that. The count in the header and beside TODO in the sidebar is what is left on today's list, not counting the tasks an agent is working on.\n\nThe list keeps its order: a row stays where it was first drawn until you drag it by its grip. Ticking a task, an agent starting or stopping, or a change on the board never moves it, and a task new to the day joins at the foot. The order is kept on this device, per day.\n\n## Tasks and sessions\n\nA task is where work is asked for; a session is where it is done.\n\n- **Start session** (on a card with no session, or in the dialog's Sessions row) opens a dialog with a prompt prefilled from the title and notes, and under it New session's row of pickers: **Where it runs** (a host, Claude Code cloud from a host, or Cursor's cloud, as one chip), the **Repository** (the project's) and the **Branch** to start from, or **Folder on host** and the **Folder** to open as it is (your home until you pick one), the **Permission** level, and at the right the **Agent and model** with its **Effort**. The session starts at the Auto permission level unless you pick another. If the host is offline the button reads **Queue session** and the session starts when the host is back.\n- **Link existing** links sessions you already have; a session can be linked to several tasks.\n- Starting or linking a session moves a task that is in Not started to **In progress**. No other move is automatic.\n- The card's session line shows the linked session that most needs attention (Needs input first).\n\nDeleting a task leaves its sessions as they are.\n\n## Milestones\n\nA milestone splits a project into stages with a target date (End of month and In 3 months are shortcuts). **Plan → Milestones** shows a project's milestones on a timeline, each with its progress: the share of its tasks that are done. A milestone without a target date has no place on the timeline but is still a filter on the board and a choice in the task dialog. Deleting a milestone keeps its tasks, without a milestone.\n\n## Analytics: the Work tab\n\nHow tasks, milestones and the To do list moved over a range is **Analytics → Work**, described under [Analytics](./analytics.md#work). A project's **Stats** links to it with **Open in Analytics**.\n\n## Calendar\n\n**Plan → Calendar** is a month view with four layers you can switch in the sidebar:\n\n| Layer | What it shows | Editable |\n| --- | --- | --- |\n| Personal | Events you create here (New event, or `n`): title, all day or times, notes | Yes; drag to another day |\n| Google Calendar | Events from connected Google accounts, each in its account's colour | No: read-only, change them in Google |\n| Task due dates | Tasks with a due date | Drag moves the due date |\n| Automations | When scheduled automations will run (hourly ones are left off) | No |\n\nThe header counts the month's meetings, tasks due and automation runs. Times are read in your browser's time zone.\n\n**Connecting Google Calendar**: use the Google Calendar card in the calendar's sidebar (**Connect Google Calendar**, then **Add account** for more, up to five). Nothing is written to Google. A Google event opens read-only, with **Open in Google Calendar**, and **Join meeting** when it is a Meet, Zoom, Teams or Webex meeting. Remove an account from the same card. There is no separate Settings page for it.\n\n## What bots can do here\n\nBots can list and read projects, tasks and milestones, create and edit tasks (priority included) and move them between columns, create and edit projects, move sessions between projects, and archive (always asking first) or restore a project. They cannot read or edit the calendar. See [Bots](./bots.md).",
++    body: "**Plan** is the rail item for organising work. Its sidebar has **Tasks**, **TODO**, **Milestones**, **Calendar** and **Projects**, and Plan opens on the one at the top. What needs you is in the [Inbox](./inbox.md), a rail item of its own.\n\n## Projects\n\nA project is a saved scope with a name, an optional description, zero or more repositories (each with a base branch), and defaults for new sessions: a host, an agent, and which repositories are cloned by default. Sessions, tasks, milestones and automations are filed under a project.\n\n- A project is metadata only. Moving a session to another project (**Move to project…** in the session's menu) changes nothing on the host: the folder, branch and running agent stay as they are.\n- A session that names no project is listed under **Unassigned**, a project every workspace has. It cannot be deleted or renamed away.\n- A project with no repositories is allowed: it holds folder sessions, terminal sessions, tasks and milestones.\n\n**Plan → Projects** is where projects are made and edited: it lists each project with its repositories, **New project** in the header, and each project's settings. New session's project chip and the Project facet of the Sessions sidebar's filter menu also end in **New project…**; editing stays in Plan. The dialog has the name, an optional description (up to 500 characters, shown under the name on the project's page), the repositories (picked from what the GitHub App can reach; \"Manage repository access\" adds more on GitHub), and the optional defaults.\n\n**Delete project** archives it: nothing new goes in it and the automations aimed at it are paused (they stay paused if it comes back). It is refused while the project has open sessions; move or delete them first. A deleted project's sessions and history stay.\n\n## The Tasks board\n\n**Plan → Tasks** is one board for the workspace, filtered by **Project** and **Milestone** at the top (each view remembers its filter on this device). Columns, in order: **Not started**, **In progress**, **In review**, **Done**. The header counts open, in progress, done and overdue tasks.\n\n- **New task** (or `n`) opens the task dialog: title, notes, Status, Priority, Project, Milestone, Sessions, TODO day (the day it goes on your TODO list, apart from when it is due) and Due (a date with Today, Tomorrow, Next Monday, and an optional time).\n- **Add task** at a column's foot adds a one-line task to that column under the current filter.\n- Drag cards within and across columns. Ticking a card's checkbox moves it to Done.\n- A column shows its first 50 cards, and its head counts every card in it under the current filter. **Load more**, after its last card, shows the next 50; if they cannot be loaded, the column says so there with **Try again**.\n- A card shows its title, notes, priority, project, milestone, due date (red when overdue) and its session line.\n\n### Priority\n\nA task can have a priority: **Urgent**, **High**, **Medium** or **Low**, or none, which is where every task starts. Each level has its colour: Urgent is a red square with an exclamation mark; High (orange), Medium (blue) and Low (grey) are three bars with three, two or one of them lit. Set it in the task dialog's **Priority** row, or choose None to take it off.\n\nPriority never moves a card: a column keeps the order you dragged it into. **Add tasks** on TODO lists the most important first. A finished task no longer shows its priority.\n\nTasks have no assignee, since a workspace has one person. Tasks are Oppenheimer's own; there is no import from GitHub Issues or Linear.\n\n## TODO\n\n**Plan → TODO** is what you mean to work on, one day at a time (today unless you step to another day). A task's **TODO day** is separate from its **Due** date: a deadline does not have to be the day you work on it. For a day, the list shows:\n\n- the tasks put on that day and those due on it, timed ones first;\n- on today or a later day, open tasks put on an earlier day: they stay until they are done, so work that takes several days stays on the list (\"on TODO since …\");\n- with **Include overdue** on, open tasks due before today.\n\nA task ticked done stays on the day it was done. The dashed row at the foot adds a task put on that day with no due date, and **Add tasks** puts any open task on the day without changing its due date; it lists urgent work first. Clicking a task opens its dialog over TODO; clear its TODO day there to take it off the list.\n\nA row's calendar button moves its TODO day: **Tomorrow**, or any day picked on the month it opens. A task due on the day shown, or overdue while Include overdue is on, has no such button: its deadline keeps it on the list whatever its TODO day, so change its due date in its dialog instead.\n\n**Agents**: a task an agent is working on (one of its sessions running or queued) stays in its place on the list and shows its session's state. Other tasks with sessions show a mark saying why they need you, the most urgent first:\n\n- **waiting on you**: one of its sessions is waiting on your answer;\n- **failed**: one of its sessions failed;\n- **ready to review**: the task is in the board's In review column;\n- **agent stopped**: its sessions have stopped (idle or finished) and the task is still In progress.\n\nA session finishing does not finish the task or move it to In review; only you do that. The count in the header and beside TODO in the sidebar is what is left on today's list, not counting the tasks an agent is working on.\n\nThe list keeps its order: a row stays where it was first drawn until you drag it by its grip. Ticking a task, an agent starting or stopping, or a change on the board never moves it, and a task new to the day joins at the foot. The order is kept on this device, per day.\n\n## Tasks and sessions\n\nA task is where work is asked for; a session is where it is done.\n\n- **Start session** (on a card with no session, or in the dialog's Sessions row) opens a dialog with a prompt prefilled from the title and notes, and under it New session's row of pickers: **Where it runs** (a host, Claude Code cloud from a host, or Cursor's cloud, as one chip), the **Repository** (the project's) and the **Branch** to start from, or **Folder on host** and the **Folder** to open as it is (your home until you pick one), the **Permission** level, and at the right the **Agent and model** with its **Effort**. The session starts at the Auto permission level unless you pick another. If the host is offline the button reads **Queue session** and the session starts when the host is back.\n- **Link existing** links sessions you already have; a session can be linked to several tasks.\n- Starting or linking a session moves a task that is in Not started to **In progress**. No other move is automatic.\n- The card's session line shows the linked session that most needs attention (Needs input first).\n\nDeleting a task leaves its sessions as they are.\n\n## Milestones\n\nA milestone splits a project into stages with a target date (End of month and In 3 months are shortcuts). **Plan → Milestones** shows a project's milestones on a timeline, each with its progress: the share of its tasks that are done. A milestone without a target date has no place on the timeline but is still a filter on the board and a choice in the task dialog. Deleting a milestone keeps its tasks, without a milestone.\n\n## Analytics: the Work tab\n\nHow tasks, milestones and the To do list moved over a range is **Analytics → Work**, described under [Analytics](./analytics.md#work). A project's **Stats** links to it with **Open in Analytics**.\n\n## Calendar\n\n**Plan → Calendar** is a month view with four layers you can switch in the sidebar:\n\n| Layer | What it shows | Editable |\n| --- | --- | --- |\n| Personal | Events you create here (New event, or `n`): title, all day or times, notes | Yes; drag to another day |\n| Google Calendar | Events from connected Google accounts, each in its account's colour | No: read-only, change them in Google |\n| Task due dates | Tasks with a due date | Drag moves the due date |\n| Automations | When scheduled automations will run (hourly ones are left off) | No |\n\nThe header counts the month's meetings, tasks due and automation runs. Times are read in your browser's time zone.\n\n**Connecting Google Calendar**: use the Google Calendar card in the calendar's sidebar (**Connect Google Calendar**, then **Add account** for more, up to five). Nothing is written to Google. A Google event opens read-only, with **Open in Google Calendar**, and **Join meeting** when it is a Meet, Zoom, Teams or Webex meeting. Remove an account from the same card. There is no separate Settings page for it.\n\n## What bots can do here\n\nBots can list and read projects, tasks and milestones, create and edit tasks (priority included) and move them between columns, create and edit projects, move sessions between projects, and archive (always asking first) or restore a project. They cannot read or edit the calendar. See [Bots](./bots.md).",
+   },
+   {
+     id: "bots",
+diff --git a/packages/shared/src/schemas/__tests__/project-input.schema.spec.ts b/packages/shared/src/schemas/__tests__/project-input.schema.spec.ts
+index 2267ba09..05603a15 100644
+--- a/packages/shared/src/schemas/__tests__/project-input.schema.spec.ts
++++ b/packages/shared/src/schemas/__tests__/project-input.schema.spec.ts
+@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
+ import {
+   createProjectSchema,
+   MAX_PROJECT_REPOSITORIES,
++  PROJECT_DESCRIPTION_MAX,
+   updateProjectSchema,
+ } from '../project.schema.js';
+ 
+@@ -22,7 +23,7 @@ const issuesOf = (input: unknown) => {
+ 
+ /**
+  * `PATCH /projects/{id}` takes the `POST` body with every field optional: an
+- * absent field is left alone, `null` clears a default, and the repository
++ * absent field is left alone, `null` clears the description or a default, and the repository
+  * rules hold on every write. A regression that let `null` through for the
+  * name or the list, dropped a repository rule from the patch, kept an unknown
+  * key, or moved an error path would let a write the create refuses reach the
+@@ -33,6 +34,7 @@ describe('updateProjectSchema', () => {
+     expect(Object.keys(updateProjectSchema.shape)).toEqual(Object.keys(createProjectSchema.shape));
+     expect(Object.keys(updateProjectSchema.shape)).toEqual([
+       'name',
++      'description',
+       'repositories',
+       'defaultHostId',
+       'defaultAgent',
+@@ -56,6 +58,17 @@ describe('updateProjectSchema', () => {
+     ]);
+   });
+ 
++  it('takes a description up to its limit once trimmed, and null to clear it', () => {
++    const longest = 'a'.repeat(PROJECT_DESCRIPTION_MAX);
++    expect(updateProjectSchema.parse({ description: ` ${longest}\n` })).toEqual({
++      description: longest,
++    });
++    expect(updateProjectSchema.parse({ description: null })).toEqual({ description: null });
++    expect(issuesOf({ description: `${longest}a` })).toEqual([
++      { code: 'too_big', path: ['description'] },
++    ]);
++  });
++
+   it('strips keys no body takes, the slug included, at both levels', () => {
+     expect(
+       updateProjectSchema.parse({
+@@ -101,6 +114,7 @@ describe('updateProjectSchema', () => {
+   it('accepts what a create accepts, field for field', () => {
+     const body = {
+       name: 'Full',
++      description: 'Everything set',
+       repositories: [repository(7, true)],
+       defaultHostId: uuid,
+       defaultAgent: 'codex',
+diff --git a/packages/shared/src/schemas/project.schema.ts b/packages/shared/src/schemas/project.schema.ts
+index b273e25d..decf59eb 100644
+--- a/packages/shared/src/schemas/project.schema.ts
++++ b/packages/shared/src/schemas/project.schema.ts
+@@ -26,6 +26,9 @@ import { uuidSchema } from './scalars.js';
+ /** How many repositories one project may hold. The dialog shows them all at once. */
+ export const MAX_PROJECT_REPOSITORIES = 20;
+ 
++/** The longest description a project takes, once its ends are trimmed. */
++export const PROJECT_DESCRIPTION_MAX = 500;
++
+ /**
+  * One repository a project holds.
+  *
+@@ -64,6 +67,8 @@ export const projectRepositoriesSchema = z
+ 
+ const projectFields = {
+   name: displayNameSchema,
++  /** What the project is about, in a person's words. Null, or nothing but spaces, clears it. */
++  description: z.string().trim().max(PROJECT_DESCRIPTION_MAX).nullable(),
+   repositories: projectRepositoriesSchema,
+   /** A host the caller can use. Null clears it. A suggestion, never a grant. */
+   defaultHostId: uuidSchema.nullable(),
+@@ -71,9 +76,10 @@ const projectFields = {
+   defaultAgent: codingAgentSchema.nullable(),
+ };
+ 
+-/** `POST /projects`. Name and repositories are required (the list may be empty); the defaults are not. */
++/** `POST /projects`. Name and repositories are required (the list may be empty); the rest is not. */
+ export const createProjectSchema = z.object({
+   name: projectFields.name,
++  description: projectFields.description.optional(),
+   repositories: projectFields.repositories,
+   defaultHostId: projectFields.defaultHostId.optional(),
+   defaultAgent: projectFields.defaultAgent.optional(),
+@@ -84,7 +90,7 @@ export type CreateProjectDto = z.infer<typeof createProjectSchema>;
+ /**
+  * `PATCH /projects/{id}`: the create body with every field optional, so a
+  * name-only caller keeps working; an absent field is left as it is, and `null`
+- * clears a default.
++ * clears the description or a default.
+  */
+ export const updateProjectSchema = createProjectSchema.partial();
+ 
+diff --git a/packages/translations/en/browser.json b/packages/translations/en/browser.json
+index 82650dd5..9f844e65 100644
+--- a/packages/translations/en/browser.json
++++ b/packages/translations/en/browser.json
+@@ -941,6 +941,8 @@
+       "gone": "That project is no longer here.",
+       "name": "Name",
+       "namePlaceholder": "Name your project",
++      "description": "Description",
++      "descriptionPlaceholder": "What this project is about",
+       "repositories": "Repositories",
+       "addRepository": "Add a repository…",
+       "repositoriesHint": "Sessions in this project can clone these. Add at least one.",
+diff --git a/packages/translations/en/index.json b/packages/translations/en/index.json
+index f4ee3172..60bae941 100644
+--- a/packages/translations/en/index.json
++++ b/packages/translations/en/index.json
+@@ -941,6 +941,8 @@
+       "gone": "That project is no longer here.",
+       "name": "Name",
+       "namePlaceholder": "Name your project",
++      "description": "Description",
++      "descriptionPlaceholder": "What this project is about",
+       "repositories": "Repositories",
+       "addRepository": "Add a repository…",
+       "repositoriesHint": "Sessions in this project can clone these. Add at least one.",
+diff --git a/packages/translations/en/projects.json b/packages/translations/en/projects.json
+index edd24227..5c4972ff 100644
+--- a/packages/translations/en/projects.json
++++ b/packages/translations/en/projects.json
+@@ -5,6 +5,8 @@
+     "gone": "That project is no longer here.",
+     "name": "Name",
+     "namePlaceholder": "Name your project",
++    "description": "Description",
++    "descriptionPlaceholder": "What this project is about",
+     "repositories": "Repositories",
+     "addRepository": "Add a repository…",
+     "repositoriesHint": "Sessions in this project can clone these. Add at least one.",
+diff --git a/packages/translations/es/browser.json b/packages/translations/es/browser.json
+index 1a3d7117..4ae65545 100644
+--- a/packages/translations/es/browser.json
++++ b/packages/translations/es/browser.json
+@@ -949,6 +949,8 @@
+       "gone": "Ese proyecto ya no está aquí.",
+       "name": "Nombre",
+       "namePlaceholder": "Ponle nombre al proyecto",
++      "description": "Descripción",
++      "descriptionPlaceholder": "De qué trata este proyecto",
+       "repositories": "Repositorios",
+       "addRepository": "Añadir un repositorio…",
+       "repositoriesHint": "Las sesiones de este proyecto pueden clonarlos. Añade al menos uno.",
+diff --git a/packages/translations/es/index.json b/packages/translations/es/index.json
+index 836a5042..ea07ccd7 100644
+--- a/packages/translations/es/index.json
++++ b/packages/translations/es/index.json
+@@ -949,6 +949,8 @@
+       "gone": "Ese proyecto ya no está aquí.",
+       "name": "Nombre",
+       "namePlaceholder": "Ponle nombre al proyecto",
++      "description": "Descripción",
++      "descriptionPlaceholder": "De qué trata este proyecto",
+       "repositories": "Repositorios",
+       "addRepository": "Añadir un repositorio…",
+       "repositoriesHint": "Las sesiones de este proyecto pueden clonarlos. Añade al menos uno.",
+diff --git a/packages/translations/es/projects.json b/packages/translations/es/projects.json
+index 25eb08c1..22aedabc 100644
+--- a/packages/translations/es/projects.json
++++ b/packages/translations/es/projects.json
+@@ -5,6 +5,8 @@
+     "gone": "Ese proyecto ya no está aquí.",
+     "name": "Nombre",
+     "namePlaceholder": "Ponle nombre al proyecto",
++    "description": "Descripción",
++    "descriptionPlaceholder": "De qué trata este proyecto",
+     "repositories": "Repositorios",
+     "addRepository": "Añadir un repositorio…",
+     "repositoriesHint": "Las sesiones de este proyecto pueden clonarlos. Añade al menos uno.",
+diff --git a/product/design/console/screens.md b/product/design/console/screens.md
+index f39eeb44..f62676dc 100644
+--- a/product/design/console/screens.md
++++ b/product/design/console/screens.md
+@@ -205,7 +205,8 @@
+   it. A name belongs to one session, so it is never offered to the next
+   one as the chips' choices are, nor given to a blank terminal another
+   screen's Open terminal starts through New session. The project chip's foot action is **New project…**, a
+-  dialog over the console: the name; Repositories as a field that
++  dialog over the console: the name; an optional Description (since
++  2026-12-24); Repositories as a field that
+   adds one at a time from the App's list (`RepositoryAddField`), whose
+   pane ends in the same **Manage repository access** row as the
+   repository chip — an organization's repositories appear once the App is
+diff --git a/product/design/foundations/api-modules-and-data-model.md b/product/design/foundations/api-modules-and-data-model.md
+index 09d33e94..be34b02d 100644
+--- a/product/design/foundations/api-modules-and-data-model.md
++++ b/product/design/foundations/api-modules-and-data-model.md
+@@ -820,7 +820,8 @@ there.
+ 
+ **`projects/`**
+ 
+-- `project` — `id`, `organizationId`, `name`, `slug`, `defaultHostId`
++- `project` — `id`, `organizationId`, `name`, `description` null (at most
++  500 characters, since 2026-12-24), `slug`, `defaultHostId`
+   null, `defaultAgent` null, `isUnassigned`, `createdByUserId` null
+   (audit, `ON DELETE SET NULL`), `archivedAt`, timestamps. Unique
+   `(organizationId, slug)` and `(organizationId, id)`, the second added
+@@ -1046,7 +1047,7 @@ GET    /installations/{id}/repositories/{githubRepoId}/branches  read Installati
+ 
+ GET    /projects                  read Project       projects:read    with their repositories and defaults
+ GET    /projects/{id}             read Project       projects:read
+-POST   /projects                  create Project     projects:write   name, repositories, defaults
++POST   /projects                  create Project     projects:write   name, description, repositories, defaults
+ PATCH  /projects/{id}             update Project     projects:write   any of those; repositories replaced as a set
+ DELETE /projects/{id}             update Project     projects:write   archive; refuses while sessions are listed in it
+ 
+diff --git a/product/design/plan/plan-product.md b/product/design/plan/plan-product.md
+index dc8d2d20..4eea9687 100644
+--- a/product/design/plan/plan-product.md
++++ b/product/design/plan/plan-product.md
+@@ -26,6 +26,7 @@ this note says what the real thing does instead.
+   Since 2026-11-09 the page also has Stats (`?view=stats`, `plan-milestones-stats-accounts.md` §4 for one
+   project): tasks completed and created per week, and tokens and cost once
+   sessions report them, over a period against the one before.
++  Since 2026-12-24 a project's description shows under its name there.
+   Since 2026-12-07 the views also hold **Artifacts** (`/plan/artifacts`,
+   with how many pages the workspace keeps), the gallery of the pages the
+   bots published, moved here from a rail item of its own

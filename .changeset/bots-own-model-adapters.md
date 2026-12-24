@@ -1,5 +1,5 @@
 ---
-'@oppenheimer/backend-engine': minor
+'@oppenheimer/agents-sdk': minor
 ---
 
 A new package for the bots' own agent loop. Its first layer talks to
