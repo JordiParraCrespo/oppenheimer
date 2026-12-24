@@ -68,6 +68,10 @@ This is the part that is local to writing code, rather than to laying it out:
 - A module publishes its `domain/`, `dtos/`, ports, DI tokens, bus messages and
   inbound adapters. Everything else is its own.
 
+**Reads that do not depend on each other start together** (`Promise.all`), and
+**no query is awaited inside a loop**: read what every row needs in one
+statement, by its ids.
+
 ## CQRS command/query handlers
 
 Use `@nestjs/cqrs`. Each use case is one handler — this is how
@@ -95,6 +99,17 @@ single-responsibility is enforced (no god-services).
 - State changes go through domain methods (e.g. `user.updateProfile(...)`),
   which raise domain events via `addEvent(...)`.
 - No TypeORM, NestJS or HTTP imports in `domain/`.
+- **A lock in the repository does not move the rule there.** A check that has to
+  hold under the lock (is the project archived, may this reason replace that one)
+  is still an entity method or a policy, which the repository or listener asks
+  with the row it holds, as `ProjectRepository.archiveIfUnused` does. Comparing a
+  cap with its count is the one exception.
+- **Instants go through `Time` and `Duration`** (`@oppenheimer/shared/time`):
+  `Time.now().subtract(Duration.days(retentionDays))`, never `Date.now() - …`.
+  A rule takes now as an argument. A `Duration` day is 24 hours; a calendar day
+  or month needs the reader's time zone.
+- **Money and exact numbers never go through float arithmetic or `toFixed`.**
+  Which helper fits is the table in `apps/api/CONTRIBUTING.md`, section 10.
 
 ## Repository ports & adapters
 
@@ -336,6 +351,10 @@ paths that never reach an HTTP response (the outbox relay, queue processors,
 the standalone `packages/backend/*` services, which have no `@oppenheimer` deps by
 design).
 
+A plain `new Error(...)` is therefore the exception, and says why it is one: its
+message, or a comment, names the state the code makes impossible or the path
+that has no response.
+
 ### Wrapping a third-party service
 
 When a module delegates to something with its own error vocabulary — as the
@@ -364,7 +383,8 @@ Document each failure on the controller so it reaches the OpenAPI document:
 
 A route that writes and then reads the row back documents the not-found of that
 read too: the row can be removed in between. `detail` is our own sentence, never
-the vendor's text, which belongs in `cause` and the log.
+the vendor's text, which belongs in `cause` and the log. A list with a cursor
+documents the 400 `GENERIC.ARGUMENT_INVALID` of a malformed one.
 
 The 401/403 every guarded route can produce are covered once at the **class**
 level by `@ApiAuthProblemResponses()` from `@oppenheimer/backend-core` — apply that to
@@ -451,6 +471,11 @@ DeleteUserCommand → UserEntity.delete() raises UserDeletedDomainEvent (with re
   → commit → relay delivers (wake now; poll as safety net)
   → @OnEvent handler → (Email Queue → Processor)
 ```
+
+**Recurring work is a job scheduler, and nothing else**: `upsertJobScheduler` in
+a processor's `onApplicationBootstrap`, once for all replicas. No `@Cron`, and no
+`setInterval` for anything but one replica's own keepalive or refresh. Copy
+`outbox/infrastructure/outbox-retention.processor.ts`.
 
 ## Cross-cutting concerns
 

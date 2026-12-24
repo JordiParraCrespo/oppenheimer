@@ -87,6 +87,10 @@ look, is the shape this rule forbids.
   parts live in one file as `Root.Part` (`Object.assign`); an app keeps one
   component per file, so a compound a feature needs is the kit's, and a
   feature that grows one promotes it.
+- **Markup reads as what it draws.** What it needs is worked out above the
+  `return`, in the feature's `lib/` or in the domain package, and has a name. A
+  choice among three or more looks is a small component with early returns, not
+  a ternary in the JSX.
 
 Why: `QueryState` took its rungs as `pending`, `errorFallback`,
 `errorClassName`, `renderError` and `empty={{ when, show }}`, and each new

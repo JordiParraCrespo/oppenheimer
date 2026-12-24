@@ -170,6 +170,10 @@ fails `generate:openapi` and lists the collisions, so a new controller class
 needs a name no other module uses (`FindThingsHttpController`, never
 `ListHttpController`), and a façade method a name unique in the API.
 
+Say what a name does not: the operation's summary says what it does and what it
+refuses, and a response property has a description when its unit, its meaning or
+when it is `null` is not plain from the name. One that repeats the name is noise.
+
 ## Validation
 
 - Request DTOs use Zod schemas from `packages/shared`
@@ -263,6 +267,12 @@ Request logging comes from `LoggingModule` in `@oppenheimer/backend-core`
   // CORRECT — one JSON line with searchable top-level fields
   this.logger.log({ message: "Saved user", userId });
   ```
+
+- **An event worth searching for has a typed builder** in
+  `application/<subject>-log.factory.ts`, with a literal `message` and a
+  parameter for each field that may be logged. Copy
+  `automations/application/automation-run-log.factory.ts`. A line nobody
+  searches for is built in place.
 
 - **Errors pass the stack as the second argument, through `loggedStack`.**
   Passing the error object itself loses the trace, and a raw stack or message

@@ -150,6 +150,7 @@ frontmatter; this is the index.
 
 | When you are… | Read |
 | --- | --- |
+| writing any TypeScript or a script | `readable-code.md` (branches, named values, closed sets, comments, reuse) |
 | writing anything in `apps/api` | `apps/api/ARCHITECTURE.md` (Domain-Driven Hexagon), `nestjs-architecture.md` (slices, CQRS, errors as RFC 7807, events), `nestjs-di.md`, `api-config.md` (config, controllers, Swagger, rate limits); a new module is `/scaffold-module` |
 | touching a table, an entity or a migration | `database-design.md`, `typeorm.md`; a new table is `/design-database` |
 | writing or pruning a backend test | `testing-backend.md`; the value bar is `/test-audit` |
