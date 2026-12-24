@@ -128,7 +128,7 @@ describe('SendSessionPromptCommandHandler', () => {
     );
     expect(dispatch.typeKeys).toHaveBeenCalledWith(session, {
       window: 0,
-      keys: ['Now run the tests', '\r'],
+      keys: ['\u001b[200~Now run the tests\u001b[201~', '\r'],
       gapMs: 60,
     });
     expect(vi.mocked(sessions.appendEventsIf).mock.invocationCallOrder[0]).toBeLessThan(

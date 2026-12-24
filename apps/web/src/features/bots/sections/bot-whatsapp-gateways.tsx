@@ -7,7 +7,8 @@ import { BotWhatsappNumber } from '@/features/bots/sections/bot-whatsapp-number'
 /**
  * The reader's WhatsApp numbers that can route chats to this bot (connected,
  * with the owner's own number confirmed), one card each, each card reading
- * its chats on its own. A line says so when there is none.
+ * its chats on its own. A line says so when there is none. A refetch that
+ * fails keeps either and says so above it.
  */
 export function BotWhatsappGateways({ botId }: { botId: string }) {
   const { t } = useTranslation();
@@ -16,26 +17,24 @@ export function BotWhatsappGateways({ botId }: { botId: string }) {
     (account) => account.status === 'connected' && account.ownerNumber,
   );
 
-  if (usable.length === 0) {
-    return (
-      <p className="m-0 px-1 text-sm text-fg-muted">{t('bots.settings.gateways.noWhatsapp')}</p>
-    );
-  }
-
   return (
     <>
       <ErrorAlert error={error} fallback={t('bots.settings.gateways.whatsappFailed')} />
-      {usable.map((account) => (
-        <QueryState key={account.id}>
-          <QueryState.Pending>
-            <BotGatewaysSkeleton />
-          </QueryState.Pending>
-          <QueryState.Error fallback={t('bots.settings.gateways.chatsFailed')} />
-          <QueryState.Data>
-            <BotWhatsappNumber botId={botId} account={account} bots={bots} />
-          </QueryState.Data>
-        </QueryState>
-      ))}
+      {usable.length === 0 ? (
+        <p className="m-0 px-1 text-sm text-fg-muted">{t('bots.settings.gateways.noWhatsapp')}</p>
+      ) : (
+        usable.map((account) => (
+          <QueryState key={account.id}>
+            <QueryState.Pending>
+              <BotGatewaysSkeleton />
+            </QueryState.Pending>
+            <QueryState.Error fallback={t('bots.settings.gateways.chatsFailed')} />
+            <QueryState.Data>
+              <BotWhatsappNumber botId={botId} account={account} bots={bots} />
+            </QueryState.Data>
+          </QueryState>
+        ))
+      )}
     </>
   );
 }

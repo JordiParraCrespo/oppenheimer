@@ -22,7 +22,7 @@ import { WhatsappOwnerChatRow } from '@/features/whatsapp/components/whatsapp-ow
 import { useChatsFilter } from '@/features/whatsapp/hooks/use-chats-filter';
 import { CHAT_TABS, type ChatTab } from '@/features/whatsapp/lib/chats-search';
 import { WhatsappChatRow } from '@/features/whatsapp/sections/whatsapp-chat-row';
-import { WhatsappChatsBulk } from '@/features/whatsapp/sections/whatsapp-chats-bulk';
+import { type Ticks, WhatsappChatsBulk } from '@/features/whatsapp/sections/whatsapp-chats-bulk';
 
 /**
  * A number's chats, with who answers each, one page at a time from the API:
@@ -44,20 +44,20 @@ export function WhatsappChats({
   const { filter, query: asked, setTab, setQuery, setBy, setPage, clear } = useChatsFilter();
   const query = useDeferredValue(asked);
   const { data: page, error } = useSuspenseWhatsappChats(account.id, query);
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [ticked, setTicked] = useState<Ticks>(new Map());
   const defaultBotName = bots.find((bot) => bot.id === account.answeringBotId)?.name ?? null;
   const onPage = page.rows.flatMap((row) => (row.isOwner ? [] : [row.chatId]));
   const allTicked = onPage.length > 0 && onPage.every((id) => ticked.has(id));
   const { facets } = page;
   const narrowed = Boolean(filter.query.trim()) || filter.by !== 'all';
   const narrow = (apply: () => void) => {
-    setTicked(new Set());
+    setTicked(new Map());
     apply();
   };
   const tick = (chatId: string, on: boolean) =>
     setTicked((previous) => {
-      const next = new Set(previous);
-      if (on) next.add(chatId);
+      const next = new Map(previous);
+      if (on) next.set(chatId, Symbol(chatId));
       else next.delete(chatId);
       return next;
     });
@@ -110,15 +110,18 @@ export function WhatsappChats({
           emptyText={(words) => t('settings.whatsapp.chats.byNoMatch', { query: words })}
         />
       </div>
-      {ticked.size > 0 ? (
-        <WhatsappChatsBulk
-          accountId={account.id}
-          chatIds={[...ticked]}
-          bots={bots}
-          defaultBotName={defaultBotName}
-          onDone={() => setTicked(new Set())}
-        />
-      ) : null}
+      <WhatsappChatsBulk
+        accountId={account.id}
+        ticked={ticked}
+        bots={bots}
+        defaultBotName={defaultBotName}
+        onAnswered={(answered) =>
+          setTicked(
+            (current) => new Map([...current].filter(([id, tick]) => answered.get(id) !== tick)),
+          )
+        }
+        onClear={() => setTicked(new Map())}
+      />
       <div
         aria-busy={asked !== query || undefined}
         className="flex flex-col gap-2.5 transition-opacity aria-busy:opacity-60"
@@ -153,10 +156,10 @@ export function WhatsappChats({
                   disabled={onPage.length === 0}
                   onCheckedChange={(checked) =>
                     setTicked((previous) => {
-                      const next = new Set(previous);
+                      const next = new Map(previous);
                       for (const id of onPage) {
-                        if (checked === true) next.add(id);
-                        else next.delete(id);
+                        if (checked !== true) next.delete(id);
+                        else if (!next.has(id)) next.set(id, Symbol(id));
                       }
                       return next;
                     })
