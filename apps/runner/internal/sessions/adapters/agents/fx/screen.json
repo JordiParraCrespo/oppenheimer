@@ -12,9 +12,9 @@
       "region": "bottom:3",
       "any": [
         "(?m)\\benter (confirm|answer)\\s+(· )?esc cancel\\s*$",
-        "(?m)\\benter run\\s+esc cancel this turn\\b"
+        "(?m)\\benter run\\s+esc cancel\\b"
       ],
-      "note": "The keys of an open dialog: an approval or a question. The second line of keys, for a request out of credits or past its limit, is read off 0.0.21's binary, not watched."
+      "note": "The keys of an open dialog: an approval or a question. The second line of keys, for a request that needs the person, is from fx's source for 0.0.21 and was not watched live; a narrow pane cuts its end."
     },
     {
       "id": "sign-in",
@@ -53,11 +53,11 @@
       "priority": 960,
       "region": "bottom:20",
       "any": [
-        "(?m) · retrying (in \\d|\\(try \\d)",
+        "(?m) · (retrying (in \\d|\\(try \\d)|in \\d+\\w*( \\d+\\w*)? \\(try \\d)",
         "(?m) · compacting, then retrying",
-        "(?m)^\\s*(\\S\\s+)?Connection lost\\b"
+        "(?m)^\\s*(\\S\\s+)?Connection lost\\s*$"
       ],
-      "note": "A request fx sends again by itself. Watched offline; the other reasons are from its docs."
+      "note": "A request fx sends again by itself; `stopped after` in place of the next try is a turn that ended. Watched offline; the other reasons are from its docs."
     },
     {
       "id": "prompt",

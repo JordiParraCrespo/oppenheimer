@@ -17,9 +17,17 @@
       "id": "picker",
       "state": "blocked",
       "priority": 1040,
+      "region": "bottom:2",
+      "any": ["│\\s*\\n╰─+╯\\s*\\z"],
+      "note": "A closed box at the foot of the screen, where the prompt was: the models, the sessions, the provider to sign in to. The prompt closes its box too in the IME-safe layout, but leaves the end of its last row open."
+    },
+    {
+      "id": "sign-in-step",
+      "state": "blocked",
+      "priority": 1030,
       "region": "bottom:20",
-      "any": ["(?m)^│ ❯ .*\\n(│.*\\n)*╰─+╯\\s*\\z"],
-      "note": "A box with a chosen row at the foot of the screen, where the prompt was, such as the provider to sign in to."
+      "any": ["(?m)^│ \\(⎋ to cancel"],
+      "note": "The code or key a provider's sign-in waits for. Its address is under the box."
     },
     {
       "id": "title-waiting",

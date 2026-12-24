@@ -40,6 +40,12 @@ func TestFxsDocumentedStatusLinesAreNotIdle(t *testing.T) {
 		"Blocked by the content filter · press Esc and rephrase":           domain.StateBlocked,
 		"This request crashed fx twice · Enter to retry, Esc to cancel":    domain.StateBlocked,
 		"Interrupted more than a day ago · Enter to resume, Esc to cancel": domain.StateBlocked,
+		"⚠ Rate limited · retrying in 1m 05s":                              domain.StateWorking,
+		"Connection lost · in 1s (try 2)":                                  domain.StateWorking,
+		"  ↑↓ choose   enter run   esc cancel this tu":                     domain.StateBlocked,
+		"⚠ Connection lost · stopped after 3 attempts":                     domain.StateIdle,
+		"⚠ Connection lost · stream closed · stopped after 2 attempts":     domain.StateIdle,
+		"  Connection lost errors now retry twice; tests pass.":            domain.StateIdle,
 		"• Running":                domain.StateIdle,
 		"Running (2 of 3 pods up)": domain.StateIdle,
 	} {
