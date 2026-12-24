@@ -1,14 +1,11 @@
 import { Button, Launcher, LauncherItem } from '@oppenheimer/design-system-web';
 import {
-  BotIcon,
   ChevronLeftIcon,
   GlobeIcon,
   type LucideIcon,
   MessageSquarePlusIcon,
   MonitorIcon,
-  PanelsTopLeftIcon,
   SmartphoneIcon,
-  SparklesIcon,
   SquareTerminalIcon,
 } from '@oppenheimer/design-system-web/icons';
 import type { CodingAgentId } from '@oppenheimer/shared/agents';
@@ -18,10 +15,11 @@ import type { PreviewTab } from '../../lib/preview-open';
 import type { KeptSideItem, SideEngine } from '../../lib/side-pane';
 import { SideAgentPicker } from './side-agent-picker';
 import { SideBotPicker } from './side-bot-picker';
+import { type SideChat, SideChatsList } from './side-chats-list';
 import { SideSessionPicker } from './side-session-picker';
 
 type Preview = Exclude<PreviewTab, 'browser'>;
-type Pane = 'root' | 'chats' | 'agent' | 'session' | 'bot';
+type Pane = 'root' | 'chats' | SideChat;
 
 const PREVIEW_ICONS: Record<Preview, LucideIcon> = {
   simulator: SmartphoneIcon,
@@ -122,45 +120,24 @@ export function SidePaneLauncher({
         {t('sessions.side.launcher.back')}
       </Button>
       {pane === 'chats' ? (
-        <div className="flex flex-1 flex-col justify-center pb-12">
-          <Launcher aria-label={t('sessions.side.launcher.sideChats')}>
-            {terminals ? (
-              <LauncherItem
-                icon={<SparklesIcon />}
-                detail={t('sessions.side.launcher.agentDetail')}
-                onClick={() => setPane('agent')}
-              >
-                {t('sessions.side.launcher.agent')}
-              </LauncherItem>
-            ) : null}
-            <LauncherItem
-              icon={<PanelsTopLeftIcon />}
-              detail={t('sessions.side.launcher.sessionDetail')}
-              onClick={() => setPane('session')}
-            >
-              {t('sessions.side.launcher.session')}
-            </LauncherItem>
-            {bots ? (
-              <LauncherItem icon={<BotIcon />} onClick={() => setPane('bot')}>
-                {t('sessions.side.launcher.bot')}
-              </LauncherItem>
-            ) : null}
-          </Launcher>
-        </div>
-      ) : pane === 'agent' ? (
+        <SideChatsList terminals={terminals} bots={bots} onPick={setPane} />
+      ) : null}
+      {pane === 'agent' ? (
         <SideAgentPicker
           session={session}
           onStart={onStartAgent}
           opening={opening === 'shell' ? null : opening}
         />
-      ) : pane === 'session' ? (
+      ) : null}
+      {pane === 'session' ? (
         <SideSessionPicker
           currentSessionId={sessionId}
           onPick={(id) => onOpen({ kind: 'session', sessionId: id })}
         />
-      ) : (
+      ) : null}
+      {pane === 'bot' ? (
         <SideBotPicker onPick={(id) => onOpen({ kind: 'bot', botId: id })} />
-      )}
+      ) : null}
     </div>
   );
 }

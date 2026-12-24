@@ -5,18 +5,11 @@ import {
   SortableGroup,
   sortableProjectId,
 } from '@oppenheimer/design-system-web';
-import {
-  matchesQuery,
-  type SessionEntity,
-  sessionAgentLabel,
-  sessionSearchOf,
-} from '@oppenheimer/frontend-consumer';
+import type { SessionEntity } from '@oppenheimer/frontend-consumer';
 import {
   useProjectsStoppedShort,
   useSuspenseSessionsSidebar,
-  useUnattendedSessionsShown,
 } from '@oppenheimer/frontend-consumer/react';
-import { useDeploymentCapabilities } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert, useDragLabels, useOfflineOnce } from '@oppenheimer/frontend-web';
 import { useNavigate } from '@tanstack/react-router';
 import { lazy, Suspense, useState } from 'react';
@@ -33,26 +26,14 @@ import { splitPinned } from '../lib/session-pins';
 import { FoldedChildrenContext, useFoldedChildrenState } from './hooks/use-folded-children';
 import { useFoldedGroups } from './hooks/use-folded-groups';
 import { useFoldedSessions } from './hooks/use-folded-sessions';
-import { useHiddenProjects } from './hooks/use-hidden-projects';
-import { usePinnedOnly } from './hooks/use-pinned-only';
-import { useSessionFilters } from './hooks/use-session-filters';
-import { useShowHidden } from './hooks/use-show-hidden';
+import { useSidebarFilters } from './hooks/use-sidebar-filters';
 import { PROJECTS_GROUP, useSidebarOrder } from './hooks/use-sidebar-order';
+import { useSidebarVisibility } from './hooks/use-sidebar-visibility';
+import { useUnattendedReminders } from './hooks/use-unattended-reminders';
 import { listedProjects } from './lib/hidden-projects';
 import { listedSessions } from './lib/hidden-sessions';
-import {
-  activeFilters,
-  agentOptions,
-  applyFilters,
-  DEFAULT_FILTERS,
-  hostOptions,
-  isFiltered,
-  projectOptions,
-  repositoryOptions,
-  statusOptions,
-  withoutChip,
-} from './lib/session-filters';
-import { drawnSessions } from './lib/session-tree';
+import { applyFilters, DEFAULT_FILTERS } from './lib/session-filters';
+import { drawnRows } from './lib/session-tree';
 import { PinnedGroup } from './pinned-group';
 import { ProjectGroup } from './project-group';
 import { SessionsSelectionBar } from './sessions-selection-bar/sessions-selection-bar';
@@ -80,11 +61,10 @@ const DeleteSessionsDialog = lazy(() =>
  * above the list). A refetch that fails keeps the groups and says so above
  * them.
  *
- * Filters and search are state, not URL: the console's URL is the open
- * session, and a filter must not change which one that is. The filters and
- * sort are kept on this device (`useSessionFilters`), so the list comes back
- * narrowed the way it was left; a remembered pick the menu no longer offers
- * reads as "all" and is forgotten. The search is not kept.
+ * Each thing the reader does to the list is a hook: narrowing it
+ * (`useSidebarFilters`), leaving things out of it (`useSidebarVisibility`),
+ * ordering it (`useSidebarOrder`), folding it and picking rows. This component
+ * runs the sessions through them, in that order, and draws what is left.
  *
  * The projects and their sessions drag into the reader's own order
  * (`useSidebarOrder`), on the sidebar's own `DragProvider`, filtered or not:
@@ -94,13 +74,11 @@ const DeleteSessionsDialog = lazy(() =>
  * and searched like the rest; a project left with no session to draw is not
  * drawn at all. The groups the reader folded stay
  * folded on the next visit (`useFoldedGroups`), and so do the projects the
- * reader hid from the filter menu (`useHiddenProjects`): a
- * hidden project's group and sessions are not drawn, unless the project
- * filter picks it, and its pinned sessions stay pinned. Pinned only
- * (`usePinnedOnly`), kept on this device too, draws Pinned and no project.
- * A session hidden through the API (a bot's, a script's, or one the reader
+ * reader hid from the filter menu: a hidden project's group and sessions are
+ * not drawn, unless the project filter picks it, and its pinned sessions stay
+ * pinned. Pinned only draws Pinned and no project. A session hidden through the API (a bot's, a script's, or one the reader
  * hid from its menu) is not drawn anywhere, pinned or not, until Show hidden
- * sessions (`useShowHidden`, kept on this device) draws it, marked Hidden.
+ * sessions draws it, marked Hidden.
  *
  * Rows can be picked to act on together (`useSessionSelectionStore`): the
  * store is the sidebar's, each row subscribes to its own pick, and the sidebar
@@ -116,21 +94,14 @@ const DeleteSessionsDialog = lazy(() =>
 export function SessionsSidebarBody() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { sessions: all, projects, hosts: everyHost, error, retry } = useSuspenseSessionsSidebar();
+  const { sessions: all, projects, hosts, error, retry } = useSuspenseSessionsSidebar();
   // More projects than the walk reads, or a page of it failed: the groups drawn are not all.
   const projectsShort = useProjectsStoppedShort();
   const loadError = useOfflineOnce(error);
-  const hosts = everyHost.map((host) => ({ id: host.id, name: host.name }));
-  const [query, setQuery] = useState('');
   const { folded: closed, setOpen } = useFoldedGroups();
   const list = useFoldedSessions();
-  const { hidden, setShown, showAll } = useHiddenProjects();
-  const { pinnedOnly, setPinnedOnly } = usePinnedOnly();
-  const { showHidden, setShowHidden } = useShowHidden();
-  const [unattendedShown, setUnattendedShown] = useUnattendedSessionsShown();
-  const { data: unattendedAfterMinutes = null } = useDeploymentCapabilities({
-    select: (deployment) => deployment.session_unattended_after_minutes,
-  });
+  const visibility = useSidebarVisibility();
+  const reminders = useUnattendedReminders();
   const [deleting, setDeleting] = useState<SessionEntity | null>(null);
   const [deletingMany, setDeletingMany] = useState<SessionEntity[] | null>(null);
   // A later write that lands clears it, and so does Dismiss.
@@ -138,38 +109,14 @@ export function SessionsSidebarBody() {
   const dialogs = useConsoleDialog();
   const dragLabels = useDragLabels();
 
-  const projectNames = new Map(
-    projects.map((project) => [
-      project.id,
-      project.isUnassigned ? t('projects.unassigned') : project.name,
-    ]),
-  );
-  const options = {
-    project: projectOptions(
-      [...projectNames].map(([id, name]) => ({ id, name })),
-      t('sessions.filters.allProjects'),
-    ),
-    repository: repositoryOptions(all, t('sessions.filters.allRepositories')),
-    // An agent's name is the vendor's product name, the catalog's own.
-    agent: agentOptions(all, t('sessions.filters.allAgents'), sessionAgentLabel),
-    host: hostOptions(all, hosts, t('sessions.filters.allHosts')),
-    status: statusOptions(t('sessions.filters.allStatuses'), (status) =>
-      t(`sessions.filters.statuses.${status}`),
-    ),
-  };
-  const [filters, setFilters] = useSessionFilters(options);
-  const hiddenSessions = listedSessions(all, showHidden);
-  const projectsById = new Map(projects.map((project) => [project.id, project]));
-  const search = sessionSearchOf(query, t('projects.unassigned'));
-  const visible = applyFilters(hiddenSessions.sessions, filters).filter((session) =>
-    matchesQuery(session, search, projectsById.get(session.projectId)),
-  );
-  const dirty = isFiltered(filters);
-  const narrowed = dirty || query.trim().length > 0;
+  const filtering = useSidebarFilters({ sessions: all, projects, hosts });
+  const { filters, narrowed, query } = filtering;
+  const listable = listedSessions(all, visibility.showHidden);
+  const visible = filtering.narrow(listable.sessions);
   const pins = useSessionPins();
   const { pinned, rest } = splitPinned(visible, pins.pins);
   const picked = filters.project[0] ?? null;
-  const listing = listedProjects(projects, rest, hidden, picked);
+  const listing = listedProjects(projects, rest, visibility.hidden, picked);
   const {
     groups,
     pinned: pinnedRows,
@@ -179,16 +126,16 @@ export function SessionsSidebarBody() {
     projects,
     listed: listing.listed,
     sessions: listing.sessions,
-    every: applyFilters(hiddenSessions.sessions, { ...DEFAULT_FILTERS, sort: filters.sort }),
+    every: applyFilters(listable.sessions, { ...DEFAULT_FILTERS, sort: filters.sort }),
     pinned,
     pins,
     custom: filters.sort === 'custom',
-    onReorder: () => setFilters((current) => ({ ...current, sort: 'custom' })),
+    onReorder: () => filtering.change({ sort: 'custom' }),
     onWrite: setFailure,
   });
   const occupied = new Set(listing.sessions.map((session) => session.projectId));
   const { shown, count, empty } = sidebarList(t, {
-    pinnedOnly,
+    pinnedOnly: visibility.pinnedOnly,
     groups,
     occupied,
     picked,
@@ -197,17 +144,15 @@ export function SessionsSidebarBody() {
     narrowed,
     query,
   });
-  // A folded group's rows are not drawn, so a Shift-click does not reach them;
-  // nor are any while the whole list is folded, nor a folded parent's children.
   const folds = useFoldedChildrenState();
-  const drawn = !list.open
-    ? []
-    : [
-        ...drawnSessions(pinned, folds.folded),
-        ...shown.flatMap(({ project, sessions: members }) =>
-          closed.includes(project?.id ?? 'unfiled') ? [] : drawnSessions(members, folds.folded),
-        ),
-      ];
+  // A Shift-click spans the rows as drawn.
+  const drawn = drawnRows({
+    open: list.open,
+    pinned,
+    groups: shown,
+    closed,
+    folded: folds.folded,
+  });
   const selection = useSessionSelectionStore(drawn.map((session) => session.id));
   const selecting = useSelecting(selection);
 
@@ -219,33 +164,21 @@ export function SessionsSidebarBody() {
           <SessionsSidebarHead
             sessionCount={count}
             filters={filters}
-            options={options}
-            dirty={dirty}
+            options={filtering.options}
+            dirty={filtering.dirty}
             visibility={{
-              hidden,
+              ...visibility,
               hiddenCount: listing.hiddenCount,
-              onShownChange: setShown,
-              onShowAll: showAll,
-              pinnedOnly,
-              onPinnedOnlyChange: setPinnedOnly,
-              showHidden,
-              onShowHiddenChange: setShowHidden,
-              hiddenSessionCount: hiddenSessions.hiddenCount,
+              hiddenSessionCount: listable.hiddenCount,
             }}
-            reminders={{
-              on: unattendedShown,
-              onChange: setUnattendedShown,
-              afterMinutes: unattendedAfterMinutes,
-            }}
-            chips={activeFilters(filters, options)}
-            onFiltersChange={(patch) => setFilters((current) => ({ ...current, ...patch }))}
-            onFiltersClear={() =>
-              setFilters((current) => ({ ...DEFAULT_FILTERS, sort: current.sort }))
-            }
-            onFacetClear={(chip) => setFilters((current) => withoutChip(current, chip))}
+            reminders={reminders}
+            chips={filtering.chips}
+            onFiltersChange={filtering.change}
+            onFiltersClear={filtering.clear}
+            onFacetClear={filtering.clearChip}
             onNewProject={() => dialogs.open({ kind: 'project' })}
             query={query}
-            onQueryChange={setQuery}
+            onQueryChange={filtering.setQuery}
             open={list.open}
             onOpenChange={list.setOpen}
             selectionBar={

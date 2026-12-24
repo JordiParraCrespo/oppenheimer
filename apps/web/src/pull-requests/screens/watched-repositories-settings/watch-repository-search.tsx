@@ -20,6 +20,7 @@ import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { useSearchDraft } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { WatchRepositoryNone } from './watch-repository-none';
 
 /**
  * Search repositories to watch: the repositories the installations reach, in
@@ -99,16 +100,8 @@ export function WatchRepositorySearch() {
                   <ChipSelectEmpty>{t('pullRequests.watch.more', { count: more })}</ChipSelectEmpty>
                 ) : null}
               </>
-            ) : search.isError ? (
-              <ChipSelectEmpty>{t('pullRequests.watch.searchFailed')}</ChipSelectEmpty>
             ) : (
-              <ChipSelectEmpty live={search.isPending}>
-                {search.isPending
-                  ? t('pullRequests.watch.loading')
-                  : term
-                    ? t('pullRequests.watch.noMatch', { query: term })
-                    : t('pullRequests.watch.none')}
-              </ChipSelectEmpty>
+              <WatchRepositoryNone failed={search.isError} pending={search.isPending} term={term} />
             )}
           </ChipSelectList>
         </ChipSelectCombobox>

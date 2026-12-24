@@ -1,9 +1,4 @@
-import {
-  Button,
-  MilestoneGlyph,
-  SearchableFacetSelect,
-  Skeleton,
-} from '@oppenheimer/design-system-web';
+import { Button } from '@oppenheimer/design-system-web';
 import {
   useMilestone,
   useMilestonePicker,
@@ -23,13 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { useScopeProject } from '../hooks/use-scope-project';
 import { type PlanFilterView, rememberPlanFilters } from '../lib/plan-filter-memory';
 import { planCounts } from './lib/plan-scope';
-
-/** The facets' first option: nothing narrowed. */
-const ALL = 'all';
-
-/** A set `pill` facet's frame, for a pick whose name has not answered yet. */
-const PENDING_FACET =
-  'inline-flex h-(--control-h-sm) shrink-0 items-center gap-1.75 rounded-pill bg-selected-surface px-3 text-selected-fg [&_svg]:size-3.25 [&_svg]:shrink-0';
+import { PlanMilestoneFacet } from './plan-milestone-facet';
 
 /**
  * Plan's filter row (the 2026-10-13 `Tasks` frame): Project on the board and
@@ -120,68 +109,13 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
             });
           }}
         />
-        {showsMilestone && milestoneId && milestone === undefined && !pickedMilestone.isError ? (
-          <span aria-hidden className={PENDING_FACET}>
-            <MilestoneGlyph />
-            <Skeleton shape="sm" className="h-2.5 w-20" />
-          </span>
-        ) : showsMilestone ? (
-          <SearchableFacetSelect
-            variant="pill"
-            label={t('tasks.filters.milestone')}
-            icon={<MilestoneGlyph />}
-            searchPlaceholder={t('common.search.milestones')}
-            emptyText={(query) => t('common.search.noMatch', { query })}
-            value={milestoneId ?? ALL}
-            onValueChange={(value) => set({ milestone: value === ALL ? undefined : value })}
-            search={{
-              onQueryChange: milestonePicker.search,
-              loading: milestonePicker.loading,
-              loadingText: t('common.milestonePicker.loading'),
-              more:
-                milestonePicker.more > 0
-                  ? t('common.milestonePicker.more', { count: milestonePicker.more })
-                  : undefined,
-            }}
-            failed={
-              milestonePicker.failed ? (
-                <>
-                  {t('common.milestonePicker.failed')}
-                  <Button size="sm" variant="outline" onClick={milestonePicker.retry}>
-                    {t('common.retry')}
-                  </Button>
-                </>
-              ) : milestone === undefined && pickedMilestone.isError ? (
-                <>
-                  {t('common.milestonePicker.unread')}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void pickedMilestone.refetch()}
-                  >
-                    {t('common.retry')}
-                  </Button>
-                </>
-              ) : undefined
-            }
-            options={[
-              { value: ALL, label: t('tasks.filters.allMilestones') },
-              // The pick stays named while the page answered does not hold it.
-              ...(milestoneId && !milestonePicker.items.some((row) => row.id === milestoneId)
-                ? [
-                    {
-                      value: milestoneId,
-                      label: milestone?.name ?? t('common.milestonePicker.unread'),
-                      count: counts ? (counts.byMilestone[milestoneId] ?? 0) : undefined,
-                    },
-                  ]
-                : []),
-              ...milestonePicker.items.map((row) => ({
-                value: row.id,
-                label: row.name,
-                count: counts ? (counts.byMilestone[row.id] ?? 0) : undefined,
-              })),
-            ]}
+        {showsMilestone ? (
+          <PlanMilestoneFacet
+            milestoneId={milestoneId}
+            picked={pickedMilestone}
+            picker={milestonePicker}
+            counts={counts}
+            onChange={(next) => set({ milestone: next })}
           />
         ) : null}
         {slugs.length || (showsMilestone && milestoneId) ? (

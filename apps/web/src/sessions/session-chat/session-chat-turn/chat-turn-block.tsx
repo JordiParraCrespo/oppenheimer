@@ -73,6 +73,9 @@ export function ChatTurnBlock({
     case 'thinking': {
       // Open while it is what the agent is doing, folded once it moves on.
       const thinking = live && last;
+      const thought = block.seconds
+        ? t('sessions.chat.thoughtFor', { seconds: block.seconds })
+        : t('sessions.chat.thought');
       return (
         <ReasoningRow
           key={thinking ? 'thinking' : 'thought'}
@@ -80,10 +83,8 @@ export function ChatTurnBlock({
           label={
             thinking ? (
               <span className="motion-safe:animate-shimmer">{t('sessions.chat.thinking')}</span>
-            ) : block.seconds ? (
-              t('sessions.chat.thoughtFor', { seconds: block.seconds })
             ) : (
-              t('sessions.chat.thought')
+              thought
             )
           }
         >

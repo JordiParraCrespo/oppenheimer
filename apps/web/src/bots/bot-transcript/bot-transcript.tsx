@@ -1,33 +1,18 @@
-import {
-  Button,
-  ChatMarker,
-  ChatTranscript,
-  TranscriptDivider,
-} from '@oppenheimer/design-system-web';
-import { Cpu, LoaderCircle } from '@oppenheimer/design-system-web/icons';
+import { Button, ChatMarker, ChatTranscript } from '@oppenheimer/design-system-web';
+import { LoaderCircle } from '@oppenheimer/design-system-web/icons';
 import {
   useBotLive,
   useReactToBotMessage,
-  useSendBotMessage,
   useSuspenseBotConversation,
 } from '@oppenheimer/frontend-consumer/react';
-import { dateFormatter, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
-import { botModelOf } from '@oppenheimer/shared/schemas/bot';
+import { ErrorAlert } from '@oppenheimer/frontend-web';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Fragment, type ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { useSentGlide } from '../hooks/use-sent-glide';
 import { useToolCallsShownInChat } from '../hooks/use-tool-calls-shown';
 import { runningApprovedCalls } from '../lib/approval-event';
-import {
-  chatTurns,
-  greets,
-  markersBefore,
-  newestSentId,
-  newestTurn,
-  retryContent,
-  visibleTurns,
-} from '../lib/chat-turns';
+import { chatTurns, greets, markersBefore, newestSentId, visibleTurns } from '../lib/chat-turns';
 import { leadingCommand } from '../lib/slash-menu';
 import { ApprovalEventLine } from './approval-event-line';
 import { ApprovedCallLive } from './approved-call-live';
@@ -35,9 +20,11 @@ import { BotEventLine } from './bot-event-line/bot-event-line';
 import { BotMessageImages } from './bot-message-images';
 import { BotTurn } from './bot-turn';
 import { BotTurnLiveLine } from './bot-turn-live-line/bot-turn-live-line';
+import { BotTurnMarkers } from './bot-turn-markers';
 import { useChatEffects } from './hooks/use-chat-effects';
 import { useCommandDescription } from './hooks/use-command-description';
 import { useOlderOnScrollUp } from './hooks/use-older-on-scroll-up';
+import { useRetryLast } from './hooks/use-retry-last';
 
 /**
  * The chat itself: every turn as you sent it and as the bot answered, live
@@ -66,7 +53,6 @@ export function BotTranscript({
   hello: ReactNode;
 }) {
   const { t } = useTranslation();
-  const locale = useLocale();
   const {
     data: conversation,
     error,
@@ -80,12 +66,12 @@ export function BotTranscript({
       (message) => message.role === 'user' && leadingCommand(message.content) !== null,
     ),
   );
-  const retry = useSendBotMessage();
   const react = useReactToBotMessage();
   const navigate = useNavigate();
   const toolCallsShown = useToolCallsShownInChat();
   useChatEffects(botId, conversation.messages, { at: dataUpdatedAt, fetching: isFetching });
   const all = chatTurns(conversation);
+  const retry = useRetryLast(botId, all);
   const blocks = visibleTurns(all, toolCallsShown);
   // The approved calls still running, each held under the turn its yes opened.
   const working = new Map(
@@ -99,9 +85,6 @@ export function BotTranscript({
   // ran) would leave that turn's live line above it: the line goes to the foot.
   const currentBlock = blocks.find((block) => block.turnId === current);
   const lineBelow = currentBlock && currentBlock !== blocks.at(-1) ? currentBlock : undefined;
-  // Retry follows the newest turn, drawn or not: a run hidden after your turn takes it away.
-  const again = retryContent(all);
-  const newest = newestTurn(all)?.turnId;
   const older = new Set(
     conversation.messages.slice(0, conversation.windowStart).map((message) => message.id),
   );
@@ -112,7 +95,6 @@ export function BotTranscript({
     loading,
     error: olderError,
   } = useOlderOnScrollUp(botId, conversation.hasOlder, conversation.messages[0]?.id);
-  const day = dateFormatter(locale, { dateStyle: 'medium' });
 
   return (
     <>
@@ -134,22 +116,7 @@ export function BotTranscript({
               const markers = markersBefore(blocks, index, toolCallsShown);
               return (
                 <Fragment key={block.key}>
-                  {markers.day ? (
-                    <TranscriptDivider>{day.format(markers.day)}</TranscriptDivider>
-                  ) : null}
-                  {markers.model ? (
-                    <ChatMarker icon={<Cpu aria-hidden />}>
-                      <Trans
-                        i18nKey="bots.chat.switchedModel"
-                        values={{
-                          model:
-                            botModelOf(markers.model.provider, markers.model.model)?.label ??
-                            markers.model.model,
-                        }}
-                        components={{ model: <strong /> }}
-                      />
-                    </ChatMarker>
-                  ) : null}
+                  <BotTurnMarkers day={markers.day} model={markers.model} />
                   {block.turnId === null ? (
                     block.asked.map((message) => (
                       <BotEventLine
@@ -177,12 +144,8 @@ export function BotTranscript({
                       images={(attachments) => (
                         <BotMessageImages botId={botId} attachments={attachments} />
                       )}
-                      onRetry={
-                        again !== null && block.turnId === newest
-                          ? () => retry.mutate({ id: botId, content: again })
-                          : undefined
-                      }
-                      retrying={retry.isPending}
+                      onRetry={retry.retryOf(block.turnId)}
+                      retrying={retry.pending}
                       onReact={(messageId, emoji) => react.mutate({ id: botId, messageId, emoji })}
                       onOpenProviders={() => navigate({ to: '/settings/model-providers' })}
                       describeCommand={describeCommand}
@@ -207,7 +170,7 @@ export function BotTranscript({
             <ErrorAlert
               error={retry.error}
               fallback={t('bots.chat.sendFailed')}
-              onDismiss={() => retry.reset()}
+              onDismiss={retry.reset}
             />
           </ChatTranscript>
         </>

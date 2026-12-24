@@ -7,7 +7,7 @@ import {
 } from '@oppenheimer/design-system-web';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ALL, type FilterOption } from '../lib/session-filters';
+import { type FilterOption, tickedRows } from '../lib/session-filters';
 
 /**
  * A facet of the sessions filter over a list the workspace grows (Project,
@@ -50,7 +50,7 @@ export function FacetSearchSub({
         <SearchList
           aria-label={label}
           options={options}
-          value={multiple ? (value.length > 0 ? value : [ALL]) : (value[0] ?? ALL)}
+          value={tickedRows(value, multiple)}
           onPick={(option, selected) => onPick(option.value, selected)}
           searchPlaceholder={searchPlaceholder}
           emptyText={(query) => t('common.search.noMatch', { query })}

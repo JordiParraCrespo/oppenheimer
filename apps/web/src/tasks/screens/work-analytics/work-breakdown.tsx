@@ -5,12 +5,13 @@ import {
   SegmentedControlItem,
 } from '@oppenheimer/design-system-web';
 import type { WorkAnalytics, WorkRow } from '@oppenheimer/frontend-consumer';
-import { formatShortDuration, formatUsd, formatWorkTime } from '@oppenheimer/frontend-web';
+import { formatShortDuration, formatWorkTime } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type PlanLinks, usePlanLinks } from './hooks/use-plan-links';
 import { shareOf } from './lib/work-analytics';
+import { workCost } from './lib/work-cost';
 
 const GROUPS = ['projects', 'milestones'] as const;
 type Group = (typeof GROUPS)[number];
@@ -37,14 +38,7 @@ export function WorkBreakdown({ data, locale }: { data: WorkAnalytics; locale: s
       reopened: row.reopened,
       slipped: row.slipped,
       attended: formatWorkTime(row.attendedSeconds, locale),
-      cost:
-        row.costUsd === null
-          ? t('analytics.work.table.noCost')
-          : row.costPerCompletedUsd === null
-            ? formatUsd(row.costUsd, locale)
-            : `${formatUsd(row.costUsd, locale)} (${t('analytics.work.table.perCompleted', {
-                cost: formatUsd(row.costPerCompletedUsd, locale),
-              })})`,
+      cost: workCost(row, locale, t),
     });
 
   return (

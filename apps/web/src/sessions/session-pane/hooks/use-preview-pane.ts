@@ -1,15 +1,11 @@
 import { type TransitionEvent, useState } from 'react';
 import { rememberPreviewOpen, storedPreviewOpen } from '../../lib/preview-open';
+import { type PreviewPhase, phaseToward } from '../lib/preview-phase';
 
 /**
- * Where the preview pane beside a session is in its slide. A pane the reader
- * opens is `entering` until its width transition ends, one they close is
- * `leaving` (still drawn) until it ends; a pane stored open on this device
- * starts `shown`, so a reload does not slide it in again. With reduced motion
- * there is no transition to wait for, so a toggle lands on the end state.
+ * Opening and closing the preview pane beside a session: where it is in its
+ * slide, kept open or closed on this device.
  */
-export type PreviewPhase = 'closed' | 'entering' | 'shown' | 'leaving';
-
 export function usePreviewPane() {
   const [phase, setPhase] = useState<PreviewPhase>(() =>
     storedPreviewOpen() ? 'shown' : 'closed',
@@ -18,7 +14,7 @@ export function usePreviewPane() {
   const toggle = (next: boolean) => {
     rememberPreviewOpen(next);
     const instant = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setPhase(next ? (instant ? 'shown' : 'entering') : instant ? 'closed' : 'leaving');
+    setPhase(phaseToward(next, instant));
   };
   // Only `entering` and `leaving` run a transition of the frame's own.
   const onTransitionEnd = (event: TransitionEvent<HTMLElement>) => {

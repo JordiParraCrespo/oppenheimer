@@ -3,16 +3,10 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   DropdownMenuValue,
   IconButton,
-  SearchList,
 } from '@oppenheimer/design-system-web';
 import { Plus, SlidersVertical } from '@oppenheimer/design-system-web/icons';
 import { useTranslation } from 'react-i18next';
@@ -25,10 +19,11 @@ import {
   SESSION_SORTS,
   type SessionFacet,
   type SessionFilters,
-  type SessionSort,
 } from '../lib/session-filters';
+import { FacetRadioSub } from './facet-radio-sub';
 import { FacetSearchSub } from './facet-search-sub';
 import { SearchListFoot } from './search-list-foot';
+import { ShownProjectsSub } from './shown-projects-sub';
 
 /**
  * Which projects the sidebar draws: every project in the Project facet's
@@ -141,24 +136,13 @@ export function SessionsFilterMenu({
           searchPlaceholder={t('common.search.repositories')}
           onPick={pick('repository')}
         />
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            {t('sessions.filters.agent')}
-            <DropdownMenuValue>{labelFor('agent')}</DropdownMenuValue>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <DropdownMenuRadioGroup
-              value={filters.agent[0] ?? ALL}
-              onValueChange={(agent) => pick('agent')(agent as string, true)}
-            >
-              {options.agent.map((option) => (
-                <DropdownMenuRadioItem key={option.value} value={option.value}>
-                  {option.label}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        <FacetRadioSub
+          label={t('sessions.filters.agent')}
+          current={labelFor('agent')}
+          options={options.agent}
+          value={filters.agent[0] ?? ALL}
+          onPick={(agent) => pick('agent')(agent, true)}
+        />
         <FacetSearchSub
           label={t('sessions.filters.host')}
           current={labelFor('host')}
@@ -169,63 +153,23 @@ export function SessionsFilterMenu({
           onPick={pick('host')}
         />
         {/* What needs the reader: the row's amber and blue dots. */}
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            {t('sessions.filters.status')}
-            <DropdownMenuValue>{labelFor('status')}</DropdownMenuValue>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <DropdownMenuRadioGroup
-              value={filters.status[0] ?? ALL}
-              onValueChange={(status) => pick('status')(status as string, true)}
-            >
-              {options.status.map((option) => (
-                <DropdownMenuRadioItem key={option.value} value={option.value}>
-                  {option.label}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        <FacetRadioSub
+          label={t('sessions.filters.status')}
+          current={labelFor('status')}
+          options={options.status}
+          value={filters.status[0] ?? ALL}
+          onPick={(status) => pick('status')(status, true)}
+        />
 
         <DropdownMenuSeparator />
 
-        {/* A check per project, under a search; the menu stays open so
-            several can be toggled in one go. */}
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger disabled={projects.length === 0}>
-            {t('sessions.filters.shown')}
-            <DropdownMenuValue>
-              {visibility.hiddenCount === 0
-                ? t('sessions.filters.shownAll')
-                : t('sessions.filters.shownSome', {
-                    shown: projects.length - visibility.hiddenCount,
-                    total: projects.length,
-                  })}
-            </DropdownMenuValue>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-68 p-0">
-            <SearchList
-              aria-label={t('sessions.filters.shown')}
-              options={projects}
-              value={projects
-                .filter((project) => !visibility.hidden.includes(project.value))
-                .map((project) => project.value)}
-              onPick={(project, shown) => visibility.onShownChange(project.value, shown)}
-              searchPlaceholder={t('common.search.projects')}
-              emptyText={(query) => t('common.search.noMatch', { query })}
-            />
-            <SearchListFoot>
-              <DropdownMenuItem
-                disabled={visibility.hiddenCount === 0}
-                onClick={visibility.onShowAll}
-                closeOnClick={false}
-              >
-                {t('sessions.filters.showAll')}
-              </DropdownMenuItem>
-            </SearchListFoot>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        <ShownProjectsSub
+          projects={projects}
+          hidden={visibility.hidden}
+          hiddenCount={visibility.hiddenCount}
+          onShownChange={visibility.onShownChange}
+          onShowAll={visibility.onShowAll}
+        />
         <DropdownMenuCheckboxItem
           checked={visibility.pinnedOnly}
           onCheckedChange={(checked) => visibility.onPinnedOnlyChange(checked)}
@@ -246,24 +190,16 @@ export function SessionsFilterMenu({
 
         {/* Ordering is not filtering, so the artboard divides it from the
             facets above and from the reset below. */}
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            {t('sessions.filters.sort')}
-            <DropdownMenuValue>{t(`sessions.sort.${filters.sort}`)}</DropdownMenuValue>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <DropdownMenuRadioGroup
-              value={filters.sort}
-              onValueChange={(next) => onChange({ sort: next as SessionSort })}
-            >
-              {SESSION_SORTS.map((sort) => (
-                <DropdownMenuRadioItem key={sort} value={sort}>
-                  {t(`sessions.sort.${sort}`)}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        <FacetRadioSub
+          label={t('sessions.filters.sort')}
+          current={t(`sessions.sort.${filters.sort}`)}
+          options={SESSION_SORTS.map((sort) => ({
+            value: sort,
+            label: t(`sessions.sort.${sort}`),
+          }))}
+          value={filters.sort}
+          onPick={(sort) => onChange({ sort })}
+        />
 
         <DropdownMenuSeparator />
 

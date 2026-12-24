@@ -2,11 +2,11 @@ import { Button, Callout, EmptyState, SettingsGroup } from '@oppenheimer/design-
 import { Send } from '@oppenheimer/design-system-web/icons';
 import { useSuspenseTelegramSettings } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import { TELEGRAM_ACCOUNTS_MAX } from '@oppenheimer/shared/schemas/telegram';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConnectTelegramBotDialog } from '../../dialogs/connect-telegram-bot/connect-telegram-bot';
 import { telegramHostsOf } from '../../lib/telegram-hosts';
+import { connectRefusal } from './lib/connect-refusal';
 import { TelegramAccountRow } from './telegram-account-row';
 import { TelegramAnsweringRow } from './telegram-answering-row/telegram-answering-row';
 
@@ -23,21 +23,15 @@ export function TelegramAccounts() {
   const { accounts, hosts, bots, error } = useSuspenseTelegramSettings();
   const [connecting, setConnecting] = useState(false);
   const choices = telegramHostsOf(hosts);
-  const atLimit = accounts.length >= TELEGRAM_ACCOUNTS_MAX;
   const noHosts = choices.length === 0;
+  const refused = connectRefusal({ accounts: accounts.length, hosts: choices.length }, t);
 
   const connect = (
     <Button
       variant={accounts.length === 0 ? 'primary' : 'secondary'}
       size="sm"
-      disabled={atLimit || noHosts}
-      title={
-        atLimit
-          ? t('settings.telegram.atLimit', { count: TELEGRAM_ACCOUNTS_MAX })
-          : noHosts
-            ? t('settings.telegram.noHosts')
-            : undefined
-      }
+      disabled={refused !== undefined}
+      title={refused}
       onClick={() => setConnecting(true)}
     >
       {t(accounts.length === 0 ? 'settings.telegram.connect' : 'settings.telegram.connectAnother')}

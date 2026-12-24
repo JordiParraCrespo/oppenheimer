@@ -2,6 +2,7 @@ import { Card } from '@oppenheimer/design-system-web';
 import { Check } from '@oppenheimer/design-system-web/icons';
 import type { InstallationEntity } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
+import { installationCoverage } from './lib/installation-coverage';
 
 /**
  * The connected GitHub account, as Connect GitHub shows it once the App is
@@ -32,11 +33,7 @@ export function InstallationCard({
           {/* The account alone while the count is in flight: see Ready's
             repositories row in onboarding-ready.tsx. */}
           <span className="text-xs text-fg-muted">
-            {installation.coversEveryRepository
-              ? t('onboarding.flow.github.connectedAll')
-              : repositoryCount === undefined
-                ? t('onboarding.flow.github.connectedPending')
-                : t('onboarding.flow.github.connected', { count: repositoryCount })}
+            {installationCoverage(installation, repositoryCount, t)}
           </span>
         </span>
       </div>

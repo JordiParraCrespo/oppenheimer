@@ -1,6 +1,5 @@
 import type { SessionEntity } from '@oppenheimer/frontend-consumer';
 import { useSessionOpening, useSuspenseSession } from '@oppenheimer/frontend-consumer/react';
-import { useDeploymentCapabilities, useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert, PageBar } from '@oppenheimer/frontend-web';
 import { isCodingAgentId } from '@oppenheimer/shared/agents';
 import { Link } from '@tanstack/react-router';
@@ -12,10 +11,10 @@ import { useChatReading, useSessionChat } from '../hooks/use-session-chat';
 import { useClearUnreadOnOpen } from '../hooks/use-session-unread';
 import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../lib/chat-blocks';
 import { createFileHandOff } from '../lib/file-hand-off';
-import type { PreviewTab } from '../lib/preview-open';
 import { SessionChat } from '../session-chat/session-chat';
 import { CloudSessionAway } from './cloud-session-away';
 import { usePreviewPane } from './hooks/use-preview-pane';
+import { usePreviewsOffered } from './hooks/use-previews-offered';
 import { useReadOnOpen } from './hooks/use-read-on-open';
 import { useRestartOnOpen } from './hooks/use-restart-on-open';
 import { useSessionAttention } from './hooks/use-session-attention';
@@ -23,11 +22,11 @@ import { PreviewFrame } from './preview-frame';
 import { PreviewToggle } from './preview-toggle';
 import { SessionAgentMissing } from './session-agent-missing';
 import { SessionBar } from './session-bar';
-import { SessionClosed } from './session-closed';
 import { SessionCloud } from './session-cloud';
 import { SessionCloudChat } from './session-cloud-chat/session-cloud-chat';
 import { SessionProvisioning } from './session-provisioning/session-provisioning';
 import { SessionShareButton } from './session-share-button';
+import { SessionStopped, type StoppedSession } from './session-stopped';
 
 /**
  * The side pane loads when first opened: the session pane is the console's
@@ -108,25 +107,13 @@ export function SessionPane({
    * feature's, the run's vocabulary is the automations feature's, and
    * neither imports the other.
    */
-  closed?: (session: {
-    name: string;
-    branch: string | null;
-    restart: () => void;
-    restarting: boolean;
-  }) => ReactNode;
+  closed?: (session: StoppedSession) => ReactNode;
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<SessionView>(DEFAULT_SESSION_VIEW);
+  const previewsOn = usePreviewsOffered();
   // The side pane beside the terminal: its toggle is in the bar, the pane in
   // the row under it, so the one state both read lives here.
-  // Which previews this console and deployment can show in it: the Browser
-  // needs a preview domain, the Simulator only its flag, the Desktop its flag
-  // and a host (a cloud session has none).
-  const { data: deployment } = useDeploymentCapabilities();
-  const browserOffered =
-    useFeatureFlag('session_browser_preview') && Boolean(deployment?.session_previews);
-  const simulatorOffered = useFeatureFlag('session_device_preview');
-  const desktopFlag = useFeatureFlag('host_desktop');
   const preview = usePreviewPane();
   const chat = useSessionChat(sessionId);
   // Made once: the terminal delivers the files it catches over the chat, the
@@ -139,11 +126,6 @@ export function SessionPane({
   useClearUnreadOnOpen(sessionId, readOnOpen);
   // The reader's time on it, open and attended, for Analytics.
   useSessionAttention(sessionId, readOnOpen);
-  const previewTabs: PreviewTab[] = [
-    ...(browserOffered ? (['browser'] as const) : []),
-    ...(simulatorOffered ? (['simulator'] as const) : []),
-    ...(desktopFlag && session.hostId ? (['desktop'] as const) : []),
-  ];
   const sideOffered = Boolean(bar && side);
   const reading: PaneReading = {
     chat,
@@ -165,7 +147,6 @@ export function SessionPane({
   // The way back from a stopped session. Held here because this screen is the
   // one that branches on the lifecycle; the pane below it takes props only.
   const comeback = useRestartOnOpen(session, restartOnOpen);
-  const restarting = comeback.status.kind === 'restarting';
   // A start watched here stays on its pane until the agent is running, not
   // just until the host made the terminal it will run in.
   const opening = useSessionOpening(session);
@@ -259,44 +240,14 @@ export function SessionPane({
   }
 
   if (!session.isLive) {
-    // Resolved is a delete: the worktree went with it, so its copy does not
-    // point at the branch, and there is nothing left to restart. A stopped
-    // session still has everything — the worktree, the branch, and the agent's
-    // own conversation — so it offers the way back.
-    const branch = session.isResolved ? null : (session.cwdCheckout?.branch ?? null);
-    if (closed) {
-      return (
-        <>
-          {alert}
-          {closed({
-            name: session.name,
-            branch,
-            restart: comeback.restart,
-            restarting,
-          })}
-        </>
-      );
-    }
     return (
       <>
         {alert}
-        {comeback.status.kind === 'timed-out' ? (
-          <ErrorAlert message={t('sessions.closed.restartFailed')} />
-        ) : comeback.status.kind === 'failed' ? (
-          <ErrorAlert error={comeback.status.error} fallback={t('sessions.closed.restartFailed')} />
-        ) : null}
-        <SessionClosed
-          name={session.name}
-          copy={
-            session.isResolved
-              ? session.isFolder
-                ? 'sessions.closed.deletedFolder'
-                : 'sessions.closed.deleted'
-              : 'sessions.closed.description'
-          }
-          branch={branch}
+        <SessionStopped
+          session={session}
+          comeback={comeback}
           newSession={<Link to="/sessions/new" />}
-          {...(session.isResolved ? {} : { onRestart: comeback.restart, restarting })}
+          closed={closed}
         />
       </>
     );
@@ -338,7 +289,7 @@ export function SessionPane({
                 sessionId={session.id}
                 sessionEngine={{ agent: session.agent, ...session.launch }}
                 hostId={session.hostId}
-                previews={previewTabs}
+                previews={previewsOn(session.hostId)}
                 onClose={() => preview.toggle(false)}
                 session={side.session}
                 bot={side.bot}

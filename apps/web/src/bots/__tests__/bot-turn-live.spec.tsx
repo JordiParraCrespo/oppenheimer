@@ -74,6 +74,10 @@ describe('BotTurnLive', () => {
     expect(running?.textContent).toContain('Check acme/api#13');
     expect(running?.textContent).toContain('List pull requests, Get pull request');
     expect(timedOut?.getAttribute('data-tone')).toBe('danger');
+    // A line too narrow for the state still says it whole in its tooltip.
+    expect(
+      within(timedOut as HTMLElement).getByTitle(/subagent\.timed_out · .*seconds/),
+    ).toBeTruthy();
   });
 
   it('says only what the call is doing when the stream has not told of its children', () => {

@@ -59,7 +59,7 @@ module.exports = {
     reads: ['automations-sidebar-list', 'automation-sidebar-row'],
   },
   'automations/dialogs/automation-editor-dialog': {
-    reads: ['automation-editor', 'new-automation', 'edit-automation', 'editor-where-step'],
+    reads: ['automation-editor', 'new-automation', 'edit-automation'],
   },
   'automations/dialogs/automation-editor-dialog/editor-trigger-step': {
     reads: ['github-trigger-card'],
@@ -70,7 +70,7 @@ module.exports = {
   // Its filters live in the URL, which the runs page and an automation's page own.
   'automations/tables/runs-table': {
     exposes: ['lib/runs-search', 'hooks/use-runs-filters', 'hooks/use-run-period-label'],
-    reads: ['runs-facets'],
+    reads: ['runs-automation-facet', 'runs-project-facet'],
   },
   'bots/bot-chat-body': {
     reads: ['bot-engine', 'bot-question-card', 'bot-usage'],

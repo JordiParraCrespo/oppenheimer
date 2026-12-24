@@ -51,6 +51,32 @@ const SearchableSectionBots = lazy(() =>
   })),
 );
 
+/** Every list's sidebar but Sessions', which loads with the shell. */
+function sidebarOf(list: Exclude<ConsoleList, 'sessions'>) {
+  switch (list) {
+    case 'inbox':
+      return <InboxSidebar />;
+    case 'analytics':
+      return <AnalyticsSidebar />;
+    case 'bots':
+      return <BotsSidebar />;
+    case 'automations':
+      return <AutomationsSidebar bots={<SectionBots section="automations" />} />;
+    // Plan's two share one element, so moving between them keeps the sidebar mounted.
+    case 'tasks':
+    case 'calendar':
+      return (
+        <PlanSidebar bots={<SectionBots section="plan" />}>
+          {list === 'calendar' ? (
+            <Suspense fallback={null}>
+              <CalendarSidebar />
+            </Suspense>
+          ) : null}
+        </PlanSidebar>
+      );
+  }
+}
+
 /**
  * The sidebar body beside the rail, for the list the address is under. Route
  * composition, beside the layout that mounts it (the `-` keeps it out of the
@@ -78,25 +104,5 @@ export function ConsoleSidebar({ list }: { list: ConsoleList }) {
       />
     );
   }
-  return (
-    <Suspense fallback={null}>
-      {list === 'inbox' ? (
-        <InboxSidebar />
-      ) : list === 'analytics' ? (
-        <AnalyticsSidebar />
-      ) : list === 'bots' ? (
-        <BotsSidebar />
-      ) : list === 'automations' ? (
-        <AutomationsSidebar bots={<SectionBots section="automations" />} />
-      ) : (
-        <PlanSidebar bots={<SectionBots section="plan" />}>
-          {list === 'calendar' ? (
-            <Suspense fallback={null}>
-              <CalendarSidebar />
-            </Suspense>
-          ) : null}
-        </PlanSidebar>
-      )}
-    </Suspense>
-  );
+  return <Suspense fallback={null}>{sidebarOf(list)}</Suspense>;
 }

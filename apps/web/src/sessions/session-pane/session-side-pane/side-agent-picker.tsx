@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { AGENT_CHOICES_KEY, shownAgents } from '../../lib/agent-choices';
 import { defaultModelFor, launchControlsFor, toEngineAgents } from '../../lib/session-options';
 import { agentsBeside, type SideEngine } from '../../lib/side-pane';
+import { openingModel } from './lib/opening-model';
 import { SideAgentComposer } from './side-agent-composer';
 
 /**
@@ -59,9 +60,7 @@ export function SideAgentPicker({
   const allowed = agentsBeside(session.agent, shownAgents(choices));
   const own = allowed.find((agent) => agent === session.agent);
   const [agent, setAgent] = useState(own ?? allowed[0]);
-  const [model, setModel] = useState(() =>
-    own ? (session.model ?? defaultModelFor(own)) : agent ? defaultModelFor(agent) : null,
-  );
+  const [model, setModel] = useState(() => openingModel(agent, session));
   const [efforts, setEfforts] = useState<Partial<Record<CodingAgentId, string>>>(() =>
     own && session.effort ? { [own]: session.effort } : {},
   );

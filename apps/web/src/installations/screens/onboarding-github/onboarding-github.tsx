@@ -1,22 +1,15 @@
-import {
-  Button,
-  Callout,
-  Card,
-  Skeleton,
-  StepHeader,
-  Link as TextLink,
-} from '@oppenheimer/design-system-web';
+import { StepHeader } from '@oppenheimer/design-system-web';
 import {
   useInstallationRepositories,
   useInstallations,
 } from '@oppenheimer/frontend-consumer/react';
 import { useDeploymentCapabilities } from '@oppenheimer/frontend-core/react';
-import { ErrorAlert, LoadingStatus } from '@oppenheimer/frontend-web';
+import { ErrorAlert } from '@oppenheimer/frontend-web';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConnectInstallationCallback } from './hooks/use-connect-installation-callback';
 import { useStartGithubInstall } from './hooks/use-start-github-install';
-import { InstallationCard } from './installation-card';
+import { InstallationConnection } from './installation-connection';
 
 /**
  * Onboarding step 3: install the GitHub App. Skippable; the repo picker stays
@@ -120,60 +113,17 @@ export function OnboardingGithubScreen({
       <ErrorAlert error={error} fallback={t('onboarding.flow.github.failed')} />
       <ErrorAlert message={unstarted ? t('onboarding.flow.github.unstarted') : null} />
 
-      {isPending || isExchanging ? (
-        // `InstallationCard`'s frame: the tick's pill, then the login and what
-        // it covers, each a bar in a box of its line's height.
-        <Card aria-busy>
-          <LoadingStatus />
-          <div className="flex items-center gap-3 px-4.5 py-4">
-            <Skeleton shape="pill" className="size-7 shrink-0" />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex h-4.5 items-center">
-                <Skeleton shape="sm" className="h-3 w-32" />
-              </span>
-              <span className="flex h-4 items-center">
-                <Skeleton shape="sm" className="h-2.5 w-24" />
-              </span>
-            </span>
-          </div>
-        </Card>
-      ) : installation ? (
-        <div className="flex flex-col gap-5">
-          <InstallationCard installation={installation} repositoryCount={repositories?.total} />
-          <Button size="lg" block render={next(installation.id)}>
-            {t('onboarding.flow.continue')}
-          </Button>
-          {canInstall && (
-            <span className="self-start text-sm">
-              <TextLink render={<button type="button" onClick={start} disabled={isStarting} />}>
-                {t('onboarding.flow.github.change')}
-              </TextLink>
-            </span>
-          )}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3.5">
-          {requested ? (
-            <Callout tone="info">{t('onboarding.flow.github.requested')}</Callout>
-          ) : null}
-          <Button
-            size="lg"
-            block
-            disabled={!canInstall}
-            pending={isStarting}
-            pendingLabel={t('onboarding.flow.github.starting')}
-            onClick={start}
-          >
-            {t('onboarding.flow.github.connect')}
-          </Button>
-          <div className="flex flex-col items-start gap-1.5">
-            <TextLink render={skip}>{t('onboarding.flow.github.skip')}</TextLink>
-            <p className="text-xs leading-normal text-fg-subtle">
-              {t('onboarding.flow.github.skipNote')}
-            </p>
-          </div>
-        </div>
-      )}
+      <InstallationConnection
+        loading={isPending || isExchanging}
+        installation={installation}
+        repositoryCount={repositories?.total}
+        requested={requested}
+        canInstall={canInstall}
+        isStarting={isStarting}
+        onStart={start}
+        next={next}
+        skip={skip}
+      />
     </div>
   );
 }

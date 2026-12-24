@@ -3,6 +3,7 @@ import type { BotEntity } from '@oppenheimer/frontend-consumer';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useBotRowItem } from '../hooks/use-bot-row-item';
+import { tabAttention } from './lib/tab-attention';
 
 /**
  * A bot's tab over Sessions: its face, its name and its close, with the
@@ -21,13 +22,12 @@ export function BotTab({
 }) {
   const { t } = useTranslation();
   const item = useBotRowItem(bot);
-  const attention = item.needsInput ? 'needs-you' : item.unread ? 'unread' : undefined;
 
   return (
     <ChatTab
       active={active}
       icon={<BotAvatar option={{ initials: bot.initials }} size={16} face={bot.face} />}
-      attention={attention}
+      attention={tabAttention(item)}
       working={item.working}
       title={bot.name}
       render={<Link to="/sessions/bots/$botId" params={{ botId: bot.id }} />}

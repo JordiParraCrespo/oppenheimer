@@ -39,6 +39,7 @@ export function ChatSubagentRow({ call, Block }: { call: ChatToolCall; Block: Su
   const kind = subagent?.type ?? (call.target !== name ? call.target : null);
   const role = [subagent?.name, kind].filter(Boolean).join(' · ') || undefined;
   const { from, to } = subagentSpanOf(call);
+  const took = from && to ? formatChatElapsed(to.getTime() - from.getTime()) : undefined;
   const activity = running ? subagentActivityOf(subagent) : null;
   const blocks =
     subagent && subagent.steps.length > 0 ? blocksOf(subagentTurnOf(subagent, running)) : [];
@@ -58,11 +59,7 @@ export function ChatSubagentRow({ call, Block }: { call: ChatToolCall; Block: Su
       state={state === 'stopped' ? 'failed' : state}
       stateLabel={t(`sessions.chat.subagents.state.${state}`)}
       elapsed={
-        running && from ? (
-          <ElapsedClock since={from} ticking format={formatChatElapsed} />
-        ) : from && to ? (
-          formatChatElapsed(to.getTime() - from.getTime())
-        ) : undefined
+        running && from ? <ElapsedClock since={from} ticking format={formatChatElapsed} /> : took
       }
       activity={
         activity ? (

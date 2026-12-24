@@ -37,6 +37,11 @@ export function SessionChatFind({
   const hits = findInChat(turns, query);
   const current = hits.length > 0 ? Math.min(at, hits.length - 1) : -1;
 
+  const matches =
+    hits.length > 0
+      ? t('sessions.chat.find.count', { current: current + 1, total: hits.length })
+      : t('sessions.chat.find.none');
+
   const settle = useDebouncedCallback((value: string) => {
     const found = findInChat(turns, value);
     const last = found.length - 1;
@@ -87,11 +92,7 @@ export function SessionChatFind({
         aria-live="polite"
         className="min-w-16 px-1 text-center text-fg-subtle text-xs tabular-nums"
       >
-        {query.trim()
-          ? hits.length > 0
-            ? t('sessions.chat.find.count', { current: current + 1, total: hits.length })
-            : t('sessions.chat.find.none')
-          : null}
+        {query.trim() ? matches : null}
       </span>
       <IconButton
         size="sm"

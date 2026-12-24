@@ -2,7 +2,7 @@ import type { BotMessageEntity, BotToolStep } from '@oppenheimer/frontend-consum
 import type { TFunction } from 'i18next';
 import { approvalLineKey } from '../../../../lib/approval-event';
 import { routineEventText } from '../../../../lib/routine-event';
-import { toolAction } from '../../../../lib/tool-activity';
+import { type ToolAction, toolAction } from '../../../../lib/tool-activity';
 import { formEventText } from './form-event';
 import { questionEventText } from './question-event';
 
@@ -22,37 +22,48 @@ export interface ChatExportWords {
   t: TFunction;
 }
 
+/** A call in the words the chat's trace has for its kind. */
+function saidOf(action: ToolAction, t: TFunction): string {
+  switch (action.kind) {
+    case 'search':
+      return action.query
+        ? t('bots.chat.activity.searchedFor', { query: action.query })
+        : t('bots.chat.activity.searched');
+    case 'plan':
+      return t('bots.chat.activity.planned');
+    case 'delegate':
+      return t('bots.chat.activity.delegated', { count: action.tasks });
+    case 'tool':
+      return action.target ? `${action.label} ${action.target}` : action.label;
+  }
+}
+
+/** Why a call did not go through: a rate limit, with when it lifts, or a failure; null when it did. */
+function markOf(
+  step: BotToolStep,
+  { formatTime, t }: Omit<ChatExportWords, 'botName'>,
+): string | null {
+  if (step.rateLimit) {
+    return t('bots.chat.activity.stepLimited', {
+      system: step.rateLimit.system,
+      time: formatTime(step.rateLimit.resetAt),
+    });
+  }
+  return step.isError ? t('bots.chat.activity.stepFailed') : null;
+}
+
 /**
  * One call, as the chat's trace says it, marked when it failed or when a
  * system's rate limit stopped it (a wait, with its time); a `delegate` call
  * with a line under it per subagent and how it ended.
  */
-function stepLine(step: BotToolStep, { formatTime, t }: Omit<ChatExportWords, 'botName'>): string {
-  const action = toolAction(step);
-  const said =
-    action.kind === 'search'
-      ? action.query
-        ? t('bots.chat.activity.searchedFor', { query: action.query })
-        : t('bots.chat.activity.searched')
-      : action.kind === 'plan'
-        ? t('bots.chat.activity.planned')
-        : action.kind === 'delegate'
-          ? t('bots.chat.activity.delegated', { count: action.tasks })
-          : action.target
-            ? `${action.label} ${action.target}`
-            : action.label;
+function stepLine(step: BotToolStep, words: Omit<ChatExportWords, 'botName'>): string {
+  const { t } = words;
   const children = (step.subagents ?? []).map(
     (run) => `\n  - ${run.task} (${t(`bots.chat.activity.subagent.${run.status}`)})`,
   );
-  const mark = step.rateLimit
-    ? t('bots.chat.activity.stepLimited', {
-        system: step.rateLimit.system,
-        time: formatTime(step.rateLimit.resetAt),
-      })
-    : step.isError
-      ? t('bots.chat.activity.stepFailed')
-      : null;
-  return `- ${said}${mark ? ` (${mark})` : ''}${children.join('')}`;
+  const mark = markOf(step, words);
+  return `- ${saidOf(toolAction(step), t)}${mark ? ` (${mark})` : ''}${children.join('')}`;
 }
 
 /** Who said it: you, the bot, another bot that messaged or answered it, or Oppenheimer. */

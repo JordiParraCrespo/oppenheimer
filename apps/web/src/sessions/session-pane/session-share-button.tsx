@@ -11,6 +11,9 @@ import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
 import { ShareSession } from '../share-session/share-session';
 
+/** The status line's glyph for what a share lets people do. */
+const ACCESS_ICONS = { read: EyeIcon, write: TerminalIcon } as const;
+
 /**
  * Share: "Share" while the session is not shared, and once it is, what it is
  * shared as — "Shared · can write · 2", "Shared · view only · link".
@@ -32,7 +35,7 @@ export function SessionShareButton({
   const { t } = useTranslation();
   const dialogs = useConsoleDialog();
   const { data: share } = useSessionShare(sessionId);
-  const Icon = !share ? UsersIcon : share.access === 'write' ? TerminalIcon : EyeIcon;
+  const Icon = share ? ACCESS_ICONS[share.access] : UsersIcon;
   const label = !share
     ? t('sessions.share.status.share')
     : [

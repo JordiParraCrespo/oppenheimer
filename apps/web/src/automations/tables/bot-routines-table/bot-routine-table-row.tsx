@@ -2,6 +2,7 @@ import { RoutineTableRow } from '@oppenheimer/design-system-web';
 import { Bot } from '@oppenheimer/design-system-web/icons';
 import type { BotRoutineEntity } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
+import { routineDot } from '../../lib/automation-view';
 import { RoutineNextRun } from './routine-next-run';
 
 /**
@@ -31,7 +32,7 @@ export function BotRoutineTableRow({
       sub={botName ? t('automations.routines.runsOn', { bot: botName }) : undefined}
       trigger={trigger}
       next={<RoutineNextRun routine={routine} />}
-      status={routine.isRunning ? 'running' : routine.isPaused ? 'paused' : 'active'}
+      status={routineDot(routine)}
       statusLabel={t(`automations.status.${routine.status}`)}
       paused={routine.isPaused}
       onClick={onOpen}

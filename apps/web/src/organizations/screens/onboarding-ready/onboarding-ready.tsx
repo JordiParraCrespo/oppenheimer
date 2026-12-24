@@ -15,7 +15,8 @@ import {
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { workspaceAddress } from '../lib/workspace-address';
+import { codeValue, hostValue, workspaceValue } from './lib/ready-values';
+import { ValueSkeleton } from './value-skeleton';
 
 /** Where the workspace's name goes in the lead while it loads. */
 const NAME_SLOT = '\u0000';
@@ -38,38 +39,27 @@ export function OnboardingReadyScreen({
 }) {
   const { t } = useTranslation();
 
-  const {
-    data: organizations,
-    isPending: loadingWorkspace,
-    isError: workspaceFailed,
-  } = useOrganizations();
-  const {
-    data: installations,
-    isPending: loadingGithub,
-    isError: githubFailed,
-  } = useInstallations();
-  const { data: hosts, isPending: loadingHosts, isError: hostsFailed } = useHosts();
+  const organizations = useOrganizations();
+  const installations = useInstallations();
+  const hosts = useHosts();
+  const connected = Boolean(installationId);
+  const paired = Boolean(hostId);
 
   // The workspace is genuinely the caller's only one — it is personal, and the
   // claim step wrote to that row.
-  const workspace = organizations?.[0];
-  const installation = installationId
-    ? installations?.find((row) => row.id === installationId)
+  const workspace = organizations.data?.[0];
+  const installation = connected
+    ? installations.data?.find((row) => row.id === installationId)
     : undefined;
-  const host = hostId ? hosts?.find((row) => row.id === hostId) : undefined;
-
-  const {
-    data: repositories,
-    isPending: loadingRepositories,
-    isError: repositoriesFailed,
-  } = useInstallationRepositories(
+  const host = paired ? hosts.data?.find((row) => row.id === hostId) : undefined;
+  const repositories = useInstallationRepositories(
     installation && !installation.coversEveryRepository ? installation.id : undefined,
   );
 
   const loading =
-    loadingWorkspace ||
-    (installationId !== undefined && loadingGithub) ||
-    (hostId !== undefined && loadingHosts);
+    organizations.isPending ||
+    (installationId !== undefined && installations.isPending) ||
+    (hostId !== undefined && hosts.isPending);
   const [beforeName, afterName] = t('onboarding.flow.ready.description', {
     workspace: NAME_SLOT,
   }).split(NAME_SLOT);
@@ -89,7 +79,7 @@ export function OnboardingReadyScreen({
         ) : (
           <div>
             <StepHeader title={t('onboarding.flow.ready.title')} />
-            {loadingWorkspace && (
+            {organizations.isPending && (
               <div className="mt-2.5 text-body leading-normal text-pretty text-fg-muted">
                 {beforeName}
                 <span className="inline-flex h-5.5 items-center align-bottom">
@@ -104,59 +94,37 @@ export function OnboardingReadyScreen({
 
       <SummaryCard>
         <SummaryRow label={t('onboarding.flow.ready.workspace')}>
-          {/* A failed read says so: "no workspace" would be a claim about the
-              account, and it is only a claim about the request. */}
-          {workspaceFailed ? (
-            t('onboarding.flow.ready.failed')
-          ) : loadingWorkspace ? (
-            <span className="inline-flex h-5 items-center align-bottom">
-              <Skeleton shape="sm" className="h-3 w-40" />
-            </span>
-          ) : workspace ? (
-            workspaceAddress(workspace.slug)
-          ) : (
-            t('onboarding.flow.ready.noWorkspace')
-          )}
+          {workspaceValue(
+            {
+              value: workspace,
+              isPending: organizations.isPending,
+              isError: organizations.isError,
+            },
+            t,
+          ) ?? <ValueSkeleton className="h-3 w-40" />}
         </SummaryRow>
         <SummaryRow label={t('onboarding.flow.ready.code')}>
-          {installationId && githubFailed ? (
-            t('onboarding.flow.ready.failed')
-          ) : installationId && loadingGithub ? (
-            <span className="inline-flex h-5 items-center align-bottom">
-              <Skeleton shape="sm" className="h-3 w-32" />
-            </span>
-          ) : !installation ? (
-            t('onboarding.flow.ready.noGithub')
-          ) : installation.coversEveryRepository ? (
-            installation.accountLogin
-          ) : repositoriesFailed ? (
-            // A failed count is a failed read, not a connected account minus a
-            // number: say so, like the other rows.
-            t('onboarding.flow.ready.failed')
-          ) : loadingRepositories ? (
-            // The account is known before the count is. Showing it alone beats
-            // "0 repositories", which under a connection that just succeeded
-            // reads as a failure.
-            installation.accountLogin
-          ) : (
-            t('onboarding.flow.ready.repos', {
-              owner: installation.accountLogin,
-              count: repositories?.total ?? 0,
-            })
-          )}
+          {codeValue(
+            connected,
+            {
+              value: installation,
+              isPending: installations.isPending,
+              isError: installations.isError,
+            },
+            {
+              value: repositories.data,
+              isPending: repositories.isPending,
+              isError: repositories.isError,
+            },
+            t,
+          ) ?? <ValueSkeleton className="h-3 w-32" />}
         </SummaryRow>
         <SummaryRow label={t('onboarding.flow.ready.host')}>
-          {hostId && hostsFailed ? (
-            t('onboarding.flow.ready.failed')
-          ) : hostId && loadingHosts ? (
-            <span className="inline-flex h-5 items-center align-bottom">
-              <Skeleton shape="sm" className="h-3 w-36" />
-            </span>
-          ) : host ? (
-            host.summary
-          ) : (
-            t('onboarding.flow.ready.noHost')
-          )}
+          {hostValue(
+            paired,
+            { value: host, isPending: hosts.isPending, isError: hosts.isError },
+            t,
+          ) ?? <ValueSkeleton className="h-3 w-36" />}
         </SummaryRow>
       </SummaryCard>
 

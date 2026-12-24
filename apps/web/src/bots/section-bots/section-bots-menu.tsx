@@ -68,6 +68,12 @@ export function SectionBotsMenu({
     if (!saving.has(bot.id)) onPlace(bot, !shows(bot));
   };
 
+  function emptyText() {
+    if (bots.isError) return t('bots.sidebar.loadFailed');
+    if (term) return t('bots.sidebar.noMatch', { query: query.trim() });
+    return t('bots.sidebar.emptyTitle');
+  }
+
   return (
     <Popover
       open={open}
@@ -108,13 +114,7 @@ export function SectionBotsMenu({
             total={bots.data?.length ?? LOADING_ROWS.length}
             aria-busy={bots.isPending || undefined}
             empty={!bots.isPending && (bots.isError || visible.length === 0)}
-            emptyText={
-              bots.isError
-                ? t('bots.sidebar.loadFailed')
-                : term
-                  ? t('bots.sidebar.noMatch', { query: query.trim() })
-                  : t('bots.sidebar.emptyTitle')
-            }
+            emptyText={emptyText()}
           >
             {bots.isPending
               ? LOADING_ROWS.map((width) => (

@@ -27,5 +27,6 @@ export function useCommandTail(command: string | null): readonly string[] | null
     return lines ? lines.join(SEPARATOR) : null;
   };
   const text = useSyncExternalStore(chat?.subscribe ?? NO_CHAT, read, read);
-  return text === null ? null : text === '' ? [] : text.split(SEPARATOR);
+  if (text === null) return null;
+  return text === '' ? [] : text.split(SEPARATOR);
 }

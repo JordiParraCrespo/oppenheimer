@@ -1,9 +1,9 @@
 import { EmptyState, IconButton, StatusDot } from '@oppenheimer/design-system-web';
-import { LoaderIcon, RotateCwIcon, SmartphoneIcon } from '@oppenheimer/design-system-web/icons';
+import { RotateCwIcon, SmartphoneIcon } from '@oppenheimer/design-system-web/icons';
 import { useTranslation } from 'react-i18next';
 import { DeviceFrame } from './device-frame';
+import { DeviceNotice } from './device-notice';
 import { DevicePicker } from './device-picker';
-import { DeviceReconnecting } from './device-reconnecting';
 import { useSessionDevice } from './hooks/use-session-device';
 
 /**
@@ -67,19 +67,11 @@ export function SessionDevice({ sessionId }: { sessionId: string }) {
             onInput={send}
             onType={type}
           >
-            {reconnecting ? (
-              <DeviceReconnecting offline={status === 'offline'} />
-            ) : frame ? null : (
-              <>
-                <LoaderIcon
-                  aria-hidden
-                  className="size-5 text-device-screen-fg-muted motion-safe:animate-spin"
-                />
-                <p role="status" className="text-sm font-medium text-device-screen-fg">
-                  {t('sessions.preview.noPicture')}
-                </p>
-              </>
-            )}
+            <DeviceNotice
+              reconnecting={reconnecting}
+              offline={status === 'offline'}
+              pictured={frame !== null}
+            />
           </DeviceFrame>
         ) : (
           <EmptyState className="m-auto max-w-80">

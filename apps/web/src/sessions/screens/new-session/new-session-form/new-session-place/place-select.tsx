@@ -1,62 +1,26 @@
 import {
   AgentMark,
   ChipSelectActionRow,
-  ChipSelectBack,
   ChipSelectCombobox,
-  ChipSelectHeading,
-  ChipSelectItem,
   ChipSelectList,
-  type ChipSelectOption,
   ChipSelectPopup,
   ChipSelectSearch,
-  ChipSelectTab,
-  ChipSelectTabs,
   ChipSelectTrigger,
-  dotVariants,
   Popover,
   PopoverTrigger,
-  Skeleton,
 } from '@oppenheimer/design-system-web';
-import { ChevronRight } from '@oppenheimer/design-system-web/icons';
 import type { CodingAgentId, HostCloudAgentId } from '@oppenheimer/shared/agents';
 import type { CloudAgentProviderId } from '@oppenheimer/shared/schemas/cloud-agent';
-import { SESSION_PLACES, type SessionPlace } from '@oppenheimer/shared/schemas/session';
-import type { KeyboardEvent, ReactNode } from 'react';
-import { useState } from 'react';
+import type { SessionPlace } from '@oppenheimer/shared/schemas/session';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  filterOptions,
-  type HostCloudRow,
-  hostCloudCopy,
-  type PlaceCloud,
-  type PlaceHost,
-  placeLabelKey,
-} from '../../../../lib/session-options';
-import { HostCloudItem } from './host-cloud-item';
+import type { HostCloudRow, PlaceCloud, PlaceHost } from '../../../../lib/session-options';
+import { usePlacePane } from './hooks/use-place-pane';
+import { type PlaceRow, placeListOf, rootRowsOf } from './lib/place-rows';
 import { PlaceIcon } from './place-icon';
-import { StartFromHead } from './start-from-head';
-import { StartFromItem } from './start-from-item';
-
-/** A host-cloud row's value: no host id or vendor id is spelled this way. */
-function hostCloudRowValue(agent: HostCloudAgentId): string {
-  return `${agent}-cloud`;
-}
-
-/**
- * What the list shows: the hosts and the clouds, a host's places, or the
- * hosts an agent's cloud starts from. Each kind has its rows, its pick, its
- * row and its heading, chosen once by `pane.kind`.
- */
-type Pane =
-  | { kind: 'root' }
-  | { kind: 'host'; host: PlaceHost }
-  | { kind: 'start-from'; cloud: HostCloudRow }
-  | { kind: 'environments'; cloud: HostCloudRow; host: { value: string; label: string } };
-
-const ROOT: Pane = { kind: 'root' };
-
-/** The root's two lists, a tab each: the hosts, and the clouds. */
-type Tab = 'hosts' | 'cloud';
+import { PlaceName } from './place-name';
+import { PlacePaneHead } from './place-pane-head';
+import { type PickedPlace, PlaceRowItem } from './place-row-item';
 
 /**
  * The first chip of New session: where the session runs, read as one — a
@@ -83,7 +47,8 @@ type Tab = 'hosts' | 'cloud';
  * since it reads the host, and the chip then names the one picked
  * (`environment`).
  *
- * Each pane is one list under one search: the tab's hosts or clouds, a host's
+ * Each pane is one list under one search (`usePlacePane` walks them,
+ * `placeListOf` says what each holds): the tab's hosts or clouds, a host's
  * places, or the hosts to start from. The arrows move through it and Enter
  * takes the row, as in `ChipSelect`; → opens a row with a pane behind it,
  * ← or Backspace in an empty search steps back (the combobox's keys), and
@@ -143,342 +108,80 @@ export function PlaceSelect({
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [pane, setPane] = useState<Pane>(ROOT);
-  const [tab, setTab] = useState<Tab>('hosts');
-  const [query, setQuery] = useState('');
-
-  const host = hosts.find((candidate) => candidate.value === hostId) ?? null;
   const atVendor = cloud !== null;
-  const pickedCloud = atVendor
-    ? (clouds.find((candidate) => candidate.value === cloud) ?? null)
-    : null;
+  const popup = usePlacePane(atVendor || place === 'cloud' ? 'cloud' : 'hosts');
+  const { pane, tab, query } = popup;
+  const picked: PickedPlace = { hostId, place, cloudAgent, cloud };
+  const vendor = atVendor ? (clouds.find((candidate) => candidate.value === cloud) ?? null) : null;
+
   const term = query.trim().toLowerCase();
-
-  // Both tabs filter under the one search, so each tab's count says what it
-  // holds. The vendors do not wait for the hosts; the host-cloud rows do,
-  // since a loading host list has no host to start a cloud from yet.
-  const hostRows = pane.kind === 'root' ? filterOptions<PlaceHost>(hosts, term) : [];
-  const cloudRows =
-    pane.kind === 'root'
-      ? filterOptions<ChipSelectOption>(
-          // Searchable as the vendors are; `HostCloudItem` draws them.
-          [
-            ...(loading
-              ? []
-              : hostClouds.map((row) => ({
-                  value: hostCloudRowValue(row.agent),
-                  label: t(hostCloudCopy(row.agent).where.label),
-                  description: row.host?.label,
-                }))),
-            ...clouds,
-          ],
-          term,
-        )
-      : [];
-
-  // The open list and what is said around its rows, decided once: the root's
-  // tab or a pane. Only the hosts wait on a read; the panes list what is here.
-  const hostsList = {
-    search: t('sessions.new.host.search'),
-    empty: failure ?? t('sessions.new.host.empty'),
-    loading: false,
-  };
-  const list: { rows: ChipSelectOption[]; search: string; empty: string; loading: boolean } =
-    pane.kind === 'environments'
-      ? {
-          rows: [],
-          search: t('sessions.new.codexEnvironment.search'),
-          empty: t('sessions.new.codexEnvironment.empty'),
-          loading: false,
-        }
-      : pane.kind === 'host'
-        ? {
-            ...hostsList,
-            rows: filterOptions<ChipSelectOption>(
-              SESSION_PLACES.map((candidate) => ({
-                value: candidate,
-                label: t(`sessions.new.where.${candidate}.label`),
-                description: t(`sessions.new.where.${candidate}.description`),
-                leading: <PlaceIcon place={candidate} />,
-              })),
-              term,
-            ),
-          }
-        : pane.kind === 'start-from'
-          ? { ...hostsList, rows: filterOptions(pane.cloud.startFrom, term) }
-          : tab === 'hosts'
-            ? { ...hostsList, rows: hostRows, loading: Boolean(loading) }
-            : {
-                rows: cloudRows,
-                search: t('sessions.new.where.searchClouds'),
-                empty: t('sessions.new.where.cloudsEmpty'),
-                loading: false,
-              };
-  const rows = list.rows;
-  // While the hosts load, a bar holds the name's place: the word "Host" would
-  // read as no host picked, and the chips after it would move when the name
-  // lands.
-  const hostName =
-    host?.label ??
-    (loading ? (
-      <Skeleton shape="sm" className="inline-block h-2.5 w-16 align-middle" />
-    ) : (
-      t('sessions.new.host.placeholder')
-    ));
-
-  function show(next: { pane?: Pane; query?: string }) {
-    if (next.pane) setPane(next.pane);
-    setQuery(next.query ?? '');
-  }
-
-  function onOpenChange(next: boolean) {
-    setOpen(next);
-    if (next) setTab(atVendor || place === 'cloud' ? 'cloud' : 'hosts');
-    else show({ pane: ROOT });
-  }
-
-  function pickTab(next: Tab) {
-    setTab(next);
-  }
-
-  /** A step back, by the pane's back row or the keys: Environments to Start from, any other to the root. */
-  function back() {
-    if (pane.kind === 'environments') show({ pane: { kind: 'start-from', cloud: pane.cloud } });
-    else if (pane.kind !== 'root') show({ pane: ROOT });
-  }
-
-  /**
-   * Tab walks Hosts → Cloud and Shift+Tab back; past either end it moves the
-   * focus as it always does, so Add host… stays in reach. → and ← between the
-   * panes are the combobox's (`drills`, `onBack`).
-   */
-  function onSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== 'Tab' || pane.kind !== 'root') return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const next = event.shiftKey ? 'hosts' : 'cloud';
-    if (tab === next) return;
-    event.preventDefault();
-    pickTab(next);
-  }
+  const rootRows = rootRowsOf({ hosts, hostClouds, clouds }, term, Boolean(loading), t);
+  const list = placeListOf(pane, tab, rootRows, { term, loading: Boolean(loading), failure }, t);
+  const close = () => popup.onOpenChange(false);
 
   /** A place on a host, from its pane. */
   function pickPlace(target: string, next: SessionPlace) {
     if (target !== hostId) onHostChange(target);
     // Also from a vendor: a host's place takes the session back to the host.
     if (next !== place || atVendor) onPlaceChange(next);
-    onOpenChange(false);
+    close();
   }
 
-  function choose(row: ChipSelectOption) {
-    switch (pane.kind) {
-      case 'host': {
-        const next = SESSION_PLACES.find((candidate) => candidate === row.value);
-        if (next) pickPlace(pane.host.value, next);
-        return;
-      }
-      case 'start-from': {
-        const from = pane.cloud.startFrom.find((candidate) => candidate.value === row.value);
-        if (from && !from.disabled) {
-          onHostCloudChange(from.value, pane.cloud.agent);
-          if (pane.cloud.agent === 'codex' && environments) {
-            show({
-              pane: {
-                kind: 'environments',
-                cloud: pane.cloud,
-                host: { value: from.value, label: from.label },
-              },
-            });
-          } else onOpenChange(false);
-        }
-        return;
-      }
-      case 'environments':
-        return;
-      case 'root':
-        chooseAtRoot(row);
-    }
+  /** The host an agent's cloud starts from; Codex's then asks for its environment. */
+  function pickStartFrom(from: PlaceHost, by: HostCloudRow) {
+    onHostCloudChange(from.value, by.agent);
+    if (by.agent === 'codex' && environments) {
+      popup.show({
+        kind: 'environments',
+        cloud: by,
+        host: { value: from.value, label: from.label },
+      });
+    } else close();
   }
 
-  function chooseAtRoot(row: ChipSelectOption) {
-    const hostCloud = hostClouds.find(
-      (candidate) => hostCloudRowValue(candidate.agent) === row.value,
-    );
-    if (hostCloud) {
-      if (hostCloud.host) show({ pane: { kind: 'start-from', cloud: hostCloud } });
-      return;
-    }
-    const vendor = clouds.find((candidate) => candidate.value === row.value);
-    if (vendor) {
-      if (vendor.connected) onCloudChange(vendor.value);
-      else onConnectCloud();
-      onOpenChange(false);
-      return;
-    }
-    const picked = hosts.find((candidate) => candidate.value === row.value);
-    if (picked) show({ pane: { kind: 'host', host: picked } });
+  function pickVendor(next: PlaceCloud) {
+    if (next.connected) onCloudChange(next.value);
+    else onConnectCloud();
+    close();
   }
 
-  /** One row of the list; the combobox around them walks them with the arrows. */
-  function row(option: ChipSelectOption) {
-    switch (pane.kind) {
+  function choose(row: PlaceRow) {
+    switch (row.kind) {
       case 'host':
-        return (
-          <ChipSelectItem
-            key={option.value}
-            selected={!atVendor && pane.host.value === hostId && option.value === place}
-            aria-label={option.label}
-            leading={option.leading}
-            description={option.description}
-            onClick={() => choose(option)}
-          >
-            {option.label}
-          </ChipSelectItem>
-        );
-      case 'start-from': {
-        const from = pane.cloud.startFrom.find((candidate) => candidate.value === option.value);
-        return from ? (
-          <StartFromItem
-            key={from.value}
-            host={from}
-            selected={
-              !atVendor &&
-              place === 'cloud' &&
-              cloudAgent === pane.cloud.agent &&
-              from.value === hostId
-            }
-            onClick={() => choose(from)}
-          />
-        ) : null;
-      }
-      case 'root':
-        return rootRow(option);
-      case 'environments':
-        return null;
-    }
-  }
-
-  function rootRow(option: ChipSelectOption) {
-    const hostCloud = hostClouds.find(
-      (candidate) => hostCloudRowValue(candidate.agent) === option.value,
-    );
-    if (hostCloud) {
-      return (
-        <HostCloudItem
-          key={option.value}
-          agent={hostCloud.agent}
-          host={hostCloud.host}
-          selected={!atVendor && place === 'cloud' && cloudAgent === hostCloud.agent}
-          onClick={() => choose(option)}
-        />
-      );
-    }
-    const vendor = clouds.find((candidate) => candidate.value === option.value);
-    const machine = vendor ? null : hosts.find((candidate) => candidate.value === option.value);
-    const chosen = vendor ? vendor.value === cloud : !atVendor && option.value === hostId;
-    return (
-      <ChipSelectItem
-        key={option.value}
-        selected={chosen}
-        drills={!vendor}
-        aria-label={option.label}
-        leading={
-          vendor ? (
-            <AgentMark agent={vendor.agent} />
-          ) : (
-            <span className={dotVariants({ state: machine?.online ? 'running' : 'idle' })} />
-          )
-        }
-        trailing={
-          <span className="flex min-w-0 shrink items-center gap-1.5 text-xs text-fg-muted">
-            <span className="truncate">
-              {chosen && !vendor ? t(placeLabelKey(place, cloudAgent)) : option.description}
-            </span>
-            {vendor ? null : <ChevronRight className="size-3.5 shrink-0 text-fg-subtle" />}
-          </span>
-        }
-        onClick={() => choose(option)}
-      >
-        {option.label}
-      </ChipSelectItem>
-    );
-  }
-
-  /** The way back to the root, naming the pane, and the pane's heading. */
-  function paneHead() {
-    switch (pane.kind) {
-      case 'host':
-        return (
-          <>
-            <ChipSelectBack onClick={back}>
-              <span className="flex items-center gap-2">
-                <span className={dotVariants({ state: pane.host.online ? 'running' : 'idle' })} />
-                {pane.host.label}
-                {pane.host.description ? (
-                  <span className="truncate text-fg-muted">{pane.host.description}</span>
-                ) : null}
-              </span>
-            </ChipSelectBack>
-            <ChipSelectHeading>{t('sessions.new.where.startIn')}</ChipSelectHeading>
-          </>
-        );
+        popup.show({ kind: 'host', host: row.host });
+        return;
+      case 'host-cloud':
+        if (row.cloud.host) popup.show({ kind: 'start-from', cloud: row.cloud });
+        return;
+      case 'vendor':
+        pickVendor(row.vendor);
+        return;
+      case 'place':
+        pickPlace(row.host.value, row.place);
+        return;
       case 'start-from':
-        return <StartFromHead agent={pane.cloud.agent} onBack={back} />;
-      case 'environments':
-        return (
-          <ChipSelectBack onClick={back}>
-            <span className="flex items-center gap-2">
-              <AgentMark agent={pane.cloud.agent} />
-              {pane.host.label}
-            </span>
-          </ChipSelectBack>
-        );
-      case 'root':
-        return (
-          <ChipSelectTabs aria-label={t('sessions.new.where.label')}>
-            <ChipSelectTab
-              selected={tab === 'hosts'}
-              count={loading ? undefined : hostRows.length}
-              onClick={() => pickTab('hosts')}
-            >
-              {t('sessions.new.where.hosts')}
-            </ChipSelectTab>
-            <ChipSelectTab
-              selected={tab === 'cloud'}
-              count={loading ? undefined : cloudRows.length}
-              onClick={() => pickTab('cloud')}
-            >
-              {t('sessions.new.where.clouds')}
-            </ChipSelectTab>
-          </ChipSelectTabs>
-        );
+        if (!row.host.disabled) pickStartFrom(row.host, row.cloud);
     }
   }
 
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Popover open={popup.open} onOpenChange={popup.onOpenChange}>
       <PopoverTrigger
         render={
           <ChipSelectTrigger
-            icon={
-              pickedCloud ? <AgentMark agent={pickedCloud.agent} /> : <PlaceIcon place={place} />
-            }
-            open={open}
+            icon={vendor ? <AgentMark agent={vendor.agent} /> : <PlaceIcon place={place} />}
+            open={popup.open}
             disabled={disabled}
             variant="tab"
             aria-label={t('sessions.new.host.label')}
           >
-            {pickedCloud ? (
-              `${pickedCloud.label} · ${t('sessions.new.where.atVendor')}`
-            ) : place === 'cloud' && cloudAgent === 'codex' && environment ? (
-              <>
-                {environment} · {hostName}
-              </>
-            ) : (
-              <>
-                {hostName} · {t(placeLabelKey(place, cloudAgent))}
-              </>
-            )}
+            <PlaceName
+              vendor={vendor}
+              hostLabel={hosts.find((candidate) => candidate.value === hostId)?.label}
+              picked={picked}
+              environment={environment}
+              loading={loading}
+            />
           </ChipSelectTrigger>
         }
       />
@@ -487,8 +190,8 @@ export function PlaceSelect({
           // A pane or tab of its own starts its highlight on its own first row.
           resetOn={pane.kind === 'root' ? `root-${tab}` : pane.kind}
           query={query}
-          onQueryChange={(next) => show({ query: next })}
-          onBack={pane.kind === 'root' ? undefined : back}
+          onQueryChange={popup.search}
+          onBack={pane.kind === 'root' ? undefined : popup.back}
           // The environments pane's search can be an id to use as typed, which
           // Enter would trade for the first row if one were lit.
           autoHighlight={pane.kind === 'environments' ? false : 'always'}
@@ -496,15 +199,17 @@ export function PlaceSelect({
           <ChipSelectSearch
             placeholder={list.search}
             aria-label={list.search}
-            onKeyDown={onSearchKeyDown}
+            onKeyDown={popup.onSearchKeyDown}
           />
-          {paneHead()}
+          <PlacePaneHead
+            pane={pane}
+            tab={tab}
+            counts={loading ? null : { hosts: rootRows.hosts.length, cloud: rootRows.cloud.length }}
+            onPickTab={popup.pickTab}
+            onBack={popup.back}
+          />
           {pane.kind === 'environments' && environments ? (
-            environments({
-              hostId: pane.host.value,
-              query,
-              close: () => onOpenChange(false),
-            })
+            environments({ hostId: pane.host.value, query, close })
           ) : (
             <ChipSelectList
               aria-label={t(
@@ -512,16 +217,23 @@ export function PlaceSelect({
               )}
               loading={list.loading}
               loadingText={t('sessions.new.host.loading')}
-              empty={rows.length === 0}
+              empty={list.rows.length === 0}
               emptyText={list.empty}
             >
-              {rows.map(row)}
+              {list.rows.map((row) => (
+                <PlaceRowItem
+                  key={row.value}
+                  row={row}
+                  picked={picked}
+                  onClick={() => choose(row)}
+                />
+              ))}
             </ChipSelectList>
           )}
         </ChipSelectCombobox>
         <ChipSelectActionRow
           action={{ label: t('sessions.new.host.add'), onSelect: onAddHost }}
-          onClose={() => onOpenChange(false)}
+          onClose={close}
         />
       </ChipSelectPopup>
     </Popover>

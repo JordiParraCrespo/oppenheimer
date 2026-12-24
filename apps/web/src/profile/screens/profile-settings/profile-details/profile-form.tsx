@@ -1,11 +1,4 @@
-import {
-  Button,
-  FieldError,
-  Input,
-  SettingsForm,
-  SettingsRow,
-  SettingsSaveRow,
-} from '@oppenheimer/design-system-web';
+import { FieldError, Input, SettingsForm, SettingsRow } from '@oppenheimer/design-system-web';
 import {
   ErrorAlert,
   type ResolvedErrorMessage,
@@ -22,6 +15,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useSettledFields } from './hooks/use-settled-fields';
+import { ProfileSaveRow } from './profile-save-row';
 
 /**
  * The name fields as the form holds them: the username is a string, and an
@@ -188,32 +182,15 @@ export function ProfileForm({
           <ErrorAlert message={error.message} correlationId={error.correlationId} />
         </div>
       ) : null}
-      {isDirty ? (
-        <SettingsSaveRow>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={isPending}
-            onClick={() => {
-              reset(values, DROP_EDITS);
-              onDiscard();
-            }}
-          >
-            {t('settings.profile.discard')}
-          </Button>
-          <Button
-            type="submit"
-            size="sm"
-            pending={isPending}
-            pendingLabel={t('settings.profile.saving')}
-          >
-            {t('settings.profile.saveChanges')}
-          </Button>
-        </SettingsSaveRow>
-      ) : saved ? (
-        <SettingsSaveRow role="status">{t('settings.profile.saved')}</SettingsSaveRow>
-      ) : null}
+      <ProfileSaveRow
+        isDirty={isDirty}
+        isPending={isPending}
+        saved={saved}
+        onDiscard={() => {
+          reset(values, DROP_EDITS);
+          onDiscard();
+        }}
+      />
     </SettingsForm>
   );
 }

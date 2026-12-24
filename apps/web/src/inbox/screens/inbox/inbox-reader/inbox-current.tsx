@@ -4,29 +4,25 @@ import {
   InboxDeck,
   InboxDock,
   InboxToolbar,
-  inboxDeckAnswer,
   useIsMobile,
   useNow,
 } from '@oppenheimer/design-system-web';
 import { ChevronLeft } from '@oppenheimer/design-system-web/icons';
 import { useSessions } from '@oppenheimer/frontend-consumer/react';
-import { ErrorAlert, formatAge } from '@oppenheimer/frontend-web';
+import { formatAge } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useInboxKeys } from '../../../hooks/use-inbox-keys';
 import { useInboxListing } from '../../../hooks/use-inbox-listing';
 import { useInboxMarks } from '../../../hooks/use-inbox-marks';
 import { useMarkRead } from '../../../hooks/use-inbox-read';
-import { useFollowNext } from '../../../hooks/use-inbox-visit';
 import { inboxCopy, inboxFrom } from '../../../lib/inbox-copy';
 import { waitsOnAnswer } from '../../../lib/inbox-pending';
-import { useInboxDeck } from './hooks/use-inbox-deck';
-import { useInboxMuteFailure } from './hooks/use-inbox-mute-failure';
+import { useDeckMoves } from './hooks/use-deck-moves';
+import { InboxDeckAlerts } from './inbox-deck-alerts';
 import { InboxItemMessage } from './inbox-item-message/inbox-item-message';
 import { InboxPaneBar } from './inbox-pane-bar';
 import { inboxCardKey } from './lib/inbox-card-key';
-import { inboxMuteFailure } from './lib/inbox-mute-failure';
 
 /**
  * The deck: a bar with the item's place in the list and how much of the visit
@@ -35,71 +31,26 @@ import { inboxMuteFailure } from './lib/inbox-mute-failure';
  * or "You're all caught up". It takes its item from the same list the column
  * draws, under the same filter and search, and showing it marks it read.
  *
- * Done (the dock, E, a swipe right) sends the card off and moves on to the
- * item after it; answering it on the card does too, once the answer lands
- * (`currentItem` follows `following`). Every card has Done, and Done only
+ * Going through the deck is `useDeckMoves`. Every card has Done, and Done only
  * marks this occurrence: on a card whose source waits on an answer
- * (`waitsOnAnswer`) the dock says the agent keeps waiting. Previous and Next (K and J, the arrows, a swipe left)
- * go through the stack without putting anything away, and 1–9 press the
- * card's numbered answers.
+ * (`waitsOnAnswer`) the dock says the agent keeps waiting.
  */
 export function InboxCurrent() {
   const { t } = useTranslation();
   const now = useNow(60_000);
   const { inbox, search, open, visit, current: item } = useInboxListing(now);
   const marks = useInboxMarks();
-  const muteFailure = useInboxMuteFailure();
   const { data: running } = useSessions({
     select: (rows) => rows.filter((session) => session.isLive).length,
   });
   const deck = useRef<HTMLDivElement>(null);
-  const { leaving, putAway } = useInboxDeck(item?.key ?? null);
-
-  const index = item ? open.indexOf(item) : -1;
-  const next = index >= 0 ? (open[index + 1]?.key ?? null) : null;
-  const previous = index > 0 ? (open[index - 1]?.key ?? null) : null;
-  useFollowNext(item?.key ?? null, next);
+  const { index, leaving, ...moves } = useDeckMoves({ item, open, search, marks, deck });
+  const phone = useIsMobile();
 
   const copy = item ? inboxCopy(item, t) : null;
   useMarkRead(item?.key ?? null, search.item !== null);
 
   const pending = item ? waitsOnAnswer(item) : null;
-  const done = () => {
-    if (!item) return;
-    putAway(item.key, 'right', () => {
-      // At the end of the stack the address keeps naming the item: on a phone
-      // the deck stays open, to say it is clear or show a write that failed.
-      search.advance(next ?? item.key);
-      marks.apply('done', item);
-    });
-  };
-  const toNext = () => search.advance(next ?? open[0]?.key ?? null);
-  const toPrevious = () => search.advance(previous ?? open.at(-1)?.key ?? null);
-  // Swiped left, the card goes off and the next comes up; this one stays.
-  const swipeNext = () => {
-    if (!item) return;
-    putAway(item.key, 'left', toNext);
-  };
-  // On a phone the deck is hidden until an item is opened: no key acts on a
-  // card the reader cannot see.
-  const phone = useIsMobile();
-  const shown = !phone || search.item !== null;
-  useInboxKeys(
-    item && shown
-      ? {
-          onDone: done,
-          onNext: toNext,
-          onPrevious: toPrevious,
-          onAnswer: (n) => {
-            // A card on its way out takes no answer.
-            if (leaving) return false;
-            const answer = inboxDeckAnswer(deck.current, n);
-            answer?.click();
-            return answer !== null;
-          },
-        }
-      : null,
-  );
 
   const back = (
     <IconButton
@@ -113,32 +64,7 @@ export function InboxCurrent() {
   const projectName = (id: string) => inbox.projects.find((project) => project.id === id)?.name;
   const cleared = visit.cleared.length;
   const progress = cleared ? cleared / (cleared + inbox.open.length) : undefined;
-  const errors = (
-    <>
-      {inbox.error ? (
-        <ErrorAlert error={inbox.error} fallback={t('inbox.list.failed')} className="mx-8 mt-6" />
-      ) : null}
-      {marks.error ? (
-        <ErrorAlert
-          error={marks.error}
-          fallback={t('inbox.list.markFailed')}
-          onDismiss={marks.dismiss}
-          className="mx-8 mt-6"
-        />
-      ) : null}
-      {muteFailure ? (
-        <ErrorAlert
-          error={muteFailure.error}
-          fallback={t(
-            muteFailure.muted ? 'inbox.unattended.muteFailed' : 'inbox.unattended.unmuteFailed',
-            { name: muteFailure.name },
-          )}
-          onDismiss={inboxMuteFailure.clear}
-          className="mx-8 mt-6"
-        />
-      ) : null}
-    </>
-  );
+  const errors = <InboxDeckAlerts error={inbox.error} marks={marks} />;
 
   if (!item || !copy) {
     const still = running
@@ -190,7 +116,7 @@ export function InboxCurrent() {
           ref={deck}
           behind={open.length - 1}
           leaving={leaving}
-          onSwipe={(direction) => (direction === 'right' ? done() : swipeNext())}
+          onSwipe={(direction) => (direction === 'right' ? moves.done() : moves.swipeNext())}
           swipeLabels={{
             right: t('inbox.dock.done'),
             left: several ? t('inbox.dock.next') : undefined,
@@ -203,11 +129,21 @@ export function InboxCurrent() {
           previous={{
             label: t('inbox.dock.previous'),
             keyHint: 'K',
-            onClick: toPrevious,
+            onClick: moves.toPrevious,
             disabled: !several,
           }}
-          next={{ label: t('inbox.dock.next'), keyHint: 'J', onClick: toNext, disabled: !several }}
-          done={{ label: t('inbox.dock.done'), keyHint: 'E', onClick: done, disabled: !!leaving }}
+          next={{
+            label: t('inbox.dock.next'),
+            keyHint: 'J',
+            onClick: moves.toNext,
+            disabled: !several,
+          }}
+          done={{
+            label: t('inbox.dock.done'),
+            keyHint: 'E',
+            onClick: moves.done,
+            disabled: !!leaving,
+          }}
           note={pending ? t(`inbox.dock.stillWaiting.${pending}`) : undefined}
         />
       </div>

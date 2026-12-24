@@ -3,6 +3,7 @@ import type { PullRequestAnalytics } from '@oppenheimer/frontend-consumer';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { percentOf } from '../lib/analytics-view';
+import { medianDetail, startedDetail } from './lib/review-details';
 import { formatHours } from './lib/view';
 
 /**
@@ -70,24 +71,12 @@ export function AnalyticsSessionsFollowed({
           <StatCard
             label={t('pullRequests.analytics.reviews.started')}
             value={reviews.started}
-            detail={muted(
-              reviews.started === 0
-                ? t('pullRequests.analytics.reviews.noneStarted')
-                : reviews.open
-                  ? t('pullRequests.analytics.reviews.stillOpen', { count: reviews.open })
-                  : t('pullRequests.analytics.reviews.allStopped'),
-            )}
+            detail={muted(startedDetail(reviews, t))}
           />
           <StatCard
             label={t('pullRequests.analytics.reviews.median')}
             value={formatHours(reviews.medianHours)}
-            detail={muted(
-              reviews.p75Hours !== null
-                ? t('pullRequests.analytics.reviews.p75', { hours: formatHours(reviews.p75Hours) })
-                : reviews.started
-                  ? t('pullRequests.analytics.reviews.noneStopped')
-                  : t('pullRequests.analytics.reviews.noneToMeasure'),
-            )}
+            detail={muted(medianDetail(reviews, t))}
           />
         </div>
         {reviews.latest.length ? (

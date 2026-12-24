@@ -17,18 +17,12 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { Fragment, lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
-import type { SessionMenuPane } from '../components/session-menu-content';
 import { useDrawnTabs } from '../hooks/use-drawn-tabs';
 import { useNewSessionTab } from '../hooks/use-new-session-tab';
-import {
-  type CloseTabs,
-  type OpenTab,
-  openTabKey,
-  openTabOf,
-  tabAfterClosingMany,
-  tabsToClose,
-} from '../lib/open-tabs';
-import { type TabMenuPoint, tabMenuAnchor } from './lib/tab-menu-point';
+import { type CloseTabs, type OpenTab, openTabKey } from '../lib/open-tabs';
+import { useCloseTabs } from './hooks/use-close-tabs';
+import { useTabMenu } from './hooks/use-tab-menu';
+import { tabMenuAnchor } from './lib/tab-menu-point';
 import { SessionOpenTab } from './session-open-tab';
 import { SessionTabMenu } from './session-tab-menu';
 import { SessionTabSessionMenu } from './session-tab-session-menu';
@@ -88,7 +82,7 @@ export function SessionTabs({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const shownKey = shown ? openTabKey(shown) : null;
-  const { drawn, sessions, close: closeTab, reorder } = useDrawnTabs(shownKey);
+  const { drawn, sessions, close: closeTabs, reorder } = useDrawnTabs(shownKey);
   const order = drawn.map((one) => one.key);
   const newTab = useNewSessionTab(shown === null);
   const dragLabels = useDragLabels();
@@ -98,44 +92,18 @@ export function SessionTabs({
     (_move, next) => reorder(next[TABS_GROUP] ?? []),
   );
 
-  // The point stays after the menu shuts, so it fades out where it stood.
-  const [menu, setMenu] = useState<{ key: string; at: TabMenuPoint; open: boolean } | null>(null);
-  const menuIndex = menu ? order.indexOf(menu.key) : -1;
-  const menuTab = menu ? openTabOf(menu.key) : null;
+  const { close, closeNew } = useCloseTabs({
+    order,
+    shownKey,
+    closeTabs,
+    closeNewTab: newTab.close,
+  });
+  const menu = useTabMenu(order);
   const dialogs = useConsoleDialog();
   const [deleting, setDeleting] = useState<SessionEntity | null>(null);
   const [failure, setFailure] = useState<Error | null>(null);
-  const [menuPane, setMenuPane] = useState<SessionMenuPane>('root');
-  // One menu for the strip, mounted throughout: swapping the root as a menu
-  // opens shuts it at once.
-  const dismissMenu = () => {
-    setMenu((current) => current && { ...current, open: false });
-    setMenuPane('root');
-  };
   const closeFromMenu = (which: CloseTabs) => {
-    if (menu) close(menu.key, which);
-  };
-
-  const close = (key: string, which: CloseTabs = 'this') => {
-    const closed = tabsToClose(order, key, which);
-    const next = tabAfterClosingMany(order, shownKey, key, closed);
-    closeTab(closed);
-    if (next !== shownKey) goTo(next);
-  };
-
-  // Closing New session on screen goes to the tab before it, the strip's last.
-  const closeNew = () => {
-    newTab.close();
-    const last = order.at(-1);
-    if (shown === null && last) goTo(last);
-  };
-
-  const goTo = (key: string | null) => {
-    const tab = key ? openTabOf(key) : null;
-    if (!tab) void navigate({ to: '/sessions/new' });
-    else if (tab.kind === 'session') {
-      void navigate({ to: '/sessions/$sessionId', params: { sessionId: tab.id } });
-    } else void navigate({ to: '/sessions/bots/$botId', params: { botId: tab.id } });
+    if (menu.key) close(menu.key, which);
   };
 
   const tabOf = ({ key, tab }: (typeof drawn)[number]) =>
@@ -187,12 +155,7 @@ export function SessionTabs({
             <SortableChatTab
               key={one.key}
               id={one.key}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                // Every menu opens on its first pane, whichever way the last one shut.
-                setMenuPane('root');
-                setMenu({ key: one.key, at: { x: event.clientX, y: event.clientY }, open: true });
-              }}
+              onContextMenu={(event) => menu.openOn(one.key, event)}
             >
               {tabOf(one)}
             </SortableChatTab>
@@ -200,29 +163,29 @@ export function SessionTabs({
         </SortableGroup>
       </DragProvider>
       <DropdownMenu
-        open={menu?.open === true && menuIndex >= 0}
+        open={menu.open}
         onOpenChange={(next) => {
-          if (!next) dismissMenu();
+          if (!next) menu.dismiss();
         }}
       >
-        {menuTab?.kind === 'session' ? (
+        {menu.tab?.kind === 'session' ? (
           <SessionTabSessionMenu
-            sessionId={menuTab.id}
-            pane={menuPane}
-            onPaneChange={setMenuPane}
-            at={menu?.at ?? null}
-            index={menuIndex}
+            sessionId={menu.tab.id}
+            pane={menu.pane}
+            onPaneChange={menu.setPane}
+            at={menu.at}
+            index={menu.index}
             count={order.length}
             onClose={closeFromMenu}
-            onDismiss={dismissMenu}
+            onDismiss={menu.dismiss}
             onShare={(target) => dialogs.open({ kind: 'share-session', sessionId: target.id })}
             onDelete={setDeleting}
             onWrite={setFailure}
           />
         ) : (
           <SessionTabMenu
-            at={menu?.at ?? null}
-            index={menuIndex}
+            at={menu.at}
+            index={menu.index}
             count={order.length}
             onClose={closeFromMenu}
           />
@@ -234,11 +197,7 @@ export function SessionTabs({
           if (!next) setFailure(null);
         }}
       >
-        <PopoverContent
-          anchor={tabMenuAnchor(menu?.at ?? null)}
-          sideOffset={2}
-          className="w-80 p-2"
-        >
+        <PopoverContent anchor={tabMenuAnchor(menu.at)} sideOffset={2} className="w-80 p-2">
           <ErrorAlert
             error={failure}
             fallback={t('sessions.sidebar.writeFailed')}

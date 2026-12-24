@@ -10,6 +10,7 @@ import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ownerLine } from './lib/owner-line';
 import { type OwnerStep, ownerStep } from './lib/owner-row';
 import { WhatsappOwnerCodeForm } from './whatsapp-owner-code-form';
 import { WhatsappOwnerNumberForm } from './whatsapp-owner-number-form';
@@ -53,18 +54,7 @@ export function WhatsappOwnerRow({ account }: { account: WhatsappAccountEntity }
     ? new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(account.ownerCodeExpiresAt)
     : '';
 
-  const line =
-    step === 'number'
-      ? changing
-        ? null
-        : t('settings.whatsapp.owner.none')
-      : step === 'code'
-        ? t('settings.whatsapp.owner.codeSent', { number: pending, time })
-        : step === 'expired'
-          ? t('settings.whatsapp.owner.expired', { number: pending })
-          : moved
-            ? t('settings.whatsapp.owner.moved', { number: account.ownerNumber })
-            : t('settings.whatsapp.owner.confirmed', { number: account.ownerNumber });
+  const line = ownerLine({ step, changing, pending, time, number: account.ownerNumber, moved }, t);
   const replacing =
     account.ownerNumber && step !== 'confirmed'
       ? t('settings.whatsapp.owner.replacing', { number: account.ownerNumber })

@@ -118,6 +118,25 @@ export function shownTab(order: readonly string[], active: string | null): strin
 }
 
 /**
+ * Whether the pane can draw a kept item. A preview this console no longer
+ * offers, or a bot with no chat to draw it, stays kept on the device and is
+ * left off the strip.
+ */
+export function drawsKept(
+  item: KeptSideItem,
+  can: { previews: readonly PreviewTab[]; bots: boolean },
+): boolean {
+  switch (item.kind) {
+    case 'bot':
+      return can.bots;
+    case 'preview':
+      return can.previews.includes(item.tab);
+    case 'session':
+      return true;
+  }
+}
+
+/**
  * The agent a session window runs, read off its name: the runner names a
  * window opened for an agent after the agent's catalog id, and a plain shell
  * `shell`. Anything else (an older runner's name, a window renamed on the

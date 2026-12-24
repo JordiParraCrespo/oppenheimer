@@ -5,6 +5,7 @@ import type { BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BotTurnClock } from '../bot-turn-clock';
+import { subagentStateText } from './lib/subagent-state';
 
 /** A child's glyph: waiting, at work, or ended (a bot, as its stored line draws it). */
 const GLYPH: Record<BotSubagentProgress['state'], ReactNode> = {
@@ -30,17 +31,6 @@ export function BotSubagentsLive({ runs }: { runs: readonly BotSubagentProgress[
       <Trace>
         {runs.map((run, index) => {
           const ended = run.state !== 'queued' && run.state !== 'running';
-          const state = t(`bots.chat.activity.subagent.${run.state}`);
-          const meta =
-            run.state === 'running' && run.startedAt ? (
-              <BotTurnClock since={new Date(run.startedAt)} />
-            ) : ended && run.durationMs !== null ? (
-              `${state} · ${t('bots.chat.activity.seconds', {
-                count: Math.max(1, Math.round(run.durationMs / 1_000)),
-              })}`
-            ) : (
-              state
-            );
           return (
             <TraceStep
               // A call's children keep their order for its whole run.
@@ -48,7 +38,13 @@ export function BotSubagentsLive({ runs }: { runs: readonly BotSubagentProgress[
               key={index}
               icon={GLYPH[run.state]}
               title={run.task}
-              meta={meta}
+              meta={
+                run.state === 'running' && run.startedAt ? (
+                  <BotTurnClock since={new Date(run.startedAt)} />
+                ) : (
+                  subagentStateText(run, t)
+                )
+              }
               tone={ended && run.state !== 'completed' ? 'danger' : 'default'}
             >
               <TraceNote>

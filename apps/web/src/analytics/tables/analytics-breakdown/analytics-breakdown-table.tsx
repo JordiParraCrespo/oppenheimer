@@ -42,6 +42,18 @@ export function AnalyticsBreakdownTable({ locale }: { locale: string }) {
   const none = t('analytics.table.none');
   const { group } = query;
 
+  function nameOf(row: { id: string; name: string | null }) {
+    if (group === 'sessions') {
+      return (
+        <Link to="/sessions/$sessionId" params={{ sessionId: row.id }} className="hover:underline">
+          {row.name || t('analytics.breakdown.unnamedSession')}
+        </Link>
+      );
+    }
+    if (group === 'tasks') return row.name;
+    return names && (names.get(row.id) ?? t('analytics.breakdown.unnamedProject'));
+  }
+
   const failure = (
     <>
       <ErrorAlert error={error} fallback={t('analytics.breakdown.loadFailed')} />
@@ -73,21 +85,7 @@ export function AnalyticsBreakdownTable({ locale }: { locale: string }) {
         <AnalyticsBreakdownHead group={group} />
         {data.rows.map((row) => (
           <FigureTableRow key={row.id}>
-            <FigureTableLabel>
-              {group === 'sessions' ? (
-                <Link
-                  to="/sessions/$sessionId"
-                  params={{ sessionId: row.id }}
-                  className="hover:underline"
-                >
-                  {row.name || t('analytics.breakdown.unnamedSession')}
-                </Link>
-              ) : group === 'tasks' ? (
-                row.name
-              ) : (
-                names && (names.get(row.id) ?? t('analytics.breakdown.unnamedProject'))
-              )}
-            </FigureTableLabel>
+            <FigureTableLabel>{nameOf(row)}</FigureTableLabel>
             {group === 'sessions' ? null : (
               <FigureTableCell from="lg">{formatPoints(row.sessions, locale, 0)}</FigureTableCell>
             )}

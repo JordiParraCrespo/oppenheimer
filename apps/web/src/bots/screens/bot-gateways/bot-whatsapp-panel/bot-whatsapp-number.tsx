@@ -29,8 +29,14 @@ export function BotWhatsappNumber({
   const [adding, setAdding] = useState(false);
   const mine = [...groups.rows, ...people.rows];
   const more = groups.total + people.total - mine.length;
-  const isDefault = account.answeringBotId === botId;
-  const defaultName = bots.find((bot) => bot.id === account.answeringBotId)?.name ?? null;
+
+  function defaultLine() {
+    if (account.answeringBotId === botId) return t('bots.settings.gateways.isDefault');
+    const name = bots.find((bot) => bot.id === account.answeringBotId)?.name;
+    return name
+      ? t('bots.settings.gateways.defaultIs', { bot: name })
+      : t('bots.settings.gateways.noDefault');
+  }
 
   return (
     <SettingsGroup data-testid="bot-whatsapp-gateway">
@@ -38,11 +44,7 @@ export function BotWhatsappNumber({
         align="center"
         meta={[
           t('bots.settings.gateways.answers', { groups: groups.total, people: people.total }),
-          isDefault
-            ? t('bots.settings.gateways.isDefault')
-            : defaultName
-              ? t('bots.settings.gateways.defaultIs', { bot: defaultName })
-              : t('bots.settings.gateways.noDefault'),
+          defaultLine(),
         ].join(' · ')}
         actions={
           <>
