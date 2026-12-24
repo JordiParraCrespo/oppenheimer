@@ -269,11 +269,18 @@ export class TasksRepository {
     });
   }
 
-  update(id: string, input: Partial<TaskInput>): Promise<Task> {
+  /**
+   * Save an edit. The API takes a new status as a move, not in the edit: the
+   * other fields go first, so a refused edit moves nothing, then the task goes
+   * to the end of its new column, as Move to does.
+   */
+  update(id: string, { status, ...changes }: Partial<TaskInput>): Promise<Task> {
     return callApi(TasksErrors.SAVE_FAILED, async (api) => {
-      const { status: _status, ...changes } = input;
-      const data = await api.body(heyApiSdk.updateTask({ path: { id }, body: changes }));
-      return toTask(data);
+      const edit = () => heyApiSdk.updateTask({ path: { id }, body: changes });
+      if (status === undefined) return toTask(await api.body(edit()));
+      if (Object.keys(changes).length > 0) await api.body(edit());
+      const move = moveBodyOf({ status, position: 'end' });
+      return toTask(await api.body(heyApiSdk.moveTask({ path: { id }, body: move })));
     });
   }
 

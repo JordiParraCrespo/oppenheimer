@@ -292,10 +292,13 @@ putting the user's credentials on it.
   that silently stopped updating is the failure nobody notices.
 - **When it runs.** On boot, every six hours, and immediately when a
   heartbeat reply carries `update_available`. The runner then waits for
-  a **safe window** — no session in `working`, no client attached —
-  capped at 24 hours, after which it updates anyway. An update flagged
-  urgent, or an `update_required` hint (§6), skips the window and
-  applies within fifteen minutes.
+  a **safe window** — no session starting or in `working`, no client
+  attached — looking again every five minutes, capped at 24 hours, after
+  which it updates anyway. An update flagged urgent, or an
+  `update_required` hint (§6), skips the window and applies within
+  fifteen minutes; the hint skips a pin too, since the host is
+  unreachable until it updates. `runner update` on the host is a person
+  asking, and does not wait.
 - **Why waiting is cheap and updating is cheaper.** Sessions live in the
   tmux server, which is a separate process tree (`runner.md` §6). Replacing the
   runner drops the PTY attachments and the link, and nothing else. The
@@ -358,12 +361,15 @@ putting the user's credentials on it.
   | `staging` | downloading and verifying; nothing on disk is live | verification fails (→ gone, staging emptied) or the binary is promoted (→ `pending`) |
   | `pending(n)` | `current` points at the new version; `n` boots have started and none has reached the gate | the new process stays up for the health gate (→ `healthy`), or `n` reaches 2 (→ `rolled_back`) |
   | `healthy` | the update is done | never; the record is closed and the old binaries are pruned to the running one and its predecessor |
-  | `rolled_back` | `current` points at the previous version again | never; the outcome is reported and the release is not retried until a newer one appears |
+  | `rolled_back` | `current` points at the previous version again | never; the outcome is reported and the release is not retried until a newer one appears, or a person asks for it (`runner update --force`, **Update runner**) |
 
   `n` increments **once per boot of the new binary**, in the running
-  process, before anything else — not at download, not at selfcheck, not
-  at restart. So a binary that crashes on start gets exactly two
-  attempts however fast `KeepAlive` respawns it.
+  process, right after the single-instance lock and before anything else
+  in `run` — not at download, not at selfcheck, not at restart. So a
+  binary that crashes on start gets exactly two attempts however fast
+  `KeepAlive` respawns it. A process stopped by a signal takes its own
+  count back: a restart or a reboot inside the gate is not a crash, and
+  must not undo a good release.
 
 - **What rollback may touch.** `current`, and the update record. Not
   `config.json`, not `host.key`, not the session map: a new version that

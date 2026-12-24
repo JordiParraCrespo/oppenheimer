@@ -168,7 +168,10 @@ func (s *Store) promoteBundle(staged, version string) error {
 	if err := os.RemoveAll(target); err != nil {
 		return err
 	}
-	return os.Rename(staged, target)
+	if err := os.Rename(staged, target); err != nil {
+		return err
+	}
+	return selfupdate.SyncDir(s.layout.Dir)
 }
 
 // activateBundle makes dir's bundle the live one and points `current` into it.
@@ -196,7 +199,7 @@ func (s *Store) activateBundle(dir string) error {
 		_ = os.RemoveAll(tmp)
 	}
 	if s.linksLive() {
-		return nil
+		return selfupdate.SyncDir(s.layout.Dir)
 	}
 	link := filepath.Join(s.layout.Dir, ".current.live")
 	_ = os.Remove(link)
@@ -207,7 +210,7 @@ func (s *Store) activateBundle(dir string) error {
 		_ = os.Remove(link)
 		return err
 	}
-	return nil
+	return selfupdate.SyncDir(s.layout.Dir)
 }
 
 // pruneBundles deletes every versioned bundle except the ones named.
@@ -278,5 +281,5 @@ func copyFile(src, dst string) error {
 		_ = out.Close()
 		return err
 	}
-	return out.Close()
+	return errors.Join(out.Sync(), out.Close())
 }

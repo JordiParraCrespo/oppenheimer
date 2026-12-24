@@ -122,7 +122,9 @@ func Unpack(archivePath, member, dest string) error {
 			_ = os.Remove(dest)
 			return err
 		}
-		if err := out.Close(); err != nil {
+		// On disk before anything points at it: the code that would undo a bad
+		// update is inside this file.
+		if err := errors.Join(out.Sync(), out.Close()); err != nil {
 			_ = os.Remove(dest)
 			return err
 		}
