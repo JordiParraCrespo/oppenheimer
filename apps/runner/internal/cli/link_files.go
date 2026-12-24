@@ -65,27 +65,29 @@ func (h *linkHandler) pullCreateFiles(ctx context.Context, attached []link.Sessi
 	ctx, cancel := context.WithTimeout(ctx, filePullTimeout)
 	defer cancel()
 	files := make([]sessionsapp.CreateFile, len(attached))
-	errs := make([]error, len(attached))
-	var wg sync.WaitGroup
+	var (
+		wg     sync.WaitGroup
+		once   sync.Once
+		failed error
+	)
 	for i, file := range attached {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			data, err := h.pullFile(ctx, file.ImageID)
 			if err != nil {
-				errs[i] = err
-				// The others are for a create that will fail anyway.
-				cancel()
+				// The first to fail is the reason. The others are for a create
+				// that will fail anyway, and answer only that they were cancelled.
+				once.Do(func() {
+					failed = err
+					cancel()
+				})
 				return
 			}
 			files[i] = sessionsapp.CreateFile{ID: file.ImageID, MediaType: file.MediaType, Data: data}
-		}()
+		})
 	}
 	wg.Wait()
-	for _, err := range errs {
-		if err != nil {
-			return nil, err
-		}
+	if failed != nil {
+		return nil, failed
 	}
 	return files, nil
 }

@@ -566,9 +566,10 @@ follows (`apps/web/src/features/sessions/lib/cursor-frames.ts`).
   not at all for a session the host already holds (a create sent again);
   a pull that fails fails the create with the reason, and a create with
   images and no task is refused. They are saved where pasted
-  images go (§11) just before the agent starts, and their paths are
-  appended to the prompt it is launched with, a blank line after the
-  task and one path to a line. The session keeps the task as typed, so
+  images go (§11) before anything is made, so a create cut short still
+  has them (each is handed over once), and their paths are appended to
+  the prompt it is launched with, a blank line after the task and one
+  path to a line. The session keeps the task as typed, so
   a restart, by which time the images went with the tmux session, names
   no file that is gone.
 
@@ -583,8 +584,8 @@ follows (`apps/web/src/features/sessions/lib/cursor-frames.ts`).
   the push of close — names the session the same way, so a private
   repository clones before the session has a shell at all. The session
   is known to the host from the moment its create begins (`creating`,
-  held in memory only, never reported or saved), which is what the
-  helper's ask resolves against; the control plane already treats a
+  saved so a create cut short can be finished, never listed or reported),
+  which is what the helper's ask resolves against; the control plane already treats a
   `starting` session as one it may mint for. A clone that git gives up
   on for want of a credential fails with `GIT_004`, saying which
   repository and session had no token — never git's "could not read
@@ -800,9 +801,10 @@ offline. Logs never contain PTY bytes or tokens.
 | Link down | Sessions keep running in tmux. Reconnect ladder, new epoch, snapshot on hello |
 | Control plane says the runner is too old | Update within the urgent delay, ignoring the safe window (`runner-install-and-update.md` §5) |
 | Runner killed or updated | tmux untouched; adopt on boot, rehydrate buffers, resume streams |
+| Runner killed or updated while a session is being created | The create is on disk with its first task and files. Sent again, it takes over the terminal and checkout left behind; when the console already shows the session, it shows stopped, and Restart finishes the create |
 | Host rebooted | Sessions stopped, worktrees intact, Restart recreates window 0; a kept session is restarted on its own (§5) |
 | A session left finished and unwatched | Stopped after `RUNNER_IDLE_STOP` (2 h), never closed; opening it restarts it (§5) |
-| `state/sessions.json` damaged | Set aside as `sessions.json.damaged-<time>`, logged, never written over. A running runner writes back every session it holds; one that starts on a damaged list starts empty, and what tmux still runs shows as unclaimed |
+| `state/sessions.json` damaged | Set aside as `sessions.json.damaged-<time>`, logged, never written over. A running runner writes back every session it holds; one that starts on a damaged list starts empty, and what tmux still runs shows as unclaimed. Closing such a session from the console ends its terminal; Restart of one is refused, and leaves its row as it is |
 | `tmux` missing | Sessions refuse to start with `TMUX_001`; the UI shows the fix |
 | `claude` missing | Session starts; the terminal shows the install hint |
 | Disk nearly full | Status event and a banner before the failure, refuse new sessions under the floor |
