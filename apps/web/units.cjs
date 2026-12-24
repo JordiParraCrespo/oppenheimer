@@ -178,4 +178,40 @@ module.exports = {
   'sessions/terminal-host-link': {
     reads: ['host-link-fix'],
   },
+  'tasks/dialogs/add-to-day': {
+    reads: ['add-to-day-picker'],
+  },
+  'tasks/dialogs/start-session': {
+    reads: ['start-session-draft', 'start-session-branch', 'start-session-folder-browser'],
+  },
+  'tasks/dialogs/task': {
+    reads: ['task-editor', 'task-worked-by-row'],
+  },
+  'tasks/dialogs/task/task-sessions-row': {
+    reads: ['link-session-picker'],
+  },
+  // Milestones' route validates its search schema.
+  'tasks/plan-filters': {
+    exposes: ['lib/plan-scope'],
+  },
+  'tasks/plan-sidebar': {
+    reads: ['plan-nav'],
+  },
+  'tasks/screens/board': {
+    reads: ['board-header'],
+  },
+  'tasks/screens/milestones': {
+    reads: ['milestones-header'],
+  },
+  'tasks/screens/todo': {
+    reads: ['todo-add', 'todo-header', 'todo-overdue-toggle'],
+  },
+  // The route validates its search schema.
+  'tasks/screens/work-analytics': {
+    exposes: ['lib/work-analytics'],
+    reads: ['work-analytics-overview', 'work-breakdown'],
+  },
+  'tasks/screens/work-analytics/work-milestones': {
+    reads: ['work-milestones-page'],
+  },
 };

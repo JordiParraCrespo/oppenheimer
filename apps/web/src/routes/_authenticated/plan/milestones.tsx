@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { planFilterBeforeLoad } from '@/features/tasks/lib/plan-filter-memory';
-import { planScopeSearchSchema } from '@/features/tasks/lib/plan-scope';
-import { MilestonesScreen } from '@/features/tasks/screens/milestones';
+import { planFilterBeforeLoad } from '@/tasks/lib/plan-filter-memory';
+import { planScopeSearchSchema } from '@/tasks/plan-filters/lib/plan-scope';
+import { MilestonesScreen } from '@/tasks/screens/milestones/milestones';
 
 /**
  * Plan's Milestones: the timeline, one track per project; `?project=` narrows

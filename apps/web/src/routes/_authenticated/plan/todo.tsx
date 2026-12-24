@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { planFilterBeforeLoad } from '@/features/tasks/lib/plan-filter-memory';
-import { todoSearchSchema } from '@/features/tasks/lib/todo';
-import { TodoScreen } from '@/features/tasks/screens/todo';
+import { planFilterBeforeLoad } from '@/tasks/lib/plan-filter-memory';
+import { todoSearchSchema } from '@/tasks/lib/todo';
+import { TodoScreen } from '@/tasks/screens/todo/todo';
 
 /**
  * Plan's To do (the 2026-11-08 `Tasks` frame): one day's tasks, `?date=` the

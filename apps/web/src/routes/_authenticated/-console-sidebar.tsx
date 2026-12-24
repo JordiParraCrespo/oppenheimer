@@ -19,7 +19,7 @@ const BotsSidebar = lazy(() =>
   })),
 );
 const PlanSidebar = lazy(() =>
-  import('@/features/tasks/sections/plan-sidebar').then((module) => ({
+  import('@/tasks/plan-sidebar/plan-sidebar').then((module) => ({
     default: module.PlanSidebar,
   })),
 );

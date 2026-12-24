@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { boardSearchSchema } from '@/features/tasks/lib/board-search';
-import { planFilterBeforeLoad } from '@/features/tasks/lib/plan-filter-memory';
-import { BoardScreen } from '@/features/tasks/screens/board';
+import { boardSearchSchema } from '@/tasks/lib/board-search';
+import { planFilterBeforeLoad } from '@/tasks/lib/plan-filter-memory';
+import { BoardScreen } from '@/tasks/screens/board/board';
 
 /**
  * Plan's board: `?project=` and `?milestone=` filter it, `?task=` opens a

@@ -25,7 +25,7 @@ Version not set; the first open question below is where it lands.
   passes the prompt to the agent as its first task. A voice-filled form
   ends in this same call; nothing on the runner changes.
 - **Tasks start sessions too.** The Plan board's start-session dialog
-  (`apps/web/src/features/tasks/dialogs/start-session.tsx`) has a plain
+  (`apps/web/src/tasks/dialogs/start-session/start-session.tsx`) has a plain
   prompt `Textarea`, and the board has its own `TaskComposer`. Both are
   more places to dictate into.
 - **The terminal input path.** Keystrokes go `term.onData` →
