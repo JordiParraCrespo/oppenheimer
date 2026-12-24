@@ -32,6 +32,7 @@ describe('sessions: the usage meter (integration)', () => {
     cacheWriteTokens: 200,
   });
   const report = (parts: Partial<UsageReportedPayload>): UsageReportedPayload => ({
+    counting: 1,
     tokens: [],
     tools: [],
     limits: [],
