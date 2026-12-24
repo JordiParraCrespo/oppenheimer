@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -9,6 +10,11 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+
+	hostfake "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
+	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	pairfile "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/file"
 	pairmemory "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/memory"
@@ -99,6 +105,62 @@ func TestStoppingCommandsWaitsForTheOneRunning(t *testing.T) {
 		}
 		h.lanes.run("session", func() { t.Error("a command ran after the stop") })
 	})
+}
+
+// A runner told to stop cancels the create it is on, and the next runner
+// finishes it. Told so while the link is still up, the console would show the
+// session as failed.
+func TestAStopCancelsCommandsOnlyOnceTheLinkIsClosed(t *testing.T) {
+	controlPlane := welcoming(t)
+	a, identities := pairedApp(t, controlPlane)
+	t.Setenv(EnvWhatsApp, "off")
+	a.Host = hostapp.New(hostapp.Options{Prober: hostfake.New(), WorkspaceRoot: t.TempDir()})
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := runLink(t, ctx, a, identities)
+	waitForLinks(t, a, "acct_a")
+	h := a.links.get("acct_a")
+	for deadline := time.Now().Add(5 * time.Second); !h.client.(*link.Client).Live(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the link never came up")
+		}
+	}
+
+	sent := make(chan error, 1)
+	h.lanes.run("session", func() {
+		<-h.life.Done()
+		sent <- h.client.Send(link.CommandFailed{Type: "command.failed", CommandID: "c", Code: "RUNNER_000", Detail: "context canceled"})
+	})
+	cancel()
+	if err := <-sent; !errors.Is(err, link.ErrNotConnected) {
+		t.Fatalf("a cancelled command could still report itself failed: %v", err)
+	}
+	<-stopped
+}
+
+// welcoming is a control plane that takes a link and says nothing more on it.
+func welcoming(t *testing.T) string {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.CloseNow() //nolint:errcheck // the test is over
+		conn.SetReadLimit(link.MaxFrameBytes)
+		if _, _, err := conn.Read(r.Context()); err != nil {
+			return
+		}
+		_ = wsjson.Write(r.Context(), conn, link.Welcome{
+			Type: "welcome", Protocol: link.ProtocolVersion, KeyFingerprint: pairmemory.New().Response.Fingerprint, HostID: "host_a", Epoch: 1,
+		})
+		for {
+			if _, _, err := conn.Read(r.Context()); err != nil {
+				return
+			}
+		}
+	}))
+	t.Cleanup(server.Close)
+	return server.URL
 }
 
 // pairedApp is a machine one account paired, its sessions on fakes.

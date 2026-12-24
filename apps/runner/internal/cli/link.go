@@ -79,13 +79,14 @@ type linkHandler struct {
 	// bootToken mints the assertion a file pull carries.
 	bootToken func(ctx context.Context) (string, error)
 
-	// life is the daemon's context, not a link's. Session commands run on it: a
+	// life is the account's context, not a link's. Session commands run on it: a
 	// link that drops mid-clone must not take the clone with it, and a stop
 	// queued behind a create must not run on a socket that is already gone.
 	// Outcomes travel through the reporter, which resends them on the next link.
 	//
-	// It ends only when the daemon does, or when the host is unpaired
-	// (endLife): no command runs for a host that is no longer one.
+	// It ends only when the account's parts stop (stopCommands), with the
+	// daemon or because the host is unpaired: no command runs for a host that
+	// is no longer one.
 	life    context.Context
 	endLife context.CancelFunc
 	// lanes orders each session's commands off the read loop.
@@ -150,7 +151,10 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 		return
 	}
 	logger = logger.With(slog.String("host", identity.HostID), slog.String("account", identity.Account()))
-	life, endLife := context.WithCancel(ctx)
+	// Not ctx's own: a command is cancelled once the link has closed
+	// (stopCommands), so a create cut short by a restart is not reported to
+	// the console as failed when the next runner is to finish it.
+	life, endLife := context.WithCancel(context.WithoutCancel(ctx))
 	defer endLife()
 	handler := &linkHandler{
 		app: a, identity: identity, logger: logger, pairing: pairing, primary: primary,
