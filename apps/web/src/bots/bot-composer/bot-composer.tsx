@@ -1,16 +1,5 @@
 import { ChatComposer, DropZone, FieldError } from '@oppenheimer/design-system-web';
-import { type BotWaitingMessage, isSendingBotTurn } from '@oppenheimer/frontend-consumer';
-import {
-  type SendBotMessageVariables,
-  useBotActiveTurn,
-  useBotGoal,
-  useBotLoop,
-  useBotWaitingMessages,
-  useCancelBotTurn,
-  useModelProviders,
-  useSendBotMessage,
-  useVoiceDictation,
-} from '@oppenheimer/frontend-consumer/react';
+import { useVoiceDictation } from '@oppenheimer/frontend-consumer/react';
 import {
   ComposerEmojiBox,
   ComposerEmojiButton,
@@ -19,95 +8,49 @@ import {
   ErrorAlert,
   useDictation,
 } from '@oppenheimer/frontend-web';
-import {
-  BOT_MESSAGE_MAX,
-  BOT_PROVIDER_CATALOG,
-  type BotProvider,
-  botModelOf,
-  botTakesImages,
-} from '@oppenheimer/shared/schemas/bot';
-import { useNavigate } from '@tanstack/react-router';
-import type { ClipboardEvent, KeyboardEvent, ReactNode } from 'react';
+import type { BotProvider } from '@oppenheimer/shared/schemas/bot';
+import type { ClipboardEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { botDraft, fillBotDraft, returnToBotDraft, setBotDraft } from '../lib/bot-drafts';
+import { botDraft, setBotDraft } from '../lib/bot-drafts';
 import { leadingCommand } from '../lib/slash-menu';
 import { BotComposerImage } from './bot-composer-image/bot-composer-image';
 import { useBotImages } from './bot-composer-image/hooks/use-bot-images';
-import {
-  BOT_IMAGE_ACCEPT,
-  type HeldImage,
-  heldImagesBlock,
-} from './bot-composer-image/lib/bot-images';
 import { BotComposerTop } from './bot-composer-top/bot-composer-top';
+import { BotImagePicker } from './bot-image-picker';
 import { BotMentionMenu } from './bot-mention-menu/bot-mention-menu';
-import { useMentionMenu } from './bot-mention-menu/hooks/use-mention-menu';
 import { BotPaneDrop } from './bot-pane-drop';
 import { BotSlashMenu } from './bot-slash-menu/bot-slash-menu';
-import { useSlashMenu } from './bot-slash-menu/hooks/use-slash-menu';
 import { useBotDraft } from './hooks/use-bot-draft';
 import { useBotPastes } from './hooks/use-bot-pastes';
-import { useBuiltInCommand } from './hooks/use-built-in-command';
 import { useComposerFocus } from './hooks/use-composer-focus';
+import { useComposerKeys } from './hooks/use-composer-keys';
+import { useComposerSend } from './hooks/use-composer-send';
 import { useComposerSuggestion } from './hooks/use-composer-suggestion';
-import { useEscapeToStop } from './hooks/use-escape-to-stop';
-import { useSentHistory } from './hooks/use-sent-history';
-import { composerTopOf } from './lib/composer-top';
+import { useComposerTop } from './hooks/use-composer-top';
+import { useSendBlocked } from './hooks/use-send-blocked';
+import { composerModelOf } from './lib/composer-model';
 import { placeholderKey } from './lib/idle-placeholder';
 
 /**
- * The bot's composer. Send says it to the bot; while a turn is queued or
- * running the button is Stop until something is written. While a turn runs,
- * Enter steers it (Codex's `turn/steer`): the turn takes the message at its
- * next tool call, and runs it after itself if it reaches none; Alt+Enter
- * queues it for after instead, and a message with images always waits,
- * since the running turn would not read them. Escape stops the turn, as
- * Stop does, unless another field or an open menu takes it; beside a
- * session, only from inside the box (`useEscapeToStop`). Each message
- * waiting shows over the box (`ChatQueuedRow`), a steer marked as one: Remove takes it
- * back, Edit takes it back into the field, and the first one's Send now
- * stops the turn under way so it runs next. A message that carried images is not taken back to edit: they were
- * sent once and the field cannot hold them again. A provider with no key in the workspace keeps
- * send off and says where to add one, fused to the top of the box. It owns
- * the draft alone: the chips in `tools` and `engine` are elements its parent
- * made, so a keystroke renders the field and none of them. The draft is
- * kept per bot (`bot-drafts`), so it survives leaving the chat, and a
- * picked `/` command can fill it; the field takes focus on open and
- * after a fill. Enter sends, Shift+Enter starts a new line. The mic dictates
- * into the draft (`useDictation`), added to its end, to be read before it is
- * sent. A draft that is a `/` command being typed opens the menu of the
- * skills it can run over the box (`useSlashMenu`); picking one writes
- * `/<name> ` for its input to follow, and a draft that starts with a command
- * shows it marked, as the sent message will. An `@` being typed at the end of
- * the draft opens the menu of the workspace's other bots (`useMentionMenu`);
- * picking one writes `@<name> `, so the bot knows which one to message or
- * ask. With the menu shut, Up at the start of
- * the field brings back what you sent before and Down walks back to your
- * draft (`useSentHistory`); while it does, the box's caption says which
- * one ("History 1/2").
+ * The bot's composer: the field and what sits around it. Each thing a person
+ * does in it is a hook of its own, and this component hands one's answer to
+ * the next: the draft and its long pastes (`useBotDraft`, `useBotPastes`), the
+ * images (`useBotImages`), sending and stopping (`useComposerSend`), why it
+ * cannot send (`useSendBlocked`), the box's top edge (`useComposerTop`), the
+ * guess at your next message (`useComposerSuggestion`) and who takes a key
+ * (`useComposerKeys`).
  *
- * Once the bot has answered and the field is empty, it offers a guess at
- * what you will write next, greyed out where the placeholder is, the way
- * Claude Code does (`useComposerSuggestion`): Tab writes it into the field, to
- * send as it is or to edit first; typing anything else ignores it.
+ * It owns the draft alone: the chips in `tools` and `engine` are elements its
+ * parent made, so a keystroke renders the field and none of them. The draft is
+ * kept per bot (`bot-drafts`), so it survives leaving the chat.
  *
- * Images ride the message: the paperclip, a paste, or a drop holds them as
- * tiles over the text, each uploaded at once (`useBotImages`). On the bot's
- * own page a drop anywhere on the pane counts (`BotPaneDrop`); beside a
- * session, only one on the box. A message may be images alone. A file it
- * will not hold, or one the API refused, is said under the field; while one
- * uploads or failed, or the bot's model reads no images, send is off and
- * says why, and nothing written is lost.
- *
- * A long paste (over 1,000 characters or 10 lines) goes into the field as one
- * label, `[Pasted text #1 +1000 lines]`, the way Claude Code and Codex hold
- * one: the field stays readable around it, and the send puts the text back
- * in the label's place (`useBotPastes`). Backspace or Delete takes a label out
- * whole. A message longer than the bot takes keeps send off and says so.
- * A built-in command the console runs itself (`/goal clear`, `/loop stop`, `/usage`, which
- * puts the usage card in the chat) sends nothing,
- * and one that cannot be sent as typed (`/goal` with no condition) keeps send
- * off and says why on the box's top edge (`useBuiltInCommand`).
+ * While a turn is queued or running the button is Stop until something is
+ * written. Enter sends, or steers the turn under way; Alt+Enter queues for
+ * after it; Shift+Enter starts a new line. Images come from the paperclip, a
+ * paste or a drop: on the bot's own page anywhere on the pane counts
+ * (`BotPaneDrop`), beside a session only the box. The mic dictates onto the
+ * end of the draft, to be read before it is sent.
  */
 export function BotComposer({
   botId,
@@ -129,99 +72,57 @@ export function BotComposer({
   dropsOn?: 'pane' | 'box';
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const [draft, setDraft] = useBotDraft(botId);
   const [roll] = useState(Math.random);
   const field = useComposerFocus(botId);
-  const slash = useSlashMenu(botId, draft, (next) => fillBotDraft(botId, next));
-  const mention = useMentionMenu(botId, draft, (next) => fillBotDraft(botId, next));
-  const recall = useSentHistory(botId, draft, setDraft);
-  const pastes = useBotPastes(botId, draft, setDraft);
-  const active = useBotActiveTurn(botId);
-  // How many wait decides whether the queue takes the top edge; `BotComposerTop` draws them.
-  const waiting = useBotWaitingMessages(botId).length;
-  const { data: keyed } = useModelProviders({
-    select: (rows) => rows.find((row) => row.provider === provider)?.configured,
-  });
-  const providerLabel = BOT_PROVIDER_CATALOG[provider].label;
-  const takesImages = botTakesImages(provider);
-  const modelLabel = botModelOf(provider, model)?.label ?? providerLabel;
-  const images = useBotImages(botId, takesImages, modelLabel);
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  // The images each send took off the composer, to hold again if the API refuses it.
-  const heldFor = useRef(new WeakMap<SendBotMessageVariables, readonly HeldImage[]>());
-  const send = useSendBotMessage({
-    onError: (_error, sent) => {
-      returnToBotDraft(sent.id, sent.content);
-      images.restore(heldFor.current.get(sent) ?? []);
-    },
+  const runsOn = composerModelOf(provider, model);
+  const pastes = useBotPastes(botId, draft, setDraft);
+  const images = useBotImages(botId, runsOn.takesImages, runsOn.label);
+  const hasImages = images.images.length > 0;
+  const sending = useComposerSend({
+    botId,
+    draft,
+    pastes,
+    images,
+    field,
+    // On its own page the chat is the screen; beside a session, only its box is the bot's.
+    within: dropsOn === 'box' ? box : null,
   });
-  const cancel = useCancelBotTurn();
-  const builtIn = useBuiltInCommand(botId, draft);
-  // Whether there is a goal or a loop decides whether the box has a top edge (`BotComposerTop` draws it).
-  const { data: goal } = useBotGoal(botId);
-  const { data: loop } = useBotLoop(botId);
-  const noKey = keyed === false ? t('bots.chat.noKey', { provider: providerLabel }) : undefined;
-  const imagesBlock = heldImagesBlock(images.images, takesImages);
-  const length = pastes.content.trim().length;
-  const tooLong =
-    length > BOT_MESSAGE_MAX ? t('bots.chat.tooLong', { length, max: BOT_MESSAGE_MAX }) : undefined;
-  const blocked =
-    noKey ??
-    tooLong ??
-    (imagesBlock ? t(`bots.chat.images.${imagesBlock}`, { model: modelLabel }) : undefined) ??
-    builtIn.notice;
-  const failure = send.error ?? cancel.error ?? builtIn.error;
-  const running = active?.status === 'running';
+  const { active, running, notice } = sending;
+  const blocked = useSendBlocked({
+    provider,
+    model: runsOn,
+    content: pastes.content,
+    images: images.images,
+    notice,
+  });
+  const { top, queued } = useComposerTop(botId, {
+    noKey: Boolean(blocked.noKey),
+    command: Boolean(notice),
+  });
   const suggested = useComposerSuggestion(botId, field, {
-    busy: active !== null || send.isPending || waiting > 0,
+    busy: sending.busy || queued,
     draft,
     images: images.images.length,
-    notice: Boolean(builtIn.notice),
+    notice: Boolean(notice),
   });
-  const message = (steer: boolean) => ({
-    id: botId,
-    content: pastes.content,
-    attachments: images.images.flatMap((image) => (image.attachment ? [image.attachment] : [])),
-    steer: steer && images.images.length === 0,
+  const { slash, mention, history, onKeyDownCapture } = useComposerKeys({
+    botId,
+    draft,
+    setDraft,
+    pastes,
+    suggested,
   });
   const dictation = useDictation({
     voice: useVoiceDictation(() => [name]),
     onText: dictateInto((next) => setBotDraft(botId, next(botDraft(botId)))),
   });
 
-  // A turn drawn for a send the API has not answered has no id there yet: Stop and Edit wait for it.
-  function stopTurn(turnId: string) {
-    if (!isSendingBotTurn(turnId)) cancel.mutate({ id: botId, turnId });
-  }
-
-  // On its own page the chat is the screen; beside a session, only its box is the bot's.
-  useEscapeToStop(field, dropsOn === 'box' ? box : null, active ? () => stopTurn(active.id) : null);
-
-  // Edit: the waiting turn is called off, and its words come back into the field.
-  function takeBack(message: BotWaitingMessage) {
-    if (isSendingBotTurn(message.turnId)) return;
-    cancel.mutate(
-      { id: botId, turnId: message.turnId },
-      {
-        onSuccess: () => returnToBotDraft(botId, message.text),
-      },
-    );
-  }
-
-  // A built-in the console runs itself (`/goal clear`) sends the bot nothing.
-  // A send leaves the field at once, drawn in the chat before the API answers;
-  // a refusal puts its words and images back, in front of anything written since.
   function submit(steer: boolean) {
-    recall.reset();
-    if (builtIn.runLocally(() => setBotDraft(botId, ''))) return;
-    const sent = message(steer);
-    heldFor.current.set(sent, images.images);
-    setBotDraft(botId, '');
-    pastes.clear();
-    images.clear();
-    send.mutate(sent);
+    history.reset();
+    sending.submit(steer);
   }
 
   function onPaste(event: ClipboardEvent<HTMLDivElement>) {
@@ -231,57 +132,13 @@ export function BotComposer({
     pastes.onPaste(event);
   }
 
-  // A long paste's label is taken out whole first, then Tab takes the
-  // suggestion; the rest of the keys belong to the `/` or `@` menu while one
-  // is open, else to the walk through what you sent. Only keys typed in the
-  // field drive a menu: Enter on the recorder's Stop stays the recorder's.
-  function onKeyDownCapture(event: KeyboardEvent<HTMLDivElement>) {
-    if (pastes.onKeyDownCapture(event)) return;
-    if (suggested.onKeyDownCapture(event)) return;
-    if (!(event.target instanceof HTMLTextAreaElement)) return;
-    if (slash.open) slash.onKeyDownCapture(event);
-    else if (mention.open) mention.onKeyDownCapture(event);
-    else recall.onKeyDownCapture(event);
-  }
-
-  const top = composerTopOf({
-    waiting,
-    noKey: Boolean(noKey),
-    command: Boolean(builtIn.notice),
-    goal: Boolean(goal),
-    loop: Boolean(loop),
-  });
-
   return (
     <>
-      <input
-        ref={picker}
-        type="file"
-        multiple
-        accept={BOT_IMAGE_ACCEPT}
-        className="hidden"
-        aria-label={t('bots.chat.images.attach')}
-        onChange={(event) => {
-          const picked = Array.from(event.currentTarget.files ?? []);
-          // Cleared so choosing the same file again still fires a change.
-          event.currentTarget.value = '';
-          images.hold(picked);
-        }}
-      />
+      <BotImagePicker ref={picker} onFiles={images.hold} />
       <ErrorAlert
-        error={failure}
-        fallback={
-          send.error
-            ? t('bots.chat.sendFailed')
-            : builtIn.error
-              ? builtIn.failure
-              : t('bots.chat.stopFailed')
-        }
-        onDismiss={() => {
-          send.reset();
-          cancel.reset();
-          builtIn.reset();
-        }}
+        error={sending.failure?.error}
+        fallback={sending.failure?.fallback ?? t('bots.chat.sendFailed')}
+        onDismiss={sending.dismissFailure}
       />
       <ComposerEmojiBox ref={box} draft={draft} setDraft={setDraft}>
         {slash.groups ? (
@@ -309,20 +166,16 @@ export function BotComposer({
             inputRef={field}
             onSubmit={() => submit(running)}
             onAltSubmit={running ? () => submit(false) : undefined}
-            onStop={() => active && stopTurn(active.id)}
-            busy={
-              (active !== null || send.isPending) &&
-              draft.trim() === '' &&
-              images.images.length === 0
-            }
-            caption={recall.at ? t('bots.chat.history', recall.at) : undefined}
-            sendBlockedReason={blocked}
-            allowEmpty={images.images.length > 0}
+            onStop={() => active && sending.stop(active.id)}
+            busy={sending.busy && draft.trim() === '' && !hasImages}
+            caption={history.at ? t('bots.chat.history', history.at) : undefined}
+            sendBlockedReason={blocked.reason}
+            allowEmpty={hasImages}
             onAttach={() => picker.current?.click()}
             emoji={<ComposerEmojiButton draft={draft} setDraft={setDraft} />}
             onPaste={onPaste}
             attachments={
-              images.images.length > 0
+              hasImages
                 ? images.images.map((image) => (
                     <BotComposerImage
                       key={image.key}
@@ -340,12 +193,11 @@ export function BotComposer({
                 <BotComposerTop
                   botId={botId}
                   top={top}
-                  runningTurnId={active?.status === 'running' ? active.id : null}
-                  noKey={noKey}
-                  notice={builtIn.notice}
-                  onAddKey={() => navigate({ to: '/settings/model-providers' })}
-                  onCancel={stopTurn}
-                  onTakeBack={takeBack}
+                  runningTurnId={active && running ? active.id : null}
+                  noKey={blocked.noKey}
+                  notice={notice}
+                  onCancel={sending.stop}
+                  onTakeBack={sending.takeBack}
                 />
               ) : undefined
             }

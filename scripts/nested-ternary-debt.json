@@ -24,7 +24,6 @@
   "apps/web/src/automations/tables/bot-routines-table/bot-routine-table-row.tsx": 1,
   "apps/web/src/automations/tables/runs-table/runs-facets.tsx": 2,
   "apps/web/src/bots/bot-chat-body/bot-form-card/bot-form-field-control.tsx": 2,
-  "apps/web/src/bots/bot-composer/bot-composer.tsx": 1,
   "apps/web/src/bots/bot-fact-row/fact-kept-menu.tsx": 1,
   "apps/web/src/bots/bot-fact-row/lib/fact-row.ts": 1,
   "apps/web/src/bots/bot-open-tab/bot-tab.tsx": 1,
