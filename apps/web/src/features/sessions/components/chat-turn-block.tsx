@@ -11,7 +11,7 @@ import type { ChatTaskStatus } from '@oppenheimer/frontend-consumer';
 import { Markdown, Visual } from '@oppenheimer/frontend-web';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { type ChatBlock, modelName } from '../lib/chat-blocks';
+import { type ChatBlock, modelName, planParts } from '../lib/chat-blocks';
 import { ChatChanges } from './chat-changes';
 import { ChatCommandOutput } from './chat-command-output';
 import { ChatImages } from './chat-images';
@@ -52,12 +52,14 @@ export function ChatTurnBlock({
   switch (block.kind) {
     case 'reply':
       return <ChatReplyText text={block.text} />;
-    case 'plan':
+    case 'plan': {
+      const { title, body } = planParts(block.call.plan ?? '');
       return (
-        <ProposedPlanCard title={t('sessions.chat.plan')} collapsible>
-          <Markdown source={block.call.plan ?? ''} />
+        <ProposedPlanCard title={title} collapsible>
+          <Markdown source={body} />
         </ProposedPlanCard>
       );
+    }
     case 'question':
       return <ChatQuestionRecord call={block.call} />;
     case 'changes':
