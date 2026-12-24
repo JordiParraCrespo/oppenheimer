@@ -7,9 +7,11 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"time"
 
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
@@ -100,7 +102,11 @@ func (a *App) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 		lifecycle.Part{Name: "sessions", Start: func(ctx context.Context) error {
 			a.adoptSessions(ctx, logger)
 			return nil
-		}, Run: loop(a.sessionLoop)},
+		}, Run: loop(a.sessionLoop), Stop: func(context.Context) error {
+			// The children being ended because their parent did.
+			a.Children.Settle()
+			return nil
+		}},
 		lifecycle.Part{Name: "stray agents", Run: loop(a.strayWrapperLoop)},
 	}
 	idleAfter, idleProblem := IdleStop(a.setting(EnvIdleStop))
@@ -333,8 +339,18 @@ func (a *App) localRouter(errorTypeBaseURL string, logger *slog.Logger) http.Han
 //
 // An agent seen to block is looked at again when its confirmation is due
 // rather than a whole interval on: that second look is what tells the person.
+//
+// The first look is taken as soon as the links are made (awaitLinks), not an
+// interval later: the sessions just adopted read unknown until then.
 func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
-	timer := time.NewTimer(sessionLoopInterval)
+	refresh := func() {
+		if _, err := a.Sessions.RefreshAll(ctx); err != nil {
+			logger.Warn("could not refresh every session", slog.Any("error", err))
+		}
+	}
+	a.awaitLinks(ctx)
+	refresh()
+	timer := time.NewTimer(nextSessionLook(a.Sessions.NextConfirmation()))
 	defer timer.Stop()
 	for {
 		select {
@@ -342,9 +358,7 @@ func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
 			return
 		case <-timer.C:
 		}
-		if _, err := a.Sessions.RefreshAll(ctx); err != nil {
-			logger.Warn("could not refresh every session", slog.Any("error", err))
-		}
+		refresh()
 		timer.Reset(nextSessionLook(a.Sessions.NextConfirmation()))
 		// A kept session the host's reboot stopped is brought back.
 		for _, session := range a.Sessions.RecoverKept(ctx) {
@@ -365,6 +379,32 @@ func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
 		// What each session's agent spent, read off its own transcript,
 		// once a minute, whether or not anyone is attached.
 		a.Sessions.ReportUsage()
+	}
+}
+
+// awaitLinks waits until every paired account has its link made, dialled or
+// not: what a look sees change is reported once, to the session's own
+// account's link, and is lost when there is none yet to hold it. A link that
+// is never made costs one interval.
+func (a *App) awaitLinks(ctx context.Context) {
+	if a.links == nil || a.Identities == nil {
+		return
+	}
+	a.Sessions.SetPublisher(a.links)
+	identities, _ := a.Identities.All()
+	made := func() bool {
+		return !slices.ContainsFunc(identities, func(identity pairdomain.Identity) bool {
+			return !identity.Revoked() && a.links.get(identity.Account()) == nil
+		})
+	}
+	ctx, cancel := context.WithTimeout(ctx, sessionLoopInterval)
+	defer cancel()
+	for !made() {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 }
 

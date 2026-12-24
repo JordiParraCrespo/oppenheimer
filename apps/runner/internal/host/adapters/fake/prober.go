@@ -4,6 +4,7 @@ package fake
 
 import (
 	"context"
+	"sync"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
@@ -25,8 +26,10 @@ type Prober struct {
 	MachineFacts domain.Machine
 	PlatformErr  error
 	// Calls records "invalidate" and "tool:<name>" in order, so a test can
-	// tell a fresh probe from a cached one.
+	// tell a fresh probe from a cached one. Tools are probed side by side, so
+	// read it once the call under test has returned.
 	Calls []string
+	mu    sync.Mutex
 }
 
 // New returns a healthy Ubuntu host with git and tmux present.
@@ -50,12 +53,18 @@ func (p *Prober) Platform(context.Context) (domain.Platform, string, error) {
 
 // Tool implements app.Prober.
 func (p *Prober) Tool(_ context.Context, name string) domain.Tool {
-	p.Calls = append(p.Calls, "tool:"+name)
+	p.note("tool:" + name)
 	return p.Tools[name]
 }
 
 // Invalidate implements app.Prober.
-func (p *Prober) Invalidate() { p.Calls = append(p.Calls, "invalidate") }
+func (p *Prober) Invalidate() { p.note("invalidate") }
+
+func (p *Prober) note(call string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.Calls = append(p.Calls, call)
+}
 
 // Identity implements app.Prober.
 func (p *Prober) Identity() (string, string, string, bool) {

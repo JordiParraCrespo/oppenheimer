@@ -114,7 +114,7 @@ func New(opts Options) *Reader {
 	agents := map[domain.Agent]agentReader{}
 	chats := map[domain.Agent]chatSource{}
 	if opts.ClaudeProjects != "" {
-		claude := claudeReader{projects: opts.ClaudeProjects, statusDir: opts.StatusDir}
+		claude := claudeReader{projects: opts.ClaudeProjects, statusDir: opts.StatusDir, paths: newClaudePaths()}
 		agents[domain.AgentClaude] = claude
 		chats[domain.AgentClaude] = claude
 	}
