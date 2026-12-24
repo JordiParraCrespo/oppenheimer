@@ -22,8 +22,7 @@ From the root and from the matching subpath (`./analytics`, `./auth`,
 `./forms`, `./i18n`, `./layout`, `./platform`, `./theme`):
 
 - **platform** — `createQueryPersistence` (a `QueryClient` plus MMKV-backed
-  `persistOptions`), `ExpoSecureStoreService`, `storage`, `stateStorage`,
-  `queryStorage`.
+  `persistOptions`), `ExpoSecureStoreService`, `storage` (preferences, in MMKV).
 - **forms** — `useZodResolver` and `FormField`; translated API failures come
   from `@oppenheimer/frontend-core/react` and are re-exported for compatibility.
 - **i18n** — the i18next instance, `LOCALE_STORAGE_KEY`, `setLocale`,
@@ -44,14 +43,14 @@ From the root and from the matching subpath (`./analytics`, `./auth`,
 ## How to use it
 
 `apps/mobile/lib/query.ts` builds the persisted client, naming the product's
-sensitive features:
+features that may be stored. Nothing else is:
 
 ```ts
-import { CONSUMER_NON_PERSISTED_FEATURES } from '@oppenheimer/frontend-consumer/react';
+import { CONSUMER_PERSISTED_FEATURES } from '@oppenheimer/frontend-consumer/react';
 import { createQueryPersistence } from '@oppenheimer/frontend-mobile';
 
 export const { queryClient, persistOptions } = createQueryPersistence({
-  nonPersistedFeatures: CONSUMER_NON_PERSISTED_FEATURES,
+  persistedFeatures: CONSUMER_PERSISTED_FEATURES,
 });
 ```
 

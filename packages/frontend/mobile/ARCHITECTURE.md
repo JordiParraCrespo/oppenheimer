@@ -17,7 +17,7 @@ compiles it with the app.
 
 | Concern | What it holds | Layer |
 | --- | --- | --- |
-| `platform` | `createQueryPersistence`, `ExpoSecureStoreService` (keys made storable: the kernel scopes them `<user id>:<key>`), the MMKV stores (`storage`, `stateStorage`, `queryStorage`), `deviceAccounts` (the accounts signed in on the phone, one cookie each in the secure store; also its own subpath, `./device-accounts`, light enough for a Node test), the fetch polyfills | leaf |
+| `platform` | `createQueryPersistence`, `ExpoSecureStoreService` (keys made storable: the kernel scopes them `<user id>:<key>`), the MMKV preferences store (`storage`), `deviceAccounts` (the accounts signed in on the phone, one cookie each in the secure store; also its own subpath, `./device-accounts`, light enough for a Node test), the fetch polyfills | leaf |
 | `theme` | `THEME` (the NativeWind variable sets), `NAV_THEME` for React Navigation | leaf |
 | `forms` | `useZodResolver`, `FormField` (a `Controller` field with its label and error) | leaf |
 | `analytics` | `ScreenViewTracker` | leaf |
@@ -64,12 +64,12 @@ the kernel's persistence policy. It builds a `QueryClient` from
 `defaultQueryClientOptions`, wraps MMKV (`oppenheimer.query-cache`) in a
 `createAsyncStoragePersister`, and takes the version from
 `Constants.expoConfig?.version`, so a new build or an OTA update starts from
-a clean cache instead of hydrating stale response shapes. The app passes its
-product's sensitive features through:
+a clean cache instead of hydrating stale response shapes. Only the features the
+app names are stored, beside the kernel's own:
 
 ```ts
 export const { queryClient, persistOptions } = createQueryPersistence({
-  nonPersistedFeatures: CONSUMER_NON_PERSISTED_FEATURES,
+  persistedFeatures: CONSUMER_PERSISTED_FEATURES,
 });
 ```
 

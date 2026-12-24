@@ -29,8 +29,8 @@ whether it is answered.
 without the change (the tool is not called, the rule is ignored), see it
 fail, then make the change and see it pass. A new behaviour with no eval
 that fits gets an eval of its own: copy the closest one here, keep its
-`run.ts` on `../bot-turn.ts` (the transport and `writeReport`, which does the
-recording), and add a `pnpm eval:<name>` script.
+`run.ts` on `../bot-turn.ts` (the transport, and importing it is what records a
+green exit), and add a `pnpm eval:<name>` script.
 
 ## Which eval covers what
 
