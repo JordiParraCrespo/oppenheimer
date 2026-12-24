@@ -767,8 +767,8 @@ flowchart TB
   ([how to use it](../../packages/agents-sdk/README.md)). What it promises a
   host, and what the host must do, is
   [`CONTRACT.md`](../../packages/agents-sdk/CONTRACT.md).
-  `backend-agents/sdk`, which the API imports, and `backend-engine` re-export
-  it under the names it had before.
+  `backend-agents/sdk`, which the API imports, re-exports it under the names
+  it had before.
 - **`backend-agents`** is the port the API speaks, `BotEngine.run(request)`,
   and the only code that imports an agent SDK. `createBotEngine` picks the
   engine; `FakeBotEngine(script)` replays one in a test.

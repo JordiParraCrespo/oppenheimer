@@ -69,7 +69,7 @@ Who uses whom:
 
 ```
 tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/*
-agents-sdk → backend/agents, backend/engine (a re-export) · backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
+agents-sdk → backend/agents · backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
 translations → web, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web

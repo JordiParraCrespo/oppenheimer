@@ -266,8 +266,7 @@ sentence still holds:
 - **A short set of values in a form is a `PillGroup`** (`.op-pill`): one
   value (For how long) or, with `multiple`, a set (a bot's projects). It
   holds a value; `PillTabs` switches what a page shows and
-  `SegmentedControl` how one pane reads, so neither is a form field. A
-  bounded count a person nudges (Parallel sessions) is a `NumberStepper`.
+  `SegmentedControl` how one pane reads, so neither is a form field.
 - **Sharing names people, then says who holds what.** `PeoplePicker` is a
   combobox over the workspace's members whose typed outside address becomes
   an invite; `AccessList` is who can open the thing, with the role and the
@@ -288,8 +287,7 @@ sentence still holds:
   same with the amber one.
   Its groups head with `SidebarProjectHeader tone="eyebrow"`, the Built-in
   group with a lock `marker`; before the first bot the list is a
-  `SidebarEmptyCard`, and the chat a centred `ChatEmptyState` over
-  `TemplateTiles`. A bot's message to another is a `BotExchange`, and the
+  `SidebarEmptyCard`, and the chat a centred `ChatEmptyState`. A bot's message to another is a `BotExchange`, and the
   instructions it proposes for itself a `ProposedFile`. Its photo is
   picked with `AvatarPicker`. The photos are the product's own: the
   export's portraits are of real people and never ship. Until there is a

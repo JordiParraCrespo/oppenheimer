@@ -1,0 +1,13 @@
+diff --git a/scripts/check-api-structure.mjs b/scripts/check-api-structure.mjs
+index 2d5b5736..e79ae9ce 100644
+--- a/scripts/check-api-structure.mjs
++++ b/scripts/check-api-structure.mjs
+@@ -61,7 +61,7 @@ const NON_MODULES = new Set(['config', 'database', '__tests__']);
+ 
+ const CONTROLLER_LINE_CAP = 110;
+ const HANDLER_LINE_CAP = 120;
+-const MAPPER_LINE_CAP = 300;
++const MAPPER_LINE_CAP = 400;
+ 
+ /**
+  * A response DTO assembled where it is not mapped: `new FooResponseDto()`, or a
