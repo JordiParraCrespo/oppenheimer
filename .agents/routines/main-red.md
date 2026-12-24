@@ -98,7 +98,8 @@ the issue in one line which rule kept it open, and stop.
    request.
 5. **Its reviews have finished** on that head, with nothing left unanswered:
    `steward`, "No merge without a finished review". The verdict comes from a
-   fresh agent, as `go` step 3 asks for it.
+   fresh agent, as `go` step 3 asks for it. A review still running is one to
+   wait for, not a reason to stop.
 
 Before you merge, read the pull request's whole diff yourself and check that
 every commit on its branch is one this routine made; a label or a branch

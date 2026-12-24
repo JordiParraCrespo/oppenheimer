@@ -36,6 +36,8 @@ and you say why, when the work turns out to need:
 
 - new behavior, an endpoint, a schema or a migration (it is a feature);
 - a move in the architecture (`architecture-review`, step 1, `MOVES`);
+- anything taken from an outside pull request (`steward`, "Outside pull
+  requests");
 - a change to auth, authorization, scopes or credentials, the agent rules
   (`.claude/`, `.agents/`, the root `AGENTS.md`), `.github/` or `deploy/`.
 
@@ -69,7 +71,8 @@ while GitHub computes it; read it again, it is not a conflict) and:
    - `steward` calls it ready, and the verdict is `PASS` on this head, or
      on a head whose only change since is a merge of the base with a
      green `pnpm ci:local`;
-   - GitHub reports it mergeable, no review requests changes, and every
+   - GitHub reports it mergeable, no review by the user or an installed
+     reviewer requests changes, and every
      finding is answered (`steward`, "Babysitting", step 2 says what counts
      as one), its thread resolved;
    - Codex has finished reviewing the last head that changed behavior (the

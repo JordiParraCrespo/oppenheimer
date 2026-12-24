@@ -176,7 +176,8 @@ of this skill and over the lanes.
 4. **Tell the user in plain words** what it does, what the review found, and
    your pick. Then the other reviews, on the text.
 5. **A change to a sensitive file is written again**, by you, in a pull request
-   of your own, from what it needs to do and not by copying. The description
+   of your own, from what it needs to do and not by copying. That pull request
+   is always a `propose`, however small the fix. The description
    holds the line `Outside-Change: #<n> by <login>`, with no `@`, so a
    release can tell it holds someone else's idea.
 6. **Test it only where there is nothing to steal**: a throwaway environment
