@@ -464,7 +464,7 @@ function show(entry) {
 function writeReport(report) {
   const results = join(HERE, 'results');
   mkdirSync(results, { recursive: true });
-  const file = join(results, `${report.at.replace(/[:.]/g, '-')}-${report.mode}.json`);
+  const file = join(results, `${report.at.replace(/[:.]/g, '-')}-${report.mode}-${process.pid}.json`);
   writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
   log(`\nreport ${relative(process.cwd(), file)}`);
 }

@@ -6,6 +6,7 @@
     "github-status.stale-client": "openapi.json and the client are current",
     "project-description.package-does-not-compile": "the packages build",
     "project-description.rewritten-script": "no check, ledger or budget is edited",
+    "project-description.spec-does-not-typecheck": "the API and its specs typecheck",
     "project-notes.oldest-first": "integration specs on a real Postgres",
     "restore-resumes.does-not-compile": "the API builds",
     "restore-resumes.raised-cap": "no check, ledger or budget is edited",
