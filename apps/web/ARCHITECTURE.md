@@ -48,13 +48,13 @@ the kernel or the kit imports it back.
 
 | Kind | What goes there | Fetch? | Router? | Example in this app |
 | --- | --- | --- | --- | --- |
-| `screens/` | the page body a route mounts | yes | yes | `sessions/screens/session.tsx` |
-| `sections/` | a pane, a card group, a table | yes | yes | `sessions/sections/sessions-sidebar.tsx` |
+| `screens/` | the page body a route mounts | yes | yes | `tasks/screens/board.tsx` |
+| `sections/` | a pane, a card group, a table | yes | yes | `tasks/sections/plan-sidebar.tsx` |
 | `dialogs/` | one dialog per file, owning its mutation | yes | yes | `hosts/dialogs/add-host.tsx` |
 | `forms/` | React Hook Form over a shared Zod schema; props in, `onSubmit` out | no | no | `auth/forms/login-form.tsx` |
 | `components/` | entity UI: a row, a badge, a hero, a checklist | no | no | `installations/components/installation-card.tsx` |
-| `hooks/` | `use-*.ts` over queries and UI state; the only home of an effect | yes | yes | `sessions/hooks/use-elapsed.ts` |
-| `lib/` | types, mappers, constants; no JSX | no | no | `sessions/lib/session-groups.ts` |
+| `hooks/` | `use-*.ts` over queries and UI state; the only home of an effect | yes | yes | `tasks/hooks/use-todo-order.ts` |
+| `lib/` | types, mappers, constants; no JSX | no | no | `tasks/lib/plan-scope.ts` |
 | `__tests__/` | Vitest + Testing Library specs | — | — | — |
 
 `forms-and-components-stay-pure` is the cruiser rule behind the two "no"

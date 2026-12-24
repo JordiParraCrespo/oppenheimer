@@ -294,7 +294,7 @@ the last thing in the output:
   "findings": [
     {
       "rule": "R4",
-      "file": "apps/web/src/features/sessions/sections/sessions-sidebar.tsx",
+      "file": "apps/web/src/sessions/sessions-sidebar/sessions-sidebar.tsx",
       "line": 88,
       "symbol": "SessionsSidebar",
       "severity": "high | medium | low | info",

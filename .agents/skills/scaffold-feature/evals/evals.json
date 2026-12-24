@@ -56,7 +56,7 @@
       "expected_output": "The profile feature (not sessions, which are the agent sessions), a section in Settings → Profile calling useProfileSessions itself and rendering every read state, sign-out of one and of all others behind confirmations with per-row pending state, the current browser offering no sign-out, dates through useLocale and the kit's formatters, t() for all strings, and the checks run.",
       "files": [],
       "expectations": [
-        "The UI is in apps/web/src/features/profile (the module that owns useProfileSessions), not in features/sessions, and the agent does not confuse signed-in browsers with agent sessions",
+        "The UI is in apps/web/src/features/profile (the module that owns useProfileSessions), not in apps/web/src/sessions, and the agent does not confuse signed-in browsers with agent sessions",
         "It lives on Settings → Profile (a section the profile settings screen composes, or a Settings child route with a SettingsSidebar item), not a new top-level console page",
         "A sections/ file calls useProfileSessions itself; the screen does not subscribe to it only to pass it down",
         "Signing out one browser and signing out all others each ask for confirmation first (ConfirmDialog or an equivalent dialog that owns the mutation), and the current browser offers no sign-out",

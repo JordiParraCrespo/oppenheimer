@@ -11,11 +11,11 @@ Version not set; the first open question below is where it lands.
 
 ## What exists to build on
 
-- **The new-session composer.** `apps/web/src/features/sessions/screens/new-session.tsx`
+- **The new-session composer.** `apps/web/src/sessions/screens/new-session/`
   is a page, not a dialog. Its sections pick project, host, agent,
-  branch, effort and permission (`sections/new-session-*.tsx`), the
-  form state is `hooks/use-new-session-form.ts`, and the prompt lives
-  in `components/new-session-composer.tsx` as a `draft` string passed
+  branch, effort and permission (`new-session-form/`), the
+  form state is `new-session-form/hooks/use-new-session-form.ts`, and the prompt lives
+  in `new-session-send/new-session-composer.tsx` as a `draft` string passed
   to the design-system `Composer`. Dictation writes into that `draft`.
 - **The create contract.** `CreateSessionInput`
   (`packages/shared/src/schemas/session.schema.ts`) carries `hostId`,

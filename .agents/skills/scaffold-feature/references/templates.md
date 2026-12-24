@@ -15,7 +15,7 @@ that file: the templates follow it, not the other way round.
 7. Form (`features/hosts/forms/rename-host.tsx`)
 8. Leaf subscription (`apps/web/src/features/projects/components/project-save-button.tsx`)
 9. E2E spec (`e2e/tests/web/settings-hosts.spec.ts`)
-10. Render-budget spec (`features/sessions/__tests__/sessions-sidebar-render.spec.tsx`)
+10. Render-budget spec (`sessions/__tests__/sessions-sidebar-render.spec.tsx`)
 
 ---
 

@@ -44,7 +44,7 @@ predictive echo hides whatever distance is left for what is typed most.
 - **The round trip is measured in the browser**, from a key leaving the pane
   to the next output on its stream, only when the stream was quiet before
   the key (the next chunk of a printing agent is not the echo), plus every
-  prediction the host confirms (`apps/web/src/features/sessions/lib/echo-latency.ts`).
+  prediction the host confirms (`apps/web/src/sessions/session-terminal/lib/echo-latency.ts`).
   It feeds predictive echo only. Every later step is judged by the netsim
   bench (`e2e/tests/netsim/typing.spec.ts`), which times keydown to echo
   drawn in the page. (Until 2026-11-24 a `localStorage` switch also drew

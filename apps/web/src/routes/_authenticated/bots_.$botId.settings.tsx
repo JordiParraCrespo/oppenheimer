@@ -1,7 +1,7 @@
 import { SettingsShell } from '@oppenheimer/design-system-web';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { BotSettingsScreen } from '@/features/bots/screens/bot-settings';
-import { ConsoleRail } from '@/features/sessions/sections/console-rail';
+import { ConsoleRail } from '@/sessions/console-rail/console-rail';
 
 /**
  * `/bots/$botId/settings/…`: a bot's settings. Un-nested from `/bots`

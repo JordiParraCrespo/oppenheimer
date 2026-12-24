@@ -33,7 +33,7 @@ The reference features:
 - `packages/frontend/consumer/src/modules/hosts` with
   `react/hosts.queries.ts`: the domain module, its key ladder,
   `shareEntities`, `select` and the `useHostsSnapshot()` read.
-- `apps/web/src/features/sessions/__tests__/sessions-sidebar-render.spec.tsx`:
+- `apps/web/src/sessions/__tests__/sessions-sidebar-render.spec.tsx`:
   a render budget, one assertion per clock.
 
 Read the one closest to your task before writing.

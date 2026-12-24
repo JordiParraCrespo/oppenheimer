@@ -180,7 +180,7 @@ console already draws (`claude_chat.go`'s shape); the console does not change.
 - `agent-mark.tsx` (design system): the mark from the agent's published brand
   asset, its line in the doc comment, its source in
   `packages/frontend/design-system/AGENTS.md`. With none, the bot glyph.
-- `apps/web/src/features/sessions/lib/agent-choices.ts`: off in New session
+- `apps/web/src/sessions/lib/agent-choices.ts`: off in New session
   until switched on in Settings → Agents; name it above `OFFERED_BY_DEFAULT`.
 - `pnpm generate:api-client`.
 - The guide (`apps/docs/docs/guide/`): `overview.md`, `faq.md`, `sessions.md`,

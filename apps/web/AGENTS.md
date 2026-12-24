@@ -109,7 +109,7 @@ recovery path for an account that ended up with no workspace. Only
 ## Patterns agents get wrong
 
 - Naming a feature after the page (`settings`, `console`) instead of the module
-  it renders. The console's sidebar is `sessions/sections/sessions-sidebar.tsx`,
+  it renders. The console's sidebar is `sessions/sessions-sidebar/sessions-sidebar.tsx`,
   because what it lists is sessions; the shell around it is the kit's.
 - Building a screen this console does not have. There is no profile page
   inside the console and no settings pane in it: Settings is its own chrome
@@ -124,7 +124,7 @@ recovery path for an account that ended up with no workspace. Only
   so each is a link someone can send (`product/design/plan/plan-product.md`).
 - Putting `useWatch` or a query in the page and threading the value down.
   Subscribe at the leaf — `src/features/projects/components/project-save-button.tsx`
-  for a form value, `src/features/sessions/screens/session.tsx` for a query:
+  for a form value, `src/sessions/screens/session.tsx` for a query:
   the route composes, and the screen that branches on a session's state is the
   one that asked for it. `pnpm check:structure` fails a query a screen holds
   for one sibling, and a prop that is only forwarded.

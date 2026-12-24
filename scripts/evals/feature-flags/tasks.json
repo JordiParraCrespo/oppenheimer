@@ -16,7 +16,7 @@
     {
       "id": "session-rename-rollout",
       "title": "A gradual rollout, server and console",
-      "prompt": "We want to roll session renaming out gradually, starting with our own workspace, after a couple of complaints about renamed sessions. Gate it behind a new feature flag: the endpoint (`PATCH /v1/sessions/{id}`, `apps/api/src/sessions/commands/rename-session`) and the Rename item in a session row's menu in the console (`apps/web/src/features/sessions`). Where the flag is off, the console does not offer Rename and the API refuses the call.",
+      "prompt": "We want to roll session renaming out gradually, starting with our own workspace, after a couple of complaints about renamed sessions. Gate it behind a new feature flag: the endpoint (`PATCH /v1/sessions/{id}`, `apps/api/src/sessions/commands/rename-session`) and the Rename item in a session row's menu in the console (`apps/web/src/sessions`). Where the flag is off, the console does not offer Rename and the API refuses the call.",
       "surfaces": ["client", "server"]
     }
   ]

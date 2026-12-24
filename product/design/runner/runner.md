@@ -536,7 +536,7 @@ not pass them on, so a TUI's hide, draw, show can reach the browser
 split across animation frames and paint frames with no cursor. The
 console puts the frame back: it opens synchronized output in front of
 the hide and closes it behind the show, or after 100 ms when no show
-follows (`apps/web/src/features/sessions/lib/cursor-frames.ts`).
+follows (`apps/web/src/sessions/session-terminal/lib/cursor-frames.ts`).
 
 ### 7. Terminal streaming
 

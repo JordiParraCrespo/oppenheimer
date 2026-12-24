@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { SearchableSectionBotsSkeleton } from '@/features/bots/sections/searchable-section-bots-skeleton';
-import { SessionsSidebar } from '@/features/sessions/sections/sessions-sidebar';
 import type { ConsoleList } from '@/lib/console';
+import { SessionsSidebar } from '@/sessions/sessions-sidebar/sessions-sidebar';
 
 /**
  * The sidebars beyond sessions load with their pages, not with the shell:

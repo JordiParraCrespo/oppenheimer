@@ -235,7 +235,7 @@ nothing reads or relays the person's Claude credentials.
   Codex's TUI tests, which feed a recorded session's events into the chat
   widget and look at what it drew. A session's recording is its Claude
   Code transcript, JSONL line for line
-  (`apps/web/src/features/sessions/__tests__/replay/`); a bot's is what
+  (`apps/web/src/sessions/__tests__/replay/`); a bot's is what
   its conversation read answered and what its stream sent, in order
   (`…/bots/__tests__/replay/`). Each plays through the product package's
   parser, repository and stream into the real section, and the specs read

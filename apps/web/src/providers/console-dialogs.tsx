@@ -13,7 +13,7 @@ const AddHostDialog = lazy(() =>
   })),
 );
 const ShareSessionDialog = lazy(() =>
-  import('@/features/sessions/dialogs/share-session').then((module) => ({
+  import('@/sessions/dialogs/share-session').then((module) => ({
     default: module.ShareSessionDialog,
   })),
 );
