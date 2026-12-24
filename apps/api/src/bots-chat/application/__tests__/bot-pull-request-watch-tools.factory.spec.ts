@@ -54,7 +54,13 @@ function setup(
   const queries = {
     execute: vi.fn(async (query: unknown) => {
       if (query instanceof FindInstallationsQuery) {
-        return [{ id: INSTALLATION, isUsable: options.usable ?? true } as GithubInstallationEntity];
+        return [
+          {
+            id: INSTALLATION,
+            accountLogin: 'acme-labs',
+            isUsable: options.usable ?? true,
+          } as GithubInstallationEntity,
+        ];
       }
       if (query instanceof ListInstallationRepositoriesQuery)
         return listed(options.repositories ?? [REPO], options.stoppedShort);

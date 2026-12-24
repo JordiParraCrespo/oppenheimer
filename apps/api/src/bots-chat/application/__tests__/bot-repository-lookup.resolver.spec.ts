@@ -8,6 +8,7 @@ import type {
   GithubListRead,
   GithubRepository,
 } from '../../../github/infrastructure/github-app.port';
+import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
 import type { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.resolver';
 
@@ -35,10 +36,15 @@ const notCovered = () =>
 function setup(
   listings: Record<string, GithubListRead<GithubRepository> | Error>,
   repositoryOf?: RepositoryAccessPort['repositoryOf'],
+  /** The account an installation is on, when not Acme. */
+  accounts: Record<string, string> = {},
 ) {
   const access = repositoryAccessFake({ repositoryOf });
   const resolver = new BotRepositoryLookupResolver(
-    queryBusFake(async (query: ListInstallationRepositoriesQuery) => {
+    queryBusFake(async (query: ListInstallationRepositoriesQuery | FindInstallationsQuery) => {
+      if (query instanceof FindInstallationsQuery) {
+        return Object.keys(listings).map((id) => ({ id, accountLogin: accounts[id] ?? 'Acme' }));
+      }
       const listing = listings[query.installationId];
       if (listing instanceof Error) throw listing;
       return listing;
@@ -71,6 +77,26 @@ describe('BotRepositoryLookupResolver', () => {
 
     expect((await find(7)).found).toEqual({ installationId: 'inst-2', repository: API });
     expect(access.repositoryOf.mock.calls).toEqual([[scope, 'inst-2', 7]]);
+  });
+
+  // Regression: GitHub answers any installation for a public repository, so the
+  // bot answered on GitHub through one that is not installed there, and lost it.
+  it('does not take a public repository of another account for one the installation covers', async () => {
+    const down = new Error('GitHub is down');
+    const other = { 'inst-1': 'Globex' };
+    const coveringDown = setup(
+      { 'inst-1': listed([], true), 'inst-2': down },
+      async () => API,
+      other,
+    );
+    const bothCut = setup(
+      { 'inst-1': listed([], true), 'inst-2': listed([], true) },
+      async () => API,
+      other,
+    );
+
+    expect(await coveringDown.find(7)).toMatchObject({ found: null, failures: [down] });
+    expect((await bothCut.find(7)).found?.installationId).toBe('inst-2');
   });
 
   it('prefers the installation that lists a repository to an earlier one that would answer for it by id', async () => {

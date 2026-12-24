@@ -3023,7 +3023,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "github/tools.list-repositories-limit": "How many repositories to show, at most {{max}}. Default {{default}}.",
   "github/tools.repositories-no-such-installation": "No connected installation has id {{installationId}}. Leave installation_id out to read every installation.",
   "github/tools.repositories-installation-suspended": "Installation {{id}} ({{accountLogin}}) is suspended or uninstalled, so its repositories are not listed. The person reconnects GitHub in Settings in the console.",
-  "github/tools.repositories-installation-unlisted": "Installation {{id}} ({{accountLogin}}) could not be listed: {{describeToolFailure}} Try again later, and tell the person if it keeps failing; the repositories above are complete for the other installations.",
+  "github/tools.repositories-installation-unlisted": "Installation {{id}} ({{accountLogin}}) could not be listed: {{describeToolFailure}} Try again later, and tell the person if it keeps failing. Its repositories are missing from this list.",
   "github/tools.repositories-installation-cut-short": "Installation {{id}} ({{accountLogin}}) covers more repositories than could be read: only {{read}} of them were looked through. This list is partial, so a repository missing from it may still exist. Say that rather than that there is no such repository.",
   "github/tools.repositories-none-match": "No repository's name contains \"{{nameContains}}\". Try a shorter part of the name, or leave name_contains out.",
   "github/tools.list-repositories-hint": "Narrow with name_contains or installation_id, or raise limit.",

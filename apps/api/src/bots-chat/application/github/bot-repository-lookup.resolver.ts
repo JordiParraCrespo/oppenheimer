@@ -4,8 +4,10 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { RepositoryAccessPort } from '../../../github/application/repository-access.port';
 import { GithubErrors } from '../../../github/domain/github.errors';
+import type { GithubInstallationEntity } from '../../../github/domain/github-installation.entity';
 import { REPOSITORY_ACCESS } from '../../../github/github.di-tokens';
 import type { GithubListRead } from '../../../github/infrastructure/github-app.port';
+import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import type { RepositoryView } from './bot-github-text.policy';
 
@@ -23,9 +25,10 @@ export interface RepositoryLookup {
 /**
  * Which of some installations covers a repository, read in the caller's scope.
  * The listings are read first. One that stopped short of the repository is then
- * asked for it by id, which GitHub also answers for a public repository the
- * installation does not cover, so a listing that names it always wins. GitHub
- * is not asked by name: a name past the listing is `stoppedShort`.
+ * asked for it by id. GitHub also answers that for a public repository the
+ * installation does not cover, so the answer counts only when the repository
+ * is of the account the installation is on. GitHub is not asked by name: a
+ * name past the listing is `stoppedShort`.
  */
 @Injectable()
 export class BotRepositoryLookupResolver {
@@ -58,15 +61,26 @@ export class BotRepositoryLookupResolver {
     if (typeof handle === 'string') {
       return { found: null, failures, stoppedShort: cutShort.length > 0 };
     }
+    const accounts = cutShort.length > 0 ? await this.accounts(scope) : new Map<string, string>();
     for (const installationId of cutShort) {
       try {
         const repository = await this.access.repositoryOf(scope, installationId, handle);
+        if (ownerOf(repository) !== accounts.get(installationId)) continue;
         return { found: { installationId, repository }, failures, stoppedShort: false };
       } catch (error) {
         if (!isNotCovered(error)) failures.push(error);
       }
     }
     return { found: null, failures, stoppedShort: false };
+  }
+
+  /** The account each installation is on, by the installation's id, in lower case. */
+  private async accounts(scope: AccessScope): Promise<Map<string, string>> {
+    const installations = await this.queries.execute<
+      FindInstallationsQuery,
+      GithubInstallationEntity[]
+    >(new FindInstallationsQuery({ scope }));
+    return new Map(installations.map(({ id, accountLogin }) => [id, accountLogin.toLowerCase()]));
   }
 
   private listing(
@@ -77,6 +91,10 @@ export class BotRepositoryLookupResolver {
       new ListInstallationRepositoriesQuery({ scope, installationId }),
     );
   }
+}
+
+function ownerOf(repository: RepositoryView): string {
+  return repository.fullName.split('/')[0].toLowerCase();
 }
 
 function matches(repository: RepositoryView, handle: RepositoryHandle): boolean {
