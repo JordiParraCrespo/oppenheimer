@@ -1,17 +1,64 @@
 {
   "schema": "oppenheimer.manifest/v1",
   "agent": "hermes",
-  "version": "2026.11.23.1",
+  "version": "2026.12.24.1",
   "minEngine": 1,
-  "notes": "One rule, read off Hermes' security guide and not yet watched in a live session: before a command its patterns flag as dangerous, the CLI asks `[o]nce | [s]ession | [a]lways | [d]eny`. Everything else is `unknown` until a soak produces patterns of Hermes' own.",
+  "notes": "Watched against Hermes 1.0.6 (from its repository) in tmux on 2026-12-24 at 120 and 44 columns: its first run's question, a turn running, stopped and finished, the approval of a command its patterns flag, and a question of the model's. Its prompt's own symbol says the state: `❯` at rest, `☤` mid-turn, `⚠` or `?` while it waits; a skin can change them, so the waits are read by the hint over the prompt. The words are its English locale's (`locales/en.yaml`). The window title is not a signal.",
   "rules": [
     {
-      "id": "approval",
+      "id": "waiting",
       "state": "blocked",
       "priority": 1000,
+      "region": "bottom:6",
+      "any": [
+        "(?m)^\\s*↑/↓ (to )?select, Enter to ",
+        "(?m)^\\s*type 1/2/3, or ↑/↓ to select",
+        "(?m)^\\s*type your answer and press Enter",
+        "(?m)^\\s*(password|secret) hidden · Enter to skip"
+      ],
+      "note": "The hint over the prompt while a panel is open: a command to approve (`hint_approval`), the model's questions (`hint_clarify_batch`, `hint_clarify_freetext`), a slash command to confirm, a sudo password or a secret. The first two were watched, the rest read in `locales/en.yaml`."
+    },
+    {
+      "id": "first-run",
+      "state": "blocked",
+      "priority": 990,
+      "region": "bottom:6",
+      "any": [
+        "(?m)^\\s*↑↓ navigate\\s+ENTER/SPACE select"
+      ],
+      "note": "A new host's first `hermes chat` asks whether to share metrics before anything else, in the menu its setup uses."
+    },
+    {
+      "id": "approval-old",
+      "state": "blocked",
+      "priority": 980,
       "region": "bottom:12",
-      "any": ["(?i)\\[o\\]nce\\s*\\|\\s*\\[s\\]ession"],
-      "note": "Hermes' dangerous-command prompt in the CLI (`website/docs/user-guide/security.md`): `[o]nce  |  [s]ession  |  [a]lways  |  [d]eny`. Read off the guide, not yet watched."
+      "any": [
+        "(?i)\\[o\\]nce\\s*\\|\\s*\\[s\\]ession"
+      ],
+      "note": "The plain dangerous-command prompt of the security guide: `[o]nce  |  [s]ession  |  [a]lways  |  [d]eny`. Read off the guide, not watched."
+    },
+    {
+      "id": "working",
+      "state": "working",
+      "priority": 970,
+      "region": "bottom:4",
+      "any": [
+        "(?m)^── [\\x{2800}-\\x{28FF}] ",
+        "(?m)^☤ ❯",
+        "(?m)^☤ (❯ )?type to (steer|redirect|queue) "
+      ],
+      "note": "The rule over the prompt starts with a spinner and what runs, and the prompt is `☤ ❯`. A narrow pane drops the rule and the `❯`."
+    },
+    {
+      "id": "prompt",
+      "state": "idle",
+      "priority": 800,
+      "region": "bottom:4",
+      "any": [
+        "(?m)^❯"
+      ],
+      "note": "The prompt at rest, empty (with a suggestion in it) or with a draft."
     }
   ]
 }

@@ -3,8 +3,11 @@ package hermes_test
 import (
 	"database/sql"
 	"encoding/json"
+	"maps"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -357,4 +360,47 @@ CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT
 	if text := chattest.Block(sink.Entries()[1])["text"]; text != "Fixed." {
 		t.Fatalf("the reply reads %v, want Fixed.", text)
 	}
+}
+
+// A conversation Hermes 1.0.6 wrote (testdata, the rows of its database, its
+// paths scrubbed), its model a stand-in: a command that failed, a read, an
+// edit, a new file, a search, a question, a command the person allowed, one
+// they stopped, one they denied and a subagent. The chat it reads as is saved
+// beside it. Regression: the chat of today's Hermes empty, its rows no longer
+// `cli`, or a subagent's report shown as the person's words.
+func TestASavedHermesConversationReadsAsItsSavedChat(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "conversation.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct{ Sessions, Messages []map[string]any }
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	path, db := homeOf(t, `
+CREATE TABLE sessions (id TEXT PRIMARY KEY, source TEXT NOT NULL, created_source TEXT, parent_session_id TEXT,
+    started_at REAL NOT NULL, ended_at REAL, end_reason TEXT, cwd TEXT, transcript_revision INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, role TEXT NOT NULL,
+    content TEXT, tool_call_id TEXT, tool_calls TEXT, tool_name TEXT, timestamp REAL NOT NULL, reasoning TEXT,
+    active INTEGER NOT NULL DEFAULT 1, compacted INTEGER NOT NULL DEFAULT 0, display_kind TEXT, display_metadata TEXT,
+    message_uid TEXT);`)
+	insert := func(table string, rows []map[string]any) {
+		for _, row := range rows {
+			names := slices.Sorted(maps.Keys(row))
+			values := make([]any, len(names))
+			for i, name := range names {
+				values[i] = row[name]
+			}
+			exec(t, db, `INSERT INTO `+table+` (`+strings.Join(names, ", ")+`) VALUES (?`+strings.Repeat(", ?", len(names)-1)+`)`, values...)
+		}
+	}
+	insert("sessions", saved.Sessions)
+	insert("messages", saved.Messages)
+	started, _ := saved.Sessions[0]["started_at"].(float64)
+	worktree, _ := saved.Sessions[0]["cwd"].(string)
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{HermesState: path}),
+		domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: time.UnixMilli(int64(started * 1000))}, sink)
+	chattest.Eventually(t, "the conversation", sink.HistoryEnded)
+	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
 }

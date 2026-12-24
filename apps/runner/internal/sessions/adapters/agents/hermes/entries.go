@@ -44,6 +44,9 @@ func (c *reading) copied(m message) bool {
 func (c *reading) entries(m message, max int) [][]byte {
 	id := "hermes:" + strconv.FormatInt(m.id, 10)
 	at := stamp(m.at)
+	if m.interrupted && (m.active || m.compacted) && !c.copied(m) {
+		return chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
+	}
 	if !m.visible() || c.copied(m) {
 		return nil
 	}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"slices"
 	"time"
 
 	// The SQLite driver, for the database Hermes keeps (read only).
@@ -31,6 +32,11 @@ const (
 // session's, even where it inherits the directory.
 var cliSources = []string{"cli", "oneshot"}
 
+// unsaidKinds are the `display_kind` of rows nobody said: scaffolding Hermes
+// hides, and the results of background work it hands the model as the
+// person's turn (`session_rules/display_kinds.py`).
+var unsaidKinds = []string{"hidden", "internal_notification", "process_complete", "async_delegation_complete"}
+
 // message is one row of Hermes' `messages`, as the chat reads it.
 type message struct {
 	id         int64
@@ -49,8 +55,11 @@ type message struct {
 	// active and compacted are the row's flags: live, and archived by a
 	// compaction. Only one of them set is a row the chat shows.
 	active, compacted bool
-	// modelOnly is a row Hermes keeps for the model and never shows.
+	// modelOnly is a row Hermes keeps for the model, never shown as words
+	// somebody said.
 	modelOnly bool
+	// interrupted is a row that ends a turn the person stopped.
+	interrupted bool
 }
 
 // visible is whether the row is one Hermes shows, before copies fold.
@@ -95,10 +104,21 @@ func (h Conversations) conversation(ctx context.Context, db *sql.DB, session dom
 	for dir := range chat.SameDirectory(cwd) {
 		dirs = append(dirs, dir)
 	}
+	columns, err := columnsOf(ctx, db, "sessions")
+	if err != nil {
+		return conversation{}, err
+	}
+	query := `SELECT id FROM sessions WHERE cwd IN (SELECT value FROM json_each(?1)) AND started_at >= ?2
+		 AND source IN (SELECT value FROM json_each(?3)) ORDER BY started_at DESC, id DESC LIMIT 1`
+	if columns["created_source"] {
+		// Hermes' gateway, which runs the turns now, writes `local` over the
+		// source of the conversations it serves and keeps it here.
+		query = `SELECT id FROM sessions WHERE cwd IN (SELECT value FROM json_each(?1)) AND started_at >= ?2
+		 AND CASE source WHEN 'local' THEN created_source ELSE source END IN (SELECT value FROM json_each(?3))
+		 ORDER BY started_at DESC, id DESC LIMIT 1`
+	}
 	var tip string
-	err := db.QueryRowContext(ctx,
-		`SELECT id FROM sessions WHERE cwd IN (SELECT value FROM json_each(?)) AND started_at >= ?
-		 AND source IN (SELECT value FROM json_each(?)) ORDER BY started_at DESC, id DESC LIMIT 1`,
+	err = db.QueryRowContext(ctx, query,
 		jsonList(dirs), float64(session.Created.Add(-startedSlack).UnixMilli())/1000, jsonList(cliSources)).Scan(&tip)
 	if errors.Is(err, sql.ErrNoRows) {
 		return conversation{}, nil
@@ -129,10 +149,9 @@ func (h Conversations) conversation(ctx context.Context, db *sql.DB, session dom
 		current = parent.String
 	}
 	found := conversation{ids: ids}
-	columns, err := columnsOf(ctx, db, "sessions")
-	if err != nil || !columns["transcript_revision"] {
+	if !columns["transcript_revision"] {
 		// Hermes before schema 32 counts no rewrites: an undo still shows.
-		return found, err
+		return found, nil
 	}
 	err = db.QueryRowContext(ctx,
 		`SELECT COALESCE(SUM(transcript_revision), 0) FROM sessions WHERE id IN (SELECT value FROM json_each(?))`,
@@ -221,11 +240,14 @@ func messageOf(row map[string]any) message {
 		active:  number("active", 1) != 0, compacted: number("compacted", 0) != 0,
 	}
 	var display struct {
-		ModelOnly any `json:"model_only"`
+		ModelOnly   any `json:"model_only"`
+		Interrupted any `json:"interrupted"`
 	}
 	if meta := text("display_metadata"); meta != "" && json.Unmarshal([]byte(meta), &display) == nil {
 		m.modelOnly = truthy(display.ModelOnly)
+		m.interrupted = truthy(display.Interrupted)
 	}
+	m.modelOnly = m.modelOnly || slices.Contains(unsaidKinds, text("display_kind"))
 	return m
 }
 
