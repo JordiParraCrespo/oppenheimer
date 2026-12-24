@@ -877,8 +877,8 @@ node scripts/evals/record.mjs --skip "<why no eval can see this>"
   to agentic code asks again.
 - **The default run does not use `createBotEngine`.** The harness has a loop
   of its own. Changing the agents SDK needs
-  `BOT_EVAL_ENGINE=own` and a provider key. **One such run is owed on the final
-  candidate**, [before the merge to `main`](./SCORECARD.md#required-before-main).
+  `BOT_EVAL_ENGINE=own` and a provider key. The final candidate has
+passed: [the run and what it covers](./SCORECARD.md#required-before-main).
 - Specs and Markdown outside a `prompts/` folder owe nothing.
 
 > **Enforced by** [`verify-guard.mjs`](../../.agents/hooks/verify-guard.mjs),
