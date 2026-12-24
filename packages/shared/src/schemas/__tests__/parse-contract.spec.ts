@@ -65,7 +65,14 @@ describe('a one-time schedule', () => {
   const once = (date: string) => ({
     ...AUTOMATION,
     triggers: [
-      { source: 'schedule', frequency: 'once', hour: 9, minute: 0, timezone: 'Europe/Madrid', date },
+      {
+        source: 'schedule',
+        frequency: 'once',
+        hour: 9,
+        minute: 0,
+        timezone: 'Europe/Madrid',
+        date,
+      },
     ],
   });
 

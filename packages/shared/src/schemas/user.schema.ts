@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { instantSchema, uuidSchema } from './scalars.js';
 
 export const createUserSchema = z.object({
   email: z.string().email(),
@@ -17,18 +16,5 @@ export const createUserSchema = z.object({
 // the dynamic-RBAC join and the admin plugin's `set-role` for `user.role`.
 export const updateUserSchema = createUserSchema.partial().omit({ email: true, role: true });
 
-export const userResponseSchema = z.object({
-  id: uuidSchema,
-  email: z.string().email(),
-  firstName: z.string(),
-  lastName: z.string(),
-  /** Legacy primary role name (kept for backwards compatibility). */
-  role: z.string(),
-  isActive: z.boolean(),
-  createdAt: instantSchema,
-  updatedAt: instantSchema,
-});
-
 export type CreateUserDto = z.infer<typeof createUserSchema>;
 export type UpdateUserDto = z.infer<typeof updateUserSchema>;
-export type UserResponse = z.infer<typeof userResponseSchema>;

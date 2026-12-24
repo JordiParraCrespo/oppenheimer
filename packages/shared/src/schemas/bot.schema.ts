@@ -525,7 +525,6 @@ export const botFaceSchema = z.object({
   eyes: z.enum(BOT_FACE_EYES),
   mouth: z.enum(BOT_FACE_MOUTHS),
 });
-export const botDocumentNameSchema = z.enum(BOT_DOCUMENT_NAMES);
 export const botPermissionSchema = z.enum(BOT_PERMISSIONS);
 export const botSectionSchema = z.enum(BOT_SECTIONS);
 /** A set of sections: each at most once, in any order. */
@@ -1564,27 +1563,6 @@ export type BotMessageEvent =
   | BotJobEvent
   | BotDreamEvent
   | BotCompactionEvent;
-
-/** The kinds of event, for a reader that checks one before trusting its fields. */
-export const BOT_MESSAGE_EVENT_KINDS = [
-  'approval',
-  'question',
-  'form',
-  'routine',
-  'bot_message',
-  'bot_reply',
-  'session',
-  'pull_request',
-  'github_ask',
-  'task',
-  'goal',
-  'loop',
-  'check_back',
-  'job',
-  'dream',
-  'compaction',
-] as const;
-export type BotMessageEventKind = (typeof BOT_MESSAGE_EVENT_KINDS)[number];
 
 /**
  * A message's length in characters: room for a pasted log or file of a

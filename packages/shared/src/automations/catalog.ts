@@ -197,14 +197,6 @@ export const TRIGGER_FILTER_FIELDS = ['baseBranch', 'branch', 'label', 'query', 
 export type TriggerFilterField = (typeof TRIGGER_FILTER_FIELDS)[number];
 
 /**
- * How a filter compares. The frames offer one value or "any"; product/archive/github-experience.md's
- * `contains`, `one_of` and `regex` are operators to add here, not a change to
- * any stored shape.
- */
-export const TRIGGER_FILTER_OPS = ['any', 'equals'] as const;
-export type TriggerFilterOp = (typeof TRIGGER_FILTER_OPS)[number];
-
-/**
  * Where a run's worktree starts, decided by what fired it. The prompt can
  * still send the agent elsewhere with git.
  */
@@ -412,13 +404,6 @@ export function externalEventDefinition(
   type: string,
 ): ExternalEventDefinition | undefined {
   return BY_TYPE.get(`${source}:${type}`);
-}
-
-/** The event types a source defines, in catalog order. */
-export function externalEventTypesOf(source: ExternalTriggerSource): readonly ExternalEventType[] {
-  return EXTERNAL_EVENT_CATALOG.filter((definition) => definition.source === source).map(
-    (definition) => definition.type,
-  );
 }
 
 /**
@@ -651,4 +636,3 @@ export const RUN_WINDOW_DAYS: Readonly<Record<RunWindow, number>> = {
 
 /** How far back the history chart and the editor's GitHub preview look. */
 export const RUN_HISTORY_DAYS = 30;
-export const TRIGGER_PREVIEW_DAYS = 7;

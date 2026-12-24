@@ -92,8 +92,3 @@ export function todoReasonsOf(task: TodoDayTask, on: TodoDay): TodoReason[] {
   }
   return reasons;
 }
-
-/** Why `task` is on To do's `on.day` (the reason that wins), or `null` when it is not. */
-export function todoReasonOf(task: TodoDayTask, on: TodoDay): TodoReason | null {
-  return todoReasonsOf(task, on)[0] ?? null;
-}
