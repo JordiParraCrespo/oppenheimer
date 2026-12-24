@@ -20,7 +20,7 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { RepositoryPageResponseDto } from '../../dtos/repository.response.dto';
 import { GithubInstallationMapper } from '../../github-installation.mapper';
-import type { GithubRepository } from '../../infrastructure/github-app.port';
+import type { GithubListRead, GithubRepository } from '../../infrastructure/github-app.port';
 import { ListInstallationRepositoriesQuery } from './list-installation-repositories.query';
 import {
   ApiListInstallationRepositoriesQuery,
@@ -86,7 +86,7 @@ export class ListInstallationRepositoriesHttpController {
   ): Promise<RepositoryPageResponseDto> {
     const repositories = await this.queryBus.execute<
       ListInstallationRepositoriesQuery,
-      GithubRepository[]
+      GithubListRead<GithubRepository>
     >(new ListInstallationRepositoriesQuery({ scope, installationId: id }));
     return this.mapper.toRepositoryPage(repositories, request);
   }

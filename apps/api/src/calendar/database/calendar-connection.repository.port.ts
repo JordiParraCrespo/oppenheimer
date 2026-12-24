@@ -12,8 +12,12 @@ export interface CalendarConnectionRepositoryPort {
   /** One of the caller's own; someone else's is none. */
   findOwnById(scope: AccessScope, id: string): Promise<Option<CalendarConnectionEntity>>;
   insert(connection: CalendarConnectionEntity): Promise<void>;
-  /** Writes a reconnect: the new grant, the account and the status. */
-  save(connection: CalendarConnectionEntity): Promise<void>;
+  /** Writes a reconnect: the new grant, its account and the status, nothing else. */
+  saveGrant(connection: CalendarConnectionEntity): Promise<void>;
+  /**
+   * Marks the grant that was read revoked, only while the row still holds it: a
+   * reconnect that landed meanwhile stays active.
+   */
   markRevoked(connection: CalendarConnectionEntity): Promise<void>;
   /**
    * Keys a row written before accounts were keyed by Google's `sub`, once a

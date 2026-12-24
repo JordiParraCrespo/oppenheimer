@@ -6,10 +6,15 @@ import { redisFake } from '../../../../__tests__/store-fakes.spec-support';
 import {
   githubAppFake,
   githubInstallationRepositoryFake,
+  listed,
 } from '../../../__tests__/github-ports.spec-support';
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../../domain/github-installation.entity';
-import type { GithubAppPort, GithubRepository } from '../../../infrastructure/github-app.port';
+import type {
+  GithubAppPort,
+  GithubListRead,
+  GithubRepository,
+} from '../../../infrastructure/github-app.port';
 import { ListInstallationRepositoriesQuery } from '../list-installation-repositories.query';
 import { ListInstallationRepositoriesQueryHandler } from '../list-installation-repositories.query-handler';
 
@@ -20,7 +25,7 @@ import { ListInstallationRepositoriesQueryHandler } from '../list-installation-r
  * reach never reaches GitHub at all.
  */
 
-const REPOSITORIES: GithubRepository[] = [
+const REPOSITORIES: GithubListRead<GithubRepository> = listed([
   {
     githubRepoId: 831004242,
     name: 'oppenheimer',
@@ -30,7 +35,7 @@ const REPOSITORIES: GithubRepository[] = [
     archived: false,
     pushedAt: '2026-09-18T10:00:00.000Z',
   },
-];
+]);
 
 const scope: AccessScope = {
   userId: 'ana',
@@ -145,8 +150,8 @@ describe('list installation repositories', () => {
     ]);
     const stored = subject.redis.eval.mock.calls.map(([, , key, , , ttl]) => ({ key, ttl }));
     expect(stored).toEqual([
-      { key: `cache:github:repositories:${connected.id}`, ttl: 60 },
-      { key: `cache:github:repositories:${other.id}`, ttl: 60 },
+      { key: `cache:github:repository-list:${connected.id}`, ttl: 60 },
+      { key: `cache:github:repository-list:${other.id}`, ttl: 60 },
     ]);
   });
 

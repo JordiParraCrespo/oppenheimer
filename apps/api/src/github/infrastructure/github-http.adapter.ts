@@ -16,6 +16,7 @@ import {
 } from '../application/github-errors.factory';
 import { GithubErrors } from '../domain/github.errors';
 import { GITHUB_FETCH } from '../github.di-tokens';
+import type { GithubListRead } from './github-app.port';
 import type { GithubBucket } from './github-pulls.port';
 
 /** GitHub's REST API version, pinned so a future default cannot move under us. */
@@ -201,6 +202,7 @@ export class GithubHttp {
    * Every page GitHub offers, up to `maxPages`. `Link` comes from upstream, so
    * the cap is what stops a malformed or self-referential header from looping.
    * With `enough`, it also stops once what `pick` kept reaches that many.
+   * Either way `stoppedShort` says GitHub had another page.
    */
   async paginate<T>(
     url: string,
@@ -208,8 +210,9 @@ export class GithubHttp {
     pick: (body: unknown) => T[],
     maxPages: number,
     enough = Number.POSITIVE_INFINITY,
-  ): Promise<T[]> {
-    return (await this.walk(url, options, pick, maxPages, enough)).items;
+  ): Promise<GithubListRead<T>> {
+    const { items, next } = await this.walk(url, options, pick, maxPages, enough);
+    return { items, stoppedShort: next !== undefined };
   }
 
   /**
@@ -287,10 +290,11 @@ function parsed(text: string, status: number): unknown {
   if (!text) return {};
   try {
     return JSON.parse(text);
-  } catch {
+  } catch (error) {
     throw new GithubUpstreamFailedError({
       detail: 'GitHub answered with a body that is not JSON.',
       extensions: { upstreamStatus: status },
+      cause: error,
     });
   }
 }

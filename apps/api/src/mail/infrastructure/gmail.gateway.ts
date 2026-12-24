@@ -553,7 +553,7 @@ export class GmailGateway implements GmailProviderPort {
       if (answer.errorBody !== null) {
         throw new GmailProviderError(`Gmail answered ${answer.status}`);
       }
-      return answer.status === 204 ? {} : jsonOf(answer.body);
+      return answer.status === 204 ? {} : answerOf(method, answer.body);
     };
     return {
       get: (path, params) => call('GET', path, params),
@@ -603,11 +603,17 @@ function rawBody(message: GmailRawMessage): Record<string, string> {
   };
 }
 
-function jsonOf(text: string): Record<string, unknown> {
+/**
+ * Gmail's answer. A read that is not JSON is Gmail failing, never an empty
+ * mailbox; a write that was accepted stands whatever its body says, so a sent
+ * message is not reported as unsent and sent again.
+ */
+function answerOf(method: string, text: string): Record<string, unknown> {
   try {
     return record(JSON.parse(text));
-  } catch {
-    return {};
+  } catch (cause) {
+    if (method !== 'GET') return {};
+    throw new GmailProviderError('Gmail answered with a body that is not JSON', { cause });
   }
 }
 

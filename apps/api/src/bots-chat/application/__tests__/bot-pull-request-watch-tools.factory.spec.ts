@@ -8,6 +8,7 @@
 
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { listed } from '../../../github/__tests__/github-ports.spec-support';
 import type { GithubInstallationEntity } from '../../../github/domain/github-installation.entity';
 import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
@@ -52,7 +53,8 @@ function setup(
       if (query instanceof FindInstallationsQuery) {
         return [{ id: INSTALLATION, isUsable: options.usable ?? true } as GithubInstallationEntity];
       }
-      if (query instanceof ListInstallationRepositoriesQuery) return options.repositories ?? [REPO];
+      if (query instanceof ListInstallationRepositoriesQuery)
+        return listed(options.repositories ?? [REPO]);
       if (query instanceof FindPullRequestQuery) {
         return { number: 128, installationId: INSTALLATION, state: options.state ?? 'open' };
       }

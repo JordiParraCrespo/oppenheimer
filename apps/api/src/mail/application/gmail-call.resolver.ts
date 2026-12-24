@@ -64,10 +64,11 @@ export class GmailCallResolver {
         await this.connections.markRevoked(connection);
         throw new MailGmailNotConnectedError({
           detail: `Google dropped the grant for ${connection.accountEmail}; reconnect it in Settings → Mail`,
+          cause: error,
         });
       }
       if (error instanceof GmailNotFoundError) {
-        throw new MailGmailItemNotFoundError();
+        throw new MailGmailItemNotFoundError({ cause: error });
       }
       throw new MailGmailUnavailableError({ cause: error });
     }
@@ -79,10 +80,11 @@ export class GmailCallResolver {
         connectionId: connection.id,
         refreshToken: this.sealer.open(connection.refreshTokenSealed),
       };
-    } catch {
+    } catch (error) {
       // Sealed under a key since replaced: it can never be opened again.
       throw new MailGmailNotConnectedError({
         detail: `${connection.accountEmail} needs to be reconnected in Settings → Mail`,
+        cause: error,
       });
     }
   }

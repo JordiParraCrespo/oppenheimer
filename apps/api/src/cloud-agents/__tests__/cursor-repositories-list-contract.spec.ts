@@ -48,7 +48,7 @@ describe('Cursor repositories list contract', () => {
     }));
     const requests = cursorAnswering({ items });
 
-    const urls = await gateway().repositories(ACCESS);
+    const { urls } = await gateway().repositories(ACCESS);
 
     expect(urls).toHaveLength(1_500);
     expect(urls[0]).toBe('https://github.com/acme/repo-0');
@@ -56,15 +56,15 @@ describe('Cursor repositories list contract', () => {
     expect(requests).toEqual([`GET ${REPOSITORIES_URL}`]);
   });
 
-  it('asks once and follows no page token the vendor might send', async () => {
+  it('follows no page token the vendor might send, and says the list stopped short of it', async () => {
     const requests = cursorAnswering({
       items: [{ url: 'https://github.com/acme/api' }],
       nextCursor: 'page-2',
     });
 
-    const urls = await gateway().repositories(ACCESS);
+    const listing = await gateway().repositories(ACCESS);
 
-    expect(urls).toEqual(['https://github.com/acme/api']);
+    expect(listing).toEqual({ urls: ['https://github.com/acme/api'], stoppedShort: true });
     expect(requests).toHaveLength(1);
   });
 
@@ -78,7 +78,7 @@ describe('Cursor repositories list contract', () => {
       ],
     });
 
-    const urls = await gateway().repositories(ACCESS);
+    const { urls } = await gateway().repositories(ACCESS);
 
     expect(urls).toEqual(['https://github.com/acme/api', 'https://github.com/acme/api']);
   });
@@ -86,6 +86,9 @@ describe('Cursor repositories list contract', () => {
   it('answers an empty list when the vendor sends no items array', async () => {
     cursorAnswering({ repositories: [{ url: 'https://github.com/acme/api' }] });
 
-    await expect(gateway().repositories(ACCESS)).resolves.toEqual([]);
+    await expect(gateway().repositories(ACCESS)).resolves.toEqual({
+      urls: [],
+      stoppedShort: false,
+    });
   });
 });

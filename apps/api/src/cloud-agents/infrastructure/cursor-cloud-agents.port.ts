@@ -1,4 +1,7 @@
-import type { CloudAgentRunState } from '../application/cloud-agent-provider.port';
+import type {
+  CloudAgentRepositoryListing,
+  CloudAgentRunState,
+} from '../application/cloud-agent-provider.port';
 
 /** A Cursor key, and what its calls count against (`CursorCloudAgentsGateway`). */
 export interface CursorAccess {
@@ -57,5 +60,5 @@ export interface CursorCloudAgentsPort {
   /** Cached per account for an hour: the list changes with Cursor's releases. */
   models(access: CursorAccess): Promise<CursorModel[]>;
   /** Cached per account for ten minutes: Cursor allows one call a minute. */
-  repositories(access: CursorAccess): Promise<string[]>;
+  repositories(access: CursorAccess): Promise<CloudAgentRepositoryListing>;
 }

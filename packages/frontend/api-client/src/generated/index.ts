@@ -675,6 +675,7 @@ export type {
   CancelScheduledMailResponse,
   CancelScheduledMailResponses,
   CapabilitiesResponseDto,
+  CappedRepositoryListMetaDto,
   ChangeEmailData,
   ChangeEmailError,
   ChangeEmailErrors,

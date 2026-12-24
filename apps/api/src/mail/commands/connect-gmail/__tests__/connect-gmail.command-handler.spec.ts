@@ -57,10 +57,10 @@ function held(
 }
 
 function build(rows: GmailConnectionEntity[], grant: GmailGrant = GRANT) {
-  const connections: Pick<GmailConnectionRepositoryPort, 'findAllOwn' | 'insert' | 'save'> = {
+  const connections: Pick<GmailConnectionRepositoryPort, 'findAllOwn' | 'insert' | 'saveGrant'> = {
     findAllOwn: vi.fn(async () => rows),
     insert: vi.fn(async () => undefined),
-    save: vi.fn(async () => undefined),
+    saveGrant: vi.fn(async () => undefined),
   };
   const provider: Pick<GmailProviderPort, 'isConfigured' | 'exchange'> = {
     isConfigured: () => true,
@@ -113,7 +113,7 @@ describe('ConnectGmailCommandHandler', () => {
     await expect(connect()).resolves.toBe(work.id);
 
     expect(connections.insert).not.toHaveBeenCalled();
-    expect(connections.save).toHaveBeenCalledWith(work);
+    expect(connections.saveGrant).toHaveBeenCalledWith(work);
     expect(work).toMatchObject({
       label: 'Work',
       accountEmail: 'ana@work.example',

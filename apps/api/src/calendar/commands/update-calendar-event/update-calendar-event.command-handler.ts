@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { type AggregateID, retryOnVersionConflict } from '@oppenheimer/backend-ddd';
 import {
   CalendarEventNotFoundError,
   CalendarInvalidTimesError,
@@ -20,7 +20,16 @@ export class UpdateCalendarEventCommandHandler
     private readonly events: CalendarEventRepositoryPort,
   ) {}
 
-  async execute({ scope, eventId, changes }: UpdateCalendarEventCommand): Promise<AggregateID> {
+  /** An edit of the times that another one overtook is judged again on what that one left. */
+  execute(command: UpdateCalendarEventCommand): Promise<AggregateID> {
+    return retryOnVersionConflict(() => this.edit(command));
+  }
+
+  private async edit({
+    scope,
+    eventId,
+    changes,
+  }: UpdateCalendarEventCommand): Promise<AggregateID> {
     const found = await this.events.findOneById(scope, eventId);
     if (found.isNone())
       throw new CalendarEventNotFoundError({ detail: `No event with id ${eventId}` });
@@ -37,8 +46,9 @@ export class UpdateCalendarEventCommandHandler
         detail: 'An event is all day, or ends after it starts on its day',
       });
     }
+    const { allDay, startTime, endTime } = event;
     event.edit(changes);
-    await this.events.save(event);
+    await this.events.saveEdit(event, changes, { allDay, startTime, endTime });
     return event.id;
   }
 }

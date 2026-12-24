@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { GithubListRead } from '../infrastructure/github-app.port';
 import type {
   GithubIssue,
   GithubIssueComment,
@@ -29,12 +30,15 @@ export interface IssueAccessPort {
     repository: RepositoryAddress,
     filter: GithubIssueFilter,
     limit: number,
-  ): Promise<{ repository: WorkspaceRepository; issues: GithubIssue[] }>;
+  ): Promise<{ repository: WorkspaceRepository; issues: GithubListRead<GithubIssue> }>;
   issue(
     scope: AccessScope,
     address: IssueAddress,
   ): Promise<{ repository: WorkspaceRepository; issue: GithubIssue }>;
-  issueComments(scope: AccessScope, address: IssueAddress): Promise<GithubIssueComment[]>;
+  issueComments(
+    scope: AccessScope,
+    address: IssueAddress,
+  ): Promise<GithubListRead<GithubIssueComment>>;
   /** Opens an issue in the caller's own name. */
   createIssue(
     scope: AccessScope,

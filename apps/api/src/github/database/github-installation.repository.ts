@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { None, type Option, Some } from 'oxide.ts';
-import { Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import {
   byInstant,
   type ListPage,
@@ -19,10 +20,10 @@ import type {
   GithubInstallationRepositoryPort,
   InstallationStatusChange,
   InstallationStatusChangeResult,
+  ReconnectCondition,
 } from './github-installation.repository.port';
 
-/** Postgres' unique-violation SQLSTATE. */
-const UNIQUE_VIOLATION = '23505';
+const LIVE_CLAIM_KEY = 'UQ_github_installation_live_github_id';
 
 const INSTALLATIONS_ORDER = byInstant('installation', 'DESC');
 
@@ -57,13 +58,43 @@ export class GithubInstallationRepository
     );
   }
 
-  async save(entity: GithubInstallationEntity): Promise<GithubInstallationEntity> {
-    const record = await this.claiming(entity, () =>
-      this.outbox.writeWithEvents([entity], (manager) =>
-        manager.getRepository(GithubInstallationOrmEntity).save(this.mapper.toPersistence(entity)),
-      ),
+  async saveReconnect(
+    entity: GithubInstallationEntity,
+    { from, askedAt }: ReconnectCondition,
+  ): Promise<boolean> {
+    const { id, accountLogin, accountType, repositorySelection, installedByUserId, suspendedAt } =
+      this.mapper.toPersistence(entity);
+    const won = await this.claiming(entity, () =>
+      this.outbox.transaction(async (manager) => {
+        const result = await manager
+          .createQueryBuilder()
+          .update(GithubInstallationOrmEntity)
+          .set({
+            accountLogin,
+            accountType,
+            repositorySelection,
+            installedByUserId,
+            suspendedAt: () =>
+              'CASE WHEN "statusChangedAt" > :askedAt THEN "suspendedAt" ELSE :suspendedAt END',
+            deletedAt: null,
+          })
+          .where({ id, deletedAt: from === 'live' ? IsNull() : Not(IsNull()) })
+          .setParameters({ askedAt, suspendedAt })
+          .execute();
+        if (result.affected !== 1) return false;
+        await this.outbox.stageEvents(manager, entity.domainEvents);
+        return true;
+      }),
     );
-    return this.mapper.toDomain(record);
+    if (won) entity.clearEvents();
+    return won;
+  }
+
+  async saveDisconnect(entity: GithubInstallationEntity): Promise<void> {
+    await this.repository.update(
+      { id: entity.id, deletedAt: IsNull() },
+      { deletedAt: entity.deletedAt },
+    );
   }
 
   async findAll(scope: AccessScope): Promise<GithubInstallationEntity[]> {
@@ -181,15 +212,12 @@ export class GithubInstallationRepository
     try {
       return await write();
     } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
+      if (uniqueViolationOf(error) !== LIVE_CLAIM_KEY) throw error;
       throw new GithubInstallationAlreadyConnectedError({
         detail: 'Another workspace connected that installation a moment ago.',
+        cause: error,
         extensions: { githubInstallationId: entity.githubInstallationId },
       });
     }
   }
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (error as { code?: unknown } | null)?.code === UNIQUE_VIOLATION;
 }

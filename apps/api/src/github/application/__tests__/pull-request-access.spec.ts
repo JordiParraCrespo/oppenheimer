@@ -12,6 +12,7 @@ import {
   githubAppFake,
   githubInstallationRepositoryFake,
   githubPullsFake,
+  listed,
 } from '../../__tests__/github-ports.spec-support';
 import { GithubErrors } from '../../domain/github.errors';
 import { GithubInstallationEntity } from '../../domain/github-installation.entity';
@@ -96,11 +97,11 @@ it('keeps the refusal GitHub gave for a pull request it would not read, beside t
       if (number === 13) throw refused(403);
       return PULL;
     }),
-    listFiles: vi.fn().mockResolvedValue([]),
+    listFiles: vi.fn().mockResolvedValue(listed([])),
     readChecks: vi
       .fn()
       .mockResolvedValue({ state: 'passing', total: 1, passed: 1, failed: 0, pending: 0 }),
-    listReviews: vi.fn().mockResolvedValue([]),
+    listReviews: vi.fn().mockResolvedValue(listed([])),
   });
 
   const read = await listings.openPullRequests(SCOPE, repository, listings.readBudget());
@@ -136,17 +137,19 @@ function build(
     mintInstallationToken: vi
       .fn()
       .mockResolvedValue({ token: 'ghs_read', expiresAt: new Date(Date.now() + 3_600_000) }),
-    listInstallationRepositories: vi.fn().mockResolvedValue([
-      {
-        githubRepoId: 821374923,
-        name: 'xrp',
-        fullName: 'acme-labs/xrp',
-        defaultBranch: 'main',
-        private: true,
-        archived: false,
-        pushedAt: null,
-      },
-    ]),
+    listInstallationRepositories: vi.fn().mockResolvedValue(
+      listed([
+        {
+          githubRepoId: 821374923,
+          name: 'xrp',
+          fullName: 'acme-labs/xrp',
+          defaultBranch: 'main',
+          private: true,
+          archived: false,
+          pushedAt: null,
+        },
+      ]),
+    ),
   });
   const grants = githubUserGrantResolverFake(userGrants);
   // The GraphQL read is the queue's: it answers nothing unless a spec gives it
@@ -194,9 +197,9 @@ describe('a pull request GitHub answers only in part', () => {
       ...BY_REST(),
       listPullRequests: vi.fn().mockResolvedValue([PULL]),
       readPullRequest: vi.fn().mockResolvedValue(PULL),
-      listFiles: vi.fn().mockResolvedValue([file('src/auth/keychain.ts')]),
+      listFiles: vi.fn().mockResolvedValue(listed([file('src/auth/keychain.ts')])),
       readChecks: vi.fn().mockRejectedValue(refused(403)),
-      listReviews: vi.fn().mockResolvedValue([]),
+      listReviews: vi.fn().mockResolvedValue(listed([])),
     });
 
     const read = await listings.openPullRequests(SCOPE, repository, listings.readBudget());
@@ -207,6 +210,30 @@ describe('a pull request GitHub answers only in part', () => {
     expect(snapshot?.checks).toEqual({ value: null, refusal: 'forbidden' });
     expect(read.gaps).toEqual([{ what: 'checks', refusal: 'forbidden' }]);
     // Kept only briefly, so the next read asks GitHub again.
+    expect(snapshotTtls(cache)).toEqual([15]);
+  });
+
+  // Regression: the first pages of a pull request's files passed for all of
+  // them, so a risky path past the cap left it in the quick lane.
+  it('reads files and reviews that stopped short as unread, never as all there are', async () => {
+    const { listings, repository, cache } = build({
+      ...BY_REST(),
+      listPullRequests: vi.fn().mockResolvedValue([PULL]),
+      readPullRequest: vi.fn().mockResolvedValue(PULL),
+      listFiles: vi.fn().mockResolvedValue(listed([file('docs/a.md')], true)),
+      readChecks: vi
+        .fn()
+        .mockResolvedValue({ state: 'passing', total: 1, passed: 1, failed: 0, pending: 0 }),
+      listReviews: vi.fn().mockResolvedValue(listed([], true)),
+    });
+
+    const read = await listings.openPullRequests(SCOPE, repository, listings.readBudget());
+
+    expect(read.snapshots[0]?.files).toEqual({ value: null, refusal: 'failed' });
+    expect(read.gaps).toEqual([
+      { what: 'files', refusal: 'failed' },
+      { what: 'reviews', refusal: 'failed' },
+    ]);
     expect(snapshotTtls(cache)).toEqual([15]);
   });
 
@@ -281,7 +308,7 @@ describe('the open pull requests read in one request', () => {
     const readPullRequest = vi.fn<GithubPullsPort['readPullRequest']>();
     const listFiles = vi
       .fn<GithubPullsPort['listFiles']>()
-      .mockResolvedValue([file('a.ts'), file('b.ts')]);
+      .mockResolvedValue(listed([file('a.ts'), file('b.ts')]));
     const { listings, repository } = build({
       listOpenPullRequests: vi
         .fn()
@@ -292,7 +319,7 @@ describe('the open pull requests read in one request', () => {
       readPullRequest,
       listFiles,
       readChecks: vi.fn().mockResolvedValue(PASSING),
-      listReviews: vi.fn().mockResolvedValue([]),
+      listReviews: vi.fn().mockResolvedValue(listed([])),
     });
 
     const read = await listings.openPullRequests(SCOPE, repository, listings.readBudget());
@@ -341,9 +368,9 @@ describe('the open pull requests read in one request', () => {
       ...BY_REST(),
       listPullRequests: vi.fn().mockResolvedValue([PULL]),
       readPullRequest: vi.fn().mockResolvedValue(PULL),
-      listFiles: vi.fn().mockResolvedValue([]),
+      listFiles: vi.fn().mockResolvedValue(listed([])),
       readChecks: vi.fn().mockResolvedValue(PASSING),
-      listReviews: vi.fn().mockResolvedValue([]),
+      listReviews: vi.fn().mockResolvedValue(listed([])),
     });
 
     const read = await listings.openPullRequests(SCOPE, repository, listings.readBudget());
@@ -389,11 +416,11 @@ describe('the closed pull requests Analytics reads', () => {
     const { listings, repository } = build({
       listPullRequests: vi.fn().mockResolvedValue(closed),
       readPullRequest,
-      listFiles: vi.fn().mockResolvedValue([]),
+      listFiles: vi.fn().mockResolvedValue(listed([])),
       readChecks: vi
         .fn()
         .mockResolvedValue({ state: 'passing', total: 1, passed: 1, failed: 0, pending: 0 }),
-      listReviews: vi.fn().mockResolvedValue([]),
+      listReviews: vi.fn().mockResolvedValue(listed([])),
     });
 
     const { pulls, complete } = await listings.closedPullRequests(
@@ -498,7 +525,7 @@ describe('one repository of the directory, for the reconciling read', () => {
     suspendedAt: null,
   });
   const healthy = installation();
-  const listed = {
+  const API = {
     githubRepoId: 42,
     name: 'api',
     fullName: 'acme/api',
@@ -510,14 +537,16 @@ describe('one repository of the directory, for the reconciling read', () => {
 
   function directoryWith(options: {
     installations: GithubInstallationEntity[];
-    healthyLists?: (typeof listed)[];
+    healthyLists?: (typeof API)[];
+    stoppedShort?: boolean;
+    unlisted?: GithubAccessResolver['unlistedRepository'];
     tokens?: () => Promise<WorkspaceRepository[]>;
   }) {
     const listInstallationRepositories = vi.fn(async (githubInstallationId: number) => {
       if (githubInstallationId === 111) {
         throw new AppError(GithubErrors.INSTALLATION_NOT_FOUND, { detail: 'uninstalled' });
       }
-      return options.healthyLists ?? [listed];
+      return listed(options.healthyLists ?? [API], options.stoppedShort);
     });
     return new PullRequestDirectoryResolver(
       githubInstallationRepositoryFake({
@@ -527,6 +556,7 @@ describe('one repository of the directory, for the reconciling read', () => {
       githubUserGrantResolverFake(),
       memoryCacheFake(),
       githubAccessResolverFake({
+        unlistedRepository: options.unlisted,
         tokenRepositories: vi.fn(options.tokens ?? (async () => [])),
       }),
     );
@@ -552,6 +582,26 @@ describe('one repository of the directory, for the reconciling read', () => {
     );
   });
 
+  // Regression: a repository past the pages read answered `not_found`, and its stored rows went.
+  it('asks for a repository by id when the listing stopped short of it', async () => {
+    const past = { ...API, githubRepoId: 43, fullName: 'acme/past-the-cap' };
+    const unlisted = vi.fn(async () => past);
+    const directory = directoryWith({ installations: [healthy], stoppedShort: true, unlisted });
+
+    expect(await directory.repository(SCOPE, 43)).toMatchObject({ fullName: 'acme/past-the-cap' });
+    expect(unlisted).toHaveBeenCalledWith(healthy, 43);
+  });
+
+  it('is `not_found` past a short listing only when GitHub says it is not covered', async () => {
+    const directory = directoryWith({
+      installations: [healthy],
+      stoppedShort: true,
+      unlisted: async () => null,
+    });
+
+    expect(await directory.repository(SCOPE, 43)).toBe('not_found');
+  });
+
   it('is a rate limit when GitHub said so, never `not_found`', async () => {
     const directory = directoryWith({
       installations: [],
@@ -575,11 +625,11 @@ describe('what one read spends', () => {
   const pullNumbered = (number: number) => ({ ...PULL, number });
 
   function budgeted(count: number) {
-    const listFiles = vi.fn<GithubPullsPort['listFiles']>().mockResolvedValue([]);
+    const listFiles = vi.fn<GithubPullsPort['listFiles']>().mockResolvedValue(listed([]));
     const readChecks = vi
       .fn<GithubPullsPort['readChecks']>()
       .mockResolvedValue({ state: 'passing', total: 1, passed: 1, failed: 0, pending: 0 });
-    const listReviews = vi.fn<GithubPullsPort['listReviews']>().mockResolvedValue([]);
+    const listReviews = vi.fn<GithubPullsPort['listReviews']>().mockResolvedValue(listed([]));
     const readPullRequest = vi.fn(async (_t: GithubCredential, _r: string, number: number) =>
       pullNumbered(number),
     );
@@ -772,11 +822,11 @@ describe('a repository read through the person’s own token', () => {
     const { reads } = build(
       {
         readPullRequest,
-        listFiles: vi.fn().mockResolvedValue([]),
+        listFiles: vi.fn().mockResolvedValue(listed([])),
         readChecks: vi
           .fn()
           .mockResolvedValue({ state: 'none', total: 0, passed: 0, failed: 0, pending: 0 }),
-        listReviews: vi.fn().mockResolvedValue([]),
+        listReviews: vi.fn().mockResolvedValue(listed([])),
       },
       {},
       tokens(),
@@ -796,7 +846,7 @@ describe('a repository read through the person’s own token', () => {
   // other read of the repository, even another token of the same GitHub
   // account that cannot see its checks.
   it('never serves one token’s read to another, even of the same GitHub account', async () => {
-    const listFiles = vi.fn<GithubPullsPort['listFiles']>().mockResolvedValue([]);
+    const listFiles = vi.fn<GithubPullsPort['listFiles']>().mockResolvedValue(listed([]));
     const credentialFor = vi
       .fn()
       .mockResolvedValueOnce({ token: 'github_pat_a', bucket: 'user:1', cacheScope: 'token:a' })
@@ -808,7 +858,7 @@ describe('a repository read through the person’s own token', () => {
         readChecks: vi
           .fn()
           .mockResolvedValue({ state: 'none', total: 0, passed: 0, failed: 0, pending: 0 }),
-        listReviews: vi.fn().mockResolvedValue([]),
+        listReviews: vi.fn().mockResolvedValue(listed([])),
       },
       {},
       { ...tokens(), credentialFor },
@@ -841,9 +891,9 @@ describe('with Redis down', () => {
       ...BY_REST(),
       listPullRequests: vi.fn().mockResolvedValue([PULL]),
       readPullRequest: vi.fn().mockResolvedValue(PULL),
-      listFiles: vi.fn().mockResolvedValue([]),
+      listFiles: vi.fn().mockResolvedValue(listed([])),
       readChecks: vi.fn().mockResolvedValue({ state: 'success', runs: [] }),
-      listReviews: vi.fn().mockResolvedValue([]),
+      listReviews: vi.fn().mockResolvedValue(listed([])),
     });
     cache.mget.mockImplementation(down);
     cache.set.mockImplementation(down);

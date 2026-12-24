@@ -103,6 +103,7 @@ function handlerWith({
       deferred: 0,
       listed: [],
       gaps: [],
+      stoppedShort: false,
     })),
     closedPullRequests: vi.fn().mockResolvedValue({ pulls: [], counted, complete: true }),
   };
@@ -172,6 +173,23 @@ describe('FindPullRequestAnalyticsQueryHandler, narrowed to a project', () => {
     expect(readRepositories(listings)).toEqual(['acme/web', 'acme/api', 'acme/docs']);
     expect(findOneById).not.toHaveBeenCalled();
     expect(answer.project).toBeNull();
+  });
+
+  // Regression: a repository with more open pull requests than are listed drew its waiting figures as whole.
+  it('is not complete when one repository’s open listing stopped short', async () => {
+    const { handler, listings } = handlerWith({});
+    await expect(handler.execute(query())).resolves.toMatchObject({ complete: true });
+
+    listings.openPullRequests.mockImplementationOnce(async (_scope, read) => ({
+      repository: read,
+      snapshots: [],
+      deferred: 0,
+      listed: [],
+      gaps: [],
+      stoppedShort: true,
+    }));
+
+    await expect(handler.execute(query())).resolves.toMatchObject({ complete: false });
   });
 
   // A project the scoped lookup cannot see is missing or another workspace's:

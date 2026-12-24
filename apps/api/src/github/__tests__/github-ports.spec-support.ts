@@ -8,7 +8,7 @@ import type { RepositoryAccessPort } from '../application/repository-access.port
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
 import type { GithubTokenRepositoryPort } from '../database/github-token.repository.port';
 import type { GithubUserGrantRepositoryPort } from '../database/github-user-grant.repository.port';
-import type { GithubAppPort } from '../infrastructure/github-app.port';
+import type { GithubAppPort, GithubListRead } from '../infrastructure/github-app.port';
 import type { GithubPullsPort } from '../infrastructure/github-pulls.port';
 import type { GithubTokensPort } from '../infrastructure/github-tokens.port';
 import type { UserTokenSealerPort } from '../infrastructure/user-token-sealer.port';
@@ -26,7 +26,8 @@ export function githubInstallationRepositoryFake(
   const fake = fakeOf<GithubInstallationRepositoryPort>('GithubInstallationRepositoryPort');
   return fake.track({
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
-    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    saveReconnect: vi.fn(answers.saveReconnect ?? fake.unexpected('saveReconnect')),
+    saveDisconnect: vi.fn(answers.saveDisconnect ?? fake.unexpected('saveDisconnect')),
     findAll: vi.fn(answers.findAll ?? fake.unexpected('findAll')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     findLiveByGithubInstallationId: vi.fn(
@@ -112,7 +113,8 @@ export function githubUserGrantRepositoryFake(
   return fake.track({
     findByUserId: vi.fn(answers.findByUserId ?? fake.unexpected('findByUserId')),
     upsert: vi.fn(answers.upsert ?? fake.unexpected('upsert')),
-    deleteByUserId: vi.fn(answers.deleteByUserId ?? fake.unexpected('deleteByUserId')),
+    replace: vi.fn(answers.replace ?? fake.unexpected('replace')),
+    drop: vi.fn(answers.drop ?? fake.unexpected('drop')),
   });
 }
 
@@ -229,4 +231,9 @@ export function repositoryAccessFake(
       answers.mintRepositoryToken ?? fake.unexpected('mintRepositoryToken'),
     ),
   });
+}
+
+/** A capped listing GitHub gave to its end; with `stoppedShort`, one it held more of. */
+export function listed<T>(items: T[], stoppedShort = false): GithubListRead<T> {
+  return { items, stoppedShort };
 }
