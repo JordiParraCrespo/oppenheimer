@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 // The guides: every directory the runner makes in the work folder carries a
@@ -216,7 +217,7 @@ func writeGuide(path, content string) {
 	case bytes.Equal(found, data):
 		return
 	}
-	_ = writeAtomic(path, data)
+	_ = atomicfile.Write(path, data, 0o600)
 }
 
 func ours(data []byte) bool {

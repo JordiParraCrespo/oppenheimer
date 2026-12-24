@@ -8,6 +8,7 @@ import {
 } from '@oppenheimer/design-system-web';
 import {
   changedFields,
+  DROP_TYPED,
   ErrorAlert,
   KEEP_TYPED,
   type ResolvedErrorMessage,
@@ -49,8 +50,7 @@ const KEEP_EDITS = {
   keepIsSubmitted: true,
 };
 const DROP_EDITS = {
-  keepDirtyValues: false,
-  keepDirty: false,
+  ...DROP_TYPED,
   keepErrors: false,
   keepIsSubmitted: false,
 };

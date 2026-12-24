@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 // StatusEntryType names the chat entry the runner adds beside a Claude Code
@@ -93,11 +95,18 @@ func SaveStatus(dir string, payload []byte, session string) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	if err := writeWhole(dir, statusPath(dir, in.SessionID), encoded); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return Status{}, err
+	}
+	// Claude Code sends a status several times a second while it works.
+	if err := atomicfile.WriteUnflushed(statusPath(dir, in.SessionID), encoded, 0o600); err != nil {
 		return Status{}, err
 	}
 	if conversationPattern.MatchString(session) && ReportedConversation(dir, session) != in.SessionID {
-		if err := writeWhole(filepath.Join(dir, reportedDir), reportedPath(dir, session), []byte(in.SessionID)); err != nil {
+		if err := os.MkdirAll(filepath.Join(dir, reportedDir), 0o700); err != nil {
+			return Status{}, err
+		}
+		if err := atomicfile.Write(reportedPath(dir, session), []byte(in.SessionID), 0o600); err != nil {
 			return Status{}, err
 		}
 	}
@@ -123,27 +132,6 @@ func ReportedConversation(dir, session string) string {
 
 func reportedPath(dir, session string) string {
 	return filepath.Join(dir, reportedDir, session)
-}
-
-// writeWhole writes data at path, in folder, through a temp file renamed
-// over it, so a reader never sees half of it.
-func writeWhole(folder, path string, data []byte) error {
-	if err := os.MkdirAll(folder, 0o700); err != nil {
-		return err
-	}
-	temp, err := os.CreateTemp(folder, ".status-*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(temp.Name()) }()
-	if _, err := temp.Write(data); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temp.Name(), path)
 }
 
 // cleanLimits drops a window whose share is not a number the console can

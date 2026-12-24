@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 // prepareHome lays out a bot’s home before its turn:
@@ -447,32 +448,15 @@ func writeIfMissing(path, content string) error {
 	return writeFile(path, content)
 }
 
-// writeFile writes atomically, so a turn starting never reads half a file.
+// writeFile writes atomically, so a turn starting never reads half a file. A
+// folder in the file's place is removed.
 func writeFile(path, content string) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".write-*")
-	if err != nil {
-		return err
-	}
-	if _, err := tmp.WriteString(content); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
-	}
 	if info, err := os.Lstat(path); err == nil && info.IsDir() {
 		if err := os.RemoveAll(path); err != nil {
-			_ = os.Remove(tmp.Name())
 			return err
 		}
 	}
-	return os.Rename(tmp.Name(), path)
+	return atomicfile.Write(path, []byte(content), 0o600)
 }
 
 // homeEnv is the environment a bot's turn and its jobs run with: who the bot
@@ -503,11 +487,7 @@ func (s *Service) oppDir(home string) string {
 	if current, err := os.ReadFile(path); err == nil && string(current) == script { //nolint:gosec // the shim, under the runner's own state
 		return dir
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(script), 0o700); err != nil { //nolint:gosec // an executable only the runner's account reads
-		return ""
-	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := atomicfile.Write(path, []byte(script), 0o700); err != nil {
 		return ""
 	}
 	return dir

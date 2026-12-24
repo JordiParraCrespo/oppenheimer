@@ -2,7 +2,8 @@ package transcript
 
 import (
 	"encoding/json"
-	"unicode/utf8"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // The cuts compactClaude makes. A chat view shows what the agent said and
@@ -309,14 +310,9 @@ func compactValue(value any, max int) (any, bool) {
 	return value, false
 }
 
-// truncate cuts s to at most max bytes without splitting a rune.
+// truncate cuts s to at most max bytes without splitting a rune, and says
+// whether it cut anything.
 func truncate(s string, max int) (string, bool) {
-	if len(s) <= max {
-		return s, false
-	}
-	end := max
-	for end > 0 && !utf8.RuneStart(s[end]) {
-		end--
-	}
-	return s[:end], true
+	fit := wiretext.FitBytes(s, max)
+	return fit, len(fit) < len(s)
 }

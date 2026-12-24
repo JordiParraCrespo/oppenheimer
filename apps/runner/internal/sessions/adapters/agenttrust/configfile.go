@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 // configFile is an agent's config or state file as the store reads it, ready
@@ -44,7 +46,7 @@ func (f configFile) write(data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(f.path), 0o700); err != nil {
 		return err
 	}
-	return writeAtomic(f.path, data, f.mode)
+	return atomicfile.Write(f.path, data, f.mode)
 }
 
 // linkTarget is the file path names once every symlink on it is followed,

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
@@ -76,14 +77,7 @@ func New(opts Options) *Service {
 	}
 	sleep := opts.Sleep
 	if sleep == nil {
-		sleep = func(ctx context.Context, d time.Duration) {
-			t := time.NewTimer(d)
-			defer t.Stop()
-			select {
-			case <-ctx.Done():
-			case <-t.C:
-			}
-		}
+		sleep = func(ctx context.Context, d time.Duration) { _ = retry.Wait(ctx, d) }
 	}
 	logger := opts.Logger
 	if logger == nil {
