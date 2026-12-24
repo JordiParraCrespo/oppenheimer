@@ -8,7 +8,7 @@ package linkhandler
 
 import (
 	"context"
-	"log/slog"
+	"fmt"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
@@ -50,14 +50,16 @@ func New(bot *app.Service, port link.Port) *Handler {
 	return h
 }
 
-// Start starts the bot on the daemon's context.
-func (h *Handler) Start(logger *slog.Logger) {
+// Run keeps the bot polling until ctx ends. A host that offers none has
+// nothing to run.
+func (h *Handler) Run(ctx context.Context) error {
 	if h.bot == nil {
-		return
+		return nil
 	}
-	if err := h.bot.Start(h.port.Life()); err != nil {
-		logger.Error("telegram: the bot's store could not be read; Telegram is off on this host", slog.Any("error", err))
+	if err := h.bot.Run(ctx); err != nil {
+		return fmt.Errorf("the bot's store could not be read; Telegram is off on this host: %w", err)
 	}
+	return nil
 }
 
 func (h *Handler) Types() []string {

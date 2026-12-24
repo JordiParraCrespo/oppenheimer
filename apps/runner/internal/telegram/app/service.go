@@ -53,6 +53,9 @@ type Service struct {
 	pollWait time.Duration
 	pacer    *domain.Pacer
 
+	// work is the goroutine Start leaves behind.
+	work sync.WaitGroup
+
 	mu        sync.Mutex
 	opened    bool
 	life      context.Context
@@ -101,6 +104,20 @@ func (s *Service) SetPublisher(p Publisher) {
 	s.mu.Unlock()
 }
 
+// Run is Start for as long as ctx lives; it returns once the poller has.
+func (s *Service) Run(ctx context.Context) error {
+	if err := s.Start(ctx); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	// A link under way may be replacing the poller.
+	s.linking.Lock()
+	defer s.linking.Unlock()
+	s.stopPolling()
+	s.work.Wait()
+	return nil
+}
+
 // Start reads the held bot and, when there is one, polls for it from its
 // stored offset, then keeps offering the link what waits until ctx ends.
 func (s *Service) Start(ctx context.Context) error {
@@ -124,7 +141,7 @@ func (s *Service) Start(ctx context.Context) error {
 	if held.Token != "" {
 		s.startPoll(false)
 	}
-	go s.retry(ctx)
+	s.work.Go(func() { s.retry(ctx) })
 	return nil
 }
 

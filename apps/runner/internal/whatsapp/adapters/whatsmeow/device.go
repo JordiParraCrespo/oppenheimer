@@ -82,6 +82,9 @@ type Options struct {
 type Device struct {
 	opts   Options
 	logger *slog.Logger
+	// life is what every client connects and reconnects on; Close ends it.
+	life context.Context
+	end  context.CancelFunc
 
 	mu        sync.Mutex
 	db        *sql.DB
@@ -117,7 +120,8 @@ func New(opts Options) *Device {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Device{opts: opts, logger: logger}
+	life, end := context.WithCancel(context.Background())
+	return &Device{opts: opts, logger: logger, life: life, end: end}
 }
 
 func init() {
@@ -221,6 +225,7 @@ func (d *Device) useClientLocked(device *store.Device) {
 		d.client.Disconnect()
 	}
 	client := whatsmeow.NewClient(device, waLog.Noop)
+	client.BackgroundEventCtx = d.life
 	client.ManualHistorySyncDownload = true
 	client.EnableAutoReconnect = true
 	client.AutoReconnectHook = func(error) bool {
@@ -410,15 +415,18 @@ func (d *Device) Download(ctx context.Context, kind domain.KeptKind, ref []byte,
 	return data, mimetype, nil
 }
 
-// Close disconnects and closes the file.
+// Close disconnects for good and closes the file. Disconnecting waits for the
+// message being handled, which still needs the file and d.mu.
 func (d *Device) Close() {
+	d.end()
+	client, _ := d.current()
+	client.Disconnect()
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.client != nil {
-		d.client.Disconnect()
-	}
-	if d.db != nil {
-		_ = d.db.Close()
+	db := d.db
+	d.db, d.container, d.client, d.outbox, d.kept, d.ids = nil, nil, nil, nil, nil, nil
+	d.mu.Unlock()
+	if db != nil {
+		_ = db.Close()
 	}
 }
 

@@ -50,6 +50,11 @@ func telegramHandler(t *testing.T, offered bool) (*linkHandler, *capturedLink, *
 	}
 	t.Cleanup(func() { h.lanes.close(time.Second) })
 	h.startTelegram(logger)
+	if offered {
+		if err := a.Telegram.Start(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return h, sent, logs
 }
 

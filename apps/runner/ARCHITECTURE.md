@@ -12,6 +12,7 @@ packages/go/                  shared toolkit, one Go module each (see its README
   core/problem core/logging   RFC 7807 documents, slog setup
   core/wiretext core/batch    text cut as a JS schema counts it, frame-sized batches
   core/atomicfile core/retry  whole-file replacement flushed to disk, backoff between tries
+  core/lifecycle              a process's long-lived parts, started in order and stopped in reverse
   config/                     root .env loader, typed env accessors
   httpx/                      router, middleware, JSON, server lifecycle
   auth/ auth/scope            Principal, bearer middleware, scope grammar + guard, JWT
@@ -212,6 +213,19 @@ to stall a publisher. The hub is domain-agnostic — a context supplies a
 into the upgrade handler (`server.authorizeEvents` is the placeholder until
 the first context owns a topic). Shutdown closes every
 socket with `1001 Going Away` before the HTTP drain.
+
+## What the daemon runs
+
+Everything `runner run` keeps going is a `lifecycle.Part`, started in order
+and stopped in reverse; nothing long-lived starts with a bare `go`. There are
+two groups. `App.parts` (`cli/run.go`) is the machine's: the update loop, the
+work folder, the sessions and their loops, the links, the local socket.
+`App.linkLoop` (`cli/link.go`) is one account's, and runs inside the first:
+its WhatsApp device, its Telegram bot, the commands under way, the resends,
+the link. The local socket and the link are critical: the daemon ends without
+its socket, and an account's group ends when the console unpairs it. The
+whole stop has 15 seconds, because launchd kills the process after 20, and
+the log names the part that did not make it.
 
 ## Accounts: what is the machine's and what is an account's
 
