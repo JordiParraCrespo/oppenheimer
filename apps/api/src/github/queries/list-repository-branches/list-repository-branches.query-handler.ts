@@ -8,7 +8,7 @@ import {
 } from '../../application/github-errors.factory';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
-import type { GithubAppPort, GithubBranch } from '../../infrastructure/github-app.port';
+import type { GithubAppPort, GithubBranchListing } from '../../infrastructure/github-app.port';
 import { ListRepositoryBranchesQuery } from './list-repository-branches.query';
 
 /**
@@ -26,8 +26,7 @@ const CACHE_TTL_SECONDS = 60;
  */
 @QueryHandler(ListRepositoryBranchesQuery)
 export class ListRepositoryBranchesQueryHandler
-  implements
-    IQueryHandler<ListRepositoryBranchesQuery, { branches: GithubBranch[]; defaultBranch: string }>
+  implements IQueryHandler<ListRepositoryBranchesQuery, GithubBranchListing>
 {
   constructor(
     @Inject(GITHUB_INSTALLATION_REPOSITORY)
@@ -37,9 +36,7 @@ export class ListRepositoryBranchesQueryHandler
     private readonly cache: CacheService,
   ) {}
 
-  async execute(
-    query: ListRepositoryBranchesQuery,
-  ): Promise<{ branches: GithubBranch[]; defaultBranch: string }> {
+  async execute(query: ListRepositoryBranchesQuery): Promise<GithubBranchListing> {
     const found = await this.installations.findOneById(query.scope, query.installationId);
     if (found.isNone()) {
       throw new GithubInstallationNotFoundError({
@@ -57,11 +54,7 @@ export class ListRepositoryBranchesQueryHandler
     const repository = `${installation.id}:${query.githubRepoId}`;
     const generation = await this.generation(repository, query.fresh);
     return this.cache.getOrSet(
-      cacheKey<{ branches: GithubBranch[]; defaultBranch: string }>(
-        'github:branches',
-        repository,
-        generation,
-      ),
+      cacheKey<GithubBranchListing>('github:branch-list', repository, generation),
       CACHE_TTL_SECONDS,
       () =>
         this.github.listRepositoryBranches(installation.githubInstallationId, query.githubRepoId),

@@ -70,10 +70,10 @@ export class SendMailCommandHandler implements ICommandHandler<SendMailCommand, 
       send.sent(sent.messageId, sent.threadId, new Date());
     } catch (error) {
       send.failed(new Date());
-      await this.sends.save(send);
+      await this.sends.saveOutcome(send);
       throw error;
     }
-    await this.sends.save(send);
+    await this.sends.saveOutcome(send);
     return send.id;
   }
 }

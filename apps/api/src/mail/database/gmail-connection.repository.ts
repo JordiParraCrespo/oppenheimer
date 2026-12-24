@@ -44,9 +44,18 @@ export class GmailConnectionRepository
     await this.repository.insert(this.mapper.toPersistence(connection));
   }
 
-  async save(connection: GmailConnectionEntity): Promise<void> {
-    const { id, organizationId, userId, ...changes } = this.mapper.toPersistence(connection);
-    await this.repository.update({ id, organizationId, userId }, changes);
+  async saveGrant(connection: GmailConnectionEntity): Promise<void> {
+    const record = this.mapper.toPersistence(connection);
+    const { id, organizationId, userId } = record;
+    const { googleSubject, accountEmail, refreshTokenSealed, scopes, status } = record;
+    await this.repository.update(
+      { id, organizationId, userId },
+      { googleSubject, accountEmail, refreshTokenSealed, scopes, status },
+    );
+  }
+
+  async saveLabel({ id, organizationId, userId, label }: GmailConnectionEntity): Promise<void> {
+    await this.repository.update({ id, organizationId, userId }, { label });
   }
 
   async markHistory(connection: GmailConnectionEntity, historyId: string): Promise<boolean> {
@@ -110,7 +119,11 @@ export class GmailConnectionRepository
 
   async markRevoked(connection: GmailConnectionEntity): Promise<void> {
     await this.repository.update(
-      { id: connection.id, organizationId: connection.organizationId },
+      {
+        id: connection.id,
+        organizationId: connection.organizationId,
+        refreshTokenSealed: connection.refreshTokenSealed,
+      },
       { status: 'revoked' },
     );
   }

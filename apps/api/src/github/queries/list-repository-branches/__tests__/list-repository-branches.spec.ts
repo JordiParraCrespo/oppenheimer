@@ -9,7 +9,7 @@ import {
 } from '../../../__tests__/github-ports.spec-support';
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../../domain/github-installation.entity';
-import type { GithubAppPort, GithubBranch } from '../../../infrastructure/github-app.port';
+import type { GithubAppPort, GithubBranchListing } from '../../../infrastructure/github-app.port';
 import { ListRepositoryBranchesQuery } from '../list-repository-branches.query';
 import { ListRepositoryBranchesQueryHandler } from '../list-repository-branches.query-handler';
 
@@ -23,22 +23,22 @@ import { ListRepositoryBranchesQueryHandler } from '../list-repository-branches.
  * after it never answers a read older than that one.
  */
 
-type Listing = { defaultBranch: string; branches: GithubBranch[] };
-
-const LISTING: Listing = {
+const LISTING: GithubBranchListing = {
   defaultBranch: 'main',
-  branches: [{ name: 'main', commitSha: 'abc', protected: true }],
+  stoppedShort: false,
+  items: [{ name: 'main', commitSha: 'abc', protected: true }],
 };
 /** What GitHub answered before `feature/old` was deleted. */
-const BEFORE_DELETE: Listing = {
+const BEFORE_DELETE: GithubBranchListing = {
   defaultBranch: 'main',
-  branches: [
+  stoppedShort: false,
+  items: [
     { name: 'main', commitSha: 'abc', protected: true },
     { name: 'feature/old', commitSha: 'def', protected: false },
   ],
 };
 /** What GitHub answers after. */
-const AFTER_DELETE: Listing = LISTING;
+const AFTER_DELETE: GithubBranchListing = LISTING;
 
 const scope: AccessScope = {
   userId: 'ana',
@@ -140,7 +140,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** GitHub held: the first read answers `BEFORE_DELETE` when the test releases it; every later read answers `AFTER_DELETE`. */
 function slowFirstRead(github: ReturnType<typeof fakeGithub>) {
-  const firstRead = deferred<Listing>();
+  const firstRead = deferred<GithubBranchListing>();
   github.listRepositoryBranches
     .mockImplementationOnce(() => firstRead.promise)
     .mockResolvedValue(AFTER_DELETE);
@@ -163,7 +163,7 @@ describe('list repository branches', () => {
 
   it('shares one read between the searches that arrive while it runs', async () => {
     const github = fakeGithub();
-    const read = deferred<Listing>();
+    const read = deferred<GithubBranchListing>();
     github.listRepositoryBranches.mockImplementation(() => read.promise);
     const handler = replica(sharedRedis(), github);
 

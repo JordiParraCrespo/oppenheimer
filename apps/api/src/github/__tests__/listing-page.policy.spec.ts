@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GithubInstallationMapper } from '../github-installation.mapper';
 import { GithubTokenMapper } from '../github-token.mapper';
 import type { GithubBranch, GithubRepository } from '../infrastructure/github-app.port';
+import { listed } from './github-ports.spec-support';
 
 /**
  * GitHub searches neither an installation's repositories nor a repository's
@@ -29,19 +30,25 @@ function branch(name: string): GithubBranch {
 
 const mapper = new GithubInstallationMapper();
 
-const REPOSITORIES = [
+const REPOSITORIES = listed([
   repository(1, 'acme/api'),
   repository(2, 'acme/web'),
   repository(3, 'acme/100%_done'),
   repository(4, 'acme/API-docs'),
-];
+]);
 
 describe('a page of an installation repository listing', () => {
   it('searches the full name case-insensitively and counts what the search kept', () => {
     const page = mapper.toRepositoryPage(REPOSITORIES, { q: 'api', page: 1, limit: 1 });
 
     expect(page.data.map((row) => row.fullName)).toEqual(['acme/api']);
-    expect(page.meta).toEqual({ total: 2, page: 1, limit: 1, totalPages: 2 });
+    expect(page.meta).toEqual({
+      total: 2,
+      page: 1,
+      limit: 1,
+      totalPages: 2,
+      stoppedShort: false,
+    });
   });
 
   it('reads % and _ as themselves, not as wildcards', () => {
@@ -65,10 +72,26 @@ describe('a page of an installation repository listing', () => {
   });
 });
 
+describe('a listing GitHub holds more of than is read', () => {
+  it('says so on every page of repositories and of branches', () => {
+    const repositories = mapper.toRepositoryPage(listed([repository(1, 'acme/api')], true), {
+      page: 1,
+      limit: 50,
+    });
+    const branches = mapper.toBranchPage(
+      { ...listed([branch('main')], true), defaultBranch: 'main' },
+      { page: 1, limit: 50 },
+    );
+
+    expect(repositories.meta).toMatchObject({ total: 1, stoppedShort: true });
+    expect(branches.meta).toMatchObject({ total: 1, stoppedShort: true });
+  });
+});
+
 describe('a page of a repository branch listing', () => {
   it('puts the default branch first, so the first page offers it', () => {
     const page = mapper.toBranchPage(
-      { branches: [branch('a'), branch('b'), branch('trunk')], defaultBranch: 'trunk' },
+      { ...listed([branch('a'), branch('b'), branch('trunk')]), defaultBranch: 'trunk' },
       { page: 1, limit: 2 },
     );
 
@@ -82,7 +105,7 @@ describe('a page of a repository branch listing', () => {
   it('searches the branch names', () => {
     const page = mapper.toBranchPage(
       {
-        branches: [branch('feat/Login'), branch('fix/login-race'), branch('main')],
+        ...listed([branch('feat/Login'), branch('fix/login-race'), branch('main')]),
         defaultBranch: 'main',
       },
       { q: 'LOGIN', page: 1, limit: 50 },

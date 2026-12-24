@@ -104,7 +104,7 @@ function setup(
         ? { outcome: 'over_cap' as const, sentInWindow: options.sentToday ?? 0 }
         : { outcome: 'claimed' as const },
     ),
-    save: vi.fn(async () => undefined),
+    saveOutcome: vi.fn(async () => undefined),
   });
   const gmail = gmailCallResolverFake({
     activeConnection: vi.fn(async () => CONNECTION),
@@ -137,7 +137,7 @@ describe('SendMailCommandHandler', () => {
     expect(provider.sendMessage).toHaveBeenCalledOnce();
     const [claim] = sends.claimUnderCap.mock.calls[0];
     expect(claim.id).toBe(id);
-    expect(sends.save).toHaveBeenCalledWith(
+    expect(sends.saveOutcome).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'sent', gmailMessageId: 'g1' }),
     );
   });
@@ -190,7 +190,9 @@ describe('SendMailCommandHandler', () => {
     const edited = setup({ draftMessageId: 'dm2' });
     await expect(edited.send(DRAFT_PLAN)).rejects.toMatchObject({ code: 'MAIL_014' });
     expect(edited.provider.sendDraft).not.toHaveBeenCalled();
-    expect(edited.sends.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+    expect(edited.sends.saveOutcome).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed' }),
+    );
   });
 
   it('records a send Gmail refused as failed, and passes the refusal on', async () => {
@@ -199,6 +201,6 @@ describe('SendMailCommandHandler', () => {
 
     await expect(send()).rejects.toThrow('Gmail said no');
 
-    expect(sends.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+    expect(sends.saveOutcome).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
   });
 });

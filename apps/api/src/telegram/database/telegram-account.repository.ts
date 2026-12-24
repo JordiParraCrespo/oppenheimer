@@ -74,6 +74,7 @@ export class TelegramAccountRepository
       organizationId,
       userId,
       hostId: _hostId,
+      label: _label,
       answeringBotId: _answeringBotId,
       ownerTelegramId: _ownerTelegramId,
       ownerLinkCodeHash: _ownerLinkCodeHash,
@@ -83,6 +84,13 @@ export class TelegramAccountRepository
     await this.repository.update(
       { id, organizationId, userId },
       account.ownerForgotten ? { ...changes, ownerTelegramId: null } : changes,
+    );
+  }
+
+  async saveReconnect(account: TelegramAccountEntity): Promise<void> {
+    await this.repository.update(
+      { id: account.id, organizationId: account.organizationId, userId: account.userId },
+      { label: account.label, status: account.status, statusReason: account.statusReason },
     );
   }
 

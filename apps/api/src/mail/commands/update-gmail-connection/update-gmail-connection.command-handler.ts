@@ -25,7 +25,7 @@ export class UpdateGmailConnectionCommandHandler
     const found = await this.connections.findOwnById(scope, connectionId);
     const connection = requireFound(found, MailGmailNotConnectedError);
     connection.rename(input.label);
-    await this.connections.save(connection);
+    await this.connections.saveLabel(connection);
     return connection.id;
   }
 }

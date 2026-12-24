@@ -1,11 +1,10 @@
 /**
  * What the `emit-*.cjs` generators share: where the runner's generated files
- * live, the Go they write by hand-kept gofmt rules, and the run itself (write,
- * or `--check` against what is committed). Each generator keeps what is its
- * own: the schema it reads and the file it renders.
+ * live, and the Go they write by hand-kept gofmt rules. Each generator keeps
+ * what is its own: the schema it reads and the file it renders. `generate.cjs`
+ * runs them.
  */
-const { mkdirSync, readFileSync, writeFileSync } = require('node:fs');
-const { dirname, join, relative } = require('node:path');
+const { join } = require('node:path');
 
 /** A file under `apps/runner/internal`. */
 const runnerPath = (...segments) =>
@@ -35,27 +34,4 @@ const struct = (name, doc, fields) => [
   '}',
 ];
 
-/**
- * Runs a generator over its `[path, content]` outputs: writes them, or with
- * `--check` names every committed one that differs and exits 1. Call it only
- * under `require.main === module`: `require()` must not rewrite the committed
- * file, or the spec that compares it with a fresh render would compare that
- * render with itself.
- */
-function emit(what, outputs) {
-  const shown = (path) => relative(process.cwd(), path);
-  if (process.argv.includes('--check')) {
-    const stale = outputs.filter(([path, output]) => readFileSync(path, 'utf8') !== output);
-    for (const [path] of stale) {
-      console.error(`${shown(path)} is stale; run pnpm --filter @oppenheimer/shared build`);
-    }
-    process.exit(stale.length === 0 ? 0 : 1);
-  }
-  for (const [path, output] of outputs) {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, output, 'utf8');
-    console.log(`${what} written to ${shown(path)}`);
-  }
-}
-
-module.exports = { runnerPath, constGroup, structFields, struct, emit };
+module.exports = { runnerPath, constGroup, structFields, struct };

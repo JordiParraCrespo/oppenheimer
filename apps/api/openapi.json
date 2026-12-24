@@ -5974,6 +5974,16 @@
               }
             }
           },
+          "404": {
+            "description": "GITHUB_001 — The installation was disconnected while it was being connected; connect it again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "409": {
             "description": "GITHUB_003 — Another workspace already holds that installation",
             "content": {
@@ -7213,6 +7223,7 @@
     },
     "/api/v1/github/tokens/{id}": {
       "patch": {
+        "description": "Only the label changes: the token, what it opens and the repositories pinned to it stay.",
         "operationId": "renameGithubToken",
         "parameters": [
           {
@@ -28943,6 +28954,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "GENERIC.VERSION_CONFLICT — The times changed twice while this was being saved; nothing was written",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -28956,6 +28977,7 @@
         ]
       },
       "delete": {
+        "description": "For good. Only an event kept here: one read from a Google calendar is changed in Google.",
         "operationId": "deleteCalendarEvent",
         "parameters": [
           {
@@ -29256,7 +29278,7 @@
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "Removed, or not one of the caller’s"
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
@@ -29722,7 +29744,7 @@
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "Disconnected, or not one of the caller’s"
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
@@ -29964,6 +29986,16 @@
               }
             }
           },
+          "400": {
+            "description": "WHATSAPP_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -29985,7 +30017,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — No such host of the caller’s",
+            "description": "WHATSAPP_001 — The number was unlinked again meanwhile\n\nHOSTS_001 — No such host of the caller’s",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30112,6 +30144,16 @@
         "responses": {
           "204": {
             "description": ""
+          },
+          "400": {
+            "description": "The id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
@@ -30580,7 +30622,7 @@
             }
           },
           "404": {
-            "description": "BOTS_001 — No such bot of the caller’s\n\nWHATSAPP_010 — No such chat\n\nWHATSAPP_001 — No such linked number",
+            "description": "BOTS_001 — No such bot of the caller’s\n\nWHATSAPP_016 — The chat was removed again meanwhile\n\nWHATSAPP_010 — No such chat\n\nWHATSAPP_001 — No such linked number",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31108,6 +31150,16 @@
               }
             }
           },
+          "400": {
+            "description": "TELEGRAM_002 — No active workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -31129,7 +31181,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — No such host of the caller’s",
+            "description": "TELEGRAM_001 — The Telegram bot was disconnected again meanwhile\n\nHOSTS_001 — No such host of the caller’s",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31336,6 +31388,16 @@
           "204": {
             "description": ""
           },
+          "400": {
+            "description": "The id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
             "content": {
@@ -31474,7 +31536,7 @@
             }
           },
           "404": {
-            "description": "BOTS_001 — No such bot of yours",
+            "description": "SLACK_001 — The Slack app was disconnected again meanwhile\n\nBOTS_001 — No such bot of yours",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31795,6 +31857,16 @@
         "responses": {
           "204": {
             "description": ""
+          },
+          "400": {
+            "description": "The id is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired",
@@ -36708,7 +36780,7 @@
           "pushedAt"
         ]
       },
-      "RepositoryListMetaDto": {
+      "CappedRepositoryListMetaDto": {
         "type": "object",
         "properties": {
           "total": {
@@ -36727,13 +36799,18 @@
           "totalPages": {
             "type": "integer",
             "description": "Pages `q` fills at this `limit`."
+          },
+          "stoppedShort": {
+            "type": "boolean",
+            "description": "GitHub lists more than the ten thousand rows this API reads: `total` counts the ones read, and one that is missing may still exist."
           }
         },
         "required": [
           "total",
           "page",
           "limit",
-          "totalPages"
+          "totalPages",
+          "stoppedShort"
         ]
       },
       "RepositoryPageResponseDto": {
@@ -36746,7 +36823,7 @@
             }
           },
           "meta": {
-            "$ref": "#/components/schemas/RepositoryListMetaDto"
+            "$ref": "#/components/schemas/CappedRepositoryListMetaDto"
           }
         },
         "required": [
@@ -36791,7 +36868,7 @@
             }
           },
           "meta": {
-            "$ref": "#/components/schemas/RepositoryListMetaDto"
+            "$ref": "#/components/schemas/CappedRepositoryListMetaDto"
           }
         },
         "required": [
@@ -36874,7 +36951,7 @@
             "description": "Not refused and not past its expiry: it can be chosen to read."
           },
           "repositories": {
-            "description": "What the token opened when it was last checked, archived ones aside.",
+            "description": "What the token opened when it was last checked, archived ones aside. A check reads the first thousand.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/GithubTokenRepositoryDto"
@@ -36949,6 +37026,34 @@
           "private",
           "tokenId",
           "pinned"
+        ]
+      },
+      "RepositoryListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Rows `q` keeps, across every page."
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Rows per page, as asked for.",
+            "example": 50
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Pages `q` fills at this `limit`."
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages"
         ]
       },
       "GithubTokenReadsPageResponseDto": {
@@ -43727,13 +43832,18 @@
           "totalPages": {
             "type": "integer",
             "description": "Pages the whole answer fills at this `limit`."
+          },
+          "stoppedShort": {
+            "type": "boolean",
+            "description": "The vendor has more repositories than it answered: `total` counts the ones read, and one that is missing may still be reachable."
           }
         },
         "required": [
           "total",
           "page",
           "limit",
-          "totalPages"
+          "totalPages",
+          "stoppedShort"
         ]
       },
       "CloudAgentRepositoryPageResponseDto": {
@@ -53302,11 +53412,16 @@
               "error"
             ],
             "description": "`revoked`: Google dropped the grant, reconnect it. `error`: Google did not answer for it this time."
+          },
+          "stoppedShort": {
+            "type": "boolean",
+            "description": "The account has more events in the range than one read takes: the latest ones are missing. Ask for fewer days."
           }
         },
         "required": [
           "id",
-          "status"
+          "status",
+          "stoppedShort"
         ]
       },
       "GoogleCalendarEventsResponseDto": {
@@ -55214,7 +55329,7 @@
           },
           "complete": {
             "type": "boolean",
-            "description": "False when more pull requests closed in the window than one read takes in full; the figures then count the most recently closed."
+            "description": "False when more pull requests closed in the window than one read takes in full, or a repository has more open than are listed; the figures then count the most recent ones."
           },
           "unreadable": {
             "type": "array",

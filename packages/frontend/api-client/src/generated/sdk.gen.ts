@@ -1072,6 +1072,8 @@ export const removeGithubToken = <ThrowOnError extends boolean = false>(options:
 
 /**
  * Give one of your GitHub tokens another label
+ *
+ * Only the label changes: the token, what it opens and the repositories pinned to it stay.
  */
 export const renameGithubToken = <ThrowOnError extends boolean = false>(options: Options<RenameGithubTokenData, ThrowOnError>): RequestResult<RenameGithubTokenResponses, RenameGithubTokenErrors, ThrowOnError> => (options.client ?? client).patch<RenameGithubTokenResponses, RenameGithubTokenErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4144,6 +4146,8 @@ export const findCalendarEventsPage = <ThrowOnError extends boolean = false>(opt
 
 /**
  * Delete an event
+ *
+ * For good. Only an event kept here: one read from a Google calendar is changed in Google.
  */
 export const deleteCalendarEvent = <ThrowOnError extends boolean = false>(options: Options<DeleteCalendarEventData, ThrowOnError>): RequestResult<DeleteCalendarEventResponses, DeleteCalendarEventErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCalendarEventResponses, DeleteCalendarEventErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

@@ -108,7 +108,7 @@ export class FindPullRequestAnalyticsQueryHandler
       counted: closed.counted,
       viewerLogin,
       now,
-      complete: closed.complete,
+      complete: closed.complete && !open.some((read) => read.stoppedShort),
       unreadable: this.mapper.toUnreadable([...open, ...closed.pulls]),
       project,
     });

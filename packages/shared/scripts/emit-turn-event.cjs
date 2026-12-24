@@ -1,15 +1,14 @@
-#!/usr/bin/env node
 /**
  * Write the runner's `turn.ended` payload from the shared schema.
  *
  * `src/protocol/turn-event.ts` is the source for what a runner logs when a
  * headless turn's agent exits. The runner writes it in Go; the struct is
- * generated here as part of `pnpm --filter @oppenheimer/shared build`, like
+ * generated here as part of `pnpm --filter @oppenheimer/shared generate`, like
  * `session.step`, and committed. `turn-event.spec.ts` fails when the committed
  * file is stale, and when FIELDS no longer names every key of the schema.
  */
 
-const { emit, runnerPath, structFields } = require('./emitter.cjs');
+const { runnerPath, structFields } = require('./emitter.cjs');
 const { TURN_ENDED_EVENT_KIND } = require('../dist/protocol/turn-event.js');
 
 const outputPath = runnerPath('link', 'turn_event.gen.go');
@@ -56,8 +55,6 @@ function render() {
   ].join('\n');
 }
 
-if (require.main === module) {
-  emit('runner turn.ended payload', [[outputPath, render()]]);
-}
+const outputs = () => [[outputPath, render()]];
 
-module.exports = { render, outputPath, FIELDS };
+module.exports = { outputs, render, outputPath, FIELDS };

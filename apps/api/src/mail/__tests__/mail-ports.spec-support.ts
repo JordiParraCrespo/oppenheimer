@@ -53,7 +53,8 @@ export function gmailConnectionRepositoryFake(
     findAllOwn: vi.fn(answers.findAllOwn ?? fake.unexpected('findAllOwn')),
     findOwnById: vi.fn(answers.findOwnById ?? fake.unexpected('findOwnById')),
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
-    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    saveGrant: vi.fn(answers.saveGrant ?? fake.unexpected('saveGrant')),
+    saveLabel: vi.fn(answers.saveLabel ?? fake.unexpected('saveLabel')),
     markHistory: vi.fn(answers.markHistory ?? fake.unexpected('markHistory')),
     forgetHistoryExcept: vi.fn(
       answers.forgetHistoryExcept ?? fake.unexpected('forgetHistoryExcept'),
@@ -76,7 +77,7 @@ export function mailSendRepositoryFake(
     findByApproval: vi.fn(answers.findByApproval ?? fake.unexpected('findByApproval')),
     claim: vi.fn(answers.claim ?? fake.unexpected('claim')),
     claimUnderCap: vi.fn(answers.claimUnderCap ?? fake.unexpected('claimUnderCap')),
-    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    saveOutcome: vi.fn(answers.saveOutcome ?? fake.unexpected('saveOutcome')),
     findDue: vi.fn(answers.findDue ?? fake.unexpected('findDue')),
     claimDueUnderCap: vi.fn(answers.claimDueUnderCap ?? fake.unexpected('claimDueUnderCap')),
     cancelOwn: vi.fn(answers.cancelOwn ?? fake.unexpected('cancelOwn')),

@@ -60,16 +60,19 @@ import { PAGINATION } from "@oppenheimer/shared/constants";
 ## Scripts
 
 ```bash
-pnpm build   # tsc -> dist (CJS + .d.ts) and dist/esm (ESM), the emit-*.cjs generators, then a Node ESM load check
-pnpm dev     # both tsc builds in watch mode
-pnpm lint    # biome check src/
+pnpm build            # tsc -> dist (CJS + .d.ts) and dist/esm (ESM), then a Node ESM load check; writes only dist/
+pnpm generate         # build, then write the committed protocol schema, samples and runner Go files
+pnpm check:generated  # name each of those that is missing or stale against the last build; writes nothing
+pnpm dev              # both tsc builds in watch mode
+pnpm lint             # biome check src/
 ```
 
-`protocol-schema/protocol.schema.json` is **generated and committed**, and it is
-emitted by `build` itself rather than by a script somebody has to remember. It is
-what the Go structs for the runner are generated from, so a wire change shows up
-as a reviewable diff in it, and the spec in `src/protocol/__tests__/` fails if the
-committed file has drifted from the schemas.
+`protocol-schema/protocol.schema.json` is **generated and committed**, by
+`generate` and never by `build`: Turborepo restores only `dist/` from its cache,
+so a cached build would leave it stale. It is what the Go structs for the runner
+are generated from, so a wire change shows up as a reviewable diff in it, and the
+spec in `src/protocol/__tests__/` fails if the committed file has drifted from
+the schemas.
 
 `protocol-schema/released.schema.json` is the same artifact frozen at the last
 runner release. `released-protocol.spec.ts` fails on any change that would break
@@ -79,7 +82,7 @@ list) unless `PROTOCOL_VERSION` was bumped for it. Refresh it when a runner
 release is cut, and only then:
 
 ```bash
-pnpm --filter @oppenheimer/shared protocol:release   # build, then copy protocol.schema.json to released.schema.json
+pnpm --filter @oppenheimer/shared protocol:release   # generate, then copy protocol.schema.json to released.schema.json
 ```
 
 ## Consumed by

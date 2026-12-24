@@ -36,8 +36,8 @@ const grant = (access: string, refresh: string, expiresInMs: number): GithubUser
 function setup(...reads: GithubUserGrantRecord[]) {
   const grants = githubUserGrantRepositoryFake({
     findByUserId: vi.fn(async () => (reads.length > 1 ? reads.shift() : reads[0]) ?? null),
-    upsert: vi.fn(async () => {}),
-    deleteByUserId: vi.fn(async () => {}),
+    replace: vi.fn(async () => true),
+    drop: vi.fn(async () => {}),
   });
   const github = githubAppFake({
     refreshUserToken: vi.fn(async () => ({
@@ -61,7 +61,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
     await expect(resolver.actorFor('ana')).resolves.toMatchObject({ token: 'new-access' });
 
     expect(github.refreshUserToken).toHaveBeenCalledWith('old-refresh');
-    expect(grants.upsert).toHaveBeenCalledTimes(1);
+    expect(grants.replace).toHaveBeenCalledTimes(1);
     const [lock, holder] = cache.setIfAbsent.mock.calls[0] ?? [];
     expect(lock).toBe('github:user-grant:refresh:ana');
     expect(cache.delIfEqual).toHaveBeenCalledWith(lock, holder);
@@ -94,7 +94,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
     await expect(resolver.actorFor('ana')).resolves.toMatchObject({ token: 'their-access' });
 
     expect(github.refreshUserToken).not.toHaveBeenCalled();
-    expect(grants.deleteByUserId).not.toHaveBeenCalled();
+    expect(grants.drop).not.toHaveBeenCalled();
     expect(cache.delIfEqual).toHaveBeenCalledTimes(1);
   });
 
@@ -105,7 +105,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
     await expect(resolver.actorFor('ana')).resolves.toBeNull();
 
     expect(github.refreshUserToken).not.toHaveBeenCalled();
-    expect(grants.deleteByUserId).not.toHaveBeenCalled();
+    expect(grants.drop).not.toHaveBeenCalled();
   });
 
   it('keeps a refreshed grant when its lock cannot be freed', async () => {
@@ -114,7 +114,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
 
     await expect(resolver.actorFor('ana')).resolves.toMatchObject({ token: 'new-access' });
 
-    expect(grants.deleteByUserId).not.toHaveBeenCalled();
+    expect(grants.drop).not.toHaveBeenCalled();
   });
 
   it('drops a grant GitHub refuses to refresh, and frees the lock', async () => {
@@ -123,7 +123,7 @@ describe('GithubUserGrantResolver.actorFor', () => {
 
     await expect(resolver.actorFor('ana')).resolves.toBeNull();
 
-    expect(grants.deleteByUserId).toHaveBeenCalledWith('ana');
+    expect(grants.drop).toHaveBeenCalledWith(expect.objectContaining({ userId: 'ana' }));
     expect(cache.delIfEqual).toHaveBeenCalledTimes(1);
   });
 });

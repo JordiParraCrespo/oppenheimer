@@ -78,6 +78,7 @@ function fakeAccounts(rows: TelegramAccountEntity[] = []) {
       rows.push(account);
     }),
     save: vi.fn(async () => {}),
+    saveReconnect: vi.fn(async () => {}),
     delete: vi.fn(async (account) => {
       rows.splice(rows.indexOf(account), 1);
     }),

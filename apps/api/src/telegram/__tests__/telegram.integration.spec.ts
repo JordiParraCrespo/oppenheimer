@@ -155,6 +155,30 @@ describe('telegram (integration)', () => {
     });
   });
 
+  // What breaks this: a report, or a new token, writing back what it only read of
+  // the other: the label just typed, or the bot's name just learned.
+  it('keeps the label of a reconnect and the name of a report that land at once', async () => {
+    const mine = telegramBot(ana);
+    await accounts.insert(mine);
+    const read = async () => (await accounts.findOwnById(scopeOf(ana), mine.id)).unwrap();
+    const [reporting, reconnecting] = [await read(), await read()];
+
+    reconnecting.reconnect('Support');
+    await accounts.saveReconnect(reconnecting);
+    reporting.report({ state: 'connected', botId: '7012345678', username: 'shop_helper_bot' });
+    await accounts.save(reporting);
+    expect(await read()).toMatchObject({ label: 'Support', status: 'connected' });
+
+    reconnecting.reconnect('Sales');
+    await accounts.saveReconnect(reconnecting);
+    expect(await read()).toMatchObject({
+      label: 'Sales',
+      status: 'connecting',
+      botId: '7012345678',
+      username: 'shop_helper_bot',
+    });
+  });
+
   // What breaks this: the first message after a /new answered in the old
   // conversation because the two came in one batch and were delivered out of order.
   it('tells each owner message the last /new of its chat at or before it, the batch included', async () => {

@@ -796,7 +796,7 @@ export type RepositoryResponseDto = {
     pushedAt: string | null;
 };
 
-export type RepositoryListMetaDto = {
+export type CappedRepositoryListMetaDto = {
     /**
      * Rows `q` keeps, across every page.
      */
@@ -810,11 +810,15 @@ export type RepositoryListMetaDto = {
      * Pages `q` fills at this `limit`.
      */
     totalPages: number;
+    /**
+     * GitHub lists more than the ten thousand rows this API reads: `total` counts the ones read, and one that is missing may still exist.
+     */
+    stoppedShort: boolean;
 };
 
 export type RepositoryPageResponseDto = {
     data: Array<RepositoryResponseDto>;
-    meta: RepositoryListMetaDto;
+    meta: CappedRepositoryListMetaDto;
 };
 
 export type RepositoryBranchResponseDto = {
@@ -832,7 +836,7 @@ export type RepositoryBranchResponseDto = {
 
 export type RepositoryBranchPageResponseDto = {
     data: Array<RepositoryBranchResponseDto>;
-    meta: RepositoryListMetaDto;
+    meta: CappedRepositoryListMetaDto;
 };
 
 export type GithubTokenRepositoryDto = {
@@ -876,7 +880,7 @@ export type GithubTokenResponseDto = {
      */
     usable: boolean;
     /**
-     * What the token opened when it was last checked, archived ones aside.
+     * What the token opened when it was last checked, archived ones aside. A check reads the first thousand.
      */
     repositories: Array<GithubTokenRepositoryDto>;
     createdAt: string;
@@ -902,6 +906,22 @@ export type GithubTokenReadsResponseDto = {
      * Whether the caller pinned that token to this repository.
      */
     pinned: boolean;
+};
+
+export type RepositoryListMetaDto = {
+    /**
+     * Rows `q` keeps, across every page.
+     */
+    total: number;
+    page: number;
+    /**
+     * Rows per page, as asked for.
+     */
+    limit: number;
+    /**
+     * Pages `q` fills at this `limit`.
+     */
+    totalPages: number;
 };
 
 export type GithubTokenReadsPageResponseDto = {
@@ -3364,6 +3384,10 @@ export type CloudAgentRepositoryPageMetaDto = {
      * Pages the whole answer fills at this `limit`.
      */
     totalPages: number;
+    /**
+     * The vendor has more repositories than it answered: `total` counts the ones read, and one that is missing may still be reachable.
+     */
+    stoppedShort: boolean;
 };
 
 export type CloudAgentRepositoryPageResponseDto = {
@@ -7061,6 +7085,10 @@ export type GoogleCalendarAccountReadResponseDto = {
      * `revoked`: Google dropped the grant, reconnect it. `error`: Google did not answer for it this time.
      */
     status: 'ok' | 'revoked' | 'error';
+    /**
+     * The account has more events in the range than one read takes: the latest ones are missing. Ask for fewer days.
+     */
+    stoppedShort: boolean;
 };
 
 export type GoogleCalendarEventsResponseDto = {
@@ -7877,7 +7905,7 @@ export type PullRequestAnalyticsResponseDto = {
      */
     waiting: Array<AnalyticsWaitingDto>;
     /**
-     * False when more pull requests closed in the window than one read takes in full; the figures then count the most recently closed.
+     * False when more pull requests closed in the window than one read takes in full, or a repository has more open than are listed; the figures then count the most recent ones.
      */
     complete: boolean;
     unreadable: Array<UnreadableRepositoryDto>;
@@ -11051,6 +11079,10 @@ export type ConnectInstallationErrors = {
      * GITHUB_004 — The authorizing account is not the installation’s account or an owner of its organization, or GitHub does not list the installation for it
      */
     403: ProblemDetailsDto;
+    /**
+     * GITHUB_001 — The installation was disconnected while it was being connected; connect it again
+     */
+    404: ProblemDetailsDto;
     /**
      * GITHUB_003 — Another workspace already holds that installation
      */
@@ -21454,6 +21486,10 @@ export type UpdateCalendarEventErrors = {
      * CALENDAR_001 — Event not found
      */
     404: ProblemDetailsDto;
+    /**
+     * GENERIC.VERSION_CONFLICT — The times changed twice while this was being saved; nothing was written
+     */
+    409: ProblemDetailsDto;
 };
 
 export type UpdateCalendarEventError = UpdateCalendarEventErrors[keyof UpdateCalendarEventErrors];
@@ -21594,6 +21630,9 @@ export type RemoveGoogleCalendarConnectionErrors = {
 export type RemoveGoogleCalendarConnectionError = RemoveGoogleCalendarConnectionErrors[keyof RemoveGoogleCalendarConnectionErrors];
 
 export type RemoveGoogleCalendarConnectionResponses = {
+    /**
+     * Removed, or not one of the caller’s
+     */
     204: void;
 };
 
@@ -21780,6 +21819,9 @@ export type RemoveGmailConnectionErrors = {
 export type RemoveGmailConnectionError = RemoveGmailConnectionErrors[keyof RemoveGmailConnectionErrors];
 
 export type RemoveGmailConnectionResponses = {
+    /**
+     * Disconnected, or not one of the caller’s
+     */
     204: void;
 };
 
@@ -21919,6 +21961,10 @@ export type LinkWhatsappData = {
 
 export type LinkWhatsappErrors = {
     /**
+     * WHATSAPP_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -21927,6 +21973,8 @@ export type LinkWhatsappErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * WHATSAPP_001 — The number was unlinked again meanwhile
+     *
      * HOSTS_001 — No such host of the caller’s
      */
     404: ProblemDetailsDto;
@@ -21963,6 +22011,10 @@ export type RemoveWhatsappAccountData = {
 };
 
 export type RemoveWhatsappAccountErrors = {
+    /**
+     * The id is not a UUID
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -22214,6 +22266,8 @@ export type AllowWhatsappChatErrors = {
     /**
      * BOTS_001 — No such bot of the caller’s
      *
+     * WHATSAPP_016 — The chat was removed again meanwhile
+     *
      * WHATSAPP_010 — No such chat
      *
      * WHATSAPP_001 — No such linked number
@@ -22461,6 +22515,10 @@ export type LinkTelegramData = {
 
 export type LinkTelegramErrors = {
     /**
+     * TELEGRAM_002 — No active workspace
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -22469,6 +22527,8 @@ export type LinkTelegramErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * TELEGRAM_001 — The Telegram bot was disconnected again meanwhile
+     *
      * HOSTS_001 — No such host of the caller’s
      */
     404: ProblemDetailsDto;
@@ -22544,6 +22604,10 @@ export type RemoveTelegramAccountData = {
 };
 
 export type RemoveTelegramAccountErrors = {
+    /**
+     * The id is not a UUID
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
@@ -22646,6 +22710,8 @@ export type ConnectSlackErrors = {
      */
     403: ProblemDetailsDto;
     /**
+     * SLACK_001 — The Slack app was disconnected again meanwhile
+     *
      * BOTS_001 — No such bot of yours
      */
     404: ProblemDetailsDto;
@@ -22805,6 +22871,10 @@ export type RemoveSlackAccountData = {
 };
 
 export type RemoveSlackAccountErrors = {
+    /**
+     * The id is not a UUID
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */

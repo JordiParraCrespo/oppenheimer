@@ -83,7 +83,11 @@ export class CalendarEventMapper
     dto.events = read.events.map(({ connectionId, event }) =>
       this.fromProvider(event, connectionId),
     );
-    dto.accounts = read.accounts.map(({ id, status }) => ({ id, status }));
+    dto.accounts = read.accounts.map(({ id, status, stoppedShort }) => ({
+      id,
+      status,
+      stoppedShort,
+    }));
     return dto;
   }
 

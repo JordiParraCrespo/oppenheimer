@@ -309,7 +309,11 @@ describe.each(INTEGRATIONS)('GoogleOAuthClient for $system', (integration) => {
       const error = await read(google).catch((caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(ProviderError);
-      expect(error).toMatchObject({ message: expect.stringContaining(`over ${MAX_BYTES} bytes`) });
+      // What went wrong is the cause's alone: its words can quote the request.
+      expect(error).toMatchObject({
+        message: `${integration.system} unreachable`,
+        cause: { message: expect.stringContaining(`over ${MAX_BYTES} bytes`) },
+      });
       expect(received).toHaveLength(2);
     });
 

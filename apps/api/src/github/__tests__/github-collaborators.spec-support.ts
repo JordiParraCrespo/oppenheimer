@@ -104,6 +104,9 @@ export function githubAccessResolverFake(answers: Partial<GithubAccessResolver> 
         appCredential: vi.fn(answers.appCredential ?? fake.unexpected('appCredential')),
         tokenRepositories: vi.fn(answers.tokenRepositories ?? fake.unexpected('tokenRepositories')),
         tokenLogin: vi.fn(answers.tokenLogin ?? fake.unexpected('tokenLogin')),
+        unlistedRepository: vi.fn(
+          answers.unlistedRepository ?? fake.unexpected('unlistedRepository'),
+        ),
         usableInstallation: vi.fn(
           answers.usableInstallation ?? fake.unexpected('usableInstallation'),
         ),

@@ -134,6 +134,8 @@ export interface RepositoryPulls<TSnapshot = PullRequestSnapshot> {
 export interface OpenRepositoryPulls extends RepositoryPulls<PullRequestSnapshot> {
   /** Empty when the listing was refused (the `repository` gap). */
   listed: number[];
+  /** The listing filled the hundred it reads, so the repository may have more open than it gave. */
+  stoppedShort: boolean;
 }
 
 /** An open pull request as a listing names it: what a later read fills without listing it again. */

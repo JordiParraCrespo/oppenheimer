@@ -8,6 +8,7 @@ import { WhatsappChatGrantMapper } from '../whatsapp-chat-grant.mapper';
 import { WhatsappChatGrantOrmEntity } from './whatsapp-chat-grant.orm-entity';
 import type {
   WhatsappChatGrantRepositoryPort,
+  WhatsappGrantColumn,
   WhatsappGrantsOf,
 } from './whatsapp-chat-grant.repository.port';
 
@@ -63,10 +64,13 @@ export class WhatsappChatGrantRepository implements WhatsappChatGrantRepositoryP
     return (result.raw as unknown[]).length === 1 ? 'inserted' : 'taken';
   }
 
-  async save(grant: WhatsappChatGrantEntity): Promise<void> {
+  async save(
+    grant: WhatsappChatGrantEntity,
+    changed: readonly [WhatsappGrantColumn, ...WhatsappGrantColumn[]],
+  ): Promise<void> {
     await this.repository.update(
       { id: grant.id, organizationId: grant.organizationId, accountId: grant.accountId },
-      { botId: grant.botId, chatName: grant.chatName, stoppedAt: grant.stoppedAt },
+      Object.fromEntries(changed.map((column) => [column, grant[column]])),
     );
   }
 
@@ -104,21 +108,17 @@ export class WhatsappChatGrantRepository implements WhatsappChatGrantRepositoryP
         });
       }
       if (saved.length > 0) {
-        // What `save` writes, for every grant at once.
+        // Each grant's bot alone, for every grant at once.
         await manager.query(
           `UPDATE whatsapp_chat_grant g
-              SET "botId" = next."botId", "chatName" = next."chatName",
-                  "stoppedAt" = next."stoppedAt", "updatedAt" = now()
-             FROM unnest($3::uuid[], $4::uuid[], $5::varchar[], $6::timestamptz[])
-               AS next(id, "botId", "chatName", "stoppedAt")
+              SET "botId" = next."botId", "updatedAt" = now()
+             FROM unnest($3::uuid[], $4::uuid[]) AS next(id, "botId")
             WHERE g.id = next.id AND g."organizationId" = $1 AND g."accountId" = $2`,
           [
             of.organizationId,
             of.accountId,
             saved.map((grant) => grant.id),
             saved.map((grant) => grant.botId),
-            saved.map((grant) => grant.chatName),
-            saved.map((grant) => grant.stoppedAt),
           ],
         );
       }
