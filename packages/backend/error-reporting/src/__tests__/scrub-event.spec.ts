@@ -136,6 +136,23 @@ describe('scrubEvent', () => {
     });
   });
 
+  // Regression: a queued job's data sent as the arguments of the script that adds it.
+  it("keeps a Redis span's command without its arguments, and SQL whole", () => {
+    const evalsha = `evalsha 0fc4 1 bull:email:wait ${SECRET_TEXT}`;
+    const event = scrubEvent({
+      spans: [
+        { data: { 'db.system.name': 'redis', 'db.query.text': evalsha } },
+        { data: { 'db.system': 'redis', 'db.statement': evalsha } },
+        { data: { 'db.system': 'postgresql', 'db.statement': 'SELECT $1' } },
+      ],
+    });
+    expect(event.spans?.map(({ data }) => data)).toEqual([
+      { 'db.system.name': 'redis', 'db.query.text': 'evalsha' },
+      { 'db.system': 'redis', 'db.statement': 'evalsha' },
+      { 'db.system': 'postgresql', 'db.statement': 'SELECT $1' },
+    ]);
+  });
+
   it("takes the query out of a trace's URLs, and the credential out of its path", () => {
     const event = scrubEvent({
       transaction: 'GET /api/v1/cloud-files/:token',

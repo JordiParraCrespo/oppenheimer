@@ -50,6 +50,9 @@ const PLAIN_KEY = /^id$|Id$|_id$|^(?:http\.(?:request\.)?)?method$/;
 const URL_ATTRIBUTE = /^(?:url|http\.url|url\.full|url\.path|http\.target)$/;
 const QUERY_ATTRIBUTE = /^(?:http|url)\.(?:query|fragment)$/;
 
+/** A database span's statement. SQL carries placeholders; a Redis command carries its arguments. */
+const STATEMENT_ATTRIBUTE = /^db\.(?:statement|query\.text)$/;
+
 /** Where a real frame's code is: an absolute path, or one of Node's own modules. */
 const FRAME_FILE = /^(?:node:|\/|[A-Za-z]:[\\/])/;
 
@@ -150,12 +153,18 @@ function isCodeFrame(
   );
 }
 
-/** A span's name and URL attributes; the rest of what the tracing integrations set is their own. */
+/**
+ * A span's name, its URLs and its Redis command; the rest of what the tracing
+ * integrations set is their own. A queue adds a job with a script, whose
+ * arguments are the job's data: only the command's name is kept.
+ */
 function scrubTrace(trace: TraceData): void {
   if (trace.description) trace.description = scrubPath(trace.description);
   if (!trace.data) return;
+  const redis = [trace.data['db.system'], trace.data['db.system.name']].includes('redis');
   for (const [key, value] of Object.entries(trace.data)) {
     if (typeof value !== 'string') continue;
+    if (redis && STATEMENT_ATTRIBUTE.test(key)) trace.data[key] = value.split(' ', 1)[0];
     if (URL_ATTRIBUTE.test(key)) trace.data[key] = scrubPath(value.split(/[?#]/, 1)[0] ?? '');
     else if (QUERY_ATTRIBUTE.test(key)) trace.data[key] = REDACTED;
   }

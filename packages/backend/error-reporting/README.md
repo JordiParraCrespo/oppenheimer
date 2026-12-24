@@ -54,7 +54,8 @@ id a 5xx hands the client and every log line carries.
   breadcrumbs are dropped.
 - No request body, cookie, `Authorization` or API-key header, no query
   parameter whose name says it is a secret, and the user reduced to an id.
-- A trace's URLs lose their query.
+- A trace's URLs lose their query, and its Redis commands their arguments: a
+  queue adds a job with a script whose arguments are the job's data.
 
 ## Usage
 
