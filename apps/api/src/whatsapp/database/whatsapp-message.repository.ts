@@ -81,19 +81,31 @@ export class WhatsappMessageRepository implements WhatsappMessageRepositoryPort 
       .execute();
   }
 
-  async findByExternalId(
+  async findByExternalIds(
     account: WhatsappAccountRef,
-    chatId: string,
-    externalId: string,
-  ): Promise<WhatsappMessage | null> {
-    // UQ_whatsapp_message_external.
-    const record = await this.repository.findOneBy({
-      organizationId: account.organizationId,
-      accountId: account.accountId,
-      chatId,
-      externalId,
-    });
-    return record ? this.mapper.toDomain(record) : null;
+    messages: readonly Pick<WhatsappMessage, 'chatId' | 'externalId'>[],
+  ): Promise<WhatsappMessage[]> {
+    if (messages.length === 0) return [];
+    // One whole-key probe of `UQ_whatsapp_message_external` per message. The
+    // `LIMIT` keeps it one: as a plain join, a table not yet analyzed is planned
+    // as a hash of every message the account has.
+    const rows: WhatsappMessageOrmEntity[] = await this.repository.query(
+      `SELECT found.*
+         FROM (SELECT DISTINCT * FROM unnest($3::varchar[], $4::varchar[])) AS k("chatId", "externalId")
+        CROSS JOIN LATERAL (
+          SELECT m.* FROM whatsapp_message m
+           WHERE m."organizationId" = $1 AND m."accountId" = $2
+             AND m."chatId" = k."chatId" AND m."externalId" = k."externalId"
+           LIMIT 1
+        ) found`,
+      [
+        account.organizationId,
+        account.accountId,
+        messages.map((message) => message.chatId),
+        messages.map((message) => message.externalId),
+      ],
+    );
+    return rows.map((row) => this.mapper.toDomain(row));
   }
 
   async findById(account: WhatsappAccountRef, id: string): Promise<WhatsappMessage | null> {

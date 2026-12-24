@@ -25,6 +25,7 @@ export function botRepositoryFake(answers: Partial<BotRepositoryPort> = {}): Bot
   return fake.track({
     findAll: vi.fn(answers.findAll ?? fake.unexpected('findAll')),
     findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
+    findSoleByNames: vi.fn(answers.findSoleByNames ?? fake.unexpected('findSoleByNames')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     findForTurn: vi.fn(answers.findForTurn ?? fake.unexpected('findForTurn')),
     findForHomeHost: vi.fn(answers.findForHomeHost ?? fake.unexpected('findForHomeHost')),

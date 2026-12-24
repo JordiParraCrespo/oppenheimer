@@ -22,11 +22,12 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import { botPageOf } from '../../bots/__tests__/bot-page.spec-support';
+import { botPageOf, soleBotsOf } from '../../bots/__tests__/bot-page.spec-support';
 import { storedBot } from '../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../bots/domain/bot.entity';
 import { BOTS_READ_MAX } from '../../bots/domain/bot-list.policy';
 import type { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
+import { FindSoleBotsByNameQuery } from '../../bots/queries/find-sole-bots-by-name/find-sole-bots-by-name.query';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import { WhatsappAnswerResolver } from '../application/whatsapp-answer.resolver';
 import { WhatsappAnsweringBotResolver } from '../application/whatsapp-answering-bot.resolver';
@@ -134,7 +135,7 @@ function fakeMessages(
     insertMany: vi.fn(async () => []),
     recordBotSend: vi.fn(async () => {}),
     findById: vi.fn(async () => null),
-    findByExternalId: vi.fn(async () => null),
+    findByExternalIds: vi.fn(async () => []),
     findSwitchedBot: vi.fn(async () => null),
     pruneBefore: vi.fn(async () => 0),
     pruneBeyond: vi.fn(async () => 0),
@@ -172,7 +173,7 @@ function storedMessage(over: Partial<WhatsappMessage> = {}): WhatsappMessage {
   };
 }
 
-/** The owner's bots, as `FindBotsQuery` answers them. */
+/** The owner's bots, as the bots' queries answer them. */
 function bots(...named: Array<{ id: string; name: string }>) {
   return named.map((bot) => storedBot({ ...bot, organizationId: ORG, createdByUserId: USER }));
 }
@@ -184,7 +185,11 @@ function answersOf(
   device: WhatsappDevicePort = fakeDevice(),
   allowed: WhatsappChatGrantEntity[] = [],
 ) {
-  const queryBus = queryBusFake(vi.fn(async (query: FindBotsQuery) => botPageOf(owned, query)));
+  const queryBus = queryBusFake(
+    vi.fn(async (query: FindBotsQuery | FindSoleBotsByNameQuery) =>
+      query instanceof FindSoleBotsByNameQuery ? soleBotsOf(owned, query) : botPageOf(owned, query),
+    ),
+  );
   const scopes = scopeResolverFake({ resolve: vi.fn(async () => scopeOf()) });
   return new WhatsappAnswerResolver(
     queryBus,
@@ -733,19 +738,26 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
   // the lookup leaving the chat or the number it was asked about.
   it('carries the words of the message the owner’s reply quotes, from the batch or the chat’s store', async () => {
     const { messages, staged } = storing();
-    messages.findByExternalId.mockImplementation(async (_ref, chatId, externalId) => {
-      if (chatId !== OWNER) return null;
-      if (externalId === 'BOT-REPLY-1') {
-        return storedMessage({
-          chatId,
-          externalId,
-          text: 'Three flights: 08:10 for 120 €, 13:40 for 95 €.',
-        });
-      }
-      return externalId === 'VOICE-1'
-        ? storedMessage({ chatId, externalId, text: '', transcript: 'Book the 13:40 one' })
-        : null;
-    });
+    const kept = [
+      storedMessage({
+        chatId: OWNER,
+        externalId: 'BOT-REPLY-1',
+        text: 'Three flights: 08:10 for 120 €, 13:40 for 95 €.',
+      }),
+      storedMessage({
+        chatId: OWNER,
+        externalId: 'VOICE-1',
+        text: '',
+        transcript: 'Book the 13:40 one',
+      }),
+    ];
+    messages.findByExternalIds.mockImplementation(async (_ref, asked) =>
+      kept.filter((message) =>
+        asked.some(
+          (each) => each.chatId === message.chatId && each.externalId === message.externalId,
+        ),
+      ),
+    );
     await new ReceiveWhatsappMessagesCommandHandler(
       fakeAccounts([owned()]).repository,
       messages,
@@ -765,7 +777,7 @@ describe('ReceiveWhatsappMessagesCommandHandler, the owner’s messages', () => 
         ],
       }),
     );
-    expect(messages.findByExternalId.mock.calls[0]?.[0]).toMatchObject({
+    expect(messages.findByExternalIds.mock.calls[0]?.[0]).toMatchObject({
       organizationId: ORG,
     });
     expect(staged.map((event) => [event.text, event.repliesTo])).toEqual([
