@@ -1,4 +1,5 @@
 import { AutomationEntity } from '@oppenheimer/frontend-consumer';
+import { automationEntity as baseAutomationEntity } from '@oppenheimer/frontend-consumer/testing';
 
 const AT = new Date('2026-09-26T09:00:00Z');
 
@@ -10,16 +11,12 @@ export function automationEntity({
   id?: string;
   nextRunAt?: Date | null;
 } = {}): AutomationEntity {
-  return new AutomationEntity(
+  return baseAutomationEntity({
     id,
-    'project-1',
-    id,
-    true,
-    'active',
-    null,
-    null,
+    projectId: 'project-1',
+    name: id,
     nextRunAt,
-    {
+    revision: {
       id: `${id}-r1`,
       number: 1,
       place: 'host',
@@ -32,7 +29,7 @@ export function automationEntity({
       repositories: [],
       createdAt: AT,
     },
-    [
+    triggers: [
       {
         source: 'schedule',
         id: `${id}-t1`,
@@ -43,12 +40,7 @@ export function automationEntity({
         nextFireAt: nextRunAt,
       },
     ],
-    null,
-    null,
-    1,
-    0,
-    [],
-    AT,
-    AT,
-  );
+    createdAt: AT,
+    updatedAt: AT,
+  });
 }

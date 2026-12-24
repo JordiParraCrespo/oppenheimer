@@ -5,6 +5,7 @@ import {
   type BotToolStep,
   BotTurnEntity,
 } from '@oppenheimer/frontend-consumer';
+import { botEntity as baseBotEntity } from '@oppenheimer/frontend-consumer/testing';
 import type {
   BotCheckBackEvent,
   BotDreamEvent,
@@ -32,23 +33,17 @@ export function botEntity(
   > = {},
 ): BotEntity {
   const id = fields.id ?? 'bot-1';
-  return new BotEntity(
+  return baseBotEntity({
     id,
-    fields.name ?? id,
-    '',
-    fields.avatarColor ?? 'mint',
-    fields.groupId ?? null,
-    fields.position ?? 0,
-    null,
-    'anthropic',
-    null,
-    null,
-    'ask',
-    true,
-    AT,
-    fields.updatedAt ?? AT,
-    fields.lastActivityAt ?? AT,
-  );
+    name: fields.name ?? id,
+    avatarColor: fields.avatarColor ?? 'mint',
+    groupId: fields.groupId ?? null,
+    position: fields.position ?? 0,
+    permission: 'ask',
+    createdAt: AT,
+    updatedAt: fields.updatedAt ?? AT,
+    lastActivityAt: fields.lastActivityAt ?? AT,
+  });
 }
 
 export function botStep(fields: Partial<BotToolStep> = {}): BotToolStep {

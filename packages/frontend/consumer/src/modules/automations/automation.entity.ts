@@ -134,36 +134,60 @@ export interface AutomationRunSummary {
   createdAt: Date;
 }
 
+/** What a {@link AutomationEntity} is made from: every field. */
+export type AutomationEntityProps = Pick<
+  AutomationEntity,
+  | 'id'
+  | 'projectId'
+  | 'name'
+  | 'ownedByMe'
+  | 'status'
+  | 'pausedAt'
+  | 'pausedReason'
+  | 'nextRunAt'
+  | 'revision'
+  | 'triggers'
+  | 'overlap'
+  | 'maxRunsPerHour'
+  | 'version'
+  | 'runCount'
+  | 'lastRuns'
+  | 'createdAt'
+  | 'updatedAt'
+>;
+
 /**
  * An automation: a saved prompt that starts a session of its owner on a
  * schedule, on a GitHub event, or on Run now. The console lists and edits
  * these; the runs they made are {@link AutomationRunEntity}.
  */
 export class AutomationEntity {
-  constructor(
-    public readonly id: string,
-    public readonly projectId: string,
-    public readonly name: string,
-    public readonly ownedByMe: boolean,
-    /** What the row says: running wins over paused while a run is live. */
-    public readonly status: AutomationStatus,
-    /** When it was paused: a fact of its own, since a paused automation can still have a live run. */
-    public readonly pausedAt: Date | null,
-    public readonly pausedReason: AutomationPausedReason | null,
-    public readonly nextRunAt: Date | null,
-    public readonly revision: AutomationRevision,
-    public readonly triggers: AutomationTrigger[],
-    public readonly overlap: AutomationOverlapPolicy | null,
-    public readonly maxRunsPerHour: number | null,
-    /** The optimistic-lock version an edit must name. */
-    public readonly version: number,
-    /** Runs that became sessions in the last 30 days (`RUN_HISTORY_DAYS`). */
-    public readonly runCount: number,
-    /** The last six, newest first. */
-    public readonly lastRuns: AutomationRunSummary[],
-    public readonly createdAt: Date,
-    public readonly updatedAt: Date,
-  ) {}
+  readonly id!: string;
+  readonly projectId!: string;
+  readonly name!: string;
+  readonly ownedByMe!: boolean;
+  /** What the row says: running wins over paused while a run is live. */
+  readonly status!: AutomationStatus;
+  /** When it was paused: a fact of its own, since a paused automation can still have a live run. */
+  readonly pausedAt!: Date | null;
+  readonly pausedReason!: AutomationPausedReason | null;
+  readonly nextRunAt!: Date | null;
+  readonly revision!: AutomationRevision;
+  readonly triggers!: AutomationTrigger[];
+  readonly overlap!: AutomationOverlapPolicy | null;
+  readonly maxRunsPerHour!: number | null;
+  /** The optimistic-lock version an edit must name. */
+  readonly version!: number;
+  /** Runs that became sessions in the last 30 days (`RUN_HISTORY_DAYS`). */
+  readonly runCount!: number;
+  /** The last six, newest first. */
+  readonly lastRuns!: AutomationRunSummary[];
+  readonly createdAt!: Date;
+  readonly updatedAt!: Date;
+
+  constructor(props: AutomationEntityProps) {
+    assignProps(this, props);
+  }
 
   get isPaused(): boolean {
     return this.pausedAt !== null;

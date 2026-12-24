@@ -1,4 +1,5 @@
-import type { ChatStep, ChatTurn } from './session-chat';
+import type { ChatStep, ChatTurn } from './session-chat-types';
+import { date, record, text } from './transcript-values';
 
 /** The entry the runner adds for a file the agent shared (`runner sessions send-file`). */
 export const SHARED_ENTRY = 'oppenheimer.file';
@@ -38,22 +39,10 @@ export interface ChatSharedFile {
   at: Date | null;
 }
 
-type Loose = Record<string, unknown>;
-
-function record(value: unknown): Loose | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Loose)
-    : null;
-}
-
-function string(value: unknown): string | null {
-  return typeof value === 'string' && value.length > 0 ? value : null;
-}
-
 /** The preview's data, only as base64 of a JPEG: what an `img` shows and never runs. */
 function previewOf(value: unknown): string | null {
   const source = record(value);
-  const data = string(source?.data);
+  const data = text(source?.data);
   if (source?.type !== 'base64' || source.media_type !== 'image/jpeg' || !data) return null;
   return /^[A-Za-z0-9+/]+=*$/.test(data) ? `data:image/jpeg;base64,${data}` : null;
 }
@@ -61,31 +50,29 @@ function previewOf(value: unknown): string | null {
 /** A shared-file entry as the chat holds it; none for one it cannot read. */
 export function sharedFileOf(value: unknown): ChatSharedFile | null {
   const entry = record(value);
-  const id = string(entry?.id);
-  const name = string(entry?.name);
-  const path = string(entry?.path);
+  const id = text(entry?.id);
+  const name = text(entry?.name);
+  const path = text(entry?.path);
   if (entry?.type !== SHARED_ENTRY || !id || !name || !path) return null;
-  const at = string(entry.timestamp) ? new Date(String(entry.timestamp)) : null;
   return {
     id,
     name,
     path,
     size: typeof entry.size === 'number' && entry.size >= 0 ? entry.size : 0,
-    mediaType: string(entry.media_type) ?? 'application/octet-stream',
-    caption: string(entry.caption),
+    mediaType: text(entry.media_type) ?? 'application/octet-stream',
+    caption: text(entry.caption),
     preview: previewOf(entry.preview),
     text: typeof entry.text === 'string' ? entry.text : null,
-    at: at && !Number.isNaN(at.getTime()) ? at : null,
+    at: date(entry.timestamp),
   };
 }
 
 /** A visual entry as the chat holds it; none for one it cannot read. */
 export function sharedVisualOf(value: unknown): ChatSharedVisual | null {
   const entry = record(value);
-  const id = string(entry?.id);
+  const id = text(entry?.id);
   if (entry?.type !== VISUAL_ENTRY || !id || entry.visual === undefined) return null;
-  const at = string(entry.timestamp) ? new Date(String(entry.timestamp)) : null;
-  return { id, spec: entry.visual, at: at && !Number.isNaN(at.getTime()) ? at : null };
+  return { id, spec: entry.visual, at: date(entry.timestamp) };
 }
 
 /**

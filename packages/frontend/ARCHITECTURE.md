@@ -166,7 +166,8 @@ Nothing moves before its second consumer appears; nothing is written twice.
 `things` in the consumer package:
 
 1. `src/modules/things/thing.entity.ts` — plain classes with readonly fields,
-   as the UI needs them (`OrganizationEntity`).
+   as the UI needs them (`OrganizationEntity`). A wide one is made from named
+   props through `assignProps` (`SessionEntity`), never a long positional list.
 2. `src/modules/things/things.errors.ts` — client-side fallbacks, `as const
    satisfies Record<string, ErrorDefinition>`, codes `THINGS_CLIENT_001…`.
    They apply only when the API sent no problem document; `toAppError` keeps
@@ -174,6 +175,8 @@ Nothing moves before its second consumer appears; nothing is written twice.
 3. `src/modules/things/things.repository.ts` — `@injectable()`, each
    method one `callApi(ThingsErrors.X, async (api) => …)` that calls
    `heyApiSdk` through `api.body` / `api.result` and maps DTOs to entities.
+   The mapping is functions at the top of the file; once it outgrows them it
+   moves to `<name>.mappers.ts` beside it, as `bots` has.
 4. **A service only when there is a use case to hold.**
    `src/modules/things/things.service.ts` — `@injectable()`, injects the
    repository through `TOKENS.ThingsRepository` — exists when a method does
