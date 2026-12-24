@@ -1,2429 +1,2421 @@
 {
- "sessions": [
-  {
-   "id": "ses_d573b15faffejnzzo4U7VXu19t",
-   "slug": "clever-mountain",
-   "projectID": "global",
-   "directory": "/home/dev/src/app",
-   "path": "",
-   "summary": {
-    "additions": 0,
-    "deletions": 0,
-    "files": 0
-   },
-   "cost": 0,
-   "tokens": {
-    "input": 112500,
-    "output": 800,
-    "reasoning": 0,
-    "cache": {
-     "read": 0,
-     "write": 0
-    }
-   },
-   "title": "Fix the wallet",
-   "agent": "build",
-   "model": {
-    "id": "claude-opus-5-6",
-    "providerID": "standin"
-   },
-   "version": "1.19.6",
-   "time": {
-    "created": 1798127806981,
-    "updated": 1798127862728
-   }
-  }
- ],
- "messages": {
-  "ses_d573b15faffejnzzo4U7VXu19t": [
-   {
-    "info": {
-     "id": "msg_2a8c4ea6d0017dpL4BNSsuDf0Q",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127807085
-     },
-     "summary": {
-      "diffs": []
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c4ea70001i3hMAMZGzkJdcs",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c4ea6d0017dpL4BNSsuDf0Q",
-      "type": "text",
-      "text": "hello"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c4ea90001Ebx5yem26Kw0yU",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127807120,
-      "completed": 1798127809976
-     },
-     "parentID": "msg_2a8c4ea6d0017dpL4BNSsuDf0Q",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 2740,
-      "input": 2700,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "stop"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c4f3fc001LEytL8tvziaHaZ",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c4ea90001Ebx5yem26Kw0yU",
-      "type": "step-start",
-      "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
-     },
-     {
-      "id": "prt_2a8c4f400001crdh9OB6U3YfBO",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c4ea90001Ebx5yem26Kw0yU",
-      "type": "text",
-      "text": "Hello from the stand-in model.",
-      "time": {
-       "start": 1798127809536,
-       "end": 1798127809729
-      }
-     },
-     {
-      "id": "prt_2a8c4f51f001HtKNK71a69JzCo",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c4ea90001Ebx5yem26Kw0yU",
-      "type": "step-finish",
-      "reason": "stop",
-      "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
-      "cost": 0,
-      "tokens": {
-       "total": 2740,
-       "input": 2700,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c500e600120ZA2h1oA7sXn2",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127812838
-     },
-     "summary": {
-      "diffs": []
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c500e7001Rt9o795kMOUMi2",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c500e600120ZA2h1oA7sXn2",
-      "type": "text",
-      "text": "run it"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c500f300180T3zlQqgI6lDN",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127812851,
-      "completed": 1798127816113
-     },
-     "parentID": "msg_2a8c500e600120ZA2h1oA7sXn2",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 3040,
-      "input": 3000,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "tool-calls"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c50168001sA1GDq5WijID0V",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c500f300180T3zlQqgI6lDN",
-      "type": "step-start",
-      "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
-     },
-     {
-      "id": "prt_2a8c5016c001bETWt58wX3fgqq",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c500f300180T3zlQqgI6lDN",
-      "type": "reasoning",
-      "text": "The total has no start value.",
-      "time": {
-       "start": 1798127812972,
-       "end": 1798127813154
-      }
-     },
-     {
-      "id": "prt_2a8c502250010QPgt2a6lhD5ho",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c500f300180T3zlQqgI6lDN",
-      "type": "text",
-      "text": "Let me look. ",
-      "time": {
-       "start": 1798127813157,
-       "end": 1798127813305
-      }
-     },
-     {
-      "id": "prt_2a8c5027e001FkX2AyyZHI4CAA",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c500f300180T3zlQqgI6lDN",
-      "type": "tool",
-      "callID": "call_6",
-      "tool": "bash",
-      "state": {
-       "status": "completed",
-       "input": {
-        "command": "cat wallet.js && exit 3"
-       },
-       "output": "export const total = (rows) => rows.reduce((a, b) => a + b);\n",
-       "title": "cat wallet.js && exit 3",
-       "metadata": {
-        "output": "export const total = (rows) => rows.reduce((a, b) => a + b);\n",
-        "exit": 3,
-        "truncated": false
-       },
-       "time": {
-        "start": 1798127813257,
-        "end": 1798127815868
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c50d17001cSfTx03IfMUMtm",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c500f300180T3zlQqgI6lDN",
-      "type": "step-finish",
-      "reason": "tool-calls",
-      "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
-      "cost": 0,
-      "tokens": {
-       "total": 3040,
-       "input": 3000,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c50db6001lYdxidts7lbnAN",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127816118,
-      "completed": 1798127816624
-     },
-     "parentID": "msg_2a8c500e600120ZA2h1oA7sXn2",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 3340,
-      "input": 3300,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "stop"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c50e450016lzqmYC7tRiFUJ",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c50db6001lYdxidts7lbnAN",
-      "type": "step-start",
-      "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
-     },
-     {
-      "id": "prt_2a8c50e47001gqh1mC3E94pYJs",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c50db6001lYdxidts7lbnAN",
-      "type": "text",
-      "text": "Done with that.",
-      "time": {
-       "start": 1798127816263,
-       "end": 1798127816383
-      }
-     },
-     {
-      "id": "prt_2a8c50f18001eLGSxk8OxSGMcO",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c50db6001lYdxidts7lbnAN",
-      "type": "step-finish",
-      "reason": "stop",
-      "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
-      "cost": 0,
-      "tokens": {
-       "total": 3340,
-       "input": 3300,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c517b3001hWqYkGFAky9EN3",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127818675
-     },
-     "summary": {
-      "diffs": []
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c517b4001ZM5Ruom0YKdDnD",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c517b3001hWqYkGFAky9EN3",
-      "type": "text",
-      "text": "read it"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c517c00015KI1XFeLO3W7A2",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127818688,
-      "completed": 1798127819377
-     },
-     "parentID": "msg_2a8c517b3001hWqYkGFAky9EN3",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 3640,
-      "input": 3600,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "tool-calls"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c5183b001Rlr15wSWN2fhsU",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c517c00015KI1XFeLO3W7A2",
-      "type": "step-start",
-      "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
-     },
-     {
-      "id": "prt_2a8c5183d0015UCSqKKKJY1rYc",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c517c00015KI1XFeLO3W7A2",
-      "type": "reasoning",
-      "text": "The total has no start value.",
-      "time": {
-       "start": 1798127818813,
-       "end": 1798127818993
-      }
-     },
-     {
-      "id": "prt_2a8c518f4001xPRiLZYd6ctunx",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c517c00015KI1XFeLO3W7A2",
-      "type": "text",
-      "text": "Let me look. ",
-      "time": {
-       "start": 1798127818996,
-       "end": 1798127819144
-      }
-     },
-     {
-      "id": "prt_2a8c5194c001U9fHtlFsj214q6",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c517c00015KI1XFeLO3W7A2",
-      "type": "tool",
-      "callID": "call_8",
-      "tool": "read",
-      "state": {
-       "status": "completed",
-       "input": {
-        "filePath": "/home/dev/src/app/wallet.js"
-       },
-       "output": "<path>/home/dev/src/app/wallet.js</path>\n<type>file</type>\n<content>\n1: export const total = (rows) => rows.reduce((a, b) => a + b);\n\n(End of file - total 1 lines)\n</content>",
-       "title": "wallet.js",
-       "metadata": {
-        "preview": "export const total = (rows) => rows.reduce((a, b) => a + b);",
-        "truncated": false,
-        "loaded": [],
-        "display": {
-         "type": "file",
-         "path": "/home/dev/src/app/wallet.js",
-         "text": "export const total = (rows) => rows.reduce((a, b) => a + b);",
-         "lineStart": 1,
-         "lineEnd": 1,
-         "totalLines": 1,
-         "truncated": false
-        }
-       },
-       "time": {
-        "start": 1798127819092,
-        "end": 1798127819106
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c519dc001F7cy8vWarQZK20",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c517c00015KI1XFeLO3W7A2",
-      "type": "step-finish",
-      "reason": "tool-calls",
-      "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
-      "cost": 0,
-      "tokens": {
-       "total": 3640,
-       "input": 3600,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c51a75001hWW3MXyUKqjmjp",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127819382,
-      "completed": 1798127819850
-     },
-     "parentID": "msg_2a8c517b3001hWqYkGFAky9EN3",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 3940,
-      "input": 3900,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "stop"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c51ad8001Oddcw0zuVk8tpJ",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c51a75001hWW3MXyUKqjmjp",
-      "type": "step-start",
-      "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
-     },
-     {
-      "id": "prt_2a8c51ada001gOtOkMg0z8uoLl",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c51a75001hWW3MXyUKqjmjp",
-      "type": "text",
-      "text": "Done with that.",
-      "time": {
-       "start": 1798127819482,
-       "end": 1798127819601
-      }
-     },
-     {
-      "id": "prt_2a8c51bab001Jd25JS9yn1X2Te",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c51a75001hWW3MXyUKqjmjp",
-      "type": "step-finish",
-      "reason": "stop",
-      "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
-      "cost": 0,
-      "tokens": {
-       "total": 3940,
-       "input": 3900,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c522c30017VmLZJPX7MWOAY",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127821507
-     },
-     "summary": {
-      "diffs": [
-       {
-        "file": "wallet.js",
-        "patch": "Index: wallet.js\n===================================================================\n--- wallet.js\t\n+++ wallet.js\t\n@@ -1,1 +1,1 @@\n-export const total = (rows) => rows.reduce((a, b) => a + b);\n+export const total = (rows) => rows.reduce((a, b) => a + b, 0);\n",
-        "additions": 1,
-        "deletions": 1,
-        "status": "modified"
-       }
-      ]
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c522c4001LYULsj4zG3itcZ",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c522c30017VmLZJPX7MWOAY",
-      "type": "text",
-      "text": "patch it"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c522d2001ceZ2lJcDFysxQC",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127821522,
-      "completed": 1798127824911
-     },
-     "parentID": "msg_2a8c522c30017VmLZJPX7MWOAY",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 4240,
-      "input": 4200,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "tool-calls"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c5234c001rMNTIIxyOIoUrH",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
-      "type": "step-start",
-      "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
-     },
-     {
-      "id": "prt_2a8c5234e001gmx5fCJss9V7Gb",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
-      "type": "reasoning",
-      "text": "The total has no start value.",
-      "time": {
-       "start": 1798127821646,
-       "end": 1798127821827
-      }
-     },
-     {
-      "id": "prt_2a8c52406001h3oOtYTGVd54JJ",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
-      "type": "text",
-      "text": "Let me look. ",
-      "time": {
-       "start": 1798127821830,
-       "end": 1798127821979
-      }
-     },
-     {
-      "id": "prt_2a8c5245e001x719t4uZsGMkOo",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
-      "type": "tool",
-      "callID": "call_10",
-      "tool": "edit",
-      "state": {
-       "status": "completed",
-       "input": {
-        "filePath": "/home/dev/src/app/wallet.js",
-        "oldString": "a + b)",
-        "newString": "a + b, 0)"
-       },
-       "output": "Edit applied successfully.",
-       "title": "wallet.js",
-       "metadata": {
-        "diagnostics": {},
-        "diff": "Index: /home/dev/src/app/wallet.js\n===================================================================\n--- /home/dev/src/app/wallet.js\n+++ /home/dev/src/app/wallet.js\n@@ -1,1 +1,1 @@\n-export const total = (rows) => rows.reduce((a, b) => a + b);\n+export const total = (rows) => rows.reduce((a, b) => a + b, 0);\n",
-        "filediff": {
-         "file": "/home/dev/src/app/wallet.js",
-         "patch": "Index: /home/dev/src/app/wallet.js\n===================================================================\n--- /home/dev/src/app/wallet.js\n+++ /home/dev/src/app/wallet.js\n@@ -1,1 +1,1 @@\n-export const total = (rows) => rows.reduce((a, b) => a + b);\n+export const total = (rows) => rows.reduce((a, b) => a + b, 0);\n",
-         "additions": 1,
-         "deletions": 1
-        },
-        "truncated": false
-       },
-       "time": {
-        "start": 1798127821928,
-        "end": 1798127824508
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c52f0400127x2D67eH8nuHM",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
-      "type": "step-finish",
-      "reason": "tool-calls",
-      "snapshot": "59222a35c4d598e5e41ac67b6b2a4e89b4fde153",
-      "cost": 0,
-      "tokens": {
-       "total": 4240,
-       "input": 4200,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c5300b001LpEFGrFDhRTiS6",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
-      "type": "patch",
-      "hash": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
-      "files": [
-       "/home/dev/src/app/wallet.js"
-      ]
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c53014001kYK3c0RuuVUYTZ",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127824916,
-      "completed": 1798127825482
-     },
-     "parentID": "msg_2a8c522c30017VmLZJPX7MWOAY",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 4540,
-      "input": 4500,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "stop"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c53086001bHXjINjcOqMEXy",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c53014001kYK3c0RuuVUYTZ",
-      "type": "step-start",
-      "snapshot": "59222a35c4d598e5e41ac67b6b2a4e89b4fde153"
-     },
-     {
-      "id": "prt_2a8c53088001gh954NzRRZuci1",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c53014001kYK3c0RuuVUYTZ",
-      "type": "text",
-      "text": "Done with that.",
-      "time": {
-       "start": 1798127825033,
-       "end": 1798127825151
-      }
-     },
-     {
-      "id": "prt_2a8c531b2001HWDM0Nz9CspJ50",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c53014001kYK3c0RuuVUYTZ",
-      "type": "step-finish",
-      "reason": "stop",
-      "snapshot": "59222a35c4d598e5e41ac67b6b2a4e89b4fde153",
-      "cost": 0,
-      "tokens": {
-       "total": 4540,
-       "input": 4500,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c53988001msov2j5MDswRzO",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127827336
-     },
-     "summary": {
-      "diffs": [
-       {
-        "file": "notes.md",
-        "patch": "Index: notes.md\n===================================================================\n--- notes.md\t\n+++ notes.md\t\n@@ -0,0 +1,1 @@\n+An empty wallet adds up to 0.\n",
-        "additions": 1,
+  "sessions": [
+    {
+      "id": "ses_d573b15faffejnzzo4U7VXu19t",
+      "slug": "clever-mountain",
+      "projectID": "global",
+      "directory": "/home/dev/src/app",
+      "path": "",
+      "summary": {
+        "additions": 0,
         "deletions": 0,
-        "status": "added"
-       }
-      ]
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c53988002BCyeqR00kr2vJt",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c53988001msov2j5MDswRzO",
-      "type": "text",
-      "text": "new file"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c53995001VCNg1xU2fI4tDe",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127827349,
-      "completed": 1798127830666
-     },
-     "parentID": "msg_2a8c53988001msov2j5MDswRzO",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 4840,
-      "input": 4800,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "tool-calls"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c53a000014SkQupJXJRHMB9",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
-      "type": "step-start",
-      "snapshot": "59222a35c4d598e5e41ac67b6b2a4e89b4fde153"
-     },
-     {
-      "id": "prt_2a8c53a020011nqIcvGq9C7Lhn",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
-      "type": "reasoning",
-      "text": "The total has no start value.",
-      "time": {
-       "start": 1798127827458,
-       "end": 1798127827642
-      }
-     },
-     {
-      "id": "prt_2a8c53abd001q6Pms3poxUXz9a",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
-      "type": "text",
-      "text": "Let me look. ",
-      "time": {
-       "start": 1798127827645,
-       "end": 1798127827794
-      }
-     },
-     {
-      "id": "prt_2a8c53b26001aEyNP2g10FAIZQ",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
-      "type": "tool",
-      "callID": "call_12",
-      "tool": "write",
-      "state": {
-       "status": "completed",
-       "input": {
-        "filePath": "/home/dev/src/app/notes.md",
-        "content": "An empty wallet adds up to 0.\n"
-       },
-       "output": "Wrote file successfully.",
-       "title": "notes.md",
-       "metadata": {
-        "diagnostics": {},
-        "filepath": "/home/dev/src/app/notes.md",
-        "exists": false,
-        "truncated": false
-       },
-       "time": {
-        "start": 1798127827759,
-        "end": 1798127830325
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c545c1001qDSyODQnUwQVpO",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
-      "type": "step-finish",
-      "reason": "tool-calls",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+        "files": 0
+      },
       "cost": 0,
       "tokens": {
-       "total": 4840,
-       "input": 4800,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c5467e001Bl6g4NjE0I7sx5",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
-      "type": "patch",
-      "hash": "59222a35c4d598e5e41ac67b6b2a4e89b4fde153",
-      "files": [
-       "/home/dev/src/app/notes.md"
-      ]
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c5468f0019vaYFb4NIJMKmo",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127830671,
-      "completed": 1798127831334
-     },
-     "parentID": "msg_2a8c53988001msov2j5MDswRzO",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 5140,
-      "input": 5100,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "stop"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c5471e001262vRhXhQYC5NY",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5468f0019vaYFb4NIJMKmo",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c54722001eCeakRD1SC6aW4",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5468f0019vaYFb4NIJMKmo",
-      "type": "text",
-      "text": "Done with that.",
+        "input": 112500,
+        "output": 800,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      },
+      "title": "Fix the wallet",
+      "agent": "build",
+      "model": {
+        "id": "claude-opus-5-6",
+        "providerID": "standin"
+      },
+      "version": "1.19.6",
       "time": {
-       "start": 1798127830818,
-       "end": 1798127830936
+        "created": 1798127806981,
+        "updated": 1798127862728
       }
-     },
-     {
-      "id": "prt_2a8c54886001LZ6q2o6U7CDqh4",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5468f0019vaYFb4NIJMKmo",
-      "type": "step-finish",
-      "reason": "stop",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 5140,
-       "input": 5100,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c5503b001lL7D3bluciI7Wk",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127833147
-     },
-     "summary": {
-      "diffs": []
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c5503c001Es8tLOHhYp6HSp",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5503b001lL7D3bluciI7Wk",
-      "type": "text",
-      "text": "find it"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c55048001uQzjh4ibWu7Wx7",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127833160,
-      "completed": 1798127833889
-     },
-     "parentID": "msg_2a8c5503b001lL7D3bluciI7Wk",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 5440,
-      "input": 5400,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "tool-calls"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c550b6001WMhN3nlS4ra6dG",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55048001uQzjh4ibWu7Wx7",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c550b8001fEFp6FC5hQNCBt",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55048001uQzjh4ibWu7Wx7",
-      "type": "reasoning",
-      "text": "The total has no start value.",
-      "time": {
-       "start": 1798127833273,
-       "end": 1798127833453
-      }
-     },
-     {
-      "id": "prt_2a8c55170001xEZHX4TIQ4lMMP",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55048001uQzjh4ibWu7Wx7",
-      "type": "text",
-      "text": "Let me look. ",
-      "time": {
-       "start": 1798127833456,
-       "end": 1798127833604
-      }
-     },
-     {
-      "id": "prt_2a8c551c8001ZkhPsUXHW52M7j",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55048001uQzjh4ibWu7Wx7",
-      "type": "tool",
-      "callID": "call_14",
-      "tool": "grep",
-      "state": {
-       "status": "completed",
-       "input": {
-        "pattern": "reduce"
-       },
-       "output": "Found 1 matches\n/home/dev/src/app/wallet.js:\n  Line 1: export const total = (rows) => rows.reduce((a, b) => a + b, 0);\n",
-       "title": "reduce",
-       "metadata": {
-        "matches": 1,
-        "truncated": false
-       },
-       "time": {
-        "start": 1798127833552,
-        "end": 1798127833626
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c5526c001aQyR9MVGkHRU2V",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55048001uQzjh4ibWu7Wx7",
-      "type": "step-finish",
-      "reason": "tool-calls",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 5440,
-       "input": 5400,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c55328001Nr3cW3lhMVT7jm",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127833897,
-      "completed": 1798127834371
-     },
-     "parentID": "msg_2a8c5503b001lL7D3bluciI7Wk",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 5740,
-      "input": 5700,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "stop"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c5539a00105viLvODIuluFe",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55328001Nr3cW3lhMVT7jm",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c5539c001GpCcG9D5tjheBN",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55328001Nr3cW3lhMVT7jm",
-      "type": "text",
-      "text": "Done with that.",
-      "time": {
-       "start": 1798127834013,
-       "end": 1798127834131
-      }
-     },
-     {
-      "id": "prt_2a8c5546e001PozxF0t6DP0X3x",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55328001Nr3cW3lhMVT7jm",
-      "type": "step-finish",
-      "reason": "stop",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 5740,
-       "input": 5700,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c55b3b001EH6vWGIKqduR5u",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127835963
-     },
-     "summary": {
-      "diffs": []
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c55b3c0017Va3BbVmzNrEp1",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55b3b001EH6vWGIKqduR5u",
-      "type": "text",
-      "text": "look around"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c55b470015wfaq8DGlpQk4j",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127835975,
-      "completed": 1798127836636
-     },
-     "parentID": "msg_2a8c55b3b001EH6vWGIKqduR5u",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 6040,
-      "input": 6000,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "tool-calls"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c55bb500161UFlfNChnII6Q",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55b470015wfaq8DGlpQk4j",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c55bb8001tgaf3fReoU2Qgj",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55b470015wfaq8DGlpQk4j",
-      "type": "reasoning",
-      "text": "The total has no start value.",
-      "time": {
-       "start": 1798127836088,
-       "end": 1798127836268
-      }
-     },
-     {
-      "id": "prt_2a8c55c6f001SJ8hNfCUpnzflz",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55b470015wfaq8DGlpQk4j",
-      "type": "text",
-      "text": "Let me look. ",
-      "time": {
-       "start": 1798127836271,
-       "end": 1798127836419
-      }
-     },
-     {
-      "id": "prt_2a8c55cc70019n5g4nmOMf1jm9",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55b470015wfaq8DGlpQk4j",
-      "type": "tool",
-      "callID": "call_16",
-      "tool": "glob",
-      "state": {
-       "status": "completed",
-       "input": {
-        "pattern": "*.js"
-       },
-       "output": "/home/dev/src/app/wallet.js",
-       "title": "",
-       "metadata": {
-        "count": 1,
-        "truncated": false
-       },
-       "time": {
-        "start": 1798127836366,
-        "end": 1798127836378
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c55d52001qK9D7p1BuPQURx",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55b470015wfaq8DGlpQk4j",
-      "type": "step-finish",
-      "reason": "tool-calls",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 6040,
-       "input": 6000,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c55de2001CILtFGSOr4PF47",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127836642,
-      "completed": 1798127837122
-     },
-     "parentID": "msg_2a8c55b3b001EH6vWGIKqduR5u",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 6340,
-      "input": 6300,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "stop"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c55e5f001A6UhR8zSV4UVkl",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55de2001CILtFGSOr4PF47",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c55e62001M0ozK76wHnm1Rg",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55de2001CILtFGSOr4PF47",
-      "type": "text",
-      "text": "Done with that.",
-      "time": {
-       "start": 1798127836770,
-       "end": 1798127836888
-      }
-     },
-     {
-      "id": "prt_2a8c55f2f0017inEAZwXAhBWE3",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c55de2001CILtFGSOr4PF47",
-      "type": "step-finish",
-      "reason": "stop",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 6340,
-       "input": 6300,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c56646001taySC9KKskfkNk",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127838790
-     },
-     "summary": {
-      "diffs": []
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c566470010nGd2UbgWxSRAw",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c56646001taySC9KKskfkNk",
-      "type": "text",
-      "text": "plan it"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c56652001eRU2EqvJGRiKv3",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127838802,
-      "completed": 1798127839488
-     },
-     "parentID": "msg_2a8c56646001taySC9KKskfkNk",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 6640,
-      "input": 6600,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "tool-calls"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c566c5001t4IaBJPvdnh82D",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c56652001eRU2EqvJGRiKv3",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c566c7001eCMs0ZFNIGlM7f",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c56652001eRU2EqvJGRiKv3",
-      "type": "reasoning",
-      "text": "The total has no start value.",
-      "time": {
-       "start": 1798127838919,
-       "end": 1798127839099
-      }
-     },
-     {
-      "id": "prt_2a8c5677f001VLiKp1SvPTTXzb",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c56652001eRU2EqvJGRiKv3",
-      "type": "text",
-      "text": "Let me look. ",
-      "time": {
-       "start": 1798127839103,
-       "end": 1798127839252
-      }
-     },
-     {
-      "id": "prt_2a8c567d70010FlfJ7NFKYd3h6",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c56652001eRU2EqvJGRiKv3",
-      "type": "tool",
-      "callID": "call_18",
-      "tool": "todowrite",
-      "state": {
-       "status": "completed",
-       "input": {
-        "todos": [
-         {
-          "content": "Fix the total",
-          "status": "completed",
-          "priority": "high"
-         },
-         {
-          "content": "Add a test",
-          "status": "in_progress",
-          "priority": "medium"
-         }
-        ]
-       },
-       "output": "[\n  {\n    \"content\": \"Fix the total\",\n    \"status\": \"completed\",\n    \"priority\": \"high\"\n  },\n  {\n    \"content\": \"Add a test\",\n    \"status\": \"in_progress\",\n    \"priority\": \"medium\"\n  }\n]",
-       "title": "1 todos",
-       "metadata": {
-        "todos": [
-         {
-          "content": "Fix the total",
-          "status": "completed",
-          "priority": "high"
-         },
-         {
-          "content": "Add a test",
-          "status": "in_progress",
-          "priority": "medium"
-         }
-        ],
-        "truncated": false
-       },
-       "time": {
-        "start": 1798127839201,
-        "end": 1798127839204
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c5686c001B2gVvrt5mMp6gZ",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c56652001eRU2EqvJGRiKv3",
-      "type": "step-finish",
-      "reason": "tool-calls",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 6640,
-       "input": 6600,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c56906001zttUKGzY9enKuS",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127839494,
-      "completed": 1798127840004
-     },
-     "parentID": "msg_2a8c56646001taySC9KKskfkNk",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 6940,
-      "input": 6900,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "stop"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c56976001WCnjPLxE8Hesdg",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c56906001zttUKGzY9enKuS",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c569780011ZM0Gp0sTwGZFE",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c56906001zttUKGzY9enKuS",
-      "type": "text",
-      "text": "Done with that.",
-      "time": {
-       "start": 1798127839608,
-       "end": 1798127839744
-      }
-     },
-     {
-      "id": "prt_2a8c56a5e001Cn8HxFr9qPrpqc",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c56906001zttUKGzY9enKuS",
-      "type": "step-finish",
-      "reason": "stop",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 6940,
-       "input": 6900,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c5713e0018rO0435XS70k1k",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127841598
-     },
-     "summary": {
-      "diffs": []
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c5713e002anQuahTBZUi7hF",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5713e0018rO0435XS70k1k",
-      "type": "text",
-      "text": "send someone"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c5714a001CIxKokNXm84K4d",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127841610,
-      "completed": 1798127842876
-     },
-     "parentID": "msg_2a8c5713e0018rO0435XS70k1k",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 7240,
-      "input": 7200,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "tool-calls"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c571c3001VzS2NRm7TP3C1s",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5714a001CIxKokNXm84K4d",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c571c5001pJ4jeH5UwdaNsV",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5714a001CIxKokNXm84K4d",
-      "type": "reasoning",
-      "text": "The total has no start value.",
-      "time": {
-       "start": 1798127841733,
-       "end": 1798127841913
-      }
-     },
-     {
-      "id": "prt_2a8c5727d001OsxqiRjLFnszns",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5714a001CIxKokNXm84K4d",
-      "type": "text",
-      "text": "Let me look. ",
-      "time": {
-       "start": 1798127841917,
-       "end": 1798127842065
-      }
-     },
-     {
-      "id": "prt_2a8c572d4001bLqlnzpjuZVRBE",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5714a001CIxKokNXm84K4d",
-      "type": "tool",
-      "callID": "call_20",
-      "tool": "task",
-      "state": {
-       "status": "completed",
-       "input": {
-        "description": "Find the total",
-        "prompt": "Say hello.",
-        "subagent_type": "explore"
-       },
-       "output": "<task id=\"ses_d573a8d21ffeIqCqybsT63WMwr\" state=\"completed\">\n<task_result>\nHello from the stand-in model.\n</task_result>\n</task>",
-       "title": "Find the total",
-       "metadata": {
-        "parentSessionId": "ses_d573b15faffejnzzo4U7VXu19t",
-        "sessionId": "ses_d573a8d21ffeIqCqybsT63WMwr",
-        "model": {
-         "modelID": "claude-opus-5-6",
-         "providerID": "standin"
-        },
-        "truncated": false
-       },
-       "time": {
-        "start": 1798127842022,
-        "end": 1798127842617
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c57593001vVbOKKLzYRpqK4",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5714a001CIxKokNXm84K4d",
-      "type": "step-finish",
-      "reason": "tool-calls",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 7240,
-       "input": 7200,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c57642001c7YO74hXkIXJWv",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127842882,
-      "completed": 1798127843476
-     },
-     "parentID": "msg_2a8c5713e0018rO0435XS70k1k",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 7840,
-      "input": 7800,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "stop"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c576a9001mIF0Xv26zYN8H7",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c57642001c7YO74hXkIXJWv",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c576ad001anyd2O1KTXAPwo",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c57642001c7YO74hXkIXJWv",
-      "type": "text",
-      "text": "Done with that.",
-      "time": {
-       "start": 1798127842989,
-       "end": 1798127843106
-      }
-     },
-     {
-      "id": "prt_2a8c577fc001Ouzj5Zx43iXpQ3",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c57642001c7YO74hXkIXJWv",
-      "type": "step-finish",
-      "reason": "stop",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 7840,
-       "input": 7800,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c5821d001UfZZW3zXSPuMCB",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127845917
-     },
-     "summary": {
-      "diffs": []
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c5821e001DlvsEaA2aqL45z",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5821d001UfZZW3zXSPuMCB",
-      "type": "text",
-      "text": "ask me"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c5822a001PLbiq9a3SteYIG",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127845930,
-      "completed": 1798127849290
-     },
-     "parentID": "msg_2a8c5821d001UfZZW3zXSPuMCB",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 8140,
-      "input": 8100,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "tool-calls"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c582b0001v2Z5pEFYHVVkyz",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5822a001PLbiq9a3SteYIG",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c582b3001u1C6HY8W6Fv65S",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5822a001PLbiq9a3SteYIG",
-      "type": "reasoning",
-      "text": "The total has no start value.",
-      "time": {
-       "start": 1798127846067,
-       "end": 1798127846246
-      }
-     },
-     {
-      "id": "prt_2a8c5836a001B63gPkGFNlFqbK",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5822a001PLbiq9a3SteYIG",
-      "type": "text",
-      "text": "Let me look. ",
-      "time": {
-       "start": 1798127846250,
-       "end": 1798127846404
-      }
-     },
-     {
-      "id": "prt_2a8c583c2001P0KmLoXgUmHJzH",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5822a001PLbiq9a3SteYIG",
-      "type": "tool",
-      "callID": "call_23",
-      "tool": "question",
-      "state": {
-       "status": "completed",
-       "input": {
-        "questions": [
-         {
-          "question": "Which total should an empty wallet have?",
-          "header": "Total",
-          "options": [
-           {
-            "label": "Zero",
-            "description": "Adds up to 0"
-           },
-           {
-            "label": "None",
-            "description": "Shows a dash"
-           }
-          ]
-         }
-        ]
-       },
-       "output": "User has answered your questions: \"Which total should an empty wallet have?\"=\"Zero\". You can now continue with the user's answers in mind.",
-       "title": "Asked 1 question",
-       "metadata": {
-        "answers": [
-         [
-          "Zero"
-         ]
-        ],
-        "truncated": false
-       },
-       "time": {
-        "start": 1798127846349,
-        "end": 1798127848932
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c58e8600197y6OoIxwg2QdP",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5822a001PLbiq9a3SteYIG",
-      "type": "step-finish",
-      "reason": "tool-calls",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 8140,
-       "input": 8100,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c58f51001mQICn46CsCi0Et",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127849297,
-      "completed": 1798127849988
-     },
-     "parentID": "msg_2a8c5821d001UfZZW3zXSPuMCB",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 8440,
-      "input": 8400,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "stop"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c58ff8001ag5w7H9qMNbnz8",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c58f51001mQICn46CsCi0Et",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c58ffb001LN7pH48GlEHXKr",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c58f51001mQICn46CsCi0Et",
-      "type": "text",
-      "text": "Done with that.",
-      "time": {
-       "start": 1798127849467,
-       "end": 1798127849589
-      }
-     },
-     {
-      "id": "prt_2a8c5912b001kSWJ7HP1G5RWAp",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c58f51001mQICn46CsCi0Et",
-      "type": "step-finish",
-      "reason": "stop",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 8440,
-       "input": 8400,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c598fa0015UpHsLjPJ6JNd9",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127851770
-     },
-     "summary": {
-      "diffs": []
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c598fa002XdDVKiRqprsshE",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c598fa0015UpHsLjPJ6JNd9",
-      "type": "text",
-      "text": "wait for it"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c59906001EbCXBe0FGdHpPo",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127851782,
-      "completed": 1798127857293
-     },
-     "error": {
-      "name": "MessageAbortedError",
-      "data": {
-       "message": "Aborted"
-      }
-     },
-     "parentID": "msg_2a8c598fa0015UpHsLjPJ6JNd9",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "input": 0,
-      "output": 0,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c59988001kGX4u72lRVuGyN",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c59906001EbCXBe0FGdHpPo",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c5998b001HjOab11tsIEgvr",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c59906001EbCXBe0FGdHpPo",
-      "type": "reasoning",
-      "text": "The total has no start value.",
-      "time": {
-       "start": 1798127851915,
-       "end": 1798127852094
-      }
-     },
-     {
-      "id": "prt_2a8c59a42001rtEsbpeZaRW1fq",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c59906001EbCXBe0FGdHpPo",
-      "type": "text",
-      "text": "Let me look. ",
-      "time": {
-       "start": 1798127852098,
-       "end": 1798127852249
-      }
-     },
-     {
-      "id": "prt_2a8c59a9b001LkpB94qPN5F6TL",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c59906001EbCXBe0FGdHpPo",
-      "type": "tool",
-      "callID": "call_25",
-      "tool": "bash",
-      "state": {
-       "status": "completed",
-       "input": {
-        "command": "sleep 60"
-       },
-       "output": "(no output)\n\n<shell_metadata>\nUser aborted the command\n</shell_metadata>",
-       "title": "sleep 60",
-       "metadata": {
-        "output": "(no output)\n\n<shell_metadata>\nUser aborted the command\n</shell_metadata>",
-        "exit": null,
-        "truncated": false
-       },
-       "time": {
-        "start": 1798127852196,
-        "end": 1798127857129
-       }
-      }
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c5b6fd001Z1XnBjlEmI2iAa",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "user",
-     "time": {
-      "created": 1798127859453
-     },
-     "summary": {
-      "diffs": []
-     },
-     "agent": "build",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c5b6fd0020o3Hc6Yfh0WurU",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5b6fd001Z1XnBjlEmI2iAa",
-      "type": "text",
-      "text": "run it"
-     }
-    ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c5b7120016B3cZfVSQiWXG7",
-     "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-     "role": "assistant",
-     "time": {
-      "created": 1798127859474,
-      "completed": 1798127862721
-     },
-     "parentID": "msg_2a8c5b6fd001Z1XnBjlEmI2iAa",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "build",
-     "agent": "build",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 9040,
-      "input": 9000,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "tool-calls"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c5b785001aiE4cuMNm705kd",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5b7120016B3cZfVSQiWXG7",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c5b7880013m2Q0u0TO9l33C",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5b7120016B3cZfVSQiWXG7",
-      "type": "reasoning",
-      "text": "The total has no start value.",
-      "time": {
-       "start": 1798127859592,
-       "end": 1798127859771
-      }
-     },
-     {
-      "id": "prt_2a8c5b83f001IOjFiAPIWetPgc",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5b7120016B3cZfVSQiWXG7",
-      "type": "text",
-      "text": "Let me look. ",
-      "time": {
-       "start": 1798127859775,
-       "end": 1798127859923
-      }
-     },
-     {
-      "id": "prt_2a8c5b8980014h7KdqDJ1Wi6XT",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5b7120016B3cZfVSQiWXG7",
-      "type": "tool",
-      "callID": "call_26",
-      "tool": "bash",
-      "state": {
-       "status": "error",
-       "input": {
-        "command": "cat wallet.js && exit 3"
-       },
-       "error": "The user rejected permission to use this specific tool call.",
-       "time": {
-        "start": 1798127859874,
-        "end": 1798127862462
-       }
-      }
-     },
-     {
-      "id": "prt_2a8c5c320001EQS7nsOfklsQAq",
-      "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
-      "messageID": "msg_2a8c5b7120016B3cZfVSQiWXG7",
-      "type": "step-finish",
-      "reason": "tool-calls",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 9040,
-       "input": 9000,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   }
+    }
   ],
-  "ses_d573a8d21ffeIqCqybsT63WMwr": [
-   {
-    "info": {
-     "id": "msg_2a8c572ed001WzYgDe9r1blKyD",
-     "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
-     "role": "user",
-     "time": {
-      "created": 1798127842030
-     },
-     "summary": {
-      "diffs": []
-     },
-     "agent": "explore",
-     "model": {
-      "providerID": "standin",
-      "modelID": "claude-opus-5-6"
-     }
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c572f20018tWPYwjPkFMD7p",
-      "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
-      "messageID": "msg_2a8c572ed001WzYgDe9r1blKyD",
-      "type": "text",
-      "text": "Say hello."
-     }
+  "messages": {
+    "ses_d573b15faffejnzzo4U7VXu19t": [
+      {
+        "info": {
+          "id": "msg_2a8c4ea6d0017dpL4BNSsuDf0Q",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127807085
+          },
+          "summary": {
+            "diffs": []
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c4ea70001i3hMAMZGzkJdcs",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c4ea6d0017dpL4BNSsuDf0Q",
+            "type": "text",
+            "text": "hello"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c4ea90001Ebx5yem26Kw0yU",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127807120,
+            "completed": 1798127809976
+          },
+          "parentID": "msg_2a8c4ea6d0017dpL4BNSsuDf0Q",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 2740,
+            "input": 2700,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "stop"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c4f3fc001LEytL8tvziaHaZ",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c4ea90001Ebx5yem26Kw0yU",
+            "type": "step-start",
+            "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
+          },
+          {
+            "id": "prt_2a8c4f400001crdh9OB6U3YfBO",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c4ea90001Ebx5yem26Kw0yU",
+            "type": "text",
+            "text": "Hello from the stand-in model.",
+            "time": {
+              "start": 1798127809536,
+              "end": 1798127809729
+            }
+          },
+          {
+            "id": "prt_2a8c4f51f001HtKNK71a69JzCo",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c4ea90001Ebx5yem26Kw0yU",
+            "type": "step-finish",
+            "reason": "stop",
+            "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
+            "cost": 0,
+            "tokens": {
+              "total": 2740,
+              "input": 2700,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c500e600120ZA2h1oA7sXn2",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127812838
+          },
+          "summary": {
+            "diffs": []
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c500e7001Rt9o795kMOUMi2",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c500e600120ZA2h1oA7sXn2",
+            "type": "text",
+            "text": "run it"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c500f300180T3zlQqgI6lDN",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127812851,
+            "completed": 1798127816113
+          },
+          "parentID": "msg_2a8c500e600120ZA2h1oA7sXn2",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 3040,
+            "input": 3000,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "tool-calls"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c50168001sA1GDq5WijID0V",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c500f300180T3zlQqgI6lDN",
+            "type": "step-start",
+            "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
+          },
+          {
+            "id": "prt_2a8c5016c001bETWt58wX3fgqq",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c500f300180T3zlQqgI6lDN",
+            "type": "reasoning",
+            "text": "The total has no start value.",
+            "time": {
+              "start": 1798127812972,
+              "end": 1798127813154
+            }
+          },
+          {
+            "id": "prt_2a8c502250010QPgt2a6lhD5ho",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c500f300180T3zlQqgI6lDN",
+            "type": "text",
+            "text": "Let me look. ",
+            "time": {
+              "start": 1798127813157,
+              "end": 1798127813305
+            }
+          },
+          {
+            "id": "prt_2a8c5027e001FkX2AyyZHI4CAA",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c500f300180T3zlQqgI6lDN",
+            "type": "tool",
+            "callID": "call_6",
+            "tool": "bash",
+            "state": {
+              "status": "completed",
+              "input": {
+                "command": "cat wallet.js && exit 3"
+              },
+              "output": "export const total = (rows) => rows.reduce((a, b) => a + b);\n",
+              "title": "cat wallet.js && exit 3",
+              "metadata": {
+                "output": "export const total = (rows) => rows.reduce((a, b) => a + b);\n",
+                "exit": 3,
+                "truncated": false
+              },
+              "time": {
+                "start": 1798127813257,
+                "end": 1798127815868
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c50d17001cSfTx03IfMUMtm",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c500f300180T3zlQqgI6lDN",
+            "type": "step-finish",
+            "reason": "tool-calls",
+            "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
+            "cost": 0,
+            "tokens": {
+              "total": 3040,
+              "input": 3000,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c50db6001lYdxidts7lbnAN",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127816118,
+            "completed": 1798127816624
+          },
+          "parentID": "msg_2a8c500e600120ZA2h1oA7sXn2",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 3340,
+            "input": 3300,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "stop"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c50e450016lzqmYC7tRiFUJ",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c50db6001lYdxidts7lbnAN",
+            "type": "step-start",
+            "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
+          },
+          {
+            "id": "prt_2a8c50e47001gqh1mC3E94pYJs",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c50db6001lYdxidts7lbnAN",
+            "type": "text",
+            "text": "Done with that.",
+            "time": {
+              "start": 1798127816263,
+              "end": 1798127816383
+            }
+          },
+          {
+            "id": "prt_2a8c50f18001eLGSxk8OxSGMcO",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c50db6001lYdxidts7lbnAN",
+            "type": "step-finish",
+            "reason": "stop",
+            "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
+            "cost": 0,
+            "tokens": {
+              "total": 3340,
+              "input": 3300,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c517b3001hWqYkGFAky9EN3",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127818675
+          },
+          "summary": {
+            "diffs": []
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c517b4001ZM5Ruom0YKdDnD",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c517b3001hWqYkGFAky9EN3",
+            "type": "text",
+            "text": "read it"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c517c00015KI1XFeLO3W7A2",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127818688,
+            "completed": 1798127819377
+          },
+          "parentID": "msg_2a8c517b3001hWqYkGFAky9EN3",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 3640,
+            "input": 3600,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "tool-calls"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c5183b001Rlr15wSWN2fhsU",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c517c00015KI1XFeLO3W7A2",
+            "type": "step-start",
+            "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
+          },
+          {
+            "id": "prt_2a8c5183d0015UCSqKKKJY1rYc",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c517c00015KI1XFeLO3W7A2",
+            "type": "reasoning",
+            "text": "The total has no start value.",
+            "time": {
+              "start": 1798127818813,
+              "end": 1798127818993
+            }
+          },
+          {
+            "id": "prt_2a8c518f4001xPRiLZYd6ctunx",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c517c00015KI1XFeLO3W7A2",
+            "type": "text",
+            "text": "Let me look. ",
+            "time": {
+              "start": 1798127818996,
+              "end": 1798127819144
+            }
+          },
+          {
+            "id": "prt_2a8c5194c001U9fHtlFsj214q6",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c517c00015KI1XFeLO3W7A2",
+            "type": "tool",
+            "callID": "call_8",
+            "tool": "read",
+            "state": {
+              "status": "completed",
+              "input": {
+                "filePath": "/home/dev/src/app/wallet.js"
+              },
+              "output": "<path>/home/dev/src/app/wallet.js</path>\n<type>file</type>\n<content>\n1: export const total = (rows) => rows.reduce((a, b) => a + b);\n\n(End of file - total 1 lines)\n</content>",
+              "title": "wallet.js",
+              "metadata": {
+                "preview": "export const total = (rows) => rows.reduce((a, b) => a + b);",
+                "truncated": false,
+                "loaded": [],
+                "display": {
+                  "type": "file",
+                  "path": "/home/dev/src/app/wallet.js",
+                  "text": "export const total = (rows) => rows.reduce((a, b) => a + b);",
+                  "lineStart": 1,
+                  "lineEnd": 1,
+                  "totalLines": 1,
+                  "truncated": false
+                }
+              },
+              "time": {
+                "start": 1798127819092,
+                "end": 1798127819106
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c519dc001F7cy8vWarQZK20",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c517c00015KI1XFeLO3W7A2",
+            "type": "step-finish",
+            "reason": "tool-calls",
+            "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
+            "cost": 0,
+            "tokens": {
+              "total": 3640,
+              "input": 3600,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c51a75001hWW3MXyUKqjmjp",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127819382,
+            "completed": 1798127819850
+          },
+          "parentID": "msg_2a8c517b3001hWqYkGFAky9EN3",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 3940,
+            "input": 3900,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "stop"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c51ad8001Oddcw0zuVk8tpJ",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c51a75001hWW3MXyUKqjmjp",
+            "type": "step-start",
+            "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
+          },
+          {
+            "id": "prt_2a8c51ada001gOtOkMg0z8uoLl",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c51a75001hWW3MXyUKqjmjp",
+            "type": "text",
+            "text": "Done with that.",
+            "time": {
+              "start": 1798127819482,
+              "end": 1798127819601
+            }
+          },
+          {
+            "id": "prt_2a8c51bab001Jd25JS9yn1X2Te",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c51a75001hWW3MXyUKqjmjp",
+            "type": "step-finish",
+            "reason": "stop",
+            "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
+            "cost": 0,
+            "tokens": {
+              "total": 3940,
+              "input": 3900,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c522c30017VmLZJPX7MWOAY",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127821507
+          },
+          "summary": {
+            "diffs": [
+              {
+                "file": "wallet.js",
+                "patch": "Index: wallet.js\n===================================================================\n--- wallet.js\t\n+++ wallet.js\t\n@@ -1,1 +1,1 @@\n-export const total = (rows) => rows.reduce((a, b) => a + b);\n+export const total = (rows) => rows.reduce((a, b) => a + b, 0);\n",
+                "additions": 1,
+                "deletions": 1,
+                "status": "modified"
+              }
+            ]
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c522c4001LYULsj4zG3itcZ",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c522c30017VmLZJPX7MWOAY",
+            "type": "text",
+            "text": "patch it"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c522d2001ceZ2lJcDFysxQC",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127821522,
+            "completed": 1798127824911
+          },
+          "parentID": "msg_2a8c522c30017VmLZJPX7MWOAY",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 4240,
+            "input": 4200,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "tool-calls"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c5234c001rMNTIIxyOIoUrH",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
+            "type": "step-start",
+            "snapshot": "2d7cec611af0b93fac4c49c250ca9b76a47de3da"
+          },
+          {
+            "id": "prt_2a8c5234e001gmx5fCJss9V7Gb",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
+            "type": "reasoning",
+            "text": "The total has no start value.",
+            "time": {
+              "start": 1798127821646,
+              "end": 1798127821827
+            }
+          },
+          {
+            "id": "prt_2a8c52406001h3oOtYTGVd54JJ",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
+            "type": "text",
+            "text": "Let me look. ",
+            "time": {
+              "start": 1798127821830,
+              "end": 1798127821979
+            }
+          },
+          {
+            "id": "prt_2a8c5245e001x719t4uZsGMkOo",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
+            "type": "tool",
+            "callID": "call_10",
+            "tool": "edit",
+            "state": {
+              "status": "completed",
+              "input": {
+                "filePath": "/home/dev/src/app/wallet.js",
+                "oldString": "a + b)",
+                "newString": "a + b, 0)"
+              },
+              "output": "Edit applied successfully.",
+              "title": "wallet.js",
+              "metadata": {
+                "diagnostics": {},
+                "diff": "Index: /home/dev/src/app/wallet.js\n===================================================================\n--- /home/dev/src/app/wallet.js\n+++ /home/dev/src/app/wallet.js\n@@ -1,1 +1,1 @@\n-export const total = (rows) => rows.reduce((a, b) => a + b);\n+export const total = (rows) => rows.reduce((a, b) => a + b, 0);\n",
+                "filediff": {
+                  "file": "/home/dev/src/app/wallet.js",
+                  "patch": "Index: /home/dev/src/app/wallet.js\n===================================================================\n--- /home/dev/src/app/wallet.js\n+++ /home/dev/src/app/wallet.js\n@@ -1,1 +1,1 @@\n-export const total = (rows) => rows.reduce((a, b) => a + b);\n+export const total = (rows) => rows.reduce((a, b) => a + b, 0);\n",
+                  "additions": 1,
+                  "deletions": 1
+                },
+                "truncated": false
+              },
+              "time": {
+                "start": 1798127821928,
+                "end": 1798127824508
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c52f0400127x2D67eH8nuHM",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
+            "type": "step-finish",
+            "reason": "tool-calls",
+            "snapshot": "59222a35c4d598e5e41ac67b6b2a4e89b4fde153",
+            "cost": 0,
+            "tokens": {
+              "total": 4240,
+              "input": 4200,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c5300b001LpEFGrFDhRTiS6",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c522d2001ceZ2lJcDFysxQC",
+            "type": "patch",
+            "hash": "2d7cec611af0b93fac4c49c250ca9b76a47de3da",
+            "files": ["/home/dev/src/app/wallet.js"]
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c53014001kYK3c0RuuVUYTZ",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127824916,
+            "completed": 1798127825482
+          },
+          "parentID": "msg_2a8c522c30017VmLZJPX7MWOAY",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 4540,
+            "input": 4500,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "stop"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c53086001bHXjINjcOqMEXy",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c53014001kYK3c0RuuVUYTZ",
+            "type": "step-start",
+            "snapshot": "59222a35c4d598e5e41ac67b6b2a4e89b4fde153"
+          },
+          {
+            "id": "prt_2a8c53088001gh954NzRRZuci1",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c53014001kYK3c0RuuVUYTZ",
+            "type": "text",
+            "text": "Done with that.",
+            "time": {
+              "start": 1798127825033,
+              "end": 1798127825151
+            }
+          },
+          {
+            "id": "prt_2a8c531b2001HWDM0Nz9CspJ50",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c53014001kYK3c0RuuVUYTZ",
+            "type": "step-finish",
+            "reason": "stop",
+            "snapshot": "59222a35c4d598e5e41ac67b6b2a4e89b4fde153",
+            "cost": 0,
+            "tokens": {
+              "total": 4540,
+              "input": 4500,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c53988001msov2j5MDswRzO",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127827336
+          },
+          "summary": {
+            "diffs": [
+              {
+                "file": "notes.md",
+                "patch": "Index: notes.md\n===================================================================\n--- notes.md\t\n+++ notes.md\t\n@@ -0,0 +1,1 @@\n+An empty wallet adds up to 0.\n",
+                "additions": 1,
+                "deletions": 0,
+                "status": "added"
+              }
+            ]
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c53988002BCyeqR00kr2vJt",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c53988001msov2j5MDswRzO",
+            "type": "text",
+            "text": "new file"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c53995001VCNg1xU2fI4tDe",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127827349,
+            "completed": 1798127830666
+          },
+          "parentID": "msg_2a8c53988001msov2j5MDswRzO",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 4840,
+            "input": 4800,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "tool-calls"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c53a000014SkQupJXJRHMB9",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
+            "type": "step-start",
+            "snapshot": "59222a35c4d598e5e41ac67b6b2a4e89b4fde153"
+          },
+          {
+            "id": "prt_2a8c53a020011nqIcvGq9C7Lhn",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
+            "type": "reasoning",
+            "text": "The total has no start value.",
+            "time": {
+              "start": 1798127827458,
+              "end": 1798127827642
+            }
+          },
+          {
+            "id": "prt_2a8c53abd001q6Pms3poxUXz9a",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
+            "type": "text",
+            "text": "Let me look. ",
+            "time": {
+              "start": 1798127827645,
+              "end": 1798127827794
+            }
+          },
+          {
+            "id": "prt_2a8c53b26001aEyNP2g10FAIZQ",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
+            "type": "tool",
+            "callID": "call_12",
+            "tool": "write",
+            "state": {
+              "status": "completed",
+              "input": {
+                "filePath": "/home/dev/src/app/notes.md",
+                "content": "An empty wallet adds up to 0.\n"
+              },
+              "output": "Wrote file successfully.",
+              "title": "notes.md",
+              "metadata": {
+                "diagnostics": {},
+                "filepath": "/home/dev/src/app/notes.md",
+                "exists": false,
+                "truncated": false
+              },
+              "time": {
+                "start": 1798127827759,
+                "end": 1798127830325
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c545c1001qDSyODQnUwQVpO",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
+            "type": "step-finish",
+            "reason": "tool-calls",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 4840,
+              "input": 4800,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c5467e001Bl6g4NjE0I7sx5",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c53995001VCNg1xU2fI4tDe",
+            "type": "patch",
+            "hash": "59222a35c4d598e5e41ac67b6b2a4e89b4fde153",
+            "files": ["/home/dev/src/app/notes.md"]
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c5468f0019vaYFb4NIJMKmo",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127830671,
+            "completed": 1798127831334
+          },
+          "parentID": "msg_2a8c53988001msov2j5MDswRzO",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 5140,
+            "input": 5100,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "stop"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c5471e001262vRhXhQYC5NY",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5468f0019vaYFb4NIJMKmo",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c54722001eCeakRD1SC6aW4",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5468f0019vaYFb4NIJMKmo",
+            "type": "text",
+            "text": "Done with that.",
+            "time": {
+              "start": 1798127830818,
+              "end": 1798127830936
+            }
+          },
+          {
+            "id": "prt_2a8c54886001LZ6q2o6U7CDqh4",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5468f0019vaYFb4NIJMKmo",
+            "type": "step-finish",
+            "reason": "stop",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 5140,
+              "input": 5100,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c5503b001lL7D3bluciI7Wk",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127833147
+          },
+          "summary": {
+            "diffs": []
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c5503c001Es8tLOHhYp6HSp",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5503b001lL7D3bluciI7Wk",
+            "type": "text",
+            "text": "find it"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c55048001uQzjh4ibWu7Wx7",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127833160,
+            "completed": 1798127833889
+          },
+          "parentID": "msg_2a8c5503b001lL7D3bluciI7Wk",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 5440,
+            "input": 5400,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "tool-calls"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c550b6001WMhN3nlS4ra6dG",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55048001uQzjh4ibWu7Wx7",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c550b8001fEFp6FC5hQNCBt",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55048001uQzjh4ibWu7Wx7",
+            "type": "reasoning",
+            "text": "The total has no start value.",
+            "time": {
+              "start": 1798127833273,
+              "end": 1798127833453
+            }
+          },
+          {
+            "id": "prt_2a8c55170001xEZHX4TIQ4lMMP",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55048001uQzjh4ibWu7Wx7",
+            "type": "text",
+            "text": "Let me look. ",
+            "time": {
+              "start": 1798127833456,
+              "end": 1798127833604
+            }
+          },
+          {
+            "id": "prt_2a8c551c8001ZkhPsUXHW52M7j",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55048001uQzjh4ibWu7Wx7",
+            "type": "tool",
+            "callID": "call_14",
+            "tool": "grep",
+            "state": {
+              "status": "completed",
+              "input": {
+                "pattern": "reduce"
+              },
+              "output": "Found 1 matches\n/home/dev/src/app/wallet.js:\n  Line 1: export const total = (rows) => rows.reduce((a, b) => a + b, 0);\n",
+              "title": "reduce",
+              "metadata": {
+                "matches": 1,
+                "truncated": false
+              },
+              "time": {
+                "start": 1798127833552,
+                "end": 1798127833626
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c5526c001aQyR9MVGkHRU2V",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55048001uQzjh4ibWu7Wx7",
+            "type": "step-finish",
+            "reason": "tool-calls",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 5440,
+              "input": 5400,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c55328001Nr3cW3lhMVT7jm",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127833897,
+            "completed": 1798127834371
+          },
+          "parentID": "msg_2a8c5503b001lL7D3bluciI7Wk",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 5740,
+            "input": 5700,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "stop"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c5539a00105viLvODIuluFe",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55328001Nr3cW3lhMVT7jm",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c5539c001GpCcG9D5tjheBN",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55328001Nr3cW3lhMVT7jm",
+            "type": "text",
+            "text": "Done with that.",
+            "time": {
+              "start": 1798127834013,
+              "end": 1798127834131
+            }
+          },
+          {
+            "id": "prt_2a8c5546e001PozxF0t6DP0X3x",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55328001Nr3cW3lhMVT7jm",
+            "type": "step-finish",
+            "reason": "stop",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 5740,
+              "input": 5700,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c55b3b001EH6vWGIKqduR5u",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127835963
+          },
+          "summary": {
+            "diffs": []
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c55b3c0017Va3BbVmzNrEp1",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55b3b001EH6vWGIKqduR5u",
+            "type": "text",
+            "text": "look around"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c55b470015wfaq8DGlpQk4j",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127835975,
+            "completed": 1798127836636
+          },
+          "parentID": "msg_2a8c55b3b001EH6vWGIKqduR5u",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 6040,
+            "input": 6000,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "tool-calls"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c55bb500161UFlfNChnII6Q",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55b470015wfaq8DGlpQk4j",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c55bb8001tgaf3fReoU2Qgj",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55b470015wfaq8DGlpQk4j",
+            "type": "reasoning",
+            "text": "The total has no start value.",
+            "time": {
+              "start": 1798127836088,
+              "end": 1798127836268
+            }
+          },
+          {
+            "id": "prt_2a8c55c6f001SJ8hNfCUpnzflz",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55b470015wfaq8DGlpQk4j",
+            "type": "text",
+            "text": "Let me look. ",
+            "time": {
+              "start": 1798127836271,
+              "end": 1798127836419
+            }
+          },
+          {
+            "id": "prt_2a8c55cc70019n5g4nmOMf1jm9",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55b470015wfaq8DGlpQk4j",
+            "type": "tool",
+            "callID": "call_16",
+            "tool": "glob",
+            "state": {
+              "status": "completed",
+              "input": {
+                "pattern": "*.js"
+              },
+              "output": "/home/dev/src/app/wallet.js",
+              "title": "",
+              "metadata": {
+                "count": 1,
+                "truncated": false
+              },
+              "time": {
+                "start": 1798127836366,
+                "end": 1798127836378
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c55d52001qK9D7p1BuPQURx",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55b470015wfaq8DGlpQk4j",
+            "type": "step-finish",
+            "reason": "tool-calls",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 6040,
+              "input": 6000,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c55de2001CILtFGSOr4PF47",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127836642,
+            "completed": 1798127837122
+          },
+          "parentID": "msg_2a8c55b3b001EH6vWGIKqduR5u",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 6340,
+            "input": 6300,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "stop"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c55e5f001A6UhR8zSV4UVkl",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55de2001CILtFGSOr4PF47",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c55e62001M0ozK76wHnm1Rg",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55de2001CILtFGSOr4PF47",
+            "type": "text",
+            "text": "Done with that.",
+            "time": {
+              "start": 1798127836770,
+              "end": 1798127836888
+            }
+          },
+          {
+            "id": "prt_2a8c55f2f0017inEAZwXAhBWE3",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c55de2001CILtFGSOr4PF47",
+            "type": "step-finish",
+            "reason": "stop",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 6340,
+              "input": 6300,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c56646001taySC9KKskfkNk",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127838790
+          },
+          "summary": {
+            "diffs": []
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c566470010nGd2UbgWxSRAw",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c56646001taySC9KKskfkNk",
+            "type": "text",
+            "text": "plan it"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c56652001eRU2EqvJGRiKv3",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127838802,
+            "completed": 1798127839488
+          },
+          "parentID": "msg_2a8c56646001taySC9KKskfkNk",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 6640,
+            "input": 6600,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "tool-calls"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c566c5001t4IaBJPvdnh82D",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c56652001eRU2EqvJGRiKv3",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c566c7001eCMs0ZFNIGlM7f",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c56652001eRU2EqvJGRiKv3",
+            "type": "reasoning",
+            "text": "The total has no start value.",
+            "time": {
+              "start": 1798127838919,
+              "end": 1798127839099
+            }
+          },
+          {
+            "id": "prt_2a8c5677f001VLiKp1SvPTTXzb",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c56652001eRU2EqvJGRiKv3",
+            "type": "text",
+            "text": "Let me look. ",
+            "time": {
+              "start": 1798127839103,
+              "end": 1798127839252
+            }
+          },
+          {
+            "id": "prt_2a8c567d70010FlfJ7NFKYd3h6",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c56652001eRU2EqvJGRiKv3",
+            "type": "tool",
+            "callID": "call_18",
+            "tool": "todowrite",
+            "state": {
+              "status": "completed",
+              "input": {
+                "todos": [
+                  {
+                    "content": "Fix the total",
+                    "status": "completed",
+                    "priority": "high"
+                  },
+                  {
+                    "content": "Add a test",
+                    "status": "in_progress",
+                    "priority": "medium"
+                  }
+                ]
+              },
+              "output": "[\n  {\n    \"content\": \"Fix the total\",\n    \"status\": \"completed\",\n    \"priority\": \"high\"\n  },\n  {\n    \"content\": \"Add a test\",\n    \"status\": \"in_progress\",\n    \"priority\": \"medium\"\n  }\n]",
+              "title": "1 todos",
+              "metadata": {
+                "todos": [
+                  {
+                    "content": "Fix the total",
+                    "status": "completed",
+                    "priority": "high"
+                  },
+                  {
+                    "content": "Add a test",
+                    "status": "in_progress",
+                    "priority": "medium"
+                  }
+                ],
+                "truncated": false
+              },
+              "time": {
+                "start": 1798127839201,
+                "end": 1798127839204
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c5686c001B2gVvrt5mMp6gZ",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c56652001eRU2EqvJGRiKv3",
+            "type": "step-finish",
+            "reason": "tool-calls",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 6640,
+              "input": 6600,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c56906001zttUKGzY9enKuS",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127839494,
+            "completed": 1798127840004
+          },
+          "parentID": "msg_2a8c56646001taySC9KKskfkNk",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 6940,
+            "input": 6900,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "stop"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c56976001WCnjPLxE8Hesdg",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c56906001zttUKGzY9enKuS",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c569780011ZM0Gp0sTwGZFE",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c56906001zttUKGzY9enKuS",
+            "type": "text",
+            "text": "Done with that.",
+            "time": {
+              "start": 1798127839608,
+              "end": 1798127839744
+            }
+          },
+          {
+            "id": "prt_2a8c56a5e001Cn8HxFr9qPrpqc",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c56906001zttUKGzY9enKuS",
+            "type": "step-finish",
+            "reason": "stop",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 6940,
+              "input": 6900,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c5713e0018rO0435XS70k1k",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127841598
+          },
+          "summary": {
+            "diffs": []
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c5713e002anQuahTBZUi7hF",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5713e0018rO0435XS70k1k",
+            "type": "text",
+            "text": "send someone"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c5714a001CIxKokNXm84K4d",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127841610,
+            "completed": 1798127842876
+          },
+          "parentID": "msg_2a8c5713e0018rO0435XS70k1k",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 7240,
+            "input": 7200,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "tool-calls"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c571c3001VzS2NRm7TP3C1s",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5714a001CIxKokNXm84K4d",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c571c5001pJ4jeH5UwdaNsV",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5714a001CIxKokNXm84K4d",
+            "type": "reasoning",
+            "text": "The total has no start value.",
+            "time": {
+              "start": 1798127841733,
+              "end": 1798127841913
+            }
+          },
+          {
+            "id": "prt_2a8c5727d001OsxqiRjLFnszns",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5714a001CIxKokNXm84K4d",
+            "type": "text",
+            "text": "Let me look. ",
+            "time": {
+              "start": 1798127841917,
+              "end": 1798127842065
+            }
+          },
+          {
+            "id": "prt_2a8c572d4001bLqlnzpjuZVRBE",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5714a001CIxKokNXm84K4d",
+            "type": "tool",
+            "callID": "call_20",
+            "tool": "task",
+            "state": {
+              "status": "completed",
+              "input": {
+                "description": "Find the total",
+                "prompt": "Say hello.",
+                "subagent_type": "explore"
+              },
+              "output": "<task id=\"ses_d573a8d21ffeIqCqybsT63WMwr\" state=\"completed\">\n<task_result>\nHello from the stand-in model.\n</task_result>\n</task>",
+              "title": "Find the total",
+              "metadata": {
+                "parentSessionId": "ses_d573b15faffejnzzo4U7VXu19t",
+                "sessionId": "ses_d573a8d21ffeIqCqybsT63WMwr",
+                "model": {
+                  "modelID": "claude-opus-5-6",
+                  "providerID": "standin"
+                },
+                "truncated": false
+              },
+              "time": {
+                "start": 1798127842022,
+                "end": 1798127842617
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c57593001vVbOKKLzYRpqK4",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5714a001CIxKokNXm84K4d",
+            "type": "step-finish",
+            "reason": "tool-calls",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 7240,
+              "input": 7200,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c57642001c7YO74hXkIXJWv",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127842882,
+            "completed": 1798127843476
+          },
+          "parentID": "msg_2a8c5713e0018rO0435XS70k1k",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 7840,
+            "input": 7800,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "stop"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c576a9001mIF0Xv26zYN8H7",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c57642001c7YO74hXkIXJWv",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c576ad001anyd2O1KTXAPwo",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c57642001c7YO74hXkIXJWv",
+            "type": "text",
+            "text": "Done with that.",
+            "time": {
+              "start": 1798127842989,
+              "end": 1798127843106
+            }
+          },
+          {
+            "id": "prt_2a8c577fc001Ouzj5Zx43iXpQ3",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c57642001c7YO74hXkIXJWv",
+            "type": "step-finish",
+            "reason": "stop",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 7840,
+              "input": 7800,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c5821d001UfZZW3zXSPuMCB",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127845917
+          },
+          "summary": {
+            "diffs": []
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c5821e001DlvsEaA2aqL45z",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5821d001UfZZW3zXSPuMCB",
+            "type": "text",
+            "text": "ask me"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c5822a001PLbiq9a3SteYIG",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127845930,
+            "completed": 1798127849290
+          },
+          "parentID": "msg_2a8c5821d001UfZZW3zXSPuMCB",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 8140,
+            "input": 8100,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "tool-calls"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c582b0001v2Z5pEFYHVVkyz",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5822a001PLbiq9a3SteYIG",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c582b3001u1C6HY8W6Fv65S",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5822a001PLbiq9a3SteYIG",
+            "type": "reasoning",
+            "text": "The total has no start value.",
+            "time": {
+              "start": 1798127846067,
+              "end": 1798127846246
+            }
+          },
+          {
+            "id": "prt_2a8c5836a001B63gPkGFNlFqbK",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5822a001PLbiq9a3SteYIG",
+            "type": "text",
+            "text": "Let me look. ",
+            "time": {
+              "start": 1798127846250,
+              "end": 1798127846404
+            }
+          },
+          {
+            "id": "prt_2a8c583c2001P0KmLoXgUmHJzH",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5822a001PLbiq9a3SteYIG",
+            "type": "tool",
+            "callID": "call_23",
+            "tool": "question",
+            "state": {
+              "status": "completed",
+              "input": {
+                "questions": [
+                  {
+                    "question": "Which total should an empty wallet have?",
+                    "header": "Total",
+                    "options": [
+                      {
+                        "label": "Zero",
+                        "description": "Adds up to 0"
+                      },
+                      {
+                        "label": "None",
+                        "description": "Shows a dash"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "output": "User has answered your questions: \"Which total should an empty wallet have?\"=\"Zero\". You can now continue with the user's answers in mind.",
+              "title": "Asked 1 question",
+              "metadata": {
+                "answers": [["Zero"]],
+                "truncated": false
+              },
+              "time": {
+                "start": 1798127846349,
+                "end": 1798127848932
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c58e8600197y6OoIxwg2QdP",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5822a001PLbiq9a3SteYIG",
+            "type": "step-finish",
+            "reason": "tool-calls",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 8140,
+              "input": 8100,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c58f51001mQICn46CsCi0Et",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127849297,
+            "completed": 1798127849988
+          },
+          "parentID": "msg_2a8c5821d001UfZZW3zXSPuMCB",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 8440,
+            "input": 8400,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "stop"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c58ff8001ag5w7H9qMNbnz8",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c58f51001mQICn46CsCi0Et",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c58ffb001LN7pH48GlEHXKr",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c58f51001mQICn46CsCi0Et",
+            "type": "text",
+            "text": "Done with that.",
+            "time": {
+              "start": 1798127849467,
+              "end": 1798127849589
+            }
+          },
+          {
+            "id": "prt_2a8c5912b001kSWJ7HP1G5RWAp",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c58f51001mQICn46CsCi0Et",
+            "type": "step-finish",
+            "reason": "stop",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 8440,
+              "input": 8400,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c598fa0015UpHsLjPJ6JNd9",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127851770
+          },
+          "summary": {
+            "diffs": []
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c598fa002XdDVKiRqprsshE",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c598fa0015UpHsLjPJ6JNd9",
+            "type": "text",
+            "text": "wait for it"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c59906001EbCXBe0FGdHpPo",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127851782,
+            "completed": 1798127857293
+          },
+          "error": {
+            "name": "MessageAbortedError",
+            "data": {
+              "message": "Aborted"
+            }
+          },
+          "parentID": "msg_2a8c598fa0015UpHsLjPJ6JNd9",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "input": 0,
+            "output": 0,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c59988001kGX4u72lRVuGyN",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c59906001EbCXBe0FGdHpPo",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c5998b001HjOab11tsIEgvr",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c59906001EbCXBe0FGdHpPo",
+            "type": "reasoning",
+            "text": "The total has no start value.",
+            "time": {
+              "start": 1798127851915,
+              "end": 1798127852094
+            }
+          },
+          {
+            "id": "prt_2a8c59a42001rtEsbpeZaRW1fq",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c59906001EbCXBe0FGdHpPo",
+            "type": "text",
+            "text": "Let me look. ",
+            "time": {
+              "start": 1798127852098,
+              "end": 1798127852249
+            }
+          },
+          {
+            "id": "prt_2a8c59a9b001LkpB94qPN5F6TL",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c59906001EbCXBe0FGdHpPo",
+            "type": "tool",
+            "callID": "call_25",
+            "tool": "bash",
+            "state": {
+              "status": "completed",
+              "input": {
+                "command": "sleep 60"
+              },
+              "output": "(no output)\n\n<shell_metadata>\nUser aborted the command\n</shell_metadata>",
+              "title": "sleep 60",
+              "metadata": {
+                "output": "(no output)\n\n<shell_metadata>\nUser aborted the command\n</shell_metadata>",
+                "exit": null,
+                "truncated": false
+              },
+              "time": {
+                "start": 1798127852196,
+                "end": 1798127857129
+              }
+            }
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c5b6fd001Z1XnBjlEmI2iAa",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "user",
+          "time": {
+            "created": 1798127859453
+          },
+          "summary": {
+            "diffs": []
+          },
+          "agent": "build",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c5b6fd0020o3Hc6Yfh0WurU",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5b6fd001Z1XnBjlEmI2iAa",
+            "type": "text",
+            "text": "run it"
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c5b7120016B3cZfVSQiWXG7",
+          "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+          "role": "assistant",
+          "time": {
+            "created": 1798127859474,
+            "completed": 1798127862721
+          },
+          "parentID": "msg_2a8c5b6fd001Z1XnBjlEmI2iAa",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "build",
+          "agent": "build",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 9040,
+            "input": 9000,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "tool-calls"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c5b785001aiE4cuMNm705kd",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5b7120016B3cZfVSQiWXG7",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c5b7880013m2Q0u0TO9l33C",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5b7120016B3cZfVSQiWXG7",
+            "type": "reasoning",
+            "text": "The total has no start value.",
+            "time": {
+              "start": 1798127859592,
+              "end": 1798127859771
+            }
+          },
+          {
+            "id": "prt_2a8c5b83f001IOjFiAPIWetPgc",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5b7120016B3cZfVSQiWXG7",
+            "type": "text",
+            "text": "Let me look. ",
+            "time": {
+              "start": 1798127859775,
+              "end": 1798127859923
+            }
+          },
+          {
+            "id": "prt_2a8c5b8980014h7KdqDJ1Wi6XT",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5b7120016B3cZfVSQiWXG7",
+            "type": "tool",
+            "callID": "call_26",
+            "tool": "bash",
+            "state": {
+              "status": "error",
+              "input": {
+                "command": "cat wallet.js && exit 3"
+              },
+              "error": "The user rejected permission to use this specific tool call.",
+              "time": {
+                "start": 1798127859874,
+                "end": 1798127862462
+              }
+            }
+          },
+          {
+            "id": "prt_2a8c5c320001EQS7nsOfklsQAq",
+            "sessionID": "ses_d573b15faffejnzzo4U7VXu19t",
+            "messageID": "msg_2a8c5b7120016B3cZfVSQiWXG7",
+            "type": "step-finish",
+            "reason": "tool-calls",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 9040,
+              "input": 9000,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ses_d573a8d21ffeIqCqybsT63WMwr": [
+      {
+        "info": {
+          "id": "msg_2a8c572ed001WzYgDe9r1blKyD",
+          "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
+          "role": "user",
+          "time": {
+            "created": 1798127842030
+          },
+          "summary": {
+            "diffs": []
+          },
+          "agent": "explore",
+          "model": {
+            "providerID": "standin",
+            "modelID": "claude-opus-5-6"
+          }
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c572f20018tWPYwjPkFMD7p",
+            "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
+            "messageID": "msg_2a8c572ed001WzYgDe9r1blKyD",
+            "type": "text",
+            "text": "Say hello."
+          }
+        ]
+      },
+      {
+        "info": {
+          "id": "msg_2a8c5730d001OVXksttCZAHoes",
+          "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
+          "role": "assistant",
+          "time": {
+            "created": 1798127842062,
+            "completed": 1798127842606
+          },
+          "parentID": "msg_2a8c572ed001WzYgDe9r1blKyD",
+          "modelID": "claude-opus-5-6",
+          "providerID": "standin",
+          "mode": "explore",
+          "agent": "explore",
+          "path": {
+            "cwd": "/home/dev/src/app",
+            "root": "/home/dev/src/app"
+          },
+          "cost": 0,
+          "tokens": {
+            "total": 7540,
+            "input": 7500,
+            "output": 40,
+            "reasoning": 0,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          },
+          "finish": "stop"
+        },
+        "parts": [
+          {
+            "id": "prt_2a8c57386001rcU44OxAPDTn18",
+            "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
+            "messageID": "msg_2a8c5730d001OVXksttCZAHoes",
+            "type": "step-start",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
+          },
+          {
+            "id": "prt_2a8c57388001ktJj3xrnUbfyVV",
+            "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
+            "messageID": "msg_2a8c5730d001OVXksttCZAHoes",
+            "type": "text",
+            "text": "Hello from the stand-in model.",
+            "time": {
+              "start": 1798127842184,
+              "end": 1798127842365
+            }
+          },
+          {
+            "id": "prt_2a8c57499001G8KsRegBmjT40J",
+            "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
+            "messageID": "msg_2a8c5730d001OVXksttCZAHoes",
+            "type": "step-finish",
+            "reason": "stop",
+            "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
+            "cost": 0,
+            "tokens": {
+              "total": 7540,
+              "input": 7500,
+              "output": 40,
+              "reasoning": 0,
+              "cache": {
+                "read": 0,
+                "write": 0
+              }
+            }
+          }
+        ]
+      }
     ]
-   },
-   {
-    "info": {
-     "id": "msg_2a8c5730d001OVXksttCZAHoes",
-     "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
-     "role": "assistant",
-     "time": {
-      "created": 1798127842062,
-      "completed": 1798127842606
-     },
-     "parentID": "msg_2a8c572ed001WzYgDe9r1blKyD",
-     "modelID": "claude-opus-5-6",
-     "providerID": "standin",
-     "mode": "explore",
-     "agent": "explore",
-     "path": {
-      "cwd": "/home/dev/src/app",
-      "root": "/home/dev/src/app"
-     },
-     "cost": 0,
-     "tokens": {
-      "total": 7540,
-      "input": 7500,
-      "output": 40,
-      "reasoning": 0,
-      "cache": {
-       "read": 0,
-       "write": 0
-      }
-     },
-     "finish": "stop"
-    },
-    "parts": [
-     {
-      "id": "prt_2a8c57386001rcU44OxAPDTn18",
-      "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
-      "messageID": "msg_2a8c5730d001OVXksttCZAHoes",
-      "type": "step-start",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a"
-     },
-     {
-      "id": "prt_2a8c57388001ktJj3xrnUbfyVV",
-      "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
-      "messageID": "msg_2a8c5730d001OVXksttCZAHoes",
-      "type": "text",
-      "text": "Hello from the stand-in model.",
-      "time": {
-       "start": 1798127842184,
-       "end": 1798127842365
-      }
-     },
-     {
-      "id": "prt_2a8c57499001G8KsRegBmjT40J",
-      "sessionID": "ses_d573a8d21ffeIqCqybsT63WMwr",
-      "messageID": "msg_2a8c5730d001OVXksttCZAHoes",
-      "type": "step-finish",
-      "reason": "stop",
-      "snapshot": "e51fb3ccf29db2b7fac97ecbcd1e431e5ddb943a",
-      "cost": 0,
-      "tokens": {
-       "total": 7540,
-       "input": 7500,
-       "output": 40,
-       "reasoning": 0,
-       "cache": {
-        "read": 0,
-        "write": 0
-       }
-      }
-     }
-    ]
-   }
-  ]
- }
+  }
 }
