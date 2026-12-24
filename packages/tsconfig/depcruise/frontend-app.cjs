@@ -184,7 +184,7 @@ function moduleRules({ src, units, routes, features, providers }) {
         path: [
           `${module}(components|forms|hooks)/`,
           `${module}tables/[^/]+$`,
-          `${module}.+/use-[^/]+$`,
+          `${module}.+/hooks/`,
         ],
       },
     },
@@ -206,11 +206,11 @@ function moduleRules({ src, units, routes, features, providers }) {
     {
       name: 'module-lib-has-no-jsx',
       comment:
-        'A plain .ts file holds types, mappers and constants; React belongs in a component or a use-* hook.',
+        'A lib/ holds types, mappers and constants; React belongs in a component or a hook in hooks/.',
       severity: 'error',
       from: {
-        path: [`${module}lib/`, `${module}.+\\.ts$`],
-        pathNot: [`${module}.+/use-[^/]+$`, `${module}__tests__/`],
+        path: [`${module}lib/`, `${module}.+/lib/`],
+        pathNot: `${module}__tests__/`,
       },
       to: { path: 'node_modules/react/', dependencyTypesNot: ['type-only'] },
     },
@@ -232,11 +232,11 @@ function moduleRules({ src, units, routes, features, providers }) {
       },
       {
         name: `reads-in-${nameOf(path)}`,
-        comment: `In ${path}/, only the entry, a use-* hook and the components it declares under \`reads\` in the app's units.cjs read data or the router. The others take props.`,
+        comment: `In ${path}/, only the entry, the hooks in hooks/ and the components it declares under \`reads\` in the app's units.cjs read data or the router. The others take props.`,
         severity: 'error',
         from: {
-          path: `^${path}/[^/]+$`,
-          pathNot: `^${path}/(${files([nameOf(path), ...(declared.reads ?? [])])}|use-)`,
+          path: [`^${path}/[^/]+$`, `^${path}/lib/`],
+          pathNot: `^${path}/${files([nameOf(path), ...(declared.reads ?? [])])}`,
         },
         to: { path: [...QUERY_PORT, ...ROUTER] },
       },

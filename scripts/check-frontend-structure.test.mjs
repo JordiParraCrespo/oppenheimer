@@ -209,7 +209,7 @@ test('a feature holds only flat kind directories, with no barrel and no loose fi
 
 const THINGS_TABLE = {
   'src/things/tables/things-table/things-table.tsx': 'export function ThingsTable() {}\n',
-  'src/things/tables/things-table/things-search.ts': 'export const SEARCH = {};\n',
+  'src/things/tables/things-table/lib/things-search.ts': 'export const SEARCH = {};\n',
   'src/things/tables/list-page-foot.tsx': 'export function ListPageFoot() {}\n',
 };
 
@@ -217,7 +217,7 @@ test('a module in the unit layout passes, beside a feature in the old one', () =
   const { status, report } = check({
     ...THINGS_TABLE,
     'units.cjs':
-      "module.exports = { 'things/tables/things-table': { exposes: ['things-search'] } };\n",
+      "module.exports = { 'things/tables/things-table': { exposes: ['lib/things-search'] } };\n",
     'src/things/things-sidebar/things-sidebar.tsx': 'export function ThingsSidebar() {}\n',
     'src/things/screens/things.tsx': 'export function ThingsScreen() {}\n',
     'src/things/lib/time.ts': 'export const HOUR = 1;\n',
@@ -247,11 +247,34 @@ test('a module holds units and what they share, each folder with its entry', () 
   assert.match(report, /src\/settings: a directory of src\/ beside the app's own is a module/);
 });
 
+test('a hook is always in hooks/ and a plain helper in lib/, even a single one', () => {
+  const right = check({
+    ...THINGS_TABLE,
+    'src/things/tables/things-table/hooks/use-filters.ts': 'export const useFilters = 1;\n',
+    'src/things/hooks/use-actions.ts': 'export const useActions = 1;\n',
+  });
+  assert.equal(right.status, 0, right.report);
+
+  const { report } = check({
+    ...THINGS_TABLE,
+    'src/things/tables/things-table/use-filters.ts': 'export const useFilters = 1;\n',
+    'src/things/tables/things-table/period.ts': 'export const PERIOD = 1;\n',
+    'src/things/tables/things-table/hooks/period.ts': 'export const PERIOD = 1;\n',
+    'src/things/tables/things-table/lib/cell.tsx': 'export function Cell() {}\n',
+    'src/things/tables/things-table/lib/deep/x.ts': 'export const X = 1;\n',
+  });
+  assert.match(report, /things-table\/use-filters\.ts: a use-\* file goes in the hooks\//);
+  assert.match(report, /things-table\/period\.ts: a plain \.ts file goes in the lib\//);
+  assert.match(report, /hooks\/period\.ts: hooks\/ holds use-\* files only/);
+  assert.match(report, /lib\/cell\.tsx: lib\/ holds plain \.ts files/);
+  assert.match(report, /things-table\/lib\/deep: lib\/ holds files, never a folder/);
+});
+
 test('units.cjs may name only a unit and files that are there', () => {
   const { report } = check({
     ...THINGS_TABLE,
     'units.cjs': `module.exports = {
-  'things/tables/things-table': { exposes: ['things-search', 'gone'], reads: ['moved'] },
+  'things/tables/things-table': { exposes: ['lib/things-search', 'gone'], reads: ['moved'] },
   'things/tables/old-table': {},
 };
 `,
@@ -259,7 +282,7 @@ test('units.cjs may name only a unit and files that are there', () => {
   assert.match(report, /'things\/tables\/things-table' declares gone, which it does not hold/);
   assert.match(report, /'things\/tables\/things-table' declares moved/);
   assert.match(report, /'things\/tables\/old-table' is not a folder unit/);
-  assert.doesNotMatch(report, /declares things-search/);
+  assert.doesNotMatch(report, /declares lib\/things-search/);
 });
 
 test('in a module, a query handed to one unit that may read is reported; to a private row, it passes', () => {

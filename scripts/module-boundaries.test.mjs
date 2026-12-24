@@ -77,14 +77,14 @@ const TREE = {
   'things/lib/thing-text.ts': ['type react'],
   'things/tables/filter-bar.tsx': ['../components/thing-glyph'],
   'things/tables/things-table/things-table-skeleton.tsx': [],
-  'things/tables/things-table/things-search.ts': ['../../lib/thing-text'],
+  'things/tables/things-table/lib/things-search.ts': ['../../../lib/thing-text'],
   'things/tables/things-table/things-facets.tsx': ['@tanstack/react-router', '../filter-bar'],
   'things/tables/things-table/thing-row.tsx': ['../../components/thing-glyph'],
-  'things/tables/things-table/use-things-filters.ts': ['react', '@tanstack/react-router'],
+  'things/tables/things-table/hooks/use-things-filters.ts': ['react', '@tanstack/react-router'],
   'things/tables/things-table/things-table.tsx': [
     './thing-row',
     './things-facets',
-    './use-things-filters',
+    './hooks/use-things-filters',
     '@tanstack/react-router',
   ],
   'things/dialogs/thing-dialog/thing-dialog.tsx': ['./steps/steps'],
@@ -93,7 +93,7 @@ const TREE = {
   'things/screens/things.tsx': [
     '../tables/things-table/things-table',
     '../tables/things-table/things-table-skeleton',
-    '../tables/things-table/things-search',
+    '../tables/things-table/lib/things-search',
   ],
   'things/__tests__/thing-row.spec.tsx': [
     '../tables/things-table/thing-row',
@@ -101,11 +101,14 @@ const TREE = {
   ],
   'users/screens/users.tsx': [],
   'features/hosts/screens/hosts.tsx': [],
-  'routes/things.tsx': ['@/things/screens/things', '@/things/tables/things-table/things-search'],
+  'routes/things.tsx': [
+    '@/things/screens/things',
+    '@/things/tables/things-table/lib/things-search',
+  ],
   'providers/dialogs.tsx': ['@/things/dialogs/thing-dialog/thing-dialog'],
 };
 const UNITS = {
-  'things/tables/things-table': { exposes: ['things-search'], reads: ['things-facets'] },
+  'things/tables/things-table': { exposes: ['lib/things-search'], reads: ['things-facets'] },
 };
 
 test('a module that keeps to its units passes', () => {
@@ -114,8 +117,8 @@ test('a module that keeps to its units passes', () => {
 
 test('a file or a read a unit does not declare is reported', () => {
   assert.deepEqual(violations(TREE).sort(), [
-    'private-to-things-table: routes/things.tsx -> things/tables/things-table/things-search.ts',
-    'private-to-things-table: things/screens/things.tsx -> things/tables/things-table/things-search.ts',
+    'private-to-things-table: routes/things.tsx -> things/tables/things-table/lib/things-search.ts',
+    'private-to-things-table: things/screens/things.tsx -> things/tables/things-table/lib/things-search.ts',
     'reads-in-things-table: things/tables/things-table/things-facets.tsx -> @tanstack/react-router',
   ]);
 });
@@ -132,10 +135,13 @@ test('each boundary reports the import that crosses it', () => {
     'things/tables/bar-that-reads.tsx': ['@tanstack/react-router'],
     'things/dialogs/thing-dialog/steps/step.tsx': ['@tanstack/react-router'],
     'things/lib/renders.ts': ['react'],
-    'things/tables/things-table/renders.ts': ['react'],
+    'things/tables/things-table/lib/renders.ts': ['react'],
     'features/hosts/screens/uses-module.tsx': ['@/things/screens/things'],
     'routes/hook.tsx': ['@/things/hooks/use-thing-actions'],
     'routes/glyph.tsx': ['@/things/components/thing-glyph'],
+    'things/tables/things-table/lib/reads.ts': ['@tanstack/react-router'],
+    'things/screens/reaches-hook.tsx': ['../tables/things-table/hooks/use-things-filters'],
+    'routes/unit-hook.tsx': ['@/things/tables/things-table/hooks/use-things-filters'],
     'things/lib/draws.tsx': ['react'],
     'things/forms/thing-form.tsx': [],
     'routes/form.tsx': ['@/things/forms/thing-form'],
@@ -148,17 +154,21 @@ test('each boundary reports the import that crosses it', () => {
     'module-components-stay-pure: things/tables/bar-that-reads.tsx -> @tanstack/react-router',
     'module-lib-has-no-jsx: things/lib/draws.tsx -> react',
     'module-lib-has-no-jsx: things/lib/renders.ts -> react',
-    'module-lib-has-no-jsx: things/tables/things-table/renders.ts -> react',
+    'module-lib-has-no-jsx: things/tables/things-table/lib/renders.ts -> react',
     'modules-are-islands: things/screens/feature.tsx -> features/hosts/screens/hosts.tsx',
     'modules-are-islands: things/screens/other-module.tsx -> users/screens/users.tsx',
     'modules-query-through-the-product: things/screens/queries.tsx -> @tanstack/react-query',
     'private-to-thing-dialog: things/screens/reaches-nested.tsx -> things/dialogs/thing-dialog/steps/steps.tsx',
+    'private-to-things-table: routes/unit-hook.tsx -> things/tables/things-table/hooks/use-things-filters.ts',
+    'private-to-things-table: things/screens/reaches-hook.tsx -> things/tables/things-table/hooks/use-things-filters.ts',
     'private-to-things-table: things/screens/reaches-in.tsx -> things/tables/things-table/thing-row.tsx',
     'providers-mount-module-dialogs: providers/screen.tsx -> things/screens/things.tsx',
     'reads-in-steps: things/dialogs/thing-dialog/steps/step.tsx -> @tanstack/react-router',
+    'reads-in-things-table: things/tables/things-table/lib/reads.ts -> @tanstack/react-router',
     'routes-mount-units: routes/bar.tsx -> things/tables/filter-bar.tsx',
     'routes-mount-units: routes/form.tsx -> things/forms/thing-form.tsx',
     'routes-mount-units: routes/glyph.tsx -> things/components/thing-glyph.tsx',
     'routes-mount-units: routes/hook.tsx -> things/hooks/use-thing-actions.ts',
+    'routes-mount-units: routes/unit-hook.tsx -> things/tables/things-table/hooks/use-things-filters.ts',
   ]);
 });

@@ -12,12 +12,19 @@ const require = createRequire(import.meta.url);
 const {
   FAMILIES,
   SHARED,
+  UNIT_DIRS,
   modulesIn,
   nameOf,
   unitsIn,
 } = require('../packages/tsconfig/depcruise/frontend-modules.cjs');
 
 const LAYOUT = `${FAMILIES.join(', ')}, ${SHARED.join(', ')}, or a folder entered through the file with its name`;
+const dirsIn = (dir) =>
+  existsSync(dir)
+    ? readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+    : [];
 const fileFor = (dir, name) =>
   ['tsx', 'ts'].map((extension) => join(dir, `${name}.${extension}`)).find(existsSync);
 
@@ -30,6 +37,27 @@ export function modulesOfApp(appDir) {
     names: modulesIn(src),
     declared: existsSync(manifest) ? require(manifest) : {},
   };
+}
+
+/**
+ * A hook is always in a `hooks/` and a plain helper always in a `lib/`, the
+ * unit's own or the module's, even when it is the only one: one rule leaves
+ * nothing to weigh.
+ */
+function placeProblem(path) {
+  if (!/\.tsx?$/.test(path) || path.startsWith('__tests__/')) return null;
+  const [file, dir] = path.split('/').reverse();
+  if (file.startsWith('use-') !== (dir === 'hooks')) {
+    return dir === 'hooks'
+      ? 'hooks/ holds use-* files only'
+      : 'a use-* file goes in the hooks/ of the part that uses it, or of the module when several do';
+  }
+  if (dir !== 'hooks' && file.endsWith('.ts') !== (dir === 'lib')) {
+    return dir === 'lib'
+      ? 'lib/ holds plain .ts files; a component goes beside the entry'
+      : 'a plain .ts file goes in the lib/ of the part that uses it, or of the module when several do';
+  }
+  return null;
 }
 
 /** What is wrong with the layout of an app's modules. `allowed` holds the names a module may take. */
@@ -67,6 +95,11 @@ export function moduleLayoutProblems(appDir, { app, features, allowed }) {
     }
     for (const unit of unitsIn(moduleDir)) {
       known.add(`${name}/${unit}`);
+      for (const dir of UNIT_DIRS) {
+        for (const inner of dirsIn(join(moduleDir, unit, dir))) {
+          problems.push(`${label}/${unit}/${dir}/${inner}: ${dir}/ holds files, never a folder`);
+        }
+      }
       if (!fileFor(join(moduleDir, unit), nameOf(unit))) {
         problems.push(
           `${label}/${unit}: no ${nameOf(unit)}.tsx — a folder is entered through the file with its name; a module holds ${LAYOUT}`,
@@ -76,6 +109,9 @@ export function moduleLayoutProblems(appDir, { app, features, allowed }) {
     for (const entry of readdirSync(moduleDir, { recursive: true })) {
       if (/(^|\/)index\.tsx?$/.test(entry)) {
         problems.push(`${label}/${entry}: no barrels inside a module; import the file by its path`);
+      } else {
+        const place = placeProblem(entry);
+        if (place) problems.push(`${label}/${entry}: ${place}`);
       }
     }
   }

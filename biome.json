@@ -124,9 +124,6 @@
         "apps/*/features/**",
         "apps/*/lib/**",
         "packages/frontend/*/src/**",
-        "!apps/web/src/**/use-*.ts",
-        "!apps/web/src/**/use-*.tsx",
-        "apps/web/src/{features,lib,providers,routes}/**",
         "!**/hooks/**",
         "!packages/frontend/*/src/react/**"
       ],
@@ -155,9 +152,6 @@
         "apps/*/features/**",
         "apps/*/lib/**",
         "packages/frontend/*/src/**",
-        "!apps/web/src/**/use-*.ts",
-        "!apps/web/src/**/use-*.tsx",
-        "apps/web/src/{features,lib,providers,routes}/**",
         "!**/hooks/**",
         "!apps/*/app/**/_layout.tsx",
         "!packages/frontend/*/src/react/**"

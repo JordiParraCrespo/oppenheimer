@@ -5,7 +5,10 @@
  * - `screens/`, `tables/`, `dialogs/` and `forms/` are families: they hold
  *   units. A unit is one file, or a folder entered through the file that has
  *   the folder's name. A unit may also stand at the module's root.
- * - `components/`, `hooks/` and `lib/` hold what several units use.
+ * - A folder unit keeps its own hooks in its `hooks/` and its plain helpers in
+ *   its `lib/`, however few they are.
+ * - `components/`, `hooks/` and `lib/` at the module's root hold what several
+ *   units use.
  *
  * The import rules (`frontend-app.cjs`) and `scripts/check-frontend-structure.mjs`
  * both read the tree through this file, so they cannot disagree on it.
@@ -26,6 +29,8 @@ const APP_DIRS = [
 ];
 const FAMILIES = ['screens', 'tables', 'dialogs', 'forms'];
 const SHARED = ['components', 'hooks', 'lib', '__tests__'];
+/** Where a unit keeps its own hooks and plain helpers, whatever their number. */
+const UNIT_DIRS = ['hooks', 'lib'];
 
 const entriesOf = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []);
 const dirsOf = (dir) =>
@@ -47,7 +52,9 @@ function unitsIn(moduleDir) {
   const units = [];
   const visit = (path) => {
     units.push(path);
-    for (const name of dirsOf(join(moduleDir, path))) visit(`${path}/${name}`);
+    for (const name of dirsOf(join(moduleDir, path))) {
+      if (!UNIT_DIRS.includes(name)) visit(`${path}/${name}`);
+    }
   };
   for (const name of dirsOf(moduleDir)) {
     if (SHARED.includes(name)) continue;
@@ -64,4 +71,4 @@ function publicFilesOf(unit, { exposes = [] } = {}) {
   return [nameOf(unit), `${nameOf(unit)}-skeleton`, ...exposes];
 }
 
-module.exports = { FAMILIES, SHARED, modulesIn, nameOf, publicFilesOf, unitsIn };
+module.exports = { FAMILIES, SHARED, UNIT_DIRS, modulesIn, nameOf, publicFilesOf, unitsIn };

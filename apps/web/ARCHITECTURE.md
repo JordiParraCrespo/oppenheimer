@@ -72,18 +72,26 @@ where its module already is.
 src/<module>/
 ├── screens/  tables/  dialogs/  forms/   # units: one file, or a folder
 ├── <unit>/                               # a unit outside those families, a sidebar for one
+│   ├── <unit>.tsx                        #   its entry, its private components beside it
+│   └── hooks/  lib/                      #   its own hooks and helpers
 ├── components/  hooks/  lib/             # what several units use
 └── __tests__/
 ```
 
 - A folder unit is entered through the file with its name:
-  `tables/runs-table/runs-table.tsx`. Its rows, facets, hooks and lib sit
-  beside it, and a unit may hold another.
+  `tables/runs-table/runs-table.tsx`. Its rows and facets sit beside
+  it, and a unit may hold another.
+- A hook is always in a `hooks/` and a plain `.ts` file always in a `lib/`, even
+  when it is the only one: the unit's own when one unit uses it, the module's
+  when several do.
+- A hook covers one interaction: its related state and actions together, so
+  what must succeed or fail together stays in one file. A calculation is a
+  plain function in `lib/`. One hook per returned value is too many.
 - Outside the unit, only the entry and `<name>-skeleton` may be imported.
-  Inside it, only the entry and `use-*` hooks read data or the router.
+  Inside it, only the entry and the unit's hooks read data or the router.
   `units.cjs` lists the exceptions, a unit at a time: `exposes` and `reads`.
 - `components/`, `forms/` and the files directly in `tables/` take props and
-  never read. An effect or a manual memo lives in a `use-*` file.
+  never read. An effect or a manual memo lives in a hook.
 - A module imports no other module and no feature. A route mounts units and
   reads search schemas; a provider mounts dialogs.
 
