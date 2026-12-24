@@ -23,9 +23,7 @@
       "state": "blocked",
       "priority": 990,
       "region": "bottom:6",
-      "any": [
-        "(?m)^\\s*↑↓ navigate\\s+ENTER/SPACE select"
-      ],
+      "any": ["(?m)^\\s*↑↓ navigate\\s+ENTER/SPACE select"],
       "note": "A new host's first `hermes chat` asks whether to share metrics before anything else, in the menu its setup uses."
     },
     {
@@ -33,9 +31,7 @@
       "state": "blocked",
       "priority": 980,
       "region": "bottom:12",
-      "any": [
-        "(?i)\\[o\\]nce\\s*\\|\\s*\\[s\\]ession"
-      ],
+      "any": ["(?i)\\[o\\]nce\\s*\\|\\s*\\[s\\]ession"],
       "note": "The plain dangerous-command prompt of the security guide: `[o]nce  |  [s]ession  |  [a]lways  |  [d]eny`. Read off the guide, not watched."
     },
     {
@@ -55,9 +51,7 @@
       "state": "idle",
       "priority": 800,
       "region": "bottom:4",
-      "any": [
-        "(?m)^❯"
-      ],
+      "any": ["(?m)^❯"],
       "note": "The prompt at rest, empty (with a suggestion in it) or with a draft."
     }
   ]

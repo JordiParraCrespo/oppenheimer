@@ -18,10 +18,7 @@
       "state": "blocked",
       "priority": 990,
       "region": "bottom:14",
-      "any": [
-        "(?m)^\\s*│ Enter answers, s skips",
-        "(?m)^\\s*│ Enter submits, Tab edits, Esc"
-      ],
+      "any": ["(?m)^\\s*│ Enter answers, s skips", "(?m)^\\s*│ Enter submits, Tab edits, Esc"],
       "note": "ZCode's question dialog, `Enter answers, s skips, o edits Other, Esc declines`, and the review of the answers after it, `Enter submits, Tab edits, Esc declines`. Watched on 0.18.4 at 120 and 44 columns, where the hint wraps after `o edits Other,`."
     },
     {

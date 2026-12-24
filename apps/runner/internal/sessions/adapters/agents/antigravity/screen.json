@@ -10,10 +10,7 @@
       "state": "blocked",
       "priority": 1000,
       "region": "bottom:4",
-      "any": [
-        "(?m)^\\s*↑/↓ Navigate",
-        "(?m)^\\s*enter Submit · esc Back"
-      ],
+      "any": ["(?m)^\\s*↑/↓ Navigate", "(?m)^\\s*enter Submit · esc Back"],
       "note": "The keys of an open dialog: an approval, a question, the folder to trust, the sign-in, the first run's choices, and an answer being written."
     },
     {
@@ -21,12 +18,8 @@
       "state": "blocked",
       "priority": 990,
       "region": "bottom:12",
-      "any": [
-        "(?i)\\b(requesting permission for:|allow access to this file\\?)"
-      ],
-      "not": [
-        "? for shortcuts"
-      ],
+      "any": ["(?i)\\b(requesting permission for:|allow access to this file\\?)"],
+      "not": ["? for shortcuts"],
       "note": "The permission prompt as agy 1.5.15's binary spells it. Read off the binary, not watched."
     },
     {
@@ -34,10 +27,7 @@
       "state": "working",
       "priority": 970,
       "region": "bottom:12",
-      "any": [
-        "(?m)^[\\x{2801}-\\x{28FF}] \\S",
-        "(?m)^esc to cancel"
-      ],
+      "any": ["(?m)^[\\x{2801}-\\x{28FF}] \\S", "(?m)^esc to cancel"],
       "note": "The spinner over the prompt and what runs; the footer offers Escape unless a message is queued or a draft is typed."
     },
     {
@@ -45,10 +35,7 @@
       "state": "idle",
       "priority": 800,
       "region": "bottom:12",
-      "any": [
-        "(?m)^\\? for shortcuts",
-        "(?m)^─{8,}\\n>(.*\\n){1,5}?─{8,}"
-      ],
+      "any": ["(?m)^\\? for shortcuts", "(?m)^─{8,}\\n>(.*\\n){1,5}?─{8,}"],
       "note": "The prompt at rest, with its footer, or between its rules with a draft in it."
     }
   ]
