@@ -32,6 +32,8 @@ import { ModelProviderCredentialOrmEntity } from '../database/model-provider-cre
 import { ModelProviderCredentialRepository } from '../database/model-provider-credential.repository';
 import { PersonMemoryOrmEntity } from '../database/person-memory.orm-entity';
 import { PersonMemoryRepository } from '../database/person-memory.repository';
+import { UtilityModelSettingsOrmEntity } from '../database/utility-model-settings.orm-entity';
+import { UtilityModelSettingsRepository } from '../database/utility-model-settings.repository';
 import { BotEntity } from '../domain/bot.entity';
 import { userActor } from '../domain/bot.types';
 import { BotDocumentEntity } from '../domain/bot-document.entity';
@@ -86,6 +88,7 @@ describe('bots (integration)', () => {
         BotSkillOrmEntity,
         ModelProviderCredentialOrmEntity,
         PersonMemoryOrmEntity,
+        UtilityModelSettingsOrmEntity,
         OutboxMessageSchema,
       ],
       synchronize: false,
@@ -1027,6 +1030,26 @@ describe('bots (integration)', () => {
       expect(rules).toEqual([{ effect: 'ask', text: 'Ask before merging anything.' }]);
     });
 
+    // Regression: the copy was stored without the source's tool decisions and
+    // rules, so it could do what the source had to ask for.
+    it('answers missing for a duplicate whose source was deleted before the write, writing nothing', async () => {
+      const ana = await create('Ana');
+      const copy = BotEntity.duplicateOf(ana, {
+        createdByUserId: userId,
+        name: 'Ana 2',
+        avatarColor: 'sky',
+        homeHostId: null,
+      });
+      expect(await bots.delete(ana)).toBe('deleted');
+
+      expect(
+        await bots.insert(copy, BotDocumentEntity.firstOf(copy, userActor(userId), {}), {
+          copyOf: ana.id,
+        }),
+      ).toBe('missing');
+      expect((await bots.findOneById(scope(), copy.id)).isNone()).toBe(true);
+    });
+
     it('writes nothing of a duplicate whose skill cannot be stored', async () => {
       const ana = await create('Ana');
       const copy = BotEntity.duplicateOf(ana, {
@@ -1274,6 +1297,20 @@ describe('bots (integration)', () => {
     const current = (await credentials.findForRun(organizationId, 'chatgpt')).unwrap();
     expect(await credentials.deleteIfUnchanged(current)).toBe(true);
     expect((await credentials.findForRun(organizationId, 'chatgpt')).isNone()).toBe(true);
+  });
+
+  it('keeps one utility model choice per workspace, automatic until it is made', async () => {
+    const settings = new UtilityModelSettingsRepository(
+      dataSource.getRepository(UtilityModelSettingsOrmEntity),
+    );
+    const elsewhere = await insertOrganization();
+    expect(await settings.find(organizationId)).toEqual({ provider: null, model: null });
+
+    await settings.put(organizationId, { provider: 'glm', model: 'glm-5.3' });
+    await settings.put(organizationId, { provider: 'off', model: null });
+
+    expect(await settings.find(organizationId)).toEqual({ provider: 'off', model: null });
+    expect(await settings.find(elsewhere)).toEqual({ provider: null, model: null });
   });
 
   describe('made by a bot', () => {

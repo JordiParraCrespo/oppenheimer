@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -19,9 +20,7 @@ import { enqueueWithin, lockBot, waitingCardWithin } from './bot-turn.repository
 
 /** The insert broke `UQ_bot_question_pending`: the bot already has a card waiting. */
 function isPendingTaken(error: unknown): boolean {
-  const own = error as { code?: string; constraint?: string };
-  const driver = (error as { driverError?: typeof own }).driverError ?? own;
-  return driver.code === '23505' && driver.constraint === 'UQ_bot_question_pending';
+  return uniqueViolationOf(error) === 'UQ_bot_question_pending';
 }
 
 @Injectable()

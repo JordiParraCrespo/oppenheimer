@@ -34,7 +34,11 @@ export class DeleteBotToolGrantHttpController {
   @HttpCode(204)
   @CheckPolicies({ action: 'update', subject: 'Bot' })
   @RequireScopes('bots:write')
-  @ApiOperation({ summary: 'Remove a standing grant from a bot' })
+  @ApiOperation({
+    summary: 'Remove a standing grant from a bot',
+    description:
+      'Takes back an "always allow" given for one subject: the bot asks again the next time it wants to do that there.',
+  })
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({ status: 404, description: 'Grant not found', code: 'BOTS_033' })

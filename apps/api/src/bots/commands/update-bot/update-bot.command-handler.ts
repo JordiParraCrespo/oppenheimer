@@ -60,7 +60,7 @@ export class UpdateBotCommandHandler implements ICommandHandler<UpdateBotCommand
       });
     } catch (error) {
       if (!(error instanceof BotModelUnsupportedException)) throw error;
-      throw new BotModelUnsupportedError({ detail: error.message });
+      throw new BotModelUnsupportedError({ detail: error.message, cause: error });
     }
     bot.moveTo(input.groupId === undefined ? bot.groupId : input.groupId, input.position);
 

@@ -2385,6 +2385,8 @@ export const deleteBot = <ThrowOnError extends boolean = false>(options: Options
 
 /**
  * Read a bot
+ *
+ * Its settings as they are now, and where it sits in the Employees list. Its soul and instructions, memory and skills are read on their own routes.
  */
 export const findBot = <ThrowOnError extends boolean = false>(options: Options<FindBotData, ThrowOnError>): RequestResult<FindBotResponses, FindBotErrors, ThrowOnError> => (options.client ?? client).get<FindBotResponses, FindBotErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2468,6 +2470,8 @@ export const revertBotDocument = <ThrowOnError extends boolean = false>(options:
 
 /**
  * Make a bot forget everything it remembers
+ *
+ * Deletes every fact it keeps and the record of its latest memory tidy-up, so an undo cannot bring them back. What your other bots remember stays.
  */
 export const clearBotMemory = <ThrowOnError extends boolean = false>(options: Options<ClearBotMemoryData, ThrowOnError>): RequestResult<ClearBotMemoryResponses, ClearBotMemoryErrors, ThrowOnError> => (options.client ?? client).delete<ClearBotMemoryResponses, ClearBotMemoryErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2551,6 +2555,8 @@ export const findPersonFacts = <ThrowOnError extends boolean = false>(options?: 
 
 /**
  * Make a bot forget a fact
+ *
+ * Deletes the fact for good. One shared with your other bots goes from them too.
  */
 export const deleteBotMemoryFact = <ThrowOnError extends boolean = false>(options: Options<DeleteBotMemoryFactData, ThrowOnError>): RequestResult<DeleteBotMemoryFactResponses, DeleteBotMemoryFactErrors, ThrowOnError> => (options.client ?? client).delete<DeleteBotMemoryFactResponses, DeleteBotMemoryFactErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2560,6 +2566,8 @@ export const deleteBotMemoryFact = <ThrowOnError extends boolean = false>(option
 
 /**
  * Reword a fact a bot remembers
+ *
+ * Changes its text, its tier or who may read it; a field left out stays as it was. The fact is yours from then on, whoever wrote it.
  */
 export const updateBotMemoryFact = <ThrowOnError extends boolean = false>(options: Options<UpdateBotMemoryFactData, ThrowOnError>): RequestResult<UpdateBotMemoryFactResponses, UpdateBotMemoryFactErrors, ThrowOnError> => (options.client ?? client).patch<UpdateBotMemoryFactResponses, UpdateBotMemoryFactErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2632,6 +2640,8 @@ export const findBotJobLog = <ThrowOnError extends boolean = false>(options: Opt
 
 /**
  * Delete a bot's skill
+ *
+ * Deletes it for good. To keep it without offering it to the bot, archive it instead.
  */
 export const deleteBotSkill = <ThrowOnError extends boolean = false>(options: Options<DeleteBotSkillData, ThrowOnError>): RequestResult<DeleteBotSkillResponses, DeleteBotSkillErrors, ThrowOnError> => (options.client ?? client).delete<DeleteBotSkillResponses, DeleteBotSkillErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2641,6 +2651,8 @@ export const deleteBotSkill = <ThrowOnError extends boolean = false>(options: Op
 
 /**
  * Change a bot's skill
+ *
+ * A field left out stays as it was. An archived skill is kept but not offered to the bot, and a pinned one is never archived for being unused.
  */
 export const updateBotSkill = <ThrowOnError extends boolean = false>(options: Options<UpdateBotSkillData, ThrowOnError>): RequestResult<UpdateBotSkillResponses, UpdateBotSkillErrors, ThrowOnError> => (options.client ?? client).patch<UpdateBotSkillResponses, UpdateBotSkillErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4022,6 +4034,8 @@ export const createBotPermissionRule = <ThrowOnError extends boolean = false>(op
 
 /**
  * Remove a permission rule from a bot
+ *
+ * The bot’s next calls are no longer held to it. An approval already waiting stays as it is.
  */
 export const deleteBotPermissionRule = <ThrowOnError extends boolean = false>(options: Options<DeleteBotPermissionRuleData, ThrowOnError>): RequestResult<DeleteBotPermissionRuleResponses, DeleteBotPermissionRuleErrors, ThrowOnError> => (options.client ?? client).delete<DeleteBotPermissionRuleResponses, DeleteBotPermissionRuleErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -4031,6 +4045,8 @@ export const deleteBotPermissionRule = <ThrowOnError extends boolean = false>(op
 
 /**
  * Remove a standing grant from a bot
+ *
+ * Takes back an "always allow" given for one subject: the bot asks again the next time it wants to do that there.
  */
 export const deleteBotToolGrant = <ThrowOnError extends boolean = false>(options: Options<DeleteBotToolGrantData, ThrowOnError>): RequestResult<DeleteBotToolGrantResponses, DeleteBotToolGrantErrors, ThrowOnError> => (options.client ?? client).delete<DeleteBotToolGrantResponses, DeleteBotToolGrantErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

@@ -9,6 +9,7 @@ import {
   keysetPage,
   OutboxService,
 } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { type BotApprovalStatus, QUEUE_NAMES } from '@oppenheimer/shared';
 import { None, type Option, Some } from 'oxide.ts';
 import type { EntityManager } from 'typeorm';
@@ -47,9 +48,7 @@ const BOT_PAGE_ORDER: KeysetOrder = {
 
 /** The insert broke `UQ_bot_approval_pending`: the bot already has a card waiting. */
 function isPendingTaken(error: unknown): boolean {
-  const own = error as { code?: string; constraint?: string };
-  const driver = (error as { driverError?: typeof own }).driverError ?? own;
-  return driver.code === '23505' && driver.constraint === 'UQ_bot_approval_pending';
+  return uniqueViolationOf(error) === 'UQ_bot_approval_pending';
 }
 
 @Injectable()

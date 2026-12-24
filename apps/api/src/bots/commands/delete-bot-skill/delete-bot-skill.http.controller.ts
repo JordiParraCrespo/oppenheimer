@@ -34,7 +34,11 @@ export class DeleteBotSkillHttpController {
   @HttpCode(204)
   @CheckPolicies({ action: 'update', subject: 'Bot' })
   @RequireScopes('bots:write')
-  @ApiOperation({ summary: "Delete a bot's skill" })
+  @ApiOperation({
+    summary: "Delete a bot's skill",
+    description:
+      'Deletes it for good. To keep it without offering it to the bot, archive it instead.',
+  })
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({ status: 404, description: 'Skill not found', code: 'BOTS_038' })
   async delete(

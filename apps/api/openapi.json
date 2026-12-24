@@ -16369,7 +16369,7 @@
             }
           },
           "404": {
-            "description": "HOSTS_001 — Host not found\n\nBOTS_003 — Bot group not found",
+            "description": "HOSTS_001 — Host not found\n\nBOTS_003 — Bot group not found\n\nBOTS_001 — The bot was deleted before it could be read back",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16469,6 +16469,7 @@
     },
     "/api/v1/bots/{id}": {
       "get": {
+        "description": "Its settings as they are now, and where it sits in the Employees list. Its soul and instructions, memory and skills are read on their own routes.",
         "operationId": "findBot",
         "parameters": [
           {
@@ -17268,6 +17269,7 @@
         ]
       },
       "delete": {
+        "description": "Deletes every fact it keeps and the record of its latest memory tidy-up, so an undo cannot bring them back. What your other bots remember stays.",
         "operationId": "clearBotMemory",
         "parameters": [
           {
@@ -17592,6 +17594,7 @@
     },
     "/api/v1/bots/{id}/memory/{factId}": {
       "patch": {
+        "description": "Changes its text, its tier or who may read it; a field left out stays as it was. The fact is yours from then on, whoever wrote it.",
         "operationId": "updateBotMemoryFact",
         "parameters": [
           {
@@ -17674,6 +17677,7 @@
         ]
       },
       "delete": {
+        "description": "Deletes the fact for good. One shared with your other bots goes from them too.",
         "operationId": "deleteBotMemoryFact",
         "parameters": [
           {
@@ -18156,6 +18160,7 @@
     },
     "/api/v1/bots/{id}/skills/{skillId}": {
       "patch": {
+        "description": "A field left out stays as it was. An archived skill is kept but not offered to the bot, and a pinned one is never archived for being unused.",
         "operationId": "updateBotSkill",
         "parameters": [
           {
@@ -18248,6 +18253,7 @@
         ]
       },
       "delete": {
+        "description": "Deletes it for good. To keep it without offering it to the bot, archive it instead.",
         "operationId": "deleteBotSkill",
         "parameters": [
           {
@@ -28090,6 +28096,7 @@
     },
     "/api/v1/bots/{id}/permissions/rules/{ruleId}": {
       "delete": {
+        "description": "The bot’s next calls are no longer held to it. An approval already waiting stays as it is.",
         "operationId": "deleteBotPermissionRule",
         "parameters": [
           {
@@ -28157,6 +28164,7 @@
     },
     "/api/v1/bots/{id}/permissions/grants/{grantId}": {
       "delete": {
+        "description": "Takes back an \"always allow\" given for one subject: the bot asks again the next time it wants to do that there.",
         "operationId": "deleteBotToolGrant",
         "parameters": [
           {

@@ -129,9 +129,8 @@ export class GuardedWebPageAdapter implements WebPagePort {
     signal: AbortSignal,
   ): Promise<Response> {
     const pin: LookupFunction = (_hostname, options, callback) => {
-      if ((options as { all?: boolean }).all) {
-        (callback as unknown as (error: null, addresses: object[]) => void)(null, [pinned]);
-      } else callback(null, pinned.address, pinned.family);
+      if (options.all) callback(null, [pinned]);
+      else callback(null, pinned.address, pinned.family);
     };
     const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
     return new Promise((resolve, reject) => {

@@ -34,7 +34,10 @@ export class DeleteBotMemoryFactHttpController {
   @HttpCode(204)
   @CheckPolicies({ action: 'update', subject: 'Bot' })
   @RequireScopes('bots:write')
-  @ApiOperation({ summary: 'Make a bot forget a fact' })
+  @ApiOperation({
+    summary: 'Make a bot forget a fact',
+    description: 'Deletes the fact for good. One shared with your other bots goes from them too.',
+  })
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({ status: 404, description: 'Memory fact not found', code: 'BOTS_008' })
   async delete(

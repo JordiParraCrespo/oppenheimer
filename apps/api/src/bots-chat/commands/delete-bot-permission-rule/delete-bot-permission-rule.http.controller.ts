@@ -34,7 +34,11 @@ export class DeleteBotPermissionRuleHttpController {
   @HttpCode(204)
   @CheckPolicies({ action: 'update', subject: 'Bot' })
   @RequireScopes('bots:write')
-  @ApiOperation({ summary: 'Remove a permission rule from a bot' })
+  @ApiOperation({
+    summary: 'Remove a permission rule from a bot',
+    description:
+      'The bot’s next calls are no longer held to it. An approval already waiting stays as it is.',
+  })
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   @ApiProblemResponse({ status: 404, description: 'Rule not found', code: 'BOTS_032' })

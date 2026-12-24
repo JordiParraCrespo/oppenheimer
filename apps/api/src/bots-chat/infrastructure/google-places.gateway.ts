@@ -214,8 +214,8 @@ export class GooglePlacesGateway implements PlacesPort {
     }
     try {
       return JSON.parse(text);
-    } catch {
-      throw new PlacesUnavailableError(`unreadable answer (${status})`);
+    } catch (error) {
+      throw new PlacesUnavailableError(`unreadable answer (${status})`, { cause: error });
     }
   }
 

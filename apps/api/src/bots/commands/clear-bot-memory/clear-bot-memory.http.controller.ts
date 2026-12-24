@@ -34,7 +34,11 @@ export class ClearBotMemoryHttpController {
   @HttpCode(204)
   @CheckPolicies({ action: 'update', subject: 'Bot' })
   @RequireScopes('bots:write')
-  @ApiOperation({ summary: 'Make a bot forget everything it remembers' })
+  @ApiOperation({
+    summary: 'Make a bot forget everything it remembers',
+    description:
+      'Deletes every fact it keeps and the record of its latest memory tidy-up, so an undo cannot bring them back. What your other bots remember stays.',
+  })
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   async clear(
