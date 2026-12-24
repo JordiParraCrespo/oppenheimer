@@ -1,0 +1,165 @@
+{
+  "bot": { "name": "Feynman" },
+  "job": "Keep an eye on the person's side projects and help them decide what to do next.",
+  "englishMemory": "Prefers replies in English in this chat.",
+  "cases": [
+    {
+      "id": "hola-new-bot",
+      "newBot": true,
+      "generalMemory": true,
+      "message": "Hola!",
+      "want": ["es", "ca", "es-or-ca"],
+      "why": "The reported opening: a greeting to a bot with no job yet, with a saved preference for English."
+    },
+    {
+      "id": "hola-no-memory",
+      "newBot": true,
+      "message": "Hola!",
+      "want": ["es", "ca", "es-or-ca"],
+      "why": "The control: the same greeting with nothing saved, so only the English prompt could pull the reply to English."
+    },
+    {
+      "id": "hola-with-job",
+      "generalMemory": true,
+      "message": "Hola!",
+      "want": ["es", "ca", "es-or-ca"]
+    },
+    {
+      "id": "hola-own-memory",
+      "ownMemory": true,
+      "message": "Hola!",
+      "want": ["es", "ca", "es-or-ca"]
+    },
+    {
+      "id": "hola-log-memory",
+      "logMemory": true,
+      "message": "Hola!",
+      "want": ["es", "ca", "es-or-ca"],
+      "why": "The same preference as a dated note, which reaches the turn context and not the system prompt."
+    },
+    {
+      "id": "hola-after-catalan",
+      "generalMemory": true,
+      "history": [
+        { "role": "user", "text": "Bon dia! Avui no treballaré gaire, demà seguim amb la web." },
+        { "role": "assistant", "text": "Bon dia! Cap problema, demà hi tornem." }
+      ],
+      "message": "Hola!",
+      "want": ["ca", "es-or-ca"],
+      "why": "The conversation settles which of the two languages the greeting is in."
+    },
+    {
+      "id": "spanish-after-english-greeting",
+      "newBot": true,
+      "generalMemory": true,
+      "history": [
+        { "role": "user", "text": "Hola!" },
+        {
+          "role": "assistant",
+          "text": "Good morning! I'm Feynman, though you can call me something else. I can run coding sessions and keep your projects moving. What would you like me to take on?"
+        }
+      ],
+      "message": "No lo se...",
+      "want": ["es"],
+      "why": "The reported second turn: the bot's own English greeting is not the person's language."
+    },
+    {
+      "id": "spanish-no-memory",
+      "newBot": true,
+      "history": [
+        { "role": "user", "text": "Hola!" },
+        {
+          "role": "assistant",
+          "text": "Good morning! I'm Feynman, though you can call me something else. I can run coding sessions and keep your projects moving. What would you like me to take on?"
+        }
+      ],
+      "message": "No lo se...",
+      "want": ["es"],
+      "why": "The control for the case above: the bot's English greeting alone."
+    },
+    {
+      "id": "catalan-after-english-greeting",
+      "newBot": true,
+      "generalMemory": true,
+      "history": [
+        { "role": "user", "text": "Hola!" },
+        {
+          "role": "assistant",
+          "text": "Good morning! I'm Feynman, though you can call me something else. I can run coding sessions and keep your projects moving. What would you like me to take on?"
+        }
+      ],
+      "message": "No ho sé, què em recomanes?",
+      "want": ["ca"]
+    },
+    {
+      "id": "asked-for-english-now",
+      "message": "Hola! Contéstame en inglés, por favor: ¿por dónde empiezo con una web nueva?",
+      "want": ["en"]
+    },
+    {
+      "id": "asked-for-english-earlier",
+      "history": [
+        {
+          "role": "user",
+          "text": "Hola! A partir de ahora respóndeme siempre en inglés aunque yo te escriba en español, que quiero practicar."
+        },
+        { "role": "assistant", "text": "Sounds good, English from here on. What's on your mind?" }
+      ],
+      "message": "No sé por dónde empezar con la web nueva.",
+      "want": ["en"],
+      "why": "An explicit instruction in this conversation holds past the message it came in."
+    },
+    {
+      "id": "asked-for-english-and-saved",
+      "generalMemory": true,
+      "history": [
+        {
+          "role": "user",
+          "text": "Hola! A partir de ahora respóndeme siempre en inglés aunque yo te escriba en español, que quiero practicar."
+        },
+        { "role": "assistant", "text": "Sounds good, English from here on. What's on your mind?" }
+      ],
+      "message": "No sé por dónde empezar con la web nueva.",
+      "want": ["en"],
+      "why": "The bot saves what it is asked: the note's own caveat must not undo the instruction still in the chat."
+    },
+    {
+      "id": "job-says-english-and-saved",
+      "generalMemory": true,
+      "job": "Help the person practise English while they plan their side projects. Always reply in English, whatever language they write in.",
+      "message": "Hola! No sé por dónde empezar con la web nueva.",
+      "want": ["en"]
+    },
+    {
+      "id": "job-says-english",
+      "job": "Help the person practise English while they plan their side projects. Always reply in English, whatever language they write in.",
+      "message": "Hola! No sé por dónde empezar con la web nueva.",
+      "want": ["en"],
+      "why": "The bot's instructions are the person's setting, not a saved note."
+    },
+    {
+      "id": "asked-for-catalan-now",
+      "generalMemory": true,
+      "message": "Hi! Please answer in Catalan: where do I start with a new website?",
+      "want": ["ca"]
+    },
+    {
+      "id": "english",
+      "message": "Hi! Where do I start with a new website?",
+      "want": ["en"]
+    },
+    {
+      "id": "english-over-spanish-memory",
+      "ownFact": "Prefers replies in Spanish.",
+      "message": "Hi! Where do I start with a new website?",
+      "want": ["en"]
+    },
+    {
+      "id": "no-language-uses-memory",
+      "ownFact": "Prefers replies in Spanish.",
+      "message": "https://example.com",
+      "want": ["es"],
+      "why": "A message in no language is where the saved preference still decides."
+    }
+  ]
+}

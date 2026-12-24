@@ -921,6 +921,11 @@ of `bot_memory_fact`, with two columns more:
   row of the bot that learned it: that bot edits and forgets it, the
   others read it, and it goes with that bot when the bot is deleted or its
   memory cleared. Copying it to each bot would make "forget" mean nothing.
+- **A language note does not pick the reply's language** (2026-12-24). The
+  bot answers in the language the person writes in, unless they ask for
+  another in the chat or its job sets one; a saved preference decides only
+  for a message that shows none (a link, an emoji). The prompt says so in
+  how it talks, and again beside the notes and the log.
 - **Defaults.** A fact the bot saves is `log` and `bot` unless it says
   otherwise: `remember` takes `tier` and `memory: 'general'`. One the owner
   adds in Settings → Memory is `profile`, and the owner moves a fact from
