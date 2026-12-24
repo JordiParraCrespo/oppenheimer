@@ -19,7 +19,8 @@
 //   - A coding agent's folder, `sessions/adapters/agents/<agent>`, imports the
 //     contracts it is written to (agentContracts) and never another agent;
 //     the adapters that ask the agents (agentReaders) import their folders.
-//   - `<ctx>/module.go` wires only its own context.
+//   - `<ctx>/module.go` wires only its own context, and hands its link adapter
+//     out as a wire package's Route.
 //   - A test is held to its package's rules, except that it may import
 //     anything in its own context (the fakes, the adapters it drives) and any
 //     shared module.
@@ -214,7 +215,7 @@ func violatesInternal(from, to string) string {
 
 	case fromLayer == "" && fromCtx != "":
 		// module.go: the context's own wiring.
-		if toCtx == fromCtx || to == "scopes" {
+		if toCtx == fromCtx || to == "scopes" || isWire(to) {
 			return ""
 		}
 		return "a module wires only its own context"

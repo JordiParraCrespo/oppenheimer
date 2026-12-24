@@ -37,7 +37,7 @@ internal/
     adapters/http             REST
     adapters/memory           in-process Repository
     adapters/postgres         pgx Repository + migrations
-    module.go                 wires the context's default adapters
+    module.go                 the context's front door: Deps, New, Module
   arch/                       import-boundary, exception-list and error-catalog tests
 ```
 
@@ -148,7 +148,7 @@ on a different `net.Listener`.
 | `domain`      | `core/problem` (its catalog entries), `auth/scope`, `core/wiretext`, `core/batch`, `scopes` | anything else |
 | `app`         | its own `domain`, `auth`, `core/*`, `scopes`                     | adapters, other contexts         |
 | `adapters`    | its own `app` and `domain`, the wire, any `packages/go` module, `scopes` | other contexts, `server`   |
-| `module.go`   | its own context, any `packages/go` module                        | other contexts                   |
+| `module.go`   | its own context, the wire, any `packages/go` module              | other contexts                   |
 | wire (`link`, `direct`) | each other, a context's `domain`, any `packages/go` module | a context's `app` or adapters |
 | `server`, `cli` | everything                                                     | `command`                        |
 | `command`     | `cli`, `server`, `config`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
@@ -165,6 +165,12 @@ ZCode's and Hermes' conversations out of their databases. An
 agent's folder imports the contract and never another agent, and only the
 shared adapters that ask the agents import one. It is the
 Go equivalent of `apps/api/.dependency-cruiser.cjs` and runs under `pnpm test`.
+
+`internal/arch/modules_test.go` holds the shape of `module.go`, and lists the
+contexts the composition root still wires by hand (`unconverted`), a list that
+only gets shorter. The linter's `exhaustruct_v5` holds the other half: every
+field of a `Deps` is filled in, or is marked `//exhaustruct:optional`, since a
+forgotten one is a nil found at run time.
 
 `internal/arch/exceptions_test.go` holds three habits the code is leaving:
 reading the environment outside `config`, writing a file by hand instead of
@@ -185,7 +191,7 @@ somebody's client.
 
 | NestJS                              | Here                                                                  |
 | ----------------------------------- | --------------------------------------------------------------------- |
-| `@Module` + DI container            | `module.go` with an `Options` struct; `server.New` calls the constructors |
+| `@Module` + DI container            | `module.go`: `Deps` is `imports`, `Module` is `exports`, `Module.Route` its controllers on the link; the composition root calls each `New(Deps)` in order |
 | `@Injectable` service               | A struct with a `New(opts)` constructor                               |
 | Command / query handlers            | Methods on the context's `app.Service` (split into two types when it grows) |
 | Repository port + DI token          | An interface in `app/ports.go`; the adapter asserts `var _ app.Repository = (*Repository)(nil)` |
@@ -311,9 +317,12 @@ Each module, as the code stands, and whose it is:
 3. `internal/<name>/adapters/<kind>/` — one package per technology. The REST
    adapter mounts its own scope groups; the memory adapter is the default
    repository so tests need nothing external.
-4. `internal/<name>/module.go` — `Options` + `New` + `Mount`. A context the
-   control plane drives over the link adds `adapters/linkhandler`, a
-   `link.Route` the composition root registers.
+4. `internal/<name>/module.go` — `Deps`, `New(Deps)` and `Module`, whose
+   exported fields are what the context offers; its zero value is a host that
+   offers none. A REST context adds `Module.Mount`. A context the control plane
+   drives over the link adds `adapters/linkhandler` and `Module.Route`, which
+   returns its `link.Route` and, when something must run for it, its
+   `lifecycle.Part`. The root never imports the context's adapters.
 5. Add the context name to `contexts` in `internal/arch/arch_test.go` and
    its scopes to `internal/scopes` (the grammar is `packages/go/auth/scope`).
 6. Wire it in `internal/server/server.go`.

@@ -14,8 +14,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
-	desktopapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/app"
-	devapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/chrome"
 	hostdesktop "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/desktop"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/execpolicy"
@@ -32,7 +31,6 @@ import (
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports"
-	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/adapters/launchd"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/adapters/systemd"
 	svcapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/app"
@@ -52,12 +50,12 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/workfolder"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
-	tgapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/binaries"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/release"
 	updstate "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/state"
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
-	waapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
 )
 
 // App is the assembled host agent: the contexts a subcommand needs, wired to
@@ -126,22 +124,20 @@ type App struct {
 	// legacyDropped removes an older runner's identity once a link served.
 	legacyDropped sync.Once
 	// Devices is the simulators and emulators this host offers its sessions,
-	// one each; nil is a host that offers none.
-	Devices *devapp.Service
+	// one each.
+	Devices devices.Module
 	// Ports is the TCP ports sessions' processes listen on, for the
-	// console's preview; nil where the runner cannot read them.
-	Ports *portsapp.Service
+	// console's preview.
+	Ports ports.Module
 	// Desktop is the host's own screen, through the screen-sharing server
 	// on its loopback, when its owner shares it (`runner desktop`).
-	Desktop *desktopapp.Service
-	// WhatsApp is the host's WhatsApp linked device (whatsapp/adapters/linkhandler),
-	// built by the daemon's link; nil is a host that offers none
-	// (RUNNER_WHATSAPP=off), or a subcommand that holds no link.
-	WhatsApp *waapp.Service
-	// Telegram is the host's Telegram bot (telegram/adapters/linkhandler), built by the
-	// daemon's link; nil is a host that offers none (RUNNER_TELEGRAM=off), or
-	// a subcommand that holds no link.
-	Telegram *tgapp.Service
+	Desktop desktop.Module
+	// WhatsApp is a linked device a test hands in; without one, each account's
+	// link builds its own (startWhatsApp).
+	WhatsApp whatsapp.Module
+	// Telegram is a bot a test hands in; without one, each account's link
+	// builds its own (startTelegram).
+	Telegram telegram.Module
 	// BotTools carries a bot turn's calls to Oppenheimer's tools, from
 	// `runner mcp` on the socket to the control plane on the link.
 	BotTools *hostlink.ToolBridge
@@ -260,13 +256,11 @@ func New(version string) (*App, error) {
 		// the next one behind.
 		Spares: true,
 	})
-	devices, err := hostDevices(false, app.setting(EnvDeviceScreenWidth))
-	if err != nil {
+	if app.Devices, err = hostDevices(false, app.setting(EnvDeviceScreenWidth)); err != nil {
 		return nil, err
 	}
-	app.Devices = devices
-	app.Ports = ports.New()
-	app.Desktop = desktop.New(paths.Desktop())
+	app.Ports = ports.New(ports.Deps{OS: runtime.GOOS})
+	app.Desktop = desktop.New(desktop.Deps{SettingsPath: paths.Desktop()})
 	programStatus := statuspty.New(statuspty.Options{Executable: stableRunner(paths), Dir: programStatusDir(paths)})
 	trust := agenttrust.New(agenttrust.Options{
 		ClaudeConfig: claudeConfigPath(paths), ClaudeProjects: claudeProjectsPath(paths),
@@ -309,11 +303,11 @@ func New(version string) (*App, error) {
 			for key, value := range session.GitAuthor.Env() {
 				env[key] = value
 			}
-			pinned, device := pinDevice(app.Devices, session)
+			pinned, device := pinDevice(app.Devices.Service, session)
 			for key, value := range pinned {
 				env[key] = value
 			}
-			writeSessionNote(session, app.Ports != nil, device)
+			writeSessionNote(session, app.Ports.Service != nil, device)
 			return env
 		},
 		// A session never starts an agent CLI its updater is replacing.

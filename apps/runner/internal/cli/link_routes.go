@@ -7,20 +7,15 @@ import (
 	"path/filepath"
 	"strings"
 
-	desktoplink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/adapters/linkhandler"
-	deviceslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/adapters/linkhandler"
 	devdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	portslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	sessionslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/terminal"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
-	tglink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
-	walink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 )
 
@@ -90,7 +85,7 @@ func (h *linkHandler) startSessionReads() {
 // startDevices routes the session's device: its screen, its input and the
 // picks that move the session onto another device.
 func (h *linkHandler) startDevices() {
-	h.route(deviceslink.New(h.devices, linkPort{h}, h.logger, func(sessionID string, device devdomain.Device) {
+	h.route(h.devices.Route(linkPort{h}, h.logger, func(sessionID string, device devdomain.Device) {
 		if h.app == nil || h.app.Sessions == nil {
 			return
 		}
@@ -98,21 +93,19 @@ func (h *linkHandler) startDevices() {
 		if err != nil {
 			return
 		}
-		writeSessionNote(session, h.app.Ports != nil, &device)
+		writeSessionNote(session, h.app.Ports.Service != nil, &device)
 	}))
 }
 
 // startPorts routes the session's listening ports: their listing and the
 // tunnels the console's preview reads through.
 func (h *linkHandler) startPorts() {
-	h.route(portslink.New(h.ports, linkPort{h}, h.logger))
+	h.route(h.ports.Route(linkPort{h}, h.logger))
 }
 
 // startDesktop routes the host's own screen, when the runner offers it.
 func (h *linkHandler) startDesktop() {
-	h.route(desktoplink.New(desktoplink.Options{
-		Desktop: h.desktop, RecheckEvery: h.desktopRecheck, PointerEvery: h.desktopPointerEvery, Logger: h.logger,
-	}, linkPort{h}))
+	h.route(h.desktop.Route(linkPort{h}, h.logger))
 }
 
 // startWhatsApp builds the device (unless the host offers none), routes its
@@ -123,12 +116,12 @@ func (h *linkHandler) startDesktop() {
 // another's bots. App.WhatsApp is a device a test hands in.
 func (h *linkHandler) startWhatsApp(logger *slog.Logger) lifecycle.Part {
 	device := h.app.WhatsApp
-	if device == nil && WhatsAppEnabled(h.app.setting(EnvWhatsApp)) {
-		device = whatsapp.New(h.channelDir(h.app.Paths.WhatsApp(), "whatsapp"), logger)
+	if device.Service == nil && WhatsAppEnabled(h.app.setting(EnvWhatsApp)) {
+		device = whatsapp.New(whatsapp.Deps{Dir: h.channelDir(h.app.Paths.WhatsApp(), "whatsapp"), Logger: logger})
 	}
-	r := walink.New(device, linkPort{h})
-	h.route(r)
-	return lifecycle.Part{Name: "whatsapp", Run: r.Run}
+	route, part := device.Route(linkPort{h})
+	h.route(route)
+	return part
 }
 
 // startTelegram builds the bot (unless the host offers none), routes its
@@ -137,12 +130,12 @@ func (h *linkHandler) startWhatsApp(logger *slog.Logger) lifecycle.Part {
 // The bot is the account's, as startWhatsApp's device is.
 func (h *linkHandler) startTelegram(logger *slog.Logger) lifecycle.Part {
 	bot := h.app.Telegram
-	if bot == nil && TelegramEnabled(h.app.setting(EnvTelegram)) {
-		bot = telegram.New(h.channelDir(h.app.Paths.Telegram(), "telegram"), logger)
+	if bot.Service == nil && TelegramEnabled(h.app.setting(EnvTelegram)) {
+		bot = telegram.New(telegram.Deps{Dir: h.channelDir(h.app.Paths.Telegram(), "telegram"), Logger: logger})
 	}
-	r := tglink.New(bot, linkPort{h})
-	h.route(r)
-	return lifecycle.Part{Name: "telegram", Start: r.Start, Run: r.Run}
+	route, part := bot.Route(linkPort{h})
+	h.route(route)
+	return part
 }
 
 // channelOwnerFile names, inside the folder an older runner kept a channel

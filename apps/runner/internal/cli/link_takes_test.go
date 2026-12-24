@@ -26,9 +26,10 @@ func failures(p *placesHarness) []link.CommandFailed {
 // instead of saying what went wrong.
 func TestACommandNobodyTakesIsAnsweredAsFailed(t *testing.T) {
 	for name, msg := range map[string]link.Message{
-		"unknown":        {Type: "host.future", Raw: json.RawMessage(`{"commandId":"c-1"}`)},
-		"does not read":  {Type: link.TypeSessionStop, Raw: json.RawMessage(`{"commandId":"c-1","sessionId":"s-1","type":7}`)},
-		"a route's body": {Type: link.TypeHostExec, Raw: json.RawMessage(`{"commandId":"c-1","argv":7}`)},
+		"unknown":                            {Type: "host.future", Raw: json.RawMessage(`{"commandId":"c-1"}`)},
+		"names a session that does not read": {Type: link.TypeSessionStop, Raw: json.RawMessage(`{"commandId":"c-1","sessionId":7}`)},
+		"does not read":                      {Type: link.TypeSessionStop, Raw: json.RawMessage(`{"commandId":"c-1","sessionId":"s-1","type":7}`)},
+		"a route's body":                     {Type: link.TypeHostExec, Raw: json.RawMessage(`{"commandId":"c-1","argv":7}`)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := newPlacesHarness(t, t.TempDir(), "acct")

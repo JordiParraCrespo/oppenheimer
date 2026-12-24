@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports"
+
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
 	portsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/domain"
@@ -66,8 +68,8 @@ func portsHandler(t *testing.T, listeners sessionListeners) (*linkHandler, *capt
 	return portsHandlerOver(t, portsapp.New(portsapp.Options{Listeners: listeners}))
 }
 
-// portsHandlerOver is a linked handler whose ports route reads ports.
-func portsHandlerOver(t *testing.T, ports *portsapp.Service) (*linkHandler, *capturedLink) {
+// portsHandlerOver is a linked handler whose ports route reads service.
+func portsHandlerOver(t *testing.T, service *portsapp.Service) (*linkHandler, *capturedLink) {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	sent := &capturedLink{}
@@ -75,7 +77,7 @@ func portsHandlerOver(t *testing.T, ports *portsapp.Service) (*linkHandler, *cap
 		app: &App{}, logger: logger, client: sent, reporter: link.NewReporter("run-test", sent, logger),
 		decided: map[string]bool{},
 		life:    context.Background(), lanes: newLanes(),
-		ports: ports,
+		ports: ports.Module{Service: service},
 	}
 	t.Cleanup(func() { h.lanes.close(time.Second) })
 	h.startPorts()

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
+
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link/linktest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/adapters/botapi"
@@ -39,7 +41,7 @@ func telegramHandler(t *testing.T, offered bool) (*linkHandler, *capturedLink, *
 	sent := &capturedLink{}
 	a := &App{}
 	if offered {
-		a.Telegram = tgapp.New(tgapp.Options{API: refusingBotAPI{}, Store: botapi.NewStore(t.TempDir(), logger), Logger: logger})
+		a.Telegram = telegram.Module{Service: tgapp.New(tgapp.Options{API: refusingBotAPI{}, Store: botapi.NewStore(t.TempDir(), logger), Logger: logger})}
 	} else {
 		t.Setenv(EnvTelegram, "off")
 	}

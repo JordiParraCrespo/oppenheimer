@@ -51,7 +51,7 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 
 	// The daemon is the one process that looks for the host's running
 	// devices: New offered only those RUNNER_DEVICES names (hostDevices).
-	if a.Devices == nil {
+	if a.Devices.Service == nil {
 		if a.Devices, err = hostDevices(true, a.setting(EnvDeviceScreenWidth)); err != nil {
 			return err
 		}
