@@ -143,6 +143,19 @@ describe.each([
     expect(error).toMatchObject({ code: direction.unavailable, detail: direction.refusal });
   });
 
+  // What breaks this: the network error's own words, which can quote the request, in the public answer.
+  it('says only that the provider could not be reached, and keeps why as the cause', async () => {
+    const failure = new TypeError('connect to secret.internal failed for key sk-1');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
+    const error = await make()
+      .call()
+      .catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      detail: expect.stringMatching(/^The [a-z-]+ server could not be reached\.$/),
+      cause: failure,
+    });
+  });
+
   // What breaks this: a provider that never answers holding the request past the deadline as a raw abort.
   it('answers its unavailable code when the deadline fires before the headers', async () => {
     const { fire } = deadlines();

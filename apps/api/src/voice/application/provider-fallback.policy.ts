@@ -1,5 +1,5 @@
 import type { Logger } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, loggedError } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import { chosenFirst } from '../domain/voice-preference.policy';
 import { voiceErrorOf } from './voice-errors.factory';
@@ -54,13 +54,15 @@ export async function firstProviderAnswer<P extends Walked, R>(
       first ??= error;
       // The detail says which answer it was ("answered 403 (as text/html)"):
       // the code alone says only that the provider refused, not why.
-      const { code, detail } = error instanceof AppError ? error : {};
+      // A provider never reached says why in its cause alone.
+      const { code, detail, cause } = error instanceof AppError ? error : {};
       walk.logger.warn({
         message: walk.failed,
         organizationId: walk.organizationId,
         provider: provider.id,
         code,
         detail,
+        cause: cause === undefined ? undefined : loggedError(cause),
       });
     }
   }

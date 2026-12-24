@@ -16,6 +16,7 @@ src/
 ├── job-attempt-event.ts               # beforeSend: the SDK's own capture of a queued job's attempt is not sent
 ├── init.ts                            # the ./init entry: init only, no Nest
 ├── scrub-event.ts                     # beforeSend: what never leaves the API
+├── stack-frames.ts                    # the frames of a stack, without the ones its message quotes
 ├── error-reporting.module.ts          # global module, picks the driver
 └── index.ts
 ```
@@ -37,8 +38,10 @@ src/
   rate limit or a refused key are not reports; the person or the next retry
   handles them. Group by cause (`fingerprint`) when one cause throws from many
   places.
-- **Never a secret or a conversation.** A new field on an event that can hold
-  one is scrubbed in `scrub-event.ts`, with a case in its spec.
+- **Never a secret or a conversation.** No message leaves (an exception's, the
+  event's, a breadcrumb's), and an extra's text only under an id's key. A new
+  field on an event that can hold either is scrubbed in `scrub-event.ts`, with
+  a case in its spec.
 - Ships **CommonJS**.
 
 ## Commands

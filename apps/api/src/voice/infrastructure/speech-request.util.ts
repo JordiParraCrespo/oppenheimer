@@ -243,9 +243,10 @@ interface BoundedAnswer {
  * `UpstreamLimiter` and its `readSpeechRefusal`, by `fetchUpstream`: one
  * deadline and one slot for the headers and the body. An abort, a stall past
  * the deadline or a network failure is `unavailable`, "could not be
- * reached"; a refusal for anything but rate is `unavailable` naming its
- * status and content type, never its body (it is the provider's, and may
- * echo what was sent). A rate refusal is the limiter's own code.
+ * reached", with what went wrong only as its cause; a refusal for anything
+ * but rate is `unavailable` naming its status and content type, never its
+ * body (it is the provider's, and may echo what was sent). A rate refusal is
+ * the limiter's own code.
  */
 async function exchangeBounded(
   limiter: UpstreamLimiter,
@@ -266,7 +267,7 @@ async function exchangeBounded(
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw voiceErrorOf(unavailable, {
-      detail: `${who} could not be reached: ${error instanceof Error ? error.message : 'unknown error'}`,
+      detail: `${who} could not be reached.`,
       cause: error,
     });
   }
