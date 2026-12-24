@@ -31,6 +31,7 @@ func TestFxsDocumentedStatusLinesAreNotIdle(t *testing.T) {
 	}
 	classifier := manifest.New(manifest.Options{})
 	for line, want := range map[string]domain.State{
+		"Connection lost":                                                  domain.StateWorking,
 		"• Compacting 66% (15s)":                                           domain.StateWorking,
 		"⚠ Connection lost · retrying (try 2)":                             domain.StateWorking,
 		"Gateway refused the login · retrying in 8s (try 4)":               domain.StateWorking,

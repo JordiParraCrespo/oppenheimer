@@ -3,7 +3,7 @@
   "agent": "pi",
   "version": "2026.12.24.1",
   "minEngine": 1,
-  "notes": "Watched against pi 0.73.1 in tmux on 2026-12-24 at 120 and 44 columns: a turn waiting, writing, running a command, queued and stopped, its sign-in from the picker to the key it asks for, a text an extension asks for, and the approval and the question that Pi's own example extensions draw. Pi asks nothing before a tool runs, so a wait comes from an extension or a picker. The spinner stays above an open dialog, so the dialog is read first. A picker with a search line, such as the provider to sign in to, names no keys and stays unknown. The title never changes.",
+  "notes": "Watched against pi 0.73.1 in tmux on 2026-12-24 at 120 and 44 columns: a turn waiting, writing, running a command, queued and stopped, its sign-in from the picker to the key it asks for, a text an extension asks for, and the approval and the question that Pi's own example extensions draw. Pi asks nothing before a tool runs, so a wait comes from an extension or a picker. The spinner stays above an open dialog, so the dialog is read first. A picker with a search line, such as the provider to sign in to, names no keys: it reads as unknown, or as idle once its list is short. The title never changes.",
   "rules": [
     {
       "id": "waiting",
@@ -22,9 +22,7 @@
       "state": "working",
       "priority": 970,
       "region": "bottom:20",
-      "any": [
-        "(?m)^\\s?[\\x{2801}-\\x{28FF}] \\S"
-      ],
+      "any": ["(?m)^\\s?[\\x{2801}-\\x{28FF}] \\S"],
       "note": "The spinner above the prompt, looked for further up than the prompt is, so a draft of several lines does not hide it. Its word is not read: `Thinking...` also stays in the conversation where the model's thinking is hidden."
     },
     {
@@ -32,9 +30,7 @@
       "state": "idle",
       "priority": 800,
       "region": "bottom:12",
-      "any": [
-        "(?m)^─{8,}\\n(.*\\n){0,8}?─{8,}"
-      ],
+      "any": ["(?m)^─{8,}\\n(.*\\n){0,8}?─{8,}"],
       "note": "The prompt between its two rules, empty or with a draft."
     }
   ]

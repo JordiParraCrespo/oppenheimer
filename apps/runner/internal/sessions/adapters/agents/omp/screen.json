@@ -10,29 +10,23 @@
       "state": "blocked",
       "priority": 1050,
       "region": "bottom:4",
-      "any": [
-        "(?m)^\\s*Up/Down select · Enter confirm"
-      ],
+      "any": ["(?m)^\\s*Up/Down select · Enter confirm"],
       "note": "The steps of the first run."
     },
     {
       "id": "picker",
       "state": "blocked",
       "priority": 1040,
-      "region": "bottom:1",
-      "any": [
-        "^╰─+╯\\s*$"
-      ],
-      "note": "A closed box at the foot of the screen, where the prompt was: a picker, such as the provider to sign in to. The prompt's own last line stays open."
+      "region": "bottom:20",
+      "any": ["(?m)^│ ❯ .*\\n(│.*\\n)*╰─+╯\\s*\\z"],
+      "note": "A box with a chosen row at the foot of the screen, where the prompt was, such as the provider to sign in to."
     },
     {
       "id": "title-waiting",
       "state": "blocked",
       "priority": 1000,
       "region": "title",
-      "any": [
-        "^π ! "
-      ],
+      "any": ["^π ! "],
       "note": "An approval or a question."
     },
     {
@@ -40,9 +34,7 @@
       "state": "blocked",
       "priority": 990,
       "region": "bottom:6",
-      "any": [
-        "(?m)^│ ↑/↓ choose · ⏎ select"
-      ],
+      "any": ["(?m)^│ ↑/↓ choose · ⏎ select"],
       "note": "The keys of the approval, for a terminal that keeps another title."
     },
     {
@@ -50,9 +42,7 @@
       "state": "working",
       "priority": 970,
       "region": "title",
-      "any": [
-        "^π [\\x{2801}-\\x{28FF}] "
-      ],
+      "any": ["^π [\\x{2801}-\\x{28FF}] "],
       "note": "A turn under way."
     },
     {
@@ -60,9 +50,7 @@
       "state": "working",
       "priority": 960,
       "region": "bottom:6",
-      "any": [
-        "(?m)^\\s*[\\x{2801}-\\x{28FF}] \\d+\\S* > "
-      ],
+      "any": ["(?m)^\\s*[\\x{2801}-\\x{28FF}] \\d+\\S* > "],
       "note": "The status line during a turn: a spinner and the time in place of the `π`."
     },
     {
@@ -70,9 +58,7 @@
       "state": "idle",
       "priority": 800,
       "region": "title",
-      "any": [
-        "^π > "
-      ],
+      "any": ["^π > "],
       "note": "At rest."
     },
     {
@@ -80,9 +66,7 @@
       "state": "idle",
       "priority": 790,
       "region": "bottom:4",
-      "any": [
-        "(?m)^\\s*π > .*\\n╰─"
-      ],
+      "any": ["(?m)^\\s*π > .*\\n╰─"],
       "note": "The status line at rest over the prompt."
     }
   ]

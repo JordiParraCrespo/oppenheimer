@@ -11,18 +11,17 @@
       "priority": 1000,
       "region": "bottom:3",
       "any": [
-        "(?m)\\benter (confirm|answer)\\s+(· )?esc cancel\\s*$"
+        "(?m)\\benter (confirm|answer)\\s+(· )?esc cancel\\s*$",
+        "(?m)\\benter run\\s+esc cancel this turn\\b"
       ],
-      "note": "The keys of an open dialog: an approval or a question."
+      "note": "The keys of an open dialog: an approval or a question. The second line of keys, for a request out of credits or past its limit, is read off 0.0.21's binary, not watched."
     },
     {
       "id": "sign-in",
       "state": "blocked",
       "priority": 990,
       "region": "bottom:4",
-      "any": [
-        "(?m)^\\s*esc to set up later\\b"
-      ],
+      "any": ["(?m)^\\s*esc to set up later\\b"],
       "note": "The first run's choice of an account or a key."
     },
     {
@@ -55,7 +54,8 @@
       "region": "bottom:20",
       "any": [
         "(?m) · retrying (in \\d|\\(try \\d)",
-        "(?m) · compacting, then retrying"
+        "(?m) · compacting, then retrying",
+        "(?m)^\\s*(\\S\\s+)?Connection lost\\b"
       ],
       "note": "A request fx sends again by itself. Watched offline; the other reasons are from its docs."
     },
@@ -64,9 +64,7 @@
       "state": "idle",
       "priority": 800,
       "region": "bottom:3",
-      "any": [
-        "(?m)^┃"
-      ],
+      "any": ["(?m)^┃"],
       "note": "The prompt at the foot of the screen, empty or with a draft."
     }
   ]
