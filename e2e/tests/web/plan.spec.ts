@@ -109,7 +109,8 @@ test('a task from the dialog to deletion, across the board', async ({ page }) =>
   await planNav(page, 'Tasks').click();
   await card(page, 'Ship the wallet list').click();
   const edit = page.getByRole('dialog', { name: 'Edit task' });
-  await edit.getByRole('button', { name: 'Wallet 2.0' }).click();
+  await edit.getByRole('button', { name: 'Milestone', exact: true }).click();
+  await page.getByRole('option', { name: /Wallet 2\.0/ }).click();
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toBeHidden();
   await page.getByRole('button', { name: 'Milestone' }).click();

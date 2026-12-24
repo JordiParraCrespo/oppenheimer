@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import { TelegramAnswerResolver } from '../application/telegram-answer.resolver';
 import type { TelegramDevicePort } from '../application/telegram-device.port';
+import { TelegramHostAccountResolver } from '../application/telegram-host-account.resolver';
 import { TelegramReplyResolver } from '../application/telegram-reply.resolver';
 import { LinkTelegramCommand } from '../commands/link-telegram/link-telegram.command';
 import { LinkTelegramCommandHandler } from '../commands/link-telegram/link-telegram.command-handler';
@@ -75,7 +76,9 @@ function fakeAccounts(rows: TelegramAccountEntity[] = []) {
     saveAnswering: vi.fn(async () => {}),
     saveOwnerLink: vi.fn(async () => {}),
     insert: vi.fn(async (account) => {
+      if (rows.some((row) => row.hostId === account.hostId)) return false;
       rows.push(account);
+      return true;
     }),
     save: vi.fn(async () => {}),
     saveReconnect: vi.fn(async () => {}),
@@ -148,6 +151,14 @@ function account(props: { userId?: string; status?: 'connected' | 'revoked' } = 
   return linked;
 }
 
+const linkHandler = (device: TelegramDevicePort, accounts: TelegramAccountRepositoryPort) =>
+  new LinkTelegramCommandHandler(
+    hosts,
+    device,
+    accounts,
+    new TelegramHostAccountResolver(accounts),
+  );
+
 const link = (scope = scopeOf()) =>
   new LinkTelegramCommand({ scope, hostId: HOST, token: TOKEN, label: 'Shop' });
 
@@ -165,7 +176,7 @@ describe('LinkTelegramCommandHandler', () => {
   it('connects a new Telegram bot on the host and hands the runner its token', async () => {
     const accounts = fakeAccounts();
     const device = fakeDevice();
-    const handler = new LinkTelegramCommandHandler(hosts, device, accounts.repository);
+    const handler = linkHandler(device, accounts.repository);
 
     const id = await handler.execute(link());
 
@@ -181,7 +192,7 @@ describe('LinkTelegramCommandHandler', () => {
   it('hands the caller’s revoked bot a new token, keeping its row', async () => {
     const revoked = fakeAccounts([account({ status: 'revoked' })]);
     const device = fakeDevice();
-    await new LinkTelegramCommandHandler(hosts, device, revoked.repository).execute(link());
+    await linkHandler(device, revoked.repository).execute(link());
     expect(revoked.rows).toHaveLength(1);
     expect(revoked.rows[0]?.status).toBe('connecting');
     expect(device.link).toHaveBeenCalledTimes(1);
@@ -198,7 +209,7 @@ describe('LinkTelegramCommandHandler', () => {
         }),
       }),
     });
-    await new LinkTelegramCommandHandler(hosts, device, accounts.repository).execute(link());
+    await linkHandler(device, accounts.repository).execute(link());
     expect(accounts.rows[0]?.status).toBe('connecting');
 
     refuse({ code: 'TG_001' });
@@ -217,7 +228,7 @@ describe('LinkTelegramCommandHandler', () => {
         }),
       }),
     });
-    await new LinkTelegramCommandHandler(hosts, device, connected.repository).execute(link());
+    await linkHandler(device, connected.repository).execute(link());
 
     refuse({ code: 'TG_001' });
     await vi.waitFor(() => expect(connected.rows[0]?.status).toBe('connected'));
@@ -234,7 +245,7 @@ describe('LinkTelegramCommandHandler', () => {
     const device = fakeDevice({
       link: vi.fn().mockReturnValue({ sent: true, refused: Promise.reject(refused) }),
     });
-    await new LinkTelegramCommandHandler(hosts, device, accounts.repository).execute(link());
+    await linkHandler(device, accounts.repository).execute(link());
     await vi.waitFor(() =>
       expect(warn.mock.calls).toStrictEqual([
         [
@@ -249,27 +260,46 @@ describe('LinkTelegramCommandHandler', () => {
     warn.mockRestore();
   });
 
+  // What breaks this: the second of two first connects on a host answering with
+  // the database's refusal instead of what a connect right after the first gets.
+  it('answers the later of two first connects at once as one that came after', async () => {
+    const connectBoth = (accounts: ReturnType<typeof fakeAccounts>, users: [string, string]) =>
+      Promise.allSettled(
+        users.map((user) =>
+          linkHandler(fakeDevice(), accounts.repository).execute(link(scopeOf(user))),
+        ),
+      );
+
+    const own = fakeAccounts();
+    const twice = await connectBoth(own, [USER, USER]);
+    expect(own.repository.insert).toHaveBeenCalledTimes(2);
+    const id = own.rows[0]?.id;
+    expect(twice).toEqual([
+      { status: 'fulfilled', value: id },
+      { status: 'fulfilled', value: id },
+    ]);
+
+    const shared = fakeAccounts();
+    const [, late] = await connectBoth(shared, [USER, 'someone-else']);
+    expect(shared.repository.insert).toHaveBeenCalledTimes(2);
+    expect(late).toMatchObject({ status: 'rejected', reason: { code: 'TELEGRAM_006' } });
+  });
+
   it('refuses a host holding someone else’s bot, an offline host and an older runner', async () => {
     const taken = fakeAccounts([account({ userId: 'someone-else' })]);
-    expect(
-      await codeOf(
-        new LinkTelegramCommandHandler(hosts, fakeDevice(), taken.repository).execute(link()),
-      ),
-    ).toBe('TELEGRAM_006');
+    expect(await codeOf(linkHandler(fakeDevice(), taken.repository).execute(link()))).toBe(
+      'TELEGRAM_006',
+    );
 
     const offline = fakeDevice({ reach: vi.fn().mockReturnValue('offline') });
-    expect(
-      await codeOf(
-        new LinkTelegramCommandHandler(hosts, offline, fakeAccounts().repository).execute(link()),
-      ),
-    ).toBe('TELEGRAM_004');
+    expect(await codeOf(linkHandler(offline, fakeAccounts().repository).execute(link()))).toBe(
+      'TELEGRAM_004',
+    );
 
     const older = fakeDevice({ reach: vi.fn().mockReturnValue('unsupported') });
-    expect(
-      await codeOf(
-        new LinkTelegramCommandHandler(hosts, older, fakeAccounts().repository).execute(link()),
-      ),
-    ).toBe('TELEGRAM_005');
+    expect(await codeOf(linkHandler(older, fakeAccounts().repository).execute(link()))).toBe(
+      'TELEGRAM_005',
+    );
   });
 });
 

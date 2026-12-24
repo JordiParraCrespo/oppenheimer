@@ -16,7 +16,8 @@ export interface TelegramAccountRepositoryPort {
   findByHostForSystem(hostId: string): Promise<Option<TelegramAccountEntity>>;
   /** A Telegram bot by its id, whoever's: for a reply its owner's bot owes them. */
   findByIdForSystem(organizationId: string, id: string): Promise<Option<TelegramAccountEntity>>;
-  insert(account: TelegramAccountEntity): Promise<void>;
+  /** Inserts a new one, or answers `false`, changing nothing, when its host already holds one. */
+  insert(account: TelegramAccountEntity): Promise<boolean>;
   /**
    * Writes what the host said of the bot (`report`, `refuseToken`), and the
    * owner's forgetting when a report of another Telegram bot forgot them.

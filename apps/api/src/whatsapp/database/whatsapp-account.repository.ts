@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
@@ -52,8 +53,14 @@ export class WhatsappAccountRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async insert(account: WhatsappAccountEntity): Promise<void> {
-    await this.repository.insert(this.mapper.toPersistence(account));
+  async insert(account: WhatsappAccountEntity): Promise<boolean> {
+    try {
+      await this.repository.insert(this.mapper.toPersistence(account));
+      return true;
+    } catch (error) {
+      if (uniqueViolationOf(error) === 'UQ_whatsapp_account_host') return false;
+      throw error;
+    }
   }
 
   async save(account: WhatsappAccountEntity): Promise<void> {
