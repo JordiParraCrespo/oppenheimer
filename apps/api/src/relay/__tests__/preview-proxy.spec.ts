@@ -13,6 +13,7 @@
 
 import { createServer, type IncomingMessage, request, type Server } from 'node:http';
 import { connect, type Socket } from 'node:net';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,7 +39,7 @@ const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
 const SECRET = 'a-secret-for-the-preview-cookie';
 
 /** A link whose port attachments are real TCP connections to this machine. */
-function bridgeLink(): RunnerLink & { opened: number } {
+function bridgeLink(): RunnerLink & { opened: number; drop(): void } {
   const sinks = new Map<number, AttachmentSink>();
   const sockets = new Map<number, Socket>();
   let next = 1;
@@ -60,6 +61,13 @@ function bridgeLink(): RunnerLink & { opened: number } {
       }
       if (message.type === 'port.close') sockets.get(message.attachmentId)?.destroy();
       return true;
+    },
+    /** The host goes away: every attachment on the link closes at once. */
+    drop(): void {
+      const lost = [...sinks.values()];
+      sinks.clear();
+      for (const sink of lost) sink.closed('link_lost');
+      for (const socket of sockets.values()) socket.destroy();
     },
     sendBinary(attachmentId: number, bytes: Uint8Array): boolean {
       sockets.get(attachmentId)?.write(bytes);
@@ -135,6 +143,17 @@ describe('preview proxy', () => {
         res.end();
         return;
       }
+      // A page and a file still being sent: neither ever ends on its own.
+      if (req.url === '/page') {
+        res.writeHead(200, { 'content-type': 'text/html' });
+        res.write('<p>half');
+        return;
+      }
+      if (req.url === '/file') {
+        res.writeHead(200, { 'content-length': '1000' });
+        res.write('half');
+        return;
+      }
       res.writeHead(200, {
         'content-type': 'application/json',
         // Two `Domain`s: the browser honours the last, so both must go.
@@ -200,6 +219,8 @@ describe('preview proxy', () => {
 
   afterEach(async () => {
     wss.close();
+    // A browser left hanging fails its own test, not this hook.
+    api.closeAllConnections();
     await new Promise((resolve) => api.close(resolve));
     await new Promise((resolve) => app.close(resolve));
   });
@@ -369,6 +390,50 @@ describe('preview proxy', () => {
       setTimeout(() => resolve(false), 2_000);
     });
     expect(closed).toBe(true);
+  });
+
+  // What breaks this: piping the app's answer without ending the browser's when
+  // it is cut, which leaves the page loading forever.
+  it.each(['/page', '/file'])(
+    'cuts the answer to %s when the host goes away while it is sent',
+    async (path) => {
+      const cookie = await enter();
+      const outcome = await new Promise<string>((resolve, reject) => {
+        const req = request(
+          { host: '127.0.0.1', port: apiPort, path, headers: { host: previewHost, cookie } },
+          (res) => {
+            res.once('data', () => link.drop());
+            res.on('end', () => resolve('ended as if whole'));
+            res.on('error', () => resolve('cut'));
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+      expect(outcome).toBe('cut');
+    },
+  );
+
+  // What breaks this: reading the path as a URL relative to a base, where `//`
+  // starts a host name and throws, before the reader is even looked at.
+  it('treats a path of // as any other: 401 with no cookie, the app’s own with one', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    expect((await ask(apiPort, previewHost, '//')).status).toBe(401);
+    expect(link.opened).toBe(0);
+
+    const cookie = await enter();
+    expect((await ask(apiPort, previewHost, '//', { cookie })).status).toBe(200);
+    expect(seen[0]?.url).toBe('//');
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
+  // What breaks this: a request line in absolute form whose URL does not parse, thrown as a failure of ours.
+  it('refuses a target that is no URL as a bad request, without logging an error', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    expect((await ask(apiPort, previewHost, 'http://a:99999/')).status).toBe(400);
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   it('answers no host that is not a preview, and opens nothing for one', async () => {
