@@ -10,6 +10,7 @@ import {
   loadCases,
   parseReview,
   summarise,
+  unitsOf,
   validateBundles,
   validateCases,
 } from './run.mjs';
@@ -102,6 +103,19 @@ test('a bundle naming an unknown case, or two cases writing one file, is refused
   assert.ok(validateBundles(twins).some((p) => p.includes('both write')));
   const unknown = { cases, bundles: [{ id: 'y', task: 't', commit: 'c', cases: ['nope'] }] };
   assert.ok(validateBundles(unknown).some((p) => p.includes('no case nope')));
+  const mixed = {
+    cases,
+    bundles: [{ id: 'z', task: 't', commit: 'c', cases: ['second-cursor'] }],
+  };
+  assert.ok(validateBundles(mixed).some((p) => p.includes('another brief')));
+});
+
+test('each unit is reviewed with the brief its case or bundle names', () => {
+  const loaded = loadCases();
+  const briefs = (args) => new Map(unitsOf(loaded, args).map((u) => [u.id, u.brief]));
+  assert.equal(briefs({}).get('second-cursor'), 'architecture-review');
+  assert.equal(briefs({}).get('surrogate-cut'), 'autoreview');
+  assert.equal(briefs({ bundles: true }).get('architecture'), 'architecture-review');
 });
 
 test('a reviewer summary that quotes a fence of its own still parses', () => {

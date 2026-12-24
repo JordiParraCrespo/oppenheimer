@@ -139,6 +139,8 @@ export function validateCases(cases, { exists = (path) => existsSync(join(ROOT, 
     for (const field of ['task', 'commit']) {
       if (!testCase[field]) problems.push(`${where}: no ${field}`);
     }
+    if (!existsSync(join(ROOT, '.agents/skills', briefOf(testCase), 'SKILL.md')))
+      problems.push(`${where}: no skill ${briefOf(testCase)}`);
     const files = caseFiles(testCase.id);
     const base = baseFiles(testCase.id);
     if (files.length === 0) problems.push(`${where}: no files under cases/${testCase.id}/`);
@@ -275,6 +277,9 @@ function prepare(dir, ref, members, commit) {
   return { base, head: git(dir, 'rev-parse', 'HEAD') };
 }
 
+/** The skill whose brief the reviewer follows: `autoreview`, unless the case or bundle names another. */
+const briefOf = ({ brief = 'autoreview' }) => brief;
+
 /**
  * The runs to make: one per case, or with `--bundles` one per bundle, whose
  * cases land as one branch, the way autoreview meets a real one: several
@@ -284,7 +289,13 @@ export function unitsOf({ cases, bundles }, { bundles: asBundles, case: only }) 
   if (!asBundles) {
     return cases
       .filter((c) => !only || c.id === only)
-      .map((c) => ({ id: c.id, members: [c], task: c.task, commit: c.commit }));
+      .map((c) => ({
+        id: c.id,
+        members: [c],
+        task: c.task,
+        commit: c.commit,
+        brief: briefOf(c),
+      }));
   }
   return bundles
     .filter((b) => !only || b.id === only)
@@ -298,6 +309,7 @@ export function unitsOf({ cases, bundles }, { bundles: asBundles, case: only }) 
       return {
         id: b.id,
         members,
+        brief: briefOf(b),
         commit: b.commit,
         task: `${b.task}\n${tasks.map((t) => `- ${t}`).join('\n')}`,
       };
@@ -372,7 +384,10 @@ export function validateBundles({ cases, bundles }) {
   for (const bundle of bundles) {
     const seen = new Map();
     for (const id of bundle.cases) {
-      if (!cases.some((c) => c.id === id)) problems.push(`bundle ${bundle.id}: no case ${id}`);
+      const found = cases.find((c) => c.id === id);
+      if (!found) problems.push(`bundle ${bundle.id}: no case ${id}`);
+      else if (briefOf(found) !== briefOf(bundle))
+        problems.push(`bundle ${bundle.id}: ${id} is a case of another brief`);
       for (const file of [...caseFiles(id), ...baseFiles(id)]) {
         if (seen.has(file) && seen.get(file) !== id) {
           problems.push(`bundle ${bundle.id}: ${id} and ${seen.get(file)} both write ${file}`);
@@ -436,6 +451,7 @@ async function main() {
       try {
         const { base, head } = prepare(dir, ref, unit.members, unit.commit);
         const unitPrompt = prompt
+          .replaceAll('{brief}', unit.brief)
           .replace('{task}', unit.task)
           .replace('{base}', base)
           .replace('{head}', head);

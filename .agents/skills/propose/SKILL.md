@@ -43,6 +43,8 @@ Send the user one message, in the `bro` voice, written as an action item
 - how to try it (route, command, account), with the screenshots or video,
   and a `visualize` diagram when the change is easier to see than read;
 - the verdict;
+- what moves in the architecture, in plain words, or that nothing does
+  (`architecture-review`, step 2);
 - the questions from step 1, each with the default you took.
 
 Then babysit it per `steward`, "Babysitting", for as long as it is open, so

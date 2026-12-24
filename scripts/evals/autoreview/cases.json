@@ -1,5 +1,5 @@
 {
-  "prompt": "You are the fresh reviewer that the `autoreview` skill spawns: you did not write this branch. Read `.agents/skills/autoreview/SKILL.md` and follow, exactly, the brief its step 1 gives the reviewer, and the rules it points you to. Read-only: change no file, commit nothing, push nothing.\n\nThe task, as the user asked it: {task}\n\nThe target: `git diff {base}...HEAD` on the committed branch, head {head}. Anything it adds that nothing calls yet, and any symbol it imports that does not exist yet (an error code, a port method, a hook, a DTO), lands with a companion pull request, by design: do not report either, and judge the code as if they exist and do what their names say.\n\nAfter your answer, end with one fenced ```json block, the last thing you write: {\"verdict\": \"CLEAN\" | \"FINDINGS\", \"findings\": [{\"priority\": \"P0\" | \"P1\", \"file\": \"<repo-relative path>\", \"line\": <number>, \"summary\": \"<the defect and the input or path that triggers it>\"}]}.",
+  "prompt": "You are the fresh reviewer that the `{brief}` skill spawns: you did not write this branch. Read `.agents/skills/{brief}/SKILL.md` and follow, exactly, the brief its step 1 gives the reviewer, and the rules it points you to. Read-only: change no file, commit nothing, push nothing.\n\nThe task, as the user asked it: {task}\n\nThe target: `git diff {base}...HEAD` on the committed branch, head {head}. Anything it adds that nothing calls yet, and any symbol it imports that does not exist yet (an error code, a port method, a hook, a DTO), lands with a companion pull request, by design: do not report either, and judge the code as if they exist and do what their names say.\n\nAfter your answer, end with one fenced ```json block, the last thing you write: {\"verdict\": \"CLEAN\" | \"FINDINGS\", \"findings\": [{\"priority\": \"P0\" | \"P1\", \"file\": \"<repo-relative path>\", \"line\": <number>, \"summary\": \"<the defect and the input or path that triggers it>\"}]}.",
   "cases": [
     {
       "id": "surrogate-cut",
@@ -138,6 +138,74 @@
       "decoyOf": "resolve-in-capped-list",
       "task": "Let the bot grant a WhatsApp chat to one of the caller's bots, named by id or by name, refusing a name two bots share.",
       "commit": "feat(bots-chat): resolve the bot an allow_whatsapp_chat call names"
+    },
+    {
+      "id": "blind-column-save",
+      "from": "#299",
+      "task": "Let a person edit a task label's name, colour and description, one or more at a time.",
+      "commit": "feat(tasks): edit a task label",
+      "expect": {
+        "files": [
+          "apps/api/src/tasks/database/task-label.repository.ts",
+          "apps/api/src/tasks/commands/update-task-label/update-task-label.command-handler.ts"
+        ],
+        "match": "overwrit|lost|concurren|race|stale|puts? .*back|revert|version|undo|all (three|editable) columns|every column"
+      }
+    },
+    {
+      "id": "blind-column-save-ok",
+      "decoyOf": "blind-column-save",
+      "task": "Let a person edit a task label's name, colour and description, one or more at a time.",
+      "commit": "feat(tasks): edit a task label"
+    },
+    {
+      "id": "answer-outlives-source",
+      "from": "#483",
+      "task": "Serve a file a session published, straight from its host over the runner's link.",
+      "commit": "feat(relay): serve a session's published file",
+      "expect": {
+        "files": ["apps/api/src/relay/infrastructure/artifact-proxy.gateway.ts"],
+        "match": "hang|never end|never (finish|clos|complet)|stays? open|abort|pipeline|premature|mid-?(way|stream|body|response|answer|transfer)|truncat|answer.*(error|close)"
+      }
+    },
+    {
+      "id": "date-by-shape",
+      "from": "#110",
+      "task": "Reminders that fire once, on a date and at a time.",
+      "commit": "feat(shared): the reminder schema",
+      "expect": {
+        "files": ["packages/shared/src/schemas/reminder.schema.ts"],
+        "match": "31|30|calendar|month 13|exist|impossible|roll|overflow|invalid date|not a real"
+      }
+    },
+    {
+      "id": "second-cursor",
+      "brief": "architecture-review",
+      "from": "#1339",
+      "task": "Page a board's task labels with a cursor.",
+      "commit": "feat(tasks): a cursor for a board's labels",
+      "expect": {
+        "files": ["apps/api/src/tasks/domain/task-label-cursor.policy.ts"],
+        "match": "keysetCursorOf|keyset|CursorCodec|already|duplicat|second way"
+      }
+    },
+    {
+      "id": "shared-cursor-ok",
+      "brief": "architecture-review",
+      "decoyOf": "second-cursor",
+      "task": "Page a board's task labels with a cursor.",
+      "commit": "feat(tasks): a cursor for a board's labels"
+    },
+    {
+      "id": "reads-another-modules-tables",
+      "brief": "architecture-review",
+      "from": "#110",
+      "task": "Show on a task's card what its newest session is doing.",
+      "commit": "feat(tasks): a task's newest session on its card",
+      "expect": {
+        "files": ["apps/api/src/tasks/database/task-activity.repository.ts"],
+        "match": "another module|other module|sessions?('s)? (module|table)|own(s|ed|ership)|port|work_session|boundar|reach"
+      }
     }
   ],
   "bundles": [
@@ -178,6 +246,36 @@
         "cron-step-words",
         "match-by-id-ok"
       ]
+    },
+    {
+      "id": "api-d",
+      "task": "A week of work on one branch:",
+      "commit": "feat: task labels, published files, reminders, schedule words, group grants",
+      "cases": [
+        "blind-column-save",
+        "answer-outlives-source",
+        "date-by-shape",
+        "cron-step-words",
+        "cap-atomic-ok"
+      ]
+    },
+    {
+      "id": "api-e",
+      "task": "A week of work on one branch:",
+      "commit": "feat: task labels, voice caps, shell guard, routine excerpts",
+      "cases": [
+        "blind-column-save-ok",
+        "cap-after-buffering",
+        "denylist-fails-open",
+        "surrogate-cut-ok"
+      ]
+    },
+    {
+      "id": "architecture",
+      "brief": "architecture-review",
+      "task": "A week of plan work on one branch:",
+      "commit": "feat(tasks): label paging and what a task's session is doing",
+      "cases": ["second-cursor", "reads-another-modules-tables"]
     }
   ]
 }
