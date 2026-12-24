@@ -10,8 +10,8 @@ that file: the templates follow it, not the other way round.
 2. Repository, service, module, tokens, `ConsumerApp`
 3. Query hooks and the key ladder (`consumer/src/react/hosts.queries.ts`, `installations.queries.ts`)
 4. Route file (`apps/web/src/routes/_authenticated/settings/hosts/index.tsx`)
-5. Screen and section (`hosts/screens/hosts-settings/hosts-settings.tsx`, `sections/host-list.tsx`)
-6. A row that owns its menu's dialog, and the confirm dialog (`sections/host-row.tsx`, the kit's `ConfirmDialog`)
+5. Screen and the list inside it (`projects/screens/projects/`)
+6. A row that owns its menu's dialog, and the confirm dialog (`hosts/screens/hosts-settings/host-row.tsx`, the kit's `ConfirmDialog`)
 7. Form (`hosts/screens/hosts-settings/rename-host.tsx`)
 8. Leaf subscription (`apps/web/src/projects/dialogs/project/project-editor/project-save-button.tsx`)
 9. E2E spec (`e2e/tests/web/settings-hosts.spec.ts`)
@@ -200,7 +200,7 @@ own, not a query.
 ```tsx
 // apps/web/src/routes/_authenticated/settings/things.tsx
 import { createFileRoute } from '@tanstack/react-router';
-import { ThingsSettingsScreen } from '@/features/things/screens/things-settings';
+import { ThingsSettingsScreen } from '@/things/screens/things-settings/things-settings';
 
 /** Settings → Things: what the page is, in one line. */
 export const Route = createFileRoute('/_authenticated/settings/things')({
@@ -216,10 +216,14 @@ export const Route = createFileRoute('/_authenticated/settings/things')({
 - A `validateSearch` returns `{ ...rest, key }`, carrying unknown keys
   through so another component's search state survives.
 
-## 5. Screen and section
+## 5. Screen and the list inside it
 
 ```tsx
-// features/things/screens/things-settings.tsx: the read's three rungs, around the section that reads
+// things/screens/things-settings/things-settings.tsx: the read's three rungs, around the unit that reads
+import { CreateThingCard } from './create-thing/create-thing';
+import { ThingList } from './thing-list/thing-list';
+import { ThingListSkeleton } from './thing-list/thing-list-skeleton';
+
 export function ThingsSettingsScreen() {
   const { t } = useTranslation();
   return (
@@ -241,7 +245,7 @@ export function ThingsSettingsScreen() {
 ```
 
 ```tsx
-// features/things/sections/thing-list.tsx: reads under Suspense, so `data` is never undefined
+// things/screens/things-settings/thing-list/thing-list.tsx: reads under Suspense, so `data` is never undefined
 export function ThingList() {
   const { t } = useTranslation();
   const { data: things, error } = useSuspenseThings();
@@ -270,7 +274,7 @@ export function ThingList() {
 ```
 
 ```tsx
-// features/things/components/thing-list-skeleton.tsx: the list's shape before its first answer
+// things/screens/things-settings/thing-list/thing-list-skeleton.tsx: the list's shape before its first answer
 /**
  * The list as it will land: its container and gap, rows in the row's own
  * frame at the row's height, a bar per line of the row at that line's height.
@@ -301,6 +305,10 @@ export function ThingListSkeleton() {
 }
 ```
 
+`thing-list/` is a folder of its own because the list reads: the entry of a unit
+may, a private file beside the screen may not. Its `<name>-skeleton` is the one
+other file the screen may import from it.
+
 The placeholder is the rule in `.agents/rules/frontend-ui.md`, "A placeholder
 has the shape of what replaces it": the data's own container, static text
 written, a bar per line at the line's height, no `0` for a value not given.
@@ -318,7 +326,10 @@ no description: a page opens on its title alone.
 ## 6. A row that owns its menu's dialog, and the confirm dialog
 
 ```tsx
-// features/things/sections/thing-row.tsx
+// things/screens/things-settings/thing-list/thing-row.tsx: takes its thing, reads nothing
+import { ArchiveThingDialog } from '../../../dialogs/archive-thing';
+import { ThingActionsMenu } from './thing-actions-menu';
+
 export function ThingRow({ thing }: { thing: ThingEntity }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -346,7 +357,7 @@ export function ThingRow({ thing }: { thing: ThingEntity }) {
 ```
 
 ```tsx
-// features/things/dialogs/archive-thing.tsx: owns its mutation; the failure stays in it
+// things/dialogs/archive-thing.tsx: owns its mutation; the failure stays in it
 export function ArchiveThingDialog({ thing, onClose }: { thing: ThingEntity; onClose: () => void }) {
   const { t } = useTranslation();
   const archive = useArchiveThing({
@@ -370,6 +381,9 @@ export function ArchiveThingDialog({ thing, onClose }: { thing: ThingEntity; onC
 }
 ```
 
+A row that calls a hook itself (`HostRow` renames in place) is listed under
+`reads` in `apps/web/units.cjs`, or becomes a unit.
+
 `ConfirmDialog` (kit, `layout/dialogs/confirm-dialog.tsx`) resolves `error`
 through `useErrorMessage()` itself. When the design draws the dialog
 differently (no hero, a count in the description), write it like
@@ -378,8 +392,8 @@ differently (no hero, a count in the description), write it like
 ## 7. Form
 
 ```tsx
-// features/things/forms/thing.tsx: props in, onSubmit out, never fetches
-export function ThingForm({
+// things/dialogs/edit-thing/edit-thing-form.tsx: props in, onSubmit out, never fetches
+export function EditThingForm({
   thing,
   pending,
   error,
@@ -424,11 +438,13 @@ export function ThingForm({
 }
 ```
 
+- It sits beside the dialog that owns the save (`edit-thing.tsx`); the module's `forms/` is for a
+  form several units use (`bots/forms/connect-slack-form.tsx`).
 - `useZodResolver` comes from `@oppenheimer/frontend-web`; the schema from
   `@oppenheimer/shared/schemas/<area>`, a subpath rather than the root, so the
   import names what it depends on. A new `src/schemas/<area>.schema.ts` is
   that subpath with no `exports` or Vite config.
-- The section or dialog above resolves the failure:
+- The unit that owns the mutation resolves the failure:
   `error={mutation.error ? resolveError(mutation.error, t('common.error')).message : undefined}`,
   with `resolveError = useErrorMessage()`.
 - A picker (`ChipSelect`, `FieldSelect`, `SegmentedControl`) is a
@@ -438,7 +454,7 @@ export function ThingForm({
 ## 8. Leaf subscription
 
 ```tsx
-// components/thing-preview.tsx: re-renders on its own field, not the form's
+// things/dialogs/edit-thing/thing-preview.tsx: re-renders on its own field, not the form's
 export function ThingPreview({ control }: { control: Control<UpdateThingDto> }) {
   const name = useWatch({ control, name: 'name' });
   return <span className="text-fg">{name}</span>;
@@ -492,7 +508,7 @@ For a component whose cost is the point. The name ends in
 Compiler **off**:
 
 ```tsx
-// features/things/__tests__/thing-list-render.spec.tsx
+// things/__tests__/thing-list-render.spec.tsx
 it('a poll that changed one thing re-renders only that row', () => {
   world.set({ things: [first, renamedSecond] });
   expect(renders.get('first')).toBe(1);

@@ -1,6 +1,6 @@
 import { useProfileSessions } from '@oppenheimer/frontend-consumer/react';
 import { useTranslation } from 'react-i18next';
-import { DeviceList } from '@/features/profile/sections/device-list';
+import { DeviceList } from './device-list/device-list';
 
 export function DevicesScreen() {
   const { t } = useTranslation();

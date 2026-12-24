@@ -58,7 +58,7 @@ Follow `.agents/rules/frontend-ui.md` for components and classes and
   no icon in a tinted square per item, no badge or dot nothing drives, no
   gradient (`KeepsakeCard` is the one exception), no arrow on a button.
 - **Reuse the existing component** (`EmptyState`'s parts, `ConfirmDialog`,
-  the feature's own dialogs) rather than hand-built `div`s.
+  the module's own dialogs) rather than hand-built `div`s.
 
 ## 3. Before committing: check the diff
 

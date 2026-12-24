@@ -7,7 +7,7 @@
    that decides which directory it goes in, and it is the part people get
    wrong.
 2. Write the route file: the `Route`, and a component that mounts a screen.
-   The screen goes in `src/features/<module>/screens/`; `/scaffold-feature`
+   The screen goes in `src/<module>/screens/`; `/scaffold-feature`
    builds that shape.
 3. Regenerate and build:
 
@@ -68,8 +68,8 @@ changed URL.
 
 ## A search param that other routes must not delete
 
-A route's search is a Zod object from the feature's `lib/`; what it does not
-name is dropped:
+A route's search is a Zod object from the module's `lib/`, or from a unit that
+exposes it, as here; what it does not name is dropped:
 
 ```ts
 // automations/tables/runs-table/lib/runs-search.ts
@@ -141,7 +141,7 @@ const { proceed, reset, status } = useBlocker({
 ```
 
 Render the app's `ConfirmDialog` from the kit on `status === 'blocked'`. Put
-the hook in the feature's `hooks/`, not in the route file — a route composes.
+the hook in the screen's `hooks/`, not in the route file — a route composes.
 
 ## Make a route answer "this does not exist"
 

@@ -1,8 +1,8 @@
 # Recurring feature shapes
 
 Each entry has the files the shape takes and the one mistake it most often
-invites. Paths are relative to `apps/web/src/features/<module>/` unless they
-say otherwise. Read the entries your feature uses.
+invites. Paths are relative to `apps/web/src/<module>/` unless they
+say otherwise. Read the entries your screen uses.
 
 ## Contents
 
@@ -12,7 +12,7 @@ say otherwise. Read the entries your feature uses.
 4. A settings page
 5. A detail screen for one record
 6. A screen gated on state (no workspace, a step not reached)
-7. A form with a live preview or checklist, and a form spread over sections
+7. A form with a live preview or checklist, and a form spread over components
 8. A multi-call flow
 9. A picker over a list the workspace grows
 10. A stepped editor page (New project, Add host)
@@ -33,7 +33,8 @@ screens/hosts-settings/
 dialogs/remove-host.tsx      useRemoveHost({ onSuccess: onClose }); props: { host, onClose }
 ```
 
-- The list section calls the list hook. The screen above it doesn't.
+- `host-list-rows.tsx` calls the list hook. The screen above it doesn't. It and
+  `host-row.tsx` read, so `units.cjs` lists them under `reads`.
 - The entity query passes `structuralSharing: shareEntities`, so a poll that
   changed one host hands every other row the same object and the row's props
   stay equal.
@@ -61,9 +62,10 @@ dialogs/remove-host.tsx      useRemoveHost({ onSuccess: onClose }); props: { hos
 ## 2. A create card beside the list
 
 ```
-sections/create-thing-card.tsx   useCreateThing(), useThingCatalog() if the form needs options
-forms/create-thing.tsx           RHF + useZodResolver; props: { onSubmit, pending, error, …options }
-components/secret-panel.tsx      a one-time value shown after success (if any)
+screens/things-settings/create-thing/
+  create-thing.tsx           useCreateThing(), useThingCatalog() if the form needs options
+  create-thing-form.tsx      RHF + useZodResolver; props: { onSubmit, pending, error, …options }
+  secret-panel.tsx           a one-time value shown after success (if any)
 ```
 
 - The card owns the mutation and reads the catalog **only if the card draws
@@ -92,8 +94,8 @@ screens/hosts-settings/rename-host.tsx  RHF over renameHostSchema; props: { defa
 In a dialog, for more than one field:
 
 ```
-dialogs/edit-thing.tsx    useUpdateThing({ onSuccess: onClose }); renders the form
-forms/thing.tsx           useForm({ values: toFormValues(thing), resolver: useZodResolver(updateThingSchema) })
+dialogs/edit-thing/edit-thing.tsx       useUpdateThing({ onSuccess: onClose }); renders the form
+dialogs/edit-thing/edit-thing-form.tsx  useForm({ values: toFormValues(thing), resolver: useZodResolver(updateThingSchema) })
 ```
 
 - `values` (or a `key` on the record), not `defaultValues` plus an effect, so
@@ -113,25 +115,26 @@ route (`settings/profile.tsx`, `settings/hosts/index.tsx`) mounting one
 screen of the module it renders.
 
 - Add the page as a child route (`/tanstack-routing`) and one item in the
-  right `SettingsSidebar` group. A count beside an item is its own section,
-  passed through `renderCount`, so the list it reads re-renders the count and
+  right `SettingsSidebar` group. A count beside an item is its own unit
+  (`hosts/host-count/host-count.tsx`), passed through `renderCount`, so the list it reads re-renders the count and
   not the nav (`HostCount`).
 - The screen opens with `SettingsTitle`; facts go in `SettingsGroup` +
   `SettingsRow`, lists of machines in `HostCard`s.
-- Each part is a `sections/` file in its own module's feature and calls its
-  own hooks. When the title needs the same data as a section, both read it:
+- Each part is a unit in the screen's folder (`profile-settings/devices/`) and
+  calls its own hooks. When the title needs the same data as a part, both read it:
   TanStack dedupes the request, and each reader re-renders on its own.
 
 **Common mistake:** a `?section=` pane inside one settings screen, or a
-`settings/` feature. Neither matches this console.
+`settings/` module. Neither matches this console.
 
 ## 5. A detail screen for one record
 
 ```
-screens/thing.tsx            composes; takes the id from the route
-sections/thing-overview.tsx  useThing(id)
-sections/thing-activity.tsx  useThingActivity(id), paged
-components/thing-hero.tsx    props only
+screens/thing/
+  thing.tsx                          composes; takes the id from the route
+  thing-overview/thing-overview.tsx  useThing(id)
+  thing-overview/thing-hero.tsx      props only
+  thing-activity/thing-activity.tsx  useThingActivity(id), paged
 ```
 
 - The query hook gates on the id with `skipToken`:
@@ -155,18 +158,18 @@ layout. The onboarding steps each check they may be shown.
   reader typed the URL, or finished in another tab).
 - Guards and redirects are `/tanstack-routing`'s; read it before adding one.
 
-## 7. A form with a live preview or checklist, and a form spread over sections
+## 7. A form with a live preview or checklist, and a form spread over components
 
-- The preview or checklist is a `components/` file that takes `control` and
+- The preview or checklist is a file beside the form that takes `control` and
   calls `useWatch({ control, name })` itself. The form never calls
   `watch()` for it (`watch()` also makes the compiler bail out).
-- A checklist two features use (password rules) lives in the kit's `auth`
+- A checklist two modules use (password rules) lives in the kit's `auth`
   concern.
-- A form whose fields are spread over several sections (New session's chips)
+- A form whose fields are spread over several components (New session's chips)
   is a React Hook Form store behind a context whose value never changes
-  (`hooks/use-new-session-form.ts`). Each section binds its own field with
-  `useController` or `useWatch` and fetches the list it draws; the section
-  that owns the store reads no field. `new-session-form-render.spec.tsx`
+  (`new-session-form/hooks/use-new-session-form.ts`). Each chip binds its own
+  field with `useController` or `useWatch` and fetches the list it draws, as a
+  unit inside the form's or under `reads`; the form that owns the store reads no field. `new-session-form-render.spec.tsx`
   asserts a pick renders only the chip that was picked.
 
 **Common mistake:** `const [name, host] = watch(['name', 'host'])` at the top

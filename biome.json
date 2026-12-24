@@ -171,7 +171,7 @@
                       "useCallback",
                       "memo"
                     ],
-                    "message": "An effect synchronises with something outside React and lives in a hooks/ file (features/<module>/hooks/ or a kit concern's hooks/), with a comment naming that system. Deriving state, resetting on a prop change, chaining updates or fetching are never effects. Manual memo is the compiler's job. See .agents/rules/frontend-architecture.md."
+                    "message": "An effect synchronises with something outside React and lives in a hooks/ file (a unit's, a module's or a kit concern's hooks/), with a comment naming that system. Deriving state, resetting on a prop change, chaining updates or fetching are never effects. Manual memo is the compiler's job. See .agents/rules/frontend-architecture.md."
                   }
                 }
               }

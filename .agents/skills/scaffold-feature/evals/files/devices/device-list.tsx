@@ -2,7 +2,7 @@ import { Input } from '@oppenheimer/design-system-web';
 import type { UserSessionEntity } from '@oppenheimer/frontend-consumer';
 import { useRevokeProfileSession } from '@oppenheimer/frontend-consumer/react';
 import { useEffect, useState } from 'react';
-import { DeviceRow } from '@/features/profile/components/device-row';
+import { DeviceRow } from './device-row';
 
 export function DeviceList({
   sessions,

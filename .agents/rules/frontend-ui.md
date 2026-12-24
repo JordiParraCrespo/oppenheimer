@@ -85,8 +85,8 @@ look, is the shape this rule forbids.
   the caller threads from one part to the next. `QueryState`'s root decides
   the rung once and each slot reads it. In the kit and the design system the
   parts live in one file as `Root.Part` (`Object.assign`); an app keeps one
-  component per file, so a compound a feature needs is the kit's, and a
-  feature that grows one promotes it.
+  component per file, so a compound a module needs is the kit's, and a
+  module that grows one promotes it.
 
 Why: `QueryState` took its rungs as `pending`, `errorFallback`,
 `errorClassName`, `renderError` and `empty={{ when, show }}`, and each new
@@ -164,7 +164,7 @@ The runs list is the worked example (`automations/tables/runs-table/lib/runs-sea
   one page of sessions, tasks or projects and the foot prints the API's
   total.
 
-Build those pieces in the feature that needs them and promote them to the kit
+Build those pieces in the module that needs them and promote them to the kit
 when a second list does.
 
 ## A gated nav row's permissions are the endpoint's own
@@ -261,7 +261,7 @@ change.
 ## Where code goes
 
 Placement is [`frontend-architecture.md`](./frontend-architecture.md): a
-feature per module with kind directories, the platform kit for what sits below
+module of units per domain module, the platform kit for what sits below
 the routes, the design system for primitives. This file is about what the markup
 looks like once it is in the right place.
 
@@ -317,9 +317,10 @@ is the reference.
   draws is a design-system component, its placeholder sits beside it in the
   same file on the same frame (`HostCardSkeleton` shares `HostCard`'s
   `FRAME`; `FigureTableRowSkeleton` its row's grid), so the two cannot drift.
-- **Named and placed.** More than a bar or two is a `<View>Skeleton` in the
-  feature's `components/` (or a `sections/` one when it must read a cache to
-  pick its shape), one component per file.
+- **Named and placed.** More than a bar or two is a `<View>Skeleton` in
+  `<view>-skeleton.tsx` beside the view (listed under `reads` in
+  `apps/web/units.cjs` when it must read a cache to pick its shape), one
+  component per file. That name is what code outside the unit may import.
 
 `pnpm check:structure` fails a slab: a `Skeleton` 64px tall or more, or one
 that fills its frame with no height of its own, wherever it is drawn (a
