@@ -81,7 +81,12 @@ function oneRowPerBucket(payload: UsageReportedPayload): UsageReportedPayload {
   }
   const limits = new Map<string, UsageReportedPayload['limits'][number]>();
   for (const limit of payload.limits) limits.set(`${limit.window}:${limit.observedAt}`, limit);
-  return { tokens: [...tokens.values()], tools: [...tools.values()], limits: [...limits.values()] };
+  return {
+    counting: payload.counting,
+    tokens: [...tokens.values()],
+    tools: [...tools.values()],
+    limits: [...limits.values()],
+  };
 }
 
 function parseJson(payload: string): unknown {
