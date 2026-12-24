@@ -34,7 +34,7 @@ describe('A session copy refreshed while it changes (integration)', () => {
     return copy ? JSON.parse(copy).user : null;
   };
   let redis: Redis;
-  let binding: { onModuleDestroy(): void };
+  let binding: { onApplicationShutdown(): void };
 
   beforeAll(async () => {
     await useTestRedis();
@@ -55,7 +55,7 @@ describe('A session copy refreshed while it changes (integration)', () => {
   });
 
   afterAll(() => {
-    binding.onModuleDestroy();
+    binding.onApplicationShutdown();
     redis.disconnect();
   });
 

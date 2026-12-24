@@ -1,4 +1,4 @@
-import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { loggedStack } from '@oppenheimer/backend-core';
 import type { CommandBase } from '@oppenheimer/backend-ddd';
@@ -90,17 +90,18 @@ export async function dispatchFromAuthHookOrFail(
 /**
  * Hands the running application's `CommandBus` to the hooks, and takes it back
  * when the module goes away — otherwise a test that rebuilds the module leaves
- * the variable above pointing at a `CommandBus` whose injector is gone.
+ * the variable above pointing at a `CommandBus` whose injector is gone. After
+ * the HTTP server closed, so a sign-up still being answered has its hooks run.
  */
 @Injectable()
-export class AuthCommandBusBridge implements OnModuleInit, OnModuleDestroy {
+export class AuthCommandBusBridge implements OnModuleInit, OnApplicationShutdown {
   constructor(private readonly bus: CommandBus) {}
 
   onModuleInit(): void {
     commandBus = this.bus;
   }
 
-  onModuleDestroy(): void {
+  onApplicationShutdown(): void {
     if (commandBus === this.bus) commandBus = undefined;
   }
 }

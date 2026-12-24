@@ -64,7 +64,7 @@ const row = (token: string, overrides: Record<string, unknown> = {}) => ({
 
 describe('BetterAuthSessionCacheAdapter', () => {
   let redis: ReturnType<typeof fakeRedis>;
-  let binding: { onModuleDestroy(): void };
+  let binding: { onApplicationShutdown(): void };
   const adapter = new BetterAuthSessionCacheAdapter();
 
   const cache = (token: string, value: unknown) =>
@@ -82,7 +82,7 @@ describe('BetterAuthSessionCacheAdapter', () => {
     findMany.mockResolvedValue([row('cached'), row('uncached')]);
   });
 
-  afterEach(() => binding.onModuleDestroy());
+  afterEach(() => binding.onApplicationShutdown());
 
   describe('refreshUser', () => {
     it('rewrites each cached session from the database rows and the user', async () => {

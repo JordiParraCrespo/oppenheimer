@@ -2,10 +2,10 @@ import { timingSafeEqual } from 'node:crypto';
 import { createBullBoard } from '@bull-board/api';
 import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { ExpressAdapter } from '@bull-board/express';
-import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
+import { DiscoveryService } from '@nestjs/core';
 import { Duration } from '@oppenheimer/backend-core';
-import type { Queue } from 'bullmq';
+import { Queue } from 'bullmq';
 import type { NextFunction, Request, Response } from 'express';
 
 /**
@@ -144,8 +144,18 @@ function basicAuthMiddleware(auth: BullBoardAuth, limiter: FailureLimiter) {
   };
 }
 
+/** Every queue the application registered, by name. */
+function registeredQueues(app: INestApplication): Queue[] {
+  return app
+    .get(DiscoveryService, { strict: false })
+    .getProviders()
+    .map((wrapper): unknown => wrapper.instance)
+    .filter((instance) => instance instanceof Queue)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /**
- * Mount the Bull Board dashboard. Returns `true` if it was mounted, `false` if
+ * Mount the Bull Board dashboard over every registered queue. Returns `true` if it was mounted, `false` if
  * it was skipped because no credentials were supplied or the password is
  * shorter than {@link BULL_BOARD_MIN_PASSWORD_LENGTH} — the caller can log the
  * outcome so a self-hoster learns the dashboard is off.
@@ -154,11 +164,7 @@ function basicAuthMiddleware(auth: BullBoardAuth, limiter: FailureLimiter) {
  * the API's global guards (`CredentialThrottlerGuard`, `ScopesGuard`) never
  * see it: its own Basic auth and failure limit are all that guard it.
  */
-export function setupBullBoard(
-  app: INestApplication,
-  queueNames: string[],
-  options: BullBoardOptions = {},
-): boolean {
+export function setupBullBoard(app: INestApplication, options: BullBoardOptions = {}): boolean {
   const basePath = options.basePath ?? '/admin/queues';
   if (!options.auth) return false;
   if (options.auth.password.length < BULL_BOARD_MIN_PASSWORD_LENGTH) return false;
@@ -166,10 +172,7 @@ export function setupBullBoard(
   const serverAdapter = new ExpressAdapter();
   serverAdapter.setBasePath(basePath);
 
-  const queues = queueNames.map((name) => {
-    const queue = app.get<Queue>(getQueueToken(name));
-    return new BullMQAdapter(queue);
-  });
+  const queues = registeredQueues(app).map((queue) => new BullMQAdapter(queue));
 
   createBullBoard({ queues, serverAdapter });
 

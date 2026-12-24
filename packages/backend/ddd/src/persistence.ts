@@ -1,9 +1,10 @@
 /**
  * `@oppenheimer/backend-ddd/persistence`: what an adapter writes and reads
- * with: the TypeORM repository base, versioned writes, the transactional
- * outbox and keyset paging. It loads TypeORM. The root entrypoint re-exports
+ * with: the TypeORM repository base, versioned writes, the constraint a
+ * refused write broke, the transactional outbox and keyset paging. It loads TypeORM. The root entrypoint re-exports
  * every name here as the same binding.
  */
+export { foreignKeyViolationOf, uniqueViolationOf } from './constraint-violation';
 export type { PersistenceMapper } from './mapper.interface';
 export {
   type ClaimOptions,
