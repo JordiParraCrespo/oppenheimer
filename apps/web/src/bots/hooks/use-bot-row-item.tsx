@@ -2,10 +2,8 @@ import type { BotEntity } from '@oppenheimer/frontend-consumer';
 import { useBotWaitingOnYou, useBotWorking } from '@oppenheimer/frontend-consumer/react';
 import { MarkdownLine } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
+import { botRowState } from '../lib/bot-row-state';
 import { useBotUnread } from './use-bot-unread';
-
-/** The one state a bot's row shows, first match wins; null shows none. */
-export type BotRowState = 'needsInput' | 'working' | 'unread' | null;
 
 /**
  * What every sidebar row of a bot draws, wherever it is listed (Employees, a
@@ -24,13 +22,7 @@ export function useBotRowItem(bot: BotEntity) {
   const working = useBotWorking(bot.id);
   const marked = useBotUnread(bot.id).unread;
   const line = bot.lastMessagePreview || bot.description;
-  const state: BotRowState = waiting
-    ? 'needsInput'
-    : working
-      ? 'working'
-      : bot.unread || marked
-        ? 'unread'
-        : null;
+  const state = botRowState({ waiting, working, unread: bot.unread || marked });
   return {
     id: bot.id,
     name: bot.name,

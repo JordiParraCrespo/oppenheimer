@@ -34,17 +34,21 @@ export function ModelProviderKeyDialog({
   const add = useAddModelProviderKey({ onSuccess: onClose });
   const replace = useReplaceModelProviderKey({ onSuccess: onClose });
   const { provider } = target;
-  const save = target.mode === 'add' ? add : target.mode === 'replace' ? replace : put;
+  const save = { put, add, replace }[target.mode];
   const label = MODEL_PROVIDER_CATALOG[provider].label;
-  const description =
-    target.mode === 'add'
-      ? t('settings.modelProviders.dialog.addDescription', { provider: label })
-      : target.mode === 'replace'
-        ? t('settings.modelProviders.dialog.replaceDescription', {
-            provider: label,
-            hint: target.hint,
-          })
-        : t('settings.modelProviders.dialog.description', { provider: label });
+
+  function description() {
+    if (target.mode === 'add') {
+      return t('settings.modelProviders.dialog.addDescription', { provider: label });
+    }
+    if (target.mode === 'replace') {
+      return t('settings.modelProviders.dialog.replaceDescription', {
+        provider: label,
+        hint: target.hint,
+      });
+    }
+    return t('settings.modelProviders.dialog.description', { provider: label });
+  }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -58,7 +62,7 @@ export function ModelProviderKeyDialog({
               { provider: label },
             )}
           </DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription>{description()}</DialogDescription>
         </DialogHeader>
         <DialogBody>
           <div className="flex flex-col gap-4 pb-7">

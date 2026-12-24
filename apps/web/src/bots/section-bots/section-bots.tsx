@@ -3,15 +3,13 @@ import {
   SidebarFoldPanel,
   SidebarListHead,
 } from '@oppenheimer/design-system-web';
-import type { BotEntity } from '@oppenheimer/frontend-consumer';
-import { useUpdateBot } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, QueryState } from '@oppenheimer/frontend-web';
 import type { BotSection } from '@oppenheimer/shared/schemas/bot';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNewBot } from '../hooks/use-create-bot';
 import { useFoldedBots } from './hooks/use-folded-bots';
-import { withPlacement } from './lib/placement';
+import { usePlaceBot } from './hooks/use-place-bot';
 import { rememberedBotCount } from './lib/section-bot-count';
 import { SectionBotFaces } from './section-bot-faces/section-bot-faces';
 import { SectionBotsList } from './section-bots-list';
@@ -23,9 +21,8 @@ import { SectionBotsRowsSkeleton } from './section-bots-rows-skeleton';
  * the bots placed in `section`, and a plus whose menu makes one there or
  * picks which of the others it lists. The heading owns that menu's open
  * state, since the empty line opens it too, and every write to where a bot
- * shows (the menu's checks, a row's Hide), so one alert under the heading
- * says when one fails. `saving` holds the placements in flight, by bot,
- * until each settles. The heading needs no read and stays in every state;
+ * shows (`usePlaceBot`), so one alert under the heading says when one fails.
+ * The heading needs no read and stays in every state;
  * the rows are read under Suspense. The label folds the rows away
  * (`useFoldedBots`), the panel closing on its height, and a fold leaves the bots' faces beside the label
  * (`SectionBotFaces`), the plus and its alerts.
@@ -46,22 +43,9 @@ export function SectionBots({
 }) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [saving, setSaving] = useState<ReadonlyMap<string, readonly BotSection[]>>(new Map());
+  const { saving, place, error: placeError, reset: resetPlace } = usePlaceBot(section);
   const fold = useFoldedBots(section);
   const newBot = useNewBot(section);
-  const place = useUpdateBot({
-    onSettled: (_saved, _error, { id }) =>
-      setSaving((current) => {
-        const next = new Map(current);
-        next.delete(id);
-        return next;
-      }),
-  });
-  const placeBot = (bot: BotEntity, shown: boolean) => {
-    const sections = withPlacement(bot.sections, section, shown);
-    setSaving((current) => new Map(current).set(bot.id, sections));
-    place.mutate({ id: bot.id, input: { sections } });
-  };
 
   return (
     <section aria-label={t('bots.section.heading')} className="pb-3">
@@ -84,7 +68,7 @@ export function SectionBots({
           creating={newBot.pending}
           onCreate={newBot.create}
           saving={saving}
-          onPlace={placeBot}
+          onPlace={place}
         />
       </SidebarListHead>
       <ErrorAlert
@@ -94,9 +78,9 @@ export function SectionBots({
         className="mx-3 mb-2"
       />
       <ErrorAlert
-        error={place.error}
+        error={placeError}
         fallback={t('bots.settings.profile.showsInFailed')}
-        onDismiss={() => place.reset()}
+        onDismiss={resetPlace}
         className="mx-3 mb-2"
       />
       <SidebarFoldPanel open={fold.open}>
@@ -110,9 +94,9 @@ export function SectionBots({
             <SectionBotsList
               section={section}
               onAdd={() => setMenuOpen(true)}
-              onHide={(bot) => placeBot(bot, false)}
+              onHide={(bot) => place(bot, false)}
               onPlace={(bot) => {
-                if (!saving.has(bot.id)) placeBot(bot, true);
+                if (!saving.has(bot.id)) place(bot, true);
               }}
               saving={saving}
               query={query}

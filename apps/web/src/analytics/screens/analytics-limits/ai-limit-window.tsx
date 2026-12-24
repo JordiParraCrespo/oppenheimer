@@ -3,13 +3,11 @@ import type { LimitSeries } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
 import { gapPoints } from '../../lib/ai-figures';
 import { formatAxisInstant } from './lib/ai-limits';
+import { resetsLine } from './lib/window-resets';
 
 const TONES = ['chart-1', 'chart-2', 'chart-3'] as const;
 
 const DAY_MS = 86_400_000;
-
-/** How many resets the line under a curve names before it only counts them. */
-const NAMED_RESETS = 3;
 
 /**
  * One plan window over the range, a line per account (the three that reach
@@ -76,14 +74,7 @@ export function AiLimitWindow({
               <li key={`${row.hostId}:${row.agent}`}>
                 {[
                   drawn.length > 1 ? accountOf(row) : null,
-                  row.resets.length === 0
-                    ? t('analytics.ai.limits.resetsNone')
-                    : row.resets.length <= NAMED_RESETS
-                      ? t('analytics.ai.limits.resetsAt', {
-                          count: row.resets.length,
-                          dates: row.resets.map(at).join(', '),
-                        })
-                      : t('analytics.ai.limits.resets', { count: row.resets.length }),
+                  resetsLine(row.resets, { t, at }),
                   t('analytics.ai.limits.fullOfWindows', {
                     full: row.windowsFull,
                     count: row.windows,

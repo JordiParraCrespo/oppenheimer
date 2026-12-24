@@ -1,4 +1,5 @@
 import type { BotMemoryFactEntity } from '@oppenheimer/frontend-consumer';
+import type { BotMemoryScope } from '@oppenheimer/shared/schemas/bot';
 
 /**
  * How a fact's row reads, as keys under `bots.settings.memory`: whether
@@ -26,11 +27,21 @@ export interface FactRowModel {
 
 export type FactRowPlace = { botId: string } | { account: true };
 
+function factKind(fact: BotMemoryFactEntity, onAccount: boolean): FactRowModel['kind'] {
+  if (fact.scope === 'person' && !onAccount) return 'aboutYou';
+  return fact.tier === 'log' ? 'lookedUp' : null;
+}
+
+/** The menu's words for moving a fact to the other scope: a person's fact names the bot that would keep it, where that is known. */
+export function scopeMove(scope: BotMemoryScope, keptBy: string | undefined) {
+  if (scope === 'bot') return 'toPerson';
+  return keptBy === undefined ? 'toBot' : 'toBotNamed';
+}
+
 export function factRowModel(fact: BotMemoryFactEntity, place: FactRowPlace): FactRowModel {
   const onAccount = 'account' in place;
   const shared = !onAccount && fact.isSharedWith(place.botId);
-  const kind =
-    fact.scope === 'person' && !onAccount ? 'aboutYou' : fact.tier === 'log' ? 'lookedUp' : null;
+  const kind = factKind(fact, onAccount);
   if (shared) return { shared, kind, meta: 'sharedBy' };
   if (fact.source === 'bot') return { shared, kind, meta: onAccount ? 'learnedBy' : 'learned' };
   if (fact.isEdited) return { shared, kind, meta: onAccount ? 'editedByYouOn' : 'editedByYou' };

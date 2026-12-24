@@ -44,6 +44,21 @@ function padding(box: HTMLElement): { top: number; bottom: number } {
 }
 
 /**
+ * The send the pane glides for: the newest message starts one, except the
+ * stored message that takes the place of the one drawn on send, which keeps
+ * that one's.
+ */
+function glideOf(
+  named: { id: string | undefined; glide: string | undefined },
+  sentId: string | undefined,
+): string | undefined {
+  if (sentId === named.id) return named.glide;
+  const stored =
+    named.id !== undefined && isSendingBotTurn(named.id) && sentId && !isSendingBotTurn(sentId);
+  return stored ? named.glide : sentId;
+}
+
+/**
  * The way Synara's transcript scrolls after a send: the message you sent
  * glides up to the top of the pane and the answer grows beneath it. `sentId`
  * is the newest message you sent; the one the chat opens with is where it
@@ -64,12 +79,7 @@ export function useSentGlide(sentId: string | undefined): void {
   // One glide per send: the stored message taking the place of the one drawn
   // on send keeps its glide, running or done, and only moves the anchor.
   const [named, setNamed] = useState({ id: sentId, glide: sentId });
-  const glide =
-    sentId === named.id
-      ? named.glide
-      : named.id !== undefined && isSendingBotTurn(named.id) && sentId && !isSendingBotTurn(sentId)
-        ? named.glide
-        : sentId;
+  const glide = glideOf(named, sentId);
   if (sentId !== named.id) setNamed({ id: sentId, glide });
   const opened = useRef(glide);
   const anchor = useRef<HTMLElement | null>(null);

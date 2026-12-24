@@ -129,7 +129,7 @@ vi.mock('../dialogs/model-provider-key/model-provider-key', () => ({
     <div data-testid="key-dialog">{`${target.mode} ${target.provider}`}</div>
   ),
 }));
-vi.mock('../dialogs/chatgpt-login', () => ({
+vi.mock('../dialogs/chatgpt-login/chatgpt-login', () => ({
   ChatgptLoginDialog: () => <div data-testid="chatgpt-dialog" />,
 }));
 

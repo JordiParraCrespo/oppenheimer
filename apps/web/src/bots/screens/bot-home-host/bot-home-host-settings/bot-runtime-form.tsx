@@ -9,6 +9,7 @@ import { BOT_RUNTIMES, type BotRuntime } from '@oppenheimer/shared/schemas/bot';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { hostRuntimeHint } from './lib/host-runtime-hint';
 
 const botRuntimeSchema = z.object({ runtime: z.enum(BOT_RUNTIMES) });
 
@@ -72,13 +73,9 @@ export function BotRuntimeForm({
                 value="host"
                 disabled={!hasHomeHost || !providerRunsOnHost}
                 label={t('bots.settings.runtime.host')}
-                description={
-                  !providerRunsOnHost
-                    ? t('bots.settings.runtime.needsProvider')
-                    : hasHomeHost
-                      ? t('bots.settings.runtime.hostHint')
-                      : t('bots.settings.runtime.needsHost')
-                }
+                description={t(
+                  `bots.settings.runtime.${hostRuntimeHint({ providerRunsOnHost, hasHomeHost })}`,
+                )}
               />
             </RadioGroup>
           )}

@@ -10,10 +10,9 @@ export function modelProviderKeyNotes(
   keys: readonly { id: string; spentAt: Date | null }[],
 ): Map<string, ModelProviderKeyNote> {
   const now = keys.find((key) => key.spentAt === null)?.id;
-  return new Map(
-    keys.map((key) => [
-      key.id,
-      key.spentAt !== null ? 'keySpentNote' : key.id === now ? 'keyFirst' : 'keyNext',
-    ]),
-  );
+  const noteOf = (key: { id: string; spentAt: Date | null }): ModelProviderKeyNote => {
+    if (key.spentAt !== null) return 'keySpentNote';
+    return key.id === now ? 'keyFirst' : 'keyNext';
+  };
+  return new Map(keys.map((key) => [key.id, noteOf(key)]));
 }

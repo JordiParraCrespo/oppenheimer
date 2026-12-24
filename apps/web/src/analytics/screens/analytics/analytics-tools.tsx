@@ -2,6 +2,7 @@ import { BarList, Panel } from '@oppenheimer/design-system-web';
 import type { Analytics } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
 import { shareOf, toolLabelOf } from '../../lib/analytics-view';
+import { toolErrors } from './lib/tool-errors';
 
 /** How many rows each list shows: the rest are the long tail of a range. */
 const ROWS = 8;
@@ -24,13 +25,7 @@ export function AnalyticsTools({ data }: { data: Analytics }) {
             value: row.calls,
             share: shareOf(row.calls, peakCalls),
             previous: row.previousCalls ?? undefined,
-            // A tool with no failures says nothing; one the agent never reported on says so.
-            detail:
-              row.errors === null
-                ? t('analytics.tools.errorsUnknown')
-                : row.errors > 0
-                  ? t('analytics.tools.errors', { rate: shareOf(row.errors, row.calls) })
-                  : undefined,
+            detail: toolErrors(row, t),
           }))}
         />
       ) : (

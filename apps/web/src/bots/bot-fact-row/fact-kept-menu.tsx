@@ -8,6 +8,7 @@ import {
 import { Ellipsis } from '@oppenheimer/design-system-web/icons';
 import type { BotMemoryScope, BotMemoryTier } from '@oppenheimer/shared/schemas/bot';
 import { useTranslation } from 'react-i18next';
+import { scopeMove } from './lib/fact-row';
 
 /**
  * A fact's ellipsis: where it is kept. One item moves it between in mind and
@@ -53,11 +54,7 @@ export function FactKeptMenu({
             : t('bots.settings.memory.toProfile')}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onChange({ scope: scope === 'bot' ? 'person' : 'bot' })}>
-          {scope === 'bot'
-            ? t('bots.settings.memory.toPerson')
-            : keptBy === undefined
-              ? t('bots.settings.memory.toBot')
-              : t('bots.settings.memory.toBotNamed', { bot: keptBy })}
+          {t(`bots.settings.memory.${scopeMove(scope, keptBy)}`, { bot: keptBy })}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

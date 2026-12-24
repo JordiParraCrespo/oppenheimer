@@ -30,25 +30,20 @@ export function BotsAutomations({ data, locale }: { data: BotAnalytics; locale: 
   const count = (value: number) => formatPoints(value, locale, 0);
   const runsOf = (row: BotAnalyticsAutomation) => row.dispatched + row.skipped + row.failed;
   const all = data.automations.reduce((sum, row) => sum + runsOf(row), 0);
-  const label = (row: BotAnalyticsAutomation) => {
-    const target = (
-      <span className="truncate text-fg-muted">
-        {row.deleted
-          ? t('analytics.bots.runs.deleted')
-          : t(`analytics.bots.runs.${row.target === 'bot' ? 'botTarget' : 'sessionTarget'}`)}
-      </span>
-    );
-    const name = row.deleted ? (
-      <span className="truncate">{row.name}</span>
-    ) : row.target === 'bot' && row.botId ? (
-      <RouterLink
-        to="/bots/$botId/settings/routines"
-        params={{ botId: row.botId }}
-        className="truncate hover:underline"
-      >
-        {row.name}
-      </RouterLink>
-    ) : (
+  function nameOf(row: BotAnalyticsAutomation) {
+    if (row.deleted) return <span className="truncate">{row.name}</span>;
+    if (row.target === 'bot' && row.botId) {
+      return (
+        <RouterLink
+          to="/bots/$botId/settings/routines"
+          params={{ botId: row.botId }}
+          className="truncate hover:underline"
+        >
+          {row.name}
+        </RouterLink>
+      );
+    }
+    return (
       <RouterLink
         to="/automations/$automationId"
         params={{ automationId: row.automationId }}
@@ -57,9 +52,18 @@ export function BotsAutomations({ data, locale }: { data: BotAnalytics; locale: 
         {row.name}
       </RouterLink>
     );
+  }
+  const label = (row: BotAnalyticsAutomation) => {
+    const target = (
+      <span className="truncate text-fg-muted">
+        {row.deleted
+          ? t('analytics.bots.runs.deleted')
+          : t(`analytics.bots.runs.${row.target === 'bot' ? 'botTarget' : 'sessionTarget'}`)}
+      </span>
+    );
     return (
       <span className="flex min-w-0 items-baseline gap-2">
-        {name}
+        {nameOf(row)}
         {target}
       </span>
     );

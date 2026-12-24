@@ -1,5 +1,9 @@
 import { lazy, Suspense } from 'react';
-import { useConsoleDialog, useConsoleDialogRequest } from '@/lib/console';
+import {
+  type ConsoleDialogRequest,
+  useConsoleDialog,
+  useConsoleDialogRequest,
+} from '@/lib/console';
 
 /** Each loads when first opened: the shell is on every authenticated route. */
 const ProjectDialog = lazy(() =>
@@ -25,20 +29,11 @@ const AutomationEditorDialog = lazy(() =>
   ),
 );
 
-/**
- * The console's dialogs, mounted once by the authenticated layout: whichever
- * one a surface asked for through `useConsoleDialog`, and nothing while none
- * did. App glue rather than a feature, because the dialogs belong to
- * several features and a feature never imports another.
- */
-export function ConsoleDialogs() {
-  const request = useConsoleDialogRequest();
-  const { close } = useConsoleDialog();
-  if (!request) return null;
-
-  return (
-    <Suspense fallback={null}>
-      {request.kind === 'project' ? (
+/** The dialog a request asks for. Each closes before it hands back what it made. */
+function dialogOf(request: ConsoleDialogRequest, close: () => void) {
+  switch (request.kind) {
+    case 'project':
+      return (
         <ProjectDialog
           projectId={request.projectId}
           onClose={close}
@@ -51,7 +46,9 @@ export function ConsoleDialogs() {
             request.onDeleted?.();
           }}
         />
-      ) : request.kind === 'add-host' ? (
+      );
+    case 'add-host':
+      return (
         <AddHostDialog
           onClose={close}
           onUseHost={(hostId) => {
@@ -59,9 +56,11 @@ export function ConsoleDialogs() {
             request.onUseHost?.(hostId);
           }}
         />
-      ) : request.kind === 'share-session' ? (
-        <ShareSessionDialog sessionId={request.sessionId} onClose={close} />
-      ) : (
+      );
+    case 'share-session':
+      return <ShareSessionDialog sessionId={request.sessionId} onClose={close} />;
+    case 'automation':
+      return (
         <AutomationEditorDialog
           automationId={request.automationId}
           projectId={request.projectId}
@@ -71,7 +70,20 @@ export function ConsoleDialogs() {
             request.onSaved?.(automation);
           }}
         />
-      )}
-    </Suspense>
-  );
+      );
+  }
+}
+
+/**
+ * The console's dialogs, mounted once by the authenticated layout: whichever
+ * one a surface asked for through `useConsoleDialog`, and nothing while none
+ * did. App glue rather than a feature, because the dialogs belong to
+ * several features and a feature never imports another.
+ */
+export function ConsoleDialogs() {
+  const request = useConsoleDialogRequest();
+  const { close } = useConsoleDialog();
+  if (!request) return null;
+
+  return <Suspense fallback={null}>{dialogOf(request, close)}</Suspense>;
 }

@@ -1,6 +1,12 @@
 import { Button } from '@oppenheimer/design-system-web';
 import { useTranslation } from 'react-i18next';
 
+/** What the button that connects a provider says, before it is connected and once it is. */
+const EDIT_WORDS = {
+  signIn: { first: 'connect', again: 'reconnect' },
+  key: { first: 'add', again: 'replace' },
+} as const;
+
 /**
  * What one Model providers row offers, decided from the row alone: Make
  * default on a bot provider with a key that new bots do not start on, Remove
@@ -53,6 +59,7 @@ export function ModelProviderActions({
   const { t } = useTranslation();
   const unavailable = unavailableReason !== undefined;
   const perKey = !signIn && keyCount > 1;
+  const words = signIn ? EDIT_WORDS.signIn : EDIT_WORDS.key;
 
   return (
     <>
@@ -106,15 +113,7 @@ export function ModelProviderActions({
           title={unavailableReason}
           onClick={onEdit}
         >
-          {t(
-            signIn
-              ? configured
-                ? 'settings.modelProviders.reconnect'
-                : 'settings.modelProviders.connect'
-              : configured
-                ? 'settings.modelProviders.replace'
-                : 'settings.modelProviders.add',
-          )}
+          {t(`settings.modelProviders.${words[configured ? 'again' : 'first']}`)}
         </Button>
       )}
     </>

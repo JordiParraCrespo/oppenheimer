@@ -37,6 +37,17 @@ export function BotComputerFileDialog({
   const read = useBotComputerFile(botId, target);
   const file = read.data;
   const log = target.kind === 'job';
+  const text = file && !file.binary ? file.text : null;
+
+  function description() {
+    if (!file) return t(`bots.settings.computer.${log ? 'logOf' : 'fileOf'}`);
+    return [
+      fileSize(file.bytes, locale),
+      file.truncated ? t(`bots.settings.computer.${log ? 'logCut' : 'fileCut'}`) : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
@@ -58,18 +69,7 @@ export function BotComputerFileDialog({
               ))}
             </span>
           </DialogTitle>
-          <DialogDescription>
-            {file
-              ? [
-                  fileSize(file.bytes, locale),
-                  file.truncated ? t(`bots.settings.computer.${log ? 'logCut' : 'fileCut'}`) : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              : log
-                ? t('bots.settings.computer.logOf')
-                : t('bots.settings.computer.fileOf')}
-          </DialogDescription>
+          <DialogDescription>{description()}</DialogDescription>
         </DialogHeader>
         <DialogBody>
           <div className="flex flex-col gap-3 pb-7">
@@ -94,16 +94,15 @@ export function BotComputerFileDialog({
             {file?.binary ? (
               <p className="m-0 text-operate text-fg-muted">{t('bots.settings.computer.binary')}</p>
             ) : null}
-            {file && !file.binary ? (
-              file.text === '' ? (
-                <p className="m-0 text-operate text-fg-muted">
-                  {t(`bots.settings.computer.${log ? 'emptyLog' : 'emptyFile'}`)}
-                </p>
-              ) : (
-                <pre className="m-0 overflow-x-auto rounded-sm bg-term-bg px-3 py-2.5 font-mono text-xs whitespace-pre-wrap break-words text-term-fg">
-                  {file.text}
-                </pre>
-              )
+            {text === '' ? (
+              <p className="m-0 text-operate text-fg-muted">
+                {t(`bots.settings.computer.${log ? 'emptyLog' : 'emptyFile'}`)}
+              </p>
+            ) : null}
+            {text ? (
+              <pre className="m-0 overflow-x-auto rounded-sm bg-term-bg px-3 py-2.5 font-mono text-xs whitespace-pre-wrap break-words text-term-fg">
+                {text}
+              </pre>
             ) : null}
           </div>
         </DialogBody>
