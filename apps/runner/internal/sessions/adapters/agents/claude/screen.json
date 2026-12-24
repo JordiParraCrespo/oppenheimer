@@ -41,7 +41,7 @@
       "id": "dialog",
       "state": "blocked",
       "priority": 990,
-      "region": "bottom:6",
+      "region": "bottom:8",
       "any": [
         "(?m)^\\s*(↑/↓ to navigate · )?enter to (select|confirm|continue) · ",
         "(?m)^\\s*tab to amend · esc to cancel",
