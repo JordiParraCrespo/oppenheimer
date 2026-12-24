@@ -1,6 +1,6 @@
 {
   "name": "@oppenheimer/agents-sdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "One turn of an agent, in a browser or in Node: the loop, the model providers, tools, streaming, retries and events, with nothing of a server in it",
   "main": "./dist/index.js",
