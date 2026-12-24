@@ -34,6 +34,7 @@ import type { SlackSealerPort } from '../infrastructure/slack-sealer.port';
 import type { SlackWebApiPort } from '../infrastructure/slack-web-api.port';
 import { FindSlackImagesQuery } from '../queries/find-slack-images/find-slack-images.query';
 import { FindSlackImagesQueryHandler } from '../queries/find-slack-images/find-slack-images.query-handler';
+import { slackAccountRepositoryFake } from './slack-ports.spec-support';
 
 /**
  * What stands between Slack and a bot: only a request signed with the app's
@@ -81,7 +82,7 @@ function app(owner: string | null = OWNER): SlackAccountEntity {
 
 function fakeAccounts(rows: SlackAccountEntity[]) {
   const published: DomainEvent[] = [];
-  const repository: SlackAccountRepositoryPort = {
+  const repository = slackAccountRepositoryFake({
     findAllOwn: async (scope) => rows.filter((row) => row.userId === scope.userId),
     findOwnById: async (scope, id) => {
       const row = rows.find((item) => item.id === id && item.userId === scope.userId);
@@ -110,7 +111,7 @@ function fakeAccounts(rows: SlackAccountEntity[]) {
       published.push(...events);
     }),
     delete: vi.fn(async () => {}),
-  };
+  });
   return { repository, published };
 }
 

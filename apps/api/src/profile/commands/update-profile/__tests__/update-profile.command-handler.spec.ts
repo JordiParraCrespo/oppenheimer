@@ -32,15 +32,18 @@ function makeUser(): UserEntity {
 
 describe('UpdateProfileCommandHandler', () => {
   let service: UpdateProfileCommandHandler;
-  let repo: Pick<UserRepositoryPort, 'findOneById' | 'save'>;
+  let repo: Pick<UserRepositoryPort, 'edit'>;
   let user: UserEntity;
   const sessionCache = { refreshUser: vi.fn().mockResolvedValue(undefined) };
 
   beforeEach(() => {
+    sessionCache.refreshUser.mockClear();
     user = makeUser();
     repo = {
-      findOneById: vi.fn().mockResolvedValue(Some(user)),
-      save: vi.fn().mockImplementation(async (entity) => entity),
+      edit: vi.fn(async (_id, change) => {
+        change(user);
+        return Some(user);
+      }),
     };
     service = new UpdateProfileCommandHandler(
       userRepositoryFake(repo),
@@ -50,9 +53,9 @@ describe('UpdateProfileCommandHandler', () => {
 
   it('refreshes the cached sessions after the row is written', async () => {
     const order: string[] = [];
-    vi.mocked(repo.save).mockImplementation(async (entity) => {
-      order.push('save');
-      return entity;
+    vi.mocked(repo.edit).mockImplementation(async () => {
+      order.push('edit');
+      return Some(user);
     });
     sessionCache.refreshUser.mockImplementation(async () => {
       order.push('refresh');
@@ -61,7 +64,7 @@ describe('UpdateProfileCommandHandler', () => {
     await service.execute(new UpdateProfileCommand({ userId: 'user-uuid', firstName: 'Renamed' }));
 
     expect(sessionCache.refreshUser).toHaveBeenCalledWith('user-uuid');
-    expect(order).toEqual(['save', 'refresh']);
+    expect(order).toEqual(['edit', 'refresh']);
   });
 
   it('applies the fields it was given', async () => {
@@ -75,7 +78,7 @@ describe('UpdateProfileCommandHandler', () => {
 
     expect(user.firstName).toBe('Adrián');
     expect(user.jobTitle).toBe('SEO lead');
-    expect(repo.save).toHaveBeenCalledWith(user);
+    expect(repo.edit).toHaveBeenCalledWith('user-uuid', expect.any(Function));
   });
 
   it('leaves fields it was not given alone', async () => {
@@ -122,7 +125,7 @@ describe('UpdateProfileCommandHandler', () => {
   });
 
   it('lets a taken username surface as the repository reports it', async () => {
-    vi.mocked(repo.save).mockRejectedValue(new AppError(UserErrors.USERNAME_TAKEN));
+    vi.mocked(repo.edit).mockRejectedValue(new AppError(UserErrors.USERNAME_TAKEN));
 
     const error = await service
       .execute(new UpdateProfileCommand({ userId: 'user-uuid', username: 'taken' }))
@@ -135,7 +138,8 @@ describe('UpdateProfileCommandHandler', () => {
     await expect(
       service.execute(new UpdateProfileCommand({ userId: 'user-uuid', username: 'no spaces' })),
     ).rejects.toThrow();
-    expect(repo.save).not.toHaveBeenCalled();
+    expect(user.username).toBeNull();
+    expect(sessionCache.refreshUser).not.toHaveBeenCalled();
   });
 
   it('clears the username when sent null', async () => {
@@ -147,7 +151,7 @@ describe('UpdateProfileCommandHandler', () => {
   });
 
   it('reports a missing profile', async () => {
-    vi.mocked(repo.findOneById).mockResolvedValue(None);
+    vi.mocked(repo.edit).mockResolvedValue(None);
 
     const error = await service
       .execute(new UpdateProfileCommand({ userId: 'ghost' }))

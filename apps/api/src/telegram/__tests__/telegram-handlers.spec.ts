@@ -483,7 +483,11 @@ describe('ReceiveTelegramMessagesCommandHandler', () => {
 
     const [drafts, owed] = vi.mocked(messages.insertMany).mock.calls[0] ?? [];
     const events = (drafts ?? []).map((draft) => owed?.eventFor(draft)?.('0') ?? null);
-    expect(events.map((event) => [event?.text, event?.repliesTo])).toEqual([
+    expect(
+      events.map((event) =>
+        event instanceof TelegramOwnerWroteDomainEvent ? [event.text, event.repliesTo] : event,
+      ),
+    ).toEqual([
       ['Which tests?', 'CI is red on main: 2 tests fail.'],
       ['And now?', null],
       ['Is it flaky?', 'And now?'],

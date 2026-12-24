@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { roundHalfUp, sumExact } from '@oppenheimer/shared/decimal';
+import { roundHalfUp } from '@oppenheimer/shared/decimal';
+import { sumCosts } from '../sessions/domain/session-cost.policy';
 import type { PlanEventWeeklyCount } from './database/plan-event.repository.port';
 import {
   PlanStatsModelTokensDto,
@@ -16,7 +17,8 @@ export interface PlanUsageWeek {
   model: string | null;
   inputTokens: number;
   outputTokens: number;
-  costUsd: number;
+  /** Exact dollars, as a decimal string. */
+  costUsd: string;
 }
 
 export interface PlanStatsSources {
@@ -36,9 +38,14 @@ export interface PlanStatsSources {
 }
 
 const tokensOf = (week: PlanUsageWeek) => week.inputTokens + week.outputTokens;
-/** What the weeks cost together, in dollars to the cent. */
+/**
+ * What the weeks cost together, summed exactly and sent as the number of cents
+ * `v1` carries. It rounds the number, not the string: past 15 digits the two
+ * can be a cent apart, and the number is what the field has always been
+ * rounded from.
+ */
 const costOfWeeks = (weeks: readonly PlanUsageWeek[]) =>
-  roundHalfUp(sumExact(weeks.map((week) => week.costUsd)), 2);
+  roundHalfUp(Number(sumCosts(weeks.map((week) => week.costUsd))), 2);
 
 /** Stats' weekly rows, as the response the Stats screen draws. */
 @Injectable()

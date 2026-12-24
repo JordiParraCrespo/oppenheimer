@@ -1,5 +1,9 @@
-import { type InboxItem, type InboxItemKind, TaskEntity } from '@oppenheimer/frontend-consumer';
-import { automationRunEntity, sessionEntity } from '@oppenheimer/frontend-consumer/testing';
+import { type InboxItem, type InboxItemKind } from '@oppenheimer/frontend-consumer';
+import {
+  automationRunEntity,
+  sessionEntity,
+  taskEntity,
+} from '@oppenheimer/frontend-consumer/testing';
 
 /**
  * One whole Inbox item of each kind: real entities where the product package
@@ -176,25 +180,14 @@ export function taskItem(fields: Overrides<'task'> = {}): Item<'task'> {
     kind: 'task',
     key: 'task:t-1',
     ...placed,
-    task: new TaskEntity(
-      't-1',
-      'project-1',
-      null,
-      'todo',
-      'a',
-      'Look at the flaky test',
-      '',
-      null,
-      null,
-      null,
-      [],
-      AT,
-      AT,
-      null,
-      1,
-      null,
-      'agent',
-    ),
+    task: taskEntity({
+      id: 't-1',
+      rank: 'a',
+      title: 'Look at the flaky test',
+      createdAt: AT,
+      updatedAt: AT,
+      origin: 'agent',
+    }),
     ...fields,
   };
 }

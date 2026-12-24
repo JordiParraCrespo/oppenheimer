@@ -228,7 +228,12 @@ describe('AdminAuthGateway', () => {
   it('reads every page, so no live session is past the end of the list', async () => {
     api.userHasPermission.mockResolvedValue({ success: true });
     const page = (from: number, size: number) =>
-      Array.from({ length: size }, (_, i) => ({ id: `s${from + i}`, userId: 'u1' }));
+      Array.from({ length: size }, (_, i) => ({
+        id: `s${from + i}`,
+        userId: 'u1',
+        expiresAt: '2024-02-01T00:00:00.000Z',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      }));
     findMany.mockReset();
     findMany.mockResolvedValueOnce(page(0, 500)).mockResolvedValueOnce(page(500, 3));
 
@@ -272,6 +277,18 @@ describe('AdminAuthGateway', () => {
     expect(api.revokeUserSession).toHaveBeenCalledWith(
       expect.objectContaining({ body: { sessionToken: 'token-2' } }),
     );
+  });
+
+  // Better Auth answers success for a token no session has, so revoking by the
+  // text "undefined" would report a live session as ended.
+  it('revokes nothing, and says so, when the session row carries no token', async () => {
+    api.userHasPermission.mockResolvedValue({ success: true });
+    findOne.mockResolvedValue({ id: 's2', userId: 'u1' });
+
+    await expect(gateway.revokeSessionById(headers, 'u1', 's2')).rejects.toMatchObject({
+      code: 'ADMIN_008',
+    });
+    expect(api.revokeUserSession).not.toHaveBeenCalled();
   });
 
   it('answers SESSION_NOT_FOUND for an id the user does not hold', async () => {

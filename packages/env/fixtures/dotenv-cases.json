@@ -1,0 +1,143 @@
+[
+  {
+    "name": "bare",
+    "file": "DOTENV_CASE_A=plain\nDOTENV_CASE_B=  padded  \nDOTENV_CASE_C=\nDOTENV_CASE_D = spaced around\n",
+    "values": {
+      "DOTENV_CASE_A": "plain",
+      "DOTENV_CASE_B": "padded",
+      "DOTENV_CASE_C": "",
+      "DOTENV_CASE_D": "spaced around"
+    }
+  },
+  {
+    "name": "a comment after a bare value starts at the hash, with or without a space",
+    "file": "DOTENV_CASE_A=plain # note\nDOTENV_CASE_B=a#b\nDOTENV_CASE_C=#all\n",
+    "values": {
+      "DOTENV_CASE_A": "plain",
+      "DOTENV_CASE_B": "a",
+      "DOTENV_CASE_C": ""
+    }
+  },
+  {
+    "name": "a comment after a quoted value leaves the value unquoted",
+    "file": "DOTENV_CASE_A=\"value\" # note\nDOTENV_CASE_B='value' # note\nDOTENV_CASE_C=`value` # note\nDOTENV_CASE_D=\"keep # this\" # not this\n",
+    "values": {
+      "DOTENV_CASE_A": "value",
+      "DOTENV_CASE_B": "value",
+      "DOTENV_CASE_C": "value",
+      "DOTENV_CASE_D": "keep # this"
+    }
+  },
+  {
+    "name": "double quotes expand \\n and \\r, the others keep them",
+    "file": "DOTENV_CASE_A=\"line\\nbreak\\r\"\nDOTENV_CASE_B='line\\nbreak'\nDOTENV_CASE_C=`line\\nbreak`\nDOTENV_CASE_D=line\\nbreak\n",
+    "values": {
+      "DOTENV_CASE_A": "line\nbreak\r",
+      "DOTENV_CASE_B": "line\\nbreak",
+      "DOTENV_CASE_C": "line\\nbreak",
+      "DOTENV_CASE_D": "line\\nbreak"
+    }
+  },
+  {
+    "name": "backticks hold both other quotes",
+    "file": "DOTENV_CASE_A=`it's \"quoted\"`\n",
+    "values": {
+      "DOTENV_CASE_A": "it's \"quoted\""
+    }
+  },
+  {
+    "name": "a quoted value spans lines",
+    "file": "DOTENV_CASE_A=\"-----BEGIN KEY-----\nabc#def\n-----END KEY-----\"\nDOTENV_CASE_B='one\ntwo'\nDOTENV_CASE_C=after\n",
+    "values": {
+      "DOTENV_CASE_A": "-----BEGIN KEY-----\nabc#def\n-----END KEY-----",
+      "DOTENV_CASE_B": "one\ntwo",
+      "DOTENV_CASE_C": "after"
+    }
+  },
+  {
+    "name": "an escaped quote does not end the value",
+    "file": "DOTENV_CASE_A=\"say \\\"hi\\\" now\"\nDOTENV_CASE_B='it\\'s'\n",
+    "values": {
+      "DOTENV_CASE_A": "say \\\"hi\\\" now",
+      "DOTENV_CASE_B": "it\\'s"
+    }
+  },
+  {
+    "name": "JSON in single quotes",
+    "file": "DOTENV_CASE_A='{\"type\": \"service_account\", \"n\": 1}'\n",
+    "values": {
+      "DOTENV_CASE_A": "{\"type\": \"service_account\", \"n\": 1}"
+    }
+  },
+  {
+    "name": "an unclosed quote is part of a bare value",
+    "file": "DOTENV_CASE_A=\"open\nDOTENV_CASE_B='open\nDOTENV_CASE_C=after\n",
+    "values": {
+      "DOTENV_CASE_A": "\"open",
+      "DOTENV_CASE_B": "'open",
+      "DOTENV_CASE_C": "after"
+    }
+  },
+  {
+    "name": "text after a closed quote makes the value bare",
+    "file": "DOTENV_CASE_A=\"a\" b\nDOTENV_CASE_B='a' 'b'\n",
+    "values": {
+      "DOTENV_CASE_A": "\"a\" b",
+      "DOTENV_CASE_B": "a' 'b"
+    }
+  },
+  {
+    "name": "an equals sign belongs to the value",
+    "file": "DOTENV_CASE_A=postgres://u:p@h/db?sslmode=disable&x=1\nDOTENV_CASE_B=c2VjcmV0==\n",
+    "values": {
+      "DOTENV_CASE_A": "postgres://u:p@h/db?sslmode=disable&x=1",
+      "DOTENV_CASE_B": "c2VjcmV0=="
+    }
+  },
+  {
+    "name": "the last of a repeated key wins",
+    "file": "DOTENV_CASE_A=first\nDOTENV_CASE_A=second\n",
+    "values": {
+      "DOTENV_CASE_A": "second"
+    }
+  },
+  {
+    "name": "comments, blank lines, export and a colon",
+    "file": "# DOTENV_CASE_A=commented\n\n   # indented\nexport DOTENV_CASE_A=exported\n  DOTENV_CASE_B=indented\nDOTENV_CASE_C: yaml\n",
+    "values": {
+      "DOTENV_CASE_A": "exported",
+      "DOTENV_CASE_B": "indented",
+      "DOTENV_CASE_C": "yaml"
+    }
+  },
+  {
+    "name": "lines that assign nothing are skipped",
+    "file": "just words\n=novalue\nDOTENV_CASE_A=after\n",
+    "values": {
+      "DOTENV_CASE_A": "after"
+    }
+  },
+  {
+    "name": "Windows line endings",
+    "file": "DOTENV_CASE_A=one\r\nDOTENV_CASE_B=\"two\"\r\nDOTENV_CASE_C=\"x\r\ny\"\r\n",
+    "values": {
+      "DOTENV_CASE_A": "one",
+      "DOTENV_CASE_B": "two",
+      "DOTENV_CASE_C": "x\ny"
+    }
+  },
+  {
+    "name": "a byte order mark before the first key",
+    "file": "\ufeffDOTENV_CASE_A=first\n",
+    "values": {
+      "DOTENV_CASE_A": "first"
+    }
+  },
+  {
+    "name": "no newline at the end of the file",
+    "file": "DOTENV_CASE_A=\"last\"",
+    "values": {
+      "DOTENV_CASE_A": "last"
+    }
+  }
+]

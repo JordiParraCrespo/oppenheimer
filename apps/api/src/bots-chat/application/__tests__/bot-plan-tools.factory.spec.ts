@@ -30,12 +30,14 @@ const context: BotToolContext = {
   owner,
   organizationId: 'org-1',
   botId: '99999999-9999-4999-8999-999999999999',
+  conversationId: '99999999-9999-4999-8999-999999999999',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'Europe/Madrid',
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
@@ -46,7 +48,7 @@ const OTHER_TASK_ID = '44444444-4444-4444-8444-444444444444';
 
 function setup(answers: { query?: (query: unknown) => unknown; command?: () => unknown }) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answers.query?.(query)) };
-  const commandBus = { execute: vi.fn(async () => answers.command?.()) };
+  const commandBus = { execute: vi.fn(async (_command: unknown) => answers.command?.()) };
   const factory = new BotPlanToolsFactory(
     queryBusFake(queryBus.execute),
     commandBusFake(commandBus.execute),
@@ -72,6 +74,8 @@ const task = (props: Partial<TaskProps> & { id?: string } = {}) =>
       notes: '',
       dueDate: null,
       dueTime: null,
+      focusDate: null,
+      offTodo: false,
       priority: null,
       completedAt: null,
       blockedReason: null,
@@ -79,6 +83,8 @@ const task = (props: Partial<TaskProps> & { id?: string } = {}) =>
       version: 3,
       idempotencyKey: null,
       createdByUserId: 'owner-1',
+      origin: 'person',
+      triagedAt: new Date('2026-10-15T08:00:00Z'),
       sessions: [],
       ...props,
     },

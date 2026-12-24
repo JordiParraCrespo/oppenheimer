@@ -3,7 +3,7 @@ import {
   type ProfileResponseDto,
   type UserSessionResponseDto,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import type {
   ChangeEmailDto,
   ChangeOwnPasswordDto,

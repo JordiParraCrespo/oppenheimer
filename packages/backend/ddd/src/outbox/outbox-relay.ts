@@ -68,6 +68,8 @@ export class OutboxRelay {
   private running?: Promise<number>;
   /** Set when a drain was requested while one was running: run one more pass. */
   private again = false;
+  /** Set by `stop()`: the batch being delivered is the last. */
+  private stopped = false;
   /** How many publisher promises are pending; above zero only inside a delivery. */
   private delivering = 0;
 
@@ -79,6 +81,7 @@ export class OutboxRelay {
 
   start(): void {
     if (this.timer) return;
+    this.stopped = false;
     this.outbox.registerDrainer(() => this.requestDrain());
     this.timer = setInterval(
       () => void this.requestDrain(),
@@ -88,8 +91,13 @@ export class OutboxRelay {
     this.timer.unref?.();
   }
 
-  /** Stop polling and wait for any in-flight drain to settle. */
+  /**
+   * Stop polling and wait for the batch being delivered, and only that one: a
+   * process told to stop has seconds, and the rest of the backlog is any other
+   * relay's to claim. Until `start()`, a requested drain delivers nothing.
+   */
   async stop(): Promise<void> {
+    this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     this.outbox.registerDrainer(undefined);
@@ -112,7 +120,7 @@ export class OutboxRelay {
         do {
           this.again = false;
           delivered += await this.drainBatches();
-        } while (this.again);
+        } while (this.again && !this.stopped);
       } finally {
         // Cleared in the same tick as the last `again` check, so a request
         // landing after it starts a new drain instead of being dropped.
@@ -139,7 +147,7 @@ export class OutboxRelay {
   private async drainBatches(): Promise<number> {
     const batchSize = this.options.batchSize ?? DEFAULT_BATCH_SIZE;
     let delivered = 0;
-    for (;;) {
+    while (!this.stopped) {
       let batch: OutboxMessageRecord[];
       try {
         batch = await this.outbox.claim(this.options.owner, {
@@ -176,6 +184,7 @@ export class OutboxRelay {
       delivered += marked.length;
       if (batch.length < batchSize) return delivered;
     }
+    return delivered;
   }
 
   /**

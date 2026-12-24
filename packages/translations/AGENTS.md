@@ -70,5 +70,6 @@ template-string import.
 ## Commands
 
 ```bash
-pnpm --filter @oppenheimer/translations lint
+pnpm --filter @oppenheimer/translations assemble   # rebuild index.json and browser.json
+pnpm --filter @oppenheimer/translations lint       # fails when they are stale; writes nothing
 ```

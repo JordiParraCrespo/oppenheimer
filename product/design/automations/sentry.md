@@ -23,7 +23,12 @@ Every report carries the correlation id the API's logs and a 5xx's problem
 document already carry, plus the user and workspace ids. Nothing else about
 the person: the scrubber drops bodies, cookies, tokens and secret-named
 parameters, and reduces the user to an id
-(`packages/backend/error-reporting/src/scrub-event.ts`).
+(`packages/backend/error-reporting/src/scrub-event.ts`). Since 2026-12-24 the
+API's reports also withhold every message (an exception's, its causes', a
+breadcrumb's), since one can quote a prompt, a provider's answer or a key. An
+API issue's title is therefore the error's type alone, here and in what an
+automation's run gets; the stack and the tags still say where, and the message
+is in the API's log, on the failed job or on the bot's turn.
 
 Configuration is `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` and
 `SENTRY_TRACES_SAMPLE_RATE` (the API) and their `VITE_SENTRY_*` twins (the

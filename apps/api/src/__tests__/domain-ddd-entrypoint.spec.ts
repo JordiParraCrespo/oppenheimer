@@ -7,17 +7,19 @@
  * through the real workspace link and `exports` map, exactly as `pnpm arch`
  * does. The regressions it catches: a runtime import of the root or of
  * `./persistence` passing in any module or in a nested folder, a type-only
- * import, which loads nothing, being refused, and the ledger excusing a file
- * that is not one of its cursor policies. It also runs the rule over every
- * real `src/<module>/domain`, which must find files and no violation, and
- * holds the ledger to what it says: each entry an existing file that still
- * needs the root, and imports or re-exports nothing from the root or
- * `./persistence` but the paging helpers `./domain` does not export.
+ * import, which loads nothing, or the cursor contract in `./paging` being
+ * refused, and a cursor policy being let back onto the root by its name. It
+ * also runs the rule over every real `src/<module>/domain`, which must find
+ * files and no violation, and loads every cursor policy, compiled, in a
+ * process of its own: the rule reads one import deep, and only the loaded
+ * modules show that nothing further down brings TypeORM or Nest.
  * That the bindings are the root's own is the behavioral specs beside each
  * domain (`calendar-domain.entrypoint.spec.ts`, `user-domain-entrypoint.spec.ts`).
  */
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -36,32 +38,29 @@ const API_DIR = resolve(__dirname, '..', '..');
 const RULE = 'domain-loads-ddd-domain';
 const TS_CONFIG = join(API_DIR, 'tsconfig.json');
 const ROOT = '@oppenheimer/backend-ddd';
-const PAGING_ONLY_IN_ROOT = [
-  'CursorCodec',
-  'isPrintedTimestamptz',
-  'KeysetCursor',
-  'KeysetCursorPolicy',
-  'keysetCursorOf',
-  'listCursorOf',
-];
 
 const config = createRequire(__filename)(join(API_DIR, '.dependency-cruiser.cjs')) as {
   forbidden: IForbiddenRuleType[];
   options: Record<string, unknown>;
 };
 const rule = config.forbidden.find((candidate) => candidate.name === RULE);
-const ledger = (rule?.from as { pathNot?: string[] } | undefined)?.pathNot ?? [];
+
+/** The policies built on the package's cursor contract. */
+const CURSOR_POLICIES = globSync('src/*/domain/*-cursor.policy.ts', { cwd: API_DIR })
+  .filter((file) => readFileSync(join(API_DIR, file), 'utf8').includes(`'${ROOT}`))
+  .sort();
 
 const FIXTURES: Record<string, string> = {
   'src/calendar/domain/root-value.ts': `import { AggregateRoot } from '${ROOT}';\nexport const x = AggregateRoot;\n`,
   'src/sessions/domain/root-value.ts': `import { DomainEvent } from '${ROOT}';\nexport const x = DomainEvent;\n`,
   'src/whatsapp/domain/nested/root-value.ts': `import { ValueObject } from '${ROOT}';\nexport const x = ValueObject;\n`,
   'src/hosts/domain/persistence-value.ts': `import { OutboxService } from '${ROOT}/persistence';\nexport const x = OutboxService;\n`,
-  'src/tasks/domain/host-cursor.policy.ts': `import { CursorCodec } from '${ROOT}';\nexport const x = CursorCodec;\n`,
+  'src/tasks/domain/persistence-cursor.policy.ts': `import { CursorCodec } from '${ROOT}/persistence';\nexport const x = CursorCodec;\n`,
   'src/users/domain/domain-value.ts': `import { AggregateRoot } from '${ROOT}/domain';\nexport const x = AggregateRoot;\n`,
   'src/bots/domain/root-import-type.ts': `import type { ErrorDefinition } from '${ROOT}';\nexport type X = ErrorDefinition;\n`,
   'src/inbox/domain/root-inline-type.ts': `import { type Mapper } from '${ROOT}';\nexport type X = Mapper<unknown, unknown, unknown>;\n`,
   'src/sessions/domain/session-list-cursor.policy.ts': `import { keysetCursorOf } from '${ROOT}';\nexport const x = keysetCursorOf;\n`,
+  'src/mail/domain/paging-value.ts': `import { listCursorOf } from '${ROOT}/paging';\nexport const x = listCursorOf;\n`,
 };
 
 /** The domain files under `baseDir` that the cruise read, and the ones this rule refuses. */
@@ -108,31 +107,33 @@ async function cruiseDomains(baseDir: string): Promise<{ files: string[]; refuse
   };
 }
 
-/**
- * The names a file imports or re-exports from the ddd root or `./persistence`,
- * the two entrypoints that load TypeORM. A namespace, a side-effect import or
- * an `export *` names nothing to check, so it answers a marker that no ledger
- * entry may hold.
- */
-function rootImports(file: string): string[] {
-  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
-  return source.statements.flatMap((statement) => {
-    const isImport = ts.isImportDeclaration(statement);
-    if (!isImport && !ts.isExportDeclaration(statement)) return [];
-    const specifier = statement.moduleSpecifier;
-    if (!specifier || !ts.isStringLiteral(specifier)) return [];
-    if (specifier.text !== ROOT && specifier.text !== `${ROOT}/persistence`) return [];
-    const bindings = isImport ? statement.importClause?.namedBindings : statement.exportClause;
-    if (!bindings || !(ts.isNamedImports(bindings) || ts.isNamedExports(bindings)))
-      return [`<not a named list from ${specifier.text}>`];
-    return bindings.elements.map((element) => (element.propertyName ?? element.name).text);
+/** Compiles `entry` and its relative imports to CommonJS under `outDir`; answers the entry's file. */
+function compile(entry: string, outDir: string): string {
+  const target = join(outDir, entry.replace(/\.ts$/, '.js'));
+  if (existsSync(target)) return target;
+  const { outputText } = ts.transpileModule(readFileSync(join(API_DIR, entry), 'utf8'), {
+    fileName: entry,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, outputText);
+  for (const [, specifier] of outputText.matchAll(/require\("(\.[^"]+)"\)/g)) {
+    compile(join(dirname(entry), `${specifier}.ts`), outDir);
+  }
+  return target;
 }
 
-/** The real file a ledger pattern names: `^src/x/domain/y\.ts$` → `src/x/domain/y.ts`. */
-function ledgerFile(pattern: string): string {
-  return pattern.replace(/^\^/, '').replace(/\$$/, '').replace(/\\\./g, '.');
+/** Every file a fresh Node process has loaded once it required `target`. */
+function modulesLoadedBy(target: string): string[] {
+  const source =
+    'require(process.argv[1]); console.log(JSON.stringify(Object.keys(require.cache)));';
+  return JSON.parse(
+    execFileSync(process.execPath, ['-e', source, target], { cwd: API_DIR, encoding: 'utf8' }),
+  ) as string[];
 }
+
+const PERSISTENCE =
+  /\/node_modules\/(?:typeorm|@nestjs|pg)\/|\/backend\/ddd\/dist\/(?:index|persistence)\.js$/;
 
 describe(RULE, () => {
   let scratch = '';
@@ -151,14 +152,15 @@ describe(RULE, () => {
     if (scratch) rmSync(scratch, { recursive: true, force: true });
   });
 
-  it('refuses a runtime import of the root or ./persistence in any domain, and allows ./domain, type-only imports and the ledger', async () => {
+  it('refuses a runtime import of the root or ./persistence in any domain, and allows ./domain, ./paging and type-only imports', async () => {
     const { files, refused } = await cruiseDomains(scratch);
     expect(files).toEqual(Object.keys(FIXTURES).sort());
     expect(refused).toEqual([
       'src/calendar/domain/root-value.ts',
       'src/hosts/domain/persistence-value.ts',
       'src/sessions/domain/root-value.ts',
-      'src/tasks/domain/host-cursor.policy.ts',
+      'src/sessions/domain/session-list-cursor.policy.ts',
+      'src/tasks/domain/persistence-cursor.policy.ts',
       'src/whatsapp/domain/nested/root-value.ts',
     ]);
   });
@@ -176,13 +178,23 @@ describe(RULE, () => {
     expect(refused).toEqual([]);
   });
 
-  it.each(ledger)(
-    'ledger entry %s is a file that still needs the root for paging alone',
-    (entry) => {
-      const file = join(API_DIR, ledgerFile(entry));
-      const names = rootImports(file);
-      expect(names.length).toBeGreaterThan(0);
-      expect(names.filter((name) => !PAGING_ONLY_IN_ROOT.includes(name))).toEqual([]);
-    },
-  );
+  it('excuses no file by name', () => {
+    expect(rule?.from).toEqual({ path: '^src/[^/]+/domain/' });
+  });
+
+  it('finds the cursor policies built on the package', () => {
+    expect(CURSOR_POLICIES.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it.each(CURSOR_POLICIES)('%s loads neither TypeORM nor Nest', { timeout: 60_000 }, (policy) => {
+    const loaded = modulesLoadedBy(compile(policy, scratch));
+    expect(loaded.some((file) => file.includes('/backend/ddd/dist/paging'))).toBe(true);
+    expect(loaded.filter((file) => PERSISTENCE.test(file)).slice(0, 5)).toEqual([]);
+  });
+
+  it('sees TypeORM behind a policy that loads the root', { timeout: 60_000 }, () => {
+    const target = join(scratch, 'root-policy.js');
+    writeFileSync(target, `require('${ROOT}');\n`);
+    expect(modulesLoadedBy(target).filter((file) => PERSISTENCE.test(file))).not.toEqual([]);
+  });
 });

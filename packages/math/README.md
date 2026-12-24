@@ -82,10 +82,10 @@ number back. That is exact up to 15 significant digits.
 
 | Boundary | What is lost |
 | --- | --- |
-| `costUsd`, `costByDay` and the other cost fields of Analytics, Stats and Work | Numbers of dollars, rounded to cents half up in the mappers. The Bots tab's costs are the exception: exact sums, sent unrounded. |
-| `turn.costUsd` of an automation's run | A number of dollars at the six decimals it is stored with. |
+| `costUsd`, `costByDay` and the other cost fields of Analytics, Stats and Work | Decimal strings inside the API, made numbers and rounded to cents half up in the mappers. A sum, a share or an order of them reads each through its number (`session-cost.policy.ts`), so past 15 digits it is the number's: see [stage 1's evidence](#stage-1-the-evidence). The Bots tab's costs are the exception: exact sums, sent unrounded. |
+| `turn.costUsd` of an automation's run | The column's decimal text inside the API; a number of dollars in the response, at the six decimals it is stored with. |
 | `costUsd` in the runner's `turn.ended` payload | A JSON number the agent computed; stored as `numeric(12,6)`, half up at the sixth digit. The column holds less than $1,000,000: a cost that rounds to that or more is dropped as not reported (`session-turn.policy.ts`), so the turn still ends. |
-| A turn's `costUsd` and Stats' weekly `sum("costUsd")`, `numeric` in Postgres | Read with `Number`: digits past the 15th, which is a billion dollars at six decimals. |
+| A turn's `costUsd` and Stats' weekly `sum("costUsd")`, `numeric` in Postgres | Nothing when read: `SessionTurnMapper` and `SessionUsageMapper` keep the decimal text. Digits past the 15th, which is a billion dollars at six decimals, go when Stats adds it up. |
 | `payload.costUsd` of a `turn.ended` in a session's event log | The runner's number, stored and answered by the API as it was sent. |
 | `MODEL_PRICES` in `@oppenheimer/shared/pricing` | Dollars per million tokens, written as numbers of a few digits: nothing is lost. |
 | AI's Tools page's failure rate | A number of four places, half up, divided exactly from the integer counts. |
@@ -98,8 +98,8 @@ number back. That is exact up to 15 significant digits.
 
 ### Moving the cost bridges to decimal strings
 
-Planned, not started. The numbers above stay on the wire for compatibility and
-are temporary: this is how they end. Every stage adds before it removes, and
+Stage 1 is done; stages 2 to 6 are planned, not started. The numbers above stay
+on the wire for compatibility and are temporary: this is how they end. Every stage adds before it removes, and
 each is its own pull request. **Undo them in the order the Rollback column
 gives**: stage 3 before stage 2, and stage 5 before stage 4. A string arrives in a new optional field
 beside the number (`costUsdDecimal` beside `costUsd`), so a reader that does not
@@ -111,12 +111,36 @@ stage 2 starts by adding one that does.
 
 | Stage | What changes | Who still works | Rollback |
 | --- | --- | --- | --- |
-| 1. Inside the API | `SessionTurnMapper`, `SessionUsageMapper` and `CostTally` hand on the decimal text that Postgres and `SafeMath` already hold; it becomes a number only in the response mappers. It adds specs that compare whole responses before and after: none exists today. | Everyone: responses must stay byte for byte the same, which those new specs have to prove. | Revert. No data changes: the column is `numeric` already. |
+| 1. Inside the API (done) | `SessionTurnMapper`, `SessionUsageMapper` and `CostTally` (`usdDecimal`) hand on the decimal text that Postgres and `SafeMath` already hold; the response mappers make it a number. | Everyone: responses are byte for byte the same, which the specs below prove. | Revert. No data changes: the column is `numeric` already. |
 | 2. The API reads both from a runner | `turn.ended` gains an optional `costUsdDecimal`. The API prefers it, and falls back to `costUsd`. | A runner that sends only the number. | Revert, as long as stage 3 has not shipped. |
 | 3. The runner writes both | It sends the string and the number. | An older control plane, which ignores the field it does not know. | Ship the previous runner release; the API still reads the number. |
 | 4. The API writes both | Each cost field of the Analytics, Stats, Work and automation run responses gains its string, and the client is regenerated. | A client that reads only the number: an open console tab, an installed phone app or `opp`, an MCP host. | Revert the API once stage 5 is reverted. |
 | 5. Clients read the string | The console first, then any other client that shows a cost; each falls back to the number when the string is missing. | A client on an older API. | Revert the client: the number is still sent. |
 | 6. The numbers go | From responses in a new API version, never from `v1`. From `turn.ended` with a `PROTOCOL_VERSION` bump, once every supported runner (N-2 minor versions) sends the string. | Clients on `v1`. A runner below the floor is told to update. | Put the field back: the string can always produce it. Events already logged hold only the number, so the fold reads it for good, and `v1` answers a new event's payload with the number put back. |
+
+#### Stage 1, the evidence
+
+Whole responses were pinned as inline snapshots before anything changed, and
+pass unedited after: half cents, costs under a millionth, zero, no price, nothing
+measured, and figures past what a double holds.
+
+| Response | Spec |
+| --- | --- |
+| Analytics' overview, breakdowns, Sessions tab and Bots tab | `analytics/__tests__/analytics-cost-wire.spec.ts` |
+| The Work tab | `tasks/__tests__/work-cost-wire.spec.ts` |
+| Stats, from rows in Postgres | `tasks/__tests__/plan-stats-cost.integration.spec.ts` |
+| An automation's run | `automations/__tests__/automation-run.mapper.spec.ts`, and from Postgres `automations.integration.spec.ts` |
+
+**The gap.** Adding the exact strings would change some `v1` answers. Before
+stage 1 each part of a sum was a number, so a part of more than 15 digits had
+lost some before it was added: $19,900,129.306541355 and $6,405,831.458458645 are
+exactly $26,305,960.765, which rounds to `.77`, and `v1` has always answered
+`.76`. Compatibility won: `sumCosts`, `shareCost` and `compareCosts`
+(`apps/api/src/sessions/domain/session-cost.policy.ts`) read each cost through
+its number, and the specs above pin that cent. It takes a figure of 16 digits:
+$1,000,000 at the nine decimals tokens are priced to, $1,000,000,000 at the six
+a turn's cost is stored with. Below that every sum is exact. Stage 4's strings
+have no old answer to keep, so they are where the exact sum can be sent.
 
 These stay numbers, with no stage above:
 
@@ -145,6 +169,17 @@ hour and model:
 | 90 days | 900 | 7,200 | 12 to 15 ms | 56 to 66 ms |
 | 90 days | 2,700 | 32,400 | 39 to 44 ms | 199 to 216 ms |
 | 90 days | 9,000 | 108,000 | 152 to 157 ms | 623 to 667 ms |
+
+Decimal strings inside the API (stage 1) add little: nothing up to 32,400 rows, up to 14% at
+108,000. The same measure
+on another container of four cores, before and after taken in turn, three each:
+
+| Rows | Before | After |
+| --- | --- | --- |
+| 900 | 5 to 7 ms | 6 to 7 ms |
+| 7,200 | 31 to 33 ms | 31 to 34 ms |
+| 32,400 | 105 to 116 ms | 107 to 108 ms |
+| 108,000 | 453 to 460 ms | 453 to 517 ms |
 
 A weight that is never shown (`costWeightOf`, one call a row) stays a float for
 this reason: priced exactly, it made the same report several times slower.

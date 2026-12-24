@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PullRequestSnapshot } from '../../github/application/pull-request-access.port';
+import type { GithubPullRequestReview } from '../../github/infrastructure/github-pulls.port';
 import { analyticsWindow } from '../domain/pull-request-analytics.policy';
 import { PullRequestMapper } from '../pull-request.mapper';
 import { PullRequestLiveAnalyticsMapper } from '../pull-request-live-analytics.mapper';
@@ -15,6 +16,7 @@ type Part = 'files' | 'checks' | 'reviews';
 function snapshot(missing: Part[]): PullRequestSnapshot {
   return {
     repository: {
+      kind: 'installation',
       installationId: 'inst',
       githubRepoId: 1,
       name: 'xrp',
@@ -27,6 +29,7 @@ function snapshot(missing: Part[]): PullRequestSnapshot {
       title: 'Tidy the auth guard',
       htmlUrl: 'https://github.com/acme/xrp/pull/7',
       authorLogin: 'bo',
+      authorIsBot: false,
       draft: false,
       state: 'closed',
       merged: true,
@@ -150,12 +153,18 @@ describe('a pull request read in part', () => {
         {
           repository,
           snapshots: [],
+          deferred: 0,
           gaps: [
             { what: 'checks', refusal: 'forbidden' },
             { what: 'checks', refusal: 'forbidden' },
           ],
         },
-        { repository, snapshots: [], gaps: [{ what: 'pull_requests', refusal: 'rate_limited' }] },
+        {
+          repository,
+          snapshots: [],
+          deferred: 0,
+          gaps: [{ what: 'pull_requests', refusal: 'rate_limited' }],
+        },
       ]),
     ).toEqual([
       { what: 'checks', refusal: 'forbidden' },
@@ -174,7 +183,10 @@ describe('the JSON the console reads', () => {
     htmlUrl: `https://github.com/acme/xrp/pull/${number}`,
     ...over,
   });
-  const open = (number: number, over: Partial<PullRequestSnapshot['pull']>) => ({
+  const open = (
+    number: number,
+    over: Partial<PullRequestSnapshot['pull']>,
+  ): PullRequestSnapshot => ({
     ...snapshot([]),
     pull: pullOf(number, { state: 'open', merged: false, mergedAt: null, closedAt: null, ...over }),
     reviews: {
@@ -408,7 +420,7 @@ describe('the JSON the console reads', () => {
         "headRef": "oppenheimer/tidy",
         "headSha": "abc",
         "htmlUrl": "https://github.com/acme/xrp/pull/5",
-        "installationId": null,
+        "installationId": "inst",
         "lane": "quick",
         "laneReason": {
           "code": "small_change",
@@ -446,7 +458,7 @@ describe('the JSON the console reads', () => {
 describe('the reviewers a briefing names', () => {
   const mapper = new PullRequestMapper();
   const open = (
-    reviews: { login: string; state: string }[] | null,
+    reviews: Pick<GithubPullRequestReview, 'login' | 'state'>[] | null,
     requestedReviewers: string[] = [],
   ): PullRequestSnapshot => {
     const base = snapshot(reviews === null ? ['reviews'] : []);

@@ -36,7 +36,7 @@ describe('BOT_CAPABILITIES', () => {
   it('reads every phrase of a capability from its own folder', () => {
     for (const capability of BOT_CAPABILITIES) {
       for (const intro of capability.intros) {
-        for (const id of [intro.does, intro.connects, intro.example].filter(Boolean)) {
+        for (const id of [intro.does, intro.connects].filter(Boolean)) {
           expect(id?.startsWith(`${capability.name}/`)).toBe(true);
         }
       }

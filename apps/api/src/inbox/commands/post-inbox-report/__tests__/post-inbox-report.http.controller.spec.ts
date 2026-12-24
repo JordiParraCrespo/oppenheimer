@@ -106,7 +106,7 @@ describe('POST /v1/inbox/reports', () => {
 
     const answered = await response.json();
     expect(answered).toMatchObject({ id: stored.id, status: 'open', answer: null });
-    expect(answered.images).toEqual([
+    expect(answered).toHaveProperty('images', [
       { id: stored.images[0].id, mimeType: 'image/png', sizeBytes: 12, name: 'shot.png' },
     ]);
   });

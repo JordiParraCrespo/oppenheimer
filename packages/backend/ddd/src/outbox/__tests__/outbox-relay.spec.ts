@@ -291,6 +291,38 @@ describe('OutboxRelay', () => {
     expect(outbox.markProcessed).toHaveBeenCalledWith(['a'], 'test:1');
   });
 
+  // Regression: a stop drained the whole backlog first, however long that took.
+  it('stop() ends the drain after the batch being delivered, whatever is still due', async () => {
+    const service = new OutboxService(dataSourceFake({}));
+    const batch = (name: string) => [message({ id: `${name}-1` }), message({ id: `${name}-2` })];
+    const claim = vi
+      .spyOn(service, 'claim')
+      .mockResolvedValueOnce(batch('first'))
+      .mockResolvedValue(batch('next'));
+    const markProcessed = vi
+      .spyOn(service, 'markProcessed')
+      .mockImplementation(async (ids) => [...ids]);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const relay = new OutboxRelay(service, () => gate, { owner: 'test:1', batchSize: 2 });
+    relay.start();
+    service.wake();
+    await vi.waitFor(() => expect(claim).toHaveBeenCalled());
+    // A wake that landed meanwhile asked for one more pass; it is not owed one.
+    service.wake();
+
+    const stopping = relay.stop();
+    release();
+    await stopping;
+
+    expect(markProcessed.mock.calls).toEqual([[['first-1', 'first-2'], 'test:1']]);
+    expect(claim).toHaveBeenCalledTimes(1);
+    await expect(relay.requestDrain()).resolves.toBe(0);
+    expect(claim).toHaveBeenCalledTimes(1);
+  });
+
   it('drains on a wake once started, and no longer once stopped', async () => {
     const service = new OutboxService(dataSourceFake({}));
     const claim = vi.spyOn(service, 'claim').mockResolvedValue([]);

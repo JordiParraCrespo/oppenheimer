@@ -4,7 +4,7 @@
  * standalone Node process on the SDK alone (`standalone-bot-turn.spec-support.ts`, its
  * model in memory). Both must report the same events in the same order: the
  * tools' outcomes, usage, a refusal, a failure and Stop. The loop's own
- * decisions are `@oppenheimer/backend-engine`'s specs, and the port's
+ * decisions are `@oppenheimer/agents-sdk`'s specs, and the port's
  * mapping `@oppenheimer/backend-agents`'s.
  */
 import { spawn } from 'node:child_process';
@@ -358,14 +358,14 @@ describe('a turn on the own loop', () => {
 
   // What breaks this: the SDK reaching for something only the API has, so a
   // host without it reports a turn differently or cannot load it at all.
-  it('in a standalone process reports the same events, loading only the SDK and the engine', async () => {
+  it('in a standalone process reports the same events, loading only the SDK', async () => {
     const { turns, loaded } = await playStandalone();
     for (const [name, played] of Object.entries(SCENARIOS)) {
       expect(turns[name], name).toEqual(played.expected);
     }
     const packages = new Set(
-      loaded.map((file) => /packages\/backend\/[^/]+/.exec(file)?.[0] ?? file),
+      loaded.map((file) => /packages\/(backend\/)?[^/]+/.exec(file)?.[0] ?? file),
     );
-    expect([...packages].sort()).toEqual(['packages/backend/agents', 'packages/backend/engine']);
+    expect([...packages].sort()).toEqual(['packages/agents-sdk', 'packages/backend/agents']);
   });
 });

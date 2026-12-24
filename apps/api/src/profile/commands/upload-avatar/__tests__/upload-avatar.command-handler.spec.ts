@@ -40,7 +40,7 @@ function command(): UploadAvatarCommand {
 }
 
 describe('UploadAvatarCommandHandler', () => {
-  let repo: Pick<UserRepositoryPort, 'findOneById' | 'save'>;
+  let repo: Pick<UserRepositoryPort, 'findOneById' | 'edit'>;
   let avatars: ReturnType<typeof avatarStorageAdapterFake>;
   let service: UploadAvatarCommandHandler;
   const sessionCache = { refreshUser: vi.fn().mockResolvedValue(undefined) };
@@ -49,8 +49,11 @@ describe('UploadAvatarCommandHandler', () => {
   beforeEach(() => {
     user = makeUser('avatars/user-uuid.jpg');
     repo = {
-      findOneById: vi.fn().mockResolvedValue(Some(user)),
-      save: vi.fn().mockImplementation(async (entity) => entity),
+      findOneById: vi.fn(async () => Some(user)),
+      edit: vi.fn(async (_id, change) => {
+        change(user);
+        return Some(user);
+      }),
     };
     avatars = avatarStorageAdapterFake({
       store: async () => 'avatars/user-uuid.png',
@@ -65,9 +68,10 @@ describe('UploadAvatarCommandHandler', () => {
 
   it('saves the profile, refreshes the cached sessions, then removes the previous object', async () => {
     const order: string[] = [];
-    vi.mocked(repo.save).mockImplementation(async (entity) => {
-      order.push('save');
-      return entity;
+    vi.mocked(repo.edit).mockImplementation(async (_id, change) => {
+      change(user);
+      order.push('edit');
+      return Some(user);
     });
     sessionCache.refreshUser.mockImplementation(async () => {
       order.push('refresh');
@@ -79,7 +83,7 @@ describe('UploadAvatarCommandHandler', () => {
     await service.execute(command());
 
     expect(sessionCache.refreshUser).toHaveBeenCalledWith('user-uuid');
-    expect(order).toEqual(['save', 'refresh', 'remove']);
+    expect(order).toEqual(['edit', 'refresh', 'remove']);
     expect(avatars.remove).toHaveBeenCalledWith('avatars/user-uuid.jpg');
   });
 
@@ -88,12 +92,11 @@ describe('UploadAvatarCommandHandler', () => {
 
     expect(avatars.store).toHaveBeenCalledWith('user-uuid', expect.any(Buffer), 'image/png', 3);
     expect(user.avatarUrl).toBe('avatars/user-uuid.png');
-    expect(repo.save).toHaveBeenCalledWith(user);
+    expect(repo.edit).toHaveBeenCalledWith('user-uuid', expect.any(Function));
   });
 
   it('does not delete the object it just wrote when the key is unchanged', async () => {
     user = makeUser('avatars/user-uuid.png');
-    vi.mocked(repo.findOneById).mockResolvedValue(Some(user));
 
     await service.execute(command());
 
@@ -113,7 +116,7 @@ describe('UploadAvatarCommandHandler', () => {
     await expect(service.execute(command())).rejects.toBeInstanceOf(AppError);
 
     expect(user.avatarUrl).toBe('avatars/user-uuid.jpg');
-    expect(repo.save).not.toHaveBeenCalled();
+    expect(repo.edit).not.toHaveBeenCalled();
     expect(avatars.remove).not.toHaveBeenCalled();
   });
 

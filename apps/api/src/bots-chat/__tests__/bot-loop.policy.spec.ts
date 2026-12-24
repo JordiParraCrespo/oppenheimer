@@ -41,7 +41,14 @@ function loop(intervalMinutes: number | null): BotLoopEntity {
 }
 
 function ended(overrides: Partial<EndedTurn>): EndedTurn {
-  return { id: 'turn-9', sourceKey: null, status: 'completed', failure: null, ...overrides };
+  return {
+    id: 'turn-9',
+    sourceKey: null,
+    status: 'completed',
+    failure: null,
+    error: null,
+    ...overrides,
+  };
 }
 
 describe('loopFromMessage', () => {

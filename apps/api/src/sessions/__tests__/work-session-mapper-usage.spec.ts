@@ -6,7 +6,8 @@ import { SessionUsageMapper } from '../session-usage.mapper';
 /**
  * `pg` returns `bigint` and `numeric` as strings, so a token count read off
  * `session_turn` or summed by the usage aggregate arrives as text. The turn and
- * usage mappers are the one place that turns it into a number; a miss here would hand Stats
+ * usage mappers are the one place that turns it into a number (a cost stays
+ * the decimal it is); a miss here would hand Stats
  * `"941" + "2250"` concatenated instead of added. The SQL that produces these
  * rows is covered by `session-usage.integration.spec.ts`.
  */
@@ -44,7 +45,7 @@ describe('a stored turn’s usage', () => {
       outputTokens: 2250,
       cacheReadTokens: 123456,
       cacheWriteTokens: 9876,
-      costUsd: 0.1834,
+      costUsd: '0.1834',
     });
   });
 
@@ -75,7 +76,7 @@ describe('a stored turn’s usage', () => {
 });
 
 describe('a row of the weekly usage aggregate', () => {
-  it('reads numeric sums and the count as numbers', () => {
+  it('reads numeric sums and the count as numbers, and the cost as its decimal', () => {
     expect(
       SessionUsageMapper.toWeek({
         weekStart: '2026-10-12',
@@ -100,7 +101,7 @@ describe('a row of the weekly usage aggregate', () => {
       outputTokens: 2250,
       cacheReadTokens: 123456,
       cacheWriteTokens: 9876,
-      costUsd: 0.1834,
+      costUsd: '0.1834',
       turns: 2,
       unreported: { inputTokens: 41, outputTokens: 0, cacheReadTokens: 6, cacheWriteTokens: 0 },
     });
@@ -119,12 +120,26 @@ describe('a row of the weekly usage aggregate', () => {
         costUsd: null,
         turns: 3,
       }),
-    ).toMatchObject({ model: null, inputTokens: 0, outputTokens: 0, costUsd: 0, turns: 3 });
+    ).toMatchObject({ model: null, inputTokens: 0, outputTokens: 0, costUsd: '0', turns: 3 });
+  });
+});
+
+describe('the cost of a row of the weekly usage aggregate', () => {
+  const costOf = (costUsd: unknown) => SessionUsageMapper.toWeek({ costUsd }).costUsd;
+
+  // What breaks this: a sum read as a number, which holds 17 digits at most.
+  it('keeps every digit Postgres summed', () => {
+    expect(costOf('9000999999990.999999')).toBe('9000999999990.999999');
+    expect(costOf('0.000001')).toBe('0.000001');
+  });
+
+  it('reads nothing summed, and anything that is not a decimal, as 0', () => {
+    expect(['0.000000', null, undefined, 'NaN'].map(costOf)).toEqual(['0', '0', '0', '0']);
   });
 });
 
 describe('a reported cost, stored as numeric(12,6)', () => {
-  const stored = (costUsd: number | null) =>
+  const stored = (costUsd: string | null) =>
     SessionTurnMapper.toPersistence({ organizationId: 'o-1', id: 's-1' } as WorkSessionEntity, {
       ...SessionTurnMapper.toDomain(storedTurn()),
       costUsd,
@@ -132,14 +147,9 @@ describe('a reported cost, stored as numeric(12,6)', () => {
 
   // Regression: `(0.0000005).toFixed(6)` is `0.000000`; the decimal is a half millionth.
   it('keeps six digits of the decimal the agent reported', () => {
-    expect([0.42, 0, 5e-7, 1e-7, 0.0123455, 99_999.123456].map(stored)).toEqual([
-      '0.420000',
-      '0.000000',
-      '0.000001',
-      '0.000000',
-      '0.012346',
-      '99999.123456',
-    ]);
+    expect(
+      ['0.42', '0', '0.0000005', '0.0000001', '0.0123455', '99999.123456'].map(stored),
+    ).toEqual(['0.420000', '0.000000', '0.000001', '0.000000', '0.012346', '99999.123456']);
     expect(stored(null)).toBeNull();
   });
 });

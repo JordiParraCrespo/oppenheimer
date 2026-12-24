@@ -1,5 +1,4 @@
 import {
-  AutomationEntity,
   type AutomationTrigger,
   daysText,
   HostEntity,
@@ -8,6 +7,7 @@ import {
   runState,
   scheduleText,
 } from '@oppenheimer/frontend-consumer';
+import { automationEntity } from '@oppenheimer/frontend-consumer/testing';
 import { dayOffset } from '@oppenheimer/frontend-web';
 import { describe, expect, it } from 'vitest';
 import { echoTranslator } from '@/__tests__/support/echo-translator';
@@ -78,16 +78,14 @@ function automation(
     runCount: number;
   }> = {},
 ) {
-  return new AutomationEntity(
-    'a-1',
-    'p-1',
-    'Nightly audit',
-    true,
-    overrides.status ?? 'active',
-    overrides.status === 'paused' ? new Date(NOW) : null,
-    null,
-    overrides.nextRunAt === undefined ? new Date(NOW + 3_600_000) : overrides.nextRunAt,
-    {
+  return automationEntity({
+    id: 'a-1',
+    projectId: 'p-1',
+    name: 'Nightly audit',
+    status: overrides.status ?? 'active',
+    pausedAt: overrides.status === 'paused' ? new Date(NOW) : null,
+    nextRunAt: overrides.nextRunAt === undefined ? new Date(NOW + 3_600_000) : overrides.nextRunAt,
+    revision: {
       id: 'r-1',
       number: 1,
       place: 'host',
@@ -100,7 +98,7 @@ function automation(
       repositories: [{ installationId: 'i-1', githubRepoId: '101', fullName: 'acme/mobile' }],
       createdAt: new Date(NOW),
     },
-    overrides.triggers ?? [
+    triggers: overrides.triggers ?? [
       {
         source: 'schedule',
         id: 't-1',
@@ -111,14 +109,11 @@ function automation(
         nextFireAt: null,
       },
     ],
-    null,
-    null,
-    3,
-    overrides.runCount ?? 0,
-    [],
-    new Date(NOW),
-    new Date(NOW),
-  );
+    version: 3,
+    runCount: overrides.runCount ?? 0,
+    createdAt: new Date(NOW),
+    updatedAt: new Date(NOW),
+  });
 }
 
 describe('time', () => {

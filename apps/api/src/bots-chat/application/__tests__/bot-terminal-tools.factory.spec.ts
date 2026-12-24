@@ -17,12 +17,14 @@ function setup() {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: HOST,
     timeZone: 'Europe/Madrid',
     permission: 'auto',
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
     approvals: { request },
   };
   const queryBus = {

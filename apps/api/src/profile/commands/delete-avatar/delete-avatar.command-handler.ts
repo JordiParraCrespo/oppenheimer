@@ -32,12 +32,12 @@ export class DeleteAvatarCommandHandler
   ) {}
 
   async execute(command: DeleteAvatarCommand): Promise<AggregateID> {
-    const found = await this.userRepository.findOneById(command.userId);
-    const user = requireFound(found, ProfileNotFoundError);
-    const previousKey = user.avatarUrl;
-
-    user.updateProfile({ avatarUrl: null });
-    await this.userRepository.save(user);
+    let previousKey = null as string | null;
+    const edited = await this.userRepository.edit(command.userId, (account) => {
+      previousKey = account.avatarUrl;
+      account.updateProfile({ avatarUrl: null });
+    });
+    const user = requireFound(edited, ProfileNotFoundError);
     await this.sessionCache.refreshUser(user.id);
     await this.avatars.remove(previousKey);
 

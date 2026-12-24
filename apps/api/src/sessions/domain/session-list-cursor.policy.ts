@@ -1,5 +1,5 @@
-import { isPrintedTimestamptz, keysetCursorOf } from '@oppenheimer/backend-ddd';
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
+import { isPrintedTimestamptz, keysetCursorOf } from '@oppenheimer/backend-ddd/paging';
 import { SESSION_SORTS, type SessionSortDto } from '@oppenheimer/shared';
 
 /**

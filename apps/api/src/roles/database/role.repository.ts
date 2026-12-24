@@ -38,15 +38,26 @@ export class RoleRepository implements RoleRepositoryPort {
     });
   }
 
-  async save(entity: RoleEntity): Promise<RoleEntity> {
-    const record = await this.outbox.writeWithEvents([entity], async (manager) => {
-      const saved = await manager
-        .getRepository(RoleOrmEntity)
-        .save(this.mapper.toPersistence(entity));
-      await bumpForRole(manager, versioned(entity));
-      return saved;
+  async edit(id: string, change: (role: RoleEntity) => void): Promise<Option<RoleEntity>> {
+    // Not `writeWithEvents`, which opens no transaction for an aggregate that
+    // raised no event, and an edit raises none.
+    return this.outbox.transaction(async (manager) => {
+      const repository = manager.getRepository(RoleOrmEntity);
+      // Not `FOR UPDATE`: the role may still be assigned while it is edited.
+      const record = await repository.findOne({
+        where: { id },
+        lock: { mode: 'for_no_key_update' },
+      });
+      if (!record) return None;
+      const role = this.mapper.toDomain(record);
+      change(role);
+      // `save` writes the columns that differ from the locked row, and no others.
+      await repository.save(this.mapper.toPersistence(role));
+      await bumpForRole(manager, versioned(role));
+      await this.outbox.stageEvents(manager, role.domainEvents);
+      role.clearEvents();
+      return Some(role);
     });
-    return this.mapper.toDomain(record);
   }
 
   async findOneById(id: string, organizationId?: string | null): Promise<Option<RoleEntity>> {
@@ -99,15 +110,28 @@ export class RoleRepository implements RoleRepositoryPort {
   }
 
   async delete(entity: RoleEntity): Promise<boolean> {
-    const result = await this.outbox.writeWithEvents([entity], async (manager) => {
+    const id = entity.id as AggregateID;
+    // Not `writeWithEvents`: the lock needs a transaction, events or none, and a
+    // role another deletion took first owes neither an event nor a bump.
+    return this.outbox.transaction(async (manager) => {
+      const repository = manager.getRepository(RoleOrmEntity);
+      // The role before its version, the order `edit` takes them in: the other
+      // way round, a deletion and an edit at once deadlock.
+      const record = await repository.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!record) return false;
       // Before the delete: the bump finds the role's holders through the
       // `user_role` rows the delete cascades away.
       await bumpForRole(manager, versioned(entity));
-      return manager.getRepository(RoleOrmEntity).delete({
-        id: entity.id as AggregateID,
-      });
+      const { affected } = await repository.delete({ id });
+      // The row is locked, so this is a fault; throwing takes the bump back.
+      if (affected !== 1) throw new Error(`Deleting role ${id} removed ${affected} rows, not 1`);
+      await this.outbox.stageEvents(manager, entity.domainEvents);
+      entity.clearEvents();
+      return true;
     });
-    return result.affected ? result.affected > 0 : false;
   }
 }
 

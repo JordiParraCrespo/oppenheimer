@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { cloudRunsFake } from '../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../cloud-agents/domain/cloud-agents.errors';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
@@ -43,7 +44,7 @@ function cloudSession(minutesAgo: number, status: 'running' | 'finished' = 'runn
 }
 
 function setup(read: CloudRunsPort['read']) {
-  const runs: CloudRunsPort = { launch: vi.fn(), read: vi.fn(read) };
+  const runs = cloudRunsFake({ read });
   const sessions = workSessionRepositoryFake({
     saveCloudRunIf: async () => true,
     appendEvents: async () => ({ accepted: [], rejected: [], appended: [] }),

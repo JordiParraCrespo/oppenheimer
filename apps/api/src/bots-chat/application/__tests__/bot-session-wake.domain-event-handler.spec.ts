@@ -15,7 +15,7 @@ function setup(ids: string[]) {
   const subscriptions = {
     findIdsForSession: vi.fn<BotSubscriptionRepositoryPort['findIdsForSession']>(async () => ids),
   };
-  const commands = { execute: vi.fn(async () => undefined) };
+  const commands = { execute: vi.fn(async (_command: unknown) => undefined) };
   const handler = new BotSessionWakeDomainEventHandler(
     botSubscriptionRepositoryFake(subscriptions),
     commandBusFake(commands.execute),

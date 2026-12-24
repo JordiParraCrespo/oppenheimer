@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { botPageOf } from '../../../bots/__tests__/bot-page.spec-support';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
 import { BOTS_READ_MAX } from '../../../bots/domain/bot-list.policy';
@@ -16,12 +17,15 @@ import { FindWhatsappAccountsQuery } from '../../../whatsapp/queries/find-whatsa
 import { FindWhatsappChatGrantsQuery } from '../../../whatsapp/queries/find-whatsapp-chat-grants/find-whatsapp-chat-grants.query';
 import { ReadWhatsappChatQuery } from '../../../whatsapp/queries/read-whatsapp-chat/read-whatsapp-chat.query';
 import { botOf } from '../../__tests__/bot-entities.spec-support';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import type { BotToolContext } from '../bot-tool.factory';
 import { BotWhatsappAccountsResolver } from '../bot-whatsapp-accounts.resolver';
 import { BotWhatsappGrantToolsFactory } from '../bot-whatsapp-grant-tools.factory';
 import { BotWhatsappToolsFactory } from '../bot-whatsapp-tools.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * The WhatsApp tools as the model sees them: a number named by its name or id,
@@ -34,6 +38,7 @@ const context = (): BotToolContext => ({
   owner: emptyScope('owner-1', 'org-1'),
   organizationId: 'org-1',
   botId: 'bot-1',
+  conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'UTC',
@@ -450,7 +455,7 @@ describe('BotWhatsappToolsFactory', () => {
       };
       const { isError } = await tool('send_whatsapp_voice_note').runApproved(
         { chat: 'Marta', text: 'Tuesday works.', planned },
-        { ...context(), approvalId: 'appr-1' },
+        { ...context(), approvalId: 'appr-1', ...watch(approvedWriteFake()) },
         signal,
       );
       expect(isError).toBeFalsy();

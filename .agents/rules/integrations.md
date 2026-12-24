@@ -115,7 +115,7 @@ of running into the limit again.
   provider again before then. Its README says what it does. The two model
   stacks share one such type, `LlmRateLimitError` (`backend-llm`, which
   `backend-agents` also throws), so a caller handles a model's rate limit
-  once whichever stack refused. `backend-engine`, the bots' own loop,
+  once whichever stack refused. `agents-sdk`, the bots' own loop,
   reports one as a `ModelError` of kind `rate_limited` with `resetAt`, one
   of its six kinds, since its `FailoverPolicy` decides on all of them. What
   plugs it in behind the `BotEngine` port throws that as

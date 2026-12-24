@@ -1,4 +1,4 @@
-import { daysBetween, nearDay } from '@oppenheimer/frontend-core';
+import { daysBetween, nearDay } from '@oppenheimer/frontend-core/kernel';
 import type { TaskPriority } from '@oppenheimer/shared/schemas/task';
 import { type BoardFilter, soleProjectOf } from './board';
 import type { TaskEntity } from './task.entity';

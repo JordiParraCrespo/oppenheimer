@@ -33,7 +33,10 @@ describe('planBotSessionLaunch', () => {
     expect(modelNamed('claude-code', 'Opus-5.5')?.id).toBe('claude-opus-5-5');
     expect(modelNamed('claude-code', 'claude opus 5.5')?.id).toBe('claude-opus-5-5');
     // A bare family is that line's newest, as `claude --model opus` reads it.
-    expect(modelNamed('claude-code', 'sonnet')?.id).toBe('claude-sonnet-5-5');
+    expect(modelNamed('claude-code', 'opus')?.id).toBe('claude-opus-5-6');
+    expect(modelNamed('claude-code', 'sonnet')?.id).toBe('claude-sonnet-5-6');
+    // Its older version stays reachable by name from behind "More models".
+    expect(modelNamed('claude-code', 'sonnet 5.5')?.id).toBe('claude-sonnet-5-5');
     expect(modelNamed('claude-code', 'Fable')?.id).toBe('claude-fable-5-2');
     expect(modelNamed('claude-code', 'opus 9')).toBeNull();
   });

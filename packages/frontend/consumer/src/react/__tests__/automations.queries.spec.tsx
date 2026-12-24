@@ -10,7 +10,7 @@ import {
   type AutomationRunEntity,
   type RunPage,
 } from '../../modules/automations/automation.entity';
-import { automationRunEntity } from '../../testing';
+import { automationEntity, automationRunEntity } from '../../testing';
 import { automationsKeys } from '../automations.keys';
 import {
   useCreateAutomation,
@@ -43,16 +43,12 @@ const AT = new Date('2026-10-01T09:00:00Z');
 // A real entity: shareEntities compares class instances field by field, and a
 // plain literal would pass on the default sharing alone.
 const automation = (id: string, isRunning = false) =>
-  new AutomationEntity(
+  automationEntity({
     id,
-    'p-1',
-    'Nightly',
-    true,
-    isRunning ? 'running' : 'active',
-    null,
-    null,
-    null,
-    {
+    projectId: 'p-1',
+    name: 'Nightly',
+    status: isRunning ? 'running' : 'active',
+    revision: {
       id: `${id}-r1`,
       number: 1,
       place: 'host',
@@ -65,15 +61,9 @@ const automation = (id: string, isRunning = false) =>
       repositories: [],
       createdAt: AT,
     },
-    [],
-    null,
-    null,
-    1,
-    0,
-    [],
-    AT,
-    AT,
-  );
+    createdAt: AT,
+    updatedAt: AT,
+  });
 const run = (id: string, isLive: boolean) =>
   automationRunEntity({ id, status: isLive ? 'running' : 'completed' });
 const page = (...runs: AutomationRunEntity[]): RunPage => ({

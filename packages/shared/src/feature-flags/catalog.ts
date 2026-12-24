@@ -249,7 +249,7 @@ export const FEATURE_FLAGS = {
   },
   /**
    * Which loop runs a bot's turns in the API: the provider's agent SDK
-   * (`sdk`), or Oppenheimer's own (`own`, `@oppenheimer/backend-engine`).
+   * (`sdk`), or Oppenheimer's own (`own`, `@oppenheimer/agents-sdk`).
    * Bots move workspace by workspace, by
    * targeting this flag, while the own loop grows its missing parts
    * (compaction, retries, its own tools); a turn on a Claude subscription's

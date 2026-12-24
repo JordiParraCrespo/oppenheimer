@@ -1,17 +1,11 @@
+import type { EmailKind } from './email-message';
+
 /**
  * The structured records the Resend adapter hands its logger, one builder per
  * event. Each takes only the operational fields it names, so the recipient,
  * the subject and the provider's own words (which quote the address they
  * refuse) cannot ride along into the log.
  */
-
-/** Which mail a provider was handed. Bounded, unlike a subject, which can name a workspace or a person. */
-export type EmailKind =
-  | 'password-reset'
-  | 'email-verification'
-  | 'welcome'
-  | 'invitation'
-  | 'action';
 
 export interface ResendSendFailedLog {
   message: 'Resend failed to send an email';

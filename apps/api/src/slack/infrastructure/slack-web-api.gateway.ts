@@ -216,7 +216,7 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw new SlackUnavailableError({
-        detail: `Slack did not hand over a file: ${error instanceof Error ? error.message : String(error)}`,
+        detail: 'Slack did not hand over a file',
         cause: error,
       });
     }
@@ -292,13 +292,13 @@ export class SlackWebApiGateway implements SlackWebApiPort {
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw new SlackUnavailableError({
-        detail: `Slack did not answer ${method}: ${error instanceof Error ? error.message : String(error)}`,
+        detail: `Slack did not answer ${method}`,
         cause: error,
       });
     }
     const body = jsonOf(text);
     if (body.ok === true) return body;
-    const error = stringOf(body.error) ?? 'unknown_error';
+    const error = errorCodeOf(body.error);
     if (REFUSED_TOKEN.has(error)) {
       throw new SlackTokenRefusedError({
         detail: `Slack refused the bot token: ${error}`,
@@ -334,6 +334,11 @@ function jsonOf(text: string): Record<string, unknown> {
 
 function recordOf(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+
+/** Slack's error code; anything not shaped like one is text, which no answer repeats. */
+function errorCodeOf(value: unknown): string {
+  return typeof value === 'string' && /^[a-z0-9_]{1,64}$/.test(value) ? value : 'unknown_error';
 }
 
 function stringOf(value: unknown): string | null {

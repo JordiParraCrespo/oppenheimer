@@ -55,7 +55,8 @@ export interface RunReadModel {
     exitCode: number | null;
     result: string | null;
     failureDetail: string | null;
-    costUsd: number | null;
+    /** Dollars, as the text of the turn's `numeric` column. */
+    costUsd: string | null;
     permissionDenials: number;
     prompt: string | null;
   } | null;

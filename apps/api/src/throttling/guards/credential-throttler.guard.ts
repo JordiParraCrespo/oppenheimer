@@ -59,9 +59,7 @@ export class CredentialThrottlerGuard extends ThrottlerGuard {
     return super.handleRequest(requestProps);
   }
 
-  protected async getTracker(req: Record<string, unknown>): Promise<string> {
-    const request = req as unknown as ScopedRequest;
-
+  protected async getTracker(request: ScopedRequest): Promise<string> {
     const credentialKey = await this.credentialKeyOf(request);
     if (credentialKey) return credentialKey;
 

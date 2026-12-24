@@ -15,7 +15,7 @@ export function userRepositoryFake(answers: Partial<UserRepositoryPort> = {}): U
     findOneByEmail: vi.fn(answers.findOneByEmail ?? fake.unexpected('findOneByEmail')),
     findUsers: vi.fn(answers.findUsers ?? fake.unexpected('findUsers')),
     insert: vi.fn(answers.insert ?? fake.unexpected('insert')),
-    save: vi.fn(answers.save ?? fake.unexpected('save')),
+    edit: vi.fn(answers.edit ?? fake.unexpected('edit')),
     findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
     delete: vi.fn(answers.delete ?? fake.unexpected('delete')),
   });

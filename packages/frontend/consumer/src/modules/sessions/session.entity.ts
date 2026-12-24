@@ -1,4 +1,4 @@
-import { assignProps } from '@oppenheimer/frontend-core';
+import { assignProps } from '@oppenheimer/frontend-core/kernel';
 import {
   CODING_AGENTS,
   type CodingAgentId,

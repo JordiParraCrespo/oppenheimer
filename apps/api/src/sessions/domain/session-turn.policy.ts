@@ -1,4 +1,4 @@
-import { roundHalfUp } from '@oppenheimer/shared/decimal';
+import { decimalOf, roundHalfUp } from '@oppenheimer/shared/decimal';
 import { TURN_MODEL_MAX_LENGTH } from '@oppenheimer/shared/protocol';
 import { SESSION_EVENT_KINDS, type SessionLogEntry } from './session-state.policy';
 
@@ -96,7 +96,8 @@ export interface SessionTurnFold {
   agentSessionId: string | null;
   result: string | null;
   failureDetail: string | null;
-  costUsd: number | null;
+  /** Dollars as a canonical decimal string, so `sameTurn` compares a stored cost with a reported one. */
+  costUsd: string | null;
   permissionDenials: number;
   outputRef: string | null;
   /**
@@ -181,10 +182,10 @@ const TURN_COST_LIMIT_USD = 1_000_000;
  * is dropped, never cut: written as it is, it would fail the append that ends
  * the turn, and the turn would stay live.
  */
-function reportedCost(payload: unknown): number | null {
+function reportedCost(payload: unknown): string | null {
   const value = field(payload, 'costUsd');
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
-  return roundHalfUp(value, TURN_COST_DECIMALS) < TURN_COST_LIMIT_USD ? value : null;
+  return roundHalfUp(value, TURN_COST_DECIMALS) < TURN_COST_LIMIT_USD ? decimalOf(value) : null;
 }
 
 function end(turn: SessionTurnFold, state: TurnState, at: Date): SessionTurnFold {

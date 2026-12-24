@@ -27,6 +27,7 @@ wired into the API.
 | `toPageMeta`, `PageMeta`                                  | A paginated response's `meta` from a repository's `Paginated` result    |
 | `PaginatedResponseDto(Item, Meta)`                        | Base class for a paginated response DTO's `data` / `meta`               |
 | `likeContains`                                            | An `ILIKE` contains-pattern with the term's `%`, `_` and `\` escaped     |
+| `escapeLike`                                              | The same escaping alone, for a pattern the SQL builds around the term    |
 | `requestMemo`                                             | One in-flight computation per key per request, shared by every caller   |
 | `MetricsModule.forRoot`, `METRICS_REGISTRY`               | The application's own Prometheus registry (global), with process metrics |
 | `createMetricsProvider`, `InjectMetric`, `ModuleMetrics`  | Declare a module's counters, gauges and histograms; inject them by name |
@@ -96,7 +97,8 @@ try {
   return parse(await response.text()); // rejects here when the body stalled, dropped or passed the cap
 } catch (error) {
   if (error instanceof AppError) throw error; // the rate limit, or the refusal above
-  throw new VendorUnavailableError({ detail: describeError(error), cause: error }); // the log prints the cause
+  // `detail` is public: our words, never the error's, which can quote the request. The log prints the cause.
+  throw new VendorUnavailableError({ detail: "The vendor could not be reached", cause: error });
 }
 ```
 
@@ -106,10 +108,24 @@ know. These calls do not go through it, each for a reason:
 | Call | Why |
 | --- | --- |
 | `backend-llm`'s `postJson` | A package with no workspace dependency; it keeps the same deadline and cap itself |
-| `backend-engine`, `backend-agents` | A turn's answer is a stream read as it comes, and the turn owns its cancellation |
+| `agents-sdk`, `backend-agents` | A turn's answer is a stream read as it comes, and the turn owns its cancellation |
 | `web_fetch` (`GuardedWebPageAdapter`) | Pins the connection to an address it checked, which `fetch` cannot; bounded by its own deadline and cap, and cuts a long page instead of refusing it |
 | Resend, S3, SMTP, Sentry | The vendor's SDK owns the transport |
 | `@oppenheimer/http-client` | Our own API, called from `opp` and the MCP server, neither of which loads Nest |
+
+Who owns what under `src/upstream/`:
+
+| Where | Owns | Never |
+| --- | --- | --- |
+| `src/upstream/*.ts` | What every system shares: the bounded fetch, the rate headers, the pause, the cap and the budget | Imports a provider's directory; what only a provider's body says comes in as the call's `RefusalReader` |
+| `src/upstream/google/google-oauth.client.ts` | A Google grant: its config keys, the consent URL, the tokens, and the call that carries them | Decides what a quota refusal means |
+| `src/upstream/google/google-quota.ts` | Google's buckets, its reasons for a quota refusal, and which bucket each one pauses | Sends a call |
+| `src/upstream/google/google-json.ts` | Reading a Google body whose shape is not certain | Knows what a field means |
+
+What Gmail and the calendar do not share stays in their gateways in `apps/api`:
+the unit price of a call, the limiter's numbers, the API's own endpoints and
+the error codes. `src/upstream/__tests__/generic-transport.spec.ts` fails when
+the shared files reach a provider's.
 
 Metrics are declared next to what they measure and registered on the one
 registry `MetricsModule.forRoot` binds:
@@ -147,6 +163,20 @@ Responses look like this (see the [error reference](https://oppenheimer.dev/erro
   "timestamp": "2026-01-01T00:00:00.000Z"
 }
 ```
+
+A failed request is answered in two steps, each in its own file under
+`src/filters/`, so what the client reads can be changed or tested without a
+response, and what a failure does to the connection without the translation:
+
+| File | Decides | Never |
+| --- | --- | --- |
+| `problem-details-of.ts` | Which document an exception becomes: its status, type, title, what of its message is safe to show, and the fields a schema refused | Touches a request, a response, a log or a report |
+| `all-exceptions.filter.ts` | What happens to the request: the instance and correlation id, one log line and one report for a 5xx, `Retry-After`, sending the document, or cutting a stream whose headers are out | Reads an exception's message or body to build the document |
+
+`AllExceptionsFilter.toProblemDetails(exception, context)` is the public way
+in, for code outside Nest's router that writes the document itself. It answers
+for the exception as given; only `catch` first takes out what a schema threw
+from the pipe's exception, because it logs and reports that error too.
 
 ## Scripts
 

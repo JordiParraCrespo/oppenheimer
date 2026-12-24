@@ -10,9 +10,13 @@ import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
 
 const STANDING = { preset: 'full' as const, permissions: NO_PERMISSIONS };
 
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
 import { type BotToolArea, type BotToolContext, defineBotTool } from '../bot-tool.factory';
 import type { BotToolboxFactory, HeldScopes } from '../bot-toolbox.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * What a turn is offered. A bot's tools act as its owner, so a message sent
@@ -202,7 +206,7 @@ describe('BotToolboxFactory', () => {
     const signal = new AbortController().signal;
     const call = { tool: 'send_to_session', input: {} };
     const ran = await toolbox.runApproved(
-      { ...context, permission: 'auto', approvalId: 'approval-1' },
+      { ...context, permission: 'auto', approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       ['sessions:write'],
       EVERYTHING,
       call,
@@ -211,7 +215,7 @@ describe('BotToolboxFactory', () => {
     );
     expect(ran).toEqual({ content: 'ok', isError: false });
     const refused = await toolbox.runApproved(
-      { ...context, permission: 'auto', approvalId: 'approval-1' },
+      { ...context, permission: 'auto', approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       ['bots:write'],
       EVERYTHING,
       call,
@@ -249,7 +253,7 @@ describe('BotToolboxFactory', () => {
       ],
     });
     const result = await renamed.runApproved(
-      { ...context, permission: 'auto', approvalId: 'approval-1' },
+      { ...context, permission: 'auto', approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       null,
       EVERYTHING,
       { tool: 'start_cloud_sessions', input: { sessions: [{ task: 'a' }, { task: 'b' }] } },
@@ -302,7 +306,7 @@ describe('BotToolboxFactory', () => {
 
   it('runs nothing approved once the owner has lost the role the card needed', async () => {
     const result = await toolbox.runApproved(
-      { ...context, permission: 'auto', approvalId: 'approval-1' },
+      { ...context, permission: 'auto', approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       null,
       holding('sessions:read'),
       { tool: 'send_to_session', input: {} },

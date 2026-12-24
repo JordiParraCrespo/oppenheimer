@@ -155,6 +155,24 @@ describe('TypeOrmRepositoryBase', () => {
     expect(orm.delete).toHaveBeenCalledWith({ id: 'thing-1' });
   });
 
+  it('delete stages the events of the call that removed the row, and none for the one that lost', async () => {
+    const won = harness();
+    const removed = thing();
+    removed.close();
+    await won.repository.delete(removed);
+    expect(won.outboxInsert).toHaveBeenCalledTimes(1);
+    expect(removed.domainEvents).toHaveLength(0);
+    expect(won.drainer).toHaveBeenCalledTimes(1);
+
+    const lost = harness({ delete: vi.fn().mockResolvedValue({ affected: 0 }) });
+    const gone = thing();
+    gone.close();
+    await lost.repository.delete(gone);
+    expect(lost.outboxInsert).not.toHaveBeenCalled();
+    expect(lost.drainer).not.toHaveBeenCalled();
+    expect(gone.domainEvents).toHaveLength(1);
+  });
+
   describe('saveIf, the conditional write', () => {
     it('updates only the row still in the loaded state, stages the events with it, and marks it persisted', async () => {
       const { repository, orm, outboxInsert, transaction, drainer } = harness();

@@ -33,13 +33,18 @@ function makeRole({
 
 describe('UpdateRoleCommandHandler', () => {
   let service: UpdateRoleCommandHandler;
-  let repo: Pick<RoleRepositoryPort, 'findOneById' | 'save'>;
+  let repo: Pick<RoleRepositoryPort, 'findOneById' | 'edit'>;
+  let role: RoleEntity;
   let policy: ReturnType<typeof roleGrantPolicyFake>;
 
   beforeEach(() => {
+    role = makeRole();
     repo = {
-      findOneById: vi.fn().mockResolvedValue(Some(makeRole())),
-      save: vi.fn().mockResolvedValue(undefined),
+      findOneById: vi.fn(async () => Some(role)),
+      edit: vi.fn(async (_id, change) => {
+        change(role);
+        return Some(role);
+      }),
     };
     policy = roleGrantPolicyFake({
       assertGrantable: async () => undefined,
@@ -71,7 +76,7 @@ describe('UpdateRoleCommandHandler', () => {
       code: RoleErrors.PERMISSION_NOT_GRANTABLE.code,
     });
     expect(policy.assertGrantable).toHaveBeenCalledWith(ACTOR, [MANAGE_ALL]);
-    expect(repo.save).not.toHaveBeenCalled();
+    expect(repo.edit).not.toHaveBeenCalled();
   });
 
   // No writing another tenant's or the platform's role: the policy is asked
@@ -86,26 +91,20 @@ describe('UpdateRoleCommandHandler', () => {
       ACTOR,
       expect.objectContaining({ id: 'role-1' }),
     );
-    expect(repo.save).not.toHaveBeenCalled();
+    expect(repo.edit).not.toHaveBeenCalled();
   });
 
   it('updates the description and persists the role', async () => {
-    const role = makeRole();
-    vi.mocked(repo.findOneById).mockResolvedValue(Some(role));
-
     const id = await service.execute(
       new UpdateRoleCommand({ roleId: 'role-1', description: 'Updated' }),
     );
 
     expect(id).toBe('role-1');
     expect(role.description).toBe('Updated');
-    expect(repo.save).toHaveBeenCalledWith(role);
+    expect(repo.edit).toHaveBeenCalledWith('role-1', expect.any(Function));
   });
 
   it('replaces the permission set when permissions are provided', async () => {
-    const role = makeRole();
-    vi.mocked(repo.findOneById).mockResolvedValue(Some(role));
-
     await service.execute(
       new UpdateRoleCommand({
         roleId: 'role-1',
@@ -115,7 +114,7 @@ describe('UpdateRoleCommandHandler', () => {
 
     expect(role.permissions).toHaveLength(1);
     expect(role.permissions[0]?.action).toBe('read');
-    expect(repo.save).toHaveBeenCalledTimes(1);
+    expect(repo.edit).toHaveBeenCalledTimes(1);
   });
 
   it('throws NOT_FOUND when the role does not exist', async () => {
@@ -124,15 +123,14 @@ describe('UpdateRoleCommandHandler', () => {
     await expect(
       service.execute(new UpdateRoleCommand({ roleId: 'missing', description: 'x' })),
     ).rejects.toMatchObject({ code: RoleErrors.NOT_FOUND.code });
-    expect(repo.save).not.toHaveBeenCalled();
+    expect(repo.edit).not.toHaveBeenCalled();
   });
 
   it('throws ADMIN_LOCKOUT when stripping "manage all" from a full-access system role', async () => {
-    const adminRole = makeRole({
+    role = makeRole({
       isSystem: true,
       permissions: [Permission.fromDefinition(MANAGE_ALL)],
     });
-    vi.mocked(repo.findOneById).mockResolvedValue(Some(adminRole));
 
     await expect(
       service.execute(
@@ -142,15 +140,14 @@ describe('UpdateRoleCommandHandler', () => {
         }),
       ),
     ).rejects.toMatchObject({ code: RoleErrors.ADMIN_LOCKOUT.code });
-    expect(repo.save).not.toHaveBeenCalled();
+    expect(role.hasFullAccess()).toBe(true);
   });
 
   it('allows updating a full-access system role as long as "manage all" is retained', async () => {
-    const adminRole = makeRole({
+    role = makeRole({
       isSystem: true,
       permissions: [Permission.fromDefinition(MANAGE_ALL)],
     });
-    vi.mocked(repo.findOneById).mockResolvedValue(Some(adminRole));
 
     await service.execute(
       new UpdateRoleCommand({
@@ -159,16 +156,15 @@ describe('UpdateRoleCommandHandler', () => {
       }),
     );
 
-    expect(adminRole.hasFullAccess()).toBe(true);
-    expect(repo.save).toHaveBeenCalledTimes(1);
+    expect(role.hasFullAccess()).toBe(true);
+    expect(repo.edit).toHaveBeenCalledTimes(1);
   });
 
   it('lets a non-system role drop full access without triggering the lockout guard', async () => {
-    const customRole = makeRole({
+    role = makeRole({
       isSystem: false,
       permissions: [Permission.fromDefinition(MANAGE_ALL)],
     });
-    vi.mocked(repo.findOneById).mockResolvedValue(Some(customRole));
 
     await service.execute(
       new UpdateRoleCommand({
@@ -177,7 +173,7 @@ describe('UpdateRoleCommandHandler', () => {
       }),
     );
 
-    expect(customRole.hasFullAccess()).toBe(false);
-    expect(repo.save).toHaveBeenCalledTimes(1);
+    expect(role.hasFullAccess()).toBe(false);
+    expect(repo.edit).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,5 @@
 import { heyApiSdk, type SlackAccountResponseDto } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import { injectable } from 'inversify';
 import { readEvery } from '../read-every';
 import { SlackErrors } from './slack.errors';

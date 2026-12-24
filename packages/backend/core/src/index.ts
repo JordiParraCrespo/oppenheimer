@@ -1,11 +1,11 @@
-export { type LogTextSource, loggedError, loggedStack } from '@oppenheimer/backend-ddd';
+export { type LogTextSource, loggedError, loggedStack } from '@oppenheimer/backend-ddd/domain';
 export type { Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
 export {
   type ConfigKeySealerOptions,
   configKeySealer,
   type KeySealer,
 } from './crypto/config-key-sealer';
-export { likeContains } from './database/like-contains';
+export { escapeLike, likeContains } from './database/like-contains';
 export { storableJson, storableText } from './database/storable-text';
 export {
   ApiAuthProblemResponses,
@@ -67,13 +67,15 @@ export { Time } from './time/time';
 export {
   type GoogleAccessToken,
   type GoogleAnswer,
-  type GoogleBucket,
   type GoogleCodeGrant,
   GoogleOAuthClient,
   type GoogleOAuthClientOptions,
+} from './upstream/google/google-oauth.client';
+export {
+  type GoogleBucket,
   type GoogleQuota,
   googleBucketsOf,
-} from './upstream/google-oauth.client';
+} from './upstream/google/google-quota';
 export type { UpstreamBudgetOptions } from './upstream/upstream-budget';
 export {
   fetchUpstream,

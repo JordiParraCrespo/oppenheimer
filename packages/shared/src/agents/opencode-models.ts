@@ -52,12 +52,18 @@ const OPENCODE_OPENAI_MODELS: readonly CodingAgentModel[] = CODEX_MODELS.map(
  * Each model's levels are its OpenCode variants, which OpenCode derives
  * from the model's `reasoning_options` on models.dev, and its default is
  * what the provider runs with none: `high` for the adaptive Claude
- * models and for Grok and Gemini, `medium` for OpenAI's. Haiku 5.5's
- * thinking is a toggle that is off unasked, so `none` is its default and
- * a level of its own. OpenAI's `none` variant is left off: "don't think"
- * is not an amount of thinking anyone picks for a coding session.
+ * models and for Grok and Gemini, `medium` for Sonnet 5.6 and OpenAI's.
+ * Haiku 5.5's thinking is a toggle that is off unasked, so `none` is its
+ * default and a level of its own. OpenAI's `none` variant is left off:
+ * "don't think" is not an amount of thinking anyone picks for a coding
+ * session.
  */
 export const OPENCODE_MODELS: readonly CodingAgentModel[] = Object.freeze([
+  Object.freeze({
+    id: 'anthropic/claude-opus-5-6',
+    label: 'Opus 5.6',
+    effort: levels(CLAUDE_LEVELS, 'high'),
+  }),
   Object.freeze({
     id: 'anthropic/claude-opus-5-5',
     label: 'Opus 5.5',
@@ -70,9 +76,9 @@ export const OPENCODE_MODELS: readonly CodingAgentModel[] = Object.freeze([
     effort: levels(CLAUDE_LEVELS, 'high'),
   }),
   Object.freeze({
-    id: 'anthropic/claude-sonnet-5-5',
-    label: 'Sonnet 5.5',
-    effort: levels(CLAUDE_LEVELS, 'high'),
+    id: 'anthropic/claude-sonnet-5-6',
+    label: 'Sonnet 5.6',
+    effort: levels(CLAUDE_LEVELS, 'medium'),
   }),
   Object.freeze({
     id: 'anthropic/claude-haiku-5-5',
@@ -157,6 +163,12 @@ export const OPENCODE_MODELS: readonly CodingAgentModel[] = Object.freeze([
   }),
   // Behind "More models": sessions and automations saved on it keep their
   // effort, which a model missing from this list would lose.
+  Object.freeze({
+    id: 'anthropic/claude-sonnet-5-5',
+    label: 'Sonnet 5.5',
+    legacy: true as const,
+    effort: levels(CLAUDE_LEVELS, 'high'),
+  }),
   Object.freeze({
     id: 'anthropic/claude-fable-5-1',
     label: 'Fable 5.1',

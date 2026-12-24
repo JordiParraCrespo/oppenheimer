@@ -45,6 +45,7 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
@@ -66,8 +67,7 @@ function bot(
       model: null,
       effort: null,
       permission: 'auto',
-      permissions: NO_PERMISSIONS,
-      budget: new BotTurnBudget(),
+      urgentNoticesTo: null,
       learnAutomatically: props.learnAutomatically ?? true,
       sections: props.sections ?? [],
     },

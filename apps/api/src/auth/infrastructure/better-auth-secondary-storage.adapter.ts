@@ -64,13 +64,14 @@ return 1
 
 /**
  * Attach the session store to a Redis client, for as long as the returned
- * handle's owner lives. Nest calls `onModuleDestroy` on it at shutdown, before
- * `RedisModule` closes the connection, so nothing is sent on a closing client.
+ * handle's owner lives. Nest calls `onApplicationShutdown` on it once the HTTP
+ * server is closed and before `RedisModule` closes the connection: any earlier
+ * and a sign-out still being answered would leave its session in Redis.
  */
-export function bindSessionStore(redis: Redis): { onModuleDestroy(): void } {
+export function bindSessionStore(redis: Redis): { onApplicationShutdown(): void } {
   client = redis;
   return {
-    onModuleDestroy: () => {
+    onApplicationShutdown: () => {
       if (client === redis) client = null;
     },
   };

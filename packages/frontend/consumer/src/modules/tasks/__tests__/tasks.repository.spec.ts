@@ -1,5 +1,5 @@
 import { heyApiSdk } from '@oppenheimer/api-client';
-import { AppError } from '@oppenheimer/frontend-core';
+import { AppError } from '@oppenheimer/frontend-core/kernel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok } from '../../../__tests__/sdk-answers';
 import type { MilestoneEntity, MilestonePage } from '../task.entity';

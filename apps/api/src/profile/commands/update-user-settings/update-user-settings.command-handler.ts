@@ -2,7 +2,6 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { UserSettingsRepositoryPort } from '../../database/user-settings.repository.port';
-import { UserSettingsEntity } from '../../domain/user-settings.entity';
 import { USER_SETTINGS_REPOSITORY } from '../../profile.di-tokens';
 import { UpdateUserSettingsCommand } from './update-user-settings.command';
 
@@ -21,18 +20,15 @@ export class UpdateUserSettingsCommandHandler
   ) {}
 
   async execute(command: UpdateUserSettingsCommand): Promise<AggregateID> {
-    const found = await this.settingsRepository.findOneById(command.userId);
-    const settings = found.unwrapOr(UserSettingsEntity.createDefault(command.userId));
-
-    settings.update({
-      theme: command.theme,
-      locale: command.locale,
-      density: command.density,
-      weeklyDigest: command.weeklyDigest,
-      productUpdates: command.productUpdates,
-    });
-
-    await this.settingsRepository.save(settings);
-    return settings.id;
+    const edited = await this.settingsRepository.edit(command.userId, (settings) =>
+      settings.update({
+        theme: command.theme,
+        locale: command.locale,
+        density: command.density,
+        weeklyDigest: command.weeklyDigest,
+        productUpdates: command.productUpdates,
+      }),
+    );
+    return edited.id;
   }
 }

@@ -1,10 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import { SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
+import {
+  type AccessScope,
+  SCOPE_RESOLVER,
+  type ScopeResolverPort,
+} from '@oppenheimer/backend-authz';
 import { isLateChannelMessage } from '@oppenheimer/shared';
-import type { BotListFilter, BotListPage } from '../../bots/database/bot.repository.port';
-import type { BotEntity } from '../../bots/domain/bot.entity';
+import type { BotListPage, SoleBotsByName } from '../../bots/database/bot.repository.port';
+import { comparableBotName } from '../../bots/domain/bot-list.policy';
 import { FindBotsQuery } from '../../bots/queries/find-bots/find-bots.query';
+import { FindSoleBotsByNameQuery } from '../../bots/queries/find-sole-bots-by-name/find-sole-bots-by-name.query';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
 import type { WhatsappChatGrantRepositoryPort } from '../database/whatsapp-chat-grant.repository.port';
 import type {
@@ -150,7 +155,9 @@ export class WhatsappAnswerResolver {
         actions.set(keyOf(draft), quiet ? { kind: 'ignore' } : action);
         return draft;
       }
-      const bot = action.switchName ? switchedTo.get(action.switchName) : undefined;
+      const bot = action.switchName
+        ? switchedTo.get(comparableBotName(action.switchName))
+        : undefined;
       actions.set(keyOf(draft), {
         kind: 'owner',
         command: action.command,
@@ -162,6 +169,8 @@ export class WhatsappAnswerResolver {
       });
       return bot ? { ...draft, switchesToBotId: bot.id } : draft;
     });
+    // One write each: a batch would change what is kept when one fails, and
+    // hold several chats' rows at once against a `route` of the same chats.
     for (const grant of changed) await this.grants.save(grant);
     await this.quoted(account, decided, actions);
     return {
@@ -181,22 +190,31 @@ export class WhatsappAnswerResolver {
     drafts: readonly WhatsappMessageDraft[],
     actions: Map<string, WhatsappDecidedAction>,
   ): Promise<void> {
-    const ref = { organizationId: account.organizationId, accountId: account.id };
-    for (const draft of drafts) {
+    const quotes = drafts.flatMap((draft) => {
       const action = actions.get(keyOf(draft));
-      if (action?.kind !== 'owner' || action.command !== 'message' || !draft.quotedId) continue;
-      // The batch first: a message and a reply to it can arrive together. A
-      // voice note resent in the batch has no transcript there, so the store
-      // answers whenever the batch's copy has no words.
-      const inBatch = drafts.find(
-        (each) => each.chatId === draft.chatId && each.externalId === draft.quotedId,
-      );
-      let words = (inBatch?.text || '').trim();
-      if (!words) {
-        const stored = await this.messages.findByExternalId(ref, draft.chatId, draft.quotedId);
-        words = (stored?.text || stored?.transcript || '').trim();
+      if (action?.kind !== 'owner' || action.command !== 'message' || !draft.quotedId) return [];
+      return [{ draft, quoted: { chatId: draft.chatId, externalId: draft.quotedId } }];
+    });
+    // The batch first: a message and a reply to it can arrive together. A
+    // voice note resent in the batch has no transcript there, so the store
+    // answers whenever the batch's copy has no words.
+    const inBatch = new Map<string, string>();
+    for (const draft of drafts) {
+      if (!inBatch.has(keyOf(draft))) inBatch.set(keyOf(draft), (draft.text || '').trim());
+    }
+    const stored = await this.messages.findByExternalIds(
+      { organizationId: account.organizationId, accountId: account.id },
+      quotes.map(({ quoted }) => quoted).filter((quoted) => !inBatch.get(keyOf(quoted))),
+    );
+    const inStore = new Map(
+      stored.map((message) => [keyOf(message), (message.text || message.transcript || '').trim()]),
+    );
+    for (const { draft, quoted } of quotes) {
+      const action = actions.get(keyOf(draft));
+      const words = inBatch.get(keyOf(quoted)) || inStore.get(keyOf(quoted));
+      if (words && action?.kind === 'owner') {
+        actions.set(keyOf(draft), { ...action, repliesTo: words });
       }
-      if (words) actions.set(keyOf(draft), { ...action, repliesTo: words });
     }
   }
 
@@ -336,21 +354,23 @@ export class WhatsappAnswerResolver {
   }
 
   /**
-   * The one bot of the owner's each "Name:" names, asked of the database by
-   * name (`comparableBotName`), so a bot past any page is found and two bots
+   * The one bot of the owner's each "Name:" names, by `comparableBotName`, asked
+   * of the database by name, so a bot past any page is found and two bots
    * of one name are always seen as two: a name that is no bot's, or several
-   * bots', is left out.
+   * bots', is left out. The whole batch's names in one read.
    */
   private async botsNamed(
     account: WhatsappAccountEntity,
     names: readonly string[],
-  ): Promise<ReadonlyMap<string, BotEntity>> {
-    const found = new Map<string, BotEntity>();
-    for (const name of new Set(names)) {
-      const page = await this.ownBots(account, { names: [name] }, 2);
-      if (page.total === 1 && page.items[0]) found.set(name, page.items[0]);
-    }
-    return found;
+  ): Promise<SoleBotsByName> {
+    if (names.length === 0) return new Map();
+    return this.queryBus.execute<FindSoleBotsByNameQuery, SoleBotsByName>(
+      new FindSoleBotsByNameQuery({
+        scope: await this.ownerScope(account),
+        names,
+        createdByUserId: account.userId,
+      }),
+    );
   }
 
   /** The names of the owner's bots of these ids, read by id: the lines that name a chat's bot. */
@@ -360,29 +380,24 @@ export class WhatsappAnswerResolver {
   ): Promise<ReadonlyMap<string, string>> {
     const wanted = [...new Set(ids)];
     if (wanted.length === 0) return new Map();
-    const page = await this.ownBots(account, { ids: wanted }, wanted.length);
+    const page = await this.queryBus.execute<FindBotsQuery, BotListPage>(
+      new FindBotsQuery({
+        scope: await this.ownerScope(account),
+        filter: { ids: wanted, createdByUserId: account.userId },
+        limit: wanted.length,
+      }),
+    );
     return new Map(page.items.map((bot) => [bot.id, bot.name]));
   }
 
-  /** The bots the number's owner made in its workspace that `filter` keeps, read as the owner. */
-  private async ownBots(
-    account: WhatsappAccountEntity,
-    filter: Pick<BotListFilter, 'ids' | 'names'>,
-    limit: number,
-  ): Promise<BotListPage> {
-    const scope = await this.scopes.resolve({
+  /** What the number's owner reaches in its workspace: their bots are read as them. */
+  private ownerScope(account: WhatsappAccountEntity): Promise<AccessScope> {
+    return this.scopes.resolve({
       userId: account.userId,
       organizationId: account.organizationId,
       isPlatformAdmin: false,
       hasFullAccess: false,
     });
-    return this.queryBus.execute<FindBotsQuery, BotListPage>(
-      new FindBotsQuery({
-        scope,
-        filter: { ...filter, createdByUserId: account.userId },
-        limit,
-      }),
-    );
   }
 }
 
