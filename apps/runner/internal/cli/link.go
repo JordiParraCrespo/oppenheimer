@@ -246,7 +246,7 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 // commandsDrain how much of it the commands still running get once they are
 // cancelled.
 const (
-	linkStopBudget = 12 * time.Second
+	linkStopBudget = 10 * time.Second
 	commandsDrain  = 5 * time.Second
 )
 

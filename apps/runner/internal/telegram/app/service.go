@@ -141,6 +141,8 @@ func (s *Service) Start(ctx context.Context) error {
 	if held.Token != "" {
 		s.startPoll(false)
 	}
+	// A link that came up first heard of no bot.
+	s.publish()
 	s.work.Go(func() { s.retry(ctx) })
 	return nil
 }

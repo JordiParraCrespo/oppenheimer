@@ -218,8 +218,8 @@ socket with `1001 Going Away` before the HTTP drain.
 
 Everything `runner run` keeps going is a `lifecycle.Part`, started in order
 and stopped in reverse; nothing long-lived starts with a bare `go`. There are
-two groups. `App.parts` (`cli/run.go`) is the machine's: the update loop, the
-work folder, the sessions and their loops, the links, the local socket.
+two groups. `App.parts` (`cli/run.go`) is the machine's: the work folder, the
+sessions and their loops, the updates, the links, the local socket.
 `App.linkLoop` (`cli/link.go`) is one account's, and runs inside the first:
 its WhatsApp device, its Telegram bot, the commands under way, the resends,
 the link. The local socket and the link are critical: the daemon ends without

@@ -3,6 +3,12 @@ package whatsmeow
 import (
 	"context"
 	"testing"
+	"time"
+
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/domain"
@@ -51,4 +57,46 @@ func TestACloseLetsTheStoreGo(t *testing.T) {
 // A device whose store never opened is closed like any other.
 func TestACloseBeforeOpenIsNothing(*testing.T) {
 	New(Options{}).Close()
+}
+
+// slowEvents is a listener still reading a message when the device is closed.
+type slowEvents struct {
+	app.Events
+	device  *Device
+	reading chan struct{}
+	proceed chan struct{}
+	kept    chan error
+}
+
+func (e slowEvents) Received(domain.Received) {
+	close(e.reading)
+	<-e.proceed
+	e.kept <- e.device.Put(context.Background(), inbound("A"))
+}
+
+func TestACloseWaitsForTheMessageBeingHandled(t *testing.T) {
+	device := New(Options{Dir: t.TempDir()})
+	listener := slowEvents{device: device, reading: make(chan struct{}), proceed: make(chan struct{}), kept: make(chan error, 1)}
+	if _, err := device.Open(t.Context(), listener); err != nil {
+		t.Fatal(err)
+	}
+	group, sender := types.NewJID("120363000000000000", types.GroupServer), types.NewJID("34600333444", types.DefaultUserServer)
+	go device.onEvent(&events.Message{
+		Info:    types.MessageInfo{ID: "A", PushName: "Ana", MessageSource: types.MessageSource{Chat: group, Sender: sender, IsGroup: true}},
+		Message: &waE2E.Message{Conversation: proto.String("hola")},
+	})
+	<-listener.reading
+
+	closed := make(chan struct{})
+	go func() { device.Close(); close(closed) }()
+	select {
+	case <-closed:
+		t.Fatal("the store was closed under a message being handled")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(listener.proceed)
+	if err := <-listener.kept; err != nil {
+		t.Fatalf("the message was lost: %v", err)
+	}
+	<-closed
 }

@@ -84,8 +84,7 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 }
 
 // parts is everything the daemon runs, in the order it starts; it stops in
-// reverse, so the socket goes first and the update that may be replacing this
-// process last.
+// reverse, so nothing new comes in while what serves it is going.
 func (a *App) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 	loop := func(run func(context.Context, *slog.Logger)) func(context.Context) error {
 		return func(ctx context.Context) error {
@@ -93,12 +92,7 @@ func (a *App) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 			return nil
 		}
 	}
-	var parts []lifecycle.Part
-	if a.Updates != nil {
-		a.Updates.WaitFor(hostActivity{sessions: a.Sessions, clients: a.Terminals})
-		parts = append(parts, lifecycle.Part{Name: "updates", Run: loop(a.updateLoop)})
-	}
-	parts = append(parts,
+	parts := []lifecycle.Part{
 		lifecycle.Part{Name: "work folder", Start: func(context.Context) error {
 			a.prepareWorkFolder(logger)
 			return nil
@@ -108,7 +102,7 @@ func (a *App) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 			return nil
 		}, Run: loop(a.sessionLoop)},
 		lifecycle.Part{Name: "stray agents", Run: loop(a.strayWrapperLoop)},
-	)
+	}
 	idleAfter, idleProblem := IdleStop(a.setting(EnvIdleStop))
 	if idleProblem != "" {
 		logger.Warn("idle stop setting ignored", slog.String("problem", idleProblem), slog.Duration("after", idleAfter))
@@ -125,6 +119,13 @@ func (a *App) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 		parts = append(parts, lifecycle.Part{Name: "agent updates", Run: loop(a.agentUpdateLoop)})
 	} else {
 		logger.Info("agent updates are off", slog.String("by", EnvAgentUpdates))
+	}
+	// After the agent updates, so that it stops before them: they take turns
+	// (App.downloads), and an update that is restarting this service holds its
+	// turn until it is cancelled.
+	if a.Updates != nil {
+		a.Updates.WaitFor(hostActivity{sessions: a.Sessions, clients: a.Terminals})
+		parts = append(parts, lifecycle.Part{Name: "updates", Run: loop(a.updateLoop)})
 	}
 	var listener net.Listener
 	return append(parts,

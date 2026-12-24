@@ -95,6 +95,10 @@ type Device struct {
 	kept      *Kept
 	ids       *identities
 	handler   uint32
+	// handling counts the events being handled; idle, made by Close, is
+	// closed when the last of them is done.
+	handling int
+	idle     chan struct{}
 
 	groups sync.Map // types.JID → groupName
 
@@ -415,13 +419,21 @@ func (d *Device) Download(ctx context.Context, kind domain.KeptKind, ref []byte,
 	return data, mimetype, nil
 }
 
-// Close disconnects for good and closes the file. Disconnecting waits for the
-// message being handled, which still needs the file and d.mu.
+// Close disconnects for good and closes the file, once the events being
+// handled are done with it: WhatsApp does not send again a message this device
+// already decrypted, so one that finds the file closed is lost.
 func (d *Device) Close() {
 	d.end()
 	client, _ := d.current()
 	client.Disconnect()
 	d.mu.Lock()
+	if d.handling > 0 {
+		idle := make(chan struct{})
+		d.idle = idle
+		d.mu.Unlock()
+		<-idle
+		d.mu.Lock()
+	}
 	db := d.db
 	d.db, d.container, d.client, d.outbox, d.kept, d.ids = nil, nil, nil, nil, nil, nil
 	d.mu.Unlock()
@@ -518,7 +530,11 @@ func (d *Device) ClearKept(ctx context.Context) error {
 // events
 
 func (d *Device) onEvent(raw any) {
-	client, listener := d.current()
+	d.mu.Lock()
+	d.handling++
+	client, listener := d.client, d.events
+	d.mu.Unlock()
+	defer d.handled()
 	if listener == nil || client == nil {
 		return
 	}
@@ -628,6 +644,15 @@ func (d *Device) sendIdentitiesWith(ctx context.Context, ids *identities, listen
 		return
 	}
 	listener.Identities(changes)
+}
+
+func (d *Device) handled() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.handling--; d.handling == 0 && d.idle != nil {
+		close(d.idle)
+		d.idle = nil
+	}
 }
 
 // readChatsSoon reads the device's chats once the changes around it settle,
