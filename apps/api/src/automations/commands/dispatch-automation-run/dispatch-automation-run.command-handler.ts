@@ -1,6 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { Duration, Time } from '@oppenheimer/backend-core';
+import { VersionConflictException } from '@oppenheimer/backend-ddd/domain';
 import { runRefusedAtDispatchLog } from '../../application/automation-run-log.factory';
 import {
   type DispatchDecision,
@@ -111,6 +112,11 @@ export class DispatchAutomationRunCommandHandler
   ): Promise<void> {
     if (automation.isDeleted || automation.isPaused) return;
     automation.pause(reason, now);
-    await this.automations.saveForSystem(automation);
+    try {
+      await this.automations.saveForSystem(automation);
+    } catch (error) {
+      // Edited since it was read: what is stored now was not refused, and its next run finds out.
+      if (!(error instanceof VersionConflictException)) throw error;
+    }
   }
 }

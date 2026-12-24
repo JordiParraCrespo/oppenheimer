@@ -40,17 +40,6 @@ const NOT_RETRIED: Readonly<Record<string, NotRetried>> = {
     loss: 'accepted',
     why: 'It only logs. The command erased the account before the event was delivered.',
   },
-  'SlackAccessLostPausesRoutinesDomainEventHandler.handle:SlackAccessLostDomainEvent': {
-    loss: 'unresolved',
-    owner: 'slack, with automations',
-    unsafeToRepeat: true,
-    why: 'Lost, a routine that can never run again looks healthy. Repeated late, it pauses a routine its owner resumed after reconnecting the app or inviting it back, and nothing stored says whether the app reads a channel now.',
-  },
-  'BotApprovalChangesDomainEventHandler.handle:BotApprovalChangedDomainEvent': {
-    loss: 'unresolved',
-    owner: 'bots-chat approvals',
-    why: 'Lost, an open Inbox keeps an old approval until its next read. It publishes a refresh as its retried siblings do and looks safe to retry; the approval handlers were being changed elsewhere when the others were decided.',
-  },
 };
 
 interface Listener {

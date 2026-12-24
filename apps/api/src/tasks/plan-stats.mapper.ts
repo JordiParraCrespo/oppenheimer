@@ -125,7 +125,7 @@ export class PlanStatsMapper {
         row.total = row.byWeek.reduce((total, value) => total + value, 0);
         return row;
       })
-      .sort((a, b) => b.total - a.total);
+      .sort((a, b) => b.total - a.total || ((a.model ?? '') < (b.model ?? '') ? -1 : 1));
     period.costByWeek = weeks.map((week) =>
       costOfWeeks(measured.filter((u) => u.weekStart === week)),
     );
@@ -140,7 +140,7 @@ export class PlanStatsMapper {
       ...new Set([...counts.map((row) => row.projectId), ...(usage ?? []).map((u) => u.projectId)]),
     ];
     const measured = usage && usage.length > 0;
-    return ids.map((projectId) => {
+    const rows = ids.map((projectId) => {
       const row = new PlanStatsProjectDto();
       row.projectId = projectId;
       row.tasksCompleted = counts
@@ -152,5 +152,9 @@ export class PlanStatsMapper {
       row.pullRequestsMerged = null;
       return row;
     });
+    // The rows come from a GROUP BY in no order, so two reads of one period could differ.
+    return rows.sort(
+      (a, b) => b.tasksCompleted - a.tasksCompleted || (a.projectId < b.projectId ? -1 : 1),
+    );
   }
 }

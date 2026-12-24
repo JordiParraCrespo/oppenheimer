@@ -1,3 +1,4 @@
+import type { PlanEventWeeklyCount } from '../database/plan-event.repository.port';
 import { PlanStatsMapper, type PlanUsageWeek } from '../plan-stats.mapper';
 
 const week = (weekStart: string, projectId: string, costUsd: string): PlanUsageWeek => ({
@@ -9,13 +10,13 @@ const week = (weekStart: string, projectId: string, costUsd: string): PlanUsageW
   costUsd,
 });
 
-const toResponse = (usage: PlanUsageWeek[] | null) =>
+const toResponse = (usage: PlanUsageWeek[] | null, counts: PlanEventWeeklyCount[] = []) =>
   new PlanStatsMapper().toResponse({
     from: '2026-12-07',
     to: '2026-12-20',
     timeZone: 'UTC',
     weeks: ['2026-12-07', '2026-12-14'],
-    counts: [],
+    counts,
     usage,
     previous: null,
   });
@@ -37,5 +38,22 @@ describe('PlanStatsMapper, costs', () => {
 
   it('answers null, not zero, when nothing was measured', () => {
     expect(toResponse([]).current).toMatchObject({ costUsd: null, costByWeek: null });
+  });
+});
+
+describe('PlanStatsMapper, order', () => {
+  // The rows come from a GROUP BY without an ORDER BY. Regression: the projects came out as
+  // they were first met, so the same period could list them differently on each read.
+  it('lists the projects by tasks completed, then by id, however the rows arrive', () => {
+    const counts = [
+      { weekStart: '2026-12-07', projectId: 'c', kind: 'completed' as const, count: 1 },
+      { weekStart: '2026-12-07', projectId: 'b', kind: 'created' as const, count: 9 },
+      { weekStart: '2026-12-14', projectId: 'd', kind: 'completed' as const, count: 4 },
+      { weekStart: '2026-12-14', projectId: 'a', kind: 'created' as const, count: 1 },
+    ];
+    const listed = (rows: typeof counts) =>
+      toResponse(null, rows).projects.map((project) => project.projectId);
+    expect(listed(counts)).toEqual(['d', 'c', 'a', 'b']);
+    expect(listed([...counts].reverse())).toEqual(['d', 'c', 'a', 'b']);
   });
 });

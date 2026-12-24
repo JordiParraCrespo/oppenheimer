@@ -8,6 +8,7 @@ import {
   keysetAfter,
   keysetPage,
   OutboxService,
+  uniqueViolationOf,
 } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository, type WhereExpressionBuilder } from 'typeorm';
@@ -25,7 +26,6 @@ import type {
 } from './milestone.repository.port';
 import { PlanEventOrmEntity } from './plan-event.orm-entity';
 
-const UNIQUE_VIOLATION = '23505';
 const IDEMPOTENCY_CONSTRAINT = 'UQ_milestone_idempotency_key';
 
 /** Oldest first, on `(createdAt, id)`: unique, so a page boundary never skips or repeats a row. */
@@ -129,7 +129,7 @@ export class MilestoneRepository
       });
       return 'inserted';
     } catch (error) {
-      if (!milestone.idempotencyKey || !violated(error, UNIQUE_VIOLATION, IDEMPOTENCY_CONSTRAINT)) {
+      if (!milestone.idempotencyKey || uniqueViolationOf(error) !== IDEMPOTENCY_CONSTRAINT) {
         throw error;
       }
       const existing = await this.repository.findOne({
@@ -244,12 +244,4 @@ export class MilestoneRepository
     }
     return byMilestone;
   }
-}
-
-function violated(error: unknown, code: string, constraint: string): boolean {
-  const driver = (error as { driverError?: { code?: string; constraint?: string } }).driverError;
-  const own = error as { code?: string; constraint?: string };
-  return (
-    (driver?.code ?? own.code) === code && (driver?.constraint ?? own.constraint) === constraint
-  );
 }

@@ -46,6 +46,16 @@ export class FlagSegmentRepository
     return readListPage(query, SEGMENTS_ORDER, page, (record) => this.mapper.toDomain(record));
   }
 
+  async save(entity: FlagSegmentEntity, manager?: EntityManager): Promise<FlagSegmentEntity> {
+    if (!manager) return super.save(entity);
+    const record = await manager
+      .getRepository(FlagSegmentOrmEntity)
+      .save(this.mapper.toPersistence(entity));
+    // Not cleared, for the reason `delete` gives.
+    await this.outbox.stageEvents(manager, entity.domainEvents);
+    return this.mapper.toDomain(record);
+  }
+
   async delete(entity: FlagSegmentEntity, manager?: EntityManager): Promise<boolean> {
     if (!manager) return super.delete(entity);
     const result = await manager.getRepository(FlagSegmentOrmEntity).delete({ id: entity.id });

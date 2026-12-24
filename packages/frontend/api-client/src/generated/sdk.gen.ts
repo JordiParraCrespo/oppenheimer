@@ -1444,6 +1444,8 @@ export const findFlagChanges = <ThrowOnError extends boolean = false>(options?: 
 
 /**
  * List flag segments and the flags that target them
+ *
+ * Every segment, by key, each with its conditions and, in `usedBy`, the flags whose rules target it. A segment any flag uses cannot be deleted.
  */
 export const findFlagSegments = <ThrowOnError extends boolean = false>(options?: Options<FindFlagSegmentsData, ThrowOnError>): RequestResult<FindFlagSegmentsResponses, FindFlagSegmentsErrors, ThrowOnError> => (options?.client ?? client).get<FindFlagSegmentsResponses, FindFlagSegmentsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1453,6 +1455,8 @@ export const findFlagSegments = <ThrowOnError extends boolean = false>(options?:
 
 /**
  * Create a flag segment
+ *
+ * A named audience that any number of flag rules can target by its key. The key cannot be changed later. A segment reaches nobody until a flag’s rule targets it.
  */
 export const createFlagSegment = <ThrowOnError extends boolean = false>(options: Options<CreateFlagSegmentData, ThrowOnError>): RequestResult<CreateFlagSegmentResponses, CreateFlagSegmentErrors, ThrowOnError> => (options.client ?? client).post<CreateFlagSegmentResponses, CreateFlagSegmentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1477,6 +1481,8 @@ export const findFlagSegmentsPage = <ThrowOnError extends boolean = false>(optio
 
 /**
  * Delete a flag segment no flag targets
+ *
+ * Refused with 409 while a flag’s rule still targets the segment: take it out of those rules first. The deletion is recorded in the change history, with `comment`.
  */
 export const deleteFlagSegment = <ThrowOnError extends boolean = false>(options: Options<DeleteFlagSegmentData, ThrowOnError>): RequestResult<DeleteFlagSegmentResponses, DeleteFlagSegmentErrors, ThrowOnError> => (options.client ?? client).delete<DeleteFlagSegmentResponses, DeleteFlagSegmentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1523,6 +1529,8 @@ export const evaluateFeatureFlag = <ThrowOnError extends boolean = false>(option
 
 /**
  * Get a feature flag with its targeting
+ *
+ * The flag’s catalog entry (type, variants, default) and, in `config`, its saved rules: null for a flag nobody has configured, which serves its default.
  */
 export const findFeatureFlag = <ThrowOnError extends boolean = false>(options: Options<FindFeatureFlagData, ThrowOnError>): RequestResult<FindFeatureFlagResponses, FindFeatureFlagErrors, ThrowOnError> => (options.client ?? client).get<FindFeatureFlagResponses, FindFeatureFlagErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1599,6 +1607,8 @@ export const archiveProject = <ThrowOnError extends boolean = false>(options: Op
 
 /**
  * Get one project
+ *
+ * The project with its repositories and defaults. An archived one is still read by its id; one in another workspace is not found.
  */
 export const findProject = <ThrowOnError extends boolean = false>(options: Options<FindProjectData, ThrowOnError>): RequestResult<FindProjectResponses, FindProjectErrors, ThrowOnError> => (options.client ?? client).get<FindProjectResponses, FindProjectErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2950,6 +2960,8 @@ export const deleteAutomation = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * Read one automation
+ *
+ * The automation at its current revision, with its triggers, its next run, its latest run and whether it is paused, and why. A deleted one, or one in another workspace, is not found.
  */
 export const findAutomation = <ThrowOnError extends boolean = false>(options: Options<FindAutomationData, ThrowOnError>): RequestResult<FindAutomationResponses, FindAutomationErrors, ThrowOnError> => (options.client ?? client).get<FindAutomationResponses, FindAutomationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3078,7 +3090,7 @@ export const updateAutomationSettings = <ThrowOnError extends boolean = false>(o
 /**
  * List a bot’s routines
  *
- * One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.
+ * One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads. A bot the caller cannot reach has none: the page is empty, not a 404.
  */
 export const findBotRoutines = <ThrowOnError extends boolean = false>(options: Options<FindBotRoutinesData, ThrowOnError>): RequestResult<FindBotRoutinesResponses, FindBotRoutinesErrors, ThrowOnError> => (options.client ?? client).get<FindBotRoutinesResponses, FindBotRoutinesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3206,6 +3218,8 @@ export const deleteTask = <ThrowOnError extends boolean = false>(options: Option
 
 /**
  * Read one task, with the sessions on it
+ *
+ * The task with the ids of the sessions attached to it and its `version`, which a write sends back to change the task only if nobody else has.
  */
 export const findTask = <ThrowOnError extends boolean = false>(options: Options<FindTaskData, ThrowOnError>): RequestResult<FindTaskResponses, FindTaskErrors, ThrowOnError> => (options.client ?? client).get<FindTaskResponses, FindTaskErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3323,6 +3337,8 @@ export const findMilestones = <ThrowOnError extends boolean = false>(options?: O
 
 /**
  * Add a milestone to a project
+ *
+ * A milestone groups tasks of one project towards a date. The project must be active. Send an `Idempotency-Key` to retry safely: the same key answers the milestone the first request made.
  */
 export const createMilestone = <ThrowOnError extends boolean = false>(options: Options<CreateMilestoneData, ThrowOnError>): RequestResult<CreateMilestoneResponses, CreateMilestoneErrors, ThrowOnError> => (options.client ?? client).post<CreateMilestoneResponses, CreateMilestoneErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -3347,6 +3363,8 @@ export const deleteMilestone = <ThrowOnError extends boolean = false>(options: O
 
 /**
  * Get one milestone, with its progress
+ *
+ * The milestone with how many of its tasks are Done and how many it has. One in another workspace is not found.
  */
 export const findMilestone = <ThrowOnError extends boolean = false>(options: Options<FindMilestoneData, ThrowOnError>): RequestResult<FindMilestoneResponses, FindMilestoneErrors, ThrowOnError> => (options.client ?? client).get<FindMilestoneResponses, FindMilestoneErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

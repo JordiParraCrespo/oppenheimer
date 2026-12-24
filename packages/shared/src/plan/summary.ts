@@ -83,22 +83,30 @@ export interface PlanTotals {
 const byDate = (a: string | null, b: string | null): number =>
   a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1;
 
+/** `rows` by key, the keys and the rows of each in the order they came. */
+function groupBy<Row, Key>(rows: readonly Row[], keyOf: (row: Row) => Key): Map<Key, Row[]> {
+  const groups = new Map<Key, Row[]>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  return groups;
+}
+
 /** One summary per project that has a task or a milestone, in the order they first appear. */
 export function summarizePlan(
   tasks: readonly PlanSummaryTask[],
   milestones: readonly PlanSummaryMilestone[],
   today: string,
 ): ProjectPlanSummary[] {
-  const projectIds: string[] = [];
-  const seen = new Set<string>();
-  for (const { projectId } of [...tasks, ...milestones]) {
-    if (seen.has(projectId)) continue;
-    seen.add(projectId);
-    projectIds.push(projectId);
-  }
+  const tasksOf = groupBy(tasks, (task) => task.projectId);
+  const milestonesOf = groupBy(milestones, (milestone) => milestone.projectId);
 
-  return projectIds.map((projectId) => {
-    const own = tasks.filter((task) => task.projectId === projectId);
+  return [...new Set([...tasksOf.keys(), ...milestonesOf.keys()])].map((projectId) => {
+    const own = tasksOf.get(projectId) ?? [];
+    const byMilestone = groupBy(own, (task) => task.milestoneId);
     const open = own.filter((task) => task.status !== 'done');
     const ref = (task: PlanSummaryTask): PlanTaskRef => ({
       taskId: task.id,
@@ -125,10 +133,9 @@ export function summarizePlan(
       }
     }
 
-    const milestoneSummaries = milestones
-      .filter((milestone) => milestone.projectId === projectId)
-      .map((milestone): MilestoneSummary => {
-        const grouped = own.filter((task) => task.milestoneId === milestone.id);
+    const milestoneSummaries = (milestonesOf.get(projectId) ?? []).map(
+      (milestone): MilestoneSummary => {
+        const grouped = byMilestone.get(milestone.id) ?? [];
         const done = grouped.filter((task) => task.status === 'done').length;
         return {
           milestoneId: milestone.id,
@@ -138,7 +145,8 @@ export function summarizePlan(
           total: grouped.length,
           completed: grouped.length > 0 && done === grouped.length,
         };
-      });
+      },
+    );
 
     const nextDue =
       open
