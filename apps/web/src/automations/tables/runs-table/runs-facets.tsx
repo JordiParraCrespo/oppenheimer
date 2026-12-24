@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { automationTriggerText } from '../../lib/trigger-text';
 import { SearchChoiceToken } from '../search-choice-token';
-import { useRunsFilters } from './use-runs-filters';
+import { useRunsFilters } from './hooks/use-runs-filters';
 
 const ALL = '__all__';
 

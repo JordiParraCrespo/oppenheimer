@@ -9,7 +9,7 @@ import {
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { FilterRow } from '../filter-row';
-import { RUN_STATUS_TABS, type RunStatusTab } from './runs-search';
+import { RUN_STATUS_TABS, type RunStatusTab } from './lib/runs-search';
 
 /** As many rows as a page of runs usually shows: enough to stand for it, not a full page to collapse. */
 const ROWS = 5;

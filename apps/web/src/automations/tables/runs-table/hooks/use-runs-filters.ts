@@ -11,7 +11,7 @@ import {
   type RunStatusTab,
   type RunsSearch,
   runDaysOf,
-} from './runs-search';
+} from '../lib/runs-search';
 
 /** What each pill asks the API for; `all` is the listed statuses, the API's default. */
 const TAB_STATUSES: Record<RunStatusTab, readonly AutomationRunStatus[] | undefined> = {

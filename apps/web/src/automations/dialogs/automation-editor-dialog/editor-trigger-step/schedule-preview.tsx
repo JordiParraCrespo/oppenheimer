@@ -5,7 +5,7 @@ import { formatCountdown, useLocale, viewerTimeZone } from '@oppenheimer/fronten
 import { nextScheduleOccurrence } from '@oppenheimer/shared/automations';
 import { useTranslation } from 'react-i18next';
 import { localDate } from '../../../lib/time';
-import type { ScheduleCard } from '../automation-draft';
+import type { ScheduleCard } from '../lib/automation-draft';
 
 const DAY = 86_400_000;
 

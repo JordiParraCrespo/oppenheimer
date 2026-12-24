@@ -1,8 +1,8 @@
 import { DateRangePicker } from '@oppenheimer/design-system-web';
 import { useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { DEFAULT_RUN_RANGE, RUN_RANGES, runDaysOf } from './runs-search';
-import type { useRunsFilters } from './use-runs-filters';
+import type { useRunsFilters } from './hooks/use-runs-filters';
+import { DEFAULT_RUN_RANGE, RUN_RANGES, runDaysOf } from './lib/runs-search';
 
 /**
  * The runs list's period, the same picker Analytics has, as the filter row's

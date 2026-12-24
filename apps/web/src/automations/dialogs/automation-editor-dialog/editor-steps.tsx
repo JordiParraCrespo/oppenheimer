@@ -1,7 +1,7 @@
 import type { AutomationTaskDto } from '@oppenheimer/shared/schemas/automation';
 import type { Control } from 'react-hook-form';
 import { type EditorStep, EditorStepTabs } from './editor-step-tabs';
-import { useTaskGap } from './use-task-done';
+import { useTaskGap } from './hooks/use-task-done';
 
 export { EDITOR_STEPS, type EditorStep } from './editor-step-tabs';
 

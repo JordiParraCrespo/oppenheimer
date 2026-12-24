@@ -1,6 +1,6 @@
 import { formatCalendarDay, useLocale } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import type { RunRange } from './runs-search';
+import type { RunRange } from '../lib/runs-search';
 
 /** The period as the runs list's token names it: a named period, or the picked days. */
 export function useRunPeriodLabel(state: { range?: RunRange; days: { from: string; to: string } }) {

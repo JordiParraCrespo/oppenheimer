@@ -16,7 +16,7 @@ import { EDITOR_SCHEDULE_FREQUENCIES, GITHUB_EVENT_TYPES } from '@oppenheimer/sh
 import { MAX_AUTOMATION_TRIGGERS } from '@oppenheimer/shared/schemas/automation';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { duplicateCard, githubCard, scheduleCard, type TriggerCard } from '../automation-draft';
+import { duplicateCard, githubCard, scheduleCard, type TriggerCard } from '../lib/automation-draft';
 import { GithubTriggerCard } from './github-trigger-card';
 import { ScheduleTriggerCard } from './schedule-trigger-card';
 

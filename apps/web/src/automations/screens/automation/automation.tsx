@@ -5,13 +5,13 @@ import { QueryState, RouteError } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { RunHistorySkeleton } from '../../run-history-card/run-history-card-skeleton';
-import { DEFAULT_RUN_RANGE } from '../../tables/runs-table/runs-search';
-import { RunsSkeleton } from '../../tables/runs-table/runs-table-skeleton';
 import {
   useRunHistoryRange,
   useRunPeriodLabel,
-} from '../../tables/runs-table/use-run-period-label';
-import { useRunsFilters } from '../../tables/runs-table/use-runs-filters';
+} from '../../tables/runs-table/hooks/use-run-period-label';
+import { useRunsFilters } from '../../tables/runs-table/hooks/use-runs-filters';
+import { DEFAULT_RUN_RANGE } from '../../tables/runs-table/lib/runs-search';
+import { RunsSkeleton } from '../../tables/runs-table/runs-table-skeleton';
 import { AutomationDetail } from './automation-detail';
 import { AutomationHeaderSkeleton } from './automation-header-skeleton';
 

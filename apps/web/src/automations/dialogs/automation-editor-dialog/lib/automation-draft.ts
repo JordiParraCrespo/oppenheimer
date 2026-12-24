@@ -21,7 +21,7 @@ import {
   type ScheduleFrequency,
   type TriggerFilter,
 } from '@oppenheimer/shared/automations';
-import { localDate } from '../../lib/time';
+import { localDate } from '../../../lib/time';
 
 /**
  * `lastDate`, the editor's alone and never sent: the date a one-time schedule

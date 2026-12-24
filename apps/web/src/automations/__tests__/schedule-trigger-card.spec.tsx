@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ScheduleTriggerCard } from '../dialogs/automation-editor-dialog/editor-trigger-step/schedule-trigger-card';
 import {
   emptyDraft,
   type ScheduleCard,
   scheduleCard,
   toCreateInput,
-} from '../dialogs/automation-editor-dialog/automation-draft';
-import { ScheduleTriggerCard } from '../dialogs/automation-editor-dialog/editor-trigger-step/schedule-trigger-card';
+} from '../dialogs/automation-editor-dialog/lib/automation-draft';
 
 /**
  * A one-time schedule's date, as the card shows it and as it is submitted.

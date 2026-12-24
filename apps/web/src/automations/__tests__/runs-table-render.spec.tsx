@@ -77,8 +77,8 @@ const FILTERS = vi.hoisted(() => ({
   dirty: false,
 }));
 
-vi.mock('../tables/runs-table/use-runs-filters', async (original) => ({
-  ...(await original<typeof import('../tables/runs-table/use-runs-filters')>()),
+vi.mock('../tables/runs-table/hooks/use-runs-filters', async (original) => ({
+  ...(await original<typeof import('../tables/runs-table/hooks/use-runs-filters')>()),
   // One object for every render, as the real hook memoises it.
   useRunsFilters: () => FILTERS,
 }));

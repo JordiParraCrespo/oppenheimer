@@ -3,9 +3,9 @@ import { useProject, useSuspenseNewAutomation } from '@oppenheimer/frontend-cons
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert, LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { emptyDraft, toCreateInput } from './automation-draft';
 import { AutomationEditor } from './automation-editor';
-import { useAutomationSave } from './use-automation-save';
+import { useAutomationSave } from './hooks/use-automation-save';
+import { emptyDraft, toCreateInput } from './lib/automation-draft';
 
 /**
  * New automation, in `AutomationEditorDialog`'s `QueryState.Data`: the

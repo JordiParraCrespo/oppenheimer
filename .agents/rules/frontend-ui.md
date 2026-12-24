@@ -141,8 +141,8 @@ card scroll instead; the two breakpoints are complements, leave them so.
 
 ## A list's query lives in the URL
 
-The runs list is the worked example (`automations/tables/runs-table/runs-search.ts`,
-`use-runs-filters.ts` beside it):
+The runs list is the worked example (`automations/tables/runs-table/lib/runs-search.ts`,
+`runs-table/hooks/use-runs-filters.ts`):
 
 - Search, filters, sort and page live in the URL, as the route's search schema
   (the `/tanstack-routing` skill), never in `useState`; the list resets to page

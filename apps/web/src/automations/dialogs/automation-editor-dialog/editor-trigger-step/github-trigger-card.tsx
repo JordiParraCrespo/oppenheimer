@@ -17,7 +17,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ChoiceToken } from '../../../components/choice-token';
-import { defaultFilter, type GithubCard } from '../automation-draft';
+import { defaultFilter, type GithubCard } from '../lib/automation-draft';
 import { FilterToken } from './filter-token';
 import { MultiToken } from './multi-token';
 

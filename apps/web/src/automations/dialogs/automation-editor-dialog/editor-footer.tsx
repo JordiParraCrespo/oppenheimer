@@ -3,7 +3,7 @@ import type { AutomationTaskDto } from '@oppenheimer/shared/schemas/automation';
 import type { Control } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { EDITOR_STEPS, type EditorStep } from './editor-steps';
-import { useTaskGap } from './use-task-done';
+import { useTaskGap } from './hooks/use-task-done';
 
 /**
  * The editor's foot: on the left, the one thing still missing ("Add a

@@ -14,12 +14,12 @@ import {
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { type AutomationDraft, draftRepoIds, fitCards, whereGap } from './automation-draft';
 import { AutomationTaskFields } from './automation-task-fields';
 import { EditorFooter } from './editor-footer';
 import { type EditorStep, EditorSteps } from './editor-steps';
 import { EditorTriggerStep } from './editor-trigger-step/editor-trigger-step';
 import { EditorWhereStep } from './editor-where-step';
+import { type AutomationDraft, draftRepoIds, fitCards, whereGap } from './lib/automation-draft';
 
 /**
  * The automation editor's three steps inside its dialog (the 2026-09-27

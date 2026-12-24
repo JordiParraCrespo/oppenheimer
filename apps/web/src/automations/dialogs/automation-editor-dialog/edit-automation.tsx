@@ -1,9 +1,9 @@
 import { useSuspenseAutomation } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { useTranslation } from 'react-i18next';
-import { draftOf, toUpdateInput } from './automation-draft';
 import { AutomationEditor } from './automation-editor';
-import { useAutomationSave } from './use-automation-save';
+import { useAutomationSave } from './hooks/use-automation-save';
+import { draftOf, toUpdateInput } from './lib/automation-draft';
 
 /**
  * Edit automation, in `AutomationEditorDialog`'s `QueryState.Data`: the

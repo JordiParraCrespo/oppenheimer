@@ -15,10 +15,10 @@ import { runTitle } from '../../lib/automation-view';
 import { monthDay } from '../../lib/time';
 import { FilterClear } from '../filter-clear';
 import { FilterRow } from '../filter-row';
+import { RUNS_PAGE_SIZE, useRunsFilters } from './hooks/use-runs-filters';
+import { RUN_STATUS_TABS } from './lib/runs-search';
 import { RunsFacets } from './runs-facets';
 import { RunsPeriod } from './runs-period';
-import { RUN_STATUS_TABS } from './runs-search';
-import { RUNS_PAGE_SIZE, useRunsFilters } from './use-runs-filters';
 
 /**
  * The runs: the Runs tab across the workspace, or one automation's on its

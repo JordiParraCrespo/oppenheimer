@@ -29,7 +29,7 @@ import {
   isAutomationAgent,
   placeOptions,
   placePatch,
-} from './automation-draft';
+} from './lib/automation-draft';
 
 const DEFAULT_MODEL = '__default__';
 

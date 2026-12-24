@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runLocation } from '../lib/run-location';
-import { runsSearchSchema } from '../tables/runs-table/runs-search';
+import { runsSearchSchema } from '../tables/runs-table/lib/runs-search';
 
 /**
  * The runs list lives in the URL, so a filtered list is a link someone can

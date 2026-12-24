@@ -11,7 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ChoiceToken } from '../../../components/choice-token';
 import { localDate, pad2 } from '../../../lib/time';
-import { type ScheduleCard, withFrequency } from '../automation-draft';
+import { type ScheduleCard, withFrequency } from '../lib/automation-draft';
 import { GridToken } from './grid-token';
 import { MultiToken } from './multi-token';
 import { SchedulePreview } from './schedule-preview';

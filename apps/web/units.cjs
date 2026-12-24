@@ -28,7 +28,7 @@ module.exports = {
   },
   // Its filters live in the URL, which the runs page and an automation's page own.
   'automations/tables/runs-table': {
-    exposes: ['runs-search', 'use-runs-filters', 'use-run-period-label'],
+    exposes: ['lib/runs-search', 'hooks/use-runs-filters', 'hooks/use-run-period-label'],
     reads: ['runs-facets'],
   },
 };

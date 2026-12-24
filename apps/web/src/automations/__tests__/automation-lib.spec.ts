@@ -23,7 +23,7 @@ import {
   toUpdateInput,
   whereGap,
   withFrequency,
-} from '../dialogs/automation-editor-dialog/automation-draft';
+} from '../dialogs/automation-editor-dialog/lib/automation-draft';
 import { sidebarMeta } from '../lib/automation-view';
 import { localDate } from '../lib/time';
 import { automationTriggerText } from '../lib/trigger-text';

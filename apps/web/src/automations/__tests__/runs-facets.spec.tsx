@@ -55,7 +55,7 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
 
 vi.mock('@oppenheimer/frontend-web', () => ({ useLocale: () => 'en' }));
 
-vi.mock('../tables/runs-table/use-runs-filters', () => ({
+vi.mock('../tables/runs-table/hooks/use-runs-filters', () => ({
   useRunsFilters: () => ({
     state: { automation: reads.picked, project: reads.pickedProject },
     setAutomation: vi.fn(),
