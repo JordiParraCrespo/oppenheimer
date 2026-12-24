@@ -1,5 +1,6 @@
 'use client';
 
+import { tabAccountId } from '@oppenheimer/frontend-core';
 import {
   PERSIST_META,
   useQuery,
@@ -153,16 +154,66 @@ export interface SetRepositoryWatchVariables {
   watching: boolean;
 }
 
-/** Watching moves a repository's pull requests in or out of the Watching scope and the analytics. */
+/** Each account's last watch write still running, by repository; the next one waits for it. */
+const watchWrites = new Map<string, Promise<void>>();
+
+/**
+ * Send a repository's watch write once the one before it has answered, across
+ * every hook on the page: a watch then an unwatch reach the API in the order
+ * they were clicked, so the last click is the one it keeps.
+ *
+ * A write belongs to the account it was clicked as: once the tab switches, one
+ * still waiting is not sent, because it would be asked as the next account.
+ */
+function inTurn(
+  { installationId, githubRepoId }: SetRepositoryWatchVariables['repository'],
+  write: () => Promise<void>,
+): Promise<void> {
+  const account = tabAccountId();
+  const key = `${account}:${installationId}:${githubRepoId}`;
+  const send = () => (tabAccountId() === account ? write() : undefined);
+  const before = watchWrites.get(key);
+  const turn = before ? before.then(send, send) : write();
+  watchWrites.set(key, turn);
+  const leave = () => {
+    if (watchWrites.get(key) === turn) watchWrites.delete(key);
+  };
+  turn.then(leave, leave);
+  return turn;
+}
+
+/**
+ * Watching moves a repository's pull requests in or out of the Watching scope
+ * and the analytics. One repository's writes go one at a time, in the order
+ * asked; different repositories do not wait for each other.
+ */
 export function useSetRepositoryWatch(
   options?: UseMutationOptions<void, Error, SetRepositoryWatchVariables>,
 ) {
   const app = useConsumerApp();
+  const queryClient = useQueryClient();
   const invalidate = useInvalidatePullRequests();
   return useMutation({
     mutationFn: ({ repository, watching }: SetRepositoryWatchVariables) =>
-      app.pullRequests.setWatching(repository, watching),
-    ...withCacheOnSuccess(options, invalidate),
+      inTurn(repository, () => app.pullRequests.setWatching(repository, watching)),
+    ...withCacheOnSuccess(options, (_data, { repository, watching }) => {
+      // What the API took goes on the picker's rows before the re-read: if the
+      // next write is refused, or the re-read fails, the row falls back to it.
+      queryClient.setQueriesData<RepositoryPage>(
+        { queryKey: pullRequestsKeys.repositorySearches() },
+        (page) =>
+          page && {
+            ...page,
+            items: page.items.map((row) =>
+              row.installationId === repository.installationId &&
+              row.githubRepoId === repository.githubRepoId
+                ? { ...row, watching }
+                : row,
+            ),
+          },
+      );
+      return invalidate();
+    }),
   });
 }
 

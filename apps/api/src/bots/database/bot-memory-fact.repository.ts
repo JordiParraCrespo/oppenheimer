@@ -174,10 +174,14 @@ export class BotMemoryFactRepository
   }
 
   async save(fact: BotMemoryFactEntity): Promise<'saved' | 'missing'> {
+    // Only what this edit changed: a concurrent edit's columns are left as it wrote them.
+    const changes = Object.fromEntries(
+      [...fact.editedFields].map((field) => [field, fact[field]]),
+    ) as Partial<BotMemoryFactOrmEntity>;
     const result = await this.repository
       .createQueryBuilder()
       .update(BotMemoryFactOrmEntity)
-      .set({ content: fact.content, source: fact.source, tier: fact.tier, scope: fact.scope })
+      .set(changes)
       .where('id = :id AND "organizationId" = :organizationId AND "botId" = :botId', {
         id: fact.id,
         organizationId: fact.organizationId,
