@@ -64,7 +64,7 @@
       "priority": 960,
       "region": "bottom:12",
       "any": [
-        "(?m)^◆ .*\\((\\d+\\S* · )?esc to i"
+        "(?m)^◆ .*\\(([\\dhms ]+ · )?esc to i"
       ],
       "note": "What the turn is doing, above the prompt; a narrow terminal cuts the line."
     },

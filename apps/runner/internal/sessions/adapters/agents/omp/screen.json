@@ -19,11 +19,11 @@
       "id": "picker",
       "state": "blocked",
       "priority": 1040,
-      "region": "bottom:4",
+      "region": "bottom:1",
       "any": [
-        "(?m)^│ Type to search\\s"
+        "^╰─+╯\\s*$"
       ],
-      "note": "A picker over the prompt, such as the provider to sign in to."
+      "note": "A closed box at the foot of the screen, where the prompt was: a picker, such as the provider to sign in to. The prompt's own last line stays open."
     },
     {
       "id": "title-waiting",
