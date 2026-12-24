@@ -111,6 +111,7 @@ export class UserRoleRepository implements UserRoleRepositoryPort {
     roleId: string,
   ): Promise<void> {
     await this.userRoleRepository.manager.transaction(async (manager) => {
+      await lockAssignmentsOf(manager, userId);
       // The global system roles a membership maps onto, read in the same
       // transaction as the swap: the rows it may remove. Anything else scoped
       // to the organization is left alone.
@@ -147,19 +148,35 @@ export class UserRoleRepository implements UserRoleRepositoryPort {
     // roles in one tenant must not silently revoke them in another.
     const uniqueRoleIds = [...new Set(roleIds)];
     const replace = async (tx: EntityManager) => {
+      await lockAssignmentsOf(tx, userId);
       await tx.delete(UserRoleOrmEntity, {
         userId,
         organizationId: organizationId ?? IsNull(),
       });
       if (uniqueRoleIds.length > 0) {
-        await tx.insert(
-          UserRoleOrmEntity,
-          uniqueRoleIds.map((roleId) => ({ userId, roleId, organizationId })),
-        );
+        // `orIgnore`: an additive grant takes no lock, so it may have added one of these.
+        await tx
+          .createQueryBuilder()
+          .insert()
+          .into(UserRoleOrmEntity)
+          .values(uniqueRoleIds.map((roleId) => ({ userId, roleId, organizationId })))
+          .orIgnore()
+          .execute();
       }
       await bumpForAssignment(tx, userId, organizationId);
     };
     if (manager) await replace(manager);
     else await this.userRoleRepository.manager.transaction(replace);
   }
+}
+
+/**
+ * One replacement of a person's roles at a time. A replacement deletes the
+ * rows it can see and inserts its own, so two at once would each miss the
+ * other's and leave the person holding both sets. Their `user` row is what is
+ * locked, because there may be no assignment to lock; `NO KEY` leaves other
+ * rows free to reference it meanwhile.
+ */
+async function lockAssignmentsOf(manager: EntityManager, userId: string): Promise<void> {
+  await manager.query('SELECT 1 FROM "user" WHERE "id" = $1 FOR NO KEY UPDATE', [userId]);
 }
