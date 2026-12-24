@@ -38,24 +38,34 @@ func writeRollout(t *testing.T, sessions, name string, at time.Time, lines ...st
 	return path
 }
 
-// A conversation Codex 0.180 wrote (testdata, answered by a stand-in for the
-// model; its paths scrubbed and the instructions it was given cut): a
-// question, a command that failed, a patch over two files, a command stopped
-// by the person, and a message after it. Regression: a version of Codex that
-// writes any of these another way, read as an empty or a partial chat.
+// Conversations Codex 0.180 wrote (testdata, answered by a stand-in for the
+// model; their paths scrubbed and the instructions it was given cut).
+//
+// In `conversation`: a question, a command that failed, a patch over two
+// files, a command stopped by the person, and a message after it. In
+// `code-mode`, from a model that runs its tools from a script: a command that
+// failed, two at once, a patch, a script that ran neither, one that threw,
+// and a command stopped by the person. Regressions: a version of Codex that
+// writes any of these another way, read as an empty or a partial chat; a
+// reply with no model; and a script drawn as its JavaScript, in place of the
+// commands it ran.
 func TestASavedCodexConversationReadsAsItsSavedChat(t *testing.T) {
-	saved, err := os.ReadFile(filepath.Join("testdata", "conversation.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sessions := t.TempDir()
-	writeRollout(t, sessions, "saved", time.Now(), strings.TrimSpace(string(saved)))
-	sink := &chattest.Recorder{}
-	chattest.Follow(t, transcript.New(transcript.Options{CodexSessions: sessions}),
-		domain.Session{Agent: domain.AgentCodex, Place: domain.PlaceFolder, Folder: "/home/dev/src/app", Created: time.Now().Add(-time.Minute)}, sink)
+	for saved, chat := range map[string]string{"conversation.jsonl": "chat.jsonl", "code-mode.jsonl": "code-mode-chat.jsonl"} {
+		t.Run(saved, func(t *testing.T) {
+			lines, err := os.ReadFile(filepath.Join("testdata", saved))
+			if err != nil {
+				t.Fatal(err)
+			}
+			sessions := t.TempDir()
+			writeRollout(t, sessions, "saved", time.Now(), strings.TrimSpace(string(lines)))
+			sink := &chattest.Recorder{}
+			chattest.Follow(t, transcript.New(transcript.Options{CodexSessions: sessions}),
+				domain.Session{Agent: domain.AgentCodex, Place: domain.PlaceFolder, Folder: "/home/dev/src/app", Created: time.Now().Add(-time.Minute)}, sink)
 
-	chattest.Eventually(t, "the conversation", sink.HistoryEnded)
-	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
+			chattest.Eventually(t, "the conversation", sink.HistoryEnded)
+			chattest.Saved(t, filepath.Join("testdata", chat), sink.Entries())
+		})
+	}
 }
 
 // A Codex session's rollout reaches the chat as the transcript lines it
