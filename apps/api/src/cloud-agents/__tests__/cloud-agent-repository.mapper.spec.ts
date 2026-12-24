@@ -13,7 +13,7 @@ describe('CloudAgentRepositoryMapper', () => {
     const answers = [urls, [...urls].reverse(), [...urls, urls[7]]];
 
     const pages = answers.map((answer, index) =>
-      mapper.toPageResponse(answer, { page: index + 1, limit: 100 }),
+      mapper.toPageResponse({ urls: answer, stoppedShort: false }, { page: index + 1, limit: 100 }),
     );
 
     const walked = pages.flatMap((page) => page.data.map((repository) => repository.url));

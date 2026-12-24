@@ -88,7 +88,7 @@ export class ConnectGoogleCalendarCommandHandler
       held.find((row) => row.isAccountOf(grant));
     if (same) {
       same.reconnect(grant);
-      await this.connections.save(same);
+      await this.connections.saveGrant(same);
       return same.id;
     }
     const colorIndex = nextColorIndex(held.map((row) => row.colorIndex));
@@ -113,6 +113,7 @@ export class ConnectGoogleCalendarCommandHandler
       if (error instanceof AppError) throw error;
       throw new Calendar.CalendarGoogleGrantRefusedError({
         detail: 'Google refused the authorization code',
+        cause: error,
       });
     }
   }

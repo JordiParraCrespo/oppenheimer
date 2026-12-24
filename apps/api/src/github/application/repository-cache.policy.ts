@@ -1,5 +1,5 @@
 import { type CacheKey, cacheKey } from '@oppenheimer/backend-cache';
-import type { GithubRepository } from '../infrastructure/github-app.port';
+import type { GithubListRead, GithubRepository } from '../infrastructure/github-app.port';
 
 /*
  * Where GitHub's answers about an installation's repositories are cached. The
@@ -14,9 +14,11 @@ import type { GithubRepository } from '../infrastructure/github-app.port';
  */
 export const REPOSITORIES_TTL_SECONDS = 60;
 
-/** Every repository an installation covers, under our id for the installation. */
-export function installationRepositoriesKey(installationId: string): CacheKey<GithubRepository[]> {
-  return cacheKey('github:repositories', installationId);
+/** The repositories an installation covers, as far as they are read, under our id for the installation. */
+export function installationRepositoriesKey(
+  installationId: string,
+): CacheKey<GithubListRead<GithubRepository>> {
+  return cacheKey('github:repository-list', installationId);
 }
 
 /** One repository as GitHub answered it, under the installation that may see it. */

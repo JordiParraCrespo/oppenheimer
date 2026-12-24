@@ -64,7 +64,8 @@ export class GithubTokenResponseDto {
 
   @ApiProperty({
     type: [GithubTokenRepositoryDto],
-    description: 'What the token opened when it was last checked, archived ones aside.',
+    description:
+      'What the token opened when it was last checked, archived ones aside. A check reads the first thousand.',
   })
   repositories!: GithubTokenRepositoryDto[];
 

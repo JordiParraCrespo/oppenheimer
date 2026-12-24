@@ -89,7 +89,7 @@ export class ConnectGmailCommandHandler
     const same = held.find((row) => row.googleSubject === grant.googleSubject);
     if (same) {
       same.reconnect(grant);
-      await this.connections.save(same);
+      await this.connections.saveGrant(same);
       return same.id;
     }
     if (!canConnectAnotherGmailAccount(held.length)) {
@@ -113,6 +113,7 @@ export class ConnectGmailCommandHandler
       if (error instanceof AppError) throw error;
       throw new MailGmailGrantRefusedError({
         detail: 'Google refused the authorization code',
+        cause: error,
       });
     }
   }

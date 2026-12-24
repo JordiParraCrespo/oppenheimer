@@ -1,6 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { listed } from '../../../github/__tests__/github-ports.spec-support';
 import { AddIssueCommentCommand } from '../../../github/commands/add-issue-comment/add-issue-comment.command';
 import { CreateIssueCommand } from '../../../github/commands/create-issue/create-issue.command';
 import { GithubErrors } from '../../../github/domain/github.errors';
@@ -89,7 +90,7 @@ describe('BotIssueToolsFactory reads', () => {
   it('lists a repository’s issues in the owner’s scope with the filter given, titles fenced as data', async () => {
     const { call, queries } = setup('auto', () => ({
       repository: REPOSITORY,
-      issues: [issue(3), issue(4)],
+      issues: listed([issue(3), issue(4)]),
     }));
 
     const result = await call('list_issues', { ...REPO, labels: ['bug'], author: 'ana' });

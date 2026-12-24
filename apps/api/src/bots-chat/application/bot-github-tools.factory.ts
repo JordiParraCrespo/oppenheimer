@@ -301,15 +301,21 @@ export class BotGithubToolsFactory implements BotToolArea {
           this.queryBus.execute<FindPullRequestQuery, PullRequestDetailView>(
             new FindPullRequestQuery(props),
           ),
-          this.queryBus.execute<FindPullRequestFilesQuery, PullRequestFileView[]>(
-            new FindPullRequestFilesQuery(props),
-          ),
-          this.queryBus.execute<FindPullRequestActivityQuery, PullRequestActivityView[]>(
-            new FindPullRequestActivityQuery(props),
-          ),
-          this.queryBus.execute<FindPullRequestCommentsQuery, PullRequestCommentView[]>(
-            new FindPullRequestCommentsQuery(props),
-          ),
+          this.queryBus
+            .execute<FindPullRequestFilesQuery, { items: PullRequestFileView[] }>(
+              new FindPullRequestFilesQuery(props),
+            )
+            .then((read) => read.items),
+          this.queryBus
+            .execute<FindPullRequestActivityQuery, { items: PullRequestActivityView[] }>(
+              new FindPullRequestActivityQuery(props),
+            )
+            .then((read) => read.items),
+          this.queryBus
+            .execute<FindPullRequestCommentsQuery, { items: PullRequestCommentView[] }>(
+              new FindPullRequestCommentsQuery(props),
+            )
+            .then((read) => read.items),
         ]);
         if (detail.status === 'rejected') throw detail.reason;
         return [

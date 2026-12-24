@@ -5,6 +5,7 @@ import {
 } from '../application/github-errors.factory';
 import { GithubErrors } from '../domain/github.errors';
 import { isRepositoryInsider } from '../domain/github-event-actor.policy';
+import type { GithubListRead } from './github-app.port';
 import { GithubHttp, type StatusMap } from './github-http.adapter';
 import {
   OPEN_PULLS_PAGES,
@@ -178,7 +179,7 @@ export class GithubPullsAdapter implements GithubPullsPort {
       credential,
       maxPages,
     );
-    return raw.map(toSummary);
+    return raw.items.map(toSummary);
   }
 
   async listOpenPullRequests(
@@ -269,75 +270,87 @@ export class GithubPullsAdapter implements GithubPullsPort {
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubPullRequestFile[]> {
+  ): Promise<GithubListRead<GithubPullRequestFile>> {
     const raw = await this.paginate<RawFile>(
       `${this.repo(fullName)}/pulls/${number}/files`,
       credential,
       MAX_PAGES,
     );
-    return raw.map((file) => ({
-      path: file.filename,
-      previousPath: file.previous_filename ?? null,
-      status: file.status,
-      additions: file.additions,
-      deletions: file.deletions,
-      patch: file.patch ?? null,
-    }));
+    return {
+      stoppedShort: raw.stoppedShort,
+      items: raw.items.map((file) => ({
+        path: file.filename,
+        previousPath: file.previous_filename ?? null,
+        status: file.status,
+        additions: file.additions,
+        deletions: file.deletions,
+        patch: file.patch ?? null,
+      })),
+    };
   }
 
   async listReviews(
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubPullRequestReview[]> {
+  ): Promise<GithubListRead<GithubPullRequestReview>> {
     const raw = await this.paginate<RawReview>(
       `${this.repo(fullName)}/pulls/${number}/reviews`,
       credential,
       MAX_PAGES,
     );
-    return raw.map((review) => ({
-      id: review.id,
-      login: review.user?.login ?? 'ghost',
-      state: review.state,
-      submittedAt: review.submitted_at ?? null,
-    }));
+    return {
+      stoppedShort: raw.stoppedShort,
+      items: raw.items.map((review) => ({
+        id: review.id,
+        login: review.user?.login ?? 'ghost',
+        state: review.state,
+        submittedAt: review.submitted_at ?? null,
+      })),
+    };
   }
 
   async listReviewComments(
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubReviewComment[]> {
+  ): Promise<GithubListRead<GithubReviewComment>> {
     const raw = await this.paginate<RawComment>(
       `${this.repo(fullName)}/pulls/${number}/comments`,
       credential,
       MAX_PAGES,
     );
-    return raw.map((comment) => ({
-      id: comment.id,
-      path: comment.path,
-      line: comment.line ?? comment.original_line ?? null,
-      side: comment.side ?? 'RIGHT',
-      body: comment.body,
-      login: comment.user?.login ?? 'ghost',
-      insider: isRepositoryInsider(comment.author_association),
-      createdAt: comment.created_at,
-    }));
+    return {
+      stoppedShort: raw.stoppedShort,
+      items: raw.items.map((comment) => ({
+        id: comment.id,
+        path: comment.path,
+        line: comment.line ?? comment.original_line ?? null,
+        side: comment.side ?? 'RIGHT',
+        body: comment.body,
+        login: comment.user?.login ?? 'ghost',
+        insider: isRepositoryInsider(comment.author_association),
+        createdAt: comment.created_at,
+      })),
+    };
   }
 
   async listTimeline(
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubTimelineItem[]> {
+  ): Promise<GithubListRead<GithubTimelineItem>> {
     const raw = await this.paginate<RawTimelineEntry>(
       `${this.repo(fullName)}/issues/${number}/timeline`,
       credential,
       TIMELINE_PAGES,
     );
-    return raw
-      .map((entry, index) => timelineItemOf(entry, index))
-      .filter((item): item is GithubTimelineItem => item !== null);
+    return {
+      stoppedShort: raw.stoppedShort,
+      items: raw.items
+        .map((entry, index) => timelineItemOf(entry, index))
+        .filter((item): item is GithubTimelineItem => item !== null),
+    };
   }
 
   /**
@@ -471,7 +484,11 @@ export class GithubPullsAdapter implements GithubPullsPort {
     return `${this.http.api}/repos/${encodeURIComponent(owner ?? '')}/${encodeURIComponent(name ?? '')}`;
   }
 
-  private paginate<T>(url: string, credential: GithubCredential, maxPages: number): Promise<T[]> {
+  private paginate<T>(
+    url: string,
+    credential: GithubCredential,
+    maxPages: number,
+  ): Promise<GithubListRead<T>> {
     return this.http.paginate<T>(
       url,
       {

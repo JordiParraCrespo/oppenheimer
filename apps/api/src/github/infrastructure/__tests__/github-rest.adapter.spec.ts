@@ -253,9 +253,11 @@ describe('listing an installation’s repositories', () => {
       { body: { total_count: 2, repositories: [{ ...REPOSITORY, id: 2, name: 'two' }] } },
     ]);
 
-    const repositories = await adapter.listInstallationRepositories(45678901);
+    const { items: repositories, stoppedShort } =
+      await adapter.listInstallationRepositories(45678901);
 
     expect(repositories.map((r) => r.githubRepoId)).toEqual([831004242, 2]);
+    expect(stoppedShort).toBe(false);
     expect(http.calls[1].url).toBe('https://api.github.com/installation/repositories?per_page=100');
     expect(http.calls[2].url).toContain('page=2');
     expect(repositories[0]).toMatchObject({
@@ -303,7 +305,7 @@ describe('listing a repository’s branches', () => {
       'https://api.github.com/repos/acme-labs/oppenheimer/branches?per_page=100',
     );
     expect(listing.defaultBranch).toBe('main');
-    expect(listing.branches).toEqual([
+    expect(listing.items).toEqual([
       { name: 'main', commitSha: 'aaa', protected: true },
       { name: 'feature', commitSha: 'bbb', protected: false },
     ]);
@@ -339,7 +341,7 @@ describe('the installation claim proof', () => {
     // The user token authenticates the listing, and never leaves this adapter.
     expect(headerOf(http.calls[1].init, 'authorization')).toBe('Bearer ghu_user');
     // Visibility only. What the installation *is* comes from the App's own read.
-    expect(authorization.installations).toEqual([{ githubInstallationId: 45678901 }]);
+    expect(authorization.installations.items).toEqual([{ githubInstallationId: 45678901 }]);
     // Who authorized, and the tokens kept (sealed) to act in their name.
     expect(authorization.user).toEqual({ githubUserId: 583231, login: 'ana' });
     expect(authorization.tokens).toMatchObject({
@@ -397,7 +399,7 @@ describe('the installation claim proof', () => {
 
 describe('reading the authorizing person’s organization membership', () => {
   const AUTHORIZATION = {
-    installations: [{ githubInstallationId: 45678901 }],
+    installations: { items: [{ githubInstallationId: 45678901 }], stoppedShort: false },
     user: { githubUserId: 583231, login: 'ana' },
     tokens: {
       accessToken: 'ghu_ana',
@@ -507,7 +509,9 @@ describe('GitHub’s rate limit', () => {
       TOKEN_ANSWER,
     ]);
 
-    await expect(adapter.listInstallationRepositories(45678901)).resolves.toHaveLength(1);
+    await expect(adapter.listInstallationRepositories(45678901)).resolves.toMatchObject({
+      items: [{ githubRepoId: REPOSITORY.id }],
+    });
     await expect(adapter.listInstallationRepositories(45678901)).rejects.toMatchObject({
       code: 'GITHUB_015',
     });
@@ -679,8 +683,8 @@ describe('issues', () => {
       1,
     );
 
-    expect(issues.map((issue) => issue.number)).toEqual([7]);
-    expect(issues[0]).toMatchObject({
+    expect(issues.items.map((issue) => issue.number)).toEqual([7]);
+    expect(issues.items[0]).toMatchObject({
       labels: ['bug', 'p1'],
       assignees: ['jordi'],
       authorLogin: 'ana',
@@ -709,7 +713,7 @@ describe('issues', () => {
       2,
     );
 
-    expect(issues.map((issue) => issue.number)).toEqual([7, 8]);
+    expect(issues.items.map((issue) => issue.number)).toEqual([7, 8]);
     expect(http.calls).toHaveLength(2);
   });
 

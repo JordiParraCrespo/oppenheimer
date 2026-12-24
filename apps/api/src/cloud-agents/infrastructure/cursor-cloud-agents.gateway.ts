@@ -16,7 +16,10 @@ import {
   CloudAgentRateLimitedError,
   CloudAgentRequestRefusedError,
 } from '../application/cloud-agent-errors.factory';
-import type { CloudAgentRunState } from '../application/cloud-agent-provider.port';
+import type {
+  CloudAgentRepositoryListing,
+  CloudAgentRunState,
+} from '../application/cloud-agent-provider.port';
 import type {
   CursorAccess,
   CursorAgentRun,
@@ -181,17 +184,22 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     );
   }
 
-  repositories(access: CursorAccess): Promise<string[]> {
+  /**
+   * One call and no walk, at one call a minute. The listing is not known to be
+   * paged; a `nextCursor`, as Cursor's other lists send, would say it is.
+   */
+  repositories(access: CursorAccess): Promise<CloudAgentRepositoryListing> {
     return this.cached(
-      cacheKey<string[]>('cloud-agents:cursor:repositories', access.bucket),
+      cacheKey<CloudAgentRepositoryListing>('cloud-agents:cursor:repository-list', access.bucket),
       REPOSITORIES_TTL_SECONDS,
       async () => {
         const body = await this.call(access, 'GET', '/v1/repositories');
         const items = Array.isArray(body.items) ? body.items : [];
-        return items.flatMap((item) => {
+        const urls = items.flatMap((item) => {
           const url = stringOf(recordOf(item).url);
           return url ? [url] : [];
         });
+        return { urls, stoppedShort: stringOf(body.nextCursor) !== null };
       },
     );
   }
@@ -239,17 +247,17 @@ export class CursorCloudAgentsGateway implements CursorCloudAgentsPort {
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw new CloudAgentProviderUnavailableError({
-        detail:
-          error instanceof Error ? `Cursor unreachable: ${error.message}` : 'Cursor unreachable',
+        detail: 'Cursor could not be reached',
         cause: error,
       });
     }
     if (!text) return {};
     try {
       return recordOf(JSON.parse(text));
-    } catch {
+    } catch (error) {
       throw new CloudAgentProviderUnavailableError({
         detail: `Cursor answered ${status} with a body that is not JSON`,
+        cause: error,
       });
     }
   }

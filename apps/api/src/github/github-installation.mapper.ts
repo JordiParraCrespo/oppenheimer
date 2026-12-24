@@ -21,7 +21,9 @@ import {
 } from './dtos/repository.response.dto';
 import type {
   GithubBranch,
+  GithubBranchListing,
   GithubInstallationClaim,
+  GithubListRead,
   GithubRepository,
 } from './infrastructure/github-app.port';
 
@@ -136,7 +138,7 @@ export class GithubInstallationMapper
 
   /** The page `query` asks for of an installation's whole listing; `ids` keeps only those. */
   toRepositoryPage(
-    repositories: readonly GithubRepository[],
+    { items: repositories, stoppedShort }: GithubListRead<GithubRepository>,
     query: { q?: string; ids?: readonly number[]; page: number; limit: number },
   ): RepositoryPageResponseDto {
     const named = query.ids
@@ -145,23 +147,23 @@ export class GithubInstallationMapper
     const found = listingPageOf(named, (repository) => repository.fullName, query);
     return {
       data: found.items.map((repository) => this.toRepositoryResponse(repository)),
-      meta: listMetaOf(found.total, query),
+      meta: { ...listMetaOf(found.total, query), stoppedShort },
     };
   }
 
   /** The page `query` asks for of a repository's whole branch listing, the default first. */
   toBranchPage(
-    listing: { branches: readonly GithubBranch[]; defaultBranch: string },
+    listing: GithubBranchListing,
     query: { q?: string; page: number; limit: number },
   ): RepositoryBranchPageResponseDto {
     const found = listingPageOf(
-      defaultBranchFirst(listing.branches, listing.defaultBranch),
+      defaultBranchFirst(listing.items, listing.defaultBranch),
       (branch) => branch.name,
       query,
     );
     return {
       data: found.items.map((branch) => this.toBranchResponse(branch, listing.defaultBranch)),
-      meta: listMetaOf(found.total, query),
+      meta: { ...listMetaOf(found.total, query), stoppedShort: listing.stoppedShort },
     };
   }
 

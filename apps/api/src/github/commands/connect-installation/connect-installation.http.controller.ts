@@ -59,6 +59,11 @@ export class ConnectInstallationHttpController {
     code: 'GITHUB_004',
   })
   @ApiProblemResponse({
+    status: 404,
+    description: 'The installation was disconnected while it was being connected; connect it again',
+    code: 'GITHUB_001',
+  })
+  @ApiProblemResponse({
     status: 409,
     description: 'Another workspace already holds that installation',
     code: 'GITHUB_003',

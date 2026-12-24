@@ -126,9 +126,12 @@ export class BotIssueToolsFactory implements BotToolArea {
           ),
       }),
       run: async (input, context) => {
-        const { repository: repo, issues } = await this.queryBus.execute<
+        const {
+          repository: repo,
+          issues: { items: issues },
+        } = await this.queryBus.execute<
           FindIssuesQuery,
-          { repository: { fullName: string }; issues: IssueView[] }
+          { repository: { fullName: string }; issues: { items: IssueView[] } }
         >(
           new FindIssuesQuery({
             scope: context.owner,
@@ -170,9 +173,11 @@ export class BotIssueToolsFactory implements BotToolArea {
         const address = issueAddressOf(input);
         const [read, comments] = await Promise.allSettled([
           this.issue(context, input),
-          this.queryBus.execute<FindIssueCommentsQuery, IssueCommentView[]>(
-            new FindIssueCommentsQuery({ scope: context.owner, address }),
-          ),
+          this.queryBus
+            .execute<FindIssueCommentsQuery, { items: IssueCommentView[] }>(
+              new FindIssueCommentsQuery({ scope: context.owner, address }),
+            )
+            .then((read) => read.items),
         ]);
         if (read.status === 'rejected') throw read.reason;
         return [

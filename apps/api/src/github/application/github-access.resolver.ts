@@ -5,7 +5,7 @@ import { Duration, Time } from '@oppenheimer/backend-core';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../github.di-tokens';
-import type { GithubAppPort } from '../infrastructure/github-app.port';
+import type { GithubAppPort, GithubRepository } from '../infrastructure/github-app.port';
 import type { GithubCredential } from '../infrastructure/github-pulls.port';
 import {
   GithubInstallationNotFoundError,
@@ -20,7 +20,11 @@ import type {
   RepositoryAddress,
   WorkspaceRepository,
 } from './pull-request-access.port';
-import { installationRepositoriesKey, REPOSITORIES_TTL_SECONDS } from './repository-cache.policy';
+import {
+  installationRepositoriesKey,
+  REPOSITORIES_TTL_SECONDS,
+  repositoryKey,
+} from './repository-cache.policy';
 
 /** An installation token is reused until this close to GitHub's one-hour expiry. */
 const TOKEN_MARGIN = Duration.minutes(5);
@@ -60,9 +64,11 @@ export class GithubAccessResolver {
       REPOSITORIES_TTL_SECONDS,
       () => this.github.listInstallationRepositories(installation.githubInstallationId),
     );
-    const repository = repositories.find(
-      (candidate) => candidate.githubRepoId === address.githubRepoId,
-    );
+    const repository =
+      repositories.items.find((candidate) => candidate.githubRepoId === address.githubRepoId) ??
+      (repositories.stoppedShort
+        ? await this.unlistedRepository(installation, address.githubRepoId)
+        : null);
     if (!repository) {
       throw new GithubRepositoryNotInInstallationError({
         detail: `Repository ${address.githubRepoId} is not covered by this installation`,
@@ -77,6 +83,26 @@ export class GithubAccessResolver {
       defaultBranch: repository.defaultBranch,
       private: repository.private,
     };
+  }
+
+  /**
+   * A repository the installation's listing stopped short of, asked of GitHub by
+   * its id; null when GitHub says the installation does not cover it.
+   */
+  async unlistedRepository(
+    installation: GithubInstallationEntity,
+    githubRepoId: number,
+  ): Promise<GithubRepository | null> {
+    try {
+      return await this.cache.getOrSet(
+        repositoryKey(installation.githubInstallationId, githubRepoId),
+        REPOSITORIES_TTL_SECONDS,
+        () => this.github.readRepository(installation.githubInstallationId, githubRepoId),
+      );
+    } catch (error) {
+      if (error instanceof GithubRepositoryNotInInstallationError) return null;
+      throw error;
+    }
   }
 
   /**
