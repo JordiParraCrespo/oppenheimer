@@ -40,7 +40,8 @@ test('New session starts a session in Claude Code cloud, and the console follows
   await page.getByRole('button', { name: 'Host', exact: true }).click();
   await page.getByRole('option', { name: new RegExp(box.host.name) }).click();
   await shot('cloud-1-where');
-  await page.getByRole('option', { name: /Claude Code cloud/ }).click();
+  // One Cloud row: the agent picked on the composer, Claude Code here, says whose.
+  await page.getByRole('option', { name: /^Cloud/ }).click();
   await expect(page.getByRole('button', { name: 'Host', exact: true })).toContainText(
     `${box.host.name} · Claude Code cloud`,
   );
@@ -96,7 +97,7 @@ test('New session starts a session in Claude Code cloud, and the console follows
   // Delete it from its pane: nothing of it is on the host, so it goes at once.
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog).toContainText('stays on claude.ai/code');
+  await expect(dialog).toContainText('The session stays in Claude Code');
   await expect(dialog.getByRole('link', { name: 'archive it' })).toHaveAttribute(
     'href',
     `https://claude.ai/code/${detail.cloudSessionId}`,
@@ -105,5 +106,7 @@ test('New session starts a session in Claude Code cloud, and the console follows
   await shot('cloud-4-delete');
   await dialog.getByRole('button', { name: 'Delete session' }).click();
   await waitForLifecycle(api, sessionId, 'resolved', 15_000);
-  await expect(page.getByRole('link', { name: opened.name, exact: true })).toHaveCount(0);
+  // Off the sidebar; the page on screen keeps its tab and says what happened.
+  await expect(page.getByText('No sessions yet. Start one with New session above.')).toBeVisible();
+  await expect(page.getByText('This session was deleted.')).toBeVisible();
 });

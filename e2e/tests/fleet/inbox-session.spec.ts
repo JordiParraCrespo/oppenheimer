@@ -51,7 +51,9 @@ test('a session waiting on an answer shows in the Inbox and opens from it', asyn
   const inbox = await page.context().newPage();
   await inbox.goto('/inbox');
   const row = inbox.locator('[data-slot="inbox-row"]', { hasText: 'is waiting on you' });
-  await expect(inbox.locator('[data-slot="inbox-list-head"]')).toBeVisible({ timeout: 30_000 });
+  await expect(inbox.getByText('Nothing needs you.', { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(row).toHaveCount(0);
 
   // What Claude Code draws when it stops for a permission.
