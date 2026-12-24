@@ -68,7 +68,8 @@
     "clean": "rm -rf dist",
     "lint": "biome check src/",
     "test": "vitest run --passWithNoTests",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "arch": "depcruise src --config .dependency-cruiser.cjs"
   },
   "dependencies": {
     "@casl/ability": "^6.8.1",
@@ -77,6 +78,7 @@
   },
   "devDependencies": {
     "@oppenheimer/tsconfig": "workspace:^",
+    "dependency-cruiser": "^18.1.0",
     "typescript": "^6.0.3",
     "vitest": "^5.0.0"
   }

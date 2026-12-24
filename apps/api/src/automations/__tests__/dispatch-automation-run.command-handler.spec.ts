@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
@@ -256,6 +257,31 @@ describe('dispatching a run through its target', () => {
     expect(run).toMatchObject({ outcome: 'skipped', skipReason: 'not_launchable' });
     expect(entity.isPaused).toBe(true);
     expect(saveForSystem).toHaveBeenCalledWith(entity);
+  });
+
+  // Regression: a pause that lost to an edit failed the job after its run was already settled.
+  it('settles the run, and leaves the automation to its next one, when an edit beat the pause', async () => {
+    const entity = automation();
+    const run = pendingRun(entity.id);
+    const { dispatch, saveForSystem } = setup(
+      entity,
+      run,
+      stubTarget({
+        launch: vi.fn(async () => Promise.reject(new AppError(HostErrors.NOT_FOUND))),
+      }),
+    );
+    saveForSystem.mockRejectedValueOnce(new VersionConflictException('edited'));
+    await expect(dispatch()).resolves.toBe('not_launchable');
+
+    const other = setup(
+      automation(),
+      pendingRun(entity.id),
+      stubTarget({
+        launch: vi.fn(async () => Promise.reject(new AppError(HostErrors.NOT_FOUND))),
+      }),
+    );
+    other.saveForSystem.mockRejectedValueOnce(new Error('the database is down'));
+    await expect(other.dispatch()).rejects.toThrow('the database is down');
   });
 
   // What breaks this: a retry of what an automation used to run pausing it for a key it no longer needs.

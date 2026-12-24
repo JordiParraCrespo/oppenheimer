@@ -8,6 +8,7 @@ import {
   keysetAfter,
   keysetPage,
   OutboxService,
+  uniqueViolationOf,
 } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, In, Repository } from 'typeorm';
@@ -29,8 +30,7 @@ import type {
 } from './project.repository.port';
 import { ProjectRepositoryOrmEntity } from './project-repository.orm-entity';
 
-/** Postgres' unique-violation class, and the constraint that guards a slug. */
-const UNIQUE_VIOLATION = '23505';
+/** The constraint that guards a slug. */
 const SLUG_CONSTRAINT = 'UQ_project_organization_slug';
 
 /** The list's order: newest first, the id breaking a tie, so `(createdAt, id)` is unique. */
@@ -78,7 +78,7 @@ export class ProjectRepository
       entity.clearEvents();
       return 'inserted';
     } catch (error) {
-      if (isSlugConflict(error)) return 'slug-taken';
+      if (uniqueViolationOf(error) === SLUG_CONSTRAINT) return 'slug-taken';
       throw error;
     }
   }
@@ -349,11 +349,6 @@ export class ProjectRepository
     await manager.getRepository(ProjectRepositoryOrmEntity).insert(records);
     return records;
   }
-}
-
-function isSlugConflict(error: unknown): boolean {
-  const driver = error as { code?: string; constraint?: string };
-  return driver?.code === UNIQUE_VIOLATION && driver?.constraint === SLUG_CONSTRAINT;
 }
 
 /** A project's name as the `names` filter compares it: any case, ends trimmed, runs of spaces as one. */

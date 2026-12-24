@@ -55,7 +55,10 @@ src/
 - **The coding-agent catalog** (`agents/catalog.ts`): a closed union plus one
   frozen config record per agent. It is deliberately **not a table** — every
   entry carries behaviour the runner needs code for anyway, so a row would be a
-  second source of truth. Keep it data; its only functions are type
+  second source of truth. The ids and types an entry is made of are
+  `agents/definition.ts`, which imports nothing: an agent's own file imports
+  them from there, never from `catalog.ts`, which imports it (`pnpm arch`
+  refuses the cycle). Keep it data; its only functions are type
   guards and small lookups over the records (`effortFor`, `canTeleport`),
   which every tier asks the same way.
 - **`hostFactsSchema` is the runner's `Facts` struct, verbatim.** It mirrors

@@ -10239,6 +10239,7 @@
     },
     "/api/v1/feature-flags/segments": {
       "get": {
+        "description": "Every segment, by key, each with its conditions and, in `usedBy`, the flags whose rules target it. A segment any flag uses cannot be deleted.",
         "operationId": "findFlagSegments",
         "parameters": [],
         "responses": {
@@ -10287,6 +10288,7 @@
         ]
       },
       "post": {
+        "description": "A named audience that any number of flag rules can target by its key. The key cannot be changed later. A segment reaches nobody until a flag’s rule targets it.",
         "operationId": "createFlagSegment",
         "parameters": [],
         "requestBody": {
@@ -10521,6 +10523,7 @@
         ]
       },
       "delete": {
+        "description": "Refused with 409 while a flag’s rule still targets the segment: take it out of those rules first. The deletion is recorded in the change history, with `comment`.",
         "operationId": "deleteFlagSegment",
         "parameters": [
           {
@@ -10777,6 +10780,7 @@
     },
     "/api/v1/feature-flags/admin/{key}": {
       "get": {
+        "description": "The flag’s catalog entry (type, variants, default) and, in `config`, its saved rules: null for a flag nobody has configured, which serves its default.",
         "operationId": "findFeatureFlag",
         "parameters": [
           {
@@ -11224,6 +11228,7 @@
     },
     "/api/v1/projects/{id}": {
       "get": {
+        "description": "The project with its repositories and defaults. An archived one is still read by its id; one in another workspace is not found.",
         "operationId": "findProject",
         "parameters": [
           {
@@ -20538,6 +20543,7 @@
     },
     "/api/v1/automations/{id}": {
       "get": {
+        "description": "The automation at its current revision, with its triggers, its next run, its latest run and whether it is paused, and why. A deleted one, or one in another workspace, is not found.",
         "operationId": "findAutomation",
         "parameters": [
           {
@@ -21487,7 +21493,7 @@
     },
     "/api/v1/bots/{id}/routines": {
       "get": {
-        "description": "One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.",
+        "description": "One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads. A bot the caller cannot reach has none: the page is empty, not a 404.",
         "operationId": "findBotRoutines",
         "parameters": [
           {
@@ -21543,6 +21549,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BotRoutinePageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED — `order`, `page` or `limit` is out of bounds. An id that is not a UUID is a 400 with no code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -22440,6 +22456,7 @@
     },
     "/api/v1/tasks/{id}": {
       "get": {
+        "description": "The task with the ids of the sessions attached to it and its `version`, which a write sends back to change the task only if nobody else has.",
         "operationId": "findTask",
         "parameters": [
           {
@@ -23335,6 +23352,7 @@
         ]
       },
       "post": {
+        "description": "A milestone groups tasks of one project towards a date. The project must be active. Send an `Idempotency-Key` to retry safely: the same key answers the milestone the first request made.",
         "operationId": "createMilestone",
         "parameters": [
           {
@@ -23420,6 +23438,7 @@
     },
     "/api/v1/milestones/{id}": {
       "get": {
+        "description": "The milestone with how many of its tasks are Done and how many it has. One in another workspace is not found.",
         "operationId": "findMilestone",
         "parameters": [
           {
@@ -24066,6 +24085,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TaskColumnPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Not a status, a filter out of bounds, or a cursor this column did not issue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -47232,7 +47261,7 @@
             "format": "date"
           },
           "projects": {
-            "description": "Projects with any activity in the period.",
+            "description": "Projects with any activity in the period, the most tasks completed first, then by id.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PlanStatsProjectDto"

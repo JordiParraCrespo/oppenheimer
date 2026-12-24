@@ -1,4 +1,3 @@
-import type { Clock } from './clock.js';
 import { checkedMilliseconds, Duration } from './duration.js';
 import { invalidTime, timeOutOfRange } from './errors.js';
 
@@ -16,8 +15,8 @@ export class Time {
     Object.freeze(this);
   }
 
-  /** The current instant of `clock`; the system clock when none is given. */
-  static now(clock?: Clock): Time {
+  /** The current instant of `clock` (a `Clock`, which this file cannot name); the system clock when none is given. */
+  static now(clock?: { now(): Time }): Time {
     return clock === undefined ? Time.fromEpochMilliseconds(Date.now()) : clock.now();
   }
 

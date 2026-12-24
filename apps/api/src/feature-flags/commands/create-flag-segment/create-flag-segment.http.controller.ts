@@ -34,7 +34,11 @@ export class CreateFlagSegmentHttpController {
   @HttpCode(201)
   @CheckPolicies({ action: 'update', subject: 'FeatureFlag' })
   @RequireScopes('flags:write')
-  @ApiOperation({ summary: 'Create a flag segment' })
+  @ApiOperation({
+    summary: 'Create a flag segment',
+    description:
+      'A named audience that any number of flag rules can target by its key. The key cannot be changed later. A segment reaches nobody until a flag’s rule targets it.',
+  })
   @ApiResponse({ status: 201, type: FlagSegmentResponseDto })
   @ApiProblemResponse({ status: 409, description: 'Segment key taken', code: 'FLAG_005' })
   @ApiProblemResponse({ status: 422, description: 'Invalid segment conditions', code: 'FLAG_007' })

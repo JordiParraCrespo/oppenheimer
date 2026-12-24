@@ -50,7 +50,11 @@ export interface AutomationRepositoryPort {
    */
   save(entity: AutomationEntity, expectedVersion: number): Promise<'saved' | 'conflict'>;
 
-  /** One bot's live routines, oldest first, every one: what its chat tools read. */
+  /**
+   * One bot's live routines, oldest first, every one: what its chat tools read.
+   * Unbounded on purpose, like the three `…ForSystem` lists below: a person sets
+   * each automation up by hand, and 10,000 of them read in well under a second.
+   */
   findRoutinesOfBot(scope: AccessScope, botId: string): Promise<AutomationEntity[]>;
 
   /** One page of the live automations the caller can reach, oldest first. */
@@ -126,10 +130,14 @@ export interface AutomationRepositoryPort {
     projectId: string,
   ): Promise<AutomationEntity[]>;
 
-  /** A bot's live routines, unscoped: the bot's own spend guard is asking. */
+  /** A bot's live routines, unscoped: the loss of its Slack app is asking. */
   findRoutinesOfBotForSystem(organizationId: string, botId: string): Promise<AutomationEntity[]>;
 
-  /** Write a system change (pause) without a caller's version. */
+  /**
+   * Write a system change (a pause) against the version it was loaded at.
+   * Throws `VersionConflictException` when somebody saved in between: nothing
+   * was written, and the caller reads the automation again or lets it be.
+   */
   saveForSystem(entity: AutomationEntity): Promise<void>;
 
   /** Account erasure: every automation of a workspace, with its runs. */

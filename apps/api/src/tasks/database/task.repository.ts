@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { foreignKeyViolationOf, OutboxService, uniqueViolationOf } from '@oppenheimer/backend-ddd';
 import type { TaskStatus } from '@oppenheimer/shared';
 import type { PlanSummaryTask } from '@oppenheimer/shared/plan';
 import { None, type Option, Some } from 'oxide.ts';
@@ -31,8 +31,6 @@ import type {
 import { narrowToTaskList } from './task-list.repository';
 import { TaskSessionOrmEntity } from './task-session.orm-entity';
 
-const UNIQUE_VIOLATION = '23505';
-const FOREIGN_KEY_VIOLATION = '23503';
 const RANK_CONSTRAINT = 'UQ_task_rank';
 const IDEMPOTENCY_CONSTRAINT = 'UQ_task_idempotency_key';
 const SESSION_KEY = 'FK_task_session_session';
@@ -220,7 +218,7 @@ export class TaskRepository
       });
       return outcome === 'version-conflict' ? 'placed' : outcome;
     } catch (error) {
-      if (!task.idempotencyKey || !violated(error, UNIQUE_VIOLATION, IDEMPOTENCY_CONSTRAINT)) {
+      if (!task.idempotencyKey || uniqueViolationOf(error) !== IDEMPOTENCY_CONSTRAINT) {
         throw error;
       }
       // A retry of a create that already landed: answer the task it made.
@@ -321,7 +319,7 @@ export class TaskRepository
     } catch (error) {
       task.clearEvents();
       task.clearChanges();
-      if (violated(error, FOREIGN_KEY_VIOLATION, SESSION_KEY)) return 'session-not-found';
+      if (foreignKeyViolationOf(error) === SESSION_KEY) return 'session-not-found';
       throw error;
     }
   }
@@ -421,7 +419,7 @@ export class TaskRepository
       } catch (error) {
         // The midpoint is read again on the next try, and the task that took
         // this key is then one of its neighbours.
-        if (tries < RANK_ATTEMPTS && violated(error, UNIQUE_VIOLATION, RANK_CONSTRAINT)) continue;
+        if (tries < RANK_ATTEMPTS && uniqueViolationOf(error) === RANK_CONSTRAINT) continue;
         throw error;
       }
     }
@@ -512,12 +510,4 @@ export class TaskRepository
  */
 function triaged(task: TaskEntity): Partial<TaskOrmEntity> {
   return task.triagedAt ? { triagedAt: task.triagedAt } : {};
-}
-
-function violated(error: unknown, code: string, constraint: string): boolean {
-  const driver = (error as { driverError?: { code?: string; constraint?: string } }).driverError;
-  const own = error as { code?: string; constraint?: string };
-  return (
-    (driver?.code ?? own.code) === code && (driver?.constraint ?? own.constraint) === constraint
-  );
 }

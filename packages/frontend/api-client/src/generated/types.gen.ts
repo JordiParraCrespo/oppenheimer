@@ -4371,7 +4371,7 @@ export type PlanStatsResponseDto = {
     previousFrom?: string | null;
     previousTo?: string | null;
     /**
-     * Projects with any activity in the period.
+     * Projects with any activity in the period, the most tasks completed first, then by id.
      */
     projects: Array<PlanStatsProjectDto>;
     /**
@@ -18234,6 +18234,10 @@ export type FindBotRoutinesData = {
 
 export type FindBotRoutinesErrors = {
     /**
+     * VALIDATION_FAILED — `order`, `page` or `limit` is out of bounds. An id that is not a UUID is a 400 with no code
+     */
+    400: ProblemDetailsDto;
+    /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */
     401: ProblemDetailsDto;
@@ -19317,6 +19321,10 @@ export type FindTaskColumnData = {
 };
 
 export type FindTaskColumnErrors = {
+    /**
+     * VALIDATION_FAILED / GENERIC.ARGUMENT_INVALID — Not a status, a filter out of bounds, or a cursor this column did not issue
+     */
+    400: ProblemDetailsDto;
     /**
      * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
      */

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
+import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { AUTOMATION_RUN_STATUSES, type AutomationRunStatus } from '@oppenheimer/shared/automations';
 import { Some } from 'oxide.ts';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -413,6 +414,27 @@ describe('automations: firing under the caps, and the runs list (integration)', 
         [stored.map((trigger) => trigger.id)],
       );
       expect(subjects).toEqual([{ triggerId: stored[0]?.id, subjectRef: '101' }]);
+    });
+  });
+
+  describe('a pause nobody asked for by hand', () => {
+    it('is refused, not dropped, when an edit was saved since the automation was read', async () => {
+      const { id } = await createAutomation([hourly(5)]);
+      const read = async () => (await automations.findOneByIdForSystem(id)).unwrap();
+      const pausing = await read();
+      const editing = await read();
+      editing.change({ name: 'Renamed' }, new Date());
+      expect(await automations.save(editing, editing.version)).toBe('saved');
+
+      pausing.pause('host_unpaired', new Date());
+      // Regression: the lost pause resolved, so the event that owed it was never delivered again.
+      await expect(automations.saveForSystem(pausing)).rejects.toThrow(VersionConflictException);
+      expect(await read()).toMatchObject({ name: 'Renamed', isPaused: false });
+
+      const again = await read();
+      again.pause('host_unpaired', new Date());
+      await automations.saveForSystem(again);
+      expect((await read()).pausedReason).toBe('host_unpaired');
     });
   });
 

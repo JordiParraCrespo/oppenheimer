@@ -11,6 +11,8 @@ export interface FlagSegmentRepositoryPort extends RepositoryPort<FlagSegmentEnt
   findAll(manager?: EntityManager): Promise<FlagSegmentEntity[]>;
   /** One page of the segments by key, and how many there are in all. */
   findPage(page: ListPageRequest): Promise<ListPage<FlagSegmentEntity>>;
+  /** With `manager`, writes and stages the aggregate's events on that transaction. */
+  save(entity: FlagSegmentEntity, manager?: EntityManager): Promise<FlagSegmentEntity>;
   /** With `manager`, deletes and stages the aggregate's events on that transaction. */
   delete(entity: FlagSegmentEntity, manager?: EntityManager): Promise<boolean>;
   /** See `FeatureFlagRepositoryPort.fingerprint`. */

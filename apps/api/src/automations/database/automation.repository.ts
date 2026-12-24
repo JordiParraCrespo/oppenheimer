@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { OutboxService } from '@oppenheimer/backend-ddd';
+import { likeContains } from '@oppenheimer/backend-core';
+import { OutboxService, VersionConflictException } from '@oppenheimer/backend-ddd';
 import type { AutomationListStatus } from '@oppenheimer/shared';
 import {
   isExternalTriggerSource,
@@ -136,7 +137,11 @@ export class AutomationRepository
   }
 
   async saveForSystem(entity: AutomationEntity): Promise<void> {
-    await this.save(entity, entity.version);
+    if ((await this.save(entity, entity.version)) === 'conflict') {
+      throw new VersionConflictException(
+        `automation ${entity.id} is no longer at version ${entity.version}; nothing was written`,
+      );
+    }
   }
 
   async page(
@@ -248,7 +253,7 @@ export class AutomationRepository
                       WHERE "named"."id" = automation."projectId"
                         AND "named"."organizationId" = automation."organizationId"
                         AND "named"."name" ILIKE :pattern ESCAPE '\\'))`,
-        { pattern: `%${escapeLike(filter.q)}%` },
+        { pattern: likeContains(filter.q) },
       );
     }
     return query;
@@ -591,23 +596,18 @@ export class AutomationRepository
       }),
     ]);
     const revisionById = new Map(revisions.map((revision) => [revision.id, revision]));
+    const triggersOf = new Map<string, AutomationTriggerOrmEntity[]>();
+    for (const trigger of triggers) {
+      const own = triggersOf.get(trigger.automationId);
+      if (own) own.push(trigger);
+      else triggersOf.set(trigger.automationId, [trigger]);
+    }
     return records.flatMap((record) => {
       const revision = revisionById.get(record.currentRevisionId);
       if (!revision) return [];
-      return [
-        this.mapper.toDomain(
-          record,
-          revision,
-          triggers.filter((trigger) => trigger.automationId === record.id),
-        ),
-      ];
+      return [this.mapper.toDomain(record, revision, triggersOf.get(record.id) ?? [])];
     });
   }
-}
-
-/** `%`, `_` and the escape itself, taken literally in an `ILIKE`. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 /** The subject kind a source's triggers watch; an unknown source watches nothing. */
