@@ -4,6 +4,15 @@ import type { Control } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { EDITOR_STEPS, type EditorStep } from './editor-steps';
 import { useTaskGap } from './hooks/use-task-done';
+import { type DraftGap, firstGap } from './lib/automation-draft';
+
+/** What the foot says is still missing, by the first gap. */
+const MISSING = {
+  name: 'automations.editor.missingName',
+  prompt: 'automations.editor.missingPrompt',
+  trigger: 'automations.editor.missingTrigger',
+  where: 'automations.editor.missingWhere',
+} as const satisfies Record<NonNullable<DraftGap>, string>;
 
 /**
  * The editor's foot: on the left, the one thing still missing ("Add a
@@ -32,23 +41,18 @@ export function EditorFooter({
   const { t } = useTranslation();
   const taskGap = useTaskGap(control);
   const index = EDITOR_STEPS.indexOf(step);
-  const stepDone =
-    step === 'task' ? taskGap === null : step === 'trigger' ? triggerDone : whereDone;
-  const missing =
-    taskGap === 'name'
-      ? t('automations.editor.missingName')
-      : taskGap === 'prompt'
-        ? t('automations.editor.missingPrompt')
-        : !triggerDone
-          ? t('automations.editor.missingTrigger')
-          : !whereDone
-            ? t('automations.editor.missingWhere')
-            : '';
-  const ready = taskGap === null && triggerDone && whereDone;
+  const done: Record<EditorStep, boolean> = {
+    task: taskGap === null,
+    trigger: triggerDone,
+    where: whereDone,
+  };
+  const gap = firstGap(taskGap, done);
 
   return (
     <DialogFooter className="items-center">
-      <span className="min-w-0 flex-1 text-xs text-pretty text-fg-muted">{missing}</span>
+      <span className="min-w-0 flex-1 text-xs text-pretty text-fg-muted">
+        {gap ? t(MISSING[gap]) : ''}
+      </span>
       {index > 0 ? (
         <Button
           type="button"
@@ -69,13 +73,13 @@ export function EditorFooter({
         <Button
           key="next"
           type="button"
-          disabled={!stepDone}
+          disabled={!done[step]}
           onClick={() => onStepChange(EDITOR_STEPS[index + 1])}
         >
           {t('automations.editor.next')}
         </Button>
       ) : (
-        <Button key="save" type="submit" disabled={!ready} pending={saving}>
+        <Button key="save" type="submit" disabled={gap !== null} pending={saving}>
           {editing ? t('automations.editor.save') : t('automations.editor.create')}
         </Button>
       )}
