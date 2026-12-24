@@ -321,7 +321,7 @@ var (
 func (h hermesSource) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
 	f := &hermesFollower{
 		source: h, session: session, entryMax: entryMax,
-		out: &follower{entryMax: entryMax, batchMax: batchMax, emit: emit, reset: true},
+		out: &chat.Outbox{EntryMax: entryMax, BatchMax: batchMax, Emit: emit, Reset: true},
 	}
 	defer f.close()
 	ticker := time.NewTicker(hermesCheckEvery)
@@ -341,7 +341,7 @@ type hermesFollower struct {
 	source   hermesSource
 	session  domain.Session
 	entryMax int
-	out      *follower
+	out      *chat.Outbox
 	db       *sql.DB
 
 	// conversation is the one sent, and sent how far: the last row's id, and
@@ -361,13 +361,13 @@ func (f *hermesFollower) close() {
 // check reads what changed and sends it. A database that cannot be read is
 // asked again on the next check.
 func (f *hermesFollower) check(ctx context.Context) {
-	if len(f.out.pending) > 0 && !f.out.flush() {
+	if len(f.out.Pending) > 0 && !f.out.Flush() {
 		return
 	}
 	if f.db == nil {
 		db, err := f.source.open()
 		if err != nil || db == nil {
-			f.out.flush()
+			f.out.Flush()
 			return
 		}
 		f.db = db
@@ -376,26 +376,26 @@ func (f *hermesFollower) check(ctx context.Context) {
 	if err != nil {
 		// What was owed still goes: a first attachment gets its empty history
 		// rather than waiting on one.
-		f.out.flush()
+		f.out.Flush()
 		return
 	}
 	if !f.continues(ctx, conversation) {
 		// Another conversation, or this one rewritten: its history from the top.
 		f.last, f.count, f.chat = 0, 0, newHermesChat()
-		f.out.pending, f.out.reset = nil, true
+		f.out.Pending, f.out.Reset = nil, true
 		// The whole history is read below, at once: its last batch says so.
-		f.out.history = historyRead
+		f.out.History = chat.HistoryRead
 	}
 	f.conversation = conversation
 	if len(conversation.ids) > 0 {
 		messages, err := f.source.messages(ctx, f.db, conversation.ids, f.last)
 		if err != nil {
-			f.out.flush()
+			f.out.Flush()
 			return
 		}
 		for _, message := range messages {
 			for _, entry := range f.chat.entries(message, f.entryMax) {
-				f.out.pending = append(f.out.pending, string(entry))
+				f.out.Pending = append(f.out.Pending, string(entry))
 			}
 			f.last = message.id
 			if message.active || message.compacted {
@@ -403,7 +403,7 @@ func (f *hermesFollower) check(ctx context.Context) {
 			}
 		}
 	}
-	f.out.flush()
+	f.out.Flush()
 }
 
 // continues is whether conversation is the one sent so far, grown at most: the

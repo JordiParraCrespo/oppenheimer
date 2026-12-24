@@ -1,4 +1,4 @@
-package transcript_test
+package opencode_test
 
 import (
 	"context"
@@ -7,21 +7,24 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-const openCodePassword = "the-session-password"
+const password = "the-session-password"
 
-// openCode is OpenCode's local API as its TUI serves it: the conversations
+// server is OpenCode's local API as its TUI serves it: the conversations
 // in the folder and their messages, newest last, behind the session's
 // password. It answers `limit` with the newest messages, as OpenCode does.
-type openCode struct {
+type server struct {
 	mu       sync.Mutex
 	sessions []map[string]any
 	messages map[string][]map[string]any
@@ -38,9 +41,9 @@ type openCode struct {
 	done      chan struct{}
 }
 
-func newOpenCode(t *testing.T) *openCode {
+func newServer(t *testing.T) *server {
 	t.Helper()
-	oc := &openCode{messages: map[string][]map[string]any{}, done: make(chan struct{})}
+	oc := &server{messages: map[string][]map[string]any{}, done: make(chan struct{})}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /session", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("roots") != "true" {
@@ -95,8 +98,8 @@ func newOpenCode(t *testing.T) *openCode {
 		}
 	})
 	oc.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, password, ok := r.BasicAuth()
-		if !ok || user != domain.AgentServerUser || password != openCodePassword {
+		user, given, ok := r.BasicAuth()
+		if !ok || user != domain.AgentServerUser || given != password {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
@@ -109,7 +112,7 @@ func newOpenCode(t *testing.T) *openCode {
 	return oc
 }
 
-func (oc *openCode) port(t *testing.T) int {
+func (oc *server) port(t *testing.T) int {
 	t.Helper()
 	_, port, err := net.SplitHostPort(oc.server.Listener.Addr().String())
 	if err != nil {
@@ -119,11 +122,11 @@ func (oc *openCode) port(t *testing.T) int {
 	return n
 }
 
-func (oc *openCode) conversation(id string, updated int64) {
+func (oc *server) conversation(id string, updated int64) {
 	oc.conversationIn(id, "", updated)
 }
 
-func (oc *openCode) conversationIn(id, directory string, updated int64) {
+func (oc *server) conversationIn(id, directory string, updated int64) {
 	oc.mu.Lock()
 	defer oc.mu.Unlock()
 	session := map[string]any{"id": id, "time": map[string]any{"created": updated, "updated": updated}}
@@ -135,7 +138,7 @@ func (oc *openCode) conversationIn(id, directory string, updated int64) {
 
 // say appends a message, or replaces the one with its id, as OpenCode
 // updates a message in place while it is written.
-func (oc *openCode) say(conversation string, message map[string]any) {
+func (oc *server) say(conversation string, message map[string]any) {
 	oc.mu.Lock()
 	defer oc.mu.Unlock()
 	id := message["info"].(map[string]any)["id"]
@@ -189,7 +192,7 @@ func bashCall(status string) map[string]any {
 
 // speaksOf has the OpenCode process say on its event stream that
 // conversation changed, as it does while its TUI works in it.
-func (oc *openCode) speaksOf(conversation string) {
+func (oc *server) speaksOf(conversation string) {
 	oc.mu.Lock()
 	defer oc.mu.Unlock()
 	for _, events := range oc.events {
@@ -202,29 +205,29 @@ func (oc *openCode) speaksOf(conversation string) {
 
 // speaksOfTo says it on the nth event stream alone (0 the first opened), as
 // when the others dropped.
-func (oc *openCode) speaksOfTo(n int, conversation string) {
+func (oc *server) speaksOfTo(n int, conversation string) {
 	oc.mu.Lock()
 	defer oc.mu.Unlock()
 	oc.events[n] <- fmt.Sprintf(`{"type":"session.status","properties":{"sessionID":%q,"status":{"type":"busy"}}}`, conversation)
 }
 
 // listened waits until n event streams are open.
-func (oc *openCode) listened(t *testing.T, n int) {
+func (oc *server) listened(t *testing.T, n int) {
 	t.Helper()
-	eventually(t, "the event stream", func() bool {
+	chattest.Eventually(t, "the event stream", func() bool {
 		oc.mu.Lock()
 		defer oc.mu.Unlock()
 		return oc.listening >= n
 	})
 }
 
-func followOpenCode(t *testing.T, server domain.AgentServer, sink *batches) {
+func follow(t *testing.T, server domain.AgentServer, sink *chattest.Recorder) {
 	t.Helper()
 	attach(t, transcript.New(transcript.Options{}), server, sink)
 }
 
 // attach opens the chat on reader until the test ends.
-func attach(t *testing.T, reader *transcript.Reader, server domain.AgentServer, sink *batches) {
+func attach(t *testing.T, reader *transcript.Reader, server domain.AgentServer, sink *chattest.Recorder) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -237,12 +240,12 @@ func attach(t *testing.T, reader *transcript.Reader, server domain.AgentServer, 
 
 // checked waits until the follower has checked the conversations twice
 // more: what it has seen by now is in its answer.
-func (oc *openCode) checked(t *testing.T) {
+func (oc *server) checked(t *testing.T) {
 	t.Helper()
 	oc.mu.Lock()
 	from := oc.listed
 	oc.mu.Unlock()
-	eventually(t, "two more checks", func() bool {
+	chattest.Eventually(t, "two more checks", func() bool {
 		oc.mu.Lock()
 		defer oc.mu.Unlock()
 		return oc.listed >= from+2
@@ -250,12 +253,12 @@ func (oc *openCode) checked(t *testing.T) {
 }
 
 // lastText is the text of the chat's last entry, or "".
-func lastText(sink *batches) string {
+func lastText(sink *chattest.Recorder) string {
 	got := sink.Entries()
 	if len(got) == 0 {
 		return ""
 	}
-	text, _ := blockOf(got[len(got)-1])["text"].(string)
+	text, _ := chattest.Block(got[len(got)-1])["text"].(string)
 	return text
 }
 
@@ -266,7 +269,7 @@ func lastText(sink *batches) string {
 // half-written, or OpenCode's own tool names reaching a chat that does not
 // know them.
 func TestAnOpenCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
-	oc := newOpenCode(t)
+	oc := newServer(t)
 	oc.conversation("ses_a", 1_700_000_000_000)
 	oc.say("ses_a", userMessage("msg_1", "run the tests"))
 	oc.say("ses_a", assistantMessage("msg_2", false,
@@ -274,18 +277,18 @@ func TestAnOpenCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
 		bashCall("running"),
 		map[string]any{"id": "prt-reply", "type": "text", "text": "All", "time": map[string]any{"start": 1_700_000_004_000}},
 	))
-	sink := &batches{}
-	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword}, sink)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
 
-	eventually(t, "the history", func() bool { return len(sink.Entries()) == 3 })
+	chattest.Eventually(t, "the history", func() bool { return len(sink.Entries()) == 3 })
 	got := sink.Entries()
-	if block := blockOf(got[0]); got[0]["type"] != "user" || block["text"] != "run the tests" {
+	if block := chattest.Block(got[0]); got[0]["type"] != "user" || block["text"] != "run the tests" {
 		t.Fatalf("first entry = %v, want the prompt", got[0])
 	}
-	if block := blockOf(got[1]); block["type"] != "thinking" || block["thinking"] != "Tests first." {
+	if block := chattest.Block(got[1]); block["type"] != "thinking" || block["thinking"] != "Tests first." {
 		t.Fatalf("second entry = %v, want the thought", got[1])
 	}
-	call := blockOf(got[2])
+	call := chattest.Block(got[2])
 	input, _ := call["input"].(map[string]any)
 	if call["type"] != "tool_use" || call["name"] != "Bash" || call["id"] != "call-1" || input["command"] != "pnpm test" {
 		t.Fatalf("third entry = %v, want the running call as Bash", got[2])
@@ -299,12 +302,12 @@ func TestAnOpenCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
 		bashCall("completed"),
 		map[string]any{"id": "prt-reply", "type": "text", "text": "All 12 pass.", "time": map[string]any{"start": 1_700_000_004_000, "end": 1_700_000_005_000}},
 	))
-	eventually(t, "the result and the reply", func() bool { return len(sink.Entries()) == 5 })
+	chattest.Eventually(t, "the result and the reply", func() bool { return len(sink.Entries()) == 5 })
 	got = sink.Entries()
-	if result := blockOf(got[3]); got[3]["type"] != "user" || result["type"] != "tool_result" || result["tool_use_id"] != "call-1" || result["content"] != "12 passed" {
+	if result := chattest.Block(got[3]); got[3]["type"] != "user" || result["type"] != "tool_result" || result["tool_use_id"] != "call-1" || result["content"] != "12 passed" {
 		t.Fatalf("fourth entry = %v, want the call's result", got[3])
 	}
-	if reply := blockOf(got[4]); reply["type"] != "text" || reply["text"] != "All 12 pass." {
+	if reply := chattest.Block(got[4]); reply["type"] != "text" || reply["text"] != "All 12 pass." {
 		t.Fatalf("fifth entry = %v, want the whole reply", got[4])
 	}
 	for _, batch := range sink.Got[1:] {
@@ -319,7 +322,7 @@ func TestAnOpenCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
 // the note it shows for one. Regression: an edit row with no file or no
 // counts, or a stopped turn that spins as working forever.
 func TestOpenCodeEditsAndStopsReadAsTheChatKnowsThem(t *testing.T) {
-	oc := newOpenCode(t)
+	oc := newServer(t)
 	oc.conversation("ses_a", 1_700_000_000_000)
 	oc.say("ses_a", userMessage("msg_1", "rename it"))
 	aborted := assistantMessage("msg_2", true, map[string]any{
@@ -332,17 +335,17 @@ func TestOpenCodeEditsAndStopsReadAsTheChatKnowsThem(t *testing.T) {
 	})
 	aborted["info"].(map[string]any)["error"] = map[string]any{"name": "MessageAbortedError", "data": map[string]any{"message": "aborted"}}
 	oc.say("ses_a", aborted)
-	sink := &batches{}
-	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword}, sink)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
 
-	eventually(t, "the edit and the stop", func() bool { return len(sink.Entries()) == 4 })
+	chattest.Eventually(t, "the edit and the stop", func() bool { return len(sink.Entries()) == 4 })
 	got := sink.Entries()
-	edit := blockOf(got[1])
+	edit := chattest.Block(got[1])
 	input, _ := edit["input"].(map[string]any)
 	if edit["name"] != "Edit" || input["file_path"] != "/w/a.ts" || input["old_string"] != "foo" || input["new_string"] != "bar\nbaz" {
 		t.Fatalf("edit = %v, want Claude's names for its fields", edit)
 	}
-	if stop := blockOf(got[3]); got[3]["type"] != "user" || stop["text"] != "[Request interrupted by user]" {
+	if stop := chattest.Block(got[3]); got[3]["type"] != "user" || stop["text"] != "[Request interrupted by user]" {
 		t.Fatalf("last entry = %v, want the interrupted note", got[3])
 	}
 }
@@ -353,13 +356,13 @@ func TestOpenCodeEditsAndStopsReadAsTheChatKnowsThem(t *testing.T) {
 // Regression: a session opened in a folder with history showing someone
 // else's conversation, or `/new` appending to the old one.
 func TestTheChatFollowsTheSessionsNewestOpenCodeConversation(t *testing.T) {
-	oc := newOpenCode(t)
+	oc := newServer(t)
 	oc.conversation("ses_old", 1_600_000_000_000)
 	oc.say("ses_old", userMessage("msg_0", "an older conversation"))
-	sink := &batches{}
-	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword, Since: 1_700_000_000_000}, sink)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password, Since: 1_700_000_000_000}, sink)
 
-	eventually(t, "the empty history", func() bool {
+	chattest.Eventually(t, "the empty history", func() bool {
 		sink.Mu.Lock()
 		defer sink.Mu.Unlock()
 		return len(sink.Got) > 0
@@ -370,9 +373,9 @@ func TestTheChatFollowsTheSessionsNewestOpenCodeConversation(t *testing.T) {
 
 	oc.conversation("ses_new", 1_700_000_100_000)
 	oc.say("ses_new", userMessage("msg_9", "a fresh start"))
-	eventually(t, "the new conversation", func() bool {
+	chattest.Eventually(t, "the new conversation", func() bool {
 		got := sink.Entries()
-		return len(got) == 1 && blockOf(got[0])["text"] == "a fresh start"
+		return len(got) == 1 && chattest.Block(got[0])["text"] == "a fresh start"
 	})
 }
 
@@ -380,14 +383,14 @@ func TestTheChatFollowsTheSessionsNewestOpenCodeConversation(t *testing.T) {
 // nothing. Regression: an OpenCode launched without its password, which any
 // account on the host could drive.
 func TestOpenCodesAPIIsReadWithTheSessionsPassword(t *testing.T) {
-	oc := newOpenCode(t)
+	oc := newServer(t)
 	oc.conversation("ses_a", 1_700_000_000_000)
 	oc.say("ses_a", userMessage("msg_1", "secret work"))
-	sink := &batches{}
-	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: "wrong"}, sink)
-	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword}, &batches{})
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: "wrong"}, sink)
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, &chattest.Recorder{})
 
-	eventually(t, "the right password's read", func() bool {
+	chattest.Eventually(t, "the right password's read", func() bool {
 		oc.mu.Lock()
 		defer oc.mu.Unlock()
 		return oc.reads > 0
@@ -402,19 +405,19 @@ func TestOpenCodesAPIIsReadWithTheSessionsPassword(t *testing.T) {
 // Regression: a reconnect that shows only the last few messages, or a
 // window read that sends the history again.
 func TestALongOpenCodeConversationArrivesWholeAndThenGrows(t *testing.T) {
-	oc := newOpenCode(t)
+	oc := newServer(t)
 	oc.conversation("ses_a", 1_700_000_000_000)
 	for i := range 30 {
 		oc.say("ses_a", userMessage(fmt.Sprintf("msg_%03d", i), fmt.Sprintf("prompt %d", i)))
 	}
-	sink := &batches{}
-	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword}, sink)
-	eventually(t, "the whole history", func() bool { return len(sink.Entries()) == 30 })
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password}, sink)
+	chattest.Eventually(t, "the whole history", func() bool { return len(sink.Entries()) == 30 })
 
 	oc.say("ses_a", userMessage("msg_100", "one more"))
-	eventually(t, "the new prompt", func() bool { return len(sink.Entries()) == 31 })
+	chattest.Eventually(t, "the new prompt", func() bool { return len(sink.Entries()) == 31 })
 	got := sink.Entries()
-	if blockOf(got[0])["text"] != "prompt 0" || blockOf(got[30])["text"] != "one more" {
+	if chattest.Block(got[0])["text"] != "prompt 0" || chattest.Block(got[30])["text"] != "one more" {
 		t.Fatalf("entries run from %v to %v, want the first prompt to the newest", got[0], got[30])
 	}
 }
@@ -424,18 +427,18 @@ func TestALongOpenCodeConversationArrivesWholeAndThenGrows(t *testing.T) {
 // chat asks for its own directory's, and leaves out any other it is given.
 // Regression: a pane that jumps to whichever worktree's agent wrote last.
 func TestTheChatFollowsOnlyTheConversationsInTheSessionsDirectory(t *testing.T) {
-	oc := newOpenCode(t)
+	oc := newServer(t)
 	mine, theirs := t.TempDir(), t.TempDir()
 	oc.conversationIn("ses_mine", mine, 1_700_000_000_000)
 	oc.say("ses_mine", userMessage("msg_1", "in my worktree"))
 	oc.conversationIn("ses_theirs", theirs, 1_700_000_500_000)
 	oc.say("ses_theirs", userMessage("msg_2", "in another worktree"))
-	sink := &batches{}
-	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword, Directory: mine}, sink)
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password, Directory: mine}, sink)
 
-	eventually(t, "this session's conversation", func() bool {
+	chattest.Eventually(t, "this session's conversation", func() bool {
 		got := sink.Entries()
-		return len(got) == 1 && blockOf(got[0])["text"] == "in my worktree"
+		return len(got) == 1 && chattest.Block(got[0])["text"] == "in my worktree"
 	})
 	oc.mu.Lock()
 	asked := oc.asked
@@ -455,11 +458,11 @@ func TestTheChatFollowsOnlyTheConversationsInTheSessionsDirectory(t *testing.T) 
 // OpenCode had last touched in the same folder, while its terminal showed
 // its own.
 func TestTheChatFollowsItsOwnOpenCodeNotAnotherInTheSameFolder(t *testing.T) {
-	oc := newOpenCode(t)
+	oc := newServer(t)
 	oc.conversation("ses_mine", 1_700_000_100_000)
 	oc.say("ses_mine", userMessage("msg_1", "connect to the raspberry pi"))
 	reader := transcript.New(transcript.Options{})
-	server := domain.AgentServer{Port: oc.port(t), Password: openCodePassword, Since: 1_700_000_000_000}
+	server := domain.AgentServer{Port: oc.port(t), Password: password, Since: 1_700_000_000_000}
 	session := domain.Session{Agent: domain.AgentOpenCode, Launch: domain.Launch{Server: &server}}
 
 	// The poll loop asks about the session while its OpenCode works, with
@@ -469,13 +472,13 @@ func TestTheChatFollowsItsOwnOpenCodeNotAnotherInTheSameFolder(t *testing.T) {
 	}
 	oc.listened(t, 1)
 	oc.speaksOf("ses_mine")
-	eventually(t, "the conversation its OpenCode works in", func() bool { return reader.ServedConversation(context.Background(), session) == "ses_mine" })
+	chattest.Eventually(t, "the conversation its OpenCode works in", func() bool { return reader.ServedConversation(context.Background(), session) == "ses_mine" })
 
 	// Another OpenCode in the folder starts a conversation, newer than ours;
 	// ours sits idle, and the chat is opened.
 	oc.conversation("ses_theirs", 1_700_000_200_000)
 	oc.say("ses_theirs", userMessage("msg_2", "someone else's question"))
-	sink := &batches{}
+	sink := &chattest.Recorder{}
 	attach(t, reader, server, sink)
 	oc.checked(t)
 	if text := lastText(sink); text != "connect to the raspberry pi" {
@@ -487,12 +490,12 @@ func TestTheChatFollowsItsOwnOpenCodeNotAnotherInTheSameFolder(t *testing.T) {
 	oc.conversation("ses_next", 1_700_000_300_000)
 	oc.say("ses_next", userMessage("msg_3", "a fresh start"))
 	oc.speaksOf("ses_next")
-	eventually(t, "the new conversation", func() bool { return lastText(sink) == "a fresh start" })
+	chattest.Eventually(t, "the new conversation", func() bool { return lastText(sink) == "a fresh start" })
 
 	// The runner restarted, and the session kept its conversation.
 	kept := server
 	kept.Conversation = "ses_mine"
-	again := &batches{}
+	again := &chattest.Recorder{}
 	attach(t, transcript.New(transcript.Options{}), kept, again)
 	oc.checked(t)
 	if text := lastText(again); text != "connect to the raspberry pi" {
@@ -506,29 +509,55 @@ func TestTheChatFollowsItsOwnOpenCodeNotAnotherInTheSameFolder(t *testing.T) {
 // the chat stuck on the conversation it once heard, saving it over the new
 // one.
 func TestTheRunnersListenerSupersedesWhatTheChatHeardBefore(t *testing.T) {
-	oc := newOpenCode(t)
+	oc := newServer(t)
 	oc.conversation("ses_mine", 1_700_000_100_000)
 	oc.say("ses_mine", userMessage("msg_1", "the first conversation"))
 	reader := transcript.New(transcript.Options{})
-	server := domain.AgentServer{Port: oc.port(t), Password: openCodePassword, Since: 1_700_000_000_000}
+	server := domain.AgentServer{Port: oc.port(t), Password: password, Since: 1_700_000_000_000}
 	session := domain.Session{Agent: domain.AgentOpenCode, Launch: domain.Launch{Server: &server}}
 
 	reader.ServedConversation(context.Background(), session)
 	oc.listened(t, 1)
-	sink := &batches{}
+	sink := &chattest.Recorder{}
 	attach(t, reader, server, sink)
 	oc.listened(t, 2)
 	oc.speaksOf("ses_mine")
-	eventually(t, "the first conversation", func() bool { return lastText(sink) == "the first conversation" })
+	chattest.Eventually(t, "the first conversation", func() bool { return lastText(sink) == "the first conversation" })
 
 	// `/new`, heard by the runner's listener alone.
 	oc.conversation("ses_next", 1_700_000_300_000)
 	oc.say("ses_next", userMessage("msg_2", "a fresh start"))
 	oc.speaksOfTo(0, "ses_next")
-	eventually(t, "the runner hearing it", func() bool { return reader.ServedConversation(context.Background(), session) == "ses_next" })
-	eventually(t, "the chat moving", func() bool { return lastText(sink) == "a fresh start" })
+	chattest.Eventually(t, "the runner hearing it", func() bool { return reader.ServedConversation(context.Background(), session) == "ses_next" })
+	chattest.Eventually(t, "the chat moving", func() bool { return lastText(sink) == "a fresh start" })
 	oc.checked(t)
 	if got := reader.ServedConversation(context.Background(), session); got != "ses_next" {
 		t.Fatalf("served = %q after the chat checked again, want the new conversation kept", got)
 	}
+}
+
+// A conversation OpenCode 1.19.6 wrote (testdata, as its API answered, its
+// paths scrubbed), its model a stand-in: a command that failed, a read, an
+// edit and a new file the person allowed, two searches, a plan, a subagent, a
+// question, a command stopped and one refused. The chat it reads as is saved
+// beside it. Regression: a change to the reader, or a new version of
+// OpenCode, that loses one of them.
+func TestASavedOpenCodeConversationReadsAsItsSavedChat(t *testing.T) {
+	saved, err := os.ReadFile(filepath.Join("testdata", "conversation.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept struct {
+		Sessions []map[string]any            `json:"sessions"`
+		Messages map[string][]map[string]any `json:"messages"`
+	}
+	if err := json.Unmarshal(saved, &kept); err != nil {
+		t.Fatal(err)
+	}
+	oc := newServer(t)
+	oc.sessions, oc.messages = kept.Sessions, kept.Messages
+	sink := &chattest.Recorder{}
+	follow(t, domain.AgentServer{Port: oc.port(t), Password: password, Directory: "/home/dev/src/app"}, sink)
+	oc.checked(t)
+	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
 }

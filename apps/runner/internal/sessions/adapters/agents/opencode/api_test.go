@@ -1,4 +1,4 @@
-package transcript
+package opencode
 
 import "testing"
 
