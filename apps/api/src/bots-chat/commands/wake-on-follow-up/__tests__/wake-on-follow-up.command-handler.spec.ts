@@ -21,13 +21,16 @@ import {
   botOwnerScopeResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
 import { FollowUpStore } from '../../../__tests__/follow-up-store.spec-support';
-import { BotFollowUpResolver } from '../../../application/bot-follow-up.resolver';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
+import { BotFollowUpResolver } from '../../../application/follow-ups/bot-follow-up.resolver';
+import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
+import type { BotOwnerScopeResolver } from '../../../application/turns/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
-import { BotFollowUpEntity } from '../../../domain/bot-follow-up.entity';
-import { type FollowUpJob, firstFollowUpJob } from '../../../domain/bot-follow-up.policy';
-import type { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import { BotFollowUpEntity } from '../../../domain/follow-ups/bot-follow-up.entity';
+import {
+  type FollowUpJob,
+  firstFollowUpJob,
+} from '../../../domain/follow-ups/bot-follow-up.policy';
+import type { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { WakeOnFollowUpCommand } from '../wake-on-follow-up.command';
 import { WakeOnFollowUpCommandHandler } from '../wake-on-follow-up.command-handler';
 

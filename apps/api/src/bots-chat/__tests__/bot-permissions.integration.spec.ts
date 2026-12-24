@@ -20,8 +20,8 @@ import {
   BotToolPermissionRepository,
   insertGrantWithin,
 } from '../database/bot-tool-permission.repository';
-import { BotPermissionRuleEntity } from '../domain/bot-permission-rule.entity';
-import { BotToolPermissionEntity } from '../domain/bot-tool-permission.entity';
+import { BotPermissionRuleEntity } from '../domain/approvals/bot-permission-rule.entity';
+import { BotToolPermissionEntity } from '../domain/approvals/bot-tool-permission.entity';
 import { insertBot, insertOrganization, insertUser } from './bot-rows.spec-support';
 
 /**

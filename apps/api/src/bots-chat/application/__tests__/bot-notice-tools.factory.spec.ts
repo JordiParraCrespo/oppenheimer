@@ -11,15 +11,15 @@ import { BOT_NOTICE_TEXT_MAX } from '@oppenheimer/shared';
 import { botNoticeRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import { botUrgentNoticeResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotNoticeRepositoryPort } from '../../database/bot-notice.repository.port';
-import type { BotNoticeEntity } from '../../domain/bot-notice.entity';
-import { BOT_NOTICES_PER_TURN } from '../../domain/bot-notice.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import { BotNoticeChangedDomainEvent } from '../../domain/events/bot-notice-changed.domain-event';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotNoticeToolsFactory } from '../bot-notice-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
-import type { BotUrgentNoticeOutcome } from '../bot-urgent-notice.resolver';
+import type { BotNoticeEntity } from '../../domain/notices/bot-notice.entity';
+import { BOT_NOTICES_PER_TURN } from '../../domain/notices/bot-notice.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotNoticeToolsFactory } from '../notices/bot-notice-tools.factory';
+import type { BotUrgentNoticeOutcome } from '../notices/bot-urgent-notice.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 function setup(urgentOutcome: BotUrgentNoticeOutcome = { kind: 'off' }) {
   const stored: BotNoticeEntity[] = [];

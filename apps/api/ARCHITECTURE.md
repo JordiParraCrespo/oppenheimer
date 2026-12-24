@@ -67,7 +67,7 @@ holding only the file names that layer admits:
 
 | Directory                     | Holds                                                                                    |
 | ----------------------------- | ---------------------------------------------------------------------------------------- |
-| `domain/`                     | `*.entity.ts`, `*.errors.ts`, `*.policy.ts`, `*.factory.ts`, `*.types.ts`, and `value-objects/*.value-object.ts`, `events/*.domain-event.ts`, `prompts/*.md` with its `prompts.gen.ts`, in folders one level deep (`prompts/core/*.md`) |
+| `domain/`                     | `*.entity.ts`, `*.errors.ts`, `*.policy.ts`, `*.factory.ts`, `*.types.ts`, `*.data.ts` (a table of facts, no rule in it), and `value-objects/*.value-object.ts`, `events/*.domain-event.ts`, `prompts/*.md` with its `prompts.gen.ts`, in folders one level deep (`prompts/core/*.md`) |
 | `database/`                   | `*.orm-entity.ts`, `*.repository.port.ts`, `*.repository.ts`, and `migrations/<13-digit timestamp>-<Name>.ts` |
 | `infrastructure/`             | `*.port.ts`, `*.adapter.ts`, `*.gateway.ts`, `*.processor.ts`, `*.config.ts`, `*.util.ts`, `*.types.ts` |
 | `commands/<use-case>/`        | `<use-case>.command.ts`, `.command-handler.ts`, `.http.controller.ts`, `.request.dto.ts`   |
@@ -79,6 +79,13 @@ holding only the file names that layer admits:
 | `interceptors/`               | `*.interceptor.ts`                                                                         |
 | `probes/`                     | `*.probe.controller.ts`, `*.indicator.ts`                                                  |
 | `__tests__/`                  | `*.spec.ts` (`*.integration.spec.ts` needs Docker), `*.spec-support.ts` for helpers its specs share — and each layer may have its own `*.spec.ts` |
+
+`domain/` and `application/` may sort their files into folders named for a
+capability, in kebab-case and one level deep (`bots-chat/domain/approvals/`,
+`bots-chat/application/approvals/`), once a flat list no longer says what is in
+it. The folder holds what the layer holds, the same name means the same
+capability in both layers, and `domain/events/`, `application/event-handlers/`
+and the specs stay where they are.
 
 Six rules follow from the table and are worth stating on their own, because
 they are the ones that decay first:
@@ -214,7 +221,9 @@ declares it, with the arguments that bound it.
 
 ```typescript
 // user.repository.port.ts
-export interface UserRepositoryPort extends RepositoryPort<UserEntity> {
+// No `save`: other writers reach this row, so a copy read earlier is never written back.
+export interface UserRepositoryPort extends Omit<RepositoryPort<UserEntity>, 'save'> {
+  edit(id: string, change: (user: UserEntity) => void): Promise<Option<UserEntity>>;
   findOneByEmail(email: string): Promise<Option<UserEntity>>;
   findUsers(params: FindUsersParams): Promise<Paginated<UserEntity>>;
 }
@@ -231,8 +240,11 @@ it extends depends on the aggregate:
   `OutboxService`, map back); the adapter injects the ORM
   repository, the mapper and `OutboxService` as `protected readonly`
   constructor parameters, keeps its own queries, and overrides what differs
-  (`UserRepository.save` turns the username constraint into
-  `USERNAME_TAKEN`; `UserSettingsRepository` sets `idColumn = 'userId'`).
+  (`UserRepository.edit` changes the row under a lock and turns the username
+  constraint into `USERNAME_TAKEN`; `UserSettingsRepository` sets
+  `idColumn = 'userId'`). The inherited `save` writes every column of the copy
+  it is handed: which write to use instead is
+  [`CONTRIBUTING.md`, section 4](./CONTRIBUTING.md#4-insert-and-update-boundaries).
 - **Tenant-scoped** (projects, sessions, hosts, automations): extend
   `ScopedRepositoryBase` from `@oppenheimer/backend-authz`, whose reads all
   take an `AccessScope`. The port does not extend `RepositoryPort`.
@@ -264,15 +276,12 @@ export class UpdateUserCommandHandler implements ICommandHandler<
     @Inject(USER_REPOSITORY) private readonly repo: UserRepositoryPort,
   ) {}
   async execute(command: UpdateUserCommand): Promise<AggregateID> {
-    // requireFound (@oppenheimer/backend-core): the value, or the catalog error.
-    const user = requireFound(
-      await this.repo.findOneById(command.userId),
-      UserErrors.NOT_FOUND,
-      { detail: `No user with id ${command.userId}` },
+    // The change is made on the row as it is now, held until it is committed.
+    const found = await this.repo.edit(command.userId, (user) =>
+      user.updateProfile({ firstName: command.firstName, lastName: command.lastName }),
     );
-    user.updateProfile({ ...command });
-    await this.repo.save(user);
-    return user.id; // commands return only the id
+    // requireFound (@oppenheimer/backend-core): the value, or the module's named error.
+    return requireFound(found, UserNotFoundError).id; // commands return only the id
   }
 }
 ```
@@ -323,7 +332,7 @@ aggregate from the members' mappers.
 
 ```
 Write:  HTTP → Controller → new Command → CommandBus → Handler
-        → load aggregate (port) → domain method → repo.save → returns id
+        → load aggregate (port) → domain method → repository write → returns id
         → Controller dispatches Query → maps → ResponseDto
         (repo stages domain events on the outbox in the same transaction
          → relay delivers after commit → @OnEvent handler → side effects)

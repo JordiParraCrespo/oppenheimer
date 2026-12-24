@@ -820,6 +820,9 @@ type command struct {
 	// runner's memory.
 	limit int
 	cut   *bool
+	// index, when set, is the index file git reads in place of the
+	// worktree's own (GIT_INDEX_FILE).
+	index string
 }
 
 // run executes git. Every invocation is non-interactive: a git that stops to
@@ -845,22 +848,34 @@ func (c *Client) run(ctx context.Context, how command, args ...string) (string, 
 	}
 	full = append(full, args...)
 
+	env := append(os.Environ(),
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_ASKPASS=",
+		"GCM_INTERACTIVE=never",
+		// git's words are read here (needsCredential, Ensure) and it answers
+		// in the person's language. LANGUAGE is the messages alone: LC_ALL
+		// would also take UTF-8 away from the hooks and filters git runs.
+		"LANGUAGE=C",
+		// A `git status` would save a refreshed index, holding the lock the
+		// agent's own `git add` or `git commit` needs at that moment.
+		"GIT_OPTIONAL_LOCKS=0",
+		// Always set, empty or not: the daemon's own environment must never
+		// lend a command a session it is not for.
+		SessionEnv+"="+session,
+	)
+	if how.index != "" {
+		env = append(env, "GIT_INDEX_FILE="+how.index)
+	}
+
 	output := execx.Combined
 	if how.stdout {
 		output = execx.Stdout
 	}
 	res, err := execx.Run(ctx, execx.Spec{
-		Name: c.binary,
-		Args: full,
-		Dir:  how.dir,
-		Env: append(os.Environ(),
-			"GIT_TERMINAL_PROMPT=0",
-			"GIT_ASKPASS=",
-			"GCM_INTERACTIVE=never",
-			// Always set, empty or not: the daemon's own environment must never
-			// lend a command a session it is not for.
-			SessionEnv+"="+session,
-		),
+		Name:    c.binary,
+		Args:    full,
+		Dir:     how.dir,
+		Env:     env,
 		Timeout: how.timeout,
 		// git hands the network to helpers (`git-remote-https`, `ssh`) that
 		// inherit its output: a cancel kills them with it, and whatever is

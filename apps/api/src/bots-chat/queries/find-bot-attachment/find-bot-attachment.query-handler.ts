@@ -6,7 +6,7 @@ import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BotsChatAttachmentNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import type { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
+import type { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
 import { FindBotAttachmentQuery } from './find-bot-attachment.query';
 
 /**

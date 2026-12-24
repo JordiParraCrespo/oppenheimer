@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { BOT_TOOL_GROUPS } from '@oppenheimer/shared';
-import { BOT_CAPABILITIES } from '../domain/bot-capability.policy';
+import { BOT_CAPABILITIES } from '../domain/tools/bot-capability.policy';
 
 /**
  * The capability list is the one place the prompt's core learns what a bot

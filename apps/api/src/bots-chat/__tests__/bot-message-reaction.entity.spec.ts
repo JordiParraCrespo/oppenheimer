@@ -1,4 +1,4 @@
-import { BotMessageEntity, type BotMessageProps } from '../domain/bot-message.entity';
+import { BotMessageEntity, type BotMessageProps } from '../domain/messages/bot-message.entity';
 
 const line = (props: Partial<BotMessageProps>) =>
   BotMessageEntity.createNew({

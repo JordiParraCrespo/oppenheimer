@@ -16,9 +16,9 @@ import {
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botOwnerScopeResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
+import type { BotOwnerScopeResolver } from '../../../application/turns/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { WakeOnJobEndCommand } from '../wake-on-job-end.command';
 import { WakeOnJobEndCommandHandler } from '../wake-on-job-end.command-handler';
 

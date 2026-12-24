@@ -3,10 +3,10 @@ import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { FindAutomationQuery } from '../../../automations/queries/find-automation/find-automation.query';
 import { FindAutomationRunsQuery } from '../../../automations/queries/find-automation-runs/find-automation-runs.query';
 import { FindAutomationsQuery } from '../../../automations/queries/find-automations/find-automations.query';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotAutomationToolsFactory } from '../bot-automation-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotAutomationToolsFactory } from '../follow-ups/bot-automation-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The automation tools a bot reads through: each dispatches the automations

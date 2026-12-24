@@ -2,7 +2,7 @@ import type {
   ListingOffer,
   ListingShipping,
   ProductListing,
-} from './domain/bot-product-lookup.policy';
+} from './domain/web/bot-product-lookup.policy';
 
 /** JSON-LD blocks read from one page, at most. */
 const BLOCKS_MAX = 20;

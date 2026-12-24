@@ -19,10 +19,10 @@ import {
 } from '../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { BotGoalEntity } from '../../domain/bot-goal.entity';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-import { BotGoalResolver } from '../bot-goal.resolver';
+import { BotGoalResolver } from '../follow-ups/bot-goal.resolver';
 
 function open(): BotGoalEntity {
   return BotGoalEntity.set({

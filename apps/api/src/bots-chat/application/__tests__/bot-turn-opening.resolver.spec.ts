@@ -7,13 +7,13 @@ import {
 import { BotAttachmentMapper } from '../../bot-attachment.mapper';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
-import { attachedImagesNote } from '../../domain/bot-image.policy';
-import { BotMessageEntity } from '../../domain/bot-message.entity';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
+import { attachedImagesNote } from '../../domain/messages/bot-image.policy';
+import { BotMessageEntity } from '../../domain/messages/bot-message.entity';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
-import { BotOpeningMediaResolver } from '../bot-opening-media.resolver';
-import { BotTurnOpeningResolver } from '../bot-turn-opening.resolver';
+import { BotOpeningMediaResolver } from '../messages/bot-opening-media.resolver';
+import { BotTurnOpeningResolver } from '../turns/bot-turn-opening.resolver';
 
 /**
  * What a turn is asked: the opening message's words, and the images your

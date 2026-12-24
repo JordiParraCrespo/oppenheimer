@@ -86,7 +86,7 @@ file has 227 imports and registers about 200 providers.
 ### 1.3 The four implicit structures
 
 **A. The prompt is a list of sections, written as one function.**
-`composeBotSystemPrompt` (`bots-chat/domain/bot-prompt.policy.ts`, 664
+`composeBotSystemPrompt` (`bots-chat/domain/tools/bot-prompt.policy.ts`, 664
 lines) pushes up to sixteen parts onto an array under ten conditions.
 
 - Seven of its branches test for a tool by its name

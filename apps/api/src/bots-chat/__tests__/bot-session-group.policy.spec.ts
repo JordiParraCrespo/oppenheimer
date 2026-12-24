@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupScanOf, SESSION_GROUP_PHRASES } from '../domain/bot-session-group.policy';
+import { groupScanOf, SESSION_GROUP_PHRASES } from '../domain/sessions/bot-session-group.policy';
 
 /**
  * The groups `sessions_list` files a session under. What breaks it: a bot

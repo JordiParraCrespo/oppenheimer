@@ -16,8 +16,7 @@ import {
   SESSION_PLACES,
   type SessionPlace,
 } from '@oppenheimer/shared';
-import { failedWakeAsk } from '../domain/bot-recovery.policy';
-import { BOT_QUIET_CEILING_MS } from '../domain/bot-session-look.policy';
+import { BOT_QUIET_CEILING_MS } from '../domain/sessions/bot-session-look.policy';
 import {
   BOT_SUBSCRIPTION_WAKE_LIMIT,
   checkFor,
@@ -32,7 +31,8 @@ import {
   wakeFor,
   wakeSourceKey,
   watchedTurnFor,
-} from '../domain/bot-subscription.policy';
+} from '../domain/subscriptions/bot-subscription.policy';
+import { failedWakeAsk } from '../domain/turns/bot-recovery.policy';
 
 function subject(overrides: Partial<WakeSubject> = {}): WakeSubject {
   return {

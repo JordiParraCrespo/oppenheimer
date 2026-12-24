@@ -9,9 +9,9 @@ import {
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botOwnerScopeResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { ChannelTurnLine } from '../../../domain/bot-channel-turn.policy';
-import { githubAskTurn } from '../../../domain/bot-github-ask.policy';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import type { ChannelTurnLine } from '../../../domain/channels/bot-channel-turn.policy';
+import { githubAskTurn } from '../../../domain/github/bot-github-ask.policy';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { DeliverGithubAnswerCommand } from '../deliver-github-answer.command';
 import { DeliverGithubAnswerCommandHandler } from '../deliver-github-answer.command-handler';
 

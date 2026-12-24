@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { BotMessageOrmEntity } from '../database/bot-message.orm-entity';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 
 /**
  * A message's stored event, whatever its `event` jsonb holds: read into the

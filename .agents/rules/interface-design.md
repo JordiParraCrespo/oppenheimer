@@ -186,7 +186,9 @@ today are debt, not precedent: fix one when you touch it.
 - **Plain words.** Sentence case everywhere, active voice, no "seamless",
   "effortless", "powerful", "leverage", "unlock", "supercharge", no
   "not just X but Y". In a sentence, a colon or a new sentence instead of an
-  em dash; a lone "—" for "no value" stays.
+  em dash. A lone "—" marks an empty value where the reader compares it with
+  others: a table cell, a figure tile, a row of a chart's breakdown. Anywhere else
+  (a detail line, a card, a menu) leave out an absent value and its label.
 
 **Decoration.**
 

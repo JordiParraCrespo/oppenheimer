@@ -26,7 +26,7 @@ import { attachTicketKey } from '../sessions/application/session-lookup.port';
 const OWNERS: Record<string, string> = {
   attach: 'sessions/application/session-lookup.port.ts',
   'authz:roles:v1': 'roles/application/ability.factory.ts',
-  'bot-suggestion': 'bots-chat/application/bot-suggestion.resolver.ts',
+  'bot-suggestion': 'bots-chat/application/messages/bot-suggestion.resolver.ts',
   'bots:chatgpt:poll': 'bots/commands/poll-chatgpt-login/poll-chatgpt-login.command-handler.ts',
   'bots:chatgpt:refresh': 'bots/application/chatgpt-credential.resolver.ts',
   'calendar:google-state': 'calendar/application/google-connect-state.resolver.ts',

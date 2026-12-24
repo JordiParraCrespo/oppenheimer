@@ -6,7 +6,7 @@ import {
 } from '@oppenheimer/shared';
 import type { CodingAgentId } from '@oppenheimer/shared/agents';
 import type { ZodType } from 'zod';
-import { promptText } from './domain/bot-prompt-text.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
 
 /**
  * How the project tools' input becomes the body the projects' own commands

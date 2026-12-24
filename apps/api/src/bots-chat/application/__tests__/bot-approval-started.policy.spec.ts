@@ -2,12 +2,12 @@ import type { BotEngineTool } from '@oppenheimer/backend-agents';
 import { None, Some } from 'oxide.ts';
 import { botApprovalRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
-import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
+import type { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
 import {
   APPROVAL_STARTED_MAX_STEPS,
   APPROVAL_STARTED_REFUSAL,
   BotApprovalStartedPolicy,
-} from '../bot-approval-started.policy';
+} from '../approvals/bot-approval-started.policy';
 
 /**
  * The one place that shapes the turn a yes opens: any other turn comes back

@@ -2,19 +2,19 @@ import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotTurnLane, BotTurnOrigin, Scope } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { botToolboxOver } from '../../__tests__/bot-toolbox.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import {
   BOT_SKILL_NUDGE_AFTER_STEPS,
   withoutSkillNudge,
-} from '../../domain/bot-skill-learning.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
+} from '../../domain/skills/bot-skill-learning.policy';
 
 const STANDING = { preset: 'full' as const, permissions: NO_PERMISSIONS };
 
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { type BotToolArea, type BotToolContext, defineBotTool } from '../bot-tool.factory';
-import type { BotToolboxFactory, HeldScopes } from '../bot-toolbox.factory';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { type BotToolArea, type BotToolContext, defineBotTool } from '../tools/bot-tool.factory';
+import type { BotToolboxFactory, HeldScopes } from '../tools/bot-toolbox.factory';
 
 const watch = watchUnexpectedCalls();
 

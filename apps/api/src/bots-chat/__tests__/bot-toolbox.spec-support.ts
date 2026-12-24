@@ -1,5 +1,5 @@
-import type { BotToolArea } from '../application/bot-tool.factory';
-import { BotToolboxFactory } from '../application/bot-toolbox.factory';
+import type { BotToolArea } from '../application/tools/bot-tool.factory';
+import { BotToolboxFactory } from '../application/tools/bot-toolbox.factory';
 
 /**
  * The real toolbox over the areas given, every other of its positional areas

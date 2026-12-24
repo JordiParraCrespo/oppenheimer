@@ -1,14 +1,14 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { isChannelOrigin } from '@oppenheimer/shared';
-import { BotChannelReplyResolver } from '../../application/bot-channel-reply.resolver';
-import { BotHeldReplyResolver } from '../../application/bot-held-reply.resolver';
-import { BotVoiceReplyResolver } from '../../application/bot-voice-reply.resolver';
+import { BotChannelReplyResolver } from '../../application/channels/bot-channel-reply.resolver';
+import { BotHeldReplyResolver } from '../../application/channels/bot-held-reply.resolver';
+import { BotVoiceReplyResolver } from '../../application/channels/bot-voice-reply.resolver';
 import { BOT_MESSAGE_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { contactReplyOf, unsentTexts } from '../../domain/bot-channel-turn.policy';
-import type { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { contactReplyOf, unsentTexts } from '../../domain/channels/bot-channel-turn.policy';
+import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { DeliverChannelReplyCommand } from './deliver-channel-reply.command';
 
 /**

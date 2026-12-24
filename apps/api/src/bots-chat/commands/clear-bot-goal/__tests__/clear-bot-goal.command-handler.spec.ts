@@ -10,9 +10,9 @@ import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../../../bots/application/bot-lookup.port';
 import { botGoalRepositoryFake } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botGoalResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotGoalResolver } from '../../../application/bot-goal.resolver';
+import type { BotGoalResolver } from '../../../application/follow-ups/bot-goal.resolver';
 import type { BotGoalRepositoryPort } from '../../../database/bot-goal.repository.port';
-import { BotGoalEntity } from '../../../domain/bot-goal.entity';
+import { BotGoalEntity } from '../../../domain/follow-ups/bot-goal.entity';
 import { ClearBotGoalCommand } from '../clear-bot-goal.command';
 import { ClearBotGoalCommandHandler } from '../clear-bot-goal.command-handler';
 

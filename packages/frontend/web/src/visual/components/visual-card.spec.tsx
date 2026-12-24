@@ -44,6 +44,31 @@ describe('Visual', () => {
     expect(cells()).toEqual(['web19', 'api4']);
   });
 
+  // Breaks if figures stop lining up under each other, or a column the agent
+  // aligned loses its own alignment.
+  it('lines a column of numbers up on the right, unless the agent aligned it', () => {
+    render(
+      <Visual
+        spec={{
+          title: 'Hours',
+          blocks: [
+            {
+              type: 'table',
+              columns: [
+                { label: 'Client' },
+                { label: 'Hours' },
+                { label: 'Rate', align: 'center' },
+              ],
+              rows: [['Acme', 12, 90]],
+            },
+          ],
+        }}
+      />,
+    );
+    const aligned = screen.getAllByRole('cell').map((cell) => cell.style.textAlign);
+    expect(aligned).toEqual(['', 'right', 'center']);
+  });
+
   it('shows a folded note with the faults for a spec that is not a visual', () => {
     const { container } = render(<Visual spec={{ title: 'x', blocks: [{ type: 'pie' }] }} />);
     expect(container.querySelector('[data-slot="visual-invalid"]')).toBeTruthy();

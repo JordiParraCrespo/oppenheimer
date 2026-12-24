@@ -7,7 +7,7 @@ import {
   sessionHostId,
   sessionLaunchRefusal,
   sessionPlaceRefusal,
-} from '../application/bot-session-plan.policy';
+} from '../application/sessions/bot-session-plan.policy';
 import {
   HOME,
   INSTALLATION,

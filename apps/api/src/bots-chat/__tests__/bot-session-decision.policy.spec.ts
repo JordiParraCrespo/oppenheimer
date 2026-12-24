@@ -5,7 +5,7 @@ import {
   decisionAnswerSummary,
   describeDecision,
   isDestructiveDecision,
-} from '../domain/bot-session-decision.policy';
+} from '../domain/sessions/bot-session-decision.policy';
 
 /**
  * A bot unblocks the sessions it follows on its own, except one answer:

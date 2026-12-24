@@ -14,10 +14,10 @@ import { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
 import { BotErrors } from '../../../bots/domain/bots.errors';
 import { FindBotSkillQuery } from '../../../bots/queries/find-bot-skill/find-bot-skill.query';
 import { FindBotSkillsQuery } from '../../../bots/queries/find-bot-skills/find-bot-skills.query';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotSkillToolsFactory } from '../bot-skill-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotSkillToolsFactory } from '../skills/bot-skill-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The bot's skill tools: each reads or writes through the bots module's own

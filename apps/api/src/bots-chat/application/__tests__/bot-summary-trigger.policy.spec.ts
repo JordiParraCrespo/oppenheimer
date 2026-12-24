@@ -5,10 +5,10 @@ import {
 } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotConversationSummaryRepositoryPort } from '../../database/bot-conversation-summary.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import { BotConversationSummaryEntity } from '../../domain/bot-conversation-summary.entity';
-import type { SummarizableMessage } from '../../domain/bot-summary.policy';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
-import { BotSummaryTriggerPolicy } from '../bot-summary-trigger.policy';
+import { BotConversationSummaryEntity } from '../../domain/memory/bot-conversation-summary.entity';
+import type { SummarizableMessage } from '../../domain/memory/bot-summary.policy';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { BotSummaryTriggerPolicy } from '../memory/bot-summary-trigger.policy';
 
 /**
  * After a turn ends: the messages after the summary's cutoff are read, and a

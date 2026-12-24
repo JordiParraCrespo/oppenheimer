@@ -9,7 +9,7 @@ import {
 } from '../../application/bots-chat-errors.factory';
 import { BOT_PERMISSION_RULE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotPermissionRuleRepositoryPort } from '../../database/bot-permission-rule.repository.port';
-import { BotPermissionRuleEntity } from '../../domain/bot-permission-rule.entity';
+import { BotPermissionRuleEntity } from '../../domain/approvals/bot-permission-rule.entity';
 import { CreateBotPermissionRuleCommand } from './create-bot-permission-rule.command';
 
 /**

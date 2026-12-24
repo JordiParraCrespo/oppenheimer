@@ -6,7 +6,7 @@ import {
 } from '../../application/bots-chat-errors.factory';
 import { BOT_MESSAGE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import type { BotMessageEntity } from '../../domain/bot-message.entity';
+import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import { ReactToBotMessageCommand } from './react-to-bot-message.command';
 
 /**

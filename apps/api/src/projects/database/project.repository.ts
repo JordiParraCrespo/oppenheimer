@@ -33,6 +33,9 @@ import { ProjectRepositoryOrmEntity } from './project-repository.orm-entity';
 /** The constraint that guards a slug. */
 const SLUG_CONSTRAINT = 'UQ_project_organization_slug';
 
+/** The settings held on the project's own row; its repositories are rows of their own. */
+const SETTING_COLUMNS = ['name', 'defaultHostId', 'defaultAgent'] as const;
+
 /** The list's order: newest first, the id breaking a tie, so `(createdAt, id)` is unique. */
 const PROJECT_ORDER: KeysetOrder = {
   key: '"project"."createdAt"',
@@ -95,20 +98,21 @@ export class ProjectRepository
       .getQueryAndParameters();
     const table = this.repository.metadata.tableName;
     const at = parameters.length;
+    // Only what this edit changed: a concurrent edit's settings stay as it wrote them.
+    const edited = entity.editedSettings;
+    const columns = SETTING_COLUMNS.filter((column) => edited.has(column));
+    const assignments = columns.map((column, index) => `"${column}" = $${at + 2 + index}, `);
 
     return this.outbox.transaction(async (manager) => {
       // TypeORM's Postgres driver returns `[rows, affectedCount]` for an UPDATE.
       const [updated]: [ProjectOrmEntity[], number] = await manager.query(
         `UPDATE "${table}"
-            SET "name" = $${at + 1},
-                "defaultHostId" = $${at + 2},
-                "defaultAgent" = $${at + 3},
-                "updatedAt" = now()
-          WHERE "id" = $${at + 4}
+            SET ${assignments.join('')}"updatedAt" = now()
+          WHERE "id" = $${at + 1}
             AND "archivedAt" IS NULL
             AND "id" IN (${reachable})
           RETURNING *`,
-        [...parameters, entity.name, entity.defaultHostId, entity.defaultAgent, entity.id],
+        [...parameters, entity.id, ...columns.map((column) => entity[column])],
       );
       // Nothing written, nothing announced.
       if (updated.length === 0) {
@@ -116,13 +120,16 @@ export class ProjectRepository
         return None;
       }
 
-      // The whole set, replaced: a project's repositories are configuration, and
-      // what a session checked out lives on the session's own rows.
-      await manager.getRepository(ProjectRepositoryOrmEntity).delete({ projectId: entity.id });
-      const repositories = await this.insertRepositories(manager, entity);
+      // The whole set, replaced when it was edited: a project's repositories are
+      // configuration, and what a session checked out lives on the session's own rows.
+      if (edited.has('repositories')) {
+        await manager.getRepository(ProjectRepositoryOrmEntity).delete({ projectId: entity.id });
+        await this.insertRepositories(manager, entity);
+      }
       await this.outbox.stageEvents(manager, entity.domainEvents);
       entity.clearEvents();
-      return Some(this.mapper.toDomain(updated[0], repositories));
+      const repositories = await this.repositoriesOf([entity.id], manager);
+      return Some(this.mapper.toDomain(updated[0], repositories.get(entity.id)));
     });
   }
 
@@ -340,14 +347,10 @@ export class ProjectRepository
     return byProject;
   }
 
-  private async insertRepositories(
-    manager: EntityManager,
-    entity: ProjectEntity,
-  ): Promise<ProjectRepositoryOrmEntity[]> {
+  private async insertRepositories(manager: EntityManager, entity: ProjectEntity): Promise<void> {
     const records = this.mapper.toRepositoryRecords(entity);
-    if (records.length === 0) return [];
+    if (records.length === 0) return;
     await manager.getRepository(ProjectRepositoryOrmEntity).insert(records);
-    return records;
   }
 }
 

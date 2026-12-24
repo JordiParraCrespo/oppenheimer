@@ -10,7 +10,7 @@ import {
   type Scope,
 } from '@oppenheimer/shared';
 import { BotQuestionOrmEntity } from './database/bot-question.orm-entity';
-import { BotQuestionEntity } from './domain/bot-question.entity';
+import { BotQuestionEntity } from './domain/questions/bot-question.entity';
 import {
   BotPendingQuestionResponseDto,
   BotQuestionResponseDto,

@@ -15,15 +15,19 @@ import { watchesSlackSubject } from '../../automations/domain/trigger-config.pol
 import { BotErrors } from '../../bots/domain/bots.errors';
 import type { SlackChannelsCheck } from '../../slack/domain/slack-channel-watch.policy';
 import { CheckSlackChannelsQuery } from '../../slack/queries/check-slack-channels/check-slack-channels.query';
-import { BotModelAccessResolver } from '../application/bot-model-access.resolver';
-import { BotTurnHoldPolicy } from '../application/bot-turn-hold.policy';
 import { BotsChatNotFoundError } from '../application/bots-chat-errors.factory';
+import { BotModelAccessResolver } from '../application/turns/bot-model-access.resolver';
+import { BotTurnHoldPolicy } from '../application/turns/bot-turn-hold.policy';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../database/bot-turn.repository.port';
-import { routineIsIdle } from '../domain/bot-heartbeat.policy';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
-import { routinePrefix, routineSourceKey, routineTurn } from '../domain/bot-routine.policy';
-import type { BotTurnEntity } from '../domain/bot-turn.entity';
+import { routineIsIdle } from '../domain/follow-ups/bot-heartbeat.policy';
+import {
+  routinePrefix,
+  routineSourceKey,
+  routineTurn,
+} from '../domain/follow-ups/bot-routine.policy';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import type { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from './bot-stream.port';
 
 /** The turn a routine's run queues, built at the decision and stored at the launch. */

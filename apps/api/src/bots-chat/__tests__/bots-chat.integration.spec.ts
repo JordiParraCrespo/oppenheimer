@@ -34,16 +34,16 @@ import { ModelProviderCredentialEntity } from '../../bots/domain/model-provider-
 import type { ProviderKeySealerPort } from '../../bots/infrastructure/provider-key-sealer.port';
 import { ModelProviderCredentialMapper } from '../../bots/model-provider-credential.mapper';
 import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
-import { BotApprovalStartedPolicy } from '../application/bot-approval-started.policy';
-import { BotChannelWakeResolver } from '../application/bot-channel-wake.resolver';
-import { BotModelAccessResolver } from '../application/bot-model-access.resolver';
-import { BotOpeningMediaResolver } from '../application/bot-opening-media.resolver';
-import { BotTurnChannelPolicy } from '../application/bot-turn-channel.policy';
-import { BotTurnContextResolver } from '../application/bot-turn-context.resolver';
-import { BotTurnHoldPolicy } from '../application/bot-turn-hold.policy';
-import { BotTurnOpeningResolver } from '../application/bot-turn-opening.resolver';
-import { failureKindOf, TurnTranscript } from '../application/turn-transcript.policy';
-import { TurnWriteFactory } from '../application/turn-write.factory';
+import { BotApprovalStartedPolicy } from '../application/approvals/bot-approval-started.policy';
+import { BotChannelWakeResolver } from '../application/channels/bot-channel-wake.resolver';
+import { BotOpeningMediaResolver } from '../application/messages/bot-opening-media.resolver';
+import { BotModelAccessResolver } from '../application/turns/bot-model-access.resolver';
+import { BotTurnChannelPolicy } from '../application/turns/bot-turn-channel.policy';
+import { BotTurnContextResolver } from '../application/turns/bot-turn-context.resolver';
+import { BotTurnHoldPolicy } from '../application/turns/bot-turn-hold.policy';
+import { BotTurnOpeningResolver } from '../application/turns/bot-turn-opening.resolver';
+import { failureKindOf, TurnTranscript } from '../application/turns/turn-transcript.policy';
+import { TurnWriteFactory } from '../application/turns/turn-write.factory';
 import { BotApprovalMapper } from '../bot-approval.mapper';
 import { BotAttachmentMapper } from '../bot-attachment.mapper';
 import { BotConversationMapper } from '../bot-conversation.mapper';
@@ -86,35 +86,39 @@ import { BotSubscriptionRepository } from '../database/bot-subscription.reposito
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import { BotTurnRepository } from '../database/bot-turn.repository';
 import { BotUsageRepository } from '../database/bot-usage.repository';
-import { BotApprovalEntity } from '../domain/bot-approval.entity';
-import { stoppedLine } from '../domain/bot-approval.policy';
-import { BotAttachmentEntity } from '../domain/bot-attachment.entity';
-import { BotConversationSummaryEntity } from '../domain/bot-conversation-summary.entity';
-import { BotFormEntity } from '../domain/bot-form.entity';
-import { BotGoalEntity } from '../domain/bot-goal.entity';
-import { goalContinuationTurn, goalEndLine, goalPauseLine } from '../domain/bot-goal.policy';
-import { botApprovalListCursor } from '../domain/bot-list-cursor.policy';
-import { BotLoopEntity } from '../domain/bot-loop.entity';
-import { loopEndLine, loopRunTurn } from '../domain/bot-loop-message.factory';
-import { BotMessageEntity } from '../domain/bot-message.entity';
-import { BotQuestionEntity } from '../domain/bot-question.entity';
+import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import { stoppedLine } from '../domain/approvals/bot-approval.policy';
+import { NO_PERMISSIONS } from '../domain/approvals/bot-tool-permission.policy';
+import { telegramSourceKey, telegramTurn } from '../domain/channels/bot-telegram-turn.policy';
+import { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
+import {
+  goalContinuationTurn,
+  goalEndLine,
+  goalPauseLine,
+} from '../domain/follow-ups/bot-goal.policy';
+import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
+import { loopEndLine, loopRunTurn } from '../domain/follow-ups/bot-loop-message.factory';
 import {
   routineActivityLine,
   routinePrefix,
   routineSourceKey,
   routineTurn,
-} from '../domain/bot-routine.policy';
-import { takesSteer } from '../domain/bot-steer.policy';
-import { BotSubscriptionEntity } from '../domain/bot-subscription.entity';
+} from '../domain/follow-ups/bot-routine.policy';
+import { BotConversationSummaryEntity } from '../domain/memory/bot-conversation-summary.entity';
+import { planSummary, type SummarizableMessage } from '../domain/memory/bot-summary.policy';
+import { BotAttachmentEntity } from '../domain/messages/bot-attachment.entity';
+import { botApprovalListCursor } from '../domain/messages/bot-list-cursor.policy';
+import { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import { BotFormEntity } from '../domain/questions/bot-form.entity';
+import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
+import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import {
   BOT_SUBSCRIPTION_WAKE_LIMIT,
   type SessionWake,
   sessionWakeTurn,
-} from '../domain/bot-subscription.policy';
-import { planSummary, type SummarizableMessage } from '../domain/bot-summary.policy';
-import { telegramSourceKey, telegramTurn } from '../domain/bot-telegram-turn.policy';
-import { NO_PERMISSIONS } from '../domain/bot-tool-permission.policy';
-import { BotTurnEntity } from '../domain/bot-turn.entity';
+} from '../domain/subscriptions/bot-subscription.policy';
+import { takesSteer } from '../domain/turns/bot-steer.policy';
+import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import { OutboxBotStallChecksAdapter } from '../infrastructure/outbox-bot-stall-checks.adapter';
 import type { OwnerHostsPort } from '../infrastructure/owner-hosts.port';
 import { FindBotTurnQuery } from '../queries/find-bot-turn/find-bot-turn.query';

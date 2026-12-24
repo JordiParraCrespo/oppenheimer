@@ -1,5 +1,5 @@
-import type { EndedTurn } from '../domain/bot-goal.policy';
-import { BotLoopEntity } from '../domain/bot-loop.entity';
+import type { EndedTurn } from '../domain/follow-ups/bot-goal.policy';
+import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
 import {
   loopFromMessage,
   loopRunDecision,
@@ -9,7 +9,7 @@ import {
   nextRunAfter,
   nextRunWhenBusy,
   selfPacedRunAt,
-} from '../domain/bot-loop.policy';
+} from '../domain/follow-ups/bot-loop.policy';
 
 /**
  * A loop's decisions, as pure functions of the

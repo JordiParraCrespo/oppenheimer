@@ -13,8 +13,8 @@ import { CreateBotSkillCommand } from '../../../../bots/commands/create-bot-skil
 import { UpdateBotSkillCommand } from '../../../../bots/commands/update-bot-skill/update-bot-skill.command';
 import { BotSkillEntity } from '../../../../bots/domain/bot-skill.entity';
 import { botSkillReviewResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotSkillReviewResolver } from '../../../application/bot-skill-review.resolver';
-import type { SkillReviewPlan } from '../../../domain/bot-skill-review.policy';
+import type { BotSkillReviewResolver } from '../../../application/skills/bot-skill-review.resolver';
+import type { SkillReviewPlan } from '../../../domain/skills/bot-skill-review.policy';
 import { ReviewBotSkillsCommand } from '../review-bot-skills.command';
 import { ReviewBotSkillsCommandHandler } from '../review-bot-skills.command-handler';
 

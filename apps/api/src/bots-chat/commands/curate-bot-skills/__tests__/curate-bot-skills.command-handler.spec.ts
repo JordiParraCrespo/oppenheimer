@@ -17,7 +17,7 @@ import { botSkillCurationResolverFake } from '../../../__tests__/bots-chat-colla
 import type {
   BotSkillCurationResolver,
   SkillCuration,
-} from '../../../application/bot-skill-curation.resolver';
+} from '../../../application/skills/bot-skill-curation.resolver';
 import { CurateBotSkillsCommand } from '../curate-bot-skills.command';
 import { CurateBotSkillsCommandHandler } from '../curate-bot-skills.command-handler';
 

@@ -9,7 +9,7 @@
  * queues two; a `/goal` that shows or clears the goal spending a turn.
  */
 import { BOT_GOAL_IDLE_TURNS, type BotTurnFailure } from '@oppenheimer/shared';
-import { BotGoalEntity, type BotGoalProps } from '../domain/bot-goal.entity';
+import { BotGoalEntity, type BotGoalProps } from '../domain/follow-ups/bot-goal.entity';
 import {
   type EndedTurn,
   goalContinuationTurn,
@@ -21,8 +21,8 @@ import {
   goalPauseLine,
   goalSourceKey,
   isDecidedTurn,
-} from '../domain/bot-goal.policy';
-import { heldBy } from '../domain/bot-rate-limit.policy';
+} from '../domain/follow-ups/bot-goal.policy';
+import { heldBy } from '../domain/turns/bot-rate-limit.policy';
 
 function goal(props: Partial<BotGoalProps> = {}): BotGoalEntity {
   return BotGoalEntity.create({

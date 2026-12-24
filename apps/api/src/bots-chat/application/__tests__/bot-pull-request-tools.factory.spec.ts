@@ -11,12 +11,12 @@ import {
   approvedWriteFake,
   botSessionWatchResolverFake,
 } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotPullRequestToolsFactory } from '../bot-pull-request-tools.factory';
-import type { BotSessionWatchResolver } from '../bot-session-watch.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotPullRequestToolsFactory } from '../github/bot-pull-request-tools.factory';
+import type { BotSessionWatchResolver } from '../sessions/bot-session-watch.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const watch = watchUnexpectedCalls();
 

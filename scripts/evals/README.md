@@ -29,8 +29,8 @@ whether it is answered.
 without the change (the tool is not called, the rule is ignored), see it
 fail, then make the change and see it pass. A new behaviour with no eval
 that fits gets an eval of its own: copy the closest one here, keep its
-`run.ts` on `../bot-turn.ts` (the transport and `writeReport`, which does the
-recording), and add a `pnpm eval:<name>` script.
+`run.ts` on `../bot-turn.ts` (the transport, and importing it is what records a
+green exit), and add a `pnpm eval:<name>` script.
 
 ## Which eval covers what
 
@@ -44,6 +44,7 @@ recording), and add a `pnpm eval:<name>` script.
 | Starting a session: `sessions_start`, its model, host, repository | `node scripts/evals/bot-session-launch/run.mjs` (its README) |
 | Starting several cloud sessions at once: `sessions_start` with `sessions`, and one staying a single start | `pnpm eval:bot-cloud-batch` |
 | What no connector reaches (a bank, a calendar, files on their computer) going to a session on a host, or a host asked for (`core/system-what-you-can-do`, `code-work-goes-to-sessions`) | `pnpm eval:bot-no-connector` |
+| A list of repositories cut short read as partial, not as proof one does not exist (`github/tools.repositories-installation-cut-short`) | `pnpm eval:bot-repository-list` |
 | Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Working with sessions"'s "Closing it"), `close_session` | `pnpm eval:bot-session-housekeeping` |
 | Following, searching and unblocking sessions | `pnpm eval:bot-session-follow`, `eval:bot-session-search`, `eval:bot-session-unblock` |
 | Babysitting a session: the day-with-nothing-new wake (`sessions/wake.quiet-a-day`), cloud sessions watch-only (`sessions/system-working-on-code`, `sessions/tools.cloud-watch-only`) | `pnpm eval:bot-session-babysit` |

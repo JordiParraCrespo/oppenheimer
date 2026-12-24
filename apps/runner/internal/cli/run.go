@@ -7,10 +7,12 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/httpx"
@@ -36,6 +38,14 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 		return problem.ErrConflict.WithDetail("%v", err).WithCause(err)
 	}
 	defer release()
+
+	// Before anything else that can fail: a new version that crashes here is
+	// only rolled back if the crash was counted.
+	stopped, rolledBack := a.noteBoot(ctx, logger)
+	if rolledBack {
+		return nil
+	}
+	defer stopped()
 
 	// The daemon is the one process that looks for the host's running
 	// devices: New offered only those RUNNER_DEVICES names (hostDevices).
@@ -73,18 +83,8 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 		slog.String("controlPlane", identity.ControlPlaneURL),
 		slog.String("channel", string(identity.Channel)))
 
-	// An update that restarted us is still open until this process proves it
-	// can run: count the boot, and roll back if the new binary has used up
-	// its attempts.
 	if a.Updates != nil {
-		state, err := a.Updates.NoteBoot(ctx)
-		if err != nil {
-			logger.Error("update bookkeeping failed", slog.Any("error", err))
-		} else if state.Phase == upddomain.PhasePending {
-			logger.Info("update pending its health gate",
-				slog.String("from", state.From), slog.String("to", state.To),
-				slog.Int("attempt", state.Attempts))
-		}
+		a.Updates.WaitFor(hostActivity{sessions: a.Sessions, clients: a.Terminals})
 		loops.Add(1)
 		go func() {
 			defer loops.Done()
@@ -314,8 +314,18 @@ func (a *App) localRouter(errorTypeBaseURL string, logger *slog.Logger) http.Han
 //
 // An agent seen to block is looked at again when its confirmation is due
 // rather than a whole interval on: that second look is what tells the person.
+//
+// The first look is taken as soon as the links are made (awaitLinks), not an
+// interval later: the sessions just adopted read unknown until then.
 func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
-	timer := time.NewTimer(sessionLoopInterval)
+	refresh := func() {
+		if _, err := a.Sessions.RefreshAll(ctx); err != nil {
+			logger.Warn("could not refresh every session", slog.Any("error", err))
+		}
+	}
+	a.awaitLinks(ctx)
+	refresh()
+	timer := time.NewTimer(nextSessionLook(a.Sessions.NextConfirmation()))
 	defer timer.Stop()
 	for {
 		select {
@@ -323,9 +333,7 @@ func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
 			return
 		case <-timer.C:
 		}
-		if _, err := a.Sessions.RefreshAll(ctx); err != nil {
-			logger.Warn("could not refresh every session", slog.Any("error", err))
-		}
+		refresh()
 		timer.Reset(nextSessionLook(a.Sessions.NextConfirmation()))
 		// A kept session the host's reboot stopped is brought back.
 		for _, session := range a.Sessions.RecoverKept(ctx) {
@@ -346,6 +354,32 @@ func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
 		// What each session's agent spent, read off its own transcript,
 		// once a minute, whether or not anyone is attached.
 		a.Sessions.ReportUsage()
+	}
+}
+
+// awaitLinks waits until every paired account has its link made, dialled or
+// not: what a look sees change is reported once, to the session's own
+// account's link, and is lost when there is none yet to hold it. A link that
+// is never made costs one interval.
+func (a *App) awaitLinks(ctx context.Context) {
+	if a.links == nil || a.Identities == nil {
+		return
+	}
+	a.Sessions.SetPublisher(a.links)
+	identities, _ := a.Identities.All()
+	made := func() bool {
+		return !slices.ContainsFunc(identities, func(identity pairdomain.Identity) bool {
+			return !identity.Revoked() && a.links.get(identity.Account()) == nil
+		})
+	}
+	ctx, cancel := context.WithTimeout(ctx, sessionLoopInterval)
+	defer cancel()
+	for !made() {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 }
 
@@ -416,33 +450,6 @@ func (a *App) idleStopLoop(ctx context.Context, logger *slog.Logger, after time.
 	}
 }
 
-// updateLoop keeps the host current: the health gate first, then a check at
-// boot and every CheckInterval. A check that fails is logged and retried at
-// the next tick — an unreachable release server is not an incident.
-func (a *App) updateLoop(ctx context.Context, logger *slog.Logger) {
-	gate := time.NewTimer(upddomain.HealthGate)
-	defer gate.Stop()
-	select {
-	case <-ctx.Done():
-		return
-	case <-gate.C:
-		if err := a.Updates.MarkHealthy(); err != nil {
-			logger.Error("could not close the pending update", slog.Any("error", err))
-		}
-	}
-
-	ticker := time.NewTicker(upddomain.CheckInterval)
-	defer ticker.Stop()
-	for {
-		a.checkForUpdate(ctx, logger)
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
 // agentUpdateAfterBoot is how long `run` waits before the first round of
 // agent updates: long enough that a boot, an adoption and the first dial are
 // not competing with a download, short enough that a host that was off when
@@ -484,25 +491,6 @@ func (a *App) updateAgents(ctx context.Context, logger *slog.Logger) {
 		case hostdomain.AgentCurrent:
 			logger.Debug("agent is current", attrs...)
 		}
-	}
-}
-
-func (a *App) checkForUpdate(ctx context.Context, logger *slog.Logger) {
-	a.downloads.Lock()
-	plan, err := a.Updates.Apply(ctx, applyOptions())
-	a.downloads.Unlock()
-	if err != nil {
-		logger.Warn("update check failed", slog.Any("error", err))
-		return
-	}
-	switch plan.Action {
-	case upddomain.ActionNone:
-	case upddomain.ActionBlocked:
-		logger.Info("update available but not applied", slog.String("to", plan.To), slog.String("reason", plan.Reason))
-	case upddomain.ActionUpdate:
-		logger.Info("update waiting for a quiet moment", slog.String("to", plan.To), slog.String("reason", plan.Reason))
-	case upddomain.ActionUpdateNow:
-		logger.Info("update applied", slog.String("from", plan.From), slog.String("to", plan.To))
 	}
 }
 

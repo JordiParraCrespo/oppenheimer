@@ -1,6 +1,6 @@
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettingsDto } from '@oppenheimer/shared/schemas/voice';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { VoiceSettingsSection } from '../sections/voice-settings';
 
 /**
@@ -17,12 +17,15 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-const state = vi.hoisted((): { data: VoiceSettingsDto | null } => ({ data: null }));
+const state = vi.hoisted((): { data: VoiceSettingsDto | null; mutate: Mock } => ({
+  data: null,
+  mutate: vi.fn(),
+}));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useSuspenseVoiceSettings: () => ({ data: state.data }),
   useUpdateVoiceSettings: () => ({
-    mutate: vi.fn(),
+    mutate: state.mutate,
     isPending: false,
     error: null,
     reset: vi.fn(),
@@ -40,14 +43,18 @@ vi.mock('@oppenheimer/design-system-web', async (original) => ({
     'aria-label': label,
     value,
     options,
+    onValueChange,
   }: {
     'aria-label': string;
     value: string | null;
     options: { value: string; label: string }[];
+    onValueChange: (value: string) => void;
   }) => (
     <div role="listbox" aria-label={label} data-value={value ?? ''}>
       {options.map((option) => (
-        <span key={option.value}>{option.label}</span>
+        <button key={option.value} type="button" onClick={() => onValueChange(option.value)}>
+          {option.label}
+        </button>
       ))}
     </div>
   ),
@@ -107,5 +114,34 @@ describe('VoiceSettingsSection', () => {
         name: 'settings.modelProviders.voice.synthesis.voiceLabel',
       }).dataset.value,
     ).toBe('alloy');
+  });
+
+  // What breaks this: a pick saving every row as this page last read them.
+  it("saves a pick with its own row's choices and no other row's", () => {
+    state.data = {
+      ...DEFAULT_VOICE_SETTINGS,
+      synthesisProvider: 'openai',
+      polishProvider: 'openai',
+      available,
+    };
+    render(<VoiceSettingsSection />);
+    const pick = (row: string, option: string) =>
+      within(screen.getByTestId(`voice-${row}`))
+        .getByText(option)
+        .click();
+
+    pick('transcription', 'ChatGPT');
+    expect(state.mutate).toHaveBeenLastCalledWith({
+      transcriptionProvider: 'chatgpt',
+      transcriptionModel: null,
+    });
+    pick('synthesis', 'Nova');
+    expect(state.mutate).toHaveBeenLastCalledWith({
+      synthesisProvider: 'openai',
+      synthesisModel: null,
+      synthesisVoice: 'nova',
+    });
+    pick('polish', 'settings.modelProviders.voice.polish.off');
+    expect(state.mutate).toHaveBeenLastCalledWith({ polishProvider: 'off', polishModel: null });
   });
 });

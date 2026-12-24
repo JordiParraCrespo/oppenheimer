@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { botChannelReplyResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
-import { whatsappContactTurn, whatsappTurn } from '../../domain/bot-whatsapp-turn.policy';
-import { BotChannelAsItGoesFactory } from '../bot-channel-as-it-goes.factory';
-import { type TranscriptWrite, TurnTranscript } from '../turn-transcript.policy';
+import { whatsappContactTurn, whatsappTurn } from '../../domain/channels/bot-whatsapp-turn.policy';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { BotChannelAsItGoesFactory } from '../channels/bot-channel-as-it-goes.factory';
+import { type TranscriptWrite, TurnTranscript } from '../turns/turn-transcript.policy';
 
 /**
  * The owner's message on a channel hears from the bot as it works: what the

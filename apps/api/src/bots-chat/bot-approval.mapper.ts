@@ -12,8 +12,8 @@ import type { ListPage } from '../config/list-page';
 import { toListPageResponse } from '../config/list-page.dto';
 import { BotApprovalOrmEntity } from './database/bot-approval.orm-entity';
 import type { NamedBotApproval } from './database/bot-approval.repository.port';
-import { BotApprovalEntity } from './domain/bot-approval.entity';
-import { botApprovalListCursor } from './domain/bot-list-cursor.policy';
+import { BotApprovalEntity } from './domain/approvals/bot-approval.entity';
+import { botApprovalListCursor } from './domain/messages/bot-list-cursor.policy';
 import {
   type BotApprovalPageResponseDto,
   BotApprovalResponseDto,

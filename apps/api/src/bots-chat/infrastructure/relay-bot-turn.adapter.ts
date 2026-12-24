@@ -20,7 +20,7 @@ import type {
 } from '../../links/application/link-streams.port';
 import { LINK_REGISTRY, LINK_STREAMS } from '../../links/links.di-tokens';
 import { BOT_HOST_TURN_SECONDS, BotTurnLinkMapper } from '../bot-turn-link.mapper';
-import { promptText } from '../domain/bot-prompt-text.policy';
+import { promptText } from '../domain/tools/bot-prompt-text.policy';
 
 /** Past the run's own limit, how long its end may take to arrive before the turn is given up. */
 export const BOT_HOST_TURN_GRACE_MS = 30_000;

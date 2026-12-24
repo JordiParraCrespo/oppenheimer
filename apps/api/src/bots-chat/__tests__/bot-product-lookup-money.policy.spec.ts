@@ -4,7 +4,7 @@ import {
   type ProductListing,
   type ProductQuery,
   verifyPage,
-} from '../domain/bot-product-lookup.policy';
+} from '../domain/web/bot-product-lookup.policy';
 
 const page = { url: 'https://tienda.example/x', retailer: 'tienda.example' };
 const now = new Date('2026-12-04T10:00:00Z');

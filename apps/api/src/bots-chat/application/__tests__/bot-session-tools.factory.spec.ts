@@ -23,17 +23,17 @@ import {
   approvedWriteFake,
   botSessionWatchResolverFake,
 } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { BOT_APPROVAL_RESULT_MAX } from '../../domain/bot-approval.entity';
-import { BotToolPermissionEntity } from '../../domain/bot-tool-permission.entity';
-import { NO_PERMISSIONS, permissionsOf } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotSessionLinkResolver } from '../bot-session-link.resolver';
-import { BotSessionStartResolver } from '../bot-session-start.resolver';
-import { BotSessionToolsFactory } from '../bot-session-tools.factory';
-import { BotSessionWaitResolver } from '../bot-session-wait.resolver';
-import type { BotSessionWatchResolver } from '../bot-session-watch.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+import { BOT_APPROVAL_RESULT_MAX } from '../../domain/approvals/bot-approval.entity';
+import { BotToolPermissionEntity } from '../../domain/approvals/bot-tool-permission.entity';
+import { NO_PERMISSIONS, permissionsOf } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotSessionLinkResolver } from '../sessions/bot-session-link.resolver';
+import { BotSessionStartResolver } from '../sessions/bot-session-start.resolver';
+import { BotSessionToolsFactory } from '../sessions/bot-session-tools.factory';
+import { BotSessionWaitResolver } from '../sessions/bot-session-wait.resolver';
+import type { BotSessionWatchResolver } from '../sessions/bot-session-watch.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const watch = watchUnexpectedCalls();
 
@@ -565,7 +565,7 @@ describe('BotSessionToolsFactory', () => {
       model: 'gpt-6.1-sol',
     });
     expect(result.isError).toBe(true);
-    expect(result.content).toContain('Opus 5.5 (claude-opus-5-5, default)');
+    expect(result.content).toContain('Opus 5.6 (claude-opus-5-6, default)');
     expect(approvals.request).not.toHaveBeenCalled();
     expect(commandBus.execute).not.toHaveBeenCalled();
   });

@@ -98,6 +98,9 @@ Decisions worth knowing before you argue with them:
   handler's private getter or an `application/` resolver, as
   [`automation-limits.resolver.ts`](./src/automations/application/automation-limits.resolver.ts)
   does, and the values are passed in.
+- **One decision sits in the repository: whether a cap is reached.** The count
+  and the insert have to share a lock ([section 4](#4-insert-and-update-boundaries)),
+  so the repository compares them. The cap itself is still an argument.
 
 > **Enforced by** `pnpm check:api-structure` (where a file lives, its name, the
 > caps) and `pnpm --filter @oppenheimer/api arch` (what it may import).
@@ -216,10 +219,9 @@ Three details that break quietly:
 > from `scopedQuery`; a reviewer does.
 > **Status:** shipped: every list has a page or a stated bound. 22 of them also
 > keep an unbounded array for older readers
-> ([inventory](./ARCHITECTURE.md#arrays-kept-beside-their-page)). Two cursors
-> (the host timeline, the session transcript) are still encoded by hand, and
-> two (the Inbox reports, the session list) do not check their key, so a forged
-> one is a 500.
+> ([inventory](./ARCHITECTURE.md#arrays-kept-beside-their-page)). Four cursors
+> (the host timeline, a bot's revisions, a Plan column, the session transcript)
+> are still encoded by hand.
 
 ## 4. Insert and update boundaries
 
@@ -232,11 +234,22 @@ or may stage something, it runs in
 | --- | --- | --- |
 | a new aggregate, not tenant data | `TypeOrmRepositoryBase.insert` | [`user.repository.ts`](./src/users/database/user.repository.ts) |
 | an edit two writers can make | `writeVersioned`, with the handler's work inside `retryOnVersionConflict` | [`host.repository.ts`](./src/hosts/database/host.repository.ts), [`host-write-retry.policy.ts`](./src/hosts/application/host-write-retry.policy.ts) |
+| the same, on a table with no version column | an `UPDATE` of only the columns this edit changed; the entity records which | `save` in [`bot.repository.ts`](./src/bots/database/bot.repository.ts), `saveSettingsIfActive` in [`project.repository.ts`](./src/projects/database/project.repository.ts) |
+| an edit whose rule needs the row as it is now | the row locked, changed by a callback and saved in one transaction | `edit` in [`role.repository.ts`](./src/roles/database/role.repository.ts) |
 | a transition only one writer may win | `UPDATE … WHERE id AND status = <status when loaded>`, won only if one row changed | [`bot-approval.repository.ts`](./src/bots-chat/database/bot-approval.repository.ts) |
-| an insert under a cap | an advisory lock per owner, then count, then insert, in one transaction | [`api-token.repository.ts`](./src/api-tokens/database/api-token.repository.ts) |
+| an insert under a cap | an advisory lock per owner, then count, then insert, in one transaction. `SELECT … FOR UPDATE` on the owner's row does as well. One `INSERT … SELECT` that counts does not: two at once each miss the other's row. A cap kept as one counter row is a conditional upsert on it ([`places-usage.repository.ts`](./src/bots-chat/database/places-usage.repository.ts)) | [`api-token.repository.ts`](./src/api-tokens/database/api-token.repository.ts) |
 | many rows, some already stored | batched `INSERT … ON CONFLICT DO NOTHING RETURNING` | [`inbound-event.repository.ts`](./src/inbound-events/database/inbound-event.repository.ts) |
 | an update that must respect a scope | the scoped read as a sub-query of the `UPDATE` | [`project.repository.ts`](./src/projects/database/project.repository.ts), `saveSettingsIfActive` |
 | a sweep that claims due work | `FOR UPDATE SKIP LOCKED`, restaging the jobs in the same transaction | `restageStalled` in [`automation-run.repository.ts`](./src/automations/database/automation-run.repository.ts) |
+
+**Two edits made at once must both hold.** Writing every column from a copy
+read earlier puts back what someone else has just changed, even when the
+request named one field. Prove it with a spec that loads two copies, changes a
+different field on each and saves both. A client that names the version it read
+is refused with a conflict instead; one that names none has its edit made again
+on the latest row, as
+[`edit-over-rivals.policy.ts`](./src/tasks/application/edit-over-rivals.policy.ts)
+does for tasks and milestones.
 
 The batched insert, in the order that matters. This is
 `InboundEventRepository.recordProcessed`:
@@ -255,12 +268,15 @@ events to stage. A write of several statements that may carry none uses
 
 > **Enforced by** integration specs against a real Postgres, module by module.
 > No check looks for a bare `save` on an existing row.
-> **Status:** partial. `HostRepository` is the only caller of the shared
-> `writeVersioned`; `automations`, `tasks` and the bots' follow-ups version
-> their rows with their own SQL, most others write targeted SQL, and about
-> nine (roles, users, API tokens, feature flags…) still use a blind `save`.
-> `TypeOrmRepositoryBase.saveIf` and `saveVersioned` exist and no API
-> repository calls them. No assignment owns moving them.
+> **Status:** shipped. Repositories no longer save an existing row from a stale copy:
+> users, roles and settings save under a row lock, feature flags and their
+> segments under one lock for all flag writes, and the rest use one of the
+> writes above. The automation, voice and utility-model settings are the
+> exception: each write replaces the whole row
+> ([backlog](./QUALITY-BACKLOG.md#open-findings), B-04). `HostRepository` is the only caller of the shared
+> `writeVersioned`; `automations`, `tasks` and the conversation summaries
+> version their rows with their own SQL. `TypeOrmRepositoryBase.saveIf` and
+> `saveVersioned` exist and no API repository calls them.
 > Rules: [`nestjs-architecture.md`](../../.agents/rules/nestjs-architecture.md)
 > ("Writing an existing aggregate", "A limit, a side effect or a loop is part
 > of the write").
@@ -343,15 +359,26 @@ sequenceDiagram
 
 Rules that are easy to miss:
 
-- **A listener that must be retried says `{ suppressErrors: false }`.** Nest's
-  default logs the rejection and swallows it, so the relay marks the row
-  delivered. Copy
+- **Every listener says what becomes of its failure.** `{ suppressErrors:
+  false }` has the outbox deliver the event again, and is the usual answer.
+  `{ suppressErrors: true }` accepts the loss, and `NOT_RETRIED` in
+  [`event-listener-retry.spec.ts`](./src/__tests__/event-listener-retry.spec.ts)
+  says why. Leaving it out fails that spec: Nest's default logs the rejection
+  and swallows it, so the relay marks the row delivered. Copy
   [`user-deactivated.domain-event-handler.ts`](./src/users/application/event-handlers/user-deactivated.domain-event-handler.ts).
 - **Listeners are idempotent.** Delivery is at least once, and one row is one
   delivery to *every* listener of that event: when one throws, all of them run
   again. Key the effect on a stable id, as
   [`github-pull-wakes.domain-event-handler.ts`](./src/sessions/application/event-handlers/github-pull-wakes.domain-event-handler.ts)
   does.
+- **One failed row does not hold back the rest.** A listener that works through
+  several rows tries them all, then throws the first failure, so the next
+  delivery repeats only what is still owed.
+- **A late delivery reads the current state before it acts.** An event can
+  arrive minutes after it was raised, when a person has already undone what it
+  reports.
+  [`slack-access-lost.domain-event-handler.ts`](./src/automations/application/event-handlers/slack-access-lost.domain-event-handler.ts)
+  does both.
 - **A listener gets a plain object**, the event's fields, not the class. Rely
   on no order between rows: a batch is published concurrently.
 - **Every event and job carries a `reason`**, a sentence that explains the row
@@ -367,12 +394,12 @@ Rules that are easy to miss:
   There is no `@Cron`.
 
 > **Enforced by**
-> [`outbox.integration.spec.ts`](./src/outbox/__tests__/outbox.integration.spec.ts)
-> and [`queue-registration.spec.ts`](./src/queue/__tests__/queue-registration.spec.ts).
-> **Status:** the outbox is shipped. Listener retry is partial: 33 of the 58
-> `@OnEvent` handlers do not set `suppressErrors: false`, so their failures are
-> logged and not retried, and nothing checks for it. They are
-> [residual work of their own](./SCORECARD.md#residual-the-33-listeners).
+> [`outbox.integration.spec.ts`](./src/outbox/__tests__/outbox.integration.spec.ts),
+> [`queue-registration.spec.ts`](./src/queue/__tests__/queue-registration.spec.ts)
+> and [`event-listener-retry.spec.ts`](./src/__tests__/event-listener-retry.spec.ts).
+> Nothing checks that a listener is safe to repeat; a reviewer does.
+> **Status:** shipped. Of the 58 `@OnEvent` listeners, 54 are retried and 4
+> accept the loss, each with its reason in the spec.
 
 ## 7. DTOs and mappers
 
@@ -389,8 +416,9 @@ Take an id, an instant or a URL from
 `instantSchema`, `absoluteUrlSchema`): Zod's own `uuid()`, `datetime()` and
 `url()` refuse values the API has always accepted. Put a `.default()` on the
 create schema only: under `.partial()` it fills the default in, and an update
-resets what the caller left out. The global pipes strip `<…>` from every string and then validate. A body that
-carries code or a transcript opts out with `@KeepsMarkup()`.
+resets what the caller left out. The global pipes drop the characters Postgres
+refuses (NUL, lone surrogates) from everything but passwords, and then validate.
+Markup arrives as typed, so escape it wherever text is written into HTML.
 
 **Responses.** A hand-written class with Swagger decorators in
 `dtos/*.response.dto.ts`. **Only a mapper builds one**: `new XResponseDto()`,
@@ -409,7 +437,7 @@ What goes in the mapper and what does not:
 | --- | --- | --- |
 | copies fields from one shape to another | the mapper | `ProjectMapper.toResponse` |
 | narrows an `unknown` vendor answer | the mapper, once | [`organization.mapper.ts`](./src/organizations/organization.mapper.ts) |
-| parses stored JSON under rules of its own | a domain policy the mapper calls | [`bot-message-step.policy.ts`](./src/bots-chat/domain/bot-message-step.policy.ts) |
+| parses stored JSON under rules of its own | a domain policy the mapper calls | [`bot-message-step.policy.ts`](./src/bots-chat/domain/messages/bot-message-step.policy.ts) |
 | encodes a cursor | `domain/` or `application/*-cursor.policy.ts` | [`project-list-cursor.policy.ts`](./src/projects/domain/project-list-cursor.policy.ts) |
 | decides what a request owes the log, or raises an event | the entity or a domain factory | [`session-log-entry.factory.ts`](./src/sessions/domain/session-log-entry.factory.ts) |
 
@@ -424,11 +452,12 @@ generated client would otherwise leave out of its type.
 
 **After changing a route, a DTO or an error on a route**, run
 `pnpm generate:api-client` and commit `openapi.json` and the generated client.
-No CI step notices when you forget.
+`pnpm ci:local` fails when either is stale.
 
 > **Enforced by** `check:api-structure` (`response-dto-outside-mapper`,
-> `mapper-over-cap`, `mapper-imports-domain-event`) and
-> [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts).
+> `mapper-over-cap`, `mapper-imports-domain-event`),
+> [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts) and the
+> CI step "API document and client are current".
 > **Status:** shipped with no exceptions: no mapper is over the cap and no
 > controller builds a response. The rule is that a command answers an id or
 > nothing, and what no query can read back. About two thirds of the handlers
@@ -465,6 +494,20 @@ flowchart LR
 - An upstream error is folded onto the catalog in the gateway, with the
   original kept as `upstreamCode`:
   [`admin-error.util.ts`](./src/admin/infrastructure/admin-error.util.ts).
+- Write the `detail` yourself; the vendor's own words belong in the log and in
+  `cause`. Three places still pass them on
+  ([backlog](./QUALITY-BACKLOG.md#open-findings), B-01).
+
+**What a route documents.** Each failure its own code can raise, with
+`@ApiProblemResponse`:
+
+- A route that writes and then reads the row back documents the not-found of
+  that read, because the row can be removed in between. Copy
+  [`link-whatsapp.http.controller.ts`](./src/whatsapp/commands/link-whatsapp/link-whatsapp.http.controller.ts);
+  some older create routes do not yet.
+- A route with a `@Throttle` of its own documents 429 `RATE_001`;
+  thirteen older ones do not yet. The global limit is not repeated on every
+  route: [`errors.md`](../docs/docs/errors.md) says any route can answer it.
 
 **A module raises its own entries as named classes.**
 `application/<module>-errors.factory.ts` builds one for every entry of the
@@ -498,9 +541,9 @@ the route; a row in [`errors.md`](../docs/docs/errors.md); a message under
 > [`named-errors.spec.ts`](./src/__tests__/named-errors.spec.ts): a class for
 > every entry of every catalog, and no module raising its own entry plainly.
 > **Status:** shipped in all 28 modules with a catalog. Two bare
-> `NotFoundException`s remain, both on the metrics probe. A missing `cause`
-> and an undocumented `extensions` field are not checked, and the refactor
-> [left some](./SCORECARD.md#gaps-no-assignment-names).
+> `NotFoundException`s remain, both on the metrics probe. Nothing checks for a
+> missing `cause`, an undocumented `extensions` field, or a failure the route
+> does not document ([gaps](./SCORECARD.md#gaps)).
 
 ## 9. Logs and metrics
 
@@ -538,7 +581,7 @@ A metric is a `ModuleMetrics` constant, registered with
 
 > **Enforced by** the type of each builder and its spec; no check requires a
 > builder, or `loggedError`.
-> **Status:** shipped: 29 builders in 14 modules. Most of the 240 logger calls
+> **Status:** shipped: 30 builders in 15 modules. Most of the 245 logger calls
 > build their record in place, which is fine for a line nobody searches for.
 > Two calls are still prose, each because something matches its text.
 > Rules: [`api-config.md`](../../.agents/rules/api-config.md) ("Logging").
@@ -560,7 +603,9 @@ not "tomorrow at the same time"; a calendar day needs the reader's time zone.
 Ports and persistence keep taking `Date`: convert at the edge.
 
 A domain rule that depends on now takes the instant as an argument, which is
-also what makes it testable.
+also what makes it testable. Time that passes inside one process (a timeout, a
+round trip) is measured on the monotonic clock, not with `Date.now()`, which
+jumps when the machine's clock is set: subtract two `performance.now()` readings.
 
 **Money and exact numbers.** Never add, divide or round a cost as a float.
 
@@ -578,11 +623,15 @@ to end it, is in the [package README](../../packages/math/README.md).
 
 > **Enforced by** the packages' own specs. Nothing rejects `Date.now()`
 > arithmetic or float money.
-> **Status:** time is shipped: 122 production files use `Time` or `Duration`.
-> 25 still call `Date.now()`, and `Clock` is not bound in the API. Money is
-> shipped: 12 production files compute or price through the shared helpers.
+> **Status:** time is shipped: 127 production files use `Time` or `Duration`.
+> 20 still call `Date.now()`, each to read one instant or for bookkeeping in
+> memory ([why they stay](./QUALITY-BACKLOG.md#open-findings), A-25), and `Clock`
+> is not bound in the API. Money is shipped: 10 production files import
+> the shared helpers.
 > Costs are still JavaScript numbers on the wire. That is temporary, for
-> compatibility: moving them to decimal strings is planned and not started.
+> compatibility: moving them to decimal strings takes
+> [six stages](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings),
+> and the first is done.
 
 ## 11. Cache and shared state
 
@@ -667,6 +716,10 @@ await this.limiter.exchange(
   an id that a second attempt repeats, as a cloud launch does with its
   `Idempotency-Key`.
 
+**A new gateway adds its case to
+[`upstream-transport.spec.ts`](./src/__tests__/upstream-transport.spec.ts)**: one
+entry in `GATEWAYS` runs it against a stalled, a cut and an oversized answer.
+
 Copy [`google-places.gateway.ts`](./src/bots-chat/infrastructure/google-places.gateway.ts),
 which does all of it in one method. What does not go through it, and why, is in
 the [`backend-core` README](../../packages/backend/core/README.md).
@@ -678,7 +731,8 @@ providers; [`src/voice/`](./src/voice/) is the worked example and
 > **Enforced by**
 > [`upstream-transport.spec.ts`](./src/__tests__/upstream-transport.spec.ts) and
 > the voice module's `speech-transport.spec.ts`: a stalled, cut or oversized
-> answer from each vendor. Nothing refuses a bare `fetch` in a new gateway.
+> answer from each vendor. Nothing refuses a bare `fetch` in a new gateway, or
+> notices one with no case in the spec.
 > **Status:** shipped for every vendor called over HTTP by our own code. No
 > production file calls `fetch` itself. `web_fetch` keeps its own guarded
 > client, and Resend, S3 and SMTP use their SDKs, with no deadline of ours.
@@ -723,16 +777,16 @@ flowchart TB
   which `BotsChatModule` passes to `createBotEngine(hosts, own)`. It keeps
   everything a product decides. The path of a turn is
   [`run-bot-turn.command-handler.ts`](./src/bots-chat/commands/run-bot-turn/run-bot-turn.command-handler.ts)
-  → [`bot-turn-context.resolver.ts`](./src/bots-chat/application/bot-turn-context.resolver.ts)
-  → [`bot-turn-key-failover.resolver.ts`](./src/bots-chat/application/bot-turn-key-failover.resolver.ts)
-  → [`turn-transcript.policy.ts`](./src/bots-chat/application/turn-transcript.policy.ts).
+  → [`bot-turn-context.resolver.ts`](./src/bots-chat/application/turns/bot-turn-context.resolver.ts)
+  → [`bot-turn-key-failover.resolver.ts`](./src/bots-chat/application/turns/bot-turn-key-failover.resolver.ts)
+  → [`turn-transcript.policy.ts`](./src/bots-chat/application/turns/turn-transcript.policy.ts).
 
 Where a change goes:
 
 | Change | Where |
 | --- | --- |
 | a model provider on a wire format we speak | a case in `createModelProvider`, and the route in `createBotEngine` |
-| a tool for the bot | [`bot-tool.factory.ts`](./src/bots-chat/application/bot-tool.factory.ts) and the module's tools, with a failing eval case first |
+| a tool for the bot | [`bot-tool.factory.ts`](./src/bots-chat/application/tools/bot-tool.factory.ts) and the module's tools, with a failing eval case first |
 | words the model reads | Markdown in `domain/prompts/`, then `pnpm --filter @oppenheimer/api generate:prompts` ([`AGENTS.md`](./AGENTS.md)) |
 | what a turn on the own loop does | `run-bot-turn.ts` in the SDK, never the adapter: every host shares it |
 | retry on the same key | the engine's `FailoverPolicy`, which a host can replace with `failover` |
@@ -745,14 +799,13 @@ Where a change goes:
 > package's `arch`, fails if the SDK reaches an agent SDK.
 > [`own-loop-bot-engine.adapter.spec.ts`](./src/bots-chat/infrastructure/__tests__/own-loop-bot-engine.adapter.spec.ts)
 > plays the same nine turns in the API and in a standalone process, and expects
-> the same events. `check:public-api` does not read the SDK's entry.
+> the same events. `check:public-api` reads every entry the SDK exports.
 > **Status:** partial. The SDK is shipped, and the own loop runs for a workspace
 > whose `bot_engine` flag is `own`; the default is `sdk`. Not built on the own
 > loop: compaction, the engine's own tools, Claude subscription tokens, ChatGPT
 > sign-ins, host turns.
-> **Pending:** the eval on a live z.ai model. The project owner deferred it for
-> the merge into `api-arch-refactor` only; it
-> [must pass before any merge to `main`](./SCORECARD.md#required-before-main).
+> **Pending:** the bot-memory eval on a live z.ai model passed at `e0c89a3c`, and
+> [has to pass again on the commit that merges to `main`](./SCORECARD.md#required-before-main).
 > **Undo:** set the workspace's `bot_engine` flag to `sdk`; no deploy is needed.
 
 ## 14. Tests
@@ -781,11 +834,12 @@ const projects = projectRepositoryFake({ findOneById: async () => Some(project) 
 **A new port gets a new fake, listing every method**, built with `fakeOf`
 ([`port-fake.spec-support.ts`](./src/__tests__/port-fake.spec-support.ts)).
 [`port-fakes.spec.ts`](./src/__tests__/port-fakes.spec.ts) reads the port's
-source and fails when the fake misses a method. That spec is the only guard:
-**nothing in CI type-checks an API spec**, because the build excludes them and
-Vitest strips types. A cast (`{} as unknown as FooPort`) or a `Pick<…>` literal
-of your own therefore keeps passing after the port changes. A fake of
-`manager.query` answers in the driver's shape ([section 3](#3-query-boundaries)).
+source and fails when the fake misses a method. CI type-checks the API's specs
+too (`pnpm --filter @oppenheimer/api typecheck`), so a fake whose answer has the
+wrong type fails there. Vitest itself strips types: a spec can pass on its own
+and fail that step. A cast (`{} as unknown as FooPort`) hides the drift from both.
+A fake of `manager.query` answers in the driver's shape
+([section 3](#3-query-boundaries)).
 
 Helpers go in the module's own `__tests__/*.spec-support.ts`, and production
 code may not import from there.
@@ -797,10 +851,10 @@ pnpm --filter @oppenheimer/api test:relay-e2e      # by hand: no CI step runs it
 ```
 
 > **Enforced by** `check:api-structure` (placement), `arch`
-> (`production-imports-no-tests`) and `port-fakes.spec.ts`.
-> **Status:** shipped: no port is faked through `as unknown as …Port`, down from
-> 372 lines. A few specs still list a small port by hand. The API's specs hold
-> type errors that CI does not see (135 when #1482 counted them).
+> (`production-imports-no-tests`), the `Typecheck` step and `port-fakes.spec.ts`.
+> **Status:** shipped: one port is still faked through `as unknown as …Port`, in
+> `tasks.integration.spec.ts`, down from 372 lines. A few specs list a small port
+> by hand.
 > Rules: [`testing-backend.md`](../../.agents/rules/testing-backend.md); the
 > value bar is the `/test-audit` skill.
 
@@ -823,8 +877,8 @@ node scripts/evals/record.mjs --skip "<why no eval can see this>"
   to agentic code asks again.
 - **The default run does not use `createBotEngine`.** The harness has a loop
   of its own. Changing the agents SDK needs
-  `BOT_EVAL_ENGINE=own` and a provider key. **One such run is still owed**, on
-  the final candidate, [before any merge to `main`](./SCORECARD.md#required-before-main).
+  `BOT_EVAL_ENGINE=own` and a provider key. **One such run is owed on the final
+  candidate**, [before the merge to `main`](./SCORECARD.md#required-before-main).
 - Specs and Markdown outside a `prompts/` folder owe nothing.
 
 > **Enforced by** [`verify-guard.mjs`](../../.agents/hooks/verify-guard.mjs),
@@ -847,14 +901,14 @@ pnpm ci:local --all                            # everything
 
 ```mermaid
 flowchart LR
-  lint["lint<br/>Biome, structure, arch, budgets"]
+  lint["lint<br/>Biome, structure, arch, types, budgets"]
   go["go"]
   evals["evals<br/>fixtures only, no model call"]
-  test["test<br/>build, unit, public API"]
+  test["test<br/>build, unit, public API, API client"]
   services["services<br/>Postgres, Redis, stubs"]
   integration["integration"]
   e2e["e2e<br/>API only"]
-  test -.->|"build, before arch"| lint
+  test -.->|"build, before arch and types"| lint
   services --> integration
   services --> e2e
 ```
@@ -869,9 +923,8 @@ flowchart LR
 - A new check is a step in [`plan.mjs`](../../scripts/ci/plan.mjs), nowhere
   else. Never raise a budget or a cap to get green.
 
-> **Status:** shipped. What it does not run: type-checking of API specs,
-> whether `openapi.json` and the client are current, the relay e2e, model
-> evals. The order of a pull request's steps is the
+> **Status:** shipped. What it does not run: the relay e2e and the model evals.
+> The order of a pull request's steps is the
 > [`/steward` skill](../../.agents/skills/steward/SKILL.md).
 
 ## 17. Rollback
@@ -917,6 +970,9 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | no agent SDK behind the bot turn SDK | `pnpm --filter @oppenheimer/backend-agents arch` | none |
 | the agents SDK imports nothing but itself, in code and in types | its `build` (no Node types), `arch`, `smoke` and `pnpm check:public-api` | none |
 | what the agents SDK exports, by name | `public-api.spec.ts` in the package | [`exports.txt`](../../packages/agents-sdk/api/exports.txt) |
+| `openapi.json` and the generated client are current | the CI step "API document and client are current" ([`check-api-client.mjs`](../../scripts/check-api-client.mjs)) | none |
+| the API's code and specs type-check | `pnpm --filter @oppenheimer/api typecheck` | none |
+| what becomes of a listener's failure | `event-listener-retry.spec.ts` | `NOT_RETRIED` in the spec |
 | copied code | `pnpm check:duplication` | [`duplication-budget.json`](../../scripts/duplication-budget.json) |
 | scopes, policies and authentication on every route | `route-scope-coverage`, `route-policy-coverage` and `route-auth-coverage` specs | their inventories |
 | error codes documented and translated | `error-catalog-coverage.spec.ts` | none |
@@ -935,17 +991,16 @@ have no such check: remove a dead one yourself.
 **Nothing catches these. Look for them in review:**
 
 - [ ] A tenant read starts from `scopedQuery(scope)`.
-- [ ] An existing row is not written with a bare `save` when two writers can
-      reach it.
+- [ ] An existing row is not written whole from an earlier read when two writers
+      can reach it.
 - [ ] A cap is counted under a lock in the insert's transaction.
-- [ ] A listener whose failure matters sets `suppressErrors: false`, and is
-      idempotent.
+- [ ] A retried listener is safe to repeat, tries every row before it throws,
+      and reads the current state first.
 - [ ] An outbound call goes through `fetchUpstream`, and a write whose answer
       can be lost is safe to send again.
 - [ ] An error raised in a `catch` carries its `cause`.
 - [ ] Each failure the route can raise has its `@ApiProblemResponse`, and it
       is a catalog entry and not a bare Nest exception.
-- [ ] `pnpm generate:api-client` ran after a contract change.
 - [ ] A log line carries no prompt, recipient, email or upstream detail, and a
       caught error goes through `loggedError` or `loggedStack`.
 - [ ] A cost is not rounded as a float, and a day is not 24 hours when a

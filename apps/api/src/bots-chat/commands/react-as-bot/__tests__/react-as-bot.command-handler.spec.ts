@@ -8,11 +8,14 @@ import { botChannelReplyResolverFake } from '../../../__tests__/bots-chat-collab
 import type {
   BotChannelReplyResolver,
   ChannelReactOutcome,
-} from '../../../application/bot-channel-reply.resolver';
+} from '../../../application/channels/bot-channel-reply.resolver';
 import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotMessageEntity, type BotMessageProps } from '../../../domain/bot-message.entity';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import {
+  BotMessageEntity,
+  type BotMessageProps,
+} from '../../../domain/messages/bot-message.entity';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { ReactAsBotCommand } from '../react-as-bot.command';
 import { ReactAsBotCommandHandler } from '../react-as-bot.command-handler';
 

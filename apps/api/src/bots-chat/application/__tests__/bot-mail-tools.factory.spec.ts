@@ -11,11 +11,11 @@ import {
   botAttachmentFilesFake,
   botAttachmentRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
-import { BotMailToolsFactory, MAIL_ATTACHMENTS_PER_TURN } from '../bot-mail-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { BotMailToolsFactory, MAIL_ATTACHMENTS_PER_TURN } from '../mail/bot-mail-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The mail tools as the model sees them: an account named by its name, address

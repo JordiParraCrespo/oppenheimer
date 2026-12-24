@@ -7,14 +7,14 @@
  */
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import { BOT_TASK_WAKE_DEFAULT } from '@oppenheimer/shared';
-import { BotSubscriptionEntity } from '../domain/bot-subscription.entity';
+import { BotSubscriptionEntity } from '../domain/subscriptions/bot-subscription.entity';
 import {
   type TaskWake,
   taskWakeFor,
   taskWakeSourceKey,
   taskWakeText,
   taskWakeTurn,
-} from '../domain/bot-task-wake.policy';
+} from '../domain/subscriptions/bot-task-wake.policy';
 
 type PlanProps = Parameters<typeof BotSubscriptionEntity.subscribeToPlan>[0];
 

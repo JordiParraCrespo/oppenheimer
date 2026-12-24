@@ -4,7 +4,7 @@ import { requireFound } from '@oppenheimer/backend-core';
 import { BotsChatFormNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_FORM_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
-import type { BotFormEntity } from '../../domain/bot-form.entity';
+import type { BotFormEntity } from '../../domain/questions/bot-form.entity';
 import { FindBotFormQuery } from './find-bot-form.query';
 
 /** One form of a bot in the caller's workspace: what a submission answers with. */

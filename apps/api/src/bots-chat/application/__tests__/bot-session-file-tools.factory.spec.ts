@@ -10,12 +10,15 @@ import {
   botAttachmentRepositoryFake,
 } from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { SHOWN_IMAGES_DATA_KEY, SHOWN_IMAGES_PER_TURN } from '../../domain/bot-shown-image.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import {
+  SHOWN_IMAGES_DATA_KEY,
+  SHOWN_IMAGES_PER_TURN,
+} from '../../domain/messages/bot-shown-image.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
-import { BotSessionFileToolsFactory } from '../bot-session-file-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { BotSessionFileToolsFactory } from '../sessions/bot-session-file-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * `show_session_file` as the model sees it: an image an agent shared is shown

@@ -12,7 +12,7 @@ import {
 } from '../../bots-chat.di-tokens';
 import type { BotMemoryDreamRepositoryPort } from '../../database/bot-memory-dream.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import { dreamLine, undoLineId } from '../../domain/bot-dream.policy';
+import { dreamLine, undoLineId } from '../../domain/memory/bot-dream.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { UndoBotMemoryDreamCommand } from './undo-bot-memory-dream.command';
 

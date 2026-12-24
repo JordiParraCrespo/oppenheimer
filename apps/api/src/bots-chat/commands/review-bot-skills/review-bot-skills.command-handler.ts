@@ -7,8 +7,8 @@ import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/u
 import {
   BotSkillReviewResolver,
   type SkillReview,
-} from '../../application/bot-skill-review.resolver';
-import { isFinalRefusal, skillReviewChange } from '../../domain/bot-skill-review.policy';
+} from '../../application/skills/bot-skill-review.resolver';
+import { isFinalRefusal, skillReviewChange } from '../../domain/skills/bot-skill-review.policy';
 import { ReviewBotSkillsCommand } from './review-bot-skills.command';
 
 /**

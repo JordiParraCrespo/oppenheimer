@@ -6,6 +6,7 @@ import {
   putInboxMarkSchema,
   updateAutomationSchema,
   updateOrganizationSchema,
+  updateProfileSchema,
   updateUserSchema,
 } from '../index';
 
@@ -49,6 +50,44 @@ describe('a PATCH body', () => {
 
   it('drops the field an automation is not updated by', () => {
     expect(updateAutomationSchema.parse({ version: 3, active: false })).toEqual({ version: 3 });
+  });
+});
+
+describe('a profile’s names', () => {
+  it('are never spaces alone, and lose the ones around them', () => {
+    expect(updateProfileSchema.safeParse({ firstName: '   ' }).success).toBe(false);
+    expect(updateProfileSchema.safeParse({ lastName: '   ' }).success).toBe(false);
+    expect(updateProfileSchema.parse({ firstName: ' Ada ' })).toEqual({ firstName: 'Ada' });
+  });
+});
+
+describe('a one-time schedule', () => {
+  const once = (date: string) => ({
+    ...AUTOMATION,
+    triggers: [
+      {
+        source: 'schedule',
+        frequency: 'once',
+        hour: 9,
+        minute: 0,
+        timezone: 'Europe/Madrid',
+        date,
+      },
+    ],
+  });
+
+  // `Date` rolls these over, so one saved ran on a day nobody picked.
+  it.each(['2027-02-31', '2027-02-29', '2027-04-31', '2027-13-01', '2027-00-10', '2027-01-00'])(
+    'refuses %s, a day that does not exist, naming the date',
+    (date) => {
+      expect(createAutomationSchema.safeParse(once(date)).error?.issues).toMatchObject([
+        { path: ['triggers', 0, 'date'] },
+      ]);
+    },
+  );
+
+  it.each(['2027-02-28', '2028-02-29', '2027-12-31'])('takes %s', (date) => {
+    expect(createAutomationSchema.safeParse(once(date)).success).toBe(true);
   });
 });
 

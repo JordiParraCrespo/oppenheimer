@@ -1,4 +1,5 @@
 import { BOT_SUBAGENT_PROGRESS_TASK_MAX, botStreamEventSchema } from '@oppenheimer/shared';
+import { BOT_TOOL_OUTPUT_MAX } from '../domain/tools/bot-tool-text.policy';
 import {
   SUBAGENT_RESULT_MAX,
   SUBAGENT_TASK_MAX,
@@ -7,8 +8,7 @@ import {
   subagentStatusOf,
   toQueuedSubagentProgress,
   toSubagentRuns,
-} from '../domain/bot-subagent.policy';
-import { BOT_TOOL_OUTPUT_MAX } from '../domain/bot-tool-text.policy';
+} from '../domain/turns/bot-subagent.policy';
 
 /**
  * The rules of a bot's subagents: how a child's end becomes its status

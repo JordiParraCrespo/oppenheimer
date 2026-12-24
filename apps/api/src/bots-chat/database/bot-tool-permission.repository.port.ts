@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotToolPermissionEntity } from '../domain/bot-tool-permission.entity';
+import type { BotToolPermissionEntity } from '../domain/approvals/bot-tool-permission.entity';
 
 export interface BotToolPermissionRepositoryPort {
   /** A bot's settings and grants, newest first, as its owner's workspace reads them. */

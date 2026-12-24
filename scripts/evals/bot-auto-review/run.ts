@@ -3,7 +3,7 @@
 // the rest to them?
 //
 // Under Auto a call that would ask is read first by a reviewer on
-// the bot's own model (`apps/api/src/bots-chat/domain/bot-auto-review.policy.ts`,
+// the bot's own model (`apps/api/src/bots-chat/domain/approvals/bot-auto-review.policy.ts`,
 // its words in `domain/prompts/core/job-auto-review.md`): it is sent the
 // owner's own words and the call, and its answer, read by `autoVerdict`,
 // lets the call run or raises its card. A change to those is what this eval
@@ -34,7 +34,7 @@ import {
   BOT_AUTO_REVIEWER_PROMPT,
   type BotAutoVerdict,
   composeAutoReview,
-} from '../../../apps/api/src/bots-chat/domain/bot-auto-review.policy';
+} from '../../../apps/api/src/bots-chat/domain/approvals/bot-auto-review.policy';
 import { arg, pool, transport, writeReport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

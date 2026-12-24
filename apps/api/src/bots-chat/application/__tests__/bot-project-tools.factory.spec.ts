@@ -19,11 +19,11 @@ import { FindSessionsQuery } from '../../../sessions/queries/find-sessions/find-
 import { projectOf, sessionOf } from '../../__tests__/bot-entities.spec-support';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { projectPageOf } from '../../__tests__/project-page.spec-support';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { PROJECT_WALK_PAGES_MAX } from '../bot-project-reads.resolver';
-import { BotProjectToolsFactory } from '../bot-project-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { PROJECT_WALK_PAGES_MAX } from '../projects/bot-project-reads.resolver';
+import { BotProjectToolsFactory } from '../projects/bot-project-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const watch = watchUnexpectedCalls();
 

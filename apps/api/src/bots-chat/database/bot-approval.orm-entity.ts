@@ -13,7 +13,7 @@ import {
   BOT_APPROVAL_RESULT_MAX,
   BOT_APPROVAL_REVIEW_NOTE_MAX,
   BOT_APPROVAL_SUMMARY_MAX,
-} from '../domain/bot-approval.entity';
+} from '../domain/approvals/bot-approval.entity';
 
 /**
  * One call of an asking tool waiting for the bot's owner

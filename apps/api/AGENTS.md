@@ -88,7 +88,7 @@ says which, when a capability has several (`mail/tools-write.md`,
 `sessions/wake-failed.md`). Folder and file are the id
 (`core/system-rules`), so a new capability is a new folder, and everything
 it tells a model is in it, plus one row in `BOT_CAPABILITIES`
-(`bots-chat/domain/bot-capability.policy.ts`): its "What you can do"
+(`bots-chat/domain/tools/bot-capability.policy.ts`): its "What you can do"
 label, what a new bot's hello says of it, the sections that hold on every
 turn offering its tools, and its built-in skills. The prompt's core names
 no capability; it reads that list. A module with few prompts (`src/sessions/`) keeps one
@@ -100,7 +100,7 @@ whoever edits the file (why a sentence is there, the incident behind it) and
 is never sent. `apps/api/scripts/prompt-files.mjs` says the rest.
 
 The code reads the words by id through the module's `promptText`
-(`bots-chat/domain/bot-prompt-text.policy.ts`), typed by
+(`bots-chat/domain/tools/bot-prompt-text.policy.ts`), typed by
 `prompts/prompts.gen.ts`: a prompt renamed or a slot left unfilled does not
 compile. After editing a `.md`, run
 `pnpm --filter @oppenheimer/api generate:prompts` and commit the module

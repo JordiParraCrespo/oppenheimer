@@ -12,10 +12,10 @@ import { FindPlanSummaryQuery } from '../../../tasks/queries/find-plan-summary/f
 import { FindTaskQuery } from '../../../tasks/queries/find-task/find-task.query';
 import { FindTasksQuery } from '../../../tasks/queries/find-tasks/find-tasks.query';
 import { projectPageOf } from '../../__tests__/project-page.spec-support';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotPlanToolsFactory } from '../bot-plan-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotPlanToolsFactory } from '../projects/bot-plan-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The project and plan tools a bot reads and writes through: each dispatches

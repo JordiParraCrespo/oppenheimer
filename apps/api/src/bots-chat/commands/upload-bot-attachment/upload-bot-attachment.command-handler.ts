@@ -11,7 +11,10 @@ import {
 } from '../../application/bots-chat-errors.factory';
 import { BOT_ATTACHMENT_FILES, BOT_ATTACHMENT_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { BotAttachmentEntity, isBotImageMimeType } from '../../domain/bot-attachment.entity';
+import {
+  BotAttachmentEntity,
+  isBotImageMimeType,
+} from '../../domain/messages/bot-attachment.entity';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
 import { UploadBotAttachmentCommand } from './upload-bot-attachment.command';
 

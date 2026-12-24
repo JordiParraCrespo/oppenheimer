@@ -6,6 +6,9 @@ ARG VERSION=dev
 # is copied. go.work is left out (it lists modules the image does not carry,
 # e2e/netsim among them) and GOWORK=off keeps the module buildable alone.
 ENV GOWORK=off
+# The image ships GOTOOLCHAIN=local, which ignores go.mod's toolchain line and
+# builds with whatever 1.26 the tag holds.
+ENV GOTOOLCHAIN=auto
 COPY packages/go/ ./packages/go/
 COPY apps/runner/go.mod apps/runner/go.sum ./apps/runner/
 RUN --mount=type=cache,target=/go/pkg/mod cd apps/runner && go mod download

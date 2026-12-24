@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createRoleSchema,
-  roleEditorSchema,
-  roleResponseSchema,
+  permissionSchema,
   updateRolePermissionsSchema,
   updateRoleSchema,
 } from '../role.schema.js';
@@ -24,7 +23,6 @@ describe('a role’s rules', () => {
     ['createRoleSchema', createRoleSchema],
     ['updateRoleSchema', updateRoleSchema],
     ['updateRolePermissionsSchema', updateRolePermissionsSchema],
-    ['roleEditorSchema', roleEditorSchema],
   ])('%s refuses a deny written with $or, naming it', (_name, schema) => {
     const result = schema.safeParse({ name: 'reviewer', permissions: [rule] });
 
@@ -40,6 +38,6 @@ describe('a role’s rules', () => {
   });
 
   it('can be read when they were saved before the check', () => {
-    expect(roleResponseSchema.shape.permissions.parse([rule])).toEqual([rule]);
+    expect(permissionSchema.parse(rule)).toEqual(rule);
   });
 });

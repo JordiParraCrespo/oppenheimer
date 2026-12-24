@@ -25,8 +25,9 @@ export const pullRequestsKeys = {
   repositories: () => [...pullRequestsKeys.all, 'repositories'] as const,
   /** The watched ones, a page at a time: Settings → Watched repositories, and its count. */
   watchedRepositories: () => [...pullRequestsKeys.repositories(), 'watched'] as const,
+  repositorySearches: () => [...pullRequestsKeys.repositories(), 'search'] as const,
   /** The picker's first matches for what was typed, watched or not. */
-  repositorySearch: (q: string) => [...pullRequestsKeys.repositories(), 'search', q] as const,
+  repositorySearch: (q: string) => [...pullRequestsKeys.repositorySearches(), q] as const,
   analytics: () => [...pullRequestsKeys.all, 'analytics'] as const,
   analyticsRange: (
     range: PullRequestAnalyticsRange,

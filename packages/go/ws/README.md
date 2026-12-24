@@ -28,10 +28,10 @@ to the API.
 
 `pump.go`
 
-- `Pump(ctx, conn, Source, PumpOptions)` — the one goroutine that writes to a
-  socket: frames from a `Source` in its order, and a ping every
-  `PingInterval` bounded by `PingTimeout`, served between two frames when
-  the socket is busy. Each write is bounded by `WriteTimeout`. It returns the
+- `Pump(ctx, conn, Source, PumpOptions)` — what writes to a socket: frames
+  from a `Source` in its order, and beside them a ping every `PingInterval`
+  bounded by `PingTimeout`, which goes out between two frames and whose pong
+  no frame waits for. Each write is bounded by `WriteTimeout`. It returns the
   first failure, wrapping `ErrWrite` or `ErrPing` ("write: …", "ping: …"),
   the source's error, or ctx's; a write or ping that fails once ctx is done
   reports ctx's error.

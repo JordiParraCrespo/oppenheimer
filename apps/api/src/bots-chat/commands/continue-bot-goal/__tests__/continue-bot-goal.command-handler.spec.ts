@@ -20,14 +20,14 @@ import {
   botGoalResolverFake,
   botGoalReviewResolverFake,
 } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotGoalResolver } from '../../../application/bot-goal.resolver';
-import type { BotGoalReviewResolver } from '../../../application/bot-goal-review.resolver';
+import type { BotGoalResolver } from '../../../application/follow-ups/bot-goal.resolver';
+import type { BotGoalReviewResolver } from '../../../application/follow-ups/bot-goal-review.resolver';
 import type { BotGoalRepositoryPort } from '../../../database/bot-goal.repository.port';
 import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotGoalEntity, type BotGoalProps } from '../../../domain/bot-goal.entity';
-import type { BotGoalVerdict } from '../../../domain/bot-goal-review.policy';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import { BotGoalEntity, type BotGoalProps } from '../../../domain/follow-ups/bot-goal.entity';
+import type { BotGoalVerdict } from '../../../domain/follow-ups/bot-goal-review.policy';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { ContinueBotGoalCommand } from '../continue-bot-goal.command';
 import { ContinueBotGoalCommandHandler } from '../continue-bot-goal.command-handler';
 

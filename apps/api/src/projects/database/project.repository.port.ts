@@ -74,14 +74,15 @@ export interface ProjectRepositoryPort {
    */
   insert(entity: ProjectEntity): Promise<ProjectInsertOutcome>;
   /**
-   * Write what a person may change — the name, the defaults and the
-   * repositories as a whole set — to a project that is still active,
-   * returning the stored project.
+   * Write the settings this edit changed (the name, the defaults, the
+   * repositories as a whole set) to a project that is still active, returning
+   * the stored project. A setting it left alone keeps what a concurrent edit
+   * wrote.
    *
    * `None` when nothing was updated: the project is gone or archived. A targeted
    * `UPDATE … WHERE "archivedAt" IS NULL` rather than writing the whole
    * aggregate back, so a save that loaded before an archive cannot carry a
-   * stale `archivedAt` over it; the repositories are replaced in the same
+   * stale `archivedAt` over it; edited repositories are replaced in the same
    * transaction, and only when that update landed.
    */
   saveSettingsIfActive(scope: AccessScope, entity: ProjectEntity): Promise<Option<ProjectEntity>>;

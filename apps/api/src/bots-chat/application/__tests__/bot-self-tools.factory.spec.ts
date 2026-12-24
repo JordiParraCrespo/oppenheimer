@@ -14,12 +14,12 @@ import { FindBotDocumentQuery } from '../../../bots/queries/find-bot-document/fi
 import { FindBotDocumentsQuery } from '../../../bots/queries/find-bot-documents/find-bot-documents.query';
 import { FindBotMemoryQuery } from '../../../bots/queries/find-bot-memory/find-bot-memory.query';
 import { FindBotMemoryFactQuery } from '../../../bots/queries/find-bot-memory-fact/find-bot-memory-fact.query';
-import { BotMessageEntity } from '../../domain/bot-message.entity';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotMessageEntity } from '../../domain/messages/bot-message.entity';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { SearchBotConversationQuery } from '../../queries/search-bot-conversation/search-bot-conversation.query';
-import { BotSelfToolsFactory } from '../bot-self-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { BotSelfToolsFactory } from '../tools/bot-self-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The tools a bot shapes itself with: each dispatches the bots module's own

@@ -13,7 +13,7 @@ import {
   followUpJobAction,
   followUpOutcomeIsHeard,
   nextFollowUpJob,
-} from '../domain/bot-follow-up.policy';
+} from '../domain/follow-ups/bot-follow-up.policy';
 
 const NOW = new Date('2026-11-29T15:00:00Z');
 const MINUTE = 60_000;

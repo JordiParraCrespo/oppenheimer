@@ -5,7 +5,7 @@ import {
   describeIssueRow,
   type IssueCommentView,
   type IssueView,
-} from '../application/bot-issue-text.policy';
+} from '../application/github/bot-issue-text.policy';
 import { context, FAILED, NOTE, read, refused } from './github-text.spec-support';
 
 /**

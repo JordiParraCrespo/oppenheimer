@@ -156,7 +156,11 @@ export class MilestoneRepository
           projectId: milestone.projectId,
           version: () => 'version + 1',
         });
-      return this.whereOwnRow(query, milestone).execute();
+      return this.whereOwnRow(
+        query,
+        milestone,
+        milestone.expectedVersion ?? milestone.version,
+      ).execute();
     });
   }
 
@@ -186,14 +190,16 @@ export class MilestoneRepository
     }
   }
 
-  private whereOwnRow<Q extends WhereExpressionBuilder>(query: Q, milestone: MilestoneEntity): Q {
+  private whereOwnRow<Q extends WhereExpressionBuilder>(
+    query: Q,
+    milestone: MilestoneEntity,
+    expected: number | null = milestone.expectedVersion,
+  ): Q {
     query.where('id = :id AND "organizationId" = :organizationId', {
       id: milestone.id,
       organizationId: milestone.organizationId,
     });
-    if (milestone.expectedVersion !== null) {
-      query.andWhere('version = :expected', { expected: milestone.expectedVersion });
-    }
+    if (expected !== null) query.andWhere('version = :expected', { expected });
     return query;
   }
 

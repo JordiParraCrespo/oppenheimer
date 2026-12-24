@@ -4,12 +4,12 @@ import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec
 import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { UseHostComputerCommand } from '../../../sessions/commands/use-host-computer/use-host-computer.command';
 import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { computerCommandIdOf } from '../bot-computer.policy';
-import { BotComputerToolsFactory } from '../bot-computer-tools.factory';
-import { BotHostTargetResolver } from '../bot-host-target.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { computerCommandIdOf } from '../hosts/bot-computer.policy';
+import { BotComputerToolsFactory } from '../hosts/bot-computer-tools.factory';
+import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const watch = watchUnexpectedCalls();
 

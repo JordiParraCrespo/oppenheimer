@@ -31,7 +31,8 @@ import { SESSION_STATUS } from '../lib/session-state';
  * searches the workspace's sessions this task is not on yet, the task's
  * project's first under its name; Enter links the first match. A session may
  * be on several tasks. Linking moves a task in To do to In progress, unless
- * it moved since the pane opened.
+ * it moved since the pane opened. A sessions read that fails says so above
+ * the rows, with Retry, apart from a link that failed.
  */
 export function LinkSessionPicker({ task }: { task: TaskEntity }) {
   const { t } = useTranslation();
@@ -42,10 +43,11 @@ export function LinkSessionPicker({ task }: { task: TaskEntity }) {
   const projectRead = useProject(task.projectId);
   const projectName =
     projectRead.data?.name ?? (projectRead.isError ? t('common.projectPicker.unread') : '…');
-  const { data: free } = useSessions({
+  const sessionsRead = useSessions({
     select: (rows) =>
       rows.filter((row) => !task.sessions.some((link) => link.sessionId === row.id)),
   });
+  const free = sessionsRead.data;
   const { data: online } = useHosts({
     select: (rows) => new Map(rows.map((row) => [row.id, row.online])),
   });
@@ -130,12 +132,26 @@ export function LinkSessionPicker({ task }: { task: TaskEntity }) {
             onDismiss={link.reset}
             className="m-1"
           />
+          <ErrorAlert
+            message={sessionsRead.isError ? t('sessions.sidebar.loadFailed') : null}
+            className="m-1"
+            action={
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={sessionsRead.isFetching}
+                onClick={() => void sessionsRead.refetch()}
+              >
+                {t('common.retry')}
+              </Button>
+            }
+          />
           <ChipSelectList aria-label={t('tasks.link.search')} className="flex flex-col">
             {mine.length ? heading(t('tasks.link.inProject', { name: projectName })) : null}
             {mine.map(row)}
             {mine.length && others.length ? heading(t('tasks.link.others')) : null}
             {others.map(row)}
-            {free === undefined ? (
+            {sessionsRead.isPending ? (
               // The sessions have not answered: rows to come, not "no sessions".
               <div aria-busy className="flex flex-col">
                 <LoadingStatus />
@@ -146,13 +162,14 @@ export function LinkSessionPicker({ task }: { task: TaskEntity }) {
                   </span>
                 ))}
               </div>
-            ) : matching.length ? null : (
+            ) : null}
+            {free && matching.length === 0 ? (
               <ChipSelectEmpty>
-                {free?.length
+                {free.length
                   ? t('tasks.link.noMatch', { query: query.trim() })
                   : t('tasks.link.empty')}
               </ChipSelectEmpty>
-            )}
+            ) : null}
           </ChipSelectList>
         </ChipSelectCombobox>
       </ChipSelectPopup>

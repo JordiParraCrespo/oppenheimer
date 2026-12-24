@@ -53,7 +53,9 @@ describe('BotHomeHostForm', () => {
 
     expect(onSubmit).not.toHaveBeenCalled();
     fireEvent.click(save() as HTMLElement);
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ homeHostId: BUILD }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ homeHostId: BUILD }, expect.any(Function)),
+    );
   });
 
   it('puts the saved host back on Cancel', () => {
@@ -70,6 +72,31 @@ describe('BotHomeHostForm', () => {
     fireEvent.click(radio(/bots.settings.homeHost.none/));
     fireEvent.click(save() as HTMLElement);
 
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ homeHostId: null }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ homeHostId: null }, expect.any(Function)),
+    );
+  });
+
+  it('keeps an unsaved pick over a refetch, and is clean on what a save answered', async () => {
+    const onSubmit = vi.fn((_input, onSaved) => onSaved({ homeHostId: BUILD }));
+    const card = (homeHostId: string | null) => (
+      <BotHomeHostForm
+        hosts={[host(BUILD, 'build-01', true), host(DEVBOX, 'devbox', false)]}
+        values={{ homeHostId }}
+        pending={false}
+        saved={false}
+        onSubmit={onSubmit}
+        onDiscard={vi.fn()}
+      />
+    );
+    const { rerender } = render(card(null));
+    fireEvent.click(radio(/build-01/));
+    rerender(card(DEVBOX));
+    expect(radio(/build-01/).getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(save() as HTMLElement);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    rerender(card(BUILD));
+    await waitFor(() => expect(save()).toBeNull());
   });
 });

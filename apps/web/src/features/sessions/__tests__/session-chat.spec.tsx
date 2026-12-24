@@ -251,6 +251,30 @@ describe('a settled turn', () => {
     expect(screen.getByText('sessions.chat.thoughtFor{"seconds":4}')).toBeTruthy();
   });
 
+  // Breaks if a plan's heading shows its backticks and asterisks as the card's title.
+  it('titles a plan with its heading, drawn as Markdown', () => {
+    const plan = '# 1. Move `api` to **Loki**\n\nAdd the driver.';
+    const chat = new Chat();
+    chat.apply({
+      reset: true,
+      entries: [
+        entry({ type: 'user', uuid: 'u1', message: { role: 'user', content: 'Plan it' } }),
+        entry({
+          type: 'assistant',
+          uuid: 'a1',
+          message: {
+            role: 'assistant',
+            content: [{ type: 'tool_use', id: 't', name: 'ExitPlanMode', input: { plan } }],
+          },
+        }),
+      ],
+    });
+    render(<SessionChat chat={chat} agent="claude-code" readOnly />);
+    expect(screen.getByText('api').tagName).toBe('CODE');
+    expect(screen.queryByText(/[`*]/)).toBeNull();
+    expect(screen.getByText(/^1\. Move/)).toBeTruthy();
+  });
+
   // Regression: a folded turn kept only the last text block of its answer,
   // dropping the explanation before a command the same message ended on.
   it('keeps every block of its answer when it folds, and folds the words before its work', () => {

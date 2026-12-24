@@ -3,7 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { botDefaultModel } from '@oppenheimer/shared';
 import { BOT_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
-import { BotApprovedCallResolver } from '../../application/bot-approved-call.resolver';
+import { BotApprovedCallResolver } from '../../application/approvals/bot-approved-call.resolver';
 import {
   BOT_APPROVAL_REPOSITORY,
   BOT_STREAM,
@@ -15,7 +15,7 @@ import {
   approvalFinishedTurn,
   claimSettlesAt,
   intersectScopes,
-} from '../../domain/bot-approval.policy';
+} from '../../domain/approvals/bot-approval.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { RunApprovedCallCommand, type RunApprovedCallOutcome } from './run-approved-call.command';
 

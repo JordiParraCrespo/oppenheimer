@@ -4,7 +4,7 @@ import { requireFound } from '@oppenheimer/backend-core';
 import { BotsChatTurnNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import type { BotTurnEntity } from '../../domain/bot-turn.entity';
+import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { FindBotTurnQuery } from './find-bot-turn.query';
 
 /**

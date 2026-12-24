@@ -1,14 +1,14 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotSubagentRun } from '@oppenheimer/shared';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import {
   SUBAGENT_CALLS_PER_TURN,
   SUBAGENT_DATA_KEY,
   SUBAGENT_TASKS_MAX,
-} from '../../domain/bot-subagent.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotSubagentToolsFactory } from '../bot-subagent-tools.factory';
-import type { BotSubagentRunner, BotToolContext } from '../bot-tool.factory';
+} from '../../domain/turns/bot-subagent.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotSubagentRunner, BotToolContext } from '../tools/bot-tool.factory';
+import { BotSubagentToolsFactory } from '../turns/bot-subagent-tools.factory';
 
 /**
  * `delegate` as the model sees it: its tasks handed to the turn's runner

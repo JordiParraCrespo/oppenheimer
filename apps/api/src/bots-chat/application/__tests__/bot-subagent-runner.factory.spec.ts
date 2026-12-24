@@ -2,8 +2,8 @@ import type { BotEngineEvent, BotEngineTool, BotTurnRequest } from '@oppenheimer
 import type { BotStreamEvent } from '@oppenheimer/shared';
 import { botEngineFake } from '../../../__tests__/platform-fakes.spec-support';
 import { botStreamFake } from '../../__tests__/bot-chat-ports.spec-support';
-import { SUBAGENT_CONCURRENCY } from '../../domain/bot-subagent.policy';
-import { BotSubagentRunnerFactory } from '../bot-subagent-runner.factory';
+import { SUBAGENT_CONCURRENCY } from '../../domain/turns/bot-subagent.policy';
+import { BotSubagentRunnerFactory } from '../turns/bot-subagent-runner.factory';
 
 /**
  * How `delegate`'s children run: on the turn's provider, model and key, each

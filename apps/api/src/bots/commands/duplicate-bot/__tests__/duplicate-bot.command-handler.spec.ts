@@ -177,6 +177,16 @@ describe('DuplicateBotCommandHandler', () => {
     expect(written().documents[0].content).toBe(botSoulFor('Feynman 2'));
   });
 
+  it('answers not found when the source is deleted while it is copied', async () => {
+    const source = sourceBot();
+    const { handler, bots } = setup(source, 'You review code.');
+    bots.insert.mockResolvedValueOnce('missing');
+
+    await expect(
+      handler.execute(new DuplicateBotCommand({ scope, botId: source.id })),
+    ).rejects.toMatchObject({ code: 'BOTS_001' });
+  });
+
   it('answers not found for a bot the caller cannot see, writing nothing', async () => {
     const { handler, bots } = setup(undefined, '');
 

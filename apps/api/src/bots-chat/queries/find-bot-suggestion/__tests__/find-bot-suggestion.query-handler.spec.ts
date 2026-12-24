@@ -6,12 +6,12 @@ import {
   botTurnRepositoryFake,
 } from '../../../__tests__/bot-chat-ports.spec-support';
 import { botSuggestionResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
-import type { BotSuggestionResolver } from '../../../application/bot-suggestion.resolver';
+import type { BotSuggestionResolver } from '../../../application/messages/bot-suggestion.resolver';
 import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotMessageEntity } from '../../../domain/bot-message.entity';
-import type { SuggestionMessage } from '../../../domain/bot-suggestion.policy';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
+import type { SuggestionMessage } from '../../../domain/messages/bot-suggestion.policy';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { FindBotSuggestionQuery } from '../find-bot-suggestion.query';
 import { FindBotSuggestionQueryHandler } from '../find-bot-suggestion.query-handler';
 

@@ -3,7 +3,7 @@ import {
   botRepositoryFake,
   botSkillRepositoryFake,
 } from '../../bots/__tests__/bots-ports.spec-support';
-import { BotDreamTriggerPolicy } from '../application/bot-dream-trigger.policy';
+import { BotDreamTriggerPolicy } from '../application/memory/bot-dream-trigger.policy';
 import { botMemoryDreamRepositoryFake } from './bot-chat-ports.spec-support';
 import { botOf } from './bot-entities.spec-support';
 import { sentTurn } from './bot-rows.spec-support';

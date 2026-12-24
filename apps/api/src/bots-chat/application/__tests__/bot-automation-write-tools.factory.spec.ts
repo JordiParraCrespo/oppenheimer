@@ -4,11 +4,11 @@ import { CreateAutomationCommand } from '../../../automations/commands/create-au
 import { RunAutomationCommand } from '../../../automations/commands/run-automation/run-automation.command';
 import { FindAutomationQuery } from '../../../automations/queries/find-automation/find-automation.query';
 import { botMailAccountsResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotAutomationWriteToolsFactory } from '../bot-automation-write-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotAutomationWriteToolsFactory } from '../follow-ups/bot-automation-write-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The automation writes a bot makes (#1352): `automations_create` saves one

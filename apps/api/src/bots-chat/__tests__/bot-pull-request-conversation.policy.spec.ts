@@ -6,8 +6,8 @@ import {
   firstLine,
   type PullRequestActivityView,
   type PullRequestCommentView,
-} from '../application/bot-pull-request-conversation.policy';
-import { BotToolRefusal } from '../application/bot-tool.factory';
+} from '../application/github/bot-pull-request-conversation.policy';
+import { BotToolRefusal } from '../application/tools/bot-tool.factory';
 import { context, FAILED, NOTE, OUTSIDER, read, refused } from './github-text.spec-support';
 
 /**
