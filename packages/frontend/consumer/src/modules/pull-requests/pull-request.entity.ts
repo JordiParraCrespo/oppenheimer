@@ -1,4 +1,4 @@
-import { assignProps } from '@oppenheimer/frontend-core';
+import { assignProps } from '@oppenheimer/frontend-core/kernel';
 import type {
   CiFindingFlake,
   CiFindingRelation,

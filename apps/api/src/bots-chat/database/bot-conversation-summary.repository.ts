@@ -7,7 +7,7 @@ import { None, type Option, Some } from 'oxide.ts';
 import type { Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import { BotConversationSummaryMapper } from '../bot-conversation-summary.mapper';
-import type { BotConversationSummaryEntity } from '../domain/bot-conversation-summary.entity';
+import type { BotConversationSummaryEntity } from '../domain/memory/bot-conversation-summary.entity';
 import { BotConversationSummaryOrmEntity } from './bot-conversation-summary.orm-entity';
 import type { BotConversationSummaryRepositoryPort } from './bot-conversation-summary.repository.port';
 
@@ -79,6 +79,9 @@ export class BotConversationSummaryRepository
    *   meanwhile (`ON CONFLICT DO NOTHING`).
    * - Otherwise: an update of the row at the version it was read at, and
    *   only to a later cutoff, so a racing or stale write never moves it back.
+   *   Later is the chat's order, `(createdAt, position, id)`, against the
+   *   stored cutoff's row (`c`), as the reads after it compare: a cutoff that
+   *   shares the stored one's instant moves it on.
    *
    * Whether it won: exactly one row written.
    */
@@ -114,10 +117,11 @@ export class BotConversationSummaryRepository
           SET ${columns.map(([name, value]) => `"${name}" = ${value}`).join(', ')},
               "version" = s."version" + 1,
               "updatedAt" = now()
-         FROM bot_message m
+         FROM bot_message m, bot_message c
         WHERE s."organizationId" = $1 AND s."botId" = $2 AND s."version" = $5
           AND ${cutoff}
-          AND m."createdAt" > s."coversThroughCreatedAt"`,
+          AND c."organizationId" = s."organizationId" AND c.id = s."coversThroughMessageId"
+          AND (m."createdAt", m."position", m.id) > (c."createdAt", c."position", c.id)`,
       [...params, record.version],
     );
     return affected === 1;

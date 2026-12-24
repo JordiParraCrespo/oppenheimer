@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 import type { SessionPlace } from '@oppenheimer/shared';
 import { CODING_AGENTS, isCodingAgentId, isHostCloudAgent } from '@oppenheimer/shared/agents';
 import { HOST_CLOUD_CAPABILITIES, type RunnerCapability } from '@oppenheimer/shared/protocol';

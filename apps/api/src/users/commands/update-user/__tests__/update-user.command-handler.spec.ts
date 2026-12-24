@@ -1,5 +1,7 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionCacheFake } from '../../../../auth/__tests__/auth-ports.spec-support';
+import { userRepositoryFake } from '../../../__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../../database/user.repository.port';
 import { UserDeactivatedDomainEvent } from '../../../domain/events/user-deactivated.domain-event';
 import { UserEntity } from '../../../domain/user.entity';
@@ -30,22 +32,30 @@ function makeUser(): UserEntity {
 
 describe('UpdateUserCommandHandler', () => {
   let service: UpdateUserCommandHandler;
-  let repo: Pick<UserRepositoryPort, 'findOneById' | 'save'>;
+  let repo: Pick<UserRepositoryPort, 'edit'>;
+  let user: UserEntity;
   const sessionCache = { refreshUser: vi.fn().mockResolvedValue(undefined) };
 
   beforeEach(() => {
+    user = makeUser();
     repo = {
-      findOneById: vi.fn().mockResolvedValue(Some(makeUser())),
-      save: vi.fn().mockImplementation((user: UserEntity) => Promise.resolve(user)),
+      edit: vi.fn(async (_id, change) => {
+        change(user);
+        return Some(user);
+      }),
     };
-    service = new UpdateUserCommandHandler(repo as UserRepositoryPort, sessionCache as never);
+    service = new UpdateUserCommandHandler(
+      userRepositoryFake(repo),
+      sessionCacheFake(sessionCache),
+    );
   });
 
   it('refreshes the cached sessions, so a deactivation refuses the next request', async () => {
     const order: string[] = [];
-    vi.mocked(repo.save).mockImplementation(async (entity) => {
-      order.push('save');
-      return entity as never;
+    vi.mocked(repo.edit).mockImplementation(async (_id, change) => {
+      change(user);
+      order.push('edit');
+      return Some(user);
     });
     sessionCache.refreshUser.mockImplementation(async () => {
       order.push('refresh');
@@ -54,7 +64,7 @@ describe('UpdateUserCommandHandler', () => {
     await service.execute(new UpdateUserCommand({ userId: 'user-uuid', isActive: false }));
 
     expect(sessionCache.refreshUser).toHaveBeenCalledWith('user-uuid');
-    expect(order).toEqual(['save', 'refresh']);
+    expect(order).toEqual(['edit', 'refresh']);
   });
 
   it('applies the profile update through the aggregate and persists it', async () => {
@@ -67,44 +77,39 @@ describe('UpdateUserCommandHandler', () => {
     );
 
     expect(id).toBe('user-uuid');
-    expect(repo.save).toHaveBeenCalledTimes(1);
-    const saved = vi.mocked(repo.save).mock.calls[0][0] as UserEntity;
-    expect(saved.firstName).toBe('Updated');
-    expect(saved.isActive).toBe(false);
-    expect(saved.lastName).toBe('User');
+    expect(repo.edit).toHaveBeenCalledTimes(1);
+    expect(repo.edit).toHaveBeenCalledWith('user-uuid', expect.any(Function));
+    expect(user.firstName).toBe('Updated');
+    expect(user.isActive).toBe(false);
+    expect(user.lastName).toBe('User');
   });
 
   it('stages one UserDeactivatedDomainEvent when an active account is deactivated', async () => {
     await service.execute(new UpdateUserCommand({ userId: 'user-uuid', isActive: false }));
 
-    // The repository stages `domainEvents` on the outbox in the save transaction.
-    const saved = vi.mocked(repo.save).mock.calls[0][0] as UserEntity;
-    const events = saved.domainEvents.filter((e) => e instanceof UserDeactivatedDomainEvent);
+    // The repository stages `domainEvents` on the outbox in the edit's transaction.
+    const events = user.domainEvents.filter((e) => e instanceof UserDeactivatedDomainEvent);
     expect(events).toHaveLength(1);
     expect(events[0].aggregateId).toBe('user-uuid');
   });
 
   it('raises nothing when the account was already deactivated', async () => {
-    const inactive = makeUser();
-    inactive.updateProfile({ isActive: false });
-    inactive.clearEvents();
-    vi.mocked(repo.findOneById).mockResolvedValue(Some(inactive));
+    user.updateProfile({ isActive: false });
+    user.clearEvents();
 
     await service.execute(new UpdateUserCommand({ userId: 'user-uuid', isActive: false }));
 
-    const saved = vi.mocked(repo.save).mock.calls[0][0] as UserEntity;
-    expect(saved.domainEvents).toHaveLength(0);
+    expect(user.domainEvents).toHaveLength(0);
   });
 
   it('raises nothing for a profile update that leaves the account active', async () => {
     await service.execute(new UpdateUserCommand({ userId: 'user-uuid', firstName: 'Updated' }));
 
-    const saved = vi.mocked(repo.save).mock.calls[0][0] as UserEntity;
-    expect(saved.domainEvents).toHaveLength(0);
+    expect(user.domainEvents).toHaveLength(0);
   });
 
   it('throws NOT_FOUND when the user does not exist', async () => {
-    vi.mocked(repo.findOneById).mockResolvedValue(None);
+    vi.mocked(repo.edit).mockResolvedValue(None);
 
     await expect(
       service.execute(new UpdateUserCommand({ userId: 'bad-uuid', firstName: 'X' })),

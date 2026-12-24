@@ -1,6 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { WhatsappAnsweringBotResolver } from '../../application/whatsapp-answering-bot.resolver';
+import { whatsappReactionNotSentLog } from '../../application/whatsapp-delivery-log.factory';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
 import { WHATSAPP_DEVICE, WHATSAPP_MESSAGE_REPOSITORY } from '../../whatsapp.di-tokens';
@@ -43,12 +44,7 @@ export class ReactOnWhatsappCommandHandler
       command.emoji,
     );
     if (outcome.kind === 'sent') return true;
-    this.logger.warn({
-      message: 'A WhatsApp reaction was not sent',
-      accountId: account.id,
-      outcome: outcome.kind,
-      ...(outcome.kind === 'failed' ? { code: outcome.code } : {}),
-    });
+    this.logger.warn(whatsappReactionNotSentLog({ accountId: account.id, outcome }));
     return false;
   }
 }

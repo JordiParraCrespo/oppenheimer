@@ -52,6 +52,9 @@ export const LINT_ONLY_PATHS = [
 export const OWNED_PATHS = [
   // `First-load budgets`, a step of the web app's.
   [/^scripts\/check-bundle-size\.mjs$/, '@oppenheimer/web'],
+  // `API document and client are current`. The client's, not the API's: the
+  // plan runs it for the API only when `apiSuites` holds, which this file never sets.
+  [/^scripts\/check-api-client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
 ];
 
 /**

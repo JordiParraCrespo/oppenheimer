@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { turnReach } from '../domain/bot-turn-reach.policy';
+import { turnReach } from '../domain/turns/bot-turn-reach.policy';
 
 /**
  * What a turn may reach beyond its conversation, by who it answers: the

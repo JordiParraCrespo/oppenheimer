@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
 import { type GithubFetch, GithubHttp } from '../github-http.adapter';
 import { GithubPullsAdapter } from '../github-pulls.adapter';
@@ -19,20 +19,15 @@ interface Answer {
 
 function build(answers: Answer[]) {
   const calls: { url: string; init: RequestInit }[] = [];
-  const impl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+  const impl = vi.fn<GithubFetch>(async (url, init) => {
     calls.push({ url: String(url), init: init ?? {} });
     const answer = answers.shift() ?? { body: [] };
-    return {
-      ok: (answer.status ?? 200) < 400,
+    return new Response(JSON.stringify(answer.body ?? {}), {
       status: answer.status ?? 200,
-      text: async () => JSON.stringify(answer.body ?? {}),
-      headers: { get: (name: string) => answer.headers?.[name] ?? null },
-    } as unknown as Response;
+      headers: answer.headers,
+    });
   });
-  const http = new GithubHttp(
-    { get: () => undefined } as unknown as ConfigService,
-    impl as unknown as GithubFetch,
-  );
+  const http = new GithubHttp(new ConfigService({}), impl);
   return { adapter: new GithubTokensAdapter(http), pulls: new GithubPullsAdapter(http), calls };
 }
 

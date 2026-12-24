@@ -1,0 +1,55 @@
+import { ConfigService } from '@nestjs/config';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SlackWebApiGateway } from '../slack-web-api.gateway';
+
+const ACCESS = { botToken: 'xoxb-secret', bucket: 'app:T1:U1' };
+const MESSAGE = { channel: 'C1', text: 'hi', threadTs: null };
+
+const gateway = () => new SlackWebApiGateway(new ConfigService({}));
+
+const answering = (body: unknown) =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify(body))),
+  );
+
+afterEach(() => vi.unstubAllGlobals());
+
+// Regression: text we did not write (a network error's, which can quote the
+// request, or Slack's own) in the `detail` the public answer carries.
+describe('what a failed Slack call says', () => {
+  const failure = new TypeError('connect failed for xoxb-secret');
+
+  it('names the method Slack did not answer, and keeps why as the cause', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
+    await expect(gateway().post(ACCESS, MESSAGE)).rejects.toMatchObject({
+      code: 'SLACK_006',
+      detail: 'Slack did not answer chat.postMessage',
+      cause: failure,
+    });
+  });
+
+  it('says a file was not handed over, and keeps why as the cause', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
+    const url = 'https://files.slack.com/files-pri/T1-F1/a.png';
+    await expect(gateway().download(ACCESS, url, 1024)).rejects.toMatchObject({
+      code: 'SLACK_006',
+      detail: 'Slack did not hand over a file',
+      cause: failure,
+    });
+  });
+
+  it("repeats Slack's error code, and nothing that is not shaped like one", async () => {
+    answering({ ok: false, error: 'channel_not_found' });
+    await expect(gateway().post(ACCESS, MESSAGE)).rejects.toMatchObject({
+      detail: 'Slack refused chat.postMessage: channel_not_found',
+      extensions: { upstreamCode: 'channel_not_found' },
+    });
+
+    answering({ ok: false, error: 'No such channel for xoxb-secret' });
+    await expect(gateway().post(ACCESS, MESSAGE)).rejects.toMatchObject({
+      detail: 'Slack refused chat.postMessage: unknown_error',
+      extensions: { upstreamCode: 'unknown_error' },
+    });
+  });
+});

@@ -137,7 +137,7 @@ export class PullRequestRowDto {
   })
   mergeable!: boolean;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     enum: BLOCKERS,
     nullable: true,
     description: 'What holds it, or null when it can merge.',

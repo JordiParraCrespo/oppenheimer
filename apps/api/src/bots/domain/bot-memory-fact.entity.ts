@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import {
   BOT_MEMORY_FACT_MAX,
   BOT_MEMORY_SCOPES,
@@ -27,8 +27,17 @@ export interface BotMemoryFactProps {
   scope: BotMemoryScope;
 }
 
+/** A column an edit can set on its own. */
+export type BotMemoryFactEditedField = 'content' | 'source' | 'tier' | 'scope';
+
 /** One thing a bot remembers, in a sentence. */
 export class BotMemoryFactEntity extends AggregateRoot<BotMemoryFactProps> {
+  /**
+   * The columns an edit changed, and only those, as for a skill: new words and
+   * a move to another tier made at once both hold.
+   */
+  private readonly edited = new Set<BotMemoryFactEditedField>();
+
   static create(create: CreateEntityProps<BotMemoryFactProps>): BotMemoryFactEntity {
     return new BotMemoryFactEntity(create);
   }
@@ -75,6 +84,11 @@ export class BotMemoryFactEntity extends AggregateRoot<BotMemoryFactProps> {
     return this.props.scope;
   }
 
+  /** The columns this instance's edits changed, for the write that stores them. */
+  get editedFields(): ReadonlySet<BotMemoryFactEditedField> {
+    return this.edited;
+  }
+
   /**
    * Changes its words, its tier or its scope. New words make whoever wrote
    * them its source; moving it between tiers or scopes does not.
@@ -83,14 +97,20 @@ export class BotMemoryFactEntity extends AggregateRoot<BotMemoryFactProps> {
     change: { content?: string; tier?: BotMemoryTier; scope?: BotMemoryScope },
     actor: BotActor,
   ): void {
+    const before = { ...this.props };
     if (change.content !== undefined) {
       this.props.content = change.content.trim();
       this.props.source = authorOf(actor).author;
+      // Written even when it is who the copy read names: another edit may have changed it since.
+      this.edited.add('source');
     }
     if (change.tier) this.props.tier = change.tier;
     if (change.scope) this.props.scope = change.scope;
     this.setUpdatedAt(new Date());
     this.validate();
+    for (const field of ['content', 'tier', 'scope'] as const) {
+      if (this.props[field] !== before[field]) this.edited.add(field);
+    }
   }
 
   public validate(): void {

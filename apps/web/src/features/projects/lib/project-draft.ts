@@ -58,7 +58,7 @@ export function projectDraftOf(project: ProjectEntity | undefined): ProjectFormV
 }
 
 /**
- * What a save sends. A row whose id no longer parses is dropped rather than
+ * What the whole form says, as the API takes it. A row whose id no longer parses is dropped rather than
  * sent. The workspace's Unassigned project (`fixed`) keeps its name, so the
  * name is not sent for it. The list is always sent, so removing the last
  * repository leaves the project with none.
@@ -76,5 +76,27 @@ export function projectInputOf(
     repositories,
     defaultHostId: values.defaultHostId,
     defaultAgent: values.defaultAgent,
+  };
+}
+
+/**
+ * What Save sends for a project that exists: only the settings that differ
+ * from `opened`, the form as the dialog opened it. A setting left alone is not
+ * sent, so saving never puts back what someone else changed meanwhile.
+ */
+export function projectChangesOf(
+  opened: ProjectFormValues,
+  values: ProjectFormValues,
+  options: { fixed?: boolean } = {},
+): UpdateProjectInput {
+  const before = projectInputOf(opened, options);
+  const { name, repositories, defaultHostId, defaultAgent } = projectInputOf(values, options);
+  return {
+    ...(name !== before.name ? { name } : {}),
+    ...(JSON.stringify(repositories) !== JSON.stringify(before.repositories)
+      ? { repositories }
+      : {}),
+    ...(defaultHostId !== before.defaultHostId ? { defaultHostId } : {}),
+    ...(defaultAgent !== before.defaultAgent ? { defaultAgent } : {}),
   };
 }

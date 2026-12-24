@@ -2,6 +2,7 @@ import { ATTACH_CLOSE_CODES } from '@oppenheimer/shared/protocol';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { attachSocketUrl } from '../attach-socket';
 import { AttachSessionStream, type SessionStream, type StreamStatus } from '../session-stream';
+import { ScriptedSocket } from './scripted-socket';
 
 /**
  * The real transport against a scripted socket: the contract `use-terminal`
@@ -10,60 +11,9 @@ import { AttachSessionStream, type SessionStream, type StreamStatus } from '../s
  * per socket, the ladder on a drop and no ladder after a final refusal.
  */
 
-class FakeSocket {
-  static OPEN = 1;
-  static CONNECTING = 0;
-  readonly sent: (string | Uint8Array)[] = [];
-  readyState = FakeSocket.CONNECTING;
-  binaryType = 'blob';
-  onopen: (() => void) | null = null;
-  onmessage: ((event: { data: unknown }) => void) | null = null;
-  onclose: ((event: { code: number }) => void) | null = null;
-  onerror: (() => void) | null = null;
-  closed: { code: number; reason?: string } | null = null;
-
-  constructor(
-    readonly url: string,
-    readonly protocols: string[],
-  ) {}
-
-  send(data: string | Uint8Array) {
-    this.sent.push(data);
-  }
-
-  close(code: number, reason?: string) {
-    this.closed = { code, reason };
-    this.readyState = 3;
-  }
-
-  open() {
-    this.readyState = FakeSocket.OPEN;
-    this.onopen?.();
-  }
-
-  text(message: unknown) {
-    this.onmessage?.({ data: JSON.stringify(message) });
-  }
-
-  bytes(text: string) {
-    this.onmessage?.({ data: new TextEncoder().encode(text).buffer });
-  }
-
-  drop(code: number) {
-    this.readyState = 3;
-    this.onclose?.({ code });
-  }
-
-  controls(): unknown[] {
-    return this.sent
-      .filter((item): item is string => typeof item === 'string')
-      .map((s) => JSON.parse(s));
-  }
-}
-
 interface Harness {
   stream: SessionStream;
-  sockets: FakeSocket[];
+  sockets: ScriptedSocket[];
   statuses: StreamStatus[];
   chunks: string[];
   ends: string[];
@@ -75,7 +25,7 @@ interface Harness {
 function harness(
   overrides: { issueTicket?: () => Promise<{ ticket: string; url: string }> } = {},
 ): Harness {
-  const sockets: FakeSocket[] = [];
+  const sockets: ScriptedSocket[] = [];
   const timers: { fn: () => void; ms: number }[] = [];
   let minted = 0;
   const tickets = vi.fn(
@@ -89,9 +39,9 @@ function harness(
     issueTicket: tickets,
     apiBaseUrl: 'https://api.example.com',
     socketFactory: (url, protocols) => {
-      const socket = new FakeSocket(url, protocols);
+      const socket = new ScriptedSocket(url, protocols);
       sockets.push(socket);
-      return socket as unknown as WebSocket;
+      return socket;
     },
     schedule: (fn, ms) => {
       const timer = { fn, ms };
@@ -125,7 +75,7 @@ function harness(
 }
 
 beforeEach(() => {
-  vi.stubGlobal('WebSocket', FakeSocket);
+  vi.stubGlobal('WebSocket', ScriptedSocket);
 });
 
 describe('attachSocketUrl', () => {
@@ -377,7 +327,7 @@ describe('AttachSessionStream', () => {
     socket.open();
     socket.text({ type: 'attached', window: 0 });
     h.stream.dispose();
-    expect(socket.closed).toEqual({ code: 1000, reason: 'terminal closed' });
+    expect(socket.closedWith).toEqual({ code: 1000, reason: 'terminal closed' });
     expect(h.statuses.at(-1)).toBe('closed');
     // Nothing after dispose: not a late frame, not a reconnect.
     socket.bytes('late');
@@ -390,7 +340,7 @@ describe('the chat view (0.7)', () => {
   it("hands the relay's transcript entries to the chat, and stops once disposed", async () => {
     const h = harness();
     await h.flush();
-    const socket = h.sockets[0] as FakeSocket;
+    const socket = h.sockets[0] as ScriptedSocket;
     socket.open();
     const batches: unknown[] = [];
     h.stream.onChat?.((batch) => batches.push(batch));

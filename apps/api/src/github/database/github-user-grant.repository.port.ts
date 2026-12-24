@@ -16,6 +16,13 @@ export interface GithubUserGrantRecord {
  */
 export interface GithubUserGrantRepositoryPort {
   findByUserId(userId: string): Promise<GithubUserGrantRecord | null>;
+  /** Keeps a grant the person just gave, over whatever they had. */
   upsert(grant: GithubUserGrantRecord): Promise<void>;
-  deleteByUserId(userId: string): Promise<void>;
+  /**
+   * Stores a refresh of `read`, only while the row still holds that grant; false
+   * when the person connected again meanwhile, whose newer grant stays.
+   */
+  replace(read: GithubUserGrantRecord, refreshed: GithubUserGrantRecord): Promise<boolean>;
+  /** Deletes `read`, only while the row still holds that grant. */
+  drop(read: GithubUserGrantRecord): Promise<void>;
 }

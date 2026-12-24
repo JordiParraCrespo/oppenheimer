@@ -1,12 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { type CacheKey, CacheService } from '@oppenheimer/backend-cache';
 import { GITHUB_PULLS } from '../github.di-tokens';
+import type { GithubListRead } from '../infrastructure/github-app.port';
 import type {
   GithubChecks,
   GithubCredential,
   GithubPullRequestDetail,
   GithubPullsPort,
 } from '../infrastructure/github-pulls.port';
+import { GithubUpstreamFailedError } from './github-errors.factory';
 import type {
   ClosedPullRequestSnapshot,
   Part,
@@ -35,6 +37,23 @@ export class PullRequestSnapshotResolver {
   ) {}
 
   /**
+   * What is kept under each key, in order, `undefined` for a miss. Redis being
+   * down is a miss of every one: GitHub still answers.
+   */
+  kept<T extends PullRequestRead>(keys: CacheKey<T>[]): Promise<(T | undefined)[]> {
+    return this.cache.mget(keys).catch(() => keys.map(() => undefined));
+  }
+
+  /** Keeps a snapshot, and never fails the read that made it: one not kept is read again. */
+  async keep<T extends PullRequestRead>(
+    key: CacheKey<T>,
+    snapshot: NoInfer<T>,
+    ttlSeconds: number,
+  ): Promise<void> {
+    await this.cache.set(key, snapshot, ttlSeconds).catch(() => {});
+  }
+
+  /**
    * The pull request and its three parts. The pull request itself must be
    * read; files, checks and reviews each settle on their own, and a snapshot
    * with a refused part is cached only briefly so the next read asks again —
@@ -46,7 +65,7 @@ export class PullRequestSnapshotResolver {
     repository: WorkspaceRepository,
     number: number,
     known: GithubPullRequestDetail | null,
-    key: string,
+    key: CacheKey<PullRequestSnapshot>,
     ttlSeconds: number,
   ): Promise<PullRequestSnapshot> {
     return this.once(key, async () => {
@@ -54,10 +73,10 @@ export class PullRequestSnapshotResolver {
       const [files, checks, reviews] = await Promise.all([
         this.filesOf(credential, repository, pull.number),
         partOf(this.pulls.readChecks(credential, repository.fullName, pull.headSha)),
-        partOf(this.pulls.listReviews(credential, repository.fullName, pull.number)),
+        wholePartOf(this.pulls.listReviews(credential, repository.fullName, pull.number)),
       ]);
       const snapshot: PullRequestSnapshot = { repository, pull, files, checks, reviews };
-      await this.cache.set(
+      await this.keep(
         key,
         snapshot,
         ttlFor([files.refusal, checks.refusal, reviews.refusal], ttlSeconds),
@@ -71,17 +90,17 @@ export class PullRequestSnapshotResolver {
     credential: GithubCredential,
     repository: WorkspaceRepository,
     number: number,
-    key: string,
+    key: CacheKey<ClosedPullRequestSnapshot>,
     ttlSeconds: number,
   ): Promise<ClosedPullRequestSnapshot> {
     return this.once(key, async () => {
       const pull = await this.detailOf(credential, repository, number, null);
       const [files, reviews] = await Promise.all([
         this.filesOf(credential, repository, pull.number),
-        partOf(this.pulls.listReviews(credential, repository.fullName, pull.number)),
+        wholePartOf(this.pulls.listReviews(credential, repository.fullName, pull.number)),
       ]);
       const snapshot: ClosedPullRequestSnapshot = { repository, pull, files, reviews };
-      await this.cache.set(key, snapshot, ttlFor([files.refusal, reviews.refusal], ttlSeconds));
+      await this.keep(key, snapshot, ttlFor([files.refusal, reviews.refusal], ttlSeconds));
       return snapshot;
     });
   }
@@ -122,10 +141,10 @@ export class PullRequestSnapshotResolver {
     repository: WorkspaceRepository,
     number: number,
   ): Promise<Part<string[]>> {
-    return partOf(
+    return wholePartOf(
       this.pulls
         .listFiles(credential, repository.fullName, number)
-        .then((list) => list.map((file) => file.path)),
+        .then((read) => ({ ...read, items: read.items.map((file) => file.path) })),
     );
   }
 }
@@ -137,6 +156,18 @@ export function partGaps(snapshot: PullRequestRead & { checks?: Part<GithubCheck
   if (snapshot.checks?.refusal) gaps.push({ what: 'checks', refusal: snapshot.checks.refusal });
   if (snapshot.reviews.refusal) gaps.push({ what: 'reviews', refusal: snapshot.reviews.refusal });
   return gaps;
+}
+
+/** A part a capped listing gave, refused as `failed` when it stopped short: part of it would pass for all of it. */
+function wholePartOf<T>(read: Promise<GithubListRead<T>>): Promise<Part<T[]>> {
+  return partOf(
+    read.then(({ items, stoppedShort }) => {
+      if (!stoppedShort) return items;
+      throw new GithubUpstreamFailedError({
+        detail: 'GitHub holds more of this pull request than is read.',
+      });
+    }),
+  );
 }
 
 async function partOf<T>(read: Promise<T>): Promise<Part<T>> {

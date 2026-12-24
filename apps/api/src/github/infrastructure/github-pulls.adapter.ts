@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import {
+  GithubRateLimitedError,
+  GithubUpstreamFailedError,
+} from '../application/github-errors.factory';
 import { GithubErrors } from '../domain/github.errors';
 import { isRepositoryInsider } from '../domain/github-event-actor.policy';
+import type { GithubListRead } from './github-app.port';
 import { GithubHttp, type StatusMap } from './github-http.adapter';
 import {
   OPEN_PULLS_PAGES,
@@ -33,8 +37,10 @@ import type {
   GithubTimelineItem,
 } from './github-pulls.port';
 
-/** A pull request's files, reviews and comments: GitHub stops listing files at 3,000 anyway. */
+/** A pull request's files, reviews and comments, a hundred a page. */
 const MAX_PAGES = 30;
+/** GitHub ends a pull request's files here, with no next page to say there were more. */
+const GITHUB_MAX_FILES = 3_000;
 
 /**
  * What GraphQL's `errors` list (it answers `200` either way) says about
@@ -48,10 +54,10 @@ function autoMergeEnabled(errors: readonly { type?: string; message?: string }[]
   if (!errors.length) return true;
   const detail = errors.map((error) => error.message ?? error.type ?? 'unknown').join('; ');
   if (errors.some((error) => error.type === 'RATE_LIMITED')) {
-    throw new AppError(GithubErrors.RATE_LIMITED, { detail });
+    throw new GithubRateLimitedError({ detail });
   }
   if (errors.every((error) => error.type === 'UNPROCESSABLE')) return false;
-  throw new AppError(GithubErrors.UPSTREAM_FAILED, {
+  throw new GithubUpstreamFailedError({
     detail: `GitHub did not turn on auto-merge: ${detail}`,
     extensions: { upstreamStatus: 200 },
   });
@@ -65,6 +71,13 @@ const ENABLE_AUTO_MERGE = `mutation($id: ID!, $method: PullRequestMergeMethod!, 
 
 /** A conversation's timeline, a hundred entries a page: a thousand covers the longest-lived. */
 const TIMELINE_PAGES = 10;
+
+/**
+ * A head's check runs, and its commit statuses, a hundred a page. Nearly every
+ * head is one page of each; ten bounds what one pull request can spend at
+ * twenty requests, and a head with more is refused rather than read in part.
+ */
+const CHECK_PAGES = 10;
 
 interface RawUser {
   login: string;
@@ -124,6 +137,7 @@ interface RawComment {
 }
 
 interface RawCheckRun {
+  id?: number;
   name?: string;
   status: string;
   conclusion: string | null;
@@ -132,13 +146,12 @@ interface RawCheckRun {
   output?: { title?: string | null; summary?: string | null } | null;
 }
 
-interface RawCombinedStatus {
-  statuses?: {
-    state: string;
-    context?: string;
-    target_url?: string | null;
-    description?: string | null;
-  }[];
+interface RawCommitStatus {
+  id?: number;
+  state: string;
+  context?: string;
+  target_url?: string | null;
+  description?: string | null;
 }
 
 /** How much of a failing check's summary a read keeps. */
@@ -168,7 +181,7 @@ export class GithubPullsAdapter implements GithubPullsPort {
       credential,
       maxPages,
     );
-    return raw.map(toSummary);
+    return raw.items.map(toSummary);
   }
 
   async listOpenPullRequests(
@@ -259,97 +272,107 @@ export class GithubPullsAdapter implements GithubPullsPort {
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubPullRequestFile[]> {
+  ): Promise<GithubListRead<GithubPullRequestFile>> {
     const raw = await this.paginate<RawFile>(
       `${this.repo(fullName)}/pulls/${number}/files`,
       credential,
       MAX_PAGES,
     );
-    return raw.map((file) => ({
-      path: file.filename,
-      previousPath: file.previous_filename ?? null,
-      status: file.status,
-      additions: file.additions,
-      deletions: file.deletions,
-      patch: file.patch ?? null,
-    }));
+    return {
+      stoppedShort: raw.stoppedShort || raw.items.length >= GITHUB_MAX_FILES,
+      items: raw.items.map((file) => ({
+        path: file.filename,
+        previousPath: file.previous_filename ?? null,
+        status: file.status,
+        additions: file.additions,
+        deletions: file.deletions,
+        patch: file.patch ?? null,
+      })),
+    };
   }
 
   async listReviews(
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubPullRequestReview[]> {
+  ): Promise<GithubListRead<GithubPullRequestReview>> {
     const raw = await this.paginate<RawReview>(
       `${this.repo(fullName)}/pulls/${number}/reviews`,
       credential,
       MAX_PAGES,
     );
-    return raw.map((review) => ({
-      id: review.id,
-      login: review.user?.login ?? 'ghost',
-      state: review.state,
-      submittedAt: review.submitted_at ?? null,
-    }));
+    return {
+      stoppedShort: raw.stoppedShort,
+      items: raw.items.map((review) => ({
+        id: review.id,
+        login: review.user?.login ?? 'ghost',
+        state: review.state,
+        submittedAt: review.submitted_at ?? null,
+      })),
+    };
   }
 
   async listReviewComments(
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubReviewComment[]> {
+  ): Promise<GithubListRead<GithubReviewComment>> {
     const raw = await this.paginate<RawComment>(
       `${this.repo(fullName)}/pulls/${number}/comments`,
       credential,
       MAX_PAGES,
     );
-    return raw.map((comment) => ({
-      id: comment.id,
-      path: comment.path,
-      line: comment.line ?? comment.original_line ?? null,
-      side: comment.side ?? 'RIGHT',
-      body: comment.body,
-      login: comment.user?.login ?? 'ghost',
-      insider: isRepositoryInsider(comment.author_association),
-      createdAt: comment.created_at,
-    }));
+    return {
+      stoppedShort: raw.stoppedShort,
+      items: raw.items.map((comment) => ({
+        id: comment.id,
+        path: comment.path,
+        line: comment.line ?? comment.original_line ?? null,
+        side: comment.side ?? 'RIGHT',
+        body: comment.body,
+        login: comment.user?.login ?? 'ghost',
+        insider: isRepositoryInsider(comment.author_association),
+        createdAt: comment.created_at,
+      })),
+    };
   }
 
   async listTimeline(
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubTimelineItem[]> {
+  ): Promise<GithubListRead<GithubTimelineItem>> {
     const raw = await this.paginate<RawTimelineEntry>(
       `${this.repo(fullName)}/issues/${number}/timeline`,
       credential,
       TIMELINE_PAGES,
     );
-    return raw
-      .map((entry, index) => timelineItemOf(entry, index))
-      .filter((item): item is GithubTimelineItem => item !== null);
+    return {
+      stoppedShort: raw.stoppedShort,
+      items: raw.items
+        .map((entry, index) => timelineItemOf(entry, index))
+        .filter((item): item is GithubTimelineItem => item !== null),
+    };
   }
 
-  /** Check runs and the older commit statuses together: a repository may use either. */
+  /**
+   * Check runs and the older commit statuses together: a repository may use
+   * either. Every one of both or a refusal, since a failure left on a page
+   * nobody read would pass for a head whose checks pass.
+   */
   async readChecks(
     credential: GithubCredential,
     fullName: string,
     sha: string,
   ): Promise<GithubChecks> {
-    const [{ body: runs }, { body: combined }] = await Promise.all([
-      this.request<{ check_runs?: RawCheckRun[] }>(
-        `${this.repo(fullName)}/commits/${sha}/check-runs?per_page=100`,
-        {
-          credential,
-        },
-      ),
-      this.request<RawCombinedStatus>(`${this.repo(fullName)}/commits/${sha}/status`, {
-        credential,
-      }),
+    const commit = `${this.repo(fullName)}/commits/${sha}`;
+    const [runs, statuses] = await Promise.all([
+      this.wholeList<RawCheckRun>(`${commit}/check-runs`, 'check_runs', credential),
+      this.wholeList<RawCommitStatus>(`${commit}/status`, 'statuses', credential),
     ]);
     // One pass: each check's outcome, and what a failing one said.
     const read: { outcome: CheckOutcome; failing: GithubFailingCheck }[] = [
-      ...(runs.check_runs ?? []).map((run) => ({
+      ...runs.map((run) => ({
         outcome: checkRunOutcome(run.status, run.conclusion),
         failing: {
           name: run.name ?? 'check',
@@ -358,7 +381,7 @@ export class GithubPullsAdapter implements GithubPullsPort {
           summary: run.output?.summary ? run.output.summary.slice(0, FAILING_SUMMARY_MAX) : null,
         },
       })),
-      ...(combined.statuses ?? []).map((status) => ({
+      ...statuses.map((status) => ({
         outcome: commitStatusOutcome(status.state),
         failing: {
           name: status.context ?? 'status',
@@ -463,7 +486,11 @@ export class GithubPullsAdapter implements GithubPullsPort {
     return `${this.http.api}/repos/${encodeURIComponent(owner ?? '')}/${encodeURIComponent(name ?? '')}`;
   }
 
-  private paginate<T>(url: string, credential: GithubCredential, maxPages: number): Promise<T[]> {
+  private paginate<T>(
+    url: string,
+    credential: GithubCredential,
+    maxPages: number,
+  ): Promise<GithubListRead<T>> {
     return this.http.paginate<T>(
       url,
       {
@@ -475,6 +502,28 @@ export class GithubPullsAdapter implements GithubPullsPort {
       },
       (body) => (Array.isArray(body) ? (body as T[]) : []),
       maxPages,
+    );
+  }
+
+  /** A list GitHub wraps in an object under `key`, beside its `total_count`. */
+  private wholeList<T extends { id?: number }>(
+    url: string,
+    key: string,
+    credential: GithubCredential,
+  ): Promise<T[]> {
+    return this.http.paginateWhole<T>(
+      url,
+      {
+        bucket: credential.bucket,
+        token: credential.token,
+        onUnauthorized: credential.onUnauthorized,
+        unauthorized: GithubErrors.USER_NOT_CONNECTED,
+      },
+      (body) => {
+        const page = body as { total_count?: number; [list: string]: unknown } | null;
+        return { items: page?.[key] as T[] | undefined, total: page?.total_count };
+      },
+      CHECK_PAGES,
     );
   }
 

@@ -1,5 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { FollowUpJob } from '../../domain/bot-follow-up.policy';
+import type { FollowUpJob } from '../../domain/follow-ups/bot-follow-up.policy';
 
 /**
  * A follow-up's job is due: look again, or expire it. Dispatched by the

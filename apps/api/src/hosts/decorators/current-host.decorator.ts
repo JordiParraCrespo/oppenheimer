@@ -1,6 +1,5 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
-import { HostErrors } from '../domain/hosts.errors';
+import { HostAssertionRejectedError } from '../application/host-errors.factory';
 
 /**
  * Where `HostPrincipalGuard` leaves the host it admitted.
@@ -26,7 +25,7 @@ export function hostPrincipalOf(request: HostPrincipalRequest): string {
   // Unreachable through the guard; a programming error if a route ever uses
   // `@CurrentHost()` without it, and a 401 is the safe way for that to surface.
   if (!principal) {
-    throw new AppError(HostErrors.ASSERTION_REJECTED, {
+    throw new HostAssertionRejectedError({
       detail: 'This route read a host principal without admitting one.',
     });
   }

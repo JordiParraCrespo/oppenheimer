@@ -1,13 +1,16 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { whatsappPhoneDigits } from '@oppenheimer/shared';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
+import {
+  WhatsappAccountNotFoundError,
+  WhatsappNotConnectedError,
+  WhatsappOwnerNumberInvalidError,
+} from '../../application/whatsapp-errors.factory';
 import { whatsappSentOrThrow } from '../../application/whatsapp-send-outcome.policy';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
-import { WhatsappErrors } from '../../domain/whatsapp.errors';
 import { whatsappOwnerCodeLine } from '../../domain/whatsapp-owner-code.policy';
 import {
   WHATSAPP_ACCOUNT_REPOSITORY,
@@ -43,18 +46,18 @@ export class RequestWhatsappOwnerCommandHandler
   async execute({ scope, accountId, phone }: RequestWhatsappOwnerCommand): Promise<AggregateID> {
     const found = await this.accounts.findOwnById(scope, accountId);
     if (found.isNone()) {
-      throw new AppError(WhatsappErrors.ACCOUNT_NOT_FOUND, { extensions: { accountId } });
+      throw new WhatsappAccountNotFoundError({ extensions: { accountId } });
     }
     const account = found.unwrap();
     if (!account.isConnected) {
-      throw new AppError(WhatsappErrors.NOT_CONNECTED, {
+      throw new WhatsappNotConnectedError({
         detail: `The number is ${account.status}.`,
       });
     }
     const chatId = `${whatsappPhoneDigits(phone)}@s.whatsapp.net`;
     const named = account.nameOwner(chatId, new Date());
     if (!named) {
-      throw new AppError(WhatsappErrors.OWNER_NUMBER_INVALID, {
+      throw new WhatsappOwnerNumberInvalidError({
         detail: 'Name your own number, not the one linked here.',
       });
     }

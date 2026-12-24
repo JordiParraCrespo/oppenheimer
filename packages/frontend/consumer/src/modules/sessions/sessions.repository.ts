@@ -8,7 +8,7 @@ import {
   type SessionTerminalWindowDto,
   type StartCloudSessionRequest,
 } from '@oppenheimer/api-client';
-import { AppError, callApi } from '@oppenheimer/frontend-core';
+import { AppError, callApi } from '@oppenheimer/frontend-core/kernel';
 import { PAGINATION } from '@oppenheimer/shared/constants';
 import { SESSION_FILE_MAX_BYTES } from '@oppenheimer/shared/protocol';
 import type {

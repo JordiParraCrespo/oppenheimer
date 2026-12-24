@@ -1,5 +1,6 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CalendarProviderError } from '../infrastructure/calendar-provider.port';
 import { GoogleCalendarGateway } from '../infrastructure/google-calendar.gateway';
 
 /**
@@ -18,10 +19,7 @@ const CONFIG: Record<string, string> = {
   'app.frontendUrl': 'https://console.example.test',
 };
 
-const config = {
-  get: (key: string) => CONFIG[key],
-  getOrThrow: (key: string) => CONFIG[key],
-} as unknown as ConfigService;
+const config = new ConfigService(CONFIG);
 
 const RANGE = { from: '2026-10-01', to: '2026-10-31', timeZone: 'Europe/Madrid' };
 const ANA = { connectionId: 'c-ana', refreshToken: '1//ana' };
@@ -54,7 +52,11 @@ describe('GoogleCalendarGateway and Google’s quota', () => {
     await expect(gateway.listEvents(ANA, RANGE)).rejects.toMatchObject({
       code: 'CALENDAR_010',
     });
-    await expect(gateway.listEvents(BEN, RANGE)).resolves.toEqual({ events: [], account: null });
+    await expect(gateway.listEvents(BEN, RANGE)).resolves.toEqual({
+      events: [],
+      stoppedShort: false,
+      account: null,
+    });
     expect(fetch).toHaveBeenCalledTimes(4);
   });
 
@@ -113,7 +115,11 @@ describe('GoogleCalendarGateway and Google’s quota', () => {
     const work = { connectionId: 'c-ana-work', refreshToken: '1//ana-work' };
 
     await expect(gateway.listEvents(ANA, RANGE)).rejects.toMatchObject({ code: 'CALENDAR_010' });
-    await expect(gateway.listEvents(work, RANGE)).resolves.toEqual({ events: [], account: null });
+    await expect(gateway.listEvents(work, RANGE)).resolves.toEqual({
+      events: [],
+      stoppedShort: false,
+      account: null,
+    });
   });
 });
 
@@ -129,5 +135,52 @@ describe('GoogleCalendarGateway and the account chooser', () => {
     );
     expect(added.searchParams.has('login_hint')).toBe(false);
     expect(reconnect.searchParams.get('login_hint')).toBe('ana@example.com');
+  });
+
+  // What breaks this: a page that is not events read as an empty month, or as this API's own 500.
+  it('answers its provider error for a page of events that is not JSON', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(TOKEN())
+      .mockResolvedValueOnce(new Response('<html>proxy</html>'));
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(new GoogleCalendarGateway(config).listEvents(ANA, RANGE)).rejects.toBeInstanceOf(
+      CalendarProviderError,
+    );
+  });
+});
+
+/**
+ * A month is read at most four pages of 2,500. What breaks if this regresses:
+ * a calendar with more shows a month whose last days look free.
+ */
+describe('GoogleCalendarGateway and a calendar larger than it reads', () => {
+  const busy = (day: string, nextPageToken?: string) =>
+    json(200, {
+      items: [
+        { id: day, start: { dateTime: `${day}T09:00:00Z` }, end: { dateTime: `${day}T10:00:00Z` } },
+      ],
+      nextPageToken,
+    });
+
+  it.each([
+    ['one page past the last it reads', 'p5', true],
+    ['exactly the pages it reads', undefined, false],
+  ])('says so of %s', async (_case, last, stoppedShort) => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(TOKEN())
+      .mockResolvedValueOnce(busy('2026-10-01', 'p2'))
+      .mockResolvedValueOnce(busy('2026-10-02', 'p3'))
+      .mockResolvedValueOnce(busy('2026-10-03', 'p4'))
+      .mockResolvedValueOnce(busy('2026-10-04', last));
+    vi.stubGlobal('fetch', fetch);
+
+    const read = await new GoogleCalendarGateway(config).listEvents(ANA, RANGE);
+
+    expect(read.stoppedShort).toBe(stoppedShort);
+    expect(read.events).toHaveLength(4);
+    expect(fetch).toHaveBeenCalledTimes(5);
   });
 });

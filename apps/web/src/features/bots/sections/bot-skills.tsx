@@ -115,7 +115,10 @@ export function BotSkills({ botId }: { botId: string }) {
       {editing ? (
         <BotSkillDialog
           botId={botId}
-          skill={editing === 'new' ? null : editing}
+          // As it is now; the one clicked, once it is gone from the list, so the save says so.
+          skill={
+            editing === 'new' ? null : (skills.find((skill) => skill.id === editing.id) ?? editing)
+          }
           onClose={() => setEditing(null)}
         />
       ) : null}

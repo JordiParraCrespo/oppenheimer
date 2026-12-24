@@ -22,7 +22,7 @@ import inventory from './route-scopes.inventory.json';
 const { routes, unreadable } = scanRoutes();
 const declared = Object.fromEntries(routes.map((route) => [route.route, route.scopes]));
 const expected = inventory as Record<string, ScopeDeclaration>;
-const catalog = new Set(
+const catalog = new Set<string>(
   PERMISSION_GROUPS.flatMap((group) => Object.values(group.levels).map((level) => level.scope)),
 );
 

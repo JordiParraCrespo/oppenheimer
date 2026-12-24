@@ -1,10 +1,14 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { sniffSessionFile } from '@oppenheimer/shared/protocol';
 import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import {
+  SessionHostCannotTakeFileError,
+  SessionHostOfflineError,
+  SessionUnsupportedFileError,
+  sessionErrorOf,
+} from '../../application/session-errors.factory';
 import { requireOnHost, SessionLoaderResolver } from '../../application/session-loader.resolver';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_DISPATCH } from '../../sessions.di-tokens';
 import { PasteSessionImageCommand } from './paste-session-image.command';
 
@@ -34,7 +38,7 @@ export class PasteSessionImageCommandHandler
   async execute(command: PasteSessionImageCommand): Promise<void> {
     const mediaType = sniffSessionFile(command.data, command.hint);
     if (!mediaType) {
-      throw new AppError(SessionErrors.UNSUPPORTED_FILE, {
+      throw new SessionUnsupportedFileError({
         detail:
           'Attach an image, a PDF, or a UTF-8 text file; executables, archives, scripts, SVG and HTML are refused.',
       });
@@ -43,7 +47,7 @@ export class PasteSessionImageCommandHandler
     const session = requireOnHost(await this.loader.find(command.scope, command.sessionId));
     const refusal = session.inputRefusal;
     if (refusal) {
-      throw new AppError(refusal, { detail: `Session ${session.slug} cannot take input` });
+      throw sessionErrorOf(refusal, { detail: `Session ${session.slug} cannot take input` });
     }
 
     const { delivered, hints } = await this.dispatch.pasteFile(session, {
@@ -53,11 +57,11 @@ export class PasteSessionImageCommandHandler
     });
     if (delivered) return;
     if (hints.includes('not_supported')) {
-      throw new AppError(SessionErrors.HOST_CANNOT_TAKE_FILE, {
+      throw new SessionHostCannotTakeFileError({
         detail: 'Update the runner on this session’s host to give it this file.',
       });
     }
-    throw new AppError(SessionErrors.HOST_OFFLINE, {
+    throw new SessionHostOfflineError({
       detail: 'Nothing was sent: the file is not kept for a host that comes back.',
     });
   }

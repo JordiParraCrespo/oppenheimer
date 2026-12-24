@@ -20,8 +20,8 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { AutomationMapper } from '../../automation.mapper';
 import { IssuedRoutineWebhookResponseDto } from '../../dtos/routine-webhook.response.dto';
+import { RoutineWebhookMapper } from '../../routine-webhook.mapper';
 import { IssueRoutineWebhookCommand } from './issue-routine-webhook.command';
 import type { IssuedWebhook } from './issue-routine-webhook.command-handler';
 import { IssueRoutineWebhookRequest } from './issue-routine-webhook.request.dto';
@@ -35,7 +35,6 @@ import { IssueRoutineWebhookRequest } from './issue-routine-webhook.request.dto'
 export class IssueRoutineWebhookHttpController {
   constructor(
     private readonly commandBus: CommandBus,
-    private readonly mapper: AutomationMapper,
     private readonly configService: ConfigService,
   ) {}
 
@@ -75,7 +74,7 @@ export class IssueRoutineWebhookHttpController {
     const issued = await this.commandBus.execute<IssueRoutineWebhookCommand, IssuedWebhook>(
       new IssueRoutineWebhookCommand({ scope, botId, routineId, signed: body.signed }),
     );
-    return this.mapper.issuedWebhookToResponse(
+    return RoutineWebhookMapper.issuedToResponse(
       issued.view,
       this.configService.get<string>('app.betterAuthUrl') ?? '',
       issued.token,

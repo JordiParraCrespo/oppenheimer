@@ -1,4 +1,4 @@
-import type { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { None, Some } from 'oxide.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionCloudActivityDomainEventHandler } from '../application/event-handlers/session-cloud-activity.domain-event-handler';
@@ -12,12 +12,12 @@ import {
 } from '../application/session-interaction.resolver';
 import { CheckSessionIdleCommand } from '../commands/check-session-idle/check-session-idle.command';
 import { CheckSessionIdleCommandHandler } from '../commands/check-session-idle/check-session-idle.command-handler';
-import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import { SessionCloudActivityDomainEvent } from '../domain/events/session-cloud-activity.domain-event';
 import { SessionIdleCheckScheduledDomainEvent } from '../domain/events/session-idle-check-scheduled.domain-event';
 import { SessionUnattendedDomainEvent } from '../domain/events/session-unattended.domain-event';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
+import { workSessionRepositoryFake } from './session-repository.spec-support';
 
 function liveSession(minutesQuiet: number, extra: Array<[string, unknown, Date]> = []) {
   const now = Date.now();
@@ -57,10 +57,11 @@ describe('CheckSessionIdleCommandHandler', () => {
     activitySeq = 2,
     afterMinutes = AFTER,
   ) {
-    const sessions = {
-      findOneByIdForMachine: vi.fn().mockResolvedValue(session ? Some(session) : None),
-    } as unknown as WorkSessionRepositoryPort;
-    const events = { emitAsync: vi.fn().mockResolvedValue([]) } as unknown as EventEmitter2;
+    const sessions = workSessionRepositoryFake({
+      findOneByIdForMachine: async () => (session ? Some(session) : None),
+    });
+    const events = new EventEmitter2();
+    vi.spyOn(events, 'emitAsync').mockResolvedValue([]);
     const idleChecks: SessionIdleChecksPort = { schedule: vi.fn().mockResolvedValue(undefined) };
     const handler = new CheckSessionIdleCommandHandler(sessions, idleChecks, events, afterMinutes);
     const fired = await handler.execute(
@@ -204,7 +205,7 @@ describe('SessionIdleCheckScheduledDomainEventHandler', () => {
       organizationId: 'org-1',
       activitySeq: 4,
       dueAt: '2026-12-03T18:30:00.000Z',
-      metadata: { correlationId: 'c1' } as SessionIdleCheckScheduledDomainEvent['metadata'],
+      metadata: { correlationId: 'c1', timestamp: Date.parse('2026-12-03T18:00:00.000Z') },
     });
     expect(checks.schedule).toHaveBeenCalledWith(
       { sessionId: 's1', organizationId: 'org-1', activitySeq: 4 },
@@ -217,18 +218,19 @@ describe('SessionIdleCheckScheduledDomainEventHandler', () => {
 describe('SessionInteractionResolver', () => {
   const APPENDED = { accepted: [], rejected: [], appended: [] };
 
-  function setupResolver(
-    minutesQuiet: number,
-    appendEventsIf = vi.fn().mockResolvedValue(APPENDED),
-  ) {
+  function setupResolver(minutesQuiet: number) {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-03T18:00:00.000Z'));
     const session = liveSession(minutesQuiet);
-    const sessions = {
-      findOneByIdForMachine: vi.fn().mockResolvedValue(Some(session)),
-      appendEventsIf,
-    } as unknown as WorkSessionRepositoryPort;
-    return { session, appendEventsIf, resolver: new SessionInteractionResolver(sessions) };
+    const sessions = workSessionRepositoryFake({
+      findOneByIdForMachine: async () => Some(session),
+      appendEventsIf: async () => APPENDED,
+    });
+    return {
+      session,
+      appendEventsIf: sessions.appendEventsIf,
+      resolver: new SessionInteractionResolver(sessions),
+    };
   }
 
   it('throttles continuous typing to once per minute, and allows prompt submission after 5 seconds', async () => {
@@ -254,11 +256,10 @@ describe('SessionInteractionResolver', () => {
   // Regression: a transient DB failure on an outbox-delivered cloud activity
   // event must not poison the in-memory throttle and drop the 5-second retry.
   it('does not suppress an outbox retry after a transient DB failure in recordCloudActivity', async () => {
-    const appendEventsIf = vi
-      .fn()
+    const { session, appendEventsIf, resolver } = setupResolver(35);
+    appendEventsIf
       .mockRejectedValueOnce(new Error('connection reset'))
       .mockResolvedValueOnce(APPENDED);
-    const { session, resolver } = setupResolver(35, appendEventsIf);
 
     await expect(resolver.recordCloudActivity(session.id, 'cloud-events', null)).rejects.toThrow(
       'connection reset',
@@ -272,8 +273,8 @@ describe('SessionInteractionResolver', () => {
   // 12s ago), stamping the real lastActivityAt rather than `now` ensures an
   // Enter submission 1 second later is still recorded.
   it('does not let a throttled plain keystroke mask a submitted Enter press', async () => {
-    const appendEventsIf = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(APPENDED);
-    const { session, resolver } = setupResolver(0.2, appendEventsIf);
+    const { session, appendEventsIf, resolver } = setupResolver(0.2);
+    appendEventsIf.mockResolvedValueOnce(null).mockResolvedValueOnce(APPENDED);
 
     await resolver.recordTerminalInput(session.id, false);
     vi.advanceTimersByTime(1_000);

@@ -128,7 +128,7 @@ describe('mail (integration)', () => {
     const mine = connection(ana);
     await connections.insert(mine);
     mine.rename('Work');
-    await connections.save(mine);
+    await connections.saveLabel(mine);
     await connections.markRevoked(mine);
 
     const [read] = await connections.findAllOwn(scopeOf(ana));
@@ -140,6 +140,45 @@ describe('mail (integration)', () => {
       [ana],
     );
     expect(count).toBe(0);
+  });
+
+  // What breaks these: writing the whole connection for a rename or a reconnect,
+  // or marking it revoked by id alone.
+  it('keeps a reconnect and a rename that were each decided on the row before the other', async () => {
+    const mine = connection(ana);
+    await connections.insert(mine);
+    const load = async () => (await connections.findOwnById(scopeOf(ana), mine.id)).unwrap();
+    const grant = {
+      googleSubject: 'sub-1',
+      accountEmail: 'ana@gmail.test',
+      refreshTokenSealed: Buffer.from('sealed again'),
+      scopes: ['https://www.googleapis.com/auth/gmail.modify'],
+    };
+    const [renamed, reconnected] = [await load(), await load()];
+
+    reconnected.reconnect(grant);
+    await connections.saveGrant(reconnected);
+    renamed.rename('Work');
+    await connections.saveLabel(renamed);
+    expect(await load()).toMatchObject({
+      label: 'Work',
+      refreshTokenSealed: grant.refreshTokenSealed,
+    });
+
+    // The other order: the reconnect read the row before the rename.
+    const stale = await load();
+    const again = await load();
+    again.rename('Home');
+    await connections.saveLabel(again);
+    stale.reconnect({ ...grant, refreshTokenSealed: Buffer.from('sealed a third time') });
+    await connections.saveGrant(stale);
+    expect((await load()).label).toBe('Home');
+
+    // A call that Google refused on the grant before that one.
+    await connections.markRevoked(again);
+    expect((await load()).status).toBe('active');
+    await connections.markRevoked(stale);
+    expect((await load()).status).toBe('revoked');
   });
 
   const PLAN = (connectionId: string): MailPlan => ({
@@ -189,6 +228,12 @@ describe('mail (integration)', () => {
     expect(stored.status).toBe('sending');
   });
 
+  /** What the day's cap counts for an account: a claim at a cap of 0 is refused with the count and writes nothing. */
+  const sentInWindow = async (connectionId: string, since: Date): Promise<number | null> => {
+    const refused = await sends.claimUnderCap(claimOf(connectionId), since, 0);
+    return refused.outcome === 'over_cap' ? refused.sentInWindow : null;
+  };
+
   it('counts what went and what is going in the day, not what failed, and keeps the record when the account goes', async () => {
     const account = connection(ana);
     await connections.insert(account);
@@ -196,11 +241,11 @@ describe('mail (integration)', () => {
     for (const send of [sent, failed, going]) await sends.claim(send);
     sent.sent('g1', 't1', new Date());
     failed.failed(new Date());
-    await sends.save(sent);
-    await sends.save(failed);
+    await sends.saveOutcome(sent);
+    await sends.saveOutcome(failed);
 
-    await expect(sends.countSince(account.id, new Date(Date.now() - 60_000))).resolves.toBe(2);
-    await expect(sends.countSince(account.id, new Date(Date.now() + 60_000))).resolves.toBe(0);
+    await expect(sentInWindow(account.id, new Date(Date.now() - 60_000))).resolves.toBe(2);
+    await expect(sentInWindow(account.id, new Date(Date.now() + 60_000))).resolves.toBe(0);
 
     await dataSource.query(`DELETE FROM gmail_connection WHERE id = $1`, [account.id]);
     const own = await sends.findRecentOwn(scopeOf(ana), 10);
@@ -211,6 +256,24 @@ describe('mail (integration)', () => {
       gmailMessageId: 'g1',
     });
     await expect(sends.findRecentOwn(scopeOf(ben, true), 10)).resolves.toEqual([]);
+  });
+
+  // What breaks this: writing the claim's `connectionId` back, which the foreign
+  // key refuses once the account is gone, so mail that went out stayed `sending`.
+  it('records a send whose account was removed while Gmail was sending it, once', async () => {
+    const account = connection(ana);
+    await connections.insert(account);
+    const send = claimOf(account.id);
+    await sends.claim(send);
+    await connections.delete(account);
+
+    send.sent('g9', 't9', new Date());
+    await sends.saveOutcome(send);
+    send.failed(new Date());
+    await sends.saveOutcome(send);
+
+    const [stored] = await sends.findRecentOwn(scopeOf(ana), 1);
+    expect(stored).toMatchObject({ connectionId: null, status: 'sent', gmailMessageId: 'g9' });
   });
 
   it('finds a due send, lets one of a claim and a cancel win, and keeps the plan only while it waits', async () => {
@@ -326,7 +389,7 @@ describe('mail (integration)', () => {
     const raced = await Promise.all(racers.map((send) => sends.claimUnderCap(send, since, 3)));
 
     expect(raced.map((claim) => claim.outcome).sort()).toEqual(['claimed', 'over_cap']);
-    await expect(sends.countSince(account.id, since)).resolves.toBe(3);
+    await expect(sentInWindow(account.id, since)).resolves.toBe(3);
   });
 
   it('lets only one of a send approved now and a scheduled one falling due take the last place', async () => {
@@ -357,7 +420,7 @@ describe('mail (integration)', () => {
     ]);
 
     expect(raced.map((claim) => claim.outcome).sort()).toEqual(['claimed', 'over_cap']);
-    await expect(sends.countSince(account.id, since)).resolves.toBe(3);
+    await expect(sentInWindow(account.id, since)).resolves.toBe(3);
     // A due send past the cap is failed by its claim, so no tick tries it again.
     await expect(sends.findDue(new Date(), 50)).resolves.not.toContainEqual(
       expect.objectContaining({ id: due.id }),

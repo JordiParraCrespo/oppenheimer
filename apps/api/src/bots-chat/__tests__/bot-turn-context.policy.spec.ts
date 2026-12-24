@@ -4,7 +4,7 @@ import {
   formatNow,
   type TurnContextInput,
   withTurnContext,
-} from '../domain/bot-turn-context.policy';
+} from '../domain/turns/bot-turn-context.policy';
 
 /**
  * The moment a turn runs in, as the block that opens its message: the

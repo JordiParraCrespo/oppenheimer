@@ -10,9 +10,13 @@
  * `check-stalled-session.command-handler.spec.ts`; the table's constraints
  * are the integration suite's.
  */
-import { BOT_SESSION_WAKE_STATES, type BotSessionEvent } from '@oppenheimer/shared';
-import { failedWakeAsk } from '../domain/bot-recovery.policy';
-import { BOT_QUIET_CEILING_MS } from '../domain/bot-session-look.policy';
+import {
+  BOT_SESSION_WAKE_STATES,
+  type BotSessionEvent,
+  SESSION_PLACES,
+  type SessionPlace,
+} from '@oppenheimer/shared';
+import { BOT_QUIET_CEILING_MS } from '../domain/sessions/bot-session-look.policy';
 import {
   BOT_SUBSCRIPTION_WAKE_LIMIT,
   checkFor,
@@ -27,7 +31,8 @@ import {
   wakeFor,
   wakeSourceKey,
   watchedTurnFor,
-} from '../domain/bot-subscription.policy';
+} from '../domain/subscriptions/bot-subscription.policy';
+import { failedWakeAsk } from '../domain/turns/bot-recovery.policy';
 
 function subject(overrides: Partial<WakeSubject> = {}): WakeSubject {
   return {
@@ -180,7 +185,8 @@ describe('wakeFor', () => {
 });
 
 describe('checkFor', () => {
-  const host = { closed: false, place: 'host' };
+  const at = (place: SessionPlace) => ({ closed: false, place });
+  const host = at('worktree');
   const task = (overrides: Partial<StallTask> = {}): StallTask => ({
     seq: 1,
     state: 'in_progress',
@@ -211,6 +217,19 @@ describe('checkFor', () => {
     );
   });
 
+  // What breaks this: a kind of host session left out of the rule, so its
+  // agent sits at a prompt and the check reads it as a task on its way.
+  it.each(SESSION_PLACES.filter((place) => place !== 'cloud'))(
+    'finds an agent never seen working stuck in a %s session, whichever check finds it',
+    (place) => {
+      const unseen = task({ observedWorking: false });
+      const still = { mark: 'm1', changed: false, quietMs: 3_600_000 };
+      expect(checkFor(subject(), 1, 1, unseen, at(place), moved)).toEqual(stall('not_working'));
+      expect(checkFor(subject(), 1, 4, unseen, at(place), still)).toEqual(stall('not_working'));
+      expect(checkFor(subject(), 1, 1, task(), at(place), moved)).toEqual(look(1));
+    },
+  );
+
   // What breaks this: a quiet headless or cloud run, which reports its own
   // progress and never shows on a screen, reported as stuck.
   it('reads "never seen working" only off an interactive turn on a host', () => {
@@ -218,7 +237,7 @@ describe('checkFor', () => {
     expect(checkFor(subject(), 1, 1, task({ ...unseen, drive: 'headless' }), host, moved)).toEqual(
       look(1),
     );
-    const cloud = { closed: false, place: 'cloud' };
+    const cloud = at('cloud');
     expect(checkFor(subject(), 1, 2, task(unseen), cloud, moved)).toEqual(look(2));
     expect(checkFor(subject(), 1, 1, task({ state: 'queued' }), cloud, moved)).toEqual(
       stall('not_started'),
@@ -298,7 +317,7 @@ describe('checkFor', () => {
     ).toEqual({
       kind: 'skip',
     });
-    expect(checkFor(subject(), 1, 2, task(), { closed: true, place: 'host' }, moved)).toEqual({
+    expect(checkFor(subject(), 1, 2, task(), { ...host, closed: true }, moved)).toEqual({
       kind: 'skip',
     });
     expect(checkFor(subject(), 1, 2, null, host, moved)).toEqual({ kind: 'skip' });

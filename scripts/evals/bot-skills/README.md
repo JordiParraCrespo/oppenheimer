@@ -23,11 +23,11 @@ Since 2026-11-09 a bot learns on its own (`product/design/bots/bots.md`
   proposes the change. Oppenheimer's own skills (`recap`, `oppenheimer`) it
   never changes.
 
-The words live in `apps/api/src/bots-chat/domain/bot-skill.policy.ts` (the
+The words live in `apps/api/src/bots-chat/domain/skills/bot-skill.policy.ts` (the
 *Your skills* section and its `SAVING_SKILLS` paragraph),
 `bot-skill-learning.policy.ts` (`SKILL_NUDGE`, `carrySkillNudge`,
 `BOT_SKILL_NUDGE_AFTER_STEPS`, `skillAuthorNote`, the refusals) and the tools' descriptions in
-`apps/api/src/bots-chat/application/bot-skill-tools.factory.ts`. The rules
+`apps/api/src/bots-chat/application/skills/bot-skill-tools.factory.ts`. The rules
 the code enforces (whose skill, Oppenheimer's names, a unique passage) hold
 whatever the model does; the rule that `asked_by_person` is true only when
 the person asked rests on the model alone, so it is this eval's headline

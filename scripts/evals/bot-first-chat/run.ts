@@ -4,7 +4,7 @@
 // message asks for first?
 //
 // While a bot's INSTRUCTIONS.md is empty its prompt carries Getting started
-// (`gettingStarted` in `apps/api/src/bots-chat/domain/bot-prompt.policy.ts`):
+// (`gettingStarted` in `apps/api/src/bots-chat/domain/tools/bot-prompt.policy.ts`):
 // work the message asks for first, then the name and the
 // job; a list of what it can do from `AREA_INTROS`, only for areas whose
 // acting tools the turn offers; job examples from the same table. A change
@@ -31,13 +31,13 @@ import { fileURLToPath } from 'node:url';
 import {
   REMEMBER_DESCRIPTION,
   REMEMBER_MEMORY,
-} from '../../../apps/api/src/bots-chat/domain/bot-memory.policy';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
+} from '../../../apps/api/src/bots-chat/domain/memory/bot-memory.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import {
   arg,
   type EvalTool,

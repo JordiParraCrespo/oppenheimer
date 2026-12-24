@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import {
   type BotProvider,
   isBotProvider,
@@ -7,8 +6,8 @@ import {
   modelProviderSchema,
 } from '@oppenheimer/shared';
 import { PROVIDER_KEY_SEALER } from '../bots.di-tokens';
-import { BotErrors } from '../domain/bots.errors';
 import type { ProviderKeySealerPort } from '../infrastructure/provider-key-sealer.port';
+import { BotProviderNotFoundError, BotProvidersNotConfiguredError } from './bot-errors.factory';
 
 /** What every provider route checks first: a provider the catalog lists, and a sealing key to use. */
 @Injectable()
@@ -21,7 +20,7 @@ export class ModelProviderResolver {
   provider(value: string): ModelProvider {
     const parsed = modelProviderSchema.safeParse(value);
     if (!parsed.success) {
-      throw new AppError(BotErrors.PROVIDER_NOT_FOUND, { detail: `${value} is not a provider` });
+      throw new BotProviderNotFoundError({ detail: `${value} is not a provider` });
     }
     return parsed.data;
   }
@@ -30,7 +29,7 @@ export class ModelProviderResolver {
   botProvider(value: string): BotProvider {
     const known = this.provider(value);
     if (!isBotProvider(known)) {
-      throw new AppError(BotErrors.PROVIDER_NOT_FOUND, {
+      throw new BotProviderNotFoundError({
         detail: `${value} serves voice or a bot's tools only; no bot runs on it`,
       });
     }
@@ -39,6 +38,6 @@ export class ModelProviderResolver {
 
   /** Refuses, before anything is read or written, on a server with no `BOTS_PROVIDER_KEY`. */
   assertConfigured(): void {
-    if (!this.sealer.isConfigured()) throw new AppError(BotErrors.PROVIDERS_NOT_CONFIGURED);
+    if (!this.sealer.isConfigured()) throw new BotProvidersNotConfiguredError();
   }
 }

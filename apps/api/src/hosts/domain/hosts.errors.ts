@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * The prefix is plural because the Go runner owns `HOST_00x` and `PAIR_00x` in

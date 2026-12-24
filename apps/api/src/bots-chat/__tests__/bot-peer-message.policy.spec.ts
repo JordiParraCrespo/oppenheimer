@@ -1,5 +1,5 @@
 import type { BotPeerMessageEvent, BotPeerReplyEvent } from '@oppenheimer/shared';
-import { botHistory } from '../domain/bot-history.policy';
+import { botHistory } from '../domain/messages/bot-history.policy';
 import {
   BOT_PEER_ANSWER_MAX,
   peerAnswerOf,
@@ -7,8 +7,8 @@ import {
   peerMessagePrompt,
   peerReplyPrompt,
   secretIn,
-} from '../domain/bot-peer-message.policy';
-import { botTurnPrompt } from '../domain/bot-prompt.policy';
+} from '../domain/peers/bot-peer-message.policy';
+import { botTurnPrompt } from '../domain/tools/bot-prompt.policy';
 
 /**
  * Messages between bots as rules: which credentials stop

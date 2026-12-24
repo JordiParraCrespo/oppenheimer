@@ -5,8 +5,8 @@ import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_APPROVAL_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
-import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
-import { botApprovalListCursor } from '../../domain/bot-list-cursor.policy';
+import type { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
+import { botApprovalListCursor } from '../../domain/messages/bot-list-cursor.policy';
 import { FindBotApprovalsQuery } from './find-bot-approvals.query';
 
 /**

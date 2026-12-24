@@ -1,8 +1,9 @@
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { AnswerSessionDecisionCommand } from '../answer-session-decision.command';
@@ -89,22 +90,19 @@ const APPENDED = { accepted: [], rejected: [], appended: [] };
 
 /** `claims` is whether the conditional append wins the row (another answer may have first). */
 function harness(session: WorkSessionEntity, delivered = true, claims = true) {
-  const sessions = {
-    findOneById: vi.fn().mockResolvedValue(Some(session)),
-    appendEvents: vi.fn().mockResolvedValue(APPENDED),
-    appendEventsIf: vi
-      .fn()
-      .mockImplementation(async (_session, _events, holds: (fold: unknown) => boolean) =>
-        claims && holds(session.fold) ? APPENDED : null,
-      ),
-  } as unknown as WorkSessionRepositoryPort;
-  const dispatch = {
+  const sessions = workSessionRepositoryFake({
+    findOneById: async () => Some(session),
+    appendEvents: async () => APPENDED,
+    appendEventsIf: async (_session, _events, holds) =>
+      claims && holds(session.fold, null) ? APPENDED : null,
+  });
+  const dispatch = sessionDispatchFake({
     typeKeys: vi
       .fn()
       .mockResolvedValue(
         delivered ? { delivered, hints: [] } : { delivered, hints: ['host_offline'] },
       ),
-  } as unknown as SessionDispatchPort;
+  });
   const handler = new AnswerSessionDecisionCommandHandler(
     new SessionLoaderResolver(sessions),
     sessions,
@@ -139,7 +137,7 @@ describe('AnswerSessionDecisionCommandHandler', () => {
       expect.any(Function),
     );
     // Claimed before a key is typed, so a second answer finds it taken.
-    expect(vi.mocked(sessions.appendEventsIf).mock.invocationCallOrder[0]).toBeLessThan(
+    expect(sessions.appendEventsIf.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(dispatch.typeKeys).mock.invocationCallOrder[0],
     );
   });
@@ -157,10 +155,10 @@ describe('AnswerSessionDecisionCommandHandler', () => {
     const session = waitingOn(PERMISSION);
     const { handler, sessions } = harness(session);
     await handler.execute(answer(session, { id: 'perm-1', option: 0 }));
-    const holds = vi.mocked(sessions.appendEventsIf).mock.calls[0][2];
-    expect(holds({ ...session.fold, pendingDecision: PERMISSION })).toBe(true);
-    expect(holds({ ...session.fold, pendingDecision: null })).toBe(false);
-    expect(holds({ ...session.fold, pendingDecision: { ...PERMISSION, id: 'perm-2' } })).toBe(
+    const holds = sessions.appendEventsIf.mock.calls[0][2];
+    expect(holds({ ...session.fold, pendingDecision: PERMISSION }, null)).toBe(true);
+    expect(holds({ ...session.fold, pendingDecision: null }, null)).toBe(false);
+    expect(holds({ ...session.fold, pendingDecision: { ...PERMISSION, id: 'perm-2' } }, null)).toBe(
       false,
     );
   });
@@ -249,12 +247,12 @@ describe('AnswerSessionDecisionCommandHandler', () => {
     ).rejects.toMatchObject({
       code: 'SESSIONS_034',
     });
-    const [, restated, holds] = vi.mocked(sessions.appendEventsIf).mock.calls[1];
+    const [, restated, holds] = sessions.appendEventsIf.mock.calls[1];
     expect(restated).toEqual([
       expect.objectContaining({ kind: 'agent.decision', payload: { decision: PERMISSION } }),
     ]);
     // Not over a decision the runner reported meanwhile.
-    expect(holds({ ...session.fold, pendingDecision: null })).toBe(true);
-    expect(holds({ ...session.fold, pendingDecision: QUESTION })).toBe(false);
+    expect(holds({ ...session.fold, pendingDecision: null }, null)).toBe(true);
+    expect(holds({ ...session.fold, pendingDecision: QUESTION }, null)).toBe(false);
   });
 });

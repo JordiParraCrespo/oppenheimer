@@ -59,10 +59,92 @@ describe('Entity', () => {
     const p = person();
     const at = new Date('2030-01-01T00:00:00Z');
     p.touch(at);
-    expect(p.updatedAt).toBe(at);
+    expect(p.updatedAt).toEqual(at);
     const before = Date.now();
     p.touch();
     expect(p.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
+  });
+});
+
+describe('Entity timestamps', () => {
+  const T1 = '2030-01-01T00:00:00.000Z';
+  const T2 = '2031-06-15T12:00:00.000Z';
+  const stamped = (createdAt?: Date, updatedAt?: Date) =>
+    new Person({
+      id: 'person-1',
+      createdAt,
+      updatedAt,
+      props: {
+        name: 'Ada',
+        address: new Address({ city: 'London', email: new Email({ value: 'ada@example.com' }) }),
+        emails: [],
+        bornAt: new Date('1815-12-10T00:00:00Z'),
+      },
+    });
+
+  it('keeps its timestamps when the caller mutates the Dates it was built from', () => {
+    const createdAt = new Date(T1);
+    const updatedAt = new Date(T1);
+    const p = stamped(createdAt, updatedAt);
+
+    createdAt.setTime(0);
+    updatedAt.setTime(0);
+
+    expect(p.createdAt.toISOString()).toBe(T1);
+    expect(p.updatedAt.toISOString()).toBe(T1);
+  });
+
+  it('keeps createdAt and updatedAt apart when one Date is passed for both, or neither is', () => {
+    const shared = new Date(T1);
+    const given = stamped(shared, shared);
+    given.touch(new Date(T2));
+    expect(given.createdAt.toISOString()).toBe(T1);
+
+    const defaulted = stamped();
+    const createdBefore = defaulted.createdAt.getTime();
+    defaulted.updatedAt.setTime(0);
+    expect(defaulted.createdAt.getTime()).toBe(createdBefore);
+  });
+
+  it('keeps updatedAt when the caller mutates the Date it touched with', () => {
+    const p = stamped(new Date(T1), new Date(T1));
+    const at = new Date(T2);
+    p.touch(at);
+
+    at.setTime(0);
+
+    expect(p.updatedAt.toISOString()).toBe(T2);
+  });
+
+  it('keeps its timestamps when a reader mutates what an accessor, getProps or toObject returned', () => {
+    const p = stamped(new Date(T1), new Date(T2));
+
+    p.createdAt.setTime(0);
+    p.updatedAt.setTime(0);
+    p.getProps().createdAt.setTime(0);
+    p.getProps().updatedAt.setTime(0);
+    const plain = p.toObject() as { createdAt: Date; updatedAt: Date };
+    plain.createdAt.setTime(0);
+    plain.updatedAt.setTime(0);
+
+    expect(p.createdAt.toISOString()).toBe(T1);
+    expect(p.updatedAt.toISOString()).toBe(T2);
+  });
+
+  it('hands out Dates equal by time to what it was given, and serializes them as ISO strings', () => {
+    const p = stamped(new Date(T1), new Date(T2));
+
+    expect(p.createdAt).toBeInstanceOf(Date);
+    expect(p.createdAt).toEqual(new Date(T1));
+    expect(p.getProps().updatedAt).toEqual(new Date(T2));
+    expect(JSON.parse(JSON.stringify(p.toObject()))).toMatchObject({
+      createdAt: T1,
+      updatedAt: T2,
+    });
+    expect(JSON.parse(JSON.stringify(p.getProps()))).toMatchObject({
+      createdAt: T1,
+      updatedAt: T2,
+    });
   });
 });
 

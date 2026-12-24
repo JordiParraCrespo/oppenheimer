@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
@@ -49,6 +51,41 @@ func TestCollectReportsTheClaudeAccount(t *testing.T) {
 	if facts, _ := service(fake.New()).Collect(context.Background()); facts.ClaudeAccount != "" {
 		t.Fatalf("with no reader, ClaudeAccount = %q, want none", facts.ClaudeAccount)
 	}
+}
+
+// slowProber is a machine whose every tool takes the longest a version call
+// may.
+type slowProber struct{ *fake.Prober }
+
+const slowProbe = time.Second
+
+func (p slowProber) Tool(ctx context.Context, name string) domain.Tool {
+	time.Sleep(slowProbe)
+	return p.Prober.Tool(ctx, name)
+}
+
+// The control plane gives a runner ten seconds to say hello, and the hello
+// carries the inventory: slow tools are asked side by side, and still
+// reported in the catalog's order.
+func TestCollectDoesNotAskSlowToolsOneAfterAnother(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc := app.New(app.Options{Prober: slowProber{fake.New()}, WorkspaceRoot: "/home/jordi/oppenheimer"})
+		began := time.Now()
+		facts, err := svc.Collect(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if took := time.Since(began); took > 5*slowProbe {
+			t.Errorf("%d tools of %s each took %s", len(domain.ProbedTools), slowProbe, took)
+		}
+		var names []string
+		for _, tool := range facts.Tools {
+			names = append(names, tool.Name)
+		}
+		if !slices.Equal(names, domain.ProbedTools) {
+			t.Errorf("tools = %v, want %v", names, domain.ProbedTools)
+		}
+	})
 }
 
 func TestCollectReportsAMissingAgentWithoutFailing(t *testing.T) {

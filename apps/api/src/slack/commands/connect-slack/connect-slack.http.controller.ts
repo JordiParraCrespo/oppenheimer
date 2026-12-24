@@ -41,6 +41,11 @@ export class ConnectSlackHttpController {
   @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SLACK_002' })
   @ApiProblemResponse({ status: 404, description: 'No such bot of yours', code: 'BOTS_001' })
   @ApiProblemResponse({
+    status: 404,
+    description: 'The Slack app was disconnected again meanwhile',
+    code: 'SLACK_001',
+  })
+  @ApiProblemResponse({
     status: 409,
     description: 'That Slack app already answers as another bot',
     code: 'SLACK_005',

@@ -11,7 +11,7 @@ import {
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, toPageMeta } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse, toPageMeta } from '@oppenheimer/backend-core';
 import { BOT_ROUTINE_ORDERS } from '@oppenheimer/shared';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -44,7 +44,7 @@ export class FindBotRoutinesHttpController {
   @ApiOperation({
     summary: 'List a bot’s routines',
     description:
-      'One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads.',
+      'One page of the routines the bot runs on its own, oldest first, each with its triggers, whether it is on or running now, its next run, its latest run and its recent runs (skips included, each with how its turn ended and whether its Inbox notice was sent). A bot makes and changes them in chat; this is what its Routines tab reads. A bot the caller cannot reach has none: the page is empty, not a 404.',
   })
   @ApiQuery({
     name: 'order',
@@ -61,6 +61,12 @@ export class FindBotRoutinesHttpController {
     description: 'Default 25, at most 100',
   })
   @ApiResponse({ status: 200, type: BotRoutinePageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description:
+      '`order`, `page` or `limit` is out of bounds. An id that is not a UUID is a 400 with no code',
+    code: 'VALIDATION_FAILED',
+  })
   async list(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', new ParseUUIDPipe()) botId: string,

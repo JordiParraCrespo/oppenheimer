@@ -19,7 +19,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotMessageMapper } from '../../bot-message.mapper';
-import type { BotMessageEntity } from '../../domain/bot-message.entity';
+import type { BotMessageEntity } from '../../domain/messages/bot-message.entity';
 import { BotMessageResponseDto } from '../../dtos/bot-message.response.dto';
 import { ReactToBotMessageCommand } from './react-to-bot-message.command';
 import { ReactToBotMessageRequest } from './react-to-bot-message.request.dto';

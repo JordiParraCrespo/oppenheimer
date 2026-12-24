@@ -1,8 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { CloudFile, CloudFilesPort } from '../../application/cloud-files.port';
-import { SessionErrors } from '../../domain/sessions.errors';
+import { SessionCloudFileNotFoundError } from '../../application/session-errors.factory';
 import { CLOUD_FILES } from '../../sessions.di-tokens';
 import { FindCloudFileQuery } from './find-cloud-file.query';
 
@@ -21,7 +20,7 @@ export class FindCloudFileQueryHandler implements IQueryHandler<FindCloudFileQue
 
   async execute(query: FindCloudFileQuery): Promise<CloudFile> {
     const file = await this.files.open(query.token);
-    if (!file) throw new AppError(SessionErrors.CLOUD_FILE_NOT_FOUND);
+    if (!file) throw new SessionCloudFileNotFoundError();
     return file;
   }
 }

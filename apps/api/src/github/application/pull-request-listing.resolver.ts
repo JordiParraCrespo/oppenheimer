@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { CacheService } from '@oppenheimer/backend-cache';
+import type { CacheKey } from '@oppenheimer/backend-cache';
+import { Duration } from '@oppenheimer/backend-core';
 import { planClosedReads } from '../domain/closed-read.policy';
 import type {
   GithubCredential,
@@ -22,13 +23,19 @@ import type {
   RepositoryPulls,
   WorkspaceRepository,
 } from './pull-request-access.port';
-import { OPEN_TTL_SECONDS, refusalOf, snapshotKey, ttlFor } from './pull-request-cache.policy';
+import {
+  closedSnapshotKey,
+  OPEN_TTL_SECONDS,
+  refusalOf,
+  snapshotKey,
+  ttlFor,
+} from './pull-request-cache.policy';
 import type { PullRequestListingPort } from './pull-request-listing.port';
 import { PullRequestSnapshotResolver, partGaps } from './pull-request-snapshot.resolver';
 import { PullRequestSourceResolver } from './pull-request-source.resolver';
 
 /** A closed pull request no longer changes: its snapshot is kept for most of a day. */
-const CLOSED_SNAPSHOT_TTL_SECONDS = 6 * 3600;
+const CLOSED_SNAPSHOT_TTL_SECONDS = Duration.hours(6).toSeconds();
 /**
  * How many pull requests one read fills the parts of. The rest come back from
  * their listing alone — a row, its times and whose it is — and the next read
@@ -49,12 +56,11 @@ const PULLS_PER_PAGE = 100;
  * requests there are comes from {@link PullRequestSourceResolver}, and each
  * one the budget allows is filled by {@link PullRequestSnapshotResolver}.
  * Both cache in Redis as GitHub's own answers (`CacheService`, JSON), never as
- * a mirror.
+ * a mirror; the snapshots are read and kept through the second.
  */
 @Injectable()
 export class PullRequestListingResolver implements PullRequestListingPort {
   constructor(
-    private readonly cache: CacheService,
     private readonly source: PullRequestSourceResolver,
     private readonly snapshots: PullRequestSnapshotResolver,
   ) {}
@@ -94,7 +100,7 @@ export class PullRequestListingResolver implements PullRequestListingPort {
       repository,
       read.unfilled,
       budget,
-      (pull) => snapshotKey(read.credential, repository, pull.number, pull.updatedAt, true),
+      (pull) => snapshotKey(read.credential, repository, pull.number, pull.updatedAt),
       (entry) =>
         this.snapshots.fill(
           read.credential,
@@ -114,6 +120,7 @@ export class PullRequestListingResolver implements PullRequestListingPort {
         ...read.whole.map((snapshot) => snapshot.pull.number),
         ...read.unfilled.map((pull) => pull.number),
       ],
+      stoppedShort: read.whole.length + read.unfilled.length >= PULLS_PER_PAGE,
     };
   }
 
@@ -183,7 +190,7 @@ export class PullRequestListingResolver implements PullRequestListingPort {
       repository,
       pulls,
       budget,
-      (pull) => snapshotKey(credential, repository, pull.number, pull.updatedAt, true),
+      (pull) => snapshotKey(credential, repository, pull.number, pull.updatedAt),
       (entry) =>
         this.snapshots.fill(
           credential,
@@ -284,7 +291,7 @@ export class PullRequestListingResolver implements PullRequestListingPort {
       repository,
       pulls,
       budget,
-      (pull) => snapshotKey(credential, repository, pull.number, pull.updatedAt, false),
+      (pull) => closedSnapshotKey(credential, repository, pull.number, pull.updatedAt),
       (entry) =>
         this.snapshots.fillClosed(credential, repository, entry.pull.number, entry.key, ttlSeconds),
     );
@@ -302,8 +309,8 @@ export class PullRequestListingResolver implements PullRequestListingPort {
   ): Promise<void> {
     await Promise.all(
       whole.map((snapshot) =>
-        this.cache.set(
-          snapshotKey(credential, repository, snapshot.pull.number, snapshot.pull.updatedAt, true),
+        this.snapshots.keep(
+          snapshotKey(credential, repository, snapshot.pull.number, snapshot.pull.updatedAt),
           snapshot,
           ttlFor(
             [snapshot.files.refusal, snapshot.checks.refusal, snapshot.reviews.refusal],
@@ -329,8 +336,8 @@ export class PullRequestListingResolver implements PullRequestListingPort {
     repository: WorkspaceRepository,
     pulls: TPull[],
     budget: ReadBudget,
-    keyOf: (pull: TPull) => string,
-    fillOne: (entry: { pull: TPull; key: string }) => Promise<TSnapshot>,
+    keyOf: (pull: TPull) => CacheKey<TSnapshot>,
+    fillOne: (entry: { pull: TPull; key: CacheKey<TSnapshot> }) => Promise<TSnapshot>,
   ): Promise<
     RepositoryPulls<TSnapshot> & {
       left: TPull[];
@@ -338,9 +345,9 @@ export class PullRequestListingResolver implements PullRequestListingPort {
     }
   > {
     const keyed = pulls.map((pull) => ({ pull, key: keyOf(pull) }));
-    const probed = await Promise.all(keyed.map((entry) => this.cache.get<TSnapshot>(entry.key)));
+    const probed = await this.snapshots.kept(keyed.map((entry) => entry.key));
     const hits: TSnapshot[] = [];
-    const misses: { pull: TPull; key: string }[] = [];
+    const misses: { pull: TPull; key: CacheKey<TSnapshot> }[] = [];
     for (const [index, entry] of keyed.entries()) {
       const hit = probed[index];
       if (hit) hits.push(hit);
@@ -395,5 +402,6 @@ function refusedRepository(
     deferred: 0,
     gaps: [{ what: 'repository', refusal }],
     listed: [],
+    stoppedShort: false,
   };
 }

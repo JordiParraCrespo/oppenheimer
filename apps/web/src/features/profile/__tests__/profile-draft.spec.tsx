@@ -98,7 +98,7 @@ const save = () => screen.queryByRole('button', { name: 'settings.profile.saveCh
 const pressSave = () => fireEvent.click(save() as HTMLElement);
 
 describe('the profile card while the profile is read again', () => {
-  it('keeps the edited field, follows the clean one, and saves both', async () => {
+  it('keeps the edited field, follows the clean one, and saves the edit alone', async () => {
     const card = await openCard();
     type('firstName', 'Draft');
     const offered = save();
@@ -112,13 +112,7 @@ describe('the profile card while the profile is read again', () => {
 
     card.answerSave({ firstName: 'Draft' });
     pressSave();
-    await waitFor(() =>
-      expect(card.update).toHaveBeenCalledWith({
-        firstName: 'Draft',
-        lastName: 'East',
-        username: 'sam',
-      }),
-    );
+    await waitFor(() => expect(card.update).toHaveBeenCalledWith({ firstName: 'Draft' }));
   });
 
   it('discards to the latest saved values', async () => {
@@ -199,15 +193,14 @@ describe('the profile card after a save', () => {
     expect(field('firstName').value).toBe('Draft');
   });
 
-  it('adopts an answer that changes nothing saved', async () => {
+  it('takes back the saved username, sending nothing, when only its case was typed', async () => {
     const card = await openCard();
     type('username', 'SAM');
-    card.answerSave({});
     pressSave();
 
-    expect(await screen.findByText('settings.profile.saved')).toBeTruthy();
-    expect(field('username').value).toBe('sam');
+    await waitFor(() => expect(field('username').value).toBe('sam'));
     expect(save()).toBeNull();
+    expect(card.update).not.toHaveBeenCalled();
   });
 
   it('keeps the draft and the failure when the save fails, through a refresh', async () => {

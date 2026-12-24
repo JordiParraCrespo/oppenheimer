@@ -1,10 +1,11 @@
+export { type LogTextSource, loggedError, loggedStack } from '@oppenheimer/backend-ddd/domain';
 export type { Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
 export {
   type ConfigKeySealerOptions,
   configKeySealer,
   type KeySealer,
 } from './crypto/config-key-sealer';
-export { likeContains } from './database/like-contains';
+export { escapeLike, likeContains } from './database/like-contains';
 export { storableJson, storableText } from './database/storable-text';
 export {
   ApiAuthProblemResponses,
@@ -19,6 +20,13 @@ export {
   type ErrorDefinition,
 } from './errors/app.error';
 export { describeError } from './errors/describe-error';
+export { type CatalogRaiser, namedCatalogErrors } from './errors/named-catalog-errors';
+export {
+  type AppErrorSource,
+  appErrorOf,
+  type NamedAppErrorClass,
+  namedErrorClass,
+} from './errors/named-error-class';
 export type { InvalidParam, ProblemDetails } from './errors/problem-details';
 export { type Maybe, requireFound } from './errors/require-found';
 export { AllExceptionsFilter } from './filters/all-exceptions.filter';
@@ -44,7 +52,7 @@ export {
 } from './metrics/metric';
 export { MetricsModule, type MetricsModuleOptions } from './metrics/metrics.module';
 export { RequestContextMiddleware } from './middleware/request-context.middleware';
-export { KeepsMarkup, SanitizePipe } from './pipes/sanitize.pipe';
+export { SanitizePipe } from './pipes/sanitize.pipe';
 export { requestMemo } from './requests/request-memo';
 export { NDJSON_CONTENT_TYPE, ndjsonLines } from './responses/ndjson';
 export { type PageMeta, toPageMeta } from './responses/page-meta';
@@ -53,16 +61,27 @@ export {
   CapabilitiesService,
   type CapabilityMap,
 } from './services/capabilities.service';
+export { Clock, FakeClock, systemClock } from './time/clock';
+export { Duration } from './time/duration';
+export { Time } from './time/time';
 export {
   type GoogleAccessToken,
-  type GoogleBucket,
+  type GoogleAnswer,
   type GoogleCodeGrant,
   GoogleOAuthClient,
   type GoogleOAuthClientOptions,
+} from './upstream/google/google-oauth.client';
+export {
+  type GoogleBucket,
   type GoogleQuota,
   googleBucketsOf,
-} from './upstream/google-oauth.client';
+} from './upstream/google/google-quota';
 export type { UpstreamBudgetOptions } from './upstream/upstream-budget';
+export {
+  fetchUpstream,
+  type UpstreamAnswer,
+  type UpstreamFetchLimits,
+} from './upstream/upstream-fetch';
 export {
   type ExchangedResponse,
   type RefusalReader,

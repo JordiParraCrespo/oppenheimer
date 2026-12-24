@@ -4,6 +4,7 @@ import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
 import { splitTelegramText } from '../domain/telegram-text.policy';
 import { TELEGRAM_DEVICE, TELEGRAM_MESSAGE_REPOSITORY } from '../telegram.di-tokens';
 import { TelegramMessageMapper } from '../telegram-message.mapper';
+import { telegramReplyNotSentLog } from './telegram-delivery-log.factory';
 import type { TelegramDevicePort } from './telegram-device.port';
 
 /** Where a reply goes: a direct chat of the account's Telegram bot. */
@@ -45,12 +46,7 @@ export class TelegramReplyResolver {
       const replyToId = index === 0 ? (target.replyToId ?? undefined) : undefined;
       const outcome = await this.device.send(account.hostId, target.chatId, part, replyToId);
       if (outcome.kind !== 'sent') {
-        this.logger.warn({
-          message: 'A Telegram reply was not sent',
-          accountId: account.id,
-          outcome: outcome.kind,
-          ...(outcome.kind === 'failed' ? { code: outcome.code } : {}),
-        });
+        this.logger.warn(telegramReplyNotSentLog({ accountId: account.id, outcome }));
         return sentParts;
       }
       await this.messages.recordBotSend(

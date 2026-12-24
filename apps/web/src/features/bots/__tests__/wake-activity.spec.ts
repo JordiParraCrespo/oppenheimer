@@ -1,10 +1,16 @@
-import type {
-  BotConversationEntity,
-  BotMessageEntity,
-  BotTurnEntity,
-} from '@oppenheimer/frontend-consumer';
+import type { BotTurnEntity } from '@oppenheimer/frontend-consumer';
+import type { BotJobEvent, BotMessageEvent } from '@oppenheimer/shared/schemas/bot';
 import { describe, expect, it } from 'vitest';
 import { nowOf, summaryOf, wakeActivityOf } from '../lib/wake-activity';
+import {
+  botMessage,
+  botTurn,
+  checkBackEvent,
+  botConversation as conversation,
+  dreamEvent,
+  pullRequestEvent,
+  sessionEvent,
+} from './bot-entities.spec-support';
 
 /**
  * What the activity panel says came of each wake. What breaks this: a wake
@@ -14,43 +20,28 @@ import { nowOf, summaryOf, wakeActivityOf } from '../lib/wake-activity';
  */
 const NOW = new Date('2026-11-30T12:00:00Z').getTime();
 const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000);
-const event = (id: string, turnId: string, payload: Record<string, unknown>, at = minutesAgo(5)) =>
-  ({
-    id,
-    turnId,
-    role: 'event',
-    content: '',
-    event: payload,
-    createdAt: at,
-  }) as unknown as BotMessageEntity;
+const event = (id: string, turnId: string, payload: BotMessageEvent, at = minutesAgo(5)) =>
+  botMessage({ id, turnId, role: 'event', event: payload, createdAt: at });
 const reply = (id: string, turnId: string, content: string) =>
-  ({
-    id,
-    turnId,
-    role: 'assistant',
-    content,
-    createdAt: minutesAgo(4),
-  }) as unknown as BotMessageEntity;
-const turn = (id: string, status: BotTurnEntity['status']) => ({ id, status }) as BotTurnEntity;
-const conversation = (messages: BotMessageEntity[], turns: BotTurnEntity[]) =>
-  ({ messages, turns }) as unknown as BotConversationEntity;
+  botMessage({ id, turnId, role: 'assistant', content, createdAt: minutesAgo(4) });
+const turn = (id: string, status: BotTurnEntity['status']) => botTurn({ id, status });
 
 describe('wakeActivityOf', () => {
   const chat = conversation(
     [
-      event('e1', 't1', { kind: 'session', state: 'completed' }),
+      event('e1', 't1', sessionEvent({ state: 'completed' })),
       reply('r1', 't1', 'AMM-04 finished.'),
-      event('e2', 't2', { kind: 'check_back', about: 'the deploy' }),
+      event('e2', 't2', checkBackEvent({ about: 'the deploy' })),
       reply('r2', 't2', '   '),
-      event('e3', 't3', { kind: 'pull_request', event: 'pr_merged' }),
-      event('e4', 't4', { kind: 'session', state: 'failed' }),
-      {
+      event('e3', 't3', pullRequestEvent({ event: 'pr_merged' })),
+      event('e4', 't4', sessionEvent({ state: 'failed' })),
+      botMessage({
         id: 'u1',
         turnId: 't5',
         role: 'user',
         content: 'Hi',
         createdAt: minutesAgo(1),
-      } as unknown as BotMessageEntity,
+      }),
     ],
     [
       turn('t1', 'completed'),
@@ -79,14 +70,13 @@ describe('a line outside any turn', () => {
   it('reads as noted, never as told you', () => {
     const chat = conversation(
       [
-        {
+        botMessage({
           id: 'd1',
           turnId: null,
           role: 'event',
-          content: '',
-          event: { kind: 'dream', activity: 'dreamed' },
+          event: dreamEvent(),
           createdAt: minutesAgo(5),
-        } as unknown as BotMessageEntity,
+        }),
       ],
       [],
     );
@@ -98,9 +88,9 @@ describe('summaryOf', () => {
   it('sums the last day by kind and leaves older wakes out', () => {
     const chat = conversation(
       [
-        event('e1', 't1', { kind: 'pull_request', event: 'pr_merged' }),
-        event('e2', 't2', { kind: 'session', state: 'requires_action' }),
-        event('e3', 't3', { kind: 'session', state: 'completed' }, minutesAgo(25 * 60)),
+        event('e1', 't1', pullRequestEvent({ event: 'pr_merged' })),
+        event('e2', 't2', sessionEvent({ state: 'requires_action' })),
+        event('e3', 't3', sessionEvent({ state: 'completed' }), minutesAgo(25 * 60)),
       ],
       [turn('t1', 'completed'), turn('t2', 'completed'), turn('t3', 'completed')],
     );
@@ -116,7 +106,7 @@ describe('a job that ended', () => {
   // What breaks this: a job's end summed as "1 other update", so a failed
   // job reads the same as a quiet one.
   it('counts as a job finished, or failed when it did not succeed', () => {
-    const job = {
+    const job: Omit<BotJobEvent, 'jobId' | 'state'> = {
       kind: 'job',
       name: 'export',
       command: 'make',
@@ -143,7 +133,7 @@ describe('a job that ended', () => {
 describe('a session that asked for input', () => {
   it('is not counted as needing you once its turn was stopped', () => {
     const chat = conversation(
-      [event('e1', 't1', { kind: 'session', state: 'requires_action' })],
+      [event('e1', 't1', sessionEvent({ state: 'requires_action' }))],
       [turn('t1', 'cancelled')],
     );
     expect(summaryOf(wakeActivityOf(chat), NOW).sessionsNeedInput).toBe(0);
@@ -157,8 +147,8 @@ describe('a session that asked for input and then finished', () => {
     const at = (minutes: number) => minutesAgo(minutes);
     const chat = conversation(
       [
-        event('e1', 't1', { kind: 'session', sessionId: 's1', state: 'requires_action' }, at(30)),
-        event('e2', 't2', { kind: 'session', sessionId: 's1', state: 'completed' }, at(10)),
+        event('e1', 't1', sessionEvent({ sessionId: 's1', state: 'requires_action' }), at(30)),
+        event('e2', 't2', sessionEvent({ sessionId: 's1', state: 'completed' }), at(10)),
       ],
       [turn('t1', 'completed'), turn('t2', 'completed')],
     );

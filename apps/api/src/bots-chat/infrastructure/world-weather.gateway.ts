@@ -1,10 +1,10 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
-import { UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../bots/domain/bots.errors';
-import { promptText } from '../domain/bot-prompt-text.policy';
-import type { WeatherWarnings } from '../domain/weather-forecast.policy';
-import type { WorldWeatherPlace } from '../domain/weather-place.policy';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import { loggedError, UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
+import { BotsChatWeatherRateLimitedError } from '../application/bots-chat-errors.factory';
+import type { WeatherWarnings } from '../domain/places/weather-forecast.policy';
+import type { WorldWeatherPlace } from '../domain/places/weather-place.policy';
+import { promptText } from '../domain/tools/bot-prompt-text.policy';
 import { WorldWeatherMapper, WorldWeatherUnreadableError } from '../world-weather.mapper';
 import type {
   WeatherForecastPort,
@@ -12,7 +12,7 @@ import type {
   WeatherLocatorPort,
   WeatherPlaceLookup,
 } from './weather-forecast.port';
-import { fetchWeatherBytes, WeatherFetchError } from './weather-http.util';
+import { fetchWeatherBytes, readWeatherThrough, WeatherFetchError } from './weather-http.util';
 
 const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
@@ -54,11 +54,11 @@ export class WorldWeatherGateway
   private readonly met: UpstreamLimiter;
 
   constructor(@Optional() private readonly cache?: CacheService) {
-    this.geocoding = new UpstreamLimiter('Open-Meteo', BotErrors.WEATHER_RATE_LIMITED, cache, {
+    this.geocoding = new UpstreamLimiter('Open-Meteo', BotsChatWeatherRateLimitedError, cache, {
       ...LIMITS,
       budget: { units: 500, windowMs: 60_000 },
     });
-    this.met = new UpstreamLimiter('MET Norway', BotErrors.WEATHER_RATE_LIMITED, cache, LIMITS);
+    this.met = new UpstreamLimiter('MET Norway', BotsChatWeatherRateLimitedError, cache, LIMITS);
   }
 
   /**
@@ -123,24 +123,31 @@ export class WorldWeatherGateway
     ttlSeconds: number,
     signal: AbortSignal,
   ): Promise<unknown> {
-    const load = async () => {
+    const load = async (loadSignal?: AbortSignal) => {
       const bytes = await fetchWeatherBytes(
         limiter,
         BUCKET,
         provider,
         url,
         { 'user-agent': USER_AGENT, accept: 'application/json' },
-        signal,
+        loadSignal,
       );
       try {
         return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
-      } catch {
+      } catch (error) {
         throw new WorldWeatherUnreadableError(
           promptText('weather/tools.world-unreadable', { provider }),
+          { cause: error },
         );
       }
     };
-    return this.cache ? this.cache.getOrSet(`weather:world:${url}`, ttlSeconds, load) : load();
+    return readWeatherThrough(
+      this.cache,
+      cacheKey<unknown>('weather:world', url),
+      ttlSeconds,
+      load,
+      signal,
+    );
   }
 
   /** In words for the model; a rate limit is rethrown for the tool to answer as a wait. */
@@ -149,7 +156,10 @@ export class WorldWeatherGateway
     if (error instanceof WorldWeatherUnreadableError || error instanceof WeatherFetchError) {
       return error.message;
     }
-    this.logger.warn({ message: 'A weather provider could not be reached', error: String(error) });
+    this.logger.warn({
+      message: 'A weather provider could not be reached',
+      error: loggedError(error),
+    });
     return promptText('weather/tools.world-unreachable');
   }
 }

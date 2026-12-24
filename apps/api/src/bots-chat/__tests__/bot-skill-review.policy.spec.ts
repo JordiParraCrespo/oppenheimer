@@ -8,7 +8,7 @@
  * skill. Whether the model answers the right change is the eval's
  * (`scripts/evals/bot-skill-review`).
  */
-import { BOT_SKILL_NUDGE_AFTER_STEPS } from '../domain/bot-skill-learning.policy';
+import { BOT_SKILL_NUDGE_AFTER_STEPS } from '../domain/skills/bot-skill-learning.policy';
 import {
   BOT_SKILL_REVIEW_INTERVAL_MS,
   composeSkillReviewRequest,
@@ -19,7 +19,7 @@ import {
   shouldReviewSkills,
   skillReviewChange,
   skillsUsed,
-} from '../domain/bot-skill-review.policy';
+} from '../domain/skills/bot-skill-review.policy';
 
 const at = new Date('2026-12-19T10:00:00Z');
 

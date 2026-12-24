@@ -1,4 +1,4 @@
-import { BotApprovalEntity } from '../domain/bot-approval.entity';
+import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
 import {
   approvalEventOf,
   approvalFinishedWords,
@@ -6,7 +6,7 @@ import {
   approvalStartedWords,
   deniedWords,
   stoppedLine,
-} from '../domain/bot-approval.policy';
+} from '../domain/approvals/bot-approval.policy';
 import { BotApprovalChangedDomainEvent } from '../domain/events/bot-approval-changed.domain-event';
 
 /**

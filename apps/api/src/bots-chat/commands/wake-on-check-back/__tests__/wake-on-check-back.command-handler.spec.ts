@@ -4,16 +4,27 @@
  * and zone of the turn that set it, and nothing when the bot or its owner is
  * gone. When each look is due is `bot-check-back.policy.spec.ts`.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import type { BotEntity } from '../../../../bots/domain/bot.entity';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
+import {
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
+import type { BotModelAccessResolver } from '../../../application/turns/bot-model-access.resolver';
+import type { BotOwnerScopeResolver } from '../../../application/turns/bot-owner-scope.resolver';
 import { BotTurnMapper } from '../../../bot-turn.mapper';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
 import type { CheckBack } from '../../../infrastructure/bot-check-backs.port';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
 import { WakeOnCheckBackCommand } from '../wake-on-check-back.command';
 import { WakeOnCheckBackCommandHandler } from '../wake-on-check-back.command-handler';
+
+const watched = watchUnexpectedCalls();
 
 const LOOK: CheckBack = {
   botId: 'bot-1',
@@ -29,29 +40,19 @@ const LOOK: CheckBack = {
 };
 
 function setup(options: {
-  bot?: Partial<BotEntity> | null;
+  bot?: BotEntity | null;
   member?: boolean;
   queued?: 'staged' | 'existing';
 }) {
-  const bot =
-    options.bot === undefined
-      ? {
-          id: 'bot-1',
-          createdByUserId: 'owner-1',
-          provider: 'anthropic',
-          model: 'claude-sonnet-5-5',
-          effort: null,
-        }
-      : options.bot;
-  const turns = {
-    enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => ({
-      outcome: options.queued ?? 'staged',
-      turnId: turn.id,
-    })),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
+  const bot = options.bot === undefined ? storedBot() : options.bot;
+  const turns = watched(
+    botTurnRepositoryFake({
+      enqueueOnce: async (turn) => ({ outcome: options.queued ?? 'staged', turnId: turn.id }),
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const access = {
-    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot as unknown as BotEntity),
+    findBot: vi.fn<BotModelAccessResolver['findBot']>(async () => bot),
   };
   const owners = {
     resolve: vi.fn<BotOwnerScopeResolver['resolve']>(async () =>
@@ -59,10 +60,10 @@ function setup(options: {
     ),
   };
   const handler = new WakeOnCheckBackCommandHandler(
-    turns as unknown as BotTurnRepositoryPort,
+    turns,
     stream,
-    access as unknown as BotModelAccessResolver,
-    owners as unknown as BotOwnerScopeResolver,
+    botModelAccessResolverFake(access),
+    botOwnerScopeResolverFake(owners),
     new BotTurnMapper(),
   );
   const run = () => handler.execute(new WakeOnCheckBackCommand({ look: LOOK }));

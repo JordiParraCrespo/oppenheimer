@@ -28,6 +28,7 @@ import {
   BOT_DOCUMENT_REPOSITORY,
   BOT_GROUP_REPOSITORY,
   BOT_HOME_BUNDLES,
+  BOT_HOME_FILES,
   BOT_LOOKUP,
   BOT_MEMORY_FACT_REPOSITORY,
   BOT_REPOSITORY,
@@ -119,6 +120,7 @@ import { PersonMemoryRepository } from './database/person-memory.repository';
 import { UtilityModelSettingsOrmEntity } from './database/utility-model-settings.orm-entity';
 import { UtilityModelSettingsRepository } from './database/utility-model-settings.repository';
 import { OpenAiChatgptAuthAdapter } from './infrastructure/openai-chatgpt-auth.adapter';
+import { RelayBotHomeFilesAdapter } from './infrastructure/relay-bot-home-files.adapter';
 import { StorageBotHomeBundlesAdapter } from './infrastructure/storage-bot-home-bundles.adapter';
 import { ModelProviderCredentialMapper } from './model-provider-credential.mapper';
 import { PersonMemoryMapper } from './person-memory.mapper';
@@ -143,6 +145,8 @@ import { FindBotJobLogQueryHandler } from './queries/find-bot-job-log/find-bot-j
 import { FindBotMemoryHttpController } from './queries/find-bot-memory/find-bot-memory.http.controller';
 import { FindBotMemoryQueryHandler } from './queries/find-bot-memory/find-bot-memory.query-handler';
 import { FindBotMemoryFactQueryHandler } from './queries/find-bot-memory-fact/find-bot-memory-fact.query-handler';
+import { FindBotMemoryPageHttpController } from './queries/find-bot-memory-page/find-bot-memory-page.http.controller';
+import { FindBotMemoryPageQueryHandler } from './queries/find-bot-memory-page/find-bot-memory-page.query-handler';
 import { FindBotSkillQueryHandler } from './queries/find-bot-skill/find-bot-skill.query-handler';
 import { FindBotSkillsHttpController } from './queries/find-bot-skills/find-bot-skills.http.controller';
 import { FindBotSkillsQueryHandler } from './queries/find-bot-skills/find-bot-skills.query-handler';
@@ -154,6 +158,7 @@ import { FindPersonAboutHttpController } from './queries/find-person-about/find-
 import { FindPersonAboutQueryHandler } from './queries/find-person-about/find-person-about.query-handler';
 import { FindPersonFactsHttpController } from './queries/find-person-facts/find-person-facts.http.controller';
 import { FindPersonFactsQueryHandler } from './queries/find-person-facts/find-person-facts.query-handler';
+import { FindSoleBotsByNameQueryHandler } from './queries/find-sole-bots-by-name/find-sole-bots-by-name.query-handler';
 import { FindUtilityModelHttpController } from './queries/find-utility-model/find-utility-model.http.controller';
 import { FindUtilityModelQueryHandler } from './queries/find-utility-model/find-utility-model.query-handler';
 
@@ -172,6 +177,7 @@ const httpControllers = [
   FindBotDocumentRevisionsHttpController,
   RevertBotDocumentHttpController,
   FindBotMemoryHttpController,
+  FindBotMemoryPageHttpController,
   FindPersonAboutHttpController,
   FindPersonFactsHttpController,
   UpdatePersonAboutHttpController,
@@ -236,6 +242,7 @@ const commandHandlers: Provider[] = [
 
 const queryHandlers: Provider[] = [
   FindBotsQueryHandler,
+  FindSoleBotsByNameQueryHandler,
   FindBotQueryHandler,
   FindBotHomeQueryHandler,
   FindBotGroupsQueryHandler,
@@ -244,6 +251,7 @@ const queryHandlers: Provider[] = [
   FindBotDocumentQueryHandler,
   FindBotDocumentRevisionsQueryHandler,
   FindBotMemoryQueryHandler,
+  FindBotMemoryPageQueryHandler,
   FindBotMemoryFactQueryHandler,
   FindPersonAboutQueryHandler,
   FindPersonFactsQueryHandler,
@@ -324,6 +332,7 @@ const queryHandlers: Provider[] = [
     { provide: BOT_SKILL_REPOSITORY, useClass: BotSkillRepository },
     { provide: BOT_LOOKUP, useExisting: BotLookupResolver },
     { provide: BOT_HOME_BUNDLES, useClass: StorageBotHomeBundlesAdapter },
+    { provide: BOT_HOME_FILES, useClass: RelayBotHomeFilesAdapter },
     BotCopyRegistry,
   ],
   // What the chat (`BotsChatModule`) reads a bot, its parts and its key through.

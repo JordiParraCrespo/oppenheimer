@@ -29,6 +29,7 @@ export * from './profile.schema.js';
 export * from './project.schema.js';
 export * from './pull-request.schema.js';
 export * from './role.schema.js';
+export * from './scalars.js';
 export * from './session.schema.js';
 export * from './session-agent-report.schema.js';
 export * from './session-changes.schema.js';

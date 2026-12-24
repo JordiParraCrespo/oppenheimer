@@ -1,7 +1,6 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../../bots/domain/bots.errors';
-import { BotFormDecisionResolver } from '../../application/bot-form-decision.resolver';
+import { BotsChatFormValuesInvalidError } from '../../application/bots-chat-errors.factory';
+import { BotFormDecisionResolver } from '../../application/questions/bot-form-decision.resolver';
 import { SubmitBotFormCommand } from './submit-bot-form.command';
 
 /**
@@ -26,7 +25,7 @@ export class SubmitBotFormCommandHandler implements ICommandHandler<SubmitBotFor
       },
       (form) => {
         const problem = form.valuesProblem(values);
-        if (problem) throw new AppError(BotErrors.FORM_VALUES_INVALID, { detail: problem });
+        if (problem) throw new BotsChatFormValuesInvalidError({ detail: problem });
         form.submit(scope.userId, new Date(), values, credentialScopes);
       },
     );

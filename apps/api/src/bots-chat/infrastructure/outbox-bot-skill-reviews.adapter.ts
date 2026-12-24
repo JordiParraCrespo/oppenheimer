@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
-import { BOT_SKILL_REVIEW_DELAY_MS } from '../domain/bot-skill-review.policy';
+import { BOT_SKILL_REVIEW_DELAY_MS } from '../domain/skills/bot-skill-review.policy';
 import type { BotSkillReviewsPort, SkillReviewDue } from './bot-skill-reviews.port';
 
 /** The job that reviews a turn's skills; its payload is `{ organizationId, botId, turnId }`. */
@@ -26,7 +27,7 @@ export class OutboxBotSkillReviewsAdapter implements BotSkillReviewsPort {
         reason: `bot ${review.botId}: turn ${review.turnId} ended; review its skills once the chat is quiet`,
         aggregateId: review.turnId,
         correlationId,
-        availableAt: new Date(Date.now() + BOT_SKILL_REVIEW_DELAY_MS),
+        availableAt: Time.now().add(Duration.milliseconds(BOT_SKILL_REVIEW_DELAY_MS)).toDate(),
       }),
     );
   }

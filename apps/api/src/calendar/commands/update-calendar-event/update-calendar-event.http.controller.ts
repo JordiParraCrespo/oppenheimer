@@ -53,6 +53,11 @@ export class UpdateCalendarEventHttpController {
     description: 'Times do not fit the day',
     code: 'CALENDAR_009',
   })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'The times changed twice while this was being saved; nothing was written',
+    code: 'GENERIC.VERSION_CONFLICT',
+  })
   async update(
     @CurrentAccessScope() scope: AccessScope,
     @Param('id', ParseUUIDPipe) id: string,

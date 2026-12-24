@@ -20,6 +20,6 @@
   },
   "scripts": {
     "assemble": "node scripts/assemble.mjs",
-    "lint": "node scripts/assemble.mjs && biome check ."
+    "lint": "node scripts/assemble.mjs --check && biome check ."
   }
 }

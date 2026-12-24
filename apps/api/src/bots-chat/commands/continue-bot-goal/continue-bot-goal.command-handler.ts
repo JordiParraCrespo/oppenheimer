@@ -2,8 +2,11 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
 import { TURN_CREDENTIALS } from '../../../bots/bots.di-tokens';
-import { BotGoalResolver, type GoalContinuationProps } from '../../application/bot-goal.resolver';
-import { BotGoalReviewResolver } from '../../application/bot-goal-review.resolver';
+import {
+  BotGoalResolver,
+  type GoalContinuationProps,
+} from '../../application/follow-ups/bot-goal.resolver';
+import { BotGoalReviewResolver } from '../../application/follow-ups/bot-goal-review.resolver';
 import {
   BOT_GOAL_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
@@ -12,7 +15,7 @@ import {
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import type { BotGoalEntity } from '../../domain/bot-goal.entity';
+import type { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
 import {
   continueOrStop,
   type GoalOutcome,
@@ -20,23 +23,22 @@ import {
   goalOutcome,
   isDecidedTurn,
   isGoalTurn,
-} from '../../domain/bot-goal.policy';
-import type { BotTurnEntity } from '../../domain/bot-turn.entity';
+} from '../../domain/follow-ups/bot-goal.policy';
+import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import { ContinueBotGoalCommand } from './continue-bot-goal.command';
 
 /**
- * A turn of a goal ended: count what it spent and
- * whether it called a tool, once per turn (`countTurnSpend`), whatever the
- * goal went through since; then, read again, leave a goal paused or one whose
- * end was already decided (`isDecidedTurn`: this job run twice, or the owner
- * resumed it while the turn ran), decide (`goalDecision`), ask the reviewer
- * only when the bot claimed the goal met (`BotGoalReviewResolver`), act. The
- * goal is read again after the review, which takes a model call: one ended,
- * paused, replaced or moved on by another delivery of the same end meanwhile
- * is left as it is. Going on queues the next continuation as the bot's
- * owner, the goal's count claimed in the same transaction as the queued turn;
- * a pause is one conditional write with its line. Ending goes through
- * `BotGoalResolver`.
+ * A turn of a goal ended: count what it spent and whether it called a tool,
+ * once per turn (`countTurnSpend`), whatever the goal went through since;
+ * then, read again, leave a goal paused or one whose end was already decided
+ * (`isDecidedTurn`: this job run twice, or the owner resumed it while the turn
+ * ran), decide (`goalDecision`), ask the reviewer only when the bot claimed
+ * the goal met (`BotGoalReviewResolver`), act. The goal is read again after
+ * the review, which takes a model call: one ended, paused, replaced or moved
+ * on by another delivery of the same end meanwhile is left as it is. Going on
+ * queues the next continuation as the bot's owner, the goal's count claimed in
+ * the same transaction as the queued turn; a pause is one conditional write
+ * with its line. Ending goes through `BotGoalResolver`.
  */
 @CommandHandler(ContinueBotGoalCommand)
 export class ContinueBotGoalCommandHandler

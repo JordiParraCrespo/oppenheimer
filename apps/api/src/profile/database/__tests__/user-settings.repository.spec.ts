@@ -1,6 +1,6 @@
-import type { OutboxService } from '@oppenheimer/backend-ddd';
-import type { Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
+import { entityManagerFake, ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { UserSettingsEntity } from '../../domain/user-settings.entity';
 import { ProfileMapper } from '../../profile.mapper';
 import { UserSettingsOrmEntity } from '../user-settings.orm-entity';
@@ -8,21 +8,18 @@ import { UserSettingsRepository } from '../user-settings.repository';
 
 /** The adapter over a stubbed ORM repository and an outbox that runs the write as given. */
 function harness() {
-  const orm = {
-    target: UserSettingsOrmEntity,
+  const orm = ormRepositoryFake(UserSettingsOrmEntity, {
     findOneBy: vi.fn().mockResolvedValue(null),
     delete: vi.fn().mockResolvedValue({ affected: 1 }),
-  };
-  const manager = { getRepository: vi.fn(() => orm) };
-  const outbox = {
-    writeWithEvents: vi.fn(async (_entities: unknown, write: (m: typeof manager) => unknown) =>
-      write(manager),
-    ),
-  };
+  });
+  const manager = entityManagerFake({ getRepository: () => orm });
   const repository = new UserSettingsRepository(
-    orm as unknown as Repository<UserSettingsOrmEntity>,
+    orm,
     new ProfileMapper(),
-    outbox as unknown as OutboxService,
+    outboxServiceFake({
+      transaction: (work) => work(manager),
+      stageEvents: async () => undefined,
+    }),
   );
   return { repository, orm };
 }

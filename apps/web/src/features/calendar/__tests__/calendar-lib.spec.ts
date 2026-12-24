@@ -1,8 +1,5 @@
-import {
-  AutomationEntity,
-  type AutomationTrigger,
-  CalendarEventEntity,
-} from '@oppenheimer/frontend-consumer';
+import { type AutomationTrigger, CalendarEventEntity } from '@oppenheimer/frontend-consumer';
+import { automationEntity } from '@oppenheimer/frontend-consumer/testing';
 import { projectIdsOfSlugs } from '@oppenheimer/frontend-web';
 import { describe, expect, it } from 'vitest';
 import { automationItems, eventItems, toEntry } from '../lib/calendar-items';
@@ -44,16 +41,12 @@ function automation(
   days?: number[],
   triggers: AutomationTrigger[] = [schedule('t-1', frequency, days)],
 ) {
-  return new AutomationEntity(
-    'a-1',
-    'p-1',
-    'Nightly audit',
-    true,
+  return automationEntity({
+    id: 'a-1',
+    projectId: 'p-1',
+    name: 'Nightly audit',
     status,
-    null,
-    null,
-    null,
-    {
+    revision: {
       id: 'r-1',
       number: 1,
       place: 'host',
@@ -67,14 +60,10 @@ function automation(
       createdAt: new Date('2026-10-01T00:00:00Z'),
     },
     triggers,
-    null,
-    null,
-    3,
-    0,
-    [],
-    new Date('2026-10-01T00:00:00Z'),
-    new Date('2026-10-01T00:00:00Z'),
-  );
+    version: 3,
+    createdAt: new Date('2026-10-01T00:00:00Z'),
+    updatedAt: new Date('2026-10-01T00:00:00Z'),
+  });
 }
 
 describe('the layers in the address', () => {

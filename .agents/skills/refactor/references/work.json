@@ -1,0 +1,547 @@
+[
+  {
+    "id": "REF-001",
+    "title": "Stable user pages",
+    "scope": "apps/api/src/users/",
+    "task": "In UserRepository.findAndCount ordering, add a unique descending id tie-breaker after createdAt DESC. Preserve offsets, total counts, filters, search and response shape. No schema or API changes. First show a regression test for the order. Include a PostgreSQL traversal with 1,000 users at the same timestamp and pages of 50. Assert exact membership once across all pages and check filtered traversal. Avoid depending on the planner accidentally producing overlap. Do not touch Roles or Feature Flags."
+  },
+  {
+    "id": "REF-002",
+    "title": "Preserve messages at a chat summary boundary",
+    "scope": "apps/api/src/bots-chat/",
+    "task": "Reproduce a message omitted after a summary when timestamps tie. Inspect bot-message.repository.ts after(), bot-conversation-summary.repository.ts writeVersioned and summary entity monotonicity. Align summary tail, coverage count and advancement with the canonical history tuple (createdAt, position, id) preserving database precision, scoping and optimistic concurrency. Prove behavior when positions change, when cutoff row is missing, for racing writers and under replay. Use a new focused spec, avoiding existing integration files in PR 1385. Run relevant bot evals if model-visible context changes. If a durable schema change, different product semantics or another owner is necessary, stop after the repro and propose options."
+  },
+  {
+    "id": "REF-003",
+    "title": "Use the task link composite key",
+    "scope": "apps/api/src/tasks/",
+    "task": "Inspect the batched task_session link query in task.repository.ts. Where one organization is already known, include organizationId alongside task IDs to use the existing leading key. Preserve multi-organization reads, scope, empty input, ordering, and response semantics. No new indexes, summary rewrite or API changes. Verify list, detail and column paths against PostgreSQL. Compare identical returned IDs and EXPLAIN (ANALYZE, BUFFERS) for sparse and dense inputs with representative volume. Include the query count, plan and fixture size. If there is no benefit, report evidence instead of forcing a change."
+  },
+  {
+    "id": "REF-004",
+    "title": "Flag history ties",
+    "scope": "apps/api/src/feature-flags/",
+    "task": "Add a unique descending ID after createdAt in flag-change.repository.ts. Pin ordering and test complete traversal on tied timestamps with filtering. Preserve totals and public shape."
+  },
+  {
+    "id": "REF-005",
+    "title": "Bound retry jitter",
+    "scope": "packages/backend/engine/",
+    "task": "Reproduce 1196ms from a 1000ms exponential cap with random returning 0.99. Apply the hard cap to the final jittered backoff. Preserve explicit provider reset waits, retry counts and cancellation. Verify boundary inputs and relevant evals."
+  },
+  {
+    "id": "REF-006",
+    "title": "Refresh GitHub branch lists",
+    "scope": "apps/api/src/github/queries/list-repository-branches/",
+    "task": "Pin the race between a slow in-flight branch load and a fresh request following deletion. Investigate joined requests and late writeback across replicas. Design a minimal refresh guarantee with a deterministic barrier test. Stop at characterization if the cache port must change. Avoid a local-only workaround that misrepresents cross-process behavior."
+  },
+  {
+    "id": "REF-007",
+    "title": "Task summary projection",
+    "scope": "apps/api/src/tasks/",
+    "task": "Replace unused task and session link hydration in plan summary with a narrow read. Preserve complete totals, scope, empty input, unassigned tasks and archived semantics. Show response equivalence and zero link hydration for that path. Revert by restoring the prior read.",
+    "after": ["REF-003"]
+  },
+  {
+    "id": "REF-008",
+    "title": "Mail query completeness",
+    "scope": "apps/api/src/mail/",
+    "task": "Reproduce the only requested Gmail ID appearing on page 11 while matchingIds returns empty at page 10. Cover mail-watch and mail-track, end-of-results, resume, duplicates and checkpoint advancement. Keep the bounded work budget. If persistence or queue contracts must change, stop with failing evidence and a rollout design. Never silently treat unfinished work as empty."
+  },
+  {
+    "id": "REF-009",
+    "title": "Attachment cleanup progress",
+    "scope": "apps/api/src/bots-chat/",
+    "task": "Exercise a full batch with a persistent object deletion failure at the front. Make later rows reachable with bounded work, preserve retryable failed records and avoid spinning. Test all-failure, final partial batch and already-removed files. Keep ownership and retention dates unchanged.",
+    "after": ["REF-002"]
+  },
+  {
+    "id": "REF-010",
+    "title": "Local storage deletion parity",
+    "scope": "packages/backend/storage/",
+    "task": "Define deletion of an already absent object as a successful no-op. Test local repeated deletion, preserve all other I/O errors and document adapter parity. Do not remove consumer fallbacks in this PR. No live bucket writes."
+  },
+  {
+    "id": "REF-011",
+    "title": "Protect entity timestamps",
+    "scope": "packages/backend/ddd/",
+    "task": "Reproduce shared mutable Date values for createdAt and updatedAt. Defend constructor inputs, mutation time, accessors and snapshots against external mutation. Preserve Date values and equality by time. Verify serialization and version tests. No package extraction."
+  },
+  {
+    "id": "REF-012",
+    "title": "Currency formatting parity",
+    "scope": "packages/backend/i18n/",
+    "task": "Test 1234 minor units in JPY, KWD and EUR plus 9007199254740991 USD cents. Use currency-specific fraction digits and avoid lossy division. Preserve existing public types, locale formatting and standard EUR cases. Stop if a broader representation change is needed."
+  },
+  {
+    "id": "REF-013",
+    "title": "Inbound insert batching",
+    "scope": "apps/api/src/inbound-events/",
+    "task": "Measure recordProcessed with 3 organizations and 200 events. Reduce statements using bounded batches only if equivalent. Map inserted business keys to events, preserve duplicate behavior and order. Verify existing rows, failed middle chunk rollback, concurrent duplicate deliveries and outbox counts. No schema change."
+  },
+  {
+    "id": "REF-014",
+    "title": "Bound calendar day expansion",
+    "scope": "apps/api/src/calendar/",
+    "task": "Intersect all-day event dates with the requested interval before iterating. Preserve exclusive event end and inclusive requested dates. Verify a multi-year event queried for a week, leap day, timezone boundaries and recurring events with stable IDs."
+  },
+  {
+    "id": "REF-015",
+    "title": "Roles history reconciliation",
+    "scope": "apps/api/src/roles/",
+    "task": "Review #1210 against name ties across scopes. Only if still outstanding add a stable unique tie-breaker with fixed-data traversal tests. Preserve public paging.",
+    "hold": "Reconcile PR #1210 first"
+  },
+  {
+    "id": "REF-016",
+    "title": "Guard API production imports",
+    "scope": "scripts/",
+    "task": "In check-api-structure.mjs and its tests only, reject production imports and re-exports of API specs or __tests__ helpers. Check existing dependency rules first and close only uncovered cases. Use syntax-aware checks, cover relative paths, type-only imports, valid test consumers, comments and lookalike names. Run against the full API. No new exceptions or unrelated ledger edits."
+  },
+  {
+    "id": "REF-017",
+    "title": "Keep backend specs out of runtime code",
+    "scope": "packages/tsconfig/depcruise/",
+    "task": "In backend-package.cjs forbid production backend modules from depending on specs or __tests__ fixtures through the dependency graph. Preserve intentional public testing entrypoints such as authz/testing and legitimate test imports. Prove with positive and negative fixtures and run all affected package architecture checks. Do not edit consumers or grant blanket exclusions."
+  },
+  {
+    "id": "REF-018",
+    "title": "Align the Nest module scaffold",
+    "scope": ".agents/skills/scaffold-module/",
+    "task": "Align the module skill and its examples with current API architecture and the structure checker. Show a business-owned paginated read, repository port and implementation, a command and a mapper limited to translation. Specify when subdirectories are legal. Exercise examples in a disposable tree against the checker, report any gaps, commit only skill content. Do not introduce new conventions."
+  },
+  {
+    "id": "REF-019",
+    "title": "Expose authorization test helpers",
+    "scope": "packages/backend/authz/",
+    "task": "Expose existing src/testing/index.ts via ./testing with types, import and require entries following the package build. Keep root exports and identity compatible. Verify built consumers using both module modes and TypeScript, demonstrate independent fixtures, document usage and leave consumer migration for later. No dependency changes."
+  },
+  {
+    "id": "REF-020",
+    "title": "Use typed project repository fakes",
+    "scope": "apps/api/src/projects/",
+    "task": "Replace repeated partial ProjectRepositoryPort double casts in project command specs with a typed per-test factory in existing permitted test support. Cover create, update, archive and restore where applicable. Unexpected calls must fail loudly. Demonstrate isolation, compile-time coverage of the port, and unchanged handler assertions. Test files only."
+  },
+  {
+    "id": "REF-021",
+    "title": "Introduce elapsed time and clock primitives",
+    "scope": "packages/backend/core/",
+    "task": "Implement a small immutable Time, Duration and injectable Clock API supporting Time.now().subtract(Duration.days(30)) and deterministic clock input. Reuse existing primitives. Define days as elapsed 24 hours, explicit Date conversions with defensive copies and checked finite safe ranges. Prove DST, leap day, invalid input, overflow, fake clock isolation and unchanged old exports. No service migrations or new dependencies."
+  },
+  {
+    "id": "REF-022",
+    "title": "Build exact decimal and money primitives",
+    "scope": "packages/math/",
+    "task": "Create a private workspace library following repo package conventions including owner docs and tests. Assigned paths also include pnpm-lock.yaml solely for this importer and required dependency resolutions. Use BigNumber.js with isolated configuration for SafeMath and currency-aware Money. Accept and emit validated decimal strings, require explicit rounding and scale for division, reject zero divisors and mixed currencies, preserve exact add and multiply. Test huge, tiny, negative, malformed and 0/2/3 decimal cases. No consumer, workspace config or wire changes. Check frozen install and package build."
+  },
+  {
+    "id": "REF-023",
+    "title": "Separate domain and persistence exports",
+    "scope": "packages/backend/ddd/",
+    "task": "Add backwards-compatible ./domain and ./persistence entrypoints with types, require and import. Keep pure Entity and value objects reachable without loading TypeORM or Nest. Preserve barrel identity and avoid dependency changes. Verify built imports in a clean process with module-load evidence, constructor identity and existing transaction, outbox and version tests. No consumer changes."
+  },
+  {
+    "id": "REF-024",
+    "title": "Isolate task list query construction",
+    "scope": "apps/api/src/tasks/database/",
+    "task": "Isolate the shared listQuery and todo-day predicate logic used by TaskRepository.findSummaryTasks and findPage into one owner-local query builder following permitted filenames. Keep the public business repository and its port stable. Compare SQL, bindings, result order and statement counts for workspace scope, combined filters, day boundaries and paging. No writes, linksOf changes, migrations or new DI services."
+  },
+  {
+    "id": "REF-025",
+    "title": "Pilot named admin errors",
+    "scope": "apps/api/src/admin/",
+    "task": "Use named typed AppError subclasses for repeated admin provider failure construction where the current catalog allows it. Keep AdminErrors the single source for definitions and preserve cause, context, code, HTTP status and problem payload. Exercise known provider codes and the unknown fallback. No new public codes, dependencies or global error edits."
+  },
+  {
+    "id": "REF-026",
+    "title": "Standardize automation run logs",
+    "scope": "apps/api/src/automations/",
+    "task": "In dispatch-automation-run and enforce-run-limits handlers use typed owner-local log builders for existing refusal and limit events. Reuse the current logger and conventions. Preserve event names, severity and operational fields, exclude payloads and secrets. Test exact structured fields, one emission per existing failure path and no additional success logs. No behavior, metrics or package changes."
+  },
+  {
+    "id": "REF-027",
+    "title": "Share speech transport mechanics",
+    "scope": "apps/api/src/voice/",
+    "task": "In infrastructure/speech-request.util.ts share duplicate request deadline and bounded response mechanics between transcription and synthesis using existing transport helpers. Keep distinct timeouts, response formats, refusal mapping, quotas and retry policy. Prove cancellation, stalled body, boundary size, oversized stream, cleanup and success for both with offline fixtures. No new transport package or provider API."
+  },
+  {
+    "id": "REF-028",
+    "title": "Separate host timeline cursor handling",
+    "scope": "apps/api/src/hosts/",
+    "task": "Extract the timeline cursor codec from HostMapper into the appropriate existing owner layer and update local consumers. Preserve byte-identical issued tokens, null handling, malformed input fallback and ordering on timestamp ties. Add round-trip and legacy fixtures. Leave event mapping and the checker ledger untouched. Check for external callers before changing signatures."
+  },
+  {
+    "id": "REF-029",
+    "title": "Separate pull request reviewer policy",
+    "scope": "apps/api/src/pull-requests/",
+    "task": "Move reviewer state precedence from PullRequestMapper.reviewersOf into a pure domain policy using domain inputs without DTOs or infrastructure imports. Keep DTO construction in the mapper. Characterize repeated reviews, outstanding requests, missing reviews, refused reads and result order before moving logic. Preserve queue semantics, avoid duplicating existing policy and leave the checker ledger untouched."
+  },
+  {
+    "id": "REF-030",
+    "title": "Automation retention and history cutoffs",
+    "scope": "apps/api/src/automations/",
+    "task": "Migrate elapsed-day arithmetic in automation-retention.processor, preview-trigger, find-automation and automation-listing.resolver. Preserve configured days, inclusive/exclusive boundaries and identical retention cutoff across batches. Use the merged core Time.now().subtract(Duration.days(n)).toDate() API. Sample once per operation, freeze time across DST in tests and compare exact timestamps. No calendar or policy changes. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-021"]
+  },
+  {
+    "id": "REF-031",
+    "title": "Outbox purge cutoff",
+    "scope": "apps/api/src/outbox/",
+    "task": "Migrate the outbox-retention processor cutoff. Exercise two batches with a moving test clock and assert the same cutoff, batch size, row total and error propagation. Preserve scheduling, logging and processed-row filtering. Use the merged core Time.now().subtract(Duration.days(n)).toDate() API. Sample once per operation, freeze time across DST in tests and compare exact timestamps. No calendar or policy changes. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-021"]
+  },
+  {
+    "id": "REF-032",
+    "title": "Telegram elapsed windows",
+    "scope": "apps/api/src/telegram/",
+    "task": "Migrate send-telegram-message rolling send limits and receive-telegram-messages retention. Keep the existing 24-hour window and configured retention days. Check just below, at and above the limit, no provider send on refusal and the exact cleanup boundary using offline doubles. Use the merged core Time.now().subtract(Duration.days(n)).toDate() API. Sample once per operation, freeze time across DST in tests and compare exact timestamps. No calendar or policy changes. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-021"]
+  },
+  {
+    "id": "REF-033",
+    "title": "WhatsApp elapsed windows",
+    "scope": "apps/api/src/whatsapp/",
+    "task": "Migrate the send limit, inbound message retention and record-whatsapp-chats stale cutoff. Check limit, cleanup and known-chat boundaries with offline doubles. Preserve scheduling, repository filters and provider calls. Use the merged core Time.now().subtract(Duration.days(n)).toDate() API. Sample once per operation, freeze time across DST in tests and compare exact timestamps. No calendar or policy changes. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-021"]
+  },
+  {
+    "id": "REF-034",
+    "title": "Keep core time imports domain-only",
+    "scope": "packages/backend/core/",
+    "task": "Import pure primitives in src/time from @oppenheimer/backend-ddd/domain. Preserve core public exports and exception identity. Verify the built time module directly in a fresh process loads neither Nest nor TypeORM. Test clock, duration and time behavior. Keep the root barrel and unrelated modules unchanged. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-021", "REF-023"]
+  },
+  {
+    "id": "REF-035",
+    "title": "Hosts test helper adoption",
+    "scope": "apps/api/src/hosts/__tests__/",
+    "task": "Move expectAbility in host-scoping.spec.ts to @oppenheimer/backend-authz/testing while keeping production types and functions on the root export. Replace the HostMetadataRepositoryPort double cast in host-retention.processor.spec.ts with a complete typed per-test fake following Projects. Preserve scoping and retention assertions and fail loudly on unexpected calls. Test files only. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-019", "REF-020"]
+  },
+  {
+    "id": "REF-036",
+    "title": "Sessions test helper adoption",
+    "scope": "apps/api/src/sessions/__tests__/",
+    "task": "Consume expectAbility via @oppenheimer/backend-authz/testing in session-scoping.spec.ts. Replace the repeated UserRepositoryPort double casts in session-launch.factory.spec.ts with a typed per-test fake using the Projects example. Cover found and absent users, unexpected calls and independent test state. Preserve all scoping assertions. Test files only. No dependency or lockfile changes. If integration setup fails check Docker availability in your cloud environment and retry local CI. Do not push red.",
+    "after": ["REF-019", "REF-020"]
+  },
+  {
+    "id": "REF-037",
+    "title": "Exact tool failure rates",
+    "scope": "apps/api/src/analytics/",
+    "task": "Use SafeMath.divide on the original integer errors and measuredCalls for the tool analytics response. Use four decimal places and half-up for nonnegative rates. Preserve ranking based on unrounded values, minimum sample filtering and numeric DTOs. Compare old and new results including exact half ties, a zero denominator and large counts. Report any changed values. Do not import math in domain code. Additional assigned files are apps/api/package.json and pnpm-lock.yaml solely to add @oppenheimer/math via workspace dependency. Preserve other importers and run frozen install.",
+    "after": ["REF-022"]
+  },
+  {
+    "id": "REF-038",
+    "title": "Money minor-unit conversion",
+    "scope": "packages/math/",
+    "task": "Add exact Money.fromMinorUnits and toMinorUnits for integer strings using existing currency metadata and SafeMath. Reject fractional minor input and unrounded output without silent rounding. No number intermediates for amounts. Test round trips for 0, 2, 3 and 4 digit currencies, negative values, zero, past 2^53 and invalid codes. Document usage for future formatting consumers. Keep existing APIs unchanged.",
+    "after": ["REF-022"]
+  },
+  {
+    "id": "REF-039",
+    "title": "Separate automation run cause decisions",
+    "scope": "apps/api/src/automations/",
+    "task": "Extract causeSummaryOf decision logic from AutomationRunMapper into a pure owner policy. Keep DTO construction in the mapper. Compare persisted causes including absent and malformed legacy values, webhook and event cases, titles and summary output. No launch or scheduling changes.",
+    "after": ["REF-030"]
+  },
+  {
+    "id": "REF-040",
+    "title": "Separate pull request analytics decisions",
+    "scope": "apps/api/src/pull-requests/",
+    "task": "Move first-review timing and eligibility decisions out of PullRequestMapper.toAnalytics into a pure owner policy using the existing domain inputs. Keep DTO creation in the mapper and avoid a second policy if one exists. Prove unread, missing, tied, bot and human review behavior including median outputs.",
+    "after": ["REF-029"]
+  },
+  {
+    "id": "REF-041",
+    "title": "Separate host tool probing",
+    "scope": "apps/api/src/hosts/",
+    "task": "Extract duplicated capability decoding decisions around HostMapper.toProbedTools and toInstalledTools into a pure owner function. Preserve distinct unknown, null and empty semantics, order, malformed entries and existing response shapes. Characterize before moving. Leave timeline and events alone.",
+    "after": ["REF-028"]
+  },
+  {
+    "id": "REF-042",
+    "title": "Typed update bot handler doubles",
+    "scope": "apps/api/src/bots/commands/update-bot/__tests__/",
+    "task": "In update-bot.command-handler.spec.ts replace repeated repository double casts with isolated typed fakes following the Projects pattern. Preserve exact update, missing and rejected paths. Do not touch update-bot-skill.",
+    "after": ["REF-020"]
+  },
+  {
+    "id": "REF-043",
+    "title": "Typed channel reply doubles",
+    "scope": "apps/api/src/bots-chat/commands/deliver-channel-reply/__tests__/",
+    "task": "In deliver-channel-reply.command-handler.spec.ts consolidate repeated repository setups into typed per-case doubles. Prioritize repeated ports, preserve delivery, retry and deduplication assertions. No network calls. Report any remaining casts by port.",
+    "after": ["REF-020"]
+  },
+  {
+    "id": "REF-044",
+    "title": "Typed turn context doubles",
+    "scope": "apps/api/src/bots-chat/application/__tests__/",
+    "task": "In bot-turn-context.resolver.spec.ts address repeated conversation repository double casts and reuse existing typed support for other ports where available. Preserve context ordering, absent state and approval fixtures exactly. Avoid a general mock framework or large speculative stubs.",
+    "after": ["REF-020"]
+  },
+  {
+    "id": "REF-045",
+    "title": "Typed session reconciliation doubles",
+    "scope": "apps/api/src/sessions/application/__tests__/",
+    "task": "In session-reconciliation.resolver.spec.ts replace the WorkSessionRepositoryPort, SessionTerminalWatchRepositoryPort and UserRepositoryPort double casts using the existing session fixtures where possible. Preserve reconciliation, no-op and failure behavior. Keep the tests focused on observable effects.",
+    "after": ["REF-036"]
+  },
+  {
+    "id": "REF-046",
+    "title": "Users domain entrypoint",
+    "scope": "apps/api/src/users/",
+    "task": "Move only pure DDD imports under domain/ to @oppenheimer/backend-ddd/domain. Verify domain event class identity, value object validation and user behavior. Run API architecture checks and compare runtime dependencies before and after. No changes to the authentication flow or storage.",
+    "after": ["REF-023"]
+  },
+  {
+    "id": "REF-047",
+    "title": "Calendar domain entrypoint",
+    "scope": "apps/api/src/calendar/",
+    "task": "Use @oppenheimer/backend-ddd/domain for pure entity and catalog dependencies under domain/. Confirm constructor identity, independent domain loading and existing all-day, recurrence and timezone tests. No changes to event expansion, time calculations or storage.",
+    "after": ["REF-023"]
+  },
+  {
+    "id": "REF-048",
+    "title": "Compose Project input schemas",
+    "scope": "packages/shared/src/schemas/",
+    "task": "In project.schema.ts derive the update contract from createProjectSchema with Zod partial composition if equivalent. Preserve optional vs nullable defaults, array constraints, field order, error paths, stripping and inferred input/output types. Add before/after fixtures in existing schema test locations within scope. Compare installed Zod behavior and generated API contracts. No dependency upgrade, index or generated changes. Document any Zod 4 risks in the PR.",
+    "after": ["REF-018"]
+  },
+  {
+    "id": "REF-049",
+    "title": "Named Project command errors",
+    "scope": "apps/api/src/projects/",
+    "task": "Adopt the merged Admin catalog pattern for ProjectErrors construction in create and archive commands. Keep one definition per code. Avoid parallel catalogs and redundant wrapping. Assert instanceof AppError, code, cause, context, HTTP status and existing problem details for each changed path. No new public codes.",
+    "after": ["REF-025"]
+  },
+  {
+    "id": "REF-050",
+    "title": "Typed mail delivery warnings",
+    "scope": "apps/api/src/mail/",
+    "task": "Apply the merged automation logging pattern to send-due-mail warnings. Use typed owner-local builders for existing structured events. Confirm severity, event fields and one warning per failure. Keep success quiet. No message bodies or credentials in logs. Keep retry and delivery behavior unchanged.",
+    "after": ["REF-026"]
+  },
+  {
+    "id": "REF-051",
+    "title": "Finish domain import separation",
+    "scope": "apps/api/src/admin/domain/",
+    "also": [
+      "apps/api/src/api-tokens/domain/",
+      "apps/api/src/artifacts/domain/",
+      "apps/api/src/auth/domain/",
+      "apps/api/src/authz/domain/",
+      "apps/api/src/automations/domain/",
+      "apps/api/src/bots/domain/",
+      "apps/api/src/bots-chat/domain/",
+      "apps/api/src/calendar/domain/",
+      "apps/api/src/cloud-agents/domain/",
+      "apps/api/src/feature-flags/domain/",
+      "apps/api/src/github/domain/",
+      "apps/api/src/hosts/domain/",
+      "apps/api/src/inbound-events/domain/",
+      "apps/api/src/inbox/domain/",
+      "apps/api/src/mail/domain/",
+      "apps/api/src/organizations/domain/",
+      "apps/api/src/profile/domain/",
+      "apps/api/src/projects/domain/",
+      "apps/api/src/pull-requests/domain/",
+      "apps/api/src/roles/domain/",
+      "apps/api/src/sessions/domain/",
+      "apps/api/src/slack/domain/",
+      "apps/api/src/tasks/domain/",
+      "apps/api/src/telegram/domain/",
+      "apps/api/src/throttling/domain/",
+      "apps/api/src/users/domain/",
+      "apps/api/src/voice/domain/",
+      "apps/api/src/whatsapp/domain/",
+      "apps/api/.dependency-cruiser.cjs",
+      "apps/api/src/__tests__/domain-ddd-entrypoint.spec.ts",
+      "apps/api/src/users/__tests__/user-domain-entrypoint.spec.ts",
+      "apps/api/src/calendar/__tests__/calendar-domain.entrypoint.spec.ts"
+    ],
+    "task": "Migrate every remaining API domain runtime import of the DDD barrel to /domain. Preserve constructors, type behavior, event identity and public exports. Expand Calendar dependency-cruiser enforcement to all API domains with positive, negative, type-only and real-workspace fixtures. Retire the duplicate Users test walker, keep behavioral identity tests. Report before/after counts, run architecture and owner tests. Skip unrelated edits from #1385. No widening the dependency allowlist."
+  },
+  {
+    "id": "REF-052",
+    "title": "Session repository test fixtures",
+    "scope": "apps/api/src/sessions/__tests__/",
+    "also": [
+      "apps/api/src/sessions/application/__tests__/",
+      "apps/api/src/sessions/commands/",
+      "apps/api/src/sessions/queries/"
+    ],
+    "task": "Unify session repository doubles in owner spec-support using the existing reconciliation suite and sessions test helpers. Replace unsafe repository casts across commands, queries and application specs. Reuse typed fail-loud defaults, isolate calls per test and remove copied factory method lists. Test files only. Prove compile coverage, negative calls and unchanged reconciliation, launch and history assertions. Report remaining casts with reasons."
+  },
+  {
+    "id": "REF-053",
+    "title": "Bot turn and delivery test fixtures",
+    "scope": "apps/api/src/bots-chat/application/__tests__/",
+    "also": [
+      "apps/api/src/bots-chat/commands/",
+      "apps/api/src/bots-chat/queries/",
+      "apps/api/src/bots-chat/__tests__/",
+      "apps/api/src/bots/commands/",
+      "apps/api/src/bots/__tests__/"
+    ],
+    "task": "Consolidate repeated typed turn, conversation, message and bot repository doubles across bot context, delivery, wake and approval suites. Use existing owner spec-support conventions and fresh per-test fixtures. Keep separate owners independent. Test files only. Avoid every file under active change by #1385 including integration suites and duplicate-bot. Compare cast and duplication counts, run affected suites, preserve all behavioral assertions."
+  },
+  {
+    "id": "REF-054",
+    "title": "Portable bot engine contract suite",
+    "scope": "packages/backend/engine/",
+    "also": [
+      "packages/backend/agents/",
+      "packages/backend/llm/"
+    ],
+    "task": "Characterize existing turn and model provider contracts across Engine, Agents and LLM with deterministic offline tests. Drive in-memory tool call and result, streaming completion, usage, refusal, cancellation and error propagation through existing public boundaries. Document concrete event ordering, unsupported capabilities, current host responsibilities and compatibility requirements for a portable SDK. No live providers or prompt or SDK behavior changes. Run relevant evals."
+  },
+  {
+    "id": "REF-055",
+    "title": "Consistent catalog errors in API commands",
+    "scope": "apps/api/src/projects/commands/",
+    "also": [
+      "apps/api/src/projects/application/",
+      "apps/api/src/projects/queries/",
+      "apps/api/src/voice/commands/",
+      "apps/api/src/voice/application/",
+      "apps/api/src/calendar/commands/",
+      "apps/api/src/calendar/application/"
+    ],
+    "task": "Use the shared namedErrorClass factory and existing catalogs in Projects, Voice and Calendar. Finish remaining project command and lookup throws, then standardize repeated voice and calendar failures without changing codes, cause, context, status or problem payloads. Keep cross-module callers using catalog codes. Characterize each migrated failure, avoid redundant wrappers, preserve existing application factory exports. No public catalog expansion."
+  },
+  {
+    "id": "REF-056",
+    "title": "Typed delivery and polling logs",
+    "scope": "apps/api/src/telegram/commands/",
+    "also": [
+      "apps/api/src/telegram/application/",
+      "apps/api/src/whatsapp/commands/",
+      "apps/api/src/whatsapp/application/",
+      "apps/api/src/mail/commands/",
+      "apps/api/src/mail/application/"
+    ],
+    "task": "Extend scheduled-mail log conventions across send, receive and polling warnings in the three messaging owners. Reuse existing logging infrastructure, keep severity, event names, field meanings, retry and delivery behavior stable. Avoid payloads, private content and new high-cardinality labels. Verify exactly one report per existing failure and quiet successes with offline provider doubles. No new service."
+  },
+  {
+    "id": "REF-057",
+    "title": "Inventory and characterize unbounded list contracts",
+    "scope": "apps/api/src/inbox/__tests__/",
+    "also": [
+      "apps/api/ARCHITECTURE.md",
+      "apps/api/src/hosts/__tests__/",
+      "apps/api/src/cloud-agents/__tests__/",
+      "apps/api/src/api-tokens/__tests__/"
+    ],
+    "task": "Produce a tested migration inventory for all 22 list-route-unbounded ledger entries. Trace actual filters, ordering, counts, limits, repository query costs, client walkers, generated and CLI consumers. Document paging options using existing pagination primitives in ARCHITECTURE.md. Add executable API characterization tests for representative tied rows, older than cap, scoped lists and legacy array shapes. Cover a growable list, history cutoff and external provider. Keep runtime and public contracts untouched. Distinguish proven bounds from arbitrary truncation. No duplicate checker."
+  },
+  {
+    "id": "REF-058",
+    "title": "Host and pull request mapper boundaries",
+    "scope": "apps/api/src/hosts/",
+    "also": [
+      "apps/api/src/pull-requests/",
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Finish both mapper extractions. Move host timeline event interpretation to its true owner, separate remaining read projections by responsibility, and keep cursor bytes stable. In pull requests separate remaining decision and analytics logic from DTO construction. Bring oversized mappers under existing caps without mechanical file splits. Keep current tests for timestamps, ordering, unavailable reads and response JSON. Retire only the resolved Hosts and Pull Requests ledger entries. Correct stale reasons for residual entries.",
+    "after": [
+      "REF-051"
+    ]
+  },
+  {
+    "id": "REF-059",
+    "title": "Automation mapper boundaries",
+    "scope": "apps/api/src/automations/",
+    "also": [
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Close both automation mapper size exceptions by moving subject and workspace-limit rules, launch construction and remaining decisions to appropriate owner policies and factories. Preserve the existing extracted cause policy and time behavior. Compare trigger previews, history, session launch arguments and DTO snapshots. Remove only resolved automation ledger entries and correct any stale rationale.",
+    "after": [
+      "REF-058"
+    ]
+  },
+  {
+    "id": "REF-060",
+    "title": "Bot message and tool mapper boundaries",
+    "scope": "apps/api/src/bots-chat/",
+    "also": [
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Separate bot GitHub rendering, session planning and decisions, and persisted bot-message readers from DTO translation. Preserve byte-identical tool text, limits, ordering and JSON compatibility. Move the four listed bot goal, loop, suggestion and question response constructions into owner mappers. Use existing layers and avoid #1385 files. Require representative golden fixtures, relevant evals and no changed model behavior. Remove only resolved Bots Chat ledger rows.",
+    "after": [
+      "REF-053",
+      "REF-059"
+    ]
+  },
+  {
+    "id": "REF-061",
+    "title": "Provider response mapping",
+    "scope": "apps/api/src/github/",
+    "also": [
+      "apps/api/src/telegram/",
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Move add, check and rename GitHub token and Telegram owner-link response construction into owner mappers. Keep controllers thin, preserve Swagger metadata, error codes, transport contracts and response omission behavior. Verify all four with offline fixtures and HTTP assertions. Retire corresponding ledger entries only after the actual paths pass the checker.",
+    "after": [
+      "REF-056",
+      "REF-060"
+    ]
+  },
+  {
+    "id": "REF-062",
+    "title": "Compatible paging for growing lists",
+    "scope": "apps/api/src/",
+    "also": [
+      "packages/shared/src/",
+      "packages/frontend/api-client/",
+      "packages/frontend/consumer/",
+      "apps/api/ARCHITECTURE.md",
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Use the REF-057 inventory. Implement compatible opt-in paged reads for Hosts and pairing tokens, inbox marks and bot notices or approvals using the repository pagination and composition conventions. Bound queries at the source, retain scope predicates and stable unique ordering. Preserve existing legacy routes and array clients without silent truncation. Migrate appropriate existing consumer data access, regenerate API client, verify tied-page traversal, beyond-cap access, counts and rollback. Never drop a legacy ledger row while that path remains unbounded. Document residual contracts and migration order. Do not silently change other lists or UI.",
+    "after": [
+      "REF-051",
+      "REF-052",
+      "REF-053",
+      "REF-055",
+      "REF-056",
+      "REF-057",
+      "REF-061"
+    ]
+  },
+  {
+    "id": "REF-063",
+    "title": "Reusable Bots SDK and Nest adapter",
+    "scope": "packages/backend/engine/",
+    "also": [
+      "packages/backend/agents/",
+      "packages/backend/bots/",
+      "apps/api/src/bots-chat/",
+      "apps/api/src/bots/",
+      "apps/api/package.json",
+      "pnpm-lock.yaml"
+    ],
+    "task": "Use REF-054 contract evidence to expose a reusable in-process bot turn SDK backed by the existing Engine, with typed host ports and one Nest adapter for the existing own-engine path. Prefer a coherent subpath when sufficient. A private backend/bots package and matching dependency files are assigned if needed. No duplicate loop, vendor SDK leakage, service, CLI, persistence migration or publication. Keep provider accounts, storage, policy and execution host-owned. Prove identical ordered events, cancellation, usage, errors and tool outcomes in a standalone Node in-memory consumer and the API. Run relevant evals. Avoid #1385 files and document rollback.",
+    "after": [
+      "REF-054",
+      "REF-060"
+    ]
+  },
+  {
+    "id": "REF-064",
+    "title": "Integration verification and contributor guide",
+    "scope": "apps/api/",
+    "also": [
+      "packages/backend/README.md",
+      ".agents/rules/nestjs-architecture.md",
+      ".agents/rules/testing-backend.md",
+      "scripts/check-api-structure.mjs"
+    ],
+    "task": "Verify the combined branch against all completed campaign outcomes. Write a detailed contributor guide linked from API architecture and update affected owner rules with actual examples. Document module ownership, query and pagination patterns, mapper placement, typed fixtures, time, money, logs, catalog errors, SDK ports, tests and rollback. Reconcile stale exception reasons without hiding debt. Recount against the original 38 entries and name every residual item and dependency. No new behavior. Run full local CI against the integration base, architecture, duplication and relevant evals. Report actual results.",
+    "after": [
+      "REF-062",
+      "REF-063"
+    ]
+  }
+]

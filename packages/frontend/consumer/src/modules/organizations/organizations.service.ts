@@ -1,4 +1,4 @@
-import type { EventSourceFactory } from '@oppenheimer/frontend-core';
+import type { EventSourceFactory } from '@oppenheimer/frontend-core/kernel';
 import { inject, injectable, optional } from 'inversify';
 import { TOKENS } from '../../di/tokens';
 import { WorkspaceEventStream } from './events/workspace-event-stream';

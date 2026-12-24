@@ -8,13 +8,13 @@ import {
   sendsAsItGoes,
   waitingCardNoticeOf,
   withoutHeldMark,
-} from '../domain/bot-channel-turn.policy';
-import { BotTurnEntity } from '../domain/bot-turn.entity';
+} from '../domain/channels/bot-channel-turn.policy';
 import {
   WHATSAPP_VOICE_NOTE_OPENING,
   whatsappContactTurn,
   whatsappTurn,
-} from '../domain/bot-whatsapp-turn.policy';
+} from '../domain/channels/bot-whatsapp-turn.policy';
+import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
 /**
  * A channel's chat (Telegram, WhatsApp) is a run of conversations, each from
@@ -77,14 +77,14 @@ describe('channelReplyOf', () => {
     expect(
       waitingCardNoticeOf(
         turn,
-        { approval: null, form: { turnId: 't1', questions: null } },
+        { approval: null, form: { turnId: 't1' }, questions: null },
         origin,
       ),
     ).toBe('Waiting for your answers in Oppenheimer: https://console.example/bots/b1');
     expect(
       waitingCardNoticeOf(
         turn,
-        { approval: null, form: { turnId: 'another', questions: null } },
+        { approval: null, form: { turnId: 'another' }, questions: null },
         origin,
       ),
     ).toBeNull();
@@ -238,7 +238,7 @@ describe('sendsAsItGoes', () => {
     expect(sendsAsItGoes({ origin: 'whatsapp', lane: 'owner', contact: 'group' })).toBe(false);
     expect(sendsAsItGoes({ origin: 'whatsapp', lane: 'owner', contact: 'direct' })).toBe(false);
     expect(sendsAsItGoes({ origin: 'whatsapp', lane: 'bots' })).toBe(false);
-    expect(sendsAsItGoes({ origin: 'console', lane: 'owner' })).toBe(false);
+    expect(sendsAsItGoes({ origin: 'message', lane: 'owner' })).toBe(false);
   });
 });
 

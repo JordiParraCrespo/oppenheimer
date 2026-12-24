@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import { GithubIssueNotFoundError } from '../application/github-errors.factory';
 import { GithubErrors } from '../domain/github.errors';
+import type { GithubListRead } from './github-app.port';
 import { GithubHttp, type StatusMap } from './github-http.adapter';
 import type {
   GithubIssue,
@@ -77,7 +78,7 @@ export class GithubIssuesAdapter implements GithubIssuesPort {
     fullName: string,
     filter: GithubIssueFilter,
     limit: number,
-  ): Promise<GithubIssue[]> {
+  ): Promise<GithubListRead<GithubIssue>> {
     const query = new URLSearchParams({ state: filter.state, sort: 'updated', direction: 'desc' });
     if (filter.labels.length) query.set('labels', filter.labels.join(','));
     if (filter.assignee) query.set('assignee', filter.assignee);
@@ -98,7 +99,10 @@ export class GithubIssuesAdapter implements GithubIssuesPort {
       ISSUE_PAGES,
       limit,
     );
-    return issues.slice(0, limit).map(toIssue);
+    return {
+      items: issues.items.slice(0, limit).map(toIssue),
+      stoppedShort: issues.stoppedShort && issues.items.length < limit,
+    };
   }
 
   async readIssue(
@@ -111,7 +115,7 @@ export class GithubIssuesAdapter implements GithubIssuesPort {
       onStatus: ISSUE_STATUS,
     });
     if (body.pull_request !== undefined) {
-      throw new AppError(GithubErrors.ISSUE_NOT_FOUND, {
+      throw new GithubIssueNotFoundError({
         detail: `#${number} in ${fullName} is a pull request, not an issue`,
       });
     }
@@ -122,18 +126,21 @@ export class GithubIssuesAdapter implements GithubIssuesPort {
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubIssueComment[]> {
+  ): Promise<GithubListRead<GithubIssueComment>> {
     const raw = await this.paginate<RawIssueComment>(
       `${this.repo(fullName)}/issues/${number}/comments`,
       credential,
       COMMENT_PAGES,
     );
-    return raw.map((comment) => ({
-      id: comment.id,
-      login: comment.user?.login ?? 'ghost',
-      body: comment.body ?? '',
-      createdAt: comment.created_at,
-    }));
+    return {
+      stoppedShort: raw.stoppedShort,
+      items: raw.items.map((comment) => ({
+        id: comment.id,
+        login: comment.user?.login ?? 'ghost',
+        body: comment.body ?? '',
+        createdAt: comment.created_at,
+      })),
+    };
   }
 
   async createIssue(
@@ -173,7 +180,11 @@ export class GithubIssuesAdapter implements GithubIssuesPort {
     return `${this.http.api}/repos/${encodeURIComponent(owner ?? '')}/${encodeURIComponent(name ?? '')}`;
   }
 
-  private paginate<T>(url: string, credential: GithubCredential, maxPages: number): Promise<T[]> {
+  private paginate<T>(
+    url: string,
+    credential: GithubCredential,
+    maxPages: number,
+  ): Promise<GithubListRead<T>> {
     return this.http.paginate<T>(
       url,
       {

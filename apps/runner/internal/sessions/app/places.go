@@ -341,6 +341,22 @@ func (s *Service) placeGone(ctx context.Context, session domain.Session) (_ doma
 	return session, false, nil
 }
 
+// removeUnfinished removes what a create cut short had made of session's
+// place. A checkout it never got to is nothing to remove, whatever git says.
+func (s *Service) removeUnfinished(ctx context.Context, session domain.Session) error {
+	if session.Place != domain.PlaceWorktree {
+		return nil
+	}
+	for _, checkout := range session.Checkouts() {
+		err := s.worktrees.Remove(ctx, session.RepositoryOf(checkout), checkout.Worktree, true)
+		if err != nil && s.worktrees.Exists(checkout.Worktree) {
+			return err
+		}
+	}
+	s.removeDir(session)
+	return nil
+}
+
 // folderGone reports a folder session's folder no longer there to run in.
 func (s *Service) folderGone(folder string) bool {
 	err := s.places.CheckFolder(folder)

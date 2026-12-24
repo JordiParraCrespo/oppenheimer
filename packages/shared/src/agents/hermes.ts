@@ -8,7 +8,7 @@
  * security guides of its documentation site (`website/docs/` in the
  * repository), not yet watched in a live session.
  */
-import type { CodingAgentDefinition } from './catalog.js';
+import type { CodingAgentDefinition } from './definition.js';
 import { TYPED_INPUT } from './typed-input.js';
 
 export const HERMES_AGENT: CodingAgentDefinition = Object.freeze({

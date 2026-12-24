@@ -78,12 +78,23 @@ const DOMAIN_EVENT_IMPORT = /^\s*import\s[^;]*?from\s+['"][^'"]*\.domain-event['
  * The layer directories a module may have, each with the file names it may
  * hold and the sub-directories it may nest. `files` are matched against the
  * basename; a directory with no entry here does not exist as far as the
- * contract is concerned.
+ * contract is concerned, except in a `grouped` layer: that one may also sort
+ * its files into folders named for a capability, one level deep, each holding
+ * what the layer itself may hold.
  */
 const LAYERS = {
   domain: {
     what: 'the pure domain: aggregates, value objects, domain events, errors, and the rules and types that need nothing but them',
-    files: [/\.entity\.ts$/, /\.errors\.ts$/, /\.policy\.ts$/, /\.factory\.ts$/, /\.types\.ts$/],
+    files: [
+      /\.entity\.ts$/,
+      /\.errors\.ts$/,
+      /\.policy\.ts$/,
+      /\.factory\.ts$/,
+      /\.types\.ts$/,
+      // A table of facts and nothing that decides: what a policy reads, apart from it.
+      /\.data\.ts$/,
+    ],
+    grouped: true,
     dirs: {
       'value-objects': { files: [/\.value-object\.ts$/] },
       events: { files: [/\.domain-event\.ts$/] },
@@ -129,6 +140,7 @@ const LAYERS = {
   application: {
     what: 'the work that needs ports but is not a use case: a *.factory.ts that builds something from them, a *.policy.ts that asserts a rule with them, a *.resolver.ts that answers what a request acts on, a *.registry.ts that collects what other modules contribute — and the *.port.ts another module injects one of them through',
     files: [/\.factory\.ts$/, /\.policy\.ts$/, /\.resolver\.ts$/, /\.registry\.ts$/, /\.port\.ts$/],
+    grouped: true,
     dirs: {
       'event-handlers': {
         what: 'what reacts to a domain event after it is committed',
@@ -268,8 +280,9 @@ function arrayResponseAt(block) {
   return -1;
 }
 
-/** Where the unbounded list routes the check found when it landed wait to be paged. */
-const LIST_DEBT = '; waiting to be paged (JordiParraCrespo/oppenheimer#1383)';
+/** The array answers as it always has, for readers older than the page served beside it. */
+const LIST_DEBT =
+  '; paged at the same path with /page, the array kept until no older reader is left';
 
 /**
  * Known violations, waiting on a refactor. Each entry names one file, one
@@ -402,101 +415,6 @@ const LEDGER = [
     path: 'apps/api/src/slack/queries/find-slack-accounts/find-slack-accounts.http.controller.ts',
     kind: 'list-route-unbounded',
     reason: `one Slack account per bot, and bots are not capped${LIST_DEBT}`,
-  },
-  {
-    path: 'apps/api/src/pull-requests/pull-request.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'GitHub reads to the queue, the detail, files, comments, activity and analytics, with the review-requested and stale rules inline; those rules belong in a domain policy',
-  },
-  {
-    path: 'apps/api/src/hosts/host.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'the host, its inventory, vitals, network and timeline, plus the timeline cursor codec and capability probing; the cursor and the probes are not mapping',
-  },
-  {
-    path: 'apps/api/src/hosts/host.mapper.ts',
-    kind: 'mapper-imports-domain-event',
-    reason:
-      '`toTimelineEntries` reads the events the aggregate raised in this request (`instanceof`) to answer the timeline without a re-read; it belongs on the entity, which knows its own events',
-  },
-  {
-    path: 'apps/api/src/automations/automation.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'the automation, its revision, targets and triggers, the trigger subjects index and the workspace limits; the subjects and limits are rules, not mapping',
-  },
-  {
-    path: 'apps/api/src/bots-chat/bot-github-tool.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'a bag of describe* functions that render GitHub reads as the bot reads them, with the limits beside them; a renderer, not a mapper, and wants a name and a layer of its own',
-  },
-  {
-    path: 'apps/api/src/bots-chat/bot-message.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'the message and the jsonb shapes it carries (mail drafts, subagent runs, images), each narrowed from unknown; the jsonb readers can move beside the entity',
-  },
-  {
-    path: 'apps/api/src/automations/automation-run.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      'the run, its read model and the session launch it asks for; the launch command and the cause summary are decisions, not mapping',
-  },
-  {
-    path: 'apps/api/src/bots-chat/bot-session-tool.mapper.ts',
-    kind: 'mapper-over-cap',
-    reason:
-      "plans a session from the bot's input and words the session for the bot; `planSession` and the decision answers are rules that want a policy",
-  },
-  {
-    path: 'apps/api/src/bots-chat/queries/find-bot-goal/find-bot-goal.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "an envelope (`{ goal }`) around the mapper's result; wants a mapper method that answers the envelope",
-  },
-  {
-    path: 'apps/api/src/bots-chat/queries/find-bot-loop/find-bot-loop.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "an envelope around the mapper's result; wants a mapper method that answers the envelope",
-  },
-  {
-    path: 'apps/api/src/bots-chat/queries/find-bot-suggestion/find-bot-suggestion.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "an envelope around the mapper's result; wants a mapper method that answers the envelope",
-  },
-  {
-    path: 'apps/api/src/bots-chat/queries/find-pending-bot-question/find-pending-bot-question.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "an envelope around the mapper's result; wants a mapper method that answers the envelope",
-  },
-  {
-    path: 'apps/api/src/github/commands/add-github-token/add-github-token.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "casts the handler's token read to the response DTO; the github module has no token mapper yet",
-  },
-  {
-    path: 'apps/api/src/github/commands/check-github-token/check-github-token.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "casts the handler's token read to the response DTO; the github module has no token mapper yet",
-  },
-  {
-    path: 'apps/api/src/github/commands/rename-github-token/rename-github-token.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason:
-      "casts the handler's token read to the response DTO; the github module has no token mapper yet",
-  },
-  {
-    path: 'apps/api/src/telegram/commands/open-telegram-owner-link/open-telegram-owner-link.http.controller.ts',
-    kind: 'response-dto-outside-mapper',
-    reason: 'builds the owner-link answer in the controller; wants a telegram mapper method',
   },
 ];
 const tsFiles = (dir) => readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile());
@@ -636,11 +554,35 @@ function checkSlices(dir, label, kind) {
   }
 }
 
+/**
+ * A name a layer's files may be sorted under: what they are about, in
+ * kebab-case. A bucket or a layer's name says nothing of that, and a name some
+ * layer keeps for a kind of file (`events`, `prompts`) means that kind
+ * wherever it stands: other checks skip or pick files by it.
+ */
+function isCapability(name) {
+  const kept = Object.values(LAYERS).some((layer) => layer.dirs && name in layer.dirs);
+  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && !DISSOLVED_DIRS[name] && !LAYERS[name] && !kept;
+}
+
 function checkLayer(dir, label, spec) {
   checkFiles(dir, label, spec.files, spec.what);
   for (const sub of subDirs(dir)) {
     const subSpec = spec.dirs[sub.name];
     const subLabel = `${label}/${sub.name}`;
+    if (!subSpec && spec.grouped && isCapability(sub.name)) {
+      const groupDir = join(dir, sub.name);
+      if (!requireNonEmpty(groupDir, subLabel)) continue;
+      checkFiles(groupDir, subLabel, spec.files, spec.what);
+      for (const deeper of subDirs(groupDir)) {
+        fail(
+          `${subLabel}/${deeper.name}`,
+          'layer-too-deep',
+          `${subLabel}/${deeper.name}: a capability folder holds files and no folders`,
+        );
+      }
+      continue;
+    }
     if (!subSpec) {
       const allowed = Object.keys(spec.dirs);
       fail(

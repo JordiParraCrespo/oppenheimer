@@ -3,8 +3,11 @@ import { BOT_SESSION_WAKE_STATES, botDefaultModel, SCOPES, type Scope } from '@o
 import type { BotEntity } from '../bots/domain/bot.entity';
 import type { WorkSessionEntity } from '../sessions/domain/work-session.entity';
 import { BotSubscriptionOrmEntity } from './database/bot-subscription.orm-entity';
-import type { pullRequestWakeTurn } from './domain/bot-pull-request-wake.policy';
-import { BotSubscriptionEntity, type PullRequestRef } from './domain/bot-subscription.entity';
+import type { pullRequestWakeTurn } from './domain/github/bot-pull-request-wake.policy';
+import {
+  BotSubscriptionEntity,
+  type PullRequestRef,
+} from './domain/subscriptions/bot-subscription.entity';
 import {
   BOT_SUBSCRIPTION_KINDS,
   BOT_SUBSCRIPTION_UNTIL,
@@ -16,8 +19,8 @@ import {
   type WakeDecision,
   type WatchedTask,
   watchStartOf,
-} from './domain/bot-subscription.policy';
-import { knownTaskEvents } from './domain/bot-task-wake.policy';
+} from './domain/subscriptions/bot-subscription.policy';
+import { knownTaskEvents } from './domain/subscriptions/bot-task-wake.policy';
 
 /**
  * A bot's subscription between its row and the aggregate, and what a wake is

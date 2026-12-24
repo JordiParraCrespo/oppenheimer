@@ -6,8 +6,8 @@ import type {
   BotFollowUpPage,
   BotFollowUpRepositoryPort,
 } from '../database/bot-follow-up.repository.port';
-import type { BotFollowUpEntity } from '../domain/bot-follow-up.entity';
-import type { FollowUpJob } from '../domain/bot-follow-up.policy';
+import type { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
+import type { FollowUpJob } from '../domain/follow-ups/bot-follow-up.policy';
 
 /**
  * The follow-up table as the repository keeps it, in memory: one active row

@@ -6,9 +6,11 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
@@ -170,6 +172,25 @@ func TestACommandForAnotherAccountsSessionIsRefused(t *testing.T) {
 	}
 }
 
+// A close of a session this host holds no record of is answered closed on the
+// link that asked. The regression this guards: it was refused as another
+// account's, and the console's row could not be deleted.
+func TestACloseOfASessionThisHostForgotResolvesItsRow(t *testing.T) {
+	const forgotten = "99999999-9999-4999-8999-999999999999"
+	m := newTwoAccounts(t)
+	m.a.credentials = newCredentialBroker(m.sentA, nil, m.svc.Get)
+	m.a.Message(context.Background(), message(t, "session.close", map[string]any{
+		"commandId": "eeeeeeee-5555-4555-8555-555555555555", "sessionId": forgotten,
+	}))
+
+	m.sentA.waitFor(t, "session.closed", func(sent any) bool {
+		batch, ok := sent.(link.EventsAppend)
+		return ok && slices.ContainsFunc(batch.Events, func(e link.Event) bool {
+			return batch.SessionID == forgotten && e.Kind == "session.closed"
+		})
+	})
+}
+
 // What a session reports goes on its own account's link: a child started
 // over the local socket takes its parent's account, so it reports on the
 // parent's link and never on another.
@@ -276,6 +297,53 @@ func TestEachIdentityGetsItsOwnLinkAndUnpairingOneLeavesTheOther(t *testing.T) {
 	if a.links.get("acct_a") == nil {
 		t.Fatal("unpairing B took A's link down")
 	}
+}
+
+// The loop's first look waits for every account's link: what it sees change
+// is reported once, and a link made after it would never hear.
+func TestTheFirstLookWaitsForEveryAccountsLink(t *testing.T) {
+	home := t.TempDir()
+	cp := pairmemory.New()
+	identities := pairapp.NewIdentities(pairapp.IdentitiesOptions{
+		Registry: pairfile.NewRegistry(home), ControlPlane: cp, Signer: pairtoken.New(),
+	})
+	for _, account := range []string{"acct_a", "acct_b"} {
+		cp.Response.AccountID, cp.Response.HostID = account, "host_"+account
+		if _, err := identities.Register(context.Background(), pairapp.IdentitiesRegisterInput{RegisterInput: pairapp.RegisterInput{
+			Token: "opr_reg_0123456789abcdef0123", ControlPlaneURL: "http://127.0.0.1:1", Name: "mac",
+		}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc, err := sessionsapp.New(sessionsapp.Options{
+		Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+		Places: fake.NewPlaces(), Layout: sessionsdomain.Layout{Root: t.TempDir()},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		a := &App{Identities: identities, Sessions: svc, links: newAccountLinks(svc)}
+		waited := make(chan struct{})
+		go func() {
+			defer close(waited)
+			a.awaitLinks(t.Context())
+		}()
+		a.links.add("acct_a", &linkHandler{})
+		time.Sleep(time.Second)
+		select {
+		case <-waited:
+			t.Fatal("the first look went ahead with one account's link still to be made")
+		default:
+		}
+		a.links.add("acct_b", &linkHandler{})
+		time.Sleep(time.Second)
+		select {
+		case <-waited:
+		default:
+			t.Fatal("the first look is still waiting with every link made")
+		}
+	})
 }
 
 func waitForLinks(t *testing.T, a *App, accounts ...string) {

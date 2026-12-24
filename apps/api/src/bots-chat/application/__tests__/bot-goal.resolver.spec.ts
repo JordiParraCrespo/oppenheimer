@@ -5,15 +5,24 @@
  * the turn without its line, or claims a goal that is running; a continuation
  * run as someone the workspace no longer has.
  */
-import type { BotEntity } from '../../../bots/domain/bot.entity';
+
+import { emptyScope } from '@oppenheimer/backend-authz';
+import {
+  botGoalRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
+import { botOf } from '../../__tests__/bot-entities.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+} from '../../__tests__/bots-chat-collaborators.spec-support';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { BotGoalEntity } from '../../domain/bot-goal.entity';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-import { BotGoalResolver } from '../bot-goal.resolver';
-import type { BotModelAccessResolver } from '../bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../bot-owner-scope.resolver';
+import { BotGoalResolver } from '../follow-ups/bot-goal.resolver';
 
 function open(): BotGoalEntity {
   return BotGoalEntity.set({
@@ -52,21 +61,14 @@ function setup(options: { ended?: boolean; owner?: boolean } = {}) {
     ),
   } satisfies Partial<BotTurnRepositoryPort>;
   const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
-  const bot = {
-    id: 'bot-1',
-    createdByUserId: 'owner-1',
-    provider: 'glm',
-    model: null,
-    effort: null,
-  };
   const resolver = new BotGoalResolver(
-    goals as unknown as BotGoalRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
-    stream,
-    { findBot: async () => bot as unknown as BotEntity } as unknown as BotModelAccessResolver,
-    {
-      resolve: async () => (options.owner === false ? null : {}),
-    } as unknown as BotOwnerScopeResolver,
+    botGoalRepositoryFake(goals),
+    botTurnRepositoryFake(turns),
+    botStreamFake(stream),
+    botModelAccessResolverFake({ findBot: async () => botOf({ provider: 'glm' }) }),
+    botOwnerScopeResolverFake({
+      resolve: async () => (options.owner === false ? null : emptyScope('owner-1', 'org-1')),
+    }),
   );
   return { goals, turns, stream, waiting, resolver };
 }

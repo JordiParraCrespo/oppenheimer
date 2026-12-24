@@ -1,4 +1,4 @@
-import type { ZodErrorMap, ZodIssueOptionalMessage } from 'zod';
+import type { core } from 'zod';
 
 /**
  * Keys {@link createZodErrorMap} resolves. Every locale in `@oppenheimer/translations`
@@ -36,12 +36,56 @@ function isValidationMessageKey(value: unknown): value is ValidationMessageKey {
   return (VALIDATION_MESSAGE_KEYS as readonly unknown[]).includes(value);
 }
 
+/** The value an issue inside `input` is about: Zod keeps its path, not the value. */
+function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {
+  return path.reduce<unknown>(
+    (value, key) => (value as Record<PropertyKey, unknown> | null | undefined)?.[key],
+    input,
+  );
+}
+
 /**
- * Issue codes that say "this was the wrong branch", not "this branch's value
+ * Whether an issue says "this was the wrong branch", not "this branch's value
  * is wrong". A union reports one set of issues per branch; these are the
- * branches that never applied.
+ * branches that never applied: another type, or a literal it is not. A choice
+ * of several values did apply once the value is a string at all.
  */
-const WRONG_BRANCH = new Set<string>(['invalid_type', 'invalid_literal']);
+function isWrongBranch(issue: core.$ZodIssue, unionInput: unknown): boolean {
+  if (issue.code === 'invalid_type') return true;
+  if (issue.code !== 'invalid_value') return false;
+  return issue.values.length === 1 || typeof valueAt(unionInput, issue.path) !== 'string';
+}
+
+/**
+ * The first issue of a union that is about a value, not about its type. A list
+ * sent where text goes is reported twice at one path, once for its type and
+ * once for its length, and the length of a value of the wrong type says nothing.
+ */
+function branchIssue(
+  branches: readonly (readonly core.$ZodIssue[])[],
+  unionInput: unknown,
+): core.$ZodIssue | undefined {
+  for (const branch of branches) {
+    const mistyped = new Set<string>();
+    for (const issue of branch) {
+      const at = JSON.stringify(issue.path);
+      if (isWrongBranch(issue, unionInput)) mistyped.add(at);
+      else if (!mistyped.has(at)) return issue;
+    }
+  }
+  return undefined;
+}
+
+/** Zod reports a literal and an enum under one code; only an enum is a choice. */
+function isLiteral(issue: core.$ZodRawIssue): boolean {
+  return issue.inst?._zod.def !== undefined && 'type' in issue.inst._zod.def
+    ? issue.inst._zod.def.type === 'literal'
+    : false;
+}
+
+function isMissing(input: unknown): boolean {
+  return input === undefined || input === null;
+}
 
 /**
  * The schemas in `@oppenheimer/shared` are shared with the API, so they state
@@ -56,82 +100,89 @@ const WRONG_BRANCH = new Set<string>(['invalid_type', 'invalid_literal']);
  * 'validation.tooLong' } })`. Other params are interpolated. A `refine` that
  * names none reads as the generic `validation.invalid`.
  */
-export function createZodErrorMap(t: TranslateFn): ZodErrorMap {
-  return (issue: ZodIssueOptionalMessage) => {
+export function createZodErrorMap(t: TranslateFn): core.$ZodErrorMap {
+  return (issue) => {
     switch (issue.code) {
       case 'invalid_type':
-        return issue.received === 'undefined' || issue.received === 'null'
-          ? { message: t('validation.required') }
-          : { message: t('validation.invalid') };
+        if (isMissing(issue.input)) return t('validation.required');
+        // A `Date` that is no date, as opposed to something that is not one.
+        if (issue.expected === 'date' && issue.input instanceof Date) return t('validation.date');
+        return t('validation.invalid');
 
-      case 'invalid_string':
-        if (issue.validation === 'email') return { message: t('validation.email') };
-        if (issue.validation === 'url') return { message: t('validation.url') };
+      case 'invalid_format':
+        if (issue.format === 'email') return t('validation.email');
+        if (issue.format === 'url') return t('validation.url');
         // A regex, a uuid, a datetime, a prefix: the value has the wrong shape.
-        return { message: t('validation.format') };
+        return t('validation.format');
 
       case 'invalid_union': {
+        // The discriminator named none of the options.
+        if (issue.discriminator !== undefined) return t('validation.choice');
         // An optional field is often `schema.or(z.literal(''))`, so an empty
         // control can mean "none"; a failure then reports at the union, which
         // says nothing. The branch that applied is the one whose issues are
         // about the value rather than about its type — surface its first
         // issue, already worded by this map when Zod raised it.
-        const specific = issue.unionErrors
-          .flatMap((error) => error.issues)
-          .find((candidate) => !WRONG_BRANCH.has(candidate.code));
-        return { message: specific?.message ?? t('validation.invalid') };
+        return branchIssue(issue.errors, issue.input)?.message ?? t('validation.invalid');
       }
 
-      case 'invalid_enum_value':
-      case 'invalid_union_discriminator':
-        return { message: t('validation.choice') };
-
-      case 'invalid_date':
-        return { message: t('validation.date') };
+      case 'invalid_value':
+        if (isLiteral(issue)) return t('validation.invalid');
+        if (isMissing(issue.input)) return t('validation.required');
+        return typeof issue.input === 'string' ? t('validation.choice') : t('validation.invalid');
 
       case 'too_small': {
         const min = Number(issue.minimum);
-        if (issue.type === 'string') {
-          return min <= 1
-            ? { message: t('validation.required') }
-            : { message: t('validation.minLength', { min }) };
+        switch (issue.origin) {
+          case 'string':
+            return min <= 1 ? t('validation.required') : t('validation.minLength', { min });
+          case 'array':
+          case 'set':
+            return t('validation.minItems', { min });
+          case 'number':
+          case 'int':
+          case 'bigint':
+            return t('validation.min', { min });
+          default:
+            return t('validation.invalid');
         }
-        if (issue.type === 'array' || issue.type === 'set') {
-          return { message: t('validation.minItems', { min }) };
-        }
-        if (issue.type === 'number' || issue.type === 'bigint') {
-          return { message: t('validation.min', { min }) };
-        }
-        return { message: t('validation.invalid') };
       }
 
       case 'too_big': {
         const max = Number(issue.maximum);
-        if (issue.type === 'string') return { message: t('validation.maxLength', { max }) };
-        if (issue.type === 'array' || issue.type === 'set') {
-          return { message: t('validation.maxItems', { max }) };
+        switch (issue.origin) {
+          case 'string':
+            return t('validation.maxLength', { max });
+          case 'array':
+          case 'set':
+            return t('validation.maxItems', { max });
+          case 'number':
+          case 'int':
+          case 'bigint':
+            return t('validation.max', { max });
+          default:
+            return t('validation.invalid');
         }
-        if (issue.type === 'number' || issue.type === 'bigint') {
-          return { message: t('validation.max', { max }) };
-        }
-        return { message: t('validation.invalid') };
       }
 
       case 'not_multiple_of':
-        return { message: t('validation.multipleOf', { step: Number(issue.multipleOf) }) };
+        return t('validation.multipleOf', { step: Number(issue.divisor) });
 
       case 'custom': {
-        const { i18nKey, ...params } = (issue.params ?? {}) as Record<string, unknown>;
+        const { i18nKey, ...params } = issue.params ?? {};
         return isValidationMessageKey(i18nKey)
-          ? { message: t(i18nKey, Object.keys(params).length ? params : undefined) }
-          : { message: t('validation.invalid') };
+          ? t(i18nKey, Object.keys(params).length ? params : undefined)
+          : t('validation.invalid');
       }
 
-      // invalid_literal, unrecognized_keys, invalid_arguments,
-      // invalid_return_type, invalid_intersection_types, not_finite: nothing
-      // more specific to say to a person filling in a form.
+      // A key a record refuses is worded as what is wrong with the key.
+      case 'invalid_key':
+        return issue.issues[0]?.message ?? t('validation.invalid');
+
+      // unrecognized_keys, invalid_element: nothing more specific
+      // to say to a person filling in a form.
       default:
-        return { message: t('validation.invalid') };
+        return t('validation.invalid');
     }
   };
 }

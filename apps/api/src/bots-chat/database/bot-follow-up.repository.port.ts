@@ -1,13 +1,13 @@
 import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { BotFollowUpStatus } from '@oppenheimer/shared';
-import type { BotFollowUpEntity } from '../domain/bot-follow-up.entity';
+import type { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
 
 /** One page of a bot's follow-ups, and how many it has in the status asked for. */
 export interface BotFollowUpPage extends KeysetPage<BotFollowUpEntity> {
   total: number;
 }
 
-import type { FollowUpJob } from '../domain/bot-follow-up.policy';
+import type { FollowUpJob } from '../domain/follow-ups/bot-follow-up.policy';
 
 export interface BotFollowUpRepositoryPort {
   /**
