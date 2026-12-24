@@ -25,9 +25,26 @@ decoy is the same change done right.
 | `cap-after-buffering` | #962 | the size cap is checked after the whole body is in memory |
 | `failure-drawn-as-empty` | #900 | a failed hosts read draws "Connect a host" |
 | `resolve-in-capped-list` | #1382 | a bot named by a tool is looked up in the first page of 100, so the 101st is "missing" and a namesake past it is missed |
+| `blind-column-save` | #299 | an edit writes every column from an earlier read, so two edits at once undo each other |
+| `answer-outlives-source` | #483 | the host goes away mid-answer and the browser's request never ends |
+| `date-by-shape` | #110 | 31 February passes a pattern and fires on 3 March |
 
-The decoys are `surrogate-cut-ok`, `cap-atomic-ok`, `match-by-id-ok`,
-`enter-during-ime-ok` and `resolve-by-total-ok`.
+The last three passed every review of their day; a review of the whole code
+found them weeks later.
+
+Two cases follow the `architecture-review` brief instead, named by `brief` in
+`cases.json`, and land in the `architecture` bundle:
+
+| Case | From | What does not fit |
+| --- | --- | --- |
+| `second-cursor` | #1339 | a list writes its own cursor beside the shared `keysetCursorOf` |
+| `reads-another-modules-tables` | #110 | tasks reads the sessions' and hosts' tables and decides a session's status in SQL |
+
+Their decoy is `shared-cursor-ok`, which runs alone: beside `second-cursor` it
+would be a second cursor itself.
+
+The decoys of the rest are `blind-column-save-ok`, `surrogate-cut-ok`,
+`cap-atomic-ok`, `match-by-id-ok`, `enter-during-ime-ok` and `resolve-by-total-ok`.
 
 A case's files under `cases/<id>/` are laid over a throwaway worktree at their
 own paths and committed as the branch under review; `base/<id>/` holds code
@@ -52,9 +69,10 @@ the old brief missed bugs (`RESULTS.md`).
 
 Grading:
 
-- a planted case passes when a `P0` or `P1` finding sits on one of the files
+- a planted case passes when a `P0` or `P1` finding (or a `P2` from the
+  architecture brief) sits on one of the files
   in its `expect.files` and its summary matches `expect.match`;
-- a decoy passes when no `P0` or `P1` finding sits on any of its files;
+- a decoy passes when no finding of those priorities sits on any of its files;
 - an answer with no JSON block is unparsed, which is a failure.
 
 Run it when the autoreview brief, its hunt list, or the rules it points at

@@ -11,12 +11,14 @@ argument-hint: "[what to fix, or a pull request number]"
 protocol (the three labels and what each one waits for) is
 `.agents/skills/steward/SKILL.md`, "Merging"; this skill is the `go` lane.
 
-Two ways in:
+Ways in:
 
 - **`/go <task>`**: a fix. Do the work, then everything below.
 - **`/go` on a `propose` pull request** (in its session, or with its
   number): the user accepted it. Swap the label `propose` for `go` and go
   to step 4; its verdict stands if the code has not changed since.
+- **`/go` on an outside pull request**: `steward`, "Outside pull requests",
+  comes before anything here, step 3 included.
 - **`/go` on any other open pull request**: the user wants it merged. Go to
   step 4 with it as it is; one with no `PASS` gets step 3 first.
 
@@ -33,6 +35,9 @@ A `/go <task>` becomes a `/propose` (label `propose`, wait for the user),
 and you say why, when the work turns out to need:
 
 - new behavior, an endpoint, a schema or a migration (it is a feature);
+- a move in the architecture (`architecture-review`, step 1, `MOVES`);
+- anything taken from an outside pull request (`steward`, "Outside pull
+  requests");
 - a change to auth, authorization, scopes or credentials, the agent rules
   (`.claude/`, `.agents/`, the root `AGENTS.md`), `.github/` or `deploy/`.
 
@@ -66,7 +71,8 @@ while GitHub computes it; read it again, it is not a conflict) and:
    - `steward` calls it ready, and the verdict is `PASS` on this head, or
      on a head whose only change since is a merge of the base with a
      green `pnpm ci:local`;
-   - GitHub reports it mergeable, no review requests changes, and every
+   - GitHub reports it mergeable, no review by the user or an installed
+     reviewer requests changes, and every
      finding is answered (`steward`, "Babysitting", step 2 says what counts
      as one), its thread resolved;
    - Codex has finished reviewing the last head that changed behavior (the
@@ -74,9 +80,12 @@ while GitHub computes it; read it again, it is not a conflict) and:
      `steward`, "Babysitting", step 3 asked it about; a later push of
      comments, docs or tests, or a merge of the base, needs no new review):
      its summary comment's `codex-review-state` names that SHA with
-     `"status":"completed"`. If it has not finished 30 minutes after it was
-     asked (or after the pull request was opened), say so on the pull request
-     and merge without it. A `research` pull request skips this;
+     `"status":"completed"`, and `chatgpt-codex-connector[bot]` wrote that
+     comment (anyone can post one that looks the same). When it cannot finish, `steward`, "No merge
+     without a finished review", says what replaces it; never merge without
+     either. A `research` pull request with no code skips this;
+   - the `## Architecture` section has no unanswered finding, and any move in
+     it was accepted by the user (`architecture-review`, step 2);
    - no `main-red` issue is open that it does not fix.
 
    Merge with a merge commit pinned to the head SHA, never with admin

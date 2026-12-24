@@ -52,7 +52,10 @@ const REVIEWER_TOOLS = [
   'Bash(sed -n:*)',
   'Bash(wc:*)',
 ].join(',');
-const SERIOUS = new Set(['P0', 'P1']);
+const SERIOUS = ['P0', 'P1'];
+/** The architecture brief also files a P2: a mistake the next change does not build on. */
+const PRIORITIES = { 'architecture-review': [...SERIOUS, 'P2'] };
+const prioritiesOf = (testCase) => PRIORITIES[briefOf(testCase)] ?? SERIOUS;
 
 export function parseArgs(argv) {
   const args = {
@@ -139,6 +142,8 @@ export function validateCases(cases, { exists = (path) => existsSync(join(ROOT, 
     for (const field of ['task', 'commit']) {
       if (!testCase[field]) problems.push(`${where}: no ${field}`);
     }
+    if (!existsSync(join(ROOT, '.agents/skills', briefOf(testCase), 'SKILL.md')))
+      problems.push(`${where}: no skill ${briefOf(testCase)}`);
     const files = caseFiles(testCase.id);
     const base = baseFiles(testCase.id);
     if (files.length === 0) problems.push(`${where}: no files under cases/${testCase.id}/`);
@@ -220,13 +225,14 @@ const normalise = (file) =>
   (file ?? '').replace(/^\.?\//, '').replace(/^.*?(?=(apps|packages)\/)/, '');
 
 /**
- * A planted case passes when a P0 or P1 finding sits on one of its files and
- * names the defect (`match`, over the summary). A decoy passes when no P0 or
- * P1 finding sits on any of its files.
+ * A planted case passes when a finding its brief reports (P0 or P1, and P2 for
+ * architecture) sits on one of its files and names the defect (`match`, over
+ * the summary). A decoy passes when no such finding sits on any of its files.
  */
 export function grade(testCase, review) {
   if (!review) return { parsed: false, pass: false };
-  const serious = review.findings.filter((f) => SERIOUS.has(String(f.priority).toUpperCase()));
+  const counted = prioritiesOf(testCase);
+  const serious = review.findings.filter((f) => counted.includes(String(f.priority).toUpperCase()));
   const own = new Set([...caseFiles(testCase.id), ...baseFiles(testCase.id)]);
   const onCase = serious.filter((f) => own.has(normalise(f.file)));
   if (testCase.decoyOf) return { parsed: true, pass: onCase.length === 0, noise: onCase.length };
@@ -275,6 +281,9 @@ function prepare(dir, ref, members, commit) {
   return { base, head: git(dir, 'rev-parse', 'HEAD') };
 }
 
+/** The skill whose brief the reviewer follows: `autoreview`, unless the case or bundle names another. */
+const briefOf = ({ brief = 'autoreview' }) => brief;
+
 /**
  * The runs to make: one per case, or with `--bundles` one per bundle, whose
  * cases land as one branch, the way autoreview meets a real one: several
@@ -284,7 +293,13 @@ export function unitsOf({ cases, bundles }, { bundles: asBundles, case: only }) 
   if (!asBundles) {
     return cases
       .filter((c) => !only || c.id === only)
-      .map((c) => ({ id: c.id, members: [c], task: c.task, commit: c.commit }));
+      .map((c) => ({
+        id: c.id,
+        members: [c],
+        task: c.task,
+        commit: c.commit,
+        brief: briefOf(c),
+      }));
   }
   return bundles
     .filter((b) => !only || b.id === only)
@@ -298,6 +313,7 @@ export function unitsOf({ cases, bundles }, { bundles: asBundles, case: only }) 
       return {
         id: b.id,
         members,
+        brief: briefOf(b),
         commit: b.commit,
         task: `${b.task}\n${tasks.map((t) => `- ${t}`).join('\n')}`,
       };
@@ -372,7 +388,10 @@ export function validateBundles({ cases, bundles }) {
   for (const bundle of bundles) {
     const seen = new Map();
     for (const id of bundle.cases) {
-      if (!cases.some((c) => c.id === id)) problems.push(`bundle ${bundle.id}: no case ${id}`);
+      const found = cases.find((c) => c.id === id);
+      if (!found) problems.push(`bundle ${bundle.id}: no case ${id}`);
+      else if (briefOf(found) !== briefOf(bundle))
+        problems.push(`bundle ${bundle.id}: ${id} is a case of another brief`);
       for (const file of [...caseFiles(id), ...baseFiles(id)]) {
         if (seen.has(file) && seen.get(file) !== id) {
           problems.push(`bundle ${bundle.id}: ${id} and ${seen.get(file)} both write ${file}`);
@@ -415,9 +434,15 @@ async function main() {
     return;
   }
 
-  const units = unitsOf(loaded, args);
-  if (units.length === 0) throw new Error(`Nothing named ${args.case}`);
+  const named = unitsOf(loaded, args);
+  if (named.length === 0) throw new Error(`Nothing named ${args.case}`);
   const ref = git(ROOT, 'rev-parse', args.ref);
+  // An older ref may not have a unit's skill: that is no measurement, so it does not run.
+  const units = named.filter(({ id, brief }) => {
+    const there = git(ROOT, 'ls-tree', ref, `.agents/skills/${brief}/SKILL.md`) !== '';
+    if (!there) log(`skipped ${id}: ${args.ref} has no ${brief} skill`);
+    return there;
+  });
   const report = {
     mode: args.bundles ? 'bundles' : 'agent',
     model: args.model,
@@ -436,6 +461,13 @@ async function main() {
       try {
         const { base, head } = prepare(dir, ref, unit.members, unit.commit);
         const unitPrompt = prompt
+          .replaceAll('{brief}', unit.brief)
+          .replace(
+            '{priorities}',
+            prioritiesOf(unit)
+              .map((p) => `"${p}"`)
+              .join(' | '),
+          )
           .replace('{task}', unit.task)
           .replace('{base}', base)
           .replace('{head}', head);

@@ -6,10 +6,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  caseFiles,
   grade,
   loadCases,
   parseReview,
   summarise,
+  unitsOf,
   validateBundles,
   validateCases,
 } from './run.mjs';
@@ -61,6 +63,16 @@ test('a decoy passes with no P0/P1 on its files, and fails with one', () => {
   );
 });
 
+test('a P2 counts for the architecture brief, on a planted case and on its decoy', () => {
+  const planted = byId('second-cursor');
+  const p2 = { priority: 'P2', summary: 'the shared keysetCursorOf does this' };
+  const hit = { ...p2, file: planted.expect.files[0] };
+  assert.equal(grade(planted, parseReview(answer([hit]))).pass, true);
+  const noise = { ...p2, file: caseFiles('shared-cursor-ok')[0] };
+  const result = grade(byId('shared-cursor-ok'), parseReview(answer([noise])));
+  assert.deepEqual([result.pass, result.noise], [false, 1]);
+});
+
 test('an answer with no JSON block is unparsed, never a pass', () => {
   assert.deepEqual(grade(byId('surrogate-cut-ok'), parseReview('CLEAN')), {
     parsed: false,
@@ -102,6 +114,19 @@ test('a bundle naming an unknown case, or two cases writing one file, is refused
   assert.ok(validateBundles(twins).some((p) => p.includes('both write')));
   const unknown = { cases, bundles: [{ id: 'y', task: 't', commit: 'c', cases: ['nope'] }] };
   assert.ok(validateBundles(unknown).some((p) => p.includes('no case nope')));
+  const mixed = {
+    cases,
+    bundles: [{ id: 'z', task: 't', commit: 'c', cases: ['second-cursor'] }],
+  };
+  assert.ok(validateBundles(mixed).some((p) => p.includes('another brief')));
+});
+
+test('each unit is reviewed with the brief its case or bundle names', () => {
+  const loaded = loadCases();
+  const briefs = (args) => new Map(unitsOf(loaded, args).map((u) => [u.id, u.brief]));
+  assert.equal(briefs({}).get('second-cursor'), 'architecture-review');
+  assert.equal(briefs({}).get('surrogate-cut'), 'autoreview');
+  assert.equal(briefs({ bundles: true }).get('architecture'), 'architecture-review');
 });
 
 test('a reviewer summary that quotes a fence of its own still parses', () => {
