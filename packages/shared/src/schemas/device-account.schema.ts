@@ -33,9 +33,3 @@ export const deviceAccountSchema = z.object({
 });
 
 export type DeviceAccount = z.infer<typeof deviceAccountSchema>;
-
-export const deviceAccountsResponseSchema = z.object({
-  accounts: z.array(deviceAccountSchema),
-});
-
-export type DeviceAccountsResponse = z.infer<typeof deviceAccountsResponseSchema>;

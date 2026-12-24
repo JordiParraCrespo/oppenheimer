@@ -14,7 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import packageJson from '../../../package.json';
 
 /**
@@ -69,6 +69,10 @@ const generated = (root: string) =>
       .sort()
       .map((path) => [path, readFileSync(join(root, path), 'utf8')]),
   );
+
+// Each case starts the generators in processes of their own, which take over ten
+// times as long on a machine busy with the rest of CI.
+vi.setConfig({ testTimeout: 60_000 });
 
 describe('generate', () => {
   it('writes every committed generated file, byte for byte, from a tree holding none', () => {

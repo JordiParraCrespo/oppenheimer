@@ -46,9 +46,6 @@ export const WRITE_SHARE_LIFETIMES = [
   '24h',
 ] as const satisfies readonly SessionShareLifetime[];
 
-/** The longest write access lasts, in milliseconds. */
-export const WRITE_SHARE_MAX_MS = SESSION_SHARE_LIFETIME_MS['24h'];
-
 /** Whether `lifetime` (`null`: no expiry) may go with `access`. */
 export function sessionShareLifetimeAllowed(
   access: SessionShareAccess,

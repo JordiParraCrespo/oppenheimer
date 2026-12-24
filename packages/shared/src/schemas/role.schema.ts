@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { roleConditionProblems } from '../permissions/conditions.js';
-import { instantSchema, uuidSchema } from './scalars.js';
+import { uuidSchema } from './scalars.js';
 
 /**
  * A single CASL rule on a role. `action` and `subject` are free-form so admins
@@ -58,32 +58,8 @@ export const assignUserRolesSchema = z.object({
   roleIds: z.array(uuidSchema),
 });
 
-export const memberRoleFormSchema = z.object({
-  roleId: uuidSchema.nullable(),
-});
-
-export const roleEditorSchema = z.object({
-  name: createRoleSchema.shape.name,
-  description: createRoleSchema.shape.description,
-  permissions: z.array(permissionInputSchema),
-});
-
-export const roleResponseSchema = z.object({
-  id: uuidSchema,
-  name: z.string(),
-  description: z.string().nullable(),
-  isSystem: z.boolean(),
-  organizationId: uuidSchema.nullable(),
-  permissions: z.array(permissionSchema),
-  createdAt: instantSchema,
-  updatedAt: instantSchema,
-});
-
 export type PermissionDto = z.infer<typeof permissionSchema>;
 export type CreateRoleDto = z.infer<typeof createRoleSchema>;
 export type UpdateRoleDto = z.infer<typeof updateRoleSchema>;
 export type UpdateRolePermissionsDto = z.infer<typeof updateRolePermissionsSchema>;
 export type AssignUserRolesDto = z.infer<typeof assignUserRolesSchema>;
-export type MemberRoleFormDto = z.infer<typeof memberRoleFormSchema>;
-export type RoleEditorDto = z.infer<typeof roleEditorSchema>;
-export type RoleResponse = z.infer<typeof roleResponseSchema>;
