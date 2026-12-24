@@ -88,16 +88,34 @@ func TestEveryAgentsSavedScreensReadAsTheStateTheyShow(t *testing.T) {
 // hold it to.
 func TestEveryAgentWithAReaderKeepsASavedChat(t *testing.T) {
 	for _, agent := range folders(t) {
-		if _, err := os.Stat(filepath.Join(agent, "conversation.go")); errors.Is(err, fs.ErrNotExist) {
+		if !readsConversations(t, agent) {
 			continue
-		} else if err != nil {
-			t.Fatal(err)
 		}
 		saved, err := os.Stat(filepath.Join(agent, "testdata", "chat.jsonl"))
 		if err != nil || saved.Size() == 0 {
 			t.Errorf("%s reads conversations and keeps none: save one under testdata, and the chat it reads as in testdata/chat.jsonl", agent)
 		}
 	}
+}
+
+// readsConversations is whether an agent's folder uses the readers' contract,
+// whatever its files are called.
+func readsConversations(t *testing.T, agent string) bool {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(agent, "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		source, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(source), `adapters/transcript/chat"`) {
+			return true
+		}
+	}
+	return false
 }
 
 // folders is every agent's folder here.

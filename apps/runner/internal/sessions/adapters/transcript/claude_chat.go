@@ -39,7 +39,7 @@ type claudeBlock struct {
 	Source    json.RawMessage `json:"source"`
 }
 
-// chat.Entry turns one transcript line into a chat entry, or reports none
+// chatEntry turns one transcript line into a chat entry, or reports none
 // for a line the chat does not show: the CLI's bookkeeping, a message with
 // nothing left in it. An empty thinking block (the CLI keeps only its
 // signature) is dropped, and long text is cut at a rune boundary with the
