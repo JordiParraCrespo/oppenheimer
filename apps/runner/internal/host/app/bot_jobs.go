@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 // A bot's jobs (`runner bot job …`). Each is kept as a JSON file
@@ -576,12 +577,7 @@ func (s *Service) saveJob(job domain.BotJob) error {
 	if err != nil {
 		return err
 	}
-	path := s.jobFile(job.Home, job.ID)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return atomicfile.Write(s.jobFile(job.Home, job.ID), data, 0o600)
 }
 
 func privateDir(path string) error {

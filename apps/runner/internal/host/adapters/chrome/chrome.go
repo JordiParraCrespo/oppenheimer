@@ -24,10 +24,10 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 var _ app.Browsers = (*Browsers)(nil)
@@ -690,7 +690,7 @@ func (i *instance) pointOf(ctx context.Context, req domain.BrowserRequest) (poin
 		return point{}, fmt.Errorf("%w: %s is gone from the page (read it again)", domain.ErrBrowserStale, req.Ref)
 	case found.Changed != "":
 		return point{}, fmt.Errorf("%w: %s was %s %q and is %s now (read it again)",
-			domain.ErrBrowserStale, req.Ref, listed.role, listed.name, cutUnits(found.Changed, nameMax))
+			domain.ErrBrowserStale, req.Ref, listed.role, listed.name, wiretext.Fit(found.Changed, nameMax))
 	case found.Covered:
 		return point{}, fmt.Errorf("%w: something covers %s now (read it again)", domain.ErrBrowserStale, req.Ref)
 	}
@@ -818,7 +818,7 @@ func (i *instance) read(ctx context.Context, req domain.BrowserRequest) (domain.
 	i.snapshot = i.states.Add(1)
 	i.listed = map[string]control{}
 	page := domain.BrowserPage{
-		URL: cutUnits(address, urlMax), Title: cutUnits(listed.Title, titleMax), MoreElements: listed.More,
+		URL: wiretext.Fit(address, urlMax), Title: wiretext.Fit(listed.Title, titleMax), MoreElements: listed.More,
 		Snapshot: snapshotName(i.snapshot),
 	}
 	for index, element := range listed.Elements {
@@ -833,8 +833,8 @@ func (i *instance) read(ctx context.Context, req domain.BrowserRequest) (domain.
 		// ref is used: the check compares it uncut.
 		i.listed[element.Ref] = control{role: element.Role, name: element.Name, consequential: element.Consequential}
 		page.Elements = append(page.Elements, domain.BrowserElement{
-			Ref: element.Ref, Role: cutUnits(element.Role, roleMax),
-			Name: cutUnits(element.Name, nameMax), Value: cutUnits(element.Value, nameMax),
+			Ref: element.Ref, Role: wiretext.Fit(element.Role, roleMax),
+			Name: wiretext.Fit(element.Name, nameMax), Value: wiretext.Fit(element.Value, nameMax),
 			Consequential: element.Consequential,
 		})
 	}
@@ -866,23 +866,6 @@ func (i *instance) address(ctx context.Context) (string, error) {
 	return history.Entries[history.CurrentIndex].URL, nil
 }
 
-// cutUnits keeps the first max UTF-16 units of text, which is how the
-// link's schema counts, on a whole character.
-func cutUnits(text string, max int) string {
-	units := 0
-	for index, r := range text {
-		size := 1
-		if r > 0xFFFF {
-			size = 2
-		}
-		if units+size > max {
-			return text[:index]
-		}
-		units += size
-	}
-	return text
-}
-
 // picture is the page as a JPEG of at most maxBytes: the best quality that fits.
 func (i *instance) picture(ctx context.Context, maxBytes int) ([]byte, error) {
 	for _, quality := range []int{70, 45, 25} {
@@ -909,11 +892,7 @@ func cutText(text string, maxBytes int) (string, bool) {
 	if maxBytes <= 0 || len(text) <= maxBytes {
 		return text, false
 	}
-	cut := maxBytes
-	for cut > 0 && !utf8.RuneStart(text[cut]) {
-		cut--
-	}
-	return text[:cut], true
+	return wiretext.FitBytes(text, maxBytes), true
 }
 
 func sleep(ctx context.Context, d time.Duration) error {

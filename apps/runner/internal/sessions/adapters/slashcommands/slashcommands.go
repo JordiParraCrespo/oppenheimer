@@ -14,10 +14,10 @@ import (
 	"sort"
 	"strings"
 	"syscall"
-	"unicode/utf16"
 
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // The wire's bounds on one command (`chatCommandSchema`), and how much of a
@@ -206,14 +206,7 @@ func build(name string, kind domain.SlashCommandKind, description string) (domai
 // counts a string's length: in UTF-16 units.
 func clip(text string) string {
 	text = strings.Join(strings.Fields(text), " ")
-	units := 0
-	for i, r := range text {
-		units += len(utf16.Encode([]rune{r}))
-		if units > descriptionMax {
-			return strings.TrimSpace(text[:i])
-		}
-	}
-	return text
+	return strings.TrimSpace(wiretext.Fit(text, descriptionMax))
 }
 
 // readHead reads the start of path, a file under the session's folder, when

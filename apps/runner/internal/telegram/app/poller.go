@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 )
 
 // poller long-polls getUpdates for one token until its context ends or
@@ -36,13 +37,12 @@ type poller struct {
 // the filter costs nothing while it lasts, and a batch that could not be
 // kept is asked for again under the same rule.
 func (p *poller) run(ctx context.Context, fresh bool) {
-	backoff := BackoffMin
+	backoff := retry.Backoff{Steps: retry.Doubling(BackoffMin, BackoffMax)}
 	for ctx.Err() == nil {
 		held, err := p.store.Load(ctx)
 		if err != nil {
 			p.logger.Warn("telegram: the offset could not be read", slog.Any("error", err))
-			p.sleep(ctx, backoff)
-			backoff = min(backoff*2, BackoffMax)
+			p.sleep(ctx, backoff.Next())
 			continue
 		}
 		updates, err := p.api.GetUpdates(ctx, p.token, held.Offset, p.wait)
@@ -54,18 +54,17 @@ func (p *poller) run(ctx context.Context, fresh bool) {
 				p.report(domain.TokenRefused)
 				return
 			}
-			wait := backoff
-			var retry *domain.RetryAfter
-			if errors.As(err, &retry) && retry.After > wait {
-				wait = retry.After
+			wait := backoff.Next()
+			var limited *domain.RetryAfter
+			if errors.As(err, &limited) {
+				wait = max(wait, limited.After)
 			}
 			p.logger.Warn("telegram: polling failed; trying again", slog.Any("error", err), slog.Duration("in", wait))
 			p.report(domain.PollFailed)
 			p.sleep(ctx, wait)
-			backoff = min(backoff*2, BackoffMax)
 			continue
 		}
-		backoff = BackoffMin
+		backoff.Reset()
 		p.report(domain.Polled)
 		if len(updates) == 0 {
 			fresh = false
@@ -75,7 +74,7 @@ func (p *poller) run(ctx context.Context, fresh bool) {
 		if err := p.store.Advance(ctx, offset, kept); err != nil {
 			// The offset did not move: the same updates come again.
 			p.logger.Error("telegram: messages could not be kept; asking again", slog.Any("error", err))
-			p.sleep(ctx, backoff)
+			p.sleep(ctx, BackoffMin)
 			continue
 		}
 		if len(kept) > 0 {

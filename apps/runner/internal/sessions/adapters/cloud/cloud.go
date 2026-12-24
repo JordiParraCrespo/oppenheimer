@@ -30,6 +30,7 @@ import (
 	"github.com/creack/pty"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // Started is the cloud session `claude --cloud` made.
@@ -302,7 +303,7 @@ func lastWords(raw string) string {
 	}
 	text := strings.Join(lines, " · ")
 	if len(text) > 400 {
-		text = text[:400] + "…"
+		text = wiretext.FitBytes(text, 400) + "…"
 	}
 	return text
 }

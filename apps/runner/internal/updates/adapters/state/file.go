@@ -11,6 +11,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/selfupdate"
 )
 
@@ -55,26 +56,10 @@ func (s *Store) Save(state domain.State) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.path), "."+FileName+".*")
-	if err != nil {
+	if err := atomicfile.Write(s.path, append(raw, '\n'), 0o600); err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name()) //nolint:errcheck // best effort on the failure path
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	// On disk before `current` moves: after a power cut, a new version with no
-	// record would never be rolled back.
-	if err := errors.Join(tmp.Sync(), tmp.Close()); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp.Name(), s.path); err != nil {
-		return err
-	}
+	// The rename has to be on disk before `current` moves: after a power cut,
+	// a new version with no record would never be rolled back.
 	return selfupdate.SyncDir(filepath.Dir(s.path))
 }

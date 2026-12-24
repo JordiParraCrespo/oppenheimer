@@ -9,6 +9,9 @@
 // saved them. Another process's sessions, and its changes to sessions this
 // one only holds a stale copy of, are kept; so is a close another process
 // made, over this one's change to the same session.
+//
+// A map that does not parse is moved aside, whole, before anything is written
+// in its place: it is the only record of the sessions it held.
 package state
 
 import (
@@ -16,14 +19,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/filelock"
 )
 
@@ -35,6 +42,13 @@ const FileName = "sessions.json"
 // lockName is the lock file beside the map, held across a save's read and
 // write.
 const lockName = "." + FileName + ".lock"
+
+// damagedInfix is what the name of a map set aside has between the map's own
+// and when it was: `sessions.json.damaged-20261224T093000.000000000Z`.
+const damagedInfix = ".damaged-"
+
+// errDamaged is a map that does not parse.
+var errDamaged = errors.New("the session map is damaged")
 
 // Store reads and writes the map.
 type Store struct {
@@ -54,11 +68,16 @@ func New(dir string) *Store {
 // Path is the file's location.
 func (s *Store) Path() string { return s.path }
 
-// Load returns an empty map on a host that has never opened a session.
+// Load returns an empty map on a host that has never opened a session, and
+// for a damaged one, which it sets aside: a damaged map must not stop a
+// runner, as tmux still holds the sessions.
 func (s *Store) Load() ([]domain.Session, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sessions, err := s.read()
+	if errors.Is(err, errDamaged) {
+		sessions, err = s.loadDamaged()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -68,9 +87,49 @@ func (s *Store) Load() ([]domain.Session, error) {
 	return sessions, nil
 }
 
-// read is the file's map; nil for none, and for one that does not parse:
-// a corrupt cache must not stop a runner, as tmux still holds the sessions
-// and adoption will find them.
+// loadDamaged is Load's answer to a damaged map: under the lock, since another
+// process may be writing a good one, it reads again and sets aside what is
+// still damaged. A map it cannot set aside loads as empty too; Save is what
+// refuses to write over it.
+func (s *Store) loadDamaged() ([]domain.Session, error) {
+	release, err := s.lock()
+	if err != nil {
+		slog.Error("the session map is damaged and could not be set aside",
+			slog.String("path", s.path), slog.Any("error", err))
+		return nil, nil
+	}
+	defer release()
+	sessions, err := s.readOrSetAside()
+	if errors.Is(err, errDamaged) {
+		return nil, nil
+	}
+	return sessions, err
+}
+
+func (s *Store) lock() (release func(), err error) {
+	return filelock.Acquire(context.Background(), filepath.Join(filepath.Dir(s.path), lockName))
+}
+
+// readOrSetAside is read, with a damaged map moved out of the way and read as
+// none; errDamaged when it could not be moved. The caller holds the lock.
+func (s *Store) readOrSetAside() ([]domain.Session, error) {
+	sessions, err := s.read()
+	if !errors.Is(err, errDamaged) {
+		return sessions, err
+	}
+	aside := s.path + damagedInfix + time.Now().UTC().Format("20060102T150405.000000000Z")
+	if renameErr := os.Rename(s.path, aside); renameErr != nil {
+		slog.Error("the session map is damaged and could not be set aside",
+			slog.String("path", s.path), slog.Any("error", renameErr))
+		return nil, fmt.Errorf("%w: %w", err, renameErr)
+	}
+	slog.Warn("the session map was damaged; it was set aside and a new one started",
+		slog.String("kept", aside), slog.Any("error", err))
+	return nil, nil
+}
+
+// read is the file's map; nil for none, errDamaged for one that does not
+// parse.
 func (s *Store) read() ([]domain.Session, error) {
 	raw, err := os.ReadFile(s.path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -81,7 +140,7 @@ func (s *Store) read() ([]domain.Session, error) {
 	}
 	var sessions []domain.Session
 	if err := json.Unmarshal(raw, &sessions); err != nil {
-		return nil, nil //nolint:nilerr // an unreadable cache is an empty cache, deliberately
+		return nil, fmt.Errorf("%w: %w", errDamaged, err)
 	}
 	return sessions, nil
 }
@@ -91,13 +150,13 @@ func (s *Store) read() ([]domain.Session, error) {
 func (s *Store) Save(sessions []domain.Session) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	release, err := filelock.Acquire(context.Background(), filepath.Join(filepath.Dir(s.path), lockName))
+	release, err := s.lock()
 	if err != nil {
 		return err
 	}
 	defer release()
 
-	onDisk, err := s.read()
+	onDisk, err := s.readOrSetAside()
 	if err != nil {
 		return err
 	}
@@ -145,23 +204,7 @@ func (s *Store) write(sessions []domain.Session) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.path), "."+FileName+".*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name()) //nolint:errcheck // best effort on the failure path
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), s.path)
+	return atomicfile.Write(s.path, append(raw, '\n'), 0o600)
 }
 
 // closedElsewhere reports a session another process closed since this one

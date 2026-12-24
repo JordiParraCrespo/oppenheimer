@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 )
 
 // A kept session comes back after a reboot on its own. Without it, a reboot
@@ -25,8 +26,8 @@ var recoverBackoff = []time.Duration{
 
 // recovery is one session lost to a reboot, until it is back or let go.
 type recovery struct {
-	attempts int
-	next     time.Time
+	backoff retry.Backoff
+	next    time.Time
 }
 
 // keeper holds the kept sessions a reboot stopped, each with its backoff,
@@ -42,7 +43,7 @@ func newKeeper() *keeper { return &keeper{lost: map[string]*recovery{}} }
 func (k *keeper) lose(id string) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.lost[id] = &recovery{}
+	k.lost[id] = &recovery{backoff: retry.Backoff{Steps: recoverBackoff}}
 }
 
 // due is the sessions to try now, letting go of those nobody keeps anymore.
@@ -73,8 +74,7 @@ func (k *keeper) tried(id string, now time.Time, ok bool) {
 	case ok:
 		delete(k.lost, id)
 	default:
-		r.next = now.Add(recoverBackoff[min(r.attempts, len(recoverBackoff)-1)])
-		r.attempts++
+		r.next = now.Add(r.backoff.Next())
 	}
 }
 

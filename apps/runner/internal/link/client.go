@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"strings"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/retry"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/ws"
 )
 
@@ -165,7 +165,8 @@ func (c *Client) Live() bool { return c.live.Load() }
 // hint message and then treated like any other drop. The exception is
 // ErrUnpaired, which ends Run: nothing a redial could do would change it.
 func (c *Client) Run(ctx context.Context) error {
-	attempt := 0
+	// ±10 % jitter, so a fleet that lost the same relay does not redial as one.
+	backoff := retry.Backoff{Steps: c.opts.Ladder, Jitter: 0.1}
 	for {
 		start := time.Now()
 		err := c.dialOnce(ctx)
@@ -183,29 +184,15 @@ func (c *Client) Run(ctx context.Context) error {
 		// A link that held for a while resets the ladder: the next drop is a
 		// fresh incident, not the same one.
 		if time.Since(start) > 30*time.Second {
-			attempt = 0
+			backoff.Reset()
 		}
-		delay := c.backoff(attempt)
-		attempt++
+		delay := backoff.Next()
 		c.logger.Warn("control-plane link down; redialling",
 			slog.Any("error", err), slog.Duration("in", delay))
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(delay):
+		if err := retry.Wait(ctx, delay); err != nil {
+			return err
 		}
 	}
-}
-
-func (c *Client) backoff(attempt int) time.Duration {
-	ladder := c.opts.Ladder
-	if attempt >= len(ladder) {
-		attempt = len(ladder) - 1
-	}
-	base := ladder[attempt]
-	// ±20 % jitter, so a fleet that lost the same relay does not redial as one.
-	jitter := time.Duration(rand.Int64N(int64(base)/5+1)) - base/10
-	return base + jitter
 }
 
 // dialOnce runs one link from dial to drop. Whatever ended it, a close with
