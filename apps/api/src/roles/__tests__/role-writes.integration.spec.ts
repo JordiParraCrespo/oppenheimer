@@ -79,11 +79,17 @@ describe('writes to a role (integration)', () => {
     const everyone = roleGrantPolicyFake({
       assertGrantable: async () => undefined,
       assertCanModify: async () => undefined,
+      assertCanCreateGlobal: async () => undefined,
     });
     return {
-      create: (name: string) =>
+      create: (name: string, scope: { organizationId: string | null } = { organizationId }) =>
         new CreateRoleCommandHandler(roles, everyone).execute(
-          new CreateRoleCommand({ name, organizationId, permissions: [READ_SESSIONS] }),
+          new CreateRoleCommand({
+            name,
+            ...scope,
+            global: scope.organizationId === null,
+            permissions: [READ_SESSIONS],
+          }),
         ),
       update: (props: { description?: string; permissions?: PermissionDefinition[] }) =>
         new UpdateRoleCommandHandler(roles, everyone).execute(
@@ -230,6 +236,28 @@ describe('writes to a role (integration)', () => {
 
     expect(await row()).toMatchObject({ name: 'auditor', organizationId, isSystem: false });
     expect(await bumpsSince(before)).toBe(1);
+  });
+
+  it.each([
+    { where: 'in an organization', global: false, constraint: 'UQ_role_org_name' },
+    { where: 'among the global roles', global: true, constraint: 'UQ_role_global_name' },
+  ])('refuses a name another create takes meanwhile $where', async ({ global, constraint }) => {
+    const scope = { organizationId: global ? null : organizationId };
+    const name = `auditor-${randomUUID()}`;
+
+    // Past the name check, so only the constraint can refuse the second role.
+    const create = writes.during(() => subject().create(name, scope), {
+      after: READ,
+      write: () => rival().create(name, scope),
+    });
+
+    await expect(create).rejects.toMatchObject({
+      code: 'ROLE_002',
+      cause: { driverError: { constraint } },
+    });
+    await expect(
+      writes.rival.query(`SELECT "organizationId" FROM "role" WHERE "name" = $1`, [name]),
+    ).resolves.toEqual([scope]);
   });
 
   it('leaves no role behind when the version that covers it cannot be bumped', async () => {
