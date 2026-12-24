@@ -74,11 +74,11 @@ port's owner keeps in `__tests__/*-ports.spec-support.ts`
 expects and throws from every other method. A new port gets one, listing every
 method, built with `fakeOf` (`src/__tests__/port-fake.spec-support.ts`);
 `port-fakes.spec.ts` reads the port's source and fails when a method is missing.
-Do not list a port by hand or cast to it: **CI does not
-compile the specs of `apps/api`**, nor of any backend package but `ddd` and
-`core` (the build leaves them out and Vitest strips types), so a
-`Pick<Port, 'findOneById' | 'save'>` literal that drifted is seen only in an
-editor, and `as unknown as Port` hides the drift there too.
+Do not list a port by hand or cast to it: `as unknown as Port` hides a drift
+from every check. CI type-checks the specs of `apps/api`
+(`pnpm --filter @oppenheimer/api typecheck`), and the builds of `ddd` and `core`
+include theirs. The other backend packages' builds leave their specs out, and
+Vitest strips types, so a spec there can be wrong about a type and pass.
 
 **Adapter specs** are rare, because the integration suite is the adapter's
 owner. When one fakes `manager.query`, it returns the **driver's** shape for

@@ -173,11 +173,11 @@ needs a name no other module uses (`FindThingsHttpController`, never
 ## Validation
 
 - Request DTOs use Zod schemas from `packages/shared`
-- All user input is sanitized via `SanitizePipe` (strips HTML) and validated via
-  `nestjs-zod`'s `ZodValidationPipe`; both are registered globally in `apps/api/src/main.ts`.
-  A body whose strings are code or a transcript (JSON in a string, a message to an agent)
-  marks its DTO `@KeepsMarkup()`: stripping `<…>` there corrupts it, and it is never
-  rendered as HTML
+- All user input goes through `SanitizePipe` and then `nestjs-zod`'s
+  `ZodValidationPipe`, both registered globally in `apps/api/src/main.ts`. The first
+  only makes text storable: it drops NUL and replaces a lone surrogate half, which
+  Postgres refuses. It keeps `<`, `>` and markup as typed and leaves a field named
+  `…password` untouched, so whoever writes user text into HTML escapes it there
 - Paginated list queries extend `paginationSchema` from `@oppenheimer/shared` (its bounds are
   `PAGINATION`); the controller builds the response `meta` with `toPageMeta` from
   `@oppenheimer/backend-core`
@@ -188,6 +188,10 @@ needs a name no other module uses (`FindThingsHttpController`, never
   that does not; its `LEDGER` holds the arrays kept beside their page
 
 ## Rate limiting
+
+A route with a `@Throttle` of its own must document its 429 (`RATE_001`). The global
+limit is not repeated on every route: `apps/docs/docs/errors.md` says any route can
+answer it.
 
 Apply `@Throttle()` on public-facing endpoints:
 
