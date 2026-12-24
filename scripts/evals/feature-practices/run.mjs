@@ -475,6 +475,7 @@ async function addVerdict(args) {
   entry.judge = mergeVerdict(task, parseVerdict(readFileSync(args.path, 'utf8')));
   writeFileSync(args.report, `${JSON.stringify(report, null, 2)}\n`);
   show(entry);
+  process.exitCode = isClean(entry) ? 0 : 1;
 }
 
 /** The runs a mode asks for: a task, and the patches laid on the checkout in place of an agent. */
