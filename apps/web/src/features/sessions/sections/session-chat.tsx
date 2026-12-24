@@ -160,8 +160,8 @@ export function SessionChat({
           tabIndex={-1}
           // The pane's width, so a wheel over the empty sides of a wide pane
           // scrolls too. The gutter on both sides keeps the turns centred over
-          // the composer, which has no scrollbar.
-          className="scrollbar-strong min-h-0 flex-1 overflow-y-auto pt-6 pb-4 outline-none [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]"
+          // the composer, which has no scrollbar; a phone keeps the width.
+          className="scrollbar-strong min-h-0 flex-1 overflow-y-auto pt-6 pb-4 outline-none [overflow-anchor:none] md:[scrollbar-gutter:stable_both-edges]"
         >
           <TerminalColumn ref={content} className="flex min-h-full flex-col">
             {loading ? (
