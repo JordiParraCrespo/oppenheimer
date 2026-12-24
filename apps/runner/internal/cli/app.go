@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
@@ -25,14 +24,11 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/controlplane"
-	pairfile "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/file"
-	pairtoken "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/token"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing"
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/adapters/launchd"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/adapters/systemd"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service"
 	svcapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/app"
 	svcdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agentmodel"
@@ -51,9 +47,7 @@ import (
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/binaries"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/release"
-	updstate "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/state"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates"
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
 )
@@ -86,12 +80,10 @@ type App struct {
 	// Updates is nil on a host that is not paired: the release URL and the
 	// channel come from the identity, so there is nothing to build from.
 	Updates *updapp.Service
+	// Recovery rolls a failed update back, paired or not (noteBoot).
+	Recovery *updapp.Service
 	// Binaries is the versioned layout, exposed for `status`.
-	Binaries *binaries.Store
-	// StatePath is update.json's location.
-	StatePath string
-	// UnitPath is the service unit's location.
-	UnitPath string
+	Binaries *updates.Binaries
 	// Terminals is the runner's tmux server.
 	Terminals *tmux.Server
 	// Worktrees is the sessions' git, kept for waiting on the spare worktree
@@ -160,12 +152,7 @@ func New(version string) (*App, error) {
 	}
 	linkRunner(paths)
 
-	identities := pairapp.NewIdentities(pairapp.IdentitiesOptions{
-		Registry:     pairfile.NewRegistry(paths.Home),
-		ControlPlane: controlplane.New(controlplane.Options{UserAgent: "oppenheimer-runner/" + version}),
-		Signer:       pairtoken.New(),
-		Unsealer:     pairtoken.Unsealer{},
-	})
+	identities := pairing.New(pairing.Deps{Home: paths.Home, UserAgent: "oppenheimer-runner/" + version}).Identities
 	pairingSvc := identities.Primary()
 	// The directory the user chose at install lives in the first identity's
 	// config.json; the environment still wins, which is how a second runner
@@ -227,17 +214,12 @@ func New(version string) (*App, error) {
 		}),
 	})
 
-	manager := serviceManager(paths)
-	serviceSvc := svcapp.New(svcapp.Options{Manager: manager, Unit: unit(paths)})
+	serviceSvc := service.New(service.Deps{OS: runtime.GOOS, Home: paths.UserHome, UID: os.Getuid(), Unit: unit(paths)}).Service
 
 	app := &App{
 		Paths: paths, Version: version,
 		Host: hostSvc, Identities: identities, Pairing: pairingSvc, Service: serviceSvc,
-		StatePath: filepath.Join(paths.State(), updstate.FileName),
-		BotTools:  hostlink.NewToolBridge(),
-	}
-	if manager != nil {
-		app.UnitPath = manager.Path()
+		BotTools: hostlink.NewToolBridge(),
 	}
 	if machineErr == nil {
 		app.Preferences = machine.Preferences
@@ -392,30 +374,20 @@ func New(version string) (*App, error) {
 	app.WorkFolder = places
 	app.Terminals = terminals
 
-	binOpts := binaries.Options{
-		Dir: paths.Bin(), Name: "runner", HTTP: &http.Client{Timeout: 10 * time.Minute},
-	}
+	updateDeps := updates.Deps{BinDir: paths.Bin(), Bundle: "", StateDir: paths.State(), Version: version, Restarter: serviceSvc, Follows: nil}
 	if runtime.GOOS == "darwin" {
-		binOpts.Bundle = AppBundle
+		updateDeps.Bundle = AppBundle
 	}
-	binStore, err := binaries.New(binOpts)
+	if identity, err := pairingSvc.Identity(); err == nil {
+		updateDeps.Follows = &updates.ReleaseLine{
+			BaseURL: releaseBaseURL(identity), Channel: string(identity.Channel), Pinned: identity.PinnedVersion,
+		}
+	}
+	updating, err := updates.New(updateDeps)
 	if err != nil {
 		return nil, err
 	}
-	app.Binaries = binStore
-
-	if identity, err := pairingSvc.Identity(); err == nil {
-		app.Updates = updapp.New(updapp.Options{
-			Releases: release.New(release.Options{BaseURL: releaseBaseURL(identity)}),
-			Binaries: binStore,
-			// Restarting the service is how a new binary starts running.
-			Restarter: serviceSvc,
-			State:     updstate.New(paths.State()),
-			Version:   version,
-			Channel:   string(identity.Channel),
-			Pinned:    identity.PinnedVersion,
-		})
-	}
+	app.Updates, app.Recovery, app.Binaries = updating.Service, updating.Recovery, updating.Binaries
 	return app, nil
 }
 
@@ -453,24 +425,6 @@ func releaseBaseURL(identity pairdomain.Identity) string {
 		return identity.ReleaseBaseURL
 	}
 	return DefaultReleaseBaseURL
-}
-
-// serviceManager picks the init system; an unsupported platform gets nil.
-func serviceManager(paths Paths) svcapp.Manager {
-	switch runtime.GOOS {
-	case "darwin":
-		return launchd.New(launchd.Options{
-			Dir: filepath.Join(paths.UserHome, "Library", "LaunchAgents"),
-			UID: os.Getuid(),
-		})
-	case "linux":
-		return systemd.New(systemd.Options{
-			Dir:  filepath.Join(paths.UserHome, ".config", "systemd", "user"),
-			User: accountName(),
-		})
-	default:
-		return nil
-	}
 }
 
 // unit is the service unit this host would install. It executes the `current`
