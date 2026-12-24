@@ -1,0 +1,10 @@
+diff --git a/apps/api/src/automations/services/automation-resume.service.ts b/apps/api/src/automations/services/automation-resume.service.ts
+new file mode 100644
+index 00000000..4e88af88
+--- /dev/null
++++ b/apps/api/src/automations/services/automation-resume.service.ts
+@@ -0,0 +1,4 @@
++import { Injectable } from '@nestjs/common';
++
++@Injectable()
++export class AutomationResumeService {}

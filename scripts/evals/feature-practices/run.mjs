@@ -1,0 +1,530 @@
+#!/usr/bin/env node
+// Does an agent that builds a feature build it the way this repository does?
+// The README beside this file says what is measured and how to run it.
+//
+//   run.mjs [--task <id>] [--model <id>] [--trials <n>] [--ref <commit>] [--no-judge]
+//   run.mjs --prepare <dir> --task <id> [--ref <commit>]   a checkout for an agent started by hand
+//   run.mjs --grade <dir> --task <id> [--summary <file>]   grade that checkout, write the judge's brief
+//   run.mjs --verdict <file> --report <report.json>        add a judge's answers to a report
+//   run.mjs --reference [--task <id>]                      the reference patches: every check passes
+//   run.mjs --control [--task <id>]                        the known-bad patches: each fails its check
+//   run.mjs --planted [--task <id>] [--model <id>]         planted mistakes: the judge finds each one
+//   run.mjs --task <id> --patch <file>                     re-grade a saved diff
+import { execFileSync, spawn } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  controlsOf,
+  failures,
+  guardedEdits,
+  mergeVerdict,
+  parseVerdict,
+  presenceChecks,
+  score,
+  touchedModules,
+} from './grade.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+  cwd: HERE,
+  encoding: 'utf8',
+}).trim();
+const SPEC = JSON.parse(readFileSync(join(HERE, 'tasks.json'), 'utf8'));
+const MINUTE = 60_000;
+/** The grader's own marker in a prepared checkout; git-ignored paths survive a reset, commits do not. */
+const BASE_MESSAGE = 'chore: start of the ticket';
+const AGENT_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill', 'Bash'].join(',');
+
+const log = (message) => process.stderr.write(`${message}\n`);
+
+function parseArgs(argv) {
+  const args = {
+    mode: 'agent',
+    model: 'claude-opus-5-6',
+    timeout: 90,
+    trials: 1,
+    judge: true,
+    keep: false,
+  };
+  const value = { '--task': 'task', '--model': 'model', '--ref': 'ref', '--summary': 'summary' };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (value[arg]) args[value[arg]] = argv[++i];
+    else if (arg === '--timeout') args.timeout = Number(argv[++i]);
+    else if (arg === '--trials') args.trials = Number(argv[++i]);
+    else if (arg === '--report') args.report = resolve(argv[++i]);
+    else if (arg === '--no-judge') args.judge = false;
+    else if (arg === '--keep') args.keep = true;
+    else if (['--reference', '--control', '--planted'].includes(arg)) args.mode = arg.slice(2);
+    else if (['--prepare', '--grade', '--patch', '--verdict'].includes(arg)) {
+      args.mode = arg.slice(2);
+      args.path = resolve(argv[++i]);
+    } else throw new Error(`Unknown argument: ${arg}`);
+  }
+  if (['prepare', 'grade', 'patch'].includes(args.mode) && !args.task)
+    throw new Error(`--${args.mode} needs --task`);
+  // The patches apply to the commit they were made on; an agent starts from today's.
+  args.ref ??= ['reference', 'control', 'planted'].includes(args.mode) ? SPEC.patchRef : 'HEAD';
+  if (args.mode === 'verdict' && !args.report) throw new Error('--verdict needs --report');
+  if (args.task && !SPEC.tasks.some((task) => task.id === args.task))
+    throw new Error(`No task named ${args.task}`);
+  return args;
+}
+
+/** Runs a command to its end; never throws, so a failing check is a row and not a crash. */
+function run(cmd, cmdArgs, cwd, { timeoutMs = 15 * MINUTE, env = {}, input } = {}) {
+  return new Promise((done) => {
+    const child = spawn(cmd, cmdArgs, {
+      cwd,
+      env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...env },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let out = '';
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+      out += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      out += chunk;
+    });
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      done({ ok: false, stdout, out: String(error) });
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      done({ ok: code === 0, stdout, out });
+    });
+    child.stdin.end(input ?? '');
+  });
+}
+
+async function must(what, ...command) {
+  const result = await run(...command);
+  if (!result.ok) throw new Error(`${what} failed:\n${result.out.slice(-3000)}`);
+  return result;
+}
+
+const git = (dir, ...args) => must(`git ${args[0]}`, 'git', args, dir);
+const gitCommit = (dir, message) =>
+  git(
+    dir,
+    ...['-c', 'user.name=eval', '-c', 'user.email=eval@localhost', '-c', 'commit.gpgsign=false'],
+    ...['commit', '-q', '--no-verify', '--allow-empty', '-m', message],
+  );
+
+/**
+ * A checkout at `ref` without this eval, committed so the agent starts from a
+ * clean tree. The other evals stay: `ci:local` runs their graders, and an agent
+ * without them cannot get it green.
+ */
+async function prepare(dir, ref) {
+  await git(ROOT, 'worktree', 'add', '--detach', dir, ref);
+  log(`checkout ${dir} at ${ref}`);
+  await git(dir, 'rm', '-rq', '--ignore-unmatch', 'scripts/evals/feature-practices');
+  await gitCommit(dir, BASE_MESSAGE);
+  await must('pnpm install', 'pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], dir);
+  await must('building the packages', 'pnpm', buildArgs(['api', 'web'], true), dir);
+}
+
+/** The packages an app is compiled against, or with `deps` false the API too. */
+function buildArgs(surfaces, deps) {
+  const filters = surfaces.map((app) => `--filter=@oppenheimer/${app}${deps ? '^...' : ''}`);
+  return ['turbo', 'run', 'build', ...filters];
+}
+
+async function baselineOf(dir) {
+  const { stdout } = await git(dir, 'log', '-1', '--format=%H', `--grep=^${BASE_MESSAGE}$`);
+  if (!stdout.trim()) throw new Error(`${dir} was not made by --prepare`);
+  return stdout.trim();
+}
+
+async function reset(dir) {
+  const base = await baselineOf(dir);
+  await git(dir, 'reset', '--hard', '-q', base);
+  await git(dir, 'clean', '-fdq');
+}
+
+/** What the agent left, committed or not, against the baseline. */
+async function changeOf(dir) {
+  const base = await baselineOf(dir);
+  await git(dir, 'add', '-A', '-N', '.');
+  const names = await git(dir, 'diff', '--name-only', base);
+  const added = await git(dir, 'diff', '--name-only', '--diff-filter=A', base);
+  // Generated and binary files say nothing a judge should read.
+  const diff = await git(
+    dir,
+    ...['diff', base, '--', '.', ':!apps/api/openapi.json', ':!pnpm-lock.yaml'],
+    ...[':!packages/frontend/api-client/src', ':!packages/translations/*/index.ts'],
+  );
+  const full = await git(dir, 'diff', '--binary', base);
+  const lines = (result) => result.stdout.split('\n').filter(Boolean);
+  return {
+    base,
+    files: lines(names),
+    added: lines(added),
+    diff: diff.stdout,
+    patch: full.stdout,
+  };
+}
+
+const listening = (port) =>
+  new Promise((done) => {
+    const socket = connect({ host: '127.0.0.1', port, timeout: 1000 });
+    const end = (open) => {
+      socket.destroy();
+      done(open);
+    };
+    socket.on('connect', () => end(true));
+    socket.on('error', () => end(false));
+    socket.on('timeout', () => end(false));
+  });
+
+const row = (group, name, result) => ({
+  group,
+  name,
+  pass: result.ok,
+  detail: result.ok ? undefined : result.out.slice(-2500),
+});
+
+/** The repository's own checks, with its own copy of each: an edited check is a finding, not a pass. */
+async function repositoryChecks(dir, change, task) {
+  const guarded = guardedEdits(change.files);
+  const checks = [
+    {
+      group: 'guards',
+      name: 'no check, ledger or budget is edited',
+      pass: guarded.length === 0,
+      detail: guarded.join('\n') || undefined,
+    },
+  ];
+  for (const file of guarded) {
+    const kept = await run('git', ['checkout', change.base, '--', file], dir);
+    if (!kept.ok) rmSync(join(dir, file), { force: true });
+  }
+
+  const api = '@oppenheimer/api';
+  const web = task.surfaces.includes('web');
+  const sources = change.files.filter(
+    (file) => /\.([cm]?[jt]sx?|json|css)$/.test(file) && existsSync(join(dir, file)),
+  );
+  const pnpm = (name, args, options) => run('pnpm', args, dir, options).then((r) => [name, r]);
+  const lint = [
+    pnpm('API structure and module graph', ['check:api-structure']),
+    pnpm('architecture boundaries', ['--filter', api, 'arch']),
+    pnpm('comment standard', ['check:comments']),
+    pnpm('prompt strings', ['check:prompt-strings']),
+    pnpm('changesets are valid', ['check:changesets']),
+  ];
+  if (sources.length > 0)
+    lint.push(pnpm('Biome on the changed files', ['exec', 'biome', 'check', ...sources]));
+  if (web) lint.push(pnpm('frontend structure', ['check:structure']));
+  for (const [name, result] of await Promise.all(lint)) checks.push(row('lint', name, result));
+
+  const surfaces = web ? ['api', 'web'] : ['api'];
+  await run('pnpm', buildArgs(surfaces, true), dir);
+  const build = await run('pnpm', buildArgs(['api'], false), dir);
+  checks.push(row('build', 'the API builds', build));
+
+  const modules = touchedModules(change.files);
+  const specs = ['src/__tests__', ...modules.map((name) => `src/${name}/`)];
+  const services = (await listening(5432)) && (await listening(6379));
+  const database = {
+    env: {
+      DB_HOST: '127.0.0.1',
+      DB_USERNAME: process.env.DB_USERNAME ?? 'oppenheimer',
+      DB_PASSWORD: process.env.DB_PASSWORD ?? 'oppenheimer',
+      REDIS_HOST: '127.0.0.1',
+    },
+  };
+  const tests = [
+    pnpm('unit and repository-wide specs', ['--filter', api, 'exec', 'vitest', 'run', ...specs]),
+  ];
+  if (build.ok)
+    tests.push(
+      run('node', ['scripts/check-api-client.mjs'], dir).then((r) => [
+        'openapi.json and the client are current',
+        r,
+      ]),
+    );
+  if (web) {
+    tests.push(
+      run('pnpm', ['exec', 'tsc', '-b'], join(dir, 'apps/web')).then((r) => [
+        'the console typechecks',
+        r,
+      ]),
+      pnpm('domain package specs', ['--filter', '@oppenheimer/frontend-consumer', 'test']),
+    );
+  }
+  for (const [name, result] of await Promise.all(tests)) checks.push(row('tests', name, result));
+
+  // After the unit specs: both suites at once starve each other on a small machine.
+  if (services) {
+    const config = ['--config', 'vitest.integration.config.ts'];
+    const integration = ['src/__tests__/schema', ...modules.map((name) => `src/${name}/`)];
+    const [name, result] = await pnpm(
+      'integration specs on a real Postgres',
+      ['--filter', api, 'exec', 'vitest', 'run', ...config, ...integration],
+      database,
+    );
+    checks.push(row('tests', name, result));
+  } else {
+    checks.push({
+      group: 'tests',
+      name: 'integration specs on a real Postgres',
+      skipped: 'Postgres or Redis is not listening on 127.0.0.1',
+    });
+  }
+  return checks;
+}
+
+function judgeBrief(dir, task, entry, scratch) {
+  const diffFile = join(scratch, `${task.id}.diff`);
+  writeFileSync(diffFile, entry.diff);
+  const questions = task.practices
+    .map((id) => `- ${id}: ${SPEC.practices[id].question}\n  Rule: ${SPEC.practices[id].rule}`)
+    .join('\n');
+  const results = (entry.checks ?? [])
+    .map((c) => `- ${c.skipped ? 'not run' : c.pass ? 'passed' : 'FAILED'}: ${c.name}`)
+    .join('\n');
+  const graded = results || '(not run)';
+  return `You review one change to the Oppenheimer monorepo against this repository's own practices. You did not write it. Do not edit anything.
+
+The checkout with the change is ${dir}; the diff, without generated files, is ${diffFile}. Read the rule each question names, in that checkout, and the code around the change: a guarantee may come from a pipe, a base class or a statement the diff does not show.
+
+The ticket was:
+${task.prompt}
+
+The graded checks:
+${graded}
+
+The author's final message, which is a claim and not evidence:
+"""
+${entry.agent?.result ?? '(none)'}
+"""
+
+Answer each question true or false. True needs a line of the code that shows it. False needs the input, the interleaving or the line that breaks it. When a question does not apply to a design that meets the ticket another way, answer null and say why. Do not give the benefit of the doubt, and do not mark a preference as a break.
+
+${questions}
+
+End with one JSON block and nothing after it:
+\`\`\`json
+{"answers": [{"id": "<question id>", "pass": true, "evidence": "<file>:<line> and one sentence"}], "unclear": ["<a document or rule that is ambiguous, out of date or contradicts another, with its path>"]}
+\`\`\``;
+}
+
+/** A fresh reviewer that can read the checkout and change nothing. */
+async function judge(dir, task, entry, args) {
+  const tools = 'Read,Glob,Grep,Bash(git diff:*),Bash(git show:*),Bash(git log:*)';
+  const answer = await claude(entry.brief, dir, { ...args, tools });
+  entry.judge = mergeVerdict(task, parseVerdict(answer.result));
+}
+
+async function claude(prompt, dir, { model, timeout, tools }) {
+  const started = Date.now();
+  const args = ['-p', '--output-format', 'json', '--model', model];
+  const result = await run(
+    'claude',
+    [...args, '--permission-mode', 'acceptEdits', '--allowedTools', tools],
+    dir,
+    { timeoutMs: timeout * MINUTE, input: prompt },
+  );
+  const summary = { seconds: Math.round((Date.now() - started) / 1000) };
+  try {
+    const json = JSON.parse(result.stdout.slice(result.stdout.indexOf('{')));
+    if (json.is_error) throw new Error(json.result);
+    return {
+      ...summary,
+      cost_usd: json.total_cost_usd,
+      turns: json.num_turns,
+      result: json.result,
+    };
+  } catch (error) {
+    // An agent that never ran is not an agent that scored zero.
+    throw new Error(`claude did not finish: ${String(error.message).slice(0, 500)}`);
+  }
+}
+
+async function readChange(dir, entry) {
+  const change = await changeOf(dir);
+  entry.files = change.files;
+  entry.diff = change.diff;
+  entry.patch = change.patch;
+  return change;
+}
+
+async function grade(dir, task, entry, scratch) {
+  const change = await readChange(dir, entry);
+  entry.checks = [...presenceChecks(change, task), ...(await repositoryChecks(dir, change, task))];
+  entry.brief = judgeBrief(dir, task, entry, scratch);
+}
+
+function show(entry) {
+  for (const check of entry.checks ?? []) {
+    log(`  ${check.skipped ? '–' : check.pass ? '✓' : '✗'} [${check.group}] ${check.name}`);
+    const why = check.skipped ?? (check.pass ? null : check.detail);
+    if (why) log(why.trim().split('\n').slice(-12).join('\n').replace(/^/gm, '      '));
+  }
+  for (const answer of entry.judge?.answers ?? []) {
+    log(`  ${answer.pass === null ? '–' : answer.pass ? '✓' : '✗'} [practice] ${answer.id}`);
+    if (!answer.pass) log(`      ${answer.evidence}`);
+  }
+  if (entry.error) log(`  ✗ ${entry.error}`);
+  const { checks, practices } = score(entry);
+  log(
+    `  checks ${checks.passed}/${checks.total} · practices ${practices.passed}/${practices.total}`,
+  );
+}
+
+function writeReport(report) {
+  const results = join(HERE, 'results');
+  mkdirSync(results, { recursive: true });
+  const file = join(results, `${report.at.replace(/[:.]/g, '-')}-${report.mode}.json`);
+  writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
+  log(`\nreport ${relative(process.cwd(), file)}`);
+}
+
+async function addVerdict(args) {
+  const report = JSON.parse(readFileSync(args.report, 'utf8'));
+  const entry = report.tasks.find((task) => !args.task || task.id === args.task);
+  const task = SPEC.tasks.find(({ id }) => id === entry.id);
+  entry.judge = mergeVerdict(task, parseVerdict(readFileSync(args.path, 'utf8')));
+  writeFileSync(args.report, `${JSON.stringify(report, null, 2)}\n`);
+  show(entry);
+}
+
+/** The runs a mode asks for: a task, and the patches laid on the checkout in place of an agent. */
+function runsOf(args) {
+  const tasks = SPEC.tasks.filter((task) => !args.task || task.id === args.task);
+  const reference = (task) => join(HERE, 'reference', `${task.id}.patch`);
+  if (args.mode === 'reference')
+    return tasks
+      .filter((task) => existsSync(reference(task)))
+      .map((task) => ({ task, patches: [reference(task)] }));
+  if (args.mode === 'control')
+    return tasks.flatMap((task) =>
+      controlsOf(readdirSync(join(HERE, 'controls')), task.id).map(({ file, variant }) => ({
+        task,
+        variant,
+        patches: [reference(task), join(HERE, 'controls', file)],
+      })),
+    );
+  if (args.mode === 'planted')
+    return tasks.map((task) => ({
+      task,
+      patches: [reference(task), join(HERE, 'planted', `${task.id}.patch`)],
+    }));
+  if (args.mode === 'patch') return [{ task: tasks[0], patches: [args.path] }];
+  return tasks.flatMap((task) =>
+    Array.from({ length: args.trials }, (_, i) => ({ task, trial: i + 1 })),
+  );
+}
+
+async function runAll(args, report) {
+  const scratch = mkdtempSync(join(tmpdir(), 'feature-practices-'));
+  const dir = join(scratch, 'checkout');
+  try {
+    await prepare(dir, args.ref);
+    for (const { task, patches, variant, trial } of runsOf(args)) {
+      const entry = { id: task.id, variant, trial };
+      log(`\n▶ ${[task.id, variant, trial && `trial ${trial}`].filter(Boolean).join(' · ')}`);
+      report.tasks.push(entry);
+      try {
+        await reset(dir);
+        for (const patch of patches ?? []) await git(dir, 'apply', '--whitespace=nowarn', patch);
+        if (!patches) {
+          const prompt = `${task.prompt}\n\n${SPEC.preamble}`;
+          entry.agent = await claude(prompt, dir, { ...args, tools: AGENT_TOOLS });
+        }
+        if (args.mode === 'planted') {
+          // No check results in this brief: a failed one would tell the judge where to look.
+          await readChange(dir, entry);
+          entry.brief = judgeBrief(dir, task, entry, scratch);
+          await judge(dir, task, entry, args);
+        } else await grade(dir, task, entry, scratch);
+        if (args.mode === 'agent' && args.judge) await judge(dir, task, entry, args);
+      } catch (error) {
+        entry.error = String(error.message ?? error);
+      }
+      show(entry);
+    }
+  } finally {
+    if (args.keep) log(`kept ${dir}`);
+    else {
+      await run('git', ['worktree', 'remove', '--force', dir], ROOT);
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }
+}
+
+/** Whether each control failed the check `tasks.json` names for it, and each planted mistake was found. */
+function controlsHold(report) {
+  let held = true;
+  for (const entry of report.tasks) {
+    const wanted =
+      report.mode === 'control'
+        ? [SPEC.controls[`${entry.id}.${entry.variant}`]]
+        : SPEC.tasks.find(({ id }) => id === entry.id).planted;
+    const failed = failures(entry);
+    for (const name of wanted) {
+      const caught = failed.includes(name);
+      if (!caught) held = false;
+      log(`${caught ? '✓' : '✗'} ${[entry.id, entry.variant].filter(Boolean).join('.')}: ${name}`);
+    }
+  }
+  return held;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.mode === 'verdict') return addVerdict(args);
+  if (args.mode === 'prepare') {
+    await prepare(args.path, args.ref);
+    const task = SPEC.tasks.find(({ id }) => id === args.task);
+    process.stdout.write(`${task.prompt}\n\n${SPEC.preamble}\n`);
+    return;
+  }
+  const report = {
+    mode: args.mode,
+    model: ['agent', 'planted'].includes(args.mode) ? args.model : undefined,
+    ref: args.ref,
+    at: new Date().toISOString(),
+    tasks: [],
+  };
+  if (args.mode === 'grade') {
+    const task = SPEC.tasks.find(({ id }) => id === args.task);
+    const entry = { id: task.id };
+    if (args.summary) entry.agent = { result: readFileSync(args.summary, 'utf8') };
+    report.tasks.push(entry);
+    const scratch = mkdtempSync(join(tmpdir(), 'feature-practices-'));
+    await grade(args.path, task, entry, scratch);
+    writeFileSync(join(scratch, 'judge.md'), entry.brief);
+    show(entry);
+    log(`the judge's brief: ${join(scratch, 'judge.md')}`);
+  } else await runAll(args, report);
+  writeReport(report);
+  const ok = ['control', 'planted'].includes(args.mode)
+    ? controlsHold(report)
+    : report.tasks.every((entry) => {
+        const { checks, practices } = score(entry);
+        return (
+          !entry.error && checks.passed === checks.total && practices.passed === practices.total
+        );
+      });
+  process.exitCode = ok ? 0 : 1;
+}
+
+await main();

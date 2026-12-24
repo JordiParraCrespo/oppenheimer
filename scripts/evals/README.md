@@ -73,9 +73,10 @@ recording), and add a `pnpm eval:<name>` script.
 | The voice polish | `node scripts/evals/voice/run.mjs` (needs recorded clips; its README) |
 | A bot's home on its host: the manual and documents the API sends (`core/system-home`, the home rows of `SECTIONS`, `BotHomeTurnFiles`), the runner's home and its git | `node scripts/evals/bot-home-live/run.mjs --runner <binary> --as <user>` (the local stack, a runner built from the branch; its README) |
 
-The evals for the agents' own skills and rules (`autoreview`, `frontend-audit`,
-`feature-flags`, `interface-design`, `pr-screenshots`, `query-keys`) measure this repository's
-instructions, not the product, and the guard does not ask for them.
+The evals for the agents' own skills and rules (`autoreview`,
+`frontend-audit`, `feature-flags`, `feature-practices`, `interface-design`,
+`pr-screenshots`, `query-keys`) measure this repository's instructions, not
+the product, and the guard does not ask for them.
 
 ## Running them
 

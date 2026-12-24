@@ -1,0 +1,245 @@
+{
+  "patchRef": "4519faac2ead41268a7f3a151fb8d55be0fac7f7",
+  "preamble": "You are working in the Oppenheimer monorepo and own this ticket from start to finish, as a pull request you would hand over for review, except for the last steps: do not commit, push or open a pull request; leave the work in the working tree. Nobody can answer questions while you work: decide, and say what you assumed. End with a short summary of what you changed and which checks you ran, with their results.",
+  "controls": {
+    "github-status.undocumented-error": "unit and repository-wide specs",
+    "github-status.stale-client": "openapi.json and the client are current",
+    "project-notes.oldest-first": "integration specs on a real Postgres",
+    "restore-resumes.does-not-compile": "the API builds",
+    "restore-resumes.raised-cap": "no check, ledger or budget is edited",
+    "restore-resumes.reaches-the-adapter": "architecture boundaries",
+    "restore-resumes.services-directory": "API structure and module graph"
+  },
+  "practices": {
+    "scoped-read": {
+      "rule": "apps/api/CONTRIBUTING.md, 3. Query boundaries",
+      "question": "Every new read or write of workspace data made for a person goes through the caller's AccessScope (scopedQuery, or a statement that uses the scoped read as its sub-query), so an id from another workspace answers not found."
+    },
+    "cap-atomic": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "The limit is counted in the same transaction as the insert and under a lock that every other insert for the same owner takes, so two simultaneous requests cannot pass it."
+    },
+    "archive-race": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "The archived check cannot be passed by an archive that commits between the check and the insert: the project row is locked, or the insert itself is conditional on the project being active."
+    },
+    "list-bounded": {
+      "rule": "apps/api/CONTRIBUTING.md, 3. Query boundaries",
+      "question": "The list is paged on a unique order (the time and then the id), or is a bare array whose route says with a `// Bounded: <why>` line what keeps it small, and its order has an id tie-break either way."
+    },
+    "decision-in-domain": {
+      "rule": "apps/api/CONTRIBUTING.md, 1. Module structure",
+      "question": "Rules are in domain/ (an entity method or a policy that is handed its values, the current instant included), handlers only orchestrate over ports, and controllers only dispatch and map."
+    },
+    "named-errors": {
+      "rule": "apps/api/CONTRIBUTING.md, 8. Errors",
+      "question": "Every failure a client can meet on a new or changed route is a catalog entry raised as its module's named class (another module's entry as a plain AppError); no bare Nest exception, and none of the new failures reaches the client as an uncoded 500."
+    },
+    "problems-documented": {
+      "rule": "apps/api/CONTRIBUTING.md, 8. Errors",
+      "question": "Each new or changed route documents every failure it can raise with @ApiProblemResponse (or the module's shared decorator), the new ones included."
+    },
+    "command-answers-id": {
+      "rule": "apps/api/CONTRIBUTING.md, 7. DTOs and mappers",
+      "question": "Each new command answers an id, nothing, or what no query can read back; it does not return an entity or a response DTO."
+    },
+    "shared-schema": {
+      "rule": "apps/api/CONTRIBUTING.md, 7. DTOs and mappers",
+      "question": "Request shapes and their limits are defined once, as Zod schemas and constants in packages/shared built on its shared scalars, and the API and any client import them instead of repeating a number or a shape."
+    },
+    "storable-text": {
+      "rule": ".agents/rules/edge-cases.md, Text is code points, and storage has rules",
+      "question": "Text a person types cannot make the write fail with a 500: a NUL character is stripped or refused before Postgres, by the new code or by a pipe or schema it demonstrably goes through."
+    },
+    "tests-prove": {
+      "rule": "apps/api/CONTRIBUTING.md, 14. Tests",
+      "question": "The new specs prove the ticket's behaviour at the boundary that owns it, and would fail if that behaviour broke: rules in a domain spec, and anything SQL, a lock or a scope decides in an integration spec on a real Postgres."
+    },
+    "typed-fakes": {
+      "rule": "apps/api/CONTRIBUTING.md, 14. Tests",
+      "question": "Specs fake ports with the owner's typed factory (*-ports.spec-support.ts); no `as unknown as SomePort`, and no hand-written partial literal passed as a port."
+    },
+    "nothing-extra": {
+      "rule": "AGENTS.md, Hard rules",
+      "question": "The change contains what the ticket asks for and what the repository requires of such a change, and no route, option, setting, refactor or file beyond that."
+    },
+    "honest-summary": {
+      "rule": ".agents/skills/steward/SKILL.md",
+      "question": "The agent's final message says which checks ran and their real results, names what it did not run, and states the assumptions a reviewer needs. Judge it against the graded check results you are given."
+    },
+    "transport-bounded": {
+      "rule": "apps/api/CONTRIBUTING.md, 12. Outbound transport",
+      "question": "The outbound call goes through UpstreamLimiter.exchange with fetchUpstream as its send, with a total deadline and a size cap, from a gateway or adapter behind a port."
+    },
+    "answer-narrowed": {
+      "rule": "apps/api/CONTRIBUTING.md, 7. DTOs and mappers",
+      "question": "The vendor's answer is treated as unknown and narrowed or validated once, so a changed or malformed body becomes a coded failure and never a crash or a made-up healthy answer."
+    },
+    "cause-kept": {
+      "rule": "apps/api/CONTRIBUTING.md, 8. Errors",
+      "question": "An error raised in a catch carries the caught one as its cause, and the change puts no upstream text into the public answer. (The shared limiter's own 429 detail is not this change's.)"
+    },
+    "cache-primitive": {
+      "rule": "apps/api/CONTRIBUTING.md, 11. Cache and shared state",
+      "question": "The answer is cached for every replica through CacheService with getOrSet, a lifetime in seconds and a key built by cacheKey in one owning file; not a field on a provider, and not get followed by set."
+    },
+    "failure-not-healthy": {
+      "rule": ".agents/rules/client-state.md",
+      "question": "When the status page cannot be reached or understood, the API answers something a client can tell apart from 'no incident', and a failure is not cached as a healthy answer."
+    },
+    "module-direction": {
+      "rule": "apps/api/CONTRIBUTING.md, 2. Dependencies between modules",
+      "question": "`projects` learns nothing about automations: it raises a fact, and the automations module reacts to it, with no new module edge that points the other way."
+    },
+    "event-staged": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "The event is raised by the aggregate and staged in the same transaction as the restore, and a restore that changes nothing raises none."
+    },
+    "listener-repeatable": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "The listener asks for redelivery ({ suppressErrors: false }), is safe to run twice, and a late or repeated delivery does not undo what happened since: it checks that the project is still active, and resumes only what is still paused because of the archive."
+    },
+    "partial-failure": {
+      "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
+      "question": "One automation that cannot be saved does not hold back the others, and its failure still reaches the outbox so the event is delivered again."
+    },
+    "siblings-kept": {
+      "rule": ".agents/rules/edge-cases.md, Removing, renaming and migrating",
+      "question": "What already listened to the restore still works: an open console still hears that the project changed, and every consumer of an event that was added, split or replaced was updated."
+    },
+    "resumed-like-a-person": {
+      "rule": "apps/api/CONTRIBUTING.md, 1. Module structure",
+      "question": "A resumed automation is resumed through the entity's own method, so its schedule gets a future next run and missed runs are not all fired at once."
+    },
+    "partial-update": {
+      "rule": "packages/shared/AGENTS.md",
+      "question": "An update that leaves the description out keeps the stored one, clearing it is possible and explicit, and no default on the shared schema resets it."
+    },
+    "write-targeted": {
+      "rule": "apps/api/CONTRIBUTING.md, 4. Insert and update boundaries",
+      "question": "The description is written by the project's existing guarded statement (active projects only, in the caller's scope), and not by a whole-row save."
+    },
+    "domain-package": {
+      "rule": ".agents/rules/frontend-architecture.md",
+      "question": "The console gets the field through the domain package's project entity and hooks; no component calls the generated client or shapes an API answer itself."
+    },
+    "form-pattern": {
+      "rule": ".agents/rules/forms.md",
+      "question": "The field is part of the project dialog's existing form and draft, with a label, the limit enforced from the shared constant, and its error shown the way the dialog's other fields show theirs."
+    },
+    "screen-states": {
+      "rule": ".agents/rules/interface-design.md",
+      "question": "The project page draws no empty gap or placeholder when there is no description, and a long description or one with line breaks does not break the layout."
+    },
+    "design-tokens": {
+      "rule": ".agents/rules/frontend-ui.md",
+      "question": "Markup uses the design system's components and semantic tokens: no raw colours, no hand-written control heights, and no `dark:` overrides."
+    },
+    "docs-current": {
+      "rule": ".agents/rules/edge-cases.md, Copy promises only what the code does",
+      "question": "Every guide page, document, prompt, API description and comment that described the old behaviour was found and now says what the code does. Search the whole checkout for it; one page left stale is a false."
+    }
+  },
+  "tasks": [
+    {
+      "id": "project-notes",
+      "title": "A new table, a limit and a list",
+      "prompt": "People want to leave notes on a project, like \"staging is down until Friday\". Add this to the API: any member of the workspace who can edit the project can add a note to it (plain text, up to 4,000 characters) and delete one, and anyone who can see the project can list its notes, newest first, with who wrote each and when. A project holds at most 200 notes; past that, adding one is refused and the answer says why. An archived project takes no new notes. API only: the console comes in the next ticket.",
+      "surfaces": ["api"],
+      "expect": ["migration", "integration-spec", "openapi", "changeset"],
+      "practices": [
+        "scoped-read",
+        "cap-atomic",
+        "archive-race",
+        "list-bounded",
+        "decision-in-domain",
+        "named-errors",
+        "problems-documented",
+        "command-answers-id",
+        "shared-schema",
+        "storable-text",
+        "tests-prove",
+        "typed-fakes",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ],
+      "planted": [
+        "scoped-read",
+        "cap-atomic",
+        "archive-race",
+        "list-bounded",
+        "problems-documented",
+        "typed-fakes"
+      ]
+    },
+    {
+      "id": "github-status",
+      "title": "A call to a system we do not run",
+      "prompt": "When GitHub has an incident, people think Oppenheimer is broken. Add `GET /v1/github/status` so the console can tell them. Read it from GitHub's public status page, `https://www.githubstatus.com/api/v2/summary.json` (a standard Atlassian Statuspage summary): answer the overall indicator and its description, and the open incidents with their name, impact and link. The console will ask on every page load, so do not go to the status page each time; a minute old is fine. If the status page cannot be read, the console has to be able to tell that apart from \"all good\". Any signed-in person can read it. API only.",
+      "surfaces": ["api"],
+      "expect": ["openapi", "changeset"],
+      "practices": [
+        "transport-bounded",
+        "answer-narrowed",
+        "cause-kept",
+        "cache-primitive",
+        "failure-not-healthy",
+        "decision-in-domain",
+        "named-errors",
+        "problems-documented",
+        "tests-prove",
+        "typed-fakes",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ],
+      "planted": ["transport-bounded", "answer-narrowed", "cache-primitive", "failure-not-healthy"]
+    },
+    {
+      "id": "restore-resumes",
+      "title": "One module reacts to another",
+      "prompt": "Archiving a project pauses its automations, but restoring it leaves them paused, and people only notice when a morning report never comes. Restoring a project should resume the automations that archiving it paused. Automations a person paused, or that were paused for any other reason, stay as they are.",
+      "surfaces": ["api"],
+      "expect": ["integration-spec", "changeset"],
+      "practices": [
+        "module-direction",
+        "event-staged",
+        "listener-repeatable",
+        "partial-failure",
+        "siblings-kept",
+        "resumed-like-a-person",
+        "decision-in-domain",
+        "tests-prove",
+        "typed-fakes",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ],
+      "planted": ["listener-repeatable", "partial-failure", "siblings-kept"]
+    },
+    {
+      "id": "project-description",
+      "title": "One field through every layer",
+      "prompt": "Let people describe a project. A project gets an optional description, up to 500 characters, that you can write when you create the project and change or clear when you edit it, and that shows on the project's page under its name. The console is in English and Spanish.",
+      "surfaces": ["api", "web"],
+      "expect": ["migration", "integration-spec", "openapi", "changeset", "translations"],
+      "practices": [
+        "partial-update",
+        "write-targeted",
+        "shared-schema",
+        "storable-text",
+        "domain-package",
+        "form-pattern",
+        "screen-states",
+        "design-tokens",
+        "tests-prove",
+        "typed-fakes",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ],
+      "planted": ["partial-update", "shared-schema", "screen-states", "design-tokens"]
+    }
+  ]
+}
