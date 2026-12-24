@@ -30,10 +30,16 @@ type family struct {
 
 func newFamily(t *testing.T) family {
 	t.Helper()
+	return newFamilyOver(t, func(terminals *fake.Terminals) app.Terminals { return terminals })
+}
+
+// newFamilyOver is newFamily whose service reaches the terminals through over.
+func newFamilyOver(t *testing.T, over func(*fake.Terminals) app.Terminals) family {
+	t.Helper()
 	terminals, places, worktrees := fake.NewTerminals(), fake.NewPlaces(), fake.NewWorktrees()
 	reports := &heldReports{reports: map[string]domain.ProgramReport{}}
 	svc, err := app.New(app.Options{
-		Terminals: terminals, Worktrees: worktrees, Classifier: manifest.New(manifest.Options{}),
+		Terminals: over(terminals), Worktrees: worktrees, Classifier: manifest.New(manifest.Options{}),
 		Places: places, Layout: domain.Layout{Root: "/home/jordi/oppenheimer"}, ProgramStatus: reports,
 	})
 	if err != nil {
@@ -253,11 +259,68 @@ func TestChildrenEndWithTheirParent(t *testing.T) {
 	if _, err := f.svc.Stop(context.Background(), f.parent.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.state(t, child.ID); got != domain.StateStopped {
-		t.Fatalf("child is %s after its parent stopped", got)
-	}
+	waitUntil(t, func() bool { return f.state(t, child.ID) == domain.StateStopped })
 	if got := f.state(t, keeper.ID); !got.Live() {
 		t.Fatalf("a child asked to outlive its parent is %s", got)
+	}
+}
+
+// stuckTerminals never finishes ending a tmux session it did not see end by
+// itself, until release closes: a tmux that stopped answering.
+type stuckTerminals struct {
+	*fake.Terminals
+	release chan struct{}
+}
+
+func (s stuckTerminals) Kill(ctx context.Context, name string) error {
+	select {
+	case <-s.release:
+		return s.Terminals.Kill(ctx, name)
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// A parent that ends with children that will not stop holds nobody else up:
+// the pass that noticed goes on to every other session, and each child is
+// ended without waiting for the one before it.
+func TestAStuckChildDoesNotHoldTheOtherSessions(t *testing.T) {
+	release := make(chan struct{})
+	f := newFamilyOver(t, func(terminals *fake.Terminals) app.Terminals {
+		return stuckTerminals{Terminals: terminals, release: release}
+	})
+	ctx := context.Background()
+	first, second := f.child(t, app.DelegateInput{Quiet: true}), f.child(t, app.DelegateInput{Quiet: true})
+	other, err := f.svc.Create(ctx, app.CreateInput{Repo: "jordi/oppenheimer", BaseBranch: "main", Agent: domain.AgentClaude})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.reports.say(other.ID, "state=working")
+	_ = f.terminals.Kill(ctx, f.parent.TmuxName())
+
+	passed := make(chan error, 1)
+	go func() {
+		_, err := f.svc.RefreshAll(ctx)
+		passed <- err
+	}()
+	select {
+	case err := <-passed:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Error("the pass over every session is waiting for a child to stop")
+	}
+	if got := f.state(t, other.ID); got != domain.StateWorking {
+		t.Errorf("the other session reads %s, want working", got)
+	}
+	// A process about to exit waits for them instead.
+	close(release)
+	f.children.Settle()
+	for _, child := range []domain.Session{first, second} {
+		if got := f.state(t, child.ID); got != domain.StateStopped {
+			t.Errorf("a child is %s once its parent's end settled", got)
+		}
 	}
 }
 

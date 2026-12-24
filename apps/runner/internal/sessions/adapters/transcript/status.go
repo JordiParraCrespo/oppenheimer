@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
@@ -84,7 +85,7 @@ func SaveStatus(dir string, payload []byte, session string) (Status, error) {
 	if err := json.Unmarshal(payload, &in); err != nil {
 		return Status{}, fmt.Errorf("read the status line payload: %w", err)
 	}
-	if !conversationPattern.MatchString(in.SessionID) {
+	if !chat.ConversationPattern.MatchString(in.SessionID) {
 		return Status{}, ErrNoStatus
 	}
 	status := Status{Type: StatusEntryType, ContextWindow: in.ContextWindow, RateLimits: cleanLimits(in.RateLimits)}
@@ -102,7 +103,7 @@ func SaveStatus(dir string, payload []byte, session string) (Status, error) {
 	if err := atomicfile.WriteUnflushed(statusPath(dir, in.SessionID), encoded, 0o600); err != nil {
 		return Status{}, err
 	}
-	if conversationPattern.MatchString(session) && ReportedConversation(dir, session) != in.SessionID {
+	if chat.ConversationPattern.MatchString(session) && ReportedConversation(dir, session) != in.SessionID {
 		if err := os.MkdirAll(filepath.Join(dir, reportedDir), 0o700); err != nil {
 			return Status{}, err
 		}
@@ -120,11 +121,11 @@ const reportedDir = "sessions"
 // ReportedConversation is the conversation the session's window-0 Claude
 // Code last said it is in (SaveStatus), or "" while it has said none.
 func ReportedConversation(dir, session string) string {
-	if dir == "" || !conversationPattern.MatchString(session) {
+	if dir == "" || !chat.ConversationPattern.MatchString(session) {
 		return ""
 	}
 	raw, err := os.ReadFile(reportedPath(dir, session)) //nolint:gosec // the runner's own state, under a checked session id
-	if err != nil || !conversationPattern.Match(raw) {
+	if err != nil || !chat.ConversationPattern.Match(raw) {
 		return ""
 	}
 	return string(raw)

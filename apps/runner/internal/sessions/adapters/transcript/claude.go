@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -31,6 +32,61 @@ type claudeReader struct {
 	// each session's agent is in now (conversation); empty reads
 	// each session's launch conversation only.
 	statusDir string
+	// paths remembers where each conversation's file was found; nil looks
+	// for it every time.
+	paths *claudePaths
+}
+
+// claudePaths is where conversations' files were last found, shared by
+// every chat, status and session loop that asks. Looking for one lists every
+// folder under `projects/`, one per worktree there ever was, and an open chat
+// asks several times a second.
+type claudePaths struct {
+	now func() time.Time
+
+	mu    sync.Mutex
+	found map[string]claudePath
+}
+
+type claudePath struct {
+	path string
+	at   time.Time
+}
+
+// claudePathTTL is how long a file still in its place is taken to be the
+// conversation's: the time it may take to notice that Claude Code went on
+// writing it in another folder.
+const claudePathTTL = 10 * time.Second
+
+func newClaudePaths() *claudePaths {
+	return &claudePaths{now: time.Now, found: map[string]claudePath{}}
+}
+
+// known is where the conversation's file was found, while that is recent and
+// the file is still there.
+func (p *claudePaths) known(conversation string) (string, bool) {
+	p.mu.Lock()
+	last, ok := p.found[conversation]
+	p.mu.Unlock()
+	if !ok || p.now().Sub(last.at) >= claudePathTTL {
+		return "", false
+	}
+	if _, err := os.Stat(last.path); err != nil {
+		return "", false
+	}
+	return last.path, true
+}
+
+// keep remembers where the conversation's file was found, or forgets it when
+// there is none, which is looked for again at the next ask.
+func (p *claudePaths) keep(conversation, path string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if path == "" {
+		delete(p.found, conversation)
+		return
+	}
+	p.found[conversation] = claudePath{path: path, at: p.now()}
 }
 
 func (c claudeReader) firstPrompt(conversation string) (string, error) {
@@ -45,6 +101,18 @@ func (c claudeReader) firstPrompt(conversation string) (string, error) {
 // directory as Claude Code encodes it, which changes between its versions,
 // so the file is taken from whichever folder it is in.
 func (c claudeReader) path(conversation string) string {
+	if c.paths == nil {
+		return c.look(conversation)
+	}
+	if path, ok := c.paths.known(conversation); ok {
+		return path
+	}
+	path := c.look(conversation)
+	c.paths.keep(conversation, path)
+	return path
+}
+
+func (c claudeReader) look(conversation string) string {
 	matches, err := filepath.Glob(filepath.Join(c.projects, "*", conversation+".jsonl"))
 	if err != nil {
 		return ""
