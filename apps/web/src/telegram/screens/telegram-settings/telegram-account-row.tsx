@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ConnectTelegramBotDialog } from '../../dialogs/connect-telegram-bot/connect-telegram-bot';
 import { DisconnectTelegramBotDialog } from '../../dialogs/disconnect-telegram-bot';
 import type { TelegramHost } from '../../lib/telegram-hosts';
+import { accountHandle } from './lib/account-handle';
 import { TelegramStatus } from './telegram-status';
 
 /**
@@ -25,11 +26,7 @@ export function TelegramAccountRow({
   const [open, setOpen] = useState<'reconnect' | 'disconnect' | null>(null);
   const hostName = hosts.find((host) => host.id === account.hostId)?.name ?? null;
   const meta = [
-    account.username
-      ? `@${account.username}`
-      : account.status === 'connecting'
-        ? t('settings.telegram.notCheckedYet')
-        : null,
+    accountHandle(account, t),
     account.displayName,
     t('settings.telegram.onHost', { host: hostName ?? t('settings.telegram.unknownHost') }),
     account.statusReason,

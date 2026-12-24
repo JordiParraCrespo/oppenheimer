@@ -2,7 +2,6 @@ import { Button, EmptyState, SettingsGroup } from '@oppenheimer/design-system-we
 import { MessageCircle } from '@oppenheimer/design-system-web/icons';
 import { useSuspenseWhatsappSettings } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert } from '@oppenheimer/frontend-web';
-import { WHATSAPP_ACCOUNTS_MAX } from '@oppenheimer/shared/schemas/whatsapp';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LinkWhatsappNumberDialog } from '../../dialogs/link-whatsapp-number/link-whatsapp-number';
@@ -10,6 +9,7 @@ import { whatsappHostsOf } from '../../lib/whatsapp-hosts';
 import { WhatsappAccountRow } from '../../whatsapp-account-row/whatsapp-account-row';
 import { WhatsappAnsweringRow } from '../../whatsapp-answering-row/whatsapp-answering-row';
 import { WhatsappOwnerRow } from '../../whatsapp-owner-row/whatsapp-owner-row';
+import { linkRefusal } from './lib/link-refusal';
 import { WhatsappChatsLinkRow } from './whatsapp-chats-link-row';
 
 /**
@@ -28,21 +28,15 @@ export function WhatsappAccounts() {
   const [linking, setLinking] = useState(false);
   const choices = whatsappHostsOf(hosts);
   const names = new Map(choices.map((host) => [host.id, host.name]));
-  const atLimit = accounts.length >= WHATSAPP_ACCOUNTS_MAX;
   const noHosts = choices.length === 0;
+  const refused = linkRefusal({ accounts: accounts.length, hosts: choices.length }, t);
 
   const link = (
     <Button
       variant={accounts.length === 0 ? 'primary' : 'secondary'}
       size="sm"
-      disabled={atLimit || noHosts}
-      title={
-        atLimit
-          ? t('settings.whatsapp.atLimit', { count: WHATSAPP_ACCOUNTS_MAX })
-          : noHosts
-            ? t('settings.whatsapp.noHosts')
-            : undefined
-      }
+      disabled={refused !== undefined}
+      title={refused}
       onClick={() => setLinking(true)}
     >
       {t(accounts.length === 0 ? 'settings.whatsapp.link' : 'settings.whatsapp.linkAnother')}
