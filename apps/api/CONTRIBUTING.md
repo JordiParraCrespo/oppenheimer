@@ -389,8 +389,9 @@ Take an id, an instant or a URL from
 `instantSchema`, `absoluteUrlSchema`): Zod's own `uuid()`, `datetime()` and
 `url()` refuse values the API has always accepted. Put a `.default()` on the
 create schema only: under `.partial()` it fills the default in, and an update
-resets what the caller left out. The global pipes strip `<…>` from every string and then validate. A body that
-carries code or a transcript opts out with `@KeepsMarkup()`.
+resets what the caller left out. The global pipes drop the characters Postgres refuses (NUL, lone surrogates)
+and then validate. Markup arrives as typed, so escape it wherever text is
+written into HTML.
 
 **Responses.** A hand-written class with Swagger decorators in
 `dtos/*.response.dto.ts`. **Only a mapper builds one**: `new XResponseDto()`,

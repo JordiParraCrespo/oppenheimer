@@ -20,7 +20,7 @@ Cross-cutting concerns shared across all NestJS apps.
 | `AllExceptionsFilter`                      | Global filter rendering every exception as an [RFC 7807 problem document](../errors.md) (`application/problem+json`) |
 | `ProblemDetailsDto` / `ApiProblemResponse` | Swagger model + decorator for documenting error responses                                                            |
 | `RequestContextMiddleware`                 | Opens the request's correlation ID (`RequestContextService`, from `@oppenheimer/backend-ddd`) before guards run, echoed as `x-correlation-id` |
-| `SanitizePipe`                             | Recursively strips HTML tags from all string inputs                                                                  |
+| `SanitizePipe`                             | Drops the characters Postgres refuses (NUL, lone surrogates) from request text; markup and passwords are kept as typed |
 | `toPageMeta`                               | A paginated response's `meta` (`total`, `page`, `limit`, `totalPages`) from a repository's `Paginated` result        |
 | `PaginatedResponseDto(Item, Meta)`         | Base class for a paginated response DTO's `data` / `meta` properties; the subclass keeps its own OpenAPI name        |
 
