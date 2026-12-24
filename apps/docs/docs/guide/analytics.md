@@ -72,6 +72,8 @@ Picking a project leaves the bots out, as they have none, and the page says so.
 
 A bot's cost is priced like a session's, cache reads and writes apart, from the bots' own record, so clearing a bot's chat does not remove its spend.
 
+**Cost at API prices** is an estimate from the providers' published list prices, without fast mode or discounts. A model with no published price shows **No price**. Of the sessions, only Claude Code's and Codex's report tokens yet.
+
 ### Models
 
 Each model's tokens and cost per day, the cache hit rate per day of the three busiest models, and a row per model: who ran it (the session agents and how many bots), the sessions' and the bots' tokens apart, messages, cache hit rate and cost.
