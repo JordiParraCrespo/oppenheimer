@@ -28,6 +28,7 @@ import { ProjectSaveButton } from '../components/project-save-button';
 import {
   type ProjectFormValues,
   projectBlock,
+  projectChangesOf,
   projectDraftOf,
   projectFormSchema,
   projectInputOf,
@@ -88,9 +89,12 @@ export function ProjectEditorDialog({
   const saveFallback = t(editing ? 'projects.dialog.saveFailed' : 'projects.dialog.failed');
   const failure = saveFailure ? resolveError(saveFailure, saveFallback) : null;
 
+  // Held from the open: `project` follows every refetch, and what the person
+  // changed is told against what they were shown.
+  const [opened] = useState(() => projectDraftOf(project));
   const form = useForm<ProjectFormValues>({
     resolver: useZodResolver(projectFormSchema),
-    defaultValues: projectDraftOf(project),
+    defaultValues: opened,
   });
   const { control } = form;
   // A name the server refused is marked on the name field itself, and the
@@ -99,10 +103,14 @@ export function ProjectEditorDialog({
 
   function submit(values: ProjectFormValues) {
     if (projectBlock(values.name, values.rows)) return;
-    const input = projectInputOf(values, { fixed });
-    if (project) update.mutate({ id: project.id, input });
-    else
-      create.mutate({ ...input, name: values.name.trim(), repositories: input.repositories ?? [] });
+    if (project) {
+      const changes = projectChangesOf(opened, values, { fixed });
+      if (Object.keys(changes).length === 0) onClose();
+      else update.mutate({ id: project.id, input: changes });
+      return;
+    }
+    const input = projectInputOf(values);
+    create.mutate({ ...input, name: values.name.trim(), repositories: input.repositories ?? [] });
   }
 
   // Delete project closes this dialog into the confirm: one modal at a time.
