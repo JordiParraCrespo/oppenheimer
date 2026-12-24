@@ -376,8 +376,10 @@ describe('whatsapp (integration)', () => {
   });
 
   it('holds one number per host', async () => {
-    await accounts.insert(number(ana));
-    await expect(accounts.insert(number(ben))).rejects.toThrow(/UQ_whatsapp_account_host/);
+    const landed = await Promise.all([number(ana), number(ben)].map((one) => accounts.insert(one)));
+    expect([...landed].sort()).toEqual([false, true]);
+    const holder = landed[0] ? ana : ben;
+    expect((await accounts.findByHostForSystem(hostId)).unwrap().userId).toBe(holder);
   });
 
   it('keeps the host’s report across a save', async () => {

@@ -75,7 +75,9 @@ function fakeAccounts(rows: TelegramAccountEntity[] = []) {
     saveAnswering: vi.fn(async () => {}),
     saveOwnerLink: vi.fn(async () => {}),
     insert: vi.fn(async (account) => {
+      if (rows.some((row) => row.hostId === account.hostId)) return false;
       rows.push(account);
+      return true;
     }),
     save: vi.fn(async () => {}),
     saveReconnect: vi.fn(async () => {}),
@@ -247,6 +249,33 @@ describe('LinkTelegramCommandHandler', () => {
       ]),
     );
     warn.mockRestore();
+  });
+
+  // What breaks this: the second of two first connects on a host answering with
+  // the database's refusal instead of what a connect right after the first gets.
+  it('answers the later of two first connects at once as one that came after', async () => {
+    const connectBoth = (accounts: ReturnType<typeof fakeAccounts>, users: [string, string]) =>
+      Promise.allSettled(
+        users.map((user) =>
+          new LinkTelegramCommandHandler(hosts, fakeDevice(), accounts.repository).execute(
+            link(scopeOf(user)),
+          ),
+        ),
+      );
+
+    const own = fakeAccounts();
+    const twice = await connectBoth(own, [USER, USER]);
+    expect(own.repository.insert).toHaveBeenCalledTimes(2);
+    const id = own.rows[0]?.id;
+    expect(twice).toEqual([
+      { status: 'fulfilled', value: id },
+      { status: 'fulfilled', value: id },
+    ]);
+
+    const shared = fakeAccounts();
+    const [, late] = await connectBoth(shared, [USER, 'someone-else']);
+    expect(shared.repository.insert).toHaveBeenCalledTimes(2);
+    expect(late).toMatchObject({ status: 'rejected', reason: { code: 'TELEGRAM_006' } });
   });
 
   it('refuses a host holding someone else’s bot, an offline host and an older runner', async () => {

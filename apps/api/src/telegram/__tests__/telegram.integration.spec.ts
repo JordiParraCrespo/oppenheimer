@@ -133,8 +133,12 @@ describe('telegram (integration)', () => {
   });
 
   it('holds one Telegram bot per host', async () => {
-    await accounts.insert(telegramBot(ana));
-    await expect(accounts.insert(telegramBot(ben))).rejects.toThrow(/UQ_telegram_account_host/);
+    const landed = await Promise.all(
+      [telegramBot(ana), telegramBot(ben)].map((one) => accounts.insert(one)),
+    );
+    expect([...landed].sort()).toEqual([false, true]);
+    const holder = landed[0] ? ana : ben;
+    expect((await accounts.findByHostForSystem(hostId)).unwrap().userId).toBe(holder);
   });
 
   it('keeps the host’s report across a save', async () => {

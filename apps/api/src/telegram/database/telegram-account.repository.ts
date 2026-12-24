@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
 import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
@@ -64,8 +65,14 @@ export class TelegramAccountRepository
     return result.affected === 1;
   }
 
-  async insert(account: TelegramAccountEntity): Promise<void> {
-    await this.repository.insert(this.mapper.toPersistence(account));
+  async insert(account: TelegramAccountEntity): Promise<boolean> {
+    try {
+      await this.repository.insert(this.mapper.toPersistence(account));
+      return true;
+    } catch (error) {
+      if (uniqueViolationOf(error) === 'UQ_telegram_account_host') return false;
+      throw error;
+    }
   }
 
   async save(account: TelegramAccountEntity): Promise<void> {

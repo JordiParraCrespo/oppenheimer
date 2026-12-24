@@ -16,7 +16,8 @@ export interface WhatsappAccountRepositoryPort {
   findByHostForSystem(hostId: string): Promise<Option<WhatsappAccountEntity>>;
   /** A number by its id, whoever's: for a reply its owner's bot owes them. */
   findByIdForSystem(organizationId: string, id: string): Promise<Option<WhatsappAccountEntity>>;
-  insert(account: WhatsappAccountEntity): Promise<void>;
+  /** Inserts a new one, or answers `false`, changing nothing, when its host already holds one. */
+  insert(account: WhatsappAccountEntity): Promise<boolean>;
   /**
    * Writes what the host reported (`report`), and the owner's forgetting when
    * a report of another paired number forgot them. Never the label, the default
