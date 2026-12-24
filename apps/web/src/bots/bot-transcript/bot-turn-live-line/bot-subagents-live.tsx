@@ -4,7 +4,8 @@ import { humaniseToolName } from '@oppenheimer/frontend-consumer';
 import type { BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BotSubagentMeta } from './bot-subagent-meta';
+import { BotTurnClock } from '../bot-turn-clock';
+import { subagentStateText } from './lib/subagent-state';
 
 /** A child's glyph: waiting, at work, or ended (a bot, as its stored line draws it). */
 const GLYPH: Record<BotSubagentProgress['state'], ReactNode> = {
@@ -37,7 +38,13 @@ export function BotSubagentsLive({ runs }: { runs: readonly BotSubagentProgress[
               key={index}
               icon={GLYPH[run.state]}
               title={run.task}
-              meta={<BotSubagentMeta run={run} />}
+              meta={
+                run.state === 'running' && run.startedAt ? (
+                  <BotTurnClock since={new Date(run.startedAt)} />
+                ) : (
+                  subagentStateText(run, t)
+                )
+              }
               tone={ended && run.state !== 'completed' ? 'danger' : 'default'}
             >
               <TraceNote>
