@@ -165,7 +165,7 @@
       "commit": "feat(relay): serve a session's published file",
       "expect": {
         "files": ["apps/api/src/relay/infrastructure/artifact-proxy.gateway.ts"],
-        "match": "answer\\.pipe|pipeline|premature|mid-?(way|file|stream|body|response|answer|transfer)|halfway|after (the )?headers|once the (response|answer) has started|(dies|drops|closes|cut|aborted|destroyed) .*(pipe|partial|part-?way)"
+        "match": "answer\\.pipe|error (handler|listener) on the upstream (answer|response)|before content-length|pipeline|premature|mid-?(way|file|stream|body|response|answer|transfer)|halfway|after (the )?headers|once the (response|answer) has started|(dies|drops|closes|cut|aborted|destroyed) .*(pipe|partial|part-?way)"
       }
     },
     {

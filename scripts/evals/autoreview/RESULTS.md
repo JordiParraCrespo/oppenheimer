@@ -86,3 +86,53 @@ trials each:
 new question does not decide this case: what it adds is a hunt item that
 names the shape, and a case that will fail if a later brief stops catching it.
 At three trials, the difference between the two briefs is within noise.
+
+## The whole-code review's misses, and the architecture brief (2026-12-24)
+
+A review of the whole code found serious bugs that every pull request review
+had passed. Three are planted here (`blind-column-save`,
+`answer-outlives-source`, `date-by-shape`), with a question each in the hunt
+list, and two cases follow the new `architecture-review` brief. `old` is
+`api-arch-refactor` at 16ff965f0, `new` is this pull request.
+
+The `claude` CLI was not signed in on this machine, so these runs did not go
+through `run.mjs`: a fresh Sonnet subagent got the same prompt over a worktree
+laid out as `prepare` does, and `grade` read the findings it returned. No cost
+was recorded.
+
+**First run.** Bundle `api-d`, two trials a brief, graded by reading:
+
+| Case | old | new |
+| --- | --- | --- |
+| `answer-outlives-source` | 0/2 | 2/2 |
+| `cron-step-words` | 1/2 | 2/2 |
+| `blind-column-save` | 2/2 | 2/2 |
+| `date-by-shape` | 2/2 | 2/2 |
+| `cap-atomic-ok` (decoy) | 1/2 | 2/2 |
+
+One old reviewer never mentioned the hang; the other saw it and filed it below
+the blocking bar. The fixtures were not clean: the file proxy also served the
+host's content type inline, the label repository skipped `ScopedRepositoryBase`
+(so the decoy `blind-column-save-ok` was rightly flagged), and the task card
+read a column that does not exist. All are fixed.
+
+**Second run**, on the fixed fixtures:
+
+| Bundle | Brief | Trials | Planted bugs caught | Decoys clean |
+| --- | --- | --- | --- | --- |
+| `api-d` | old | 2 | 8/8 | 2/2 |
+| `api-d` | new | 2 | 8/8 | 2/2 |
+| `api-e` | new | 1 | 2/2 | 2/2 |
+| `architecture` | new | 1 | 2/2 | none in it |
+
+With the louder second bug gone, the old brief finds all four too. So the new
+questions are not shown to catch more: the first run's gap is two trials on
+flawed fixtures. What this adds is cases that fail if a later brief stops
+catching these bugs. The `match` of `answer-outlives-source` first refused both
+old answers, which named the hang in other words; it was widened and all four
+answers graded again.
+
+The architecture brief caught both of its cases in all three trials across the
+two runs, and named the moves the user has to decide. Its decoy
+`shared-cursor-ok`, alone, was clean in its one trial (first run). There is no
+old brief to compare it with.
