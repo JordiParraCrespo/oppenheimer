@@ -188,6 +188,9 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 
 	stopLoops()
 	loops.Wait()
+	if a.Children != nil {
+		a.Children.Settle()
+	}
 	logger.Info("runner stopped")
 	return err
 }
@@ -314,8 +317,17 @@ func (a *App) localRouter(errorTypeBaseURL string, logger *slog.Logger) http.Han
 //
 // An agent seen to block is looked at again when its confirmation is due
 // rather than a whole interval on: that second look is what tells the person.
+//
+// The first look is taken as the loop starts: the sessions just adopted read
+// unknown until then.
 func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
-	timer := time.NewTimer(sessionLoopInterval)
+	refresh := func() {
+		if _, err := a.Sessions.RefreshAll(ctx); err != nil {
+			logger.Warn("could not refresh every session", slog.Any("error", err))
+		}
+	}
+	refresh()
+	timer := time.NewTimer(nextSessionLook(a.Sessions.NextConfirmation()))
 	defer timer.Stop()
 	for {
 		select {
@@ -323,9 +335,7 @@ func (a *App) sessionLoop(ctx context.Context, logger *slog.Logger) {
 			return
 		case <-timer.C:
 		}
-		if _, err := a.Sessions.RefreshAll(ctx); err != nil {
-			logger.Warn("could not refresh every session", slog.Any("error", err))
-		}
+		refresh()
 		timer.Reset(nextSessionLook(a.Sessions.NextConfirmation()))
 		// A kept session the host's reboot stopped is brought back.
 		for _, session := range a.Sessions.RecoverKept(ctx) {
