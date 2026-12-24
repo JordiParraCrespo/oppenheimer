@@ -1,16 +1,16 @@
 import { Button, HostCard } from '@oppenheimer/design-system-web';
 import { Monitor, SquareTerminal } from '@oppenheimer/design-system-web/icons';
 import type { HostEntity } from '@oppenheimer/frontend-consumer';
-import { useRenameHost } from '@oppenheimer/frontend-consumer/react';
-import { useErrorMessage, useFeatureFlag } from '@oppenheimer/frontend-core/react';
-import { notifySuccess, RelativeTime } from '@oppenheimer/frontend-web';
+import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HostPreferencesDialog } from '../../dialogs/host-preferences-dialog/host-preferences-dialog';
 import { RemoveHostDialog } from '../../dialogs/remove-host';
 import { UpdateRunnerDialog } from '../../dialogs/update-runner';
+import { useHostRename } from './hooks/use-host-rename';
 import { HostActionsMenu } from './host-actions-menu';
+import { HostSeen } from './host-seen';
 import { cardStatusOf, type MetaPart, metaPartsOf } from './lib/host-card';
 import { RenameHostForm } from './rename-host';
 
@@ -33,18 +33,11 @@ import { RenameHostForm } from './rename-host';
  */
 export function HostRow({ host }: { host: HostEntity }) {
   const { t } = useTranslation();
-  const [renaming, setRenaming] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [configuring, setConfiguring] = useState(false);
   const desktopOffered = useFeatureFlag('host_desktop');
-  const resolveError = useErrorMessage();
-  const rename = useRenameHost({
-    onSuccess: (renamed) => {
-      setRenaming(false);
-      notifySuccess('hostRenamed', { name: renamed.name });
-    },
-  });
+  const rename = useHostRename(host);
 
   const wordOf = (part: MetaPart) => {
     switch (part.kind) {
@@ -65,20 +58,13 @@ export function HostRow({ host }: { host: HostEntity }) {
         status={status}
         name={host.name}
         rename={
-          renaming ? (
+          rename.renaming ? (
             <RenameHostForm
               defaultName={host.name}
-              pending={rename.isPending}
-              error={
-                rename.error
-                  ? resolveError(rename.error, t('hosts.settings.renameFailed')).message
-                  : undefined
-              }
-              onSubmit={(name) => rename.mutate({ id: host.id, name })}
-              onCancel={() => {
-                rename.reset();
-                setRenaming(false);
-              }}
+              pending={rename.pending}
+              error={rename.error}
+              onSubmit={rename.save}
+              onCancel={rename.cancel}
             />
           ) : undefined
         }
@@ -93,20 +79,7 @@ export function HostRow({ host }: { host: HostEntity }) {
             ? t('hosts.settings.state.running', { count: host.details.runningSessionCount })
             : t(`hosts.settings.state.${status}`)
         }
-        // The frame's words: "connected" while the link is up, "last seen 2
-        // days ago" once it is not, nothing for a host that never connected.
-        // The minute tick lives in RelativeTime and redraws only this line.
-        seen={
-          host.online ? (
-            t('hosts.settings.seen.connected')
-          ) : host.lastSeenAt ? (
-            <RelativeTime date={host.lastSeenAt}>
-              {(when) =>
-                t('hosts.settings.seen.lastSeen', { when: when ?? t('hosts.settings.seen.now') })
-              }
-            </RelativeTime>
-          ) : null
-        }
+        seen={host.online || host.lastSeenAt ? <HostSeen host={host} /> : null}
         action={
           <span className="flex items-center gap-2">
             {host.online ? (
@@ -144,7 +117,7 @@ export function HostRow({ host }: { host: HostEntity }) {
             <HostActionsMenu
               name={host.name}
               online={host.online}
-              onRename={() => setRenaming(true)}
+              onRename={rename.start}
               onSettings={() => setConfiguring(true)}
               onUpdate={() => setUpdating(true)}
               onRemove={() => setRemoving(true)}

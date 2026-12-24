@@ -8,11 +8,11 @@ import {
 } from '@oppenheimer/design-system-web';
 import { Settings2 } from '@oppenheimer/design-system-web/icons';
 import { useProject } from '@oppenheimer/frontend-consumer/react';
-import { AppError } from '@oppenheimer/frontend-core';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useConsoleDialog } from '@/lib/console';
 import { useProjectView } from './hooks/use-project-view';
+import { projectTitle } from './lib/project-title';
 import { ProjectStatsRange } from './project-stats-range';
 import { ProjectViewBody } from './project-view-body';
 
@@ -30,12 +30,6 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
   const { view, setView } = useProjectView();
   // Read by id: a link can name a project past the walk of every project.
   const projectRead = useProject(projectId);
-  const project = projectRead.data;
-  const name = project && (project.isUnassigned ? t('projects.unassigned') : project.name);
-  // `…` while the name is on its way, and said when it failed: the overview below offers Retry,
-  // and says when the project is gone.
-  const gone = projectRead.error instanceof AppError && projectRead.error.status === 404;
-  const title = name ?? (gone ? '' : projectRead.isError ? t('common.projectPicker.unread') : '…');
 
   return (
     <div className="flex flex-col gap-7">
@@ -46,9 +40,9 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
         <PageHeader>
           <PageHeaderRow
             size="display"
-            title={title}
+            title={projectTitle(projectRead, t)}
             actions={
-              name ? (
+              projectRead.data ? (
                 <Button
                   variant="secondary"
                   onClick={() =>
