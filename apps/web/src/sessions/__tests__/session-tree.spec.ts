@@ -3,6 +3,7 @@ import { SessionEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import {
   descendantsOf,
+  drawnRows,
   drawnSessions,
   foldedRowAttention,
   type SessionNode,
@@ -91,6 +92,25 @@ describe('drawnSessions', () => {
 
     expect(drawnSessions(list, new Set()).map((s) => s.id)).toEqual(['parent', 'child', 'other']);
     expect(drawnSessions(list, new Set(['parent'])).map((s) => s.id)).toEqual(['parent', 'other']);
+  });
+});
+
+describe('drawnRows', () => {
+  const sidebar = {
+    open: true,
+    pinned: [session('pin')],
+    groups: [{ project: null, sessions: [session('parent'), session('child', 'parent')] }],
+    closed: [],
+    folded: new Set<string>(),
+  };
+  const ids = (change: Partial<Parameters<typeof drawnRows>[0]>) =>
+    drawnRows({ ...sidebar, ...change }).map((s) => s.id);
+
+  it('leaves out every row a fold hides, so a Shift-click never picks one', () => {
+    expect(ids({})).toEqual(['pin', 'parent', 'child']);
+    expect(ids({ folded: new Set(['parent']) })).toEqual(['pin', 'parent']);
+    expect(ids({ closed: ['unfiled'] })).toEqual(['pin']);
+    expect(ids({ open: false })).toEqual([]);
   });
 });
 

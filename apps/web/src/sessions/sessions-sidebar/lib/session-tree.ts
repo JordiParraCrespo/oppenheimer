@@ -1,4 +1,4 @@
-import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import type { ProjectGroup, SessionEntity } from '@oppenheimer/frontend-consumer';
 
 /** One row of the sidebar's tree: a session, how far down it sits, and the sessions under it. */
 export interface SessionNode {
@@ -63,6 +63,31 @@ export function drawnSessions(
     ...(folded.has(node.session.id) ? [] : node.children.flatMap(walk)),
   ];
   return sessionTree(sessions).flatMap(walk);
+}
+
+/**
+ * Every row the sidebar draws, top to bottom: Pinned, then each project's.
+ * None while the whole list is folded (`open`), nor a folded group's
+ * (`closed`), nor a folded parent's children (`folded`).
+ */
+export function drawnRows({
+  open,
+  pinned,
+  groups,
+  closed,
+  folded,
+}: {
+  open: boolean;
+  pinned: readonly SessionEntity[];
+  groups: readonly ProjectGroup[];
+  closed: readonly string[];
+  folded: ReadonlySet<string>;
+}): SessionEntity[] {
+  if (!open) return [];
+  const unfolded = groups.filter(({ project }) => !closed.includes(project?.id ?? 'unfiled'));
+  return [pinned, ...unfolded.map((group) => group.sessions)].flatMap((sessions) =>
+    drawnSessions(sessions, folded),
+  );
 }
 
 /**

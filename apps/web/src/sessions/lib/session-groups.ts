@@ -1,4 +1,4 @@
-import type { ProjectGroup, SessionEntity } from '@oppenheimer/frontend-consumer';
+import type { ProjectEntity, ProjectGroup, SessionEntity } from '@oppenheimer/frontend-consumer';
 import type { TFunction } from 'i18next';
 
 /**
@@ -19,6 +19,12 @@ export function shownGroups<T extends ProjectGroup>(
       group.sessions.length > 0 ||
       (group.project && (occupied.has(group.project.id) || group.project.id === pickedProject)),
   );
+}
+
+/** A group's name: its project's, or the words for sessions whose project the list does not hold. */
+export function groupLabel(t: TFunction, project: ProjectEntity | null): string {
+  if (!project) return t('sessions.sidebar.unfiled');
+  return project.isUnassigned ? t('projects.unassigned') : project.name;
 }
 
 /**

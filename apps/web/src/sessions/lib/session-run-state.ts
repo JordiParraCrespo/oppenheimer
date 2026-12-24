@@ -70,6 +70,11 @@ export function isWorking(session: SessionEntity): boolean {
 /** Why the agent says it waits, under `sessions.session.agentReport`. */
 export type AgentReportWord = 'permission' | 'question' | 'auth' | 'error';
 
+function reportWord(report: NonNullable<SessionEntity['agentReport']>): AgentReportWord | null {
+  if (report.state === 'error') return 'error';
+  return report.state === 'blocked' ? report.kind : null;
+}
+
 /**
  * What the session's bar adds after its state word when the agent itself
  * said what it is doing (OSC 7501): why it is blocked, or that its turn
@@ -81,8 +86,7 @@ export function agentNoteFor(
 ): { word: AgentReportWord | null; message: string | null } | null {
   const report = session.agentReport;
   if (!report || !session.isLive || session.isClosing) return null;
-  const word: AgentReportWord | null =
-    report.state === 'error' ? 'error' : report.state === 'blocked' ? report.kind : null;
+  const word = reportWord(report);
   if (!word && !report.message) return null;
   return { word, message: report.message };
 }

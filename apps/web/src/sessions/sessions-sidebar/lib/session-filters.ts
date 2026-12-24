@@ -76,6 +76,19 @@ export function pickFacet(
 }
 
 /**
+ * The rows ticked in a facet's search list, for the values picked in it: every
+ * one on a facet that takes several, the one on any other, and the "all" row
+ * when none is.
+ */
+export function tickedRows(
+  picked: readonly string[],
+  multiple: boolean,
+): string | readonly string[] {
+  if (!multiple) return picked[0] ?? ALL;
+  return picked.length > 0 ? picked : [ALL];
+}
+
+/**
  * What a facet's row in the menu says beside its name: the "all" option's
  * label, the one pick's, or `several(count)` past one.
  */
@@ -198,8 +211,14 @@ export function statusOptions(
 
 /** Needs you, then ready for review, then the rest: the Needs you first order's tiers. */
 function attentionRank(session: SessionEntity): number {
-  const attention = attentionFor(session);
-  return attention === 'needs-you' ? 0 : attention === 'done' ? 1 : 2;
+  switch (attentionFor(session)) {
+    case 'needs-you':
+      return 0;
+    case 'done':
+      return 1;
+    default:
+      return 2;
+  }
 }
 
 /**

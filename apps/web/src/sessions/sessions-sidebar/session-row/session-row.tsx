@@ -11,32 +11,24 @@ import {
   Folder,
   SquareTerminal,
 } from '@oppenheimer/design-system-web/icons';
-import {
-  cloudProviderLabel,
-  type ProjectEntity,
-  type SessionEntity,
-} from '@oppenheimer/frontend-consumer';
-import {
-  useAcknowledgeSessionReport,
-  useMoveSession,
-  useProjectsSnapshot,
-  useRenameSession,
-  useSetSessionHidden,
-  useSetSessionsMuted,
-} from '@oppenheimer/frontend-consumer/react';
+import type { SessionEntity } from '@oppenheimer/frontend-consumer';
+import { useSetSessionHidden, useSetSessionsMuted } from '@oppenheimer/frontend-consumer/react';
 import { compactAge, notifySuccess } from '@oppenheimer/frontend-web';
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { type ComponentProps, type ReactNode, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSessionPin } from '../../hooks/use-session-pins';
 import { useSessionSelected } from '../../hooks/use-session-selection';
 import { useSessionUnread } from '../../hooks/use-session-unread';
 import { isWorking, rowAttentionFor, rowGlyphFor } from '../../lib/session-run-state';
-import { clickPick } from '../../lib/session-selection';
 import { MoveProjectPicker } from '../../move-project-picker/move-project-picker';
 import { foldedRowAttention } from '../lib/session-tree';
+import { useRowMove } from './hooks/use-row-move';
+import { useRowPress } from './hooks/use-row-press';
+import { useRowRename } from './hooks/use-row-rename';
 import { type SessionGlyph, sessionGlyph } from './lib/session-glyph';
+import { sessionRowHint } from './lib/session-row-hint';
 import { SessionRowMenu } from './session-row-menu';
 
 /** The row's lead glyph; the branch is the row's own default, a vendor's mark the session's own. */
@@ -72,18 +64,16 @@ function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactN
  * are ours to translate, and `null` ("less than a minute") stays blank as in
  * the artboard.
  *
- * The row owns what only it reads (its menu, the half-typed rename, the rename
- * and move writes), so one row's keystroke redraws no other row. What it cannot
+ * The row owns what only it reads (its menu, renaming it in place, moving it,
+ * what a press on it does), so one row's keystroke redraws no other row. What it cannot
  * own goes up as one call each: the delete and share dialogs, which must outlive the row,
  * and a failed write, which the sidebar shows because a menu closes on its pick
  * and the row has no room. Its pin is the sidebar's (`SessionPinsContext`),
  * which draws a pinned row under Pinned. Its unread mark is the device's
  * (`session-unread.ts`): a blue dot the reader set to come back to, which
- * opening the session takes off. The click itself takes off its dot, that
- * mark or a finished turn's, so it never waits on the pane or the API. It
- * subscribes to one boolean for being the open session, not the route, so a
- * navigation re-renders only the two rows whose highlight moved; `now` is its
- * group's one-minute clock. The row drags, up or down its project or into
+ * opening the session takes off. It subscribes to one boolean for being the
+ * open session, not the route, so a navigation re-renders only the two rows
+ * whose highlight moved; `now` is its group's one-minute clock. The row drags, up or down its project or into
  * another; the sidebar keeps where it lands.
  *
  * A cloud session's row leads with its vendor's mark and opens the vendor's
@@ -91,12 +81,9 @@ function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactN
  * stopped; there is no terminal of ours to open or share.
  *
  * Its pick is the sidebar's selection (`SessionSelectionContext`): a click with
- * ⌘, Ctrl or Shift picks the row instead of opening it, and so does any click
- * while something is picked. While the list is selecting, the row draws its
- * box, does not drag and hides its menu, since what it acts on is the bar's;
- * a right-click then opens the bar's actions at the pointer, picking this row
- * first if it was not. Otherwise a right-click opens the row's menu at its
- * ellipsis.
+ * a modifier picks the row instead of opening it (`useRowPress`). While the
+ * list is selecting, the row draws its box, does not drag and hides its menu,
+ * since what it acts on is the bar's.
  */
 export function SessionRow({
   session,
@@ -136,34 +123,8 @@ export function SessionRow({
     onError: onWrite,
   });
   const selection = useSessionSelected(session.id);
-  const [draft, setDraft] = useState<string | null>(null);
-  // The projects are read, not subscribed to: only a move's toast names one, and a closed row then
-  // pays nothing when a project changes. The move pane searches them itself while it is up.
-  const projectsSnapshot = useProjectsSnapshot();
-  // The toasts are the hooks' own, not `mutate`'s: a moved row lands in
-  // another group, and the row that asked unmounts before the write settles.
-  // A renamed or moved row can land anywhere in a long, grouped list, so both
-  // say where it went.
-  const rename = useRenameSession({
-    onSuccess: (renamed) => {
-      onWrite(null);
-      notifySuccess('sessionRenamed', { name: renamed.name });
-    },
-    onError: onWrite,
-  });
-  const movedTo = useRef<ProjectEntity | null>(null);
-  const move = useMoveSession({
-    onSuccess: (moved, { projectId }) => {
-      onWrite(null);
-      // The pick, which may be past the walk of every project; else the walk.
-      const target =
-        (movedTo.current?.id === projectId ? movedTo.current : undefined) ??
-        projectsSnapshot()?.find((project) => project.id === projectId);
-      const project = target?.isUnassigned ? t('projects.unassigned') : (target?.name ?? '');
-      notifySuccess('sessionMoved', { name: moved.name, project });
-    },
-    onError: onWrite,
-  });
+  const rename = useRowRename(session, onWrite);
+  const move = useRowMove(session, onWrite);
   const visibility = useSetSessionHidden({
     onSuccess: (changed, { hidden }) => {
       onWrite(null);
@@ -171,7 +132,6 @@ export function SessionRow({
     },
     onError: onWrite,
   });
-  const acknowledge = useAcknowledgeSessionReport();
   const age = compactAge(session.createdAt, now);
   const attention = foldedRowAttention(rowAttentionFor(session, unread.unread), childNeedsYou);
   const glyph = sessionGlyph(session);
@@ -179,32 +139,9 @@ export function SessionRow({
   const cloudUrl = session.cloud?.url ?? null;
   // The row has a menu unless the list is selecting (the bar acts) or its name
   // is being typed; every way of opening the menu reads this.
-  const hasMenu = !selection.selecting && draft === null;
+  const hasMenu = !selection.selecting && !rename.field;
   const menu = useRowMenu(hasMenu);
-  const statusHint = session.closeRefusal
-    ? t('sessions.sidebar.notDeletedHint')
-    : session.isClosing
-      ? t('sessions.sidebar.deletingHint')
-      : session.cloud
-        ? t('sessions.sidebar.openAtVendor', { vendor: cloudProviderLabel(session.cloud.provider) })
-        : undefined;
-
-  function commitRename() {
-    const name = draft?.trim();
-    if (name && name !== session.name) rename.mutate({ id: session.id, name });
-    setDraft(null);
-  }
-
-  const renameField: ComponentProps<typeof SortableSessionItem>['rename'] =
-    draft === null
-      ? undefined
-      : {
-          value: draft,
-          onValueChange: setDraft,
-          onCommit: commitRename,
-          onCancel: () => setDraft(null),
-          label: t('sessions.sidebar.renameLabel'),
-        };
+  const press = useRowPress({ session, attention, unread, selection, menu });
 
   return (
     <SortableSessionItem
@@ -213,7 +150,7 @@ export function SessionRow({
       name={session.name}
       age={age ? t(`common.relative.${age.unit}`, { count: age.count }) : undefined}
       status={status}
-      title={statusHint}
+      title={sessionRowHint(session, t)}
       state={rowGlyphFor(session)}
       attention={attention}
       attentionLabel={attention === 'unread' ? t('sessions.sidebar.unreadLabel') : undefined}
@@ -232,36 +169,12 @@ export function SessionRow({
           <Link to="/sessions/$sessionId" params={{ sessionId: session.id }} />
         )
       }
-      // Runs before the link's own click, which stands down on a prevented one.
-      onClick={(event) => {
-        const how = clickPick(event, selection.selecting);
-        if (how) {
-          event.preventDefault();
-          selection.pick(how);
-          return;
-        }
-        // Opening it reads it: the dot goes on the click, not once the pane
-        // has loaded and the API has answered. The pane does the same for a
-        // session opened any other way.
-        if (cloudUrl) return;
-        if (attention === 'done') acknowledge.mutate(session.id);
-        if (unread.unread) unread.setUnread(false);
-      }}
-      // A right-click opens the row's own menu, not the browser's; while the
-      // list is selecting, the picked rows' menu, this row picked with them.
-      onContextMenu={
-        selection.selecting
-          ? (event) => {
-              event.preventDefault();
-              if (!selection.selected) selection.pick('toggle');
-              selection.openMenu({ x: event.clientX, y: event.clientY });
-            }
-          : menu.onContextMenu
-      }
+      onClick={press.onClick}
+      onContextMenu={press.onContextMenu}
       selected={selection.selecting ? selection.selected : undefined}
       selectedLabel={t('sessions.sidebar.selected')}
       menuOpen={menu.open}
-      rename={renameField}
+      rename={rename.field}
       action={
         hasMenu ? (
           <SessionRowMenu
@@ -276,8 +189,8 @@ export function SessionRow({
             hidden={session.hidden}
             onHiddenChange={(hidden) => visibility.mutate({ id: session.id, hidden })}
             onSelect={() => selection.pick('toggle')}
-            onRename={() => setDraft(session.name)}
-            onMove={(projectId) => move.mutate({ id: session.id, projectId })}
+            onRename={rename.start}
+            onMove={move.move}
             onShare={session.isCloud ? undefined : () => onShare(session)}
             onDelete={() => onDelete(session)}
             moveList={(onPick) => (
@@ -285,7 +198,7 @@ export function SessionRow({
                 size="sm"
                 current={session.projectId}
                 onPick={(project) => {
-                  movedTo.current = project;
+                  move.choose(project);
                   onPick(project.id);
                 }}
               />
