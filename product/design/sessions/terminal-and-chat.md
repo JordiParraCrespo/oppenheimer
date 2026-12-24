@@ -91,7 +91,10 @@ nothing reads or relays the person's Claude credentials.
   first, or an update names a task they never made, the chat draws no list
   rather than part of one, until the earlier turns are read.
 - **Typing in the chat** types into the same PTY: a line as it is, several
-  lines as one bracketed paste, then Enter; Stop presses Escape. The chat
+  lines as one bracketed paste, then Enter; Stop presses Escape. Claude Code,
+  Codex and Antigravity get one line as a paste too (Claude Code since
+  2026-12-24): each can take an Enter that arrives with typed words for part
+  of a paste, and leave the message unsent. The chat
   never reaches the agent any way the terminal could not. The protocol is
   `SessionChat`'s (`send`, `interrupt`); the terminal's stream lends it its
   input (`connect`), and the session pane, not the terminal, owns the chat

@@ -504,7 +504,11 @@ export const CODING_AGENTS: Readonly<Record<CodingAgentId, CodingAgentDefinition
     id: 'claude-code',
     label: 'Claude Code',
     command: 'claude',
-    input: TYPED_INPUT,
+    // Claude Code takes typed keys and an Enter that reach it together for one
+    // paste once they are a few hundred characters, and leaves them in its
+    // prompt, unsent (2.1.358). The network can join the two writes, so the
+    // chat brackets every message; a `/command` and a `!command` run the same.
+    input: BRACKETED_INPUT,
     loginTargets: Object.freeze([
       Object.freeze({ host: 'claude.ai' }),
       Object.freeze({ host: 'console.anthropic.com' }),
