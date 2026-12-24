@@ -1,4 +1,4 @@
-package transcript
+package qwen
 
 import (
 	"bufio"
@@ -9,11 +9,13 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-// Qwen Code keeps each conversation in `projects/<project>/chats/<session
-// id>.jsonl` under its home, `<project>` being the folder it runs in with
+// Conversations reads Qwen Code's conversations, for the chat view and for a
+// restart. Qwen keeps each in `projects/<project>/chats/<session id>.jsonl`
+// under its home, `<project>` being the folder it runs in with
 // every character outside [A-Za-z0-9] a dash (`sanitizeCwd`), and creates
 // the file with its first record, not at launch. Each line is one whole
 // record: `{uuid, parentUuid, sessionId, timestamp, type, …}`, `message`
@@ -32,26 +34,36 @@ import (
 // A rewind (Esc twice, "Restore conversation") appends a `rewind` record
 // whose `parentUuid` is the turn it went back to, and leaves the turns it
 // dropped in the file; the chat still shows them.
-type qwenSource struct {
-	projects string
+type Conversations struct {
+	// Projects is Qwen Code's `projects/` folder.
+	Projects string
 }
 
-// qwenNonAlnum is what `sanitizeCwd` replaces with a dash.
-var qwenNonAlnum = regexp.MustCompile(`[^a-zA-Z0-9]`)
+var (
+	_ chat.Source        = Conversations{}
+	_ chat.TurnCutter    = Conversations{}
+	_ chat.CurrentReader = Conversations{}
+	_ chat.SavedReader   = Conversations{}
+)
 
-func (q qwenSource) finder(session domain.Session) (func() string, bool) {
-	if !conversationPattern.MatchString(session.Launch.Conversation) {
+// nonAlnum is what `sanitizeCwd` replaces with a dash.
+var nonAlnum = regexp.MustCompile(`[^a-zA-Z0-9]`)
+
+// Finder implements chat.Source.
+func (q Conversations) Finder(session domain.Session) (func() string, bool) {
+	if !chat.ConversationPattern.MatchString(session.Launch.Conversation) {
 		return nil, false
 	}
 	return func() string { return q.file(session) }, true
 }
 
-// conversation is the conversation the session's Qwen is in now, by the
-// rule its chat follows, or "" while it has written none.
-func (q qwenSource) conversation(session domain.Session) string {
+// CurrentConversation implements chat.CurrentReader: the conversation the
+// session's Qwen is in now, by the rule its chat follows, or the one the
+// session holds while Qwen has written none.
+func (q Conversations) CurrentConversation(session domain.Session) string {
 	path := q.file(session)
 	if path == "" {
-		return ""
+		return session.Launch.Conversation
 	}
 	return strings.TrimSuffix(filepath.Base(path), ".jsonl")
 }
@@ -68,20 +80,20 @@ func (q qwenSource) conversation(session domain.Session) string {
 // there since the session was created is that one. In a folder another
 // Qwen may share, the newest may be the other's, so only the named one is
 // followed.
-func (q qwenSource) file(session domain.Session) string {
+func (q Conversations) file(session domain.Session) string {
 	conversation := session.Launch.Conversation
-	if !conversationPattern.MatchString(conversation) || q.projects == "" {
+	if !chat.ConversationPattern.MatchString(conversation) || q.Projects == "" {
 		return ""
 	}
-	named, _ := filepath.Glob(filepath.Join(q.projects, "*", "chats", conversation+".jsonl"))
-	pinned := newest(named)
+	named, _ := filepath.Glob(filepath.Join(q.Projects, "*", "chats", conversation+".jsonl"))
+	pinned := chat.Newest(named)
 	if session.Place == domain.PlaceFolder {
 		return pinned
 	}
 	if session.Cwd() == "" && pinned == "" {
 		return ""
 	}
-	chats := filepath.Join(q.projects, qwenNonAlnum.ReplaceAllString(session.Cwd(), "-"), "chats")
+	chats := filepath.Join(q.Projects, nonAlnum.ReplaceAllString(session.Cwd(), "-"), "chats")
 	if pinned != "" {
 		chats = filepath.Dir(pinned)
 	}
@@ -91,14 +103,14 @@ func (q qwenSource) file(session domain.Session) string {
 		bestAt = info.ModTime().UnixNano()
 	}
 	for _, path := range candidates {
-		if path == pinned || !conversationPattern.MatchString(strings.TrimSuffix(filepath.Base(path), ".jsonl")) {
+		if path == pinned || !chat.ConversationPattern.MatchString(strings.TrimSuffix(filepath.Base(path), ".jsonl")) {
 			continue
 		}
 		info, err := os.Stat(path)
 		if err != nil || info.ModTime().Before(session.Created) || info.ModTime().UnixNano() <= bestAt {
 			continue
 		}
-		if qwenInternal(path) {
+		if internal(path) {
 			continue
 		}
 		best, bestAt = path, info.ModTime().UnixNano()
@@ -106,19 +118,21 @@ func (q qwenSource) file(session domain.Session) string {
 	return best
 }
 
-// saved reports whether Qwen has written conversation down: its file is
-// created with its first record, not at launch. NotSaved only when the
+// SavedConversation implements chat.SavedReader: whether Qwen has written
+// the session's conversation down, whose file is created with its first
+// record, not at launch. NotSaved only when the
 // conversation's `<id>.runtime.json`, which Qwen writes at launch (watched,
 // 0.28.4), is here without it: that shows Qwen keeps its chats where the
 // runner looks (not under a `QWEN_RUNTIME_DIR`, or a `QWEN_HOME` only its
 // shell has). An archived one (`chats/archive/`), one never launched here,
 // or an id it could not look for is SavingUnknown, which leaves the restart
 // to `--continue`: `--session-id` would exit on an id Qwen already holds.
-func (q qwenSource) saved(conversation string) domain.Saving {
-	if !conversationPattern.MatchString(conversation) || q.projects == "" {
+func (q Conversations) SavedConversation(session domain.Session) domain.Saving {
+	conversation := session.Launch.Conversation
+	if !chat.ConversationPattern.MatchString(conversation) || q.Projects == "" {
 		return domain.SavingUnknown
 	}
-	chats := filepath.Join(q.projects, "*", "chats")
+	chats := filepath.Join(q.Projects, "*", "chats")
 	written, err := filepath.Glob(filepath.Join(chats, conversation+".jsonl"))
 	if err != nil {
 		return domain.SavingUnknown
@@ -134,11 +148,11 @@ func (q qwenSource) saved(conversation string) domain.Saving {
 	return domain.SavingUnknown
 }
 
-// qwenInternal reports a conversation Qwen keeps for one of its own agents
+// internal reports a conversation Qwen keeps for one of its own agents
 // rather than for the person (a `session_source` record naming `agent` or
 // `agent-host`), which `--continue` passes over as well.
-func qwenInternal(path string) bool {
-	file, err := os.Open(path) //nolint:gosec // a conversation file under Qwen's own folder, its name checked by conversationPattern
+func internal(path string) bool {
+	file, err := os.Open(path) //nolint:gosec // a conversation file under Qwen's own folder, its name checked by chat.ConversationPattern
 	if err != nil {
 		return false
 	}
@@ -150,29 +164,30 @@ func qwenInternal(path string) bool {
 		if !bytes.Contains(line, []byte(`"session_source"`)) {
 			continue
 		}
-		var record qwenRecord
-		if json.Unmarshal(line, &record) == nil && record.Subtype == "session_source" {
-			source := record.SystemPayload.SourceType
+		var r record
+		if json.Unmarshal(line, &r) == nil && r.Subtype == "session_source" {
+			source := r.SystemPayload.SourceType
 			return source == "agent" || source == "agent-host"
 		}
 	}
 	return false
 }
 
-func (qwenSource) transcriber() chatTranscriber { return lineByLine(qwenEntry) }
+// Transcriber implements chat.Source.
+func (Conversations) Transcriber() chat.Transcriber { return chat.LineByLine(entry) }
 
-// opensTurn implements turnCutter: a turn opens where the person sent
+// OpensTurn implements chat.TurnCutter: a turn opens where the person sent
 // something, so the console can page older turns.
-func (qwenSource) opensTurn(line []byte) bool {
+func (Conversations) OpensTurn(line []byte) bool {
 	if !bytes.Contains(line, []byte(`"real_user"`)) {
 		return false
 	}
-	var record qwenRecord
-	return json.Unmarshal(line, &record) == nil && record.Type == "user" && record.Provenance == "real_user"
+	var r record
+	return json.Unmarshal(line, &r) == nil && r.Type == "user" && r.Provenance == "real_user"
 }
 
-// qwenRecord is one line of a Qwen conversation, read loosely.
-type qwenRecord struct {
+// record is one line of a Qwen conversation, read loosely.
+type record struct {
 	UUID       string `json:"uuid"`
 	Timestamp  string `json:"timestamp"`
 	Type       string `json:"type"`
@@ -180,7 +195,7 @@ type qwenRecord struct {
 	Provenance string `json:"provenance"`
 	Model      string `json:"model"`
 	Message    struct {
-		Parts []qwenPart `json:"parts"`
+		Parts []part `json:"parts"`
 	} `json:"message"`
 	ToolCallResult struct {
 		CallID string `json:"callId"`
@@ -192,9 +207,9 @@ type qwenRecord struct {
 	} `json:"systemPayload"`
 }
 
-// qwenPart is one part of a message: text (a thought when `thought` is
+// part is one part of a message: text (a thought when `thought` is
 // set), a file, a call to a tool, or a tool's response.
-type qwenPart struct {
+type part struct {
 	Text         string          `json:"text"`
 	Thought      bool            `json:"thought"`
 	InlineData   json.RawMessage `json:"inlineData"`
@@ -210,95 +225,95 @@ type qwenPart struct {
 	} `json:"functionResponse"`
 }
 
-// qwenAdded matches what Qwen adds to a message after the person typed it,
+// added matches what Qwen adds to a message after the person typed it,
 // each block to its end marker or to the end: an `@file`'s contents, an MCP
 // resource's, a UserPromptSubmit hook's context and a system reminder (its
 // export and its transcript projection drop the same, 0.28.4).
-var qwenAdded = regexp.MustCompile(`(?s)\n?--- Content from referenced files ---.*?(?:--- End of content ---|$)` +
+var added = regexp.MustCompile(`(?s)\n?--- Content from referenced files ---.*?(?:--- End of content ---|$)` +
 	`|\n?--- Content from MCP resource [^\n]*---.*?(?:--- End of MCP resource [^\n]*---|$)` +
 	`|<qwen:user-prompt-submit-context>.*?(?:</qwen:user-prompt-submit-context>|$)` +
 	`|<system-reminder>.*?(?:</system-reminder>|$)`)
 
-// qwenSaid is what the person said in a user record: the text Qwen kept to
+// said is what the person said in a user record: the text Qwen kept to
 // show (`systemPayload.displayText`) when it kept one, otherwise the text
 // parts joined as Qwen joins them, without what it added. The parts of an
 // `@file` message are the typed text, then the file's header, contents and
 // end marker, each a part of its own (watched), so they are joined first.
-func qwenSaid(record qwenRecord) string {
-	if shown := record.SystemPayload.DisplayText; shown != nil {
+func said(r record) string {
+	if shown := r.SystemPayload.DisplayText; shown != nil {
 		return *shown
 	}
-	var said strings.Builder
-	for _, part := range record.Message.Parts {
+	var typed strings.Builder
+	for _, part := range r.Message.Parts {
 		if !part.Thought {
-			said.WriteString(part.Text)
+			typed.WriteString(part.Text)
 		}
 	}
-	return strings.TrimRight(qwenAdded.ReplaceAllString(said.String(), ""), "\n")
+	return strings.TrimRight(added.ReplaceAllString(typed.String(), ""), "\n")
 }
 
-// qwenEntry is one record as the chat's entry, or none.
-func qwenEntry(raw []byte, max int) ([]byte, bool) {
-	var record qwenRecord
-	if json.Unmarshal(raw, &record) != nil || record.UUID == "" {
+// entry is one record as the chat's entry, or none.
+func entry(raw []byte, max int) ([]byte, bool) {
+	var r record
+	if json.Unmarshal(raw, &r) != nil || r.UUID == "" {
 		return nil, false
 	}
 	var entries [][]byte
-	switch record.Type {
+	switch r.Type {
 	case "user":
-		if record.Provenance != "" && record.Provenance != "real_user" {
+		if r.Provenance != "" && r.Provenance != "real_user" {
 			return nil, false
 		}
-		var blocks []chatBlock
-		if said := qwenSaid(record); strings.TrimSpace(said) != "" {
-			cut, truncated := truncate(said, chatTextMax)
-			blocks = append(blocks, chatBlock{Type: "text", Text: cut, Truncated: truncated})
+		var blocks []chat.Block
+		if text := said(r); strings.TrimSpace(text) != "" {
+			cut, truncated := chat.Truncate(text, chat.TextMax)
+			blocks = append(blocks, chat.Block{Type: "text", Text: cut, Truncated: truncated})
 		}
-		for _, part := range record.Message.Parts {
+		for _, part := range r.Message.Parts {
 			if len(part.InlineData) > 0 || len(part.FileData) > 0 {
-				blocks = append(blocks, chatBlock{Type: "image"})
+				blocks = append(blocks, chat.Block{Type: "image"})
 			}
 		}
-		entries = userEntry(record.UUID, record.Timestamp, blocks)
+		entries = chat.UserEntry(r.UUID, r.Timestamp, blocks)
 	case "assistant":
-		var blocks []chatBlock
-		for _, part := range record.Message.Parts {
+		var blocks []chat.Block
+		for _, part := range r.Message.Parts {
 			switch {
 			case part.FunctionCall != nil:
-				name, input := qwenTool(part.FunctionCall.Name, part.FunctionCall.Args)
-				compact, cut := compactValue(input, chatToolInputMax)
-				blocks = append(blocks, chatBlock{Type: "tool_use", ID: part.FunctionCall.ID, Name: name, Input: compact, Truncated: cut})
+				name, input := tool(part.FunctionCall.Name, part.FunctionCall.Args)
+				compact, cut := chat.CompactValue(input, chat.ToolInputMax)
+				blocks = append(blocks, chat.Block{Type: "tool_use", ID: part.FunctionCall.ID, Name: name, Input: compact, Truncated: cut})
 			case part.Thought && strings.TrimSpace(part.Text) != "":
-				cut, truncated := truncate(part.Text, chatThinkingMax)
-				blocks = append(blocks, chatBlock{Type: "thinking", Thinking: cut, Truncated: truncated})
+				cut, truncated := chat.Truncate(part.Text, chat.ThinkingMax)
+				blocks = append(blocks, chat.Block{Type: "thinking", Thinking: cut, Truncated: truncated})
 			case strings.TrimSpace(part.Text) != "":
-				cut, truncated := truncate(part.Text, chatTextMax)
-				blocks = append(blocks, chatBlock{Type: "text", Text: cut, Truncated: truncated})
+				cut, truncated := chat.Truncate(part.Text, chat.TextMax)
+				blocks = append(blocks, chat.Block{Type: "text", Text: cut, Truncated: truncated})
 			}
 		}
 		if len(blocks) == 0 {
 			return nil, false
 		}
-		entries = encode(chatEntry{
-			Type: "assistant", UUID: record.UUID, Timestamp: record.Timestamp,
-			Message: chatMessage{Role: "assistant", Model: record.Model, Content: blocks},
+		entries = chat.Encode(chat.Entry{
+			Type: "assistant", UUID: r.UUID, Timestamp: r.Timestamp,
+			Message: chat.Message{Role: "assistant", Model: r.Model, Content: blocks},
 		})
 	case "tool_result":
-		var blocks []chatBlock
-		for _, part := range record.Message.Parts {
+		var blocks []chat.Block
+		for _, part := range r.Message.Parts {
 			if part.FunctionResponse == nil {
 				continue
 			}
-			text, failed := qwenResponse(part.FunctionResponse.Response)
-			cut, truncated := truncate(text, chatToolResultMax)
+			text, failed := response(part.FunctionResponse.Response)
+			cut, truncated := chat.Truncate(text, chat.ToolResultMax)
 			id := part.FunctionResponse.ID
 			if id == "" {
-				id = record.ToolCallResult.CallID
+				id = r.ToolCallResult.CallID
 			}
-			failed = failed || (record.ToolCallResult.Status != "" && record.ToolCallResult.Status != "success")
-			blocks = append(blocks, chatBlock{Type: "tool_result", ToolUseID: id, IsError: failed, Content: cut, Truncated: truncated})
+			failed = failed || (r.ToolCallResult.Status != "" && r.ToolCallResult.Status != "success")
+			blocks = append(blocks, chat.Block{Type: "tool_result", ToolUseID: id, IsError: failed, Content: cut, Truncated: truncated})
 		}
-		entries = userEntry(record.UUID, record.Timestamp, blocks)
+		entries = chat.UserEntry(r.UUID, r.Timestamp, blocks)
 	}
 	if len(entries) != 1 || len(entries[0]) > max {
 		return nil, false
@@ -306,29 +321,29 @@ func qwenEntry(raw []byte, max int) ([]byte, bool) {
 	return entries[0], true
 }
 
-// qwenResponse is what a tool answered: `{output}`, or `{error}` for one
+// response is what a tool answered: `{output}`, or `{error}` for one
 // that failed or was refused.
-func qwenResponse(raw json.RawMessage) (string, bool) {
-	var response map[string]any
-	if json.Unmarshal(raw, &response) != nil {
+func response(raw json.RawMessage) (string, bool) {
+	var answer map[string]any
+	if json.Unmarshal(raw, &answer) != nil {
 		return string(raw), false
 	}
-	if text, ok := response["error"].(string); ok && text != "" {
+	if text, ok := answer["error"].(string); ok && text != "" {
 		return text, true
 	}
-	if text, ok := response["output"].(string); ok {
+	if text, ok := answer["output"].(string); ok {
 		return text, false
 	}
-	if len(response) == 0 {
+	if len(answer) == 0 {
 		return "", false
 	}
 	return string(raw), false
 }
 
-// qwenTool is a call as the chat knows it, by Qwen's tool names
+// tool is a call as the chat knows it, by Qwen's tool names
 // (`ToolNames`), whose arguments are already Claude Code's for the files
 // (`file_path`, `old_string`, `new_string`); any other keeps its own name.
-func qwenTool(name string, args map[string]any) (string, map[string]any) {
+func tool(name string, args map[string]any) (string, map[string]any) {
 	if args == nil {
 		args = map[string]any{}
 	}
