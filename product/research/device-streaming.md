@@ -180,7 +180,8 @@ pointer; nothing arbitrates between them yet.
 5. The device module owns the whole lifecycle in one place: whatever a
    start created (AVD, emulator, streamer) is torn down when any later step
    fails, as well as when the session ends, and removing a session first
-   cancels and waits for a start still under way. The POC does both.
+   cancels and waits for a start still under way. The POC was written to do
+   both, but creating its own AVD was never run.
 
 Until 1, 3 and 4 are answered, nothing here (Argent's `simulator-server`,
 MJPEG, the `CLAUDE.local.md` pin) is a design to build on.
