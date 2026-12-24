@@ -17,8 +17,9 @@ what would make it wrong to merge.
 One fresh subagent, read-only. Its brief, and nothing of your reasoning:
 
 - the task in a few lines, as the user asked it;
-- the target: `git diff origin/main...HEAD` on the committed branch, and
-  the head SHA;
+- the target: `git diff origin/<base>...HEAD` on the committed branch, where
+  `<base>` is the pull request's base (`main`, or the layer below in a stack),
+  and the head SHA;
 - the rules for the paths it touches (the `AGENTS.md` beside them and
   `.agents/rules/`), to read for itself;
 - the hunt list below, to walk for every changed file it applies to;
@@ -51,8 +52,8 @@ scope grants no more than its name").
 
 1. **Inputs.** What does each new function do with an emoji at a cut, a NUL
    byte, `İ`, a code fence, an empty last line, Enter while an IME is
-   composing, a date in the right
-   shape that no calendar has (31 February)? Feed it the input; do not reason about it.
+   composing, a date in the right shape that no calendar has (31 February)?
+   Feed it the input; do not reason about it.
 2. **Limits.** Which size, page, batch or body limit sits between this code
    and its reader (the proxy, the API, a vendor)? Can this path cross it?
    Does it read a list the workspace grows whole, or look an id or a name

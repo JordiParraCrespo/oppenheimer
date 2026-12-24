@@ -29,7 +29,9 @@ is the `research` lane.
   ready, with the `research` label and the report.
 - Merge it yourself as soon as it is green, as `go` step 4 merges,
   without its verdict.
-  No verifier and no wait: nothing in it ships to users. Review comments that arrive later are answered in a
-  follow-up pull request.
+  A note needs no verifier and no wait: nothing in it ships to users. One that
+  carries code (a proof of concept) first waits for `autoreview` and Codex
+  (`steward`, "No merge without a finished review"). Review comments that
+  arrive later are answered in a follow-up pull request.
 - Tell the user: the link, the answer in a few lines, and what it recommends
   doing next.

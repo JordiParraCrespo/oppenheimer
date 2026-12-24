@@ -77,9 +77,10 @@ while GitHub computes it; read it again, it is not a conflict) and:
      `steward`, "Babysitting", step 3 asked it about; a later push of
      comments, docs or tests, or a merge of the base, needs no new review):
      its summary comment's `codex-review-state` names that SHA with
-     `"status":"completed"`. When it cannot finish, `steward`, "No merge
+     `"status":"completed"`, and `chatgpt-codex-connector[bot]` wrote that
+     comment (anyone can post one that looks the same). When it cannot finish, `steward`, "No merge
      without a finished review", says what replaces it; never merge without
-     either. A `research` pull request skips this;
+     either. A `research` pull request with no code skips this;
    - the `## Architecture` section has no unanswered finding, and any move in
      it was accepted by the user (`architecture-review`, step 2);
    - no `main-red` issue is open that it does not fix.

@@ -52,7 +52,10 @@ const REVIEWER_TOOLS = [
   'Bash(sed -n:*)',
   'Bash(wc:*)',
 ].join(',');
-const SERIOUS = new Set(['P0', 'P1']);
+const SERIOUS = ['P0', 'P1'];
+/** The architecture brief also files a P2: a mistake the next change does not build on. */
+const PRIORITIES = { 'architecture-review': [...SERIOUS, 'P2'] };
+const prioritiesOf = (testCase) => PRIORITIES[briefOf(testCase)] ?? SERIOUS;
 
 export function parseArgs(argv) {
   const args = {
@@ -222,13 +225,15 @@ const normalise = (file) =>
   (file ?? '').replace(/^\.?\//, '').replace(/^.*?(?=(apps|packages)\/)/, '');
 
 /**
- * A planted case passes when a P0 or P1 finding sits on one of its files and
- * names the defect (`match`, over the summary). A decoy passes when no P0 or
+ * A planted case passes when a finding its brief reports (P0 or P1, and P2 for
+ * architecture) sits on one of its files and names the defect (`match`, over
+ * the summary). A decoy passes when no P0 or
  * P1 finding sits on any of its files.
  */
 export function grade(testCase, review) {
   if (!review) return { parsed: false, pass: false };
-  const serious = review.findings.filter((f) => SERIOUS.has(String(f.priority).toUpperCase()));
+  const counted = testCase.decoyOf ? SERIOUS : prioritiesOf(testCase);
+  const serious = review.findings.filter((f) => counted.includes(String(f.priority).toUpperCase()));
   const own = new Set([...caseFiles(testCase.id), ...baseFiles(testCase.id)]);
   const onCase = serious.filter((f) => own.has(normalise(f.file)));
   if (testCase.decoyOf) return { parsed: true, pass: onCase.length === 0, noise: onCase.length };
@@ -430,9 +435,15 @@ async function main() {
     return;
   }
 
-  const units = unitsOf(loaded, args);
-  if (units.length === 0) throw new Error(`Nothing named ${args.case}`);
+  const named = unitsOf(loaded, args);
+  if (named.length === 0) throw new Error(`Nothing named ${args.case}`);
   const ref = git(ROOT, 'rev-parse', args.ref);
+  // An older ref may not have a unit's skill: that is no measurement, so it does not run.
+  const units = named.filter(({ id, brief }) => {
+    const there = git(ROOT, 'ls-tree', ref, `.agents/skills/${brief}/SKILL.md`) !== '';
+    if (!there) log(`skipped ${id}: ${args.ref} has no ${brief} skill`);
+    return there;
+  });
   const report = {
     mode: args.bundles ? 'bundles' : 'agent',
     model: args.model,
@@ -452,6 +463,12 @@ async function main() {
         const { base, head } = prepare(dir, ref, unit.members, unit.commit);
         const unitPrompt = prompt
           .replaceAll('{brief}', unit.brief)
+          .replace(
+            '{priorities}',
+            prioritiesOf(unit)
+              .map((p) => `"${p}"`)
+              .join(' | '),
+          )
           .replace('{task}', unit.task)
           .replace('{base}', base)
           .replace('{head}', head);

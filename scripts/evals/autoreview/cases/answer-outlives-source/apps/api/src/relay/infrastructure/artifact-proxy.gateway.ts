@@ -21,7 +21,11 @@ export class ArtifactProxyGateway {
       path: `/artifacts/${encodeURIComponent(artifactId)}`,
     });
     upstream.on('response', (answer) => {
-      const headers: Record<string, string> = { 'cache-control': 'private, no-cache' };
+      const headers: Record<string, string> = {
+        'cache-control': 'private, no-cache',
+        'content-disposition': 'attachment',
+        'x-content-type-options': 'nosniff',
+      };
       for (const name of PASSED_HEADERS) {
         const value = answer.headers[name];
         if (value) headers[name] = value;

@@ -21,8 +21,8 @@ code under `apps/` or `packages/` that is not only tests, docs or generated
 files. Its brief, and nothing of your reasoning:
 
 - the task in a few lines, as the user asked it;
-- the target: `git diff origin/main...HEAD` (the pull request's base when it
-  is not `main`) and the head SHA;
+- the target: `git diff origin/<base>...HEAD`, where `<base>` is the pull
+  request's base, and the head SHA;
 - the documents for the paths it touches, to read for itself:
 
   | Paths | Documents |

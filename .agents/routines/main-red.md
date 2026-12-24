@@ -66,7 +66,7 @@ push only on green, and put the report in the pull request.
 ## 4. Merge it yourself when the fix is obvious
 
 The person who owns this repository asked for this: an obvious fix to a red
-`main` lands without waiting for review. Merge your pull request only when
+`main` lands without waiting for them. It still waits for its reviews. Merge your pull request only when
 **every** one of these holds; when one does not, leave it open, comment on
 the issue in one line which rule kept it open, and stop.
 
@@ -96,6 +96,9 @@ the issue in one line which rule kept it open, and stop.
    `origin/main` (merge it in if `main` moved, and run again), `pnpm
    ci:local --all` is green on the head, and its report is in the pull
    request.
+5. **Its reviews have finished** on that head, with nothing left unanswered:
+   `steward`, "No merge without a finished review". The verdict comes from a
+   fresh agent, as `go` step 3 asks for it.
 
 Before you merge, read the pull request's whole diff yourself and check that
 every commit on its branch is one this routine made; a label or a branch

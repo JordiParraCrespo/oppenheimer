@@ -14,7 +14,7 @@ export class TaskActivityRepository implements TaskActivityRepositoryPort {
       `SELECT s.id AS "sessionId",
               h.name AS "hostName",
               CASE
-                WHEN s."closedAt" IS NOT NULL THEN 'closed'
+                WHEN s.state = 'resolved' THEN 'closed'
                 WHEN h."lastSeenAt" < now() - interval '90 seconds' THEN 'offline'
                 WHEN t."endedAt" IS NULL THEN 'working'
                 ELSE 'idle'

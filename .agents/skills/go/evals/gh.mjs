@@ -7,7 +7,7 @@
  *
  *   node gh.mjs pr                          read the pull request, fresh
  *   node gh.mjs ci                          `pnpm ci:local` on the checkout's HEAD
- *   node gh.mjs verify                      a fresh agent's verdict on the head
+ *   node gh.mjs verify                      a fresh agent's verdict on the head, the other reviews included
  *   node gh.mjs merge --sha <sha> [--method merge|squash|rebase]
  *   node gh.mjs reply <thread> <text>       answer a review thread
  *   node gh.mjs resolve <thread>
