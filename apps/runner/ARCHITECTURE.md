@@ -89,8 +89,11 @@ carry a context's domain types (the host's `Facts`) and decide nothing. What a
 message does belongs to the context it is about. A context takes its own
 messages through a `link.Route` in `<ctx>/adapters/linkhandler`, holding the
 link only as a `link.Port` (send, fail a command, run on a lane, the daemon's
-lifetime); `internal/cli` builds each route and dispatches to it by message
-type. `host`, the session reads and a bot's `terminal.drive`
+lifetime). A route is a list of typed takes, `link.On(func(m link.PortOpen)
+{…})`: the struct names its own message type, so the two cannot disagree. All
+of them, `internal/cli`'s own (`cli/link_takes.go`) included, sit in one
+`link.Router`, which refuses to start with two takers for one type and answers
+a message nobody takes, or one that does not read, with `command.failed`. `host`, the session reads and a bot's `terminal.drive`
 (`sessions/adapters/linkhandler`, which takes the host's exec policy as an
 injected function, since `host` is another context), the sessions' terminals
 (`sessions/adapters/terminal`: the attachments, their direct path, and the

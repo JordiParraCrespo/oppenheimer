@@ -161,98 +161,61 @@ const sessionWindowsMax = 64
 // windowNameMax is FIELD_BOUNDS.displayName.max, a window name's bound on the wire.
 const windowNameMax = 200
 
-// lifecycleCommand is what lifecycle reads of stop, restart, close,
-// window.open and window.close: each is its own message on the wire, and
-// this is the union of the fields the handler acts on.
-type lifecycleCommand struct {
-	Type               string
-	CommandID          string
-	SessionID          string
-	Window             int
-	AcceptUnpushedWork bool
-	// Agent is the catalog id of the agent a window.open starts, "" for a
-	// plain shell, Model, Permission and Effort how it starts ("" for the
-	// session's own), and Prompt its first task ("" for none).
-	Agent, Model, Permission, Effort, Prompt string
-}
-
-// decodeLifecycle decodes a lifecycle message into its own generated struct
-// and keeps what lifecycle reads. ok is false for a body that does not decode.
-func decodeLifecycle(msg link.Message) (lifecycleCommand, bool) {
-	m := lifecycleCommand{Type: msg.Type}
-	var err error
-	switch msg.Type {
-	case link.TypeSessionStop:
-		var body link.SessionStop
-		err = msg.Decode(&body)
-		m.CommandID, m.SessionID = body.CommandID, body.SessionID
-	case link.TypeSessionRestart:
-		var body link.SessionRestart
-		err = msg.Decode(&body)
-		m.CommandID, m.SessionID = body.CommandID, body.SessionID
-	case link.TypeSessionClose:
-		var body link.SessionClose
-		err = msg.Decode(&body)
-		m.CommandID, m.SessionID, m.AcceptUnpushedWork = body.CommandID, body.SessionID, body.AcceptUnpushedWork
-	case link.TypeSessionWindowOpen:
-		var body link.SessionWindowOpen
-		err = msg.Decode(&body)
-		m.CommandID, m.SessionID, m.Agent = body.CommandID, body.SessionID, body.Agent
-		m.Model, m.Permission, m.Effort, m.Prompt = body.Model, body.Permission, body.Effort, body.Prompt
-	case link.TypeSessionWindowClose:
-		var body link.SessionWindowClose
-		err = msg.Decode(&body)
-		m.CommandID, m.SessionID, m.Window = body.CommandID, body.SessionID, body.Window
-	default:
-		return lifecycleCommand{}, false
-	}
-	return m, err == nil
-}
-
-func (h *linkHandler) lifecycle(ctx context.Context, m lifecycleCommand) {
-	var err error
-	switch m.Type {
-	case "session.stop":
-		h.mu.Lock()
-		h.decided[m.SessionID] = true
-		h.mu.Unlock()
-		if _, err = h.view().Stop(ctx, m.SessionID); err != nil {
-			h.mu.Lock()
-			delete(h.decided, m.SessionID)
-			h.mu.Unlock()
-		}
-	case "session.restart":
-		var session sessionsdomain.Session
-		if session, err = h.view().Restart(ctx, m.SessionID); err == nil {
-			h.reporter.Append(session.ID, "session.restarted", map[string]any{})
-		}
-	case "session.close":
-		_, err = h.view().Close(ctx, m.SessionID, sessionsapp.CloseInput{Push: true, Force: m.AcceptUnpushedWork})
-		if err == nil && h.devices != nil {
-			// A closed session is resolved: its device goes back to the host.
-			h.devices.Release(m.SessionID)
-		}
-		h.credentials.Forget(m.SessionID)
-	case "session.window.open":
-		var agent sessionsdomain.Agent
-		if agent, err = windowAgent(m.Agent); err != nil {
-			break
-		}
-		var opened sessionsdomain.Window
-		in := sessionsapp.WindowInput{
-			Agent: agent, Model: m.Model, Permission: m.Permission, Effort: m.Effort, Prompt: m.Prompt,
-		}
-		if opened, err = h.view().OpenWindow(ctx, m.SessionID, in); err == nil {
-			h.windows(ctx, m.CommandID, m.SessionID, opened.Index)
-		}
-	case "session.window.close":
-		if err = h.view().CloseWindow(ctx, m.SessionID, m.Window); err == nil {
-			h.windows(ctx, m.CommandID, m.SessionID, 0)
-		}
-	}
+func (h *linkHandler) stop(ctx context.Context, m link.SessionStop) error {
+	h.mu.Lock()
+	h.decided[m.SessionID] = true
+	h.mu.Unlock()
+	_, err := h.view().Stop(ctx, m.SessionID)
 	if err != nil {
-		h.fail(m.CommandID, err)
+		h.mu.Lock()
+		delete(h.decided, m.SessionID)
+		h.mu.Unlock()
 	}
+	return err
+}
+
+func (h *linkHandler) restart(ctx context.Context, m link.SessionRestart) error {
+	session, err := h.view().Restart(ctx, m.SessionID)
+	if err != nil {
+		return err
+	}
+	h.reporter.Append(session.ID, "session.restarted", map[string]any{})
+	return nil
+}
+
+func (h *linkHandler) close(ctx context.Context, m link.SessionClose) error {
+	defer h.credentials.Forget(m.SessionID)
+	if _, err := h.view().Close(ctx, m.SessionID, sessionsapp.CloseInput{Push: true, Force: m.AcceptUnpushedWork}); err != nil {
+		return err
+	}
+	if h.devices != nil {
+		// A closed session is resolved: its device goes back to the host.
+		h.devices.Release(m.SessionID)
+	}
+	return nil
+}
+
+func (h *linkHandler) openWindow(ctx context.Context, m link.SessionWindowOpen) error {
+	agent, err := windowAgent(m.Agent)
+	if err != nil {
+		return err
+	}
+	opened, err := h.view().OpenWindow(ctx, m.SessionID, sessionsapp.WindowInput{
+		Agent: agent, Model: m.Model, Permission: m.Permission, Effort: m.Effort, Prompt: m.Prompt,
+	})
+	if err != nil {
+		return err
+	}
+	h.windows(ctx, m.CommandID, m.SessionID, opened.Index)
+	return nil
+}
+
+func (h *linkHandler) closeWindow(ctx context.Context, m link.SessionWindowClose) error {
+	if err := h.view().CloseWindow(ctx, m.SessionID, m.Window); err != nil {
+		return err
+	}
+	h.windows(ctx, m.CommandID, m.SessionID, 0)
+	return nil
 }
 
 // windowAgent reads a window.open's `agent`: "" is a plain shell, and the

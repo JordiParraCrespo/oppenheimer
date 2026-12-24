@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"sync"
+	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
@@ -90,4 +91,15 @@ func (l *Log) String() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.buf.String()
+}
+
+// Deliver hands msg to route the way the link does, and fails t when route
+// does not take it.
+func Deliver(t *testing.T, route link.Route, msg link.Message) {
+	t.Helper()
+	var router link.Router
+	router.Add(route.Takes()...)
+	if err := router.Dispatch(msg); err != nil {
+		t.Fatalf("%s: %v", msg.Type, err)
+	}
 }
