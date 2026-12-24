@@ -30,20 +30,16 @@ export class PutSessionShareCommandHandler
     const session = await this.loader.requireLiveOnHost(command.scope, command.sessionId);
     await this.hosts.assertUsable(command.scope, session.hostId);
 
-    const found = await this.shares.findOneBySession(session.organizationId, session.id);
-    let share: SessionShareEntity;
-    if (found.isSome()) {
-      share = found.unwrap();
-      share.reshare(command.userId, command.share);
-    } else {
-      share = SessionShareEntity.share({
+    // Always a new share: the write keeps the address of the one there is. Loading
+    // that one first would bring its address back after a stop in between.
+    const stored = await this.shares.upsert(
+      SessionShareEntity.share({
         organizationId: session.organizationId,
         sessionId: session.id,
         sharedByUserId: command.userId,
         settings: command.share,
-      });
-    }
-    const stored = await this.shares.upsert(share);
+      }),
+    );
     return stored.id;
   }
 }

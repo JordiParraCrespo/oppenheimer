@@ -14,7 +14,10 @@ import { HostUnpairedDomainEvent } from '../hosts/domain/events/host-unpaired.do
 import { linkRegistryFake } from '../links/__tests__/links-ports.spec-support';
 import { runnerLinkFake } from '../links/__tests__/runner-link.spec-support';
 import { HostUnpairedDomainEventHandler } from '../relay/application/event-handlers/host-unpaired.domain-event-handler';
-import { workSessionRepositoryFake } from '../sessions/__tests__/session-repository.spec-support';
+import {
+  sessionBatches,
+  workSessionRepositoryFake,
+} from '../sessions/__tests__/session-repository.spec-support';
 import { storedSession } from '../sessions/__tests__/session-rows.spec-support';
 import { HostUnpairedStopsSessionsDomainEventHandler } from '../sessions/application/event-handlers/host-unpaired.domain-event-handler';
 import { HostUnpairedClosesSessionsDomainEventHandler } from '../sessions/application/event-handlers/host-unpaired-wipe.domain-event-handler';
@@ -70,7 +73,7 @@ function sessionsOnHost(failing: string) {
   const all = ['s1', 's2', 's3'].map((id) => storedSession(id, { hostId: HOST }));
   const entries = new Map<string, string>();
   let refusals = 1;
-  const open = async () => all.filter(({ id }) => ![...entries.values()].includes(id));
+  const open = () => sessionBatches(all.filter(({ id }) => ![...entries.values()].includes(id)));
   const repository = workSessionRepositoryFake({
     findRunningOnHostForSystem: open,
     findUnresolvedOnHostForSystem: open,

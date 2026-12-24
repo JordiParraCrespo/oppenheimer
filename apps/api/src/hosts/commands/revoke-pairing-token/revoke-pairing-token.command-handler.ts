@@ -28,7 +28,7 @@ export class RevokePairingTokenCommandHandler
     // Revoking twice is the same state as revoking once, and a caller who
     // clicked twice has done nothing wrong.
     token.revoke();
-    await this.tokens.save(token);
+    await this.tokens.revoke(token);
 
     return token.id;
   }

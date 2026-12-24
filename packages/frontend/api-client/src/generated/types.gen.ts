@@ -14233,6 +14233,8 @@ export type PutSessionShareErrors = {
     /**
      * HOSTS_001 — Host not found
      *
+     * SESSIONS_021 — Sharing was stopped before this answered
+     *
      * SESSIONS_001 — Session not found
      */
     404: ProblemDetailsDto;
