@@ -2,7 +2,9 @@ package grok
 
 import (
 	"encoding/json"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +25,9 @@ import (
 // arrives or the file has been quiet for quietFor. A tool call is an
 // `Edit`, `Bash` or the like by its ACP kind and its raw input, sent once it
 // runs and again, as its result, once it has ended; an edit waits for its
-// end, which is when its diff is known. A plan is the chat's task list.
+// end, which is when its diff is known. A plan is the chat's task list. Beside
+// ACP's own, Grok says which of its tools a call is and how each turn ended
+// (seen on 1.0.116).
 const quietFor = 1500 * time.Millisecond
 
 // Conversations reads Grok's sessions, under its `sessions/` folder.
@@ -60,6 +64,7 @@ type acpUpdate struct {
 	Title         string          `json:"title"`
 	Kind          string          `json:"kind"`
 	Status        string          `json:"status"`
+	StopReason    string          `json:"stop_reason"`
 	RawInput      json.RawMessage `json:"rawInput"`
 	RawOutput     json.RawMessage `json:"rawOutput"`
 	Locations     []struct {
@@ -69,6 +74,12 @@ type acpUpdate struct {
 		Content string `json:"content"`
 		Status  string `json:"status"`
 	} `json:"entries"`
+	Meta struct {
+		ModelID string `json:"modelId"`
+		Tool    struct {
+			Name string `json:"name"`
+		} `json:"x.ai/tool"`
+	} `json:"_meta"`
 }
 
 // acpContent is a content block, or a tool call's content item, which wraps
@@ -85,6 +96,8 @@ type acpContent struct {
 // toolCall is what is known of one tool call so far: the call and its
 // updates merged.
 type toolCall struct {
+	// name is Grok's own name for the tool; "" from a version that says none.
+	name                string
 	title, kind, status string
 	input               map[string]any
 	output              []string
@@ -108,6 +121,8 @@ var runOf = map[string]string{
 // chatReader reads one session's updates from its start.
 type chatReader struct {
 	lines int
+	// model is the one the turn runs, said with its prompt.
+	model string
 	// run is the chunks of one kind not yet sent: "user", "agent" or
 	// "thought", their text, and how many images came with it.
 	run      string
@@ -133,6 +148,9 @@ func (g *chatReader) Line(raw []byte, _ int) [][]byte {
 			out = g.flush()
 			g.run, g.runID, g.runAt = kind, id, at
 		}
+		if update.Meta.ModelID != "" {
+			g.model = update.Meta.ModelID
+		}
 		var block acpContent
 		if json.Unmarshal(update.Content, &block) == nil {
 			switch block.Type {
@@ -146,13 +164,20 @@ func (g *chatReader) Line(raw []byte, _ int) [][]byte {
 	case "tool_call", "tool_call_update":
 		out := g.flush()
 		return append(out, g.call(update, at)...)
+	case "turn_completed":
+		out := g.flush()
+		if update.StopReason != "cancelled" {
+			return out
+		}
+		return append(append(out, g.stop(at)...),
+			chat.Encode(chat.Entry{Type: "user", UUID: id, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})...)
 	case "plan":
 		out := g.flush()
 		var todos []any
 		for _, entry := range update.Entries {
 			todos = append(todos, map[string]any{"content": entry.Content, "status": entry.Status})
 		}
-		out = append(out, chat.AssistantEntry(id, at, chat.Block{Type: "tool_use", ID: id, Name: "TodoWrite", Input: map[string]any{"todos": todos}})...)
+		out = append(out, g.say(id, at, chat.Block{Type: "tool_use", ID: id, Name: "TodoWrite", Input: map[string]any{"todos": todos}})...)
 		return append(out, chat.UserEntry(id+":result", at, []chat.Block{{Type: "tool_result", ToolUseID: id}})...)
 	}
 	return nil
@@ -188,12 +213,32 @@ func (g *chatReader) flush() [][]byte {
 		return chat.UserEntry(id, at, blocks)
 	case "agent":
 		cut, truncated := chat.Truncate(text, chat.TextMax)
-		return chat.AssistantEntry(id, at, chat.Block{Type: "text", Text: cut, Truncated: truncated})
+		return g.say(id, at, chat.Block{Type: "text", Text: cut, Truncated: truncated})
 	case "thought":
 		cut, truncated := chat.Truncate(text, chat.ThinkingMax)
-		return chat.AssistantEntry(id, at, chat.Block{Type: "thinking", Thinking: cut, Truncated: truncated})
+		return g.say(id, at, chat.Block{Type: "thinking", Thinking: cut, Truncated: truncated})
 	}
 	return nil
+}
+
+// say is one assistant entry.
+func (g *chatReader) say(id, at string, blocks ...chat.Block) [][]byte {
+	return chat.Encode(chat.Entry{
+		Type: "assistant", UUID: id, Timestamp: at,
+		Message: chat.Message{Role: "assistant", Model: g.model, Content: blocks},
+	})
+}
+
+// stop ends the calls a stopped turn leaves open: Grok writes no end for them.
+func (g *chatReader) stop(at string) [][]byte {
+	var out [][]byte
+	for _, id := range slices.Sorted(maps.Keys(g.tools)) {
+		if g.tools[id].drawn {
+			out = append(out, chat.UserEntry(id+":result", at, []chat.Block{{Type: "tool_result", ToolUseID: id}})...)
+		}
+	}
+	clear(g.tools)
+	return out
 }
 
 // call merges a tool call's update into what is known of it, and sends the
@@ -206,6 +251,9 @@ func (g *chatReader) call(update *acpUpdate, at string) [][]byte {
 	if call == nil {
 		call = &toolCall{at: at}
 		g.tools[update.ToolCallID] = call
+	}
+	if update.Meta.Tool.Name != "" {
+		call.name = update.Meta.Tool.Name
 	}
 	if update.Title != "" {
 		call.title = update.Title
@@ -245,13 +293,21 @@ func (g *chatReader) call(update *acpUpdate, at string) [][]byte {
 		}
 	}
 	ended := call.status == "completed" || call.status == "failed"
+	if call.name == "todo_write" && call.status != "failed" {
+		// The whole list follows, as a plan.
+		if ended {
+			delete(g.tools, update.ToolCallID)
+		}
+		return nil
+	}
+	edits := call.kind == "edit" || call.kind == "delete" || call.name == "search_replace" || call.name == "write"
 	var out [][]byte
 	// A call is sent once it runs; an edit once it has ended, with its diff.
-	runs := call.status == "in_progress" || ended || (len(call.input) > 0 && call.kind != "edit" && call.kind != "delete")
-	if !call.drawn && runs && (ended || (call.kind != "edit" && call.kind != "delete")) {
+	runs := call.status == "in_progress" || ended || len(call.input) > 0
+	if !call.drawn && runs && (ended || !edits) {
 		name, input := toolUse(call)
 		compact, cut := chat.CompactValue(input, chat.ToolInputMax)
-		out = append(out, chat.AssistantEntry(update.ToolCallID, call.at, chat.Block{
+		out = append(out, g.say(update.ToolCallID, call.at, chat.Block{
 			Type: "tool_use", ID: update.ToolCallID, Name: name, Input: compact, Truncated: cut,
 		})...)
 		call.drawn = true
@@ -259,11 +315,31 @@ func (g *chatReader) call(update *acpUpdate, at string) [][]byte {
 	if call.drawn && ended {
 		text, cut := chat.Truncate(outputOf(call), chat.ToolResultMax)
 		out = append(out, chat.UserEntry(update.ToolCallID+":result", at, []chat.Block{{
-			Type: "tool_result", ToolUseID: update.ToolCallID, IsError: call.status == "failed", Content: text, Truncated: cut,
+			Type: "tool_result", ToolUseID: update.ToolCallID, IsError: call.failed(), Content: text, Truncated: cut,
 		}})...)
 		delete(g.tools, update.ToolCallID)
 	}
 	return out
+}
+
+// failed is whether the call failed, or the command it ran did: Grok
+// completes a command that ran, whatever it exited with.
+func (c *toolCall) failed() bool {
+	var ran struct {
+		ExitCode int `json:"exit_code"`
+	}
+	return c.status == "failed" || json.Unmarshal(c.rawOutput, &ran) == nil && ran.ExitCode != 0
+}
+
+// kinds are the ACP kinds of Grok's tools, whose first line gives none and
+// is when the call is drawn.
+var kinds = map[string]string{
+	"run_terminal_command": "execute",
+	"read_file":            "read",
+	"search_replace":       "edit",
+	"write":                "edit",
+	"grep":                 "search",
+	"list_dir":             "search",
 }
 
 // toolUse is a call as the chat knows it, by its ACP kind and its raw input:
@@ -275,17 +351,24 @@ func toolUse(call *toolCall) (string, map[string]any) {
 	if in == nil {
 		in = map[string]any{}
 	}
-	path := field(in, "file_path", "target_file", "path", "filePath", "file")
+	path := field(in, "file_path", "target_file", "target_directory", "path", "filePath", "file")
 	if path == "" {
 		path = call.path
 	}
 	if todos, ok := in["todos"].([]any); ok {
 		return "TodoWrite", map[string]any{"todos": todos}
 	}
-	if _, ok := in["subagent_type"]; ok {
+	if _, ok := in["subagent_type"]; ok || call.name == "spawn_subagent" {
 		return "Task", in
 	}
-	switch call.kind {
+	if call.name == "ask_user_question" {
+		return "AskUserQuestion", in
+	}
+	kind := kinds[call.name]
+	if kind == "" {
+		kind = call.kind
+	}
+	switch kind {
 	case "execute":
 		command := field(in, "command", "cmd")
 		if command == "" {
@@ -348,11 +431,23 @@ func outputOf(call *toolCall) string {
 	}
 	var object map[string]any
 	if json.Unmarshal(call.rawOutput, &object) == nil {
-		if text := field(object, "output", "stdout", "content", "result", "text"); text != "" {
+		if text := textIn(object); text != "" {
 			return text
+		}
+		// Grok's own keep it one level in, under the outcome's name.
+		for _, key := range slices.Sorted(maps.Keys(object)) {
+			if inner, ok := object[key].(map[string]any); ok {
+				if text := textIn(inner); text != "" {
+					return text
+				}
+			}
 		}
 	}
 	return string(call.rawOutput)
+}
+
+func textIn(output map[string]any) string {
+	return field(output, "tool_output_for_prompt", "output", "stdout", "content", "result", "text", "message")
 }
 
 // acpOf is a line's session update and when it was written: the update
