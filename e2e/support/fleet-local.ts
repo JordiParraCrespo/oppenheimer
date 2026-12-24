@@ -96,7 +96,8 @@ function runAs(record: Pick<LocalRecord, 'user' | 'home'>, argv: string[]): stri
  * address, F5) rather than failing on it. Every local host registers from this
  * machine's one address, so a suite with more than five pairings in a minute
  * reaches the limit here, where container hosts each have an address of their
- * own. The same token is good again: a 429 never reaches its redemption.
+ * own. Four workers can spend one minute's five between them, so it waits
+ * through two. The same token is good again: a 429 never reaches its redemption.
  */
 function register(
   record: Pick<LocalRecord, 'user' | 'home'>,
@@ -112,7 +113,7 @@ function register(
       const stderr = String((error as { stderr?: string }).stderr ?? '');
       // The runner prints the problem's code, not the HTTP status.
       const throttled = stderr.includes('PAIR_007');
-      if (!throttled || attempt === 4) {
+      if (!throttled || attempt === 7) {
         process.stderr.write(stderr);
         throw error;
       }
