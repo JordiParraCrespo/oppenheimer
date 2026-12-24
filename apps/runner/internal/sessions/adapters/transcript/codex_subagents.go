@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 )
 
 // Codex runs each subagent (`spawn_agent`) as a thread of its own, kept as a
@@ -50,11 +52,11 @@ func (h *codexHeads) of(path string) (codexHead, bool) {
 	return head, true
 }
 
-var _ subagentSource = codexSource{}
+var _ chat.SubagentSource = codexSource{}
 
-// subagents implements subagentSource: the rollouts filed from the day the
+// Subagents implements chat.SubagentSource: the rollouts filed from the day the
 // conversation's own was to now whose thread descends from it.
-func (c codexSource) subagents(main string) []subagentFile {
+func (c codexSource) Subagents(main string) []chat.Subagent {
 	if c.heads == nil {
 		return nil
 	}
@@ -95,7 +97,7 @@ func (c codexSource) subagents(main string) []subagentFile {
 	}
 	// The conversation's own, then theirs, as deep as they go.
 	ours := map[string]bool{root.ID: true}
-	var files []subagentFile
+	var files []chat.Subagent
 	for grew := true; grew; {
 		grew = false
 		for _, ch := range all {
@@ -103,11 +105,11 @@ func (c codexSource) subagents(main string) []subagentFile {
 				continue
 			}
 			ours[ch.head.ID], grew = true, true
-			meta := subagentMeta{ID: ch.head.ID}
+			meta := chat.SubagentMeta{ID: ch.head.ID}
 			if spawn := ch.head.spawn(); spawn != nil {
 				meta.Path, meta.Name, meta.AgentType = spawn.AgentPath, spawn.AgentNickname, spawn.AgentRole
 			}
-			files = append(files, subagentFile{path: ch.path, meta: meta})
+			files = append(files, chat.Subagent{Path: ch.path, Meta: meta})
 		}
 	}
 	return files
@@ -126,9 +128,9 @@ func codexDay(root, path string) (time.Time, bool) {
 	return day, true
 }
 
-// subagentLine implements subagentSource: a turn starting or ending, and the
+// SubagentLine implements chat.SubagentSource: a turn starting or ending, and the
 // tokens its context held.
-func (codexSource) subagentLine(raw []byte) (string, int64) {
+func (codexSource) SubagentLine(raw []byte) (string, int64) {
 	var line codexLine
 	if json.Unmarshal(raw, &line) != nil || line.Type != "event_msg" {
 		return "", 0
@@ -139,11 +141,11 @@ func (codexSource) subagentLine(raw []byte) (string, int64) {
 	}
 	switch p.Type {
 	case "task_started", "turn_started":
-		return subagentRunning, 0
+		return chat.SubagentRunning, 0
 	case "task_complete", "turn_complete":
-		return subagentCompleted, 0
+		return chat.SubagentCompleted, 0
 	case "turn_aborted":
-		return subagentStopped, 0
+		return chat.SubagentStopped, 0
 	case "token_count":
 		if p.Info != nil && p.Info.LastTokenUsage != nil {
 			usage := p.Info.LastTokenUsage

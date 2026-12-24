@@ -1,0 +1,9 @@
+package manifest
+
+import "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/qwen"
+
+// agentScreens is the manifest of each agent that has a folder under
+// `adapters/agents`, by the file it is in.
+func agentScreens() map[string][]byte {
+	return map[string][]byte{"qwen/screen.json": qwen.Screen}
+}

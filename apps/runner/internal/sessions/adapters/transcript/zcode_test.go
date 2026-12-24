@@ -76,7 +76,7 @@ func followZCode(t *testing.T, db, directory string, created time.Time, sink *ba
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = reader.Follow(ctx, session, 64<<10, 256, nil, sink.emit)
+		_ = reader.Follow(ctx, session, 64<<10, 256, nil, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 }
@@ -112,8 +112,8 @@ func TestAZCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
 	sink := &batches{}
 	followZCode(t, z.path, dir, start, sink)
 
-	eventually(t, "the conversation", func() bool { return len(sink.entries()) == 4 })
-	got := sink.entries()
+	eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 4 })
+	got := sink.Entries()
 	if block := blockOf(got[0]); got[0]["type"] != "user" || block["text"] != "Create HELLO.md" {
 		t.Fatalf("first entry = %v, want the person's words", got[0])
 	}
@@ -195,7 +195,7 @@ func TestABurstOfZCodeTurnsArrivesWhole(t *testing.T) {
 
 	eventually(t, "every turn", func() bool { return lastText(sink) == "turn 25" })
 	seen := map[string]bool{}
-	for _, entry := range sink.entries() {
+	for _, entry := range sink.Entries() {
 		if text, _ := blockOf(entry)["text"].(string); text != "" {
 			seen[text] = true
 		}

@@ -1,4 +1,4 @@
-package transcript_test
+package qwen_test
 
 import (
 	"encoding/json"
@@ -9,18 +9,20 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-// qwenProject is where Qwen Code files the conversations of `/home/dev/src/app`.
-const qwenProject = "-home-dev-src-app"
+// conversation is the session's own, a UUID.
+const conversation = "3f1c2b8e-4a5d-4c6e-9f70-1a2b3c4d5e6f"
 
-// writeQwen puts a conversation file in a Qwen `projects/` folder, under
-// qwenProject, last written at.
-// writeQwenFile writes one more file into the project's chats folder.
-func writeQwenFile(t *testing.T, projects, name, body string) {
+// projectFolder is where Qwen Code files the conversations of `/home/dev/src/app`.
+const projectFolder = "-home-dev-src-app"
+
+// writeFile writes one more file into the project's chats folder.
+func writeFile(t *testing.T, projects, name, body string) {
 	t.Helper()
-	path := filepath.Join(projects, qwenProject, "chats", name)
+	path := filepath.Join(projects, projectFolder, "chats", name)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -29,9 +31,11 @@ func writeQwenFile(t *testing.T, projects, name, body string) {
 	}
 }
 
-func writeQwen(t *testing.T, projects, name, body string, at time.Time) {
+// writeConversation puts a conversation file in a Qwen `projects/` folder, under
+// projectFolder, last written at.
+func writeConversation(t *testing.T, projects, name, body string, at time.Time) {
 	t.Helper()
-	dir := filepath.Join(projects, qwenProject, "chats")
+	dir := filepath.Join(projects, projectFolder, "chats")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +48,7 @@ func writeQwen(t *testing.T, projects, name, body string, at time.Time) {
 	}
 }
 
-// A conversation Qwen Code 0.28.4 wrote (testdata/qwen, its paths scrubbed):
+// A conversation Qwen Code 0.28.4 wrote (testdata, its paths scrubbed):
 // a thought and a command, an approved write, a write again, a turn stopped
 // before it answered, a command the person refused, a rewind, and a reply.
 // It reaches the chat as the transcript lines it already draws, and none of
@@ -53,25 +57,26 @@ func writeQwen(t *testing.T, projects, name, body string, at time.Time) {
 // empty Chat tab on a Qwen session, the memory catalog drawn as something
 // the person said, or a refused command drawn as one that ran.
 func TestAQwenConversationReadsAsTheChatsTranscript(t *testing.T) {
-	sample, err := os.ReadFile(filepath.Join("testdata", "qwen", "conversation.jsonl"))
+	sample, err := os.ReadFile(filepath.Join("testdata", "conversation.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	projects := t.TempDir()
-	writeQwen(t, projects, conversation, string(sample), time.Now())
-	sink := &batches{}
-	followSession(t, transcript.Options{QwenProjects: projects},
+	writeConversation(t, projects, conversation, string(sample), time.Now())
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{QwenProjects: projects}),
 		domain.Session{Agent: domain.AgentQwen, Place: domain.PlaceFolder, Folder: "/home/dev/src/app",
 			Launch: domain.Launch{Conversation: conversation}}, sink)
 
-	eventually(t, "the conversation", func() bool { return len(sink.entries()) == 20 })
-	got := sink.entries()
+	chattest.Eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 20 })
+	got := sink.Entries()
+	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), got)
 	var said []string
 	for _, entry := range got {
 		if encoded, _ := json.Marshal(entry); strings.Contains(string(encoded), "memory catalog") {
 			t.Fatalf("entry %v is the memory catalog Qwen keeps for the model", entry)
 		}
-		if block := blockOf(entry); entry["type"] == "user" && block["type"] == "text" {
+		if block := chattest.Block(entry); entry["type"] == "user" && block["type"] == "text" {
 			said = append(said, block["text"].(string))
 		}
 	}
@@ -79,7 +84,7 @@ func TestAQwenConversationReadsAsTheChatsTranscript(t *testing.T) {
 		"a slow plain one", "plain last words", "a danger command", "plain after rewind"}; strings.Join(said, "|") != strings.Join(want, "|") {
 		t.Fatalf("prompts = %q, want %q", said, want)
 	}
-	first := blocksOf(got[1])
+	first := chattest.Blocks(got[1])
 	if len(first) != 3 || first[0]["type"] != "thinking" || first[1]["text"] != "Let me look." || first[2]["name"] != "Bash" {
 		t.Fatalf("first reply = %v, want the thought, the text and the command", first)
 	}
@@ -89,19 +94,19 @@ func TestAQwenConversationReadsAsTheChatsTranscript(t *testing.T) {
 	if message, _ := got[1]["message"].(map[string]any); message["model"] != "fake-model" {
 		t.Fatalf("reply names model %v, want the one that answered", message["model"])
 	}
-	if result := blockOf(got[2]); result["tool_use_id"] != first[2]["id"] || result["is_error"] == true ||
+	if result := chattest.Block(got[2]); result["tool_use_id"] != first[2]["id"] || result["is_error"] == true ||
 		!strings.Contains(result["content"].(string), "hello-from-tool") {
 		t.Fatalf("result = %v, want the command's output", result)
 	}
-	write := blocksOf(got[5])
+	write := chattest.Blocks(got[5])
 	if input, _ := write[1]["input"].(map[string]any); write[1]["name"] != "Write" || input["file_path"] != "/home/dev/src/app/hello.txt" {
 		t.Fatalf("write = %v, want write_file as Write", write)
 	}
-	refused := blockOf(got[17])
+	refused := chattest.Block(got[17])
 	if refused["type"] != "tool_result" || refused["is_error"] != true || !strings.Contains(refused["content"].(string), "did not allow") {
 		t.Fatalf("refused = %v, want the refusal as an error", refused)
 	}
-	if reply := blockOf(got[19]); reply["text"] != "Done: plain after rewind" {
+	if reply := chattest.Block(got[19]); reply["text"] != "Done: plain after rewind" {
 		t.Fatalf("last entry = %v, want the reply after the rewind", got[19])
 	}
 }
@@ -121,20 +126,20 @@ func TestAQwenMessageReadsAsWhatThePersonTyped(t *testing.T) {
 		`{"text":"run the tests"},{"text":"<qwen:user-prompt-submit-context>\nbranch is dirty\n</qwen:user-prompt-submit-context>"}]}}`
 	shown := `{"uuid":"u3","type":"user","provenance":"real_user","systemPayload":{"displayText":"fix it 🎉"},` +
 		`"message":{"role":"user","parts":[{"text":"fix it 🎉 with the pasted image"},{"inlineData":{"mimeType":"image/png","data":"AA=="}}]}}`
-	writeQwen(t, projects, conversation, atFile+"\n"+hooked+"\n"+shown+"\n", time.Now())
-	sink := &batches{}
-	followSession(t, transcript.Options{QwenProjects: projects},
+	writeConversation(t, projects, conversation, atFile+"\n"+hooked+"\n"+shown+"\n", time.Now())
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{QwenProjects: projects}),
 		domain.Session{Agent: domain.AgentQwen, Place: domain.PlaceFolder, Folder: "/home/dev/src/app",
 			Launch: domain.Launch{Conversation: conversation}}, sink)
 
-	eventually(t, "the messages", func() bool { return len(sink.entries()) == 3 })
-	got := sink.entries()
+	chattest.Eventually(t, "the messages", func() bool { return len(sink.Entries()) == 3 })
+	got := sink.Entries()
 	for i, want := range []string{"@a.txt explain this", "run the tests"} {
-		if blocks := blocksOf(got[i]); len(blocks) != 1 || blocks[0]["text"] != want {
+		if blocks := chattest.Blocks(got[i]); len(blocks) != 1 || blocks[0]["text"] != want {
 			t.Fatalf("message %d = %v, want %q alone", i, blocks, want)
 		}
 	}
-	if blocks := blocksOf(got[2]); len(blocks) != 2 || blocks[0]["text"] != "fix it 🎉" || blocks[1]["type"] != "image" {
+	if blocks := chattest.Blocks(got[2]); len(blocks) != 2 || blocks[0]["text"] != "fix it 🎉" || blocks[1]["type"] != "image" {
 		t.Fatalf("the shown message = %v, want its text and its image", blocks)
 	}
 }
@@ -163,25 +168,25 @@ func TestAQwenSessionFollowsTheConversationItMovedTo(t *testing.T) {
 	if got := reader.SavedConversation(worktree); got != domain.SavingUnknown {
 		t.Fatalf("with nothing launched here, saved = %v, want SavingUnknown", got)
 	}
-	writeQwenFile(t, projects, conversation+".runtime.json", "{}")
+	writeFile(t, projects, conversation+".runtime.json", "{}")
 	if got := reader.SavedConversation(worktree); got != domain.NotSaved {
 		t.Fatalf("launched with nothing written, saved = %v, want NotSaved: `--resume <id>` would exit on it", got)
 	}
-	writeQwenFile(t, projects, filepath.Join("archive", conversation+".jsonl"), line)
+	writeFile(t, projects, filepath.Join("archive", conversation+".jsonl"), line)
 	if got := reader.SavedConversation(worktree); got != domain.SavingUnknown {
 		t.Fatalf("archived, saved = %v, want SavingUnknown: Qwen refuses the id it archived", got)
 	}
-	if err := os.Remove(filepath.Join(projects, qwenProject, "chats", "archive", conversation+".jsonl")); err != nil {
+	if err := os.Remove(filepath.Join(projects, projectFolder, "chats", "archive", conversation+".jsonl")); err != nil {
 		t.Fatal(err)
 	}
 	fresh := "0b7f6a3e-1111-4c2d-9e8f-000000000001"
-	writeQwen(t, projects, fresh, line, created.Add(time.Minute))
-	writeQwen(t, projects, "0b7f6a3e-1111-4c2d-9e8f-00000000000e", line, created.Add(-time.Minute))
+	writeConversation(t, projects, fresh, line, created.Add(time.Minute))
+	writeConversation(t, projects, "0b7f6a3e-1111-4c2d-9e8f-00000000000e", line, created.Add(-time.Minute))
 	if got := reader.CurrentConversation(worktree); got != fresh {
 		t.Fatalf("after a fresh --continue, conversation = %q, want %q", got, fresh)
 	}
 
-	writeQwen(t, projects, conversation, line, created.Add(2*time.Minute))
+	writeConversation(t, projects, conversation, line, created.Add(2*time.Minute))
 	if got := reader.CurrentConversation(worktree); got != conversation {
 		t.Fatalf("named, conversation = %q, want %q", got, conversation)
 	}
@@ -189,8 +194,8 @@ func TestAQwenSessionFollowsTheConversationItMovedTo(t *testing.T) {
 		t.Fatalf("written, saved = %v, want Saved, so a restart reopens it by id", got)
 	}
 	cleared := "0b7f6a3e-1111-4c2d-9e8f-000000000002"
-	writeQwen(t, projects, cleared, line, created.Add(3*time.Minute))
-	writeQwen(t, projects, "0b7f6a3e-1111-4c2d-9e8f-000000000003",
+	writeConversation(t, projects, cleared, line, created.Add(3*time.Minute))
+	writeConversation(t, projects, "0b7f6a3e-1111-4c2d-9e8f-000000000003",
 		`{"uuid":"s1","type":"system","subtype":"session_source","systemPayload":{"sourceType":"agent"}}`+"\n"+line, created.Add(4*time.Minute))
 	if got := reader.CurrentConversation(worktree); got != cleared {
 		t.Fatalf("after a /clear, conversation = %q, want %q and not Qwen's own agent's", got, cleared)

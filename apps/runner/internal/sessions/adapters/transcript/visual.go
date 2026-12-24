@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
@@ -90,7 +91,7 @@ func CheckVisual(spec []byte) []string {
 // session's clean-up takes it. The spec is kept as the agent wrote it,
 // compacted; CheckVisual is the caller's.
 func SaveVisual(filesDir, sessionID string, spec []byte, now time.Time) (VisualEntry, error) {
-	if !conversationPattern.MatchString(sessionID) {
+	if !chat.ConversationPattern.MatchString(sessionID) {
 		return VisualEntry{}, fmt.Errorf("session id %q", sessionID)
 	}
 	var compact bytes.Buffer

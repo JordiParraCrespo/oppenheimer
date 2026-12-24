@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -17,8 +18,8 @@ import (
 // of each; and the lines that are a subagent's own, by subagent.
 func subagentEntries(sink *batches) (map[string]map[string]any, map[string][]map[string]any) {
 	metas, lines := map[string]map[string]any{}, map[string][]map[string]any{}
-	for _, entry := range sink.entries() {
-		if entry["type"] == transcript.SubagentEntryType {
+	for _, entry := range sink.Entries() {
+		if entry["type"] == chat.SubagentEntryType {
 			metas[entry["id"].(string)] = entry
 			continue
 		}
@@ -73,8 +74,8 @@ func TestAClaudeCodeSubagentsWorkReachesTheChatUnderItsCall(t *testing.T) {
 	if call := blockOf(lines["aefc16f829bffe71f"][1]); call["name"] != "Grep" {
 		t.Fatalf("the subagent's call = %v", call)
 	}
-	for _, entry := range sink.entries()[:2] {
-		if entry["isSidechain"] == true || entry["type"] == transcript.SubagentEntryType {
+	for _, entry := range sink.Entries()[:2] {
+		if entry["isSidechain"] == true || entry["type"] == chat.SubagentEntryType {
 			t.Fatal("a subagent's entry came before the session's own history")
 		}
 	}
@@ -130,7 +131,7 @@ func TestACodexSubagentsRolloutIsFollowedAsTheSessionsSubagent(t *testing.T) {
 		metas, lines := subagentEntries(sink)
 		return metas["thr-child"]["tokens"] == float64(31000) && len(lines["thr-child"]) == 1
 	})
-	if prompt := blockOf(sink.entries()[0]); prompt["text"] != "Review the wallet" {
+	if prompt := blockOf(sink.Entries()[0]); prompt["text"] != "Review the wallet" {
 		t.Fatalf("the session's chat starts with %v, want its own prompt", prompt)
 	}
 	metas, lines := subagentEntries(sink)
@@ -272,7 +273,7 @@ func TestAnOpenCodeSubagentOpenCodeWillNotServeLeavesTheChatAlone(t *testing.T) 
 	sink := &batches{}
 	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword}, sink)
 	eventually(t, "the session's own conversation", func() bool {
-		for _, entry := range sink.entries() {
+		for _, entry := range sink.Entries() {
 			if entry["isSidechain"] != true && entry["type"] == "user" && blockOf(entry)["tool_use_id"] == "call-task" {
 				return true
 			}

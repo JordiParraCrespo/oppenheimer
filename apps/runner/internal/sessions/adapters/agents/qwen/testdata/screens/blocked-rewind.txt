@@ -1,0 +1,5 @@
+  ╭────────────────────────────────────────╮
+  │ Rewind Conversation (12 turns)  │
+  │ ↑ #6 plain gap 0.05  │
+  │ ↑↓ to navigate · Enter to select · Esc to cancel │
+  ╰────────────────────────────────────────╯

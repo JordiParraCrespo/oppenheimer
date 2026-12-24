@@ -130,8 +130,8 @@ func TestAHermesSessionsConversationReadsAsTheChat(t *testing.T) {
 	followSession(t, transcript.Options{HermesState: path},
 		domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: created}, sink)
 
-	eventually(t, "the conversation", func() bool { return len(sink.entries()) == 6 })
-	got := sink.entries()
+	eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 6 })
+	got := sink.Entries()
 	if block := blockOf(got[0]); got[0]["type"] != "user" || block["text"] != "Fix the wallet test" {
 		t.Fatalf("first entry = %v, want the prompt", got[0])
 	}
@@ -159,7 +159,7 @@ func TestAHermesSessionsConversationReadsAsTheChat(t *testing.T) {
 		t.Fatalf("sixth entry = %v, want the reply", got[5])
 	}
 	time.Sleep(1500 * time.Millisecond)
-	if n := len(sink.entries()); n != 6 {
+	if n := len(sink.Entries()); n != 6 {
 		t.Fatalf("%d entries, want the six of this session's conversation and nothing else", n)
 	}
 	if !historyEnded(sink) {
@@ -168,9 +168,9 @@ func TestAHermesSessionsConversationReadsAsTheChat(t *testing.T) {
 }
 
 func historyEnded(sink *batches) bool {
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
-	for _, batch := range sink.got {
+	sink.Mu.Lock()
+	defer sink.Mu.Unlock()
+	for _, batch := range sink.Got {
 		if batch.History == app.HistoryEnd {
 			return true
 		}
@@ -179,10 +179,10 @@ func historyEnded(sink *batches) bool {
 }
 
 func resets(sink *batches) int {
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
+	sink.Mu.Lock()
+	defer sink.Mu.Unlock()
 	n := 0
-	for _, batch := range sink.got {
+	for _, batch := range sink.Got {
 		if batch.Reset {
 			n++
 		}
@@ -207,14 +207,14 @@ func TestAHermesChatFollowsNewRowsAndStartsOverOnAnUndo(t *testing.T) {
 
 	hermesSession(t, db, "s1", "cli", worktree, time.Now())
 	hermesRow(t, db, "s1", "user", "What is in README.md?", nil)
-	eventually(t, "the prompt", func() bool { return len(sink.entries()) == 1 })
+	eventually(t, "the prompt", func() bool { return len(sink.Entries()) == 1 })
 	hermesRow(t, db, "s1", "assistant", "A title and an install line.", nil)
-	eventually(t, "the reply", func() bool { return len(sink.entries()) == 2 })
+	eventually(t, "the reply", func() bool { return len(sink.Entries()) == 2 })
 	before := resets(sink)
 
 	exec(t, db, `UPDATE messages SET active = 0 WHERE role = 'assistant'`)
-	eventually(t, "the undo", func() bool { return resets(sink) > before && len(sink.entries()) == 1 })
-	if text := blockOf(sink.entries()[0])["text"]; text != "What is in README.md?" {
+	eventually(t, "the undo", func() bool { return resets(sink) > before && len(sink.Entries()) == 1 })
+	if text := blockOf(sink.Entries()[0])["text"]; text != "What is in README.md?" {
 		t.Fatalf("after the undo the chat shows %v, want the prompt alone", text)
 	}
 }
@@ -243,8 +243,8 @@ func TestAHermesChatReadsACompactedConversationWhole(t *testing.T) {
 	sink := &batches{}
 	followSession(t, transcript.Options{HermesState: path},
 		domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: created}, sink)
-	eventually(t, "the conversation", func() bool { return len(sink.entries()) == 3 })
-	got := sink.entries()
+	eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 3 })
+	got := sink.Entries()
 	for i, want := range []string{"Port the API", "Now the tests", "Tests pass."} {
 		if text := blockOf(got[i])["text"]; text != want {
 			t.Fatalf("entry %d = %v, want %q", i, text, want)
@@ -324,9 +324,9 @@ func TestAHermesChatShowsACompactedInPlaceConversationOnce(t *testing.T) {
 	sink := &batches{}
 	followSession(t, transcript.Options{HermesState: path},
 		domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: created}, sink)
-	eventually(t, "the conversation", func() bool { return sink.historyEnded() })
+	eventually(t, "the conversation", func() bool { return sink.HistoryEnded() })
 	var texts []string
-	for _, entry := range sink.entries() {
+	for _, entry := range sink.Entries() {
 		for _, block := range blocksOf(entry) {
 			switch block["type"] {
 			case "text":
@@ -363,37 +363,8 @@ CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT
 	sink := &batches{}
 	followSession(t, transcript.Options{HermesState: path},
 		domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: created}, sink)
-	eventually(t, "the conversation", func() bool { return len(sink.entries()) == 2 })
-	if text := blockOf(sink.entries()[1])["text"]; text != "Fixed." {
+	eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 2 })
+	if text := blockOf(sink.Entries()[1])["text"]; text != "Fixed." {
 		t.Fatalf("the reply reads %v, want Fixed.", text)
 	}
-}
-
-// blocksOf is every content block of an entry, its content as one text block
-// when it is text.
-func blocksOf(entry map[string]any) []map[string]any {
-	message, _ := entry["message"].(map[string]any)
-	if text, ok := message["content"].(string); ok {
-		return []map[string]any{{"type": "text", "text": text}}
-	}
-	raw, _ := message["content"].([]any)
-	var out []map[string]any
-	for _, block := range raw {
-		if b, ok := block.(map[string]any); ok {
-			out = append(out, b)
-		}
-	}
-	return out
-}
-
-// historyEnded is whether the history a reset started has all arrived.
-func (b *batches) historyEnded() bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	for _, batch := range b.got {
-		if batch.History == app.HistoryEnd {
-			return true
-		}
-	}
-	return false
 }

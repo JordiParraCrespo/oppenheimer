@@ -57,7 +57,7 @@ nothing reads or relays the person's Claude credentials.
   its signature) is dropped, and a tool's output and the file a tool wrote
   are cut (4 KB and 6 KB). An image, pasted with a prompt or in a tool's
   result (a screenshot the agent read), goes as a JPEG preview in the room
-  the entry has left under the link's 64 KB (`image_preview.go`: the
+  the entry has left under the link's 64 KB (`chat/preview.go`: the
   largest side from 1600px down that fits, on white where it was
   transparent); one with no room, or a WebP the standard library cannot
   read, is only named. The console shows the previews as tiles that open

@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
@@ -44,16 +45,16 @@ const (
 
 // Shared is one file an agent shared, as the chat entry the console reads.
 type Shared struct {
-	Type      string           `json:"type"`
-	ID        string           `json:"id"`
-	Timestamp string           `json:"timestamp"`
-	Name      string           `json:"name"`
-	Path      string           `json:"path"`
-	Size      int64            `json:"size"`
-	MediaType string           `json:"media_type"`
-	Caption   string           `json:"caption,omitempty"`
-	Preview   *chatImageSource `json:"preview,omitempty"`
-	Text      *string          `json:"text,omitempty"`
+	Type      string            `json:"type"`
+	ID        string            `json:"id"`
+	Timestamp string            `json:"timestamp"`
+	Name      string            `json:"name"`
+	Path      string            `json:"path"`
+	Size      int64             `json:"size"`
+	MediaType string            `json:"media_type"`
+	Caption   string            `json:"caption,omitempty"`
+	Preview   *chat.ImageSource `json:"preview,omitempty"`
+	Text      *string           `json:"text,omitempty"`
 }
 
 // Errors a share is refused with; the session service turns each into the
@@ -70,7 +71,7 @@ var (
 // The id only ever matches a name in the session's own folder, never joins a
 // path, so no id reaches outside it.
 func ReadShared(filesDir, sessionID, id string) (Shared, error) {
-	if !conversationPattern.MatchString(sessionID) || !conversationPattern.MatchString(id) {
+	if !chat.ConversationPattern.MatchString(sessionID) || !chat.ConversationPattern.MatchString(id) {
 		return Shared{}, ErrSharedMissing
 	}
 	dir := SharedDir(filesDir, sessionID)
@@ -104,7 +105,7 @@ func ReadShared(filesDir, sessionID, id string) (Shared, error) {
 // the session's folder in filesDir, written whole (a temp file, renamed) so
 // the follower never reads half of one. now names when it was shared.
 func SaveShared(filesDir, sessionID, path, caption string, now time.Time) (Shared, error) {
-	if !conversationPattern.MatchString(sessionID) {
+	if !chat.ConversationPattern.MatchString(sessionID) {
 		return Shared{}, fmt.Errorf("session id %q", sessionID)
 	}
 	info, err := os.Stat(path)
@@ -166,9 +167,9 @@ func fill(shared *Shared, data []byte) {
 	if err != nil {
 		return
 	}
-	room := SharedEntryMax - len(bare) - previewOverhead
-	if strings.HasPrefix(shared.MediaType, "image/") && room >= previewMinBytes {
-		shared.Preview = previewBytes(data, room)
+	room := SharedEntryMax - len(bare) - chat.PreviewOverhead
+	if strings.HasPrefix(shared.MediaType, "image/") && room >= chat.PreviewMinBytes {
+		shared.Preview = chat.PreviewBytes(data, room)
 		return
 	}
 	if isText(shared.MediaType) && len(data) <= sharedTextMax && utf8.Valid(data) {

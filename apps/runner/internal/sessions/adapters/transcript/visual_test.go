@@ -57,10 +57,10 @@ func TestAVisualReachesTheChatBesideSharedFiles(t *testing.T) {
 		defer close(done)
 		_ = transcript.New(transcript.Options{ClaudeProjects: projects, FilesDir: files}).Follow(ctx,
 			domain.Session{ID: conversation, Agent: domain.AgentClaude, Launch: domain.Launch{Conversation: conversation}},
-			64<<10, 256, nil, sink.emit)
+			64<<10, 256, nil, sink.Emit)
 	}()
-	eventually(t, "the history and the visual", func() bool { return len(sink.entries()) == 3 })
-	entry := sink.entries()[2]
+	eventually(t, "the history and the visual", func() bool { return len(sink.Entries()) == 3 })
+	entry := sink.Entries()[2]
 	if entry["type"] != transcript.VisualEntryType {
 		t.Fatalf("third entry: %v", entry)
 	}

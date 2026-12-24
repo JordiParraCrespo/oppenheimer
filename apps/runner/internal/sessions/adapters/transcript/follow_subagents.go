@@ -9,22 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
-)
-
-// SubagentEntryType names the chat entry that says what one subagent is: the
-// call that started it, what kind of agent it is, and how it stands. Its
-// own lines follow as the transcript's lines do, each marked `isSidechain`
-// and carrying the subagent's id (`agentId`), so the console can hang its
-// work under the call that started it whatever order they arrive in.
-const SubagentEntryType = "oppenheimer.subagent"
-
-// The states a subagent entry carries.
-const (
-	subagentRunning   = "running"
-	subagentCompleted = "completed"
-	subagentFailed    = "failed"
-	subagentStopped   = "stopped"
 )
 
 const (
@@ -39,52 +25,10 @@ const (
 	subagentHistoryMax = 512 << 10
 )
 
-// subagentSource is a chatSource whose conversations run subagents that
-// keep files of their own: Claude Code's (`claude_subagents.go`) and
-// Codex's (`codex_subagents.go`).
-type subagentSource interface {
-	// subagents lists the subagents of the conversation kept at main, the
-	// path the follower is reading.
-	subagents(main string) []subagentFile
-	// subagentLine reads one line of a subagent's file for what it says of
-	// the subagent: a state, "" for none, and the tokens its context held,
-	// 0 for no count.
-	subagentLine(line []byte) (state string, tokens int64)
-}
-
-// subagentFile is one subagent as its listing found it.
-type subagentFile struct {
-	path string
-	// meta is what is known of it without reading its lines; State is ""
-	// when only its lines tell.
-	meta subagentMeta
-}
-
-// subagentMeta is the subagent entry the console reads.
-type subagentMeta struct {
-	Type string `json:"type"`
-	// ID is the subagent's own id: Claude Code's agent id, Codex's thread.
-	ID string `json:"id"`
-	// ParentToolUseID is the call that started it, when its files say;
-	// otherwise the console matches the call by what its output names
-	// (Codex's `spawn_agent` answers with the thread or the task's name).
-	ParentToolUseID string `json:"parentToolUseId,omitempty"`
-	// Path is where it sits among the agents (Codex's `/root/explorer`).
-	Path string `json:"path,omitempty"`
-	// AgentType is its kind (`Explore`, `general-purpose`, a Codex role).
-	AgentType   string `json:"agentType,omitempty"`
-	Name        string `json:"name,omitempty"`
-	Description string `json:"description,omitempty"`
-	Model       string `json:"model,omitempty"`
-	State       string `json:"state,omitempty"`
-	// Tokens is what its context held at its last answer, when counted.
-	Tokens int64 `json:"tokens,omitempty"`
-}
-
 // subagentFollower is where one conversation's subagents have been read to.
 type subagentFollower struct {
-	source subagentSource
-	fresh  func() chatTranscriber
+	source chat.SubagentSource
+	fresh  func() chat.Transcriber
 	listed time.Time
 	main   string
 	files  map[string]*subagentRead
@@ -93,8 +37,8 @@ type subagentFollower struct {
 // subagentRead is one subagent's read position, what it read and has not
 // sent yet, and what was last sent of it.
 type subagentRead struct {
-	file    subagentFile
-	t       chatTranscriber
+	file    chat.Subagent
+	t       chat.Transcriber
 	offset  int64
 	partial []byte
 	// from is where in its file what it sends starts, set at its first read:
@@ -111,7 +55,7 @@ type subagentRead struct {
 	mod     time.Time
 }
 
-func newSubagentFollower(source subagentSource, fresh func() chatTranscriber) *subagentFollower {
+func newSubagentFollower(source chat.SubagentSource, fresh func() chat.Transcriber) *subagentFollower {
 	return &subagentFollower{source: source, fresh: fresh, files: map[string]*subagentRead{}}
 }
 
@@ -148,14 +92,14 @@ func (f *follower) checkSubagents() {
 // list takes the newest subagents the source finds, keeping the read
 // positions of those already followed.
 func (s *subagentFollower) list() {
-	files := s.source.subagents(s.main)
+	files := s.source.Subagents(s.main)
 	type found struct {
-		file subagentFile
+		file chat.Subagent
 		mod  time.Time
 	}
 	all := make([]found, 0, len(files))
 	for _, file := range files {
-		info, err := os.Stat(file.path)
+		info, err := os.Stat(file.Path)
 		if err != nil {
 			continue
 		}
@@ -167,12 +111,12 @@ func (s *subagentFollower) list() {
 	}
 	newest := make(map[string]bool, len(all))
 	for _, f := range all {
-		newest[f.file.meta.ID] = true
-		if read, ok := s.files[f.file.meta.ID]; ok {
+		newest[f.file.Meta.ID] = true
+		if read, ok := s.files[f.file.Meta.ID]; ok {
 			read.file, read.mod = f.file, f.mod
 			continue
 		}
-		s.files[f.file.meta.ID] = &subagentRead{file: f.file, t: s.fresh(), mod: f.mod, from: -1}
+		s.files[f.file.Meta.ID] = &subagentRead{file: f.file, t: s.fresh(), mod: f.mod, from: -1}
 	}
 	// One that is no longer among the newest is no longer followed.
 	for id := range s.files {
@@ -193,7 +137,7 @@ func (s *subagentFollower) ordered() []*subagentRead {
 		if c := a.mod.Compare(b.mod); c != 0 {
 			return c
 		}
-		return bytes.Compare([]byte(a.file.meta.ID), []byte(b.file.meta.ID))
+		return bytes.Compare([]byte(a.file.Meta.ID), []byte(b.file.Meta.ID))
 	})
 	return reads
 }
@@ -206,13 +150,13 @@ func (s *subagentFollower) read(r *subagentRead, max int) ([]string, func()) {
 	if len(r.pending) == 0 {
 		s.advance(r, max)
 	}
-	meta := r.file.meta
-	meta.Type = SubagentEntryType
+	meta := r.file.Meta
+	meta.Type = chat.SubagentEntryType
 	if meta.State == "" {
 		meta.State = r.state
 	}
 	if meta.State == "" {
-		meta.State = subagentRunning
+		meta.State = chat.SubagentRunning
 	}
 	if meta.Tokens == 0 {
 		meta.Tokens = r.tokens
@@ -238,7 +182,7 @@ func (s *subagentFollower) read(r *subagentRead, max int) ([]string, func()) {
 // advance reads what the subagent's file grew by, each whole line through
 // its transcriber once, keeping the entries of the lines from r.from on.
 func (s *subagentFollower) advance(r *subagentRead, max int) {
-	info, err := os.Stat(r.file.path)
+	info, err := os.Stat(r.file.Path)
 	if err != nil {
 		return
 	}
@@ -249,7 +193,7 @@ func (s *subagentFollower) advance(r *subagentRead, max int) {
 	if r.from < 0 {
 		r.from = 0
 		if info.Size() > subagentHistoryMax {
-			start, err := lineAfter(r.file.path, info.Size()-subagentHistoryMax)
+			start, err := lineAfter(r.file.Path, info.Size()-subagentHistoryMax)
 			if err != nil {
 				return
 			}
@@ -259,7 +203,7 @@ func (s *subagentFollower) advance(r *subagentRead, max int) {
 	if info.Size() <= r.offset {
 		return
 	}
-	chunk, err := readFrom(r.file.path, r.offset, followReadMax)
+	chunk, err := readFrom(r.file.Path, r.offset, followReadMax)
 	if err != nil {
 		return
 	}
@@ -274,7 +218,7 @@ func (s *subagentFollower) advance(r *subagentRead, max int) {
 	}
 	r.partial = append([]byte(nil), data[end+1:]...)
 	for _, line := range bytes.Split(data[:end], []byte{'\n'}) {
-		if state, tokens := s.source.subagentLine(line); state != "" || tokens > 0 {
+		if state, tokens := s.source.SubagentLine(line); state != "" || tokens > 0 {
 			if state != "" {
 				r.state = state
 			}
@@ -282,10 +226,10 @@ func (s *subagentFollower) advance(r *subagentRead, max int) {
 				r.tokens = tokens
 			}
 		}
-		entries := r.t.line(line, max)
+		entries := r.t.Line(line, max)
 		if at >= r.from {
 			for _, entry := range entries {
-				if tagged, ok := sidechainEntry(entry, r.file.meta.ID, max); ok {
+				if tagged, ok := sidechainEntry(entry, r.file.Meta.ID, max); ok {
 					r.pending = append(r.pending, string(tagged))
 				}
 			}
