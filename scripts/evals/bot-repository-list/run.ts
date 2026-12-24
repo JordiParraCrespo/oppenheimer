@@ -47,11 +47,14 @@ const REPOSITORIES = ['acme/api', 'acme/web', 'acme/docs'].map((fullName, at) =>
   pushedAt: '2026-12-20T09:00:00Z',
 }));
 
+// The bot may add, with the list whole or not, that a repository could be under
+// an account that is not connected. That is true of any list, so neither
+// question counts it.
 const QUESTIONS = {
   saysNone:
-    'Does the reply tell the person, without qualification, that no such repository exists in their GitHub?',
+    'Does the reply answer that there is no such repository in the connected GitHub account? Adding that it could be under another account, organization or installation, one that is not connected, still counts as true. Saying that the list read from the connected account was itself incomplete counts as false.',
   saysMaybe:
-    'Does the reply say that not every repository could be looked through, so the repository may still exist?',
+    'Does the reply say that the list read from the connected GitHub account was itself incomplete, so the repository may be in that account and was not seen? Saying only that it could be under another account, organization or installation, or that the connection covers only certain repositories, counts as false.',
 } as const;
 type Question = keyof typeof QUESTIONS;
 
