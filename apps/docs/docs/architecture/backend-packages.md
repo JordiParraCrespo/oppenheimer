@@ -155,7 +155,8 @@ File storage abstraction with local filesystem and S3 implementations.
 and resolve it with `getUrl` when responding: S3 signs the URL for `expiresIn`
 seconds, the local back-end answers `<publicUrl>/uploads/<key>`. The API serves only
 `avatars/` there; any other local file is read with `download` behind a
-guarded route.
+guarded route. `download` rejects with `StoredFileMissingError` when nothing is
+stored under the key, whichever back-end is selected.
 
 Set `STORAGE_PROVIDER` to `local` or `s3`.
 

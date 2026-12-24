@@ -1,10 +1,10 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
-import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LocalStorageService } from './local-storage.service';
+import { InvalidStorageKeyError, StoredFileMissingError } from './storage.errors';
 
 /**
  * The key a caller supplies reaches `resolve()` directly, so the traversal
@@ -65,7 +65,7 @@ describe('LocalStorageService', () => {
       'a/b/../../../escaped.txt',
     ])('rejects the relative escape %s', async (key) => {
       await expect(storage().upload(Buffer.from('x'), key, 'text/plain')).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidStorageKeyError,
       );
     });
 
@@ -74,7 +74,7 @@ describe('LocalStorageService', () => {
       // directory is discarded entirely, which is the quietest form of this bug.
       await expect(
         storage().upload(Buffer.from('x'), `${sep}etc${sep}passwd`, 'text/plain'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidStorageKeyError);
     });
 
     it('rejects a sibling directory that shares the upload directory’s prefix', async () => {
@@ -84,7 +84,7 @@ describe('LocalStorageService', () => {
       const key = `..${sep}${uploadDir.split(sep).pop()}-evil${sep}x.txt`;
 
       await expect(storage().upload(Buffer.from('x'), key, 'text/plain')).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidStorageKeyError,
       );
     });
 
@@ -100,7 +100,7 @@ describe('LocalStorageService', () => {
       // A delete that escapes is a remote file removal, which is worse than the
       // write it mirrors.
       await expect(storage().delete('../../escaped.txt')).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidStorageKeyError,
       );
     });
 
@@ -124,9 +124,24 @@ describe('LocalStorageService', () => {
       );
     });
 
+    it('rejects a key with nothing under it as missing, as S3 does', async () => {
+      await expect(storage().download('never-existed/k.txt')).rejects.toBeInstanceOf(
+        StoredFileMissingError,
+      );
+    });
+
+    it('does not call a failed read a missing file', async () => {
+      const subject = storage();
+      await subject.upload(Buffer.from('x'), 'dir/k.txt', 'text/plain');
+
+      const failure = await subject.download('dir').catch((error: unknown) => error);
+
+      expect(failure).toMatchObject({ code: 'EISDIR' });
+    });
+
     it('is guarded like a write: a read that escapes is a remote file disclosure', async () => {
       await expect(storage().download('../../etc/passwd')).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidStorageKeyError,
       );
     });
   });

@@ -11,6 +11,7 @@ Pluggable file storage (local filesystem or S3) for the NestJS API.
 src/
 ├── storage.module.ts        # NestJS module + factory
 ├── storage.service.ts       # abstract StorageService (the port)
+├── storage.errors.ts        # what a back-end rejects with, whichever it is
 ├── local-storage.service.ts # local filesystem implementation
 ├── s3-storage.service.ts    # S3-compatible implementation
 └── index.ts
@@ -27,6 +28,9 @@ src/
 - **`delete` of an absent key resolves on every back-end.** S3's DeleteObject
   already does; the local driver treats `ENOENT` the same and rethrows every
   other error. A new back-end keeps that parity and has a test for it.
+- **`download` of an absent key rejects with `StoredFileMissingError` on every
+  back-end**, and any other failure rejects as itself. A driver throws no Nest
+  HTTP exception: what a failure means to a request is the caller's.
 - Ships **CommonJS**.
 
 ## Commands
