@@ -556,10 +556,13 @@ function checkSlices(dir, label, kind) {
 
 /**
  * A name a layer's files may be sorted under: what they are about, in
- * kebab-case. A bucket or another layer's name says nothing of that.
+ * kebab-case. A bucket or a layer's name says nothing of that, and a name some
+ * layer keeps for a kind of file (`events`, `prompts`) means that kind
+ * wherever it stands: other checks skip or pick files by it.
  */
 function isCapability(name) {
-  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && !DISSOLVED_DIRS[name] && !LAYERS[name];
+  const kept = Object.values(LAYERS).some((layer) => layer.dirs && name in layer.dirs);
+  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && !DISSOLVED_DIRS[name] && !LAYERS[name] && !kept;
 }
 
 function checkLayer(dir, label, spec) {

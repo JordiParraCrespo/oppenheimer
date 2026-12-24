@@ -2073,7 +2073,7 @@ queue (`bot-turns`, §8): it checks the chain before it enqueues a turn a
 bot asked for, and it picks the next turn by lane. Nothing else holds
 these numbers.
 
-**`BotChainPolicy`** (`domain/bot-chain.policy.ts`): a chain starts at
+**`BotChainPolicy`** (`domain/turns/bot-chain.policy.ts`): a chain starts at
 one message of yours and counts every turn a bot asks of another bot
 because of it (`bot_turn."chainId"`, `"chainDepth"`); the answer to an ask
 goes back on its own path and is not counted.

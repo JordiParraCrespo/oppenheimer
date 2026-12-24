@@ -304,6 +304,10 @@ test('domain/ and application/ sort files into folders by capability, one level 
     // A bucket, or another layer, is not a capability.
     ['widget/application/helpers/widget.policy.ts', 'layer-dir-not-admitted'],
     ['widget/application/domain/widget.policy.ts', 'layer-dir-not-admitted'],
+    // Nor is a name another layer keeps: the prompt-string check skips every prompts/.
+    ['widget/application/prompts/widget.policy.ts', 'layer-dir-not-admitted'],
+    ['widget/application/events/widget.policy.ts', 'layer-dir-not-admitted'],
+    ['widget/domain/event-handlers/widget.policy.ts', 'layer-dir-not-admitted'],
     // Only the two layers that grow by capability are grouped.
     ['widget/database/follow-ups/widget-reminder.repository.ts', 'layer-dir-not-admitted'],
   ]) {

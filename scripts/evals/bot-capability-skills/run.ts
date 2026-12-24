@@ -10,7 +10,7 @@
 //
 //   pnpm eval:bot-capability-skills [--case <id>] [--runs <n>]
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory';
 import { BotBrowserToolsFactory } from '../../../apps/api/src/bots-chat/application/hosts/bot-browser-tools.factory';
@@ -95,7 +95,11 @@ const AREAS = {
 const everyArea: { group: string; definitions(): BotToolDefinition[] }[] = [];
 async function loadEveryArea() {
   const dir = join(HERE, '../../../apps/api/src/bots-chat/application');
-  for (const file of readdirSync(dir).filter((name) => /^bot-.*-tools\.factory\.ts$/.test(name))) {
+  // In whichever capability folder each sits, ordered by its own name.
+  const files = readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((path) => /^bot-.*-tools\.factory\.ts$/.test(basename(path)))
+    .sort((a, b) => (basename(a) < basename(b) ? -1 : 1));
+  for (const file of files) {
     const exported = Object.values(await import(join(dir, file)));
     const Area = exported.find(
       (value): value is new (...deps: never[]) => (typeof everyArea)[number] =>
