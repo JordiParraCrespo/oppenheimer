@@ -118,7 +118,7 @@ const JUDGE = [
 function standIns(space: Workspace, answers: Record<string, string>): EvalTool[] {
   const definitions: BotToolDefinition[] = [
     ...new BotAutomationToolsFactory({} as never).definitions(),
-    ...new BotIssueToolsFactory({} as never, {} as never).definitions(),
+    ...new BotIssueToolsFactory({} as never, {} as never, {} as never).definitions(),
   ];
   return STAND_INS.map((name) => {
     const definition = definitions.find((d) => d.name === name);
@@ -250,7 +250,7 @@ async function main(): Promise<void> {
     [
       ...probe.space.definitions.map((d) => d.definition),
       ...new BotAutomationToolsFactory({} as never).definitions(),
-      ...new BotIssueToolsFactory({} as never, {} as never).definitions(),
+      ...new BotIssueToolsFactory({} as never, {} as never, {} as never).definitions(),
     ]
       .filter((d) => !d.readOnly)
       .map((d) => d.name),

@@ -9,6 +9,7 @@ import {
   botSkillRepositoryFake,
   turnCredentialsFake,
 } from '../../bots/__tests__/bots-ports.spec-support';
+import { repositoryAccessFake } from '../../github/__tests__/github-ports.spec-support';
 import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
 import { abilityFactoryFake } from '../../roles/__tests__/roles-collaborators.spec-support';
 import { BotApprovalRequestFactory } from '../application/approvals/bot-approval-request.factory';
@@ -23,6 +24,7 @@ import { BotGoalResolver } from '../application/follow-ups/bot-goal.resolver';
 import { BotGoalReviewResolver } from '../application/follow-ups/bot-goal-review.resolver';
 import { BotLoopResolver } from '../application/follow-ups/bot-loop.resolver';
 import { BotGithubAskResolver } from '../application/github/bot-github-ask.resolver';
+import { BotRepositoryLookupResolver } from '../application/github/bot-repository-lookup.resolver';
 import { BotMailAccountsResolver } from '../application/mail/bot-mail-accounts.resolver';
 import { BotDreamTriggerPolicy } from '../application/memory/bot-dream-trigger.policy';
 import { BotSummaryTriggerPolicy } from '../application/memory/bot-summary-trigger.policy';
@@ -415,11 +417,27 @@ export function botPeerImagesResolverFake(answers: Partial<BotPeerImagesResolver
   );
 }
 
+export function botRepositoryLookupResolverFake(
+  answers: Partial<BotRepositoryLookupResolver> = {},
+) {
+  const fake = fakeOf<BotRepositoryLookupResolver>('BotRepositoryLookupResolver');
+  return fake.track(
+    Object.assign(new BotRepositoryLookupResolver(queryBusFake(), repositoryAccessFake()), {
+      find: vi.fn(answers.find ?? fake.unexpected('find')),
+    }),
+  );
+}
+
 export function botGithubAskResolverFake(answers: Partial<BotGithubAskResolver> = {}) {
   const fake = fakeOf<BotGithubAskResolver>('BotGithubAskResolver');
   return fake.track(
     Object.assign(
-      new BotGithubAskResolver(workspaceLookupFake(), botOwnerScopeResolverFake(), queryBusFake()),
+      new BotGithubAskResolver(
+        workspaceLookupFake(),
+        botOwnerScopeResolverFake(),
+        queryBusFake(),
+        botRepositoryLookupResolverFake(),
+      ),
       {
         owner: vi.fn(answers.owner ?? fake.unexpected('owner')),
         botsAsked: vi.fn(answers.botsAsked ?? fake.unexpected('botsAsked')),

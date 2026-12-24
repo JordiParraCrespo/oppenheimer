@@ -15,7 +15,6 @@ const BEFORE_TIME = [
   'GoogleOAuthClient',
   'HttpMetricsModule',
   'InjectMetric',
-  'KeepsMarkup',
   'LoggingModule',
   'METRICS_REGISTRY',
   'MetricsModule',

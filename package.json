@@ -63,6 +63,7 @@
     "eval:bot-blocked-run": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-blocked-run/run.ts",
     "eval:bot-cloud-batch": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-cloud-batch/run.ts",
     "eval:bot-no-connector": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-no-connector/run.ts",
+    "eval:bot-repository-list": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-repository-list/run.ts",
     "eval:bot-first-chat": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-first-chat/run.ts",
     "eval:bot-merge-train": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-merge-train/run.ts",
     "eval:bot-places": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-places/run.ts",

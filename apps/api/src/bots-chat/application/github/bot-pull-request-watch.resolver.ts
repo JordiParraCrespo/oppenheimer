@@ -2,9 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { GithubInstallationEntity } from '../../../github/domain/github-installation.entity';
-import type { GithubListRead } from '../../../github/infrastructure/github-app.port';
 import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
-import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../../pull-requests/queries/find-pull-request/find-pull-request.query';
 import { BotSubscriptionMapper } from '../../bot-subscription.mapper';
 import { BOT_SUBSCRIPTION_REPOSITORY } from '../../bots-chat.di-tokens';
@@ -15,9 +13,10 @@ import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { type BotToolCallContext, BotToolRefusal } from '../tools/bot-tool.factory';
 import type { RepositoryView } from './bot-github-text.policy';
 import type { PullRequestDetailView } from './bot-pull-request-text.policy';
-
-/** A repository as the bot names it: GitHub's id, or `owner/name`. */
-export type RepositoryHandle = number | string;
+import {
+  BotRepositoryLookupResolver,
+  type RepositoryHandle,
+} from './bot-repository-lookup.resolver';
 
 /** What a pull request watch came to: the subscription as stored, and the pull request as read. */
 export interface PullRequestWatch {
@@ -40,6 +39,7 @@ export class BotPullRequestWatchResolver {
     private readonly subscriptions: BotSubscriptionRepositoryPort,
     private readonly queries: QueryBus,
     private readonly mapper: BotSubscriptionMapper,
+    private readonly repositories: BotRepositoryLookupResolver,
   ) {}
 
   async watch(
@@ -149,24 +149,24 @@ export class BotPullRequestWatchResolver {
     if (usable.length === 0) {
       throw new BotToolRefusal(promptText('github/tools-pull-request-watch.github-not-connected'));
     }
-    let unlisted = 0;
-    for (const installation of usable) {
-      let listing: GithubListRead<RepositoryView>;
-      try {
-        listing = await this.queries.execute<
-          ListInstallationRepositoriesQuery,
-          GithubListRead<RepositoryView>
-        >(new ListInstallationRepositoriesQuery({ scope: owner, installationId: installation.id }));
-      } catch {
-        unlisted += 1;
-        continue;
-      }
-      const repository = listing.items.find((candidate) => matches(candidate, handle));
-      if (repository) return { installationId: installation.id, repository };
-    }
+    const { found, failures, stoppedShort } = await this.repositories.find(
+      owner,
+      usable.map((installation) => installation.id),
+      handle,
+    );
+    if (found) return found;
+    const unlisted = failures.length;
     const why = unlisted
       ? ` ${promptText('github/tools-pull-request-watch.installations-unlisted', { unlisted: String(unlisted), suffix: unlisted === 1 ? '' : 's' })}`
       : '';
+    if (stoppedShort) {
+      throw new BotToolRefusal(
+        promptText('github/tools-pull-request-watch.repository-past-listing', {
+          handle: String(handle),
+          why,
+        }),
+      );
+    }
     throw new BotToolRefusal(
       promptText('github/tools-pull-request-watch.repository-not-readable', {
         handle: String(handle),
@@ -174,12 +174,6 @@ export class BotPullRequestWatchResolver {
       }),
     );
   }
-}
-
-function matches(repository: RepositoryView, handle: RepositoryHandle): boolean {
-  return typeof handle === 'number'
-    ? repository.githubRepoId === handle
-    : repository.fullName.toLowerCase() === handle.toLowerCase();
 }
 
 function namesRepository(

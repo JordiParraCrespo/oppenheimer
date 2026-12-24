@@ -11,7 +11,6 @@ import type { GithubListRead } from '../../../github/infrastructure/github-app.p
 import { FindIssueQuery } from '../../../github/queries/find-issue/find-issue.query';
 import { FindIssueCommentsQuery } from '../../../github/queries/find-issue-comments/find-issue-comments.query';
 import { FindIssuesQuery } from '../../../github/queries/find-issues/find-issues.query';
-import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { NOT_ON_A_GITHUB_ASK } from '../../domain/github/bot-github-ask.policy';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut, formatToolList } from '../../domain/tools/bot-tool-text.policy';
@@ -24,7 +23,7 @@ import {
   repositorySubject,
 } from '../tools/bot-tool.factory';
 import { postGithubComment } from './bot-github-comment.policy';
-import { describeTarget, type RepositoryView, UNTRUSTED_NOTE } from './bot-github-text.policy';
+import { describeTarget, UNTRUSTED_NOTE } from './bot-github-text.policy';
 import {
   describeIssue,
   describeIssueComments,
@@ -34,6 +33,7 @@ import {
   type IssueCommentView,
   type IssueView,
 } from './bot-issue-text.policy';
+import { BotRepositoryLookupResolver } from './bot-repository-lookup.resolver';
 
 /** The two ids a repository is named by, as list_repositories gives them. */
 const repository = {
@@ -84,6 +84,7 @@ export class BotIssueToolsFactory implements BotToolArea {
   constructor(
     private readonly queryBus: QueryBus,
     private readonly commandBus: CommandBus,
+    private readonly repositories: BotRepositoryLookupResolver,
   ) {}
 
   definitions(): readonly BotToolDefinition[] {
@@ -129,10 +130,10 @@ export class BotIssueToolsFactory implements BotToolArea {
       run: async (input, context) => {
         const {
           repository: repo,
-          issues: { items: issues },
+          issues: { items: issues, stoppedShort },
         } = await this.queryBus.execute<
           FindIssuesQuery,
-          { repository: { fullName: string }; issues: { items: IssueView[] } }
+          { repository: { fullName: string }; issues: GithubListRead<IssueView> }
         >(
           new FindIssuesQuery({
             scope: context.owner,
@@ -151,6 +152,8 @@ export class BotIssueToolsFactory implements BotToolArea {
           issues.map((row) => describeIssueRow(row, context)),
           `No ${input.state === 'all' ? '' : `${input.state} `}issues in ${repo.fullName} match.`,
         );
+        if (stoppedShort)
+          return `${listing}\n${promptText('github/tools-issue.list-issues-cut-short')}`;
         return issues.length < input.limit
           ? listing
           : promptText('github/tools-issue.list-issues-first-shown-there', {
@@ -331,16 +334,13 @@ export class BotIssueToolsFactory implements BotToolArea {
     context: BotToolCallContext,
     input: RepositoryInput,
   ): Promise<string> {
-    const { items } = await this.queryBus.execute<
-      ListInstallationRepositoriesQuery,
-      GithubListRead<RepositoryView>
-    >(
-      new ListInstallationRepositoriesQuery({
-        scope: context.owner,
-        installationId: input.installation_id,
-      }),
+    const lookup = await this.repositories.find(
+      context.owner,
+      [input.installation_id],
+      input.github_repo_id,
     );
-    const found = items.find((candidate) => candidate.githubRepoId === input.github_repo_id);
+    if (lookup.failures.length > 0) throw lookup.failures[0];
+    const found = lookup.found?.repository;
     if (!found) {
       throw new BotToolRefusal(
         promptText('github/tools-issue.installation-lacks-repository', {

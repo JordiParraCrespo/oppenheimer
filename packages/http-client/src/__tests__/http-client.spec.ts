@@ -1,6 +1,7 @@
 import { createServer, type RequestListener, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setImmediate } from 'node:timers/promises';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpClient, HttpTransportError } from '../http-client';
 import { readProblem } from '../problem';
 
@@ -151,66 +152,98 @@ describe('an answer cut off, over a real connection', () => {
     expect(response.payload).toEqual({ data: [1] });
   });
 
-  // What breaks this: a timeout cleared at the headers, so a command hangs on a stalled body.
-  it('is a timeout when the body stalls, and lets go of the connection', async () => {
-    let closed = false;
-    const client = await serve((_request, response) => {
-      response.on('close', () => {
-        closed = true;
+  describe('when the time runs out', () => {
+    // The client's clock is moved by hand, once the request is where the test
+    // wants it, and the connection's end is awaited rather than given a
+    // deadline: a busy machine changes neither.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** A server that sends the start of a body and stalls; `closed` settles when its connection ends. */
+    const stall = async (init?: { signal: undefined }) => {
+      const closed = Promise.withResolvers<void>();
+      const headers = Promise.withResolvers<Response>();
+      const { apiUrl } = await serve((_request, response) => {
+        response.on('close', closed.resolve);
+        response.write('{"data":');
       });
-      response.write('{"data":');
-    }, 200);
-
-    await expect(client.request({ method: 'GET', path: '/hosts' })).rejects.toMatchObject({
-      name: 'HttpTransportError',
-      kind: 'timeout',
-    });
-    await vi.waitFor(() => expect(closed).toBe(true));
-  });
-
-  // What breaks this: trusting `fetch` to carry the abort, which a garbage collection can undo.
-  it('is a timeout when the body stalls and fetch has let go of its signal', async () => {
-    let closed = false;
-    const { apiUrl } = await serve((_request, response) => {
-      response.on('close', () => {
-        closed = true;
+      const client = new HttpClient({
+        apiUrl,
+        timeoutMs: 200,
+        fetchImpl: async (input, sent) => {
+          const response = await fetch(input, { ...sent, ...init });
+          headers.resolve(response);
+          return response;
+        },
       });
-      response.write('{"data":');
-    });
-    const client = new HttpClient({
-      apiUrl,
-      timeoutMs: 200,
-      fetchImpl: (input, init) => fetch(input, { ...init, signal: undefined }),
+      return { client, closed: closed.promise, headers: headers.promise };
+    };
+
+    // What breaks this: a timeout cleared at the headers, so a command hangs on a stalled body.
+    it('is a timeout when the body stalls, and lets go of the connection', async () => {
+      const { client, closed, headers } = await stall();
+
+      const refused = expect(
+        client.request({ method: 'GET', path: '/hosts' }),
+      ).rejects.toMatchObject({ name: 'HttpTransportError', kind: 'timeout' });
+      await headers;
+      await setImmediate(); // the client is reading the body by now
+      vi.advanceTimersByTime(200);
+
+      await refused;
+      await closed;
     });
 
-    await expect(client.request({ method: 'GET', path: '/hosts' })).rejects.toMatchObject({
-      name: 'HttpTransportError',
-      kind: 'timeout',
-    });
-    await vi.waitFor(() => expect(closed).toBe(true));
-  });
+    // What breaks this: trusting `fetch` to carry the abort, which a garbage collection can undo.
+    it('is a timeout when the body stalls and fetch has let go of its signal', async () => {
+      const { client, closed, headers } = await stall({ signal: undefined });
 
-  // What breaks this: the wait left to `fetch` alone, or a late answer kept open with nobody to read it.
-  it('is a timeout when the headers are late, and drops the answer when it comes', async () => {
-    let closed = false;
-    let answer: (() => void) | undefined;
-    const { apiUrl } = await serve((_request, response) => {
-      response.on('close', () => {
-        closed = true;
+      const refused = expect(
+        client.request({ method: 'GET', path: '/hosts' }),
+      ).rejects.toMatchObject({ name: 'HttpTransportError', kind: 'timeout' });
+      await headers;
+      await setImmediate();
+      vi.advanceTimersByTime(200);
+
+      await refused;
+      await closed;
+    });
+
+    // What breaks this: the wait left to `fetch` alone, or a late answer kept open with nobody to read it.
+    it('is a timeout when the headers are late, and drops the answer when it comes', async () => {
+      const closed = Promise.withResolvers<void>();
+      const asked = Promise.withResolvers<() => void>();
+      const { apiUrl } = await serve((_request, response) => {
+        response.on('close', closed.resolve);
+        asked.resolve(() => response.write('{"data":'));
       });
-      answer = () => response.write('{"data":');
-    });
-    const client = new HttpClient({
-      apiUrl,
-      timeoutMs: 200,
-      fetchImpl: (input, init) => fetch(input, { ...init, signal: undefined }),
-    });
+      // Held here, so only the client can let go of the answer, never a garbage collection.
+      let sent: Promise<Response> | undefined;
+      const client = new HttpClient({
+        apiUrl,
+        timeoutMs: 200,
+        fetchImpl: (input, init) => {
+          sent = fetch(input, { ...init, signal: undefined });
+          return sent;
+        },
+      });
 
-    await expect(client.request({ method: 'GET', path: '/hosts' })).rejects.toMatchObject({
-      kind: 'timeout',
+      const refused = expect(
+        client.request({ method: 'GET', path: '/hosts' }),
+      ).rejects.toMatchObject({ kind: 'timeout' });
+      const answer = await asked.promise;
+      vi.advanceTimersByTime(200);
+      await refused;
+
+      answer();
+      await closed.promise;
+      await expect(sent).resolves.toBeInstanceOf(Response);
     });
-    answer?.();
-    await vi.waitFor(() => expect(closed).toBe(true));
   });
 
   // What breaks this: a retry slipped into the transport, which cannot know a write is safe to repeat.
