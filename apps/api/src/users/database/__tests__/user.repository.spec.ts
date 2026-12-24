@@ -44,7 +44,10 @@ function repositoryWhoseSaveFails(error: unknown): UserRepository {
 
 describe('UserRepository.edit', () => {
   it('turns the username unique violation into the catalog error', async () => {
-    const violation = { code: '23505', constraint: 'UQ_user_username' };
+    const violation = Object.assign(new Error('duplicate key'), {
+      code: '23505',
+      constraint: 'UQ_user_username',
+    });
     const repository = repositoryWhoseSaveFails(violation);
 
     const saving = repository.edit('user-1', () => undefined);

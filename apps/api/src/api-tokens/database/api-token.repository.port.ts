@@ -20,7 +20,7 @@ export interface ApiTokenListFilter {
  * a request holds a copy, and saving that copy would put `lastUsedAt` back.
  */
 export interface ApiTokenRepositoryPort
-  extends Pick<RepositoryPort<ApiTokenEntity>, 'findOneById'> {
+  extends Omit<RepositoryPort<ApiTokenEntity>, 'insert' | 'save' | 'delete'> {
   /** Look a token up by the SHA-256 digest of the presented secret. */
   findOneByHash(tokenHash: string): Promise<Option<ApiTokenEntity>>;
 

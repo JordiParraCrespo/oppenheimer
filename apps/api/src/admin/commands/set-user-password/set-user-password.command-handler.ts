@@ -53,6 +53,7 @@ export class SetUserPasswordCommandHandler
         },
         loggedStack(error),
       );
+      // No `cause`: the line above logs it, with the account it concerns.
       throw new AdminUpstreamFailedError({
         detail:
           'The password was set, but the credentials issued before it could not be revoked. Set the password again.',
