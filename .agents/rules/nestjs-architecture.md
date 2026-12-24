@@ -68,9 +68,11 @@ This is the part that is local to writing code, rather than to laying it out:
 - A module publishes its `domain/`, `dtos/`, ports, DI tokens, bus messages and
   inbound adapters. Everything else is its own.
 
+### Reads
+
 **Reads that do not depend on each other start together** (`Promise.all`), and
-**no query is awaited inside a loop**: read what every row needs in one
-statement, by its ids.
+**no query is awaited once per row**: read what every row needs in one
+statement, by its ids. A loop over bounded batches is fine.
 
 ## CQRS command/query handlers
 

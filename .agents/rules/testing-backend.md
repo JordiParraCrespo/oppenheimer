@@ -147,7 +147,8 @@ integration tier.
   stages its events, the loser answers that it lost and stages nothing.
 - Builders are local to the spec and derived from production types
   (`Partial<Parameters<typeof WorkSessionEntity.request>[0]>`), so a signature
-  change fails the typecheck. No shared mock bags.
+  change fails the typecheck where specs are compiled (see above). No shared
+  mock bags.
 - Test names are sentences about behavior ("refuses a second repository with
   SESSIONS_010 and writes nothing"), not method names.
 - No test-only production seams: an export, flag or constructor parameter that

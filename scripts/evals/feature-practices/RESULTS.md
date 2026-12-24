@@ -9,7 +9,9 @@ all on the same code:
 - **Before**: the instructions as they were.
 - **Rules only**: a new `readable-code.md` and additions to six documents.
 - **Rules and the list**: the same, plus two parts of the root `AGENTS.md`: read
-  the rules before you write, and "Before you call it done".
+  the rules before you write, and "Before you call it done". Its brief also told
+  the agent that the checkout's `CLAUDE.md` is the one that counts, which the
+  other two briefs did not.
 
 | Task | Before | Rules only | Rules and the list |
 | --- | --- | --- | --- |
@@ -21,13 +23,13 @@ all on the same code:
 | `plan-several-tasks` | 9/13 | 9/13 | 12/13 |
 | **Total** | **56/78** | **51/78** | **60/78** |
 
-**Writing the rule down changed nothing by itself.** Asked afterwards, three of
+**In this trial, writing the rules down did not help by itself.** Asked afterwards, three of
 the "rules only" agents had opened few of the rule files that applied: none of
 the three had opened `testing-backend.md`, and one had opened
 `readable-code.md`. The three asked in the last column had opened both, whole,
 before writing.
 
-**The clear gain is specs.** `tests-prove` held in one of six changes before, in
+**The one large difference is in specs.** `tests-prove` held in one of six changes before, in
 none with the rules only, and in five of six with the list. The rest of the
 difference is within what one trial can move, and `automation-health` got worse.
 
@@ -41,6 +43,8 @@ gone through only part of it.
 
 ### What this comparison cannot say
 
+- The last column changes two things, the `AGENTS.md` parts and the sentence in
+  the brief. The run does not say which of them made agents open the rules.
 - One trial per cell. A difference of one or two in a row means nothing.
 - The list was written after reading what the first two columns got wrong, and
   tried on the same tickets. New tickets would say whether it generalises.

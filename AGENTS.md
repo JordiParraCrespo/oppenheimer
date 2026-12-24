@@ -173,8 +173,8 @@ often leave wrong while every check is green.
 
 ## Where to read more
 
-Rules in `.agents/rules/` load on their own for the paths in their
-frontmatter; this is the index.
+This is the index of `.agents/rules/` and the longer documents. Some tools load
+a rule by the paths in its frontmatter; open it yourself all the same.
 
 | When you are… | Read |
 | --- | --- |

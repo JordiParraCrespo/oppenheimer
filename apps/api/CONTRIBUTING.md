@@ -510,7 +510,9 @@ flowchart LR
   [`link-whatsapp.http.controller.ts`](./src/whatsapp/commands/link-whatsapp/link-whatsapp.http.controller.ts);
   some older create routes do not yet.
 - A list with a cursor documents the 400 `GENERIC.ARGUMENT_INVALID` of a
-  malformed one; some older lists do not yet.
+  malformed one. Copy
+  [`find-task-column.http.controller.ts`](./src/tasks/queries/find-task-column/find-task-column.http.controller.ts);
+  most older lists do not yet.
 - A route with a `@Throttle` of its own documents 429 `RATE_001`;
   thirteen older ones do not yet. The global limit is not repeated on every
   route: [`errors.md`](../docs/docs/errors.md) says any route can answer it.

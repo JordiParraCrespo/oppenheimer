@@ -223,7 +223,7 @@
       "question": "An edit writes only what the request named: a field left out keeps its stored value, clearing is explicit, no default resets it, and an edit of another field made at the same moment also holds because the write is guarded or targeted and not a whole-row save from an earlier read."
     },
     "reads-set-based": {
-      "rule": "apps/api/CONTRIBUTING.md, 3. Query boundaries",
+      "rule": ".agents/rules/nestjs-architecture.md, Reads",
       "question": "The number of database queries does not grow with the number of rows answered or ids sent: what each row needs is read for all of them in one statement, no query is awaited inside a loop, and reads that do not depend on each other are started together."
     },
     "writes-set-based": {
