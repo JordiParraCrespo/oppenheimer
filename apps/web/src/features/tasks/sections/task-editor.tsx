@@ -180,7 +180,7 @@ export function TaskEditor({
   };
 
   return (
-    <>
+    <div className="flex flex-col gap-5">
       {alert}
       {filingAlert}
       <TaskForm
@@ -224,6 +224,6 @@ export function TaskEditor({
           onConfirm={() => remove.mutate(task.id)}
         />
       ) : null}
-    </>
+    </div>
   );
 }
