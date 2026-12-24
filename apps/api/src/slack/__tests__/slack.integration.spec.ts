@@ -262,14 +262,20 @@ describe('slack (integration)', () => {
   });
 
   // What breaks this: the app taking the id of whichever connect wrote last, so
-  // the other request's answer, and what already points at the app, name no row.
+  // the other request's answer, and what already points at the app, name no row;
+  // or the second connect losing to the first on `UQ_slack_account_app`, and the
+  // bot being told its own app is another's. Which index refuses the second is
+  // up to timing, so many pairs race.
   it('keeps one id when a bot’s first two connects land at once, and tells both', async () => {
-    const identity = slackApp();
-    const put = await Promise.all(
-      ['first', 'second'].map((token) => accounts.put(connect(token, identity))),
-    );
-    const { id } = await stored();
-    expect(put).toEqual([{ id }, { id }]);
+    for (let pair = 0; pair < 250; pair += 1) {
+      const bot = await insertBot();
+      const identity = slackApp();
+      const put = await Promise.all(
+        ['first', 'second'].map((token) => accounts.put(connect(token, identity, bot))),
+      );
+      const { id } = (await accounts.findByBotForSystem(bot)).unwrap();
+      expect(put).toEqual([{ id }, { id }]);
+    }
   });
 
   describe('a token Slack refused', () => {

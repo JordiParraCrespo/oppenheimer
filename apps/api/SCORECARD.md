@@ -14,9 +14,9 @@ The numbers below come from the commands at [the end of this
 page](#how-to-measure). This is a snapshot, not a page kept current. A table with
 no "Now" column has not changed since "After".
 
-**The branch is not cleared for `main`.** The bot-memory evaluation passed on a
-live model, and has to pass again on the commit that merges:
-[what has to pass first](#required-before-main).
+The bot-memory evaluation, which has to pass on a live model before `main`,
+passed on the final candidate. A later change to the bots needs it again:
+[the run and what it covers](#required-before-main).
 
 ## The 38 exceptions
 
@@ -122,15 +122,15 @@ field added to one of them means moving a rule out first.
 
 ## Required before `main`
 
-**Open: the bot-memory eval on Oppenheimer's own loop, against a live z.ai
-model, on the commit that merges.** On 2026-12-23 the project owner approved
+**Passed: the bot-memory eval on Oppenheimer's own loop, against a live z.ai
+model, on the final candidate.** On 2026-12-23 the project owner approved
 merging #1463 into `api-arch-refactor` with this run deferred. The deferral
 covers that integration **only**.
 
-It passed on 2026-12-24 at `e0c89a3c`, recorded below. **That result is for that
-commit alone.** The bots' tools changed after it (#1559), so the run has to pass
-once more on the final candidate before anything here merges to `main`. The
-parity specs do not replace it, because their model is scripted.
+It passed twice on 2026-12-24: at `e0c89a3c`, and again at `16ff965f` after the
+bots' tools changed (#1559). A commit after `16ff965f` that changes what the run
+covers needs a new run before it merges to `main`; one that does not keeps this
+result. The parity specs do not replace it, because their model is scripted.
 
 In an environment authorized to use a z.ai key, on the commit that would merge:
 
@@ -144,20 +144,20 @@ most of its runs. A run on the default engine does not count: it never reaches
 this loop. A commit after the run needs a new one if it changes what the run
 covers ([`CONTRIBUTING.md`](./CONTRIBUTING.md#15-evals)).
 
-The run so far. Clear this section only by filling the last column:
+The two runs:
 
-| Record | 2026-12-24 | Final candidate |
+| Record | First run | Final candidate |
 | --- | --- | --- |
-| Commit tested (full SHA) | `e0c89a3ce29a1431bb20e023bf4b3a6e0ca0b0b7` | not run |
-| Model and provider | `glm-5.4`, z.ai, on our own loop | not run |
-| Cases and runs | 27 cases, 3 runs each | not run |
-| Result (runs right, cases failed, exit code) | 81 of 81, 0 failed, exit 0 | not run |
+| Commit tested (full SHA) | `e0c89a3ce29a1431bb20e023bf4b3a6e0ca0b0b7` | `16ff965f09dcc5fcdbafb5bc32647a90359b1d2d` |
+| Model and provider | `glm-5.4`, z.ai, on our own loop | `glm-5.4`, z.ai, on our own loop |
+| Cases and runs | 27 cases, 3 runs each | 27 cases, 3 runs each |
+| Result (runs right, cases failed, exit code) | 81 of 81, 0 failed, exit 0 | 81 of 81, 0 failed, exit 0 |
 
 ## Shipped and pending
 
 The refactor is 15 assignments, REF-061 to REF-075. **The code of all of them
-is merged**; REF-064 is this page and the guide. Pending are the eval above,
-the decimal migration in REF-066's row, the two gaps below and the
+is merged**; REF-064 is this page and the guide. Pending are the decimal
+migration in REF-066's row, the two gaps below and the
 [backlog](./QUALITY-BACKLOG.md).
 
 What each one left behind:
@@ -166,7 +166,7 @@ What each one left behind:
 | --- | --- | --- |
 | REF-061 response DTOs | #1462 | nothing in the ledger |
 | REF-062 list pages, nullable enums in the client | #1472 | the 22 arrays; the page of a token's repositories bounds its answer, not its read |
-| REF-063 bot SDK | #1463 | [the live eval](#required-before-main); no product outside the API uses the SDK yet. It is `packages/agents-sdk` now, and its specs, its browser suite and a packed consumer do |
+| REF-063 bot SDK | #1463 | [the live eval](#required-before-main) passed; no product outside the API uses the SDK yet. It is `packages/agents-sdk` now, and its specs, its browser suite and a packed consumer do |
 | REF-064 this guide | #1467 | what this page lists |
 | REF-065 time | #1469 | `Clock` is bound nowhere in the API, and nothing rejects new raw time arithmetic. #1512 moved the last hand-written expiries and elapsed times |
 | REF-066 money | #1470 | costs are numbers on the wire, a temporary compatibility measure. The [six-stage move to decimal strings](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) has its first stage done, with the whole-response parity specs (#1510); the other five are planned |

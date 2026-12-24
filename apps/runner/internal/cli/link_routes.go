@@ -21,6 +21,7 @@ import (
 	tglink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/adapters/linkhandler"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
 	walink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/adapters/linkhandler"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 )
 
 // linkPort is the handler as a context's link adapter holds it.
@@ -119,34 +120,34 @@ func (h *linkHandler) startDesktop() {
 	}, linkPort{h}))
 }
 
-// startWhatsApp builds the device (unless the host offers none) and opens it
-// on the daemon's context, reporting through the link.
+// startWhatsApp builds the device (unless the host offers none), routes its
+// messages and returns the part that keeps it open.
 //
 // The device is the account's: each link has its own, in its account's
 // channel folder (channelDir), so one account's WhatsApp never answers for
 // another's bots. App.WhatsApp is a device a test hands in.
-func (h *linkHandler) startWhatsApp(logger *slog.Logger) {
+func (h *linkHandler) startWhatsApp(logger *slog.Logger) lifecycle.Part {
 	device := h.app.WhatsApp
 	if device == nil && WhatsAppEnabled(h.app.setting(EnvWhatsApp)) {
 		device = whatsapp.New(h.channelDir(h.app.Paths.WhatsApp(), "whatsapp"), logger)
 	}
 	r := walink.New(device, linkPort{h})
 	h.route(r)
-	r.Start(logger)
+	return lifecycle.Part{Name: "whatsapp", Run: r.Run}
 }
 
-// startTelegram builds the bot (unless the host offers none) and starts it on
-// the daemon's context, reporting through the link.
+// startTelegram builds the bot (unless the host offers none), routes its
+// messages and returns the part that keeps it polling.
 //
 // The bot is the account's, as startWhatsApp's device is.
-func (h *linkHandler) startTelegram(logger *slog.Logger) {
+func (h *linkHandler) startTelegram(logger *slog.Logger) lifecycle.Part {
 	bot := h.app.Telegram
 	if bot == nil && TelegramEnabled(h.app.setting(EnvTelegram)) {
 		bot = telegram.New(h.channelDir(h.app.Paths.Telegram(), "telegram"), logger)
 	}
 	r := tglink.New(bot, linkPort{h})
 	h.route(r)
-	r.Start(logger)
+	return lifecycle.Part{Name: "telegram", Start: r.Start, Run: r.Run}
 }
 
 // channelOwnerFile names, inside the folder an older runner kept a channel
