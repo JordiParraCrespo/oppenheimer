@@ -15,7 +15,7 @@ export interface PersistenceTracked {
 
 /**
  * The write path a non-tenant TypeORM adapter would otherwise copy: map the
- * aggregate to its record, write it through `OutboxService.writeWithEvents`
+ * aggregate to its record, write it through `OutboxService`
  * (so the events it collected are staged in the same transaction), and map
  * the result back, as an `Option` for a lookup. An adapter extends it, keeps
  * its own queries, and overrides what differs (a constraint turned into a
@@ -152,11 +152,21 @@ export abstract class TypeOrmRepositoryBase<
     return this.toOption(await this.repository.findOneBy(this.byId(id)));
   }
 
+  /**
+   * Deletes the row and answers whether this call removed it. The events are
+   * staged only then: a deletion that lost to another one owes none.
+   */
   async delete(entity: Aggregate): Promise<boolean> {
-    const result = await this.outbox.writeWithEvents([entity], (manager) =>
-      manager.getRepository<Orm>(this.repository.target).delete(this.byId(entity.id)),
-    );
-    return (result.affected ?? 0) > 0;
+    const deleted = await this.outbox.transaction(async (manager) => {
+      const { affected } = await manager
+        .getRepository<Orm>(this.repository.target)
+        .delete(this.byId(entity.id));
+      if (!affected) return false;
+      await this.outbox.stageEvents(manager, entity.domainEvents);
+      return true;
+    });
+    if (deleted) entity.clearEvents();
+    return deleted;
   }
 
   protected toOption(record: Orm | null): Option<Aggregate> {

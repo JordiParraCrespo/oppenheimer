@@ -228,7 +228,7 @@ it extends depends on the aggregate:
 - **Non-tenant** (users, feature flags, user settings): extend
   `TypeOrmRepositoryBase<Aggregate, Orm>` from `@oppenheimer/backend-ddd`. It
   owns `insert`, `save`, `findOneById` and `delete` (map, write through
-  `OutboxService.writeWithEvents`, map back); the adapter injects the ORM
+  `OutboxService`, map back); the adapter injects the ORM
   repository, the mapper and `OutboxService` as `protected readonly`
   constructor parameters, keeps its own queries, and overrides what differs
   (`UserRepository.save` turns the username constraint into

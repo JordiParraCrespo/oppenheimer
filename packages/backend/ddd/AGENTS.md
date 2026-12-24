@@ -22,7 +22,7 @@ src/
 ├── command.base.ts             # CQRS command base
 ├── query.base.ts               # CQRS query base
 ├── repository.port.ts          # repository port interface (insert/save/findOneById/delete), Paginated
-├── typeorm-repository.base.ts  # non-tenant TypeORM adapter base: the port's four methods over writeWithEvents, saveVersioned (the default), saveIf (conditional write)
+├── typeorm-repository.base.ts  # non-tenant TypeORM adapter base: the port's four methods over the outbox, saveVersioned (the default), saveIf (conditional write)
 ├── versioned-aggregate-root.base.ts # VersionedAggregateRoot: the aggregate carries the version its row was loaded at
 ├── versioned-write.ts          # writeVersioned (UPDATE … WHERE id AND version, else VersionConflictException), retryOnVersionConflict
 ├── constraint-violation.ts     # uniqueViolationOf, foreignKeyViolationOf: the constraint a refused write broke

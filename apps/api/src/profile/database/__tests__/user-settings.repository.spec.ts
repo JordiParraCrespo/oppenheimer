@@ -16,7 +16,10 @@ function harness() {
   const repository = new UserSettingsRepository(
     orm,
     new ProfileMapper(),
-    outboxServiceFake({ writeWithEvents: (_entities, write) => write(manager) }),
+    outboxServiceFake({
+      transaction: (work) => work(manager),
+      stageEvents: async () => undefined,
+    }),
   );
   return { repository, orm };
 }
