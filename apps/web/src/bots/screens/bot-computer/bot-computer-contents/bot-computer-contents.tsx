@@ -15,7 +15,7 @@ import { BotComputerFileDialog } from '../../../dialogs/bot-computer-file';
 import { BotComputerFolderCard } from './bot-computer-folder';
 import { BotComputerJobRow } from './bot-computer-job-row';
 import { BotComputerUnavailable } from './bot-computer-unavailable';
-import { COMPUTER_UNAVAILABLE } from './lib/computer-unavailable';
+import { COMPUTER_UNAVAILABLE, type ComputerUnavailableAction } from './lib/computer-unavailable';
 
 /**
  * The bot's computer: the jobs it started in its home, then its files by top
@@ -41,6 +41,33 @@ export function BotComputer({ botId }: { botId: string }) {
     </Button>
   );
 
+  function wayOut(action: ComputerUnavailableAction) {
+    switch (action) {
+      case 'homeHost':
+        return (
+          <Button
+            variant="secondary"
+            size="sm"
+            render={<Link to="/bots/$botId/settings/home-host" params={{ botId }} />}
+          >
+            {t('bots.settings.computer.openHomeHost')}
+          </Button>
+        );
+      case 'chat':
+        return (
+          <Button
+            variant="secondary"
+            size="sm"
+            render={<Link to="/bots/$botId" params={{ botId }} />}
+          >
+            {t('bots.settings.computer.openChat')}
+          </Button>
+        );
+      case 'refresh':
+        return refresh;
+    }
+  }
+
   if (computer.state !== 'listed') {
     const row = COMPUTER_UNAVAILABLE[computer.state];
     return (
@@ -50,25 +77,7 @@ export function BotComputer({ botId }: { botId: string }) {
           title={t(`bots.settings.computer.${row.title}`)}
           description={t(`bots.settings.computer.${row.body}`)}
         >
-          {row.action === 'homeHost' ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              render={<Link to="/bots/$botId/settings/home-host" params={{ botId }} />}
-            >
-              {t('bots.settings.computer.openHomeHost')}
-            </Button>
-          ) : row.action === 'chat' ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              render={<Link to="/bots/$botId" params={{ botId }} />}
-            >
-              {t('bots.settings.computer.openChat')}
-            </Button>
-          ) : (
-            refresh
-          )}
+          {wayOut(row.action)}
         </BotComputerUnavailable>
       </div>
     );

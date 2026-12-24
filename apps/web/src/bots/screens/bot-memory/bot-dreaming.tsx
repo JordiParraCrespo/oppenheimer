@@ -24,31 +24,28 @@ export function BotDreaming({ botId }: { botId: string }) {
   const requested = state?.pending === true;
   const known = state !== undefined;
 
-  const hint = !known ? (
-    error ? undefined : (
-      <span aria-hidden className="flex h-4.5 items-center">
-        <Skeleton shape="sm" className="h-2.5 w-56" />
-      </span>
-    )
-  ) : requested ? (
-    t('bots.settings.memory.dream.queued')
-  ) : latest ? (
-    t(
-      latest.undoneAt ? 'bots.settings.memory.dream.lastUndone' : 'bots.settings.memory.dream.last',
-      {
-        date: formatMediumDate(new Date(latest.createdAt), locale),
-        before: latest.factsBefore,
-        after: latest.factsAfter,
-      },
-    )
-  ) : (
-    t('bots.settings.memory.dream.never')
-  );
+  function hint() {
+    if (!known) {
+      if (error) return undefined;
+      return (
+        <span aria-hidden className="flex h-4.5 items-center">
+          <Skeleton shape="sm" className="h-2.5 w-56" />
+        </span>
+      );
+    }
+    if (requested) return t('bots.settings.memory.dream.queued');
+    if (!latest) return t('bots.settings.memory.dream.never');
+    return t(`bots.settings.memory.dream.${latest.undoneAt ? 'lastUndone' : 'last'}`, {
+      date: formatMediumDate(new Date(latest.createdAt), locale),
+      before: latest.factsBefore,
+      after: latest.factsAfter,
+    });
+  }
 
   return (
     <div className="flex flex-col gap-2">
       <SettingsGroup>
-        <SettingsRow label={t('bots.settings.memory.dream.title')} hint={hint}>
+        <SettingsRow label={t('bots.settings.memory.dream.title')} hint={hint()}>
           <div className="flex items-center gap-2">
             {latest && !latest.undoneAt ? (
               <Button

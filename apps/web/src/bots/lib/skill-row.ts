@@ -12,7 +12,8 @@ export interface SkillRowModel {
 export function skillKind(
   skill: Pick<BotSkillEntity, 'userInvocable' | 'modelInvocable'>,
 ): SkillKind {
-  return !skill.modelInvocable ? 'onlyYou' : !skill.userInvocable ? 'onlyBot' : null;
+  if (!skill.modelInvocable) return 'onlyYou';
+  return skill.userInvocable ? null : 'onlyBot';
 }
 
 export function skillRowModel(

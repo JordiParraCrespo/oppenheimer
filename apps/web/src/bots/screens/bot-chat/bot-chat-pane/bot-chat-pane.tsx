@@ -2,7 +2,7 @@ import { BotAvatar } from '@oppenheimer/design-system-web';
 import { useSuspenseBot } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, PageBar } from '@oppenheimer/frontend-web';
 import { useNavigate } from '@tanstack/react-router';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BotChatBody } from '../../../bot-chat-body/bot-chat-body';
 import { BotActionsMenu } from '../../../components/bot-actions-menu';
@@ -12,6 +12,7 @@ import { useToolCallsShown } from '../../../hooks/use-tool-calls-shown';
 import { ActivityPanelToggle } from './activity-panel-toggle';
 import { BotActivityFeed } from './bot-activity-panel/bot-activity-feed';
 import { BotActivityPanel } from './bot-activity-panel/bot-activity-panel';
+import { useActivityFeed } from './hooks/use-activity-feed';
 import { useActivityPanelShown } from './hooks/use-activity-panel';
 import { ToolCallsToggle } from './tool-calls-toggle';
 
@@ -33,9 +34,7 @@ export function BotChat({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
   const copy = useDuplicateBotAction();
   const toolCalls = useToolCallsShown();
   const panel = useActivityPanelShown();
-  const [feedOpen, setFeedOpen] = useState(false);
-  // The panel's row that opened the feed, to take the focus back on Close.
-  const opener = useRef<HTMLElement | null>(null);
+  const feed = useActivityFeed();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -54,7 +53,7 @@ export function BotChat({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
               onShownChange={(shown) => {
                 panel.setShown(shown);
                 // The feed opens in the panel's place, so it goes with it.
-                if (!shown) setFeedOpen(false);
+                if (!shown) feed.dismiss();
               }}
             />
             <BotActionsMenu
@@ -87,26 +86,10 @@ export function BotChat({ botId, tabs }: { botId: string; tabs?: ReactNode }) {
           <div className="flex w-80 shrink-0 bg-chat-ground max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-20 max-xl:shadow-popover">
             {/* Kept mounted while the feed shows in its place, so Close puts
                 the focus back on the row that opened the feed. */}
-            <div hidden={feedOpen} className="flex min-w-0 flex-1">
-              <BotActivityPanel
-                botId={bot.id}
-                onOpenFeed={() => {
-                  opener.current =
-                    document.activeElement instanceof HTMLElement ? document.activeElement : null;
-                  setFeedOpen(true);
-                }}
-              />
+            <div hidden={feed.feedOpen} className="flex min-w-0 flex-1">
+              <BotActivityPanel botId={bot.id} onOpenFeed={feed.open} />
             </div>
-            {feedOpen ? (
-              <BotActivityFeed
-                botId={bot.id}
-                onClose={() => {
-                  setFeedOpen(false);
-                  const back = opener.current;
-                  requestAnimationFrame(() => back?.focus());
-                }}
-              />
-            ) : null}
+            {feed.feedOpen ? <BotActivityFeed botId={bot.id} onClose={feed.close} /> : null}
           </div>
         ) : null}
       </div>

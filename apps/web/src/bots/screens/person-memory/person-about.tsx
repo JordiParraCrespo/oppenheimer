@@ -27,6 +27,12 @@ export function PersonAbout() {
     if (dirty && !save.isPending) save.mutate(draft);
   };
 
+  function savedLine() {
+    if (dirty) return t('settings.memory.unsaved');
+    if (!memory.updatedAt) return t('settings.memory.neverSaved');
+    return t('settings.memory.saved', { date: formatMediumDate(memory.updatedAt, locale) });
+  }
+
   return (
     <section className="flex flex-col gap-2.5">
       <div className="flex flex-col gap-1 px-1">
@@ -55,13 +61,7 @@ export function PersonAbout() {
       />
       <div className="flex items-center gap-2">
         <span aria-live="polite" className="flex flex-1 items-center gap-2 text-sm text-fg-subtle">
-          {dirty
-            ? t('settings.memory.unsaved')
-            : memory.updatedAt
-              ? t('settings.memory.saved', {
-                  date: formatMediumDate(memory.updatedAt, locale),
-                })
-              : t('settings.memory.neverSaved')}
+          {savedLine()}
           {dirty ? <Kbd className="max-sm:hidden">{SAVE_SHORTCUT}</Kbd> : null}
         </span>
         {dirty ? (

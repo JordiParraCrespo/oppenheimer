@@ -1,18 +1,18 @@
-import { Button, IconButton, Input, SettingsListRow } from '@oppenheimer/design-system-web';
+import { Button, IconButton, SettingsListRow } from '@oppenheimer/design-system-web';
 import { X } from '@oppenheimer/design-system-web/icons';
 import type { BotMemoryFactEntity } from '@oppenheimer/frontend-consumer';
-import { useDeleteBotFact, useUpdateBotFact } from '@oppenheimer/frontend-consumer/react';
+import { useDeleteBotFact } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, formatMediumDate, useLocale } from '@oppenheimer/frontend-web';
-import { BOT_MEMORY_FACT_MAX } from '@oppenheimer/shared/schemas/bot';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FactEditor } from './fact-editor';
 import { FactKeptMenu } from './fact-kept-menu';
+import { useFactEdit } from './hooks/use-fact-edit';
 import { factRowModel } from './lib/fact-row';
 
 /**
  * One fact the bot remembers: the sentence, who wrote it and when, a tag when
  * it is about the person or only looked up, Edit, where it is kept, and
- * forget. Edit rewords it in place (Enter saves, Escape cancels). A fact
+ * forget. Edit rewords it in place (`FactEditor`). A fact
  * another of the person's bots shared is shown muted, to read only. The row
  * owns its writes and its draft, so editing one fact re-renders that row alone.
  *
@@ -32,65 +32,24 @@ export function BotFactRow({
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const [draft, setDraft] = useState<string | null>(null);
-  const update = useUpdateBotFact({ onSuccess: () => setDraft(null) });
+  const edit = useFactEdit(botId, fact);
   const remove = useDeleteBotFact();
   const date = formatMediumDate(fact.updatedAt, locale);
   const row = factRowModel(fact, keptBy === undefined ? { botId } : { account: true });
   const kind = row.kind && t(`bots.settings.memory.${row.kind}`);
   const meta = t(`bots.settings.memory.${row.meta}`, { date, bot: keptBy });
 
-  function save() {
-    const content = draft?.trim();
-    if (!content) return;
-    if (content === fact.content) setDraft(null);
-    else update.mutate({ id: botId, factId: fact.id, content });
-  }
-
-  if (draft !== null) {
+  if (edit.draft !== null) {
     return (
-      <SettingsListRow>
-        <span className="flex flex-col gap-2">
-          <Input
-            value={draft}
-            maxLength={BOT_MEMORY_FACT_MAX}
-            aria-label={t('bots.settings.memory.fact')}
-            autoFocus
-            disabled={update.isPending}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                save();
-              }
-              if (event.key === 'Escape') setDraft(null);
-            }}
-          />
-          <span className="flex gap-2">
-            <Button
-              size="sm"
-              pending={update.isPending}
-              pendingLabel={t('bots.settings.memory.saving')}
-              disabled={!draft.trim()}
-              onClick={save}
-            >
-              {t('bots.settings.memory.save')}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={update.isPending}
-              onClick={() => {
-                setDraft(null);
-                update.reset();
-              }}
-            >
-              {t('bots.settings.memory.cancel')}
-            </Button>
-          </span>
-          <ErrorAlert error={update.error} fallback={t('bots.settings.memory.saveFailed')} />
-        </span>
-      </SettingsListRow>
+      <FactEditor
+        draft={edit.draft}
+        pending={edit.pending}
+        error={edit.error}
+        onDraftChange={edit.setDraft}
+        onSave={edit.save}
+        onClose={edit.close}
+        onCancel={edit.cancel}
+      />
     );
   }
 
@@ -109,7 +68,7 @@ export function BotFactRow({
         kind={kind}
         actions={
           <>
-            <Button variant="ghost" size="sm" onClick={() => setDraft(fact.content)}>
+            <Button variant="ghost" size="sm" onClick={edit.start}>
               {t('bots.settings.memory.edit')}
             </Button>
             <FactKeptMenu
@@ -117,8 +76,8 @@ export function BotFactRow({
               tier={fact.tier}
               scope={fact.scope}
               keptBy={keptBy}
-              disabled={update.isPending}
-              onChange={(change) => update.mutate({ id: botId, factId: fact.id, ...change })}
+              disabled={edit.pending}
+              onChange={edit.keep}
             />
             <IconButton
               variant="quiet"
@@ -135,9 +94,9 @@ export function BotFactRow({
         {fact.content}
       </SettingsListRow>
       <ErrorAlert
-        error={update.error}
+        error={edit.error}
         fallback={t('bots.settings.memory.saveFailed')}
-        onDismiss={() => update.reset()}
+        onDismiss={edit.dismissError}
         className="mx-5 mb-3"
       />
       <ErrorAlert

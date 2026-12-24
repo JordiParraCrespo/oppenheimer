@@ -42,13 +42,11 @@ function verbOf(
   const [first = '', second = '', ...rest] = key.split('_');
   const leading = VERBS[first];
   const trailing = second ? VERBS[second] : undefined;
-  const found = leading
-    ? { verb: leading, object: [second, ...rest].filter(Boolean).join('_') }
-    : trailing
-      ? { verb: trailing, object: [first, ...rest].join('_') }
-      : null;
-  if (found?.verb === 'list' && queryOf(input) !== undefined) return { ...found, verb: 'search' };
-  return found;
+  const verb = leading ?? trailing;
+  if (!verb) return null;
+  const object = leading ? [second, ...rest].filter(Boolean).join('_') : [first, ...rest].join('_');
+  const searches = verb === 'list' && queryOf(input) !== undefined;
+  return { verb: searches ? 'search' : verb, object };
 }
 
 /**
@@ -81,6 +79,22 @@ function siteOf(input: Record<string, unknown>): string {
   }
 }
 
+/** The verb of a call that only looks around, and the part of its name or the site it looked at. */
+function lookOf(
+  step: Pick<BotToolStep, 'name' | 'input'>,
+): { verb: ExploreVerb; object: string } | null {
+  const web = classifyTool(step.name, step.input, 'bot');
+  if (web.kind === 'web') {
+    return web.opensPage
+      ? { verb: 'read', object: siteOf(step.input) }
+      : { verb: 'search', object: '' };
+  }
+  const key = step.name.replace(MCP_PREFIX, '').toLowerCase();
+  const named = NAMED[key];
+  if (named) return { verb: named, object: key === 'web_fetch' ? siteOf(step.input) : key };
+  return verbOf(key, step.input);
+}
+
 /**
  * What a read-only call looked at, named by what it read in words off the
  * tool's name ("session", "mail thread"), a site for a fetch, and what a
@@ -88,18 +102,7 @@ function siteOf(input: Record<string, unknown>): string {
  * something. Two reads of one kind of thing are one name.
  */
 export function stepExplore(step: Pick<BotToolStep, 'name' | 'input'>): ExploreTarget | null {
-  const web = classifyTool(step.name, step.input, 'bot');
-  const key = step.name.replace(MCP_PREFIX, '').toLowerCase();
-  const named = NAMED[key];
-  const prefixed = verbOf(key, step.input);
-  const base =
-    web.kind === 'web'
-      ? web.opensPage
-        ? { verb: 'read' as const, object: siteOf(step.input) }
-        : { verb: 'search' as const, object: '' }
-      : named
-        ? { verb: named, object: key === 'web_fetch' ? siteOf(step.input) : key }
-        : prefixed;
+  const base = lookOf(step);
   if (!base) return null;
   const query = base.verb === 'search' ? queryOf(step.input) : undefined;
   const label = [base.object.replaceAll('_', ' '), query ? `“${query}”` : '']
