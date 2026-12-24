@@ -261,7 +261,7 @@ function ChatTranscriptBody() {
 function ChatWorkBody() {
   return (
     <div className="flex w-full max-w-184 flex-col gap-4">
-      <ToolCallGroup icon={<SearchIcon />} summary="Explored" detail="Read cancel.ts, step.ts · Searched abortSignal · Listed runner" defaultOpen>
+      <ToolCallGroup summary="Explored" detail="Read cancel.ts, step.ts · Searched abortSignal · Listed runner" defaultOpen>
         <ToolCallRow icon={<FileTextIcon />} verb="Read" target="gateway/cancel.ts" />
         <ToolCallRow icon={<SearchIcon />} verb="Searched" target="abortSignal" meta="14 results" />
         <ToolCallRow icon={<FileTextIcon />} verb="Read" target="runner/step.ts" />
@@ -282,6 +282,7 @@ function ChatWorkBody() {
           target="pnpm test runner"
           meta="exit 1"
           tone="danger"
+          error="✗ cancel.test.ts > tool ignores signal"
           output={'$ pnpm test runner\n ✓ step.test.ts (36)\n ✗ cancel.test.ts > tool ignores signal\n   expected 5000 to be less than 5100\n Tests  1 failed | 37 passed'}
         />
         <ToolCallRow icon={<FileTextIcon />} verb="Edited" target="runner/step.ts" meta={<DiffStat additions={42} deletions={8} />} />
