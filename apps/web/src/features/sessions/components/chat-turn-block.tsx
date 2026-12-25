@@ -55,7 +55,15 @@ export function ChatTurnBlock({
     case 'plan': {
       const { title, body } = planParts(block.call.plan ?? '');
       return (
-        <ProposedPlanCard title={title ? <MarkdownLine source={`# ${title}`} /> : null} collapsible>
+        <ProposedPlanCard
+          title={title ? <MarkdownLine source={`# ${title}`} /> : null}
+          labels={{
+            badge: t('sessions.chat.planCard.badge'),
+            more: t('sessions.chat.planCard.more'),
+            less: t('sessions.chat.planCard.less'),
+          }}
+          collapsible
+        >
           <Markdown source={body} />
         </ProposedPlanCard>
       );

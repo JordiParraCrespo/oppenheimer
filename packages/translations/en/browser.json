@@ -1711,6 +1711,11 @@
       "changesMore_other": "Show {{count}} more",
       "changes_one": "{{count}} file changed",
       "changes_other": "{{count}} files changed",
+      "planCard": {
+        "badge": "Plan",
+        "more": "Show full plan",
+        "less": "Show less"
+      },
       "question": {
         "waiting": "Waiting for your answer",
         "dismissed": "You dismissed the questions",
