@@ -1,0 +1,40 @@
+❯ hello
+────────────────────────────────────────
+
+────────────────────────────────────────
+☤ Hermes
+Hello from the stand-in model.
+────────────────────────────────────────
+
+⚙️   /clear
+🟡 /clear cancelled. Conversation unchanged.
+
+
+────────────────────────────────────────
+❯ hello
+────────────────────────────────────────
+
+────────────────────────────────────────
+☤ Hermes
+Hello from the stand-in model.
+────────────────────────────────────────
+
+⚙️   /undo
+╭───────────────────────────────────────────────────────────╮
+│ ⚠️   /undo — destroys conversation state                    │
+│                                                           │
+│ This removes the last user/assistant exchange from        │
+│ history.                                                  │
+│                                                           │
+│ ❯ [1] Approve Once — proceed this time only               │
+│   [2] Always Approve — proceed and silence this prompt    │
+│     permanently                                           │
+│   [3] Cancel — keep current conversation                  │
+│                                                           │
+│ Type 1/2/3 or use ↑/↓ then Enter. ESC/Ctrl+C cancels.     │
+╰───────────────────────────────────────────────────────────╯
+
+  type 1/2/3, or ↑/↓ to select, Enter to confirm  (119s)
+─────────────────────────────────────────── Fix the wallet #7 ─
+⚠ type 1/2/3, or use ↑/↓ then Enter
+ ☤ hermes-stand-in · 45% · 4m · /tmp/hm/app (master)
