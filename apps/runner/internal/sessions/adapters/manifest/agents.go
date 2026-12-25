@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/antigravity"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/claude"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/fx"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
@@ -19,6 +20,7 @@ import (
 func agentScreens() map[string][]byte {
 	return map[string][]byte{
 		"antigravity/screen.json": antigravity.Screen,
+		"claude/screen.json":      claude.Screen,
 		"codex/screen.json":       codex.Screen,
 		"fx/screen.json":          fx.Screen,
 		"grok/screen.json":        grok.Screen,
