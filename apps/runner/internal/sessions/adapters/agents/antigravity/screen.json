@@ -9,14 +9,18 @@
       "id": "waiting",
       "state": "blocked",
       "priority": 1000,
-      "region": "bottom:4",
+      "region": "bottom:6",
       "any": [
-        "(?m)^\\s*(Keyboard: )?↑/↓ Navigate",
+        "(?m)^\\s*Keyboard: (↑/↓ Navigate|enter Select)",
+        "(?m)^\\s*↑/↓ Navigate",
         "(?m)^\\s*enter Submit( · esc Back)?\\s*$",
         "(?m)^\\s*shift\\+up/down Navigate",
         "(?m)^\\s*enter Sign in with SSO",
         "(?m)^\\s*↑/↓ navigate · / select",
-        "(?m)^\\s*c comment · ctrl\\+g editor"
+        "(?m)^\\s*←/→ switch view",
+        "(?m)^\\s*(c comment · |g/G top/bottom)",
+        "(?m)^\\s*enter save · ",
+        "(?m)\\by send \\+ close"
       ],
       "note": "The keys of an open dialog: an approval (also with an answer to it being written), a question, the folder to trust, the sign-in's three screens, the first run's choices, a subagent's approval opened, and a menu the person opened, which takes the keys a message would send. The menus of `/` and `@` complete a draft, so they are none of these.",
       "not": ["enter Select · tab"]
@@ -26,7 +30,7 @@
       "state": "blocked",
       "priority": 995,
       "region": "bottom:20",
-      "any": ["(?m)^\\s*┃ ctrl\\+k approve"],
+      "any": ["(?m)^ ┃ ctrl\\+k approve"],
       "note": "A subagent's approval, drawn over the main prompt, which goes on resting or working under it."
     },
     {
@@ -43,8 +47,16 @@
       "state": "working",
       "priority": 970,
       "region": "bottom:20",
-      "any": ["(?m)^[\\x{2801}-\\x{28FF}] \\S", "(?m)^\\s*Press up to edit queued messages"],
-      "note": "The spinner and what runs, over the steps, the queued messages and the prompt. Queued messages can push it off the region; the footer then says how to edit them."
+      "any": ["(?m)^[\\x{2801}-\\x{28FF}] \\S"],
+      "note": "The spinner and what runs, over the steps, the queued messages and the prompt."
+    },
+    {
+      "id": "working-queued",
+      "state": "working",
+      "priority": 965,
+      "region": "bottom:2",
+      "any": ["(?m)^\\s*Press up to edit queued messages"],
+      "note": "The footer while messages wait for their turn: enough of them push the spinner off the region above."
     },
     {
       "id": "working-footer",
