@@ -19,8 +19,9 @@
         "(?m)^\\s*↑/↓ navigate · / select",
         "(?m)^\\s*←/→ switch view",
         "(?m)^\\s*(c comment · |g/G top/bottom)",
-        "(?m)^\\s*enter save · ",
-        "(?m)\\by send \\+ close"
+        "(?m)^\\s*enter save( · |\\s*$)",
+        "(?m)^\\s*n/N next/prev diff",
+        "(?m)\\by send (\\+ close|and exit)"
       ],
       "note": "The keys of an open dialog: an approval (also with an answer to it being written), a question, the folder to trust, the sign-in's three screens, the first run's choices, a subagent's approval opened, and a menu the person opened, which takes the keys a message would send. The menus of `/` and `@` complete a draft, so they are none of these.",
       "not": ["enter Select · tab"]
