@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
+	desktoplink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/adapters/linkhandler"
+
 	desktopapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/app"
 	desktopdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
@@ -101,7 +104,7 @@ func (s *rfbServer) waitFor(t *testing.T, want []byte) {
 func desktopHandler(t *testing.T, settings desktopdomain.Settings) (*linkHandler, *capturedLink) {
 	t.Helper()
 	h, sent := portsHandler(t, nil)
-	h.desktop = desktopapp.New(desktopapp.Options{Settings: &savedDesktop{settings: settings}})
+	h.desktop = desktop.Module{Service: desktopapp.New(desktopapp.Options{Settings: &savedDesktop{settings: settings}})}
 	h.startDesktop()
 	return h, sent
 }
@@ -181,9 +184,9 @@ func TestADesktopAlreadyOpenClosesWhenTheHostStopsSharingIt(t *testing.T) {
 	server := newRFBServer(t)
 	saved := &savedDesktop{settings: desktopdomain.Settings{Enabled: true, Port: server.port}}
 	h, sent := portsHandler(t, nil)
-	h.desktop = desktopapp.New(desktopapp.Options{Settings: saved})
-	h.desktopRecheck = 10 * time.Millisecond
-	h.startDesktop()
+	h.route(desktoplink.New(desktoplink.Options{
+		Desktop: desktopapp.New(desktopapp.Options{Settings: saved}), RecheckEvery: 10 * time.Millisecond, Logger: h.logger,
+	}, linkPort{h}))
 
 	h.Message(context.Background(), message(t, link.TypeDesktopOpen, map[string]any{
 		"commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "attachmentId": 15, "control": true,
@@ -239,12 +242,13 @@ func TestAWatchedDesktopSendsTheHostsPointerAndStopsWhileInControl(t *testing.T)
 	pointer := &hostPointer{}
 	pointer.move(10, 20)
 	h, sent := portsHandler(t, nil)
-	h.desktop = desktopapp.New(desktopapp.Options{
-		Settings: &savedDesktop{settings: desktopdomain.Settings{Enabled: true, Port: server.port}},
-		Pointer:  pointer,
-	})
-	h.desktopPointerEvery = time.Millisecond
-	h.startDesktop()
+	h.route(desktoplink.New(desktoplink.Options{
+		Desktop: desktopapp.New(desktopapp.Options{
+			Settings: &savedDesktop{settings: desktopdomain.Settings{Enabled: true, Port: server.port}},
+			Pointer:  pointer,
+		}),
+		PointerEvery: time.Millisecond, Logger: h.logger,
+	}, linkPort{h}))
 
 	h.Message(context.Background(), message(t, link.TypeDesktopOpen, map[string]any{
 		"commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "attachmentId": 16, "control": false,

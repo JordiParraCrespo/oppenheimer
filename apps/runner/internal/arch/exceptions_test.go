@@ -35,7 +35,7 @@ var rules = map[string]rule{
 		home:      "config",
 		uses: map[string]int{
 			"cli/agent_ready_unix.go":             1,
-			"cli/app.go":                          24,
+			"cli/app.go":                          22,
 			"cli/app_devices.go":                  5,
 			"cli/bot_jobs.go":                     3,
 			"cli/commands.go":                     1,

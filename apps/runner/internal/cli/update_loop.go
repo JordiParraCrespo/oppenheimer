@@ -7,7 +7,6 @@ import (
 
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
-	updstate "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/state"
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
 )
@@ -20,14 +19,7 @@ import (
 // stopped is for the caller to defer: it takes the count back when the
 // process ends because it was asked to.
 func (a *App) noteBoot(ctx context.Context, logger *slog.Logger) (stopped func(), rolledBack bool) {
-	updates := a.Updates
-	if updates == nil {
-		// The identity did not read, which may be the new version's own
-		// fault. Counting a boot and rolling back need no identity.
-		updates = updapp.New(updapp.Options{
-			Binaries: a.Binaries, Restarter: a.Service, State: updstate.New(a.Paths.State()), Version: a.Version,
-		})
-	}
+	updates := a.Recovery
 	state, err := updates.NoteBoot(ctx)
 	if err != nil {
 		logger.Error("update bookkeeping failed", slog.Any("error", err))

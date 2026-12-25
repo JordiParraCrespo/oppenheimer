@@ -57,9 +57,9 @@ func (s *Store) linksLive() bool {
 	return err == nil && dest == s.liveLink()
 }
 
-// BundleOf is the app bundle an executable runs from, when its path is
+// bundleOf is the app bundle an executable runs from, when its path is
 // `<name>.app/Contents/MacOS/<executable>`.
-func BundleOf(executable string) (string, bool) {
+func bundleOf(executable string) (string, bool) {
 	macOS := filepath.Dir(executable)
 	contents := filepath.Dir(macOS)
 	root := filepath.Dir(contents)

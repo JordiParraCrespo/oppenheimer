@@ -51,7 +51,7 @@ func (a *App) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) err
 
 	// The daemon is the one process that looks for the host's running
 	// devices: New offered only those RUNNER_DEVICES names (hostDevices).
-	if a.Devices == nil {
+	if a.Devices.Service == nil {
 		if a.Devices, err = hostDevices(true, a.setting(EnvDeviceScreenWidth)); err != nil {
 			return err
 		}
@@ -127,7 +127,7 @@ func (a *App) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 		logger.Info("agent updates are off", slog.String("by", EnvAgentUpdates))
 	}
 	if a.Updates != nil {
-		a.Updates.WaitFor(hostActivity{sessions: a.Sessions, clients: a.Terminals})
+		a.Updates.WaitFor(hostActivity{sessions: a.Sessions, clients: a.Clients})
 		parts = append(parts, lifecycle.Part{Name: "updates", Run: loop(a.updateLoop)})
 	}
 	var listener net.Listener

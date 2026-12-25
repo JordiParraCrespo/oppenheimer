@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/statuspty"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 )
 
 // Look is the runner's face on a terminal: the console's mark (the fedora),
@@ -44,7 +44,7 @@ func LookFor(out io.Writer) Look {
 	forced := enabled(os.Getenv("CLICOLOR_FORCE")) || enabled(os.Getenv("FORCE_COLOR"))
 	if !forced {
 		file, ok := out.(*os.File)
-		if !ok || !statuspty.IsTerminal(int(file.Fd())) {
+		if !ok || !sessions.IsTerminal(file) {
 			return Look{}
 		}
 	}

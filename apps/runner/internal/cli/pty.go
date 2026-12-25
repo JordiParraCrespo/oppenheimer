@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/statuspty"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 )
 
 // PTY is `runner pty --report FILE -- program [args…]`, what window 0 of a
@@ -27,7 +27,7 @@ func PTY(ctx context.Context, args []string, stderr io.Writer) (int, error) {
 	if len(argv) == 0 {
 		return ExitUsage, errors.New("usage: runner pty [--report FILE] -- program [args…]")
 	}
-	return statuspty.Run(ctx, statuspty.RunOptions{Argv: argv, Report: *report, In: os.Stdin, Out: os.Stdout})
+	return sessions.RunUnderPTY(ctx, argv, *report, os.Stdin, os.Stdout)
 }
 
 // programStatusDir is where each wrapped session's report file lives.

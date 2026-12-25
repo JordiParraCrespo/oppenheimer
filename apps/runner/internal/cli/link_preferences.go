@@ -10,7 +10,7 @@ import (
 	"log/slog"
 	"time"
 
-	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
@@ -20,7 +20,7 @@ import (
 // identity and the service manager.
 type linkPreferences struct{ h *linkHandler }
 
-var _ hostlink.Preferences = linkPreferences{}
+var _ host.Preferences = linkPreferences{}
 
 // Save writes the preferences the message gives, after checking every one,
 // so a value that does not read changes nothing. One the runner's

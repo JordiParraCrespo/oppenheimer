@@ -91,7 +91,7 @@ func New(ctx context.Context, cfg *config.Config, logger *slog.Logger) (*Server,
 		issuerPort = issuer
 		tokenTTL = cfg.JWT.TTL
 	}
-	keys := apikeys.New(apikeys.Options{
+	keys := apikeys.New(apikeys.Deps{
 		BootstrapKey: cfg.BootstrapAPIKey,
 		Issuer:       issuerPort,
 		TokenTTL:     tokenTTL,

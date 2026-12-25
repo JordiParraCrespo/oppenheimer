@@ -4,15 +4,19 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
+
 	desktopapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/app"
 	devapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/terminal"
-	tglink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/adapters/linkhandler"
 	tgapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
-	walink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/adapters/linkhandler"
 	waapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 )
 
@@ -61,12 +65,14 @@ func TestTheHelloWithEveryFeatureOnFitsTheControlPlanesCap(t *testing.T) {
 // a capability for. capabilities() reads only whether each is there.
 func everyFeatureOn() *linkHandler {
 	h := &linkHandler{
-		devices: new(devapp.Service),
-		ports:   new(portsapp.Service),
-		desktop: new(desktopapp.Service),
+		devices: devices.Module{Service: new(devapp.Service)},
+		ports:   ports.Module{Service: new(portsapp.Service)},
+		desktop: desktop.Module{Service: new(desktopapp.Service)},
 	}
 	h.route(terminal.New(terminal.Options{Answerer: new(direct.Answerer)}, linkPort{h}))
-	h.route(walink.New(new(waapp.Service), linkPort{h}))
-	h.route(tglink.New(new(tgapp.Service), linkPort{h}))
+	whatsApp, _ := whatsapp.Module{Service: new(waapp.Service)}.Route(linkPort{h})
+	h.route(whatsApp)
+	bot, _ := telegram.Module{Service: new(tgapp.Service)}.Route(linkPort{h})
+	h.route(bot)
 	return h
 }
