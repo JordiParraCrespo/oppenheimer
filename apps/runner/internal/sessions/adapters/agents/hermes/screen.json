@@ -11,9 +11,9 @@
       "priority": 1000,
       "region": "bottom:30",
       "any": [
-        "(?m)^\\s*(↑/↓ (to )?select, Enter to |type 1/2/3, or ↑/↓ to select|type your answer and press Enter|(password|secret) hidden · Enter to skip|shown as you type · Enter to |type the value, Enter for |Enter to open in browser).*\\n(── [\\x{2800}-\\x{28FF}]|(── .*\\n)?( \\[📎.*\\n)*[⚠?✎🔐🔑⚙]( |$))"
+        "(?m)^\\s*(↑/↓ (to )?select, Enter to |type 1/2/3, or ↑/↓ to select|type your answer and press Enter|(password|secret) hidden · Enter to skip|shown as you type · Enter to |type the value, Enter for |Enter to open in browser).*\\n(── [\\x{2800}-\\x{28FF}]|(─.*\\n)?( \\[📎.*\\n)*[⚠?✎🔐🔑⚙]( |$))"
       ],
-      "note": "The hint of an open panel, over the rule with a spinner and what runs, or in a narrow pane over the prompt with the mark of a wait (`_get_tui_prompt_fragments`). Not the hint alone, because a reply can quote one; not the mark alone, because a draft past eight rows scrolls it away. The region is tall for a draft or the slash menu under the hint. An approval and the model's questions were watched; a slash command to confirm, a password, a secret and a connection to set up are read in Hermes' source."
+      "note": "The hint of an open panel, over the rule with a spinner and what runs, or in a narrow pane over the prompt with the mark of a wait (`_get_tui_prompt_fragments`). Not the hint alone, because a reply can quote one; not the mark alone, because a draft past eight rows scrolls it away. The region is tall for a draft or the slash menu under the hint. An approval, the model's questions and a slash command to confirm (whose rule has no spinner) were watched; a password, a secret and a connection to set up are read in Hermes' source."
     },
     {
       "id": "first-run",
