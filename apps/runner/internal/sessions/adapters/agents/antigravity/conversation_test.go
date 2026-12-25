@@ -639,8 +639,9 @@ func TestATurnStoppedInTodaysAgyEndsOnce(t *testing.T) {
 
 // A tool the person declined ends the turn too, and only agy's summary says
 // so: its transcript stops on the refused step. While agy still works on what
-// the tool returned, nothing ends. Regression: a chat waiting forever on a
-// turn that ended with "No".
+// the tool returned, nothing ends. The summary of a conversation's first
+// prompt keeps the index -1, as agy 1.6.4 writes it. Regression: a chat
+// waiting forever on a turn that ended with "No".
 func TestADeclinedToolEndsItsTurnOnceAgyRests(t *testing.T) {
 	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
 	db, err := sql.Open("sqlite", filepath.Join(home, "conversation_summaries.db"))
@@ -649,7 +650,7 @@ func TestADeclinedToolEndsItsTurnOnceAgyRests(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	if _, err := db.Exec(`CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, status text, last_user_input_step_index integer);
-		INSERT INTO conversation_summaries VALUES ('conv-1', 'CASCADE_RUN_STATUS_RUNNING', 0)`); err != nil {
+		INSERT INTO conversation_summaries VALUES ('conv-1', 'CASCADE_RUN_STATUS_RUNNING', -1)`); err != nil {
 		t.Fatal(err)
 	}
 	writeAgyTranscript(t, home, "conv-1", strings.Join([]string{agyPrompt,
@@ -669,4 +670,54 @@ func TestADeclinedToolEndsItsTurnOnceAgyRests(t *testing.T) {
 		t.Fatal(err)
 	}
 	chattest.Eventually(t, "the turn's end", func() bool { return interruptedEntries(sink.Entries()) == 1 })
+}
+
+// A command cancelled before or while it ran is drawn as failed, not done.
+// Regression: `rm -rf build`, stopped at its approval, shown as run.
+func TestACancelledAntigravityCallReadsAsFailed(t *testing.T) {
+	got := agyLines(t.TempDir(), agyPrompt, agyCommands,
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`)
+	if block := chattest.Block(got[2]); block["type"] != "tool_result" || block["is_error"] != true {
+		t.Fatalf("the cancelled command = %v, want it failed", got[2])
+	}
+}
+
+// A model that failed ends its turn when agy rests, whether agy wrote the
+// failure on the reply or, having said so in the chat, as a message of its
+// own; the message says the turn is over by itself. Regression: a chat
+// waiting on a model that failed, or an extra stop mark under its error.
+func TestAFailedAntigravityModelEndsItsTurnOnce(t *testing.T) {
+	for name, tc := range map[string]struct {
+		line string
+		want int
+	}{
+		"on the reply": {`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"ERROR","error":"400 bad request"}`, 1},
+		"as a message": {`{"step_index":1,"source":"SYSTEM","type":"ERROR_MESSAGE","status":"DONE","error":"400 bad request"}`, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+			db, err := sql.Open("sqlite", filepath.Join(home, "conversation_summaries.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = db.Close() })
+			if _, err := db.Exec(`CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, status text, last_user_input_step_index integer);
+				INSERT INTO conversation_summaries VALUES ('conv-1', 'CASCADE_RUN_STATUS_IDLE', -1)`); err != nil {
+				t.Fatal(err)
+			}
+			writeAgyTranscript(t, home, "conv-1", agyPrompt+"\n"+tc.line+"\n", now)
+			writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+			sink := &chattest.Recorder{}
+			chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
+				domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
+			chattest.Eventually(t, "the history", sink.HistoryEnded)
+			if tc.want > 0 {
+				chattest.Eventually(t, "the turn's end", func() bool { return interruptedEntries(sink.Entries()) == tc.want })
+			}
+			time.Sleep(2500 * time.Millisecond)
+			if n := interruptedEntries(sink.Entries()); n != tc.want {
+				t.Fatalf("%d stop marks, want %d: %v", n, tc.want, sink.Entries())
+			}
+		})
+	}
 }

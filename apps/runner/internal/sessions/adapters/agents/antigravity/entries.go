@@ -142,7 +142,11 @@ func (c *reading) Quiet(since time.Duration, _ int) [][]byte {
 	}
 	c.dbAt = time.Now()
 	status, input, ok := summaryRun(c.home, c.conversation)
-	if !ok || status != idleStatus || input < c.prompt {
+	if !ok || status != idleStatus {
+		return nil
+	}
+	// agy 1.6 writes no index for a conversation's first prompt: it stays -1.
+	if input < c.prompt && c.prompt != 0 {
 		return nil
 	}
 	id := c.open
@@ -303,7 +307,7 @@ func (c *reading) toolResult(id string, step record, max int) [][]byte {
 	}
 
 	text := cleanResult(step.Content)
-	failed := step.Status == "ERROR" || step.Error != "" || step.ExitCode != 0
+	failed := step.Status == "ERROR" || step.Status == "CANCELED" || step.Error != "" || step.ExitCode != 0
 	if text == "" && step.Error != "" {
 		text = step.Error
 	}

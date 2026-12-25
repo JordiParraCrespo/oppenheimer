@@ -10,8 +10,24 @@
       "state": "blocked",
       "priority": 1000,
       "region": "bottom:4",
-      "any": ["(?m)^\\s*↑/↓ Navigate", "(?m)^\\s*enter Submit · esc Back"],
-      "note": "The keys of an open dialog: an approval, a question, the folder to trust, the sign-in, the first run's choices, and an answer being written."
+      "any": [
+        "(?m)^\\s*(Keyboard: )?↑/↓ Navigate",
+        "(?m)^\\s*enter Submit( · esc Back)?\\s*$",
+        "(?m)^\\s*shift\\+up/down Navigate",
+        "(?m)^\\s*enter Sign in with SSO",
+        "(?m)^\\s*↑/↓ navigate · / select",
+        "(?m)^\\s*c comment · ctrl\\+g editor"
+      ],
+      "note": "The keys of an open dialog: an approval (also with an answer to it being written), a question, the folder to trust, the sign-in's three screens, the first run's choices, a subagent's approval opened, and a menu the person opened, which takes the keys a message would send. The menus of `/` and `@` complete a draft, so they are none of these.",
+      "not": ["enter Select · tab"]
+    },
+    {
+      "id": "subagent-approval",
+      "state": "blocked",
+      "priority": 995,
+      "region": "bottom:20",
+      "any": ["(?m)^\\s*┃ ctrl\\+k approve"],
+      "note": "A subagent's approval, drawn over the main prompt, which goes on resting or working under it."
     },
     {
       "id": "approval",
@@ -26,9 +42,18 @@
       "id": "working",
       "state": "working",
       "priority": 970,
+      "region": "bottom:20",
+      "any": ["(?m)^[\\x{2801}-\\x{28FF}] \\S", "(?m)^\\s*Press up to edit queued messages"],
+      "note": "The spinner and what runs, over the steps, the queued messages and the prompt. Queued messages can push it off the region; the footer then says how to edit them."
+    },
+    {
+      "id": "working-footer",
+      "state": "working",
+      "priority": 960,
       "region": "bottom:12",
-      "any": ["(?m)^[\\x{2801}-\\x{28FF}] \\S", "(?m)^esc to cancel"],
-      "note": "The spinner over the prompt and what runs; the footer offers Escape unless a message is queued or a draft is typed."
+      "any": ["(?m)^esc to cancel"],
+      "not": ["enter Select · tab"],
+      "note": "The footer offers Escape while agy works, unless a message is queued or a draft is typed. The menu of `/` offers it at rest too."
     },
     {
       "id": "prompt",
@@ -36,7 +61,8 @@
       "priority": 800,
       "region": "bottom:12",
       "any": ["(?m)^\\? for shortcuts", "(?m)^─{8,}\\n>(.*\\n){1,5}?─{8,}"],
-      "note": "The prompt at rest, with its footer, or between its rules with a draft in it."
+      "note": "The prompt at rest, with its footer, or between its rules with a draft of up to five rows in it. Not under the menu of `/` or `@`, which hides whether agy works.",
+      "not": ["enter Select · tab"]
     }
   ]
 }

@@ -22,11 +22,11 @@
 {"message":{"content":"[Request interrupted by user]","role":"user"},"timestamp":"2026-12-24T16:40:47Z","type":"user","uuid":"agy:20:interrupted"}
 {"message":{"content":[{"text":"Watch the readme","type":"text"}],"role":"user"},"timestamp":"2026-12-24T16:41:03Z","type":"user","uuid":"agy:21"}
 {"message":{"content":[{"text":"Watching it.","type":"text"},{"id":"agy:22:0","input":{"command":"tail -f README.md","description":"Watch the readme"},"name":"Bash","type":"tool_use"}],"model":"gemini-4-neon-high","role":"assistant","usage":{"input_tokens":1200,"output_tokens":40}},"timestamp":"2026-12-24T16:41:03Z","type":"assistant","uuid":"agy:22"}
-{"message":{"content":[{"content":"Step was canceled","tool_use_id":"agy:22:0","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T16:41:03Z","type":"user","uuid":"agy:23"}
+{"message":{"content":[{"content":"Step was canceled","is_error":true,"tool_use_id":"agy:22:0","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T16:41:03Z","type":"user","uuid":"agy:23"}
 {"message":{"content":"[Request interrupted by user]","role":"user"},"timestamp":"2026-12-24T16:41:03Z","type":"user","uuid":"agy:23:interrupted"}
 {"message":{"content":[{"text":"Tidy up","type":"text"}],"role":"user"},"timestamp":"2026-12-24T16:41:12Z","type":"user","uuid":"agy:24"}
 {"message":{"content":[{"id":"agy:25:0","input":{"command":"rm -rf build","description":"Remove the build folder"},"name":"Bash","type":"tool_use"}],"model":"gemini-4-neon-high","role":"assistant","usage":{"input_tokens":1200,"output_tokens":40}},"timestamp":"2026-12-24T16:41:12Z","type":"assistant","uuid":"agy:25"}
-{"message":{"content":[{"content":"Step was canceled","tool_use_id":"agy:25:0","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T16:41:12Z","type":"user","uuid":"agy:26"}
+{"message":{"content":[{"content":"Step was canceled","is_error":true,"tool_use_id":"agy:25:0","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T16:41:12Z","type":"user","uuid":"agy:26"}
 {"message":{"content":"[Request interrupted by user]","role":"user"},"timestamp":"2026-12-24T16:41:12Z","type":"user","uuid":"agy:26:interrupted"}
 {"message":{"content":[{"text":"Ask me again","type":"text"}],"role":"user"},"timestamp":"2026-12-24T16:41:17Z","type":"user","uuid":"agy:27"}
 {"message":{"content":[{"id":"agy:28:0","input":{"questions":[{"is_multi_select":false,"options":["Euro","Dollar"],"question":"Which currency first?"}]},"name":"ask_question","type":"tool_use"}],"model":"gemini-4-neon-high","role":"assistant","usage":{"input_tokens":1200,"output_tokens":40}},"timestamp":"2026-12-24T16:41:17Z","type":"assistant","uuid":"agy:28"}
@@ -34,8 +34,8 @@
 {"message":{"content":[{"text":"Euro it is.","type":"text"}],"model":"gemini-4-neon-high","role":"assistant","usage":{"input_tokens":1200,"output_tokens":40}},"timestamp":"2026-12-24T16:41:47Z","type":"assistant","uuid":"agy:30"}
 {"message":{"content":[{"text":"Two at once","type":"text"}],"role":"user"},"timestamp":"2026-12-24T16:41:49Z","type":"user","uuid":"agy:31"}
 {"message":{"content":[{"id":"agy:32:0","input":{"command":"sleep 61","description":"Wait"},"name":"Bash","type":"tool_use"},{"id":"agy:32:1","input":{"command":"sleep 62","description":"Wait more"},"name":"Bash","type":"tool_use"}],"model":"gemini-4-neon-high","role":"assistant","usage":{"input_tokens":1200,"output_tokens":40}},"timestamp":"2026-12-24T16:41:50Z","type":"assistant","uuid":"agy:32"}
-{"message":{"content":[{"content":"Step was canceled","tool_use_id":"agy:32:0","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T16:41:50Z","type":"user","uuid":"agy:33"}
-{"message":{"content":[{"content":"Step was canceled","tool_use_id":"agy:32:1","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T16:41:50Z","type":"user","uuid":"agy:34"}
+{"message":{"content":[{"content":"Step was canceled","is_error":true,"tool_use_id":"agy:32:0","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T16:41:50Z","type":"user","uuid":"agy:33"}
+{"message":{"content":[{"content":"Step was canceled","is_error":true,"tool_use_id":"agy:32:1","type":"tool_result"}],"role":"user"},"timestamp":"2026-12-24T16:41:50Z","type":"user","uuid":"agy:34"}
 {"message":{"content":"[Request interrupted by user]","role":"user"},"timestamp":"2026-12-24T16:41:50Z","type":"user","uuid":"agy:34:interrupted"}
 {"message":{"content":[{"text":"Say no please","type":"text"}],"role":"user"},"timestamp":"2026-12-24T16:41:59Z","type":"user","uuid":"agy:35"}
 {"message":{"content":[{"id":"agy:36:0","input":{"command":"npm publish","description":"Publish"},"name":"Bash","type":"tool_use"}],"model":"gemini-4-neon-high","role":"assistant","usage":{"input_tokens":1200,"output_tokens":40}},"timestamp":"2026-12-24T16:41:59Z","type":"assistant","uuid":"agy:36"}
