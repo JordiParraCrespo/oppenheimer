@@ -1,0 +1,40 @@
+
+  ┃
+  ┃  wait for it
+  ┃
+
+     + Thought: 176ms
+
+     Let me look.
+
+  ┃
+  ┃  $ sleep 60
+  ┃
+  ┃  (no output)
+  ┃
+  ┃  <shell_metadata>
+  ┃  User aborted the command
+  ┃  </shell_metadata>
+  ┃
+
+     ▣  Build · Claude Opus 5.6 ·
+     interrupted
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build·Claude Opus 5.6 Stan
+  ┃                        d-in
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   /tmp/oc/ tab       ctrl+p
+   app      agents    commands
+

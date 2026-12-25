@@ -626,7 +626,8 @@ What changed:
   `Action Required` it writes into the terminal title while it waits, and
   the approval's and question's own words; OpenCode's read its
   permission dialog and its footer. The captured screens are
-  `apps/runner/internal/sessions/adapters/manifest/testdata/screens/`, and
+  `testdata/screens/` in each agent's folder under
+  `apps/runner/internal/sessions/adapters/agents/`, and
   every one is classified in a test.
 - **The control plane adds no wait.** A block confirmed by a second report
   is `waiting-on-you` at once (`session-group.policy.ts`). The debounce's

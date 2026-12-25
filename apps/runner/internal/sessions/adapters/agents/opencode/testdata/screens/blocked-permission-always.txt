@@ -1,0 +1,40 @@
+     + Thought: 176ms
+
+     Let me look.
+
+  ┃
+  ┃  $ sleep 60
+  ┃
+  ┃  (no output)
+  ┃
+  ┃  <shell_metadata>
+  ┃  User aborted the command
+  ┃  </shell_metadata>
+  ┃
+
+     ▣  Build · Claude Opus 5.6 · interrupted
+
+  ┃
+  ┃  run it
+  ┃
+
+     + Thought: 116ms
+
+     Let me look.
+
+     $ cat wallet.js && exit 3
+
+     ▣  Build · Claude Opus 5.6
+
+  ┃
+  ┃  △ Always allow
+  ┃
+  ┃  This will allow the following patterns until OpenCode is restarted
+  ┃
+  ┃  - cat *
+  ┃  - exit *
+  ┃
+  ┃
+  ┃   Confirm   Cancel                                                            ⇆ select  enter confirm
+  ┃
+

@@ -1,4 +1,4 @@
-package transcript
+package opencode
 
 import (
 	"bufio"
@@ -14,27 +14,28 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/parts"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
 // How long one read of OpenCode's API may take, and how much of its answer
 // is read.
 const (
-	openCodeTimeout = 10 * time.Second
-	openCodeReadMax = 64 << 20
+	readTimeout = 10 * time.Second
+	readMax     = 64 << 20
 )
 
-// errOpenCodeAnswer is an answer from OpenCode's API that is not a 200.
-var errOpenCodeAnswer = errors.New("opencode answered")
+// errAnswer is an answer from OpenCode's API that is not a 200.
+var errAnswer = errors.New("opencode answered")
 
-// openCodeAPI is the few calls the chat makes on OpenCode's local API.
-type openCodeAPI struct {
+// api is the few calls the chat makes on OpenCode's local API.
+type api struct {
 	base   string
 	server domain.AgentServer
 	http   *http.Client
 }
 
-func (a openCodeAPI) request(ctx context.Context, path string, query url.Values) (*http.Request, error) {
+func (a api) request(ctx context.Context, path string, query url.Values) (*http.Request, error) {
 	target := a.base + path
 	if len(query) > 0 {
 		target += "?" + query.Encode()
@@ -47,8 +48,8 @@ func (a openCodeAPI) request(ctx context.Context, path string, query url.Values)
 	return req, nil
 }
 
-func (a openCodeAPI) get(ctx context.Context, path string, query url.Values, out any) error {
-	ctx, cancel := context.WithTimeout(ctx, openCodeTimeout)
+func (a api) get(ctx context.Context, path string, query url.Values, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 	req, err := a.request(ctx, path, query)
 	if err != nil {
@@ -60,47 +61,47 @@ func (a openCodeAPI) get(ctx context.Context, path string, query url.Values, out
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%w %d for %s", errOpenCodeAnswer, resp.StatusCode, path)
+		return fmt.Errorf("%w %d for %s", errAnswer, resp.StatusCode, path)
 	}
-	return json.NewDecoder(io.LimitReader(resp.Body, openCodeReadMax)).Decode(out)
+	return json.NewDecoder(io.LimitReader(resp.Body, readMax)).Decode(out)
 }
 
-// sessions is OpenCode's root conversations for directory.
-func (a openCodeAPI) sessions(ctx context.Context, directory string) ([]openCodeSession, error) {
+// Sessions is OpenCode's root conversations for directory.
+func (a api) Sessions(ctx context.Context, directory string) ([]parts.Session, error) {
 	query := url.Values{"roots": {"true"}}
 	if directory != "" {
 		query.Set("directory", directory)
 	}
-	var sessions []openCodeSession
+	var sessions []parts.Session
 	if err := a.get(ctx, "/session", query, &sessions); err != nil {
 		return nil, err
 	}
 	return sessions, nil
 }
 
-// messages is a conversation's messages through OpenCode's API, which pages
+// Messages is a conversation's messages through OpenCode's API, which pages
 // from the newest when asked for a limit.
-func (a openCodeAPI) messages(ctx context.Context, session string, limit int) ([]openCodeMessage, error) {
+func (a api) Messages(ctx context.Context, session string, limit int) ([]parts.Message, error) {
 	var query url.Values
 	if limit > 0 {
 		query = url.Values{"limit": {strconv.Itoa(limit)}}
 	}
-	var messages []openCodeMessage
+	var messages []parts.Message
 	if err := a.get(ctx, "/session/"+url.PathEscape(session)+"/message", query, &messages); err != nil {
 		return nil, err
 	}
 	return messages, nil
 }
 
-// events reads OpenCode's event stream until it ends, calling changed for
+// Events reads OpenCode's event stream until it ends, calling changed for
 // each event about a session or a message with the conversation it names
 // ("" when its head does not say). Only the head of an event's data is read
 // (eventOf): a part's event carries the whole part.
 //
 // The stream is this OpenCode process's own: another OpenCode writing to the
 // same store, in the same folder, says nothing on it. That is how the chat
-// tells the session's conversation from another's (openCodeFollower.conversation).
-func (a openCodeAPI) events(ctx context.Context, changed func(conversation string)) error {
+// tells the session's conversation from another's (pickConversation).
+func (a api) Events(ctx context.Context, changed func(conversation string)) error {
 	req, err := a.request(ctx, "/event", nil)
 	if err != nil {
 		return err
@@ -112,7 +113,7 @@ func (a openCodeAPI) events(ctx context.Context, changed func(conversation strin
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%w %d for /event", errOpenCodeAnswer, resp.StatusCode)
+		return fmt.Errorf("%w %d for /event", errAnswer, resp.StatusCode)
 	}
 	reader := bufio.NewReaderSize(resp.Body, 16<<10)
 	continued := false
