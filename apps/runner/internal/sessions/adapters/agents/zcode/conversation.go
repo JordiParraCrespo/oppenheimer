@@ -171,6 +171,10 @@ func (s *store) Messages(ctx context.Context, session string, limit int) ([]part
 		if json.Unmarshal([]byte(data), &head) != nil || head.hidden() {
 			continue
 		}
+		if head.Error != nil && head.Error.Data.Code == "model_request_cancelled" {
+			// ZCode names it for the request that was cut, not for who cut it.
+			head.Error.Name = parts.Aborted
+		}
 		head.ID = id
 		byID[id] = len(messages)
 		messages = append(messages, parts.Message{Info: head.Info})
@@ -195,12 +199,12 @@ func (s *store) Messages(ctx context.Context, session string, limit int) ([]part
 
 // readParts fills in each message's parts, in the order the model said them
 // (`blockIndex`: a quick call's row can be written before the thought that led
-// to it):
-// the conversation's parts written since oldest, kept for the messages read.
+// to it): the conversation's parts written since oldest, kept for the messages
+// read. A row that is no JSON costs its own part and no other.
 func (s *store) readParts(ctx context.Context, db *sql.DB, session string, oldest int64, messages []parts.Message, byID map[string]int) error {
 	rows, err := db.QueryContext(ctx,
 		`SELECT message_id, id, data FROM part WHERE session_id = ? AND time_created >= ? 
-		ORDER BY COALESCE(json_extract(data, '$.blockIndex'), sequence, 0), time_created, id`,
+		ORDER BY COALESCE(CASE WHEN json_valid(data) THEN json_extract(data, '$.blockIndex') END, sequence, 0), time_created, id`,
 		session, oldest)
 	if err != nil {
 		return err
