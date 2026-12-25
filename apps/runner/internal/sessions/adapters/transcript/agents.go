@@ -3,6 +3,7 @@ package transcript
 import (
 	"log/slog"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/antigravity"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/hermes"
@@ -69,7 +70,7 @@ func agentReaders(opts Options) map[domain.Agent]any {
 		agents[domain.AgentQwen] = qwen.Conversations{Projects: opts.QwenProjects}
 	}
 	if opts.AntigravityHome != "" {
-		agents[domain.AgentAntigravity] = antigravitySource{home: opts.AntigravityHome}
+		agents[domain.AgentAntigravity] = antigravity.Conversations{Home: opts.AntigravityHome}
 	}
 	if opts.ZCodeDatabase != "" {
 		agents[domain.AgentZCode] = zcode.Conversations{Database: opts.ZCodeDatabase}

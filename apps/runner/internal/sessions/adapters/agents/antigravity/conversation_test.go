@@ -1,4 +1,4 @@
-package transcript_test
+package antigravity_test
 
 import (
 	"bytes"
@@ -16,7 +16,9 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/antigravity"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -70,7 +72,7 @@ func writeAgyPNG(t *testing.T, path string) {
 	}
 }
 
-// A conversation in agy 1.5.20's `transcript_full.jsonl` shape (testdata/antigravity):
+// A conversation in agy 1.5.20's `transcript_full.jsonl` shape (testdata/agy-1.5.20.jsonl):
 // wrapped user input, hidden system records, thinking + model + usage, tool
 // calls (update_steps, run_command, read_file, edit_file, invoke_subagent)
 // paired with their subsequent MODEL steps, a failed tool step, a checkpoint,
@@ -78,7 +80,7 @@ func writeAgyPNG(t *testing.T, path string) {
 // `<USER_REQUEST>` / `<ADDITIONAL_METADATA>` leaking into user bubbles, system
 // messages drawn as user turns, or tool results unpaired with their calls.
 func TestAnAntigravityConversationReadsAsTheChatsTranscript(t *testing.T) {
-	sample, err := os.ReadFile(filepath.Join("testdata", "antigravity", "transcript_full.jsonl"))
+	sample, err := os.ReadFile(filepath.Join("testdata", "agy-1.5.20.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,12 +93,12 @@ func TestAnAntigravityConversationReadsAsTheChatsTranscript(t *testing.T) {
 	writeAgyTranscript(t, home, "conv-1", string(sample), now)
 	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
 
-	sink := &batches{}
-	followSession(t, transcript.Options{AntigravityHome: home},
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
 
 	// 10 visible entries: user, planner(3 calls), 3 results, planner(2 calls), 2 results, checkpoint, final reply.
-	eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 10 })
+	chattest.Eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 10 })
 	got := sink.Entries()
 
 	for _, entry := range got {
@@ -105,12 +107,12 @@ func TestAnAntigravityConversationReadsAsTheChatsTranscript(t *testing.T) {
 		}
 	}
 
-	userBlocks := blocksOf(got[0])
+	userBlocks := chattest.Blocks(got[0])
 	if len(userBlocks) != 1 || userBlocks[0]["text"] != "Fix the failing wallet test" {
 		t.Fatalf("user message = %v, want unwrapped text only", userBlocks)
 	}
 
-	first := blocksOf(got[1])
+	first := chattest.Blocks(got[1])
 	if len(first) != 4 || first[0]["type"] != "thinking" || first[1]["name"] != "TodoWrite" ||
 		first[2]["name"] != "Bash" || first[3]["name"] != "Read" {
 		t.Fatalf("first planner = %v, want thinking + TodoWrite + Bash + Read", first)
@@ -129,20 +131,20 @@ func TestAnAntigravityConversationReadsAsTheChatsTranscript(t *testing.T) {
 	}
 
 	// Tool results pair in order with synthetic IDs, with Created At / Completed At headers stripped.
-	todoRes := blockOf(got[2])
+	todoRes := chattest.Block(got[2])
 	if todoRes["tool_use_id"] != first[1]["id"] || todoRes["content"] != "OK" {
 		t.Fatalf("todo result = %v, want id %v and cleaned content", todoRes, first[1]["id"])
 	}
-	bashRes := blockOf(got[3])
+	bashRes := chattest.Block(got[3])
 	if bashRes["tool_use_id"] != first[2]["id"] || !strings.HasPrefix(bashRes["content"].(string), "Command exited with code 1.") {
 		t.Fatalf("bash result = %v", bashRes)
 	}
-	readRes := blockOf(got[4])
+	readRes := chattest.Block(got[4])
 	if readRes["tool_use_id"] != first[3]["id"] || readRes["is_error"] != true {
 		t.Fatalf("read error result = %v, want is_error=true", readRes)
 	}
 
-	second := blocksOf(got[5])
+	second := chattest.Blocks(got[5])
 	if len(second) != 2 || second[0]["name"] != "Edit" || second[1]["name"] != "Task" {
 		t.Fatalf("second planner = %v, want Edit + Task", second)
 	}
@@ -157,7 +159,7 @@ func TestAnAntigravityConversationReadsAsTheChatsTranscript(t *testing.T) {
 	if got[8]["isCompactSummary"] != true {
 		t.Fatalf("checkpoint entry = %v, want isCompactSummary=true", got[8])
 	}
-	if reply := blockOf(got[9]); reply["text"] != "Fixed `sum` by passing an initial value of `0` to `reduce`." {
+	if reply := chattest.Block(got[9]); reply["text"] != "Fixed `sum` by passing an initial value of `0` to `reduce`." {
 		t.Fatalf("final reply = %v", reply)
 	}
 }
@@ -215,12 +217,12 @@ func TestAntigravityFallsBackToSummariesDBAndSkipsSubagents(t *testing.T) {
 		}
 	}
 
-	sink := &batches{}
-	followSession(t, transcript.Options{AntigravityHome: home},
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: created}, sink)
 
-	eventually(t, "fallback conversation", func() bool { return len(sink.Entries()) == 1 })
-	if got := blockOf(sink.Entries()[0]); got["text"] != "from summary db" {
+	chattest.Eventually(t, "fallback conversation", func() bool { return len(sink.Entries()) == 1 })
+	if got := chattest.Block(sink.Entries()[0]); got["text"] != "from summary db" {
 		t.Fatalf("got %v, want own-conv from summary db (never old-conv or sub-conv)", got)
 	}
 }
@@ -240,8 +242,8 @@ func TestAntigravitySkipsStaleAndFollowsNewConversation(t *testing.T) {
 	writeAgyTranscript(t, home, "before-conv", `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","content":"stale"}`+"\n", created.Add(-time.Hour))
 	writeAgyLastConversations(t, home, map[string]string{dir: "before-conv"})
 
-	sink := &batches{}
-	followSession(t, transcript.Options{AntigravityHome: home},
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceFolder, Folder: dir, Created: created}, sink)
 
 	time.Sleep(400 * time.Millisecond)
@@ -251,13 +253,13 @@ func TestAntigravitySkipsStaleAndFollowsNewConversation(t *testing.T) {
 
 	writeAgyTranscript(t, home, "first-conv", `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","content":"first turn"}`+"\n", created.Add(time.Second))
 	writeAgyLastConversations(t, home, map[string]string{dir: "first-conv"})
-	eventually(t, "first conversation", func() bool { return len(sink.Entries()) == 1 })
+	chattest.Eventually(t, "first conversation", func() bool { return len(sink.Entries()) == 1 })
 
 	writeAgyTranscript(t, home, "second-conv", `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","content":"after new"}`+"\n", created.Add(2*time.Second))
 	writeAgyLastConversations(t, home, map[string]string{dir: "second-conv"})
-	eventually(t, "switched conversation", func() bool {
+	chattest.Eventually(t, "switched conversation", func() bool {
 		entries := sink.Entries()
-		return len(entries) == 1 && blockOf(entries[0])["text"] == "after new"
+		return len(entries) == 1 && chattest.Block(entries[0])["text"] == "after new"
 	})
 }
 
@@ -305,12 +307,12 @@ func TestAntigravityResyncsPendingToolsAndConfinesImagePreviews(t *testing.T) {
 	_ = json.Unmarshal([]byte(page.Entries[2]), &plannerEntry)
 	_ = json.Unmarshal([]byte(page.Entries[3]), &resultEntry)
 
-	uBlocks := blocksOf(userEntry)
+	uBlocks := chattest.Blocks(userEntry)
 	if len(uBlocks) != 3 || uBlocks[1]["source"] == nil || uBlocks[2]["source"] != nil {
 		t.Fatalf("media blocks = %v, want preview for inside image and nil source for outside image", uBlocks)
 	}
-	pBlocks := blocksOf(plannerEntry)
-	rBlock := blockOf(resultEntry)
+	pBlocks := chattest.Blocks(plannerEntry)
+	rBlock := chattest.Block(resultEntry)
 	if rBlock["tool_use_id"] != pBlocks[0]["id"] {
 		t.Fatalf("tool result paired with %v, want %v (step 3's call, not step 1's)", rBlock["tool_use_id"], pBlocks[0]["id"])
 	}
@@ -366,7 +368,7 @@ func TestAntigravityReadPageKeepsToolResultsAcrossPageBoundary(t *testing.T) {
 	var r1, r2 map[string]any
 	_ = json.Unmarshal([]byte(page2.Entries[0]), &r1)
 	_ = json.Unmarshal([]byte(page2.Entries[1]), &r2)
-	if blockOf(r1)["content"] != "one" || blockOf(r2)["content"] != "two" {
+	if chattest.Block(r1)["content"] != "one" || chattest.Block(r2)["content"] != "two" {
 		t.Fatalf("page2 tool results = %v, %v; want 'one' and 'two'", r1, r2)
 	}
 }
@@ -428,7 +430,7 @@ func TestAntigravitySplitsOversizedParallelPlannerTurn(t *testing.T) {
 		if msg, _ := entry["message"].(map[string]any); msg["usage"] != nil {
 			usageCount++
 		}
-		for _, b := range blocksOf(entry) {
+		for _, b := range chattest.Blocks(entry) {
 			switch b["type"] {
 			case "tool_use":
 				emittedIDs = append(emittedIDs, b["id"].(string))
@@ -478,10 +480,10 @@ func TestAntigravityUserTextPreservesInnerAndUnwrappedRequestTags(t *testing.T) 
 	var e0, e1 map[string]any
 	_ = json.Unmarshal([]byte(page.Entries[0]), &e0)
 	_ = json.Unmarshal([]byte(page.Entries[1]), &e1)
-	if got := blockOf(e0)["text"]; got != "Fix how agyUserText handles `</USER_REQUEST>` tags" {
+	if got := chattest.Block(e0)["text"]; got != "Fix how agyUserText handles `</USER_REQUEST>` tags" {
 		t.Fatalf("wrapped prompt = %q, want inner </USER_REQUEST> preserved", got)
 	}
-	if got := blockOf(e1)["text"]; got != unwrappedWithTag {
+	if got := chattest.Block(e1)["text"]; got != unwrappedWithTag {
 		t.Fatalf("unwrapped prompt = %q, want full text %q", got, unwrappedWithTag)
 	}
 }
@@ -513,11 +515,11 @@ func TestAntigravityStoppedAnswerEndsItsTurn(t *testing.T) {
 			`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"CANCELED","thinking":"Considering the question"}`+"\n", now)
 	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
 
-	sink := &batches{}
-	followSession(t, transcript.Options{AntigravityHome: home},
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
 
-	eventually(t, "the stopped turn", func() bool { return len(sink.Entries()) == 3 })
+	chattest.Eventually(t, "the stopped turn", func() bool { return len(sink.Entries()) == 3 })
 	if got := interruptedEntries(sink.Entries()); got != 1 || interruptedEntries(sink.Entries()[2:]) != 1 {
 		t.Fatalf("entries = %v, want the thinking then one interruption last", sink.Entries())
 	}
@@ -556,11 +558,11 @@ func TestAntigravityPromptStoppedBeforeAnyStepEndsItsTurnWhenAgyIsIdle(t *testin
 			`{"step_index":2,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"<USER_REQUEST>\nlist the primes\n</USER_REQUEST>"}`+"\n", now)
 	writeAgyLastConversations(t, home, map[string]string{worktree: conv})
 
-	sink := &batches{}
-	followSession(t, transcript.Options{AntigravityHome: home},
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
 		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
 
-	eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 3 })
+	chattest.Eventually(t, "the conversation", func() bool { return len(sink.Entries()) == 3 })
 	time.Sleep(3 * time.Second)
 	if got := interruptedEntries(sink.Entries()); got != 0 {
 		t.Fatalf("an interruption while agy runs: %v", sink.Entries())
@@ -569,8 +571,102 @@ func TestAntigravityPromptStoppedBeforeAnyStepEndsItsTurnWhenAgyIsIdle(t *testin
 	if _, err := db.Exec(`UPDATE conversation_summaries SET status = 'CASCADE_RUN_STATUS_IDLE'`); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the stopped prompt's end", func() bool { return interruptedEntries(sink.Entries()) == 1 })
+	chattest.Eventually(t, "the stopped prompt's end", func() bool { return interruptedEntries(sink.Entries()) == 1 })
 	if len(sink.Entries()) != 4 {
 		t.Fatalf("entries = %v, want the interruption after the prompt", sink.Entries())
 	}
+}
+
+// A conversation agy 1.6.4 wrote (testdata, its paths scrubbed), its model a
+// stand-in: a read, a command that failed, edits one and several at a time, a
+// new file, the steps, questions answered and skipped, a reply and two
+// commands stopped, one declined, a file outside the workspace, a model that
+// failed, a command left in the background and a subagent. The chat it reads
+// as is saved beside it. Regression: a change to the reader, or a new version
+// of agy, that loses one of them.
+func TestASavedAntigravityConversationReadsAsItsSavedChat(t *testing.T) {
+	sample, err := os.ReadFile(filepath.Join("testdata", "conversation.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+	writeAgyTranscript(t, home, "conv-1", string(sample), now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
+	chattest.Eventually(t, "the conversation", sink.HistoryEnded)
+	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
+}
+
+// agyLines reads transcript lines from their start.
+func agyLines(home string, lines ...string) []map[string]any {
+	reader := antigravity.Conversations{Home: home}.Transcriber()
+	var entries []map[string]any
+	for _, line := range lines {
+		for _, raw := range reader.Line([]byte(line), 0) {
+			var entry map[string]any
+			_ = json.Unmarshal(raw, &entry)
+			entries = append(entries, entry)
+		}
+	}
+	return entries
+}
+
+const (
+	agyPrompt   = `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"go"}`
+	agyCommands = `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[` +
+		`{"name":"run_command","args":{"CommandLine":"sleep 61"}},{"name":"run_command","args":{"CommandLine":"sleep 62"}}]}`
+)
+
+// A turn stopped in agy 1.6 ends there, once: a reply cut short is an error
+// with a cancelled context, and commands stopped together are each a canceled
+// step. Regression: agy 1.6 no longer marks the reply CANCELED, so the chat
+// showed the turn as running and held every message sent after it.
+func TestATurnStoppedInTodaysAgyEndsOnce(t *testing.T) {
+	for name, lines := range map[string][]string{
+		"mid-reply": {`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"ERROR","error":"context canceled by user","content":"The wallet"}`},
+		"two commands": {agyCommands,
+			`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`,
+			`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"CANCELED","content":"Step was canceled"}`},
+	} {
+		got := agyLines(t.TempDir(), append([]string{agyPrompt}, lines...)...)
+		if n := interruptedEntries(got); n != 1 || interruptedEntries(got[len(got)-1:]) != 1 {
+			t.Errorf("%s: %v, want one interruption, last", name, got)
+		}
+	}
+}
+
+// A tool the person declined ends the turn too, and only agy's summary says
+// so: its transcript stops on the refused step. While agy still works on what
+// the tool returned, nothing ends. Regression: a chat waiting forever on a
+// turn that ended with "No".
+func TestADeclinedToolEndsItsTurnOnceAgyRests(t *testing.T) {
+	home, worktree, now := t.TempDir(), t.TempDir(), time.Now()
+	db, err := sql.Open("sqlite", filepath.Join(home, "conversation_summaries.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(`CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, status text, last_user_input_step_index integer);
+		INSERT INTO conversation_summaries VALUES ('conv-1', 'CASCADE_RUN_STATUS_RUNNING', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	writeAgyTranscript(t, home, "conv-1", strings.Join([]string{agyPrompt,
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"run_command","args":{"CommandLine":"npm publish"}}]}`,
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"ERROR","error":"permission check failed: user denied permission"}`,
+	}, "\n")+"\n", now)
+	writeAgyLastConversations(t, home, map[string]string{worktree: "conv-1"})
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{AntigravityHome: home}),
+		domain.Session{Agent: domain.AgentAntigravity, Place: domain.PlaceWorktree, Worktree: worktree, Created: now.Add(-time.Minute)}, sink)
+	chattest.Eventually(t, "the refusal", func() bool { return len(sink.Entries()) == 3 })
+	time.Sleep(2500 * time.Millisecond)
+	if n := interruptedEntries(sink.Entries()); n != 0 {
+		t.Fatalf("the turn ended while agy runs: %v", sink.Entries())
+	}
+	if _, err := db.Exec(`UPDATE conversation_summaries SET status = 'CASCADE_RUN_STATUS_IDLE'`); err != nil {
+		t.Fatal(err)
+	}
+	chattest.Eventually(t, "the turn's end", func() bool { return interruptedEntries(sink.Entries()) == 1 })
 }
