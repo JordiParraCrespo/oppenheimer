@@ -465,9 +465,9 @@ func (f *follower) readTool(part Part, say func(id string, at int64, block chat.
 	})
 }
 
-// exitedBadly reports whether part is a call its store says completed though
-// it failed: a command that ended on a code other than 0. One that was stopped
-// has no code.
+// exitedBadly reports whether part is a command the store calls completed
+// though it failed: it says so (`providerIsError`), or it ended on a code other
+// than 0, or on none, being stopped or out of time.
 func exitedBadly(part Part) bool {
 	if part.State.Metadata == nil {
 		return false
@@ -477,6 +477,9 @@ func exitedBadly(part Part) bool {
 	}
 	if part.Tool != "bash" {
 		return false
+	}
+	if string(part.State.Metadata.Exit) == "null" {
+		return true
 	}
 	var code int
 	return json.Unmarshal(part.State.Metadata.Exit, &code) == nil && code != 0
