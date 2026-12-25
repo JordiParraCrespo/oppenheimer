@@ -419,22 +419,6 @@ function DragLift({ children }: { children: React.ReactNode }) {
   );
 }
 
-/**
- * Where a dragged item will land: the selected wash with a hairline ring.
- * `SortableItem` draws it in the item's own place; a surface that keeps a
- * separate placeholder draws it at the size it needs.
- */
-function DropSlot({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      aria-hidden
-      data-slot="drop-slot"
-      className={cn('rounded-md bg-selected-surface shadow-[inset_0_0_0_1px_var(--ring)]', className)}
-      {...props}
-    />
-  );
-}
-
 /** A drag source. Spread `handleProps` on what is pressed to pick it up. */
 function useDraggable({ id, data, disabled }: { id: string; data?: DragData; disabled?: boolean }) {
   const { setNodeRef, attributes, listeners, isDragging } = useDndDraggable({ id, data, disabled });
@@ -779,7 +763,6 @@ function useSortableGroups(
 export {
   DragProvider,
   dragIgnore,
-  DropSlot,
   SortableGroup,
   SortableItem,
   useDraggable,
