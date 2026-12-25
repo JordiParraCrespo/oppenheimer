@@ -41,10 +41,10 @@
       "priority": 990,
       "region": "bottom:60",
       "any": [
-        "(?m)^  Enter to (select|toggle) · (.*\\n){1,5}──.*\\n❯",
+        "(?m)^  Enter to (select|toggle) · (.*\\n){1,5}──",
         "(?m)^  Review answers before submit ·(.*\\n){2,14}──.*\\n❯"
       ],
-      "note": "The keys of a question, one or several answers, and the review before several are sent, over the prompt with any draft in it."
+      "note": "The keys of a question, one or several answers, and the review before several are sent, over the rule of the prompt: in a short pane the prompt shows only the last row of a draft."
     },
     {
       "id": "title-working",
@@ -72,7 +72,7 @@
       "region": "bottom:2",
       "any": [
         "(?mi)\\besc (go back|cancel|to close|close)\\b",
-        "(?m)^\\s*(↑↓ move|enter details - tab)"
+        "(?m)^\\s*(↑↓ move|up/down move - |enter (details|use) - )"
       ],
       "note": "A menu open outside a turn: it takes the keys a message would send, and does not say whether anything waits."
     },
@@ -81,7 +81,10 @@
       "state": "idle",
       "priority": 800,
       "region": "bottom:60",
-      "any": ["(?m)^──.*\\n[❯!]"],
+      "any": [
+        "(?m)^──.*\\n[❯!].*(\\n[^─\\n].*)*\\n──.*(\\n[^─\\n].*){0,4}\\z",
+        "(?m)^──.*\\n[❯!].*(\\n[^─\\n].*)*\\z"
+      ],
       "note": "The prompt under its rule, with a draft of any height, once nothing above says otherwise."
     }
   ]

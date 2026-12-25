@@ -35,9 +35,9 @@
       "priority": 980,
       "region": "bottom:60",
       "any": [
-        "(?m)^[^\\S\\n]*([^\\s┃][^\\S\\n]+)?Sign-in expired · waiting\\b.*(\\n[^┃\\n].*){0,2}(\\n┃|\\s*\\z)",
-        "(?m)^[^┃\\s].* · (press Esc\\b|Esc, then ).*(\\n[^┃\\n].*){0,2}(\\n┃|\\s*\\z)",
-        "(?m)^[^┃\\s].* · Enter to (retry|resume), Esc to.*(\\n[^┃\\n].*){0,2}(\\n┃|\\s*\\z)"
+        "(?m)^[^\\S\\n]*([^\\s┃┋][^\\S\\n]+)?Sign-in expired · waiting\\b.*(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)",
+        "(?m)^[^┃┋\\s].*(\\n\\s+|\\s)· (press\\s+Esc\\b|Esc,\\s+then\\s).*(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)",
+        "(?m)^[^┃┋\\s].*(\\n\\s+|\\s)· Enter to (retry|resume), Esc to.*(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)"
       ],
       "note": "A request paused until the person acts. Read right over the prompt, because a reply can say the same. Partly from fx's docs and binary, not all watched."
     },
@@ -47,10 +47,10 @@
       "priority": 970,
       "region": "bottom:60",
       "any": [
-        "(?m)^[^\\S\\n]*([^\\s┃][^\\S\\n]+)?(Working|Thinking)(…|\\.\\.\\.|[^\\S\\n]*(\\(\\d|·|$)).*(\\n┃|\\s*\\z)",
-        "(?m)^[^\\S\\n]*([^\\s┃][^\\S\\n]+)?(Generating|Running|Compacting( \\d+%)?) \\(\\d+[smh].*(\\n┃|\\s*\\z)"
+        "(?m)^[^\\S\\n]*([^\\s┃┋][^\\S\\n]+)?(Working|Thinking)(…|\\.\\.\\.|[^\\S\\n]*(\\(\\d|·|$)).*(\\n[┃┋]|\\s*\\z)",
+        "(?m)^[^\\S\\n]*([^\\s┃┋][^\\S\\n]+)?(Generating|Running|Compacting( \\d+%)?) \\(\\d+[smh].*(\\n[┃┋]|\\s*\\z)"
       ],
-      "note": "The status line right over the prompt, however tall the draft in it."
+      "note": "The status line right over the prompt, however tall the draft in it, or over the messages queued with `┋`."
     },
     {
       "id": "retrying",
@@ -58,9 +58,9 @@
       "priority": 960,
       "region": "bottom:60",
       "any": [
-        "(?m)^[^┃\\s].* · (retrying (in \\d|(without Fast )?\\((try )?\\d)|in \\d+\\w*( \\d+\\w*)? \\(try \\d).*(\\n[^┃\\n].*){0,2}(\\n┃|\\s*\\z)",
-        "(?m)^[^┃\\s].* · compacting, then.*(\\n[^┃\\n].*){0,2}(\\n┃|\\s*\\z)",
-        "(?m)^[^\\S\\n]*([^\\s┃][^\\S\\n]+)?(Connection lost|Retrying \\(try \\d.*|Resuming the interrupted request.*)(\\n[^┃\\n].*){0,2}(\\n┃|\\s*\\z)"
+        "(?m)^[^┃┋\\s].*(\\n\\s+|\\s)· (retrying (in \\d|(without Fast )?\\((try )?\\d)|in \\d+\\w*( \\d+\\w*)? \\(try \\d).*(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)",
+        "(?m)^[^┃┋\\s].*(\\n\\s+|\\s)· compacting, then.*(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)",
+        "(?m)^[^\\S\\n]*([^\\s┃┋][^\\S\\n]+)?(Connection lost|Retrying \\(try \\d.*|Resuming the interrupted request.*)(\\n[^┃┋\\n].*){0,2}(\\n[┃┋]|\\s*\\z)"
       ],
       "note": "A request fx sends again by itself, or takes up again after `--continue`."
     },
