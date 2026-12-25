@@ -10,7 +10,7 @@
       "state": "blocked",
       "priority": 1050,
       "region": "screen",
-      "any": ["(?i)open this page to sign in"],
+      "any": ["(?mi)^open this page to sign in:\\s*$"],
       "note": "The launcher's own sign-in (`Open this page to sign in:`). Read off the launcher script, not watched."
     },
     {
@@ -22,7 +22,8 @@
         "(?m)^\\s*Use Up/Down or 1/2, then Enter",
         "(?m)^\\s*↓↑ to select · Esc to quit",
         "(?m)^\\s*Waiting for approval…\\s*\\n\\s*Esc cancel",
-        "(?m)^\\s*↑↓ choose · Enter save"
+        "(?m)^\\s*↑↓ choose · Enter save",
+        "(?m)^\\s*Enter validate & save · Esc back"
       ],
       "note": "Before the first turn: the folder to trust, how to sign in, the browser's answer, the colors."
     },
@@ -30,17 +31,20 @@
       "id": "approval",
       "state": "blocked",
       "priority": 1000,
-      "region": "bottom:4",
-      "any": ["(?m)^Change approval defaults in /permissions"],
-      "note": "The approval of a command."
+      "region": "bottom:8",
+      "any": ["(?m)^\\S*.*defaults in /permissions\\s*\\n──", "(?m)^⟩ \\d\\. .*"],
+      "note": "The approval of a command or of a network call: its last line, cut from the left in a narrow pane, or the choice under the cursor when a short pane leaves that line out."
     },
     {
       "id": "question",
       "state": "blocked",
       "priority": 990,
-      "region": "bottom:7",
-      "any": ["(?m)^\\s*Enter to select · ↑/↓ to move"],
-      "note": "A question, above the prompt."
+      "region": "bottom:60",
+      "any": [
+        "(?m)^  Enter to (select|toggle) · (.*\\n){1,5}──.*\\n❯",
+        "(?m)^  Review answers before submit ·(.*\\n){2,14}──.*\\n❯"
+      ],
+      "note": "The keys of a question, one or several answers, and the review before several are sent, over the prompt with any draft in it."
     },
     {
       "id": "title-working",
@@ -54,17 +58,31 @@
       "id": "working",
       "state": "working",
       "priority": 960,
-      "region": "bottom:12",
-      "any": ["(?m)^◆ .*\\(([\\dhms ]+ · )?esc to i"],
-      "note": "What the turn is doing, above the prompt; a narrow terminal cuts the line."
+      "region": "bottom:60",
+      "any": [
+        "(?m)^◆ .*\\(([\\dhms ]+ · )?(esc to interrupt\\)|esc to i\\S*)\\s*$",
+        "(?m)^◆ Compacting context( \\(.*)?\\s*\\n──"
+      ],
+      "note": "The status line over the prompt; compacting has no title and no key to stop it."
+    },
+    {
+      "id": "menu",
+      "state": "unknown",
+      "priority": 850,
+      "region": "bottom:2",
+      "any": [
+        "(?mi)\\besc (go back|cancel|to close|close)\\b",
+        "(?m)^\\s*(↑↓ move|enter details - tab)"
+      ],
+      "note": "A menu open outside a turn: it takes the keys a message would send, and does not say whether anything waits."
     },
     {
       "id": "prompt",
       "state": "idle",
       "priority": 800,
-      "region": "bottom:12",
-      "any": ["(?m)^──.*\\n❯"],
-      "note": "The prompt under its rule, empty or with a draft."
+      "region": "bottom:60",
+      "any": ["(?m)^──.*\\n[❯!]"],
+      "note": "The prompt under its rule, with a draft of any height, once nothing above says otherwise."
     }
   ]
 }

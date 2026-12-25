@@ -42,6 +42,8 @@ func TestFxsDocumentedStatusLinesAreNotIdle(t *testing.T) {
 		"Interrupted more than a day ago · Enter to resume, Esc to cancel": domain.StateBlocked,
 		"⚠ Rate limited · retrying in 1m 05s":                              domain.StateWorking,
 		"Connection lost · in 1s (try 2)":                                  domain.StateWorking,
+		"• Resuming the interrupted request (try 2)":                       domain.StateWorking,
+		"⚠ Blocked by the content filter · Esc, then rephrase":             domain.StateBlocked,
 		"  ↑↓ choose   enter run   esc cancel this tu":                     domain.StateBlocked,
 		"⚠ Connection lost · stopped after 3 attempts":                     domain.StateIdle,
 		"⚠ Connection lost · stream closed · stopped after 2 attempts":     domain.StateIdle,
