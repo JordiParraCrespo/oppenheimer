@@ -9,14 +9,11 @@
       "id": "waiting",
       "state": "blocked",
       "priority": 1000,
-      "region": "bottom:6",
+      "region": "bottom:14",
       "any": [
-        "(?m)^\\s*↑/↓ (to )?select, Enter to ",
-        "(?m)^\\s*type 1/2/3, or ↑/↓ to select",
-        "(?m)^\\s*type your answer and press Enter",
-        "(?m)^\\s*(password|secret) hidden · Enter to skip"
+        "(?m)^\\s*(↑/↓ (to )?select, Enter to |type 1/2/3, or ↑/↓ to select|type your answer and press Enter|(password|secret) hidden · Enter to skip|shown as you type · Enter to |type the value, Enter for |Enter to open in browser).*\\n(── .*\\n)?[⚠?✎🔐🔑⚙]( |$)"
       ],
-      "note": "The hint over the prompt while a panel is open: a command to approve (`hint_approval`), the model's questions (`hint_clarify_batch`, `hint_clarify_freetext`), a slash command to confirm, a sudo password or a secret. The first two were watched, the rest read in `locales/en.yaml`."
+      "note": "The hint of an open panel, the rule with what runs when there is one, and the prompt with the mark of a wait (`_get_tui_prompt_fragments`). The three together, because a draft of up to eight rows can sit under the hint, and because a reply can quote a hint. An approval and the model's questions were watched; a slash command to confirm, a password, a secret and a connection to set up are read in Hermes' source."
     },
     {
       "id": "first-run",
@@ -38,21 +35,22 @@
       "id": "working",
       "state": "working",
       "priority": 970,
-      "region": "bottom:4",
+      "region": "bottom:12",
       "any": [
-        "(?m)^── [\\x{2800}-\\x{28FF}] ",
+        "(?m)^── [\\x{2800}-\\x{28FF}] .*\\n☤( |$)",
         "(?m)^☤ ❯",
-        "(?m)^☤ (❯ )?type to (steer|redirect|queue) "
+        "(?m)^☤ (❯ )?type to (steer|redirect|queue) ",
+        "\\n☤( [^\\n]*)?(\\n[^─\\n][^\\n]*){0,8}\\n?$"
       ],
-      "note": "The rule over the prompt starts with a spinner and what runs, and the prompt is `☤ ❯`. A narrow pane drops the rule and the `❯`."
+      "note": "The rule over the prompt starts with a spinner and what runs, and the prompt is `☤ ❯`, with a draft of up to eight rows after it. A narrow pane drops the `❯`, and just after a resize the rule and the status bar too: then `☤` starts the last thing on the screen. A reply's own `☤ Hermes` always has a rule after it."
     },
     {
       "id": "prompt",
       "state": "idle",
       "priority": 800,
-      "region": "bottom:4",
-      "any": ["(?m)^❯"],
-      "note": "The prompt at rest, empty (with a suggestion in it) or with a draft."
+      "region": "bottom:12",
+      "any": ["(?:^|\\n)─[^\\n]*\\n❯[^\\n]*(\\n[^─\\n][^\\n]*){0,8}(\\n─+)?(\\n [^\\n]*)?\\n?$"],
+      "note": "The prompt at rest, under a rule and the last thing on the screen but for its own rule and the status bar: empty (with a suggestion in it) or with a draft. A sent message is drawn with the same `❯`, and a draft can quote one, so a line that starts with it is not enough."
     }
   ]
 }

@@ -1,6 +1,7 @@
 package hermes_test
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
 	"maps"
@@ -544,4 +545,34 @@ CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT
 		domain.Session{Agent: domain.AgentHermes, Worktree: worktree, Created: time.UnixMilli(int64(started * 1000))}, sink)
 	chattest.Eventually(t, "the conversation", sink.HistoryEnded)
 	chattest.Saved(t, filepath.Join("testdata", "chat.jsonl"), sink.Entries())
+}
+
+// A turn stopped at its first call leaves the others unrun, and Hermes writes
+// that in each one's place as plain text rather than JSON. Regression: a
+// command that never ran drawn as one that worked.
+func TestAHermesCallThatNeverRanReadsAsFailed(t *testing.T) {
+	replies := map[string]bool{
+		"[Tool execution skipped — terminal was not started. Explicit stop requested]":             true,
+		"[Tool execution cancelled — write_file was skipped. Explicit stop requested]":             true,
+		"[Tool execution interrupted — terminal was already running, so its effects are unknown.]": true,
+		"Error executing tool 'terminal': timed out after 60.0s":                                   true,
+		"The log says [Tool execution skipped once.":                                               false,
+	}
+	for text, want := range replies {
+		db, reader, session := displayed(t)
+		message(t, db, "s1", "assistant", "", map[string]any{
+			"tool_calls": []any{call("c1", "terminal", map[string]any{"command": "touch never.txt"})},
+		})
+		message(t, db, "s1", "tool", text, map[string]any{"tool_call_id": "c1"})
+		page, err := reader.ReadPage(session, app.TranscriptPageRequest{Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Entries) != 2 {
+			t.Fatalf("%q: read %d entries, want the call and its reply", text, len(page.Entries))
+		}
+		if got := bytes.Contains(page.Entries[1], []byte(`"is_error":true`)); got != want {
+			t.Errorf("%q: failed = %v, want %v", text, got, want)
+		}
+	}
 }

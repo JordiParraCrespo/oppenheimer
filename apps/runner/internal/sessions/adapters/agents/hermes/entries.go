@@ -211,8 +211,9 @@ func failed(text string) bool {
 		Success  *bool `json:"success"`
 		ExitCode *int  `json:"exit_code"`
 	}
-	if json.Unmarshal([]byte(strings.TrimSpace(text)), &reply) != nil {
-		return false
+	text = strings.TrimSpace(text)
+	if json.Unmarshal([]byte(text), &reply) != nil {
+		return notRun(text)
 	}
 	if (reply.Success != nil && !*reply.Success) || (reply.ExitCode != nil && *reply.ExitCode != 0) {
 		return true
@@ -225,6 +226,20 @@ func failed(text string) bool {
 	default:
 		return true
 	}
+}
+
+// notRun is a reply Hermes wrote in a tool's place, as plain text: a call
+// skipped, cut off or timed out (`agent/tool_executor.py`).
+func notRun(text string) bool {
+	for _, start := range []string{
+		"[Tool execution skipped", "[Tool execution cancelled", "[Tool execution interrupted",
+		"Tool execution cancelled.", "Error executing tool '",
+	} {
+		if strings.HasPrefix(text, start) {
+			return true
+		}
+	}
+	return false
 }
 
 // outputOf is a tool's reply as the chat shows a result: its terminal's
