@@ -3,7 +3,7 @@
   "agent": "muse",
   "version": "2026.12.24.1",
   "minEngine": 1,
-  "notes": "Watched against Muse Code 1.5.5 in tmux on 2026-12-24 at 120 and 44 columns: the folder it asks to trust, the first run's colors, its sign-in, a turn waiting, writing, running a command, reviewing an approval by itself, queued and stopped, the approval of a command, and a question. The title has a spinner through a turn, and also while a dialog waits, so the dialog is read first.",
+  "notes": "Watched against Muse Code 1.5.5 in tmux on 2026-12-24 at 120 and 44 columns, and some at 110, 50 and 36: the folder it asks to trust, the first run's colors, its sign-in, a turn waiting, writing, running a command, reviewing an approval by itself, queued and stopped, the approval of a command, and a question. The title has a spinner through a turn, and also while a dialog waits, so the dialog is read first.",
   "rules": [
     {
       "id": "sign-in",

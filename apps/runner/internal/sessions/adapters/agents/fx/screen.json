@@ -3,7 +3,7 @@
   "agent": "fx",
   "version": "2026.12.24.1",
   "minEngine": 1,
-  "notes": "Watched against fx 0.0.21 in tmux on 2026-12-24 at 120 and 44 columns: the first run's sign-in, a turn waiting, writing, running a command, queued, stopped and retried offline, the approval of a command and of a file, and a question. Every dialog ends in a line of the keys it takes. The title names the conversation, not the state.",
+  "notes": "Watched against fx 0.0.21 in tmux on 2026-12-24 at 120 and 44 columns, and some at 110, 50 and 36: the first run's sign-in, a turn waiting, writing, running a command, queued, stopped and retried offline, the approval of a command and of a file, and a question. Every dialog ends in a line of the keys it takes. The title names the conversation, not the state.",
   "rules": [
     {
       "id": "waiting",

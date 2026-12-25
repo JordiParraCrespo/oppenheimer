@@ -3,7 +3,7 @@
   "agent": "omp",
   "version": "2026.12.24.1",
   "minEngine": 1,
-  "notes": "Watched against omp 19.8.14 in tmux on 2026-12-24 at 120 and 44 columns: the first run's steps, a turn waiting, writing, running a command, queued, stopped and finished with a job in the background, the approval of a command, a question and the sign-in picker. The title says the state after its `π`: `!` waits on the person, a spinner works, `>` rests. The first run and the sign-in picker keep the `>`, so their own keys are read first.",
+  "notes": "Watched against omp 19.8.14 in tmux on 2026-12-24 at 120 and 44 columns, and some at 110, 50 and 36: the first run's steps, a turn waiting, writing, running a command, queued, stopped and finished with a job in the background, the approval of a command, a question and the sign-in picker. The title says the state after its `π`: `!` waits on the person, a spinner works, `>` rests. The first run and the sign-in picker keep the `>`, so their own keys are read first.",
   "rules": [
     {
       "id": "setup",
