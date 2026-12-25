@@ -3,6 +3,7 @@ package manifest
 import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/hermes"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/opencode"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/qwen"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/zcode"
@@ -14,6 +15,7 @@ func agentScreens() map[string][]byte {
 	return map[string][]byte{
 		"codex/screen.json":    codex.Screen,
 		"grok/screen.json":     grok.Screen,
+		"hermes/screen.json":   hermes.Screen,
 		"opencode/screen.json": opencode.Screen,
 		"qwen/screen.json":     qwen.Screen,
 		"zcode/screen.json":    zcode.Screen,

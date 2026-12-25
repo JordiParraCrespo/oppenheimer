@@ -5,6 +5,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/hermes"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/opencode"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/qwen"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/zcode"
@@ -74,7 +75,7 @@ func agentReaders(opts Options) map[domain.Agent]any {
 		agents[domain.AgentZCode] = zcode.Conversations{Database: opts.ZCodeDatabase}
 	}
 	if opts.HermesState != "" {
-		agents[domain.AgentHermes] = hermesSource{db: opts.HermesState}
+		agents[domain.AgentHermes] = hermes.Conversations{State: opts.HermesState}
 	}
 	return agents
 }

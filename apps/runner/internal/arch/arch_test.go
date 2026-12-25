@@ -79,7 +79,7 @@ var agentReaders = []string{
 var confined = map[string][]string{
 	"github.com/ebitengine/purego": {"desktop/adapters/coregraphics"},
 	"go.mau.fi/":                   {"whatsapp/adapters/whatsmeow"},
-	"modernc.org/sqlite":           {"whatsapp/adapters/whatsmeow", "sessions/adapters/transcript", "sessions/adapters/agents/zcode"},
+	"modernc.org/sqlite":           {"whatsapp/adapters/whatsmeow", "sessions/adapters/transcript", "sessions/adapters/agents/hermes", "sessions/adapters/agents/zcode"},
 }
 
 func TestImportBoundaries(t *testing.T) {
