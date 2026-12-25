@@ -42,14 +42,17 @@
       "state": "blocked",
       "priority": 995,
       "region": "screen",
-      "any": ["(?m)^\\s*Send or clear your message to ans.*\\n(\\s.*\\n|\\n){0,3}─{3}"],
-      "note": "A dialog that opened over a draft: Claude Code takes no answer until the draft is sent or cleared, and says so between the dialog and the prompt box. The box alone reads as a session at rest."
+      "any": [
+        "(?m)^[ \\t]*Send or clear your message to ans[^\\n]*\\n([ \\t]{6,}\\S[^\\n]*\\n|[ \\t]*\\n){1,3}─{3}",
+        "(?m)^Claude has a question for you\\. It\\s[^─]*\\n─{3}"
+      ],
+      "note": "A dialog that opened over a draft: Claude Code takes no answer until the draft is sent or cleared, and says so right over the prompt box, a plan to approve with no dialog at all. The box alone reads as a session at rest."
     },
     {
       "id": "login-list",
       "state": "blocked",
       "priority": 991,
-      "region": "bottom:8",
+      "region": "bottom:12",
       "any": ["(?m)^\\s*Select login method:\\s*\\n\\s*(❯\\s*)?1\\. "],
       "note": "The first run's sign-in list, which names no keys."
     },
