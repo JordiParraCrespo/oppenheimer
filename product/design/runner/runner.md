@@ -191,7 +191,7 @@ What belongs here is what the runner does with it:
   stays): unpairing is a person removing the host, which stops the
   sessions on it (`../foundations/control-plane.md`, `hosts-settings.md`), and an agent left running would work where no
   console can see it. A dropped link still leaves sessions running.
-- **As built (`internal/link`, `internal/cli/link*.go`):** the link is a
+- **As built (`internal/link`, `internal/daemon/link*.go`):** the link is a
   port with one transport adapter, as §3 says; the composition root maps
   each message onto the session service. The launch argv comes from
   `sessions/domain/launch_catalog.gen.go`, **generated** from

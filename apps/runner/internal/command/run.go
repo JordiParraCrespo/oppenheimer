@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/cli"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/daemon"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/logging"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
@@ -23,7 +24,7 @@ func run() *Command {
 					Service: "runner", Version: env.Version,
 				})
 				slog.SetDefault(logger)
-				return app.Run(ctx, logger, cli.RunOptions{
+				return app.Run(ctx, logger, daemon.RunOptions{
 					ErrorTypeBaseURL: envOr("ERROR_TYPE_BASE_URL", problem.DefaultTypeBaseURL),
 					ShutdownTimeout:  15 * time.Second,
 				})

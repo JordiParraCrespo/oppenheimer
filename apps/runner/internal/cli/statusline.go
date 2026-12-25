@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 )
 
@@ -47,7 +48,7 @@ func StatusLine(ctx context.Context, args []string, in io.Reader, out io.Writer)
 	session := flags.String("session", "", "the session whose window-0 agent this is")
 	_ = flags.Parse(args)
 	payload, _ := io.ReadAll(io.LimitReader(in, statusLinePayloadMax))
-	paths, err := ResolvePaths()
+	paths, err := layout.ResolvePaths()
 	if err != nil {
 		return nil //nolint:nilerr // a status line has nowhere to report to
 	}
@@ -66,7 +67,7 @@ func StatusLine(ctx context.Context, args []string, in io.Reader, out io.Writer)
 
 // StatusDir is where `runner statusline` keeps each conversation's status
 // for the chat follower.
-func StatusDir(paths Paths) string {
+func StatusDir(paths layout.Paths) string {
 	return filepath.Join(paths.State(), "statusline")
 }
 

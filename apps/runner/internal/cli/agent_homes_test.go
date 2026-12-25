@@ -4,16 +4,18 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 
 	pairfile "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/file"
+
 	pairmemory "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/memory"
+
 	pairtoken "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/token"
+
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -41,7 +43,7 @@ func pairedMachine(t *testing.T, accounts ...string) (*pairapp.Identities, strin
 // puts both accounts' agents on one login.
 func TestEachSessionsEnvironmentHasItsAccountsHomes(t *testing.T) {
 	identities, home := pairedMachine(t, "acct_a", "acct_b")
-	homes := newAgentHomes(Paths{Home: home}, identities)
+	homes := newAgentHomes(layout.Paths{Home: home}, identities)
 
 	if env := homes.Env("acct_a"); len(env) != 0 {
 		t.Fatalf("the first account's sessions get homes %v; it keeps the system ones", env)
@@ -66,42 +68,14 @@ func TestEachSessionsEnvironmentHasItsAccountsHomes(t *testing.T) {
 // the first one left in ~/.claude.
 func TestTheSystemHomesNeverPassToAnotherAccount(t *testing.T) {
 	identities, home := pairedMachine(t, "acct_a", "acct_b")
-	newAgentHomes(Paths{Home: home}, identities).Env("acct_a")
+	newAgentHomes(layout.Paths{Home: home}, identities).Env("acct_a")
 	if _, err := identities.Unpair(context.Background(), "acct_a"); err != nil {
 		t.Fatal(err)
 	}
 
-	homes := newAgentHomes(Paths{Home: home}, identities)
+	homes := newAgentHomes(layout.Paths{Home: home}, identities)
 	if !homes.Own("acct_b") {
 		t.Fatal("the account left after the first was unpaired took over the system homes")
-	}
-}
-
-// `claude --cloud` runs on the link's account's sign-in, and so does Codex
-// cloud.
-func TestCloudStartsRunOnTheLinksAccountsHome(t *testing.T) {
-	identities, home := pairedMachine(t, "acct_a", "acct_b")
-	app := &App{Paths: Paths{Home: home}, Identities: identities, Homes: newAgentHomes(Paths{Home: home}, identities)}
-	var account string
-	var env []string
-	app.ClaudeCloud = func(of string, with []string) sessions.ClaudeCloud {
-		account, env = of, with
-		return nil
-	}
-	h := &linkHandler{app: app}
-
-	h.identity.AccountID = "acct_b"
-	h.claudeCloud()
-	if account != "acct_b" || !strings.Contains(strings.Join(env, " "), "CLAUDE_CONFIG_DIR="+filepath.Join(home, "identities", "acct_b")) {
-		t.Fatalf("B's cloud start runs as %q with %v", account, env)
-	}
-	if codex, ok := h.codexCloud().(cloud.Codex); !ok || codex.Home != filepath.Join(home, "identities", "acct_b", "agents", "codex") {
-		t.Fatalf("B's Codex cloud reads %+v", h.codexCloud())
-	}
-
-	h.identity.AccountID = "acct_a"
-	if h.claudeCloud(); account != "acct_a" || len(env) != 0 {
-		t.Fatalf("A's cloud start moved off the system home: %q with %v", account, env)
 	}
 }
 
@@ -110,7 +84,7 @@ func TestCloudStartsRunOnTheLinksAccountsHome(t *testing.T) {
 // hold another account's login.
 func TestAHomeThatCannotBeMadeNeverFallsBackToTheSystemHomes(t *testing.T) {
 	identities, home := pairedMachine(t, "acct_a", "acct_b")
-	homes := newAgentHomes(Paths{Home: home}, identities)
+	homes := newAgentHomes(layout.Paths{Home: home}, identities)
 	homes.Env("acct_a")
 	// A file where B's agents folder would be: no home can be made in it.
 	if err := os.MkdirAll(filepath.Join(home, "identities", "acct_b"), 0o700); err != nil {
@@ -132,7 +106,7 @@ func TestAnUnreadableSystemHomesRecordGivesThemToNobody(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, systemHomesFile), []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	homes := newAgentHomes(Paths{Home: home}, identities)
+	homes := newAgentHomes(layout.Paths{Home: home}, identities)
 	if !homes.Own("acct_a") || !homes.Own("acct_b") {
 		t.Fatal("an unreadable record handed the system homes to an account")
 	}

@@ -1,0 +1,125 @@
+// Package localapi is what is said on the runner's local socket: the bodies the
+// commands inside a session send (internal/cli) and the daemon answers
+// (internal/daemon).
+package localapi
+
+import (
+	"encoding/json"
+
+	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+)
+
+// ChildRequest is `POST /v1/sessions/{id}/children`.
+type ChildRequest struct {
+	Agent         string `json:"agent"`
+	Task          string `json:"task"`
+	Name          string `json:"name,omitempty"`
+	Repo          string `json:"repo,omitempty"`
+	Base          string `json:"base,omitempty"`
+	Here          bool   `json:"here,omitempty"`
+	OutliveParent bool   `json:"outliveParent,omitempty"`
+	Quiet         bool   `json:"quiet,omitempty"`
+	Keep          bool   `json:"keep,omitempty"`
+}
+
+// KeepRequest is `POST /v1/sessions/{id}/keep`.
+type KeepRequest struct {
+	Keep bool `json:"keep"`
+}
+
+// TextRequest is a line for a session's agent: a message or a report.
+type TextRequest struct {
+	Text string `json:"text"`
+}
+
+// WaitRequest is `POST /v1/sessions/{id}/wait`.
+type WaitRequest struct {
+	Children []string `json:"children,omitempty"`
+	// TimeoutSeconds bounds the wait; the children keep running past it.
+	TimeoutSeconds int `json:"timeoutSeconds,omitempty"`
+}
+
+// Child is what the commands print of a session.
+type Child struct {
+	ID      string                        `json:"id"`
+	Name    string                        `json:"name"`
+	Agent   string                        `json:"agent"`
+	State   string                        `json:"state"`
+	Parent  string                        `json:"parent,omitempty"`
+	Folder  string                        `json:"folder"`
+	Program *sessionsdomain.ProgramStatus `json:"program,omitempty"`
+}
+
+// ChildOf is a session as the commands print it.
+func ChildOf(s sessionsdomain.Session) Child {
+	return Child{
+		ID: s.ID, Name: s.Name, Agent: string(s.Agent), State: string(s.State),
+		Parent: s.Parent, Folder: s.Cwd(), Program: s.Program,
+	}
+}
+
+// ChildrenOf is each of sessions as ChildOf.
+func ChildrenOf(sessions []sessionsdomain.Session) []Child {
+	out := make([]Child, 0, len(sessions))
+	for _, s := range sessions {
+		out = append(out, ChildOf(s))
+	}
+	return out
+}
+
+// ShareRequest is `runner sessions send-file`'s body: an absolute path, as
+// the agent's own folder resolved it, and the agent's line about it.
+type ShareRequest struct {
+	Path    string `json:"path"`
+	Caption string `json:"caption,omitempty"`
+}
+
+// SharedFile is what the command prints of a shared file.
+type SharedFile struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	MediaType string `json:"mediaType"`
+	Size      int64  `json:"size"`
+	Preview   bool   `json:"preview"`
+}
+
+// WatchPullRequest is `runner sessions watch-pr`'s body.
+type WatchPullRequest struct {
+	Repo   string `json:"repo,omitempty"`
+	Number int    `json:"number"`
+	Watch  bool   `json:"watch"`
+}
+
+// VisualRequest is `runner sessions show`'s body: the spec as the agent wrote it.
+type VisualRequest struct {
+	Visual json.RawMessage `json:"visual"`
+}
+
+// Visual is what the command prints of a visual it showed.
+type Visual struct {
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	Blocks int    `json:"blocks"`
+}
+
+// WakeRequest is `runner sessions wake-in`'s body.
+type WakeRequest struct {
+	DelaySeconds int64  `json:"delaySeconds"`
+	Text         string `json:"text"`
+}
+
+// JobStartRequest is `opp job start`'s body.
+type JobStartRequest struct {
+	Bot     string   `json:"bot"`
+	Turn    string   `json:"turn,omitempty"`
+	Name    string   `json:"name"`
+	Command []string `json:"command"`
+	Publish []string `json:"publish,omitempty"`
+}
+
+// ToolCallRequest is one call, its arguments as the model wrote them.
+type ToolCallRequest struct {
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+	ToolUseID string `json:"toolUseId,omitempty"`
+}

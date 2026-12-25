@@ -5,102 +5,11 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
-	"time"
 
-	"github.com/jordiparracrespo/oppenheimer/packages/go/httpx"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/localapi"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
-
-// shareRequest is `runner sessions send-file`'s body: an absolute path, as
-// the agent's own folder resolved it, and the agent's line about it.
-type shareRequest struct {
-	Path    string `json:"path"`
-	Caption string `json:"caption,omitempty"`
-}
-
-// sharedView is what the command prints of a shared file.
-type sharedView struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	MediaType string `json:"mediaType"`
-	Size      int64  `json:"size"`
-	Preview   bool   `json:"preview"`
-}
-
-// shareRoutes mounts `runner sessions send-file`'s route on the local socket.
-// The file is any regular file the runner's user can read: the agent runs as
-// that user and could copy any of them into its checkout, so a narrower rule
-// would not keep anything from the person, who is the one it is shown to.
-func (a *App) shareRoutes(router *httpx.Router) {
-	router.HandleFunc("POST /v1/sessions/{id}/files", func(w http.ResponseWriter, r *http.Request) error {
-		var in shareRequest
-		if err := httpx.DecodeJSON(r, &in); err != nil {
-			return err
-		}
-		if !filepath.IsAbs(in.Path) {
-			return sessionsdomain.ErrShare.WithDetail("the path %q is not absolute", in.Path)
-		}
-		session, err := a.Sessions.Get(r.PathValue("id"))
-		if err != nil {
-			return err
-		}
-		shared, err := sessions.ShareFile(a.Paths.Files(), session.ID, filepath.Clean(in.Path), in.Caption, time.Now())
-		if err != nil {
-			return err
-		}
-		// What the file is, for bots; a runner with no link still shows it
-		// in the chat, so this never refuses the share.
-		if _, err := a.Sessions.FileShared(session.ID, sessionsdomain.SharedFile{
-			ID: shared.ID, Name: shared.Name, MediaType: shared.MediaType, Size: shared.Size,
-			Caption: shared.Caption, HasPreview: shared.Preview != nil,
-		}); err != nil {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusCreated, sharedView{
-			ID: shared.ID, Name: shared.Name, MediaType: shared.MediaType, Size: shared.Size,
-			Preview: shared.Preview != nil || shared.Text != nil,
-		})
-	})
-}
-
-// notifyRoutes mounts `runner sessions notify`'s route on the local socket.
-func (a *App) notifyRoutes(router *httpx.Router) {
-	router.HandleFunc("POST /v1/sessions/{id}/notify", func(w http.ResponseWriter, r *http.Request) error {
-		var in textRequest
-		if err := httpx.DecodeJSON(r, &in); err != nil {
-			return err
-		}
-		notice, err := a.Sessions.Notify(r.PathValue("id"), in.Text)
-		if err != nil {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusCreated, notice)
-	})
-}
-
-// watchPullRequest is `runner sessions watch-pr`'s body.
-type watchPullRequest struct {
-	Repo   string `json:"repo,omitempty"`
-	Number int    `json:"number"`
-	Watch  bool   `json:"watch"`
-}
-
-// watchRoutes mounts `runner sessions watch-pr`'s route on the local socket.
-func (a *App) watchRoutes(router *httpx.Router) {
-	router.HandleFunc("POST /v1/sessions/{id}/pulls", func(w http.ResponseWriter, r *http.Request) error {
-		var in watchPullRequest
-		if err := httpx.DecodeJSON(r, &in); err != nil {
-			return err
-		}
-		watch, err := a.Sessions.WatchPull(r.PathValue("id"), in.Repo, in.Number, in.Watch)
-		if err != nil {
-			return err
-		}
-		return httpx.WriteJSON(w, http.StatusOK, watch)
-	})
-}
 
 // WatchPull asks to be woken by a pull request's events, or to stop.
 func (d Delegation) WatchPull(ctx context.Context, repo string, number int, watch bool) error {
@@ -110,7 +19,7 @@ func (d Delegation) WatchPull(ctx context.Context, repo string, number int, watc
 	}
 	var out sessionsdomain.PullWatch
 	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+self+"/pulls",
-		watchPullRequest{Repo: repo, Number: number, Watch: watch}, &out); err != nil {
+		localapi.WatchPullRequest{Repo: repo, Number: number, Watch: watch}, &out); err != nil {
 		return err
 	}
 	line := fmt.Sprintf("watching pull request #%d: you will be told when its checks finish, someone reviews or comments, or it merges", number)
@@ -128,7 +37,7 @@ func (d Delegation) Notify(ctx context.Context, text string) error {
 		return err
 	}
 	var notice sessionsdomain.Notice
-	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+self+"/notify", textRequest{Text: text}, &notice); err != nil {
+	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+self+"/notify", localapi.TextRequest{Text: text}, &notice); err != nil {
 		return err
 	}
 	_, err = fmt.Fprintln(d.Out, "sent to the person's Inbox")
@@ -145,9 +54,9 @@ func (d Delegation) SendFile(ctx context.Context, path, caption string) error {
 	if err != nil {
 		return sessionsdomain.ErrShare.WithDetail("%s: %v", path, err)
 	}
-	var shared sharedView
+	var shared localapi.SharedFile
 	if err := d.call(ctx, http.MethodPost, "/v1/sessions/"+self+"/files",
-		shareRequest{Path: absolute, Caption: caption}, &shared); err != nil {
+		localapi.ShareRequest{Path: absolute, Caption: caption}, &shared); err != nil {
 		return err
 	}
 	shown := "in the chat"

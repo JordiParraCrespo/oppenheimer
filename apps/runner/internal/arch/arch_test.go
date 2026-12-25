@@ -26,6 +26,10 @@
 //     shared module.
 //   - `server` and `config` (the composition root) may import anything, and
 //     so may `cli`, which is the composition root of the subcommands.
+//   - `daemon` is `runner run`: it is handed the contexts, so it imports their
+//     modules and services and never a composition root. `cli` builds it.
+//   - `layout` (where the runner keeps things) and `localapi` (what is said on
+//     its local socket) sit under both, and import neither.
 //   - `command` is the command line: it imports the composition roots and a
 //     context's domain types, never an app or an adapter, and only
 //     `cmd/runner` imports it.
@@ -165,10 +169,22 @@ func violatesInternal(from, to string) string {
 		return "only cmd/runner may import the command line"
 
 	case from == "command":
-		if to == "command" || to == "cli" || to == "server" || to == "config" || (toCtx != "" && toLayer == "domain") {
+		if to == "command" || to == "cli" || to == "daemon" || to == "server" || to == "config" || (toCtx != "" && toLayer == "domain") {
 			return ""
 		}
 		return "the command line may only import the composition roots and a context's domain"
+
+	case from == "daemon" && slices.Contains([]string{"cli", "server", "config"}, to):
+		return "the daemon is handed what it runs on, and never imports a composition root"
+
+	case from == "layout" || from == "localapi":
+		if toCtx != "" && (toLayer == "domain" || toLayer == "app") {
+			return ""
+		}
+		return "layout and localapi sit under the composition roots and the daemon, and import neither"
+
+	case fromCtx != "" && slices.Contains([]string{"cli", "daemon", "layout", "localapi"}, to):
+		return "a context is handed what it needs by whoever wires it"
 
 	case isWire(from):
 		if isWire(to) || to == "scopes" || (toCtx != "" && toLayer == "domain") {
