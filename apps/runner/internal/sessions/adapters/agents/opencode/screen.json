@@ -1,9 +1,9 @@
 {
   "schema": "oppenheimer.manifest/v1",
   "agent": "opencode",
-  "version": "2026.12.24.1",
+  "version": "2026.12.25.1",
   "minEngine": 1,
-  "notes": "Watched against OpenCode 1.19.6 in tmux on 2026-11-23: a permission for a folder outside the project and one for a shell command, a turn running and the prompt after it, and on 2026-12-24 an edit's permission, a question and a stopped turn; the screens are `testdata/screens`. That release titles the terminal `OpenCode`, or `OC |` and the conversation's name, whatever its state, so the screen's footer carries the state; the older `OC |` title with a spinner is kept for the releases that set it.",
+  "notes": "Watched against OpenCode 1.19.6 in tmux on 2026-11-23: a permission for a folder outside the project and one for a shell command, a turn running and the prompt after it, and on 2026-12-24 an edit's permission, a question and a stopped turn, and on 2026-12-25 a turn running at 110 down to 36 columns, one Esc into a stop, and `Allow always` asking again; the screens are `testdata/screens`. That release titles the terminal `OpenCode`, or `OC |` and the conversation's name, whatever its state, so the screen's footer carries the state; the older `OC |` title with a spinner is kept for the releases that set it.",
   "rules": [
     {
       "id": "title-working",
@@ -18,8 +18,8 @@
       "state": "blocked",
       "priority": 1000,
       "region": "bottom:14",
-      "any": ["(?i)\\bpermission required\\b", "(?i)\\ballow once\\s+allow always\\s+reject\\b"],
-      "note": "`△ Permission required` over `Allow once   Allow always   Reject`, for a shell command and for a folder outside the project alike."
+      "any": ["(?i)\\bpermission required\\b", "(?i)\\ballow once\\s+allow always\\s+reject\\b", "(?m)^\\s*┃\\s+Confirm\\s+Cancel\\b"],
+      "note": "`△ Permission required` over `Allow once   Allow always   Reject`, for a shell command and for a folder outside the project alike. `Allow always` asks once more, `Confirm   Cancel`."
     },
     {
       "id": "question",
@@ -36,6 +36,14 @@
       "region": "bottom:2",
       "any": ["(?i)\\besc interrupt\\b"],
       "note": "The footer reads `esc interrupt` beside its progress bar only while a turn runs; a permission replaces the footer, and outranks this anyway."
+    },
+    {
+      "id": "working-bar",
+      "state": "working",
+      "priority": 960,
+      "region": "bottom:6",
+      "any": ["(?m)^\\s*[⬝■]{4,}\\s+esc\\b"],
+      "note": "The progress bar itself, at any width: below about 55 columns `esc interrupt` wraps inside its own column, and after one Esc it reads `esc again to interrupt`. At rest the folder is there instead."
     },
     {
       "id": "prompt",

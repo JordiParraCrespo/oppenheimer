@@ -28,7 +28,7 @@ import (
 // is (owners, pickConversation).
 //
 // Each part of a message is sent once it is finished, as a line of the
-// transcript the chat already reads (Claude Code's shape, `agents/claude/entries.go`):
+// transcript the chat already reads (Claude Code's shape, `chat.Entry`):
 // the person's words as a user line, a reply or a thought as an assistant
 // line, a tool call as `tool_use` once it runs and its result as
 // `tool_result` once it ends. OpenCode's tools are given the names the chat
