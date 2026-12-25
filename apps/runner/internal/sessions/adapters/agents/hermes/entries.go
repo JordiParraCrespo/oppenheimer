@@ -9,7 +9,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 )
 
-// reading turns Hermes' rows into the chat's entries (`claude_chat.go`'s
+// reading turns Hermes' rows into the chat's entries (`agents/claude/entries.go`'s
 // shape), remembering what it needs from one row to the next.
 type reading struct {
 	// seen are the messages already shown, by what a compaction's copy
