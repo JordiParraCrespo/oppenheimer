@@ -82,10 +82,10 @@
       "priority": 800,
       "region": "bottom:60",
       "any": [
-        "(?m)^──.*\\n[❯!].*(\\n[^─\\n].*)*\\n──.*(\\n[^─\\n].*){0,4}\\z",
+        "(?m)^──.*\\n[❯!].*(\\n[^─\\n].*)*\\n──.*(\\n(main\\b|[├└│] ).*)*(\\n[^─\\n].*){0,4}\\z",
         "(?m)^──.*\\n[❯!].*(\\n[^─\\n].*)*\\z"
       ],
-      "note": "The prompt under its rule, with a draft of any height, once nothing above says otherwise."
+      "note": "The prompt under its rule, with a draft of any height, over the list of what runs in the background and the footer, once nothing above says otherwise."
     }
   ]
 }
