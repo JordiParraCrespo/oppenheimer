@@ -60,10 +60,6 @@ var agentNamesLeft = map[string]int{
 // still to move to its folder with their tests. It only gets shorter.
 var agentFilesLeft = []string{
 	"sessions/adapters/manifest/manifests/claude.json",
-	"sessions/adapters/manifest/manifests/fx.json",
-	"sessions/adapters/manifest/manifests/muse.json",
-	"sessions/adapters/manifest/manifests/omp.json",
-	"sessions/adapters/manifest/manifests/pi.json",
 	"sessions/adapters/transcript/claude.go",
 	"sessions/adapters/transcript/claude_agent.go",
 	"sessions/adapters/transcript/claude_chat.go",
