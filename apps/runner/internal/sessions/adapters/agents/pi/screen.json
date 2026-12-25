@@ -3,7 +3,7 @@
   "agent": "pi",
   "version": "2026.12.24.1",
   "minEngine": 1,
-  "notes": "Watched against pi 0.73.1 in tmux on 2026-12-24 at 120 and 44 columns: a turn waiting, writing, running a command, queued and stopped, its sign-in from the picker to the key it asks for, a text an extension asks for, and the approval and the question that Pi's own example extensions draw. Pi asks nothing before a tool runs, so a wait comes from an extension or a picker. The spinner stays above an open dialog, so the dialog is read first. A picker with a search line, such as the provider to sign in to, names no keys, so it is read by its heading. The title never changes.",
+  "notes": "Watched against pi 0.73.1 in tmux on 2026-12-24 at 120 and 44 columns, and some at 110, 50 and 36: a turn waiting, writing, running a command, queued and stopped, its sign-in from the picker to the key it asks for, a text an extension asks for, and the approval and the question that Pi's own example extensions draw. Pi asks nothing before a tool runs, so a wait comes from an extension or a picker. The spinner stays above an open dialog, so the dialog is read first. A picker with a search line, such as the provider to sign in to, names no keys, so it is read by its heading. The title never changes.",
   "rules": [
     {
       "id": "waiting",
@@ -22,7 +22,7 @@
       "priority": 995,
       "region": "bottom:40",
       "any": [
-        "(?m)^\\s?[\\x{2801}-\\x{28FF}] \\S.*\\n(.*\\n){0,30}?\\s*(↑↓ navigate\\b|enter submit\\s|\\(\\S+ to (cancel|close)\\b)(?-m:.*(\\n.*){0,5}\\z)"
+        "(?m)^\\s?[\\x{2801}-\\x{28FF}] \\S.*\\n(.*\\n){0,30}?\\s*(↑↓ navigate\\b|enter submit\\s)(?-m:.*(\\n.*){0,5}\\z)"
       ],
       "note": "The same keys near the end of the screen, when a resize has left the rule above them broken. Under the spinner, which stays while a dialog is open, because a reply or a draft can quote them."
     },
