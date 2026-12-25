@@ -13,6 +13,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/zcode"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chattest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -209,6 +210,31 @@ func TestABurstOfZCodeTurnsArrivesWhole(t *testing.T) {
 	}
 	if seen["reminder"] {
 		t.Error("a model-only reminder reached the chat")
+	}
+}
+
+// A reply the person stopped says so, as the other agents' do, and a row that
+// is no JSON loses its own part alone. Regression: the stop was drawn as an
+// error of the model adapter, and one such row emptied the whole chat.
+func TestAStoppedZCodeReplyReadsAsInterrupted(t *testing.T) {
+	z := newDatabase(t)
+	dir := t.TempDir()
+	start := time.UnixMilli(1_795_000_000_000)
+	z.conversation(t, "sess_mine", dir, start.UnixMilli()+1)
+	z.message(t, "sess_mine", "msg_a", start.UnixMilli()+1,
+		`{"role":"assistant","time":{"created":1795000000001,"completed":1795000000009},"error":{"name":"AiSdkModelAdapterError","data":{"message":"Model request was cancelled.","code":"model_request_cancelled"}},"modelId":"glm-5.3"}`,
+		`{"type":`,
+		`{"type":"text","text":"A wallet adds up"}`)
+	sink := &chattest.Recorder{}
+	follow(t, z.path, dir, start, sink)
+
+	chattest.Eventually(t, "the stopped reply", func() bool { return len(sink.Entries()) == 2 })
+	got := sink.Entries()
+	if text := chattest.Block(got[0])["text"]; text != "A wallet adds up" {
+		t.Errorf("first entry = %v, want what the reply had said", got[0])
+	}
+	if message, _ := got[1]["message"].(map[string]any); message["content"] != chat.Interrupted {
+		t.Errorf("last entry = %v, want the stop", got[1])
 	}
 }
 

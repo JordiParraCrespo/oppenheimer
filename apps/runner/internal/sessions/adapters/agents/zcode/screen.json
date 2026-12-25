@@ -18,8 +18,8 @@
       "state": "blocked",
       "priority": 990,
       "region": "bottom:14",
-      "any": ["(?m)^\\s*│ Enter answers, s skips", "(?m)^\\s*│ Enter submits, Tab edits, Esc"],
-      "note": "ZCode's question dialog, `Enter answers, s skips, o edits Other, Esc declines`, and the review of the answers after it, `Enter submits, Tab edits, Esc declines`. Watched on 0.18.4 at 120 and 44 columns, where the hint wraps after `o edits Other,`."
+      "any": ["(?m)^\\s*┌─Question \\d+/\\d+\\b", "(?m)^\\s*┌─Review answers\\b"],
+      "note": "The title of ZCode's question dialog, `Question 1/1: Total`, and of the review of the answers after it. The keys under it differ for one answer, several and one being typed, and a long option is drawn over them. Watched on 0.18.4 at 120, 80 and 44 columns."
     },
     {
       "id": "working",

@@ -409,7 +409,7 @@ func (f *follower) readAssistant(message Message) {
 	if info.Error != nil && f.sent["error:"+info.ID] == 0 {
 		f.sent["error:"+info.ID] = sentAll
 		at := stamp(info.Time.Completed)
-		if info.Error.Name == "MessageAbortedError" {
+		if info.Error.Name == Aborted {
 			f.add(chat.Entry{Type: "user", UUID: "error:" + info.ID, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
 		} else {
 			reason := info.Error.Data.Message

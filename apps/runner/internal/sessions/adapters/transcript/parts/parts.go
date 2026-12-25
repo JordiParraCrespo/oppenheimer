@@ -15,6 +15,9 @@ import (
 // else is never put in a path.
 var idPattern = regexp.MustCompile(`^[0-9A-Za-z_-]{1,128}$`)
 
+// Aborted is the name of the error on a reply the person stopped.
+const Aborted = "MessageAbortedError"
+
 // Store is where an agent's conversations are read: its API, or its database.
 type Store interface {
 	// Sessions is the conversations kept for directory, or every one when it
@@ -110,6 +113,8 @@ type (
 			Name string `json:"name"`
 			Data struct {
 				Message string `json:"message"`
+				// Code is what ZCode calls the error.
+				Code string `json:"code"`
 			} `json:"data"`
 		} `json:"error"`
 	}
