@@ -10,6 +10,7 @@ apps/mobile/ios/
 apps/mobile/android/
 packages/frontend/design-system/mobile/assets/icons/nanoicons/
 .docusaurus/
+.tanstack/
 *.tsbuildinfo
 node-compile-cache/
 
