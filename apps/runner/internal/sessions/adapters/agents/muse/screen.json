@@ -36,6 +36,17 @@
       "note": "The approval of a command or of a network call: its last line, cut from the left in a narrow pane, or the choice under the cursor when a short pane leaves that line out."
     },
     {
+      "id": "approval-over-tasks",
+      "state": "blocked",
+      "priority": 1000,
+      "region": "bottom:60",
+      "any": [
+        "(?m)^\\S*.*defaults in /permissions\\s*\\n──.*(\\n(main\\b|[├└│] ).*)*(\\n[^─\\n].*){0,4}\\z",
+        "(?m)^⟩ \\d\\. .*(\\n[^─\\n].*)*\\n──.*(\\n(main\\b|[├└│] ).*)*(\\n[^─\\n].*){0,4}\\z"
+      ],
+      "note": "The same approval over the list of what runs in the background, which sits under it and pushes it up."
+    },
+    {
       "id": "question",
       "state": "blocked",
       "priority": 990,
