@@ -1,0 +1,40 @@
+╭─ Models ───────────┬─────────────────────╮
+│   ✦ Roles     0/16 │  All available mod… │
+│ ❯ ⬢ All models  64 │  Kind: ◀ all ▶  ch… │
+│ ────────────────── │  🔍 >               │
+│   ● Anthropic   23 │                     │
+│   ● Local models   │   Anthropic/claud…█ │
+│   ● Web search en… │   Anthropic/claud…█ │
+│ ────────────────── │   ──────────────  █ │
+│   ○ Abliteration   │   Anthropic/claud…█ │
+│   ○ ai&            │   Anthropic/claud…█ │
+│   ○ AIML API       │   Anthropic/claud…█ │
+│   ○ Alibaba Codin… │   Anthropic/claud…█ │
+│   ○ QwenCloud Tok… │   Anthropic/claud…█ │
+│   ○ Amazon Bedrock │   Anthropic/claud…█ │
+│   ○ Antigravity C… │   Anthropic/claud…█ │
+│   ○ Azure OpenAI   │   Anthropic/claud…█ │
+│   ○ Baseten        │   Anthropic/claud…█ │
+│   ○ Amazon Bedroc… │   Anthropic/claud…│ │
+│   ○ Cerebras       │   Anthropic/claud…│ │
+│   ○ Charm Hyper    │   Anthropic/claud…│ │
+│   ○ Chutes         │   Anthropic/claud…│ │
+│   ○ ClinePass      │   Anthropic/claud…│ │
+│   ○ Cloudflare AI… │   Anthropic/claud…│ │
+│   ○ Cloudflare Wo… │   Anthropic/claud…│ │
+│   ○ Command Code   │   Anthropic/claud…│ │
+│   ○ CoralBricks    │   Anthropic/claud…│ │
+│   ○ CoralBricks S… │   Anthropic/claud…│ │
+│   ○ CoreWeave Ser… │   Anthropic/claud…│ │
+│   ○ Cursor         │   Anthropic/claud…│ │
+│   ○ DeepInfra      │   Local models/lf…│ │
+│   ○ DeepSeek       │   Local models/lf…│ │
+│   ○ Devin          │   Local models/fa…│ │
+│   ○ Fire Pass      │   Local models/ph…│ │
+│   ○ Fireworks      │   Local models/ge…│ │
+│   ○ Fireworks Nex… │                     │
+│   ○ GitHub Copilot │   Claude Haiku 5.5… │
+│   ○ GitLab Duo No… │   ○ smol · ○ tiny … │
+├────────────────────┴─────────────────────┤
+│ ⏎/→ models · ↑/↓ providers · type to se… │
+╰──────────────────────────────────────────╯

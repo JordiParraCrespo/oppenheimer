@@ -1,0 +1,40 @@
+╭─ Models ───────────┬─────────────────────╮
+│   ✦ Roles     0/16 │  All available mod… │
+│   ⬢ All models   0 │  Kind: ◀ all ▶  ch… │
+│ ────────────────── │  🔍 > zzzzq         │
+│   ○ Anthropic    0 │                     │
+│   ○ Local models 0 │   No matching mode… │
+│   ○ Web search en… │                     │
+│ ────────────────── │                     │
+│   ○ Abliteration   │                     │
+│   ○ ai&            │                     │
+│   ○ AIML API       │                     │
+│   ○ Alibaba Codin… │                     │
+│   ○ QwenCloud Tok… │                     │
+│   ○ Amazon Bedrock │                     │
+│   ○ Antigravity C… │                     │
+│   ○ Azure OpenAI   │                     │
+│   ○ Baseten        │                     │
+│   ○ Amazon Bedroc… │                     │
+│   ○ Cerebras       │                     │
+│   ○ Charm Hyper    │                     │
+│   ○ Chutes         │                     │
+│   ○ ClinePass      │                     │
+│   ○ Cloudflare AI… │                     │
+│   ○ Cloudflare Wo… │                     │
+│   ○ Command Code   │                     │
+│   ○ CoralBricks    │                     │
+│   ○ CoralBricks S… │                     │
+│   ○ CoreWeave Ser… │                     │
+│   ○ Cursor         │                     │
+│   ○ DeepInfra      │                     │
+│   ○ DeepSeek       │                     │
+│   ○ Devin          │                     │
+│   ○ Fire Pass      │                     │
+│   ○ Fireworks      │                     │
+│   ○ Fireworks Nex… │                     │
+│   ○ GitHub Copilot │                     │
+│   ○ GitLab Duo No… │                     │
+├────────────────────┴─────────────────────┤
+│ ⏎ assign roles · ↑/↓ models · ← provide… │
+╰──────────────────────────────────────────╯

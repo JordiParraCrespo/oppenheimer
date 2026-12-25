@@ -10,9 +10,7 @@
       "state": "blocked",
       "priority": 1050,
       "region": "screen",
-      "any": [
-        "(?i)open this page to sign in"
-      ],
+      "any": ["(?i)open this page to sign in"],
       "note": "The launcher's own sign-in (`Open this page to sign in:`). Read off the launcher script, not watched."
     },
     {
@@ -33,9 +31,7 @@
       "state": "blocked",
       "priority": 1000,
       "region": "bottom:4",
-      "any": [
-        "(?m)^Change approval defaults in /permissions"
-      ],
+      "any": ["(?m)^Change approval defaults in /permissions"],
       "note": "The approval of a command."
     },
     {
@@ -43,9 +39,7 @@
       "state": "blocked",
       "priority": 990,
       "region": "bottom:7",
-      "any": [
-        "(?m)^\\s*Enter to select · ↑/↓ to move"
-      ],
+      "any": ["(?m)^\\s*Enter to select · ↑/↓ to move"],
       "note": "A question, above the prompt."
     },
     {
@@ -53,9 +47,7 @@
       "state": "working",
       "priority": 970,
       "region": "title",
-      "any": [
-        "^[\\x{2801}-\\x{28FF}] "
-      ],
+      "any": ["^[\\x{2801}-\\x{28FF}] "],
       "note": "A turn under way."
     },
     {
@@ -63,9 +55,7 @@
       "state": "working",
       "priority": 960,
       "region": "bottom:12",
-      "any": [
-        "(?m)^◆ .*\\((\\d+\\S* · )?esc to i"
-      ],
+      "any": ["(?m)^◆ .*\\(([\\dhms ]+ · )?esc to i"],
       "note": "What the turn is doing, above the prompt; a narrow terminal cuts the line."
     },
     {
@@ -73,9 +63,7 @@
       "state": "idle",
       "priority": 800,
       "region": "bottom:12",
-      "any": [
-        "(?m)^──.*\\n❯"
-      ],
+      "any": ["(?m)^──.*\\n❯"],
       "note": "The prompt under its rule, empty or with a draft."
     }
   ]
