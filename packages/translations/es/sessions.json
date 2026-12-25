@@ -673,6 +673,11 @@
     "changesMore_many": "Mostrar {{count}} más",
     "changes_one": "{{count}} archivo cambiado",
     "changes_other": "{{count}} archivos cambiados",
+    "planCard": {
+      "badge": "Plan",
+      "more": "Ver el plan completo",
+      "less": "Ver menos"
+    },
     "changes_many": "{{count}} archivos cambiados",
     "question": {
       "waiting": "Esperando tu respuesta",

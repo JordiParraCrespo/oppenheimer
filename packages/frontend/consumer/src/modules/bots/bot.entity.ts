@@ -23,6 +23,15 @@ import type {
 import type { ModelProvider } from '@oppenheimer/shared/schemas/model-provider';
 import type { AutomationStatus, AutomationTrigger } from '../automations/automation.entity';
 
+type BotAvatarFace = { color: BotAvatarColor; seed: string; parts: BotFace | null };
+
+/**
+ * Each entity's `face`, built once. Keyed outside the instance: an own field
+ * would change the keys `shareEntities` compares, and a `#field` is missing
+ * from the copies `Object.create` makes of an entity.
+ */
+const faces = new WeakMap<BotEntity, BotAvatarFace>();
+
 /** What a {@link BotEntity} is made from: the fields with a default are optional. */
 export type BotEntityProps = Pick<
   BotEntity,
@@ -94,9 +103,18 @@ export class BotEntity {
     assignProps(this, props);
   }
 
-  /** What its avatar draws: its colour, its id (which picks a face) and the face it was given. */
-  get face(): { color: BotAvatarColor; seed: string; parts: BotFace | null } {
-    return { color: this.avatarColor, seed: this.id, parts: this.avatarFace };
+  /**
+   * What its avatar draws: its colour, its id (which picks a face) and the
+   * face it was given. One object per instance, so a row that reads it on
+   * every render hands its avatar the same prop.
+   */
+  get face(): BotAvatarFace {
+    let face = faces.get(this);
+    if (!face) {
+      face = { color: this.avatarColor, seed: this.id, parts: this.avatarFace };
+      faces.set(this, face);
+    }
+    return face;
   }
 
   /**

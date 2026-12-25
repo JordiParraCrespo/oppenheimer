@@ -7,7 +7,7 @@ import {
   FieldLabel,
   Textarea,
 } from '@oppenheimer/design-system-web';
-import { Cloud, Cpu, Folder } from '@oppenheimer/design-system-web/icons';
+import { Cloud, Cpu } from '@oppenheimer/design-system-web/icons';
 import {
   DictationField,
   dictateIntoField,
@@ -17,16 +17,15 @@ import {
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
 import { AUTOMATION_PLACE_RULES, isVendorPlace } from '@oppenheimer/shared/automations';
-import { type BaseSyntheticEvent, type ReactNode, useState } from 'react';
+import type { BaseSyntheticEvent, ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { StartSessionRepositoryChip } from '../components/start-session-repository-chip';
 import { defaultModelFor } from '../lib/agent-options';
 import {
   agentFor,
-  NO_REPOSITORY,
   parseWhere,
   type RepositoriesStatus,
-  repositoryChipOptions,
   type StartRepository,
   type StartSessionValues,
   startReadiness,
@@ -151,14 +150,6 @@ export function StartSessionForm({
     hostOnline: hostId && rule.host !== null ? online(hostId) : null,
   });
   const whereOptions = whereChipOptions({ places, hosts, cloudHosts });
-  const [repositoryQuery, setRepositoryQuery] = useState('');
-  const repositoryOptions = repositoryChipOptions({
-    repositories,
-    term: repositoryQuery,
-    status: repositoriesStatus,
-    hostRuns: rule.host === 'runs',
-    t,
-  });
   const ready = hold === null && !pending;
   // The shortcut reaches this past the disabled button, so it asks the same question.
   const submit = (event: BaseSyntheticEvent) => {
@@ -215,35 +206,20 @@ export function StartSessionForm({
           control={control}
           name="repository"
           render={({ field }) => (
-            <ChipSelect
-              value={field.value ?? NO_REPOSITORY}
-              onValueChange={(value) => {
-                field.onChange(value === NO_REPOSITORY ? null : value);
-                onRepositoryPicked?.(value === NO_REPOSITORY ? null : value);
+            <StartSessionRepositoryChip
+              value={field.value}
+              onPick={(key) => {
+                field.onChange(key);
+                onRepositoryPicked?.(key);
                 // A branch belongs to one repository.
                 setValue('branch', null);
               }}
-              options={repositoryOptions}
-              onQueryChange={(query) => {
-                setRepositoryQuery(query);
-                onRepositoriesSearch?.(query);
-              }}
-              more={
-                repositoriesMore
-                  ? t('common.repositoryPicker.more', { count: repositoriesMore })
-                  : undefined
-              }
-              icon={<Folder />}
-              variant="tab"
-              aria-label={t('tasks.start.repository')}
-              placeholder={t('tasks.start.repositoryPlaceholder')}
-              searchPlaceholder={t('tasks.start.repositorySearch')}
-              emptyText={t('tasks.start.noRepositories')}
-              action={
-                onManageRepositories
-                  ? { label: t('common.repositoryAccess.manage'), onSelect: onManageRepositories }
-                  : undefined
-              }
+              repositories={repositories}
+              status={repositoriesStatus}
+              hostRuns={rule.host === 'runs'}
+              more={repositoriesMore}
+              onSearch={onRepositoriesSearch}
+              onManage={onManageRepositories}
             />
           )}
         />

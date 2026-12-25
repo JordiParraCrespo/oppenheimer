@@ -1748,6 +1748,11 @@
       "changesMore_many": "Mostrar {{count}} más",
       "changes_one": "{{count}} archivo cambiado",
       "changes_other": "{{count}} archivos cambiados",
+      "planCard": {
+        "badge": "Plan",
+        "more": "Ver el plan completo",
+        "less": "Ver menos"
+      },
       "changes_many": "{{count}} archivos cambiados",
       "question": {
         "waiting": "Esperando tu respuesta",
@@ -2117,7 +2122,9 @@
         "chars": "[Texto pegado #{{n}} {{chars}} caracteres]"
       },
       "fold": {
-        "showAll": "Mostrar las {{lines}} líneas",
+        "showAll_one": "Mostrar la línea entera",
+        "showAll_many": "Mostrar las {{count}} de líneas",
+        "showAll_other": "Mostrar las {{count}} líneas",
         "showLess": "Mostrar menos"
       },
       "tooLong": "Este mensaje tiene {{length}} caracteres; un bot admite hasta {{max}}.",
@@ -5976,6 +5983,7 @@
     "primaryNavigation": "Navegación principal",
     "home": "Inicio de Oppenheimer",
     "profile": "Perfil",
+    "profileOf": "Perfil: {{name}}",
     "search": "Buscar",
     "team": "Equipo",
     "users": "Usuarios",
@@ -6064,7 +6072,9 @@
         "starting": "Abriendo GitHub…",
         "skip": "Saltar por ahora",
         "skipNote": "Puedes añadir repositorios más tarde en Ajustes. El selector de repositorios quedará vacío hasta entonces.",
-        "connected": "{{count}} repositorios · acceso de lectura",
+        "connected_one": "{{count}} repositorio · acceso de lectura",
+        "connected_many": "{{count}} repositorios · acceso de lectura",
+        "connected_other": "{{count}} repositorios · acceso de lectura",
         "change": "Cambiar qué repositorios",
         "failed": "No hemos podido conectar esa instalación de GitHub.",
         "unstarted": "Este enlace de GitHub no se inició aquí. Vuelve a conectar GitHub.",
@@ -6085,7 +6095,9 @@
         "workspace": "Espacio de trabajo",
         "code": "Código",
         "host": "Host",
-        "repos": "{{owner}} · {{count}} repos",
+        "repos_one": "{{owner}} · {{count}} repo",
+        "repos_many": "{{owner}} · {{count}} repos",
+        "repos_other": "{{owner}} · {{count}} repos",
         "go": "Ir a la consola",
         "noWorkspace": "Aún sin espacio de trabajo",
         "noGithub": "Sin conectar",

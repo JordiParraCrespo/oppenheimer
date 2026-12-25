@@ -35,7 +35,7 @@ export function LoadMore({
         fallback={failedFallback}
         className={className}
         action={
-          <Button size="sm" variant="outline" onClick={list.loadMore}>
+          <Button size="sm" variant="outline" pending={list.loadingMore} onClick={list.loadMore}>
             {t('common.retry')}
           </Button>
         }

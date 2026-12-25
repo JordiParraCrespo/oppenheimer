@@ -1711,6 +1711,11 @@
       "changesMore_other": "Show {{count}} more",
       "changes_one": "{{count}} file changed",
       "changes_other": "{{count}} files changed",
+      "planCard": {
+        "badge": "Plan",
+        "more": "Show full plan",
+        "less": "Show less"
+      },
       "question": {
         "waiting": "Waiting for your answer",
         "dismissed": "You dismissed the questions",
@@ -2071,7 +2076,8 @@
         "chars": "[Pasted text #{{n}} {{chars}} chars]"
       },
       "fold": {
-        "showAll": "Show all {{lines}} lines",
+        "showAll_one": "Show the whole line",
+        "showAll_other": "Show all {{count}} lines",
         "showLess": "Show less"
       },
       "tooLong": "This message is {{length}} characters long; a bot takes up to {{max}}.",
@@ -5815,6 +5821,7 @@
     "primaryNavigation": "Main navigation",
     "home": "Oppenheimer home",
     "profile": "Profile",
+    "profileOf": "Profile: {{name}}",
     "search": "Search",
     "team": "Team",
     "users": "Users",
@@ -5903,7 +5910,8 @@
         "starting": "Opening GitHub…",
         "skip": "Skip for now",
         "skipNote": "You can add repositories later in Settings. The repo picker stays empty until you do.",
-        "connected": "{{count}} repositories · read access",
+        "connected_one": "{{count}} repository · read access",
+        "connected_other": "{{count}} repositories · read access",
         "change": "Change which repositories",
         "failed": "We could not connect that GitHub installation.",
         "unstarted": "This GitHub link was not started here. Connect GitHub again.",
@@ -5924,7 +5932,8 @@
         "workspace": "Workspace",
         "code": "Code",
         "host": "Host",
-        "repos": "{{owner}} · {{count}} repos",
+        "repos_one": "{{owner}} · {{count}} repo",
+        "repos_other": "{{owner}} · {{count}} repos",
         "go": "Go to the console",
         "noWorkspace": "No workspace yet",
         "noGithub": "Not connected",
