@@ -27,20 +27,19 @@ sentence still holds:
   so a theme switch moves aliases only and no component holds a conditional
   colour. Dark is the version-1 artboards' lifted ramp (`#121213` canvas), not
   the export's true black.
-- **One typeface.** The system stack (SF Pro on Apple platforms) does every
-  job; Display is the same family at 600 with tighter tracking from 21px up.
-  Weight never exceeds 600. Every number a human compares is the system mono
-  (SF Mono on Apple platforms), tabular (`figures` utility). Nothing is
-  vendored: the fonts are the reader's own.
+- **One typeface.** Inter does every job, on every platform; Display is the
+  same family at 600 with tighter tracking from 21px up. Weight never exceeds
+  600, and a bold phrase inside a chat reply is 550 (`--weight-strong`). Every
+  number a human compares is the system mono (SF Mono on Apple platforms),
+  tabular (`figures` utility). Inter is vendored (`web/src/assets/fonts/`);
+  the mono is the reader's own.
 - **One control ramp**: 28 / 34 / 42px (`--control-h-sm|md|lg`) for every
   control you press or type into: Button, IconButton, Input, the selects
   (FieldSelect, FacetSelect, ChipSelect), PillTabs, PillGroup,
   SegmentedControl's track. The composer keeps its own sizes, the user's
   call (`.agents/answers.md`). **A row of controls
   stands on one rung**, which the caller picks through each one's `size`; a
-  height written by hand on a control fails `pnpm check:control-heights`,
-  and the controls still off the ramp are the `control-height-campaign`
-  skill's ledger.
+  height written by hand on a control fails `pnpm check:control-heights`.
   **A form's fields stand at 34px**: `Input`, `DatePicker` and
   `FieldSelect`'s field look default to the `md` rung, and a `Chip` that is a
   field takes `size="md"`, so a label column of mixed controls reads as one
@@ -267,8 +266,7 @@ sentence still holds:
 - **A short set of values in a form is a `PillGroup`** (`.op-pill`): one
   value (For how long) or, with `multiple`, a set (a bot's projects). It
   holds a value; `PillTabs` switches what a page shows and
-  `SegmentedControl` how one pane reads, so neither is a form field. A
-  bounded count a person nudges (Parallel sessions) is a `NumberStepper`.
+  `SegmentedControl` how one pane reads, so neither is a form field.
 - **Sharing names people, then says who holds what.** `PeoplePicker` is a
   combobox over the workspace's members whose typed outside address becomes
   an invite; `AccessList` is who can open the thing, with the role and the
@@ -289,8 +287,7 @@ sentence still holds:
   same with the amber one.
   Its groups head with `SidebarProjectHeader tone="eyebrow"`, the Built-in
   group with a lock `marker`; before the first bot the list is a
-  `SidebarEmptyCard`, and the chat a centred `ChatEmptyState` over
-  `TemplateTiles`. A bot's message to another is a `BotExchange`, and the
+  `SidebarEmptyCard`, and the chat a centred `ChatEmptyState`. A bot's message to another is a `BotExchange`, and the
   instructions it proposes for itself a `ProposedFile`. Its photo is
   picked with `AvatarPicker`. The photos are the product's own: the
   export's portraits are of real people and never ship. Until there is a

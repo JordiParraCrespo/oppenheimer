@@ -1,4 +1,4 @@
-import { isPrintedTimestamptz, listCursorOf } from '@oppenheimer/backend-ddd';
+import { isPrintedTimestamptz, listCursorOf } from '@oppenheimer/backend-ddd/paging';
 
 /**
  * Where a walk down the facts about the caller stands, as the client holds

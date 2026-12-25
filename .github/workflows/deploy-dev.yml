@@ -39,11 +39,9 @@ jobs:
           - image: api
             context: .
             file: apps/api/Dockerfile
-          # oppenheimer:begin web
           - image: web
             context: .
             file: apps/web/Dockerfile
-          # oppenheimer:end web
           # The dump sidecar: Postgres client tools plus age.
           - image: backup
             context: deploy/dev/backup

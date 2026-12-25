@@ -11,7 +11,7 @@ import type {
   PullRequestAnalyticsProjectDto,
   PullRequestAnalyticsResponseDto,
 } from '../../dtos/pull-request-analytics.response.dto';
-import { PullRequestMapper } from '../../pull-request.mapper';
+import { PullRequestLiveAnalyticsMapper } from '../../pull-request-live-analytics.mapper';
 import { FindPullRequestAnalyticsQuery } from './find-pull-request-analytics.query';
 
 /**
@@ -30,7 +30,7 @@ export class FindPullRequestAnalyticsQueryHandler
     @Inject(PULL_REQUEST_LISTINGS)
     private readonly listings: PullRequestListingPort,
     private readonly watched: WatchedRepositoriesResolver,
-    private readonly mapper: PullRequestMapper,
+    private readonly mapper: PullRequestLiveAnalyticsMapper,
     private readonly projects: ProjectRepositoriesResolver,
     private readonly kept: KeptAnalyticsResolver,
   ) {}
@@ -108,7 +108,7 @@ export class FindPullRequestAnalyticsQueryHandler
       counted: closed.counted,
       viewerLogin,
       now,
-      complete: closed.complete,
+      complete: closed.complete && !open.some((read) => read.stoppedShort),
       unreadable: this.mapper.toUnreadable([...open, ...closed.pulls]),
       project,
     });

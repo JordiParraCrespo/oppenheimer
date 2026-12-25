@@ -632,10 +632,24 @@ export interface UpdateTaskVariables {
   input: Partial<TaskInput>;
 }
 
-export const useUpdateTask = mutation<TaskEntity, UpdateTaskVariables>({
-  run: (app, { id, input }) => app.tasks.update(id, input),
-  update: (queryClient, task) => settleTask(queryClient, task.id, task),
-});
+/**
+ * Save an edit. A failed one reads the tasks again: a new status is a second
+ * request, so the other fields may have been saved before it was refused.
+ */
+export function useUpdateTask(
+  options?: UseMutationOptions<TaskEntity, Error, UpdateTaskVariables>,
+) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: UpdateTaskVariables) => app.tasks.update(id, input),
+    ...withCacheOnSuccess(options, (task) => settleTask(queryClient, task.id, task)),
+    onError: (...args) => {
+      void queryClient.invalidateQueries({ queryKey: tasksKeys.lists() });
+      return options?.onError?.(...args);
+    },
+  });
+}
 
 export type MoveTaskVariables = TaskMove & { id: string };
 
@@ -821,28 +835,14 @@ function provisionallyMoved(
   // `''` sorts before every key; a key plus the lowest code point sorts directly after it.
   const rank =
     move.position === 'end' ? lastRankAfter(task.id, move.status, rows) : rankAfter(move, rows);
-  return new TaskEntity(
-    task.id,
-    task.projectId,
-    task.milestoneId,
-    move.status,
+  return new TaskEntity({
+    ...task,
+    status: move.status,
     rank,
-    task.title,
-    task.notes,
-    task.dueDate,
-    task.dueTime,
-    move.status === 'done' ? (task.completedAt ?? new Date()) : null,
-    task.sessions,
-    task.createdAt,
-    new Date(),
-    move.status === 'done' ? null : task.blockedReason,
-    task.version,
-    task.focusDate,
-    task.origin,
-    task.triagedAt,
-    task.priority,
-    task.offTodo,
-  );
+    completedAt: move.status === 'done' ? (task.completedAt ?? new Date()) : null,
+    updatedAt: new Date(),
+    blockedReason: move.status === 'done' ? null : task.blockedReason,
+  });
 }
 
 export const useDeleteTask = mutation<void, string>({

@@ -1,6 +1,6 @@
 import type { UtilityModelSettingsDto } from '@oppenheimer/shared/schemas/utility-model';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { UtilityModelSection } from '../sections/utility-model';
 
 /**
@@ -17,9 +17,9 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-const state = vi.hoisted(() => ({
-  data: null as unknown as UtilityModelSettingsDto,
-  mutate: null as unknown as ReturnType<typeof vi.fn>,
+const state = vi.hoisted((): { data: UtilityModelSettingsDto | null; mutate: Mock } => ({
+  data: null,
+  mutate: vi.fn(),
 }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
@@ -93,7 +93,7 @@ describe('UtilityModelSection', () => {
     const model = screen.getByRole('listbox', {
       name: 'settings.modelProviders.utility.modelLabel',
     });
-    expect(model.dataset.value).toBe('claude-opus-5-5');
+    expect(model.dataset.value).toBe('claude-opus-5-6');
   });
 
   it('saves a new provider with its model back to the default, and Off as off', () => {

@@ -43,15 +43,12 @@ export const CHECKS = {
     title: 'on the local stack',
     paths: [
       /^apps\/api\/src\//,
-      // oppenheimer:begin runner
       /^apps\/runner\/(?!docs\/)/,
       /^packages\/go\//,
-      // oppenheimer:end runner
-      // oppenheimer:begin web
       /^apps\/web\/src\//,
-      // oppenheimer:end web
       /^packages\/shared\/src\//,
       /^packages\/backend\/[^/]+\/src\//,
+      /^packages\/agents-sdk\/src\//,
       /^packages\/frontend\/[^/]+\/src\//,
       /^packages\/frontend\/design-system\/web\/src\//,
     ],
@@ -66,6 +63,7 @@ export const CHECKS = {
       /^apps\/api\/src\/bots\/domain\//,
       /^packages\/backend\/agents\/src\//,
       /^packages\/backend\/engine\/src\//,
+      /^packages\/agents-sdk\/src\//,
       /^packages\/backend\/llm\/src\//,
       // The guide a bot reads to answer how the product works.
       /^packages\/shared\/src\/guide\//,

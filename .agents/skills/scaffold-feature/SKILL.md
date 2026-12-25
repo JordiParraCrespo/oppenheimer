@@ -136,9 +136,10 @@ it. The steps are the "Add a module to a product package" cookbook in
      `pollWhile(kind, stillMoving)` after its options, and a feature asks for
      the hook that already polls (`useHostPresence`) rather than setting
      `refetchInterval`.
-6. If the data must never reach storage (secrets, a pairing token, personal
-   data), add `thingsKeys.all[0]` to `CONSUMER_NON_PERSISTED_FEATURES` in
-   `src/react/persistence.ts`.
+6. Leave the persisted cache alone: nothing is stored unless its key prefix is in
+   `CONSUMER_PERSISTED_FEATURES` (`src/react/persistence.ts`) or the read opts in
+   with `meta: PERSIST_META`. Add one only for plain data that names nobody's
+   work and is needed before the API answers, never for entities or secrets.
 7. Unit-test the entity getters and the key factory (`__tests__/`,
    `react/__tests__/query-keys.spec.ts`).
 

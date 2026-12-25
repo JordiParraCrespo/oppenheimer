@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const InboundEventErrors = {
   /** A delivery names a source no build of this API registered an adapter for. */

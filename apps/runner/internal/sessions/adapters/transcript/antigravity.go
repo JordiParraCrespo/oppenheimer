@@ -15,6 +15,7 @@ import (
 	// The SQLite driver, for the summaries fallback (read only).
 	_ "modernc.org/sqlite"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -57,20 +58,20 @@ type antigravitySource struct {
 	home string
 }
 
-func (a antigravitySource) finder(session domain.Session) (func() string, bool) {
+func (a antigravitySource) Finder(session domain.Session) (func() string, bool) {
 	cwd := session.Cwd()
 	if cwd == "" || a.home == "" {
 		return nil, false
 	}
 	scan := &antigravityScan{
 		home:  a.home,
-		dirs:  sameDirectory(cwd),
+		dirs:  chat.SameDirectory(cwd),
 		since: session.Created,
 	}
 	return scan.find, true
 }
 
-func (a antigravitySource) transcriber() chatTranscriber {
+func (a antigravitySource) Transcriber() chat.Transcriber {
 	return &antigravityChat{home: a.home, asked: -1}
 }
 
@@ -148,7 +149,7 @@ func agyMatchesDir(dir string, dirs map[string]bool) bool {
 // `transcript_full.jsonl`, falling back to `transcript.jsonl`) when it exists
 // as a regular file written at or after since.
 func agyTranscriptFile(home, id string, since time.Time) (string, time.Time, bool) {
-	if !conversationPattern.MatchString(id) {
+	if !chat.ConversationPattern.MatchString(id) {
 		return "", time.Time{}, false
 	}
 	logsDir := filepath.Join(home, "brain", id, ".system_generated", "logs")
@@ -349,14 +350,14 @@ type antigravityChat struct {
 
 // reads takes the conversation's id from its transcript's path
 // (`brain/<id>/.system_generated/logs/<file>`).
-func (c *antigravityChat) reads(path string) {
+func (c *antigravityChat) Reads(path string) {
 	id := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(path))))
-	if conversationPattern.MatchString(id) {
+	if chat.ConversationPattern.MatchString(id) {
 		c.conversation = id
 	}
 }
 
-func (c *antigravityChat) line(raw []byte, max int) [][]byte {
+func (c *antigravityChat) Line(raw []byte, max int) [][]byte {
 	c.lines++
 	var step agyStep
 	if json.Unmarshal(raw, &step) != nil || step.Source == "" || step.Type == "" {
@@ -402,7 +403,7 @@ func (c *antigravityChat) line(raw []byte, max int) [][]byte {
 // transcript then ends on the prompt, and the chat would wait on that turn,
 // and hold every message sent after it, until the next prompt typed in the
 // terminal. agy's summary row says it is idle, and has taken that prompt.
-func (c *antigravityChat) quiet(since time.Duration, _ int) [][]byte {
+func (c *antigravityChat) Quiet(since time.Duration, _ int) [][]byte {
 	if c.asked < 0 || c.conversation == "" || since < antigravityStopQuiet {
 		return nil
 	}
@@ -419,13 +420,13 @@ func (c *antigravityChat) quiet(since time.Duration, _ int) [][]byte {
 	return agyInterrupted(id, c.askedAt)
 }
 
-func (*antigravityChat) holds() bool { return false }
+func (*antigravityChat) Holds() bool { return false }
 
 // agyInterrupted is the line the chat reads as a turn the person stopped.
 func agyInterrupted(id, at string) [][]byte {
-	encoded, err := json.Marshal(chatEntry{
+	encoded, err := json.Marshal(chat.Entry{
 		Type: "user", UUID: id + ":interrupted", Timestamp: at,
-		Message: chatMessage{Role: "user", Content: interruptedText},
+		Message: chat.Message{Role: "user", Content: chat.Interrupted},
 	})
 	if err != nil {
 		return nil
@@ -434,64 +435,64 @@ func agyInterrupted(id, at string) [][]byte {
 }
 
 func (c *antigravityChat) userInput(id string, step agyStep, max int) [][]byte {
-	var blocks []chatBlock
+	var blocks []chat.Block
 	if text := agyUserText(step.Content); text != "" {
-		cut, truncated := truncate(text, chatTextMax)
-		blocks = append(blocks, chatBlock{Type: "text", Text: cut, Truncated: truncated})
+		cut, truncated := chat.Truncate(text, chat.TextMax)
+		blocks = append(blocks, chat.Block{Type: "text", Text: cut, Truncated: truncated})
 	}
 	imagePaths := agyImagePaths(c.home, step.Media)
 	for range imagePaths {
-		blocks = append(blocks, chatBlock{Type: "image"})
+		blocks = append(blocks, chat.Block{Type: "image"})
 	}
 	if len(blocks) == 0 {
 		return nil
 	}
-	entry := chatEntry{
+	entry := chat.Entry{
 		Type: "user", UUID: id, Timestamp: step.CreatedAt,
-		Message: chatMessage{Role: "user", Content: blocks},
+		Message: chat.Message{Role: "user", Content: blocks},
 	}
 	return agyEncodeWithMedia(entry, blocks, imagePaths, max)
 }
 
 func (c *antigravityChat) plannerResponse(id string, step agyStep, max int) [][]byte {
-	var blocks []chatBlock
+	var blocks []chat.Block
 	if strings.TrimSpace(step.Thinking) != "" {
-		cut, truncated := truncate(step.Thinking, chatThinkingMax)
-		blocks = append(blocks, chatBlock{Type: "thinking", Thinking: cut, Truncated: truncated})
+		cut, truncated := chat.Truncate(step.Thinking, chat.ThinkingMax)
+		blocks = append(blocks, chat.Block{Type: "thinking", Thinking: cut, Truncated: truncated})
 	}
 	if strings.TrimSpace(step.Content) != "" {
-		cut, truncated := truncate(step.Content, chatTextMax)
-		blocks = append(blocks, chatBlock{Type: "text", Text: cut, Truncated: truncated})
+		cut, truncated := chat.Truncate(step.Content, chat.TextMax)
+		blocks = append(blocks, chat.Block{Type: "text", Text: cut, Truncated: truncated})
 	}
 	for i, tc := range step.ToolCalls {
 		callID := id + ":" + strconv.Itoa(i)
 		name, input := agyTool(tc.Name, tc.Args)
-		compact, cut := compactValue(input, chatToolInputMax)
-		blocks = append(blocks, chatBlock{
+		compact, cut := chat.CompactValue(input, chat.ToolInputMax)
+		blocks = append(blocks, chat.Block{
 			Type: "tool_use", ID: callID, Name: name, Input: compact, Truncated: cut,
 		})
 	}
 	if len(blocks) == 0 {
 		return nil
 	}
-	var usage *chatUsage
+	var usage *chat.Usage
 	if step.InputTokens > 0 || step.CacheReadTokens > 0 || step.OutputTokens > 0 {
-		usage = &chatUsage{
+		usage = &chat.Usage{
 			InputTokens:          step.InputTokens,
 			CacheReadInputTokens: step.CacheReadTokens,
 			OutputTokens:         step.OutputTokens,
 		}
 	}
-	makeEntry := func(part int, chunk []chatBlock) ([]byte, error) {
+	makeEntry := func(part int, chunk []chat.Block) ([]byte, error) {
 		entryID := id
 		chunkUsage := usage
 		if part > 0 {
 			entryID = id + ":p" + strconv.Itoa(part)
 			chunkUsage = nil
 		}
-		return json.Marshal(chatEntry{
+		return json.Marshal(chat.Entry{
 			Type: "assistant", UUID: entryID, Timestamp: step.CreatedAt,
-			Message: chatMessage{Role: "assistant", Model: step.Model, Content: chunk, Usage: chunkUsage},
+			Message: chat.Message{Role: "assistant", Model: step.Model, Content: chunk, Usage: chunkUsage},
 		})
 	}
 	entries, callIDs := agyPackBlocks(blocks, makeEntry, max)
@@ -504,8 +505,8 @@ func (c *antigravityChat) plannerResponse(id string, step agyStep, max int) [][]
 // order (or "" for a single block that still exceeds max, occupying its FIFO
 // slot so later results stay aligned while that result is dropped).
 func agyPackBlocks(
-	blocks []chatBlock,
-	makeEntry func(part int, chunk []chatBlock) ([]byte, error),
+	blocks []chat.Block,
+	makeEntry func(part int, chunk []chat.Block) ([]byte, error),
 	max int,
 ) ([][]byte, []string) {
 	if encoded, err := makeEntry(0, blocks); err == nil && (max <= 0 || len(encoded) <= max) {
@@ -539,7 +540,7 @@ func agyPackBlocks(
 	return out, callIDs
 }
 
-func agyToolIDs(blocks []chatBlock, emitted bool) []string {
+func agyToolIDs(blocks []chat.Block, emitted bool) []string {
 	var ids []string
 	for _, b := range blocks {
 		if b.Type != "tool_use" {
@@ -576,14 +577,14 @@ func (c *antigravityChat) toolResult(id string, step agyStep, max int) [][]byte 
 	if text == "" && step.Error != "" {
 		text = step.Error
 	}
-	cut, truncated := truncate(text, chatToolResultMax)
+	cut, truncated := chat.Truncate(text, chat.ToolResultMax)
 
 	imagePaths := agyImagePaths(c.home, step.Media)
-	var images []chatImage
+	var images []chat.Image
 	if len(imagePaths) > 0 {
-		images = make([]chatImage, len(imagePaths))
+		images = make([]chat.Image, len(imagePaths))
 	}
-	blocks := []chatBlock{{
+	blocks := []chat.Block{{
 		Type:      "tool_result",
 		ToolUseID: callID,
 		IsError:   failed,
@@ -591,9 +592,9 @@ func (c *antigravityChat) toolResult(id string, step agyStep, max int) [][]byte 
 		Truncated: truncated,
 		Images:    images,
 	}}
-	entry := chatEntry{
+	entry := chat.Entry{
 		Type: "user", UUID: id, Timestamp: step.CreatedAt,
-		Message: chatMessage{Role: "user", Content: blocks},
+		Message: chat.Message{Role: "user", Content: blocks},
 	}
 	return agyEncodeWithMedia(entry, blocks, imagePaths, max)
 }
@@ -601,9 +602,9 @@ func (c *antigravityChat) toolResult(id string, step agyStep, max int) [][]byte 
 func (*antigravityChat) systemStep(id string, step agyStep, _ int) [][]byte {
 	switch step.Type {
 	case "CHECKPOINT":
-		encoded, err := json.Marshal(chatEntry{
+		encoded, err := json.Marshal(chat.Entry{
 			Type: "user", UUID: id, Timestamp: step.CreatedAt, IsCompactSummary: true,
-			Message: chatMessage{Role: "user", Content: "compacted"},
+			Message: chat.Message{Role: "user", Content: "compacted"},
 		})
 		if err != nil {
 			return nil
@@ -613,10 +614,10 @@ func (*antigravityChat) systemStep(id string, step agyStep, _ int) [][]byte {
 		if strings.TrimSpace(step.Error) == "" {
 			return nil
 		}
-		cut, truncated := truncate(step.Error, chatTextMax)
-		encoded, err := json.Marshal(chatEntry{
+		cut, truncated := chat.Truncate(step.Error, chat.TextMax)
+		encoded, err := json.Marshal(chat.Entry{
 			Type: "assistant", UUID: id, Timestamp: step.CreatedAt,
-			Message: chatMessage{Role: "assistant", Content: []chatBlock{{Type: "text", Text: cut, Truncated: truncated}}},
+			Message: chat.Message{Role: "assistant", Content: []chat.Block{{Type: "text", Text: cut, Truncated: truncated}}},
 		})
 		if err != nil {
 			return nil
@@ -796,7 +797,7 @@ func agyImagePaths(home string, media []agyMedia) []string {
 // agyEncodeWithMedia marshals entry and fills in scaled JPEG previews for any
 // readable image paths that fit under max. An entry already over max before
 // previews is still returned so ReadPage counts it in Dropped and Follow drops it.
-func agyEncodeWithMedia(entry chatEntry, blocks []chatBlock, imagePaths []string, max int) [][]byte {
+func agyEncodeWithMedia(entry chat.Entry, blocks []chat.Block, imagePaths []string, max int) [][]byte {
 	bare, err := json.Marshal(entry)
 	if err != nil {
 		return nil
@@ -804,14 +805,14 @@ func agyEncodeWithMedia(entry chatEntry, blocks []chatBlock, imagePaths []string
 	if len(imagePaths) == 0 || max <= 0 || len(bare) > max {
 		return [][]byte{bare}
 	}
-	share := (max - len(bare) - len(imagePaths)*previewOverhead) / len(imagePaths)
-	if share < previewMinBytes {
+	share := (max - len(bare) - len(imagePaths)*chat.PreviewOverhead) / len(imagePaths)
+	if share < chat.PreviewMinBytes {
 		return [][]byte{bare}
 	}
-	var slots []**chatImageSource
+	var slots []**chat.ImageSource
 	for i := range blocks {
 		if blocks[i].Type == "image" || blocks[i].Type == "tool_result" {
-			slots = append(slots, blocks[i].slots()...)
+			slots = append(slots, blocks[i].Slots()...)
 		}
 	}
 	loaded := false
@@ -820,7 +821,7 @@ func agyEncodeWithMedia(entry chatEntry, blocks []chatBlock, imagePaths []string
 			continue
 		}
 		if data, ok := readBoundedFile(imagePaths[i], antigravityImageMax); ok {
-			if preview := previewBytes(data, share); preview != nil {
+			if preview := chat.PreviewBytes(data, share); preview != nil {
 				*slot = preview
 				loaded = true
 			}

@@ -1,4 +1,4 @@
-import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
+import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * Raised when a session's agent sent a line (`runner sessions notify`,

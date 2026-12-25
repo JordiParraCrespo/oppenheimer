@@ -23,15 +23,15 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { withEarlierImages } from '../../../apps/api/src/bots-chat/domain/bot-image.policy';
-import { VIEWED_IMAGES_PER_TURN } from '../../../apps/api/src/bots-chat/domain/bot-image-view.policy';
-import { BOT_PEER_MESSAGES_PER_TURN } from '../../../apps/api/src/bots-chat/domain/bot-peer-message.policy';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
+import { withEarlierImages } from '../../../apps/api/src/bots-chat/domain/messages/bot-image.policy';
+import { VIEWED_IMAGES_PER_TURN } from '../../../apps/api/src/bots-chat/domain/messages/bot-image-view.policy';
+import { BOT_PEER_MESSAGES_PER_TURN } from '../../../apps/api/src/bots-chat/domain/peers/bot-peer-message.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import {
   arg,
   type EvalTool,

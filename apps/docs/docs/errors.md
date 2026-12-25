@@ -5,9 +5,11 @@ title: Error reference
 
 # Error reference
 
-Every non-2xx response from the Oppenheimer API is an **RFC 7807 problem document**
+Every error from the API's `/api/v1` routes is an **RFC 7807 problem document**
 ([Problem Details for HTTP APIs](https://datatracker.ietf.org/doc/html/rfc7807))
-served as `application/problem+json`:
+served as `application/problem+json`. Two things answer otherwise: Better
+Auth's routes under `/api/auth/*`, which have their own JSON body, and
+`GET /ready`, whose `503` is the readiness report itself:
 
 ```json
 {
@@ -34,14 +36,14 @@ served as `application/problem+json`:
 | `code`          | extension | Machine-readable catalog code (`USER_001`). This is what clients should branch on.                                                  |
 | `correlationId` | extension | Quote it in a bug report — it ties the response to the server-side log entry.                                                       |
 | `timestamp`     | extension | When the problem was produced (ISO 8601).                                                                                           |
-| `invalidParams` | extension | Per-field validation failures: `[{ "name": "email", "reason": "Invalid email" }]`.                                                  |
+| `invalidParams` | extension | Per-field validation failures: `[{ "name": "email", "reason": "Invalid email address" }]`.                                                  |
 
 Individual errors may add further extension members (for example
 `missingScopes` on `TOKEN_005`). Unknown members should be ignored, not treated
 as an error.
 
 An unexpected `5xx` never carries an internal message — the status is preserved
-(a readiness failure still answers `503`) but the `detail` always reads
+but the `detail` always reads
 `"An unexpected error occurred. Quote the correlation id when reporting it."`
 The specifics are in the server log, keyed by `correlationId`. Catalog errors
 that are themselves `5xx` (e.g. `HOSTS_004`) keep their curated title, since
@@ -63,7 +65,7 @@ the endpoint's Zod schema. Every rejected field is listed in `invalidParams`:
   "detail": "The request body or query string did not match the expected schema.",
   "code": "VALIDATION_FAILED",
   "invalidParams": [
-    { "name": "email", "reason": "Invalid email" },
+    { "name": "email", "reason": "Invalid email address" },
     { "name": "scopes.0", "reason": "Invalid scope" }
   ]
 }
@@ -781,7 +783,6 @@ tombstone exists to prevent, so the answer is a refusal.
 An oversized event payload is **not** an error code: the append reports it per row,
 in the acknowledgement the runner reads, so one bad entry does not refuse a batch.
 
-<!-- oppenheimer:begin runner -->
 ## Automations
 
 An automation is a saved prompt, where it runs, and the triggers — a schedule or a
@@ -1177,7 +1178,8 @@ project, so leave `projectId` out when choosing one.
 `TASKS_008` is a write that named the version it read (`expectedVersion`, or
 `If-Match` on a delete) after someone else had written the task or milestone.
 Nothing changed; read it again and decide again. A write that names no version
-always lands, and still moves the version on.
+is made on whatever the task or milestone holds then, so of two edits at once
+both hold, and still moves the version on.
 
 ## Calendar
 
@@ -1722,7 +1724,6 @@ the host then waits Telegram's `retry_after`), or a send the host's pacing
 would hold more than five seconds (one a second to a chat, twenty a minute
 to a group); the detail says which.
 
-<!-- oppenheimer:end runner -->
 ## Domain invariants
 
 Exceptions raised by the DDD building blocks in `@oppenheimer/backend-ddd` surface
@@ -1741,7 +1742,9 @@ with their own codes rather than as a blanket 500:
 because the row moved past the version the aggregate was loaded at. A handler
 that faces a person usually retries once on a fresh read and answers its own
 module's code when that loses too (`HOSTS_009`); one that does not lets this
-code through. Nothing was written either way.
+code through. `PATCH /v1/calendar/events/{id}` answers it too, when an event's
+times changed under both tries at an edit of them. Nothing was written either
+way.
 
 ## Handling errors as a client
 
@@ -1754,14 +1757,26 @@ not be reached at all.
 
 1. Add an entry to the module's catalog in
    `apps/api/src/<module>/domain/<module>.errors.ts`.
-2. Throw it with `AppError`:
+2. Export its class from the module's
+   `application/<module>-errors.factory.ts`, where the shared
+   `namedCatalogErrors` builds one for every entry, and throw it:
 
    ```ts
-   throw new AppError(UserErrors.NOT_FOUND, {
+   const { classes } = namedCatalogErrors('User', UserErrors);
+   export const UserNotFoundError = classes.NOT_FOUND;
+
+   throw new UserNotFoundError({
      detail: `No user with id ${id}`,
      extensions: { userId: id },
    });
    ```
+
+   An entry chosen while running (a policy's refusal, a mapped upstream
+   status) goes through the factory's `raise`, exported as `sessionErrorOf`
+   and the like, and comes out as the same class.
+   `requireFound(found, UserNotFoundError, { detail })` does the same for an
+   empty lookup. The class is an `AppError` of the entry and nothing more, so
+   the problem document is the entry's.
 
 3. Document it on the endpoint with
    `@ApiProblemResponse({ status, description, code })` so it reaches the
@@ -1789,6 +1804,35 @@ The practical consequence is that **`throw new ForbiddenException(...)` or
 Use `AppError` with a catalog entry instead. Domain invariants raised by
 `@oppenheimer/backend-ddd` (`ArgumentInvalidException` and friends) are the
 exception — they carry their own `code` and `httpStatus`, and are listed above.
+
+### What is raised without a named class
+
+A module raises its own catalog through its named classes
+(`src/__tests__/named-errors.spec.ts` fails one that does not). These stay a
+plain `AppError`, with the same code and the same problem document:
+
+- **Another module's code.** A class belongs to the module that owns the
+  entry, and one module does not import another's error factory. Sessions
+  raising `PROJECTS_001` or API tokens raising `TOKEN_003` name the catalog
+  entry, and a pull request's route raises GitHub's own refusal (`GITHUB_022`)
+  as it is handed it.
+
+So code that handles a failure compares `error.code` with the catalog entry's
+code. `instanceof` a named class holds only for an error the same module
+raised.
+
+These are not an `AppError` at all:
+
+- **Domain invariants**, the `GENERIC.*` codes above.
+- **A webhook body over its size limit** (413), **the metrics endpoint without
+  its token** (404) and **an invalid key in local file storage** (400): the
+  framework's own exceptions, answered with no `code`.
+- **Faults**, a plain `Error`: a broken invariant in the code, a missing
+  setting at boot, a queue job or the relay failing. One that reaches a
+  request is a `500` that says nothing but its correlation id.
+- **Errors a port or a package answers its caller with** (a revoked Gmail or
+  Calendar grant, a bot's engine, the LLM and email packages). They are caught
+  inside and folded onto a catalog entry, or recorded as the job's failure.
 
 ### Wrapping a third-party service
 

@@ -33,9 +33,7 @@ const args = Object.fromEntries(
 );
 
 /** The console: the one frontend app, and the package name its scripts run under. */
-// oppenheimer:begin web
 const APP = { dir: 'apps/web', name: '@oppenheimer/web', features: 'src/features' };
-// oppenheimer:end web
 /** The frontend packages a change can touch, by directory, with their package names. */
 const PACKAGES = {
   'packages/frontend/core': '@oppenheimer/frontend-core',

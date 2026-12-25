@@ -148,7 +148,6 @@ test('finding-code: a key name, a hex colour and a desktop file pass', () => {
     ),
     [],
   );
-  // oppenheimer:begin runner
   assert.deepEqual(
     hits(
       '// f-key is its own keysym (f5 is F5).\nvar x = 1\n',
@@ -156,7 +155,6 @@ test('finding-code: a key name, a hex colour and a desktop file pass', () => {
     ),
     [],
   );
-  // oppenheimer:end runner
 });
 
 test('note-section: a section of one of our notes is flagged', () => {
@@ -234,12 +232,10 @@ test('a comment marker inside a string or JSX text is not a comment', () => {
     ),
     [],
   );
-  // oppenheimer:begin runner
   assert.deepEqual(
     hits('package x\n\nvar a = "// ----"\nvar b = `\n// ====\n`\n', 'packages/go/x/x.go'),
     [],
   );
-  // oppenheimer:end runner
 });
 
 test('a JSX comment and a Go comment are read', () => {
@@ -250,11 +246,9 @@ test('a JSX comment and a Go comment are read', () => {
     ),
     ['3 divider'],
   );
-  // oppenheimer:begin runner
   assert.deepEqual(hits('package x\n\n// ------------\nvar a = 1\n', 'apps/runner/x.go'), [
     '3 divider',
   ]);
-  // oppenheimer:end runner
 });
 
 test('tests, migrations, generated files and files outside the areas are not read', () => {
@@ -264,14 +258,10 @@ test('tests, migrations, generated files and files outside the areas are not rea
     'apps/api/src/__tests__/b.ts': slop,
     'apps/api/src/x/database/migrations/1-Add.ts': slop,
     'apps/api/src/routes.gen.ts': slop,
-    // oppenheimer:begin web|mobile
     'packages/frontend/api-client/src/generated/sdk.ts': slop,
-    // oppenheimer:end web|mobile
     'apps/api/src/c.ts': `// This file is auto-generated. Do not edit.\n${slop}`,
     'scripts/evals/bot-x/cases/one.ts': slop,
-    // oppenheimer:begin runner
     'apps/runner/x_test.go': 'package x\n// ==========\n',
-    // oppenheimer:end runner
     'apps/api/node_modules/y/index.ts': slop,
     'tools/z.ts': slop,
     'apps/api/src/clean.ts': 'export const a = 1;\n',

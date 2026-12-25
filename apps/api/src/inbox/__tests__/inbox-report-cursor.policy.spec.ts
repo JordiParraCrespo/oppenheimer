@@ -1,4 +1,5 @@
 import { ArgumentInvalidException, CursorCodec } from '@oppenheimer/backend-ddd';
+import { INBOX_REPORT_STATUSES } from '@oppenheimer/shared';
 import {
   decodeInboxReportCursor,
   encodeInboxReportCursor,
@@ -32,5 +33,28 @@ describe('the Inbox reports cursor', () => {
     ]) {
       expect(() => decodeInboxReportCursor(text, 'open')).toThrow(ArgumentInvalidException);
     }
+  });
+
+  // What breaks this: the policy built without its key check hands these to
+  // Postgres's cast, and the route answers a 500.
+  it.each([
+    'yesterday',
+    '',
+    'infinity',
+    '2026-02-31 10:00:00+00',
+    '2026-11-01 25:00:00+00',
+    '2026-11-01T10:00:00.123Z',
+  ])('refuses the key %j, no instant Postgres printed, in either status', (key) => {
+    for (const status of INBOX_REPORT_STATUSES) {
+      const forged = encodeInboxReportCursor(status, { key, id: after.id });
+      expect(() => decodeInboxReportCursor(forged, status)).toThrow(ArgumentInvalidException);
+    }
+  });
+
+  it('reads, and writes byte for byte, a cursor issued before keys were checked', () => {
+    const issued =
+      'eyJzIjoib3BlbiIsImsiOiIyMDI2LTExLTAxIDEwOjAwOjAwLjEyMzQ1NiswMCIsImkiOiIwYjZmNGYwZS02YThmLTRmM2UtOWEwZC0yZjFjM2I0YTVkNmUifQ';
+    expect(decodeInboxReportCursor(issued, 'open')).toEqual(after);
+    expect(encodeInboxReportCursor('open', after)).toBe(issued);
   });
 });

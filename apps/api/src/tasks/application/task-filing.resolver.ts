@@ -1,12 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { ProjectLookupPort } from '../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../projects/projects.di-tokens';
 import type { MilestoneRepositoryPort } from '../database/milestone.repository.port';
 import type { MilestoneEntity } from '../domain/milestone.entity';
-import { TaskErrors } from '../domain/tasks.errors';
 import { MILESTONE_REPOSITORY } from '../tasks.di-tokens';
+import {
+  TaskMilestoneNotFoundError,
+  TaskMilestoneProjectMismatchError,
+  TaskProjectUnavailableError,
+} from './task-errors.factory';
 
 /** Where a task is filed: always a project, and maybe one of its milestones. */
 export interface TaskFiling {
@@ -43,7 +47,7 @@ export class TaskFilingResolver {
     if (request.milestoneId) {
       const milestone = await this.milestone(scope, request.milestoneId);
       if (request.projectId && request.projectId !== milestone.projectId) {
-        throw new AppError(TaskErrors.MILESTONE_PROJECT_MISMATCH, {
+        throw new TaskMilestoneProjectMismatchError({
           detail: `Milestone ${milestone.id} belongs to project ${milestone.projectId}`,
         });
       }
@@ -66,7 +70,7 @@ export class TaskFilingResolver {
   /** A project the caller can file into: present, in the workspace and not archived. */
   async activeProject(scope: AccessScope, projectId: string): Promise<string> {
     const project = await this.projects.findOneById(scope, projectId);
-    return requireFound(project, TaskErrors.PROJECT_UNAVAILABLE, {
+    return requireFound(project, TaskProjectUnavailableError, {
       detail: `Project ${projectId} is missing or archived`,
     }).id;
   }
@@ -74,7 +78,7 @@ export class TaskFilingResolver {
   private async milestone(scope: AccessScope, milestoneId: string): Promise<MilestoneEntity> {
     return requireFound(
       await this.milestones.findOneById(scope, milestoneId),
-      TaskErrors.MILESTONE_NOT_FOUND,
+      TaskMilestoneNotFoundError,
       {
         detail: `No milestone with id ${milestoneId}`,
       },

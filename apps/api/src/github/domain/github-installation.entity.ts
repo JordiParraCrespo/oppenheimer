@@ -3,7 +3,7 @@ import {
   AggregateRoot,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { InstallationConnectedDomainEvent } from './events/installation-connected.domain-event';
 
 /** What the installation dialog granted: every repository, or a chosen set. */
@@ -165,13 +165,6 @@ export class GithubInstallationEntity extends AggregateRoot<GithubInstallationPr
   /** `installation.unsuspend`. */
   unsuspend(): void {
     this.props.suspendedAt = null;
-    this.setUpdatedAt(new Date());
-    this.validate();
-  }
-
-  /** `installation.deleted` — uninstalled on GitHub, by someone who is not us. */
-  markUninstalled(at: Date = new Date()): void {
-    this.props.deletedAt = at;
     this.setUpdatedAt(new Date());
     this.validate();
   }

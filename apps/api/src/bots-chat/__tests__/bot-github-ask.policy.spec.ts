@@ -8,7 +8,7 @@ import {
   githubAskText,
   githubAskVia,
   mayAskOnGithub,
-} from '../domain/bot-github-ask.policy';
+} from '../domain/github/bot-github-ask.policy';
 
 /**
  * Asking a bot on GitHub, as rules: only a mention or a `bot:` label asks,

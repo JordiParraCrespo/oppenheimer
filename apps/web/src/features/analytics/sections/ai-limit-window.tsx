@@ -1,12 +1,13 @@
 import { ChartLegend, type ChartSeries, LineChart, Panel } from '@oppenheimer/design-system-web';
 import type { LimitSeries } from '@oppenheimer/frontend-consumer';
+import { Duration } from '@oppenheimer/shared/time';
 import { useTranslation } from 'react-i18next';
 import { gapPoints } from '../lib/ai-figures';
 import { formatAxisInstant } from '../lib/ai-limits';
 
 const TONES = ['chart-1', 'chart-2', 'chart-3'] as const;
 
-const DAY_MS = 86_400_000;
+const DAY_MS = Duration.days(1).toMilliseconds();
 
 /** How many resets the line under a curve names before it only counts them. */
 const NAMED_RESETS = 3;

@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { rateLimitResetOf } from './resend-email.service';
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EmailRateLimitedError } from './email.errors';
+import { ResendEmailService, rateLimitResetOf } from './resend-email.service';
 
 /**
  * When Resend will take mail again decides how long the email queue is held. A
@@ -39,5 +42,82 @@ describe('rateLimitResetOf', () => {
     expect(
       rateLimitResetOf({ name: 'invalid_from_address', statusCode: 422 }, null, NOW),
     ).toBeNull();
+  });
+});
+
+/**
+ * What a send logs, through Resend's own client over a stubbed `fetch`. What
+ * breaks this: the recipient, the subject or Resend's words in a record, or a
+ * refusal for rate reported here as well as by the worker that holds the queue.
+ */
+describe('what a send logs', () => {
+  const TO = 'ana@example.com';
+  const invitation = {
+    subject: 'Ana invited you to Payroll',
+    url: 'https://example.com/invite/secret',
+    locale: 'en',
+    benefits: [],
+  } as Parameters<ResendEmailService['sendInvitation']>[1];
+  const service = () =>
+    new ResendEmailService(
+      new ConfigService({ email: { from: 'mail@example.com', resendApiKey: 're_test' } }),
+    );
+  const answers = (status: number, body: unknown) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(body, { status })),
+    );
+  let logs: Record<'debug' | 'warn' | 'error', ReturnType<typeof vi.spyOn>>;
+
+  beforeEach(() => {
+    logs = {
+      debug: vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined),
+      warn: vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
+      error: vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined),
+    };
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('errors once with the kind of mail and Resend’s code, and throws', async () => {
+    answers(422, { name: 'validation_error', statusCode: 422, message: `Invalid \`to\`: ${TO}` });
+
+    await expect(service().sendInvitation(TO, invitation)).rejects.toThrow('Resend failed to send');
+
+    expect(logs.error.mock.calls).toStrictEqual([
+      [
+        {
+          message: 'Resend failed to send an email',
+          kind: 'invitation',
+          code: 'validation_error',
+          status: 422,
+        },
+      ],
+    ]);
+    expect(logs.warn).not.toHaveBeenCalled();
+  });
+
+  it('leaves a refusal for rate to the worker: thrown, not logged', async () => {
+    answers(429, { name: 'rate_limit_exceeded', statusCode: 429, message: 'Too many requests' });
+
+    await expect(service().sendInvitation(TO, invitation)).rejects.toBeInstanceOf(
+      EmailRateLimitedError,
+    );
+
+    for (const spy of Object.values(logs)) expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('says only at debug that a mail went, by its kind and Resend’s id', async () => {
+    answers(200, { id: 'mail-1' });
+
+    await service().sendInvitation(TO, invitation);
+
+    expect(logs.debug.mock.calls).toStrictEqual([
+      [{ message: 'Resend sent an email', kind: 'invitation', emailId: 'mail-1' }],
+    ]);
+    expect(logs.warn).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
   });
 });

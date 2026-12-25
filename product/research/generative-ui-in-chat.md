@@ -252,7 +252,7 @@ Our two chats today, read from the code:
 - **The bots chat has real decisions.** It has approval and question
   cards against the API, and two rich cards: the mail draft and
   `show_image`. Both travel beside the tool's text answer
-  (`apps/api/src/bots-chat/application/bot-tool.factory.ts`).
+  (`apps/api/src/bots-chat/application/tools/bot-tool.factory.ts`).
 - **Neither chat draws a chart, a diagram, math or HTML.**
 
 | # | Port | From | Sessions | Bots |

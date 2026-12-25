@@ -1,7 +1,7 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { BOT_AVATAR_COLORS, BOT_MEMORY_FACTS_MAX, type BotSection } from '@oppenheimer/shared';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { CreateBotMemoryFactCommand } from '../../../bots/commands/create-bot-memory-fact/create-bot-memory-fact.command';
 import { DeleteBotMemoryFactCommand } from '../../../bots/commands/delete-bot-memory-fact/delete-bot-memory-fact.command';
 import { UpdateBotCommand } from '../../../bots/commands/update-bot/update-bot.command';
@@ -14,12 +14,12 @@ import { FindBotDocumentQuery } from '../../../bots/queries/find-bot-document/fi
 import { FindBotDocumentsQuery } from '../../../bots/queries/find-bot-documents/find-bot-documents.query';
 import { FindBotMemoryQuery } from '../../../bots/queries/find-bot-memory/find-bot-memory.query';
 import { FindBotMemoryFactQuery } from '../../../bots/queries/find-bot-memory-fact/find-bot-memory-fact.query';
-import { BotMessageEntity } from '../../domain/bot-message.entity';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotMessageEntity } from '../../domain/messages/bot-message.entity';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import { SearchBotConversationQuery } from '../../queries/search-bot-conversation/search-bot-conversation.query';
-import { BotSelfToolsFactory } from '../bot-self-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { BotSelfToolsFactory } from '../tools/bot-self-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The tools a bot shapes itself with: each dispatches the bots module's own
@@ -45,6 +45,7 @@ const context: BotToolContext = {
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
@@ -66,8 +67,7 @@ function bot(
       model: null,
       effort: null,
       permission: 'auto',
-      permissions: NO_PERMISSIONS,
-      budget: new BotTurnBudget(),
+      urgentNoticesTo: null,
       learnAutomatically: props.learnAutomatically ?? true,
       sections: props.sections ?? [],
     },
@@ -114,8 +114,8 @@ function setup(
   const queryBus = { execute: vi.fn(async (query: unknown) => answer(query)) };
   const commandBus = { execute: vi.fn(async (command: unknown) => onCommand(command)) };
   const factory = new BotSelfToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);

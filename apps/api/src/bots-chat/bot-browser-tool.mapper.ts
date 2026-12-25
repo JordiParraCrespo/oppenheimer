@@ -1,5 +1,5 @@
 import type { HostBrowserRequest } from '../sessions/application/host-browser.port';
-import { type BrowserCall, browserCallFields } from './application/bot-browser.policy';
+import { type BrowserCall, browserCallFields } from './application/hosts/bot-browser.policy';
 
 /** A `use_browser` field as the link's `browser.act` names it. */
 const ON_THE_LINK = {

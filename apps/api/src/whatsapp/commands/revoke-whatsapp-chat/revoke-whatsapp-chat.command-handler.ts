@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { WhatsappChatResolver } from '../../application/whatsapp-chat.resolver';
+import { WhatsappGrantNotFoundError } from '../../application/whatsapp-errors.factory';
 import type { WhatsappChatGrantRepositoryPort } from '../../database/whatsapp-chat-grant.repository.port';
-import { WhatsappErrors } from '../../domain/whatsapp.errors';
 import { WHATSAPP_CHAT_GRANT_REPOSITORY } from '../../whatsapp.di-tokens';
 import { RevokeWhatsappChatCommand } from './revoke-whatsapp-chat.command';
 
@@ -25,7 +24,7 @@ export class RevokeWhatsappChatCommandHandler
       grantId,
     );
     if (found.isNone()) {
-      throw new AppError(WhatsappErrors.GRANT_NOT_FOUND, { extensions: { grantId } });
+      throw new WhatsappGrantNotFoundError({ extensions: { grantId } });
     }
     await this.grants.delete(found.unwrap());
   }

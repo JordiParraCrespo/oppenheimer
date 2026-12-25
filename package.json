@@ -26,7 +26,7 @@
     "check:ui-catalog": "node scripts/ui-catalog.mjs && node --test scripts/ui-catalog.test.mjs",
     "check:compiler": "node scripts/check-react-compiler.mjs",
     "check:unused": "knip --workspace apps/web --workspace packages/frontend/core --workspace packages/frontend/consumer --workspace packages/frontend/web",
-    "check:unused:backend": "knip --config knip.backend.json --workspace apps/api --workspace packages/backend/agents --workspace packages/backend/authz --workspace packages/backend/cache --workspace packages/backend/core --workspace packages/backend/ddd --workspace packages/backend/email --workspace packages/backend/engine --workspace packages/backend/i18n --workspace packages/backend/llm --workspace packages/backend/storage",
+    "check:unused:backend": "knip --config knip.backend.json --workspace apps/api --workspace packages/backend/agents --workspace packages/backend/authz --workspace packages/backend/cache --workspace packages/backend/core --workspace packages/backend/ddd --workspace packages/backend/email --workspace packages/backend/i18n --workspace packages/backend/llm --workspace packages/backend/storage",
     "check:hooks": "node --test .agents/hooks/git-guard.test.mjs .agents/hooks/screenshot-guard.test.mjs .agents/hooks/verify-guard.test.mjs .agents/hooks/shell-hooks.test.mjs .agents/hooks/arch-check.test.mjs",
     "check:changesets": "node scripts/check-changesets.mjs",
     "check:duplication": "node scripts/check-duplication.mjs && node --test scripts/check-duplication.test.mjs",
@@ -34,8 +34,6 @@
     "check:singletons": "node scripts/check-singletons.mjs && node --test scripts/check-singletons.test.mjs",
     "check:flags": "node --no-warnings scripts/check-feature-flags.mjs && node --no-warnings --test scripts/check-feature-flags.test.mjs",
     "check:runner-release": "node --test scripts/runner/publish.test.mjs scripts/runner/install-look.test.mjs",
-    "starter:prune": "node scripts/starter/prune.mjs",
-    "starter:check": "node scripts/starter/prune.mjs --check && node --test scripts/starter/prune.test.mjs",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
     "test:e2e": "pnpm --filter @oppenheimer/e2e e2e",
@@ -65,6 +63,7 @@
     "eval:bot-blocked-run": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-blocked-run/run.ts",
     "eval:bot-cloud-batch": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-cloud-batch/run.ts",
     "eval:bot-no-connector": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-no-connector/run.ts",
+    "eval:bot-repository-list": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-repository-list/run.ts",
     "eval:bot-first-chat": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-first-chat/run.ts",
     "eval:bot-merge-train": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-merge-train/run.ts",
     "eval:bot-places": "tsx --tsconfig apps/api/tsconfig.json scripts/evals/bot-places/run.ts",
@@ -134,7 +133,6 @@
       }
     },
     "patchedDependencies": {
-      "nestjs-zod@4.3.1": "patches/nestjs-zod@4.3.1.patch",
       "@xterm/addon-webgl@0.19.0": "patches/@xterm__addon-webgl@0.19.0.patch",
       "@novnc/novnc@1.7.0": "patches/@novnc__novnc@1.7.0.patch",
       "@expo/ui@57.0.26": "patches/@expo__ui@57.0.26.patch"

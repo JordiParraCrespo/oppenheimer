@@ -16,14 +16,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
+import { Duration, loggedError, Time } from '@oppenheimer/backend-core';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
 import type { LinkRegistryPort, RunnerLink } from '../../links/application/link-registry.port';
 import { LINK_REGISTRY } from '../../links/links.di-tokens';
-import {
-  ATTACH_TICKET_PREFIX,
-  type AttachTicket,
-} from '../../sessions/application/session-lookup.port';
+import { type AttachTicket, attachTicketKey } from '../../sessions/application/session-lookup.port';
 import {
   PREVIEW_ENTER_PATH,
   type PreviewAddress,
@@ -108,7 +106,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
     this.server = this.createServer();
     // A port already taken leaves previews off rather than taking the API down.
     this.server.on('error', (error) => {
-      this.logger.error({ message: 'previews could not listen', port, error: String(error) });
+      this.logger.error({ message: 'previews could not listen', port, error: loggedError(error) });
     });
     this.server.listen(port, () => this.logger.log({ message: 'previews listening', port }));
   }
@@ -132,7 +130,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
         return;
       }
       this.serve(req, res, address).catch((error: unknown) => {
-        this.logger.error({ message: 'preview request failed', error: String(error) });
+        this.logger.error({ message: 'preview request failed', error: loggedError(error) });
         if (!res.headersSent) page(res, 502, 'The preview could not be served. Try again.');
         else res.destroy();
       });
@@ -211,7 +209,11 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
     res: ServerResponse,
     address: PreviewAddress,
   ): Promise<void> {
-    const url = new URL(req.url ?? '/', 'http://preview.invalid');
+    const url = requestUrl(req);
+    if (!url) {
+      page(res, 400, 'Not a request this preview can read.');
+      return;
+    }
     if (url.pathname === PREVIEW_ENTER_PATH) {
       await this.enter(req, res, url, address);
       return;
@@ -243,6 +245,9 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
           partitionCookies: this.secureCookies,
         }),
       );
+      // The host went away, or the app hung up, partway: a cut connection is
+      // how the browser learns the answer is not whole.
+      answer.on('error', () => res.destroy());
       answer.pipe(res);
     });
     upstream.on('error', (error) => {
@@ -270,12 +275,9 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
     address: PreviewAddress,
   ): Promise<void> {
     const ticket = url.searchParams.get('ticket');
-    const claim = ticket
-      ? await this.cache.take<AttachTicket>(`${ATTACH_TICKET_PREFIX}${ticket}`)
-      : null;
+    const claim = ticket ? await this.cache.take(attachTicketKey(ticket)) : null;
     if (
-      !claim ||
-      claim.target !== 'preview' ||
+      claim?.target !== 'preview' ||
       claim.sessionId !== address.sessionId ||
       claim.port !== address.port
     ) {
@@ -296,7 +298,7 @@ export class PreviewProxyGateway implements OnApplicationBootstrap, OnApplicatio
       port: address.port,
       userId: claim.userId,
       organizationId: claim.organizationId,
-      expiresAt: Date.now() + PREVIEW_COOKIE_TTL_MS,
+      expiresAt: Time.now().add(Duration.milliseconds(PREVIEW_COOKIE_TTL_MS)).toEpochMilliseconds(),
     });
     const embed =
       req.headers['sec-fetch-dest'] === 'iframe' || url.searchParams.get('embed') === '1';
@@ -413,6 +415,12 @@ class PortAgent extends Agent {
   override createConnection(): Duplex {
     return LinkPortStream.toPort(this.link, this.address.sessionId, this.address.port);
   }
+}
+
+/** Where a request goes, or null for a target that is no URL. A path may open with `//`, which is no host here. */
+function requestUrl(req: IncomingMessage): URL | null {
+  const target = req.url ?? '/';
+  return URL.parse(target.startsWith('/') ? `http://preview.invalid${target}` : target);
 }
 
 /** A plain page for what the preview origin says itself, never cached. */

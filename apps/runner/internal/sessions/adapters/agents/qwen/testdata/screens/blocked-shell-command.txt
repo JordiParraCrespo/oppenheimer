@@ -1,0 +1,7 @@
+  ? Shell rm -f notes.txt (tidy up) ←
+     rm -f notes.txt
+   Allow execution of: 'rm'?
+   › 1. Yes, allow once
+     2. Always allow run 'rm *' commands in this project
+     4. No, suggest changes (esc)
+  ⠏ Waiting for user confirmation...

@@ -58,7 +58,6 @@ const modulesOf = (pkg) => {
 const kernel = modulesOf('core');
 
 const APPS = [
-  // oppenheimer:begin web
   {
     app: 'apps/web',
     routes: 'src/routes',
@@ -68,8 +67,6 @@ const APPS = [
     allow: ['public'],
     kit: 'web',
   },
-  // oppenheimer:end web
-  // oppenheimer:begin mobile
   {
     app: 'apps/mobile',
     routes: 'app',
@@ -78,17 +75,9 @@ const APPS = [
     allow: [],
     kit: 'mobile',
   },
-  // oppenheimer:end mobile
 ];
 /** The platform kits, documented like the apps they serve. */
-const KITS = [
-  // oppenheimer:begin web
-  'packages/frontend/web',
-  // oppenheimer:end web
-  // oppenheimer:begin mobile
-  'packages/frontend/mobile',
-  // oppenheimer:end mobile
-];
+const KITS = ['packages/frontend/web', 'packages/frontend/mobile'];
 
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -607,10 +596,8 @@ for (const file of queryStateFiles) {
 // holds the files that held slabs when the check landed, each to its count.
 // The design system's records own their placeholders, so its components are read too.
 const skeletonFiles = [...queryStateFiles];
-// oppenheimer:begin web|web-showcase|extension
 const designSystem = join(root, 'packages/frontend/design-system/web/src');
 if (existsSync(designSystem)) skeletonFiles.push(...sources(designSystem));
-// oppenheimer:end web|web-showcase|extension
 for (const file of skeletonFiles) {
   const name = relative(root, file);
   const slabs = skeletonSlabProblems(readFileSync(file, 'utf8'));
@@ -630,23 +617,13 @@ for (const file of skeletonFiles) {
 const LIST_READERS = [
   'packages/frontend/core/src',
   'packages/frontend/consumer/src',
-  // oppenheimer:begin web
   'packages/frontend/web/src',
   'apps/web/src',
-  // oppenheimer:end web
-  // oppenheimer:begin mobile
   'packages/frontend/mobile/src',
   'apps/mobile/src',
-  // oppenheimer:end mobile
-  // oppenheimer:begin extension
   'apps/extension/src',
-  // oppenheimer:end extension
-  // oppenheimer:begin cli
   'apps/cli/src',
-  // oppenheimer:end cli
-  // oppenheimer:begin mcp
   'apps/mcp/src',
-  // oppenheimer:end mcp
 ];
 for (const base of LIST_READERS) {
   if (!existsSync(join(root, base))) continue;
@@ -666,9 +643,7 @@ const PACKAGE_ROOTS = [
   'packages/backend',
   'packages/frontend/design-system',
   'packages/frontend',
-  // oppenheimer:begin runner
   'packages/go',
-  // oppenheimer:end runner
 ];
 for (const base of PACKAGE_ROOTS) {
   const dir = join(root, base);

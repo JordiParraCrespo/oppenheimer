@@ -1,9 +1,13 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
+import {
+  botRepositoryFake,
+  turnCredentialsFake,
+} from '../../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../../bots/application/turn-credentials.port';
-import type { BotRepositoryPort } from '../../../bots/database/bot.repository.port';
 import { BotErrors } from '../../../bots/domain/bots.errors';
-import { BotModelAccessResolver } from '../bot-model-access.resolver';
+import { botOf } from '../../__tests__/bot-entities.spec-support';
+import { BotModelAccessResolver } from '../turns/bot-model-access.resolver';
 
 /**
  * The one place a bot's model call gets its bot and its credential, for a
@@ -23,7 +27,7 @@ function setup(
     model?: string | null;
   } = {},
 ) {
-  const bot = { id: 'bot-1', provider: 'glm', model: options.model ?? null };
+  const bot = botOf({ provider: 'glm', model: options.model ?? null });
   const forTurn = vi.fn<TurnCredentialsPort['forTurn']>(async () => {
     switch (options.credential ?? 'key') {
       case 'none':
@@ -39,10 +43,10 @@ function setup(
   return {
     forTurn,
     access: new BotModelAccessResolver(
-      {
+      botRepositoryFake({
         findForTurn: async () => (options.bot === false ? None : Some(bot)),
-      } as unknown as BotRepositoryPort,
-      { forTurn, has: async () => true },
+      }),
+      turnCredentialsFake({ forTurn, has: async () => true }),
     ),
   };
 }
@@ -65,9 +69,9 @@ describe('BotModelAccessResolver', () => {
   });
 
   it('gives a summary the bot’s own provider, its model or the default, and its credential', async () => {
-    expect(await setup({ model: 'glm-4.6' }).access.ownModel('org-1', 'bot-1', NOW)).toEqual({
+    expect(await setup({ model: 'glm-5.3' }).access.ownModel('org-1', 'bot-1', NOW)).toEqual({
       provider: 'glm',
-      model: 'glm-4.6',
+      model: 'glm-5.3',
       apiKey: 'opened-key',
     });
     const fallback = await setup().access.ownModel('org-1', 'bot-1', NOW);

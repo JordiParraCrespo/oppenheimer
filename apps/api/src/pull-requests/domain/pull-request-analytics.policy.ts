@@ -4,7 +4,10 @@ import {
   type CiFindingRelation,
   type PullRequestAnalyticsRange,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
+import { isSessionBranch } from './pull-request-merge.policy';
 
+/** A UTC calendar day, for stepping dates and labels; an elapsed span is a `Duration`. */
 const DAY_MS = 86_400_000;
 
 /**
@@ -57,8 +60,13 @@ export function analyticsWindow(
       localDay,
     };
   }
-  const from = new Date(to.getTime() - days * DAY_MS);
-  return { days, from, to, previousFrom: new Date(from.getTime() - days * DAY_MS) };
+  const from = Time.fromDate(to).subtract(Duration.days(days)).toDate();
+  return {
+    days,
+    from,
+    to,
+    previousFrom: Time.fromDate(from).subtract(Duration.days(days)).toDate(),
+  };
 }
 
 /** A moment's calendar date in `timeZone`, as `YYYY-MM-DD`. */
@@ -141,7 +149,84 @@ export function median(values: readonly number[]): number | null {
 }
 
 export function hoursBetween(from: Date | string, to: Date | string): number {
-  return (new Date(to).getTime() - new Date(from).getTime()) / 3_600_000;
+  return Time.fromDate(new Date(to))
+    .since(Time.fromDate(new Date(from)))
+    .toHours();
+}
+
+/** What a pull request's wait for review is measured from: its opening, its author, its branch and the reviews read. */
+export interface FirstReviewFacts {
+  createdAt: string;
+  authorLogin: string;
+  headRef: string;
+  /** Null when GitHub would not give them: unread, which is not unreviewed. */
+  reviews: readonly { login: string; submittedAt: string | null }[] | null;
+}
+
+/**
+ * Hours from opening to the first review someone other than the author
+ * submitted. A pending draft has no moment and does not count; any other
+ * reviewer does, a bot account included, since nothing read tells them apart.
+ * Unread reviews, and none yet, have no wait rather than one of zero.
+ */
+export function firstReviewHoursOf(pull: FirstReviewFacts): number | null {
+  if (!pull.reviews) return null;
+  const first = pull.reviews
+    .flatMap((review) =>
+      review.login !== pull.authorLogin && review.submittedAt ? [review.submittedAt] : [],
+    )
+    .sort()[0];
+  return first ? hoursBetween(pull.createdAt, first) : null;
+}
+
+/** Whose pull requests a wait is the median of: every one, a session's branch, or a person's. */
+export type ReviewWaitAudience = 'all' | 'agents' | 'people';
+
+function isInAudience(pull: FirstReviewFacts, audience: ReviewWaitAudience): boolean {
+  if (audience === 'all') return true;
+  return isSessionBranch(pull.headRef) === (audience === 'agents');
+}
+
+/**
+ * The median wait for a first review over the pull requests opened in each
+ * period, for one audience. A pull request with no wait (reviews unread, or
+ * not reviewed yet) is in neither median, so a period of them has none.
+ */
+export function reviewWaitOf(
+  pulls: readonly FirstReviewFacts[],
+  window: AnalyticsWindow,
+  audience: ReviewWaitAudience,
+): { value: number | null; previous: number | null } {
+  const hours = (period: 'current' | 'previous') =>
+    pulls
+      .filter((pull) => isInAudience(pull, audience) && periodOf(pull.createdAt, window) === period)
+      .map(firstReviewHoursOf)
+      .filter((value): value is number => value !== null);
+  return { value: median(hours('current')), previous: median(hours('previous')) };
+}
+
+/** What a pull request's time to merge is measured from: its opening and, once merged, its merge. */
+export interface MergeTimingFacts {
+  createdAt: string;
+  mergedAt: string | null;
+}
+
+/**
+ * The median hours from opening to merge over the pull requests merged in
+ * each period: placed by when they merged, not when they opened. One not
+ * merged is in neither median, so a period with none has no median.
+ */
+export function timeToMergeOf(
+  pulls: readonly MergeTimingFacts[],
+  window: AnalyticsWindow,
+): { value: number | null; previous: number | null } {
+  const hours = (period: 'current' | 'previous') =>
+    pulls.flatMap(({ createdAt, mergedAt }) =>
+      mergedAt !== null && periodOf(mergedAt, window) === period
+        ? [hoursBetween(createdAt, mergedAt)]
+        : [],
+    );
+  return { value: median(hours('current')), previous: median(hours('previous')) };
 }
 
 /** Each day of the window as `YYYY-MM-DD` in UTC, oldest first; today's one local day. */

@@ -1,6 +1,10 @@
-import { BotLoopEntity } from '../domain/bot-loop.entity';
-import { loopSourceKey } from '../domain/bot-loop.policy';
-import { loopEndLine, loopRunTurn, loopSetPrompt } from '../domain/bot-loop-message.factory';
+import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
+import { loopSourceKey } from '../domain/follow-ups/bot-loop.policy';
+import {
+  loopEndLine,
+  loopRunTurn,
+  loopSetPrompt,
+} from '../domain/follow-ups/bot-loop-message.factory';
 
 /**
  * What a loop says. What breaks this: a run

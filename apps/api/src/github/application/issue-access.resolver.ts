@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { GITHUB_ISSUES } from '../github.di-tokens';
+import type { GithubListRead } from '../infrastructure/github-app.port';
 import type {
   GithubIssue,
   GithubIssueComment,
@@ -35,7 +36,7 @@ export class IssueAccessResolver implements IssueAccessPort {
     address: RepositoryAddress,
     filter: GithubIssueFilter,
     limit: number,
-  ): Promise<{ repository: WorkspaceRepository; issues: GithubIssue[] }> {
+  ): Promise<{ repository: WorkspaceRepository; issues: GithubListRead<GithubIssue> }> {
     const repository = await this.access.repositoryOf(scope, address);
     const credential = await this.access.readCredential(scope, address);
     const issues = await this.github.listIssues(credential, repository.fullName, filter, limit);
@@ -52,7 +53,10 @@ export class IssueAccessResolver implements IssueAccessPort {
     return { repository, issue };
   }
 
-  async issueComments(scope: AccessScope, address: IssueAddress): Promise<GithubIssueComment[]> {
+  async issueComments(
+    scope: AccessScope,
+    address: IssueAddress,
+  ): Promise<GithubListRead<GithubIssueComment>> {
     const repository = await this.access.repositoryOf(scope, address);
     const credential = await this.access.readCredential(scope, address);
     return this.github.listIssueComments(credential, repository.fullName, address.number);

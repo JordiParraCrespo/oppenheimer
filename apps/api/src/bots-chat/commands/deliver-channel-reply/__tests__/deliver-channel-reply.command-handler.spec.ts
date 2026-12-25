@@ -1,35 +1,48 @@
 import { randomUUID } from 'node:crypto';
-import type { ConfigService } from '@nestjs/config';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
-import type { BotPermission } from '@oppenheimer/shared';
+import { ConfigService } from '@nestjs/config';
+import { type BotPermission, botFormSpecSchema } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
+import { commandBusFake, queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import { MarkSlackWorkingCommand } from '../../../../slack/commands/mark-slack-working/mark-slack-working.command';
 import { ReactOnSlackCommand } from '../../../../slack/commands/react-on-slack/react-on-slack.command';
 import { ReplyOnSlackCommand } from '../../../../slack/commands/reply-on-slack/reply-on-slack.command';
 import { ReplyOnTelegramCommand } from '../../../../telegram/commands/reply-on-telegram/reply-on-telegram.command';
-import type { SpokenAudio } from '../../../../voice/commands/synthesize-speech/synthesize-speech.command';
+import type {
+  SpokenAudio,
+  SynthesizeSpeechCommand,
+} from '../../../../voice/commands/synthesize-speech/synthesize-speech.command';
 import { ReactOnWhatsappCommand } from '../../../../whatsapp/commands/react-on-whatsapp/react-on-whatsapp.command';
 import { ReplyOnWhatsappCommand } from '../../../../whatsapp/commands/reply-on-whatsapp/reply-on-whatsapp.command';
-import { BotChannelReplyResolver } from '../../../application/bot-channel-reply.resolver';
-import { BotHeldReplyResolver } from '../../../application/bot-held-reply.resolver';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotPermissionsResolver } from '../../../application/bot-permissions.resolver';
-import { BotVoiceReplyResolver } from '../../../application/bot-voice-reply.resolver';
-import type { BotApprovalRepositoryPort } from '../../../database/bot-approval.repository.port';
-import type {
-  BotChannelChat,
-  BotConversationRepositoryPort,
-} from '../../../database/bot-conversation.repository.port';
-import type { BotFormRepositoryPort } from '../../../database/bot-form.repository.port';
-import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
-import type { BotQuestionRepositoryPort } from '../../../database/bot-question.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import type { ChannelTurnLine } from '../../../domain/bot-channel-turn.policy';
-import { slackTurn } from '../../../domain/bot-slack-turn.policy';
-import { telegramTurn } from '../../../domain/bot-telegram-turn.policy';
-import { type BotPermissions, NO_PERMISSIONS } from '../../../domain/bot-tool-permission.policy';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import { whatsappSourceKey } from '../../../domain/bot-whatsapp-turn.policy';
+import {
+  botApprovalRepositoryFake,
+  botConversationRepositoryFake,
+  botFormRepositoryFake,
+  botMessageRepositoryFake,
+  botQuestionRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botPermissionsResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { BotChannelReplyResolver } from '../../../application/channels/bot-channel-reply.resolver';
+import { BotHeldReplyResolver } from '../../../application/channels/bot-held-reply.resolver';
+import { BotVoiceReplyResolver } from '../../../application/channels/bot-voice-reply.resolver';
+import type { BotChannelChat } from '../../../database/bot-conversation.repository.port';
+import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
+import {
+  type BotPermissions,
+  NO_PERMISSIONS,
+} from '../../../domain/approvals/bot-tool-permission.policy';
+import type { ChannelTurnLine } from '../../../domain/channels/bot-channel-turn.policy';
+import { slackTurn } from '../../../domain/channels/bot-slack-turn.policy';
+import { telegramTurn } from '../../../domain/channels/bot-telegram-turn.policy';
+import { whatsappSourceKey } from '../../../domain/channels/bot-whatsapp-turn.policy';
+import { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
+import { BotFormEntity } from '../../../domain/questions/bot-form.entity';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { DeliverChannelReplyCommand } from '../deliver-channel-reply.command';
 import { DeliverChannelReplyCommandHandler } from '../deliver-channel-reply.command-handler';
 
@@ -109,6 +122,97 @@ interface VoiceSetup {
   voiceSent?: number;
 }
 
+/**
+ * Every port double below is a whole port, typed by it, made fresh for each
+ * case: a method the path is not meant to reach throws and is recorded, so a
+ * call swallowed on the way out (the handler's `finally`) still fails the case.
+ */
+const watched = watchUnexpectedCalls();
+
+function turnsDouble(turn: BotTurnEntity | null) {
+  return watched(
+    botTurnRepositoryFake({
+      findForRun: async (id) => (turn && id === turn.id ? Some(turn) : None),
+      findHeldFor: async () => null,
+    }),
+  );
+}
+
+/** The person's message that opened a turn, with the bot's reaction on it, if any. */
+function opening(botReaction: string | null): BotMessageEntity {
+  return BotMessageEntity.createNew({
+    organizationId,
+    botId,
+    turnId: randomUUID(),
+    role: 'user',
+    content: 'okeys!',
+    steps: [],
+    position: 0,
+    botReaction,
+  });
+}
+
+function messagesDouble(lines: ChannelTurnLine[]) {
+  return watched(
+    botMessageRepositoryFake({
+      findTurnLines: async () => lines,
+      findOpening: async () => opening(null),
+    }),
+  );
+}
+
+/** Any conversation is `chat` here, so only the turn's origin keeps a console turn off the channels. */
+function conversationsAt(chat: BotChannelChat | null) {
+  return watched(botConversationRepositoryFake({ findChannelChat: async () => chat }));
+}
+
+/** The approval card pending on the bot, the turn's whose id it is; none for null. */
+function approvalsPendingFor(turnId: string | null) {
+  return watched(
+    botApprovalRepositoryFake({
+      findPending: async () =>
+        turnId
+          ? Some(
+              BotApprovalEntity.request({
+                organizationId,
+                botId,
+                turnId,
+                tool: 'sessions_start',
+                input: {},
+                summary: 'Start Claude Code',
+              }),
+            )
+          : None,
+    }),
+  );
+}
+
+/** The form card pending on the bot, the turn's whose id it is; none for null. */
+function formsPendingFor(turnId: string | null) {
+  return watched(
+    botFormRepositoryFake({
+      findPending: async () =>
+        turnId
+          ? Some(
+              BotFormEntity.ask({
+                organizationId,
+                botId,
+                turnId,
+                spec: botFormSpecSchema.parse({
+                  title: 'Release details',
+                  fields: [{ id: 'version', kind: 'text', label: 'Version' }],
+                }),
+              }),
+            )
+          : None,
+    }),
+  );
+}
+
+function noQuestionsPending() {
+  return watched(botQuestionRepositoryFake({ findPending: async () => None }));
+}
+
 function setup(
   turn: BotTurnEntity | null,
   chat: BotChannelChat | null = null,
@@ -117,70 +221,63 @@ function setup(
   voice: VoiceSetup = {},
   pendingFormOf: string | null = null,
 ) {
-  const turns = {
-    findForRun: vi.fn(async (id: string) => (turn && id === turn.id ? Some(turn) : None)),
-    findHeldFor: vi.fn(async (): Promise<BotTurnEntity | null> => null),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const messages = {
-    findTurnLines: vi.fn(async () => lines),
-    // The person's message that opened the turn, with the bot's reaction on it, if any.
-    findOpening: vi.fn(async () => ({ botReaction: null as string | null })),
-  };
-  const conversations = {
-    // Any conversation is the chat here, so only the turn's origin keeps a
-    // console turn off the channels.
-    findChannelChat: vi.fn(async () => chat),
-  } satisfies Partial<BotConversationRepositoryPort>;
-  const approvals = {
-    findPending: vi.fn(async () =>
-      pendingApprovalOf ? Some({ turnId: pendingApprovalOf }) : None,
-    ),
-  };
-  const forms = {
-    findPending: vi.fn(async () => (pendingFormOf ? Some({ turnId: pendingFormOf }) : None)),
-  };
-  const config = { get: vi.fn(() => 'https://console.example/') };
+  const turns = turnsDouble(turn);
+  const messages = messagesDouble(lines);
+  const conversations = conversationsAt(chat);
   const bus = {
     execute: vi.fn(async (command: { voice?: unknown }) =>
       command.voice ? (voice.voiceSent ?? 1) : 1,
     ),
   };
   const speech = {
-    execute: vi.fn(
+    execute: vi.fn<(command: SynthesizeSpeechCommand) => Promise<SpokenAudio>>(
       voice.speak ?? (async (): Promise<SpokenAudio> => ({ ...SPOKEN, data: Buffer.from('ogg') })),
     ),
   };
   const voiceReplies = new BotVoiceReplyResolver(
-    conversations as unknown as BotConversationRepositoryPort,
-    {
+    conversations,
+    botPermissionsResolverFake({
       forBot: async () => voice.permissions ?? NO_PERMISSIONS,
-    } as unknown as BotPermissionsResolver,
-    {
-      findBot: async () => ({ permission: voice.preset ?? 'auto' }),
-    } as unknown as BotModelAccessResolver,
-    { execute: async () => voice.speaks ?? true } as unknown as QueryBus,
-    speech as unknown as CommandBus,
+    }),
+    botModelAccessResolverFake({
+      findBot: async () => storedBot({ permission: voice.preset ?? 'auto' }),
+    }),
+    queryBusFake(async () => voice.speaks ?? true),
+    commandBusFake(speech.execute),
   );
   const handler = new DeliverChannelReplyCommandHandler(
-    turns as unknown as BotTurnRepositoryPort,
-    messages as unknown as BotMessageRepositoryPort,
-    new BotChannelReplyResolver(
-      conversations as unknown as BotConversationRepositoryPort,
-      bus as unknown as CommandBus,
-    ),
+    turns,
+    messages,
+    new BotChannelReplyResolver(conversations, commandBusFake(bus.execute)),
     new BotHeldReplyResolver(
-      turns as unknown as BotTurnRepositoryPort,
-      messages as unknown as BotMessageRepositoryPort,
-      approvals as unknown as BotApprovalRepositoryPort,
-      forms as unknown as BotFormRepositoryPort,
-      { findPending: vi.fn(async () => None) } as unknown as BotQuestionRepositoryPort,
-      config as unknown as ConfigService,
+      turns,
+      messages,
+      approvalsPendingFor(pendingApprovalOf),
+      formsPendingFor(pendingFormOf),
+      noQuestionsPending(),
+      new ConfigService({ 'app.frontendUrl': 'https://console.example/' }),
     ),
     voiceReplies,
   );
   const deliver = () =>
     handler.execute(new DeliverChannelReplyCommand({ turnId: turn?.id ?? randomUUID() }));
   return { bus, deliver, messages, speech, turns };
+}
+
+/** A bus double, by the calls it kept. */
+interface DispatchedTo {
+  execute: { mock: { calls: unknown[][] } };
+}
+
+/** The command the bus was sent at `index`, which must be a `type`: the wrong channel's fails. */
+function commandAt<Command extends object>(
+  bus: DispatchedTo,
+  index: number,
+  type: new (props: never) => Command,
+): Command {
+  const command = bus.execute.mock.calls[index]?.[0];
+  if (!(command instanceof type)) throw new Error(`Command ${index} is not a ${type.name}`);
+  return command;
 }
 
 const telegramChat: BotChannelChat = {
@@ -224,7 +321,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
     await deliver();
 
     expect(bus.execute).toHaveBeenCalledTimes(1);
-    const [sent] = bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const sent = commandAt(bus, 0, ReplyOnTelegramCommand);
     expect(sent).toBeInstanceOf(ReplyOnTelegramCommand);
     expect(sent).toMatchObject({
       organizationId,
@@ -255,12 +352,12 @@ describe('DeliverChannelReplyCommandHandler', () => {
   // with nothing to say here": the reaction was the whole answer (2026-12-20).
   it('sends nothing more when the turn answered with a reaction alone', async () => {
     const reacted = setup(ended(whatsapp()), whatsappChat, LINES.slice(0, 2));
-    reacted.messages.findOpening.mockResolvedValue({ botReaction: '👍' });
+    reacted.messages.findOpening.mockResolvedValue(opening('👍'));
     await reacted.deliver();
     expect(reacted.bus.execute).not.toHaveBeenCalled();
 
     const worded = setup(ended(whatsapp()), whatsappChat);
-    worded.messages.findOpening.mockResolvedValue({ botReaction: '👍' });
+    worded.messages.findOpening.mockResolvedValue(opening('👍'));
     await worded.deliver();
     expect(worded.bus.execute.mock.calls[0]?.[0]).toMatchObject({ text: 'Green since 10:12.' });
   });
@@ -291,7 +388,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
     await deliver();
 
     expect(bus.execute).toHaveBeenCalledTimes(1);
-    const [sent] = bus.execute.mock.calls[0] as unknown as [ReplyOnWhatsappCommand];
+    const sent = commandAt(bus, 0, ReplyOnWhatsappCommand);
     expect(sent).toBeInstanceOf(ReplyOnWhatsappCommand);
     expect(sent).toMatchObject({
       organizationId,
@@ -309,10 +406,8 @@ describe('DeliverChannelReplyCommandHandler', () => {
     const { bus, deliver } = setup(ended(slack()), slackChat);
     await deliver();
 
-    const [answer, off] = bus.execute.mock.calls.map(([command]) => command) as unknown as [
-      ReplyOnSlackCommand,
-      MarkSlackWorkingCommand,
-    ];
+    const answer = commandAt(bus, 0, ReplyOnSlackCommand);
+    const off = commandAt(bus, 1, MarkSlackWorkingCommand);
     expect(answer).toBeInstanceOf(ReplyOnSlackCommand);
     expect(answer).toMatchObject({ chatId: 'C1:1700000000.000100', text: 'Green since 10:12.' });
     expect(off).toBeInstanceOf(MarkSlackWorkingCommand);
@@ -342,7 +437,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
     const turn = ended(telegram());
     const waiting = setup(turn, telegramChat, LINES, turn.id);
     await waiting.deliver();
-    const [sent] = waiting.bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const sent = commandAt(waiting.bus, 0, ReplyOnTelegramCommand);
     expect(sent.text).toMatch(
       new RegExp(
         `Waiting for your approval in Oppenheimer: https://console\\.example/bots/${botId}$`,
@@ -351,7 +446,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
 
     const other = setup(turn, telegramChat, LINES, randomUUID());
     await other.deliver();
-    const [plain] = other.bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const plain = commandAt(other.bus, 0, ReplyOnTelegramCommand);
     expect(plain.text).not.toMatch(/approval/);
   });
 
@@ -361,7 +456,7 @@ describe('DeliverChannelReplyCommandHandler', () => {
     const turn = ended(telegram());
     const waiting = setup(turn, telegramChat, LINES, null, {}, turn.id);
     await waiting.deliver();
-    const [sent] = waiting.bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const sent = commandAt(waiting.bus, 0, ReplyOnTelegramCommand);
     expect(sent.text).toMatch(
       new RegExp(
         `Waiting for your answers in Oppenheimer: https://console\\.example/bots/${botId}$`,
@@ -370,14 +465,14 @@ describe('DeliverChannelReplyCommandHandler', () => {
 
     const other = setup(turn, telegramChat, LINES, null, {}, randomUUID());
     await other.deliver();
-    const [plain] = other.bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const plain = commandAt(other.bus, 0, ReplyOnTelegramCommand);
     expect(plain.text).not.toMatch(/Oppenheimer:/);
   });
 
   it('tells the owner a failed turn failed, with why', async () => {
     const { bus, deliver } = setup(ended(telegram(), 'failed'), telegramChat);
     await deliver();
-    const [sent] = bus.execute.mock.calls[0] as unknown as [ReplyOnTelegramCommand];
+    const sent = commandAt(bus, 0, ReplyOnTelegramCommand);
     expect(sent.text).toBe('I could not finish that: The key was refused.');
   });
 
@@ -431,14 +526,11 @@ describe('DeliverChannelReplyCommandHandler', () => {
   // Breaks if the working reaction goes on another message than the turn's own,
   // or a Telegram turn is sent a Slack command.
   it('marks the Slack message a turn is on as being worked on, and nothing on another channel', async () => {
-    const bus = { execute: vi.fn(async () => undefined) };
+    const bus = { execute: vi.fn(async (_command: unknown) => undefined) };
     const resolverFor = (chat: BotChannelChat) =>
-      new BotChannelReplyResolver(
-        { findChannelChat: vi.fn(async () => chat) } as unknown as BotConversationRepositoryPort,
-        bus as unknown as CommandBus,
-      );
+      new BotChannelReplyResolver(conversationsAt(chat), commandBusFake(bus.execute));
     await resolverFor(slackChat).started(slack());
-    const [sent] = bus.execute.mock.calls[0] as unknown as [MarkSlackWorkingCommand];
+    const sent = commandAt(bus, 0, MarkSlackWorkingCommand);
     expect(sent).toBeInstanceOf(MarkSlackWorkingCommand);
     expect(sent).toMatchObject({
       accountId: slackAccountId,
@@ -485,8 +577,8 @@ describe('DeliverChannelReplyCommandHandler', () => {
       rules: [],
     });
     const allowed = { permissions: voiceGrant(whatsappAccountId, groupChat.chatId) };
-    const sent = (bus: { execute: { mock: { calls: unknown[][] } } }) =>
-      bus.execute.mock.calls.map(([command]) => command as ReplyOnWhatsappCommand);
+    const sent = (bus: DispatchedTo) =>
+      bus.execute.mock.calls.map((_, index) => commandAt(bus, index, ReplyOnWhatsappCommand));
 
     // Breaks if the voice preference spreads to every reply: a greeting the
     // bot answered in words stays words, even where voice is allowed.
@@ -716,7 +808,7 @@ describe('DeliverChannelReplyCommandHandler, an answer held back for the next me
     return run.bus.execute.mock.calls
       .map(([command]) => command)
       .filter((command) => command instanceof ReplyOnWhatsappCommand)
-      .map((command) => (command as ReplyOnWhatsappCommand).text);
+      .map((command) => command.text);
   }
 
   // Breaks if the stale route still goes out once the person has corrected
@@ -765,10 +857,10 @@ describe('DeliverChannelReplyCommandHandler, an answer held back for the next me
 
 describe('BotChannelReplyResolver.react', () => {
   function resolverFor(chat: BotChannelChat | null, answer: unknown = 'reacted') {
-    const bus = { execute: vi.fn(async () => answer) };
+    const bus = { execute: vi.fn(async (_command: unknown) => answer) };
     const resolver = new BotChannelReplyResolver(
-      { findChannelChat: vi.fn(async () => chat) } as unknown as BotConversationRepositoryPort,
-      bus as unknown as CommandBus,
+      conversationsAt(chat),
+      commandBusFake(bus.execute),
     );
     return { bus, resolver };
   }
@@ -778,7 +870,7 @@ describe('BotChannelReplyResolver.react', () => {
   it('reacts on the Slack message or the stored WhatsApp row the turn opened on', async () => {
     const onSlack = resolverFor(slackChat);
     await expect(onSlack.resolver.react(slack(), '🎉', '👍')).resolves.toBe('reacted');
-    const [toSlack] = onSlack.bus.execute.mock.calls[0] as unknown as [ReactOnSlackCommand];
+    const toSlack = commandAt(onSlack.bus, 0, ReactOnSlackCommand);
     expect(toSlack).toBeInstanceOf(ReactOnSlackCommand);
     expect(toSlack).toMatchObject({
       accountId: slackAccountId,
@@ -790,9 +882,7 @@ describe('BotChannelReplyResolver.react', () => {
 
     const onWhatsapp = resolverFor(whatsappChat, true);
     await expect(onWhatsapp.resolver.react(whatsapp(), null, '👍')).resolves.toBe('reacted');
-    const [toWhatsapp] = onWhatsapp.bus.execute.mock.calls[0] as unknown as [
-      ReactOnWhatsappCommand,
-    ];
+    const toWhatsapp = commandAt(onWhatsapp.bus, 0, ReactOnWhatsappCommand);
     expect(toWhatsapp).toBeInstanceOf(ReactOnWhatsappCommand);
     expect(toWhatsapp).toMatchObject({ accountId: whatsappAccountId, messageRowId, emoji: '' });
   });
@@ -804,7 +894,18 @@ describe('BotChannelReplyResolver.react', () => {
     ).resolves.toBe('not_sent');
     const keyless = resolverFor(slackChat);
     await expect(
-      keyless.resolver.react({ ...slack(), sourceKey: null } as BotTurnEntity, '👍', null),
+      keyless.resolver.react(
+        BotTurnEntity.queue({
+          organizationId,
+          botId,
+          requestedByUserId: userId,
+          ...engine,
+          conversationId,
+          origin: 'slack',
+        }),
+        '👍',
+        null,
+      ),
     ).resolves.toBe('unreachable');
     expect(keyless.bus.execute).not.toHaveBeenCalled();
     await expect(resolverFor(telegramChat).resolver.react(telegram(), '👍', null)).resolves.toBe(

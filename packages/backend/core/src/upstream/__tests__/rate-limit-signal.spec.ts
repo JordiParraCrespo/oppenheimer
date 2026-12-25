@@ -78,4 +78,16 @@ describe('readRateLimit', () => {
       remaining: 0,
     });
   });
+
+  // What breaks this: an invalid Date, which pauses the bucket for good and fails to serialize.
+  it.each([
+    ['retry-after', '99999999999999999'],
+    ['x-ratelimit-reset', '99999999999999999'],
+    ['ratelimit-reset', '99999999999999999'],
+  ])('reads a %s no Date can hold as naming no moment', (name, value) => {
+    expect(readRateLimit(answer(429, { [name]: value }), { now: NOW })).toMatchObject({
+      limited: true,
+      resetAt: null,
+    });
+  });
 });

@@ -3,7 +3,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { OnEvent } from '@nestjs/event-emitter';
 import { ExternalEventReceivedDomainEvent } from '../../../inbound-events/domain/events/external-event-received.domain-event';
 import { WakeOnGithubAskCommand } from '../../commands/wake-on-github-ask/wake-on-github-ask.command';
-import { githubAskVia } from '../../domain/bot-github-ask.policy';
+import { githubAskVia } from '../../domain/github/bot-github-ask.policy';
 
 /**
  * Where an ask of a bot on GitHub comes in: a mention of Oppenheimer in a

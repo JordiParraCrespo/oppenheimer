@@ -65,6 +65,7 @@ import {
   HOST_PRESENCE,
   HOST_REMOTE_CONTROL,
   HOST_REPOSITORY,
+  HOST_SETTINGS,
   HOST_VITALS,
   IP_GEOLOCATION,
   LEGACY_REPLAY_MARKER,
@@ -73,6 +74,7 @@ import { HostResource } from './hosts.resource';
 import { DbipGeolocationAdapter } from './infrastructure/dbip-geolocation.adapter';
 import { HostRetentionProcessor } from './infrastructure/host-retention.processor';
 import { RedisLegacyReplayMarker } from './infrastructure/redis-legacy-replay-marker.adapter';
+import { RelayHostSettingsAdapter } from './infrastructure/relay-host-settings.adapter';
 import { RunnerReleaseConfig } from './infrastructure/runner-release.config';
 import { FindHostHttpController } from './queries/find-host/find-host.http.controller';
 import { FindHostQueryHandler } from './queries/find-host/find-host.query-handler';
@@ -80,10 +82,14 @@ import { FindHostTimelineHttpController } from './queries/find-host-timeline/fin
 import { FindHostTimelineQueryHandler } from './queries/find-host-timeline/find-host-timeline.query-handler';
 import { FindHostsHttpController } from './queries/find-hosts/find-hosts.http.controller';
 import { FindHostsQueryHandler } from './queries/find-hosts/find-hosts.query-handler';
+import { FindHostsPageHttpController } from './queries/find-hosts-page/find-hosts-page.http.controller';
+import { FindHostsPageQueryHandler } from './queries/find-hosts-page/find-hosts-page.query-handler';
 import { FindPairingTokenHttpController } from './queries/find-pairing-token/find-pairing-token.http.controller';
 import { FindPairingTokenQueryHandler } from './queries/find-pairing-token/find-pairing-token.query-handler';
 import { FindPairingTokensHttpController } from './queries/find-pairing-tokens/find-pairing-tokens.http.controller';
 import { FindPairingTokensQueryHandler } from './queries/find-pairing-tokens/find-pairing-tokens.query-handler';
+import { FindPairingTokensPageHttpController } from './queries/find-pairing-tokens-page/find-pairing-tokens-page.http.controller';
+import { FindPairingTokensPageQueryHandler } from './queries/find-pairing-tokens-page/find-pairing-tokens-page.query-handler';
 
 /**
  * Registration order matters: every static path has to be registered before
@@ -92,7 +98,9 @@ import { FindPairingTokensQueryHandler } from './queries/find-pairing-tokens/fin
  */
 const httpControllers = [
   FindHostsHttpController,
+  FindHostsPageHttpController,
   FindPairingTokensHttpController,
+  FindPairingTokensPageHttpController,
   FindPairingTokenHttpController,
   MintPairingTokenHttpController,
   RevokePairingTokenHttpController,
@@ -122,8 +130,10 @@ const commandHandlers: Provider[] = [
 
 const queryHandlers: Provider[] = [
   FindHostsQueryHandler,
+  FindHostsPageQueryHandler,
   FindHostQueryHandler,
   FindPairingTokensQueryHandler,
+  FindPairingTokensPageQueryHandler,
   FindPairingTokenQueryHandler,
   FindHostTimelineQueryHandler,
 ];
@@ -151,6 +161,7 @@ const resolvers: Provider[] = [
   { provide: HOST_VITALS, useClass: HostVitalsResolver },
   { provide: HOST_KEY, useClass: HostKeyResolver },
   { provide: HOST_REMOTE_CONTROL, useClass: HostRemoteControlResolver },
+  { provide: HOST_SETTINGS, useClass: RelayHostSettingsAdapter },
 ];
 
 /**
@@ -220,6 +231,7 @@ const resolvers: Provider[] = [
     HOST_VITALS,
     HOST_KEY,
     HOST_REMOTE_CONTROL,
+    HOST_SETTINGS,
     HostUsageRegistry,
   ],
 })

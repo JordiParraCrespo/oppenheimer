@@ -1,6 +1,6 @@
 import { AppError } from '@oppenheimer/backend-core';
 import type { VoiceProvider } from '@oppenheimer/shared';
-import type { TurnCredentialsPort } from '../../bots/application/turn-credentials.port';
+import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import { BotErrors } from '../../bots/domain/bots.errors';
 import { ChatgptSpeechResolver } from '../application/chatgpt-speech.resolver';
 import type { SpeechGrant, SpeechProvider } from '../application/speech-provider.port';
@@ -128,10 +128,10 @@ describe('VoiceTranscriptionResolver', () => {
 
 describe('ChatgptSpeechResolver', () => {
   function chatgptProvider(signedIn: boolean) {
-    const credentials: TurnCredentialsPort = {
-      has: vi.fn().mockResolvedValue(signedIn),
-      forTurn: vi.fn().mockResolvedValue({ apiKey: 'access-placeholder', accountId: 'acct-1' }),
-    };
+    const credentials = turnCredentialsFake({
+      has: async () => signedIn,
+      forTurn: async () => ({ apiKey: 'access-placeholder', accountId: 'acct-1' }),
+    });
     const gateway: ChatgptSpeechPort = { transcribe: vi.fn().mockResolvedValue('heard') };
     return {
       speech: new ChatgptSpeechResolver(credentials, gateway),

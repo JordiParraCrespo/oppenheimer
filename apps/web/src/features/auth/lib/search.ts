@@ -9,7 +9,7 @@ import { z } from 'zod';
  * Add another account from the account menu, which a signed-in tab may open.
  */
 export const loginSearchSchema = z.object({
-  redirect: z.unknown().transform(sanitizeRedirect),
+  redirect: z.unknown().optional().transform(sanitizeRedirect),
   email: searchText,
   error: searchText,
   add: searchFlag,

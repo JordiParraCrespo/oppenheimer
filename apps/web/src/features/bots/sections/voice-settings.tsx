@@ -14,10 +14,12 @@ import { useTranslation } from 'react-i18next';
 import { SynthesisVoiceDialog } from '../dialogs/synthesis-voice';
 import {
   AUTOMATIC,
+  rowChoicesOf,
   settingsOf,
   shownModel,
   synthesisModels,
   synthesisVoices,
+  type VoiceRowId,
   voiceRows,
 } from '../lib/voice-settings';
 
@@ -32,16 +34,18 @@ const OWN_VOICE = '__own_voice__';
  * the workspace can use now, or Automatic, the first it has, then that
  * provider's model; the voice-notes row alone adds the voice: one of OpenAI's
  * that the model speaks, or an ElevenLabs voice by id, a cloned one included.
- * A choice is saved as it is picked. Read under Suspense, in the screen's
+ * A choice is saved as it is picked, with the rest of its row and no other
+ * row's. Read under Suspense, in the screen's
  * `QueryState`.
  */
 export function VoiceSettingsSection() {
   const { t } = useTranslation();
   const { data } = useSuspenseVoiceSettings();
   const update = useUpdateVoiceSettings();
-  const [ownVoiceOpen, setOwnVoiceOpen] = useState(false);
+  // The settings the voice id dialog opened on: the voice is that provider's.
+  const [ownVoiceOf, setOwnVoiceOf] = useState<VoiceSettings | null>(null);
   const settings = settingsOf(data);
-  const save = (next: VoiceSettings) => update.mutate(next);
+  const save = (row: VoiceRowId, next: VoiceSettings) => update.mutate(rowChoicesOf(row, next));
 
   const providerLabel = (provider: string) =>
     provider === 'speech_key'
@@ -121,7 +125,7 @@ export function VoiceSettingsSection() {
                       : []),
                   ]}
                   placeholder={t('settings.modelProviders.voice.automatic')}
-                  onValueChange={(value) => save(row.withProvider(settings, value))}
+                  onValueChange={(value) => save(row.id, row.withProvider(settings, value))}
                   {...selectText}
                 />
                 {row.models.length > 1 ? (
@@ -131,7 +135,7 @@ export function VoiceSettingsSection() {
                     value={row.model}
                     options={row.models.map((model) => ({ value: model.id, label: model.label }))}
                     placeholder={t(`settings.modelProviders.voice.${row.id}.modelLabel`)}
-                    onValueChange={(model) => save(row.withModel(settings, model))}
+                    onValueChange={(model) => save(row.id, row.withModel(settings, model))}
                     {...selectText}
                   />
                 ) : null}
@@ -144,8 +148,8 @@ export function VoiceSettingsSection() {
                     placeholder={t('settings.modelProviders.voice.synthesis.voiceLabel')}
                     onValueChange={(value) =>
                       value === OWN_VOICE
-                        ? setOwnVoiceOpen(true)
-                        : save({ ...settings, synthesisVoice: value })
+                        ? setOwnVoiceOf(settings)
+                        : save(row.id, { ...settings, synthesisVoice: value })
                     }
                     {...selectText}
                   />
@@ -157,15 +161,14 @@ export function VoiceSettingsSection() {
           </SettingsListRow>
         ))}
       </SettingsGroup>
-      {ownVoiceOpen ? (
+      {ownVoiceOf ? (
         <SynthesisVoiceDialog
-          initial={settings.synthesisVoice}
-          onClose={() => setOwnVoiceOpen(false)}
+          initial={ownVoiceOf.synthesisVoice}
+          onClose={() => setOwnVoiceOf(null)}
           onSave={(voice) =>
-            update.mutate(
-              { ...settings, synthesisVoice: voice },
-              { onSuccess: () => setOwnVoiceOpen(false) },
-            )
+            update.mutate(rowChoicesOf('synthesis', { ...ownVoiceOf, synthesisVoice: voice }), {
+              onSuccess: () => setOwnVoiceOf(null),
+            })
           }
           isPending={update.isPending}
           error={update.error}

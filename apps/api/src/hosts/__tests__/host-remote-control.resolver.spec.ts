@@ -4,18 +4,20 @@
  * itself (`host.settings.set`, the capability gate) is the relay adapter's,
  * and the runner's side is `link_settings_test.go`.
  */
+
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { userSettingsRepositoryFake } from '../../profile/__tests__/profile-ports.spec-support';
 import type { UserSettingsRepositoryPort } from '../../profile/database/user-settings.repository.port';
 import { UserSettingsEntity } from '../../profile/domain/user-settings.entity';
-import type { HostSettingsPort } from '../../sessions/application/host-settings.port';
 import { HostRemoteControlResolver } from '../application/host-remote-control.resolver';
+import type { HostSettingsPort } from '../application/host-settings.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
 import type { HostEntity } from '../domain/host.entity';
+import { pairedHost } from './host-rows.spec-support';
+import { hostRepositoryFake } from './hosts-ports.spec-support';
 
-function host(id: string, unpairedAt: Date | null = null): HostEntity {
-  return { id, ownerUserId: 'owner-1', unpairedAt } as HostEntity;
-}
+const host = (id: string, unpairedAt: Date | null = null) => pairedHost(id, { unpairedAt });
 
 function harness(options: { hosts: HostEntity[]; remoteControl: boolean | null }) {
   const hosts: Pick<HostRepositoryPort, 'findOneByIdForMachine' | 'findOwnedBySystem'> = {
@@ -37,8 +39,8 @@ function harness(options: { hosts: HostEntity[]; remoteControl: boolean | null }
     set: vi.fn(async () => ({ kind: 'host_offline' as const })),
   };
   const resolver = new HostRemoteControlResolver(
-    hosts as HostRepositoryPort,
-    settings as UserSettingsRepositoryPort,
+    hostRepositoryFake(hosts),
+    userSettingsRepositoryFake(settings),
     hostSettings,
   );
   return { resolver, hostSettings };

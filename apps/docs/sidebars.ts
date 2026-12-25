@@ -29,25 +29,14 @@ const sidebars: SidebarsConfig = {
         'architecture/query-keys',
         'architecture/analytics',
         'architecture/error-reporting',
-        // oppenheimer:begin runner
         'architecture/go-services',
-        // oppenheimer:end runner
       ],
     },
-    // oppenheimer:begin cli|mcp
     {
       type: 'category',
       label: 'CLI and MCP',
-      items: [
-        // oppenheimer:begin cli
-        'tooling/cli',
-        // oppenheimer:end cli
-        // oppenheimer:begin mcp
-        'tooling/mcp',
-        // oppenheimer:end mcp
-      ],
+      items: ['tooling/cli', 'tooling/mcp'],
     },
-    // oppenheimer:end cli|mcp
     'errors',
     {
       type: 'category',

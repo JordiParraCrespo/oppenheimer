@@ -1,6 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { loggedError } from '@oppenheimer/backend-core';
 import type { PullRequestSnapshot } from '../../../github/application/pull-request-access.port';
 import type { PullRequestReadPort } from '../../../github/application/pull-request-read.port';
 import { PULL_REQUEST_READS } from '../../../github/github.di-tokens';
@@ -53,7 +54,7 @@ export class RefreshPullRequestCommandHandler
         message: 'A pull request a webhook named was not read again',
         githubRepoId,
         number,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
       return false;
     }

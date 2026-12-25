@@ -23,22 +23,21 @@ export const JOBS = ['lint', 'evals', 'go', 'test', 'services', 'integration', '
 export const SKIPPABLE = ['lint', 'evals', 'go', 'test', 'integration', 'e2e'];
 
 const BUILD = 'test/turbo build';
+const GOVULNCHECK = 'golang.org/x/vuln/cmd/govulncheck@v1.11.0';
 
-// oppenheimer:begin extension
 /**
- * The extension's Playwright suite. With `CI_EXTENSION_IN_DOCKER` set it runs
+ * A package's own Playwright suite, the one in `dir`. With `CI_EXTENSION_IN_DOCKER` set it runs
  * in Playwright's own image for the installed version, which carries Chromium
  * and the system libraries it loads: the CI runner has neither, nor the root
  * to install them. The checkout is mounted at its own path so the hoisted
  * node_modules resolve, and the container runs as this user so what it
  * writes stays ours.
  */
-function extensionSuite(env) {
+function browserSuite(name, dir, env) {
   if (!env.CI_EXTENSION_IN_DOCKER) {
-    return ['pnpm', ['--filter', '@oppenheimer/extension', 'e2e']];
+    return ['pnpm', ['--filter', name, 'e2e']];
   }
-  const dir = join(ROOT, 'apps', 'extension');
-  // Resolved as the extension resolves it: the linker hoists it to the root.
+  // Resolved as the package resolves it: the linker hoists it to the root.
   const locate = createRequire(join(dir, 'package.json')).resolve;
   const { version } = JSON.parse(readFileSync(locate('@playwright/test/package.json'), 'utf8'));
   const user = `${process.getuid()}:${process.getgid()}`;
@@ -47,7 +46,7 @@ function extensionSuite(env) {
   const run = ['run', '--rm', '--ipc=host', '--user', user, '-e', 'HOME=/tmp', '-v', mount];
   return ['docker', [...run, '-w', dir, image, 'node', locate('@playwright/test/cli'), 'test']];
 }
-// oppenheimer:end extension
+const AGENTS_SDK = '@oppenheimer/agents-sdk';
 const STACK_UP = 'services/stack up';
 
 /**
@@ -74,22 +73,24 @@ export function plan(
 
   const apiChanged = touches('@oppenheimer/api') && apiSuites;
   const needsIntegration = !dirty && apiChanged && !skip.has('integration');
-  // oppenheimer:begin e2e
   const needsE2e = !dirty && (apiChanged || touches('@oppenheimer/e2e')) && !skip.has('e2e');
-  // oppenheimer:end e2e
   const needsStack = needsIntegration || needsE2e;
-  // The backend packages' declarations, checked whatever else the diff touched.
+  // The backend packages' and the agents SDK's declarations, checked whatever else the diff touched.
   const needsPublicApi =
-    scope === 'all' || packages.some((name) => name.startsWith('@oppenheimer/backend-'));
+    scope === 'all' ||
+    touches(AGENTS_SDK) ||
+    packages.some((name) => name.startsWith('@oppenheimer/backend-'));
+
+  // `apps/api/openapi.json` and the client generated from it: the API side
+  // and the client side can each go stale alone.
+  const needsApiClient = apiChanged || touches('@oppenheimer/api-client');
 
   // lint — always.
   // `pnpm check` is the contributor's command and writes the fixes it can; a
   // drift Biome could fix would then pass. Check without writing.
   add('lint', 'Biome', 'pnpm', ['exec', 'biome', 'check', '.']);
   add('lint', 'pnpm check:biome-plugins', 'pnpm', ['check:biome-plugins']);
-  // oppenheimer:begin web|web-showcase
   add('lint', 'Design-system lint (reports, never fails)', 'pnpm', ['lint:design']);
-  // oppenheimer:end web|web-showcase
   add('lint', 'API structure', 'pnpm', ['check:api-structure']);
   // What a model is told is prose in a module's prompt files, never a sentence in its code.
   add('lint', 'Prompt strings', 'pnpm', ['check:prompt-strings']);
@@ -120,17 +121,14 @@ export function plan(
   // How much of the code is a copy, held under `scripts/duplication-budget.json`;
   // raising a ceiling is the user's call, like the bundle budget's.
   add('lint', 'Duplication budget', 'pnpm', ['check:duplication']);
-  // oppenheimer:begin runner
   // The runner release path's refusals: no keys, unsigned, tampered.
   add('lint', 'Runner release publishing', 'pnpm', ['check:runner-release']);
-  // oppenheimer:end runner
-  // oppenheimer:begin web
   add('lint', 'Frontend structure', 'pnpm', ['check:structure']);
   // The design-system catalog names only public components, and every
   // component has a row or an `// uncatalogued:` reason (`scripts/ui-catalog.mjs`).
   add('lint', 'UI catalog', 'pnpm', ['check:ui-catalog']);
   // Every control stands on the 28 / 34 / 42 ramp; a hand-written height
-  // fails beyond the campaign's debt (`scripts/control-heights.mjs`).
+  // fails beyond its debt (`scripts/control-heights.mjs`).
   add('lint', 'Control heights', 'pnpm', ['check:control-heights']);
   // The React Compiler gives up silently on a function it cannot compile (the
   // build prints nothing). The web tier is at zero bail-outs; keep it.
@@ -142,7 +140,6 @@ export function plan(
   if (touches('@oppenheimer/web')) {
     add('lint', 'One copy of each React singleton', 'pnpm', ['check:singletons']);
   }
-  // oppenheimer:end web
   // The assembled catalogs (`index.json`, `browser.json`) match their namespaces.
   if (touches('@oppenheimer/translations')) {
     add('lint', 'Translations assembled', 'node', [
@@ -164,7 +161,6 @@ export function plan(
       'node scripts/check-product-sync.mjs && node --test scripts/check-product-sync.test.mjs',
     ]);
   }
-  // oppenheimer:begin docs
   // The guide every bot reads (`@oppenheimer/shared/guide`) is the docs
   // site's `docs/guide` as generated by `pnpm generate:guide`.
   if (touches('@oppenheimer/docs') || touches('@oppenheimer/shared')) {
@@ -174,7 +170,6 @@ export function plan(
       'check:guide',
     ]);
   }
-  // oppenheimer:end docs
   if (!dirty) {
     // The hexagon audit's eval plants its violations by anchoring on exact
     // lines of apps/api; a refactor that moves one silently retires the eval.
@@ -185,7 +180,6 @@ export function plan(
       'dir=$(mktemp -d) && git worktree add -q --detach "$dir/planted" HEAD && node .agents/routines/evals/hexagon-audit/plant.mjs "$dir/planted"; status=$?; git worktree remove --force "$dir/planted"; rm -rf "$dir"; exit $status',
     ]);
   }
-  // oppenheimer:begin web
   // The frontend audit's fixtures: each case still typechecks, and the
   // mechanical checks fail only where the case says they should. Slow (a
   // worktree and a typecheck per case, six minutes), so it is a job of its
@@ -206,15 +200,11 @@ export function plan(
       any && !skip.has('test') ? { after: ['test/turbo test'] } : {},
     );
   }
-  // oppenheimer:end web
   // The same for the backend packages (`knip.backend.json`): an export of
   // `packages/backend/*` that neither the API nor another package imports is
   // deleted. The API's own files and the authz, llm, agents and engine
   // packages are read for what they import but not reported on (its `ignore`).
   add('lint', 'Unused backend exports', 'pnpm', ['check:unused:backend']);
-  // oppenheimer:begin starter
-  add('lint', 'Starter manifest', 'pnpm', ['starter:check']);
-  // oppenheimer:end starter
   // Last: both read the workspace packages' `dist/`, so they wait for the build.
   if (any) {
     add(
@@ -229,13 +219,10 @@ export function plan(
 
   if (dirty) return steps;
 
-  // oppenheimer:begin runner
   let goTouched =
     packages.some((name) => name.startsWith('@oppenheimer/go-')) || touches('@oppenheimer/runner');
-  // oppenheimer:begin e2e
   // e2e/netsim, the network simulator, is a Go module inside the e2e package.
   goTouched ||= touches('@oppenheimer/e2e');
-  // oppenheimer:end e2e
   if (goTouched) {
     // After the build and the generated-files check: both have
     // `packages/shared` write the runner's `*.gen.go`, and a Go step reading
@@ -252,7 +239,22 @@ export function plan(
       '-c',
       `go list -m -f '{{.Dir}}/...' | tr '\\n' '\\0' | xargs -0 golangci-lint run`,
     ]);
-    add('go', 'go test', 'go', ['test', '-count=1', 'github.com/jordiparracrespo/oppenheimer/...']);
+    // Under the race detector wherever Go has a C compiler to build it with
+    // (`CGO_ENABLED` is 0 without one); a machine that lacks it says so in the
+    // step's log and runs the same tests plain.
+    add('go', 'go test', 'sh', [
+      '-c',
+      `if [ "$(go env CGO_ENABLED)" = 1 ]; then race=-race; else echo 'no C compiler: running without the race detector'; fi; go test $race -count=1 github.com/jordiparracrespo/oppenheimer/...`,
+    ]);
+    // On a full run only: an advisory is published whenever someone finds a
+    // hole, whatever a branch changed. The scheduled run on main is the one
+    // meant to find it; a branch that touches no one package runs it too.
+    if (scope === 'all') {
+      add('go', 'known vulnerabilities', 'sh', [
+        '-c',
+        `dirs=$(go list -m -f '{{.Dir}}') || exit 1; printf '%s\\n' "$dirs" | while IFS= read -r dir; do (cd "$dir" && go run ${GOVULNCHECK} ./...) || exit 1; done`,
+      ]);
+    }
     add('go', 'build the runner', 'sh', [
       '-c',
       'cd apps/runner && go build -trimpath -o /dev/null ./cmd/runner',
@@ -265,7 +267,6 @@ export function plan(
       ]);
     }
   }
-  // oppenheimer:end runner
 
   if (any) {
     // The one build. A selection names its packages and Turborepo adds their
@@ -273,12 +274,11 @@ export function plan(
     // never start a build of their own. A full run builds everything already.
     const extra = [];
     if (filters.length && needsPublicApi) extra.push('--filter=./packages/backend/*');
-    if (filters.length && needsStack) extra.push('--filter=@oppenheimer/api');
+    if (filters.length && (needsStack || needsApiClient)) extra.push('--filter=@oppenheimer/api');
     add('test', 'turbo build', 'pnpm', ['turbo', 'run', 'build', ...filters, ...extra]);
     // The backend packages must compile against their dependencies' built
     // declarations, every one of them, whenever any is affected.
     if (needsPublicApi) add('test', 'Backend public API', 'pnpm', ['check:public-api']);
-    // oppenheimer:begin runner
     if (touches('@oppenheimer/shared') || touches('@oppenheimer/runner')) {
       add('test', 'Generated files are committed', 'pnpm', [
         '--filter',
@@ -294,11 +294,16 @@ export function plan(
         'apps/runner/internal',
       ]);
     }
-    // oppenheimer:end runner
-    // oppenheimer:begin runner
+    // In this job, so after the build: it reads the API's `dist/`, generates
+    // in a temporary directory and compares, writing nothing here.
+    if (needsApiClient) {
+      add('test', 'API document and client are current', 'sh', [
+        '-c',
+        'node scripts/check-api-client.mjs && node --test scripts/check-api-client.test.mjs',
+      ]);
+    }
     // The go job runs every Go module's tests once; Turborepo would run them again.
     const notGo = goTouched ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner'] : [];
-    // oppenheimer:end runner
     // On GitHub's VM, two packages' tests at a time rather than Turborepo's
     // ten: each runs its own pool of workers, and ten at once starved the VM
     // until a test on the real clock ran past its timeout and the runner was
@@ -313,17 +318,24 @@ export function plan(
       ...notGo,
       ...testConcurrency,
     ]);
-    // oppenheimer:begin extension
     // The built extension in Chromium against a fake claude.ai: the page
     // tap, the poll, the badge, the notifications and the popup.
     if (touches('@oppenheimer/extension')) {
-      add('test', 'Extension in Chromium', ...extensionSuite(env));
+      add(
+        'test',
+        'Extension in Chromium',
+        ...browserSuite('@oppenheimer/extension', join(ROOT, 'apps', 'extension'), env),
+      );
     }
-    // oppenheimer:end extension
-    // oppenheimer:begin web
+    // The agents SDK as others get it: packed and installed with nothing
+    // beside it, then its built modules and its example in Chromium.
+    if (touches(AGENTS_SDK)) {
+      add('test', 'Agents SDK, packed', 'pnpm', ['--filter', AGENTS_SDK, 'smoke']);
+      const suite = browserSuite(AGENTS_SDK, join(ROOT, 'packages', 'agents-sdk'), env);
+      add('test', 'Agents SDK in Chromium', ...suite);
+    }
     // The build above built the web app; this weighs it.
     if (touches('@oppenheimer/web')) add('test', 'First-load budgets', 'pnpm', ['check:bundle']);
-    // oppenheimer:end web
   }
 
   // Both suites need the stack's services: `stack.mjs up` uses a Postgres and
@@ -359,13 +371,11 @@ export function plan(
         after: [STACK_UP],
       });
     }
-    // oppenheimer:begin e2e
     if (needsE2e) {
       add('e2e', 'e2e:api', 'pnpm', ['--filter', '@oppenheimer/e2e', 'e2e:api'], {
         after: [STACK_UP],
       });
     }
-    // oppenheimer:end e2e
   }
 
   return steps;

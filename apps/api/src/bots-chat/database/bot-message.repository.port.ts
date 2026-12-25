@@ -1,7 +1,7 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { ChannelTurnLine } from '../domain/bot-channel-turn.policy';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
-import type { SummarizableMessage } from '../domain/bot-summary.policy';
+import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
+import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 
 /**
  * Postgres refused what a line's steps hold (an SQLSTATE class 22 data

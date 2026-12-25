@@ -2,6 +2,7 @@ import '@oppenheimer/env/load';
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { organizationSharedOptions, userAdditionalFields } from '@oppenheimer/auth';
+import { Duration, loggedError } from '@oppenheimer/backend-core';
 import {
   DEFAULT_OAUTH_SCOPES,
   DEVICE_ACCOUNTS_MAX,
@@ -21,14 +22,13 @@ import { RotateDelegatedSessionsCommand } from '../commands/rotate-delegated-ses
 import { standingChangeOf } from './admin-ban-hook.util';
 import { authIpAddressOptions } from './auth-client-ip.util';
 import { dispatchFromAuthHook, dispatchFromAuthHookOrFail } from './auth-command-bus.util';
+import { authFaultLog } from './auth-log.util';
 import { authRateLimit } from './auth-rate-limit.util';
 import { betterAuthSecondaryStorage, sessionStore } from './better-auth-secondary-storage.adapter';
 import { CLOSED_MULTI_SESSION_PATHS, CLOSED_ORGANIZATION_PATHS } from './closed-auth-paths.util';
 import { emailQueue, enqueueEmailBestEffort } from './email-queue.util';
 import { buildInvitationUrl } from './invitation-url.util';
-// oppenheimer:begin mobile
 import { mobileAppAuth } from './mobile-app-auth.util';
-// oppenheimer:end mobile
 import { grantOwnerLookups, grantStepOf, refuseUngrantable } from './oauth-grant-gate.util';
 import { sessionDeleteHooks } from './session-delete-hook.util';
 
@@ -54,11 +54,9 @@ const adminRoleAc = defaultAc.newRole({
 const OAUTH_SCOPES_SUPPORTED = ['openid', 'profile', 'email', 'offline_access', ...SCOPES];
 
 const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
-// oppenheimer:begin mobile
 // The phone app's deep-link scheme, trusted only when this deployment names it
 // (`mobileAppAuth` says why there is no default).
 const mobileApp = mobileAppAuth({ MOBILE_SCHEME: process.env.MOBILE_SCHEME });
-// oppenheimer:end mobile
 
 // Parsed by the same schema as TypeORM's `database` config. Better Auth owns
 // its own pool rather than TypeORM's, and two pools that disagreed about the
@@ -79,7 +77,7 @@ const pool = new Pool({
 // Node treats that as an uncaught exception and takes the process down, even
 // though the pool recovers on its own by discarding the client.
 pool.on('error', (error: Error) => {
-  new Logger('BetterAuth').warn(`Idle database client dropped: ${error.message}`);
+  new Logger('BetterAuth').warn(authFaultLog('Idle database client dropped', loggedError(error)));
 });
 
 // The `email_delivery` capability, read the way `resolveCapabilities` reads
@@ -148,12 +146,7 @@ export const auth = betterAuth({
   // be revoked, so a ban, a deletion or "sign out other devices" would wait out
   // its `maxAge`.
   secondaryStorage: betterAuthSecondaryStorage,
-  trustedOrigins: [
-    frontendUrl,
-    // oppenheimer:begin mobile
-    ...mobileApp.trustedOrigins,
-    // oppenheimer:end mobile
-  ],
+  trustedOrigins: [frontendUrl, ...mobileApp.trustedOrigins],
   // Brute-force protection on the auth surface, on everywhere but under test.
   rateLimit: authRateLimit({
     AUTH_RATE_LIMIT_ENABLED: process.env.AUTH_RATE_LIMIT_ENABLED,
@@ -406,7 +399,7 @@ export const auth = betterAuth({
               email: user.email,
               name: user.name,
             }),
-            { description: 'complete sign-up for a new account', email: user.email },
+            { description: 'complete sign-up for a new account', userId: user.id },
           );
         },
       },
@@ -496,9 +489,7 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    // oppenheimer:begin mobile
     ...mobileApp.plugins,
-    // oppenheimer:end mobile
     admin({
       // Users whose `role` is one of these can call the admin plugin endpoints
       // (list/ban/impersonate/...; set-role is a superadmin's alone). CASL
@@ -509,13 +500,13 @@ export const auth = betterAuth({
       defaultRole: 'user',
       adminUserIds,
       // Impersonation sessions last 1 hour by default; make it explicit.
-      impersonationSessionDuration: 60 * 60,
+      impersonationSessionDuration: Duration.hours(1).toSeconds(),
     }),
     organization({
       allowUserToCreateOrganization: true,
       creatorRole: 'owner',
       membershipLimit: 100,
-      invitationExpiresIn: 60 * 60 * 48,
+      invitationExpiresIn: Duration.days(2).toSeconds(),
       // An invitee proves they own the address before accepting. The link
       // alone does not prove it: sign-up needs no verified email, and
       // `list-user-invitations` (and the façade's list of my invitations)
@@ -580,8 +571,8 @@ export const auth = betterAuth({
         allowDynamicClientRegistration: true,
         requirePKCE: true,
         storeClientSecret: 'hashed',
-        accessTokenExpiresIn: 60 * 60,
-        refreshTokenExpiresIn: 60 * 60 * 24 * 30,
+        accessTokenExpiresIn: Duration.hours(1).toSeconds(),
+        refreshTokenExpiresIn: Duration.days(30).toSeconds(),
         // Mirrored here for the OIDC discovery document, which is built from
         // `oidcConfig` rather than the plugin options above.
         metadata: { scopes_supported: OAUTH_SCOPES_SUPPORTED },
@@ -593,14 +584,12 @@ export const auth = betterAuth({
 export type Auth = typeof auth;
 
 /**
- * Release everything importing this module holds open.
- *
- * Configuring `auth` is a side effect of the import: it opens its own `pg` pool,
- * and `./email-queue.util` constructs a BullMQ `Queue`, whose Redis client
- * connects eagerly. Both keep the Node event loop alive, so a **short-lived
- * script** that imports `auth` — the seed — finishes its work and then hangs
- * forever instead of exiting. Long-running processes never need this: the API
- * holds both connections for its whole life and they die with it.
+ * Release the connections the auth instance opened: its own `pg` pool, and the
+ * email queue's Redis connection once an email was queued. Either keeps the
+ * Node event loop alive, so a **short-lived script** that uses `auth` — the
+ * seed — finishes its work and then hangs forever instead of exiting. The API
+ * does not call this: Nest closes the email queue with the application
+ * (`AuthEmailQueue`), and the pool lives as long as the process.
  */
 export async function closeAuthConnections(): Promise<void> {
   await Promise.all([pool.end(), emailQueue.close()]);

@@ -40,13 +40,13 @@ import { BotTurnTimeOrmEntity } from '../database/bot-turn-time.orm-entity';
 import { BotUsageOrmEntity } from '../database/bot-usage.orm-entity';
 import { BotUsageRepository } from '../database/bot-usage.repository';
 import { AddBotLedger1796627850050 } from '../database/migrations/1796627850050-AddBotLedger';
-import { BotApprovalEntity } from '../domain/bot-approval.entity';
-import { BotFormEntity } from '../domain/bot-form.entity';
-import { BotGoalEntity } from '../domain/bot-goal.entity';
-import { BotMessageEntity, type BotToolStep } from '../domain/bot-message.entity';
-import { BotQuestionEntity } from '../domain/bot-question.entity';
-import { takesSteer } from '../domain/bot-steer.policy';
-import { BotTurnEntity } from '../domain/bot-turn.entity';
+import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
+import { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
+import { BotMessageEntity, type BotToolStep } from '../domain/messages/bot-message.entity';
+import { BotFormEntity } from '../domain/questions/bot-form.entity';
+import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
+import { takesSteer } from '../domain/turns/bot-steer.policy';
+import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 import {
   botTurnRepository,
   insertBot,

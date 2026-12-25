@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarDayIn, type TodoDayTask, todoReasonOf } from '../todo-day.js';
+import { calendarDayIn, type TodoDayTask, todoReasonsOf } from '../todo-day.js';
 
 /**
  * To do's day membership, the rule the console draws by and the API's SQL
@@ -21,79 +21,79 @@ const task = (over: Partial<TodoDayTask>): TodoDayTask => ({
 const TODAY = '2026-12-19';
 const MADRID = { today: TODAY, timeZone: 'Europe/Madrid' };
 
-describe('todoReasonOf', () => {
+describe('todoReasonsOf', () => {
   it.each([
-    ['due on the day', task({ dueDate: TODAY }), TODAY, 'day'],
-    ['put on the day', task({ focusDate: TODAY }), TODAY, 'day'],
+    ['due on the day', task({ dueDate: TODAY }), TODAY, ['day']],
+    ['put on the day', task({ focusDate: TODAY }), TODAY, ['day']],
     [
       'its own, done on another day',
       task({ focusDate: TODAY, status: 'done', completedAt: '2026-12-01T10:00:00Z' }),
       TODAY,
-      'day',
+      ['day'],
     ],
-    ['put on an earlier day, open', task({ focusDate: '2026-12-10' }), TODAY, 'carried'],
+    ['put on an earlier day, open', task({ focusDate: '2026-12-10' }), TODAY, ['carried']],
     [
       'put on an earlier day, open, shown on a later day',
       task({ focusDate: '2026-12-10' }),
       '2026-12-24',
-      'carried',
+      ['carried'],
     ],
-    ['put on today, shown tomorrow', task({ focusDate: TODAY }), '2026-12-20', 'carried'],
+    ['put on today, shown tomorrow', task({ focusDate: TODAY }), '2026-12-20', ['carried']],
     [
       'put on an earlier day, open, shown on a past day',
       task({ focusDate: '2026-12-10' }),
       '2026-12-11',
-      null,
+      [],
     ],
-    ['due before today, open', task({ dueDate: '2026-12-01' }), TODAY, 'overdue'],
+    ['due before today, open', task({ dueDate: '2026-12-01' }), TODAY, ['overdue']],
     [
       'due today, shown tomorrow: not overdue until today passes it',
       task({ dueDate: TODAY }),
       '2026-12-20',
-      null,
+      [],
     ],
-    ['due before a past day, open', task({ dueDate: '2026-12-01' }), '2026-12-11', null],
+    ['due before a past day, open', task({ dueDate: '2026-12-01' }), '2026-12-11', []],
     [
       'carried and overdue: carried first',
       task({ focusDate: '2026-12-10', dueDate: '2026-12-01' }),
       TODAY,
-      'carried',
+      ['carried', 'overdue'],
     ],
     [
       'carried, done on the day',
       task({ focusDate: '2026-12-10', status: 'done', completedAt: '2026-12-19T10:00:00Z' }),
       TODAY,
-      'carried',
+      ['carried'],
     ],
     [
       'carried, done on another day',
       task({ focusDate: '2026-12-10', status: 'done', completedAt: '2026-12-11T10:00:00Z' }),
       TODAY,
-      null,
+      [],
     ],
     [
       'carried, done on a past day it is shown on',
       task({ focusDate: '2026-12-10', status: 'done', completedAt: '2026-12-11T10:00:00Z' }),
       '2026-12-11',
-      'carried',
+      ['carried'],
     ],
     [
       'overdue, done on the day',
       task({ dueDate: '2026-12-01', status: 'done', completedAt: '2026-12-19T10:00:00Z' }),
       TODAY,
-      'overdue',
+      ['overdue'],
     ],
     [
       'due on the day after it was done: not before it',
       task({ dueDate: '2026-12-19', status: 'done', completedAt: '2026-12-18T10:00:00Z' }),
       '2026-12-18',
-      null,
+      [],
     ],
-    ['taken off, on the day', task({ focusDate: TODAY, offTodo: true }), TODAY, null],
-    ['taken off, overdue', task({ dueDate: '2026-12-01', offTodo: true }), TODAY, null],
-    ['no dates', task({}), TODAY, null],
-  ] as const)('%s', (_, subject, day, reason) => {
-    expect(todoReasonOf(subject, { day, ...MADRID })).toBe(reason);
+    ['taken off, on the day', task({ focusDate: TODAY, offTodo: true }), TODAY, []],
+    ['taken off, overdue', task({ dueDate: '2026-12-01', offTodo: true }), TODAY, []],
+    ['no dates', task({}), TODAY, []],
+  ] as const)('%s', (_, subject, day, reasons) => {
+    expect(todoReasonsOf(subject, { day, ...MADRID })).toEqual(reasons);
   });
 
   it('reads “done that day” in the reader’s zone, across its midnight', () => {
@@ -104,12 +104,14 @@ describe('todoReasonOf', () => {
       completedAt: '2026-12-19T23:30:00Z',
     });
 
-    expect(todoReasonOf(late, { day: TODAY, today: TODAY, timeZone: 'Europe/Madrid' })).toBeNull();
-    expect(todoReasonOf(late, { day: '2026-12-20', today: TODAY, timeZone: 'Europe/Madrid' })).toBe(
-      'carried',
+    expect(todoReasonsOf(late, { day: TODAY, today: TODAY, timeZone: 'Europe/Madrid' })).toEqual(
+      [],
     );
-    expect(todoReasonOf(late, { day: TODAY, today: TODAY, timeZone: 'America/New_York' })).toBe(
-      'carried',
+    expect(
+      todoReasonsOf(late, { day: '2026-12-20', today: TODAY, timeZone: 'Europe/Madrid' }),
+    ).toEqual(['carried']);
+    expect(todoReasonsOf(late, { day: TODAY, today: TODAY, timeZone: 'America/New_York' })).toEqual(
+      ['carried'],
     );
   });
 });

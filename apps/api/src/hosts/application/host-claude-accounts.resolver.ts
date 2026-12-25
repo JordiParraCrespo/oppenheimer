@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { HostRepositoryPort } from '../database/host.repository.port';
-import { HostMapper } from '../host.mapper';
+import { claudeAccountOf } from '../domain/host-claude-account.policy';
 import { HOST_REPOSITORY } from '../hosts.di-tokens';
 import type { HostClaudeAccountsPort } from './host-claude-accounts.port';
 
@@ -15,7 +15,6 @@ export class HostClaudeAccountsResolver implements HostClaudeAccountsPort {
   constructor(
     @Inject(HOST_REPOSITORY)
     private readonly hosts: HostRepositoryPort,
-    private readonly mapper: HostMapper,
   ) {}
 
   async signedInLike(hostId: string, ownerUserId: string): Promise<string[]> {
@@ -23,12 +22,10 @@ export class HostClaudeAccountsResolver implements HostClaudeAccountsPort {
     // so only on its heartbeats.
     const hosts = await this.hosts.findPairedWithInventoryForMachine(hostId, ownerUserId);
     const started = hosts.find((host) => host.id === hostId);
-    const account = started ? this.mapper.toClaudeAccount(started.capabilities) : null;
+    const account = started ? claudeAccountOf(started.capabilities) : null;
     if (!account) return [];
     const others = hosts
-      .filter(
-        (host) => host.id !== hostId && this.mapper.toClaudeAccount(host.capabilities) === account,
-      )
+      .filter((host) => host.id !== hostId && claudeAccountOf(host.capabilities) === account)
       .map((host) => host.id);
     return [hostId, ...others];
   }

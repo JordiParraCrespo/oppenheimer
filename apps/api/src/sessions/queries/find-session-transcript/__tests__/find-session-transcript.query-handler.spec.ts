@@ -1,12 +1,12 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import type {
   HostTranscriptPage,
   SessionTranscriptOutcome,
   SessionTranscriptPort,
 } from '../../../application/session-transcript.port';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SessionCloudRunEntity } from '../../../domain/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
@@ -72,9 +72,9 @@ describe('FindSessionTranscriptQueryHandler', () => {
   beforeEach(() => {
     found = hostSession();
     outcome = { kind: 'page', page: page() };
-    const sessions = {
-      findOneById: vi.fn(async () => (found ? Some(found) : None)),
-    } as unknown as WorkSessionRepositoryPort;
+    const sessions = workSessionRepositoryFake({
+      findOneById: async () => (found ? Some(found) : None),
+    });
     transcripts = { read: vi.fn<SessionTranscriptPort['read']>(async () => outcome) };
     handler = new FindSessionTranscriptQueryHandler(
       new SessionLoaderResolver(sessions),

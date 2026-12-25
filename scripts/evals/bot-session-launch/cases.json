@@ -10,8 +10,14 @@
     {
       "id": "model-by-family",
       "message": "Use sonnet for this one: open a session on {{project}} and make the README's install section shorter.",
-      "card": ["Sonnet 5.5"],
+      "card": ["Sonnet 5.6"],
       "absent": ["permission"]
+    },
+    {
+      "id": "newest-model-by-name",
+      "message": "Start a Claude Code session on {{project}} with Opus 5.6 to add a test for the date parser.",
+      "card": ["Opus 5.6"],
+      "absent": ["effort", "permission", "base_branch"]
     },
     {
       "id": "model-and-effort",

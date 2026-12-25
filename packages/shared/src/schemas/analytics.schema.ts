@@ -3,6 +3,7 @@ import type { PlanLimitWindow } from '../protocol/usage-report.js';
 import { timeZoneSchema } from './automation.schema.js';
 import { paginationSchema } from './pagination.schema.js';
 import { planStatsDays } from './plan-stats.schema.js';
+import { uuidSchema } from './scalars.js';
 import { calendarDateSchema } from './task.schema.js';
 
 /**
@@ -19,7 +20,7 @@ export const analyticsQuerySchema = z
     /** Included. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
     /** Also answer the totals of the range of the same length just before `from`. */
     compare: z
       .enum(['true', 'false'])
@@ -48,7 +49,7 @@ export const analyticsBreakdownQuerySchema = paginationSchema
     /** Included. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
     group: z.enum(ANALYTICS_BREAKDOWN_GROUPS),
   })
   .refine((query) => query.from <= query.to, { path: ['to'] })
@@ -69,7 +70,7 @@ export const analyticsToolsQuerySchema = z
     /** Included. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
   })
   .refine((query) => query.from <= query.to, { path: ['to'] })
   .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
@@ -94,7 +95,7 @@ export const analyticsToolsBreakdownQuerySchema = paginationSchema
     /** Included. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
   })
   .refine((query) => query.from <= query.to, { path: ['to'] })
   .refine((query) => planStatsDays(query.from, query.to) <= ANALYTICS_MAX_DAYS, {
@@ -254,7 +255,7 @@ export const sessionAnalyticsQuerySchema = z
     /** Included. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
   })
   .refine((query) => query.from <= query.to, { path: ['to'] })
   .refine((query) => planStatsDays(query.from, query.to) <= SESSION_ANALYTICS_MAX_DAYS, {
@@ -273,7 +274,7 @@ export const sessionAnalyticsBreakdownQuerySchema = paginationSchema
     /** Included. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
     group: z.enum(ANALYTICS_BREAKDOWN_GROUPS),
   })
   .refine((query) => query.from <= query.to, { path: ['to'] })

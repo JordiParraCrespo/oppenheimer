@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fakeTab } from '../__tests__/fake-tab';
 import { openPendingTab } from './pending-tab';
 
 /**
@@ -10,14 +11,10 @@ import { openPendingTab } from './pending-tab';
 
 afterEach(() => vi.restoreAllMocks());
 
-function fakeTab() {
-  return { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
-}
-
 describe('openPendingTab', () => {
   it('cuts the opener and sends the tab to the address once it arrives', () => {
     const tab = fakeTab();
-    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    vi.spyOn(window, 'open').mockReturnValue(tab);
 
     openPendingTab().go('https://github.com/apps/x/installations/new?state=s');
 
@@ -26,7 +23,7 @@ describe('openPendingTab', () => {
   });
 
   it('runs onReturn once when this window gets focus back', () => {
-    vi.spyOn(window, 'open').mockReturnValue(fakeTab() as unknown as Window);
+    vi.spyOn(window, 'open').mockReturnValue(fakeTab());
     const onReturn = vi.fn();
 
     openPendingTab({ onReturn });
@@ -38,7 +35,7 @@ describe('openPendingTab', () => {
 
   it('closes the tab and stops listening when the address never comes', () => {
     const tab = fakeTab();
-    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    vi.spyOn(window, 'open').mockReturnValue(tab);
     const onReturn = vi.fn();
 
     openPendingTab({ onReturn }).close();

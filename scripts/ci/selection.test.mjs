@@ -27,7 +27,6 @@ test('a repo check the lint job runs, or its test, selects nothing', () => {
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
 
-// oppenheimer:begin web
 test("the frontend's checks and their helpers select nothing", () => {
   const files = [
     'scripts/check-frontend-structure.mjs',
@@ -39,14 +38,12 @@ test("the frontend's checks and their helpers select nothing", () => {
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
-// oppenheimer:end web
 
 test("an eval's cases select nothing", () => {
   const file = 'scripts/evals/frontend-audit/cases/u7-slab/case.json';
   assert.deepEqual(classify([file]), { global: [], lintOnly: [file], owners: [] });
 });
 
-// oppenheimer:begin web
 test('the bundle check selects the app it weighs, not everything', () => {
   assert.deepEqual(classify(['scripts/check-bundle-size.mjs']), {
     global: [],
@@ -54,7 +51,18 @@ test('the bundle check selects the app it weighs, not everything', () => {
     owners: ['@oppenheimer/web'],
   });
 });
-// oppenheimer:end web
+
+test('the API client check selects the client it reads, not everything', () => {
+  // Not the API: with only this file changed its suites have nothing to check,
+  // and `plan.mjs` would leave the check itself out with them.
+  for (const file of ['scripts/check-api-client.mjs', 'scripts/check-api-client.test.mjs']) {
+    assert.deepEqual(
+      classify([file]),
+      { global: [], lintOnly: [], owners: ['@oppenheimer/api-client'] },
+      file,
+    );
+  }
+});
 
 test('a check the test job runs is not taken for a lint-only one', () => {
   // `check:public-api` runs in the test job, so its edit must still run it.

@@ -1,9 +1,10 @@
-import type { DataSource, EntityManager, Repository } from 'typeorm';
+import { type EntityManager, Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { AggregateRoot } from '../aggregate-root.base';
 import { DomainEvent } from '../domain-event.base';
 import { OutboxService } from '../outbox/outbox.service';
 import { TypeOrmRepositoryBase } from '../typeorm-repository.base';
+import { dataSourceFake, entityManagerFake } from './typeorm-fakes.spec-support';
 
 class ThingRenamedDomainEvent extends DomainEvent {}
 
@@ -83,17 +84,17 @@ function harness(overrides: Partial<Record<'findOneBy' | 'delete' | 'update', un
     ...overrides,
   };
   const outboxInsert = vi.fn().mockResolvedValue(undefined);
-  const manager = {
+  const manager = entityManagerFake({
     getRepository: vi.fn((target: unknown) =>
       target === ThingTarget ? orm : { insert: outboxInsert },
     ),
-  } as unknown as EntityManager;
+  });
   const transaction = vi.fn(async (work: (m: EntityManager) => Promise<unknown>) => work(manager));
-  const outbox = new OutboxService({ transaction, manager } as unknown as DataSource);
+  const outbox = new OutboxService(dataSourceFake({ transaction, manager }));
   const drainer = vi.fn(async () => undefined);
   outbox.registerDrainer(drainer);
   const repository = new ThingRepository(
-    { ...orm, target: ThingTarget } as unknown as Repository<ThingRecord>,
+    Object.assign(new Repository<ThingRecord>(ThingTarget, manager), orm),
     outbox,
   );
   return { repository, orm, outboxInsert, transaction, drainer };
@@ -152,6 +153,24 @@ describe('TypeOrmRepositoryBase', () => {
 
     await expect(repository.delete(thing())).resolves.toBe(expected);
     expect(orm.delete).toHaveBeenCalledWith({ id: 'thing-1' });
+  });
+
+  it('delete stages the events of the call that removed the row, and none for the one that lost', async () => {
+    const won = harness();
+    const removed = thing();
+    removed.close();
+    await won.repository.delete(removed);
+    expect(won.outboxInsert).toHaveBeenCalledTimes(1);
+    expect(removed.domainEvents).toHaveLength(0);
+    expect(won.drainer).toHaveBeenCalledTimes(1);
+
+    const lost = harness({ delete: vi.fn().mockResolvedValue({ affected: 0 }) });
+    const gone = thing();
+    gone.close();
+    await lost.repository.delete(gone);
+    expect(lost.outboxInsert).not.toHaveBeenCalled();
+    expect(lost.drainer).not.toHaveBeenCalled();
+    expect(gone.domainEvents).toHaveLength(1);
   });
 
   describe('saveIf, the conditional write', () => {

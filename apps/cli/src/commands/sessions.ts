@@ -2,16 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { CODING_AGENT_IDS } from '@oppenheimer/shared/agents';
 import { SESSION_TRANSCRIPT_PAGE_MAX } from '@oppenheimer/shared/schemas/session-transcript';
 import { Command, Option } from 'commander';
-import type {
-  Host,
-  SentPrompt,
-  Session,
-  SessionPage,
-  SessionTranscriptPage,
-} from '../lib/api-types';
+import type { SentPrompt, Session, SessionPage, SessionTranscriptPage } from '../lib/api-types';
 import type { ApiClient } from '../lib/client';
 import { contextFor } from '../lib/context';
 import { CliError, ExitCode } from '../lib/errors';
+import { everyHost } from '../lib/every-page';
 import { type LaunchOptions, planLaunch } from '../lib/launch';
 import { describeTranscript, formatDate, render, style, table, warn } from '../lib/output';
 import { confirm } from '../lib/prompt';
@@ -63,7 +58,7 @@ function listCommand(): Command {
       const context = contextFor(this);
       const { client } = context;
       const [hosts, project] = await Promise.all([
-        client.get<Host[]>('/hosts'),
+        everyHost(client),
         options.project ? resolveProject(client, options.project) : undefined,
       ]);
       const host = options.host

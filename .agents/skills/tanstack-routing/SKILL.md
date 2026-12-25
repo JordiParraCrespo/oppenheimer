@@ -213,7 +213,6 @@ pnpm turbo run build --filter=@oppenheimer/web   # tsc -b + vite; the real check
 pnpm --filter @oppenheimer/web arch              # routes-compose and friends
 pnpm check:structure                             # the 120-line route cap
 pnpm check:bundle                                # needs a build of apps/web
-pnpm starter:check                               # if you named an optional app
 ```
 
 If you moved or renamed anything, also diff the URL surface — this is the check

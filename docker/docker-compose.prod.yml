@@ -74,7 +74,6 @@ services:
     # without nginx's headers and past any firewall (Docker's own rules
     # bypass ufw).
 
-  # oppenheimer:begin web
   web:
     image: ${WEB_IMAGE:-ghcr.io/your-org/oppenheimer-web:latest}
     restart: always
@@ -96,17 +95,13 @@ services:
     # (https://*.<PREVIEW_BASE_URL's domain>); empty, the tab cannot frame one.
     ports:
       - "3000:3000"
-  # oppenheimer:end web
 
-  # oppenheimer:begin docs
   docs:
     image: ${DOCS_IMAGE:-ghcr.io/your-org/oppenheimer-docs:latest}
     restart: always
     ports:
       - "3002:80"
-  # oppenheimer:end docs
 
-  # oppenheimer:begin runner
   runner:
     image: ${RUNNER_IMAGE:-ghcr.io/your-org/oppenheimer-runner:latest}
     restart: always
@@ -129,7 +124,6 @@ services:
     # Not published: only the API (on the compose network) talks to it.
     expose:
       - "3006"
-  # oppenheimer:end runner
 
 volumes:
   postgres_data:

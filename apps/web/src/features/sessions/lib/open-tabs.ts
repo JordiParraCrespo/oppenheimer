@@ -48,22 +48,6 @@ export function withTabOpen(keys: string[], key: string): string[] {
   return keys.includes(key) ? keys : [...keys, key];
 }
 
-/**
- * The tab to show once `key` closes, when it is the shown one: the one after
- * it, else the one before, the way a browser closes a tab; null when it was
- * the last. Closing a tab that is not shown changes nothing on screen.
- */
-export function tabAfterClosing(
-  keys: readonly string[],
-  shown: string | null,
-  key: string,
-): string | null {
-  if (shown !== key) return shown;
-  const at = keys.indexOf(key);
-  const rest = keys.filter((one) => one !== key);
-  return rest[Math.min(at, rest.length - 1)] ?? null;
-}
-
 /** What a tab's menu closes, the way a browser's does: counted from the tab it opened on. */
 export type CloseTabs = 'this' | 'others' | 'left' | 'right' | 'all';
 

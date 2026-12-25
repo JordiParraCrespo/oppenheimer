@@ -5,7 +5,7 @@ import {
   modelNamed,
   newestOfFamily,
   planBotSessionLaunch,
-} from '../domain/bot-session-launch.policy';
+} from '../domain/sessions/bot-session-launch.policy';
 
 /**
  * A bot launches a session the way the console's composer does: any model
@@ -33,7 +33,10 @@ describe('planBotSessionLaunch', () => {
     expect(modelNamed('claude-code', 'Opus-5.5')?.id).toBe('claude-opus-5-5');
     expect(modelNamed('claude-code', 'claude opus 5.5')?.id).toBe('claude-opus-5-5');
     // A bare family is that line's newest, as `claude --model opus` reads it.
-    expect(modelNamed('claude-code', 'sonnet')?.id).toBe('claude-sonnet-5-5');
+    expect(modelNamed('claude-code', 'opus')?.id).toBe('claude-opus-5-6');
+    expect(modelNamed('claude-code', 'sonnet')?.id).toBe('claude-sonnet-5-6');
+    // Its older version stays reachable by name from behind "More models".
+    expect(modelNamed('claude-code', 'sonnet 5.5')?.id).toBe('claude-sonnet-5-5');
     expect(modelNamed('claude-code', 'Fable')?.id).toBe('claude-fable-5-2');
     expect(modelNamed('claude-code', 'opus 9')).toBeNull();
   });
@@ -80,7 +83,7 @@ describe('planBotSessionLaunch', () => {
   it('refuses what the agent does not take, with what it does take', () => {
     const unknown = planBotSessionLaunch('claude-code', { model: 'gpt-6.1-sol' });
     expect(unknown).toEqual({
-      refusal: expect.stringContaining('Opus 5.5 (claude-opus-5-5, default)'),
+      refusal: expect.stringContaining('Opus 5.6 (claude-opus-5-6, default)'),
     });
     expect(planBotSessionLaunch('claude-code', { model: 'Haiku 4.5', effort: 'high' })).toEqual({
       refusal: expect.stringContaining('takes no effort'),
@@ -118,7 +121,7 @@ describe('modelChoicesByAgent', () => {
       if (CODING_AGENTS[agent].models.length === 0) continue;
       expect(choices).toContain(`${CODING_AGENTS[agent].label}: `);
     }
-    expect(choices).toContain('Opus 5.5 (claude-opus-5-5, default)');
+    expect(choices).toContain('Opus 5.6 (claude-opus-5-6, default)');
   });
 });
 

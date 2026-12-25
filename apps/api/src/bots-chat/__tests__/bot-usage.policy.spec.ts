@@ -4,7 +4,7 @@
  * missing count shown; `since` taken from a later model's first turn; the
  * models in the order the database answered.
  */
-import { botUsageOf, tokenCount } from '../domain/bot-usage.policy';
+import { botUsageOf, tokenCount } from '../domain/turns/bot-usage.policy';
 
 const counts = (input: number, output: number) => ({
   inputTokens: input,

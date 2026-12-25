@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { offsetInstantSchema } from './scalars.js';
 
 /**
  * The Inbox: one place for what needs you. Its items are not stored, they are
@@ -43,7 +44,7 @@ export const inboxItemKeySchema = z.string().max(INBOX_ITEM_KEY_MAX).regex(INBOX
 export const putInboxMarkSchema = z
   .object({
     mark: inboxMarkSchema,
-    until: z.string().datetime({ offset: true }).optional(),
+    until: offsetInstantSchema.optional(),
   })
   // A snooze needs `until`, and only a snooze takes one.
   .refine((value) => (value.mark === 'snoozed') === (value.until !== undefined), {
@@ -79,7 +80,7 @@ export const putInboxMarksSchema = z
   .object({
     itemKeys: z.array(inboxItemKeySchema).min(1).max(INBOX_MARKS_BATCH_MAX),
     mark: inboxMarkSchema.nullable(),
-    until: z.string().datetime({ offset: true }).optional(),
+    until: offsetInstantSchema.optional(),
   })
   .refine((value) => (value.mark === 'snoozed') === (value.until !== undefined), {
     path: ['until'],
@@ -153,7 +154,12 @@ export type AnswerInboxReportDto = z.infer<typeof answerInboxReportSchema>;
  */
 export const findInboxReportsSchema = z.object({
   status: inboxReportStatusSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(INBOX_REPORTS_PAGE_MAX).default(INBOX_REPORTS_PAGE_MAX),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(INBOX_REPORTS_PAGE_MAX)
+    .default(INBOX_REPORTS_PAGE_MAX),
   cursor: z.string().min(1).max(512).optional(),
 });
 export type FindInboxReportsDto = z.infer<typeof findInboxReportsSchema>;

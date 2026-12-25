@@ -141,7 +141,6 @@ import {
 } from '@oppenheimer/design-system-web/icons';
 import { JsonTree } from '@oppenheimer/design-system-web/json-tree';
 import { StatusDot } from '@oppenheimer/design-system-web/status-dot';
-import { TemplateTile, TemplateTiles } from '@oppenheimer/design-system-web/template-grid';
 import { Textarea } from '@oppenheimer/design-system-web/textarea';
 
 import { GroupHead, Spec } from './page-shell';
@@ -261,7 +260,7 @@ function ChatTranscriptBody() {
 function ChatWorkBody() {
   return (
     <div className="flex w-full max-w-184 flex-col gap-4">
-      <ToolCallGroup icon={<SearchIcon />} summary="Explored" detail="Read cancel.ts, step.ts · Searched abortSignal · Listed runner" defaultOpen>
+      <ToolCallGroup summary="Explored" detail="Read cancel.ts, step.ts · Searched abortSignal · Listed runner" defaultOpen>
         <ToolCallRow icon={<FileTextIcon />} verb="Read" target="gateway/cancel.ts" />
         <ToolCallRow icon={<SearchIcon />} verb="Searched" target="abortSignal" meta="14 results" />
         <ToolCallRow icon={<FileTextIcon />} verb="Read" target="runner/step.ts" />
@@ -282,6 +281,7 @@ function ChatWorkBody() {
           target="pnpm test runner"
           meta="exit 1"
           tone="danger"
+          error="✗ cancel.test.ts > tool ignores signal"
           output={'$ pnpm test runner\n ✓ step.test.ts (36)\n ✗ cancel.test.ts > tool ignores signal\n   expected 5000 to be less than 5100\n Tests  1 failed | 37 passed'}
         />
         <ToolCallRow icon={<FileTextIcon />} verb="Edited" target="runner/step.ts" meta={<DiffStat additions={42} deletions={8} />} />
@@ -1160,12 +1160,6 @@ function ChatChromeBody() {
       </ChatEmptyState>
       <div className="flex justify-center py-6">
         <ChatEmptyState align="center" title="Make your first bot." className="max-w-160">
-          <TemplateTiles>
-            <TemplateTile icon={<BotIcon />} name="Blank" description="Starts empty and proposes its own instructions" />
-            <TemplateTile icon={<GitPullRequestIcon />} name="GitHub" description="Reviews and lands pull requests" />
-            <TemplateTile icon={<TerminalIcon />} name="Sessions" description="Runs and watches agent sessions" />
-            <TemplateTile icon={<CheckCircleIcon />} name="Plan" description="Keeps milestones and tasks moving" />
-          </TemplateTiles>
           <p className="m-0 text-center text-sm text-fg-muted">Or type below. A new bot starts blank and proposes its own instructions.</p>
         </ChatEmptyState>
       </div>
@@ -1335,7 +1329,7 @@ export function ChatSection() {
         id="chatchrome"
         title="Header, find, empty"
         meta="chat-header.tsx"
-        desc="ChatHeader is the chat's 48px bar: the title and its branch, the run state, the tabs and the panels. Open things sit over it as ChatTabs, each with its mark and the dot of what it needs; the shown one on the canvas inside a hairline, the rest flat with their close on hover. ThreadFindBar floats top-right on ⌘F, its results row appearing with the first keystroke. ChatEmptyState is an empty thread: a statement at 34px, the composer, and the tray of what the run will use. Centred, it opens a new bot's chat over the TemplateTiles it can start from."
+        desc="ChatHeader is the chat's 48px bar: the title and its branch, the run state, the tabs and the panels. Open things sit over it as ChatTabs, each with its mark and the dot of what it needs; the shown one on the canvas inside a hairline, the rest flat with their close on hover. ThreadFindBar floats top-right on ⌘F, its results row appearing with the first keystroke. ChatEmptyState is an empty thread: a statement at 34px, the composer, and the tray of what the run will use. Centred, it opens a new bot's chat."
         code={`<ChatHeader title="Wire run cancel" meta={<ChatHeaderTag icon={<GitBranchIcon />}>acme/cancel-path</ChatHeaderTag>} status={<StatusDot state="running" pulse density="compact">Running</StatusDot>} actions={…} />`}
       >
         <ChatChromeDemo />

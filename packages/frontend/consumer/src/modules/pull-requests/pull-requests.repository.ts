@@ -4,7 +4,7 @@ import {
   type PullRequestQueueResponseDto,
   type PullRequestRowDto,
 } from '@oppenheimer/api-client';
-import { callApi, type WalkedPage, walkPages } from '@oppenheimer/frontend-core';
+import { callApi, type WalkedPage, walkPages } from '@oppenheimer/frontend-core/kernel';
 import { nextNumberedPage } from '@oppenheimer/shared/paging';
 import { injectable } from 'inversify';
 import {
@@ -59,7 +59,7 @@ function toEntity(dto: PullRequestRowDto): PullRequestEntity {
     deletions: dto.deletions,
     checks: dto.checks,
     mergeable: dto.mergeable,
-    blocker: dto.blocker ?? null,
+    blocker: dto.blocker,
     waitingSeconds: dto.waitingSeconds,
     draft: dto.draft,
     htmlUrl: dto.htmlUrl,

@@ -4,8 +4,14 @@
  * way it fails is a reason the bot can pass on rather than a throw. The
  * reader that sends it to the turn is `bot-opening-media.resolver.spec.ts`.
  */
+
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  whatsappAccountRepositoryFake,
+  whatsappDeviceFake,
+  whatsappMessageRepositoryFake,
+} from '../../../__tests__/whatsapp-ports.spec-support';
 import type { WhatsappDevicePort } from '../../../application/whatsapp-device.port';
 import type { WhatsappAccountRepositoryPort } from '../../../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../../database/whatsapp-message.repository.port';
@@ -69,9 +75,9 @@ function setup(opts: {
     ),
   };
   const handler = new SeeWhatsappImageCommandHandler(
-    accounts as WhatsappAccountRepositoryPort,
-    messages as WhatsappMessageRepositoryPort,
-    device as WhatsappDevicePort,
+    whatsappAccountRepositoryFake(accounts),
+    whatsappMessageRepositoryFake(messages),
+    whatsappDeviceFake(device),
   );
   const run = () =>
     handler.execute(

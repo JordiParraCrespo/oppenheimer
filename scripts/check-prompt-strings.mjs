@@ -40,7 +40,22 @@ const MIN_CHARS = 28;
  */
 export const LEDGER = [
   {
-    file: 'bots-chat/domain/weather-places-es.policy.ts',
+    file: 'bots-chat/application/skills/bot-skill-curation-log.factory.ts',
+    starts: 'A skill curation write was refused',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
+    file: 'bots-chat/application/messages/bot-suggestion-log.factory.ts',
+    starts: 'No suggestion for the composer',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
+    file: 'sessions/application/cloud-reply-log.factory.ts',
+    starts: 'A host could not send a cloud reply',
+    why: "a log record's message, for whoever reads the API's log",
+  },
+  {
+    file: 'bots-chat/domain/places/spanish-municipalities.data.ts',
     why: "Spain's municipality names, data a place is looked up in, not words for a model",
   },
   {
@@ -57,126 +72,126 @@ export const LEDGER = [
     why: "why a run was skipped, kept on the run's row for whoever reads it",
   },
   {
-    file: 'bots-chat/domain/bot-built-in.policy.ts',
+    file: 'bots-chat/domain/tools/bot-built-in.policy.ts',
     why: "the API routes behind each built-in command, for a client's developer",
   },
   {
-    file: 'bots-chat/domain/bot-channel-turn.policy.ts',
+    file: 'bots-chat/domain/channels/bot-channel-turn.policy.ts',
     starts: 'Done, with nothing to say here.',
     why: 'sent to the person on Telegram or WhatsApp, not to a model',
   },
   {
-    file: 'bots-chat/domain/bot-channel-turn.policy.ts',
+    file: 'bots-chat/domain/channels/bot-channel-turn.policy.ts',
     starts: 'Sorry, I can’t answer that right now.',
     why: 'sent to a contact on WhatsApp when their turn failed, not to a model',
   },
   {
-    file: 'bots-chat/domain/bot-channel-turn.policy.ts',
+    file: 'bots-chat/domain/channels/bot-channel-turn.policy.ts',
     starts: 'Waiting for your approval in Oppenheimer:',
     why: 'sent to the person on Telegram, WhatsApp or Slack with the console link, not to a model',
   },
   {
-    file: 'bots-chat/domain/bot-channel-turn.policy.ts',
+    file: 'bots-chat/domain/channels/bot-channel-turn.policy.ts',
     starts: 'Waiting for your answers in Oppenheimer:',
     why: 'sent to the person on Telegram, WhatsApp or Slack with the console link, not to a model',
   },
   {
-    file: 'bots-chat/domain/bot-approval.entity.ts',
+    file: 'bots-chat/domain/approvals/bot-approval.entity.ts',
     starts: 'expired: the owner wrote',
     why: "the reason on an approval's domain event, for whoever reads the outbox",
   },
   {
-    file: 'bots-chat/domain/bot-goal.entity.ts',
+    file: 'bots-chat/domain/follow-ups/bot-goal.entity.ts',
     starts: 'The bot said the goal is met.',
     why: "a goal's stored claim when the bot gave no words",
   },
   {
-    file: 'bots-chat/domain/bot-turn.entity.ts',
+    file: 'bots-chat/domain/turns/bot-turn.entity.ts',
     starts: 'The turn was interrupted.',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/domain/bot-rule-review.policy.ts',
+    file: 'bots-chat/domain/approvals/bot-rule-review.policy.ts',
     starts: 'Auto-approved by your rule',
     why: "a step's line in the chat, for the person",
   },
   {
-    file: 'bots-chat/domain/bot-rule-review.policy.ts',
+    file: 'bots-chat/domain/approvals/bot-rule-review.policy.ts',
     starts: 'Your rules could not be checked',
     why: "an approval card's note, for the person",
   },
   {
-    file: 'bots-chat/domain/bot-auto-review.policy.ts',
+    file: 'bots-chat/domain/approvals/bot-auto-review.policy.ts',
     starts: 'Auto could not review',
     why: "an approval card's note, for the person",
   },
   {
-    file: 'bots-chat/domain/bot-auto-review.policy.ts',
+    file: 'bots-chat/domain/approvals/bot-auto-review.policy.ts',
     starts: 'Auto cannot read all',
     why: "an approval card's note, for the person",
   },
   {
-    file: 'bots-chat/domain/bot-session-activity.policy.ts',
+    file: 'bots-chat/domain/sessions/bot-session-activity.policy.ts',
     starts: 'that follow-up never reached the host',
     why: "one phrase of a table with one per kind of a session's activity entry; the others are short labels, and the table stays whole",
   },
   {
-    file: 'bots-chat/domain/bot-session-activity.policy.ts',
+    file: 'bots-chat/domain/sessions/bot-session-activity.policy.ts',
     starts: 'the pending decision was answered',
     why: "one phrase of a table with one per kind of a session's activity entry; the others are short labels, and the table stays whole",
   },
   {
-    file: 'bots-chat/domain/bot-session-activity.policy.ts',
+    file: 'bots-chat/domain/sessions/bot-session-activity.policy.ts',
     starts: 'the agent no longer waits on a decision',
     why: "one phrase of a table with one per kind of a session's activity entry; the others are short labels, and the table stays whole",
   },
   {
-    file: 'bots-chat/domain/bot-session-wait.policy.ts',
+    file: 'bots-chat/domain/sessions/bot-session-wait.policy.ts',
     starts: 'had its task expire',
     why: 'one phrase of a table of short ones for how a task ended; the table stays whole',
   },
   {
-    file: 'bots-chat/application/bot-session-search.policy.ts',
+    file: 'bots-chat/application/sessions/bot-session-search.policy.ts',
     starts: 'question or permission asked',
     why: "one of a table of short labels for a session's activity",
   },
   {
-    file: 'bots-chat/application/bot-turn-failure-report.policy.ts',
+    file: 'bots-chat/application/turns/bot-turn-failure-report.policy.ts',
     starts: 'The turn ended without saying why',
     why: 'a failure report for the error tracker',
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'The turn ended without saying how',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'Stopped: the model sent nothing',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'Stopped: the turn kept repeating',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'Stopped: the turn made',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'Stopped at the step limit',
     why: "a turn's stored error, shown to the person",
   },
   {
-    file: 'bots-chat/application/turn-transcript.policy.ts',
+    file: 'bots-chat/application/turns/turn-transcript.policy.ts',
     starts: 'The turn could not be saved',
     why: "a storage error's message",
   },
   {
-    file: 'bots-chat/application/bot-cloud-session.policy.ts',
+    file: 'bots-chat/application/sessions/bot-cloud-session.policy.ts',
     starts: 'Start a   cloud session',
     why: "the line on the person's approval card for a cloud session",
   },
@@ -291,6 +306,23 @@ function isSentence(node) {
 
 const NOT_WORDS_CALLS = /(logger\.|console\.|\.query$|^promptText$)/;
 const NOT_WORDS_NEW = /(Exception$|^Error$|^AppError$|^RegExp$|^Logger$|DomainEvent$)/;
+/** Where a module's named `AppError` classes are built, whatever each is called. */
+const NAMED_ERRORS_MODULE = /-errors\.factory$/;
+
+/** Whether the file imports the class, or the raiser, from a module's error factory. */
+function isFromErrorFactory(name, source) {
+  return source.statements.some((statement) => {
+    if (!ts.isImportDeclaration(statement)) return false;
+    if (!NAMED_ERRORS_MODULE.test(statement.moduleSpecifier.text)) return false;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) return false;
+    return bindings.elements.some((element) => element.name.text === name);
+  });
+}
+
+const isExceptionClass = (name, source) =>
+  NOT_WORDS_NEW.test(name) || isFromErrorFactory(name, source);
+
 const COMPARISONS = new Set([
   ts.SyntaxKind.EqualsEqualsEqualsToken,
   ts.SyntaxKind.ExclamationEqualsEqualsToken,
@@ -347,7 +379,15 @@ const NOT_WORDS = [
     name: "an exception's message, a pattern or a domain event",
     direct: true,
     is: (parent, _child, source) =>
-      ts.isNewExpression(parent) && NOT_WORDS_NEW.test(parent.expression.getText(source)),
+      ts.isNewExpression(parent) && isExceptionClass(parent.expression.getText(source), source),
+  },
+  {
+    name: 'a catalog error chosen while running',
+    direct: true,
+    is: (parent, child, source) =>
+      ts.isCallExpression(parent) &&
+      parent.expression !== child &&
+      isFromErrorFactory(parent.expression.getText(source), source),
   },
   {
     name: "a log line, a query or a prompt's id",

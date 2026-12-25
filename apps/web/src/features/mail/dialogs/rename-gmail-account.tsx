@@ -21,11 +21,11 @@ export function RenameGmailAccountDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const rename = useRenameGmailConnection({ onSuccess: onClose });
+  const rename = useRenameGmailConnection();
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent closeLabel={t('common.close')}>
+    <Dialog open onOpenChange={(open) => !open && !rename.isPending && onClose()}>
+      <DialogContent closeLabel={t('common.close')} showCloseButton={!rename.isPending}>
         <DialogHeader>
           <DialogTitle>{t('settings.mail.renameTitle')}</DialogTitle>
           <DialogDescription>
@@ -38,7 +38,11 @@ export function RenameGmailAccountDialog({
             <GmailLabelForm
               label={connection.label}
               isPending={rename.isPending}
-              onSubmit={({ label }) => rename.mutate({ id: connection.id, label })}
+              // On the call, not the hook: an answer that comes after this dialog
+              // is gone must not close the one opened since.
+              onSubmit={({ label }) =>
+                rename.mutate({ id: connection.id, label }, { onSuccess: onClose })
+              }
               onCancel={onClose}
             />
           </div>

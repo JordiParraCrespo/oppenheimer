@@ -42,7 +42,7 @@ export function BotHomeHost({ botId }: { botId: string }) {
                 </EmptyState.Description>
               </EmptyState.Header>
               <EmptyState.Content>
-                <Button variant="secondary" size="sm" render={<Link to="/settings/hosts/new" />}>
+                <Button size="sm" render={<Link to="/settings/hosts/new" />}>
                   {t('bots.settings.homeHost.addHost')}
                 </Button>
               </EmptyState.Content>
@@ -57,9 +57,12 @@ export function BotHomeHost({ botId }: { botId: string }) {
             error={
               save.error ? resolveError(save.error, t('bots.settings.homeHost.failed')) : undefined
             }
-            onSubmit={(input) => {
+            onSubmit={(input, onSaved) => {
               setSaved(false);
-              save.mutate({ id: bot.id, input });
+              save.mutate(
+                { id: bot.id, input },
+                { onSuccess: ({ homeHostId }) => onSaved({ homeHostId }) },
+              );
             }}
             onDiscard={() => save.reset()}
           />
@@ -78,9 +81,12 @@ export function BotHomeHost({ botId }: { botId: string }) {
               ? resolveError(saveRuntime.error, t('bots.settings.runtime.failed'))
               : undefined
           }
-          onSubmit={(input) => {
+          onSubmit={(input, onSaved) => {
             setRuntimeSaved(false);
-            saveRuntime.mutate({ id: bot.id, input });
+            saveRuntime.mutate(
+              { id: bot.id, input },
+              { onSuccess: ({ runtime }) => onSaved({ runtime }) },
+            );
           }}
           onDiscard={() => saveRuntime.reset()}
         />

@@ -1,16 +1,19 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { cloudRunsFake } from '../../../../cloud-agents/__tests__/cloud-agents-ports.spec-support';
 import type { CloudRunsPort } from '../../../../cloud-agents/application/cloud-runs.port';
 import { CloudAgentErrors } from '../../../../cloud-agents/domain/cloud-agents.errors';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { CloudFollowUpResolver } from '../../../application/cloud-follow-up.resolver';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
 import { SessionPromptTyperResolver } from '../../../application/session-prompt-typer.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
+import type { SessionAppendOutcome } from '../../../database/work-session.repository.port';
 import { SessionCloudRunEntity } from '../../../domain/session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
+import { WorkSessionEventEntity } from '../../../domain/work-session-event.entity';
 import { SendSessionPromptCommand } from '../../send-session-prompt/send-session-prompt.command';
 import { SendSessionPromptCommandHandler } from '../send-session-prompt.command-handler';
 
@@ -63,7 +66,21 @@ function sessionAt(observed: string | null) {
 }
 
 /** A claim that won: the `prompt.sent` row it appended. */
-const APPENDED = { accepted: [], rejected: [], appended: [{ seq: 3 }] };
+function appended(session: WorkSessionEntity): SessionAppendOutcome {
+  return {
+    accepted: [],
+    rejected: [],
+    appended: [
+      WorkSessionEventEntity.createNew({
+        sessionId: session.id,
+        seq: 3,
+        idempotencyKey: 'prompt-sent',
+        source: 'api',
+        kind: SESSION_EVENT_KINDS.PROMPT_SENT,
+      }),
+    ],
+  };
+}
 
 /** `claims` is whether the conditional append wins the row (another prompt may have first). */
 function harness(
@@ -78,25 +95,21 @@ function harness(
     summary: null,
   }),
 ) {
-  const sessions = {
-    findOneById: vi.fn().mockResolvedValue(Some(session)),
-    appendEvents: vi.fn().mockResolvedValue(APPENDED),
-    saveCloudRunIf: vi.fn().mockResolvedValue(true),
-    appendEventsIf: vi
-      .fn()
-      .mockImplementation(
-        async (_session, _events, holds: (fold: unknown, turn: unknown) => boolean) =>
-          claims && holds(session.fold, session.latestTurn) ? APPENDED : null,
-      ),
-  } as unknown as WorkSessionRepositoryPort;
-  const dispatch = {
+  const sessions = workSessionRepositoryFake({
+    findOneById: async () => Some(session),
+    appendEvents: async () => appended(session),
+    saveCloudRunIf: async () => true,
+    appendEventsIf: async (_session, _events, holds) =>
+      claims && holds(session.fold, session.latestTurn) ? appended(session) : null,
+  });
+  const dispatch = sessionDispatchFake({
     typeKeys: vi
       .fn()
       .mockResolvedValue(
         delivered ? { delivered, hints: [] } : { delivered, hints: ['host_offline'] },
       ),
-  } as unknown as SessionDispatchPort;
-  const runs = { launch: vi.fn(), read: vi.fn(), followUp: vi.fn(followUp) };
+  });
+  const runs = cloudRunsFake({ followUp });
   const handler = new SendSessionPromptCommandHandler(
     new SessionLoaderResolver(sessions),
     new SessionPromptTyperResolver(sessions, dispatch),
@@ -128,7 +141,7 @@ describe('SendSessionPromptCommandHandler', () => {
     );
     expect(dispatch.typeKeys).toHaveBeenCalledWith(session, {
       window: 0,
-      keys: ['Now run the tests', '\r'],
+      keys: ['\u001b[200~Now run the tests\u001b[201~', '\r'],
       gapMs: 60,
     });
     expect(vi.mocked(sessions.appendEventsIf).mock.invocationCallOrder[0]).toBeLessThan(
@@ -173,11 +186,17 @@ describe('SendSessionPromptCommandHandler', () => {
     const { handler, sessions } = harness(session);
     await handler.execute(prompt(session));
     const holds = vi.mocked(sessions.appendEventsIf).mock.calls[0][2];
-    const justSent = { seq: 1, origin: 'follow_up', state: 'queued' } as const;
+    const prompted = sessionAt('idle');
+    prompted.recordEvent({
+      seq: 3,
+      kind: SESSION_EVENT_KINDS.PROMPT_SENT,
+      payload: { text: 'Now run the tests' },
+      occurredAt: new Date(),
+    });
+    const justSent = prompted.latestTurn;
+    expect(justSent).toMatchObject({ origin: 'follow_up', state: 'queued' });
     expect(holds({ ...session.fold, lastEventAt: new Date() }, null)).toBe(true);
-    expect(holds({ ...session.fold, lastEventAt: new Date() }, { ...justSent } as never)).toBe(
-      false,
-    );
+    expect(holds({ ...session.fold, lastEventAt: new Date() }, justSent)).toBe(false);
   });
 
   it('refuses a stopped session with SESSIONS_014', async () => {

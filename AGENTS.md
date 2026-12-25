@@ -52,7 +52,8 @@ apps/        api (NestJS control plane) · web (Vite + TanStack Router console)
              runner (Go host agent) · docs (Docusaurus) · extension (Chrome)
              web-showcase (Next.js gallery of the design system) · mobile (Expo)
              cli (`opp`, commander) · mcp (MCP server, stdio + Streamable HTTP)
-packages/    shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
+packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on nothing)
+             shared (Zod schemas, types, CASL, scope + flag catalogs, the link protocol)
              auth (Better Auth config) · env (root .env loader) · tsconfig
              http-client (the transport cli and mcp call the API through)
              translations (i18n JSON)
@@ -68,7 +69,7 @@ Who uses whom:
 
 ```
 tsconfig → everything · env → api · shared → api, auth, backend/core, frontend/*
-backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
+agents-sdk → backend/agents · backend/* → api (ddd depends on nothing; agents is the only code that imports an agent SDK)
 translations → web, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web
@@ -79,17 +80,6 @@ http-client → cli, mcp
 Each app and package has a `README.md` (purpose, exports, usage) and an
 `AGENTS.md` (the rules an agent needs there). Every `CLAUDE.md` in the repo is
 a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
-
-<!-- oppenheimer:begin starter -->
-Every app above except `api` is optional. `scripts/starter/features.json`
-lists them with the paths and marked config blocks that go with each one, and
-`/starter-init` is the skill that turns the starter into a project: a short
-dialog about what the user is building, a proposal of what to keep, then
-`scripts/starter/prune.mjs` removes the rest and the skill rewrites the prose.
-When you add a file that mentions an optional app (CI, compose,
-`.env.example`, a sidebar), wrap the lines in `# oppenheimer:begin <id>` /
-`# oppenheimer:end <id>`; `pnpm starter:check` fails otherwise.
-<!-- oppenheimer:end starter -->
 
 ## Hard rules
 
@@ -150,10 +140,8 @@ When you add a file that mentions an optional app (CI, compose,
   `apps/docs/docs/errors.md`. New copy goes in `packages/translations`.
 - A test names the behavior it protects and the regression that breaks it,
   lives at the owner boundary, and needs no test-only production seam.
-<!-- oppenheimer:begin web -->
 - A library that holds module state installs once for `apps/web`: the list
   is `singletons` in `apps/web/package.json`, held by `pnpm check:singletons`.
-<!-- oppenheimer:end web -->
 
 ## Where to read more
 
@@ -213,18 +201,12 @@ pnpm arch                 # Architecture boundaries (dependency-cruiser), API an
 pnpm check:structure      # Frontend layout contract
 pnpm check:flags          # Feature flags: none past expiry, none declared but unread
 pnpm check:duplication    # Copied code under its budget (scripts/duplication-budget.json)
-# oppenheimer:begin web
 pnpm check:singletons     # One installed copy of each React singleton for apps/web (pnpm-lock.yaml)
-# oppenheimer:end web
 pnpm docker:dev           # Start Postgres + Redis
 pnpm ci:local             # CI, locally: what the branch touches (--all for everything, --dirty to lint uncommitted work)
-# oppenheimer:begin e2e
 node scripts/stack/stack.mjs up [--web]  # The stack the e2e suites run against (e2e/README.md)
-# oppenheimer:end e2e
 pnpm generate:api-client  # Regenerate the typed API client (no database needed)
-# oppenheimer:begin docs
 pnpm generate:guide       # Bundle the docs site's user guide for the bots, after editing apps/docs/docs/guide
-# oppenheimer:end docs
 ```
 
 `package.json` lists the rest (`check:compiler`, `check:unused`,

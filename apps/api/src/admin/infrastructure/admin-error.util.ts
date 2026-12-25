@@ -1,3 +1,4 @@
+import { namedCatalogErrors } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
 import {
   type BetterAuthFailure,
@@ -50,4 +51,25 @@ export function mapAdminError({ upstreamCode, status }: BetterAuthFailure): Erro
   return fallbackFor(status);
 }
 
-export const invokeAdminApi = betterAuthInvoker(mapAdminError);
+const { classes, raise } = namedCatalogErrors('Admin', AdminErrors);
+
+/**
+ * One class per `AdminErrors` entry, built from the catalog so none can drift
+ * from it or be missing: code that throws or catches an admin failure names it
+ * (`instanceof AdminNotAllowedError`) instead of comparing codes. Each is an
+ * `AppError` of its entry and nothing more, so the problem document a client
+ * reads is the one a plain `AppError` of the entry renders.
+ */
+export const ADMIN_ERROR_CLASSES = classes;
+
+export const AdminUserNotFoundError = ADMIN_ERROR_CLASSES.USER_NOT_FOUND;
+export const AdminUserAlreadyExistsError = ADMIN_ERROR_CLASSES.USER_ALREADY_EXISTS;
+export const AdminNotAllowedError = ADMIN_ERROR_CLASSES.NOT_ALLOWED;
+export const AdminSelfTargetForbiddenError = ADMIN_ERROR_CLASSES.SELF_TARGET_FORBIDDEN;
+export const AdminInvalidRoleError = ADMIN_ERROR_CLASSES.INVALID_ROLE;
+export const AdminBannedUserError = ADMIN_ERROR_CLASSES.BANNED_USER;
+export const AdminRequestRejectedError = ADMIN_ERROR_CLASSES.REQUEST_REJECTED;
+export const AdminUpstreamFailedError = ADMIN_ERROR_CLASSES.UPSTREAM_FAILED;
+export const AdminSessionNotFoundError = ADMIN_ERROR_CLASSES.SESSION_NOT_FOUND;
+
+export const invokeAdminApi = betterAuthInvoker(mapAdminError, raise);

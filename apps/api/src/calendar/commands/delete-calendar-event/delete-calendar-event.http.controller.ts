@@ -34,7 +34,11 @@ export class DeleteCalendarEventHttpController {
   @HttpCode(204)
   @CheckPolicies({ action: 'delete', subject: 'Calendar' })
   @RequireScopes('calendar:write')
-  @ApiOperation({ summary: 'Delete an event' })
+  @ApiOperation({
+    summary: 'Delete an event',
+    description:
+      'For good. Only an event kept here: one read from a Google calendar is changed in Google.',
+  })
   @ApiResponse({ status: 204 })
   @ApiProblemResponse({ status: 404, description: 'Event not found', code: 'CALENDAR_001' })
   async delete(

@@ -11,6 +11,7 @@ import {
   type SessionWaitView,
   sessionLaunchBody,
 } from '@oppenheimer/shared/sessions';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { z } from 'zod';
 import type { OppenheimerClient } from '../client';
 import { defineTool } from './tool';
@@ -115,7 +116,7 @@ export async function waitForSession(
   afterSeq?: number,
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<{ settled: boolean; tookWork?: boolean; session: SessionView }> {
-  const deadline = Date.now() + seconds * 1_000;
+  const deadline = Time.now().add(Duration.seconds(seconds));
   let cursor = afterSeq ?? 0;
   let tookWork = false;
   for (;;) {
@@ -135,7 +136,7 @@ export async function waitForSession(
       }
       if (isWorkSettled(session, tookWork)) return { settled: true, tookWork, session };
     }
-    if (Date.now() + 3_000 > deadline) {
+    if (Time.now().add(Duration.seconds(3)).isAfter(deadline)) {
       return afterSeq === undefined
         ? { settled: false, session }
         : { settled: false, tookWork, session };

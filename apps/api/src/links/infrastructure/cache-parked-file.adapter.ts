@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import { Duration } from '@oppenheimer/backend-core';
 import type { SessionFileMediaType } from '@oppenheimer/shared/protocol';
 import type {
   ClaimedFile,
@@ -13,9 +14,9 @@ import type { StagedFileReaderPort } from '../application/staged-file-reader.por
 
 // The keys keep their first name: an entry written before a deploy is still
 // found after it.
-const PARKED = 'session-image:';
-const STAGED = 'session-image:staged:';
-const OWNER = 'session-image:owner:';
+const PARKED = 'session-image';
+const STAGED = 'session-image:staged';
+const OWNER = 'session-image:owner';
 
 /**
  * Two minutes for a paste: long enough for a runner on a slow link to pull the
@@ -27,10 +28,10 @@ export const PARKED_FILE_TTL_SECONDS = 120;
  * An hour for a first task's files: they must outlast a create that waits for
  * its host to reconnect, and the log names them until then.
  */
-export const CLAIMED_FILE_TTL_SECONDS = 60 * 60;
+export const CLAIMED_FILE_TTL_SECONDS = Duration.hours(1).toSeconds();
 
 /** Ten minutes: uploads happen when the task is sent, so this only outlasts a create and its retry. */
-export const STAGED_FILE_TTL_SECONDS = 10 * 60;
+export const STAGED_FILE_TTL_SECONDS = Duration.minutes(10).toSeconds();
 
 /**
  * How many uploads one person may have waiting. Each is up to 5 MB in the
@@ -60,8 +61,8 @@ export class CacheParkedFileAdapter implements ParkedFilePort, StagedFileReaderP
   constructor(private readonly cache: CacheService) {}
 
   async park(commandId: string, file: ParkedFile): Promise<void> {
-    await this.cache.set<Parked>(
-      PARKED + commandId,
+    await this.cache.set(
+      parkedKey(commandId),
       {
         hostId: file.hostId,
         sessionId: file.sessionId,
@@ -74,25 +75,26 @@ export class CacheParkedFileAdapter implements ParkedFilePort, StagedFileReaderP
 
   async stage(file: StagedFile): Promise<string | undefined> {
     const id = contentId(file);
-    const ownerKey = `${OWNER + file.organizationId}:${file.userId}`;
-    // Only the ids still staged count: an expired one freed its place.
-    const listed = (await this.cache.get<string[]>(ownerKey)) ?? [];
-    const alive = await this.cache.mget<Staged>(listed.map((staged) => STAGED + staged));
-    const waiting = listed.filter((_, i) => alive[i] !== undefined && listed[i] !== id);
-    // Staging the same bytes again takes no new place.
-    if (waiting.length >= STAGED_FILES_PER_OWNER) return undefined;
-    await this.cache.set<Staged>(
-      STAGED + id,
+    const staged: Staged = {
+      organizationId: file.organizationId,
+      userId: file.userId,
+      mediaType: file.mediaType,
+      data: file.data.toString('base64'),
+    };
+    // Counted and written in one step, so uploads sent at once cannot pass the
+    // cap together. An expired file frees its place, and the same bytes again
+    // take no new one.
+    const stored = await this.cache.setWithinLimit(
       {
-        organizationId: file.organizationId,
-        userId: file.userId,
-        mediaType: file.mediaType,
-        data: file.data.toString('base64'),
+        index: cacheKey<string[]>(OWNER, file.organizationId, file.userId),
+        namespace: STAGED,
+        id,
+        limit: STAGED_FILES_PER_OWNER,
       },
+      staged,
       STAGED_FILE_TTL_SECONDS,
     );
-    await this.cache.set(ownerKey, [...waiting, id], STAGED_FILE_TTL_SECONDS);
-    return id;
+    return stored ? id : undefined;
   }
 
   async claim(
@@ -107,8 +109,8 @@ export class CacheParkedFileAdapter implements ParkedFilePort, StagedFileReaderP
         // A fresh id per claim: the same screenshot in two sessions is two
         // pulls by two hosts, never one record they race for.
         const imageId = randomUUID();
-        await this.cache.set<Parked>(
-          PARKED + imageId,
+        await this.cache.set(
+          parkedKey(imageId),
           { ...target, mediaType: file.mediaType, data: file.data },
           CLAIMED_FILE_TTL_SECONDS,
         );
@@ -126,11 +128,11 @@ export class CacheParkedFileAdapter implements ParkedFilePort, StagedFileReaderP
   }
 
   async collect(imageId: string, hostId: string): Promise<ParkedFile | undefined> {
-    const key = PARKED + imageId;
-    const peeked = await this.cache.get<Parked>(key);
+    const key = parkedKey(imageId);
+    const peeked = await this.cache.get(key);
     if (!peeked || peeked.hostId !== hostId) return undefined;
     // Taken in one command, so two pulls of one id cannot both succeed.
-    const stored = await this.cache.take<Parked>(key);
+    const stored = await this.cache.take(key);
     if (!stored) return undefined;
     return {
       hostId: stored.hostId,
@@ -146,11 +148,15 @@ export class CacheParkedFileAdapter implements ParkedFilePort, StagedFileReaderP
     owner: StagedFileOwner,
   ): Promise<Staged[] | undefined> {
     if (ids.length === 0) return [];
-    const found = await this.cache.mget<Staged>(ids.map((id) => STAGED + id));
+    const found = await this.cache.mget(ids.map((id) => cacheKey<Staged>(STAGED, id)));
     const mine = (file: Staged | undefined): file is Staged =>
       file?.organizationId === owner.organizationId && file?.userId === owner.userId;
     return found.every(mine) ? found : undefined;
   }
+}
+
+function parkedKey(id: string): CacheKey<Parked> {
+  return cacheKey(PARKED, id);
 }
 
 /**

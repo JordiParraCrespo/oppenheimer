@@ -1,4 +1,4 @@
-import type { AppError } from '@oppenheimer/frontend-core';
+import { type AppError, assignProps } from '@oppenheimer/frontend-core/kernel';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type {
   AutomationPausedReason,
@@ -32,6 +32,32 @@ type BotAvatarFace = { color: BotAvatarColor; seed: string; parts: BotFace | nul
  */
 const faces = new WeakMap<BotEntity, BotAvatarFace>();
 
+/** What a {@link BotEntity} is made from: the fields with a default are optional. */
+export type BotEntityProps = Pick<
+  BotEntity,
+  | 'id'
+  | 'name'
+  | 'description'
+  | 'avatarColor'
+  | 'groupId'
+  | 'position'
+  | 'homeHostId'
+  | 'provider'
+  | 'model'
+  | 'effort'
+  | 'permission'
+  | 'learnAutomatically'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'lastActivityAt'
+> &
+  Partial<
+    Pick<
+      BotEntity,
+      'lastMessagePreview' | 'sections' | 'avatarFace' | 'unread' | 'urgentNoticesTo' | 'runtime'
+    >
+  >;
+
 /**
  * A bot as the console needs it: who it is, where it sits in the Employees
  * sidebar, the host it runs on and how its turns start. What it is told and
@@ -39,41 +65,43 @@ const faces = new WeakMap<BotEntity, BotAvatarFace>();
  * {@link BotMemoryFactEntity}).
  */
 export class BotEntity {
-  constructor(
-    public readonly id: string,
-    public readonly name: string,
-    public readonly description: string,
-    public readonly avatarColor: BotAvatarColor,
-    /** Its sidebar group; `null` is Ungrouped. */
-    public readonly groupId: string | null,
-    /** Its order inside its group, from 0. */
-    public readonly position: number,
-    /** The host its turns run on; `null` until one is chosen. */
-    public readonly homeHostId: string | null,
-    /** Who answers it: Anthropic, GLM or OpenAI. */
-    public readonly provider: BotProvider,
-    /** A model id its provider offers; `null` runs the provider's default. */
-    public readonly model: string | null,
-    public readonly effort: SessionEffort | null,
-    public readonly permission: BotPermission,
-    public readonly learnAutomatically: boolean,
-    public readonly createdAt: Date,
-    public readonly updatedAt: Date,
-    /** When it last changed; from the chat slice, its last message. */
-    public readonly lastActivityAt: Date,
-    /** The start of its last message; `null` before the first. */
-    public readonly lastMessagePreview: string | null = null,
-    /** The console sections whose sidebar lists it beside Employees, in catalog order. */
-    public readonly sections: BotSection[] = [],
-    /** The face its owner picked; `null` wears the one its id picks. */
-    public readonly avatarFace: BotFace | null = null,
-    /** Whether its chat has a message newer than the person last read it, on any device. */
-    public readonly unread: boolean = false,
-    /** Where its urgent notices also go, in its owner's own chat there; `null` for the Inbox alone. */
-    public readonly urgentNoticesTo: BotUrgentChannel | null = null,
-    /** Where its owner's turns run: in Oppenheimer, or as Claude Code in its home on its home host. */
-    public readonly runtime: BotRuntime = 'oppenheimer',
-  ) {}
+  readonly id!: string;
+  readonly name!: string;
+  readonly description!: string;
+  readonly avatarColor!: BotAvatarColor;
+  /** Its sidebar group; `null` is Ungrouped. */
+  readonly groupId!: string | null;
+  /** Its order inside its group, from 0. */
+  readonly position!: number;
+  /** The host its turns run on; `null` until one is chosen. */
+  readonly homeHostId!: string | null;
+  /** Who answers it: Anthropic, GLM or OpenAI. */
+  readonly provider!: BotProvider;
+  /** A model id its provider offers; `null` runs the provider's default. */
+  readonly model!: string | null;
+  readonly effort!: SessionEffort | null;
+  readonly permission!: BotPermission;
+  readonly learnAutomatically!: boolean;
+  readonly createdAt!: Date;
+  readonly updatedAt!: Date;
+  /** When it last changed; from the chat slice, its last message. */
+  readonly lastActivityAt!: Date;
+  /** The start of its last message; `null` before the first. */
+  readonly lastMessagePreview: string | null = null;
+  /** The console sections whose sidebar lists it beside Employees, in catalog order. */
+  readonly sections: BotSection[] = [];
+  /** The face its owner picked; `null` wears the one its id picks. */
+  readonly avatarFace: BotFace | null = null;
+  /** Whether its chat has a message newer than the person last read it, on any device. */
+  readonly unread: boolean = false;
+  /** Where its urgent notices also go, in its owner's own chat there; `null` for the Inbox alone. */
+  readonly urgentNoticesTo: BotUrgentChannel | null = null;
+  /** Where its owner's turns run: in Oppenheimer, or as Claude Code in its home on its home host. */
+  readonly runtime: BotRuntime = 'oppenheimer';
+
+  constructor(props: BotEntityProps) {
+    assignProps(this, props);
+  }
 
   /**
    * What its avatar draws: its colour, its id (which picks a face) and the

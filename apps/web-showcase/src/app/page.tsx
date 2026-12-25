@@ -73,13 +73,13 @@ import {
   MilestoneTimelineDemo,
 } from '../components/plan-stats-demos';
 import { ShareSection } from '../components/share-demos';
-import { NumberStepperDemo, PillGroupDemo, SwitchDemo } from '../components/control-demos';
+import { PillGroupDemo, SwitchDemo } from '../components/control-demos';
 import { FigureTableDemo } from '../components/figure-table-demos';
 import { KpiTileDemo } from '../components/kpi-tile-demos';
 import { PullRequestAnalyticsDemo } from '../components/pr-analytics-demos';
 import { DragPrimitivesDemo } from '../components/drag-demos';
 import { LauncherDemo } from '../components/launcher-demos';
-import { PlanDialogsDemo, SessionPaneHeaderDemo } from '../components/plan-dialog-demos';
+import { PlanDialogsDemo } from '../components/plan-dialog-demos';
 import { TaskBoardDemo, TaskPriorityIcons, TaskSelectionDemo, TaskStatusDots } from '../components/task-board-demos';
 import {
   AccountMenuDemo,
@@ -112,7 +112,6 @@ import {
   RunHistoryDemo,
   RoutineTableDemo,
   RunsListDemo,
-  TemplateGridDemo,
   FieldSelectGroupDemo,
   RoutineEditorDemo,
   RoutineItemsDemo,
@@ -181,7 +180,7 @@ export default function Page() {
       <Spec
         id="type"
         title="Typography"
-        meta="SF Pro Text · SF Pro Display · SF Mono"
+        meta="Inter · the system mono"
         desc="One typeface doing every job. Display is the same family at 600 with tighter tracking, from 21px up. Tracking follows the inverse-size rule: the larger, the tighter. Weight never exceeds 600. Every number a human compares is mono and tabular."
       >
         <TypeLadder />
@@ -242,7 +241,7 @@ export default function Page() {
         id="wordmark"
         title="Wordmark · BrandMark"
         meta="wordmark.tsx · brand-mark.tsx"
-        desc="The name is the wordmark: SF Pro Display 600 at -0.032em. The mark is a white fedora on an ink tile, the same in both themes: the rail's top, beside the name on sign-in and the public pages, the favicons and the extension's icons."
+        desc="The name is the wordmark: Inter 600 at -0.032em. The mark is a white fedora on an ink tile, the same in both themes: the rail's top, beside the name on sign-in and the public pages, the favicons and the extension's icons."
         code={`<Wordmark />`}
       >
         <Swatch label="18px">
@@ -897,16 +896,6 @@ export default function Page() {
       </Spec>
 
       <Spec
-        id="numberstepper"
-        title="NumberStepper"
-        meta="number-stepper.tsx"
-        desc="A small bounded count a person nudges: Parallel sessions (1–8), Hop limit (1–6). Minus, the value in mono 28px wide, plus, on a pill track with 2px of inset; a button at its bound turns off, and the value stays typeable and steps with the arrow keys. A number with a unit and room to type is an Input."
-        code={`<NumberStepper value={parallel} onValueChange={setParallel} min={1} max={8} aria-label="Parallel sessions" />`}
-      >
-        <NumberStepperDemo />
-      </Spec>
-
-      <Spec
         id="disclosure"
         title="Disclosure"
         meta="disclosure.tsx"
@@ -1266,22 +1255,6 @@ export default function Page() {
       </Spec>
 
       <Spec
-        id="sessionpane"
-        title="SessionPaneHeader"
-        meta="session-pane-header.tsx"
-        desc="The bar over a session's terminal, on the pane's card with a hairline under it: the session in mono, its run state on StatusDot, and on the right what drives it (agent, model, repository) in small mono. A session opened from a task leads with the way back to it, a quiet link with the task's title and a slash, no glyph. actions closes the bar on the right: a shared session's guest sees the access the share gives them and Leave there, with the wordmark leading. TerminalStatusBar is the terminal's own band along its bottom."
-        code={`<SessionPaneHeader
-  state="needs-input"
-  name="biometric-unlock"
-  stateLabel="Needs input"
-  meta="claude-code · opus 4.6 · xrp-mobile"
-  back={<SessionPaneBack render={<RouterLink to="/plan/tasks/$id" params={{ id }} />}>Biometric unlock on Android</SessionPaneBack>}
-/>`}
-      >
-        <SessionPaneHeaderDemo />
-      </Spec>
-
-      <Spec
         id="launcher"
         title="Launcher"
         meta="launcher.tsx"
@@ -1328,16 +1301,6 @@ export default function Page() {
       </Spec>
 
       <Spec
-        id="templates"
-        title="TemplateGrid"
-        meta="template-grid.tsx"
-        desc="Starting points under the routine table, filtered by category tabs. Each names its trigger in the meta line; Add opens the editor prefilled."
-        code={`<TemplateGrid><TemplateItem icon={<GitPullRequestIcon />} name="Pull request review" description="…" meta={<>…On pull request opened</>} action={<Button size="sm">Add</Button>} /></TemplateGrid>`}
-      >
-        <TemplateGridDemo />
-      </Spec>
-
-      <Spec
         id="routinesteps"
         title="RoutineSteps · InlineToken · TimeGrid"
         meta="routine-steps.tsx · inline-token.tsx · time-grid.tsx"
@@ -1369,9 +1332,9 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
 
       <Spec
         id="taskboard"
-        title="TaskBoard · MilestoneCard"
-        meta="task-board.tsx · milestone-card.tsx · page-header.tsx"
-        desc="Plan's tasks by status, on the drag layer. A column is a SortableGroup with its head (the status on StatusDot, the count in mono, a + to add) over a 12px tray on the hover wash that tints toward the selected wash while a card would land in it; its foot is Add task or the composer. A card has a round Checkbox (green when done, the title struck), the title, two lines of notes, the project and milestone, the due date in mono (red when overdue, full ink when due within a day), the linked session as a chip that opens it, and Start session on hover. A selected card (⌘/Ctrl- or Shift-clicked, to act on with others) takes the selected wash and a ring, and TaskSelectionBar floats at the viewport's foot with how many and what they can do together. The board is one row of however many columns it is given, as wide as its parent. A task's status reads on the run-state dots (TASK_STATUS_STATE: Not started idle, In progress running, In review pending, Done completed). Milestones sit above the board: a 4px bar of the share done, full ink and green at 100%, and the milestone's name is a toggle that narrows the board, its menu beside it. The page opens on PageHeaderRow at its display size. Drag cards within and across columns, check one off, add one, pick a milestone."
+        title="TaskBoard"
+        meta="task-board.tsx · page-header.tsx"
+        desc="Plan's tasks by status, on the drag layer. A column is a SortableGroup with its head (the status on StatusDot, the count in mono, a + to add) over a 12px tray on the hover wash that tints toward the selected wash while a card would land in it; its foot is Add task or the composer. A card has a round Checkbox (green when done, the title struck), the title, two lines of notes, the project and milestone, the due date in mono (red when overdue, full ink when due within a day), the linked session as a chip that opens it, and Start session on hover. A selected card (⌘/Ctrl- or Shift-clicked, to act on with others) takes the selected wash and a ring, and TaskSelectionBar floats at the viewport's foot with how many and what they can do together. The board is one row of however many columns it is given, as wide as its parent. A task's status reads on the run-state dots (TASK_STATUS_STATE: Not started idle, In progress running, In review pending, Done completed). The page opens on PageHeaderRow at its display size. Drag cards within and across columns, check one off, add one."
         code={`<DragProvider {...useSortableGroups(groups, setGroups, save)} overlay={(a) => <TaskCard title={titleOf(a.id)} />}>
   <TaskBoard>
     <TaskColumn id="todo" status="todo" label="Not started" count={4} items={groups.todo} onAdd={add} foot={<TaskColumnAdd onClick={add}>Add task</TaskColumnAdd>}>
@@ -1382,8 +1345,7 @@ const drag = useDraggable({ id, data: { type: 'task' } });    // drag.handleProp
       ))}
     </TaskColumn>
   </TaskBoard>
-</DragProvider>
-<MilestoneCard name="Atlas public beta" meta="Atlas · Nov 16" done={1} total={4} countLabel="1 / 4 tasks" selected onSelect={pick} />`}
+</DragProvider>`}
         bare
       >
         <div className="flex w-full flex-col gap-6">

@@ -35,15 +35,9 @@ import { apiSuitesNeeded, classify } from './selection.mjs';
 /** App directory under apps/ → the workspace package the image is built from. */
 const IMAGES = {
   api: '@oppenheimer/api',
-  // oppenheimer:begin web
   web: '@oppenheimer/web',
-  // oppenheimer:end web
-  // oppenheimer:begin docs
   docs: '@oppenheimer/docs',
-  // oppenheimer:end docs
-  // oppenheimer:begin runner
   runner: '@oppenheimer/runner',
-  // oppenheimer:end runner
 };
 
 function git(...args) {

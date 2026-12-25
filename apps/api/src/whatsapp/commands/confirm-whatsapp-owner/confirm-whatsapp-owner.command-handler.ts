@@ -2,8 +2,13 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  WhatsappAccountNotFoundError,
+  WhatsappOwnerCodeInvalidError,
+  WhatsappOwnerCodeLockedError,
+  WhatsappOwnerCodeNoneError,
+} from '../../application/whatsapp-errors.factory';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
-import { WhatsappErrors } from '../../domain/whatsapp.errors';
 import { WHATSAPP_ACCOUNT_REPOSITORY } from '../../whatsapp.di-tokens';
 import { ConfirmWhatsappOwnerCommand } from './confirm-whatsapp-owner.command';
 
@@ -27,31 +32,31 @@ export class ConfirmWhatsappOwnerCommandHandler
   async execute({ scope, accountId, code }: ConfirmWhatsappOwnerCommand): Promise<AggregateID> {
     const found = await this.accounts.findOwnById(scope, accountId);
     if (found.isNone()) {
-      throw new AppError(WhatsappErrors.ACCOUNT_NOT_FOUND, { extensions: { accountId } });
+      throw new WhatsappAccountNotFoundError({ extensions: { accountId } });
     }
     const account = found.unwrap();
     const usedCodeHash = account.ownerCodeHash;
     const outcome = account.confirmOwner(code, new Date());
     if (outcome === 'none' || !usedCodeHash) {
-      throw new AppError(WhatsappErrors.OWNER_CODE_NONE, {
+      throw new WhatsappOwnerCodeNoneError({
         detail: 'Name your own number first; a code is sent to it.',
       });
     }
     if (outcome === 'locked') throw lockedError();
     if (outcome === 'expired') {
-      throw new AppError(WhatsappErrors.OWNER_CODE_INVALID, {
+      throw new WhatsappOwnerCodeInvalidError({
         detail: 'The code has expired: ask for a new one.',
       });
     }
     const landed = await this.accounts.saveOwner(account, usedCodeHash);
     if (outcome === 'wrong') {
       if (!landed) throw lockedError();
-      throw new AppError(WhatsappErrors.OWNER_CODE_INVALID, {
+      throw new WhatsappOwnerCodeInvalidError({
         detail: 'That is not the code sent to your number.',
       });
     }
     if (!landed) {
-      throw new AppError(WhatsappErrors.OWNER_CODE_INVALID, {
+      throw new WhatsappOwnerCodeInvalidError({
         detail: 'A newer code was asked for, or the tries ran out: use the latest code.',
       });
     }
@@ -60,7 +65,7 @@ export class ConfirmWhatsappOwnerCommandHandler
 }
 
 function lockedError(): AppError {
-  return new AppError(WhatsappErrors.OWNER_CODE_LOCKED, {
+  return new WhatsappOwnerCodeLockedError({
     detail: 'Ask for a new code to try again.',
   });
 }

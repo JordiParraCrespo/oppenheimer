@@ -159,12 +159,27 @@ concrete entity. For "only your own X" rules, store a condition with a
 // in the handler, using the ability the guard attached:
 import { subject } from '@casl/ability';
 if (!request.ability.can('update', subject('Article', article))) {
-  throw new ForbiddenException();
+  throw new AppError(AuthErrors.FORBIDDEN);
 }
 ```
 
-`${user.id}` (any `user.*` path) is interpolated from the authenticated principal
-when the ability is built.
+`${user.id}` is interpolated from the authenticated principal when the ability
+is built.
+
+CASL evaluates a fixed list of operators and answers "no match" to the rest,
+silently: a deny written with `$or` denied nothing. So:
+
+- **A role write refuses what the engine cannot evaluate** (`permissionInputSchema`,
+  over `permissions/conditions.ts`): a compound operator (`$or`, `$and`, `$nor`,
+  `$not`), an unknown one, one with the wrong kind of value, a nested object (use
+  a dotted path), and any placeholder but `${user.id}`, `${user.role}`,
+  `${activeOrganizationId}` and `${activeTeamId}`, the four every ability the API
+  builds resolves. An alternative is a second rule.
+- **A stored rule that cannot be evaluated fails closed**: an allow grants
+  nothing, a deny denies its whole action and subject (its `fields`, when it
+  names some). `permissionSchema` still reads one, so it can be corrected.
+- A new operator goes in the list in `conditions.ts` only with a case in
+  `conditions.spec.ts`, which runs each against the real engine.
 
 ## Adding a new protected resource
 
@@ -214,7 +229,9 @@ resolution (`roles/database/authz-version.repository.ts`), then:
 | `user_role_version` (one row per user) | a user's **global** assignments | `bumpUserRoleVersion` via `bumpForAssignment`; `bumpForRole` for holders of an org role outside that org |
 
 `RoleRepository` and `UserRoleRepository` call these inside their own
-transactions; a new writer of `role` or `user_role` must do the same. **A
+transactions; a new writer of `role` or `user_role` must do the same. One that
+**replaces** a person's assignments also takes `lockAssignmentsOf` first: two
+replacements that each delete what they see and insert their own leave both sets. **A
 migration** that edits role permissions bumps the counter for the rows it
 touches: a global role (almost always — the system roles are global rows)
 needs `UPDATE "role_catalog_version" SET "version" = "version" + 1`; an

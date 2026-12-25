@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { loggedStack } from '@oppenheimer/backend-core';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
 import { missingSystemRole } from '../../roles/application/missing-system-role.factory';
@@ -126,7 +127,7 @@ export class MembershipAccessPolicy {
       } catch (cleanupError) {
         this.logger.error(
           { message, userId: entry.userId, organizationId: entry.organizationId },
-          cleanupError instanceof Error ? cleanupError.stack : String(cleanupError),
+          loggedStack(cleanupError),
         );
       }
       throw error;

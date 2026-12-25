@@ -1,18 +1,18 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { CacheService } from '@oppenheimer/backend-cache';
-import { UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../bots/domain/bots.errors';
+import { CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import { loggedError, UpstreamLimiter, upstreamRateLimitOf } from '@oppenheimer/backend-core';
 import {
   AemetFeedUnreadableError,
   AemetForecastMapper,
   type AemetWarningItem,
 } from '../aemet-forecast.mapper';
-import { promptText } from '../domain/bot-prompt-text.policy';
-import type { WeatherWarning, WeatherWarnings } from '../domain/weather-forecast.policy';
-import type { WeatherPlace } from '../domain/weather-place.policy';
+import { BotsChatWeatherRateLimitedError } from '../application/bots-chat-errors.factory';
+import type { WeatherWarning, WeatherWarnings } from '../domain/places/weather-forecast.policy';
+import type { WeatherPlace } from '../domain/places/weather-place.policy';
+import { promptText } from '../domain/tools/bot-prompt-text.policy';
 import { decodeXmlBytes } from './aemet-xml.util';
 import type { WeatherForecastPort, WeatherForecastRead } from './weather-forecast.port';
-import { fetchWeatherBytes, WeatherFetchError } from './weather-http.util';
+import { fetchWeatherBytes, readWeatherThrough, WeatherFetchError } from './weather-http.util';
 
 const ORIGIN = 'https://www.aemet.es';
 /** The most CAP warnings one call reads; the rest are listed as not read. */
@@ -49,7 +49,7 @@ export class AemetWeatherGateway implements WeatherForecastPort<WeatherPlace> {
   private readonly limiter: UpstreamLimiter;
 
   constructor(@Optional() private readonly cache?: CacheService) {
-    this.limiter = new UpstreamLimiter('AEMET', BotErrors.WEATHER_RATE_LIMITED, cache, LIMITS);
+    this.limiter = new UpstreamLimiter('AEMET', BotsChatWeatherRateLimitedError, cache, LIMITS);
   }
 
   async forecast(place: WeatherPlace, signal: AbortSignal): Promise<WeatherForecastRead> {
@@ -107,11 +107,16 @@ export class AemetWeatherGateway implements WeatherForecastPort<WeatherPlace> {
 
   /** A feed's text, from the cache or AEMET. A rate limit is thrown; any other failure is an error. */
   private read(url: string, ttlSeconds: number, signal: AbortSignal): Promise<string> {
-    const load = () => this.fetchText(url, signal);
-    return this.cache ? this.cache.getOrSet(`weather:aemet:${url}`, ttlSeconds, load) : load();
+    return readWeatherThrough(
+      this.cache,
+      cacheKey<string>('weather:aemet', url),
+      ttlSeconds,
+      (loadSignal) => this.fetchText(url, loadSignal),
+      signal,
+    );
   }
 
-  private async fetchText(url: string, signal: AbortSignal): Promise<string> {
+  private async fetchText(url: string, signal?: AbortSignal): Promise<string> {
     const bytes = await fetchWeatherBytes(
       this.limiter,
       BUCKET,
@@ -129,7 +134,7 @@ export class AemetWeatherGateway implements WeatherForecastPort<WeatherPlace> {
     if (error instanceof AemetFeedUnreadableError || error instanceof WeatherFetchError) {
       return error.message;
     }
-    this.logger.warn({ message: 'AEMET could not be reached', error: String(error) });
+    this.logger.warn({ message: 'AEMET could not be reached', error: loggedError(error) });
     return promptText('weather/tools.aemet-unreachable');
   }
 }

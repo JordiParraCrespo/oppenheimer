@@ -8,9 +8,9 @@ import type { SessionCloudRunEntity } from '../domain/session-cloud-run.entity';
 import { cloudRunEntries } from '../domain/session-log-entry.factory';
 import { cloudPromptRefusal, type SessionPromptSender } from '../domain/session-prompt.policy';
 import { SESSION_EVENT_KINDS } from '../domain/session-state.policy';
-import { SessionErrors } from '../domain/sessions.errors';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
+import { SessionCloudFollowUpUnconfirmedError } from './session-errors.factory';
 import type { TypedPrompt } from './session-prompt-typer.resolver';
 
 /**
@@ -79,7 +79,7 @@ export class CloudFollowUpResolver {
       );
     } catch (error) {
       if (!(error instanceof AppError) || !cloudCallNeverActedOn(error.code)) {
-        throw new AppError(SessionErrors.CLOUD_FOLLOW_UP_UNCONFIRMED, {
+        throw new SessionCloudFollowUpUnconfirmedError({
           detail: `It may be running at ${session.vendorUrl ?? 'its vendor'}; check there before sending it again.`,
           extensions: error instanceof AppError ? { upstreamCode: error.code } : undefined,
         });

@@ -2,7 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { Injectable } from '@nestjs/common';
 import type { InviteMemberDto } from '@oppenheimer/shared';
 import { auth } from '../../auth/infrastructure/better-auth.config';
-import { asRecord, betterAuthHeaders, unwrap } from '../../auth/infrastructure/better-auth.util';
+import { betterAuthHeaders, unwrap } from '../../auth/infrastructure/better-auth.util';
 import type { InvitationResponseDto } from '../dtos/organization.response.dto';
 import { OrganizationMapper } from '../organization.mapper';
 import type { AcceptedInvitation, InvitationAuthPort } from './invitation-auth.port';
@@ -36,10 +36,7 @@ export class InvitationAuthGateway implements InvitationAuthPort {
         headers: betterAuthHeaders(headers),
       }),
     );
-    return {
-      invitation: OrganizationMapper.toInvitation(unwrap(result, 'invitation')),
-      userId: String(asRecord(unwrap(result, 'member')).userId),
-    };
+    return OrganizationMapper.toAcceptedInvitation(result);
   }
 
   async reject(headers: IncomingHttpHeaders, invitationId: string): Promise<InvitationResponseDto> {
