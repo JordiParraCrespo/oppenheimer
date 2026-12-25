@@ -64,7 +64,7 @@ linters:
         text: daemon\.Deps
         linters: [exhaustruct_v5]
       # The two log lines older than sloglint. This list only gets shorter.
-      - path: apps/runner/internal/daemon/link\.go
+      - path: apps/runner/internal/daemon/link_unpaired\.go
         source: sessions of this unpaired host
         linters: [sloglint]
       - path: apps/runner/internal/daemon/session_loops\.go

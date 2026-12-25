@@ -4,33 +4,24 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host"
-	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
-	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
-
-// eventRetry is how often event batches the link refused while it stayed up —
-// a full control queue — are offered to it again.
-const eventRetry = 5 * time.Second
 
 // Host commands run off the read loop too, each on a lane of its own: a
 // preflight must not queue behind a download that can take minutes. A lane
@@ -253,187 +244,6 @@ func (h *linkHandler) stopCommands(context.Context) error {
 	return nil
 }
 
-// view is this account's sessions (sessionsapp.AccountSessions): every
-// writer on the link reads it, and nothing on the link reads the whole
-// service.
-func (h *linkHandler) view() *sessionsapp.AccountSessions {
-	h.viewOnce.Do(func() {
-		if h.sessions == nil {
-			h.sessions = h.daemon.Sessions.ForAccount(h.account(), h.foreign)
-		}
-	})
-	return h.sessions
-}
-
-// foreign is the view's assertion firing: a session of another account
-// reached this account's link, and was refused. It is a bug wherever it
-// comes from, so it is logged as one.
-func (h *linkHandler) foreign(session sessionsdomain.Session) {
-	h.logger.Error("refused a session of another account on this account's link",
-		slog.String("session", session.ID), slog.String("owner", session.Owner), slog.String("link", h.account()))
-}
-
-// carries is what the reporter sends for: a session the control plane
-// knows that is not another account's. A session this machine holds for
-// another account trips the view's assertion; a cloud session the ledger
-// records for another account is refused the same way.
-func (h *linkHandler) carries(sessionID string) bool {
-	if !sessionsdomain.KnownToControlPlane(sessionID) {
-		return false
-	}
-	if h.daemon == nil || h.daemon.Sessions == nil {
-		return true
-	}
-	if session, err := h.daemon.Sessions.Get(sessionID); err == nil {
-		return h.view().Admit(session) == nil
-	}
-	if owner, ok := h.cloudOwner(sessionID); ok && owner != h.account() {
-		h.logger.Error("refused a cloud session of another account on this account's link",
-			slog.String("session", sessionID), slog.String("owner", owner))
-		return false
-	}
-	return true
-}
-
-// heldElsewhere reports a session id this machine holds for another
-// account: the gate every command on the link passes first.
-func (h *linkHandler) heldElsewhere(sessionID string) bool {
-	if h.daemon == nil || h.daemon.Sessions == nil {
-		return false
-	}
-	if _, err := h.daemon.Sessions.Get(sessionID); err == nil {
-		return h.view().HeldElsewhere(sessionID)
-	}
-	owner, ok := h.cloudOwner(sessionID)
-	return ok && owner != h.account()
-}
-
-// cloudOwner is the account whose link started sessionID's cloud session.
-func (h *linkHandler) cloudOwner(sessionID string) (string, bool) {
-	if h.daemon.Paths.Home == "" {
-		return "", false
-	}
-	return newCloudLedger(h.daemon.Paths.State()).owner(sessionID)
-}
-
-// unpairedDrain bounds how long an unpaired host waits for the commands it
-// was running to return before it stops its sessions anyway.
-const unpairedDrain = 30 * time.Second
-
-// unpairedRetry is how long an unpaired host waits before trying again to stop
-// a session it could not; it doubles up to unpairedRetryMax. A var so a test
-// need not wait a real second.
-var (
-	unpairedRetry    = time.Second
-	unpairedRetryMax = time.Minute
-)
-
-// unpaired is a person removing this host, and removing a host stops the
-// sessions on it: the control plane has already recorded each one
-// stopped, and an agent left running would work where no console can see it.
-// Stopping keeps every checkout on disk — it is not a close — unless the
-// owner also asked for the machine to be cleaned up (wipe): then every
-// session is closed too, its worktree and folder removed, nothing pushed.
-//
-// The order is the point. Commands in flight are cancelled and the lanes
-// closed and drained first, so a create still cloning cannot start its tmux
-// session after the stop has already looked; then every session goes. A
-// create that got as far as tmux before the cancel is ended by the same stop.
-//
-// There is no second verdict to try again on, so a stop that fails is retried
-// for as long as the daemon lives — which, unpaired, is quietly, until the
-// service manager stops it.
-func (h *linkHandler) unpaired(ctx context.Context, wipe bool) {
-	if h.endLife != nil {
-		h.endLife()
-	}
-	if !h.lanes.close(unpairedDrain) {
-		h.logger.Warn("commands were still running when this host was unpaired; stopping its sessions anyway")
-	}
-	// This account's sessions only: the machine's other accounts are hosts
-	// of their own, still paired.
-	end, verb := h.view().EndAll, "stopped"
-	if wipe {
-		end, verb = h.view().WipeAll, "closed and removed"
-	}
-	wait := unpairedRetry
-	for {
-		ended, err := end(context.WithoutCancel(ctx))
-		if len(ended) > 0 {
-			h.logger.Info(verb+" the sessions of this unpaired host", slog.Any("sessions", ended))
-		}
-		if err == nil {
-			return
-		}
-		h.logger.Error("could not end every session of this unpaired host; trying again",
-			slog.Any("error", err), slog.Duration("in", wait))
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(wait):
-		}
-		wait = min(wait*2, unpairedRetryMax)
-	}
-}
-
-// link.Handler
-
-func (h *linkHandler) Hello(ctx context.Context) (link.Hello, error) {
-	facts, err := h.daemon.Host.Collect(ctx)
-	if err != nil {
-		return link.Hello{}, err
-	}
-	return link.Hello{
-		RunnerVersion: h.daemon.Version,
-		RunID:         h.reporter.RunID(),
-		Host:          h.accountFacts(facts),
-		Sessions:      h.snapshots(),
-		Capabilities:  h.capabilities(),
-	}, nil
-}
-
-// capabilities is what this host's hello offers.
-func (h *linkHandler) capabilities() []string {
-	named := []string{
-		link.CapabilitySessionImage, link.CapabilitySessionCreateImages, link.CapabilitySessionFiles,
-		link.CapabilityRepositoryPrepare, link.CapabilitySessionFolder, link.CapabilityFsList, link.CapabilityFsFind,
-		link.CapabilitySessionCloud, link.CapabilitySessionCloudCodexThreads, link.CapabilitySessionCloudReply,
-		link.CapabilitySessionWatch, link.CapabilitySessionTeleport, link.CapabilitySessionCloudAntigravity,
-		link.CapabilitySharedPreview, link.CapabilityTranscriptRead, link.CapabilityHostExec, link.CapabilityBotTurn, link.CapabilityBotHome, link.CapabilityBotHomeWrite, link.CapabilityBotComputer, link.CapabilityBotJob, link.CapabilityBotTools, link.CapabilityBotGuests, link.CapabilityBotSubscription, link.CapabilityTerminalDrive,
-		link.CapabilityComputerUse, link.CapabilityBrowserUse, link.CapabilityBrowserVerified, link.CapabilityHostSettings, link.CapabilityHostRemoteControl, link.CapabilityHostPreferences,
-		link.CapabilitySessionWindowsList, link.CapabilitySessionWindowAgent, link.CapabilitySessionChangesRead,
-	}
-	for _, r := range h.routes {
-		named = append(named, r.Capabilities()...)
-	}
-	return named
-}
-
-func (h *linkHandler) Heartbeat(ctx context.Context) (link.Heartbeat, error) {
-	facts, err := h.daemon.Host.Collect(ctx)
-	if err != nil {
-		return link.Heartbeat{}, err
-	}
-	return h.heartbeatFrom(facts), nil
-}
-
-func (h *linkHandler) heartbeatFrom(facts hostdomain.Facts) link.Heartbeat {
-	// The channel is the machine's, kept by its first identity.
-	channel := h.identity.Channel
-	if h.daemon != nil && h.daemon.Pairing != nil {
-		if machine, err := h.daemon.Pairing.Identity(); err == nil {
-			channel = machine.Channel
-		}
-	}
-	return link.Heartbeat{
-		SentAt:   time.Now().UTC(),
-		Channel:  string(channel),
-		Host:     h.accountFacts(facts),
-		Load:     link.Load{LoadAverage1m: loadAverage(), MemoryAvailableBytes: host.AvailableMemory()},
-		Sessions: h.snapshots(),
-	}
-}
-
 func (h *linkHandler) Connected(_ context.Context, epoch uint64) {
 	h.streams.Connected(epoch)
 	if h.served != nil {
@@ -504,174 +314,11 @@ func (h *linkHandler) messages() *link.Router {
 	return &h.router
 }
 
-// addressed is the part of every command that names a session.
-type addressed struct {
-	CommandID string `json:"commandId"`
-	SessionID string `json:"sessionId"`
-}
-
-// refusedForAccount is the gate in front of every route: a command that
-// names a session this machine holds for another account is refused here,
-// as an id this host does not know, before any route or lane sees it. The
-// link a command arrives on is its account; no command carries one.
-func (h *linkHandler) refusedForAccount(msg link.Message) bool {
-	var m addressed
-	if msg.Decode(&m) != nil || m.SessionID == "" || !h.heldElsewhere(m.SessionID) {
-		return false
-	}
-	h.logger.Error("refused a command for a session of another account",
-		slog.String("type", msg.Type), slog.String("session", m.SessionID))
-	if m.CommandID != "" {
-		h.fail(m.CommandID, sessionsdomain.ErrNotFound.WithDetail("no session %q on this host", m.SessionID))
-	}
-	return true
-}
-
-// retryEvents offers the link, for as long as the daemon lives, the event
-// batches it refused while it stayed up; a reconnect resends on its own.
-func (h *linkHandler) retryEvents(ctx context.Context) {
-	ticker := time.NewTicker(eventRetry)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			h.reporter.Retry()
-		}
-	}
-}
-
-// sessions.Publisher
-
-// SessionChanged is the session service's publisher: an observed state is a
-// log entry the control plane folds the sidebar dot from.
-func (h *linkHandler) SessionChanged(session sessionsdomain.Session) {
-	if h.reporter == nil {
-		return
-	}
-	switch session.State {
-	case sessionsdomain.StateStopped:
-		h.mu.Lock()
-		ordered := h.decided[session.ID]
-		delete(h.decided, session.ID)
-		h.mu.Unlock()
-		if ordered {
-			// One action, one entry: the control plane recorded the stop it ordered.
-			return
-		}
-		h.reporter.Append(session.ID, "session.stopped", map[string]any{"source": "host"})
-	case sessionsdomain.StateClosed:
-		h.reporter.Append(session.ID, "session.closed", map[string]any{"dirty": session.Dirty})
-	default:
-		payload := map[string]any{"state": observedOf(session.State)}
-		if session.LoginURL != "" {
-			payload["loginUrl"] = session.LoginURL
-		}
-		if program := programPayload(session.Program); program != nil {
-			payload["program"] = program
-		}
-		h.reporter.Append(session.ID, "agent.observed", payload)
-	}
-}
-
-// FirstPrompt is the session service's publisher for the first message
-// of a session launched with no task, read off the agent's transcript, which
-// the control plane names the session from. The reporter keeps
-// the event until the control plane acks it, so a link that is down only
-// delays it, and reported is called on that ack.
-func (h *linkHandler) FirstPrompt(session sessionsdomain.Session, text string, reported func()) bool {
-	if h.reporter == nil {
-		return false
-	}
-	h.reporter.AppendSettled(session.ID, "prompt.first", map[string]any{"text": text}, reported)
-	return true
-}
-
-// DecisionChanged is the session service's publisher for what an agent waits
-// on the person for: `agent.decision` with the decision,
-// or null once it cleared. A question too large for an event's payload is cut
-// down (descriptions first) until it fits; one that never does is reported as
-// none rather than as an event the control plane would refuse.
-func (h *linkHandler) DecisionChanged(session sessionsdomain.Session, decision *sessionsdomain.Decision) {
-	if h.reporter == nil {
-		return
-	}
-	h.reporter.Append(session.ID, sessionsdomain.AgentDecisionKind, sessionsdomain.AgentDecisionPayload{Decision: fitDecision(decision)})
-}
-
-// Notified is the session service's notifier: `agent.notified` with the
-// line an agent sent the person, which the control plane keeps on the
-// session for the Inbox.
-func (h *linkHandler) Notified(sessionID string, notice sessionsdomain.Notice) {
-	if h.reporter == nil {
-		return
-	}
-	h.reporter.Append(sessionID, sessionsdomain.AgentNotifiedKind, notice)
-}
-
-// UsageReported is the session service's usage reporter: `usage.reported`
-// with running totals of the session's tokens, tool calls and plan limits.
-// The reporter keeps the event until the control plane acks it, and
-// reported is called on that ack.
-func (h *linkHandler) UsageReported(sessionID string, payload sessionsdomain.UsageReportedPayload, reported func()) {
-	if h.reporter == nil {
-		return
-	}
-	h.reporter.AppendSettled(sessionID, sessionsdomain.UsageReportedKind, payload, reported)
-}
-
-// PullWatched is the session service's pull watcher: `pull.watched` with the
-// pull request a session's agent wants to be woken by, or no longer does.
-func (h *linkHandler) PullWatched(sessionID string, watch sessionsdomain.PullWatch) {
-	if h.reporter == nil {
-		return
-	}
-	h.reporter.Append(sessionID, sessionsdomain.PullWatchedKind, watch)
-}
-
-// WakeRequested is the session service's waker: `wake.requested` with when
-// to wake the session's agent and what to tell it then.
-func (h *linkHandler) WakeRequested(sessionID string, wake sessionsdomain.WakeRequest) {
-	if h.reporter == nil {
-		return
-	}
-	h.reporter.Append(sessionID, sessionsdomain.WakeRequestedKind, wake)
-}
-
-// TerminalMatched is the session service's publisher for a terminal watch's
-// report: `terminal.matched` with the watch and how many lines it has counted.
-// The matched text is never in it, nor in the log: it does not leave the host.
-func (h *linkHandler) TerminalMatched(sessionID, watchID string, count int) {
-	if h.reporter == nil {
-		return
-	}
-	h.reporter.Append(sessionID, sessionsdomain.TerminalMatchedKind, map[string]any{"watchId": watchID, "count": count})
-}
-
 // watch starts a terminal watch; a refusal (an invalid pattern, a session
 // this host does not know) answers command.failed.
 func (h *linkHandler) watch(m link.SessionWatch) {
 	if err := h.view().Watch(m.SessionID, m.WatchID, m.Pattern, m.Count); err != nil {
 		h.fail(m.CommandID, err)
-	}
-}
-
-// fitDecision is decision cut until its payload fits an event, or nil.
-func fitDecision(decision *sessionsdomain.Decision) *sessionsdomain.Decision {
-	if decision == nil {
-		return nil
-	}
-	fitted := *decision
-	for {
-		body, err := json.Marshal(sessionsdomain.AgentDecisionPayload{Decision: &fitted})
-		if err == nil && len(body) <= link.MaxEventPayloadBytes {
-			return &fitted
-		}
-		var cut bool
-		if fitted, cut = fitted.Shrink(); !cut {
-			return nil
-		}
 	}
 }
 
@@ -695,88 +342,11 @@ func failurePayload(err error) map[string]any {
 	return payload
 }
 
-func (h *linkHandler) snapshots() []link.SessionSnapshot {
-	sessions := h.view().List()
-	out := make([]link.SessionSnapshot, 0, len(sessions))
-	now := time.Now()
-	for _, s := range sessions {
-		// A host-only session is not the control plane's to reconcile, and
-		// its id would get the whole hello or heartbeat refused.
-		if !s.State.Live() || !sessionsdomain.KnownToControlPlane(s.ID) {
-			continue
-		}
-		snapshot := link.SessionSnapshot{
-			SessionID:    s.ID,
-			Agent:        s.Agent.CatalogID(),
-			Observed:     observedOf(s.State),
-			StateSeconds: int(now.Sub(s.Updated).Seconds()),
-			Windows:      []link.Window{},
-		}
-		for _, w := range s.Windows {
-			snapshot.Windows = append(snapshot.Windows, link.Window{Index: w.Index, Name: w.Name})
-		}
-		if s.LoginURL != "" {
-			url := s.LoginURL
-			snapshot.LoginURL = &url
-		}
-		out = append(out, snapshot)
-	}
-	return out
-}
-
-// programPayload is the agent's own word (OSC 7501) as `agent.observed`
-// carries it beside the state: the word itself, which keeps an `error` the
-// state folds into `done`, why it is blocked, how far along it is and what
-// it says. Nil when the state came from the screen.
-func programPayload(p *sessionsdomain.ProgramStatus) map[string]any {
-	if p == nil {
-		return nil
-	}
-	out := map[string]any{"state": p.State}
-	if p.Kind != "" {
-		out["kind"] = p.Kind
-	}
-	if p.Progress != nil {
-		out["progress"] = *p.Progress
-	}
-	if p.Message != "" {
-		out["message"] = p.Message
-	}
-	if p.Title != "" {
-		out["title"] = p.Title
-	}
-	return out
-}
-
-// observedOf maps the runner's states onto the five the log's
-// `agent.observed` takes; `starting` reads as `unknown`.
-func observedOf(state sessionsdomain.State) string {
-	switch state {
-	case sessionsdomain.StateWorking, sessionsdomain.StateBlocked, sessionsdomain.StateIdle, sessionsdomain.StateDone:
-		return string(state)
-	default:
-		return "unknown"
-	}
-}
-
 func truncate(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}
 	return s[:n]
-}
-
-// accountFacts is the host's facts as this link's account sees them: the
-// claude.ai account its sessions' Claude Code is signed in as, read in the
-// account's own Claude Code home when it has one.
-func (h *linkHandler) accountFacts(facts hostdomain.Facts) hostdomain.Facts {
-	if h.daemon == nil || h.daemon.Homes == nil {
-		return facts
-	}
-	if home := h.daemon.Homes.Home(h.account(), sessionsdomain.AgentClaude); home != "" {
-		facts.ClaudeAccount = host.ClaudeAccount(filepath.Join(home, ".claude.json"))
-	}
-	return facts
 }
 
 // unseal opens what the control plane sealed to this link's identity.
