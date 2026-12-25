@@ -18,7 +18,11 @@
       "state": "blocked",
       "priority": 1000,
       "region": "bottom:14",
-      "any": ["(?i)\\bpermission required\\b", "(?i)\\ballow once\\s+allow always\\s+reject\\b", "(?m)^\\s*┃\\s+Confirm\\s+Cancel\\b"],
+      "any": [
+        "(?i)\\bpermission required\\b",
+        "(?i)\\ballow once\\s+allow always\\s+reject\\b",
+        "(?m)^\\s*┃\\s+Confirm\\s+Cancel\\b"
+      ],
       "note": "`△ Permission required` over `Allow once   Allow always   Reject`, for a shell command and for a folder outside the project alike. `Allow always` asks once more, `Confirm   Cancel`."
     },
     {
