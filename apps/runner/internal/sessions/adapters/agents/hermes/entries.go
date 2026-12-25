@@ -233,7 +233,7 @@ func failed(text string) bool {
 func notRun(text string) bool {
 	for _, start := range []string{
 		"[Tool execution skipped", "[Tool execution cancelled", "[Tool execution interrupted",
-		"Tool execution cancelled.", "Error executing tool '",
+		"Tool execution cancelled.", "Error executing ",
 	} {
 		if strings.HasPrefix(text, start) {
 			return true

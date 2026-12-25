@@ -1,0 +1,40 @@
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word word word word word word word word word
+word
+────────────────────────────────────────
+╭──────────────────────────────────────────────╮
+│ ⚠️   Dangerous Command                         │
+│                                              │
+│ rm -rf build                                 │
+│                                              │
+│ ❯ 1. Allow once                              │
+│   2. Allow for this session                  │
+│   3. Add to permanent allowlist              │
+│   4. Deny                                    │
+│                                              │
+│ recursive delete                             │
+│ Asked because approvals are set to Manual    │
+│ and no saved approval for this chat or       │
+│ profile covers this. A session approval      │
+│ covers only the chat it was given in.        │
+╰──────────────────────────────────────────────╯
+
+  ↑/↓ to select, Enter to confirm  (299s)
+── ⠏ 💻 rm -rf build · 6s · ↓ 40 tok ─────────────
+❯ npm test
+alpha beta gamma delta alpha beta gamma delta alph
+a beta gamma delta alpha beta gamma delta alpha be
+ta gamma delta alpha beta gamma delta alpha beta g
+amma delta alpha beta gamma delta alpha beta gamma
+ delta alpha beta gamma delta alpha beta gamma del
+ta alpha beta gamma delta alpha beta gamma
+

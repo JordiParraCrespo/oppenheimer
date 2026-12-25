@@ -1,7 +1,6 @@
 package hermes_test
 
 import (
-	"bytes"
 	"database/sql"
 	"encoding/json"
 	"maps"
@@ -556,6 +555,7 @@ func TestAHermesCallThatNeverRanReadsAsFailed(t *testing.T) {
 		"[Tool execution cancelled — write_file was skipped. Explicit stop requested]":             true,
 		"[Tool execution interrupted — terminal was already running, so its effects are unknown.]": true,
 		"Error executing tool 'terminal': timed out after 60.0s":                                   true,
+		"Error executing terminal: no such container":                                              true,
 		"The log says [Tool execution skipped once.":                                               false,
 	}
 	for text, want := range replies {
@@ -571,7 +571,7 @@ func TestAHermesCallThatNeverRanReadsAsFailed(t *testing.T) {
 		if len(page.Entries) != 2 {
 			t.Fatalf("%q: read %d entries, want the call and its reply", text, len(page.Entries))
 		}
-		if got := bytes.Contains(page.Entries[1], []byte(`"is_error":true`)); got != want {
+		if got := strings.Contains(page.Entries[1], `"is_error":true`); got != want {
 			t.Errorf("%q: failed = %v, want %v", text, got, want)
 		}
 	}
