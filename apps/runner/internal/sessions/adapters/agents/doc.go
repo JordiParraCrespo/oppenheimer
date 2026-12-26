@@ -10,6 +10,8 @@
 //     `sessions/adapters/transcript/parts` to follow;
 //   - how its CLI is told a folder is trusted, when it asks, under the contract
 //     in `sessions/adapters/agenttrust/trust`;
+//   - how its settings are given a session's model, when its command line takes
+//     none, under the contract in `sessions/adapters/agentmodel/setting`;
 //   - `testdata/screens/<state>.txt` or `<state>-<what>.txt`, screens it drew,
 //     each beside a `.title` when the pane had one;
 //   - `testdata/chat.jsonl`, for an agent with a reader, the chat a saved

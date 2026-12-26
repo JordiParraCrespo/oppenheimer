@@ -15,6 +15,9 @@ import (
 // else is never put in a path.
 var idPattern = regexp.MustCompile(`^[0-9A-Za-z_-]{1,128}$`)
 
+// Aborted is the name of the error on a reply the person stopped.
+const Aborted = "MessageAbortedError"
+
 // Store is where an agent's conversations are read: its API, or its database.
 type Store interface {
 	// Sessions is the conversations kept for directory, or every one when it
@@ -110,6 +113,8 @@ type (
 			Name string `json:"name"`
 			Data struct {
 				Message string `json:"message"`
+				// Code is what ZCode calls the error.
+				Code string `json:"code"`
 			} `json:"data"`
 		} `json:"error"`
 	}
@@ -130,11 +135,13 @@ type (
 			Time   *Span           `json:"time"`
 			// Metadata is what a tool says of itself: the `task` tool,
 			// the conversation its subagent runs in; a command, how it
-			// exited, which its status does not say.
+			// exited (OpenCode) or whether it failed (ZCode), which its
+			// status does not say.
 			Metadata *struct {
-				Exit      json.RawMessage `json:"exit"`
-				SessionID string          `json:"sessionId"`
-				Model     *struct {
+				Exit            json.RawMessage `json:"exit"`
+				ProviderIsError bool            `json:"providerIsError"`
+				SessionID       string          `json:"sessionId"`
+				Model           *struct {
 					ModelID string `json:"modelID"`
 				} `json:"model"`
 			} `json:"metadata"`

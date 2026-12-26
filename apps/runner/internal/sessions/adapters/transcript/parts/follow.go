@@ -409,7 +409,7 @@ func (f *follower) readAssistant(message Message) {
 	if info.Error != nil && f.sent["error:"+info.ID] == 0 {
 		f.sent["error:"+info.ID] = sentAll
 		at := stamp(info.Time.Completed)
-		if info.Error.Name == "MessageAbortedError" {
+		if info.Error.Name == Aborted {
 			f.add(chat.Entry{Type: "user", UUID: "error:" + info.ID, Timestamp: at, Message: chat.Message{Role: "user", Content: chat.Interrupted}})
 		} else {
 			reason := info.Error.Data.Message
@@ -465,11 +465,17 @@ func (f *follower) readTool(part Part, say func(id string, at int64, block chat.
 	})
 }
 
-// exitedBadly reports whether part is a command that ended on a code other
-// than 0, or on none: one that was stopped or ran out of time. The store calls
-// it completed all the same.
+// exitedBadly reports whether part is a command the store calls completed
+// though it failed: it says so (`providerIsError`), or it ended on a code other
+// than 0, or on none, being stopped or out of time.
 func exitedBadly(part Part) bool {
-	if part.Tool != "bash" || part.State.Metadata == nil {
+	if part.State.Metadata == nil {
+		return false
+	}
+	if part.State.Metadata.ProviderIsError {
+		return true
+	}
+	if part.Tool != "bash" {
 		return false
 	}
 	if string(part.State.Metadata.Exit) == "null" {

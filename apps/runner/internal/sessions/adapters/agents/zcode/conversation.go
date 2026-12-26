@@ -1,4 +1,4 @@
-package transcript
+package zcode
 
 import (
 	"context"
@@ -20,10 +20,10 @@ import (
 )
 
 // ZCode (`zai-org/ZCode`) keeps every conversation in one SQLite database,
-// `~/.zcode/cli/db/db.sqlite`, in OpenCode's shapes: a `session` row per
+// `~/.zcode/cli/db/db.sqlite`, as messages made of parts: a `session` row per
 // conversation, a `message` row per message and a `part` row per part, each
-// with its JSON in `data`. So the chat reads it with OpenCode's follower
-// (`parts`), over this store instead of OpenCode's API. Its guide calls
+// with its JSON in `data`. So the chat reads it with the shared follower
+// (`transcript/parts`), over this store. Its guide calls
 // the tables an implementation detail: this reads the few columns the
 // follower needs and nothing else, opens the file read-only, and a ZCode
 // whose tables moved reads as a store that cannot be read, which the
@@ -36,8 +36,8 @@ import (
 // only while a browser is attached, on a connection of its own that never
 // writes.
 
-// zcodeStore is the conversations in one ZCode database.
-type zcodeStore struct {
+// store is the conversations in one ZCode database.
+type store struct {
 	path string
 
 	once sync.Once
@@ -45,21 +45,23 @@ type zcodeStore struct {
 	err  error
 }
 
-var _ parts.Store = (*zcodeStore)(nil)
+var _ parts.Store = (*store)(nil)
 
-// zcodeAgent is ZCode's reader under the contract, over its database.
-type zcodeAgent struct{ database string }
+// Conversations is ZCode's reader under the contract.
+type Conversations struct {
+	// Database is ZCode's conversation database, `~/.zcode/cli/db/db.sqlite`.
+	Database string
+}
 
-var _ chat.Follower = zcodeAgent{}
+var _ chat.Follower = Conversations{}
 
-// Follow implements chat.Follower: it follows the session's conversation in ZCode's database until
-// ctx ends: the newest root conversation in its directory touched since it
+// Follow implements chat.Follower. The conversation is the newest root conversation in its directory touched since it
 // launched, which a restart (a fresh ZCode, since it reopens none) moves to.
-func (z zcodeAgent) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
-	store := &zcodeStore{path: z.database}
-	defer store.close()
+func (z Conversations) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, emit func(app.ChatBatch) error) error {
+	database := &store{path: z.Database}
+	defer database.close()
 	parts.Follow(ctx, parts.Options{
-		Store: store, Since: session.Created.UnixMilli(), Directory: session.Cwd(),
+		Store: database, Since: session.Created.UnixMilli(), Directory: session.Cwd(),
 		EntryMax: entryMax, BatchMax: batchMax, Emit: emit,
 	})
 	return nil
@@ -67,7 +69,7 @@ func (z zcodeAgent) Follow(ctx context.Context, session domain.Session, entryMax
 
 // open is the database, opened read-only on first use. A database that is
 // not there yet is no error: ZCode makes it on its first conversation.
-func (s *zcodeStore) open() (*sql.DB, error) {
+func (s *store) open() (*sql.DB, error) {
 	if _, err := os.Stat(s.path); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -80,13 +82,13 @@ func (s *zcodeStore) open() (*sql.DB, error) {
 	return s.db, s.err
 }
 
-func (s *zcodeStore) close() {
+func (s *store) close() {
 	if s.db != nil {
 		_ = s.db.Close()
 	}
 }
 
-func (s *zcodeStore) Sessions(ctx context.Context, directory string) ([]parts.Session, error) {
+func (s *store) Sessions(ctx context.Context, directory string) ([]parts.Session, error) {
 	db, err := s.open()
 	if db == nil || err != nil {
 		return nil, err
@@ -113,9 +115,9 @@ func (s *zcodeStore) Sessions(ctx context.Context, directory string) ([]parts.Se
 	return sessions, rows.Err()
 }
 
-// zcodeMessage is a `message` row's data: OpenCode's message head, and the
+// message is a `message` row's data: OpenCode's message head, and the
 // marks that say whether the person sees it.
-type zcodeMessage struct {
+type message struct {
 	parts.Info
 	Metadata struct {
 		Visibility string `json:"visibility"`
@@ -126,11 +128,11 @@ type zcodeMessage struct {
 }
 
 // hidden is a message ZCode writes for the model alone.
-func (m zcodeMessage) hidden() bool {
+func (m message) hidden() bool {
 	return m.Metadata.Visibility == "model-only" || m.Semantics.UIVisibility == "hidden"
 }
 
-func (s *zcodeStore) Messages(ctx context.Context, session string, limit int) ([]parts.Message, error) {
+func (s *store) Messages(ctx context.Context, session string, limit int) ([]parts.Message, error) {
 	db, err := s.open()
 	if db == nil || err != nil {
 		return nil, err
@@ -165,9 +167,13 @@ func (s *zcodeStore) Messages(ctx context.Context, session string, limit int) ([
 			return nil, err
 		}
 		oldest = created
-		var head zcodeMessage
+		var head message
 		if json.Unmarshal([]byte(data), &head) != nil || head.hidden() {
 			continue
+		}
+		if head.Error != nil && head.Error.Data.Code == "model_request_cancelled" {
+			// ZCode names it for the request that was cut, not for who cut it.
+			head.Error.Name = parts.Aborted
 		}
 		head.ID = id
 		byID[id] = len(messages)
@@ -191,19 +197,22 @@ func (s *zcodeStore) Messages(ctx context.Context, session string, limit int) ([
 	return messages, nil
 }
 
-// readParts fills in each message's parts, in the order ZCode wrote them:
-// the conversation's parts written since oldest, kept for the messages read.
-func (s *zcodeStore) readParts(ctx context.Context, db *sql.DB, session string, oldest int64, messages []parts.Message, byID map[string]int) error {
+// readParts fills in each message's parts, in the order the model said them
+// (`blockIndex`: a quick call's row can be written before the thought that led
+// to it): the conversation's parts written since oldest, kept for the messages
+// read. A row that is no JSON costs its own part and no other.
+func (s *store) readParts(ctx context.Context, db *sql.DB, session string, oldest int64, messages []parts.Message, byID map[string]int) error {
 	rows, err := db.QueryContext(ctx,
-		`SELECT message_id, id, data FROM part WHERE session_id = ? AND time_created >= ? ORDER BY COALESCE(sequence, 0), time_created, id`,
+		`SELECT message_id, id, data FROM part WHERE session_id = ? AND time_created >= ? 
+		ORDER BY COALESCE(CASE WHEN json_valid(data) THEN json_extract(data, '$.blockIndex') END, sequence, 0), time_created, id`,
 		session, oldest)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
-		var message, id, data string
-		if err := rows.Scan(&message, &id, &data); err != nil {
+		var messageID, id, data string
+		if err := rows.Scan(&messageID, &id, &data); err != nil {
 			return err
 		}
 		var part parts.Part
@@ -211,7 +220,13 @@ func (s *zcodeStore) readParts(ctx context.Context, db *sql.DB, session string, 
 			continue
 		}
 		part.ID = id
-		if i, ok := byID[message]; ok {
+		if part.Tool == "AskUserQuestion" {
+			// The console answers a call of that name with the keys of Claude
+			// Code's picker; in ZCode's an `s` in the person's own words skips
+			// the question.
+			part.Tool = "question"
+		}
+		if i, ok := byID[messageID]; ok {
 			messages[i].Parts = append(messages[i].Parts, part)
 		}
 	}
@@ -220,7 +235,7 @@ func (s *zcodeStore) readParts(ctx context.Context, db *sql.DB, session string, 
 
 // Events says nothing: ZCode's database has no stream, so the follower reads
 // it on its poll.
-func (s *zcodeStore) Events(ctx context.Context, _ func(string)) error {
+func (s *store) Events(ctx context.Context, _ func(string)) error {
 	<-ctx.Done()
 	return ctx.Err()
 }
