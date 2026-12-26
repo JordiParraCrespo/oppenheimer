@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
@@ -76,6 +77,25 @@ func TestTheSystemHomesNeverPassToAnotherAccount(t *testing.T) {
 	homes := newAgentHomes(layout.Paths{Home: home}, identities)
 	if !homes.Own("acct_b") {
 		t.Fatal("the account left after the first was unpaired took over the system homes")
+	}
+}
+
+// What the daemon runs outside a session (`claude --cloud`, Codex cloud) is
+// told the account's own homes by these two. The regression is a second
+// account's task on the first account's sign-in.
+func TestWhatRunsOutsideASessionGetsItsAccountsHomes(t *testing.T) {
+	identities, home := pairedMachine(t, "acct_a", "acct_b")
+	homes := newAgentHomes(layout.Paths{Home: home}, identities)
+	own := filepath.Join(home, "identities", "acct_b")
+
+	if env := strings.Join(homes.EnvList("acct_b"), " "); !strings.Contains(env, "CLAUDE_CONFIG_DIR="+own) {
+		t.Fatalf("B's environment does not name its own homes: %q", env)
+	}
+	if got, want := homes.Home("acct_b", sessionsdomain.AgentCodex), filepath.Join(own, "agents", "codex"); got != want {
+		t.Fatalf("B's Codex home = %q, want %q", got, want)
+	}
+	if env, codex := homes.EnvList("acct_a"), homes.Home("acct_a", sessionsdomain.AgentCodex); len(env) != 0 || codex != "" {
+		t.Fatalf("A moved off the person's homes: %v, %q", env, codex)
 	}
 }
 
