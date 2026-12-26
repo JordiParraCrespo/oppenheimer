@@ -6,6 +6,7 @@ linters:
     - bodyclose
     - copyloopvar
     - errorlint
+    - exhaustruct_v5
     - gocritic
     - gosec
     - misspell
@@ -18,6 +19,13 @@ linters:
     - unparam
     - usetesting
   settings:
+    exhaustruct_v5:
+      # A module's Deps, and only those: a field nobody filled in would be a
+      # nil found at run time. One that may be left out says so with
+      # //exhaustruct:optional.
+      explicit-mode: true
+      enforce-patterns:
+        - '.+/apps/runner/internal/[a-z]+\.Deps$'
     gosec:
       excludes:
         # G404: math/rand is never used; crypto/rand is. Kept listed so a

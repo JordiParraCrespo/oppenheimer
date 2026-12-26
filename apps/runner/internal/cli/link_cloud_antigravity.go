@@ -10,18 +10,13 @@ import (
 	"context"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
+
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
 const antigravityCloudAgent = "antigravity"
-
-// AntigravityCloud opens a Remote Agents conversation with the CLI's own
-// arguments (cloud.AntigravityStarter).
-type AntigravityCloud interface {
-	Start(ctx context.Context, args []string) (cloud.Started, error)
-}
 
 // createAntigravityCloud opens the conversation in the Remote Agents project
 // the create names (`launch.remote.project`, the Oppenheimer project's name),
@@ -49,9 +44,9 @@ func (h *linkHandler) createAntigravityCloud(
 	}
 	starter := h.app.AntigravityCloud
 	if starter == nil {
-		starter = cloud.AntigravityStarter{}
+		starter = sessions.NewAntigravityCloud()
 	}
-	var started cloud.Started
+	var started sessions.CloudStarted
 	if err := stage(sessionsdomain.StageAgent, false, func() error {
 		var err error
 		started, err = starter.Start(ctx, args)

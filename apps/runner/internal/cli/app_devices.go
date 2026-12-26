@@ -7,14 +7,13 @@ import (
 	"strings"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/adapters/argent"
 	devapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
 	devdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
 // hostDevices is the device context for the simulators and emulators this
-// host offers, or nil when it offers none. RUNNER_DEVICES names them; unset,
+// host offers, the zero module when it offers none. RUNNER_DEVICES names them; unset,
 // the host offers whichever are running when a session asks, so a host with
 // Argent installed needs no setup. `off` offers none.
 //
@@ -22,31 +21,27 @@ import (
 // session has which device. A host-side `runner sessions create` builds its
 // own App, and a pool of its own there would hand out a device the daemon
 // already gave another session.
-func hostDevices(discover bool, screenWidthSpec string) (*devapp.Service, error) {
+func hostDevices(discover bool, screenWidthSpec string) (devices.Module, error) {
 	spec := strings.TrimSpace(os.Getenv(EnvDevices))
 	if strings.EqualFold(spec, "off") {
-		return nil, nil
+		return devices.Module{}, nil
 	}
 	offered, err := devdomain.ParseDevices(spec)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", EnvDevices, err)
+		return devices.Module{}, fmt.Errorf("%s: %w", EnvDevices, err)
 	}
 	screenWidth, err := deviceScreenWidth(screenWidthSpec)
 	if err != nil {
-		return nil, err
-	}
-	simulatorServer := os.Getenv(EnvArgentSimulatorServer)
-	if simulatorServer == "" {
-		simulatorServer = argent.SimulatorServer()
+		return devices.Module{}, err
 	}
 	argentHome := ""
 	if home, err := os.UserHomeDir(); err == nil {
 		argentHome = filepath.Join(home, ".argent")
 	}
-	return devices.New(devices.Options{
+	return devices.New(devices.Deps{
 		Devices:         offered,
 		Discover:        discover && spec == "",
-		SimulatorServer: simulatorServer,
+		SimulatorServer: os.Getenv(EnvArgentSimulatorServer),
 		ToolsURL:        os.Getenv(EnvArgentToolsURL),
 		ToolsToken:      os.Getenv(EnvArgentToken),
 		ArgentHome:      argentHome,

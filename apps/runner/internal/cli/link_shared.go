@@ -1,10 +1,8 @@
 package cli
 
 import (
-	"errors"
-
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -36,11 +34,7 @@ func (h *linkHandler) sharedPreview(m link.SharedPreviewGet) {
 		h.fail(m.CommandID, err)
 		return
 	}
-	shared, err := transcript.ReadShared(h.app.Paths.Files(), session.ID, m.FileID)
-	if errors.Is(err, transcript.ErrSharedMissing) {
-		h.fail(m.CommandID, sessionsdomain.ErrSharedFileNotFound.WithDetail("no shared file %q in session %q", m.FileID, session.ID))
-		return
-	}
+	shared, err := sessions.ReadShared(h.app.Paths.Files(), session.ID, m.FileID)
 	if err != nil {
 		h.fail(m.CommandID, err)
 		return

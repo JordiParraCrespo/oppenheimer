@@ -15,12 +15,10 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
-	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host"
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/binaries"
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
@@ -172,11 +170,7 @@ func (a *App) Register(ctx context.Context, out io.Writer, opts RegisterOptions)
 	}
 	// Facts describe the directory sessions will actually use, so the console
 	// shows the chosen path and the free disk under it.
-	host := a.Host
-	if workspaces != a.Paths.Workspaces {
-		host = hostapp.New(hostapp.Options{Prober: system.New(), WorkspaceRoot: workspaces, Version: a.Version})
-	}
-	facts, err := host.Collect(ctx)
+	facts, err := a.Host.CollectFor(ctx, workspaces)
 	if err != nil {
 		return err
 	}
@@ -185,7 +179,7 @@ func (a *App) Register(ctx context.Context, out io.Writer, opts RegisterOptions)
 			"re-run this as the account that will own the sessions, without sudo")
 	}
 	if !opts.AllowContainer {
-		if reasons := system.Ephemeral(os.Getenv); len(reasons) > 0 {
+		if reasons := host.Ephemeral(os.Getenv); len(reasons) > 0 {
 			return hostdomain.ErrEphemeral.WithDetail(
 				"%s. Pairing it would spend the one-time token on a host that disappears when this environment "+
 					"ends; run the install on the machine you want to add, or pass --allow-container if this one is meant to last",
@@ -707,24 +701,7 @@ func (a *App) LinkRunning() error {
 	if err != nil {
 		return err
 	}
-	resolved, err := filepath.EvalSymlinks(executable)
-	if err != nil {
-		resolved = executable
-	}
-	// Already inside the layout (an update installed it): just link.
-	if filepath.Dir(resolved) == a.Paths.Bin() || strings.HasPrefix(resolved, a.Paths.Bin()+string(filepath.Separator)) {
-		return a.Binaries.Activate(a.Version)
-	}
-	// Run from inside an app bundle: the bundle is what gets installed.
-	if bundle, ok := binaries.BundleOf(resolved); ok {
-		resolved = bundle
-	}
-	if err := a.Binaries.Promote(resolved, a.Version); err != nil {
-		if !strings.Contains(err.Error(), "exist") {
-			return err
-		}
-	}
-	return a.Binaries.Activate(a.Version)
+	return a.Binaries.InstallRunning(executable, a.Version)
 }
 
 func (a *App) printPreflight(ctx context.Context, out io.Writer, facts hostdomain.Facts) error {
