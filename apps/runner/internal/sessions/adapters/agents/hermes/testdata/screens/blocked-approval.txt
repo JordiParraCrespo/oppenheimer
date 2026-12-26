@@ -1,0 +1,40 @@
+Done with that.
+────────────────────────────────────────
+
+─ 6.3s · called 1 tool · 4:26 PM
+
+
+────────────────────────────────────────
+❯ clean up
+────────────────────────────────────────
+
+────────────────────────────────────────
+The total has no start value.
+∴ Thought for 0s
+────────────────────────────────────────
+
+────────────────────────────────────────
+☤ Hermes
+Let me look.
+────────────────────────────────────────
+╭───────────────────────────────────────────────────────────────╮
+│ ⚠️   Dangerous Command                                          │
+│                                                               │
+│ rm -rf build                                                  │
+│                                                               │
+│ ❯ 1. Allow once                                               │
+│   2. Allow for this session                                   │
+│   3. Add to permanent allowlist                               │
+│   4. Deny                                                     │
+│                                                               │
+│ recursive delete                                              │
+│ Asked because approvals are set to Manual and no saved        │
+│ approval for this chat or profile covers this. A session      │
+│ approval covers only the chat it was given in.                │
+╰───────────────────────────────────────────────────────────────╯
+
+  ↑/↓ to select, Enter to confirm  (295s)
+── ⠴ 💻 rm -rf build · 5s · ↓ 40 tok ────────────────────────────────────────────────────────────────── Fix the wallet ─
+⚠ ❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☤ hermes-stand-in · 5.4K/200K pinned · [░░░░░░░░░░] 3% · ◷ 0.2s · ↑ 158 t/s · 2m · ⏱ 4s · ~/src/app (master)
