@@ -21,7 +21,6 @@ type batches = chattest.Recorder
 var (
 	eventually = chattest.Eventually
 	blockOf    = chattest.Block
-	blocksOf   = chattest.Blocks
 )
 
 // followSession follows a session's chat with the reader opts make, until

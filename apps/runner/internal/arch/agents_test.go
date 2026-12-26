@@ -59,14 +59,11 @@ var agentNamesLeft = map[string]int{
 // agentFilesLeft are the files of the shared adapters that are one agent's,
 // still to move to its folder with their tests. It only gets shorter.
 var agentFilesLeft = []string{
-	"sessions/adapters/agenttrust/antigravity.go",
-	"sessions/adapters/manifest/manifests/antigravity.json",
 	"sessions/adapters/manifest/manifests/claude.json",
 	"sessions/adapters/manifest/manifests/fx.json",
 	"sessions/adapters/manifest/manifests/muse.json",
 	"sessions/adapters/manifest/manifests/omp.json",
 	"sessions/adapters/manifest/manifests/pi.json",
-	"sessions/adapters/transcript/antigravity.go",
 	"sessions/adapters/transcript/claude.go",
 	"sessions/adapters/transcript/claude_agent.go",
 	"sessions/adapters/transcript/claude_chat.go",

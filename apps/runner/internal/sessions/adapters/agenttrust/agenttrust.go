@@ -28,10 +28,8 @@ type Store struct {
 	// claudeProjects is where Claude Code keeps each folder's conversations,
 	// `~/.claude/projects` or `$CLAUDE_CONFIG_DIR/projects`.
 	claudeProjects string
-	// antigravitySettings is agy's settings, `~/.gemini/antigravity-cli/settings.json`.
-	antigravitySettings string
-	logger              *slog.Logger
-	mu                  sync.Mutex
+	logger         *slog.Logger
+	mu             sync.Mutex
 }
 
 // New builds the store.
@@ -42,7 +40,7 @@ func New(opts Options) *Store {
 	}
 	store := &Store{
 		claudeConfig: opts.ClaudeConfig, claudeProjects: opts.ClaudeProjects,
-		antigravitySettings: opts.AntigravitySettings, logger: logger,
+		logger: logger,
 	}
 	store.agents = store.trusters(opts)
 	return store

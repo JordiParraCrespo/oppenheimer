@@ -1,0 +1,40 @@
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.6.4
+  Gemini API key
+  Gemini 4 Neon (High)
+  /tmp/vfag/work/app
+
+─────────────────────────────────
+> Tidy up
+
+● Ran (rm -rf...) (ctrl+o to
+expand)
+
+─────────────────────────────────
+> Tidy up
+
+● Ran (rm -rf...) (ctrl+o to
+expand)
+
+Command
+────────────────────────────────────
+
+Requesting permission for:
+
+   rm -rf build
+
+Run this command?
+> 1. Yes, and tell Antigravity CLI
+what to do next
+    > but keep the logs
+  2. Yes, and always allow in this
+conversation for commands that
+start with 'rm -rf build'
+  3. Yes, and always allow for
+commands that start with 'rm -rf
+build' (Persist to settings.json)
+  4. No, cancel
+
+  enter Submit
+esc to  ⚑ 1 needs you · alt+[ agents

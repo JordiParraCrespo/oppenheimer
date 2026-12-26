@@ -1,22 +1,34 @@
-package agenttrust
+package antigravity
 
 import (
 	"encoding/json"
 	"slices"
+	"sync"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agenttrust/trust"
 )
 
-// trustAntigravity adds dir, as given and with symlinks resolved, to
+// Settings is agy's `settings.json`.
+type Settings struct {
+	path string
+	mu   sync.Mutex
+}
+
+var _ trust.Truster = (*Settings)(nil)
+
+// NewSettings is the settings file at path.
+func NewSettings(path string) *Settings { return &Settings{path: path} }
+
+// Trust implements trust.Truster. It adds dir, as given and with symlinks resolved, to
 // `trustedWorkspaces` in agy's settings.json, the list agy itself appends to
 // when "Do you trust the contents of this project?" is answered yes. Every
 // other key in the file is the person's and is written back untouched; a file
 // that does not parse is left alone.
-func (s *Store) trustAntigravity(dir string) error {
+func (s *Settings) Trust(dir string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	file, err := trust.Read(s.antigravitySettings)
+	file, err := trust.Read(s.path)
 	if err != nil {
 		return err
 	}
