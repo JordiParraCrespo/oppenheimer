@@ -49,6 +49,13 @@ const MINUTE = 60_000;
 const BASE_MESSAGE = 'chore: start of the ticket';
 const AGENT_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill', 'Bash'].join(',');
 
+/** Where a run starts: what was asked for, else the commit a patch was made on, else today's. */
+const refOf = (args, task) =>
+  args.ref ??
+  (['reference', 'control', 'planted'].includes(args.mode)
+    ? (task.patchRef ?? SPEC.patchRef)
+    : 'HEAD');
+
 const log = (message) => process.stderr.write(`${message}\n`);
 
 function parseArgs(argv) {
@@ -78,8 +85,6 @@ function parseArgs(argv) {
   if (['prepare', 'grade', 'patch'].includes(args.mode) && !args.task)
     throw new Error(`--${args.mode} needs --task`);
   if (!(args.trials >= 1)) throw new Error('--trials needs a number');
-  // The patches apply to the commit they were made on; an agent starts from today's.
-  args.ref ??= ['reference', 'control', 'planted'].includes(args.mode) ? SPEC.patchRef : 'HEAD';
   if (args.mode === 'verdict' && !args.report) throw new Error('--verdict needs --report');
   if (args.task && !SPEC.tasks.some((task) => task.id === args.task))
     throw new Error(`No task named ${args.task}`);
@@ -287,26 +292,58 @@ async function repositoryChecks(dir, change, task) {
 async function runChecks(dir, change, task, checks) {
   const api = '@oppenheimer/api';
   const web = task.surfaces.includes('web');
+  const server = task.surfaces.includes('api');
   const sources = change.files.filter(
     (file) => /\.([cm]?[jt]sx?|json|css)$/.test(file) && existsSync(join(dir, file)),
   );
   const pnpm = (name, args, options) => run('pnpm', args, dir, options).then((r) => [name, r]);
   const lint = [
-    pnpm('API structure and module graph', ['check:api-structure']),
-    pnpm('architecture boundaries', ['--filter', api, 'arch']),
     pnpm('comment standard', ['check:comments']),
-    pnpm('prompt strings', ['check:prompt-strings']),
     pnpm('feature flags', ['check:flags']),
     pnpm('changesets are valid', ['check:changesets']),
   ];
   if (sources.length > 0)
     lint.push(pnpm('Biome on the changed files', ['exec', 'biome', 'check', ...sources]));
-  if (web) lint.push(pnpm('frontend structure', ['check:structure']));
+  if (server)
+    lint.push(
+      pnpm('API structure and module graph', ['check:api-structure']),
+      pnpm('architecture boundaries', ['--filter', api, 'arch']),
+      pnpm('prompt strings', ['check:prompt-strings']),
+    );
+  if (web)
+    lint.push(
+      pnpm('frontend structure', ['check:structure']),
+      pnpm('design system rules', ['lint:design']),
+      pnpm('no unused console code', ['check:unused']),
+    );
   for (const [name, result] of await Promise.all(lint)) checks.push(row('lint', name, result));
 
-  const surfaces = web ? ['api', 'web'] : ['api'];
-  const packages = await run('pnpm', buildArgs(surfaces, true), dir);
+  const packages = await run('pnpm', buildArgs(task.surfaces, true), dir);
   checks.push(row('build', 'the packages build', packages));
+  if (web) await consoleChecks(dir, checks);
+  if (server) await apiChecks(dir, change, checks);
+}
+
+/** After the build: the console and its kits are read against the packages' built types. */
+async function consoleChecks(dir, checks) {
+  const pnpm = (name, args) => run('pnpm', args, dir).then((r) => [name, r]);
+  const tests = [
+    run('pnpm', ['exec', 'tsc', '-b'], join(dir, 'apps/web')).then((r) => [
+      'the console typechecks',
+      r,
+    ]),
+    pnpm('console boundaries', ['turbo', 'run', 'arch', '--filter=@oppenheimer/web...']),
+    pnpm('domain package specs', ['--filter', '@oppenheimer/frontend-consumer', 'test']),
+  ];
+  for (const [name, result] of await Promise.all(tests)) checks.push(row('tests', name, result));
+  // Alone: its render specs time out beside a typecheck on a small machine.
+  const [name, result] = await pnpm('console specs', ['--filter', '@oppenheimer/web', 'test']);
+  checks.push(row('tests', name, result));
+}
+
+async function apiChecks(dir, change, checks) {
+  const api = '@oppenheimer/api';
+  const pnpm = (name, args, options) => run('pnpm', args, dir, options).then((r) => [name, r]);
   const build = await run('pnpm', buildArgs(['api'], false), dir);
   checks.push(row('build', 'the API builds', build));
 
@@ -332,15 +369,6 @@ async function runChecks(dir, change, task, checks) {
         r,
       ]),
     );
-  if (web) {
-    tests.push(
-      run('pnpm', ['exec', 'tsc', '-b'], join(dir, 'apps/web')).then((r) => [
-        'the console typechecks',
-        r,
-      ]),
-      pnpm('domain package specs', ['--filter', '@oppenheimer/frontend-consumer', 'test']),
-    );
-  }
   for (const [name, result] of await Promise.all(tests)) checks.push(row('tests', name, result));
 
   // After the unit specs: both suites at once starve each other on a small machine.
@@ -509,15 +537,21 @@ function runsOf(args) {
   );
 }
 
+/** One checkout for each commit the runs start from: the tasks' patches were not all made on one. */
 async function runAll(args, report) {
   const runs = runsOf(args);
   if (runs.length === 0) throw new Error(`Nothing to run for --${args.mode}`);
+  for (const [ref, group] of Map.groupBy(runs, ({ task }) => refOf(args, task)))
+    await runGroup(ref, group, args, report);
+}
+
+async function runGroup(ref, runs, args, report) {
   const scratch = mkdtempSync(join(tmpdir(), 'feature-practices-'));
   const dir = join(scratch, 'checkout');
   try {
-    await prepare(dir, args.ref);
+    await prepare(dir, ref);
     for (const { task, patches, variant, trial } of runs) {
-      const entry = { id: task.id, variant, trial };
+      const entry = { id: task.id, variant, trial, ref };
       log(`\n▶ ${[task.id, variant, trial && `trial ${trial}`].filter(Boolean).join(' · ')}`);
       report.tasks.push(entry);
       try {
@@ -568,11 +602,11 @@ function controlsHold(report) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  const named = SPEC.tasks.find(({ id }) => id === args.task);
   if (args.mode === 'verdict') return addVerdict(args);
   if (args.mode === 'prepare') {
-    await prepare(args.path, args.ref);
-    const task = SPEC.tasks.find(({ id }) => id === args.task);
-    process.stdout.write(`${task.prompt}\n\n${SPEC.preamble}\n`);
+    await prepare(args.path, refOf(args, named));
+    process.stdout.write(`${named.prompt}\n\n${SPEC.preamble}\n`);
     return;
   }
   const report = {

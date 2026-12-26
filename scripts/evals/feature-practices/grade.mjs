@@ -65,6 +65,13 @@ const PRESENCE = {
     name: 'a changeset describes the change',
     holds: ({ added }) => added.some((file) => /^\.changeset\/(?!README).+\.md$/.test(file)),
   },
+  'console-spec': {
+    name: 'a console or domain package spec is added or extended',
+    holds: ({ written }) =>
+      written.some((file) =>
+        /^(apps\/web|packages\/frontend\/[^/]+)\/src\/.+\.spec\.tsx?$/.test(file),
+      ),
+  },
   translations: {
     name: 'new copy is in every language',
     holds: ({ files }) =>
