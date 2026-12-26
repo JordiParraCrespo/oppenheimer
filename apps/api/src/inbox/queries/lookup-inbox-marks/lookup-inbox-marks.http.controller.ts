@@ -9,7 +9,6 @@ import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator
 import { tenantOrganizationIdOf } from '../../../auth/domain/request-tenant.types';
 import type { ScopedRequest } from '../../../auth/domain/scope-context.types';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
-import { RequireFlag } from '../../../feature-flags/decorators/require-flag.decorator';
 import type { InboxMarkEntity } from '../../domain/inbox-mark.entity';
 import { InboxMarkResponseDto } from '../../dtos/inbox-mark.response.dto';
 import { InboxMarkMapper } from '../../inbox-mark.mapper';
@@ -33,7 +32,6 @@ export class LookupInboxMarksHttpController {
   @HttpCode(200)
   @NoPolicy('reads the caller’s own Inbox marks')
   @RequireScopes('inbox:read')
-  @RequireFlag('inbox')
   @ApiOperation({
     summary: 'Your marks on these Inbox items',
     description: `Your marks in this workspace on the occurrences named in \`itemKeys\` (at most ${INBOX_MARKS_LOOKUP_MAX}), in no particular order. An occurrence you never marked, or whose snooze has ended, is not in the answer. This is what the Inbox composes with: it asks for the keys of the items its sources hold, so a mark holds however many you have made since.`,

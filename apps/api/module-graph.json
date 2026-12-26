@@ -47,7 +47,6 @@
     "health": ["redis"],
     "hosts": ["feature-flags", "links", "profile", "queue", "redis", "users"],
     "inbound-events": ["queue"],
-    "inbox": ["feature-flags"],
     "mail": ["inbound-events", "queue"],
     "organizations": ["roles", "users"],
     "outbox": ["queue"],
