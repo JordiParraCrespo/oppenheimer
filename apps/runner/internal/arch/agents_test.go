@@ -25,6 +25,7 @@ const agentsDeclaredIn = "sessions/domain/session.go"
 // agentLists are where a shared adapter lists the agents it asks, which name
 // each of them for good.
 var agentLists = []string{
+	"sessions/adapters/agentmodel/agents.go",
 	"sessions/adapters/agenttrust/agents.go",
 	"sessions/adapters/transcript/agents.go",
 }
@@ -33,33 +34,31 @@ var agentLists = []string{
 // names one: a `domain.Agent<Name>` constant or the agent's id as a string.
 // It only gets shorter: a new name belongs in the agent's folder.
 var agentNamesLeft = map[string]int{
-	"cli/agent_homes.go":                         5,
-	"cli/link.go":                                1,
-	"cli/link_cloud.go":                          2,
-	"cli/link_cloud_antigravity.go":              2,
-	"cli/link_cloud_codex.go":                    1,
-	"cli/mcp.go":                                 1,
-	"command/sessions_create.go":                 1,
-	"host/adapters/system/claude_help.go":        1,
-	"host/app/bot_turn.go":                       1,
-	"host/domain/facts.go":                       11,
-	"sessions/adapters/agentmodel/agentmodel.go": 1,
-	"sessions/adapters/cloud/cloud.go":           1,
-	"sessions/adapters/cloud/codex.go":           2,
-	"sessions/adapters/cloud/reply.go":           1,
-	"sessions/app/children.go":                   1,
-	"sessions/app/conversations.go":              1,
-	"sessions/app/create.go":                     1,
-	"sessions/app/service.go":                    1,
-	"sessions/cloud.go":                          1,
-	"sessions/domain/briefing.go":                3,
-	"sessions/domain/launch.go":                  5,
+	"cli/agent_homes.go":                  5,
+	"cli/link.go":                         1,
+	"cli/link_cloud.go":                   2,
+	"cli/link_cloud_antigravity.go":       2,
+	"cli/link_cloud_codex.go":             1,
+	"cli/mcp.go":                          1,
+	"command/sessions_create.go":          1,
+	"host/adapters/system/claude_help.go": 1,
+	"host/app/bot_turn.go":                1,
+	"host/domain/facts.go":                11,
+	"sessions/adapters/cloud/cloud.go":    1,
+	"sessions/adapters/cloud/codex.go":    2,
+	"sessions/adapters/cloud/reply.go":    1,
+	"sessions/app/children.go":            1,
+	"sessions/app/conversations.go":       1,
+	"sessions/app/create.go":              1,
+	"sessions/app/service.go":             1,
+	"sessions/cloud.go":                   1,
+	"sessions/domain/briefing.go":         3,
+	"sessions/domain/launch.go":           5,
 }
 
 // agentFilesLeft are the files of the shared adapters that are one agent's,
 // still to move to its folder with their tests. It only gets shorter.
 var agentFilesLeft = []string{
-	"sessions/adapters/agentmodel/zcode.go",
 	"sessions/adapters/agenttrust/antigravity.go",
 	"sessions/adapters/manifest/manifests/antigravity.json",
 	"sessions/adapters/manifest/manifests/claude.json",
@@ -67,9 +66,7 @@ var agentFilesLeft = []string{
 	"sessions/adapters/manifest/manifests/hermes.json",
 	"sessions/adapters/manifest/manifests/muse.json",
 	"sessions/adapters/manifest/manifests/omp.json",
-	"sessions/adapters/manifest/manifests/opencode.json",
 	"sessions/adapters/manifest/manifests/pi.json",
-	"sessions/adapters/manifest/manifests/zcode.json",
 	"sessions/adapters/transcript/antigravity.go",
 	"sessions/adapters/transcript/claude.go",
 	"sessions/adapters/transcript/claude_agent.go",
@@ -78,10 +75,6 @@ var agentFilesLeft = []string{
 	"sessions/adapters/transcript/claude_subagents.go",
 	"sessions/adapters/transcript/claude_usage.go",
 	"sessions/adapters/transcript/hermes.go",
-	"sessions/adapters/transcript/opencode.go",
-	"sessions/adapters/transcript/opencode_api.go",
-	"sessions/adapters/transcript/opencode_shape.go",
-	"sessions/adapters/transcript/zcode.go",
 }
 
 func TestAgentsAreNamedOnlyInTheirFolders(t *testing.T) {

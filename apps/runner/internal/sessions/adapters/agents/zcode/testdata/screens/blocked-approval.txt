@@ -1,0 +1,40 @@
+
+
+
+   hello
+
+
+   Hello from the stand-in model.
+
+
+
+   run it
+
+
+
+   + Thought
+
+   Let me look.
+
+   Tool Bash pending
+     command: cat wallet.js && exit 3
+
+
+
+
+
+
+
+ ┌─Approval required: Bash────────────────────────────────────────────────────────────────────────────────────────────┐
+ │                                                                                                                    │
+ │ Show the wallet                                                                                                    │
+ │ cat wallet.js && exit 3                                                                                            │
+ │ Exact command only: cat wallet.js && exit 3                                                                        │
+ │   Allow once                                                                                                       │
+ │   Always allow in this project                                                                                     │
+ │ > Deny                                                                                                             │
+ │ Up/Down choose, Enter confirms, Esc denies                                                                         │
+ │                                                                                                                    │
+ └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+

@@ -59,7 +59,10 @@ const (
 
 // agentContracts are what an agent's folder is written to, each asked for by
 // the shared adapter it sits under.
-var agentContracts = []string{"sessions/adapters/agenttrust/trust", "sessions/adapters/transcript/chat"}
+var agentContracts = []string{
+	"sessions/adapters/agentmodel/setting", "sessions/adapters/agenttrust/trust",
+	"sessions/adapters/transcript/chat", "sessions/adapters/transcript/parts",
+}
 
 // agentReaders are the shared adapters that ask the coding agents.
 var agentReaders = []string{
@@ -70,14 +73,14 @@ var agentReaders = []string{
 // confined lists third-party modules only the named packages may import:
 // the adapters that own the systems they speak to. whatsmeow is an unofficial
 // WhatsApp client, and keeping it (and the SQLite driver its store needs) in
-// one adapter is what keeps replacing it one package's work. The transcript
-// adapter reads ZCode's and Hermes' conversations out of their SQLite databases.
+// one adapter is what keeps replacing it one package's work. ZCode's and
+// Hermes' conversations are read out of their SQLite databases.
 // purego calls macOS frameworks from a binary built without cgo; only the
 // CoreGraphics pointer reader needs one.
 var confined = map[string][]string{
 	"github.com/ebitengine/purego": {"desktop/adapters/coregraphics"},
 	"go.mau.fi/":                   {"whatsapp/adapters/whatsmeow"},
-	"modernc.org/sqlite":           {"whatsapp/adapters/whatsmeow", "sessions/adapters/transcript"},
+	"modernc.org/sqlite":           {"whatsapp/adapters/whatsmeow", "sessions/adapters/transcript", "sessions/adapters/agents/zcode"},
 }
 
 func TestImportBoundaries(t *testing.T) {

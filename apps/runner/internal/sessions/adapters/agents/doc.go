@@ -5,9 +5,13 @@
 //   - `screen.json`, what its terminal shows in each state, read by the
 //     engine in `sessions/adapters/manifest`;
 //   - its conversation reader, when it has one, under the contract in
-//     `sessions/adapters/transcript/chat`;
+//     `sessions/adapters/transcript/chat`, or, for an agent that keeps its
+//     conversations as messages made of parts, a store of them for
+//     `sessions/adapters/transcript/parts` to follow;
 //   - how its CLI is told a folder is trusted, when it asks, under the contract
 //     in `sessions/adapters/agenttrust/trust`;
+//   - how its settings are given a session's model, when its command line takes
+//     none, under the contract in `sessions/adapters/agentmodel/setting`;
 //   - `testdata/screens/<state>.txt` or `<state>-<what>.txt`, screens it drew,
 //     each beside a `.title` when the pane had one;
 //   - `testdata/chat.jsonl`, for an agent with a reader, the chat a saved
