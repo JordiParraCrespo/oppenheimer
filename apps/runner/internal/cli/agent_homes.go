@@ -8,8 +8,11 @@ import (
 	"sort"
 	"sync"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
@@ -37,14 +40,14 @@ type systemHomes struct {
 // when that one is unpaired, gets homes of its own, never the logins another
 // account left behind.
 type agentHomes struct {
-	paths      Paths
+	paths      layout.Paths
 	identities *pairapp.Identities
 
 	mu     sync.Mutex
 	system *systemHomes
 }
 
-func newAgentHomes(paths Paths, identities *pairapp.Identities) *agentHomes {
+func newAgentHomes(paths layout.Paths, identities *pairapp.Identities) *agentHomes {
 	return &agentHomes{paths: paths, identities: identities}
 }
 
