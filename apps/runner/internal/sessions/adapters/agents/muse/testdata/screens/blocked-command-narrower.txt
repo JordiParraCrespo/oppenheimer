@@ -1,0 +1,40 @@
+
+  Muse Code 1.5.5
+
+  Terminal background not detected,
+  so colors assume a dark
+  background. If text is hard to
+  read, open /theme and set
+  Terminal background to light.
+
+
+❯ Tidy
+
+
+◆ Calling tools (9s · esc to interru
+
+────────────────────────────────────
+Would you like to run the following
+
+  $ rm -rf build
+  Stage 1/1
+  Current argv: ["rm","-rf","build"]
+
+⟩ 1. Allow this stage once (y)
+  2. Always allow in this workspace:
+  3. Abort the entire command (esc)
+...proval defaults in /permissions
+────────────────────────────────────
+  muse-sp… · high · Launch overrides
+
+
+
+
+
+
+
+
+
+
+
+

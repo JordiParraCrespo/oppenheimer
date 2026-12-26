@@ -1,0 +1,40 @@
+
+  Muse Code 1.5.5
+
+  Terminal background not detected, so colors assume a dark background. If text is hard to read, open /theme
+  and set Terminal background to light.
+
+
+❯ Later
+
+
+◆ Ran rm -rf build — denied
+  └ approval aborted
+    The user rejected this action. Don't retry it unless they ask.
+
+◆ Tidied.
+
+
+❯ After
+
+
+◆ Request user input Currency — running (17s)
+
+  Which currency first?
+
+    1. Euro                          First
+    2. Dollar                        Second
+  ⟩ 3. None of the above             Optionally, add details in notes (tab).
+      Note (optional): l14▌
+    4. Tell Muse what to do instead  Type a direct instruction instead of answering.
+
+  Enter to select · ↑/↓ to move · Tab for an optional note · Esc to interrupt
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ l1
+  l2
+  l3
+  l4
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  muse-spark-1.3 · high · /tmp/vfmu/work/app · Launch overrides
