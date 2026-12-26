@@ -4,7 +4,7 @@
   "tasks": {
     "test": {
       "cache": true,
-      "dependsOn": ["transit"],
+      "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"],
       "env": ["VITE_*", "EXPO_PUBLIC_*", "CI", "TZ"],
       "outputs": []

@@ -192,3 +192,7 @@ test('a source that reads others from disk is told apart from one that imports t
   assert.equal(readsFromDisk("const all = import.meta.glob('./*.ts');"), true);
   assert.equal(readsFromDisk("import { useHosts } from './hooks';"), false);
 });
+
+test("the backend's unused-code config runs the check it configures", () => {
+  assert.deepEqual(classify(['knip.backend.json']).lintOnly, ['knip.backend.json']);
+});

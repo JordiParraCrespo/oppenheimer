@@ -83,8 +83,9 @@ export function plan(
     cores = availableParallelism(),
   } = {},
 ) {
-  // Turborepo's word for running a task whose saved result it could replay.
-  const force = fresh ? ['--force'] : [];
+  // Runs a task whose saved result Turborepo could replay. `--only`, since
+  // `--force` alone would build the dependencies again, beside the one build.
+  const force = fresh ? ['--force', '--only'] : [];
   const touches = (name) => packages.includes(name);
   const any = packages.length > 0;
   const steps = [];
@@ -271,12 +272,12 @@ export function plan(
     ]);
     // Under the race detector wherever Go has a C compiler to build it with
     // (`CGO_ENABLED` is 0 without one); a machine that lacks it says so in the
-    // step's log and runs the same tests plain. Go reuses a passing package
-    // whose code, and the files and environment its tests read, are what they
-    // were; `fresh` runs every one.
+    // step's log and runs the same tests plain. Always
+    // `-count=1`: Go's own cache does not notice a change to a file outside
+    // the module, and tests here read some (the dotenv fixtures, errors.md).
     add('go', 'go test', 'sh', [
       '-c',
-      `if [ "$(go env CGO_ENABLED)" = 1 ]; then race=-race; else echo 'no C compiler: running without the race detector'; fi; go test $race${fresh ? ' -count=1' : ''} github.com/jordiparracrespo/oppenheimer/...`,
+      `if [ "$(go env CGO_ENABLED)" = 1 ]; then race=-race; else echo 'no C compiler: running without the race detector'; fi; go test $race -count=1 github.com/jordiparracrespo/oppenheimer/...`,
     ]);
     // On a full run only: an advisory is published whenever someone finds a
     // hole, whatever a branch changed. The scheduled run on main is the one

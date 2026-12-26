@@ -29,8 +29,8 @@
  *   e2e          the API suite against the stack
  *
  * A change to the console's own sources alone runs the console's tests whose
- * imports reach it. A test result whose inputs did not change is reused, by
- * Turborepo and by Go; `--all` reuses none and always runs everything.
+ * imports reach it. A test result whose inputs did not change is reused by
+ * Turborepo; `--all` reuses none and always runs everything.
  *
  * The jobs run side by side (`run.mjs`); the services start while the build
  * runs, and the suites once the API is up. `--max-parallel <n>` caps how many

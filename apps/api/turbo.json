@@ -4,7 +4,7 @@
   "tasks": {
     "test:integration": {
       "cache": true,
-      "dependsOn": ["transit"],
+      "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json", "$TURBO_ROOT$/.env.example"],
       "env": ["CI", "TZ", "DB_*", "REDIS_*"],
       "outputs": [],

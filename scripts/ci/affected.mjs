@@ -103,12 +103,25 @@ let auditEval = true;
 /** Null: the console's whole suite, when it runs at all. */
 let consoleFiles = null;
 
-/** The files the branch changes: committed, and with `--dirty` uncommitted and untracked too. */
+/**
+ * The files the branch changes: committed, and with `--dirty` uncommitted and
+ * untracked too. A rename counts as both its paths, so the old one reads as gone.
+ */
 function changedFiles() {
-  if (!dirty) return git('diff', '--name-only', `${base}...HEAD`).split('\n').filter(Boolean);
+  const names = ['-c', 'core.quotePath=false', 'diff', '--name-only', '--no-renames'];
+  if (!dirty)
+    return git(...names, `${base}...HEAD`)
+      .split('\n')
+      .filter(Boolean);
   const since = git('merge-base', base, 'HEAD');
-  const tracked = git('diff', '--name-only', since).split('\n');
-  const untracked = git('ls-files', '--others', '--exclude-standard').split('\n');
+  const tracked = git(...names, since).split('\n');
+  const untracked = git(
+    '-c',
+    'core.quotePath=false',
+    'ls-files',
+    '--others',
+    '--exclude-standard',
+  ).split('\n');
   return [...new Set([...tracked, ...untracked])].filter(Boolean);
 }
 

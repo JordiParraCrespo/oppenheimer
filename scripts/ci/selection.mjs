@@ -47,6 +47,7 @@ export const LINT_ONLY_PATHS = [
   /^scripts\/(query-state-slots|skeleton-shape|skeleton-slab-debt|ui-catalog)(\.test)?\.mjs$/,
   /^scripts\/(control-heights|control-height-debt|list-reads)(\.test)?\.mjs$/,
   /^scripts\/duplication-budget\.json$/,
+  /^knip\.backend\.json$/,
   /^scripts\/evals\//,
 ];
 

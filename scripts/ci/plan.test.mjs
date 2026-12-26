@@ -238,6 +238,9 @@ test('--all reuses no saved test result; a branch does', () => {
   for (const fresh of [true, false]) {
     assert.equal(has({ fresh }, 'test/turbo test', '--force'), fresh);
     assert.equal(has({ fresh }, 'integration/pnpm test:integration', '--force'), fresh);
-    assert.equal(has({ fresh }, 'go/go test', '-count=1'), fresh);
+    // Forcing alone would start a second build of what the tests depend on.
+    assert.equal(has({ fresh }, 'test/turbo test', '--only'), fresh);
+    // Go would reuse a pass after a file outside its module changed.
+    assert.ok(has({ fresh }, 'go/go test', '-count=1'));
   }
 });
