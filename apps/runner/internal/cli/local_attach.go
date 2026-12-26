@@ -17,9 +17,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/coder/websocket"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/terminal"
+	"github.com/coder/websocket"
 )
 
 type localControl struct {
@@ -32,7 +32,7 @@ func (a *App) localAttach(w http.ResponseWriter, r *http.Request) error {
 	window, _ := strconv.Atoi(r.URL.Query().Get("window"))
 	cols, _ := strconv.Atoi(r.URL.Query().Get("cols"))
 	rows, _ := strconv.Atoi(r.URL.Query().Get("rows"))
-	pty, err := a.Sessions.Attach(r.Context(), r.PathValue("id"), window, terminal.Size(cols, rows), false)
+	pty, err := a.Sessions.Attach(r.Context(), r.PathValue("id"), window, sessions.TerminalSize(cols, rows), false)
 	if err != nil {
 		return err
 	}
@@ -48,7 +48,7 @@ func (a *App) localAttach(w http.ResponseWriter, r *http.Request) error {
 
 	go func() {
 		defer cancel()
-		buf := make([]byte, terminal.ReadBuffer)
+		buf := make([]byte, sessions.TerminalBuffer)
 		for {
 			n, err := pty.Read(buf)
 			if n > 0 {
@@ -76,7 +76,7 @@ func (a *App) localAttach(w http.ResponseWriter, r *http.Request) error {
 		}
 		var m localControl
 		if json.Unmarshal(data, &m) == nil && m.Type == "resize" {
-			_ = pty.Resize(terminal.Size(m.Cols, m.Rows))
+			_ = pty.Resize(sessions.TerminalSize(m.Cols, m.Rows))
 		}
 	}
 }

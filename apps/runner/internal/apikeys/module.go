@@ -20,8 +20,8 @@ type Module struct {
 	handler *httpadapter.Handler
 }
 
-// Options are what the composition root supplies.
-type Options struct {
+// Deps are what the module is built from.
+type Deps struct {
 	BootstrapKey string
 	// Issuer is nil when service tokens are disabled.
 	Issuer   app.TokenIssuer
@@ -29,23 +29,23 @@ type Options struct {
 	Problems *problem.Writer
 	Logger   *slog.Logger
 	// Repository defaults to the in-memory store.
-	Repository app.Repository
+	Repository app.Repository //exhaustruct:optional
 }
 
 // New wires the context with its default adapters.
-func New(opts Options) *Module {
-	repo := opts.Repository
+func New(d Deps) *Module {
+	repo := d.Repository
 	if repo == nil {
 		repo = memory.New()
 	}
 	svc := app.New(app.Options{
 		Repository:   repo,
-		BootstrapKey: opts.BootstrapKey,
-		Issuer:       opts.Issuer,
-		TokenTTL:     opts.TokenTTL,
-		Logger:       opts.Logger.With(slog.String("module", "apikeys")),
+		BootstrapKey: d.BootstrapKey,
+		Issuer:       d.Issuer,
+		TokenTTL:     d.TokenTTL,
+		Logger:       d.Logger.With(slog.String("module", "apikeys")),
 	})
-	return &Module{Service: svc, handler: httpadapter.New(svc, opts.Problems)}
+	return &Module{Service: svc, handler: httpadapter.New(svc, d.Problems)}
 }
 
 // Mount registers the REST routes on an authenticated router.

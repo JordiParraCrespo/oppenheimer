@@ -9,7 +9,6 @@ import (
 	"syscall"
 	"time"
 
-	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 )
@@ -53,19 +52,6 @@ func lockAgent(ctx context.Context, path string, how int) (release func(), err e
 	}
 }
 
-// lockedUpdater runs an updater under its agent's exclusive lock, so two
-// rounds never run one CLI's updater at once and no session starts it midway.
-type lockedUpdater struct {
-	paths Paths
-	next  hostapp.Updater
-}
-
-var _ hostapp.Updater = lockedUpdater{}
-
-func (u lockedUpdater) Update(ctx context.Context, tool, path string, args, env []string) error {
-	return withAgentLock(ctx, u.paths, tool, func() error { return u.next.Update(ctx, tool, path, args, env) })
-}
-
 // withAgentLock runs fn holding tool's exclusive lock: whatever changes an
 // agent CLI's files, an update or an install, runs alone and never under a
 // session starting it.
@@ -92,17 +78,4 @@ func (g agentGate) Hold(ctx context.Context, command string) func() {
 		return func() {}
 	}
 	return release
-}
-
-// lockedInstaller runs an install under the same exclusive lock, so an
-// install never races an update round or a second install of the same CLI.
-type lockedInstaller struct {
-	paths Paths
-	next  hostapp.Installer
-}
-
-var _ hostapp.Installer = lockedInstaller{}
-
-func (i lockedInstaller) Install(ctx context.Context, tool, script string) error {
-	return withAgentLock(ctx, i.paths, tool, func() error { return i.next.Install(ctx, tool, script) })
 }

@@ -10,7 +10,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/statuspty"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
@@ -149,7 +150,7 @@ func (a *App) channelOwnedBy(shared, account string) bool {
 // no.
 func askedYes(in io.Reader, out io.Writer, question string) bool {
 	file, ok := in.(*os.File)
-	if !ok || !statuspty.IsTerminal(int(file.Fd())) {
+	if !ok || !sessions.IsTerminal(file) {
 		return false
 	}
 	p := newPrinter(out)

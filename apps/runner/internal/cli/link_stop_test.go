@@ -10,6 +10,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
+
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
@@ -45,7 +47,7 @@ func (d closingDevice) Close() { close(d.closed) }
 func TestALinkThatStopsHasClosedItsWhatsAppDevice(t *testing.T) {
 	a, identities := pairedApp(t, "http://127.0.0.1:1")
 	device := closingDevice{opened: make(chan struct{}), closed: make(chan struct{})}
-	a.WhatsApp = waapp.New(waapp.Options{Device: device, Outbox: emptyOutbox{}, Logger: quietLogger()})
+	a.WhatsApp = whatsapp.Module{Service: waapp.New(waapp.Options{Device: device, Outbox: emptyOutbox{}, Logger: quietLogger()})}
 	ctx, cancel := context.WithCancel(t.Context())
 	stopped := runLink(t, ctx, a, identities)
 	<-device.opened
@@ -68,7 +70,7 @@ func TestAnUnpairedLinkStopsItsDeviceAndItsSessions(t *testing.T) {
 	defer controlPlane.Close()
 	a, identities := pairedApp(t, controlPlane.URL)
 	device := closingDevice{opened: make(chan struct{}), closed: make(chan struct{})}
-	a.WhatsApp = waapp.New(waapp.Options{Device: device, Outbox: emptyOutbox{}, Logger: quietLogger()})
+	a.WhatsApp = whatsapp.Module{Service: waapp.New(waapp.Options{Device: device, Outbox: emptyOutbox{}, Logger: quietLogger()})}
 	if _, err := a.Sessions.ForAccount("acct_a", nil).Create(t.Context(), sessionsapp.CreateInput{
 		ID: sessionOfA, Repo: "acme-labs/xrp-mobile", Remote: "https://github.test/acme-labs/xrp-mobile.git",
 		BaseBranch: "main", Agent: sessionsdomain.AgentClaude,

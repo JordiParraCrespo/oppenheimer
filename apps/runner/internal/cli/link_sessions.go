@@ -188,9 +188,9 @@ func (h *linkHandler) close(ctx context.Context, m link.SessionClose) error {
 	if _, err := h.view().Close(ctx, m.SessionID, sessionsapp.CloseInput{Push: true, Force: m.AcceptUnpushedWork}); err != nil {
 		return err
 	}
-	if h.devices != nil {
+	if h.devices.Service != nil {
 		// A closed session is resolved: its device goes back to the host.
-		h.devices.Release(m.SessionID)
+		h.devices.Service.Release(m.SessionID)
 	}
 	return nil
 }

@@ -13,15 +13,15 @@ import (
 	"sync"
 	"time"
 
-	desktopapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/app"
-	devapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host"
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
-	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
@@ -92,21 +92,12 @@ type linkHandler struct {
 	// lanes orders each session's commands off the read loop.
 	lanes *lanes
 
-	// devices is the session's device context (devices/adapters/linkhandler); nil is a
-	// host that offers none, and its hello does not name the capability.
-	devices *devapp.Service
-	// ports is the session's listening ports (ports/adapters/linkhandler); nil
-	// is a platform the runner cannot read them on.
-	ports *portsapp.Service
-	// desktop is the host's own screen (desktop/adapters/linkhandler); nil is
-	// a runner built without it, whose hello does not name the capability.
-	desktop *desktopapp.Service
-	// desktopRecheck is how often an open desktop reads the host owner's
-	// choice again; zero is the desktop handler's default.
-	desktopRecheck time.Duration
-	// desktopPointerEvery is how often a watched desktop reads the host's
-	// pointer; zero is the desktop handler's default.
-	desktopPointerEvery time.Duration
+	// devices, ports and desktop are the machine's, which every account's link
+	// serves. One the host does not offer is its module's zero value, and the
+	// hello does not name its capability.
+	devices devices.Module
+	ports   ports.Module
+	desktop desktop.Module
 	// routes are the contexts that take their own messages off the link
 	// (link_routes.go), in the order their capabilities are named.
 	routes []link.Route
@@ -438,7 +429,7 @@ func (h *linkHandler) heartbeatFrom(facts hostdomain.Facts) link.Heartbeat {
 		SentAt:   time.Now().UTC(),
 		Channel:  string(channel),
 		Host:     h.accountFacts(facts),
-		Load:     link.Load{LoadAverage1m: loadAverage(), MemoryAvailableBytes: system.AvailableMemory()},
+		Load:     link.Load{LoadAverage1m: loadAverage(), MemoryAvailableBytes: host.AvailableMemory()},
 		Sessions: h.snapshots(),
 	}
 }
@@ -485,7 +476,10 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		return
 	}
 	h.logger.Warn("a message from the control plane was not taken", slog.String("type", msg.Type), slog.Any("error", err))
-	var m addressed
+	// Only the id: any other field may be what did not read.
+	var m struct {
+		CommandID string `json:"commandId"`
+	}
 	if !answersThisHost(msg.Type) && msg.Decode(&m) == nil && m.CommandID != "" {
 		h.fail(m.CommandID, fmt.Errorf("%s: %w", msg.Type, err))
 	}
@@ -780,7 +774,7 @@ func (h *linkHandler) accountFacts(facts hostdomain.Facts) hostdomain.Facts {
 		return facts
 	}
 	if home := h.app.Homes.Home(h.account(), sessionsdomain.AgentClaude); home != "" {
-		facts.ClaudeAccount = system.ClaudeAccount(filepath.Join(home, ".claude.json"))
+		facts.ClaudeAccount = host.ClaudeAccount(filepath.Join(home, ".claude.json"))
 	}
 	return facts
 }

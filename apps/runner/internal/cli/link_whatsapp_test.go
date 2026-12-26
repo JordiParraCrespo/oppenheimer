@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
+
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	waapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 	wadomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/domain"
@@ -52,7 +54,7 @@ func whatsAppHandler(t *testing.T, offered bool) (*linkHandler, *capturedLink) {
 	sent := &capturedLink{}
 	a := &App{}
 	if offered {
-		a.WhatsApp = waapp.New(waapp.Options{Device: noDevice{}, Outbox: emptyOutbox{}, Logger: logger})
+		a.WhatsApp = whatsapp.Module{Service: waapp.New(waapp.Options{Device: noDevice{}, Outbox: emptyOutbox{}, Logger: logger})}
 	} else {
 		t.Setenv(EnvWhatsApp, "off")
 	}
@@ -64,7 +66,7 @@ func whatsAppHandler(t *testing.T, offered bool) (*linkHandler, *capturedLink) {
 	t.Cleanup(func() { h.lanes.close(time.Second) })
 	h.startWhatsApp(logger)
 	if offered {
-		if err := a.WhatsApp.Start(t.Context()); err != nil {
+		if err := a.WhatsApp.Service.Start(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -16,8 +16,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
+
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -27,19 +28,6 @@ const (
 	claudeCloudAgent = "claude-code"
 	codexCloudAgent  = "codex"
 )
-
-// CloudStarter starts a task in Claude Code's cloud from a checkout
-// (sessions/adapters/cloud).
-type CloudStarter interface {
-	Start(ctx context.Context, dir, prompt string, flags []string) (cloud.Started, error)
-}
-
-// CodexCloud starts threads in Codex cloud and reads where they stand
-// (cloud.Codex).
-type CodexCloud interface {
-	Start(ctx context.Context, repository, branch, prompt, environment string) (cloud.Started, error)
-	Status(ctx context.Context, threadID string) (string, error)
-}
 
 // stageFunc runs one step of a start between its stepper events: began, and
 // done with how long it took. download says the step fetches a repository
@@ -178,8 +166,8 @@ func (h *linkHandler) createClaudeCloud(
 	// holds it open.
 	defer h.clearCloudScratch(context.WithoutCancel(ctx), repo, scratch)
 
-	starter := h.cloudStarter()
-	var started cloud.Started
+	starter := h.claudeCloud()
+	var started sessions.CloudStarted
 	if err := stage(sessionsdomain.StageAgent, false, func() error {
 		started, err = starter.Start(ctx, scratch, m.Prompt, cloudFlags(m))
 		return err
@@ -238,7 +226,7 @@ func (h *linkHandler) clearCloudScratch(ctx context.Context, repo sessionsdomain
 
 // reportCloudStarted is `session.started` for a cloud session: its id is the
 // agent's session, and it has no checkout on this host.
-func (h *linkHandler) reportCloudStarted(sessionID string, started cloud.Started) {
+func (h *linkHandler) reportCloudStarted(sessionID string, started sessions.CloudStarted) {
 	h.reporter.Append(sessionID, "session.started", map[string]any{
 		"agentSessionId": started.ID,
 		"cloudUrl":       started.URL,
@@ -258,21 +246,8 @@ func cloudFlags(m link.SessionCreate) []string {
 	return launch.CloudArgs(sessionsdomain.AgentClaude)
 }
 
-// cloudStarter is `claude --cloud` as this link's account runs it: on its
-// own Claude Code home and sign-in, unless the account keeps the system
-// homes.
-func (h *linkHandler) cloudStarter() CloudStarter {
-	if h.app.Homes != nil && h.app.Homes.Own(h.account()) {
-		trust := h.app.Homes.TrustStore(h.account())
-		return cloud.Starter{
-			Env:     h.app.Homes.EnvList(h.account()),
-			Trust:   func(dir string) error { return trust.Trust(sessionsdomain.AgentClaude, dir) },
-			Prepare: trust.KeepCloudSettingsLocal,
-			Forget:  trust.Forget,
-		}
-	}
-	if h.app.Cloud != nil {
-		return h.app.Cloud
-	}
-	return cloud.Starter{}
+// claudeCloud is `claude --cloud` as this link's account runs it: on its own
+// Claude Code home and sign-in, unless the account keeps the system homes.
+func (h *linkHandler) claudeCloud() sessions.ClaudeCloud {
+	return h.app.ClaudeCloud(h.account(), h.app.Homes.EnvList(h.account()))
 }
