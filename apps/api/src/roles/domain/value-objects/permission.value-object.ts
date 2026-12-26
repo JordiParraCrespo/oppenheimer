@@ -1,4 +1,4 @@
-import { ArgumentNotProvidedException, ValueObject } from '@oppenheimer/backend-ddd';
+import { ArgumentNotProvidedException, ValueObject } from '@oppenheimer/backend-ddd/domain';
 import type { PermissionDefinition } from '@oppenheimer/shared';
 
 /**

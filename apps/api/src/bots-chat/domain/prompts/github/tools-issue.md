@@ -45,6 +45,11 @@ How many issues to show, at most {{max}}. Default {{default}}.
 {{listing}}
 (The first {{limit}} are shown; there may be more. Narrow with labels, assignee or author, or raise limit.)
 
+<!-- fragment: list-issues-cut-short -->
+<!-- GitHub lists pull requests among the issues, so a repository with many of them can fill every page read before `limit` issues are found. -->
+
+Not every issue was looked at: this repository's pull requests filled the pages that could be read, so an issue missing here may still exist. Narrow with labels, assignee or author to reach the rest.
+
 <!-- fragment: get-issue -->
 
 Reads one GitHub issue: its state, labels, assignees, description and recent comments.

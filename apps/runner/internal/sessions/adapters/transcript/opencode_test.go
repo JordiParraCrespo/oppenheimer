@@ -230,7 +230,7 @@ func attach(t *testing.T, reader *transcript.Reader, server domain.AgentServer, 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = reader.Follow(ctx, domain.Session{Agent: domain.AgentOpenCode, Launch: domain.Launch{Server: &server}}, 64<<10, 256, nil, sink.emit)
+		_ = reader.Follow(ctx, domain.Session{Agent: domain.AgentOpenCode, Launch: domain.Launch{Server: &server}}, 64<<10, 256, nil, sink.Emit)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 }
@@ -251,26 +251,12 @@ func (oc *openCode) checked(t *testing.T) {
 
 // lastText is the text of the chat's last entry, or "".
 func lastText(sink *batches) string {
-	got := sink.entries()
+	got := sink.Entries()
 	if len(got) == 0 {
 		return ""
 	}
 	text, _ := blockOf(got[len(got)-1])["text"].(string)
 	return text
-}
-
-// blockOf is an entry's first content block, or its content when that is text.
-func blockOf(entry map[string]any) map[string]any {
-	message, _ := entry["message"].(map[string]any)
-	if text, ok := message["content"].(string); ok {
-		return map[string]any{"type": "string", "text": text}
-	}
-	blocks, _ := message["content"].([]any)
-	if len(blocks) == 0 {
-		return nil
-	}
-	block, _ := blocks[0].(map[string]any)
-	return block
 }
 
 // An OpenCode conversation reaches the chat as the transcript lines it
@@ -291,8 +277,8 @@ func TestAnOpenCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
 	sink := &batches{}
 	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword}, sink)
 
-	eventually(t, "the history", func() bool { return len(sink.entries()) == 3 })
-	got := sink.entries()
+	eventually(t, "the history", func() bool { return len(sink.Entries()) == 3 })
+	got := sink.Entries()
 	if block := blockOf(got[0]); got[0]["type"] != "user" || block["text"] != "run the tests" {
 		t.Fatalf("first entry = %v, want the prompt", got[0])
 	}
@@ -313,17 +299,17 @@ func TestAnOpenCodeConversationReadsAsTheChatsTranscript(t *testing.T) {
 		bashCall("completed"),
 		map[string]any{"id": "prt-reply", "type": "text", "text": "All 12 pass.", "time": map[string]any{"start": 1_700_000_004_000, "end": 1_700_000_005_000}},
 	))
-	eventually(t, "the result and the reply", func() bool { return len(sink.entries()) == 5 })
-	got = sink.entries()
+	eventually(t, "the result and the reply", func() bool { return len(sink.Entries()) == 5 })
+	got = sink.Entries()
 	if result := blockOf(got[3]); got[3]["type"] != "user" || result["type"] != "tool_result" || result["tool_use_id"] != "call-1" || result["content"] != "12 passed" {
 		t.Fatalf("fourth entry = %v, want the call's result", got[3])
 	}
 	if reply := blockOf(got[4]); reply["type"] != "text" || reply["text"] != "All 12 pass." {
 		t.Fatalf("fifth entry = %v, want the whole reply", got[4])
 	}
-	for _, batch := range sink.got[1:] {
+	for _, batch := range sink.Got[1:] {
 		if batch.Reset {
-			t.Fatalf("a later batch started the history over: %+v", sink.got)
+			t.Fatalf("a later batch started the history over: %+v", sink.Got)
 		}
 	}
 }
@@ -349,8 +335,8 @@ func TestOpenCodeEditsAndStopsReadAsTheChatKnowsThem(t *testing.T) {
 	sink := &batches{}
 	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword}, sink)
 
-	eventually(t, "the edit and the stop", func() bool { return len(sink.entries()) == 4 })
-	got := sink.entries()
+	eventually(t, "the edit and the stop", func() bool { return len(sink.Entries()) == 4 })
+	got := sink.Entries()
 	edit := blockOf(got[1])
 	input, _ := edit["input"].(map[string]any)
 	if edit["name"] != "Edit" || input["file_path"] != "/w/a.ts" || input["old_string"] != "foo" || input["new_string"] != "bar\nbaz" {
@@ -374,18 +360,18 @@ func TestTheChatFollowsTheSessionsNewestOpenCodeConversation(t *testing.T) {
 	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword, Since: 1_700_000_000_000}, sink)
 
 	eventually(t, "the empty history", func() bool {
-		sink.mu.Lock()
-		defer sink.mu.Unlock()
-		return len(sink.got) > 0
+		sink.Mu.Lock()
+		defer sink.Mu.Unlock()
+		return len(sink.Got) > 0
 	})
-	if got := sink.entries(); len(got) != 0 {
+	if got := sink.Entries(); len(got) != 0 {
 		t.Fatalf("entries = %v, want none from a conversation older than the session", got)
 	}
 
 	oc.conversation("ses_new", 1_700_000_100_000)
 	oc.say("ses_new", userMessage("msg_9", "a fresh start"))
 	eventually(t, "the new conversation", func() bool {
-		got := sink.entries()
+		got := sink.Entries()
 		return len(got) == 1 && blockOf(got[0])["text"] == "a fresh start"
 	})
 }
@@ -406,7 +392,7 @@ func TestOpenCodesAPIIsReadWithTheSessionsPassword(t *testing.T) {
 		defer oc.mu.Unlock()
 		return oc.reads > 0
 	})
-	if got := sink.entries(); len(got) != 0 {
+	if got := sink.Entries(); len(got) != 0 {
 		t.Fatalf("entries = %v, want none without the password", got)
 	}
 }
@@ -423,11 +409,11 @@ func TestALongOpenCodeConversationArrivesWholeAndThenGrows(t *testing.T) {
 	}
 	sink := &batches{}
 	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword}, sink)
-	eventually(t, "the whole history", func() bool { return len(sink.entries()) == 30 })
+	eventually(t, "the whole history", func() bool { return len(sink.Entries()) == 30 })
 
 	oc.say("ses_a", userMessage("msg_100", "one more"))
-	eventually(t, "the new prompt", func() bool { return len(sink.entries()) == 31 })
-	got := sink.entries()
+	eventually(t, "the new prompt", func() bool { return len(sink.Entries()) == 31 })
+	got := sink.Entries()
 	if blockOf(got[0])["text"] != "prompt 0" || blockOf(got[30])["text"] != "one more" {
 		t.Fatalf("entries run from %v to %v, want the first prompt to the newest", got[0], got[30])
 	}
@@ -448,7 +434,7 @@ func TestTheChatFollowsOnlyTheConversationsInTheSessionsDirectory(t *testing.T) 
 	followOpenCode(t, domain.AgentServer{Port: oc.port(t), Password: openCodePassword, Directory: mine}, sink)
 
 	eventually(t, "this session's conversation", func() bool {
-		got := sink.entries()
+		got := sink.Entries()
 		return len(got) == 1 && blockOf(got[0])["text"] == "in my worktree"
 	})
 	oc.mu.Lock()

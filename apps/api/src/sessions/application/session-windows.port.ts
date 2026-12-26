@@ -26,7 +26,7 @@ export type SessionWindowsOutcome =
 export type SessionWindowOpenOutcome = SessionWindowsOutcome | { kind: 'agent_not_supported' };
 
 /**
- * What the module that owns the runner link implements so the session pane's
+ * What a relay adapter answers over the runner link so the session pane's
  * Terminal tab can list, open and close a session's plain shells: tmux windows
  * 1 and up, window 0 being the agent. Like `SessionPortsPort` it waits for the
  * runner's answer, and nothing is stored.

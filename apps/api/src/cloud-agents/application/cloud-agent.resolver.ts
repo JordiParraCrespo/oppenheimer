@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { type AccessScope, requireTenant } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import { type CloudAgentProviderId, cloudAgentProviderSchema } from '@oppenheimer/shared';
-import { CloudAgentErrors } from '../domain/cloud-agents.errors';
+import {
+  CloudAgentNotConnectedError,
+  CloudAgentProviderNotFoundError,
+} from './cloud-agent-errors.factory';
 import type { CloudAgentProvider } from './cloud-agent-provider.port';
 import { CloudAgentProviderRegistry } from './cloud-agent-provider.registry';
 
@@ -36,7 +38,7 @@ export class CloudAgentResolver {
   ): Promise<ProviderCall> {
     const provider = this.registry.get(id);
     if (!provider || !(await provider.availableFor(owner.organizationId, owner.userId))) {
-      throw new AppError(CloudAgentErrors.NOT_CONNECTED, { detail: `No ${id} key is stored` });
+      throw new CloudAgentNotConnectedError({ detail: `No ${id} key is stored` });
     }
     return { provider, grant: await provider.grantFor(owner.organizationId, owner.userId) };
   }
@@ -46,7 +48,7 @@ export class CloudAgentResolver {
     const parsed = cloudAgentProviderSchema.safeParse(value);
     const provider = parsed.success ? this.registry.get(parsed.data) : undefined;
     if (!provider) {
-      throw new AppError(CloudAgentErrors.PROVIDER_NOT_FOUND, {
+      throw new CloudAgentProviderNotFoundError({
         detail: `${value} is not a cloud agent provider`,
       });
     }

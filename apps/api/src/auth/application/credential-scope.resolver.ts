@@ -22,6 +22,7 @@ import type {
   CredentialVerifierPort,
   VerifiedSession,
 } from '../infrastructure/credential-verifier.port';
+import { AuthAccountMismatchError, AuthInvalidCredentialError } from './auth-errors.factory';
 import type { AuthFailureLimiterPort } from './auth-failure-limiter.port';
 import type { CredentialOwnerPort } from './credential-owner.port';
 import type { CredentialResolverPort } from './credential-resolver.port';
@@ -154,7 +155,7 @@ export class CredentialScopeResolver implements CredentialScopePort {
   private async refuseIfIssuedBeforeCutoff(scope: ScopeContext | null): Promise<void> {
     if (!scope || isHostCredential(scope)) return;
     if (predatesCutoff(scope.issuedAt, await this.cutoffs.findCutoff(scope.userId))) {
-      throw new AppError(AuthErrors.INVALID_CREDENTIAL);
+      throw new AuthInvalidCredentialError();
     }
   }
 
@@ -205,7 +206,7 @@ export class CredentialScopeResolver implements CredentialScopePort {
    */
   private async requireSession(request: ScopedRequest): Promise<VerifiedSession> {
     const session = await this.credentials.verifySession(request.headers);
-    if (!session) throw new AppError(AuthErrors.INVALID_CREDENTIAL);
+    if (!session) throw new AuthInvalidCredentialError();
     return session;
   }
 }
@@ -236,5 +237,5 @@ function refuseAnotherAccount(
   if (named === undefined) return;
   const { scope, session } = resolution;
   const actor = scope ? (isHostCredential(scope) ? null : scope.userId) : session?.user.id;
-  if (!actorMatchesNamed(named, actor)) throw new AppError(AuthErrors.ACCOUNT_MISMATCH);
+  if (!actorMatchesNamed(named, actor)) throw new AuthAccountMismatchError();
 }

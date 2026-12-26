@@ -1,7 +1,7 @@
 import type { BotApprovalDecision } from '@oppenheimer/shared';
-import { BotApprovalEntity } from '../../domain/bot-approval.entity';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
-import { decideApproval } from '../bot-approval-decision.policy';
+import { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { decideApproval } from '../approvals/bot-approval-decision.policy';
 
 /**
  * What each decision on a Needs input card owes, as one

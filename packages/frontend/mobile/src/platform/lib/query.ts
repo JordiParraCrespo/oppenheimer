@@ -4,6 +4,7 @@ import {
   defaultQueryClientOptions,
   type QueryPersistConfig,
 } from '@oppenheimer/frontend-core/react';
+import { Duration } from '@oppenheimer/shared/time';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { QueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
@@ -24,7 +25,7 @@ export function createQueryPersistence(config: QueryPersistConfig = {}) {
     // A write that settles after the app moved to another account runs none
     // of its callbacks, so nothing of the previous account is written back.
     mutationCache: createAccountBoundMutationCache(),
-    defaultOptions: defaultQueryClientOptions(1000 * 60 * 5),
+    defaultOptions: defaultQueryClientOptions(Duration.minutes(5).toMilliseconds()),
   });
 
   const queryCache = createMMKV({ id: 'oppenheimer.query-cache' });

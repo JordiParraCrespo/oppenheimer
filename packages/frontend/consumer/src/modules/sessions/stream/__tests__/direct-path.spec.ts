@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { proofTranscript, sdpFingerprints, toBase64Url } from '../direct-handshake';
 import { DIRECT_CHANNEL_LABEL } from '../direct-path';
 import { AttachSessionStream, type StreamPath } from '../session-stream';
+import { type ScriptedChannel, ScriptedPeer } from './scripted-peer';
+import { ScriptedSocket } from './scripted-socket';
 
 /**
  * The direct path against a scripted socket and a scripted peer connection:
@@ -36,117 +38,8 @@ async function hostKey() {
   };
 }
 
-class FakeSocket {
-  static OPEN = 1;
-  static CONNECTING = 0;
-  readonly sent: (string | Uint8Array)[] = [];
-  readyState = FakeSocket.CONNECTING;
-  binaryType = 'blob';
-  onopen: (() => void) | null = null;
-  onmessage: ((event: { data: unknown }) => void) | null = null;
-  onclose: ((event: { code: number }) => void) | null = null;
-  onerror: (() => void) | null = null;
-
-  send(data: string | Uint8Array) {
-    this.sent.push(data);
-  }
-  close() {
-    this.readyState = 3;
-  }
-  open() {
-    this.readyState = FakeSocket.OPEN;
-    this.onopen?.();
-  }
-  text(message: unknown) {
-    this.onmessage?.({ data: JSON.stringify(message) });
-  }
-  bytes(text: string) {
-    this.onmessage?.({ data: new TextEncoder().encode(text).buffer });
-  }
-  drop(code: number) {
-    this.readyState = 3;
-    this.onclose?.({ code });
-  }
-  controls(): { type: string; [key: string]: unknown }[] {
-    return this.sent
-      .filter((item): item is string => typeof item === 'string')
-      .map((s) => JSON.parse(s));
-  }
-  typed(): string {
-    return this.sent
-      .filter((item): item is Uint8Array => typeof item !== 'string')
-      .map((b) => new TextDecoder().decode(b))
-      .join('');
-  }
-}
-
-class FakeChannel {
-  binaryType = 'blob';
-  readonly sent: (string | Uint8Array)[] = [];
-  onopen: (() => void) | null = null;
-  onmessage: ((event: { data: unknown }) => void) | null = null;
-  onclose: (() => void) | null = null;
-  constructor(
-    readonly label: string,
-    readonly init: RTCDataChannelInit | undefined,
-  ) {}
-  send(data: string | Uint8Array) {
-    this.sent.push(data);
-  }
-  close() {
-    this.onclose?.();
-  }
-  open() {
-    this.onopen?.();
-  }
-  text(message: unknown) {
-    this.onmessage?.({ data: JSON.stringify(message) });
-  }
-  bytes(text: string) {
-    this.onmessage?.({ data: new TextEncoder().encode(text).buffer });
-  }
-  /** The handshake messages the browser sent. */
-  handshake(): { t: string; [key: string]: unknown }[] {
-    return this.sent.filter((m): m is string => typeof m === 'string').map((m) => JSON.parse(m));
-  }
-  typed(): string {
-    return this.sent
-      .filter((b): b is Uint8Array => typeof b !== 'string')
-      .map((b) => new TextDecoder().decode(b))
-      .join('');
-  }
-}
-
-class FakePeer {
-  channel: FakeChannel | null = null;
-  remote: RTCSessionDescriptionInit | null = null;
-  localDescription: { sdp: string } | null = null;
-  iceGatheringState = 'complete';
-  connectionState = 'new';
-  closed = false;
-  onconnectionstatechange: (() => void) | null = null;
-  onicegatheringstatechange: (() => void) | null = null;
-  constructor(readonly config: RTCConfiguration) {}
-  createDataChannel(label: string, init?: RTCDataChannelInit) {
-    this.channel = new FakeChannel(label, init);
-    return this.channel;
-  }
-  async createOffer() {
-    return { type: 'offer', sdp: OFFER_SDP };
-  }
-  async setLocalDescription(description: { sdp: string }) {
-    this.localDescription = description;
-  }
-  async setRemoteDescription(description: RTCSessionDescriptionInit) {
-    this.remote = description;
-  }
-  close() {
-    this.closed = true;
-  }
-}
-
 /** The channel the stream opened on its `index`th peer. */
-function channelOf(peers: FakePeer[], index: number): FakeChannel {
+function channelOf(peers: ScriptedPeer[], index: number): ScriptedChannel {
   const channel = peers[index]?.channel;
   if (!channel) throw new Error(`peer ${index} opened no channel`);
   return channel;
@@ -158,24 +51,24 @@ let hosts = 0;
 function harness(direct = true) {
   hosts += 1;
   const hostId = `host-${hosts}`;
-  const sockets: FakeSocket[] = [];
-  const peers: FakePeer[] = [];
+  const sockets: ScriptedSocket[] = [];
+  const peers: ScriptedPeer[] = [];
   const chunks: string[] = [];
   const paths: StreamPath[] = [];
   const stream = new AttachSessionStream({
     issueTicket: async () => ({ ticket: 't', url: '/api/v1/relay/attach' }),
     apiBaseUrl: 'https://api.example.com',
     socketFactory: () => {
-      const socket = new FakeSocket();
+      const socket = new ScriptedSocket('wss://api.example.com/api/v1/relay/attach', ['t']);
       sockets.push(socket);
-      return socket as unknown as WebSocket;
+      return socket;
     },
     schedule: () => () => {},
     direct: () => direct,
     peerFactory: (config) => {
-      const peer = new FakePeer(config);
+      const peer = new ScriptedPeer(config, OFFER_SDP);
       peers.push(peer);
-      return peer as unknown as RTCPeerConnection;
+      return peer;
     },
   });
   stream.onData((chunk, consumed) => {
@@ -190,7 +83,7 @@ function harness(direct = true) {
   /** A socket attached with a direct path on offer. */
   const attach = async (offered = true) => {
     await settle();
-    const socket = sockets.at(-1) as FakeSocket;
+    const socket = sockets.at(-1) as ScriptedSocket;
     socket.open();
     socket.text({
       type: 'attached',
@@ -207,7 +100,7 @@ function harness(direct = true) {
    */
   const prove = async (index = 0, with_?: Awaited<ReturnType<typeof hostKey>>) => {
     key ??= await hostKey();
-    const socket = sockets.at(-1) as FakeSocket;
+    const socket = sockets.at(-1) as ScriptedSocket;
     socket.text({ type: 'direct.answer', sdp: ANSWER_SDP });
     await settle();
     const channel = channelOf(peers, index);
@@ -229,7 +122,7 @@ function harness(direct = true) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('WebSocket', FakeSocket);
+  vi.stubGlobal('WebSocket', ScriptedSocket);
   // Pins outlive a stream in this browser's storage; each test meets its
   // hosts afresh.
   localStorage.clear();
@@ -400,7 +293,7 @@ describe('the direct path', () => {
   it('takes no direct path when the relay names no host to pin the key under', async () => {
     const h = harness();
     await h.settle();
-    const socket = h.sockets.at(-1) as FakeSocket;
+    const socket = h.sockets.at(-1) as ScriptedSocket;
     socket.open();
     socket.text({ type: 'attached', window: 0, direct: { iceServers: [] } });
     await h.settle();
@@ -410,7 +303,7 @@ describe('the direct path', () => {
   it('counts relay output that arrives while the path is still loading toward the offset', async () => {
     const h = harness();
     await h.settle();
-    const socket = h.sockets.at(-1) as FakeSocket;
+    const socket = h.sockets.at(-1) as ScriptedSocket;
     socket.open();
     socket.text({
       type: 'attached',

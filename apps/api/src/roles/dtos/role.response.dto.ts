@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PaginatedResponseDto } from '@oppenheimer/backend-core';
 import type { PermissionDefinition } from '@oppenheimer/shared';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 
 export class RoleResponseDto {
   @ApiProperty()
@@ -54,3 +55,6 @@ export class PaginatedRolesResponseDto extends PaginatedResponseDto(
   RoleResponseDto,
   RolePaginationMetaDto,
 ) {}
+
+/** One page of the roles a person holds, by name. */
+export class UserRolePageResponseDto extends ListPageResponseDto(RoleResponseDto) {}

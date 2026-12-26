@@ -72,6 +72,17 @@ test('Go tests run once, in the go job, not again under Turborepo', () => {
   assert.ok(test.includes('--filter=!@oppenheimer/runner'));
 });
 
+test('Go tests run under the race detector where there is a compiler for it', () => {
+  const { args } = step(plan(affected('@oppenheimer/runner')), 'go/go test');
+  assert.match(args.at(-1), /go test \$race/);
+});
+
+test('the vulnerability scan is for a full run, not for a branch in one package', () => {
+  const id = 'go/known vulnerabilities';
+  assert.ok(step(plan(everything('@oppenheimer/runner')), id));
+  assert.equal(step(plan(affected('@oppenheimer/runner')), id), undefined);
+});
+
 test('a translations change checks the assembled catalogs', () => {
   const steps = plan(affected('@oppenheimer/translations'));
   assert.deepEqual(step(steps, 'lint/Translations assembled').args.at(-1), '--check');
@@ -135,6 +146,20 @@ test("the extension's suite runs in Playwright's image where CI asks for it", ()
   assert.match(docker.args.join(' '), /mcr\.microsoft\.com\/playwright:v\d+\.\d+\.\d+-noble/);
 });
 
+test('a change to the agents SDK is packed, run in Chromium and held to its public API', () => {
+  const steps = plan(affected('@oppenheimer/agents-sdk'), { env: {} });
+  const ids = names(steps);
+  const build = ids.indexOf('test/turbo build');
+  for (const id of [
+    'test/Backend public API',
+    'test/Agents SDK, packed',
+    'test/Agents SDK in Chromium',
+  ]) {
+    assert.ok(ids.indexOf(id) > build, id);
+  }
+  assert.ok(!names(plan(affected('@oppenheimer/web'))).some((id) => id.includes('Agents SDK')));
+});
+
 test('Go waits for every step that rewrites the generated Go files', () => {
   const steps = plan(affected('@oppenheimer/shared', '@oppenheimer/runner'));
   assert.deepEqual(step(steps, 'go/go vet').after, [
@@ -167,4 +192,52 @@ test('a console change leaves out the checks that read the API alone', () => {
   const check = { ...affected(), lintOnly: ['scripts/check-api-structure.mjs'] };
   assert.deepEqual(has(plan(check)), [true, true, true]);
   assert.deepEqual(has(plan(everything('@oppenheimer/web'))), [true, true, true]);
+});
+
+const API_CLIENT = 'test/API document and client are current';
+
+test('the API document and its client are checked when either side changes, and on a full run', () => {
+  assert.ok(step(plan(affected('@oppenheimer/api')), API_CLIENT));
+  assert.ok(step(plan(affected('@oppenheimer/api-client')), API_CLIENT));
+  assert.ok(step(plan(everything('@oppenheimer/api', '@oppenheimer/api-client')), API_CLIENT));
+  assert.equal(step(plan(affected('@oppenheimer/web')), API_CLIENT), undefined);
+  // Copy the API never reads is in no route and no DTO.
+  const copy = { ...affected('@oppenheimer/api', '@oppenheimer/translations'), apiSuites: false };
+  assert.equal(step(plan(copy), API_CLIENT), undefined);
+});
+
+test('the API client check runs after the one build, which includes the API it reads', () => {
+  for (const name of ['@oppenheimer/api', '@oppenheimer/api-client']) {
+    // Without the suites too: they are what else asks for the API's build.
+    const steps = plan(affected(name), { skip: new Set(['integration', 'e2e']) });
+    const inJob = names(steps.filter((s) => s.job === 'test'));
+    assert.ok(inJob.indexOf(API_CLIENT) > inJob.indexOf('test/turbo build'), name);
+    assert.ok(step(steps, 'test/turbo build').args.includes('--filter=@oppenheimer/api'), name);
+  }
+  // A client change starts no stack: its check needs the API built, not running.
+  assert.equal(teardown(plan(affected('@oppenheimer/api-client'))), null);
+});
+
+test('a change to the console alone runs the tests it reaches, not the whole suite', () => {
+  const file = 'apps/web/src/routes/_authenticated/plan/$id.tsx';
+  const steps = plan({ ...affected('@oppenheimer/web'), consoleFiles: [file] });
+  assert.equal(step(steps, 'test/turbo test'), undefined);
+  const { args } = step(steps, 'test/Console tests the change reaches');
+  assert.ok(args.includes('related'));
+  assert.ok(args.at(-1).endsWith(`/${file}`));
+  assert.ok(step(plan(affected('@oppenheimer/web')), 'test/turbo test'));
+  // The audit eval still waits for whichever unit tests there are.
+  const audited = plan({ ...affected('@oppenheimer/web'), consoleFiles: [file], auditEval: true });
+  const { after } = step(audited, 'evals/Frontend audit eval fixtures');
+  assert.deepEqual(after, ['test/Console tests the change reaches']);
+});
+
+test('--all reuses no saved test result; a branch does', () => {
+  const all = everything('@oppenheimer/api', '@oppenheimer/runner');
+  const has = (options, id, flag) => step(plan(all, options), id).args.join(' ').includes(flag);
+  for (const fresh of [true, false]) {
+    assert.equal(has({ fresh }, 'test/turbo test', '--force'), fresh);
+    assert.equal(has({ fresh }, 'integration/pnpm test:integration', '--force'), fresh);
+    assert.equal(has({ fresh }, 'go/go test', '-count=1'), fresh);
+  }
 });

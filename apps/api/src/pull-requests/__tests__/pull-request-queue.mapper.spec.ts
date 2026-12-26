@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PullRequestOrmEntity } from '../database/pull-request.orm-entity';
 import type {
   PullRequestQueueFilter,
   PullRequestTally,
@@ -182,6 +183,27 @@ describe('a snapshot stored', () => {
       openedAt: new Date('2026-12-18T12:00:00Z'),
       closedAt: null,
       syncedAt: NOW,
+    });
+  });
+});
+
+describe('a stored row read back', () => {
+  const rowWith = (laneReason: Record<string, unknown>) =>
+    Object.assign(new PullRequestOrmEntity(), {
+      ...mapper.toPersistence(storedPull(9, { additions: 900, deletions: 200 })),
+      laneReason,
+    });
+
+  it('keeps the reason it was stored with', () => {
+    const reason = { code: 'risky_path', path: 'auth/' };
+    expect(mapper.toDomain(rowWith(reason)).laneReason).toEqual(reason);
+  });
+
+  // Regression: a reason a newer release stored reached the console as one it cannot word.
+  it('reads a reason this release does not know as size alone', () => {
+    expect(mapper.toDomain(rowWith({ code: 'touches_billing' })).laneReason).toEqual({
+      code: 'large_change',
+      lines: 1100,
     });
   });
 });

@@ -7,7 +7,7 @@ import { BotFollowUpMapper } from '../bot-follow-up.mapper';
 import { BotTurnMapper } from '../bot-turn.mapper';
 import { WakeOnCheckBackCommand } from '../commands/wake-on-check-back/wake-on-check-back.command';
 import { WakeOnFollowUpCommand } from '../commands/wake-on-follow-up/wake-on-follow-up.command';
-import { FOLLOW_UP_JOB } from '../domain/bot-follow-up.policy';
+import { FOLLOW_UP_JOB } from '../domain/follow-ups/bot-follow-up.policy';
 
 /** The job of a look staged before follow-ups were rows; its payload is the look (`CheckBack`). */
 const WAKE_ON_CHECK_BACK_JOB = 'wake-on-check-back';

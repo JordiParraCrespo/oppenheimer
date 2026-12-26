@@ -20,7 +20,7 @@ export type HostFoldersOutcome<T = HostFolderListing> =
   | { kind: 'failed'; code: string; detail?: string };
 
 /**
- * What the module that owns the runner link implements so the folder picker
+ * What a relay adapter answers over the runner link so the folder picker
  * can list a host's directories. Unlike `SessionDispatchPort` it waits for the
  * runner's answer: nothing
  * is cached, and nothing is written.

@@ -1,5 +1,6 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
+import { githubTokenRepositoryFake } from '../../__tests__/github-ports.spec-support';
 import type {
   GithubTokenRecord,
   GithubTokenRepositoryPort,
@@ -65,7 +66,7 @@ function build(
     configured?: boolean;
   } = {},
 ) {
-  const store = {
+  const store = githubTokenRepositoryFake({
     findOwn: vi.fn().mockResolvedValue(options.tokens ?? []),
     findOneOwn: vi.fn(
       async (_userId: string, id: string) => options.tokens?.find((t) => t.id === id) ?? null,
@@ -78,7 +79,7 @@ function build(
     findPins: vi.fn().mockResolvedValue(options.pins ?? []),
     pin: vi.fn(),
     unpin: vi.fn(),
-  } satisfies GithubTokenRepositoryPort;
+  });
   const github = { inspect: vi.fn(options.inspect ?? (async () => INSPECTION)) };
   const sealer: UserTokenSealerPort = {
     isConfigured: () => options.configured ?? true,

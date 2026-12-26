@@ -68,11 +68,17 @@ timers. Fake timers are for code that schedules (`setInterval`, a lease
 heartbeat), not for code that reads the clock.
 
 **Handler specs** construct the handler with `new`, over doubles of its
-**ports**, never `Test.createTestingModule`. Type each double by the port.
-A `Pick<Port, 'findOneById' | 'save'>` literal is the strong form: a handler
-that starts calling another method fails to compile. `as unknown as Port` is
-the shortcut much of the codebase uses, and it hides exactly that. Never
-`{} as Port` for a dependency the path exercises.
+**ports**, never `Test.createTestingModule`. Use the typed fake the
+port's owner keeps in `__tests__/*-ports.spec-support.ts`
+(`*-collaborators.spec-support.ts` for a class): it takes the answers a test
+expects and throws from every other method. A new port gets one, listing every
+method, built with `fakeOf` (`src/__tests__/port-fake.spec-support.ts`);
+`port-fakes.spec.ts` reads the port's source and fails when a method is missing.
+Do not list a port by hand or cast to it: `as unknown as Port` hides a drift
+from every check. CI type-checks the specs of `apps/api`
+(`pnpm --filter @oppenheimer/api typecheck`), and the builds of `ddd` and `core`
+include theirs. The other backend packages' builds leave their specs out, and
+Vitest strips types, so a spec there can be wrong about a type and pass.
 
 **Adapter specs** are rare, because the integration suite is the adapter's
 owner. When one fakes `manager.query`, it returns the **driver's** shape for
@@ -137,7 +143,8 @@ integration tier.
   stages its events, the loser answers that it lost and stages nothing.
 - Builders are local to the spec and derived from production types
   (`Partial<Parameters<typeof WorkSessionEntity.request>[0]>`), so a signature
-  change breaks them at compile time. No shared mock bags.
+  change shows in the editor (CI compiles few specs, see above). No shared
+  mock bags.
 - Test names are sentences about behavior ("refuses a second repository with
   SESSIONS_010 and writes nothing"), not method names.
 - No test-only production seams: an export, flag or constructor parameter that

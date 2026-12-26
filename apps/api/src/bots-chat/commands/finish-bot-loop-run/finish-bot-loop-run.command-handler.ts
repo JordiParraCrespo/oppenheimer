@@ -1,10 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotLoopResolver } from '../../application/bot-loop.resolver';
+import { BotLoopResolver } from '../../application/follow-ups/bot-loop.resolver';
 import { BOT_LOOP_REPOSITORY, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotLoopRepositoryPort } from '../../database/bot-loop.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { loopRunEnd, selfPacedRunAt } from '../../domain/bot-loop.policy';
+import { loopRunEnd, selfPacedRunAt } from '../../domain/follow-ups/bot-loop.policy';
 import { FinishBotLoopRunCommand } from './finish-bot-loop-run.command';
 
 /**

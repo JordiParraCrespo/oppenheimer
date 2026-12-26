@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Write the runner's launch table from the coding-agent catalog.
  *
@@ -6,12 +5,11 @@
  * a structured launch becomes each agent's argv. The runner reads the same
  * entry, in Go; rather than a hand-kept twin that drifts on the next catalog
  * edit, the Go file is generated here as part of
- * `pnpm --filter @oppenheimer/shared build` and committed. `catalog.spec.ts`
+ * `pnpm --filter @oppenheimer/shared generate` and committed. `catalog.spec.ts`
  * fails when the committed file is stale, so the drift cannot ship green.
  */
-const { writeFileSync } = require('node:fs');
-const { join, relative } = require('node:path');
 
+const { runnerPath } = require('./emitter.cjs');
 const { CODING_AGENTS, CODING_AGENT_IDS } = require('../dist/agents/catalog.js');
 const { HOST_TOOLS, HOST_TOOL_IDS } = require('../dist/agents/host-tools.js');
 const { AGENT_HOST_SETUP } = require('../dist/agents/host-setup.js');
@@ -19,49 +17,16 @@ const { AGENT_HOST_SETUP } = require('../dist/agents/host-setup.js');
 /** An agent's install and update entry (`host-setup.ts`); none for the blank terminal. */
 const setupOf = (id) => AGENT_HOST_SETUP[id] ?? {};
 
-const outputPath = join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  'apps',
-  'runner',
-  'internal',
-  'sessions',
-  'domain',
-  'launch_catalog.gen.go',
-);
+const outputPath = runnerPath('sessions', 'domain', 'launch_catalog.gen.go');
 
 // The updaters go to the host context, which owns the tools and never imports
 // the sessions one (`apps/runner/internal/arch/arch_test.go`).
-const updatesOutputPath = join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  'apps',
-  'runner',
-  'internal',
-  'host',
-  'domain',
-  'agent_update.gen.go',
-);
+const updatesOutputPath = runnerPath('host', 'domain', 'agent_update.gen.go');
 
 // How each tool gets onto a host, for the same host context: the agents'
 // and the host tools' `install` entries, the methods an updater is told, and
 // the packages a person installs themselves.
-const hostToolsOutputPath = join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  'apps',
-  'runner',
-  'internal',
-  'host',
-  'domain',
-  'host_tools.gen.go',
-);
+const hostToolsOutputPath = runnerPath('host', 'domain', 'host_tools.gen.go');
 
 function goStrings(vector) {
   return `[]string{${vector.map((word) => JSON.stringify(word)).join(', ')}}`;
@@ -367,34 +332,14 @@ function renderHostTools() {
   return lines.join('\n');
 }
 
-// Only when run: `require()` must not rewrite the committed file, or the spec
-// that compares it with render() would compare a fresh render with itself.
-if (require.main === module) {
-  const outputs = [
-    [outputPath, render()],
-    [updatesOutputPath, renderUpdates()],
-    [hostToolsOutputPath, renderHostTools()],
-  ];
-  if (process.argv.includes('--check')) {
-    const { readFileSync } = require('node:fs');
-    let stale = false;
-    for (const [path, output] of outputs) {
-      if (readFileSync(path, 'utf8') !== output) {
-        console.error(
-          `${relative(process.cwd(), path)} is stale; run pnpm --filter @oppenheimer/shared build`,
-        );
-        stale = true;
-      }
-    }
-    process.exit(stale ? 1 : 0);
-  }
-  for (const [path, output] of outputs) {
-    writeFileSync(path, output, 'utf8');
-    console.log(`runner agent catalog written to ${relative(process.cwd(), path)}`);
-  }
-}
+const outputs = () => [
+  [outputPath, render()],
+  [updatesOutputPath, renderUpdates()],
+  [hostToolsOutputPath, renderHostTools()],
+];
 
 module.exports = {
+  outputs,
   render,
   outputPath,
   renderUpdates,

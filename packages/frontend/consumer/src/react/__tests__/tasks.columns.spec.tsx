@@ -9,6 +9,7 @@ import type { BoardFilter, TaskColumnPage } from '../../modules/tasks/board';
 import { TaskEntity } from '../../modules/tasks/task.entity';
 import type { TaskWalk } from '../../modules/tasks/task-list';
 import type { TasksRepository } from '../../modules/tasks/tasks.repository';
+import { taskEntity } from '../../testing';
 import { placeInColumns } from '../tasks.columns';
 import { tasksKeys } from '../tasks.keys';
 import {
@@ -38,21 +39,16 @@ const NO_MILESTONES = { items: [], stoppedShort: null };
 const at = new Date('2026-10-01T00:00:00Z');
 
 function task(id: string, status: TaskStatus = 'todo', rank = id): TaskEntity {
-  return new TaskEntity(
+  return taskEntity({
     id,
-    'p-1',
-    null,
+    projectId: 'p-1',
     status,
     rank,
-    id,
-    '',
-    null,
-    null,
-    status === 'done' ? at : null,
-    [],
-    at,
-    at,
-  );
+    title: id,
+    completedAt: status === 'done' ? at : null,
+    createdAt: at,
+    updatedAt: at,
+  });
 }
 
 function page(tasks: TaskEntity[], total: number, nextCursor: string | null = null) {
@@ -320,7 +316,7 @@ describe('a card written past the pages a column has read', () => {
     await waitFor(() => expect(result.current).not.toBeNull());
 
     await act(async () => {
-      await result.current.create.mutateAsync({ title: 'new', status: 'todo' } as never);
+      await result.current.create.mutateAsync({ title: 'new', status: 'todo' });
     });
     // The refetch after the create read page 1 again: it ends at `b`.
     await waitFor(() =>

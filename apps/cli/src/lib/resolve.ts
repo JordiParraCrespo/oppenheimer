@@ -3,7 +3,6 @@ import type {
   Bot,
   BotPage,
   Host,
-  Installation,
   Project,
   ProjectPage,
   Repository,
@@ -11,6 +10,7 @@ import type {
 } from './api-types';
 import type { ApiClient } from './client';
 import { CliError, ExitCode } from './errors';
+import { everyHost, everyInstallation } from './every-page';
 
 /**
  * Turning what a person types (`mac-studio`, `acme/app`, `Juno`) into the ids
@@ -96,7 +96,7 @@ export function findRepositoryInProjects(
 }
 
 export async function resolveHost(client: ApiClient, needle: string): Promise<Host> {
-  const hosts = await client.get<Host[]>('/hosts');
+  const hosts = await everyHost(client);
   return pickByNameOrId(hosts, needle, 'host', 'opp hosts list');
 }
 
@@ -259,7 +259,7 @@ export async function resolveRepository(
   if (fromProject) return { ...fromProject, baseBranch: base ?? fromProject.baseBranch };
 
   const owner = fullName.split('/')[0].toLowerCase();
-  const installations = (await client.get<Installation[]>('/installations')).filter(
+  const installations = (await everyInstallation(client)).filter(
     (installation) => !installation.suspendedAt,
   );
   // The installation on the repository's owner first: it is almost always the one.

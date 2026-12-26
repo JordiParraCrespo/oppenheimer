@@ -8,22 +8,24 @@ import {
   type Type,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { AppError } from '@oppenheimer/backend-core';
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import { type AppErrorSource, appErrorOf } from '@oppenheimer/backend-core';
 import { AVATAR_MAX_BYTES } from '@oppenheimer/shared';
 import { memoryStorage } from 'multer';
 import type { Observable } from 'rxjs';
-import { ProfileErrors } from '../domain/profile.errors';
+import {
+  ProfileFileTooLargeError,
+  ProfileUnsupportedImageTypeError,
+} from '../profile-error.mapper';
 
 export interface FileUploadOptions {
   /** The multipart field the file travels in. */
   field: string;
   /** The ceiling, enforced by multer before the body is buffered. */
   maxBytes: number;
-  /** The catalog entry for a file over `maxBytes`; its problem carries `maxBytes`. */
-  tooLarge: ErrorDefinition;
-  /** The catalog entry for a request with no file part at all. */
-  missing: ErrorDefinition;
+  /** The error for a file over `maxBytes`; its problem carries `maxBytes`. */
+  tooLarge: AppErrorSource;
+  /** The error for a request with no file part at all. */
+  missing: AppErrorSource;
 }
 
 /**
@@ -53,14 +55,14 @@ export function FileUploadInterceptor(options: FileUploadOptions): Type<NestInte
         const result = (await super.intercept(context, next)) as Observable<unknown>;
         const file = context.switchToHttp().getRequest<{ file?: { buffer?: unknown } }>().file;
         if (!file?.buffer) {
-          throw new AppError(options.missing, {
+          throw appErrorOf(options.missing, {
             detail: `No file was uploaded under the \`${options.field}\` field.`,
           });
         }
         return result;
       } catch (error) {
         if (isTooLarge(error)) {
-          throw new AppError(options.tooLarge, {
+          throw appErrorOf(options.tooLarge, {
             detail: `The file is over the ${options.maxBytes} byte limit.`,
             extensions: { maxBytes: options.maxBytes },
             cause: error,
@@ -88,6 +90,6 @@ function isTooLarge(error: unknown): boolean {
 export const AvatarFileInterceptor = FileUploadInterceptor({
   field: 'file',
   maxBytes: AVATAR_MAX_BYTES,
-  tooLarge: ProfileErrors.FILE_TOO_LARGE,
-  missing: ProfileErrors.UNSUPPORTED_IMAGE_TYPE,
+  tooLarge: ProfileFileTooLargeError,
+  missing: ProfileUnsupportedImageTypeError,
 });

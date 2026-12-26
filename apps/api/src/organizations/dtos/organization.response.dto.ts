@@ -1,4 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PaginatedResponseDto } from '@oppenheimer/backend-core';
+import { ListPageMetaDto, ListPageResponseDto } from '../../config/list-page.dto';
 
 export class OrganizationResponseDto {
   @ApiProperty()
@@ -121,3 +123,24 @@ export class SlugAvailabilityResponseDto {
   @ApiProperty({ description: 'True when the slug is available.' })
   available!: boolean;
 }
+
+/** One page of pending invitations, newest first. */
+export class InvitationPageResponseDto extends ListPageResponseDto(InvitationResponseDto) {}
+
+/** Where a walk down the organizations stands, and which of them the session has selected. */
+export class OrganizationPageMetaDto extends ListPageMetaDto {
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The organization the session has selected, on every page alike: the list is ordered by age, not with it first. Null when none is, or when the credential may not see it.',
+  })
+  activeOrganizationId!: string | null;
+}
+
+/** One page of the organizations a person is a member of, oldest first. */
+export class OrganizationPageResponseDto extends PaginatedResponseDto(
+  OrganizationResponseDto,
+  OrganizationPageMetaDto,
+) {}

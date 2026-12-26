@@ -1,6 +1,6 @@
 import { Command } from 'commander';
-import type { Host } from '../lib/api-types';
 import { contextFor } from '../lib/context';
+import { everyHost } from '../lib/every-page';
 import { formatDate, render, style, table, warn } from '../lib/output';
 import { everyProject, resolveHost } from '../lib/resolve';
 
@@ -13,7 +13,7 @@ export function hostsCommand(): Command {
       .description('List your hosts')
       .action(async function (this: Command) {
         const context = contextFor(this);
-        const list = await context.client.get<Host[]>('/hosts');
+        const list = await everyHost(context.client);
         render(context.json, list, () =>
           table(
             list,
@@ -71,7 +71,7 @@ export function projectsCommand(): Command {
         const context = contextFor(this);
         const [{ projects: list, total }, hosts] = await Promise.all([
           everyProject(context.client, { q: options.search?.trim() || undefined }),
-          context.client.get<Host[]>('/hosts'),
+          everyHost(context.client),
         ]);
         if (list.length < total) {
           warn(`Listed ${list.length} of ${total} projects; narrow with --search.`);

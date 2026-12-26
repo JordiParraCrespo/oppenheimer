@@ -1,14 +1,21 @@
 import { randomUUID } from 'node:crypto';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
+import { inboundEventLookupFake } from '../../../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { InboundEventLookupPort } from '../../../../inbound-events/application/inbound-event-lookup.port';
 import type { StoredExternalEvent } from '../../../../inbound-events/domain/external-event.types';
-import type { BotGithubAskResolver } from '../../../application/bot-github-ask.resolver';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import type { BotMessageEntity } from '../../../domain/bot-message.entity';
-import type { BotTurnEntity } from '../../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import {
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botGithubAskResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import type { BotGithubAskResolver } from '../../../application/github/bot-github-ask.resolver';
 import { WakeOnGithubAskCommand } from '../wake-on-github-ask.command';
 import { WakeOnGithubAskCommandHandler } from '../wake-on-github-ask.command-handler';
+
+const watched = watchUnexpectedCalls();
 
 /**
  * An ask on GitHub reaching a bot: the owner's mention or label queues one
@@ -23,15 +30,14 @@ const organizationId = randomUUID();
 const ownerUserId = randomUUID();
 const installationId = randomUUID();
 const inboundEventId = randomUUID();
-const bot = {
+const bot = storedBot({
   id: randomUUID(),
   organizationId,
   name: 'Feynman',
-  provider: 'glm' as const,
+  provider: 'glm',
   model: 'glm-5.3',
-  effort: null,
   createdByUserId: ownerUserId,
-};
+});
 
 function storedMention(
   overrides: Partial<StoredExternalEvent> = {},
@@ -58,23 +64,26 @@ function setup(event: StoredExternalEvent | null, covering: string | null = inst
   const events = {
     findOne: vi.fn(async () => (event ? Some(event) : None)),
   } satisfies Partial<InboundEventLookupPort>;
-  const turns = {
-    enqueueOnce: vi.fn(async (turn: BotTurnEntity, _opening: BotMessageEntity) => ({
-      outcome: 'staged' as const,
-      turnId: turn.id,
-    })),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream = { publish: vi.fn(async () => undefined) } satisfies Partial<BotStreamPort>;
+  const turns = watched(
+    botTurnRepositoryFake({
+      enqueueOnce: async (turn) => ({ outcome: 'staged', turnId: turn.id }),
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const asks = {
-    owner: vi.fn(async () => ({ userId: ownerUserId, scope: {} as never, login: 'OctoCat' })),
+    owner: vi.fn(async () => ({
+      userId: ownerUserId,
+      scope: emptyScope(ownerUserId, organizationId),
+      login: 'OctoCat',
+    })),
     botsAsked: vi.fn(async () => [bot]),
     installationCovering: vi.fn(async () => covering),
-  } satisfies Partial<Record<keyof BotGithubAskResolver, unknown>>;
+  } satisfies Partial<BotGithubAskResolver>;
   const handler = new WakeOnGithubAskCommandHandler(
-    events as unknown as InboundEventLookupPort,
-    turns as unknown as BotTurnRepositoryPort,
-    stream as unknown as BotStreamPort,
-    asks as unknown as BotGithubAskResolver,
+    inboundEventLookupFake(events),
+    turns,
+    stream,
+    botGithubAskResolverFake(asks),
   );
   const wake = (via: 'mention' | 'label' = 'mention') =>
     handler.execute(new WakeOnGithubAskCommand({ organizationId, inboundEventId, via }));

@@ -3,6 +3,8 @@
 // relative `replace` directives so it stays tidy-able and buildable alone.
 go 1.26.0
 
+toolchain go1.26.12
+
 use (
 	./apps/runner
 	./e2e/netsim

@@ -1,8 +1,8 @@
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
+import { type HostAccessFake, hostAccessFake } from '../../../__tests__/hosts-ports.spec-support';
 import { DesktopTicketFactory } from '../../../application/desktop-ticket.factory';
-import type { HostAccessPort } from '../../../application/host-access.port';
 import { HostErrors } from '../../../domain/hosts.errors';
 import { IssueDesktopTicketCommand } from '../issue-desktop-ticket.command';
 import { IssueDesktopTicketCommandHandler } from '../issue-desktop-ticket.command-handler';
@@ -22,17 +22,14 @@ const SCOPE = {
 };
 
 describe('IssueDesktopTicketCommandHandler', () => {
-  let hosts: Pick<HostAccessPort, 'assertUsable'>;
-  let cache: { setIfAbsent: ReturnType<typeof vi.fn> };
+  let hosts: HostAccessFake;
+  let cache: ReturnType<typeof memoryCacheFake>;
   let handler: IssueDesktopTicketCommandHandler;
 
   beforeEach(() => {
-    hosts = { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) };
-    cache = { setIfAbsent: vi.fn().mockResolvedValue(true) };
-    handler = new IssueDesktopTicketCommandHandler(
-      hosts as HostAccessPort,
-      new DesktopTicketFactory(cache as unknown as CacheService),
-    );
+    hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+    cache = memoryCacheFake();
+    handler = new IssueDesktopTicketCommandHandler(hosts, new DesktopTicketFactory(cache));
   });
 
   it('mints a single-use ticket naming the host, the person and their workspace', async () => {
@@ -50,7 +47,7 @@ describe('IssueDesktopTicketCommandHandler', () => {
   });
 
   it('refuses a host the caller may not use with HOSTS_001 and mints nothing', async () => {
-    vi.mocked(hosts.assertUsable).mockRejectedValue(new AppError(HostErrors.NOT_FOUND));
+    hosts.assertUsable.mockRejectedValue(new AppError(HostErrors.NOT_FOUND));
 
     await expect(
       handler.execute(new IssueDesktopTicketCommand({ scope: SCOPE, hostId: 'host-2' })),

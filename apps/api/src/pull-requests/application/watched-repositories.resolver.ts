@@ -1,13 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { WorkspaceRepository } from '../../github/application/pull-request-access.port';
 import type { PullRequestDirectoryPort } from '../../github/application/pull-request-directory.port';
 import { addressKeyOf } from '../../github/domain/repository-address.policy';
 import { PULL_REQUEST_DIRECTORY } from '../../github/github.di-tokens';
 import type { WatchedRepositoryRepositoryPort } from '../database/watched-repository.repository.port';
-import { PullRequestsErrors } from '../domain/pull-requests.errors';
 import { WATCHED_REPOSITORY_REPOSITORY } from '../pull-requests.di-tokens';
+import { PullRequestNoActiveOrganizationError } from './pull-request-errors.factory';
 
 /**
  * Which of the workspace's repositories the caller watches: the ones they
@@ -25,7 +24,7 @@ export class WatchedRepositoriesResolver {
 
   /** Every repository, each with whether the caller watches it. */
   async all(scope: AccessScope): Promise<{ repository: WorkspaceRepository; watching: boolean }[]> {
-    if (!scope.organizationId) throw new AppError(PullRequestsErrors.NO_ACTIVE_ORGANIZATION);
+    if (!scope.organizationId) throw new PullRequestNoActiveOrganizationError();
     const [repositories, watches] = await Promise.all([
       this.directory.repositories(scope),
       this.watches.findOwn(scope),
@@ -54,7 +53,7 @@ export class WatchedRepositoriesResolver {
    * state costs GitHub nothing — no repository listing, no viewer, no reads.
    */
   async anyWatched(scope: AccessScope): Promise<boolean> {
-    if (!scope.organizationId) throw new AppError(PullRequestsErrors.NO_ACTIVE_ORGANIZATION);
+    if (!scope.organizationId) throw new PullRequestNoActiveOrganizationError();
     return (await this.watches.findOwn(scope)).length > 0;
   }
 }

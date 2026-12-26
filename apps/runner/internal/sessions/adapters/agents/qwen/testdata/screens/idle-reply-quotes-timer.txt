@@ -1,0 +1,8 @@
+  ◆︎ It shows (2s · esc to cancel) while it works.
+────────────────────────────────────────
+>   Type your message or @path/to/file
+────────────────────────────────────────
+  ➜ work · git:(master) · fake-model
+  Auto mode (shift + tab to cycle)
+
+

@@ -3,7 +3,7 @@ import {
   AggregateRoot,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { RoleDeletedDomainEvent } from './events/role-deleted.domain-event';
 import { Permission } from './value-objects/permission.value-object';
 

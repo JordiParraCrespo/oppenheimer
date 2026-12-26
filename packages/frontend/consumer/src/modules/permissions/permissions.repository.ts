@@ -1,5 +1,5 @@
 import { heyApiSdk } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import { injectable } from 'inversify';
 import type { PermissionCatalog } from './permission-catalog';
 import { PermissionsErrors } from './permissions.errors';

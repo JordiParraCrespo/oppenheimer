@@ -1,0 +1,15 @@
+{
+  "extends": "@oppenheimer/tsconfig/tsconfig.nestjs.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "baseUrl": "./",
+    "lib": ["ES2022", "WebWorker"],
+    "types": [],
+    "experimentalDecorators": false,
+    "emitDecoratorMetadata": false,
+    "inlineSources": true
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist", "**/*.spec.ts", "**/__tests__/**"]
+}

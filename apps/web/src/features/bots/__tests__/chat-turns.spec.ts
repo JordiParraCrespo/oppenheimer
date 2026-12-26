@@ -1,10 +1,9 @@
+import type { BotMessageEntity, BotTurnEntity } from '@oppenheimer/frontend-consumer';
 import type {
-  BotConversationEntity,
-  BotMessageEntity,
-  BotToolStep,
-  BotTurnEntity,
-} from '@oppenheimer/frontend-consumer';
-import type { BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
+  BotMessageEvent,
+  BotRoutineActivity,
+  BotSubagentProgress,
+} from '@oppenheimer/shared/schemas/bot';
 import { describe, expect, it } from 'vitest';
 import {
   type ChatTurnBlock,
@@ -22,47 +21,47 @@ import {
   turnTrail,
   visibleTurns,
 } from '../lib/chat-turns';
+import {
+  botMessage,
+  botStep,
+  botTurn,
+  checkBackEvent,
+  botConversation as conversation,
+  dreamEvent,
+  loopEvent,
+  pullRequestEvent,
+  routineEvent,
+  sessionEvent,
+  taskEvent,
+} from './bot-entities.spec-support';
 
 /** How the chat reads the stored conversation: as turns, each your message and the bot's work. */
 
 const message = (id: string, turnId: string | null, role: BotMessageEntity['role']) =>
-  ({ id, turnId, role }) as BotMessageEntity;
-const turn = (id: string) => ({ id }) as BotTurnEntity;
-const conversation = (
-  messages: BotMessageEntity[],
-  turns: BotTurnEntity[],
-  waiting: string[] = [],
-) =>
-  ({
-    messages,
-    turns,
-    waitingMessages: waiting.map((turnId) => ({ turnId, text: '', images: 0 })),
-    turn: (id: string) => turns.find((row) => row.id === id),
-  }) as unknown as BotConversationEntity;
+  botMessage({ id, turnId, role });
+const turn = (id: string, status?: BotTurnEntity['status']) => botTurn({ id, status });
 
 describe('chatTurns', () => {
   // What breaks this: a turn that compacted drawing a line for it, above the
   // bot's work as if it opened the turn, and Retry resending its note as yours.
   it('leaves a compaction out of the chat, and Retry on your message', () => {
-    const folded = {
+    const folded = botMessage({
       id: 'm3',
       turnId: 't1',
       role: 'event',
       content: 'Earlier in this turn, what you had read was summarized.',
-      attachments: [],
       event: { kind: 'compaction', tokensBefore: 91_000, tokensAfter: 18_000 },
-    } as unknown as BotMessageEntity;
-    const asked = { ...message('m1', 't1', 'user'), content: 'Tag the invoices', attachments: [] };
-    const ended = { id: 't1', status: 'completed', isActive: false } as BotTurnEntity;
+    });
+    const asked = botMessage({
+      id: 'm1',
+      turnId: 't1',
+      role: 'user',
+      content: 'Tag the invoices',
+    });
     const blocks = chatTurns(
       conversation(
-        [
-          asked as unknown as BotMessageEntity,
-          message('m2', 't1', 'activity'),
-          folded,
-          message('m4', 't1', 'activity'),
-        ],
-        [ended],
+        [asked, message('m2', 't1', 'activity'), folded, message('m4', 't1', 'activity')],
+        [turn('t1')],
       ),
     );
     expect(
@@ -75,11 +74,12 @@ describe('chatTurns', () => {
   // the routine, so the bot's message reads as an automation's output; or a
   // run that did not happen, which the owner must hear of, dropped with it.
   it('leaves a routine’s run and its changes out of the chat, and keeps what needs the owner', () => {
-    const routine = (id: string, turnId: string | null, activity: string, reason: string | null) =>
-      ({
-        ...message(id, turnId, 'event'),
-        event: { kind: 'routine', activity, automationId: 'a-1', runId: null, name: 'PRs', reason },
-      }) as unknown as BotMessageEntity;
+    const routine = (
+      id: string,
+      turnId: string | null,
+      activity: BotRoutineActivity,
+      reason: string | null,
+    ) => botMessage({ id, turnId, role: 'event', event: routineEvent({ activity, reason }) });
     const blocks = chatTurns(
       conversation(
         [
@@ -106,22 +106,18 @@ describe('chatTurns', () => {
   // heartbeat that found nothing, losing its place with its line: the first
   // drawn under everything said since, the second as an empty gap every hour.
   it('keeps a routine’s turn where it ran, and leaves out one that only ran tools', () => {
-    const ran = {
-      ...message('r1', 't1', 'event'),
-      event: { kind: 'routine', activity: 'ran', automationId: 'a-1', runId: 'r', name: 'PRs' },
-    } as unknown as BotMessageEntity;
-    const failed = { id: 't1', status: 'failed' } as BotTurnEntity;
-    const quiet = { id: 't3', status: 'completed' } as BotTurnEntity;
+    const ran = (id: string, turnId: string) =>
+      botMessage({ id, turnId, role: 'event', event: routineEvent({ runId: 'r' }) });
     const blocks = chatTurns(
       conversation(
         [
-          ran,
+          ran('r1', 't1'),
           message('m1', 't2', 'user'),
           message('m2', 't2', 'assistant'),
-          { ...ran, id: 'r2', turnId: 't3' } as BotMessageEntity,
-          { ...message('m3', 't3', 'activity'), steps: [] } as unknown as BotMessageEntity,
+          ran('r2', 't3'),
+          message('m3', 't3', 'activity'),
         ],
-        [failed, turn('t2'), quiet],
+        [turn('t1', 'failed'), turn('t2'), turn('t3')],
       ),
     );
     expect(blocks.map((block) => block.turnId)).toEqual(['t1', 't2', 't3']);
@@ -178,8 +174,7 @@ describe('chatTurns', () => {
     const blocks = chatTurns(
       conversation(
         [message('m1', 't1', 'user'), message('m2', 't1', 'activity'), message('m3', 't2', 'user')],
-        [turn('t1'), turn('t2')],
-        ['t2'],
+        [turn('t1', 'running'), turn('t2', 'queued')],
       ),
     );
     expect(blocks.map((block) => block.turnId)).toEqual(['t1']);
@@ -238,17 +233,17 @@ describe('newestSentId', () => {
 
 describe('turnDurationMs', () => {
   it('is how long the turn ran, and nothing for one that never started', () => {
-    const ran = {
+    const ran = botTurn({
       startedAt: new Date('2026-10-15T09:00:00Z'),
       endedAt: new Date('2026-10-15T09:00:12Z'),
-    } as BotTurnEntity;
+    });
     expect(turnDurationMs(ran)).toBe(12_000);
-    expect(turnDurationMs({ startedAt: null, endedAt: new Date() } as BotTurnEntity)).toBeNull();
+    expect(turnDurationMs(botTurn({ startedAt: null, endedAt: new Date() }))).toBeNull();
   });
 });
 
 describe('turnPhase', () => {
-  const at = (status: BotTurnEntity['status']) => ({ status }) as BotTurnEntity;
+  const at = (status: BotTurnEntity['status']) => botTurn({ status });
 
   /** Thinking until the first word or call shows, then working; an ended turn says how it ended. */
   it('tells thinking from working by whether anything is on screen yet', () => {
@@ -265,7 +260,7 @@ const said = (
   role: BotMessageEntity['role'],
   content: string,
   attachments: BotMessageEntity['attachments'] = [],
-) => ({ id, turnId: 't', role, content, attachments }) as BotMessageEntity;
+) => botMessage({ id, turnId: 't', role, content, attachments });
 const block = (
   status: BotTurnEntity['status'] | undefined,
   asked: BotMessageEntity[],
@@ -273,9 +268,7 @@ const block = (
 ): ChatTurnBlock => ({
   key: 't',
   turnId: 't',
-  turn: status
-    ? ({ id: 't', status, isActive: status === 'queued' || status === 'running' } as BotTurnEntity)
-    : undefined,
+  turn: status ? turn('t', status) : undefined,
   asked,
   answer,
 });
@@ -333,8 +326,8 @@ describe('markersBefore', () => {
   const at = (iso: string, model: string): ChatTurnBlock => ({
     key: iso,
     turnId: iso,
-    turn: { id: iso, provider: 'glm', model, createdAt: new Date(iso) } as BotTurnEntity,
-    asked: [{ createdAt: new Date(iso) } as BotMessageEntity],
+    turn: botTurn({ id: iso, provider: 'glm', model, createdAt: new Date(iso) }),
+    asked: [botMessage({ role: 'user', createdAt: new Date(iso) })],
     answer: [],
   });
 
@@ -376,20 +369,20 @@ describe('isQuietRoutineRun', () => {
   // leaving a gap in the chat each time while the tool calls are hidden; or the
   // hiding swallowing a run that replied, failed or started a session.
   const tools = (sessionId: string | null = null) =>
-    ({
+    botMessage({
       id: 'a1',
       turnId: 't1',
       role: 'activity',
-      steps: [{ callId: 'c1', name: 'nothing_to_report', sessionId, mailDraft: null }],
-    }) as unknown as BotMessageEntity;
+      steps: [botStep({ name: 'nothing_to_report', sessionId })],
+    });
   const block = (
-    status: string,
+    status: BotTurnEntity['status'],
     answer: BotMessageEntity[],
     asked: BotMessageEntity[] = [],
   ): ChatTurnBlock => ({
     key: 't1',
     turnId: 't1',
-    turn: { id: 't1', status } as BotTurnEntity,
+    turn: turn('t1', status),
     asked,
     answer,
     openedUnseen: asked.length === 0,
@@ -402,7 +395,7 @@ describe('isQuietRoutineRun', () => {
   });
 
   it('keeps a run that replied, started a session, failed or still runs', () => {
-    const reply = { id: 'r1', turnId: 't1', role: 'assistant' } as BotMessageEntity;
+    const reply = message('r1', 't1', 'assistant');
     expect(isQuietRoutineRun(block('completed', [tools(), reply]), false)).toBe(false);
     expect(isQuietRoutineRun(block('completed', [tools('s1')]), false)).toBe(false);
     expect(isQuietRoutineRun(block('failed', [tools()]), false)).toBe(false);
@@ -410,7 +403,7 @@ describe('isQuietRoutineRun', () => {
   });
 
   it('keeps a turn you opened, however little it said', () => {
-    const asked = { id: 'm1', turnId: 't1', role: 'user' } as BotMessageEntity;
+    const asked = message('m1', 't1', 'user');
     expect(isQuietRoutineRun(block('completed', [tools()], [asked]), false)).toBe(false);
   });
 });
@@ -420,19 +413,12 @@ describe('a task wake while the tool calls are hidden', () => {
   // for every task that moved, when the reader asked to see only what the
   // bot says; or the hiding swallowing the bot's reply to a wake.
   const wake = (turnId: string) =>
-    ({
-      id: `e-${turnId}`,
-      turnId,
-      role: 'event',
-      event: { kind: 'task', event: 'status_changed' },
-    }) as unknown as BotMessageEntity;
-  const ran = (turnId: string) =>
-    ({ id: `a-${turnId}`, turnId, role: 'activity', steps: [] }) as unknown as BotMessageEntity;
-  const done = (id: string) => ({ id, status: 'completed' }) as BotTurnEntity;
+    botMessage({ id: `e-${turnId}`, turnId, role: 'event', event: taskEvent() });
+  const ran = (turnId: string) => message(`a-${turnId}`, turnId, 'activity');
   const blocks = chatTurns(
     conversation(
       [wake('t1'), ran('t1'), wake('t2'), message('r2', 't2', 'assistant')],
-      [done('t1'), done('t2')],
+      [turn('t1'), turn('t2')],
     ),
   );
 
@@ -454,19 +440,18 @@ describe('a wake of any kind while the tool calls are hidden', () => {
   // "Pull request merged" lines for wakes the bot said nothing to
   // (product/design/bots/quiet-wakes.md §4); or a loop that stopped losing
   // its line, which is the one notice the owner gets that it stopped.
-  const event = (id: string, turnId: string | null, payload: Record<string, unknown>) =>
-    ({ id, turnId, role: 'event', event: payload }) as unknown as BotMessageEntity;
-  const done = (id: string) => ({ id, status: 'completed' }) as BotTurnEntity;
+  const event = (id: string, turnId: string | null, payload: BotMessageEvent) =>
+    botMessage({ id, turnId, role: 'event', event: payload });
   const blocks = chatTurns(
     conversation(
       [
-        event('e1', 't1', { kind: 'session', state: 'completed' }),
-        event('e2', 't2', { kind: 'check_back', about: 'the deploy' }),
-        event('e3', 't3', { kind: 'pull_request', event: 'pr_merged' }),
+        event('e1', 't1', sessionEvent({ state: 'completed' })),
+        event('e2', 't2', checkBackEvent({ about: 'the deploy' })),
+        event('e3', 't3', pullRequestEvent({ event: 'pr_merged' })),
         message('r3', 't3', 'assistant'),
-        event('e4', null, { kind: 'loop', activity: 'stopped' }),
+        event('e4', null, loopEvent({ activity: 'stopped' })),
       ],
-      [done('t1'), done('t2'), done('t3')],
+      [turn('t1'), turn('t2'), turn('t3')],
     ),
   );
 
@@ -483,8 +468,8 @@ describe('a wake of any kind while the tool calls are hidden', () => {
     // with no time of its own, so the next morning's turn lost its day divider.
     const dreamt = chatTurns(
       conversation(
-        [event('d1', null, { kind: 'dream', activity: 'dreamed' }), message('m1', 't9', 'user')],
-        [done('t9')],
+        [event('d1', null, dreamEvent({ activity: 'dreamed' })), message('m1', 't9', 'user')],
+        [turn('t9')],
       ),
     );
     expect(visibleTurns(dreamt, false).map((block) => block.key)).toEqual(['t9']);
@@ -494,7 +479,7 @@ describe('a wake of any kind while the tool calls are hidden', () => {
     // What breaks this: a bot whose only message is an overnight dream
     // drawing a blank chat in place of its greeting.
     const onlyDream = chatTurns(
-      conversation([event('d1', null, { kind: 'dream', activity: 'dreamed' })], []),
+      conversation([event('d1', null, dreamEvent({ activity: 'dreamed' }))], []),
     );
     expect(greets(visibleTurns(onlyDream, false), false)).toBe(true);
     expect(greets(visibleTurns(onlyDream, false), true)).toBe(false);
@@ -551,7 +536,7 @@ describe('turnTrail', () => {
 });
 
 describe('liveLineFor', () => {
-  const step = { callId: 'c1', name: 'web_search' } as BotToolStep;
+  const step = botStep();
   const child: BotSubagentProgress = {
     task: 'a',
     state: 'running',

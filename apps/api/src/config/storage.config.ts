@@ -1,4 +1,5 @@
 import { registerAs } from '@nestjs/config';
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv } from './env';
 
@@ -13,7 +14,7 @@ const schema = z.object({
   // Cloudflare Pages) than the API. Set STORAGE_PUBLIC_URL only if local files
   // are fronted by a separate host/CDN. Unused by the S3 backend, which signs
   // absolute URLs.
-  publicUrl: z.string().url().optional(),
+  publicUrl: absoluteUrlSchema.optional(),
   s3Endpoint: z.string().optional(),
   s3Region: z.string().default('auto'),
   s3Bucket: z.string().default('oppenheimer'),

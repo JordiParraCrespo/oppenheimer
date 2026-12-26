@@ -1,5 +1,16 @@
 import { createHash } from 'node:crypto';
-import { AppError, type RefusalReader, type UpstreamLimiter } from '@oppenheimer/backend-core';
+import {
+  AppError,
+  type ErrorDefinition,
+  fetchUpstream,
+  type RefusalReader,
+  type UpstreamLimiter,
+} from '@oppenheimer/backend-core';
+import {
+  VoiceProviderUnavailableError,
+  VoiceSynthesisUnavailableError,
+  voiceErrorOf,
+} from '../application/voice-errors.factory';
 import { VoiceErrors } from '../domain/voice.errors';
 import type { VoiceClip } from './speech-to-text.port';
 
@@ -46,7 +57,7 @@ export function transcriptOf(body: string): string | null {
  * (a challenge, a login wall). The body itself is never repeated: it is the
  * provider's, and may echo what was sent.
  */
-function answerKind(response: Response): string {
+function answerKind(response: { headers: Headers }): string {
   const type = response.headers.get('content-type')?.split(';')[0].trim();
   return type ? `as ${type}` : 'no content type';
 }
@@ -75,49 +86,41 @@ export interface SpeechRequest {
 }
 
 /**
- * The one way a speech gateway calls its provider: through its
- * `UpstreamLimiter` (a rate refusal is `VOICE_007`), then the answer read as
- * `{ "text": "…" }`. An unreachable provider, a refusal for anything but
- * rate, and an answer that is not a transcript are each `VOICE_006`, saying
- * which. The gateways differ only in the request they hand it.
+ * The one way a speech gateway calls its provider: {@link exchangeBounded}
+ * (a rate refusal is `VOICE_007`), then the answer read as
+ * `{ "text": "…" }`. An unreachable or stalled provider, a refusal for
+ * anything but rate, and an answer that is not a transcript (one past
+ * `MAX_ANSWER_BYTES` included) are each `VOICE_006`, saying which. The
+ * gateways differ only in the request they hand it.
  */
 export async function exchangeSpeech(
   limiter: UpstreamLimiter,
   { url, headers, bucket, form, who }: SpeechRequest,
 ): Promise<string> {
-  let exchanged: { response: Response; errorBody: string | null };
-  try {
-    exchanged = await limiter.exchange(
-      [bucket],
-      () =>
-        fetch(url, {
-          method: 'POST',
-          headers,
-          body: form,
-          signal: AbortSignal.timeout(SPEECH_TIMEOUT_MS),
-        }),
-      readSpeechRefusal,
-    );
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new AppError(VoiceErrors.PROVIDER_UNAVAILABLE, {
-      detail: `${who} could not be reached: ${error instanceof Error ? error.message : 'unknown error'}`,
-    });
-  }
-  const { response, errorBody } = exchanged;
-  if (errorBody !== null) {
-    throw new AppError(VoiceErrors.PROVIDER_UNAVAILABLE, {
-      detail: `${who} answered ${response.status} (${answerKind(response)}).`,
-    });
-  }
-  const text = transcriptOf(await response.text());
+  const { status, kind, bytes } = await exchangeBounded(limiter, {
+    url,
+    headers,
+    body: form,
+    bucket,
+    who,
+    timeoutMs: SPEECH_TIMEOUT_MS,
+    maxBytes: MAX_ANSWER_BYTES,
+    unavailable: VoiceErrors.PROVIDER_UNAVAILABLE,
+    kindOf: answerKind,
+  });
+  const text = bytes === null ? null : transcriptOf(new TextDecoder().decode(bytes));
   if (text === null) {
-    throw new AppError(VoiceErrors.PROVIDER_UNAVAILABLE, {
+    throw new VoiceProviderUnavailableError({
       // A challenge page can come back as a 200, so this says as what, too.
-      detail: `${who} answered ${response.status} with something that is not a transcript (${answerKind(response)}).`,
+      detail: `${who} answered ${status} with something that is not a transcript (${kind}).`,
     });
   }
   return text;
+}
+
+/** What kind of audio answer a refusal or a bad answer was: its bare content type. */
+function audioKind(response: { headers: Headers }): string {
+  return response.headers.get('content-type')?.split(';')[0].trim() ?? 'no content type';
 }
 
 /** How long one synthesis may take: a few sentences are a second or two of work. */
@@ -140,53 +143,32 @@ export interface SynthesisRequest {
 }
 
 /**
- * The one way a text-to-speech gateway calls its provider: through its
- * `UpstreamLimiter` (a rate refusal is `VOICE_010`), the audio read inside the
- * slot (a server streams it after its headers, so the slot holds until the
- * last byte, and reading stops at the cap rather than buffering whatever a
- * server sends). Unreachable, refused, empty or oversized is `VOICE_009`,
- * saying which; whether the bytes are a voice note is the caller's to judge.
+ * The one way a text-to-speech gateway calls its provider:
+ * {@link exchangeBounded} (a rate refusal is `VOICE_010`). Unreachable,
+ * stalled, refused, empty or oversized is `VOICE_009`, saying which; whether
+ * the bytes are a voice note is the caller's to judge.
  */
 export async function exchangeSynthesis(
   limiter: UpstreamLimiter,
   { url, headers, body, bucket, who }: SynthesisRequest,
 ): Promise<Buffer> {
-  let exchanged: { response: SpeechAnswer; errorBody: string | null };
-  try {
-    exchanged = await limiter.exchange(
-      [bucket],
-      async () =>
-        speechAnswerOf(
-          await fetch(url, {
-            method: 'POST',
-            headers,
-            body,
-            signal: AbortSignal.timeout(SYNTHESIS_TIMEOUT_MS),
-          }),
-        ),
-      readSpeechRefusal,
-    );
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new AppError(VoiceErrors.SYNTHESIS_UNAVAILABLE, {
-      detail: `${who} could not be reached: ${error instanceof Error ? error.message : 'unknown error'}`,
+  const { kind, bytes } = await exchangeBounded(limiter, {
+    url,
+    headers,
+    body,
+    bucket,
+    who,
+    timeoutMs: SYNTHESIS_TIMEOUT_MS,
+    maxBytes: MAX_AUDIO_BYTES,
+    unavailable: VoiceErrors.SYNTHESIS_UNAVAILABLE,
+    kindOf: audioKind,
+  });
+  if (!bytes || bytes.length === 0) {
+    throw new VoiceSynthesisUnavailableError({
+      detail: `${who} answered ${bytes ? 'no audio' : `more than ${MAX_AUDIO_BYTES} bytes`} (${kind}), which is not a voice note.`,
     });
   }
-  const { response, errorBody } = exchanged;
-  const kind = response.headers.get('content-type')?.split(';')[0].trim() ?? 'no content type';
-  // The body is never repeated: it is the provider's, and may echo the text.
-  if (errorBody !== null) {
-    throw new AppError(VoiceErrors.SYNTHESIS_UNAVAILABLE, {
-      detail: `${who} answered ${response.status} (${kind}).`,
-    });
-  }
-  const { audio } = response;
-  if (!audio || audio.length === 0) {
-    throw new AppError(VoiceErrors.SYNTHESIS_UNAVAILABLE, {
-      detail: `${who} answered ${audio ? 'no audio' : `more than ${MAX_AUDIO_BYTES} bytes`} (${kind}), which is not a voice note.`,
-    });
-  }
-  return audio;
+  return bytes;
 }
 
 /**
@@ -235,42 +217,58 @@ export function workspaceKeyBucket(apiKey: string): string {
   return `key:${createHash('sha256').update(apiKey).digest('hex').slice(0, 16)}`;
 }
 
-/**
- * A speech server's answer as the limiter reads it: a refusal's body when it
- * is one, else the audio, read to the end inside the call (null past
- * `MAX_AUDIO_BYTES`, the rest of the stream cancelled).
- */
-interface SpeechAnswer {
+/** One call either direction makes: its request, its deadline, its cap and the code it fails with. */
+interface BoundedRequest {
+  url: string;
+  headers: Record<string, string>;
+  body: FormData | string;
+  bucket: string;
+  who: string;
+  timeoutMs: number;
+  maxBytes: number;
+  unavailable: ErrorDefinition;
+  /** How the direction names an answer's content type in a problem's detail. */
+  kindOf: (response: { headers: Headers }) => string;
+}
+
+/** A success as both directions read it: the status, its content type, and the body (null past the cap). */
+interface BoundedAnswer {
   status: number;
-  headers: Headers;
-  text(): Promise<string>;
-  audio: Buffer | null;
+  kind: string;
+  bytes: Buffer | null;
 }
 
-async function speechAnswerOf(response: Response): Promise<SpeechAnswer> {
-  const refused = response.status >= 400;
-  return {
-    status: response.status,
-    headers: response.headers,
-    text: () => response.text(),
-    audio: refused ? null : await readAtMost(response, MAX_AUDIO_BYTES),
-  };
-}
-
-/** The body's bytes, or null once it passes `max`, without reading further. */
-async function readAtMost(response: Response, max: number): Promise<Buffer | null> {
-  if (!response.body) return Buffer.alloc(0);
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return Buffer.concat(chunks);
-    total += value.length;
-    if (total > max) {
-      await reader.cancel();
-      return null;
+/**
+ * The transport both directions share, through the gateway's
+ * `UpstreamLimiter` and its `readSpeechRefusal`, by `fetchUpstream`: one
+ * deadline and one slot for the headers and the body. An abort, a stall past
+ * the deadline or a network failure is `unavailable`, "could not be
+ * reached", with what went wrong only as its cause; a refusal for anything
+ * but rate is `unavailable` naming its status and content type, never its
+ * body (it is the provider's, and may echo what was sent). A rate refusal is
+ * the limiter's own code.
+ */
+async function exchangeBounded(
+  limiter: UpstreamLimiter,
+  { url, headers, body, bucket, who, timeoutMs, maxBytes, unavailable, kindOf }: BoundedRequest,
+): Promise<BoundedAnswer> {
+  try {
+    const { response, errorBody } = await limiter.exchange(
+      [bucket],
+      () => fetchUpstream(url, { method: 'POST', headers, body }, { timeoutMs, maxBytes }),
+      readSpeechRefusal,
+    );
+    const { status } = response;
+    const kind = kindOf(response);
+    if (errorBody !== null) {
+      throw voiceErrorOf(unavailable, { detail: `${who} answered ${status} (${kind}).` });
     }
-    chunks.push(value);
+    return { status, kind, bytes: response.tooLarge ? null : response.bytes() };
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw voiceErrorOf(unavailable, {
+      detail: `${who} could not be reached.`,
+      cause: error,
+    });
   }
 }

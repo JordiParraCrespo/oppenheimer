@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { namedErrorClass } from '@oppenheimer/backend-core';
 import type { AccessScope } from './access-scope';
 
 /**
@@ -24,6 +24,13 @@ export const TenancyErrors = {
   },
 } as const;
 
+/** `TENANT_001` as a class: an `AppError` of its entry and nothing more. */
+const TenancyNoActiveOrganizationError = namedErrorClass(
+  'Tenancy',
+  'NO_ACTIVE_ORGANIZATION',
+  TenancyErrors.NO_ACTIVE_ORGANIZATION,
+);
+
 /**
  * Narrows the scope to a {@link TenantScope} for the rest of the use case, or
  * refuses with `TENANT_001` when it names no organization:
@@ -34,7 +41,7 @@ export const TenancyErrors = {
  * ```
  */
 export function requireTenant(scope: AccessScope): asserts scope is TenantScope {
-  if (!scope.organizationId) throw new AppError(TenancyErrors.NO_ACTIVE_ORGANIZATION);
+  if (!scope.organizationId) throw new TenancyNoActiveOrganizationError();
 }
 
 /**
@@ -44,5 +51,5 @@ export function requireTenant(scope: AccessScope): asserts scope is TenantScope 
 export function requireOrganization(
   organizationId: string | null | undefined,
 ): asserts organizationId is string {
-  if (!organizationId) throw new AppError(TenancyErrors.NO_ACTIVE_ORGANIZATION);
+  if (!organizationId) throw new TenancyNoActiveOrganizationError();
 }

@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { GooglePlacesGateway } from '../google-places.gateway';
 import { PlacesUnavailableError } from '../places.port';
 
@@ -19,10 +19,9 @@ function json(status: number, body: unknown): Response {
 }
 
 function gateway(): GooglePlacesGateway {
-  const values: Record<string, string> = { 'bots.googlePlacesUrl': 'https://places.test/' };
-  return new GooglePlacesGateway({
-    get: (name: string) => values[name],
-  } as unknown as ConfigService);
+  return new GooglePlacesGateway(
+    new ConfigService({ 'bots.googlePlacesUrl': 'https://places.test/' }),
+  );
 }
 
 /** A workspace's key, as Settings → Model providers hands it to a call. */

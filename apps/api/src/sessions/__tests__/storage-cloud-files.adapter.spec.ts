@@ -1,7 +1,7 @@
-import type { ConfigService } from '@nestjs/config';
-import type { CacheService } from '@oppenheimer/backend-cache';
+import { ConfigService } from '@nestjs/config';
 import type { StorageService } from '@oppenheimer/backend-storage';
 import { describe, expect, it } from 'vitest';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
 import { StorageCloudFilesAdapter } from '../infrastructure/storage-cloud-files.adapter';
 
 /**
@@ -9,15 +9,6 @@ import { StorageCloudFilesAdapter } from '../infrastructure/storage-cloud-files.
  * through a link that names it until the link expires. The sample link a
  * create measures a task with is pinned to the shape `link` answers. The route and the task's wording are the handler specs'.
  */
-
-function memoryCache(): CacheService {
-  const store = new Map<string, unknown>();
-  return {
-    get: async (key: string) => store.get(key),
-    set: async (key: string, value: unknown) => void store.set(key, value),
-    del: async (key: string) => void store.delete(key),
-  } as unknown as CacheService;
-}
 
 function memoryStorage() {
   const objects = new Map<string, Buffer>();
@@ -37,11 +28,9 @@ function memoryStorage() {
   return { storage, objects };
 }
 
-function adapter(cache = memoryCache()) {
+function adapter(cache = memoryCacheFake()) {
   const { storage, objects } = memoryStorage();
-  const config = {
-    get: () => 'https://api.example.com/',
-  } as unknown as ConfigService;
+  const config = new ConfigService({ 'hosts.controlPlaneUrl': 'https://api.example.com/' });
   return { files: new StorageCloudFilesAdapter(storage, cache, config), objects, cache };
 }
 

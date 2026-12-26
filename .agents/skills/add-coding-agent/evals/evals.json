@@ -13,7 +13,7 @@
         "The first task goes through the TUI's interactive flag, not a positional that runs headless, and a task starting with '-' is passed so it is not read as a flag",
         "The resume chosen does not exit when a session restarts before its first message, and a learned id uses the existing conversation.reopen",
         "Install through host-setup.ts / install-scripts.ts; `update` only if the updater was seen working on that install",
-        "pnpm --filter @oppenheimer/shared build regenerates the Go tables, and check:generated holds them",
+        "pnpm --filter @oppenheimer/shared generate writes the Go tables, and check:generated holds them",
         "Runner: Agent constant and agentCatalogIDs, Tool and ProbedTools, main.go help lines conditioned on task and install",
         "Manifest named by the runner's Agent value, every rule with a note, working rule anchored to the status line, an idle rule, strings seen in tmux",
         "Runner tests by name: TestBundledManifestsLoad, launch_test.go, TestInstallScriptsByKindAndPlatform, TestOnlyUnattendedAgentUpdatersAreRun",

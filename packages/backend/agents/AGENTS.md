@@ -17,11 +17,13 @@ src/
 ├── bot-engine.ts          # the port: request, tool, event types, abstract BotEngine (run, complete)
 ├── bot-engine.factory.ts  # createBotEngine: routes by provider
 ├── engine-llm.ts          # engineLlm: a bot engine's completion as backend-llm's LlmService
+├── completion-failure.ts  # completionFailureOf: the kind of a failed completion, what a caller may log of it
 ├── fake-bot-engine.ts     # FakeBotEngine, for the API's tests
-├── turn.ts                # guardTurn (the stream contract), runTool, key scrubbing
+├── turn.ts                # the SDK's guardTurn and runTool, and what only these engines need: steer notes, a call's data
 ├── claude/                # Claude Agent SDK: options + env, MCP tool server, message translation
 ├── openai/                # OpenAI Agents SDK: agent and run, stream translation
-├── own/                   # OwnBotEngine: Oppenheimer's own loop (@oppenheimer/backend-engine) behind the port
+├── sdk/                   # the ./sdk entry: @oppenheimer/agents-sdk's runBotTurn under its first name
+├── own/                   # OwnBotEngine: runBotTurn behind the port
 ├── __tests__/             # fake, routing, the live GLM spec
 └── index.ts
 ```
@@ -32,9 +34,15 @@ src/
   zod schema, a message shape) appears in what `index.ts` exports;
   `pnpm check:public-api` holds it, and its `ALLOWED` list gets nothing for
   this package.
-- **zod 4 is this package's own.** Both SDKs peer-depend on zod ^4 while
-  the rest of the repo is on zod 3; the package depends on `zod@^4` itself
-  and takes no zod value in or out.
+- **`sdk/` is a re-export.** The loop, the guard and the turn's types are
+  `packages/agents-sdk`'s, and a change to them goes there. The entry imports
+  nothing else: no agent SDK, no engine built on one, and not
+  `bot-engine.ts`, whose `backend-llm` import loads NestJS.
+  `sdk-reaches-no-vendor` in `.dependency-cruiser.cjs` holds the first two,
+  the API's `own-loop-bot-engine.adapter.spec.ts` the last.
+- **No zod value crosses this package.** Both SDKs peer-depend on zod ^4, so
+  the package depends on it itself and takes no zod value in or out: a tool
+  arrives as JSON Schema.
 - **SDKs load lazily.** Each adapter `import()`s its SDK on its first turn,
   so importing the package (and booting the API) starts nothing. The Claude
   SDK is ESM-only; Node 22 loads it from our CommonJS through
@@ -47,7 +55,8 @@ src/
   subprocess: `claudeEnv` builds it from an allowlist.
 - **No model ids in code.** Tests use placeholders; the live spec passes
   its model from the test.
-- **No test seam in the adapters.** Their constructors take nothing; the
+- **No test seam in the adapters.** Their constructors take nothing but
+  `ClaudeHostBotEngine`'s way to the host, a production dependency; the
   adapter specs `vi.mock` the SDK module (`@anthropic-ai/claude-agent-sdk`,
   `@openai/agents`), which also catches the lazy `import()`, and script the
   stream through the mock. `openai-responses.spec.ts` runs the real Agents
@@ -75,7 +84,7 @@ src/
 - **Two workspace dependencies.** `@oppenheimer/backend-llm`, for the
   contract both model stacks share: `LlmRateLimitError` (what `complete`
   throws on a rate limit) and `LlmService` (what `engineLlm` returns). And
-  `@oppenheimer/backend-engine`, Oppenheimer's own loop, which
+  `@oppenheimer/agents-sdk`, Oppenheimer's own loop, which
   `OwnBotEngine` runs a turn on when the request says `engine: 'own'`
   (`runsOnOwnLoop`: never a Claude subscription's token, never a ChatGPT
   sign-in, never a host turn). Nothing else from the workspace.

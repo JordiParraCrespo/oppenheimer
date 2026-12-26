@@ -7,19 +7,22 @@ import {
 } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { ConfirmDialog } from '@oppenheimer/frontend-web';
+import type { CreateCalendarEventDto } from '@oppenheimer/shared/schemas/calendar';
 import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EventForm, type EventFormValues } from '../forms/event-form';
 import { useCalendarView } from '../hooks/use-calendar-view';
 import { addMinutes } from '../lib/calendar-view';
+import { eventChangesOf, eventValues } from '../lib/event-changes';
 
 const calendar = getRouteApi('/_authenticated/plan/calendar');
 
 /**
  * The event form and its writes: a new event on `?day=` (or today) when
- * `event` is `null`, or the saved one to change or delete, behind a confirm.
- * Every write closes the dialog by clearing the address.
+ * `event` is `null`, or the saved one to change, sending only what was
+ * edited, or to delete, behind a confirm. Every write closes the
+ * dialog by clearing the address.
  */
 export function EventEditor({ event }: { event: CalendarEventEntity | null }) {
   const { t } = useTranslation();
@@ -37,15 +40,7 @@ export function EventEditor({ event }: { event: CalendarEventEntity | null }) {
   const update = useUpdateCalendarEvent({ onSuccess: close });
   const remove = useDeleteCalendarEvent({ onSuccess: close });
   const values: EventFormValues = event
-    ? {
-        title: event.title,
-        notes: event.notes,
-        date: event.date,
-        allDay: event.allDay,
-        startTime: event.startTime,
-        endTime: event.endTime,
-        busy: event.busy,
-      }
+    ? eventValues(event)
     : {
         title: '',
         notes: '',
@@ -56,6 +51,15 @@ export function EventEditor({ event }: { event: CalendarEventEntity | null }) {
         busy: true,
       };
   const failure = create.error ?? update.error;
+  const save = (input: CreateCalendarEventDto) => {
+    if (!event) {
+      create.mutate(input);
+      return;
+    }
+    const changes = eventChangesOf(event, input);
+    if (Object.keys(changes).length === 0) close();
+    else update.mutate({ id: event.id, input: changes });
+  };
 
   return (
     <>
@@ -68,9 +72,7 @@ export function EventEditor({ event }: { event: CalendarEventEntity | null }) {
         submitLabel={t(event ? 'calendar.event.save' : 'calendar.event.add')}
         onCancel={close}
         onDelete={event ? () => setDeleting(true) : undefined}
-        onSubmit={(input) =>
-          event ? update.mutate({ id: event.id, input }) : create.mutate(input)
-        }
+        onSubmit={save}
       />
       {deleting && event ? (
         <ConfirmDialog

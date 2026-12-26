@@ -6,6 +6,7 @@ import {
   ScopedRepositoryBase,
 } from '@oppenheimer/backend-authz';
 import { OutboxService } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import {
   BOT_ACTIVE_TURN_STATUSES,
   type BotProvider,
@@ -21,21 +22,24 @@ import { BotLoopMapper } from '../bot-loop.mapper';
 import { BotMessageMapper } from '../bot-message.mapper';
 import { BotTurnMapper } from '../bot-turn.mapper';
 import { BOT_CONVERSATION_REPOSITORY } from '../bots-chat.di-tokens';
-import type { BotChainState, BotChainVerdict } from '../domain/bot-chain.policy';
-import { sendsAsItGoes } from '../domain/bot-channel-turn.policy';
-import type { BotGoalEntity } from '../domain/bot-goal.entity';
-import { HEARTBEAT_QUIET_ORIGINS, type HeartbeatView } from '../domain/bot-heartbeat.policy';
-import { turnLedgerEntry } from '../domain/bot-ledger.policy';
-import type { BotLoopEntity } from '../domain/bot-loop.entity';
-import { loopKeyPrefix } from '../domain/bot-loop.policy';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
-import { heldBy } from '../domain/bot-rate-limit.policy';
+import { sendsAsItGoes } from '../domain/channels/bot-channel-turn.policy';
+import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
+import {
+  HEARTBEAT_QUIET_ORIGINS,
+  type HeartbeatView,
+} from '../domain/follow-ups/bot-heartbeat.policy';
+import type { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
+import { loopKeyPrefix } from '../domain/follow-ups/bot-loop.policy';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import type { BotChainState, BotChainVerdict } from '../domain/turns/bot-chain.policy';
+import { turnLedgerEntry } from '../domain/turns/bot-ledger.policy';
+import { heldBy } from '../domain/turns/bot-rate-limit.policy';
 import {
   type BotTurnContext,
   type BotTurnEntity,
   ENDED_TURN_STATUSES,
-} from '../domain/bot-turn.entity';
-import { type TurnEndDelivery, turnEndDeliveries } from '../domain/bot-turn-end.policy';
+} from '../domain/turns/bot-turn.entity';
+import { type TurnEndDelivery, turnEndDeliveries } from '../domain/turns/bot-turn-end.policy';
 import { claimAttachmentsWithin, claimShownWithin } from './bot-attachment.repository';
 import type { BotConversationRepositoryPort } from './bot-conversation.repository.port';
 import { clearConsoleChatWithin } from './bot-conversation-clear.repository';
@@ -109,13 +113,7 @@ const takenSteer = (alias?: string): string => {
 
 /** The claim broke `UQ_bot_turn_running`: another turn of the bot is running. */
 function isRunningTaken(error: unknown): boolean {
-  return isUniqueViolation(error, 'UQ_bot_turn_running');
-}
-
-function isUniqueViolation(error: unknown, constraint: string): boolean {
-  const own = error as { code?: string; constraint?: string };
-  const driver = (error as { driverError?: typeof own }).driverError ?? own;
-  return driver.code === '23505' && driver.constraint === constraint;
+  return uniqueViolationOf(error) === 'UQ_bot_turn_running';
 }
 
 /**
@@ -269,12 +267,13 @@ export class BotTurnRepository
         if (active) return { outcome: 'busy' as const, turnId: turn.id };
       }
       if (perHour !== undefined) {
-        // IDX_bot_turn_conversation: a chat's turns in an hour are a handful.
+        // IDX_bot_turn_bot, from an hour ago: a conversation's turns are all its
+        // bot's, and IDX_bot_turn_conversation would read every one it ever had.
         const [{ sent }]: { sent: number }[] = await manager.query(
           `SELECT count(*)::int AS sent FROM bot_turn
-            WHERE "organizationId" = $1 AND "conversationId" = $2
+            WHERE "organizationId" = $1 AND "botId" = $3 AND "conversationId" = $2
               AND "createdAt" >= now() - interval '1 hour'`,
-          [turn.organizationId, turn.conversationId],
+          [turn.organizationId, turn.conversationId, turn.botId],
         );
         if (sent >= perHour) return { outcome: 'busy' as const, turnId: turn.id };
       }
@@ -417,7 +416,7 @@ export class BotTurnRepository
         ),
       );
     } catch (error) {
-      if (isUniqueViolation(error, 'UQ_bot_turn_answers')) return 'duplicate';
+      if (uniqueViolationOf(error) === 'UQ_bot_turn_answers') return 'duplicate';
       throw error;
     }
   }
@@ -468,7 +467,8 @@ export class BotTurnRepository
   }
 
   async findLastContext(organizationId: string, botId: string): Promise<BotTurnContext | null> {
-    // IDX_bot_turn_bot, read backwards from the newest turn.
+    // IDX_bot_turn_bot, read backwards from the newest turn to the first that
+    // has a context. `getOne` sends no LIMIT of its own.
     const record = await this.repository
       .createQueryBuilder('turn')
       .where('turn.organizationId = :organizationId AND turn.botId = :botId', {
@@ -478,6 +478,7 @@ export class BotTurnRepository
       .andWhere('turn.contextTokens IS NOT NULL')
       .orderBy('turn.createdAt', 'DESC')
       .addOrderBy('turn.id', 'DESC')
+      .limit(1)
       .getOne();
     return record ? this.mapper.toDomain(record).context : null;
   }
@@ -509,7 +510,8 @@ export class BotTurnRepository
     botId: string,
     provider: BotProvider,
   ): Promise<BotTurnEntity | null> {
-    // IDX_bot_turn_bot finds the bot's turns.
+    // IDX_bot_turn_ended, read backwards to the first match: an ended turn
+    // always has `endedAt`, and saying so is what lets the partial index serve.
     const record = await this.repository
       .createQueryBuilder('turn')
       .where('turn.organizationId = :organizationId AND turn.botId = :botId', {
@@ -518,10 +520,11 @@ export class BotTurnRepository
       })
       .andWhere('turn.provider = :provider', { provider })
       .andWhere('turn.status IN (:...ended)', { ended: ENDED_TURN_STATUSES })
+      .andWhere('turn.endedAt IS NOT NULL')
       .andWhere(SPOKE_FOR_THE_ACCOUNT)
       // By when it ended, not when it was sent: lanes run a later message
-      // before an earlier background turn. The bot's turns, sorted.
-      .orderBy('turn.endedAt', 'DESC', 'NULLS LAST')
+      // before an earlier background turn.
+      .orderBy('turn.endedAt', 'DESC')
       .addOrderBy('turn.id', 'DESC')
       .limit(1)
       .getOne();

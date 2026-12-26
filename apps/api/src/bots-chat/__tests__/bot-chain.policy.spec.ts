@@ -1,4 +1,4 @@
-import { BOT_CHAIN_LIMITS, checkBotChain } from '../domain/bot-chain.policy';
+import { BOT_CHAIN_LIMITS, checkBotChain } from '../domain/turns/bot-chain.policy';
 
 /**
  * `BotChainPolicy`'s whole decision table: the four

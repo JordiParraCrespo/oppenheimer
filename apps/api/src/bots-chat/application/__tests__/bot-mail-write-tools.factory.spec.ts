@@ -1,6 +1,7 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { MailPlan } from '@oppenheimer/shared';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
 import { CreateMailDraftCommand } from '../../../mail/commands/create-mail-draft/create-mail-draft.command';
 import { ScheduleMailCommand } from '../../../mail/commands/schedule-mail/schedule-mail.command';
 import { SendMailCommand } from '../../../mail/commands/send-mail/send-mail.command';
@@ -8,14 +9,24 @@ import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.ent
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { PlanMailQuery } from '../../../mail/queries/plan-mail/plan-mail.query';
 import { PlanMailDraftQuery } from '../../../mail/queries/plan-mail-draft/plan-mail-draft.query';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { type BotPermissions, NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
-import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
-import { BotMailChatFilesResolver } from '../bot-mail-chat-files.resolver';
-import { BotMailWriteToolsFactory } from '../bot-mail-write-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import {
+  type BotPermissions,
+  NO_PERMISSIONS,
+} from '../../domain/approvals/bot-tool-permission.policy';
+import { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { BotMailChatFilesResolver } from '../mail/bot-mail-chat-files.resolver';
+import { BotMailWriteToolsFactory } from '../mail/bot-mail-write-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * The mail writes as a bot's turn sees them: a draft is written without asking,
@@ -57,23 +68,33 @@ const PLAN: MailPlan = {
 
 const signal = new AbortController().signal;
 
-const RECEIPT = {
+const RECEIPT = BotAttachmentEntity.create({
   id: '7c2f0d2e-4c39-4d8e-9a11-0f5b2b6f1a10',
-  name: 'receipt.png',
-  mimeType: 'image/png',
-  sizeBytes: 3,
-  storageKey: 'bot-attachments/org-1/bot-1/receipt.png',
-};
+  props: {
+    organizationId: 'org-1',
+    botId: 'bot-1',
+    uploadedByUserId: 'owner-1',
+    messageId: null,
+    name: 'receipt.png',
+    mimeType: 'image/png',
+    sizeBytes: 3,
+    storageKey: 'bot-attachments/org-1/bot-1/receipt.png',
+  },
+});
 
 function setup(
   permission: BotToolContext['permission'],
   permissions: BotPermissions = NO_PERMISSIONS,
 ) {
-  const request = vi.fn(async () => ({ status: 'requested' as const }));
+  const request = vi.fn<BotApprovalRequesterPort['request']>(async () => ({
+    status: 'requested',
+    approvalId: 'approval-1',
+  }));
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',
@@ -83,30 +104,29 @@ function setup(
     credentialScopes: null,
     approvals: { request },
   };
-  const queryBus = {
-    execute: vi.fn(async (query: unknown) => {
-      if (query instanceof FindGmailConnectionsQuery) return [ACCOUNT];
-      if (query instanceof PlanMailQuery) return PLAN;
-      throw new Error('unexpected query');
-    }),
-  } as unknown as QueryBus;
+  const queries = vi.fn(async (query: unknown): Promise<unknown> => {
+    if (query instanceof FindGmailConnectionsQuery) return [ACCOUNT];
+    if (query instanceof PlanMailQuery) return PLAN;
+    throw new Error('unexpected query');
+  });
+  const queryBus = queryBusFake(queries);
   const commands = vi.fn(async (command: unknown) => {
     if (command instanceof CreateMailDraftCommand) {
       return { draftId: 'd1', messageId: 'dm1', threadId: 't1' };
     }
     return 'send-1';
   });
-  const images = {
+  const images = botAttachmentRepositoryFake({
     findManyForBot: vi.fn(async (_org: string, _bot: string, ids: readonly string[]) =>
       ids.includes(RECEIPT.id) ? [RECEIPT] : [],
     ),
-  } as unknown as BotAttachmentRepositoryPort;
-  const files = {
+  });
+  const files = botAttachmentFilesFake({
     read: vi.fn(async () => Buffer.from('png')),
-  } as unknown as BotAttachmentFilesPort;
+  });
   const definitions = new BotMailWriteToolsFactory(
     queryBus,
-    { execute: commands } as unknown as CommandBus,
+    commandBusFake(commands),
     new BotMailAccountsResolver(queryBus),
     new BotMailChatFilesResolver(images, files),
   ).definitions();
@@ -115,7 +135,7 @@ function setup(
     if (!found) throw new Error(`no ${name}`);
     return found;
   };
-  return { context, request, commands, definition, queryBus };
+  return { context, request, commands, definition, queries, queryBus };
 }
 
 const SEND = { account: 'Personal', to: ['bo@client.test'], subject: 'Invoice 42', body: 'Paid' };
@@ -150,10 +170,9 @@ describe('BotMailWriteToolsFactory', () => {
   // What breaks these: the one send tool losing either of its two sources,
   // a message written here or a draft already in Gmail.
   it('plans a draft as it stands when given its draft_id, without a body', async () => {
-    const { context, request, definition, queryBus } = setup('auto');
-    const execute = queryBus.execute as unknown as ReturnType<typeof vi.fn>;
-    const answer = execute.getMockImplementation();
-    execute.mockImplementation(async (query: unknown) =>
+    const { context, request, definition, queries } = setup('auto');
+    const answer = queries.getMockImplementation();
+    queries.mockImplementation(async (query: unknown) =>
       query instanceof PlanMailDraftQuery ? PLAN : answer?.(query),
     );
 
@@ -161,7 +180,7 @@ describe('BotMailWriteToolsFactory', () => {
       .bind(context)
       .run({ account: 'Personal', draft_id: 'r-1' }, { signal });
 
-    const planned = execute.mock.calls.find(([query]) => query instanceof PlanMailDraftQuery)?.[0];
+    const planned = queries.mock.calls.find(([query]) => query instanceof PlanMailDraftQuery)?.[0];
     expect(planned).toMatchObject({ draftId: 'r-1' });
     expect(request).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -210,7 +229,7 @@ describe('BotMailWriteToolsFactory', () => {
 
     const result = await definition('mail_send').runApproved(
       { ...SEND, plan: PLAN },
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       signal,
     );
 
@@ -225,7 +244,7 @@ describe('BotMailWriteToolsFactory', () => {
 
     const unplanned = await definition('mail_send').runApproved(
       { ...SEND, plan: { subject: 'forged' } },
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       signal,
     );
 
@@ -306,7 +325,7 @@ describe('BotMailWriteToolsFactory', () => {
 
     await definition('mail_send').runApproved(
       { ...SEND, plan: { ...PLAN, attachments: [image] } },
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       signal,
     );
 
@@ -332,7 +351,7 @@ describe('BotMailWriteToolsFactory', () => {
 
     await definition('schedule_mail').runApproved(
       { ...SEND, send_at: sendAt, plan: PLAN },
-      { ...context, approvalId: 'approval-1' },
+      { ...context, approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       signal,
     );
     const [command] = commands.mock.calls[0] as [ScheduleMailCommand];

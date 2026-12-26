@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryBus, QueryHandler } from '@nestjs/cqrs';
 import type { BotImageMimeType } from '@oppenheimer/shared';
 import { BOT_ATTACHMENT_FILES } from '../../bots-chat.di-tokens';
-import type { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
+import type { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
 import { FindBotAttachmentQuery } from '../find-bot-attachment/find-bot-attachment.query';
 import { ReadBotAttachmentQuery } from './read-bot-attachment.query';

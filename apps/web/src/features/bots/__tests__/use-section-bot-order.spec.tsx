@@ -1,5 +1,6 @@
 import type { DragItem } from '@oppenheimer/design-system-web';
 import { BotEntity } from '@oppenheimer/frontend-consumer';
+import { botEntity } from '@oppenheimer/frontend-consumer/testing';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSectionBotOrder } from '../hooks/use-section-bot-order';
@@ -25,25 +26,16 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
 
 function bot(id: string, groupId: string | null, position: number): BotEntity {
   const at = new Date('2026-10-29T09:00:00Z');
-  return new BotEntity(
+  return botEntity({
     id,
-    id,
-    '',
-    'mint',
+    name: id,
     groupId,
     position,
-    null,
-    'anthropic',
-    null,
-    null,
-    'auto',
-    true,
-    at,
-    at,
-    at,
-    null,
-    ['automations'],
-  );
+    createdAt: at,
+    updatedAt: at,
+    lastActivityAt: at,
+    sections: ['automations'],
+  });
 }
 
 // Employees: Ops [a, hidden, b], then Ungrouped [c]; Pull requests lists a, b, c.

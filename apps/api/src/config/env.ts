@@ -40,7 +40,7 @@ export const positiveInt = (fallback: number) =>
  * (`sealing-key.ts`). Declared here, beside the variable, so an area cannot
  * forget the master key.
  */
-export function parseEnv<T extends z.ZodTypeAny>(
+export function parseEnv<T extends z.ZodType>(
   section: string,
   schema: T,
   envKeys: Record<string, string>,

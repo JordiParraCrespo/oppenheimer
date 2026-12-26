@@ -1,11 +1,12 @@
 import { KpiGrid, KpiTile } from '@oppenheimer/design-system-web';
 import type { WorkAnalytics } from '@oppenheimer/frontend-consumer';
 import { formatShortDuration, formatUsd } from '@oppenheimer/frontend-web';
+import { Duration } from '@oppenheimer/shared/time';
 import { useTranslation } from 'react-i18next';
 import { shareOf } from '../lib/work-analytics';
 import { WORK_FIGURES as FIGURES, type WorkFigure } from '../lib/work-figures';
 
-const HOUR_MS = 3_600_000;
+const HOUR_MS = Duration.hours(1).toMilliseconds();
 
 /**
  * The range's headline, a tile a figure: completed and created, the median

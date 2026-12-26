@@ -14,11 +14,13 @@ import type { SessionEventSource } from '../domain/work-session-event.entity';
  * No `organizationId`, deliberately: every read goes through a session the caller is
  * already scoped to, and the log has no life of its own. The partial index covers the
  * at most one `prompt.first` row per session, which a runner's hello reads for every
- * unresolved session on its host.
+ * session still starting on its host, and the other two its titles and the pull requests
+ * it watched.
  */
 @Entity('work_session_event')
 @Index('IDX_work_session_event_session_seq', ['sessionId', 'seq'], { unique: true })
 @Index('IDX_work_session_event_first_prompt', ['sessionId'], { where: `"kind" = 'prompt.first'` })
+@Index('IDX_work_session_event_named', ['sessionId', 'seq'], { where: `"kind" = 'session.named'` })
 @Index('IDX_work_session_event_pull_watched', ['occurredAt'], { where: `"kind" = 'pull.watched'` })
 @Unique('UQ_work_session_event_session_key', ['sessionId', 'idempotencyKey'])
 // GIN over work_session_event_search_vector("kind", "payload"), partial on the

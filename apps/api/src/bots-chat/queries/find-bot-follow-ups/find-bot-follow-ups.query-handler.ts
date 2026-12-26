@@ -7,7 +7,7 @@ import type {
   BotFollowUpPage,
   BotFollowUpRepositoryPort,
 } from '../../database/bot-follow-up.repository.port';
-import { botFollowUpListCursor } from '../../domain/bot-list-cursor.policy';
+import { botFollowUpListCursor } from '../../domain/messages/bot-list-cursor.policy';
 import { FindBotFollowUpsQuery } from './find-bot-follow-ups.query';
 
 /**

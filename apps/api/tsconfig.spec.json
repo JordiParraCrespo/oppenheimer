@@ -1,0 +1,22 @@
+{
+  // What `pnpm typecheck` compiles: the source with its specs, which the build
+  // leaves out and Vitest strips of their types. Strictness and module
+  // resolution are the build's; what differs is only what Vitest runs a spec
+  // as: an ES module, on the Node version `engines` names, with its globals.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "module": "ESNext",
+    "lib": ["ES2024"],
+    "types": ["node", "vitest/globals"],
+    "paths": {
+      "@/*": ["src/*"],
+      // Ships its types behind an `exports` map, which this resolution does not read.
+      "dependency-cruiser/config-utl/extract-ts-config": [
+        "../../node_modules/dependency-cruiser/types/config-utl/extract-ts-config.d.mts"
+      ]
+    }
+  },
+  "include": ["src", "vitest*.ts"]
+}

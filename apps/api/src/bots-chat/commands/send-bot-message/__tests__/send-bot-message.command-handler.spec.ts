@@ -2,27 +2,41 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { botDefaultModel, botFormSpecSchema, type Scope } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
-import type { BotLookupResolver } from '../../../../bots/application/bot-lookup.resolver';
-import type { ModelProviderCredentialRepositoryPort } from '../../../../bots/database/model-provider-credential.repository.port';
+import { botLookupResolverFake } from '../../../../bots/__tests__/bots-collaborators.spec-support';
+import {
+  modelProviderCredentialRepositoryFake,
+  providerKeySealerFake,
+} from '../../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../../bots/domain/bot.entity';
-import type { ProviderKeySealerPort } from '../../../../bots/infrastructure/provider-key-sealer.port';
-import type { BotGoalResolver } from '../../../application/bot-goal.resolver';
-import type { BotLoopResolver } from '../../../application/bot-loop.resolver';
-import { BotMessageAttachmentsResolver } from '../../../application/bot-message-attachments.resolver';
-import { BotSentTurnResolver } from '../../../application/bot-sent-turn.resolver';
-import { BotWaitingCardResolver } from '../../../application/bot-waiting-card.resolver';
+import { ModelProviderCredentialEntity } from '../../../../bots/domain/model-provider-credential.entity';
+import {
+  botApprovalRepositoryFake,
+  botAttachmentRepositoryFake,
+  botFormRepositoryFake,
+  botQuestionRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botGoalResolverFake,
+  botLoopResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { BotWaitingCardResolver } from '../../../application/approvals/bot-waiting-card.resolver';
+import type { BotGoalResolver } from '../../../application/follow-ups/bot-goal.resolver';
+import type { BotLoopResolver } from '../../../application/follow-ups/bot-loop.resolver';
+import { BotMessageAttachmentsResolver } from '../../../application/messages/bot-message-attachments.resolver';
+import { BotSentTurnResolver } from '../../../application/turns/bot-sent-turn.resolver';
 import type { BotApprovalRepositoryPort } from '../../../database/bot-approval.repository.port';
 import type { BotAttachmentRepositoryPort } from '../../../database/bot-attachment.repository.port';
 import type { BotFormRepositoryPort } from '../../../database/bot-form.repository.port';
 import type { BotQuestionRepositoryPort } from '../../../database/bot-question.repository.port';
 import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotApprovalEntity } from '../../../domain/bot-approval.entity';
-import { BotAttachmentEntity } from '../../../domain/bot-attachment.entity';
-import { BotFormEntity } from '../../../domain/bot-form.entity';
-import { BotGoalEntity } from '../../../domain/bot-goal.entity';
-import { BotLoopEntity } from '../../../domain/bot-loop.entity';
-import { BotQuestionEntity } from '../../../domain/bot-question.entity';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import { BotApprovalEntity } from '../../../domain/approvals/bot-approval.entity';
+import { BotGoalEntity } from '../../../domain/follow-ups/bot-goal.entity';
+import { BotLoopEntity } from '../../../domain/follow-ups/bot-loop.entity';
+import { BotAttachmentEntity } from '../../../domain/messages/bot-attachment.entity';
+import { BotFormEntity } from '../../../domain/questions/bot-form.entity';
+import { BotQuestionEntity } from '../../../domain/questions/bot-question.entity';
 import { SendBotMessageCommand } from '../send-bot-message.command';
 import { SendBotMessageCommandHandler } from '../send-bot-message.command-handler';
 
@@ -89,11 +103,18 @@ function setup(
       uploads.filter((upload) => ids.includes(upload.id)),
     ),
   } satisfies Partial<BotAttachmentRepositoryPort>;
+  const stored = ModelProviderCredentialEntity.createNew({
+    organizationId: bot.organizationId,
+    provider: bot.provider,
+    sealedKey: Buffer.from('sealed'),
+    keyHint: 'k3y4',
+    updatedByUserId: scope.userId,
+  });
   const credentials = {
-    findOne: vi.fn(async () => ((options.key ?? true) ? Some({}) : None)),
+    findOne: vi.fn(async () => ((options.key ?? true) ? Some(stored) : None)),
   };
-  const sealer = { isConfigured: () => options.sealer ?? true } as ProviderKeySealerPort;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const sealer = providerKeySealerFake({ isConfigured: () => options.sealer ?? true });
+  const stream = botStreamFake({ publish: async () => undefined });
   const card = BotApprovalEntity.request({
     organizationId: bot.organizationId,
     botId: bot.id,
@@ -141,21 +162,21 @@ function setup(
     saveTransition: vi.fn(async () => !options.lost),
   } satisfies Partial<BotFormRepositoryPort>;
   const handler = new SendBotMessageCommandHandler(
-    { bot: async () => bot } as unknown as BotLookupResolver,
-    credentials as unknown as ModelProviderCredentialRepositoryPort,
+    botLookupResolverFake({ bot: async () => bot }),
+    modelProviderCredentialRepositoryFake(credentials),
     sealer,
     stream,
     new BotWaitingCardResolver(
-      approvals as unknown as BotApprovalRepositoryPort,
-      questions as unknown as BotQuestionRepositoryPort,
-      forms as unknown as BotFormRepositoryPort,
+      botApprovalRepositoryFake(approvals),
+      botQuestionRepositoryFake(questions),
+      botFormRepositoryFake(forms),
       stream,
     ),
-    new BotMessageAttachmentsResolver(attachments as unknown as BotAttachmentRepositoryPort),
+    new BotMessageAttachmentsResolver(botAttachmentRepositoryFake(attachments)),
     new BotSentTurnResolver(
-      turns as unknown as BotTurnRepositoryPort,
-      goals as unknown as BotGoalResolver,
-      loops as unknown as BotLoopResolver,
+      botTurnRepositoryFake(turns),
+      botGoalResolverFake(goals),
+      botLoopResolverFake(loops),
     ),
   );
   const upload = () => {
@@ -206,6 +227,7 @@ const send = (
       attachmentIds,
       timeZone,
       credentialScopes,
+      steer: false,
     }),
   );
 

@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
+import { z } from 'zod';
 import {
   type CredentialApi,
   credentialFlows,
@@ -8,6 +10,7 @@ import {
 } from '../../auth/__tests__/credential-flows.spec-support';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
+import type { ApiTokenRepositoryPort } from '../database/api-token.repository.port';
 
 /**
  * This is the layer unit tests cannot reach: the migration's SQL, the guards
@@ -45,11 +48,9 @@ describe('API tokens & scopes (integration)', () => {
     });
 
     expect(created.status).toBe(201);
-    return created.body as unknown as {
-      id: string;
-      token: string;
-      scopes: string[];
-    };
+    return z
+      .object({ id: z.string(), token: z.string(), scopes: z.array(z.string()) })
+      .parse(created.body);
   }
 
   /** Give the owner a role carrying these permissions, replacing any previous. */
@@ -189,7 +190,7 @@ describe('API tokens & scopes (integration)', () => {
       expect(created.token).toMatch(/^oppenheimer_pat_/);
 
       const listed = await call('/api/v1/tokens', { token: user.sessionToken });
-      const tokens = listed.body as unknown as Record<string, unknown>[];
+      const tokens = z.array(z.record(z.string(), z.unknown())).parse(listed.body);
       const mine = tokens.find((token) => token.id === created.id);
 
       expect(mine).toBeDefined();
@@ -586,9 +587,75 @@ describe('API tokens & scopes (integration)', () => {
       const listed = await call('/api/v1/tokens', { token: user.sessionToken });
 
       expect(listed.status).toBe(200);
-      const tokens = listed.body as { id: string; revokedAt: string | null }[];
+      const tokens = z
+        .array(z.object({ id: z.string(), revokedAt: z.string().nullable() }))
+        .parse(listed.body);
       expect(tokens.map((token) => token.id)).toContain(kept.id);
       expect(tokens.filter((token) => token.revokedAt !== null).length).toBeLessThanOrEqual(50);
+    });
+  });
+
+  // What `GET /v1/tokens` answers until it is paged, pinned so the change
+  // that pages it shows what it changed: a bare array, every usable token (the
+  // mint cap bounds those), then the newest 50 spent ones cut by
+  // `(createdAt, id)` descending, the older ones unreachable.
+  describe('the token list, before it is paged', () => {
+    it('answers a bare array: every usable token, and the spent ones cut at 50 newest first, ties by id', async () => {
+      const owner = await signUp('list-contract@example.com');
+      const mint = async (name: string) => {
+        const created = await call('/api/v1/tokens', {
+          method: 'POST',
+          token: owner.sessionToken,
+          body: { name, scopes: ['tokens:read'] },
+        });
+        expect(created.status).toBe(201);
+        return (created.body as { id: string }).id;
+      };
+      const usable = await mint('older than every spent one');
+      const oldestSpent = await mint('spent before the cut');
+      await call(`/api/v1/tokens/${oldestSpent}`, {
+        method: 'DELETE',
+        token: owner.sessionToken,
+      });
+      // Fifty-one more spent tokens, all minted in the same instant.
+      await dataSource.query(
+        `INSERT INTO "api_token"
+         SELECT (jsonb_populate_record(NULL::"api_token", to_jsonb(t) || jsonb_build_object(
+           'id', gen_random_uuid(),
+           'tokenHash', md5(random()::text) || md5(random()::text)))).*
+           FROM "api_token" t, generate_series(1, 51) WHERE t.id = $1`,
+        [oldestSpent],
+      );
+      await dataSource.query(
+        `UPDATE "api_token" SET "createdAt" = '2026-01-01T00:00:00Z'
+          WHERE "userId" = $1 AND "revokedAt" IS NOT NULL AND id <> $2`,
+        [owner.id, oldestSpent],
+      );
+      await dataSource.query(
+        `UPDATE "api_token" SET "createdAt" = '2025-01-01T00:00:00Z' WHERE id = $1`,
+        [oldestSpent],
+      );
+      await dataSource.query(
+        `UPDATE "api_token" SET "createdAt" = '2020-01-01T00:00:00Z' WHERE id = $1`,
+        [usable],
+      );
+      const tied: { id: string }[] = await dataSource.query(
+        `SELECT id FROM "api_token"
+          WHERE "userId" = $1 AND "createdAt" = '2026-01-01T00:00:00Z' ORDER BY id DESC`,
+        [owner.id],
+      );
+
+      const listed = await call('/api/v1/tokens', { token: owner.sessionToken });
+
+      expect(listed.status).toBe(200);
+      expect(Array.isArray(listed.body)).toBe(true);
+      const ids = z
+        .array(z.object({ id: z.string() }))
+        .parse(listed.body)
+        .map((token) => token.id);
+      expect(ids).toEqual([...tied.slice(0, 50).map((row) => row.id), usable]);
+      expect(ids).not.toContain(tied[50].id);
+      expect(ids).not.toContain(oldestSpent);
     });
   });
 
@@ -805,6 +872,48 @@ describe('API tokens & scopes (integration)', () => {
       const readded = await call('/api/v1/me/credential', { token: pinned.token });
       expect(readded.status).toBe(401);
       expect((await call('/api/v1/me/credential', { token: following.token })).status).toBe(200);
+    });
+
+    // What breaks this: a pinned token the write leaves out, two deliveries of
+    // one ended membership each raising its events, or a token revoked with no
+    // event when staging them fails.
+    it('revokes every pinned token once between two deliveries at once, or none when the write fails', async () => {
+      const owner = await signUp('many-pins@example.com');
+      const organizationId = randomUUID();
+      const names = ['pin-a', 'pin-b', 'pin-c'];
+      const rows: { id: string }[] = await dataSource.query(
+        `INSERT INTO "api_token" ("id", "userId", "name", "prefix", "tokenHash", "scopes", "organizationIds")
+         SELECT gen_random_uuid(), $1, n, 'pfx_' || n, md5(random()::text), '["members:read"]'::jsonb, $3::jsonb
+           FROM unnest($2::text[]) AS n RETURNING "id"`,
+        [owner.id, names, JSON.stringify([organizationId])],
+      );
+      const ids = rows.map((row) => row.id).sort();
+      const { API_TOKEN_REPOSITORY } = await import('../api-tokens.di-tokens');
+      const tokens: ApiTokenRepositoryPort = app.get(API_TOKEN_REPOSITORY);
+      const revoke = () => tokens.revokePinnedTo(owner.id, organizationId, new Date());
+      const live = async () => {
+        const left: { id: string }[] = await dataSource.query(
+          `SELECT "id" FROM "api_token" WHERE "id" = ANY($1) AND "revokedAt" IS NULL`,
+          [ids],
+        );
+        return left.length;
+      };
+
+      await dataSource.query(
+        `ALTER TABLE "outbox_message" ADD CONSTRAINT "refuse_for_test"
+           CHECK ("aggregateId" IS DISTINCT FROM '${ids[1]}') NOT VALID`,
+      );
+      try {
+        await expect(revoke()).rejects.toThrow(/refuse_for_test/);
+      } finally {
+        await dataSource.query(`ALTER TABLE "outbox_message" DROP CONSTRAINT "refuse_for_test"`);
+      }
+      expect(await live()).toBe(3);
+
+      const answers = await Promise.all([revoke(), revoke()]);
+      expect(answers.map((answer) => answer.length).sort()).toEqual([0, 3]);
+      expect(answers.flat().sort()).toEqual(ids);
+      expect(await live()).toBe(0);
     });
 
     it('refuses to scope a token to an organization the creator does not belong to', async () => {

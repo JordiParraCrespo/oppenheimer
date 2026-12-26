@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { takeFilePaste } from '../lib/terminal-files';
+import { dataTransfer } from './data-transfer.spec-support';
 
 /**
  * A paste on a running session, on the grid or in the chat's composer, takes
@@ -10,11 +11,11 @@ import { takeFilePaste } from '../lib/terminal-files';
 
 function paste(files: File[], text = '') {
   return {
-    clipboardData: {
-      items: files.map((file) => ({ kind: 'file', type: file.type, getAsFile: () => file })),
+    clipboardData: dataTransfer({
+      items: files.map((file) => ({ kind: 'file', type: file.type, file })),
       files,
-      getData: () => text,
-    } as unknown as DataTransfer,
+      text,
+    }),
     preventDefault: vi.fn(),
     stopPropagation: vi.fn(),
   };

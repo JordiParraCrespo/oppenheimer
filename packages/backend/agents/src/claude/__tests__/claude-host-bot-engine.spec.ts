@@ -171,7 +171,7 @@ describe('ClaudeHostBotEngine', () => {
   // What breaks this: a call the host's end cancelled still taking what the
   // person sent from the queue, where nothing will ever deliver it.
   it('takes what the person sent meanwhile only for a call still running, never for one the host cancelled', async () => {
-    const take = vi.fn(async () => [{ text: 'Use March instead.' }]);
+    const take = vi.fn(async () => [{ id: 'message-1', text: 'Use March instead.' }]);
     const tools = [
       {
         name: 'react',
@@ -190,9 +190,7 @@ describe('ClaudeHostBotEngine', () => {
       yield* replay(LINES);
     });
     await collect(
-      new ClaudeHostBotEngine(transport).run(
-        request(hostTurn(), { tools, steering: { take } as unknown as BotTurnRequest['steering'] }),
-      ),
+      new ClaudeHostBotEngine(transport).run(request(hostTurn(), { tools, steering: { take } })),
     );
     expect(take).toHaveBeenCalledTimes(1);
     expect(answers[0]).toMatchObject({ steered: '' });

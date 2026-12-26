@@ -44,8 +44,13 @@ export class Translator {
       });
   }
 
+  private bundleOf(locale: string): MessageBundle | undefined {
+    return this.supports(locale) ? this.bundles[locale] : undefined;
+  }
+
+  /** Own keys only: a locale reaches here from an account or a header, and `constructor` is no bundle. */
   private supports(locale: string | null | undefined): boolean {
-    return !!locale && locale in this.bundles;
+    return !!locale && Object.hasOwn(this.bundles, locale);
   }
 
   /**
@@ -68,7 +73,7 @@ export class Translator {
 
   /** Whether a key resolves to a string in the given locale (no fallback). */
   has(locale: string, key: string): boolean {
-    return typeof this.lookup(this.bundles[locale], key) === 'string';
+    return typeof this.lookup(this.bundleOf(locale), key) === 'string';
   }
 
   /**
@@ -105,7 +110,7 @@ export class Translator {
   ): string | undefined {
     const keys = typeof count === 'number' ? [...this.pluralKeys(locale, key, count), key] : [key];
 
-    for (const bundle of [this.bundles[locale], this.bundles[this.defaultLocale]]) {
+    for (const bundle of [this.bundleOf(locale), this.bundleOf(this.defaultLocale)]) {
       if (!bundle) continue;
       for (const candidate of keys) {
         const found = this.lookup(bundle, candidate);

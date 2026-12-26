@@ -42,7 +42,7 @@
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.0.0",
     "react-i18next": "^17.0.0",
-    "zod": "^3.0.0"
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@oppenheimer/tsconfig": "workspace:^",
@@ -62,7 +62,7 @@
     "typescript": "^7.0.2",
     "vite": "^8.3.0",
     "vitest": "^5.0.0",
-    "zod": "^3.25.76"
+    "zod": "^4.6.5"
   },
   "sideEffects": [
     "./src/i18n/lib/i18n.ts",

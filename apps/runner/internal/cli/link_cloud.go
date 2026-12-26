@@ -162,7 +162,7 @@ func (h *linkHandler) createClaudeCloud(
 		return
 	}
 
-	scratch := filepath.Join(cloudScratchRoot(), m.SessionID)
+	scratch := filepath.Join(h.cloudScratchRoot(), m.SessionID)
 	// Whatever a start a stopped runner left there, this session's own
 	// leftover among it, goes before git is asked for a checkout again.
 	h.sweepCloudScratch(gitCtx, repo, m.SessionID)
@@ -196,19 +196,20 @@ func (h *linkHandler) createClaudeCloud(
 }
 
 // cloudScratchRoot holds the scratch checkout of each cloud start while it
-// runs, one folder per session, and nothing once it is done.
-func cloudScratchRoot() string {
-	return filepath.Join(os.TempDir(), "oppenheimer-cloud")
+// runs, one folder per session, and nothing once it is done. It is this
+// account's own: the sweep below knows only its own link's starts, and a
+// folder shared by the machine's users is closed to all but the first.
+func (h *linkHandler) cloudScratchRoot() string {
+	return filepath.Join(h.app.Paths.State(), "cloud", h.account())
 }
 
 // sweepCloudScratch clears the scratch checkouts a start no longer running
 // left behind: a runner stopped or restarted mid-start never reached its
-// removal, and the folder would stay on the disk until a reboot clears the
-// temporary directory, if one ever does. A start of this process still
+// removal, and the folder would stay on the disk for good. A start of this process still
 // running keeps its folder; current, the session about to start, has not
 // made one yet, so a leftover at its path is cleared too.
 func (h *linkHandler) sweepCloudScratch(ctx context.Context, repo sessionsdomain.Repository, current string) {
-	entries, err := os.ReadDir(cloudScratchRoot())
+	entries, err := os.ReadDir(h.cloudScratchRoot())
 	if err != nil {
 		return
 	}
@@ -217,7 +218,7 @@ func (h *linkHandler) sweepCloudScratch(ctx context.Context, repo sessionsdomain
 		if _, running := h.cloudStarts.Load(name); running && name != current {
 			continue
 		}
-		h.clearCloudScratch(ctx, repo, filepath.Join(cloudScratchRoot(), name))
+		h.clearCloudScratch(ctx, repo, filepath.Join(h.cloudScratchRoot(), name))
 	}
 }
 

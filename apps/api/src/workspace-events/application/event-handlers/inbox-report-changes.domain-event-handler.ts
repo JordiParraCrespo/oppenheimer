@@ -16,7 +16,7 @@ export class InboxReportChangesDomainEventHandler {
     private readonly bus: WorkspaceEventBusPort,
   ) {}
 
-  @OnEvent(InboxReportChangedDomainEvent.name)
+  @OnEvent(InboxReportChangedDomainEvent.name, { suppressErrors: false })
   async handle(
     event: Pick<InboxReportChangedDomainEvent, 'organizationId' | 'reportId'>,
   ): Promise<void> {

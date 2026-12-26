@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 /** Namespace every issued secret carries, so leaked tokens are recognisable. */
 export const API_TOKEN_PREFIX = 'oppenheimer_pat';
@@ -42,12 +42,4 @@ export function hashApiTokenSecret(secret: string): string {
 /** Does this value look like one of our tokens? Used to route credentials. */
 export function isApiTokenSecret(value: string): boolean {
   return value.startsWith(`${API_TOKEN_PREFIX}_`);
-}
-
-/** Constant-time digest comparison. */
-export function digestsMatch(a: string, b: string): boolean {
-  const left = Buffer.from(a, 'utf8');
-  const right = Buffer.from(b, 'utf8');
-  if (left.length !== right.length) return false;
-  return timingSafeEqual(left, right);
 }

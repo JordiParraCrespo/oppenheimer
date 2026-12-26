@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { ProjectRepositoryInputDto } from '@oppenheimer/shared';
 import type { RepositoryAccessPort } from '../../github/application/repository-access.port';
 import { REPOSITORY_ACCESS } from '../../github/github.di-tokens';
@@ -10,7 +9,7 @@ import {
   type ProjectRepositoryProps,
   projectRepositoriesProblem,
 } from '../domain/project-repositories.policy';
-import { ProjectErrors } from '../domain/projects.errors';
+import { ProjectInvalidRepositoriesError } from './project-errors.factory';
 
 /**
  * Turns what a person asked a project to hold into what the project may hold. Creating
@@ -77,7 +76,7 @@ export class ProjectSettingsResolver {
 export function assertHoldable(repositories: readonly ProjectRepositoryProps[]): void {
   const problem = projectRepositoriesProblem(repositories);
   if (problem) {
-    throw new AppError(ProjectErrors.INVALID_REPOSITORIES, { detail: PROBLEMS[problem] });
+    throw new ProjectInvalidRepositoriesError({ detail: PROBLEMS[problem] });
   }
 }
 

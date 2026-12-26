@@ -23,6 +23,8 @@
  *             reads, so its integration and e2e suites have nothing to check
  *   audit_eval "false" when neither the frontend audit eval nor a check it
  *             uses changed; always "true" without a base
+ *   console_files JSON array of the files whose reach decides which of the
+ *             console's tests run, or null for its whole suite
  *
  *   node scripts/ci/affected.mjs                 # in CI: reads GITHUB_* env
  *   node scripts/ci/affected.mjs --base origin/main   # locally
@@ -31,8 +33,15 @@
  * Which paths outside the packages count, and how, is `selection.mjs`.
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, readFileSync } from 'node:fs';
-import { apiSuitesNeeded, auditEvalNeeded, classify, rootManifestChange } from './selection.mjs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import {
+  apiSuitesNeeded,
+  auditEvalNeeded,
+  classify,
+  consoleFilesToFollow,
+  readsFromDisk,
+  rootManifestChange,
+} from './selection.mjs';
 
 /** App directory under apps/ → the workspace package the image is built from. */
 const IMAGES = {
@@ -91,6 +100,8 @@ let lintOnly = [];
 let apiSuites = true;
 /** The scheduled run has no base, and always validates the audit eval. */
 let auditEval = true;
+/** Null: the console's whole suite, when it runs at all. */
+let consoleFiles = null;
 
 /** The files the branch changes: committed, and with `--dirty` uncommitted and untracked too. */
 function changedFiles() {
@@ -108,6 +119,14 @@ function manifestChange(changed) {
   return rootManifestChange(before, after);
 }
 
+/** The console's sources that read others from disk. */
+function consoleReaders() {
+  return git('ls-files', 'apps/web/src')
+    .split('\n')
+    .filter((file) => /\.tsx?$/.test(file) && existsSync(file))
+    .filter((file) => readsFromDisk(readFileSync(file, 'utf8')));
+}
+
 if (base) {
   const changed = changedFiles();
   const sorted = classify(changed, { manifest: manifestChange(changed) });
@@ -122,6 +141,12 @@ if (base) {
     // Turborepo counts uncommitted files as changed whatever TURBO_SCM_HEAD says.
     packages = turboPackages(['--affected'], { TURBO_SCM_BASE: base, TURBO_SCM_HEAD: 'HEAD' });
     packages = [...new Set([...packages, ...sorted.owners])];
+    consoleFiles = consoleFilesToFollow({
+      changed,
+      packages,
+      readers: consoleReaders(),
+      exists: existsSync,
+    });
     if (packages.includes('@oppenheimer/api')) {
       const apiDirs = turboPaths(['--filter=@oppenheimer/api...']);
       apiSuites = apiSuitesNeeded(changed, apiDirs);
@@ -144,6 +169,7 @@ const outputs = {
   lint_only: JSON.stringify(lintOnly),
   api_suites: String(apiSuites),
   audit_eval: String(auditEval),
+  console_files: JSON.stringify(consoleFiles),
 };
 
 const summary = [

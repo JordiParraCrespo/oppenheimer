@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.esm.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": false,
+    "paths": {
+      "@oppenheimer/agents-sdk": ["./src/index.ts"],
+      "@oppenheimer/agents-sdk/adapter": ["./src/adapter.ts"]
+    }
+  },
+  "include": ["src", "examples", "e2e", "playwright.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

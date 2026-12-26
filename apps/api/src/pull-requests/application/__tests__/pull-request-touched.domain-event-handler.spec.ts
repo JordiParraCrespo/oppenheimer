@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PullRequestRepositoryPort } from '../../database/pull-request.repository.port';
+import {
+  pullRequestRepositoryFake,
+  pullRequestSyncJobsFake,
+} from '../../__tests__/pull-requests-ports.spec-support';
 import { PullRequestTouchedDomainEventHandler } from '../event-handlers/pull-request-touched.domain-event-handler';
-import type { PullRequestSyncJobsPort } from '../pull-request-sync-jobs.port';
 
 /**
  * A webhook about a repository moves the stored queue of every workspace
@@ -17,8 +19,8 @@ function setup(organizations: string[]) {
   };
   const jobs = { refresh: vi.fn().mockResolvedValue(undefined) };
   const handler = new PullRequestTouchedDomainEventHandler(
-    pulls as unknown as PullRequestRepositoryPort,
-    jobs as unknown as PullRequestSyncJobsPort,
+    pullRequestRepositoryFake(pulls),
+    pullRequestSyncJobsFake(jobs),
   );
   return { handler, pulls, jobs };
 }

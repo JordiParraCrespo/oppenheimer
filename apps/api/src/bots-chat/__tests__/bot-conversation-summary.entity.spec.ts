@@ -1,5 +1,5 @@
-import { BotConversationSummaryEntity } from '../domain/bot-conversation-summary.entity';
-import { BOT_SUMMARY_MAX } from '../domain/bot-summary.policy';
+import { BotConversationSummaryEntity } from '../domain/memory/bot-conversation-summary.entity';
+import { BOT_SUMMARY_MAX } from '../domain/memory/bot-summary.policy';
 
 /**
  * A bot's conversation summary as an aggregate: a first one is not stored

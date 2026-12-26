@@ -12,7 +12,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
-import { analyze, backendPackages, judge, packageOf } from './check-backend-public-api.mjs';
+import {
+  analyze,
+  backendPackages,
+  entriesOf,
+  judge,
+  packageOf,
+  SDK_SURFACES,
+} from './check-backend-public-api.mjs';
 
 const roots = [];
 after(() => {
@@ -105,6 +112,31 @@ test('a type reference directive the declaration keeps is read', () => {
   const { diagnostics, imports } = analyze(dir);
   assert.deepEqual(diagnostics, []);
   assert.deepEqual(modules(imports), ['fake-env']);
+});
+
+test('every entry of the exports map is read, not only the root', () => {
+  const dir = fixture({
+    'package.json': JSON.stringify({
+      name: '@oppenheimer/backend-fixture',
+      exports: {
+        '.': { node: { default: './dist/index.js' }, default: './dist/index.js' },
+        './adapter': { default: './dist/adapter.js' },
+        './package.json': './package.json',
+      },
+    }),
+    'src/index.ts': 'export const x = 1;',
+    'src/adapter.ts': "import type { Redis } from 'ioredis';\nexport type R = Redis;",
+  });
+  assert.deepEqual(entriesOf(dir), ['src/index.ts', 'src/adapter.ts']);
+  assert.deepEqual(modules(analyze(dir, entriesOf(dir)).imports), ['ioredis']);
+  assert.match(analyze(dir, ['src/gone.ts']).diagnostics[0], /src\/gone\.ts/);
+});
+
+test('an SDK surface may name neither the framework, nor Node, nor another package', () => {
+  const imports = ['@nestjs/common', 'node', '@oppenheimer/shared'].map((module) => ({ module }));
+  for (const { name, allowed } of SDK_SURFACES) {
+    assert.deepEqual(judge(name, imports, { [name]: allowed }), imports, name);
+  }
 });
 
 test('a private field keeps its library off the surface', () => {

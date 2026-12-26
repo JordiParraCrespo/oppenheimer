@@ -9,9 +9,12 @@
 - A new resource is one registration in `src/registry/` from the feature
   module that owns it; tenant isolation, scoping, the role-builder entry and
   the credential scope follow from it. There is no third step.
-- Grants and their SQL filtering live in `src/grants/`, the CASL ability in
-  `src/ability/`, the guards in `src/guards/`. Test doubles are in
-  `src/testing/` — use them rather than mocking the guards.
+- SQL filtering and the repository base live in `src/scope/`, the checks that
+  nobody grants more than they hold in `src/grants/`, the row check
+  (`canAccessRow`) in `src/ability/`, the policy decorators in `src/guards/`.
+  The guards themselves are the API's (`apps/api/src/auth/guards/`).
+- `src/testing/` is `expectAbility`, the harness for asserting what a set of
+  permissions allows, published as `@oppenheimer/backend-authz/testing`.
 
 ## Before pushing
 

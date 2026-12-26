@@ -1,14 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
+import { BotMemoryFullError, BotNotFoundError } from '../../application/bot-errors.factory';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_MEMORY_FACT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotMemoryFactRepositoryPort } from '../../database/bot-memory-fact.repository.port';
 import { userActor } from '../../domain/bot.types';
 import { BotMemoryFactEntity } from '../../domain/bot-memory-fact.entity';
-import { BotErrors } from '../../domain/bots.errors';
 import { CreateBotMemoryFactCommand } from './create-bot-memory-fact.command';
 
 /**
@@ -40,11 +39,11 @@ export class CreateBotMemoryFactCommandHandler
     });
     const outcome = await this.memory.insert(fact, BOT_MEMORY_FACTS_MAX, byBot);
     if (outcome === 'full') {
-      throw new AppError(BotErrors.MEMORY_FULL, {
+      throw new BotMemoryFullError({
         detail: `A bot keeps at most ${BOT_MEMORY_FACTS_MAX} facts; forget one first`,
       });
     }
-    if (outcome === 'missing') throw new AppError(BotErrors.NOT_FOUND);
+    if (outcome === 'missing') throw new BotNotFoundError();
     return fact.id;
   }
 }

@@ -1,9 +1,10 @@
 import type { LimitPace, LimitPaceGap, LimitSeries } from '@oppenheimer/shared';
+import { Duration } from '@oppenheimer/shared/time';
 import { groupSeries, type PlanSample, RESET_SLACK_MS, stepOf } from './plan-share.policy';
 
-const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
-const WEEK_MS = 7 * DAY_MS;
+const HOUR_MS = Duration.hours(1).toMilliseconds();
+const DAY_MS = Duration.days(1).toMilliseconds();
+const WEEK_MS = Duration.days(7).toMilliseconds();
 
 /** A window filled to here or past it reached its limit. */
 const FULL_PERCENT = 100;

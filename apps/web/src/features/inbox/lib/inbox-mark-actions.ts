@@ -1,7 +1,6 @@
 import type { InboxItem, InboxMark } from '@oppenheimer/frontend-consumer';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { inboxVisit } from './inbox-visit';
-
-const HOUR = 60 * 60_000;
 
 /** Tomorrow at nine, the reader's time: when "until tomorrow" brings an item back. */
 function tomorrowMorning(now: Date): Date {
@@ -55,7 +54,10 @@ export const INBOX_MARK_ACTIONS: Record<InboxMarkActionName, InboxMarkAction> = 
   },
   toggleLow: { write: (items) => ({ mark: items.every((item) => item.low) ? null : 'low' }) },
   snoozeHour: {
-    write: (_, now) => ({ mark: 'snoozed', until: new Date(now.getTime() + HOUR) }),
+    write: (_, now) => ({
+      mark: 'snoozed',
+      until: Time.fromDate(now).add(Duration.hours(1)).toDate(),
+    }),
     visit: (item) => inboxVisit.cleared(item.key),
   },
   snoozeTomorrow: {

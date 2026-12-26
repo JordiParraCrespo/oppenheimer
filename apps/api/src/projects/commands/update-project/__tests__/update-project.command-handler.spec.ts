@@ -2,9 +2,20 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { ProjectRepositoryInputDto } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectProjectError, rejectionOf } from '../../../__tests__/project-errors.spec-support';
+import {
+  type ProjectRepositoryFake,
+  projectRepositoryFake,
+} from '../../../__tests__/project-repository.spec-support';
+import { projectSettingsResolverFake } from '../../../__tests__/projects-collaborators.spec-support';
+import {
+  ProjectNameReservedError,
+  ProjectNotFoundError,
+  ProjectUnassignedFixedError,
+} from '../../../application/project-errors.factory';
 import type { ProjectSettingsResolver } from '../../../application/project-settings.resolver';
-import type { ProjectRepositoryPort } from '../../../database/project.repository.port';
 import { ProjectEntity } from '../../../domain/project.entity';
+import { ProjectErrors } from '../../../domain/projects.errors';
 import { UpdateProjectCommand } from '../update-project.command';
 import { UpdateProjectCommandHandler } from '../update-project.command-handler';
 
@@ -25,7 +36,7 @@ const XRP = {
 };
 
 describe('UpdateProjectCommandHandler', () => {
-  let projects: Pick<ProjectRepositoryPort, 'findOneById' | 'saveSettingsIfActive'>;
+  let projects: ProjectRepositoryFake;
   let settings: Pick<ProjectSettingsResolver, 'repositories' | 'assertUsableHost'>;
   let handler: UpdateProjectCommandHandler;
   let project: ProjectEntity;
@@ -37,12 +48,10 @@ describe('UpdateProjectCommandHandler', () => {
       slug: 'xrp-mobile',
       repositories: [XRP],
     });
-    projects = {
-      findOneById: vi.fn().mockResolvedValue(Some(project)),
-      saveSettingsIfActive: vi.fn(async (_scope: AccessScope, entity: ProjectEntity) =>
-        Some(entity),
-      ),
-    };
+    projects = projectRepositoryFake({
+      findOneById: async () => Some(project),
+      saveSettingsIfActive: async (_scope, entity) => Some(entity),
+    });
     settings = {
       repositories: vi.fn(
         async (_scope: AccessScope, inputs: readonly ProjectRepositoryInputDto[]) =>
@@ -56,10 +65,7 @@ describe('UpdateProjectCommandHandler', () => {
       ),
       assertUsableHost: vi.fn(async () => undefined),
     };
-    handler = new UpdateProjectCommandHandler(
-      projects as ProjectRepositoryPort,
-      settings as ProjectSettingsResolver,
-    );
+    handler = new UpdateProjectCommandHandler(projects, projectSettingsResolverFake(settings));
   });
 
   const command = (changes: UpdateProjectCommand['changes'] = { name: 'XRP Mobile' }) =>
@@ -74,8 +80,41 @@ describe('UpdateProjectCommandHandler', () => {
   });
 
   it('refuses a rename to the Unassigned project’s name, and saves nothing', async () => {
-    await expect(handler.execute(command({ name: 'UNASSIGNED' }))).rejects.toMatchObject({
-      code: 'PROJECTS_009',
+    const error = await rejectionOf(handler.execute(command({ name: 'UNASSIGNED' })));
+
+    expect(error).toMatchObject({ code: 'PROJECTS_009' });
+    expectProjectError(error, ProjectNameReservedError, ProjectErrors.NAME_RESERVED, {
+      detail: '“UNASSIGNED” would list as a second Unassigned project',
+    });
+    expect(projects.saveSettingsIfActive).not.toHaveBeenCalled();
+  });
+
+  it('refuses to rename the Unassigned project itself with PROJECTS_008, and saves nothing', async () => {
+    const unassigned = ProjectEntity.create({
+      id: 'project-unassigned',
+      props: {
+        organizationId: 'org-acme',
+        name: 'Unassigned',
+        slug: 'unassigned',
+        archivedAt: null,
+        createdByUserId: null,
+        repositories: [],
+        defaultHostId: null,
+        defaultAgent: null,
+        isUnassigned: true,
+      },
+    });
+    vi.mocked(projects.findOneById).mockResolvedValue(Some(unassigned));
+
+    const error = await rejectionOf(
+      handler.execute(
+        new UpdateProjectCommand({ scope, projectId: unassigned.id, changes: { name: 'Inbox' } }),
+      ),
+    );
+
+    expect(error).toMatchObject({ code: 'PROJECTS_008' });
+    expectProjectError(error, ProjectUnassignedFixedError, ProjectErrors.UNASSIGNED_FIXED, {
+      detail: 'The Unassigned project keeps its name',
     });
     expect(projects.saveSettingsIfActive).not.toHaveBeenCalled();
   });
@@ -125,7 +164,12 @@ describe('UpdateProjectCommandHandler', () => {
   it('loads through the caller’s scope, so another workspace’s project is not found', async () => {
     vi.mocked(projects.findOneById).mockResolvedValue(None);
 
-    await expect(handler.execute(command())).rejects.toMatchObject({ code: 'PROJECTS_001' });
+    const error = await rejectionOf(handler.execute(command()));
+
+    expect(error).toMatchObject({ code: 'PROJECTS_001' });
+    expectProjectError(error, ProjectNotFoundError, ProjectErrors.NOT_FOUND, {
+      detail: `No project with id ${project.id}`,
+    });
     expect(projects.findOneById).toHaveBeenCalledWith(scope, project.id);
     expect(projects.saveSettingsIfActive).not.toHaveBeenCalled();
   });
@@ -135,6 +179,11 @@ describe('UpdateProjectCommandHandler', () => {
     // nor write a stale `archivedAt` over an archive that landed meanwhile.
     vi.mocked(projects.saveSettingsIfActive).mockResolvedValue(None);
 
-    await expect(handler.execute(command())).rejects.toMatchObject({ code: 'PROJECTS_001' });
+    const error = await rejectionOf(handler.execute(command()));
+
+    expect(error).toMatchObject({ code: 'PROJECTS_001' });
+    expectProjectError(error, ProjectNotFoundError, ProjectErrors.NOT_FOUND, {
+      detail: `No active project with id ${project.id}`,
+    });
   });
 });

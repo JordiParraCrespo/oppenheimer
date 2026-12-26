@@ -235,7 +235,7 @@ The policy ships from `@oppenheimer/frontend-core/react` so it can
 only drift in one place:
 
 ```typescript
-import { CONSUMER_NON_PERSISTED_FEATURES } from '@oppenheimer/frontend-consumer/react';
+import { CONSUMER_PERSISTED_FEATURES } from '@oppenheimer/frontend-consumer/react';
 import { createQueryPersistOptions, defaultQueryClientOptions } from '@oppenheimer/frontend-core/react';
 
 const queryClient = new QueryClient({ defaultOptions: defaultQueryClientOptions(60_000) });
@@ -245,7 +245,7 @@ const queryClient = new QueryClient({ defaultOptions: defaultQueryClientOptions(
   persistOptions={{
     persister,
     ...createQueryPersistOptions(appVersion, {
-      nonPersistedFeatures: CONSUMER_NON_PERSISTED_FEATURES,
+      persistedFeatures: CONSUMER_PERSISTED_FEATURES,
     }),
   }}
 >
@@ -262,29 +262,30 @@ What that policy encodes:
   a response shape starts from an empty cache instead of hydrating entries the
   new code misreads, and bumping `QUERY_PERSIST_REVISION` drops a cache the
   policy no longer allows before the next release.
-- **A per-feature deny-list** (`shouldDehydrateQuery`) — this is where the key
-  convention pays off, since the first segment of every key names the feature:
-  - `auth` is never persisted. The session query is `staleTime: Infinity`, so a
+- **A per-feature allow-list** (`shouldDehydrateQuery`) — nothing is stored
+  unless its feature is listed. This is where the key convention pays off,
+  since the first segment of every key names the feature:
+  - The kernel lists its own in `KERNEL_PERSISTED_FEATURES`
+    (`packages/frontend/core/src/react/persistence.ts`).
+  - The product lists its own in `CONSUMER_PERSISTED_FEATURES`
+    (`packages/frontend/consumer/src/react/persistence.ts`): the permission
+    catalog and nothing else.
+  - `auth` is in neither. The session query is `staleTime: Infinity`, so a
     restored entry would look fresh forever and `restoreSession()` would never
     run — the app would render as signed in with no session behind it.
-  - `users` is never persisted either: the signed-in user's record carries
-    their email and name. `useMyPermissions` opts its read back in with
-    `meta: PERSIST_META` (`@oppenheimer/frontend-core/react`, the one typed
-    opt-in), which `shouldDehydrateQuery` honours inside a denied feature: it
-    names no one, and the nav reads it on a warm start.
-  - The consumer's own records (`sessions`, `hosts`, `projects`, `profile`…)
-    are never persisted — the product names them in
-    `CONSUMER_NON_PERSISTED_FEATURES`. They name machines, repositories and
-    prompts, and `localStorage` is not encrypted at rest.
+  - Sessions, hosts, projects and the like are in neither either. They name
+    machines, repositories and prompts, and `localStorage` is not encrypted at
+    rest.
+  - One read inside an unlisted feature opts in with `meta: PERSIST_META`
+    (`@oppenheimer/frontend-core/react`, the one typed opt-in), as
+    `useMyPermissions` does: it names no one, and the nav reads it on a warm
+    start.
   - Only **successful** queries are written; restoring an error or a pending
     fetch would replay a failure the user has already moved past.
 
-Adding a feature whose data shouldn't outlive the session? Add its namespace to
-`KERNEL_NON_PERSISTED_FEATURES` in
-`packages/frontend/core/src/react/persistence.ts` when it is kernel data,
-or to the product's own list — `CONSUMER_NON_PERSISTED_FEATURES` in
-`packages/frontend/consumer/src/react/persistence.ts`, which the app passes
-through `nonPersistedFeatures`.
+Adding a feature needs nothing here: its reads are not stored. Add its
+namespace to one of the two lists only when the data is plain JSON (a restore
+gives no `Date` and no method back) and names nobody's machines, code or day.
 
 ## Whose cache is it?
 

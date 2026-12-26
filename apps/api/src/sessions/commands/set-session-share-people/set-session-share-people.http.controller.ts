@@ -18,6 +18,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { SessionShareNotFoundError } from '../../application/session-errors.factory';
 import { SessionShareResponseDto } from '../../dtos/session-share.response.dto';
 import {
   FindSessionShareQuery,
@@ -63,7 +64,7 @@ export class SetSessionSharePeopleHttpController {
     const found = await this.queryBus.execute<FindSessionShareQuery, FoundSessionShare | null>(
       new FindSessionShareQuery({ scope, sessionId: id }),
     );
-    if (!found) throw new Error('a session share was written and could not be read back');
+    if (!found) throw new SessionShareNotFoundError();
     return this.mapper.toResponse(found.share, found.owner);
   }
 }

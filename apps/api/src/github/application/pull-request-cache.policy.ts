@@ -1,7 +1,17 @@
-import { AppError } from '@oppenheimer/backend-core';
+import { type CacheKey, cacheKey } from '@oppenheimer/backend-cache';
+import { AppError, Duration } from '@oppenheimer/backend-core';
 import { GithubErrors } from '../domain/github.errors';
-import type { GithubCredential, GithubRefusal } from '../infrastructure/github-pulls.port';
-import type { WorkspaceRepository } from './pull-request-access.port';
+import type {
+  GithubCredential,
+  GithubOpenPullRequest,
+  GithubPullRequestSummary,
+  GithubRefusal,
+} from '../infrastructure/github-pulls.port';
+import type {
+  ClosedPullRequestSnapshot,
+  PullRequestSnapshot,
+  WorkspaceRepository,
+} from './pull-request-access.port';
 
 /*
  * Where the Pull requests area's reads of GitHub are cached, for how long,
@@ -19,7 +29,7 @@ const PARTIAL_TTL_SECONDS = 15;
  * seconds later earns another refusal and nothing else: the gap caches itself
  * out of existence and re-creates itself on every view.
  */
-const RATE_LIMITED_TTL_SECONDS = 5 * 60;
+const RATE_LIMITED_TTL_SECONDS = Duration.minutes(5).toSeconds();
 
 /**
  * Whose answers a read may share: the installation, or the one token of a
@@ -37,9 +47,11 @@ function cacheScopeOf(credential: GithubCredential): string {
 export function openListingKeys(
   credential: GithubCredential,
   repository: WorkspaceRepository,
-): { graph: string; rest: string } {
-  const at = `${cacheScopeOf(credential)}:${repository.githubRepoId}`;
-  return { graph: `github:pulls:open-graph:${at}`, rest: `github:pulls:open:${at}` };
+): { graph: CacheKey<GithubOpenPullRequest[]>; rest: CacheKey<GithubPullRequestSummary[]> } {
+  return {
+    graph: cacheKey('github:pulls:open-graph', cacheScopeOf(credential), repository.githubRepoId),
+    rest: listingKey(credential, repository, 'open'),
+  };
 }
 
 /** Where a repository's newest page of pull requests in a state is kept. */
@@ -47,27 +59,49 @@ export function listingKey(
   credential: GithubCredential,
   repository: WorkspaceRepository,
   state: 'open' | 'closed',
-): string {
-  return `github:pulls:${state}:${cacheScopeOf(credential)}:${repository.githubRepoId}`;
+): CacheKey<GithubPullRequestSummary[]> {
+  return cacheKey('github:pulls', state, cacheScopeOf(credential), repository.githubRepoId);
 }
 
 /**
  * A snapshot's cache key, under the credential's cache scope: what GitHub
  * answers one installation, or one token, is never served to a read
- * made with another. `withChecks` is part of it because a read that left
- * the checks out must not be found by one that needs them: storing both under
- * one key meant opening a closed pull request within the six-hour window
- * reported its checks as unavailable.
+ * made with another.
  */
 export function snapshotKey(
   credential: GithubCredential,
   repository: WorkspaceRepository,
   number: number,
   updatedAt: string,
-  withChecks: boolean,
-): string {
-  const parts = `${cacheScopeOf(credential)}:${repository.githubRepoId}:${number}:${updatedAt}`;
-  return withChecks ? `github:pulls:snapshot:${parts}` : `github:pulls:snapshot:nochecks:${parts}`;
+): CacheKey<PullRequestSnapshot> {
+  return cacheKey(
+    'github:pulls:snapshot',
+    cacheScopeOf(credential),
+    repository.githubRepoId,
+    number,
+    updatedAt,
+  );
+}
+
+/**
+ * The same for a closed pull request read without its checks. A key of its
+ * own, because a read that left the checks out must not be found by one that
+ * needs them: storing both under one key meant opening a closed pull request
+ * within the six-hour window reported its checks as unavailable.
+ */
+export function closedSnapshotKey(
+  credential: GithubCredential,
+  repository: WorkspaceRepository,
+  number: number,
+  updatedAt: string,
+): CacheKey<ClosedPullRequestSnapshot> {
+  return cacheKey(
+    'github:pulls:snapshot:nochecks',
+    cacheScopeOf(credential),
+    repository.githubRepoId,
+    number,
+    updatedAt,
+  );
 }
 
 /**

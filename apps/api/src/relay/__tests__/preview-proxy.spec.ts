@@ -10,30 +10,36 @@
  * WebSocket (a dev server's hot reload) passes; and a host that is not a
  * preview gets nothing. The runner's half is `link_ports_test.go`.
  */
+
 import { createServer, type IncomingMessage, request, type Server } from 'node:http';
 import { connect, type Socket } from 'node:net';
-import type { ConfigService } from '@nestjs/config';
-import type { CacheService } from '@oppenheimer/backend-cache';
-import type { ProtocolMessage } from '@oppenheimer/shared/protocol';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { ProtocolMessage, RunnerCapability } from '@oppenheimer/shared/protocol';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type {
-  AttachmentSink,
-  LinkRegistryPort,
-  RunnerLink,
-} from '../../links/application/link-registry.port';
+import { memoryCacheFake } from '../../__tests__/cache-fake.spec-support';
+import { scopeResolverFake } from '../../__tests__/platform-fakes.spec-support';
+import { abilityFake, credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-support';
+import { flagEvaluatorFake } from '../../feature-flags/__tests__/feature-flags-ports.spec-support';
+import { hostAccessFake } from '../../hosts/__tests__/hosts-ports.spec-support';
+import { linkRegistryFake } from '../../links/__tests__/links-ports.spec-support';
+import type { AttachmentSink, RunnerLink } from '../../links/application/link-registry.port';
+import { workspaceLookupFake } from '../../organizations/__tests__/organizations-ports.spec-support';
+import { sessionLookupFake } from '../../sessions/__tests__/sessions-ports.spec-support';
 import type { AttachTicket } from '../../sessions/application/session-lookup.port';
 import { previewOrigin } from '../../sessions/domain/session-preview.policy';
-import type { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
+import { BrowserAttachGateway } from '../infrastructure/browser-attach.gateway';
+import { previewCookieKey, verifyPreviewCookie } from '../infrastructure/preview-http.util';
 import { PreviewProxyGateway } from '../infrastructure/preview-proxy.gateway';
 
 const BASE = 'http://preview.localhost:3011';
 const CONSOLE = 'http://localhost:3000';
 const SESSION = '3f0d9e2c-6a4b-4e9a-9c3d-7b1e5a2f8c40';
+const SECRET = 'a-secret-for-the-preview-cookie';
 
 /** A link whose port attachments are real TCP connections to this machine. */
-function bridgeLink(): RunnerLink & { opened: number } {
+function bridgeLink(): RunnerLink & { opened: number; drop(): void } {
   const sinks = new Map<number, AttachmentSink>();
   const sockets = new Map<number, Socket>();
   let next = 1;
@@ -41,7 +47,7 @@ function bridgeLink(): RunnerLink & { opened: number } {
     hostId: 'host-1',
     runId: 'run-1',
     epoch: 1,
-    capabilities: ['port.forward'],
+    capabilities: ['port.forward'] satisfies RunnerCapability[],
     attachmentCount: 0,
     opened: 0,
     send(message: ProtocolMessage): boolean {
@@ -55,6 +61,13 @@ function bridgeLink(): RunnerLink & { opened: number } {
       }
       if (message.type === 'port.close') sockets.get(message.attachmentId)?.destroy();
       return true;
+    },
+    /** The host goes away: every attachment on the link closes at once. */
+    drop(): void {
+      const lost = [...sinks.values()];
+      sinks.clear();
+      for (const sink of lost) sink.closed('link_lost');
+      for (const socket of sockets.values()) socket.destroy();
     },
     sendBinary(attachmentId: number, bytes: Uint8Array): boolean {
       sockets.get(attachmentId)?.write(bytes);
@@ -130,6 +143,23 @@ describe('preview proxy', () => {
         res.end();
         return;
       }
+      // A page and a file still being sent: neither ends on its own.
+      if (req.url === '/page') {
+        res.writeHead(200, { 'content-type': 'text/html' });
+        res.write('<p>half');
+        return;
+      }
+      if (req.url === '/file') {
+        res.writeHead(200, { 'content-length': '1000' });
+        res.write('half');
+        return;
+      }
+      // An answer whose end is its connection's: no length, no chunks.
+      if (req.url === '/until-closed') {
+        res.writeHead(200, { connection: 'close' });
+        res.write('half');
+        return;
+      }
       res.writeHead(200, {
         'content-type': 'application/json',
         // Two `Domain`s: the browser honours the last, so both must go.
@@ -152,28 +182,39 @@ describe('preview proxy', () => {
     tickets = new Map();
     allowed = true;
     link = bridgeLink();
-    const settings: Record<string, string> = {
-      'relay.previewBaseUrl': BASE,
-      'app.frontendUrl': CONSOLE,
-      'app.betterAuthSecret': 'a-secret-for-the-preview-cookie',
-    };
+    const cache = memoryCacheFake();
+    cache.take.mockImplementation(async (key) => {
+      const claim = tickets.get(key.replace('attach:', ''));
+      tickets.delete(key.replace('attach:', ''));
+      return claim;
+    });
+    const attach = new BrowserAttachGateway(
+      memoryCacheFake(),
+      sessionLookupFake(),
+      linkRegistryFake(),
+      workspaceLookupFake(),
+      new ConfigService({}),
+      scopeResolverFake(),
+      hostAccessFake(),
+      credentialOwnerFake(),
+      abilityFake(),
+      flagEvaluatorFake(),
+    );
+    vi.spyOn(attach, 'authorize').mockImplementation(async () =>
+      allowed
+        ? { allowed: true, hostId: 'host-1' }
+        : { allowed: false, reason: 'forbidden', code: 4403 },
+    );
     gateway = new PreviewProxyGateway(
-      { get: (key: string) => settings[key] } as unknown as ConfigService,
-      {
-        take: async (key: string) => {
-          const claim = tickets.get(key.replace('attach:', ''));
-          tickets.delete(key.replace('attach:', ''));
-          return claim ?? null;
-        },
-      } as unknown as CacheService,
-      { find: () => link } as unknown as LinkRegistryPort,
-      { isEnabled: () => true } as unknown as FlagEvaluatorPort,
-      {
-        authorize: async () =>
-          allowed
-            ? { allowed: true, hostId: 'host-1' }
-            : { allowed: false, reason: 'forbidden', code: 4403 },
-      } as unknown as BrowserAttachGateway,
+      new ConfigService({
+        'relay.previewBaseUrl': BASE,
+        'app.frontendUrl': CONSOLE,
+        'app.betterAuthSecret': SECRET,
+      }),
+      cache,
+      linkRegistryFake({ find: () => link }),
+      flagEvaluatorFake({ isEnabled: () => true }),
+      attach,
     );
     // Judged again every 50 ms here, rather than every minute.
     gateway.reauthorizeIntervalMs = 50;
@@ -184,6 +225,8 @@ describe('preview proxy', () => {
 
   afterEach(async () => {
     wss.close();
+    // A browser left hanging fails its own test, not this hook.
+    api.closeAllConnections();
     await new Promise((resolve) => api.close(resolve));
     await new Promise((resolve) => app.close(resolve));
   });
@@ -275,6 +318,45 @@ describe('preview proxy', () => {
     expect(link.opened).toBe(0);
   });
 
+  describe('the cookie’s twelve hours', () => {
+    const NOW = Date.parse('2026-12-23T12:00:00.000Z');
+    const TTL = 12 * 60 * 60_000;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // What breaks this: an expiry written as an ISO string or in seconds,
+    // which every cookie already in a browser would disagree with.
+    it('are signed into it as epoch milliseconds', async () => {
+      const value = (await enter()).split('=').slice(1).join('=');
+      const claim = {
+        sessionId: SESSION,
+        port: appPort,
+        userId: 'user-1',
+        organizationId: 'org-1',
+      };
+      const body = JSON.parse(Buffer.from(value.split('.')[0] ?? '', 'base64url').toString('utf8'));
+      expect(body).toEqual({ s: SESSION, p: appPort, u: 'user-1', o: 'org-1', e: NOW + TTL });
+      expect(verifyPreviewCookie(previewCookieKey(SECRET), value, NOW)).toEqual({
+        ...claim,
+        expiresAt: NOW + TTL,
+      });
+    });
+
+    it('serve the reader to the last millisecond, and end at the expiry', async () => {
+      const cookie = await enter();
+      vi.setSystemTime(NOW + TTL - 1);
+      expect((await ask(apiPort, previewHost, '/docs', { cookie })).status).toBe(200);
+      vi.setSystemTime(NOW + TTL);
+      expect((await ask(apiPort, previewHost, '/docs', { cookie })).status).toBe(401);
+    });
+  });
+
   it('brings a redirect to localhost back to the preview, framable by the console alone', async () => {
     const cookie = await enter();
     const answer = await ask(apiPort, previewHost, '/login', { cookie });
@@ -314,6 +396,51 @@ describe('preview proxy', () => {
       setTimeout(() => resolve(false), 2_000);
     });
     expect(closed).toBe(true);
+  });
+
+  // What breaks this: piping the app's answer without ending the browser's when
+  // it is cut, which leaves the page loading forever; or a lost link read as the
+  // app hanging up, which passes half a file off as whole.
+  it.each(['/page', '/file', '/until-closed'])(
+    'cuts the answer to %s when the host goes away while it is sent',
+    async (path) => {
+      const cookie = await enter();
+      const outcome = await new Promise<string>((resolve, reject) => {
+        const req = request(
+          { host: '127.0.0.1', port: apiPort, path, headers: { host: previewHost, cookie } },
+          (res) => {
+            res.once('data', () => link.drop());
+            res.on('end', () => resolve('ended as if whole'));
+            res.on('error', () => resolve('cut'));
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+      expect(outcome).toBe('cut');
+    },
+  );
+
+  // What breaks this: reading the path as a URL relative to a base, where `//`
+  // starts a host name and throws, before the reader is even looked at.
+  it('treats a path of // as any other: 401 with no cookie, the app’s own with one', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    expect((await ask(apiPort, previewHost, '//')).status).toBe(401);
+    expect(link.opened).toBe(0);
+
+    const cookie = await enter();
+    expect((await ask(apiPort, previewHost, '//', { cookie })).status).toBe(200);
+    expect(seen[0]?.url).toBe('//');
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
+  // What breaks this: a request line in absolute form whose URL does not parse, thrown as a failure of ours.
+  it('refuses a target that is no URL as a bad request, without logging an error', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    expect((await ask(apiPort, previewHost, 'http://a:99999/')).status).toBe(400);
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   it('answers no host that is not a preview, and opens nothing for one', async () => {

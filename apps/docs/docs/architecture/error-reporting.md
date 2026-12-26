@@ -18,7 +18,7 @@ traced. What is reported:
 
 | Where | What | Level |
 | --- | --- | --- |
-| `AllExceptionsFilter` | Every 5xx; a curated one (an `AppError`, a 503) grouped by its code | error / warning |
+| `AllExceptionsFilter` | Every 5xx. An HTTP exception (an `AppError`, a framework 503) is a warning, and an `AppError` is grouped by its code; anything else is an error | error / warning |
 | Every BullMQ worker | A job out of retries, or failed with `UnrecoverableError` | error |
 | Bot turns | A throw outside the catalog, or an engine failure with no kind | error / warning |
 | The SDK | Uncaught exceptions and unhandled rejections | fatal |
@@ -58,6 +58,13 @@ uploads them under the release and deletes them from `dist/`.
 
 ## Privacy
 
-Both sides scrub before sending: no request body, cookie, header or query
-string, no console breadcrumb, and the user reduced to an id. A tag or extra
-is never a prompt, a message or terminal output.
+Both sides scrub before sending: no request body, cookie or secret header or
+query parameter, no console breadcrumb, and the user reduced to an id. A tag or
+extra is never a prompt, a message or terminal output.
+
+The API also withholds what an error says. An exception's message, its causes',
+the event's and a breadcrumb's all read `[redacted]`, because a message can
+quote a prompt, a provider's answer or a key. An issue shows the error's type,
+its stack and its tags. To read the message, search the API's log for the
+report's `correlation_id`, open the job in Bull Board by its `jobId`, or find
+the bot's turn by its `bot.turn_id`.

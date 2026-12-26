@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
+import { outboxServiceFake } from '../../../__tests__/platform-fakes.spec-support';
+import { ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
 import { RoleMapper } from '../../roles.mapper';
+import { RoleOrmEntity } from '../role.orm-entity';
 import { RoleRepository } from '../role.repository';
 
 function repositoryWith() {
   const findAndCount = vi.fn().mockResolvedValue([[], 0]);
-  const repository = new RoleRepository({ findAndCount } as never, new RoleMapper(), {} as never);
+  const repository = new RoleRepository(
+    ormRepositoryFake(RoleOrmEntity, { findAndCount }),
+    new RoleMapper(),
+    outboxServiceFake(),
+  );
   return { repository, findAndCount };
 }
 

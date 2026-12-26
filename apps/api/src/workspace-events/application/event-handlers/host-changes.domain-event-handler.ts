@@ -24,7 +24,7 @@ export class HostChangesDomainEventHandler {
     private readonly bus: WorkspaceEventBusPort,
   ) {}
 
-  @OnEvent(HostRegisteredDomainEvent.name)
+  @OnEvent(HostRegisteredDomainEvent.name, { suppressErrors: false })
   async onRegistered(
     event: Pick<HostRegisteredDomainEvent, 'aggregateId' | 'ownerUserId' | 'pairingTokenId'>,
   ): Promise<void> {
@@ -35,13 +35,13 @@ export class HostChangesDomainEventHandler {
     await this.changed(event);
   }
 
-  @OnEvent(HostRenamedDomainEvent.name)
+  @OnEvent(HostRenamedDomainEvent.name, { suppressErrors: false })
   async onRenamed(event: Pick<HostRenamedDomainEvent, 'aggregateId' | 'ownerUserId'>) {
     // A rename staged before the event carried its owner reaches no console.
     if (event.ownerUserId) await this.changed(event);
   }
 
-  @OnEvent(HostUnpairedDomainEvent.name)
+  @OnEvent(HostUnpairedDomainEvent.name, { suppressErrors: false })
   async onUnpaired(event: Pick<HostUnpairedDomainEvent, 'aggregateId' | 'ownerUserId'>) {
     await this.changed(event);
   }

@@ -1,10 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
+import { TelegramAccountNotFoundError } from '../../application/telegram-errors.factory';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
-import { TelegramErrors } from '../../domain/telegram.errors';
 import { TELEGRAM_ACCOUNT_REPOSITORY } from '../../telegram.di-tokens';
 import { UpdateTelegramAccountCommand } from './update-telegram-account.command';
 
@@ -30,7 +29,7 @@ export class UpdateTelegramAccountCommandHandler
   }: UpdateTelegramAccountCommand): Promise<AggregateID> {
     const found = await this.accounts.findOwnById(scope, accountId);
     if (found.isNone()) {
-      throw new AppError(TelegramErrors.ACCOUNT_NOT_FOUND, { extensions: { accountId } });
+      throw new TelegramAccountNotFoundError({ extensions: { accountId } });
     }
     const account = found.unwrap();
     if (answeringBotId)

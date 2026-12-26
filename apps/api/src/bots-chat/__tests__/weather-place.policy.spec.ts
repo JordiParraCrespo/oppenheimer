@@ -1,4 +1,8 @@
-import { choosePlace, pickWorldPlace, resolveWeatherPlace } from '../domain/weather-place.policy';
+import {
+  choosePlace,
+  pickWorldPlace,
+  resolveWeatherPlace,
+} from '../domain/places/weather-place.policy';
 import { WorldWeatherMapper } from '../world-weather.mapper';
 import { GEOCODING_ANSWERS } from './world-weather-feeds.spec-support';
 

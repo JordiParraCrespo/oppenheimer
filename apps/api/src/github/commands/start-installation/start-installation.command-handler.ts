@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { GithubAppNotConfiguredError } from '../../application/github-errors.factory';
 import { InstallStateResolver } from '../../application/install-state.resolver';
-import { GithubErrors } from '../../domain/github.errors';
 import { GITHUB_APP } from '../../github.di-tokens';
 import type { GithubAppPort } from '../../infrastructure/github-app.port';
 import { StartInstallationCommand } from './start-installation.command';
@@ -36,7 +35,7 @@ export class StartInstallationCommandHandler
   async execute(command: StartInstallationCommand): Promise<StartedInstallation> {
     const slug = this.appSlug;
     if (!this.github.isConfigured() || !slug) {
-      throw new AppError(GithubErrors.APP_NOT_CONFIGURED);
+      throw new GithubAppNotConfiguredError();
     }
 
     const { state, expiresAt } = await this.installState.mint(

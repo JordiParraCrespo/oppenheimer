@@ -1,12 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { CloudAgentResolver, requireOrganization } from '../../application/cloud-agent.resolver';
+import { CloudAgentNotConfiguredError } from '../../application/cloud-agent-errors.factory';
 import { CLOUD_AGENT_CREDENTIAL_REPOSITORY, KEY_SEALER } from '../../cloud-agents.di-tokens';
 import type { CloudAgentCredentialRepositoryPort } from '../../database/cloud-agent-credential.repository.port';
 import { CloudAgentCredentialEntity, keyHintOf } from '../../domain/cloud-agent-credential.entity';
-import { CloudAgentErrors } from '../../domain/cloud-agents.errors';
 import type { KeySealerPort } from '../../infrastructure/key-sealer.port';
 import { PutCloudAgentCredentialCommand } from './put-cloud-agent-credential.command';
 
@@ -30,7 +29,7 @@ export class PutCloudAgentCredentialCommandHandler
   async execute({ scope, provider, apiKey }: PutCloudAgentCredentialCommand): Promise<AggregateID> {
     const vendor = this.resolver.providerFor(provider);
     const organizationId = requireOrganization(scope);
-    if (!this.sealer.isConfigured()) throw new AppError(CloudAgentErrors.NOT_CONFIGURED);
+    if (!this.sealer.isConfigured()) throw new CloudAgentNotConfiguredError();
     const owner = await vendor.identify(apiKey);
     const credential = CloudAgentCredentialEntity.connect({
       organizationId,

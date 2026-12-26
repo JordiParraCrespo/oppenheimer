@@ -1,10 +1,6 @@
-import type { CacheService } from '@oppenheimer/backend-cache';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  INSTALL_STATE_PREFIX,
-  INSTALL_STATE_TTL_SECONDS,
-  InstallStateResolver,
-} from '../install-state.resolver';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { memoryCacheFake } from '../../../__tests__/cache-fake.spec-support';
+import { INSTALL_STATE_TTL_SECONDS, InstallStateResolver } from '../install-state.resolver';
 
 /**
  * The state is the only thing tying a GitHub install redirect to the console
@@ -13,34 +9,13 @@ import {
  * in one workspace, and the same refusal whichever of those failed.
  */
 
-/** `setIfAbsent` / `take` over a Map, with the TTL each key was written with. */
-function memoryCache() {
-  const store = new Map<string, unknown>();
-  const ttls = new Map<string, number>();
-  return {
-    store,
-    ttls,
-    setIfAbsent: vi.fn(async (key: string, value: unknown, ttlSeconds: number) => {
-      if (store.has(key)) return false;
-      store.set(key, value);
-      ttls.set(key, ttlSeconds);
-      return true;
-    }),
-    take: vi.fn(async (key: string) => {
-      const value = store.get(key);
-      store.delete(key);
-      return value;
-    }),
-  };
-}
-
 describe('InstallStateResolver', () => {
-  let cache: ReturnType<typeof memoryCache>;
+  let cache: ReturnType<typeof memoryCacheFake>;
   let resolver: InstallStateResolver;
 
   beforeEach(() => {
-    cache = memoryCache();
-    resolver = new InstallStateResolver(cache as unknown as CacheService);
+    cache = memoryCacheFake();
+    resolver = new InstallStateResolver(cache);
   });
 
   it('mints a base64url state bound to the person and the workspace, for 900 seconds', async () => {
@@ -48,9 +23,11 @@ describe('InstallStateResolver', () => {
     const { state, expiresAt } = await resolver.mint('ana', 'org-acme');
 
     expect(state).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    const key = `${INSTALL_STATE_PREFIX}${state}`;
-    expect(cache.store.get(key)).toEqual({ userId: 'ana', organizationId: 'org-acme' });
-    expect(cache.ttls.get(key)).toBe(INSTALL_STATE_TTL_SECONDS);
+    const key = `github:install-state:${state}`;
+    expect(await cache.get(key)).toEqual({ userId: 'ana', organizationId: 'org-acme' });
+    expect(cache.setIfAbsent.mock.calls).toEqual([
+      [key, expect.anything(), INSTALL_STATE_TTL_SECONDS],
+    ]);
     expect(INSTALL_STATE_TTL_SECONDS).toBe(900);
     expect(expiresAt.getTime()).toBeGreaterThanOrEqual(before + 900_000);
   });
@@ -66,7 +43,7 @@ describe('InstallStateResolver', () => {
     const { state } = await resolver.mint('ana', 'org-acme');
 
     await expect(resolver.redeem(state, 'ana', 'org-acme')).resolves.toBeUndefined();
-    expect(cache.store.size).toBe(0);
+    expect(await cache.get(`github:install-state:${state}`)).toBeUndefined();
     await expect(resolver.redeem(state, 'ana', 'org-acme')).rejects.toMatchObject({
       code: 'GITHUB_011',
     });
@@ -97,7 +74,7 @@ describe('InstallStateResolver', () => {
     await expect(resolver.redeem(state, 'ana', 'org-other')).rejects.toMatchObject({
       code: 'GITHUB_011',
     });
-    expect(cache.store.size).toBe(0);
+    expect(await cache.get(`github:install-state:${state}`)).toBeUndefined();
   });
 
   it('says nothing about which check failed', async () => {

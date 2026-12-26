@@ -1,10 +1,10 @@
-import { loopSetPrompt } from '../domain/bot-loop-message.factory';
+import { loopSetPrompt } from '../domain/follow-ups/bot-loop-message.factory';
+import { ROUTINE_QUIET, routineOpening } from '../domain/follow-ups/bot-routine.policy';
 import {
   failedWakeAsk,
   repeatedBlockerAsk,
   whenSomethingBreaks,
-} from '../domain/bot-recovery.policy';
-import { ROUTINE_QUIET, routineOpening } from '../domain/bot-routine.policy';
+} from '../domain/turns/bot-recovery.policy';
 
 /**
  * What a bot is told to do after a step fails: find the cause and another

@@ -5,7 +5,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { canAccessRow, SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, loggedError } from '@oppenheimer/backend-core';
 import {
   ATTACH_CLOSE_CODES,
   type AttachmentChatMessage,
@@ -46,8 +46,8 @@ import type { WorkspaceLookupPort } from '../../organizations/application/worksp
 import { WORKSPACE_LOOKUP } from '../../organizations/organizations.di-tokens';
 import type { SessionInteractionPort } from '../../sessions/application/session-interaction.port';
 import {
-  ATTACH_TICKET_PREFIX,
   type AttachTicket,
+  attachTicketKey,
   type SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
 import { SESSION_INTERACTION, SESSION_LOOKUP } from '../../sessions/sessions.di-tokens';
@@ -174,7 +174,7 @@ export class BrowserAttachGateway {
   }
 
   private async judge(ws: WebSocket, ticket: string, early: EarlyFrame[]): Promise<void> {
-    const claim = await this.cache.take<AttachTicket>(`${ATTACH_TICKET_PREFIX}${ticket}`);
+    const claim = await this.cache.take(attachTicketKey(ticket));
     // A preview ticket shares this key space but buys one port through the
     // preview proxy, and it travels in a URL; it never opens a terminal here.
     if (!claim || (claim.target !== undefined && claim.target !== 'device')) {
@@ -221,7 +221,7 @@ export class BrowserAttachGateway {
                 this.logger.debug({
                   message: 'Failed to record terminal interaction',
                   sessionId: claim.sessionId,
-                  error: String(error),
+                  error: loggedError(error),
                 }),
               );
           }
@@ -480,7 +480,7 @@ class BrowserAttachment implements AttachmentSink {
       this.recheck.logger.warn({
         message: 'could not re-check an open attachment; keeping it',
         sessionId: this.claim.sessionId,
-        error: String(error),
+        error: loggedError(error),
       });
       return;
     } finally {

@@ -107,10 +107,10 @@ func waitCreating(t *testing.T, svc *app.Service) domain.Session {
 }
 
 // While its clone runs, a session is there to be asked about — by the
-// credential helper its own clone calls — but not to act on, not listed and
-// not saved. A second create for it joins the first rather than cloning again.
+// credential helper its own clone calls — but not to act on and not
+// listed. A second create for it joins the first rather than cloning again.
 func TestASessionBeingCreatedIsKnownAndASecondCreateJoinsIt(t *testing.T) {
-	svc, git, store := gatedService(t, nil)
+	svc, git, _ := gatedService(t, nil)
 	type outcome struct {
 		session domain.Session
 		err     error
@@ -128,8 +128,8 @@ func TestASessionBeingCreatedIsKnownAndASecondCreateJoinsIt(t *testing.T) {
 	if creating.State != domain.StateCreating || creating.CheckoutID != "c-1" || creating.GithubRepoID != 42 {
 		t.Fatalf("a session in creation reads %+v", creating)
 	}
-	if len(svc.List()) != 0 || len(store.sessions) != 0 {
-		t.Fatal("a session in creation is listed or saved")
+	if len(svc.List()) != 0 {
+		t.Fatal("a session in creation is listed")
 	}
 	if _, err := svc.Stop(context.Background(), creatingID); err == nil {
 		t.Fatal("a session in creation has nothing to stop yet; the stop must be refused")

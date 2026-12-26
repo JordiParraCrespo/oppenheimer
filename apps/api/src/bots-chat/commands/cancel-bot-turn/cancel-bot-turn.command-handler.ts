@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../../bots/domain/bots.errors';
+import { BotsChatTurnNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
@@ -22,7 +22,7 @@ export class CancelBotTurnCommandHandler implements ICommandHandler<CancelBotTur
   async execute({ scope, botId, turnId, metadata }: CancelBotTurnCommand): Promise<string> {
     const turn = requireFound(
       await this.turns.findOne(scope, botId, turnId),
-      BotErrors.TURN_NOT_FOUND,
+      BotsChatTurnNotFoundError,
     );
     if (turn.status === 'running') {
       await this.turns.requestCancel(turn, new Date());

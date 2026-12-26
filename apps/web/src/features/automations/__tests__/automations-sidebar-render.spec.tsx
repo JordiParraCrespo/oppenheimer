@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConsoleDialogProvider } from '@/lib/console';
 import { AutomationsSidebar } from '../sections/automations-sidebar';
+import { automationEntity } from './automation-entity.spec-support';
 
 /**
  * The automations sidebar's render budget, one assertion per clock: the
@@ -126,16 +127,7 @@ const MINUTE = 60_000;
 const START = Date.parse('2026-09-26T10:00:00Z');
 
 function automation(id: string): AutomationEntity {
-  return {
-    id,
-    name: id,
-    projectId: 'project-1',
-    isScheduled: true,
-    isRunning: false,
-    isPaused: false,
-    nextRunAt: new Date(START + 5 * MINUTE),
-    lastRuns: [],
-  } as unknown as AutomationEntity;
+  return automationEntity({ id, nextRunAt: new Date(START + 5 * MINUTE) });
 }
 
 const ROWS = ['alpha', 'bravo', 'charlie', 'delta'].map(automation);

@@ -4,8 +4,8 @@ import type {
   BotGroupEntity,
 } from '@oppenheimer/frontend-consumer';
 import { botGroupSections } from '@oppenheimer/frontend-consumer';
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import {
   botEffort,
   botEngineValue,
@@ -187,8 +187,7 @@ describe('the model button', () => {
 });
 
 describe('revisionNote', () => {
-  const t = ((key: string, values?: Record<string, unknown>) =>
-    values ? `${key}:${JSON.stringify(values)}` : key) as unknown as TFunction;
+  const t = echoTranslator((key, values) => (values ? `${key}:${JSON.stringify(values)}` : key));
   const revision = (patch: Partial<BotDocumentRevisionEntity>) =>
     ({
       name: 'instructions',

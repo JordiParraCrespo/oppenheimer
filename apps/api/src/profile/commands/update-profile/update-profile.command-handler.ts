@@ -6,7 +6,7 @@ import type { SessionCachePort } from '../../../auth/application/session-cache.p
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
 import { USER_REPOSITORY } from '../../../users/user.di-tokens';
-import { ProfileErrors } from '../../domain/profile.errors';
+import { ProfileNotFoundError } from '../../profile-error.mapper';
 import { UpdateProfileCommand } from './update-profile.command';
 
 /**
@@ -25,17 +25,16 @@ export class UpdateProfileCommandHandler
   ) {}
 
   async execute(command: UpdateProfileCommand): Promise<AggregateID> {
-    const found = await this.userRepository.findOneById(command.userId);
-    const user = requireFound(found, ProfileErrors.NOT_FOUND);
-    user.updateProfile({
-      firstName: command.firstName,
-      lastName: command.lastName,
-      phone: command.phone,
-      jobTitle: command.jobTitle,
-      username: command.username,
-    });
-
-    await this.userRepository.save(user);
+    const edited = await this.userRepository.edit(command.userId, (account) =>
+      account.updateProfile({
+        firstName: command.firstName,
+        lastName: command.lastName,
+        phone: command.phone,
+        jobTitle: command.jobTitle,
+        username: command.username,
+      }),
+    );
+    const user = requireFound(edited, ProfileNotFoundError);
     await this.sessionCache.refreshUser(user.id);
     return user.id;
   }

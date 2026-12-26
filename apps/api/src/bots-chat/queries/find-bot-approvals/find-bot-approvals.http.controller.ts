@@ -21,7 +21,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotApprovalMapper } from '../../bot-approval.mapper';
-import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
+import type { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
 import { BotApprovalPageResponseDto } from '../../dtos/bot-approval.response.dto';
 import { FindBotApprovalsQuery } from './find-bot-approvals.query';
 import { FindBotApprovalsRequest } from './find-bot-approvals.request.dto';

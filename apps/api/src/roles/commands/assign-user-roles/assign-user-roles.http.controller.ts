@@ -41,7 +41,11 @@ export class AssignUserRolesHttpController {
   @Version('1')
   @CheckPolicies({ action: 'manage', subject: 'User' })
   @RequireScopes('roles:write')
-  @ApiOperation({ summary: "Replace a user's assigned roles" })
+  @ApiOperation({
+    summary: "Replace a user's assigned roles",
+    description:
+      'Replaces the roles assigned in the workspace the request acts in, or the global ones when it acts in none; the others are kept, and are in the answer. Of two replacements at once, the later one stands.',
+  })
   @ApiResponse({ status: 200, type: [RoleResponseDto] })
   @ApiProblemResponse({
     status: 404,

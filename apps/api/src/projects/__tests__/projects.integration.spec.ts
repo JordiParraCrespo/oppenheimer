@@ -350,6 +350,43 @@ describe('projects: the saved scope (integration)', () => {
     }
   });
 
+  /** Two copies of one stored project, as two requests read it at once. */
+  async function readTwice(project: ProjectEntity): Promise<[ProjectEntity, ProjectEntity]> {
+    await repository.insert(project);
+    const read = async () => (await repository.findOneById(scope(), project.id)).unwrap();
+    return [await read(), await read()];
+  }
+
+  it('keeps both of two edits made at once: a rename survives a new default agent', async () => {
+    const [renamed, reassigned] = await readTwice(newProject('polaris'));
+    renamed.configure({ name: 'Polaris 2' });
+    // The console sends every field of its form: the name as read is no change.
+    reassigned.configure({ name: reassigned.name, defaultAgent: 'codex' });
+
+    await repository.saveSettingsIfActive(scope(), renamed);
+    const saved = (await repository.saveSettingsIfActive(scope(), reassigned)).unwrap();
+
+    const stored = (await repository.findOneById(scope(), renamed.id)).unwrap();
+    for (const project of [saved, stored]) {
+      expect([project.name, project.defaultAgent]).toEqual(['Polaris 2', 'codex']);
+    }
+  });
+
+  it('keeps the repositories an edit replaced when another edit left them alone', async () => {
+    const [refilled, renamed] = await readTwice(newProject('vela'));
+    refilled.configure({ repositories: [held('71'), held('72', false)] });
+    renamed.configure({ name: 'Vela 2' });
+
+    await repository.saveSettingsIfActive(scope(), refilled);
+    const saved = (await repository.saveSettingsIfActive(scope(), renamed)).unwrap();
+
+    const stored = (await repository.findOneById(scope(), renamed.id)).unwrap();
+    for (const project of [saved, stored]) {
+      expect(project.name).toBe('Vela 2');
+      expect(project.repositories.map((held) => held.githubRepoId)).toEqual(['71', '72']);
+    }
+  });
+
   /** Every write the console should hear of, so the sidebar shows what a bot made from chat. */
   async function eventsOf(projectId: string): Promise<string[]> {
     await Promise.all(drains);

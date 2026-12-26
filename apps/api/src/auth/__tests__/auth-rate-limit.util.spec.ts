@@ -26,7 +26,7 @@ describe('authRateLimitEnabled', () => {
 
 describe('authRateLimit', () => {
   it('limits only MCP paths the plugin serves', () => {
-    const served = new Set(
+    const served = new Set<string>(
       Object.values(mcp({ loginPage: '/login' }).endpoints).map((endpoint) => endpoint.path),
     );
     const mcpRules = Object.keys(authRateLimit({}).customRules ?? {}).filter((path) =>

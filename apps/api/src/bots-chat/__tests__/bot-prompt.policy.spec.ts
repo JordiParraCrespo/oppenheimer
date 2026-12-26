@@ -4,8 +4,8 @@ import {
   botTurnPrompt,
   composeBotSystemPrompt,
   composeBotUserFile,
-} from '../domain/bot-prompt.policy';
-import { whenSomethingBreaks } from '../domain/bot-recovery.policy';
+} from '../domain/tools/bot-prompt.policy';
+import { whenSomethingBreaks } from '../domain/turns/bot-recovery.policy';
 
 /**
  * What a turn's system prompt tells the model: the bot as it is, a closed

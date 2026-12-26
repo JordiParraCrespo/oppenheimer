@@ -9,6 +9,8 @@ import (
 	"image/jpeg"
 	"image/png"
 	"testing"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 )
 
 // screenshot is a PNG of w×h with noise in it, so it does not compress to
@@ -121,7 +123,7 @@ func TestATransparentImageIsPreviewedOnWhite(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(map[string]string{"type": "base64", "media_type": "image/png", "data": base64.StdEncoding.EncodeToString(out.Bytes())})
-	preview := previewImage(raw, 32<<10)
+	preview := chat.PreviewImage(raw, 32<<10)
 	if preview == nil {
 		t.Fatal("no preview")
 	}

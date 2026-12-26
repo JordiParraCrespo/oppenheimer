@@ -5,7 +5,7 @@
  * does not say where the command's console side is.
  */
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
-import { refuseConsoleCommand } from '../domain/bot-built-in.policy';
+import { refuseConsoleCommand } from '../domain/tools/bot-built-in.policy';
 
 describe('refuseConsoleCommand', () => {
   it('refuses /goal alone, /goal clear and /usage as messages, and lets the rest through', () => {

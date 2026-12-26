@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useOpenTabs } from '../hooks/use-open-tabs';
 import {
   openTabOf,
-  tabAfterClosing,
   tabAfterClosingMany,
   tabsToClose,
   withPlaceholdersCapped,
@@ -76,15 +75,6 @@ describe('open tabs', () => {
     // The drop names the tabs as they stood when it was picked up.
     act(() => strip.result.current.reorder(['session:b', 'session:a']));
     expect(strip.result.current.keys).toEqual(['session:a']);
-  });
-
-  it('shows the neighbour after the tab that closed, the one before at the end, and nothing after the last', () => {
-    const keys = ['session:a', 'session:b', 'session:c'];
-    expect(tabAfterClosing(keys, 'session:b', 'session:b')).toBe('session:c');
-    expect(tabAfterClosing(keys, 'session:c', 'session:c')).toBe('session:b');
-    expect(tabAfterClosing(['session:a'], 'session:a', 'session:a')).toBeNull();
-    // Closing a tab that is not on screen leaves the screen as it is.
-    expect(tabAfterClosing(keys, 'session:a', 'session:c')).toBe('session:a');
   });
 
   it("closes what a tab's menu names, counted from that tab, and nothing for a tab no longer drawn", () => {

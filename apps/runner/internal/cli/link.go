@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -23,6 +24,7 @@ import (
 	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
@@ -77,13 +79,14 @@ type linkHandler struct {
 	// bootToken mints the assertion a file pull carries.
 	bootToken func(ctx context.Context) (string, error)
 
-	// life is the daemon's context, not a link's. Session commands run on it: a
+	// life is the account's context, not a link's. Session commands run on it: a
 	// link that drops mid-clone must not take the clone with it, and a stop
 	// queued behind a create must not run on a socket that is already gone.
 	// Outcomes travel through the reporter, which resends them on the next link.
 	//
-	// It ends only when the daemon does, or when the host is unpaired
-	// (endLife): no command runs for a host that is no longer one.
+	// It ends only when the account's parts stop (stopCommands), with the
+	// daemon or because the host is unpaired: no command runs for a host that
+	// is no longer one.
 	life    context.Context
 	endLife context.CancelFunc
 	// lanes orders each session's commands off the read loop.
@@ -148,7 +151,10 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 		return
 	}
 	logger = logger.With(slog.String("host", identity.HostID), slog.String("account", identity.Account()))
-	life, endLife := context.WithCancel(ctx)
+	// Not ctx's own: a command is cancelled once the link has closed
+	// (stopCommands), so a create cut short by a restart is not reported to
+	// the console as failed when the next runner is to finish it.
+	life, endLife := context.WithCancel(context.WithoutCancel(ctx))
 	defer endLife()
 	handler := &linkHandler{
 		app: a, identity: identity, logger: logger, pairing: pairing, primary: primary,
@@ -160,6 +166,9 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 		served:  a.linkServed,
 	}
 	view := handler.view()
+	// Set once the control plane unpaired this host: whether it asked for the
+	// machine to be cleaned up too.
+	var wipeAsked *bool
 	client, err := link.New(link.Options{
 		ControlPlaneURL: identity.ControlPlaneURL,
 		Token:           pairing.BootToken,
@@ -173,7 +182,7 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 			if _, err := pairing.MarkRevoked(); err != nil {
 				logger.Error("could not record that this host was unpaired", slog.Any("error", err))
 			}
-			handler.unpaired(ctx, wipe)
+			wipeAsked = &wipe
 		},
 	})
 	if err != nil {
@@ -199,15 +208,56 @@ func (a *App) linkLoop(ctx context.Context, logger *slog.Logger, identity pairdo
 	handler.startDevices()
 	handler.startPorts()
 	handler.startDesktop()
-	handler.startWhatsApp(logger)
-	handler.startTelegram(logger)
-	go handler.retryEvents(life)
-	go handler.watchCodexCloud(life)
-	// Run returns only when ctx ends or the host was unpaired. A lost or
-	// ended link leaves sessions running in tmux: ending someone's work is not
-	// a side effect of losing the control plane. Unpaired is the exception,
-	// because it is a decision (OnUnpaired above).
-	_ = client.Run(ctx)
+	whatsApp, telegram := handler.startWhatsApp(logger), handler.startTelegram(logger)
+	account := lifecycle.New(logger, linkStopBudget)
+	account.Add(
+		whatsApp,
+		telegram,
+		lifecycle.Part{Name: "commands", Stop: handler.stopCommands},
+		lifecycle.Part{Name: "codex cloud", Run: func(ctx context.Context) error {
+			handler.watchCodexCloud(ctx)
+			return nil
+		}},
+		lifecycle.Part{Name: "event resends", Run: func(ctx context.Context) error {
+			handler.retryEvents(ctx)
+			return nil
+		}},
+		// The link ends when this account is asked to stop or the host was
+		// unpaired, and nothing above it has a use without it.
+		lifecycle.Part{Name: "link", Critical: true, Run: func(ctx context.Context) error {
+			if err := client.Run(ctx); !errors.Is(err, link.ErrUnpaired) {
+				return err
+			}
+			return nil
+		}},
+	)
+	if err := account.Run(ctx); err != nil {
+		logger.Error("this account's link did not stop cleanly", slog.Any("error", err))
+	}
+	// A lost or ended link leaves sessions running in tmux: ending someone's
+	// work is not a side effect of losing the control plane. Unpaired is the
+	// exception, because it is a decision.
+	if wipeAsked != nil {
+		handler.unpaired(ctx, *wipeAsked)
+	}
+}
+
+// linkStopBudget bounds how long one account's link takes to stop, and
+// commandsDrain how much of it the commands still running get once they are
+// cancelled.
+const (
+	linkStopBudget = 10 * time.Second
+	commandsDrain  = 5 * time.Second
+)
+
+// stopCommands cancels the commands running for this account and waits for
+// them, so none is left halfway when the process or the link goes.
+func (h *linkHandler) stopCommands(context.Context) error {
+	h.endLife()
+	if !h.lanes.close(commandsDrain) {
+		return fmt.Errorf("commands were still running after %s", commandsDrain)
+	}
+	return nil
 }
 
 // view is this account's sessions (sessionsapp.AccountSessions): every
@@ -449,6 +499,9 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		var hint link.Hint
 		if msg.Decode(&hint) == nil {
 			h.logger.Warn("hint from the control plane", slog.String("kind", hint.Kind), slog.String("detail", hint.Detail))
+			if hint.Kind == "update_required" && h.app.Updates != nil {
+				h.app.Updates.NoteRefused()
+			}
 		}
 	case "session.create":
 		var m link.SessionCreate

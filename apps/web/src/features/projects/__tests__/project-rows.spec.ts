@@ -1,4 +1,4 @@
-import type { BranchEntity, RepositoryEntity } from '@oppenheimer/frontend-consumer';
+import { BranchEntity, RepositoryEntity, shortName } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import { toProjectRepositoryRows } from '../lib/project-rows';
 
@@ -8,8 +8,8 @@ import { toProjectRepositoryRows } from '../lib/project-rows';
  * two installations is two rows.
  */
 const repository = (githubRepoId: number, fullName: string) =>
-  ({ githubRepoId, fullName, defaultBranch: 'main' }) as unknown as RepositoryEntity;
-const branch = (name: string) => ({ name }) as unknown as BranchEntity;
+  new RepositoryEntity(githubRepoId, shortName(fullName), fullName, 'main', false, false, null);
+const branch = (name: string) => new BranchEntity(name, 'abc123', false, name === 'main');
 
 describe('toProjectRepositoryRows', () => {
   it("keys each row by installation and repository, with the ticked ones' branches", () => {

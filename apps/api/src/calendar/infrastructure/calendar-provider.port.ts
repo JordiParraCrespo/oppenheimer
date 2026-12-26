@@ -43,6 +43,8 @@ export interface ProviderCalendarEvent {
 /** One account's events, and the account the refreshed token says it is, when it says. */
 export interface ProviderEventsRead {
   events: ProviderCalendarEvent[];
+  /** The range holds more events than are read: the latest ones are missing. */
+  stoppedShort: boolean;
   account: CalendarAccount | null;
 }
 

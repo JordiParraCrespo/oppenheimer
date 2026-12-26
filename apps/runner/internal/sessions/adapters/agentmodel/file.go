@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 // settingsFile is an agent's settings file as read, ready to be written back:
@@ -40,22 +42,5 @@ func readFile(path string) (settingsFile, error) {
 // agent starting at the same moment reads the old file or the new one,
 // never half of either.
 func (f settingsFile) write(data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(f.path), filepath.Base(f.path)+".oppenheimer-*")
-	if err != nil {
-		return err
-	}
-	// After the rename there is nothing left at the temporary name.
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(f.mode); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), f.path)
+	return atomicfile.Write(f.path, data, f.mode)
 }

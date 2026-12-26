@@ -10,7 +10,7 @@ import {
   checkBackDelayMinutes,
   checkBackPrompt,
   checkBackTurn,
-} from '../domain/bot-check-back.policy';
+} from '../domain/follow-ups/bot-check-back.policy';
 
 const NOW = new Date('2026-11-23T10:00:00Z');
 const ABOUT = 'release session 3f2a: verify runner 0.1.21 is on dev stable with all four downloads';

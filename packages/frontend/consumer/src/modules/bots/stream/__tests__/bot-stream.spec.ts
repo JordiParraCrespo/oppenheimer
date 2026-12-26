@@ -1,4 +1,4 @@
-import type { EventSourceLike } from '@oppenheimer/frontend-core';
+import type { EventSourceLike } from '@oppenheimer/frontend-core/kernel';
 import { describe, expect, it, vi } from 'vitest';
 import { BotStream, type BotStreamStatus } from '../bot-stream';
 

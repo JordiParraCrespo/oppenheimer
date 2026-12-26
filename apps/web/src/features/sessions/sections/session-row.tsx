@@ -11,25 +11,18 @@ import {
   Folder,
   SquareTerminal,
 } from '@oppenheimer/design-system-web/icons';
-import {
-  cloudProviderLabel,
-  type ProjectEntity,
-  type SessionEntity,
-} from '@oppenheimer/frontend-consumer';
+import { cloudProviderLabel, type SessionEntity } from '@oppenheimer/frontend-consumer';
 import {
   useAcknowledgeSessionReport,
-  useMoveSession,
-  useProjectsSnapshot,
   useRenameSession,
-  useSetSessionHidden,
-  useSetSessionsMuted,
 } from '@oppenheimer/frontend-consumer/react';
 import { compactAge, notifySuccess } from '@oppenheimer/frontend-web';
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { type ComponentProps, type ReactNode, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SessionRowMenu } from '../components/session-row-menu';
+import { useSessionMenuWrites } from '../hooks/use-session-menu-writes';
 import { useSessionPin } from '../hooks/use-session-pins';
 import { useSessionSelected } from '../hooks/use-session-selection';
 import { useSessionUnread } from '../hooks/use-session-unread';
@@ -131,43 +124,15 @@ export function SessionRow({
   const pin = useSessionPin(session.id);
   const unread = useSessionUnread(session.id);
   const muted = session.muted;
-  const mute = useSetSessionsMuted({
-    onSuccess: ({ reason }) => onWrite(reason),
-    onError: onWrite,
-  });
+  const writes = useSessionMenuWrites(onWrite);
   const selection = useSessionSelected(session.id);
   const [draft, setDraft] = useState<string | null>(null);
-  // The projects are read, not subscribed to: only a move's toast names one, and a closed row then
-  // pays nothing when a project changes. The move pane searches them itself while it is up.
-  const projectsSnapshot = useProjectsSnapshot();
-  // The toasts are the hooks' own, not `mutate`'s: a moved row lands in
-  // another group, and the row that asked unmounts before the write settles.
-  // A renamed or moved row can land anywhere in a long, grouped list, so both
-  // say where it went.
+  // Its own, not `mutate`'s, as the menu's writes are: a renamed row can land
+  // anywhere in a long, grouped list, so the toast says where it went.
   const rename = useRenameSession({
     onSuccess: (renamed) => {
       onWrite(null);
       notifySuccess('sessionRenamed', { name: renamed.name });
-    },
-    onError: onWrite,
-  });
-  const movedTo = useRef<ProjectEntity | null>(null);
-  const move = useMoveSession({
-    onSuccess: (moved, { projectId }) => {
-      onWrite(null);
-      // The pick, which may be past the walk of every project; else the walk.
-      const target =
-        (movedTo.current?.id === projectId ? movedTo.current : undefined) ??
-        projectsSnapshot()?.find((project) => project.id === projectId);
-      const project = target?.isUnassigned ? t('projects.unassigned') : (target?.name ?? '');
-      notifySuccess('sessionMoved', { name: moved.name, project });
-    },
-    onError: onWrite,
-  });
-  const visibility = useSetSessionHidden({
-    onSuccess: (changed, { hidden }) => {
-      onWrite(null);
-      notifySuccess(hidden ? 'sessionHidden' : 'sessionShown', { name: changed.name });
     },
     onError: onWrite,
   });
@@ -272,12 +237,12 @@ export function SessionRow({
             unread={unread.unread}
             onUnreadChange={unread.setUnread}
             muted={muted}
-            onMutedChange={(next) => mute.mutate({ ids: [session.id], muted: next })}
+            onMutedChange={(muted) => writes.setMuted(session, muted)}
             hidden={session.hidden}
-            onHiddenChange={(hidden) => visibility.mutate({ id: session.id, hidden })}
+            onHiddenChange={(hidden) => writes.setHidden(session, hidden)}
             onSelect={() => selection.pick('toggle')}
             onRename={() => setDraft(session.name)}
-            onMove={(projectId) => move.mutate({ id: session.id, projectId })}
+            onMove={(projectId) => writes.move(session, projectId)}
             onShare={session.isCloud ? undefined : () => onShare(session)}
             onDelete={() => onDelete(session)}
             moveList={(onPick) => (
@@ -285,7 +250,7 @@ export function SessionRow({
                 size="sm"
                 current={session.projectId}
                 onPick={(project) => {
-                  movedTo.current = project;
+                  writes.pickProject(project);
                   onPick(project.id);
                 }}
               />

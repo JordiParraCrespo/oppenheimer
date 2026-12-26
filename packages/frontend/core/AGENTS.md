@@ -25,10 +25,17 @@ The layer model is [`../ARCHITECTURE.md`](../ARCHITECTURE.md).
   `withCacheOnSuccess(options, update)` — never a hand-written `onSuccess`
   beside `...options`: spread in the wrong order, a caller's `onSuccess`
   replaces it.
+- An export code without React needs → `src/di/` or `src/modules/`, which
+  `src/kernel.ts` (`/kernel`) carries. `src/react/` reaches only `/react` and
+  the root. The consumer's `without-react.spec.mjs` loads the built `/kernel`
+  with the peers absent.
 - A key that is a kernel contract, one a product must name without the
   kernel importing it → `src/react/query-keys.ts`, not a product package.
-- A feature whose responses must never reach storage → add its key prefix to
-  `KERNEL_NON_PERSISTED_FEATURES` in `src/react/persistence.ts`.
+- A feature whose reads may be kept in storage → add its key prefix to
+  `KERNEL_PERSISTED_FEATURES` in `src/react/persistence.ts`. Beside the
+  product's own list and a read marked `PERSIST_META`, nothing else is stored, so a
+  private feature needs no entry. Only plain data qualifies: a
+  restored entity has lost its class and its `Date`s.
 - A translated message for a Zod issue → `src/validation/zod-error-map.ts`
   plus every locale in `@oppenheimer/translations`; for an API error code,
   `errors.byCode.<CODE>` in every locale, resolved by

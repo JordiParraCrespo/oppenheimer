@@ -1,11 +1,13 @@
-import type { InboxItem } from '@oppenheimer/frontend-consumer';
+import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InboxSlotsContext } from '../hooks/use-inbox-slot';
+import type { InboxCopy } from '../lib/inbox-copy';
 import { inboxHeld } from '../lib/inbox-held';
 import { inboxMuteFailure } from '../lib/inbox-mute-failure';
 import { InboxUnattendedCard } from '../sections/inbox-unattended-card';
+import { unattendedItem } from './inbox-items.spec-support';
 
 /**
  * An idle session is muted from its card: Mute session mutes that session
@@ -47,17 +49,15 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const item = {
-  kind: 'unattended',
-  key: 'unattended:s-1:turn:4',
-  since: new Date(0),
-  projectIds: [],
-  low: false,
-  session: { id: 's-1', name: 'Review this' },
-  unattended: { key: 'unattended:s-1:turn:4', since: new Date(0) },
-} as unknown as Extract<InboxItem, { kind: 'unattended' }>;
+const item = unattendedItem({ session: sessionEntity({ id: 's-1', name: 'Review this' }) });
 
-const copy = { sender: 'Review this', title: 'idle', body: 'Its turn ended.' } as never;
+const copy: InboxCopy = {
+  sender: 'Review this',
+  short: 'idle',
+  source: 'host',
+  title: 'idle',
+  body: 'Its turn ended.',
+};
 
 function renderCard() {
   render(

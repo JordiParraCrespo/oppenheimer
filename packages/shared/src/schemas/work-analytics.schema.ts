@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { timeZoneSchema } from './automation.schema.js';
 import { paginationSchema } from './pagination.schema.js';
 import { planStatsDays } from './plan-stats.schema.js';
+import { uuidSchema } from './scalars.js';
 import { calendarDateSchema } from './task.schema.js';
 
 /**
@@ -29,7 +30,7 @@ export const workAnalyticsQuerySchema = z
     /** Included. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
   })
   .refine((query) => query.from <= query.to, { path: ['to'] })
   .refine((query) => planStatsDays(query.from, query.to) <= WORK_ANALYTICS_MAX_DAYS, {
@@ -49,9 +50,9 @@ export const workMilestonesQuerySchema = paginationSchema
     /** Included: the day a milestone's pace is read back from. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
     limit: z.coerce
-      .number()
+      .number<number>()
       .int()
       .min(1)
       .max(WORK_MILESTONES_MAX_LIMIT)

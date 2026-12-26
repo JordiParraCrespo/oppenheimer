@@ -142,6 +142,7 @@ func (rs *releaseServer) archive(t *testing.T) []byte {
 
 type harness struct {
 	svc      *app.Service
+	releases app.Releases
 	store    *binaries.Store
 	state    *state.Store
 	restarts *restarter
@@ -169,14 +170,15 @@ func newHarness(t *testing.T, rs *releaseServer, running string) *harness {
 
 	stateStore := state.New(filepath.Join(home, "state"))
 	restarts := &restarter{}
+	releases := release.New(release.Options{
+		BaseURL: rs.URL, Target: rs.target, HTTP: rs.Client(), Keys: rs.keys,
+	})
 	svc := app.New(app.Options{
-		Releases: release.New(release.Options{
-			BaseURL: rs.URL, Target: rs.target, HTTP: rs.Client(), Keys: rs.keys,
-		}),
+		Releases: releases,
 		Binaries: store, Restarter: restarts, State: stateStore,
 		Version: running, Channel: "stable",
 	})
-	return &harness{svc: svc, store: store, state: stateStore, restarts: restarts, home: home}
+	return &harness{svc: svc, releases: releases, store: store, state: stateStore, restarts: restarts, home: home}
 }
 
 func TestApplyInstallsActivatesAndRestarts(t *testing.T) {
@@ -418,7 +420,7 @@ func TestApplyWaitsForAQuietMomentUnlessForced(t *testing.T) {
 
 type busyHost struct{}
 
-func (busyHost) Snapshot() domain.Activity {
+func (busyHost) Snapshot(context.Context) domain.Activity {
 	return domain.Activity{WorkingSessions: 2, AttachedClients: 1}
 }
 

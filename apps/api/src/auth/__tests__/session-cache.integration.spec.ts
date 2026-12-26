@@ -5,6 +5,7 @@ import Redis from 'ioredis';
 import pg from 'pg';
 import type { StartedTestContainer } from 'testcontainers';
 import { DataSource } from 'typeorm';
+import { z } from 'zod';
 import { usePrivateRedis, useTestDatabase } from '../../__tests__/integration-services';
 
 /**
@@ -52,8 +53,6 @@ describe('Session cache (integration)', () => {
   afterAll(async () => {
     redis?.disconnect();
     await app?.close();
-    const { emailQueue } = await import('../infrastructure/email-queue.util');
-    await emailQueue.close().catch(() => {});
     await redisContainer?.stop();
   });
 
@@ -149,23 +148,27 @@ describe('Session cache (integration)', () => {
     };
   }
 
+  /** The SQL of what a `pg` client was asked: a string, or a config naming it. */
+  function textOf(statement: unknown): string | undefined {
+    if (typeof statement === 'string') return statement;
+    if (typeof statement !== 'object' || statement === null || !('text' in statement)) return;
+    return typeof statement.text === 'string' ? statement.text : undefined;
+  }
+
   /** The statements `run` sends to Postgres, from any pool in the process. */
   async function queriesDuring(run: () => Promise<unknown>): Promise<string[]> {
-    const statements: string[] = [];
-    const original = pg.Client.prototype.query;
-    // biome-ignore lint/suspicious/noExplicitAny: wrapping an overloaded method
-    (pg.Client.prototype as any).query = function (this: unknown, ...args: any[]) {
-      const text = typeof args[0] === 'string' ? args[0] : args[0]?.text;
-      // The outbox relay polls on its own schedule; it is not the request's.
-      if (typeof text === 'string' && !/outbox_message/.test(text)) statements.push(text);
-      return original.apply(this, args as never);
-    };
+    const query = vi.spyOn(pg.Client.prototype, 'query');
     try {
       await run();
+      return (
+        query.mock.calls
+          .flatMap(([statement]) => textOf(statement) ?? [])
+          // The outbox relay polls on its own schedule; it is not the request's.
+          .filter((text) => !/outbox_message/.test(text))
+      );
     } finally {
-      pg.Client.prototype.query = original;
+      query.mockRestore();
     }
-    return statements;
   }
 
   const touchesTable = (statements: string[], table: string) =>
@@ -393,7 +396,10 @@ describe('Session cache (integration)', () => {
 
       const listed = await call(`/api/v1/admin/users/${owner.id}/sessions`, admin);
       expect(listed.status).toBe(200);
-      const ids = (listed.body as unknown as { id: string }[]).map((session) => session.id);
+      const ids = z
+        .array(z.object({ id: z.string() }))
+        .parse(listed.body)
+        .map((session) => session.id);
       expect(ids).toContain(row.id);
       expect(JSON.stringify(listed.body)).not.toContain(legacy.rawToken);
 
@@ -457,9 +463,12 @@ describe('Session cache (integration)', () => {
 
       expect((await currentSession(member)).session.activeOrganizationId).not.toBe(organizationId);
       const listed = await call('/api/v1/organizations', member);
-      expect((listed.body as unknown as { id: string }[]).map((org) => org.id)).not.toContain(
-        organizationId,
-      );
+      expect(
+        z
+          .array(z.object({ id: z.string() }))
+          .parse(listed.body)
+          .map((org) => org.id),
+      ).not.toContain(organizationId);
     });
 
     it('a profile edit is what the session reports next', async () => {

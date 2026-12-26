@@ -10,11 +10,11 @@ import {
 } from '@oppenheimer/shared';
 import { BotFollowUpOrmEntity } from './database/bot-follow-up.orm-entity';
 import type { BotFollowUpPage } from './database/bot-follow-up.repository.port';
-import { BotFollowUpEntity } from './domain/bot-follow-up.entity';
-import type { FollowUpJob } from './domain/bot-follow-up.policy';
-import { botFollowUpListCursor } from './domain/bot-list-cursor.policy';
-import { promptText } from './domain/bot-prompt-text.policy';
-import { formatToolTime } from './domain/bot-tool-text.policy';
+import { BotFollowUpEntity } from './domain/follow-ups/bot-follow-up.entity';
+import type { FollowUpJob } from './domain/follow-ups/bot-follow-up.policy';
+import { botFollowUpListCursor } from './domain/messages/bot-list-cursor.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
+import { formatToolTime } from './domain/tools/bot-tool-text.policy';
 import {
   type BotFollowUpPageResponseDto,
   BotFollowUpResponseDto,

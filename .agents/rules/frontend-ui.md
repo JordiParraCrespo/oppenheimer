@@ -229,7 +229,9 @@ hierarchy, motion and decoration rules:
 `pnpm lint:design` runs `@shadcn/lint` through oxlint; `apps/web` and
 `apps/web-showcase` point at the config the design system ships
 (`packages/frontend/design-system/web/oxlint.design.json`).
-Biome owns correctness; oxlint's own categories are off.
+Biome owns correctness; oxlint's own categories are off. Biome does not read
+the components of the design systems (`files.includes` in `biome.json`), so there
+format by hand and rely on the typecheck.
 
 - `no-raw-colors` / `no-unknown-classes`: a class the theme does not declare.
   Always a bug, Tailwind generates nothing for it.

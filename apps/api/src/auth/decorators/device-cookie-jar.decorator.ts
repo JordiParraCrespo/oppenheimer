@@ -1,8 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
+import { AuthEndpointNotTokenAccessibleError } from '../application/auth-errors.factory';
 import type { AccountSelectingRequest } from '../domain/acting-account.types';
-import { AuthErrors } from '../domain/auth.errors';
 import { presentedCredential } from '../domain/presented-credential.policy';
 import type { DeviceCookieJar } from '../infrastructure/device-accounts.port';
 import { deviceCookieHeaderOf } from '../infrastructure/device-cookies.util';
@@ -20,7 +19,7 @@ export const DeviceCookies = createParamDecorator(
   (_data: unknown, context: ExecutionContext): DeviceCookieJar => {
     const request = context.switchToHttp().getRequest<IncomingMessage & AccountSelectingRequest>();
     if (presentedCredential(request.headers) !== null) {
-      throw new AppError(AuthErrors.ENDPOINT_NOT_TOKEN_ACCESSIBLE, {
+      throw new AuthEndpointNotTokenAccessibleError({
         detail: 'The accounts on a device are its session cookies; send them without a credential.',
       });
     }

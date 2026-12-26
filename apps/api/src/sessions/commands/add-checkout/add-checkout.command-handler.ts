@@ -1,18 +1,20 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { MAX_SESSION_CHECKOUTS } from '@oppenheimer/shared';
 import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
 import { requireActiveProject } from '../../application/require-active-project.policy';
 import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import {
+  SessionCheckoutAlreadyPresentError,
+  SessionTooManyRepositoriesError,
+} from '../../application/session-errors.factory';
 import { SessionLaunchSpecFactory } from '../../application/session-launch.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import { SessionPlanFactory } from '../../application/session-plan.factory';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SESSION_DISPATCH, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { AddCheckoutCommand } from './add-checkout.command';
@@ -53,7 +55,7 @@ export class AddCheckoutCommandHandler
         (checkout) => checkout.githubRepoId === String(command.input.githubRepoId),
       )
     ) {
-      throw new AppError(SessionErrors.CHECKOUT_ALREADY_PRESENT, {
+      throw new SessionCheckoutAlreadyPresentError({
         detail: `Repository ${command.input.githubRepoId} is already checked out here`,
       });
     }
@@ -63,7 +65,7 @@ export class AddCheckoutCommandHandler
     // NOT_SUPPORTED), so a second one recorded here would never reach the host.
     // Several repositories are chosen at create, up to `MAX_SESSION_CHECKOUTS`.
     if (session.liveCheckouts.length > 0) {
-      throw new AppError(SessionErrors.TOO_MANY_REPOSITORIES, {
+      throw new SessionTooManyRepositoriesError({
         detail: `Session ${session.slug} is running; pick every repository when the session is created (at most ${MAX_SESSION_CHECKOUTS})`,
       });
     }

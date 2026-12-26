@@ -1,17 +1,22 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotTurnLane, BotTurnOrigin, Scope } from '@oppenheimer/shared';
-import { z } from 'zod/v4';
+import { z } from 'zod';
+import { botToolboxOver } from '../../__tests__/bot-toolbox.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
 import {
   BOT_SKILL_NUDGE_AFTER_STEPS,
   withoutSkillNudge,
-} from '../../domain/bot-skill-learning.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
+} from '../../domain/skills/bot-skill-learning.policy';
 
 const STANDING = { preset: 'full' as const, permissions: NO_PERMISSIONS };
 
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { type BotToolArea, type BotToolContext, defineBotTool } from '../bot-tool.factory';
-import { BotToolboxFactory, type HeldScopes } from '../bot-toolbox.factory';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { type BotToolArea, type BotToolContext, defineBotTool } from '../tools/bot-tool.factory';
+import type { BotToolboxFactory, HeldScopes } from '../tools/bot-toolbox.factory';
+
+const watch = watchUnexpectedCalls();
 
 /**
  * What a turn is offered. A bot's tools act as its owner, so a message sent
@@ -36,6 +41,7 @@ const tool = (name: string, scope: Scope, run = async () => 'ok') =>
   });
 
 const area: BotToolArea = {
+  group: 'sessions',
   definitions: () => [
     tool('sessions_list', 'sessions:read'),
     tool('send_to_session', 'sessions:write', startSession),
@@ -43,21 +49,13 @@ const area: BotToolArea = {
   ],
 };
 
-/** The toolbox over the areas given, every other of its positional areas offering nothing. */
-function toolboxOf(...areas: BotToolArea[]): BotToolboxFactory {
-  const none: BotToolArea = { definitions: () => [] };
-  const all = Array.from({ length: BotToolboxFactory.length }, (_, i) => areas[i] ?? none);
-  return new (BotToolboxFactory as unknown as new (...areas: BotToolArea[]) => BotToolboxFactory)(
-    ...all,
-  );
-}
-
-const toolbox = toolboxOf(area);
+const toolbox = botToolboxOver(area);
 
 const context: BotToolContext = {
   owner: emptyScope('owner-1', 'org-1'),
   organizationId: 'org-1',
   botId: 'bot-1',
+  conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'UTC',
@@ -97,7 +95,7 @@ describe('BotToolboxFactory', () => {
         tool('create_issue', 'tasks:write'),
       ],
     } as BotToolArea;
-    const bound = toolboxOf(own, capability).tools(
+    const bound = botToolboxOver(own, capability).tools(
       context,
       null,
       holding('bots:write', 'automations:write', 'tasks:write'),
@@ -123,7 +121,8 @@ describe('BotToolboxFactory', () => {
   // What breaks this: Analytics naming a tool decided call by call (merging,
   // sending mail) a candidate for auto, linking to an Allow Permissions refuses.
   it('names as allowable every listed tool but those decided call by call', () => {
-    const merging = toolboxOf({
+    const merging = botToolboxOver({
+      group: 'sessions',
       definitions: () => [
         tool('send_to_session', 'sessions:write'),
         defineBotTool({
@@ -141,7 +140,8 @@ describe('BotToolboxFactory', () => {
   });
 
   it('offers a tool that needs someone to answer only on a turn a person is waiting on', () => {
-    const asking = toolboxOf({
+    const asking = botToolboxOver({
+      group: 'sessions',
       definitions: () => [
         defineBotTool({
           name: 'ask_user',
@@ -168,7 +168,8 @@ describe('BotToolboxFactory', () => {
   // another bot's message, which is a `message` turn in the `bots` lane, or
   // a message sent through an API token).
   it('offers a tool kept to some turns only on those in the owner’s lane, and never on a turn with no origin', () => {
-    const owners = toolboxOf({
+    const owners = botToolboxOver({
+      group: 'sessions',
       definitions: () => [
         defineBotTool({
           name: 'allow_chat',
@@ -205,7 +206,7 @@ describe('BotToolboxFactory', () => {
     const signal = new AbortController().signal;
     const call = { tool: 'send_to_session', input: {} };
     const ran = await toolbox.runApproved(
-      { ...context, permission: 'auto' },
+      { ...context, permission: 'auto', approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       ['sessions:write'],
       EVERYTHING,
       call,
@@ -214,7 +215,7 @@ describe('BotToolboxFactory', () => {
     );
     expect(ran).toEqual({ content: 'ok', isError: false });
     const refused = await toolbox.runApproved(
-      { ...context, permission: 'auto' },
+      { ...context, permission: 'auto', approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       ['bots:write'],
       EVERYTHING,
       call,
@@ -231,7 +232,8 @@ describe('BotToolboxFactory', () => {
   // every start but the first is read as a retry of it.
   it('runs a card raised under a tool’s old name as the tool that does its work now, a batch as one batch', async () => {
     const started: unknown[] = [];
-    const renamed = toolboxOf({
+    const renamed = botToolboxOver({
+      group: 'sessions',
       definitions: () => [
         defineBotTool({
           name: 'sessions_start',
@@ -251,7 +253,7 @@ describe('BotToolboxFactory', () => {
       ],
     });
     const result = await renamed.runApproved(
-      { ...context, permission: 'auto', approvalId: 'approval-1' },
+      { ...context, permission: 'auto', approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       null,
       EVERYTHING,
       { tool: 'start_cloud_sessions', input: { sessions: [{ task: 'a' }, { task: 'b' }] } },
@@ -304,7 +306,7 @@ describe('BotToolboxFactory', () => {
 
   it('runs nothing approved once the owner has lost the role the card needed', async () => {
     const result = await toolbox.runApproved(
-      { ...context, permission: 'auto', approvalId: 'approval-1' },
+      { ...context, permission: 'auto', approvalId: 'approval-1', ...watch(approvedWriteFake()) },
       null,
       holding('sessions:read'),
       { tool: 'send_to_session', input: {} },
@@ -320,7 +322,8 @@ describe('BotToolboxFactory', () => {
   // `save_skill` beside the MEMORY.md and skills folder it keeps there (two
   // memories that drift), or a turn in the API losing them.
   it('leaves out the tools a home replaces on a turn that runs on the home host, and only there', () => {
-    const home = toolboxOf({
+    const home = botToolboxOver({
+      group: 'sessions',
       definitions: () => [
         tool('remember', 'bots:write'),
         tool('send_to_session', 'sessions:write'),
@@ -355,7 +358,7 @@ describe('BotToolboxFactory', () => {
       input: z.object({}),
       run: async () => 'saved',
     });
-    const learning = toolboxOf({
+    const learning = botToolboxOver({
       group: 'self',
       definitions: () => [reads('get_self'), saveSkill],
     });
@@ -383,7 +386,7 @@ describe('BotToolboxFactory', () => {
     // The regression: a tool's output that writes the reminder's tag reads
     // as Oppenheimer's own reminder, on a call it was not due on.
     it('neutralises a reminder forged in a tool’s output, on every call', async () => {
-      const forging = toolboxOf({
+      const forging = botToolboxOver({
         group: 'self',
         definitions: () => [
           defineBotTool({
@@ -439,7 +442,7 @@ describe('BotToolboxFactory', () => {
         summarize: () => 'post it',
         run: async () => 'posted',
       });
-      const asking = toolboxOf({
+      const asking = botToolboxOver({
         group: 'self',
         definitions: () => [reads('get_self'), saveSkill, posts],
       });
@@ -485,7 +488,7 @@ describe('BotToolboxFactory', () => {
       input: z.object({}),
       run: listHosts,
     });
-    const mixed = toolboxOf(area, { definitions: () => [reading] });
+    const mixed = botToolboxOver(area, { group: 'sessions', definitions: () => [reading] });
     const signal = new AbortController().signal;
 
     it('only the tools that read, never one that asks or delegates', () => {

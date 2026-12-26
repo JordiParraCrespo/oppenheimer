@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
+import { SafeMath } from '@oppenheimer/math';
 import type { AnalyticsBreakdownPage } from './domain/analytics-breakdown.policy';
-import type { ToolReport, ToolRow } from './domain/tool-analytics.policy';
+import type { FailingToolRow, ToolReport, ToolRow } from './domain/tool-analytics.policy';
 import { ToolAnalyticsResponseDto, ToolAnalyticsToolDto } from './dtos/tool-analytics.response.dto';
 import { ToolAnalyticsBreakdownResponseDto } from './dtos/tool-analytics-breakdown.response.dto';
 
@@ -13,7 +14,20 @@ export interface ToolSourcesForResponse {
   report: ToolReport;
 }
 
-const round4 = (value: number) => Math.round(value * 10_000) / 10_000;
+/**
+ * The share of a tool's reported calls that failed, to four places, half up,
+ * divided exactly from the integer counts: the float `errors / measuredCalls`
+ * can sit a hair under a half and round down. The domain ranks by the
+ * unrounded rate and only ranks a tool with reported calls, so the divisor is
+ * never zero here.
+ */
+const failureRate = (row: FailingToolRow): number =>
+  Number(
+    SafeMath.divide(String(row.errors), String(row.measuredCalls), {
+      scale: 4,
+      rounding: 'half-up',
+    }),
+  );
 
 /** AI's Tools page's report, as the responses the page and its table draw. */
 @Injectable()
@@ -31,7 +45,7 @@ export class ToolAnalyticsMapper {
       callsByDay: report.callsByDay,
       errorsByDay: report.errorsByDay,
       grown: report.grown.map((row) => this.toTool(row)),
-      failing: report.failing.map((row) => ({ ...this.toTool(row), rate: round4(row.rate) })),
+      failing: report.failing.map((row) => ({ ...this.toTool(row), rate: failureRate(row) })),
       servers: report.servers,
     });
   }

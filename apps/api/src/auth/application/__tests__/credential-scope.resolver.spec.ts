@@ -33,8 +33,10 @@ const verifiedSession: VerifiedSession = {
   user: { id: owner.id, email: owner.email },
 };
 
-const requestWith = (authorization?: string): ScopedRequest =>
-  ({ headers: authorization ? { authorization } : {}, ip: '203.0.113.7' }) as ScopedRequest;
+const requestWith = (authorization?: string): ScopedRequest => ({
+  headers: authorization ? { authorization } : {},
+  ip: '203.0.113.7',
+});
 
 describe('CredentialScopeResolver', () => {
   let registry: CredentialResolverRegistry;
@@ -115,7 +117,7 @@ describe('CredentialScopeResolver', () => {
 
   it('reads an API key header the same way as a bearer credential', async () => {
     const contributed = contribute();
-    const request = { headers: { 'x-api-key': ' test_abc ' } } as unknown as ScopedRequest;
+    const request: ScopedRequest = { headers: { 'x-api-key': ' test_abc ' } };
 
     await expect(resolver.resolve(request)).resolves.toMatchObject({ kind: 'test-credential' });
     expect(contributed.resolve).toHaveBeenCalledWith('test_abc', request);
@@ -311,9 +313,7 @@ describe('CredentialScopeResolver', () => {
 
     it('buckets an opaque bearer and an API key header alike', async () => {
       const bearer = await resolver.rateLimitKey(requestWith('Bearer opaque'));
-      const header = await resolver.rateLimitKey({
-        headers: { 'x-api-key': 'opaque' },
-      } as unknown as ScopedRequest);
+      const header = await resolver.rateLimitKey({ headers: { 'x-api-key': 'opaque' } });
 
       // A credential no contribution recognises still gets its own bucket:
       // `null` would drop it to the IP bucket (two nulls also compare equal).

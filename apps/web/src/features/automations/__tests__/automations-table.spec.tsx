@@ -2,6 +2,7 @@ import type { AutomationPage } from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AutomationsTable } from '../sections/automations-table';
+import { automationEntity } from './automation-entity.spec-support';
 
 /**
  * The Automations tab was every automation in one answer, narrowed and
@@ -47,12 +48,9 @@ vi.mock('../components/automation-table-row', () => ({
   ),
 }));
 
-const automation = (id: string) =>
-  ({ id, name: id, projectId: 'project-1', triggers: [], isPaused: false }) as never;
-
 function page(over: Partial<AutomationPage> = {}): AutomationPage {
   return {
-    items: [automation('a-26')],
+    items: [automationEntity({ id: 'a-26' })],
     total: 140,
     page: 2,
     limit: 25,
@@ -60,7 +58,7 @@ function page(over: Partial<AutomationPage> = {}): AutomationPage {
     counts: { all: 140, active: 90, paused: 50 },
     facets: { owners: ['project-1'], sources: ['schedule', 'slack'] },
     ...over,
-  } as AutomationPage;
+  };
 }
 
 beforeEach(() => {

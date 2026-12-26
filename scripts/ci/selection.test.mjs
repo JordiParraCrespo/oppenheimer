@@ -3,7 +3,14 @@
 // again, or a CI script edit that stops forcing one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apiSuitesNeeded, auditEvalNeeded, classify, rootManifestChange } from './selection.mjs';
+import {
+  apiSuitesNeeded,
+  auditEvalNeeded,
+  classify,
+  consoleFilesToFollow,
+  readsFromDisk,
+  rootManifestChange,
+} from './selection.mjs';
 
 test('the pipeline, the lockfile and the workflow still force a full run', () => {
   for (const file of [
@@ -50,6 +57,18 @@ test('the bundle check selects the app it weighs, not everything', () => {
     lintOnly: [],
     owners: ['@oppenheimer/web'],
   });
+});
+
+test('the API client check selects the client it reads, not everything', () => {
+  // Not the API: with only this file changed its suites have nothing to check,
+  // and `plan.mjs` would leave the check itself out with them.
+  for (const file of ['scripts/check-api-client.mjs', 'scripts/check-api-client.test.mjs']) {
+    assert.deepEqual(
+      classify([file]),
+      { global: [], lintOnly: [], owners: ['@oppenheimer/api-client'] },
+      file,
+    );
+  }
 });
 
 test('a check the test job runs is not taken for a lint-only one', () => {
@@ -122,6 +141,8 @@ test('a new eval or repo check in the root package.json runs lint, and any other
   assert.equal(rootManifestChange(before, with_({ 'check:bundle': 'b' })), 'global');
   assert.equal(rootManifestChange(before, with_({ 'check:public-api': 'b' })), 'global');
   assert.equal(rootManifestChange(before, with_({ test: 'b' })), 'global');
+  // Lint runs this one only with the web app, so lint alone could skip it.
+  assert.equal(rootManifestChange(before, with_({ 'check:singletons': 'b' })), 'global');
   const dependency = manifest(JSON.parse(before).scripts, { devDependencies: { turbo: '3' } });
   assert.equal(rootManifestChange(before, dependency), 'global');
 
@@ -142,4 +163,32 @@ test('the frontend audit eval is needed when its cases or the checks it runs cha
   assert.equal(auditEvalNeeded(['scripts/evals/frontend-audit/cases.json']), true);
   assert.equal(auditEvalNeeded(['scripts/check-react-compiler.mjs']), true);
   assert.equal(auditEvalNeeded(['apps/web/src/main.tsx', 'pnpm-lock.yaml']), false);
+});
+
+test("only a change inside the console's own sources is followed to the tests it reaches", () => {
+  const reader = 'apps/web/src/features/sessions/__tests__/reads-css.spec.ts';
+  const follow = (changed, packages = ['@oppenheimer/web'], exists = () => true) =>
+    consoleFilesToFollow({ changed, packages, readers: [reader], exists });
+  const file = 'apps/web/src/features/hosts/components/host-row.tsx';
+
+  // The spec that reads from disk comes along: no import says what it needs.
+  assert.deepEqual(follow([file, 'README.md']), [file, reader]);
+  // A shared package reaches the console through its build, which hides it.
+  assert.equal(follow([file], ['@oppenheimer/frontend-web', '@oppenheimer/web']), null);
+  assert.equal(follow([file, 'apps/web/vitest.config.ts']), null);
+  assert.equal(follow([file, 'apps/web/package.json']), null);
+  // Nothing leads to a deleted file.
+  assert.equal(
+    follow([file], undefined, () => false),
+    null,
+  );
+  // The console selected by a script it owns, with no source of its own changed.
+  assert.equal(follow(['scripts/check-bundle-size.mjs']), null);
+});
+
+test('a source that reads others from disk is told apart from one that imports them', () => {
+  assert.equal(readsFromDisk("import { readFileSync } from 'node:fs';"), true);
+  assert.equal(readsFromDisk("import css from '../styles.css?raw';"), true);
+  assert.equal(readsFromDisk("const all = import.meta.glob('./*.ts');"), true);
+  assert.equal(readsFromDisk("import { useHosts } from './hooks';"), false);
 });

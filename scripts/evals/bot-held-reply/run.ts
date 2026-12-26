@@ -37,12 +37,12 @@ import {
   releasedHeldReplies,
   replacesHeld,
   withoutHeldMark,
-} from '../../../apps/api/src/bots-chat/domain/bot-channel-turn.policy';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
+} from '../../../apps/api/src/bots-chat/domain/channels/bot-channel-turn.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { renderTranscript } from '../../../packages/backend/agents/src/claude/claude-options';
 import { arg, pool, type Turn, transport, writeReport } from '../bot-turn';
 

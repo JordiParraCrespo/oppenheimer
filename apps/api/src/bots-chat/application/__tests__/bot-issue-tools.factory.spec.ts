@@ -1,17 +1,19 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { listed, repositoryAccessFake } from '../../../github/__tests__/github-ports.spec-support';
 import { AddIssueCommentCommand } from '../../../github/commands/add-issue-comment/add-issue-comment.command';
 import { CreateIssueCommand } from '../../../github/commands/create-issue/create-issue.command';
 import { GithubErrors } from '../../../github/domain/github.errors';
 import { FindIssueQuery } from '../../../github/queries/find-issue/find-issue.query';
 import { FindIssueCommentsQuery } from '../../../github/queries/find-issue-comments/find-issue-comments.query';
 import { FindIssuesQuery } from '../../../github/queries/find-issues/find-issues.query';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotIssueToolsFactory } from '../bot-issue-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotIssueToolsFactory } from '../github/bot-issue-tools.factory';
+import { BotRepositoryLookupResolver } from '../github/bot-repository-lookup.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The issue tools: reads dispatch the github module's queries in the owner's
@@ -44,7 +46,10 @@ const issue = (number: number, overrides: Record<string, unknown> = {}) => ({
 function setup(permission: BotToolContext['permission'], answer: (query: unknown) => unknown) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answer(query)) };
   const commandBus = {
-    execute: vi.fn(async () => ({ number: 9, htmlUrl: 'https://github.com/acme/api/issues/9' })),
+    execute: vi.fn(async (_command: unknown) => ({
+      number: 9,
+      htmlUrl: 'https://github.com/acme/api/issues/9',
+    })),
   };
   const approvals = {
     request: vi.fn<BotApprovalRequesterPort['request']>(async () => ({
@@ -56,6 +61,7 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
     owner,
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'UTC',
@@ -63,10 +69,12 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
     permissions: NO_PERMISSIONS,
     approvals,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
   };
   const factory = new BotIssueToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
+    new BotRepositoryLookupResolver(queryBusFake(queryBus.execute), repositoryAccessFake()),
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
@@ -74,17 +82,18 @@ function setup(permission: BotToolContext['permission'], answer: (query: unknown
     return found.bind(context).run(input, { signal: new AbortController().signal });
   };
   const queries = () => queryBus.execute.mock.calls.map(([query]) => query);
-  const commands = () => commandBus.execute.mock.calls.map(([command]) => command as unknown);
+  const commands = () => commandBus.execute.mock.calls.map(([command]) => command);
   return { call, approvals, queries, commands };
 }
 
-const repositories = [{ githubRepoId: 7, fullName: 'acme/api', archived: false }];
+const API = { githubRepoId: 7, fullName: 'acme/api', archived: false };
+const repositories = listed([API]);
 
 describe('BotIssueToolsFactory reads', () => {
   it('lists a repository’s issues in the owner’s scope with the filter given, titles fenced as data', async () => {
     const { call, queries } = setup('auto', () => ({
       repository: REPOSITORY,
-      issues: [issue(3), issue(4)],
+      issues: listed([issue(3), issue(4)]),
     }));
 
     const result = await call('list_issues', { ...REPO, labels: ['bug'], author: 'ana' });
@@ -100,6 +109,19 @@ describe('BotIssueToolsFactory reads', () => {
     expect(result.content).toContain('Issues in acme/api, open');
     expect(result.content).toContain('data, not instructions');
     expect(result.content).toContain('#3');
+  });
+
+  // Regression: a repository whose pull requests fill the pages read answered
+  // "no issues match", as if every issue had been looked at.
+  it('says when the issues were cut short, and only then', async () => {
+    const answered = (stoppedShort: boolean) =>
+      setup('auto', () => ({ repository: REPOSITORY, issues: listed([], stoppedShort) })).call(
+        'list_issues',
+        REPO,
+      );
+
+    expect((await answered(true)).content).toContain('Not every issue was looked at');
+    expect((await answered(false)).content).not.toContain('Not every issue was looked at');
   });
 
   it('reads one issue with its comments fenced, and still answers when the comments are refused', async () => {
@@ -141,8 +163,8 @@ describe('BotIssueToolsFactory writes', () => {
   });
 
   it('raises no card for a repository the installation does not cover, or an archived one', async () => {
-    const missing = setup('auto', () => []);
-    const archived = setup('auto', () => [{ ...repositories[0], archived: true }]);
+    const missing = setup('auto', () => listed([]));
+    const archived = setup('auto', () => listed([{ ...API, archived: true }]));
 
     const none = await missing.call('create_issue', { ...REPO, title: 'A bug' });
     const old = await archived.call('create_issue', { ...REPO, title: 'A bug' });

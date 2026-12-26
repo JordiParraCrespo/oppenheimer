@@ -1,20 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { WebSocket } from 'ws';
+import { describe, expect, it } from 'vitest';
 import {
   LINK_MAX_BUFFERED_BYTES,
   SocketRunnerLink,
 } from '../infrastructure/socket-runner-link.adapter';
-
-function fakeSocket(bufferedAmount: number) {
-  return {
-    OPEN: 1,
-    CONNECTING: 0,
-    readyState: 1,
-    bufferedAmount,
-    send: vi.fn(),
-    close: vi.fn(),
-  };
-}
+import { openSocketFake } from './relay-sockets.spec-support';
 
 /**
  * A runner that stopped reading is closed, never skipped: a frame dropped
@@ -22,11 +11,9 @@ function fakeSocket(bufferedAmount: number) {
  */
 describe('SocketRunnerLink', () => {
   it('closes a runner past the buffer bound instead of dropping the frame', () => {
-    const socket = fakeSocket(LINK_MAX_BUFFERED_BYTES);
-    const link = new SocketRunnerLink('host', 'run', 1, socket as unknown as WebSocket);
-    expect(link.send({ type: 'attachment.credit', attachmentId: 3, bytes: 10 } as never)).toBe(
-      false,
-    );
+    const socket = openSocketFake({ bufferedAmount: LINK_MAX_BUFFERED_BYTES });
+    const link = new SocketRunnerLink('host', 'run', 1, socket);
+    expect(link.send({ type: 'attachment.credit', attachmentId: 3, bytes: 10 })).toBe(false);
     expect(socket.send).not.toHaveBeenCalled();
     expect(socket.close).toHaveBeenCalledWith(1013, 'slow consumer');
   });

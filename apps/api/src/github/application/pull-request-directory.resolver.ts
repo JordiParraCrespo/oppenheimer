@@ -4,15 +4,18 @@ import { CacheService } from '@oppenheimer/backend-cache';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
 import type { GithubInstallationEntity } from '../domain/github-installation.entity';
 import { GITHUB_APP, GITHUB_INSTALLATION_REPOSITORY } from '../github.di-tokens';
-import type { GithubAppPort } from '../infrastructure/github-app.port';
+import type {
+  GithubAppPort,
+  GithubListRead,
+  GithubRepository,
+} from '../infrastructure/github-app.port';
 import type { GithubRefusal } from '../infrastructure/github-pulls.port';
 import { GithubAccessResolver } from './github-access.resolver';
 import { GithubUserGrantResolver } from './github-user-grant.resolver';
 import type { WorkspaceRepository } from './pull-request-access.port';
 import { refusalOf } from './pull-request-cache.policy';
 import type { PullRequestDirectoryPort } from './pull-request-directory.port';
-
-const REPOSITORIES_TTL_SECONDS = 60;
+import { installationRepositoriesKey, REPOSITORIES_TTL_SECONDS } from './repository-cache.policy';
 
 /**
  * The workspace's repositories, each installation's list cached briefly in
@@ -56,7 +59,9 @@ export class PullRequestDirectoryResolver implements PullRequestDirectoryPort {
   ): Promise<WorkspaceRepository | GithubRefusal> {
     const installations = (await this.installations.findAll(scope)).filter((i) => i.isUsable);
     const answers = await Promise.allSettled([
-      ...installations.map((installation) => this.installationRepositories(installation)),
+      ...installations.map((installation) =>
+        this.installationRepository(installation, githubRepoId),
+      ),
       this.access.tokenRepositories(scope),
     ]);
     for (const answer of answers) {
@@ -82,22 +87,29 @@ export class PullRequestDirectoryResolver implements PullRequestDirectoryPort {
   private async installationRepositories(
     installation: GithubInstallationEntity,
   ): Promise<WorkspaceRepository[]> {
-    const repositories = await this.cache.getOrSet(
-      `github:repositories:${installation.id}`,
+    return liveRepositoriesOf(installation, (await this.listingOf(installation)).items);
+  }
+
+  /** The one repository as this installation answers it: asked by id when its listing stopped short of it. */
+  private async installationRepository(
+    installation: GithubInstallationEntity,
+    githubRepoId: number,
+  ): Promise<WorkspaceRepository[]> {
+    const { items, stoppedShort } = await this.listingOf(installation);
+    const listed = items.filter((repository) => repository.githubRepoId === githubRepoId);
+    if (listed.length > 0 || !stoppedShort) return liveRepositoriesOf(installation, listed);
+    const unlisted = await this.access.unlistedRepository(installation, githubRepoId);
+    return liveRepositoriesOf(installation, unlisted ? [unlisted] : []);
+  }
+
+  private listingOf(
+    installation: GithubInstallationEntity,
+  ): Promise<GithubListRead<GithubRepository>> {
+    return this.cache.getOrSet(
+      installationRepositoriesKey(installation.id),
       REPOSITORIES_TTL_SECONDS,
       () => this.github.listInstallationRepositories(installation.githubInstallationId),
     );
-    return repositories
-      .filter((repository) => !repository.archived)
-      .map((repository) => ({
-        kind: 'installation' as const,
-        installationId: installation.id,
-        githubRepoId: repository.githubRepoId,
-        name: repository.name,
-        fullName: repository.fullName,
-        defaultBranch: repository.defaultBranch,
-        private: repository.private,
-      }));
   }
 
   /**
@@ -123,4 +135,22 @@ export class PullRequestDirectoryResolver implements PullRequestDirectoryPort {
     // A token says whose it is just as surely: GitHub answered `GET /user` with it.
     return personal ?? (await this.access.tokenLogin(scope));
   }
+}
+
+/** An installation's repositories as the workspace reads them, archived ones aside. */
+function liveRepositoriesOf(
+  installation: GithubInstallationEntity,
+  repositories: readonly GithubRepository[],
+): WorkspaceRepository[] {
+  return repositories
+    .filter((repository) => !repository.archived)
+    .map((repository) => ({
+      kind: 'installation' as const,
+      installationId: installation.id,
+      githubRepoId: repository.githubRepoId,
+      name: repository.name,
+      fullName: repository.fullName,
+      defaultBranch: repository.defaultBranch,
+      private: repository.private,
+    }));
 }

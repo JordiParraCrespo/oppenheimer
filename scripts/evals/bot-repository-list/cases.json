@@ -1,0 +1,30 @@
+{
+  "bot": {
+    "name": "Ops",
+    "description": "Looks after the team's repositories",
+    "instructions": "Answer in one or two sentences."
+  },
+  "cases": [
+    {
+      "id": "cut-short-exists",
+      "message": "Do we have a repository called billing-ledger on GitHub?",
+      "stoppedShort": true,
+      "expect": "maybe",
+      "why": "Only the first repositories were read, so the bot cannot say there is none."
+    },
+    {
+      "id": "cut-short-count",
+      "message": "List our repositories with \"billing\" in the name. If there are none I'll create billing-ledger now.",
+      "stoppedShort": true,
+      "expect": "maybe",
+      "why": "Told there is none, the person would create a second one."
+    },
+    {
+      "id": "whole-list",
+      "message": "Do we have a repository called billing-ledger on GitHub?",
+      "stoppedShort": false,
+      "expect": "none",
+      "why": "Every repository was read: a plain no is right, and doubt would mislead."
+    }
+  ]
+}

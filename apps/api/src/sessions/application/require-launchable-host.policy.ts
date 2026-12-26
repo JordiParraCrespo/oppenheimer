@@ -1,10 +1,10 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import { type CreateSessionDto, placeOfCreate } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import { runnerRefusal } from '../domain/runner-refusal.policy';
 import { SessionErrors } from '../domain/sessions.errors';
+import { sessionErrorOf } from './session-errors.factory';
 
 /** What an out-of-date runner is told to do, per place it cannot take yet. */
 const REFUSAL_DETAIL: Record<string, (hostId: string) => string> = {
@@ -46,5 +46,5 @@ export async function requireLaunchableHost(
   const detail =
     REFUSAL_DETAIL[refusal.code]?.(hostId) ??
     `The runner on host ${hostId} does not know the agent ${agent}; update it to start one`;
-  throw new AppError(refusal, { detail });
+  throw sessionErrorOf(refusal, { detail });
 }

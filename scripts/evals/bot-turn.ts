@@ -16,17 +16,17 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type Anthropic from '@anthropic-ai/sdk';
 import { startEvalRecording } from '../../.agents/hooks/verification.mjs';
-import { BotCheckBackToolsFactory } from '../../apps/api/src/bots-chat/application/bot-check-back-tools.factory';
-import { BotFormToolsFactory } from '../../apps/api/src/bots-chat/application/bot-form-tools.factory';
-import { BotGoalToolsFactory } from '../../apps/api/src/bots-chat/application/bot-goal-tools.factory';
-import { BotGuideToolsFactory } from '../../apps/api/src/bots-chat/application/bot-guide-tools.factory';
-import { BotLoopToolsFactory } from '../../apps/api/src/bots-chat/application/bot-loop-tools.factory';
-import { BotNoticeToolsFactory } from '../../apps/api/src/bots-chat/application/bot-notice-tools.factory';
-import { BotQuestionToolsFactory } from '../../apps/api/src/bots-chat/application/bot-question-tools.factory';
-import { BotSelfToolsFactory } from '../../apps/api/src/bots-chat/application/bot-self-tools.factory';
-import { BotSkillToolsFactory } from '../../apps/api/src/bots-chat/application/bot-skill-tools.factory';
-import { alwaysLoaded } from '../../apps/api/src/bots-chat/application/bot-toolbox.factory';
-import { BotVisualToolsFactory } from '../../apps/api/src/bots-chat/application/bot-visual-tools.factory';
+import { BotCheckBackToolsFactory } from '../../apps/api/src/bots-chat/application/follow-ups/bot-check-back-tools.factory';
+import { BotGoalToolsFactory } from '../../apps/api/src/bots-chat/application/follow-ups/bot-goal-tools.factory';
+import { BotLoopToolsFactory } from '../../apps/api/src/bots-chat/application/follow-ups/bot-loop-tools.factory';
+import { BotVisualToolsFactory } from '../../apps/api/src/bots-chat/application/messages/bot-visual-tools.factory';
+import { BotNoticeToolsFactory } from '../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
+import { BotFormToolsFactory } from '../../apps/api/src/bots-chat/application/questions/bot-form-tools.factory';
+import { BotQuestionToolsFactory } from '../../apps/api/src/bots-chat/application/questions/bot-question-tools.factory';
+import { BotSkillToolsFactory } from '../../apps/api/src/bots-chat/application/skills/bot-skill-tools.factory';
+import { BotGuideToolsFactory } from '../../apps/api/src/bots-chat/application/tools/bot-guide-tools.factory';
+import { BotSelfToolsFactory } from '../../apps/api/src/bots-chat/application/tools/bot-self-tools.factory';
+import { alwaysLoaded } from '../../apps/api/src/bots-chat/application/tools/bot-toolbox.factory';
 import {
   claudeSystemPrompt,
   DEFER_TOOLS_ABOVE_CHARS,

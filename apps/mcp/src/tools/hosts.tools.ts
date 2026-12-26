@@ -1,4 +1,4 @@
-import { PAGINATION, PROJECTS_QUERY_MAX } from '@oppenheimer/shared';
+import { LIST_CURSOR_MAX, PAGINATION, PROJECTS_QUERY_MAX } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { defineTool } from './tool';
 
@@ -10,6 +10,22 @@ export function listProjectsQuery(args: { query?: string; cursor?: string; limit
     limit: args.limit ?? 50,
   };
 }
+
+/** How a tool over a list paged by cursor takes its page. */
+const pageArguments = {
+  cursor: z
+    .string()
+    .max(LIST_CURSOR_MAX)
+    .optional()
+    .describe('A page’s `meta.nextCursor`, for the next'),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(PAGINATION.MAX_LIMIT)
+    .optional()
+    .describe(`Page size, max ${PAGINATION.MAX_LIMIT}`),
+};
 
 export const hostTools = [
   defineTool({
@@ -27,11 +43,14 @@ export const hostTools = [
     name: 'list_hosts',
     title: 'List hosts',
     description:
-      'List the machines sessions run on: each host’s id and name, whether it is online, its OS and how many sessions it is running. Use a host’s id with start_session.',
+      'List the machines sessions run on: each host’s id and name, whether it is online, its OS and how many sessions it is running. Use a host’s id with start_session. Without arguments it answers every host as one array. For an account with many, pass `limit`: the hosts come a page at a time in `data`, newest first, and while `meta.nextCursor` is not null there are more: pass it as `cursor`.',
     requiredScopes: ['hosts:read'],
-    inputSchema: z.object({}),
+    inputSchema: z.object(pageArguments),
     annotations: { readOnlyHint: true, idempotentHint: true },
-    handler: (_args, { client }) => client.get('/hosts'),
+    handler: ({ cursor, limit }, { client }) =>
+      cursor === undefined && limit === undefined
+        ? client.get('/hosts')
+        : client.get('/hosts/page', { cursor, limit }),
   }),
 
   defineTool({
@@ -46,14 +65,7 @@ export const hostTools = [
         .max(PROJECTS_QUERY_MAX)
         .optional()
         .describe('Only projects whose name or a repository contains this'),
-      cursor: z.string().max(512).optional().describe('A page’s `meta.nextCursor`, for the next'),
-      limit: z
-        .number()
-        .int()
-        .min(1)
-        .max(PAGINATION.MAX_LIMIT)
-        .optional()
-        .describe(`Page size, max ${PAGINATION.MAX_LIMIT}`),
+      ...pageArguments,
     }),
     annotations: { readOnlyHint: true, idempotentHint: true },
     handler: (args, { client }) => client.get('/projects', listProjectsQuery(args)),

@@ -1,0 +1,128 @@
+import { CalendarEventEntity } from '@oppenheimer/frontend-consumer';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { eventChangesOf, eventValues } from '../lib/event-changes';
+import { EventEditor } from '../sections/event-editor';
+import { SavedEventEditor } from '../sections/saved-event-editor';
+
+/**
+ * An event left open while someone else edits it. Regressions: a refetch reset
+ * what was typed, and Save sent the whole form, which put the old notes and
+ * hours back.
+ */
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
+  initReactI18next: { type: '3rdParty', init: () => {} },
+}));
+
+const { mutate, navigate, state } = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  navigate: vi.fn(),
+  state: { rows: [] as unknown[] },
+}));
+vi.mock('@tanstack/react-router', () => ({
+  getRouteApi: () => ({ useSearch: () => ({}), useNavigate: () => navigate }),
+}));
+vi.mock('../hooks/use-calendar-view', () => ({
+  useCalendarView: () => ({ today: '2026-12-24' }),
+}));
+vi.mock('@oppenheimer/frontend-core/react', () => ({ useErrorMessage: () => () => null }));
+vi.mock('@oppenheimer/frontend-consumer/react', () => {
+  const writer = () => ({ mutate, isPending: false, error: null });
+  return {
+    useSuspenseCalendarEvents: (_range: unknown, select: (rows: unknown[]) => unknown) => ({
+      data: select(state.rows),
+      error: null,
+    }),
+    useCreateCalendarEvent: writer,
+    useUpdateCalendarEvent: writer,
+    useDeleteCalendarEvent: writer,
+    useVoiceDictation: () => ({ available: false, transcribe: async () => null }),
+  };
+});
+
+const event = ({ notes = 'Old', start = '09:00', end = '10:00' } = {}) =>
+  new CalendarEventEntity(
+    'e-1',
+    'personal',
+    'Standup',
+    notes,
+    '2026-12-24',
+    false,
+    start,
+    end,
+    true,
+    null,
+  );
+const title = () => screen.getByLabelText<HTMLInputElement>('calendar.event.title');
+const save = () => fireEvent.click(screen.getByText('calendar.event.save'));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('Edit event, saved', () => {
+  it('keeps what was typed over a refetch, and sends only that', async () => {
+    const { rerender } = render(<EventEditor event={event()} />);
+    fireEvent.change(title(), { target: { value: 'Standup, moved' } });
+    rerender(<EventEditor event={event({ notes: 'New', start: '14:00', end: '15:00' })} />);
+    expect(title().value).toBe('Standup, moved');
+
+    save();
+    await waitFor(() =>
+      expect(mutate).toHaveBeenCalledWith({ id: 'e-1', input: { title: 'Standup, moved' } }),
+    );
+  });
+
+  it('keeps the form when the event is moved out of the days shown', () => {
+    state.rows = [event()];
+    const { rerender } = render(<SavedEventEditor eventId="e-1" />);
+    fireEvent.change(title(), { target: { value: 'Standup, mine' } });
+    state.rows = [];
+    rerender(<SavedEventEditor eventId="e-1" />);
+    expect(title().value).toBe('Standup, mine');
+  });
+
+  it('keeps the hours picked here when the event became all day elsewhere, and saves them', async () => {
+    const allDay = new CalendarEventEntity(
+      'e-1',
+      'personal',
+      'Standup',
+      'Old',
+      '2026-12-24',
+      true,
+      null,
+      null,
+      true,
+      null,
+    );
+    const { rerender } = render(<EventEditor event={allDay} />);
+    fireEvent.click(screen.getByRole('checkbox'));
+    rerender(<EventEditor event={event({ start: '14:00', end: '15:00' })} />);
+    rerender(<EventEditor event={allDay} />);
+    save();
+    await waitFor(() =>
+      expect(mutate).toHaveBeenCalledWith({
+        id: 'e-1',
+        input: { allDay: false, startTime: '09:00', endTime: '10:00' },
+      }),
+    );
+  });
+
+  it('closes without a request when nothing was changed', async () => {
+    render(<EventEditor event={event()} />);
+    save();
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('sends the hours together, so a new end never lands beside a start moved meanwhile', () => {
+    expect(eventChangesOf(event(), { ...eventValues(event()), endTime: '11:00' })).toEqual({
+      allDay: false,
+      startTime: '09:00',
+      endTime: '11:00',
+    });
+  });
+});

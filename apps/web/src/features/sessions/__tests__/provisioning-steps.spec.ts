@@ -1,6 +1,6 @@
 import type { SessionStartStep } from '@oppenheimer/frontend-consumer';
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import { provisioningSteps } from '../lib/provisioning-steps';
 
 /**
@@ -9,8 +9,7 @@ import { provisioningSteps } from '../lib/provisioning-steps';
  */
 
 // Key plus arguments, so an assertion reads which string and with what.
-const t = ((key: string, args?: Record<string, unknown>) =>
-  args ? `${key}${JSON.stringify(args)}` : key) as unknown as TFunction;
+const t = echoTranslator((key, args) => (args ? `${key}${JSON.stringify(args)}` : key));
 
 const step = (
   id: SessionStartStep['id'],

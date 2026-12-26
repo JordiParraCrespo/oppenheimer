@@ -1,46 +1,31 @@
-import type { ConfigService } from '@nestjs/config';
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { ConfigService } from '@nestjs/config';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { CapabilitiesService } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CredentialIssuanceResolver } from '../../../../auth/application/credential-issuance.resolver';
 import type { CredentialOwnerPort } from '../../../../auth/application/credential-owner.port';
+import { hostPairingTokenRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostPairingTokenRepositoryPort } from '../../../database/host-pairing-token.repository.port';
 import { HostPairingTokenEntity } from '../../../domain/host-pairing-token.entity';
 import { hashPairingTokenSecret } from '../../../domain/pairing-token-secret.factory';
-import type { RunnerReleaseConfig } from '../../../infrastructure/runner-release.config';
+import { RunnerReleaseConfig } from '../../../infrastructure/runner-release.config';
 import { MintPairingTokenCommand } from '../mint-pairing-token.command';
 import { MintPairingTokenCommandHandler } from '../mint-pairing-token.command-handler';
 
 /** The pairing settings `hosts.config.ts` registers, at their defaults. */
 const MAX_SPENDABLE_TOKENS = 5;
-const configWith = (overrides: Record<string, number> = {}) => {
-  const values: Record<string, number> = {
+const configWith = (overrides: Record<string, number> = {}) =>
+  new ConfigService({
     'hosts.pairingTokenTtlSeconds': 3_600,
     'hosts.maxUnspentPairingTokens': MAX_SPENDABLE_TOKENS,
     ...overrides,
-  };
-  return {
-    getOrThrow: (key: string) => {
-      if (!(key in values)) throw new Error(`Missing config ${key}`);
-      return values[key];
-    },
-  } as unknown as ConfigService;
-};
+  });
 const config = configWith();
 
 describe('MintPairingTokenCommandHandler', () => {
   let tokens: Pick<HostPairingTokenRepositoryPort, 'insertWithinCap' | 'findOneById'>;
-  /**
-   * `isConfigured` is a getter on the real thing, so the double is a plain
-   * mutable object: one test turns it off to assert the refusal.
-   */
-  let release: {
-    isConfigured: boolean;
-    installScriptSha256: string | null;
-    installCommandFor: (secret: string, accountId: string) => string;
-    agentPromptFor: (secret: string, accountId: string) => string;
-  };
+  let release: RunnerReleaseConfig;
   let handler: MintPairingTokenCommandHandler;
   let emailVerified: boolean;
   let owners: CredentialOwnerPort;
@@ -50,12 +35,14 @@ describe('MintPairingTokenCommandHandler', () => {
       insertWithinCap: vi.fn().mockResolvedValue(true),
       findOneById: vi.fn().mockResolvedValue(None),
     };
-    release = {
-      isConfigured: true,
-      installScriptSha256: 'ab'.repeat(32),
-      installCommandFor: vi.fn((secret: string) => `curl … --token ${secret}`),
-      agentPromptFor: vi.fn((secret: string) => `install it, token ${secret}`),
-    };
+    release = new RunnerReleaseConfig(
+      new ConfigService({
+        'hosts.installUrl': 'https://get.example.com/install.sh',
+        'hosts.releaseBaseUrl': 'https://get.example.com/releases',
+        'hosts.signingKeyFingerprint': 'f'.repeat(64),
+        'hosts.installSha256': 'ab'.repeat(32),
+      }),
+    );
     emailVerified = true;
     owners = {
       findActiveOwner: vi.fn(),
@@ -70,14 +57,14 @@ describe('MintPairingTokenCommandHandler', () => {
       })),
     };
     handler = new MintPairingTokenCommandHandler(
-      tokens as HostPairingTokenRepositoryPort,
-      release as RunnerReleaseConfig,
+      hostPairingTokenRepositoryFake(tokens),
+      release,
       config,
       new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),
     );
   });
 
-  const scope = {} as AccessScope;
+  const scope = emptyScope('jordi');
   const command = (replaces?: string) =>
     new MintPairingTokenCommand({
       userId: 'jordi',
@@ -140,7 +127,7 @@ describe('MintPairingTokenCommandHandler', () => {
     const result = await handler.execute(command());
 
     const token = inserted();
-    const secret = /--token (\S+)/.exec(result.installCommand)?.[1] as string;
+    const secret = /REGISTRATION_TOKEN=(\S+)/.exec(result.installCommand)?.[1] as string;
 
     expect(secret).toMatch(/^opr_reg_/);
     expect(token.tokenHash).toBe(hashPairingTokenSecret(secret));
@@ -165,8 +152,8 @@ describe('MintPairingTokenCommandHandler', () => {
 
   it('honours a deployment’s own lifetime, in the expiry and in the refusal', async () => {
     handler = new MintPairingTokenCommandHandler(
-      tokens as HostPairingTokenRepositoryPort,
-      release as RunnerReleaseConfig,
+      hostPairingTokenRepositoryFake(tokens),
+      release,
       configWith({ 'hosts.pairingTokenTtlSeconds': 900 }),
       new CredentialIssuanceResolver(owners, new CapabilitiesService({ email_delivery: true })),
     );
@@ -185,7 +172,7 @@ describe('MintPairingTokenCommandHandler', () => {
   });
 
   it('refuses to mint what nobody could spend', async () => {
-    release.isConfigured = false;
+    vi.spyOn(release, 'isConfigured', 'get').mockReturnValue(false);
 
     await expect(handler.execute(command())).rejects.toMatchObject({ code: 'HOSTS_004' });
     expect(tokens.insertWithinCap).not.toHaveBeenCalled();

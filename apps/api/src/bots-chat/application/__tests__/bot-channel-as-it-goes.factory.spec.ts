@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
-import { whatsappContactTurn, whatsappTurn } from '../../domain/bot-whatsapp-turn.policy';
-import { BotChannelAsItGoesFactory } from '../bot-channel-as-it-goes.factory';
-import type { BotChannelReplyResolver } from '../bot-channel-reply.resolver';
-import { type TranscriptWrite, TurnTranscript } from '../turn-transcript.policy';
+import { botChannelReplyResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { whatsappContactTurn, whatsappTurn } from '../../domain/channels/bot-whatsapp-turn.policy';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { BotChannelAsItGoesFactory } from '../channels/bot-channel-as-it-goes.factory';
+import { type TranscriptWrite, TurnTranscript } from '../turns/turn-transcript.policy';
 
 /**
  * The owner's message on a channel hears from the bot as it works: what the
@@ -41,11 +41,12 @@ async function setup(turn: BotTurnEntity) {
     send: vi.fn().mockResolvedValue(1),
     started: vi.fn().mockResolvedValue(undefined),
   };
-  const write = await new BotChannelAsItGoesFactory(
-    channel as unknown as BotChannelReplyResolver,
-  ).wrap(turn, async (each) => {
-    stored.push(each);
-  });
+  const write = await new BotChannelAsItGoesFactory(botChannelReplyResolverFake(channel)).wrap(
+    turn,
+    async (each) => {
+      stored.push(each);
+    },
+  );
   const transcript = new TurnTranscript(turn);
   const run = async (events: Parameters<TurnTranscript['apply']>[0][]) => {
     for (const each of events.flatMap((event) => transcript.apply(event))) await write(each);
@@ -93,7 +94,7 @@ describe('BotChannelAsItGoesFactory', () => {
     });
     const write = vi.fn();
     await expect(
-      new BotChannelAsItGoesFactory({} as BotChannelReplyResolver).wrap(turn, write),
+      new BotChannelAsItGoesFactory(botChannelReplyResolverFake()).wrap(turn, write),
     ).resolves.toBe(write);
   });
 
@@ -132,7 +133,11 @@ describe('BotChannelAsItGoesFactory', () => {
     await run([ack, call('c1')]);
     await run([
       done('c1'),
-      { type: 'steered', steers: [{ id: randomUUID(), text: 'Is the deploy one of them?' }] },
+      {
+        type: 'steered',
+        callId: 'c1',
+        steers: [{ id: randomUUID(), text: 'Is the deploy one of them?' }],
+      },
       { type: 'text.done', text: 'Yes, the deploy is one of them.' },
       call('c2'),
       done('c2'),
@@ -150,7 +155,7 @@ describe('BotChannelAsItGoesFactory', () => {
   // acknowledgement twice in one message.
   it('sends a line the turn stored twice only once', async () => {
     const { channel, run } = await setup(owners());
-    await run([ack, { type: 'retrying', reason: 'unavailable' }, ack, call('c1')]);
+    await run([ack, { type: 'retrying', reason: 'unavailable', delayMs: null }, ack, call('c1')]);
     expect(channel.send.mock.calls.map(([, text]) => text)).toEqual([
       'On it, checking your sessions.',
     ]);
@@ -190,7 +195,7 @@ describe('BotChannelAsItGoesFactory', () => {
     );
     const write = vi.fn();
     await expect(
-      new BotChannelAsItGoesFactory({} as BotChannelReplyResolver).wrap(turn, write),
+      new BotChannelAsItGoesFactory(botChannelReplyResolverFake()).wrap(turn, write),
     ).resolves.toBe(write);
   });
 });

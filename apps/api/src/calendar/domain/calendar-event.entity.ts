@@ -3,7 +3,7 @@ import {
   AggregateRoot,
   ArgumentInvalidException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { CALENDAR_EVENT_NOTES_MAX, CALENDAR_EVENT_TITLE_MAX } from '@oppenheimer/shared';
 import { timesFitTheDay } from './calendar-range.policy';
 

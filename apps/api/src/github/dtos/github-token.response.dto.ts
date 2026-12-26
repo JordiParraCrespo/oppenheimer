@@ -1,5 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PaginatedResponseDto } from '@oppenheimer/backend-core';
 import { GITHUB_TOKEN_KINDS, type GithubTokenKind } from '@oppenheimer/shared';
+import { ListPageResponseDto } from '../../config/list-page.dto';
+import { RepositoryListMetaDto } from './repository.response.dto';
 
 export class GithubTokenRepositoryDto {
   @ApiProperty({ description: 'GitHub’s own repository id.', example: 831004242 })
@@ -61,7 +64,8 @@ export class GithubTokenResponseDto {
 
   @ApiProperty({
     type: [GithubTokenRepositoryDto],
-    description: 'What the token opened when it was last checked, archived ones aside.',
+    description:
+      'What the token opened when it was last checked, archived ones aside. A check reads the first thousand.',
   })
   repositories!: GithubTokenRepositoryDto[];
 
@@ -91,3 +95,12 @@ export class GithubTokenReadsResponseDto {
   @ApiProperty({ description: 'Whether the caller pinned that token to this repository.' })
   pinned!: boolean;
 }
+
+/** One page of a person’s GitHub tokens, oldest first. */
+export class GithubTokenPageResponseDto extends ListPageResponseDto(GithubTokenResponseDto) {}
+
+/** One page of the repositories the caller's tokens open, by name. */
+export class GithubTokenReadsPageResponseDto extends PaginatedResponseDto(
+  GithubTokenReadsResponseDto,
+  RepositoryListMetaDto,
+) {}

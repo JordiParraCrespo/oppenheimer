@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { requireFound } from '@oppenheimer/backend-core';
+import { ProjectNotFoundError } from '../../application/project-errors.factory';
 import type { ProjectRepositoryPort } from '../../database/project.repository.port';
 import type { ProjectEntity } from '../../domain/project.entity';
-import { ProjectErrors } from '../../domain/projects.errors';
 import { PROJECT_REPOSITORY } from '../../projects.di-tokens';
 import { FindProjectQuery } from './find-project.query';
 
@@ -16,9 +15,9 @@ export class FindProjectQueryHandler implements IQueryHandler<FindProjectQuery, 
 
   async execute(query: FindProjectQuery): Promise<ProjectEntity> {
     const found = await this.projects.findOneById(query.scope, query.projectId);
-
-    return requireFound(found, ProjectErrors.NOT_FOUND, {
-      detail: `No project with id ${query.projectId}`,
-    });
+    if (found.isNone()) {
+      throw new ProjectNotFoundError({ detail: `No project with id ${query.projectId}` });
+    }
+    return found.unwrap();
   }
 }

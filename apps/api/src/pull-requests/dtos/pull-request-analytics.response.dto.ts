@@ -327,7 +327,7 @@ export class PullRequestAnalyticsResponseDto {
 
   @ApiProperty({
     description:
-      'False when more pull requests closed in the window than one read takes in full; the figures then count the most recently closed.',
+      'False when more pull requests closed in the window than one read takes in full, or a repository has more open than are listed; the figures then count the most recent ones.',
   })
   complete!: boolean;
 

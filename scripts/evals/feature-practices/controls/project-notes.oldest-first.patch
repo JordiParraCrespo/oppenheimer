@@ -1,0 +1,13 @@
+diff --git a/apps/api/src/projects/database/project-note.repository.ts b/apps/api/src/projects/database/project-note.repository.ts
+index 62bd7cb9..6b7e54fb 100644
+--- a/apps/api/src/projects/database/project-note.repository.ts
++++ b/apps/api/src/projects/database/project-note.repository.ts
+@@ -44,7 +44,7 @@ export class ProjectNoteRepository implements ProjectNoteRepositoryPort {
+ 
+   async findByProject(project: VerifiedProject): Promise<ProjectNoteView[]> {
+     const rows = await this.notesOf(project)
+-      .orderBy('note.createdAt', 'DESC')
++      .orderBy('note.createdAt', 'ASC')
+       .addOrderBy('note.id', 'DESC')
+       .getRawMany<ProjectNoteRow>();
+     return rows.map((row) => this.mapper.toView(row));

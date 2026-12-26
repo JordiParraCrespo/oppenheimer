@@ -22,7 +22,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotQuestionMapper } from '../../bot-question.mapper';
-import type { BotQuestionEntity } from '../../domain/bot-question.entity';
+import type { BotQuestionEntity } from '../../domain/questions/bot-question.entity';
 import { BotQuestionResponseDto } from '../../dtos/bot-question.response.dto';
 import { FindBotQuestionQuery } from '../../queries/find-bot-question/find-bot-question.query';
 import { DismissBotQuestionCommand } from './dismiss-bot-question.command';

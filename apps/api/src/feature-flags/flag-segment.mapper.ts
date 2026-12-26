@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
+import { flagSegmentCursor } from './application/flag-segment-cursor.policy';
 import { FlagSegmentOrmEntity } from './database/flag-segment.orm-entity';
 import { FlagSegmentEntity } from './domain/flag-segment.entity';
+import type { FlagSegmentPageResponseDto } from './dtos/flag-segment.response.dto';
 import { FlagSegmentResponseDto } from './dtos/flag-segment.response.dto';
 
 @Injectable()
@@ -45,5 +49,14 @@ export class FlagSegmentMapper
     dto.updatedBy = entity.updatedBy;
     dto.updatedAt = entity.updatedAt;
     return dto;
+  }
+
+  toPageResponse(
+    page: ListPage<{ entity: FlagSegmentEntity; usedBy: string[] }>,
+    limit: number,
+  ): FlagSegmentPageResponseDto {
+    return toListPageResponse(page, limit, flagSegmentCursor.encode, ({ entity, usedBy }) =>
+      this.toResponse(entity, usedBy),
+    );
   }
 }

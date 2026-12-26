@@ -82,6 +82,9 @@ type Options struct {
 type Device struct {
 	opts   Options
 	logger *slog.Logger
+	// life is what every client connects and reconnects on; Close ends it.
+	life context.Context
+	end  context.CancelFunc
 
 	mu        sync.Mutex
 	db        *sql.DB
@@ -92,6 +95,10 @@ type Device struct {
 	kept      *Kept
 	ids       *identities
 	handler   uint32
+	// handling counts the events being handled; idle, made by Close, is
+	// closed when the last of them is done.
+	handling int
+	idle     chan struct{}
 
 	groups sync.Map // types.JID → groupName
 
@@ -117,7 +124,8 @@ func New(opts Options) *Device {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Device{opts: opts, logger: logger}
+	life, end := context.WithCancel(context.Background())
+	return &Device{opts: opts, logger: logger, life: life, end: end}
 }
 
 func init() {
@@ -167,8 +175,9 @@ func (d *Device) Open(ctx context.Context, listener app.Events) (app.Paired, err
 	}
 	d.mu.Lock()
 	d.db, d.container, d.events, d.outbox, d.kept, d.ids = db, container, listener, outbox, kept, ids
-	d.useClientLocked(device)
+	retire := d.useClientLocked(device)
 	d.mu.Unlock()
+	retire()
 	if device.ID == nil {
 		return app.Paired{}, nil
 	}
@@ -214,13 +223,19 @@ func announceVersion(version store.WAVersionContainer) bool {
 	return true
 }
 
-// useClientLocked makes the client for device, replacing any earlier one.
-func (d *Device) useClientLocked(device *store.Device) {
-	if d.client != nil {
-		d.client.RemoveEventHandler(d.handler)
-		d.client.Disconnect()
+// useClientLocked makes the client for device, replacing any earlier one. The
+// caller runs retire once it has let d.mu go: it waits for the events the
+// earlier client is having handled, and those take d.mu.
+func (d *Device) useClientLocked(device *store.Device) (retire func()) {
+	retire = func() {}
+	if earlier, handler := d.client, d.handler; earlier != nil {
+		retire = func() {
+			earlier.RemoveEventHandler(handler)
+			earlier.Disconnect()
+		}
 	}
 	client := whatsmeow.NewClient(device, waLog.Noop)
+	client.BackgroundEventCtx = d.life
 	client.ManualHistorySyncDownload = true
 	client.EnableAutoReconnect = true
 	client.AutoReconnectHook = func(error) bool {
@@ -228,18 +243,19 @@ func (d *Device) useClientLocked(device *store.Device) {
 		return true
 	}
 	d.client = client
-	d.handler = client.AddEventHandler(d.onEvent)
+	d.handler = client.AddEventHandler(func(raw any) { d.onEvent(client, raw) })
+	return retire
 }
 
-func (d *Device) current() (*whatsmeow.Client, app.Events) {
+func (d *Device) current() *whatsmeow.Client {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.client, d.events
+	return d.client
 }
 
 // Connect brings the stored device online; whatsmeow keeps it there.
 func (d *Device) Connect(ctx context.Context) error {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil {
 		return errors.New("whatsapp store not open")
 	}
@@ -257,9 +273,10 @@ func (d *Device) Pair(ctx context.Context, onCode func(code string, expires time
 		d.mu.Unlock()
 		return app.Paired{}, errors.New("whatsapp store not open")
 	}
-	d.useClientLocked(d.container.NewDevice())
+	retire := d.useClientLocked(d.container.NewDevice())
 	client := d.client
 	d.mu.Unlock()
+	retire()
 	d.refreshVersion(ctx)
 
 	codes, err := client.GetQRChannel(ctx)
@@ -295,7 +312,7 @@ func (d *Device) Pair(ctx context.Context, onCode func(code string, expires time
 // WhatsApp cannot be told, the keys are deleted anyway, and the phone drops
 // the device once it stops answering.
 func (d *Device) Logout(ctx context.Context) error {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil || client.Store.ID == nil {
 		return nil
 	}
@@ -306,18 +323,20 @@ func (d *Device) Logout(ctx context.Context) error {
 			return errors.Join(err, deleteErr)
 		}
 	}
+	retire := func() {}
 	d.mu.Lock()
 	if d.container != nil {
-		d.useClientLocked(d.container.NewDevice())
+		retire = d.useClientLocked(d.container.NewDevice())
 	}
 	d.mu.Unlock()
+	retire()
 	return err
 }
 
 // Send sends a text message, quoting the message it replies to when there is
 // one.
 func (d *Device) Send(ctx context.Context, chatID, text string, quote *domain.Quote) (string, time.Time, error) {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil || !client.IsLoggedIn() {
 		return "", time.Time{}, domain.ErrNotConnected
 	}
@@ -337,7 +356,7 @@ func (d *Device) Send(ctx context.Context, chatID, text string, quote *domain.Qu
 // push-to-talk, so the phone draws a playable voice note. The audio is only
 // ever in memory: nothing is written to the host's disk.
 func (d *Device) SendVoice(ctx context.Context, chatID string, audio []byte, seconds int) (string, time.Time, error) {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil || !client.IsLoggedIn() {
 		return "", time.Time{}, domain.ErrNotConnected
 	}
@@ -360,7 +379,7 @@ func (d *Device) SendVoice(ctx context.Context, chatID string, audio []byte, sec
 // takes the number's reaction back when emoji is empty. WhatsApp keeps one
 // reaction per person on a message, so a new one replaces the last.
 func (d *Device) React(ctx context.Context, chatID, messageID, senderID, emoji string) (string, time.Time, error) {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil || !client.IsLoggedIn() {
 		return "", time.Time{}, domain.ErrNotConnected
 	}
@@ -392,7 +411,7 @@ func rateLimited(err error) error {
 // and decrypts it, from the serialized message ref holds. One WhatsApp says
 // is past max is refused before anything is downloaded.
 func (d *Device) Download(ctx context.Context, kind domain.KeptKind, ref []byte, max int) ([]byte, string, error) {
-	client, _ := d.current()
+	client := d.current()
 	if client == nil || !client.IsLoggedIn() {
 		return nil, "", domain.ErrNotConnected
 	}
@@ -410,15 +429,26 @@ func (d *Device) Download(ctx context.Context, kind domain.KeptKind, ref []byte,
 	return data, mimetype, nil
 }
 
-// Close disconnects and closes the file.
+// Close disconnects for good and closes the file, once the events being
+// handled are done with it: WhatsApp does not send again a message this device
+// already decrypted, so one that finds the file closed is lost.
 func (d *Device) Close() {
+	d.end()
+	client := d.current()
+	client.Disconnect()
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.client != nil {
-		d.client.Disconnect()
+	if d.handling > 0 {
+		idle := make(chan struct{})
+		d.idle = idle
+		d.mu.Unlock()
+		<-idle
+		d.mu.Lock()
 	}
-	if d.db != nil {
-		_ = d.db.Close()
+	db := d.db
+	d.db, d.container, d.client, d.outbox, d.kept, d.ids = nil, nil, nil, nil, nil, nil
+	d.mu.Unlock()
+	if db != nil {
+		_ = db.Close()
 	}
 }
 
@@ -509,11 +539,18 @@ func (d *Device) ClearKept(ctx context.Context) error {
 
 // events
 
-func (d *Device) onEvent(raw any) {
-	client, listener := d.current()
-	if listener == nil || client == nil {
+// onEvent handles what client reports. An event of a client another has
+// replaced is dropped: it says nothing about the device there is now.
+func (d *Device) onEvent(client *whatsmeow.Client, raw any) {
+	d.mu.Lock()
+	if d.client != client || d.events == nil {
+		d.mu.Unlock()
 		return
 	}
+	d.handling++
+	listener := d.events
+	d.mu.Unlock()
+	defer d.handled()
 	switch evt := raw.(type) {
 	case *events.Message:
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -622,6 +659,15 @@ func (d *Device) sendIdentitiesWith(ctx context.Context, ids *identities, listen
 	listener.Identities(changes)
 }
 
+func (d *Device) handled() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.handling--; d.handling == 0 && d.idle != nil {
+		close(d.idle)
+		d.idle = nil
+	}
+}
+
 // readChatsSoon reads the device's chats once the changes around it settle,
 // and no sooner than chatsEvery after the last read.
 func (d *Device) readChatsSoon(client *whatsmeow.Client, listener app.Events) {
@@ -632,7 +678,7 @@ func (d *Device) readChatsSoon(client *whatsmeow.Client, listener app.Events) {
 	}
 	wait := max(chatsSettle, chatsEvery-time.Since(d.chatsAt))
 	d.chatsTimer = time.AfterFunc(wait, func() {
-		if current, _ := d.current(); current != client {
+		if d.current() != client {
 			return
 		}
 		d.chatsMu.Lock()
@@ -717,7 +763,7 @@ func (d *Device) reconnectOutdated(client *whatsmeow.Client) {
 			slog.String("version", store.GetWAVersion().String()))
 		return
 	}
-	if current, _ := d.current(); current != client {
+	if d.current() != client {
 		return
 	}
 	if err := client.Connect(); err != nil {

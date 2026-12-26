@@ -1,4 +1,6 @@
-import type { WebSocket } from 'ws';
+import { Socket } from 'node:net';
+import { vi } from 'vitest';
+import { WebSocket } from 'ws';
 
 /*
  * Waiting on events instead of the clock, for the relay's socket specs: a
@@ -36,6 +38,28 @@ export function held<T>(value: T): Held<T> {
     entered,
     release,
   };
+}
+
+/**
+ * An open `ws` socket with no network under it, for a test that drives the
+ * buffer, the clock or the database itself: what the relay asks of it is
+ * recorded, and what a runner sends is emitted on it.
+ */
+export function openSocketFake({ bufferedAmount = 0 } = {}) {
+  const socket = new WebSocket('ws://relay.test', {
+    createConnection: () => new Socket(),
+    finishRequest: () => {},
+  });
+  vi.spyOn(socket, 'readyState', 'get').mockReturnValue(WebSocket.OPEN);
+  vi.spyOn(socket, 'bufferedAmount', 'get').mockReturnValue(bufferedAmount);
+  return Object.assign(socket, {
+    send: vi.fn(),
+    close: vi.fn(),
+    ping: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
+    terminate: vi.fn(),
+  });
 }
 
 /**

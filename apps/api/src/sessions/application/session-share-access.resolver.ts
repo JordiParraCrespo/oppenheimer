@@ -1,11 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import type { SessionShareRepositoryPort } from '../database/session-share.repository.port';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import type { SessionShareEntity, SessionShareViewer } from '../domain/session-share.entity';
-import { SessionErrors } from '../domain/sessions.errors';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import { SESSION_SHARE_REPOSITORY, WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
+import {
+  SessionShareNotFoundError,
+  SessionShareNotInvitedError,
+  SessionShareSignInRequiredError,
+} from './session-errors.factory';
 
 export interface OpenedShare {
   share: SessionShareEntity;
@@ -36,20 +39,20 @@ export class SessionShareAccessResolver {
   ) {}
 
   async open(slug: string, viewer: SessionShareViewer | null): Promise<OpenedShare> {
-    if (!viewer) throw new AppError(SessionErrors.SHARE_SIGN_IN_REQUIRED);
+    if (!viewer) throw new SessionShareSignInRequiredError();
     const found = await this.shares.findOneBySlug(slug);
-    if (found.isNone()) throw new AppError(SessionErrors.SHARE_NOT_FOUND);
+    if (found.isNone()) throw new SessionShareNotFoundError();
     const share = found.unwrap();
     switch (share.refusalFor(viewer)) {
       case 'gone':
-        throw new AppError(SessionErrors.SHARE_NOT_FOUND);
+        throw new SessionShareNotFoundError();
       case 'not_invited':
-        throw new AppError(SessionErrors.SHARE_NOT_INVITED);
+        throw new SessionShareNotInvitedError();
     }
     const loaded = await this.sessions.findOneByIdForMachine(share.sessionId);
     const session = loaded.isSome() ? loaded.unwrap() : null;
     if (!session || session.organizationId !== share.organizationId || session.isResolved) {
-      throw new AppError(SessionErrors.SHARE_NOT_FOUND);
+      throw new SessionShareNotFoundError();
     }
     return { share, session, viewer };
   }

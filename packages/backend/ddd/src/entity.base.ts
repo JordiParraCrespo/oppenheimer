@@ -40,9 +40,9 @@ export abstract class Entity<EntityProps> {
   constructor({ id, createdAt, updatedAt, props }: CreateEntityProps<EntityProps>) {
     this.setId(id);
     this.validateProps(props);
-    const now = new Date();
-    this._createdAt = createdAt ?? now;
-    this._updatedAt = updatedAt ?? now;
+    const now = Date.now();
+    this._createdAt = new Date(createdAt?.getTime() ?? now);
+    this._updatedAt = new Date(updatedAt?.getTime() ?? now);
     this.props = props;
     this.validate();
   }
@@ -51,12 +51,18 @@ export abstract class Entity<EntityProps> {
     return this._id;
   }
 
+  /**
+   * The timestamps are held as private copies and handed out as fresh ones: a
+   * `Date` is mutable, so sharing one with a caller (the row it was mapped
+   * from, a `now` passed to several entities, a reader of `getProps()`) would
+   * let a `setTime` anywhere rewrite this entity's history.
+   */
   get createdAt(): Date {
-    return this._createdAt;
+    return new Date(this._createdAt.getTime());
   }
 
   get updatedAt(): Date {
-    return this._updatedAt;
+    return new Date(this._updatedAt.getTime());
   }
 
   /**
@@ -64,7 +70,7 @@ export abstract class Entity<EntityProps> {
    * handed the time it acts at.
    */
   protected setUpdatedAt(at: Date = new Date()): void {
-    this._updatedAt = at;
+    this._updatedAt = new Date(at.getTime());
   }
 
   static isEntity(entity: unknown): entity is Entity<unknown> {
@@ -88,8 +94,8 @@ export abstract class Entity<EntityProps> {
   public getProps(): EntityProps & BaseEntityProps {
     const propsCopy = {
       id: this._id,
-      createdAt: this._createdAt,
-      updatedAt: this._updatedAt,
+      createdAt: this.createdAt,
+      updatedAt: this.updatedAt,
       ...this.props,
     };
     return Object.freeze(propsCopy);
@@ -100,8 +106,8 @@ export abstract class Entity<EntityProps> {
     const plainProps = convertPropsToObject(this.props);
     const result = {
       id: this._id,
-      createdAt: this._createdAt,
-      updatedAt: this._updatedAt,
+      createdAt: this.createdAt,
+      updatedAt: this.updatedAt,
       ...(plainProps as object),
     };
     return Object.freeze(result);

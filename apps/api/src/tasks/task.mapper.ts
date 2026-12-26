@@ -14,6 +14,19 @@ import {
   TaskSessionLinkResponseDto,
 } from './dtos/task.response.dto';
 
+/** The task columns the plan summary reads, and no others. */
+export const SUMMARY_COLUMNS = [
+  'id',
+  'projectId',
+  'milestoneId',
+  'status',
+  'title',
+  'dueDate',
+  'blockedReason',
+] as const satisfies readonly (keyof PlanSummaryTask & keyof TaskOrmEntity)[];
+
+type SummaryRecord = Pick<TaskOrmEntity, (typeof SUMMARY_COLUMNS)[number]>;
+
 @Injectable()
 export class TaskMapper implements Mapper<TaskEntity, TaskOrmEntity, TaskResponseDto> {
   toPersistence(entity: TaskEntity): TaskOrmEntity {
@@ -157,16 +170,16 @@ export class TaskMapper implements Mapper<TaskEntity, TaskOrmEntity, TaskRespons
     };
   }
 
-  /** What `summarizePlan` reads of a task. */
-  toSummaryTask(entity: TaskEntity): PlanSummaryTask {
+  /** What `summarizePlan` reads of a task, from a row of `SUMMARY_COLUMNS`. */
+  toSummaryTask(record: SummaryRecord): PlanSummaryTask {
     return {
-      id: entity.id,
-      projectId: entity.projectId,
-      milestoneId: entity.milestoneId,
-      status: entity.status,
-      title: entity.title,
-      dueDate: entity.dueDate,
-      blockedReason: entity.blockedReason,
+      id: record.id,
+      projectId: record.projectId,
+      milestoneId: record.milestoneId ?? null,
+      status: record.status,
+      title: record.title,
+      dueDate: record.dueDate ?? null,
+      blockedReason: record.blockedReason ?? null,
     };
   }
 }

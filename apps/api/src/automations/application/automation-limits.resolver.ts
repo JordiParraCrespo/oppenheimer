@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Duration } from '@oppenheimer/backend-core';
 import { AUTOMATION_SETTINGS_REPOSITORY } from '../automations.di-tokens';
 import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import {
@@ -35,6 +36,12 @@ export class AutomationLimitsResolver {
     return this.settings.find(organizationId);
   }
 
+  /** Many workspaces' effective limits, with no automation's overrides, in one read. */
+  async resolveMany(organizationIds: readonly string[]): Promise<Map<string, AutomationLimits>> {
+    const workspaces = await this.settings.findMany(organizationIds);
+    return new Map([...workspaces].map(([id, limits]) => [id, this.resolveWith(limits)]));
+  }
+
   /** {@link resolve} over overrides the caller already read: pure, no I/O. */
   resolveWith(
     workspace: WorkspaceLimits,
@@ -45,7 +52,7 @@ export class AutomationLimitsResolver {
 
   /** The platform's run-limit ceiling: no workspace lets a run live longer than this. */
   get maxRunCeilingMs(): number {
-    return this.platform.ceilings.maxRunSeconds * 1000;
+    return Duration.seconds(this.platform.ceilings.maxRunSeconds).toMilliseconds();
   }
 
   get schedulerBatch(): number {

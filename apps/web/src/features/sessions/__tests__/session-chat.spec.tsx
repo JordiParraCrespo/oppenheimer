@@ -14,7 +14,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { useChatState } from '../hooks/use-session-chat';
 import { createFileHandOff } from '../lib/file-hand-off';
 import { SessionChat } from '../sections/session-chat';
@@ -46,12 +47,8 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
-beforeAll(() => {
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    disconnect() {}
-    unobserve() {}
-  } as unknown as typeof ResizeObserver;
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   // jsdom lays nothing out, so it has no element scrolling to stub around.
   Element.prototype.scrollTo ??= () => {};
 });

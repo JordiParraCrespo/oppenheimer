@@ -1,5 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { TaskActivityFields } from '../../domain/bot-task-wake.policy';
+import type { TaskActivityFields } from '../../domain/subscriptions/bot-task-wake.policy';
 
 /**
  * Wake a bot for a change to a task on a project or milestone it follows;

@@ -7,6 +7,7 @@ import {
   gitRefSchema,
   installationIdSchema,
 } from './primitives.js';
+import { uuidSchema } from './scalars.js';
 
 /**
  * A project is a **saved scope a person creates**: the repositories its
@@ -65,7 +66,7 @@ const projectFields = {
   name: displayNameSchema,
   repositories: projectRepositoriesSchema,
   /** A host the caller can use. Null clears it. A suggestion, never a grant. */
-  defaultHostId: z.string().uuid().nullable(),
+  defaultHostId: uuidSchema.nullable(),
   /** An agent from the catalog. Null clears it. */
   defaultAgent: codingAgentSchema.nullable(),
 };
@@ -81,15 +82,11 @@ export const createProjectSchema = z.object({
 export type CreateProjectDto = z.infer<typeof createProjectSchema>;
 
 /**
- * `PATCH /projects/{id}`. Every field optional, so a name-only caller keeps
- * working; an absent field is left as it is, and `null` clears a default.
+ * `PATCH /projects/{id}`: the create body with every field optional, so a
+ * name-only caller keeps working; an absent field is left as it is, and `null`
+ * clears a default.
  */
-export const updateProjectSchema = z.object({
-  name: projectFields.name.optional(),
-  repositories: projectFields.repositories.optional(),
-  defaultHostId: projectFields.defaultHostId.optional(),
-  defaultAgent: projectFields.defaultAgent.optional(),
-});
+export const updateProjectSchema = createProjectSchema.partial();
 
 export type UpdateProjectDto = z.infer<typeof updateProjectSchema>;
 
@@ -151,11 +148,16 @@ export const listProjectsQuerySchema = z.object({
   ids: z
     .preprocess(
       (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
-      z.array(z.string().trim().uuid()).min(1).max(PROJECT_IDS_MAX),
+      z.array(z.string().trim().guid()).min(1).max(PROJECT_IDS_MAX),
     )
     .optional(),
   cursor: z.string().min(1).max(512).optional(),
-  limit: z.coerce.number().int().min(1).max(PAGINATION.MAX_LIMIT).default(PROJECTS_PAGE_SIZE),
+  limit: z.coerce
+    .number<number>()
+    .int()
+    .min(1)
+    .max(PAGINATION.MAX_LIMIT)
+    .default(PROJECTS_PAGE_SIZE),
 });
 
 export type ListProjectsQueryDto = z.infer<typeof listProjectsQuerySchema>;

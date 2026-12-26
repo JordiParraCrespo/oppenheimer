@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import { AUTOMATION_REPOSITORY } from '../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import type { AutomationEntity } from '../domain/automation.entity';
-import { AutomationErrors } from '../domain/automations.errors';
+import { AutomationNotFoundError } from './automation-errors.factory';
 
 /**
  * A bot's routine, loaded for a write a bot or its Routines tab makes:
@@ -23,9 +23,9 @@ export class BotRoutineResolver {
   async require(scope: AccessScope, botId: string, routineId: string): Promise<AutomationEntity> {
     const routine = requireFound(
       await this.automations.findOneById(scope, routineId),
-      AutomationErrors.NOT_FOUND,
+      AutomationNotFoundError,
     );
-    if (!routine.isRoutineOf(botId)) throw new AppError(AutomationErrors.NOT_FOUND);
+    if (!routine.isRoutineOf(botId)) throw new AutomationNotFoundError();
     return routine;
   }
 }

@@ -4,8 +4,8 @@ import {
   columnOf,
   dueDayLabel,
   filingOf,
-  TaskEntity,
 } from '@oppenheimer/frontend-consumer';
+import { taskEntity } from '@oppenheimer/frontend-consumer/testing';
 import type { TaskPriority, TaskStatus } from '@oppenheimer/shared/schemas/task';
 import { describe, expect, it } from 'vitest';
 import { boardSearchSchema } from '../lib/board-search';
@@ -23,31 +23,25 @@ function task(
     priority: TaskPriority | null;
   }> = {},
 ) {
-  return new TaskEntity(
+  return taskEntity({
     id,
-    overrides.projectId ?? 'p-1',
-    overrides.milestoneId ?? null,
-    overrides.status ?? 'todo',
-    overrides.rank ?? id,
-    `Task ${id}`,
-    '',
-    overrides.dueDate ?? null,
-    overrides.dueTime ?? null,
-    overrides.completedAt !== undefined
-      ? overrides.completedAt
-      : overrides.status === 'done'
-        ? new Date('2026-10-01T00:00:00Z')
-        : null,
-    [],
-    new Date('2026-10-01T00:00:00Z'),
-    new Date('2026-10-01T00:00:00Z'),
-    null,
-    1,
-    null,
-    'person',
-    null,
-    overrides.priority ?? null,
-  );
+    projectId: overrides.projectId ?? 'p-1',
+    milestoneId: overrides.milestoneId ?? null,
+    status: overrides.status ?? 'todo',
+    rank: overrides.rank ?? id,
+    title: `Task ${id}`,
+    dueDate: overrides.dueDate ?? null,
+    dueTime: overrides.dueTime ?? null,
+    completedAt:
+      overrides.completedAt !== undefined
+        ? overrides.completedAt
+        : overrides.status === 'done'
+          ? new Date('2026-10-01T00:00:00Z')
+          : null,
+    createdAt: new Date('2026-10-01T00:00:00Z'),
+    updatedAt: new Date('2026-10-01T00:00:00Z'),
+    priority: overrides.priority ?? null,
+  });
 }
 
 /**

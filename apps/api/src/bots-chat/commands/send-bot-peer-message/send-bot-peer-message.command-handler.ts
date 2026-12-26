@@ -4,13 +4,13 @@ import { BOT_PROVIDER_CATALOG, botDefaultModel } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP, MODEL_PROVIDER_CREDENTIAL_REPOSITORY } from '../../../bots/bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../../bots/database/model-provider-credential.repository.port';
-import { BotPeerImagesResolver } from '../../application/bot-peer-images.resolver';
+import { BotPeerImagesResolver } from '../../application/peers/bot-peer-images.resolver';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { checkBotChain } from '../../domain/bot-chain.policy';
-import { BotMessageEntity } from '../../domain/bot-message.entity';
-import { PEER_REFUSALS, secretIn, secretRefusal } from '../../domain/bot-peer-message.policy';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { BotMessageEntity } from '../../domain/messages/bot-message.entity';
+import { PEER_REFUSALS, secretIn, secretRefusal } from '../../domain/peers/bot-peer-message.policy';
+import { checkBotChain } from '../../domain/turns/bot-chain.policy';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import {
   SendBotPeerMessageCommand,

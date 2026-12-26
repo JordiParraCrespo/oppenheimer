@@ -37,10 +37,28 @@ id a 5xx hands the client and every log line carries.
 
 ## Privacy
 
-`scrub-event.ts` runs on every event after every integration has added to it:
-no request body, cookie, `Authorization` or API-key header, no query parameter
-or extra whose name says it is a secret, and the user reduced to an id. A
-report's `extra` is never a prompt, a message or terminal output.
+`scrub-event.ts` runs on every event after every integration has added to it.
+
+- **No message is sent**: not an exception's or its causes', not the event's,
+  not a breadcrumb's. Each reads `[redacted]`, since a message can quote a
+  prompt, a provider's answer or a key and no pattern tells those from other
+  text. An issue shows the error's type, stack and tags. What it said is in
+  the API's log under the report's `correlation_id`, on the job in Bull Board
+  under `jobId`, or on the bot's turn under `bot.turn_id`.
+- A stack is parsed from its trailing frames alone (`stack-frames.ts`). The SDK
+  would also read frames out of the message a stack opens with, and attach the
+  source of the files they name. A frame whose `line:column` a message quotes
+  is dropped too, for a message that ends with a pasted stack. One case is left:
+  a message that ended with a pasted frame and was reworded after its stack was
+  made still sends that frame's function and file names and the source there.
+- An `extra`, like a breadcrumb's data, keeps numbers, booleans, ids (`jobId`),
+  HTTP methods and scrubbed URLs. Any other text reads `[redacted]`. Console
+  breadcrumbs are dropped.
+- No request body, cookie, `Authorization` or API-key header, no query
+  parameter whose name says it is a secret, and the user reduced to an id.
+- A trace's request headers and caller addresses are withheld, its URLs lose
+  their query, and its Redis commands their arguments: a
+  queue adds a job with a script whose arguments are the job's data.
 
 ## Usage
 

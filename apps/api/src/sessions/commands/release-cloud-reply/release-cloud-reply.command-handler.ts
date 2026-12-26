@@ -1,8 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { SessionNoActiveOrganizationError } from '../../application/session-errors.factory';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_CLOUD_CHAT_REPOSITORY } from '../../sessions.di-tokens';
 import { ReleaseCloudReplyCommand } from './release-cloud-reply.command';
 
@@ -25,7 +24,7 @@ export class ReleaseCloudReplyCommandHandler
 
   async execute(command: ReleaseCloudReplyCommand): Promise<boolean> {
     const organizationId = command.scope.organizationId;
-    if (!organizationId) throw new AppError(SessionErrors.NO_ACTIVE_ORGANIZATION);
+    if (!organizationId) throw new SessionNoActiveOrganizationError();
     const released = await this.chat.releaseBrowserClaim(
       organizationId,
       command.userId,

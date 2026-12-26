@@ -1,6 +1,7 @@
 import { isIP } from 'node:net';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { loggedError } from '@oppenheimer/backend-core';
 import { type AsnResponse, type CityResponse, open, type Reader } from 'maxmind';
 import type { IpGeolocation, IpGeolocationPort } from './ip-geolocation.port';
 
@@ -65,7 +66,7 @@ export class DbipGeolocationAdapter implements IpGeolocationPort {
     } catch (error) {
       this.logger.warn({
         message: `the ${label} IP database could not be opened; networks are recorded without it`,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       });
       return null;
     }

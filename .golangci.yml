@@ -11,9 +11,12 @@ linters:
     - misspell
     - nilerr
     - noctx
+    - nolintlint
     - revive
+    - sloglint
     - unconvert
     - unparam
+    - usetesting
   settings:
     gosec:
       excludes:
@@ -24,10 +27,37 @@ linters:
       rules:
         - name: exported
           disabled: true
+    nolintlint:
+      # An exception names its linter and says why. Unused ones are let
+      # through: whether gosec still minds a line changes with its version.
+      allow-unused: true
+      require-specific: true
+      require-explanation: true
+    sloglint:
+      # A constant message and camelCase keys are what a log is searched by.
+      no-mixed-args: true
+      static-msg: true
+      key-naming-case: camel
+      # One name per thing: a second spelling is missed by every search.
+      forbidden-keys: [err, sessionId, accountId, hostId]
+    usetesting:
+      # context.Background in a test is allowed; a short socket path needs
+      # os.MkdirTemp, since t.TempDir is too long for one on macOS.
+      context-background: false
+      os-mkdir-temp: false
+      os-setenv: true
+      os-chdir: true
   exclusions:
     rules:
       - path: _test\.go
-        linters: [gosec, noctx, bodyclose, errcheck]
+        linters: [gosec, noctx, bodyclose, errcheck, sloglint]
+      # The two log lines older than sloglint. This list only gets shorter.
+      - path: apps/runner/internal/cli/link\.go
+        source: sessions of this unpaired host
+        linters: [sloglint]
+      - path: apps/runner/internal/cli/run\.go
+        source: '"idle_after"'
+        linters: [sloglint]
 
 formatters:
   enable:

@@ -1,8 +1,8 @@
 // @vitest-environment node
 import type { BotRoutineRun, GmailWatch } from '@oppenheimer/frontend-consumer';
 import { GmailConnectionEntity } from '@oppenheimer/frontend-consumer';
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import { gmailWatchLine, routineRunLine } from '../lib/routine-health';
 
 /**
@@ -11,8 +11,7 @@ import { gmailWatchLine, routineRunLine } from '../lib/routine-health';
  * like a reply, a refused Inbox notice drawn as sent, a skip without its
  * reason, or a disconnected, failing, reset or removed account drawn as fine.
  */
-const t = ((key: string, values?: Record<string, string>) =>
-  values ? `${key} ${JSON.stringify(values)}` : key) as unknown as TFunction;
+const t = echoTranslator((key, values) => (values ? `${key} ${JSON.stringify(values)}` : key));
 
 const run = (over: Partial<BotRoutineRun>): BotRoutineRun => ({
   id: 'run-1',

@@ -1,6 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, type CatalogRaiser } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import { offsetInstantSchema } from '@oppenheimer/shared';
 import { APIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
 
@@ -51,6 +52,52 @@ export function unwrap(value: unknown, key: string): unknown {
 export function unwrapArray(value: unknown, key: string): unknown[] {
   const record = asRecord(value);
   return key in record ? asArray(record[key]) : asArray(value);
+}
+
+/** An id as text; Better Auth's own type also allows a numeric one. */
+function idOf(value: unknown): string | undefined {
+  if (typeof value === 'number') return Number.isSafeInteger(value) ? String(value) : undefined;
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
+function textOf(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** A `Date` from the adapter, or the ISO text of one that was serialised. */
+function dateOf(value: unknown): Date | undefined {
+  const isoText = offsetInstantSchema.safeParse(value);
+  const date = isoText.success ? new Date(isoText.data) : value;
+  return date instanceof Date && !Number.isNaN(date.getTime()) ? date : undefined;
+}
+
+type FieldReader<T> = (record: UnknownRecord, field: string) => T;
+
+/**
+ * Reads the fields a Better Auth answer must have. A mapper that coerced them
+ * would answer a missing id as the text `"undefined"` and a missing date as
+ * null. `failure` is the module's own upstream failure; its cause names the
+ * field and never the value, which may be personal or a session's token. The
+ * `OrNull` readers answer null for an absent value and refuse a malformed one.
+ */
+export function betterAuthFields(failure: (cause: Error) => Error) {
+  const required =
+    <T>(parse: (value: unknown) => T | undefined): FieldReader<T> =>
+    (record, field) => {
+      const parsed = parse(record[field]);
+      if (parsed === undefined) {
+        throw failure(new Error(`Better Auth answered no usable "${field}"`));
+      }
+      return parsed;
+    };
+  const orNull =
+    <T>(read: FieldReader<T>): FieldReader<T | null> =>
+    (record, field) =>
+      record[field] == null ? null : read(record, field);
+
+  const id = required(idOf);
+  const date = required(dateOf);
+  return { id, idOrNull: orNull(id), text: required(textOf), date, dateOrNull: orNull(date) };
 }
 
 /** What a Better Auth `APIError` carries, once narrowed. */
@@ -104,18 +151,22 @@ export function upstreamCodeOf(err: APIError): string | undefined {
  * its message the problem `detail`.
  *
  * ```ts
- * const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError);
+ * const { raise } = namedCatalogErrors('Organization', OrganizationErrors);
+ * const invokeOrganizationApi = betterAuthInvoker(mapOrganizationError, raise);
  * const org = await invokeOrganizationApi(() => auth.api.createOrganization({ … }));
  * ```
  */
-export function betterAuthInvoker(mapper: BetterAuthErrorMapper) {
+export function betterAuthInvoker(
+  mapper: BetterAuthErrorMapper,
+  raise: CatalogRaiser = (definition, options) => new AppError(definition, options),
+) {
   return async function invoke<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
     } catch (err) {
       if (err instanceof APIError) {
         const failure = readApiError(err);
-        throw new AppError(mapper(failure), {
+        throw raise(mapper(failure), {
           detail: failure.message,
           extensions: failure.upstreamCode ? { upstreamCode: failure.upstreamCode } : undefined,
           cause: err,
@@ -125,7 +176,7 @@ export function betterAuthInvoker(mapper: BetterAuthErrorMapper) {
       // Not an `APIError` at all — a transport failure, or a bug in the plugin.
       // The module's own upstream-failure entry keeps it inside the catalog;
       // the filter blanks the detail of a 5xx, so the cause only reaches the log.
-      throw new AppError(mapper({ status: 500 }), { cause: err });
+      throw raise(mapper({ status: 500 }), { cause: err });
     }
   };
 }

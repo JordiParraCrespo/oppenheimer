@@ -1,4 +1,4 @@
-import type { TFunction } from 'i18next';
+import { createInstance } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { formatAge } from './format-date';
 import {
@@ -44,9 +44,28 @@ describe('formatTimeAway', () => {
   });
 });
 
-// `t` echoes the key and the count, so a test reads which word was chosen.
-const t = ((key: string, options?: { count?: number }) =>
-  `${key.replace('common.relative.', '')}:${options?.count}`) as unknown as TFunction;
+// Each word is its key and the count, so a test reads which word was chosen.
+const i18n = createInstance({
+  lng: 'en',
+  initAsync: false,
+  missingInterpolationHandler: () => 'undefined',
+  resources: {
+    en: {
+      translation: {
+        common: {
+          relative: {
+            now: 'now:{{count}}',
+            minute: 'minute:{{count}}',
+            hour: 'hour:{{count}}',
+            day: 'day:{{count}}',
+          },
+        },
+      },
+    },
+  },
+});
+void i18n.init();
+const { t } = i18n;
 
 describe('formatShortDuration', () => {
   it('keeps the largest unit, in the common.relative words', () => {

@@ -13,8 +13,10 @@ export interface GmailConnectionRepositoryPort {
   /** One of the caller's own; someone else's is none. */
   findOwnById(scope: AccessScope, id: string): Promise<Option<GmailConnectionEntity>>;
   insert(connection: GmailConnectionEntity): Promise<void>;
-  /** Writes a reconnect or a rename: the grant, the account, the label and the status. */
-  save(connection: GmailConnectionEntity): Promise<void>;
+  /** Writes a reconnect: the new grant, its account and the status, nothing else. */
+  saveGrant(connection: GmailConnectionEntity): Promise<void>;
+  /** Writes a rename: the label, nothing else. */
+  saveLabel(connection: GmailConnectionEntity): Promise<void>;
   /**
    * Moves the poll's history mark, only from the mark the connection was read
    * with: a poll that overlapped another and lost answers false and moves
@@ -38,6 +40,10 @@ export interface GmailConnectionRepositoryPort {
   recordWatchRead(connectionId: string, at: Date, historyReset: boolean): Promise<void>;
   /** The poll could not read the account at `at`; an older failure never replaces a newer one. */
   recordWatchFailure(connectionId: string, at: Date, failure: GmailWatchFailure): Promise<void>;
+  /**
+   * Marks the grant that was read revoked, only while the row still holds it: a
+   * reconnect that landed meanwhile stays active.
+   */
   markRevoked(connection: GmailConnectionEntity): Promise<void>;
   delete(connection: GmailConnectionEntity): Promise<void>;
 }

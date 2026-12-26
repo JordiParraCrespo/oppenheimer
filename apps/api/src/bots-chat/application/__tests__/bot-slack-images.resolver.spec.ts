@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { QueryBus } from '@nestjs/cqrs';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { slackOpeningText, slackTurn } from '../../domain/bot-slack-turn.policy';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
-import { BotSlackImagesResolver } from '../bot-slack-images.resolver';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
+import { slackOpeningText, slackTurn } from '../../domain/channels/bot-slack-turn.policy';
+import { BotSlackImagesResolver } from '../channels/bot-slack-images.resolver';
 
 /**
  * The images an owner shares on Slack reach the bot as a console upload's
@@ -43,9 +45,9 @@ describe('BotSlackImagesResolver', () => {
     const attachments = { insert: vi.fn(async (row) => void inserted.push(row)) };
     const files = { store: vi.fn(async () => {}), remove: vi.fn(async () => {}) };
     const resolver = new BotSlackImagesResolver(
-      queries as unknown as QueryBus,
-      attachments as unknown as BotAttachmentRepositoryPort,
-      files as unknown as BotAttachmentFilesPort,
+      queryBusFake(queries.execute),
+      botAttachmentRepositoryFake(attachments),
+      botAttachmentFilesFake(files),
     );
 
     const { stored, unread } = await resolver.store(source);
@@ -66,9 +68,9 @@ describe('BotSlackImagesResolver', () => {
   it('fetches nothing for a message that shared no image', async () => {
     const queries = { execute: vi.fn() };
     const resolver = new BotSlackImagesResolver(
-      queries as unknown as QueryBus,
-      {} as BotAttachmentRepositoryPort,
-      {} as BotAttachmentFilesPort,
+      queryBusFake(queries.execute),
+      botAttachmentRepositoryFake(),
+      botAttachmentFilesFake(),
     );
     await expect(resolver.store({ ...source, images: [] })).resolves.toEqual({
       stored: [],

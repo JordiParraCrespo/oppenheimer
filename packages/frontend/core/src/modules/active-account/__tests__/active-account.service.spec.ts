@@ -1,9 +1,10 @@
 import type { DeviceAccount } from '@oppenheimer/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnalyticsService } from '../../analytics/analytics.service';
-import type { ErrorReportingService } from '../../error-reporting/error-reporting.service';
+import { AnalyticsService } from '../../analytics/analytics.service';
+import { NoopAnalyticsClient } from '../../analytics/noop-analytics.client';
+import { ErrorReportingService } from '../../error-reporting/error-reporting.service';
+import { NoopErrorReportingClient } from '../../error-reporting/noop-error-reporting.client';
 import { accountStorage } from '../account-storage';
-import type { ActiveAccountRepository } from '../active-account.repository';
 import {
   ActiveAccountService,
   type BroadcastChannelLike,
@@ -57,16 +58,14 @@ function setup(accounts: DeviceAccount[], channels = deviceChannels()) {
     signOut: vi.fn(async (id: string) => accounts.filter((row) => row.userId !== id)),
     signOutAll: vi.fn(async () => undefined),
   };
-  const analytics = { reset: vi.fn(), capture: vi.fn(), identify: vi.fn() };
-  const errors = { setUser: vi.fn() };
   const service = new ActiveAccountService(
-    repository as unknown as ActiveAccountRepository,
+    repository,
     activeAccountStore,
-    analytics as unknown as AnalyticsService,
-    errors as unknown as ErrorReportingService,
+    new AnalyticsService(new NoopAnalyticsClient()),
+    new ErrorReportingService(new NoopErrorReportingClient()),
     channels,
   );
-  return { service, repository, analytics };
+  return { service, repository };
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));

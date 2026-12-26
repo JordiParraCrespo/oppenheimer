@@ -10,7 +10,7 @@ import {
   nextLookOf,
   readLook,
   type SessionActivity,
-} from '../domain/bot-session-look.policy';
+} from '../domain/sessions/bot-session-look.policy';
 
 describe('the looks at a running task', () => {
   const session = (overrides: Partial<SessionActivity> = {}): SessionActivity => ({

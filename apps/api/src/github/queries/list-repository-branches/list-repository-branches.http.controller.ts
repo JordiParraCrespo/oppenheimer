@@ -21,14 +21,14 @@ import { CurrentAccessScope } from '../../../authz/decorators/current-access-sco
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { RepositoryBranchPageResponseDto } from '../../dtos/repository.response.dto';
 import { GithubInstallationMapper } from '../../github-installation.mapper';
-import type { GithubBranch } from '../../infrastructure/github-app.port';
+import type { GithubBranchListing } from '../../infrastructure/github-app.port';
 import { ListRepositoryBranchesQuery } from './list-repository-branches.query';
 import {
   ApiListRepositoryBranchesQuery,
   ListRepositoryBranchesRequest,
 } from './list-repository-branches.request.dto';
 
-type BranchListing = { branches: GithubBranch[]; defaultBranch: string };
+type BranchListing = GithubBranchListing;
 
 @ApiTags('GitHub installations')
 @ApiBearerAuth()

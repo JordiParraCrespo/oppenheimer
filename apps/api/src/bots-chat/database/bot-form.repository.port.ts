@@ -1,8 +1,8 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { Option } from 'oxide.ts';
-import type { BotFormEntity } from '../domain/bot-form.entity';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
-import type { BotTurnEntity } from '../domain/bot-turn.entity';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import type { BotFormEntity } from '../domain/questions/bot-form.entity';
+import type { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
 export interface BotFormRepositoryPort {
   /**

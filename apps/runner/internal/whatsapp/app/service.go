@@ -48,6 +48,9 @@ type Service struct {
 	budget *domain.Budget
 	now    func() time.Time
 
+	// work is the goroutines Start leaves behind.
+	work sync.WaitGroup
+
 	mu        sync.Mutex
 	opened    bool
 	status    domain.Status
@@ -93,6 +96,19 @@ func (s *Service) SetPublisher(p Publisher) {
 	s.mu.Unlock()
 }
 
+// Run is Start for as long as ctx lives; it returns once the device is
+// disconnected and its store closed.
+func (s *Service) Run(ctx context.Context) error {
+	if err := s.Start(ctx); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	// First, because it is what ends a connection still being made.
+	s.device.Close()
+	s.work.Wait()
+	return nil
+}
+
 // Start opens the stored device and, when there is one, connects it, then
 // keeps offering the link what waits for it until ctx ends.
 func (s *Service) Start(ctx context.Context) error {
@@ -107,13 +123,13 @@ func (s *Service) Start(ctx context.Context) error {
 	}
 	s.mu.Unlock()
 	if paired.Phone != "" {
-		go func() {
-			if err := s.device.Connect(ctx); err != nil {
+		s.work.Go(func() {
+			if err := s.device.Connect(ctx); err != nil && ctx.Err() == nil {
 				s.logger.Warn("whatsapp: the stored device did not connect; it keeps trying", slog.Any("error", err))
 			}
-		}()
+		})
 	}
-	go s.retry(ctx)
+	s.work.Go(func() { s.retry(ctx) })
 	return nil
 }
 

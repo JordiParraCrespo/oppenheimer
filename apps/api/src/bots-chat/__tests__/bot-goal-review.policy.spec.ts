@@ -11,7 +11,7 @@ import {
   composeGoalReview,
   goalReviewTranscript,
   goalVerdict,
-} from '../domain/bot-goal-review.policy';
+} from '../domain/follow-ups/bot-goal-review.policy';
 
 describe('goalVerdict', () => {
   it('reads each of the three verdicts and its reason, with prose around the JSON', () => {

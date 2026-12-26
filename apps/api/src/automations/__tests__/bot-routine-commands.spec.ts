@@ -3,20 +3,27 @@ import { Some } from 'oxide.ts';
 import { BotRoutineResolver } from '../application/bot-routine.resolver';
 import { DeleteBotRoutineCommand } from '../commands/delete-bot-routine/delete-bot-routine.command';
 import { DeleteBotRoutineCommandHandler } from '../commands/delete-bot-routine/delete-bot-routine.command-handler';
+import { RevokeRoutineWebhookCommand } from '../commands/revoke-routine-webhook/revoke-routine-webhook.command';
+import { RevokeRoutineWebhookCommandHandler } from '../commands/revoke-routine-webhook/revoke-routine-webhook.command-handler';
 import { RunBotRoutineCommand } from '../commands/run-bot-routine/run-bot-routine.command';
 import { RunBotRoutineCommandHandler } from '../commands/run-bot-routine/run-bot-routine.command-handler';
 import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+  automationWebhookRepositoryFake,
+} from './automations-ports.spec-support';
 
 /**
- * Run now and Delete for a bot (its Routines tab and its own tool) name the
+ * Run now, Delete and revoking a webhook URL for a bot (its Routines tab and its own tool) name the
  * bot, and act only on that bot's routine, through
  * the one `BotRoutineResolver` that Save uses too. What breaks this:
- * one bot's tab running or deleting another bot's routine by its id, or a
- * session automation's. Neither answers anything but not found, and neither
- * writes.
+ * one bot's tab running or deleting another bot's routine by its id, or closing
+ * its URL, or a session automation's. None answers anything but not found, and
+ * none writes.
  */
 function setup() {
   const routine = AutomationEntity.createRoutine({
@@ -36,17 +43,20 @@ function setup() {
     now: new Date(),
   });
   const save = vi.fn<AutomationRepositoryPort['save']>(async () => 'saved');
-  const automations = {
+  const automations = automationRepositoryFake({
     findOneById: vi.fn(async () => Some(routine)),
     save,
-  } as unknown as AutomationRepositoryPort;
+  });
   const insertFiring = vi.fn<AutomationRunRepositoryPort['insertFiring']>(async () => ({
     runId: 'run-1',
     inserted: true,
   }));
-  const runs = { insertFiring } as unknown as AutomationRunRepositoryPort;
+  const runs = automationRunRepositoryFake({ insertFiring });
+  const webhooks = automationWebhookRepositoryFake({ revoke: async () => undefined });
   return {
     routine,
+    webhooks,
+    revoke: new RevokeRoutineWebhookCommandHandler(new BotRoutineResolver(automations), webhooks),
     save,
     insertFiring,
     run: new RunBotRoutineCommandHandler(new BotRoutineResolver(automations), runs),
@@ -91,5 +101,17 @@ describe("a bot's routine, run or deleted from its tab", () => {
     ).rejects.toMatchObject({ code: 'AUTOMATIONS_001' });
     expect(insertFiring).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it("revokes the URL of the named bot's routine, and never another bot's", async () => {
+    const { routine, revoke, webhooks } = setup();
+    const revokeFor = (botId: string) =>
+      revoke.execute(new RevokeRoutineWebhookCommand({ scope, botId, routineId: routine.id }));
+
+    await expect(revokeFor('bot-2')).rejects.toMatchObject({ code: 'AUTOMATIONS_001' });
+    expect(webhooks.revoke).not.toHaveBeenCalled();
+
+    await revokeFor('bot-1');
+    expect(webhooks.revoke).toHaveBeenCalledWith('org-1', routine.id);
   });
 });

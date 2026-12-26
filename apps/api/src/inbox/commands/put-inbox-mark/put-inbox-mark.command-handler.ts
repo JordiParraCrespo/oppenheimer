@@ -1,9 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import {
+  InboxInvalidItemKeyError,
+  InboxSnoozeNotInFutureError,
+} from '../../application/inbox-errors.factory';
 import type { InboxMarkRepositoryPort } from '../../database/inbox-mark.repository.port';
-import { InboxErrors } from '../../domain/inbox.errors';
 import { InboxMarkEntity } from '../../domain/inbox-mark.entity';
 import { inboxMarkProblem } from '../../domain/inbox-mark.policy';
 import { INBOX_MARK_REPOSITORY } from '../../inbox.di-tokens';
@@ -24,10 +26,10 @@ export class PutInboxMarkCommandHandler implements ICommandHandler<PutInboxMarkC
     const now = new Date();
     const problem = inboxMarkProblem({ itemKey, mark, until }, now);
     if (problem === 'item_key') {
-      throw new AppError(InboxErrors.INVALID_ITEM_KEY, { detail: `${itemKey} is not an item key` });
+      throw new InboxInvalidItemKeyError({ detail: `${itemKey} is not an item key` });
     }
     if (problem === 'until_past') {
-      throw new AppError(InboxErrors.SNOOZE_NOT_IN_FUTURE, {
+      throw new InboxSnoozeNotInFutureError({
         detail: `${until?.toISOString()} is not after ${now.toISOString()}`,
       });
     }

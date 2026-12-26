@@ -1,10 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
-import { SessionErrors } from '../domain/sessions.errors';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import { WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
+import {
+  SessionAlreadyResolvedError,
+  SessionNotFoundError,
+  sessionErrorOf,
+} from './session-errors.factory';
 
 /** A session that runs on a host, whose `hostId` a host-only command can use as is. */
 export type HostSession = WorkSessionEntity & { readonly hostId: string };
@@ -16,7 +20,7 @@ export type HostSession = WorkSessionEntity & { readonly hostId: string };
 export function requireOnHost(session: WorkSessionEntity): HostSession {
   const refusal = session.hostRefusal;
   if (refusal) {
-    throw new AppError(refusal, { detail: `Session ${session.slug} runs at its vendor` });
+    throw sessionErrorOf(refusal, { detail: `Session ${session.slug} runs at its vendor` });
   }
   return session as HostSession;
 }
@@ -39,19 +43,15 @@ export class SessionLoaderResolver {
   ) {}
 
   async find(scope: AccessScope, sessionId: string): Promise<WorkSessionEntity> {
-    return requireFound(
-      await this.sessions.findOneById(scope, sessionId),
-      SessionErrors.NOT_FOUND,
-      {
-        detail: `No session with id ${sessionId}`,
-      },
-    );
+    return requireFound(await this.sessions.findOneById(scope, sessionId), SessionNotFoundError, {
+      detail: `No session with id ${sessionId}`,
+    });
   }
 
   async requireLive(scope: AccessScope, sessionId: string): Promise<WorkSessionEntity> {
     const session = await this.find(scope, sessionId);
     if (session.isResolved) {
-      throw new AppError(SessionErrors.ALREADY_RESOLVED, {
+      throw new SessionAlreadyResolvedError({
         detail: `Session ${session.slug} is closed`,
       });
     }

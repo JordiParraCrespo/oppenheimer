@@ -3,7 +3,7 @@ import {
   AggregateRoot,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 
 export type AccessGrantPrincipalType = 'user' | 'team' | 'role';
 

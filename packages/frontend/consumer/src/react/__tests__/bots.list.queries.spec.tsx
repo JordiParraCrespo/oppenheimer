@@ -4,7 +4,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
-import type { BotEntity, BotGroupEntity } from '../../modules/bots/bot.entity';
+import { BotEntity, type BotGroupEntity } from '../../modules/bots/bot.entity';
+import { botEntity } from '../../testing';
 import {
   useBot,
   useBotOptions,
@@ -23,7 +24,16 @@ import { fakeKernel } from './fake-kernel';
  * a picker asks the API for the names that hold what was typed.
  */
 
-const bot = (id: string, name = id) => ({ id, name, sections: [] }) as unknown as BotEntity;
+const AT = new Date('2026-10-01T09:00:00Z');
+const bot = (id: string, name = id) =>
+  botEntity({
+    id,
+    name,
+    avatarColor: 'sky',
+    createdAt: AT,
+    updatedAt: AT,
+    lastActivityAt: AT,
+  });
 const walkOf = <T,>(items: T[], stoppedShort: Error | null = null) => ({ items, stoppedShort });
 
 function setup(service: Record<string, unknown>) {

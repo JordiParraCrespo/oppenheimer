@@ -1,11 +1,11 @@
+import type { DeviceAccount } from '@oppenheimer/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OppenheimerApp } from '../../di/oppenheimer-app';
+import { testKernel } from '../../__tests__/test-kernel';
 import { activeAccountStore } from '../../modules/active-account/active-account.state';
 import { unsavedInput } from '../../modules/active-account/unsaved-input';
-import { createAuthStore } from '../../modules/auth/auth.state';
 import { withTabAccount } from '../../modules/core/server-event-stream';
 import { useActiveAccountSync, useUnsavedInput } from '../active-account.queries';
 import { OppenheimerProvider } from '../context';
@@ -13,17 +13,25 @@ import { ACROSS_ACCOUNTS, createQueryClient } from '../query-client';
 
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const deviceAccount = (userId: string): DeviceAccount => ({
+  userId,
+  name: userId,
+  email: `${userId}@example.com`,
+  image: null,
+  workspace: null,
+  isDefault: true,
+  sessionExpired: false,
+});
 const KEY = ['sessions', 'list'] as const;
 
 function setup() {
-  const auth = { store: createAuthStore(), expireSession: vi.fn(() => true) };
-  auth.store.setState({ isAuthenticated: true });
+  const app = testKernel();
+  app.auth.store.setState({ isAuthenticated: true });
+  const auth = { expireSession: vi.spyOn(app.auth, 'expireSession').mockReturnValue(true) };
+  vi.spyOn(app.activeAccount, 'listen').mockReturnValue(() => {});
   const activeAccount = {
-    store: activeAccountStore,
-    listen: vi.fn(() => () => {}),
-    recover: vi.fn(),
+    recover: vi.spyOn(app.activeAccount, 'recover').mockRejectedValue(new Error('not planned')),
   };
-  const app = { auth, activeAccount } as unknown as OppenheimerApp;
   const queryClient = createQueryClient(app);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
@@ -123,7 +131,7 @@ describe('switching the tab’s account', () => {
   // although the device still had another account signed in.
   it('moves to another account on AUTH_003 instead of ending the session', async () => {
     const { queryClient, activeAccount, auth } = setup();
-    activeAccount.recover.mockResolvedValue({ userId: B });
+    activeAccount.recover.mockResolvedValue(deviceAccount(B));
 
     await queryClient
       .fetchQuery({

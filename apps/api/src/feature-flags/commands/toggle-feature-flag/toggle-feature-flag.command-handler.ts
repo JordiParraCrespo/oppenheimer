@@ -1,11 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { getFlagDefinition, isFeatureFlagKey } from '@oppenheimer/shared/feature-flags';
+import { FeatureFlagUnknownFlagError } from '../../application/feature-flag-errors.factory';
 import type { FeatureFlagRepositoryPort } from '../../database/feature-flag.repository.port';
 import { FeatureFlagEntity } from '../../domain/feature-flag.entity';
-import { FeatureFlagErrors } from '../../domain/feature-flags.errors';
 import { FEATURE_FLAG_REPOSITORY } from '../../feature-flags.di-tokens';
 import { ToggleFeatureFlagCommand } from './toggle-feature-flag.command';
 
@@ -27,7 +26,7 @@ export class ToggleFeatureFlagCommandHandler
 
   async execute(command: ToggleFeatureFlagCommand): Promise<AggregateID> {
     if (!isFeatureFlagKey(command.key)) {
-      throw new AppError(FeatureFlagErrors.UNKNOWN_FLAG, {
+      throw new FeatureFlagUnknownFlagError({
         detail: `No flag "${command.key}" is declared in the catalog.`,
         extensions: { flag: command.key },
       });

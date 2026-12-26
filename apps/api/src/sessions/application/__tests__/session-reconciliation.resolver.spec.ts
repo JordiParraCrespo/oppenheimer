@@ -1,19 +1,27 @@
+/**
+ * What a host's hello reconciles against the rows: a launch sent again, a lost
+ * pane recorded stopped, an owed close sent again and the watches resent, and
+ * what it leaves alone. The repositories are fresh fakes typed by their ports,
+ * so a read or write the resolver did not make before fails here by name.
+ */
+
 import { None } from 'oxide.ts';
-import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
+import { workspaceLookupFake } from '../../../organizations/__tests__/organizations-ports.spec-support';
+import { userRepositoryFake } from '../../../users/__tests__/users-ports.spec-support';
+import { sessionLaunchCredentialsFake } from '../../__tests__/sessions-collaborators.spec-support';
+import { sessionDispatchFake } from '../../__tests__/sessions-ports.spec-support';
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
-import type { SessionTerminalWatchRepositoryPort } from '../../database/session-terminal-watch.repository.port';
-import type {
-  HostSessionRow,
-  WorkSessionRepositoryPort,
-} from '../../database/work-session.repository.port';
+import {
+  sessionTerminalWatchRepositoryFake,
+  workSessionRepositoryFake,
+} from '../../__tests__/session-repository.spec-support';
+import type { HostSessionRow } from '../../database/work-session.repository.port';
 import { SessionTerminalWatchEntity } from '../../domain/session-terminal-watch.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import type { CloudFilesPort } from '../cloud-files.port';
 import { CloudTaskFactory } from '../cloud-task.factory';
-import type { SessionDispatchPort } from '../session-dispatch.port';
 import { SessionLaunchSpecFactory } from '../session-launch.factory';
-import type { SessionLaunchCredentials } from '../session-launch-credentials.resolver';
 import { SessionReconciliationResolver } from '../session-reconciliation.resolver';
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
@@ -56,35 +64,27 @@ function harness(rows: HostSessionRow[], watches: SessionTerminalWatchEntity[] =
     sampleLink: () => '',
     open: vi.fn(),
   } satisfies CloudFilesPort;
-  const sessions = {
-    findUnresolvedForHostForMachine: vi.fn().mockResolvedValue(rows),
-    appendEvents: vi.fn().mockResolvedValue({ accepted: ['k'], rejected: [], appended: [] }),
+  // Reconciliation reads the host's rows and appends a stop only under the row
+  // lock; any other read or write of the sessions is not its to make.
+  const sessions = workSessionRepositoryFake({
+    findUnresolvedForHostForMachine: async () => rows,
     // The row under the lock is the one the resolver read, unless a test says otherwise.
-    appendEventsIf: vi.fn(
-      async (
-        row: WorkSessionEntity,
-        _events: unknown,
-        holds: (fold: WorkSessionEntity['fold'], turn: null) => boolean,
-      ) => (holds(row.fold, null) ? { accepted: ['k'], rejected: [], appended: [] } : null),
-    ),
-  } as unknown as WorkSessionRepositoryPort;
-  const dispatch = {
+    appendEventsIf: async (row, _events, holds) =>
+      holds(row.fold, null) ? { accepted: ['k'], rejected: [], appended: [] } : null,
+  });
+  const dispatch = sessionDispatchFake({
     create: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
     close: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
     watchTerminal: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
-  } as unknown as SessionDispatchPort;
-  const terminalWatches = {
-    findForSessions: vi.fn(async () => watches),
-  } as unknown as SessionTerminalWatchRepositoryPort;
+  });
+  const terminalWatches = sessionTerminalWatchRepositoryFake({
+    findForSessions: async () => watches,
+  });
   const launches = new SessionLaunchSpecFactory(
-    {
-      slugOf: vi.fn().mockResolvedValue('jordi'),
-      isMember: vi.fn(),
-      ownedBy: vi.fn().mockResolvedValue([]),
-    },
-    { for: vi.fn().mockResolvedValue({}) } as unknown as SessionLaunchCredentials,
+    workspaceLookupFake({ slugOf: async () => 'jordi' }),
+    sessionLaunchCredentialsFake({ for: vi.fn().mockResolvedValue({}) }),
     new CloudTaskFactory(cloudFiles),
-    { findOneById: vi.fn().mockResolvedValue(None) } as unknown as UserRepositoryPort,
+    userRepositoryFake({ findOneById: async () => None }),
   );
   return {
     sessions,
@@ -171,9 +171,9 @@ describe('SessionReconciliationResolver', () => {
     const h = harness([{ session: lost }]);
     await h.resolver.reconcile(HOST, 'run-1', 7, []);
     await h.resolver.reconcile(HOST, 'run-1', 8, []);
-    const keys = vi
-      .mocked(h.sessions.appendEventsIf)
-      .mock.calls.map(([, events]) => events[0]?.idempotencyKey);
+    const keys = h.sessions.appendEventsIf.mock.calls.map(
+      ([, events]) => events[0]?.idempotencyKey,
+    );
     expect(new Set(keys).size).toBe(2);
   });
 
@@ -189,7 +189,7 @@ describe('SessionReconciliationResolver', () => {
       payload: {},
       occurredAt: new Date(),
     });
-    vi.mocked(h.sessions.appendEventsIf).mockImplementation(async (_row, _events, holds) =>
+    h.sessions.appendEventsIf.mockImplementation(async (_row, _events, holds) =>
       holds(stoppedMeanwhile.fold, null) ? { accepted: ['k'], rejected: [], appended: [] } : null,
     );
 

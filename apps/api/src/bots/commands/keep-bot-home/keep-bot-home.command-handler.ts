@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { BotNotFoundError } from '../../application/bot-errors.factory';
 import { BOT_HOME_BUNDLES, BOT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotRepositoryPort } from '../../database/bot.repository.port';
-import { BotErrors } from '../../domain/bots.errors';
 import type { BotHomeBundlesPort } from '../../infrastructure/bot-home-bundles.port';
 import { KeepBotHomeCommand } from './keep-bot-home.command';
 
@@ -23,7 +22,7 @@ export class KeepBotHomeCommandHandler implements ICommandHandler<KeepBotHomeCom
 
   async execute({ hostId, botId, bundle }: KeepBotHomeCommand): Promise<void> {
     const found = await this.bots.findForHomeHost(hostId, botId);
-    if (found.isNone()) throw new AppError(BotErrors.NOT_FOUND);
+    if (found.isNone()) throw new BotNotFoundError();
     await this.bundles.keep(found.unwrap().id, bundle);
   }
 }

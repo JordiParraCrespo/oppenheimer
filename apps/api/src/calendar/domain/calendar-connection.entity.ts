@@ -3,7 +3,7 @@ import {
   AggregateRoot,
   ArgumentOutOfRangeException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { GOOGLE_CALENDAR_ACCOUNTS_MAX } from '@oppenheimer/shared';
 
 export type CalendarConnectionStatus = 'active' | 'revoked';

@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import {
+  ProjectNameReservedError,
+  ProjectSlugUnavailableError,
+} from '../../application/project-errors.factory';
 import { ProjectSettingsResolver } from '../../application/project-settings.resolver';
 import type { ProjectRepositoryPort } from '../../database/project.repository.port';
 import { isReservedProjectName, ProjectEntity } from '../../domain/project.entity';
 import { projectSlugCandidates } from '../../domain/project-slug.policy';
-import { ProjectErrors } from '../../domain/projects.errors';
 import { PROJECT_REPOSITORY } from '../../projects.di-tokens';
 import { CreateProjectCommand } from './create-project.command';
 
@@ -34,7 +36,7 @@ export class CreateProjectCommandHandler
     const { organizationId } = scope;
     requireOrganization(organizationId);
     if (isReservedProjectName(input.name)) {
-      throw new AppError(ProjectErrors.NAME_RESERVED, {
+      throw new ProjectNameReservedError({
         detail: `“${input.name}” would list as a second Unassigned project`,
       });
     }
@@ -57,7 +59,7 @@ export class CreateProjectCommandHandler
       if ((await this.projects.insert(project)) === 'inserted') return project;
     }
 
-    throw new AppError(ProjectErrors.SLUG_UNAVAILABLE, {
+    throw new ProjectSlugUnavailableError({
       detail: `Every slug derived from “${input.name}” is taken`,
     });
   }

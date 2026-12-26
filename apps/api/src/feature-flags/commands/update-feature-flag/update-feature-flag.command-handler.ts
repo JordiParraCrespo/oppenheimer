@@ -1,13 +1,15 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { getFlagDefinition, isFeatureFlagKey } from '@oppenheimer/shared/feature-flags';
+import {
+  FeatureFlagInvalidTargetingError,
+  FeatureFlagUnknownFlagError,
+} from '../../application/feature-flag-errors.factory';
 import type { FeatureFlagRepositoryPort } from '../../database/feature-flag.repository.port';
 import type { FlagSegmentRepositoryPort } from '../../database/flag-segment.repository.port';
 import { FeatureFlagEntity } from '../../domain/feature-flag.entity';
 import { targetingProblems } from '../../domain/feature-flag.policy';
-import { FeatureFlagErrors } from '../../domain/feature-flags.errors';
 import { FEATURE_FLAG_REPOSITORY, FLAG_SEGMENT_REPOSITORY } from '../../feature-flags.di-tokens';
 import { UpdateFeatureFlagCommand } from './update-feature-flag.command';
 
@@ -32,7 +34,7 @@ export class UpdateFeatureFlagCommandHandler
 
   async execute(command: UpdateFeatureFlagCommand): Promise<AggregateID> {
     if (!isFeatureFlagKey(command.key)) {
-      throw new AppError(FeatureFlagErrors.UNKNOWN_FLAG, {
+      throw new FeatureFlagUnknownFlagError({
         detail: `No flag "${command.key}" is declared in the catalog.`,
         extensions: { flag: command.key },
       });
@@ -53,7 +55,7 @@ export class UpdateFeatureFlagCommandHandler
       );
       const problems = targetingProblems(definition, targeting, knownSegments);
       if (problems.length > 0) {
-        throw new AppError(FeatureFlagErrors.INVALID_TARGETING, {
+        throw new FeatureFlagInvalidTargetingError({
           detail: problems.join('; '),
           extensions: { flag: key, problems },
         });

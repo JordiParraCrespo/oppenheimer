@@ -28,18 +28,18 @@ import { fileURLToPath } from 'node:url';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { composeRunPrompt } from '../../../apps/api/src/automations/domain/run-launch.policy';
 import { FindEveryBotRoutineQuery } from '../../../apps/api/src/automations/queries/find-every-bot-routine/find-every-bot-routine.query';
-import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-notice-tools.factory';
-import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-routine-tools.factory';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
+import { BotRoutineToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-routine-tools.factory';
+import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
 import {
   QuietTurn,
   quietTurnAnswer,
   routineOpening,
-} from '../../../apps/api/src/bots-chat/domain/bot-routine.policy';
+} from '../../../apps/api/src/bots-chat/domain/follow-ups/bot-routine.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { arg, type EvalTool, pool, type Turn, transport, writeReport } from '../bot-turn';
 import { workspace } from '../bot-workspace';
 

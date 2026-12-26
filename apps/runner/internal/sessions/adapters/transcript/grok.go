@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -30,9 +31,9 @@ type grokSource struct {
 	sessions string
 }
 
-func (g grokSource) finder(session domain.Session) (func() string, bool) {
+func (g grokSource) Finder(session domain.Session) (func() string, bool) {
 	conversation := session.Launch.Conversation
-	if !conversationPattern.MatchString(conversation) {
+	if !chat.ConversationPattern.MatchString(conversation) {
 		return nil, false
 	}
 	return func() string {
@@ -40,11 +41,11 @@ func (g grokSource) finder(session domain.Session) (func() string, bool) {
 		if err != nil {
 			return ""
 		}
-		return newest(matches)
+		return chat.Newest(matches)
 	}, true
 }
 
-func (grokSource) transcriber() chatTranscriber {
+func (grokSource) Transcriber() chat.Transcriber {
 	return &grokChat{tools: map[string]*grokCall{}}
 }
 
@@ -114,7 +115,7 @@ type grokChat struct {
 	tools    map[string]*grokCall
 }
 
-func (g *grokChat) line(raw []byte, _ int) [][]byte {
+func (g *grokChat) Line(raw []byte, _ int) [][]byte {
 	g.lines++
 	update, at := acpOf(raw)
 	if update == nil {
@@ -148,20 +149,20 @@ func (g *grokChat) line(raw []byte, _ int) [][]byte {
 		for _, entry := range update.Entries {
 			todos = append(todos, map[string]any{"content": entry.Content, "status": entry.Status})
 		}
-		out = append(out, assistantEntry(id, at, chatBlock{Type: "tool_use", ID: id, Name: "TodoWrite", Input: map[string]any{"todos": todos}})...)
-		return append(out, userEntry(id+":result", at, []chatBlock{{Type: "tool_result", ToolUseID: id}})...)
+		out = append(out, chat.AssistantEntry(id, at, chat.Block{Type: "tool_use", ID: id, Name: "TodoWrite", Input: map[string]any{"todos": todos}})...)
+		return append(out, chat.UserEntry(id+":result", at, []chat.Block{{Type: "tool_result", ToolUseID: id}})...)
 	}
 	return nil
 }
 
-func (g *grokChat) quiet(since time.Duration, _ int) [][]byte {
+func (g *grokChat) Quiet(since time.Duration, _ int) [][]byte {
 	if since < grokQuiet {
 		return nil
 	}
 	return g.flush()
 }
 
-func (g *grokChat) holds() bool { return g.runText.Len() > 0 || g.runFiles > 0 }
+func (g *grokChat) Holds() bool { return g.runText.Len() > 0 || g.runFiles > 0 }
 
 // flush sends the run of chunks held: a prompt, a reply or a thought.
 func (g *grokChat) flush() [][]byte {
@@ -173,21 +174,21 @@ func (g *grokChat) flush() [][]byte {
 	}
 	switch kind {
 	case "user":
-		var blocks []chatBlock
+		var blocks []chat.Block
 		if strings.TrimSpace(text) != "" {
-			cut, truncated := truncate(text, chatTextMax)
-			blocks = append(blocks, chatBlock{Type: "text", Text: cut, Truncated: truncated})
+			cut, truncated := chat.Truncate(text, chat.TextMax)
+			blocks = append(blocks, chat.Block{Type: "text", Text: cut, Truncated: truncated})
 		}
 		for range files {
-			blocks = append(blocks, chatBlock{Type: "image"})
+			blocks = append(blocks, chat.Block{Type: "image"})
 		}
-		return userEntry(id, at, blocks)
+		return chat.UserEntry(id, at, blocks)
 	case "agent":
-		cut, truncated := truncate(text, chatTextMax)
-		return assistantEntry(id, at, chatBlock{Type: "text", Text: cut, Truncated: truncated})
+		cut, truncated := chat.Truncate(text, chat.TextMax)
+		return chat.AssistantEntry(id, at, chat.Block{Type: "text", Text: cut, Truncated: truncated})
 	case "thought":
-		cut, truncated := truncate(text, chatThinkingMax)
-		return assistantEntry(id, at, chatBlock{Type: "thinking", Thinking: cut, Truncated: truncated})
+		cut, truncated := chat.Truncate(text, chat.ThinkingMax)
+		return chat.AssistantEntry(id, at, chat.Block{Type: "thinking", Thinking: cut, Truncated: truncated})
 	}
 	return nil
 }
@@ -246,15 +247,15 @@ func (g *grokChat) call(update *acpUpdate, at string) [][]byte {
 	runs := call.status == "in_progress" || ended || (len(call.input) > 0 && call.kind != "edit" && call.kind != "delete")
 	if call.sent == 0 && runs && (ended || (call.kind != "edit" && call.kind != "delete")) {
 		name, input := grokTool(call)
-		compact, cut := compactValue(input, chatToolInputMax)
-		out = append(out, assistantEntry(update.ToolCallID, call.at, chatBlock{
+		compact, cut := chat.CompactValue(input, chat.ToolInputMax)
+		out = append(out, chat.AssistantEntry(update.ToolCallID, call.at, chat.Block{
 			Type: "tool_use", ID: update.ToolCallID, Name: name, Input: compact, Truncated: cut,
 		})...)
 		call.sent = sentCall
 	}
 	if call.sent == sentCall && ended {
-		text, cut := truncate(grokOutput(call), chatToolResultMax)
-		out = append(out, userEntry(update.ToolCallID+":result", at, []chatBlock{{
+		text, cut := chat.Truncate(grokOutput(call), chat.ToolResultMax)
+		out = append(out, chat.UserEntry(update.ToolCallID+":result", at, []chat.Block{{
 			Type: "tool_result", ToolUseID: update.ToolCallID, IsError: call.status == "failed", Content: text, Truncated: cut,
 		}})...)
 		call.sent = sentAll
@@ -409,13 +410,4 @@ func grokStamp(fields map[string]json.RawMessage) string {
 		}
 	}
 	return ""
-}
-
-// assistantEntry is one assistant line of the chat's transcript. Grok's
-// updates do not say which model answered, so the line names none.
-func assistantEntry(id, at string, blocks ...chatBlock) [][]byte {
-	return encode(chatEntry{
-		Type: "assistant", UUID: id, Timestamp: at,
-		Message: chatMessage{Role: "assistant", Content: blocks},
-	})
 }

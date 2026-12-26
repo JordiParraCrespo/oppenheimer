@@ -71,8 +71,8 @@ type CreateInput struct {
 	// repository reads as it always did.
 	More []CheckoutInput
 	// Files are the files attached to the first task, already pulled.
-	// Each is saved outside the worktree just before the agent starts, and
-	// its path appended to the prompt the agent is launched with.
+	// Each is saved outside the worktree before anything is made, and its
+	// path appended to the prompt the agent is launched with.
 	Files []CreateFile
 	// Parent, OutliveParent and Quiet make the session a child of another
 	// session's agent (Delegate).
@@ -163,6 +163,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Session, e
 	}
 	session.State, session.Created, session.Updated = domain.StateCreating, now, now
 	session.Windows = []domain.Window{{Index: 0, Name: string(agent), Agent: true}}
+	session.Unfinished = in.unfinished()
 	// Idempotent by session id: a create redelivered after a reconnect finds
 	// the session it already made, or joins the create still making it.
 	c, first, existing := s.begin(session)
@@ -175,9 +176,77 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Session, e
 	if !first {
 		return c.wait(ctx)
 	}
+	// The files go to disk, then the record that names them, then the work: a
+	// runner that dies anywhere past here leaves a create that can be
+	// finished (finish), its first task included.
+	if session.Unfinished.Files, err = s.saveFiles(id, in.Files); err != nil {
+		s.end(c, domain.Session{}, err)
+		return domain.Session{}, err
+	}
+	if len(in.Files) == 0 && c.left != nil {
+		session.Unfinished.Files = c.left.Unfinished.Files
+	}
+	s.leave(session)
 	created, err := s.create(domain.WithSession(ctx, id), in, session)
+	// A create that was cancelled (the runner stopping) did not fail: it
+	// stays there to be finished. One that failed is answered as failed, and
+	// a retry sends it whole again.
+	if err != nil && ctx.Err() == nil {
+		s.forget(id)
+	}
 	s.end(c, created, err)
 	return created, err
+}
+
+// finish makes a session whose create an earlier runner did not get to
+// finish, from what that create left recorded: the same session, on the
+// same first task. One that cannot be finished now is kept for the next try.
+func (s *Service) finish(ctx context.Context, left domain.Session) (domain.Session, error) {
+	c, first, existing := s.begin(left)
+	switch {
+	case existing != nil:
+		return *existing, nil
+	case !first && c == nil:
+		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", left.ID)
+	case !first:
+		return c.wait(ctx)
+	}
+	created, err := s.create(domain.WithSession(ctx, left.ID), unfinishedInput(left), left)
+	s.end(c, created, err)
+	return created, err
+}
+
+// unfinished is what is recorded of the create for finish.
+func (in CreateInput) unfinished() *domain.Unfinished {
+	left := &domain.Unfinished{Existing: in.Existing, WorkspaceSlug: in.WorkspaceSlug}
+	if in.Folder != "" {
+		return left
+	}
+	for _, checkout := range in.checkouts() {
+		left.Sources = append(left.Sources, domain.Source{Remote: checkout.Remote, StartCommit: checkout.StartCommit})
+	}
+	return left
+}
+
+// unfinishedInput is the create that left recorded, as far as create reads
+// it: the names and paths are the session's already.
+func unfinishedInput(left domain.Session) CreateInput {
+	in := CreateInput{
+		Launch: left.Launch, Branch: left.Branch,
+		Existing: left.Unfinished.Existing, WorkspaceSlug: left.Unfinished.WorkspaceSlug,
+	}
+	for i, checkout := range left.Checkouts() {
+		from := CheckoutInput{Repo: checkout.Repo, BaseBranch: checkout.BaseBranch}
+		if i < len(left.Unfinished.Sources) {
+			from.Remote, from.StartCommit = left.Unfinished.Sources[i].Remote, left.Unfinished.Sources[i].StartCommit
+		}
+		if i == 0 {
+			in.Repo, in.Remote, in.BaseBranch, in.StartCommit = from.Repo, from.Remote, from.BaseBranch, from.StartCommit
+			continue
+		}
+		in.More = append(in.More, from)
+	}
+	return in
 }
 
 // stageRunner runs one stage of a create, reporting it started, then landed
@@ -226,6 +295,16 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 		if err != nil {
 			return err
 		}
+		// A runner killed mid-create leaves its terminal behind. No session
+		// is recorded in it, or this create would not have begun, so it goes:
+		// tmux refuses a second one of the same name.
+		if up, err := s.terminalUp(ctx, session); err != nil {
+			return err
+		} else if up {
+			if err := s.endTerminal(ctx, session); err != nil {
+				return err
+			}
+		}
 		return s.terminals.Create(ctx, session.TmuxName(), dir, "", s.sessionEnv(session))
 	}); err != nil {
 		return domain.Session{}, err
@@ -246,16 +325,18 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 	}
 	session.State = domain.StateStarting
 	if err := run(domain.StageEvent{Stage: domain.StageAgent}, func() error {
-		launch, err := s.saveFiles(session.ID, in)
-		if err != nil {
-			return err
+		// Only the command line gets the files' paths: session.Launch keeps
+		// the task as typed, so a restart, by which time the files have been
+		// discarded with the tmux session, names no file that is gone.
+		launch := in.Launch
+		if files := session.Unfinished.Files; len(files) > 0 {
+			launch.Prompt = domain.PromptWithFiles(launch.Prompt, files)
 		}
 		launch.Server = session.Launch.Server
 		s.decorate(&launch, session.Agent, session, true)
 		defer s.holdLaunch(ctx, session.Agent)()
 		line, missing := s.commandLine(launch, session.Agent, session.ID, 0)
 		if err := s.terminals.Launch(ctx, session.Target(0), session.Cwd(), line); err != nil {
-			s.discardFiles(session.ID)
 			return err
 		}
 		if missing {
@@ -269,6 +350,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 		// one that vanished.
 		return abandon(err)
 	}
+	session.Unfinished = nil
 	return session, nil
 }
 
@@ -302,26 +384,22 @@ func (s *Service) checkFiles(files []CreateFile, prompt string) error {
 }
 
 // saveFiles writes the first task's files where pasted ones go and returns
-// the launch that names them. Only the command line gets the paths:
-// session.Launch keeps the task as typed, so a restart, by which time the
-// files have been discarded with the tmux session, names no file that is gone.
-func (s *Service) saveFiles(id string, in CreateInput) (domain.Launch, error) {
-	launch := in.Launch
-	if len(in.Files) == 0 {
-		return launch, nil
+// their paths.
+func (s *Service) saveFiles(id string, files []CreateFile) ([]string, error) {
+	if len(files) == 0 {
+		return nil, nil
 	}
-	paths := make([]string, 0, len(in.Files))
-	for _, file := range in.Files {
+	paths := make([]string, 0, len(files))
+	for _, file := range files {
 		ext, _ := domain.FileExtension(file.MediaType)
 		path, err := s.files.Save(id, file.ID+ext, file.Data)
 		if err != nil {
 			s.discardFiles(id)
-			return launch, domain.ErrFile.WithDetail("write the file: %v", err).WithCause(err)
+			return nil, domain.ErrFile.WithDetail("write the file: %v", err).WithCause(err)
 		}
 		paths = append(paths, path)
 	}
-	launch.Prompt = domain.PromptWithFiles(launch.Prompt, paths)
-	return launch, nil
+	return paths, nil
 }
 
 type creation struct {
@@ -333,6 +411,9 @@ type creation struct {
 	// before the create lands: the terminal is made before the clone runs. An
 	// attach waits on it; nothing else does.
 	pane chan struct{}
+	// left is the session an earlier runner left unfinished under this id,
+	// which this create takes over; nil for none.
+	left *domain.Session
 }
 
 // begin registers a create, or finds what is already there for its id: a
@@ -353,6 +434,12 @@ func (s *Service) begin(session domain.Session) (c *creation, first bool, existi
 		return running, false, nil
 	}
 	c = &creation{session: session, done: make(chan struct{}), pane: make(chan struct{})}
+	if left, ok := s.unfinished[session.ID]; ok {
+		if left.Owner != session.Owner {
+			return nil, false, nil
+		}
+		c.left = &left
+	}
 	s.creating[session.ID] = c
 	return c, true, nil
 }

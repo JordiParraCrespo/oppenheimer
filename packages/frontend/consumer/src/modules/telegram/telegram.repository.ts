@@ -1,5 +1,5 @@
 import { heyApiSdk, type TelegramAccountResponseDto } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import { injectable } from 'inversify';
 import { TelegramErrors } from './telegram.errors';
 import { TelegramAccountEntity } from './telegram-account.entity';

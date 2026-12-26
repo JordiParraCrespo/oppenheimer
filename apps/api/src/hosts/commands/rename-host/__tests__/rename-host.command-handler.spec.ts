@@ -2,6 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hostRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../../database/host.repository.port';
 import { HostEntity } from '../../../domain/host.entity';
 import { RenameHostCommand } from '../rename-host.command';
@@ -40,7 +41,7 @@ describe('RenameHostCommandHandler', () => {
       findOneById: vi.fn().mockResolvedValue(Some(host())),
       save: vi.fn(async (entity) => entity),
     };
-    handler = new RenameHostCommandHandler(hosts as HostRepositoryPort);
+    handler = new RenameHostCommandHandler(hostRepositoryFake(hosts));
   });
 
   const command = (name = 'Laptop') =>

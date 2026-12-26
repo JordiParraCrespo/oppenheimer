@@ -1,4 +1,5 @@
 import type { CloudAgentStatus } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import type { SessionCloudRunEntity } from './session-cloud-run.entity';
 import { SESSION_EVENT_KINDS } from './session-state.policy';
 
@@ -20,7 +21,12 @@ export const LIST_SYNC_MAX = 3;
 
 /** Whether the vendor should be asked about `run` now. */
 export function needsSync(run: SessionCloudRunEntity, now: Date, afterMs: number): boolean {
-  return run.isActive && now.getTime() - run.syncedAt.getTime() >= afterMs;
+  return (
+    run.isActive &&
+    Time.fromDate(now)
+      .since(Time.fromDate(run.syncedAt))
+      .compareTo(Duration.milliseconds(afterMs)) >= 0
+  );
 }
 
 /** The working runs a list asks about: the stalest first, up to {@link LIST_SYNC_MAX}. */

@@ -11,7 +11,7 @@ Authorization answers four separate questions, and all of them have to pass:
 
 | #      | Question                     | Mechanism                                        |
 | ------ | ---------------------------- | ------------------------------------------------ |
-| **Q0** | Is this a platform operator? | Better Auth admin role — skips Q2, never Q1      |
+| **Q0** | Is this a platform operator? | Better Auth admin role — skips Q2; held to Q1 only while an organization is active |
 | **Q1** | Which tenant's data?         | `organizationId` + the active-org context        |
 | **Q2** | Which slice within it?       | `AccessScope`: team membership ∪ explicit grants |
 | **Q3** | What may you do to it?       | Dynamic CASL RBAC, org-scoped roles              |
@@ -54,6 +54,13 @@ CASL condition and the SQL predicate from one place, so a query and an
 export class LeadRepository extends ScopedRepositoryBase<LeadOrmEntity> {
   protected readonly resource = LeadResource;
   protected readonly alias = "lead";
+
+  constructor(
+    @InjectRepository(LeadOrmEntity)
+    protected readonly repository: Repository<LeadOrmEntity>,
+  ) {
+    super();
+  }
 
   findAll(scope: AccessScope) {
     return this.scopedQuery(scope).getMany();
@@ -101,9 +108,19 @@ present in the request and match it. So a tenant owner holding
 `manage Session { organizationId: <org> }` may grant that rule or a narrower
 one, never bare `manage Session` and never another organization's id.
 
+A rule whose conditions CASL cannot evaluate (`$or`, an unknown operator, a
+placeholder nothing resolves) is refused when a role is written; one stored
+before that grants nothing as an allow and denies its whole subject as a deny.
+The supported conditions are `packages/shared/src/permissions/conditions.ts`.
+
 ## Testing
 
+The policy harness has its own entry point, `@oppenheimer/backend-authz/testing`,
+so a spec can import the harness without the kernel's runtime surface:
+
 ```ts
+import { expectAbility } from "@oppenheimer/backend-authz/testing";
+
 expectAbility(role.permissions, { user, scope })
   .can("read", "Lead")
   .cannot("read", "Lead", "value")
@@ -115,9 +132,21 @@ Assert **both** layers. The SQL predicate decides which rows come back; the CASL
 ability decides what `can()` reports to the UI. They are generated from one
 declaration, and testing only one of them lets the other drift.
 
+Each `expectAbility(...)` call builds its own ability from the permissions it is
+given and keeps no state between calls, so a spec can hold one fixture per role
+side by side. The root entry still exports `expectAbility`, `AbilityAssertions`
+and `ExpectAbilityContext`, and both entries hand out the same functions and
+class, so `instanceof` holds across them. Consumers move to `./testing` in their
+own changes. `src/__tests__/testing-export.spec.ts` builds the package and
+imports `./testing` with `require`, a Node ESM `import` and `tsc` under `node10`,
+`node16` and `bundler` resolution; the `typesVersions` entry is what serves
+`node10`, which the API and the backend packages compile with.
+
 ## What is not here
 
 Ability _building_ lives in `@oppenheimer/shared`, not in this package: the scope
 catalog there consumes `AppAbility`, so moving the builder here would make the
 two packages mutually dependent. This package owns everything around the
-engine — the registry, scope resolution, guards, containment and the harness.
+engine — the registry, scope resolution, the policy decorators, containment and
+the harness. The guards that read those decorators live in
+`apps/api/src/auth/guards/`.

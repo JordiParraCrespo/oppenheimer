@@ -24,21 +24,24 @@ export const JOBS = ['lint', 'evals', 'go', 'test', 'services', 'integration', '
 export const SKIPPABLE = ['lint', 'evals', 'go', 'test', 'integration', 'e2e'];
 
 const BUILD = 'test/turbo build';
+const REACHED = 'Console tests the change reaches';
+/** The step that runs the unit tests: the console's reached ones, or every selected package's. */
+const unitTests = (consoleFiles) => `test/${consoleFiles ? REACHED : 'turbo test'}`;
+const GOVULNCHECK = 'golang.org/x/vuln/cmd/govulncheck@v1.11.0';
 
 /**
- * The extension's Playwright suite. With `CI_EXTENSION_IN_DOCKER` set it runs
+ * A package's own Playwright suite, the one in `dir`. With `CI_EXTENSION_IN_DOCKER` set it runs
  * in Playwright's own image for the installed version, which carries Chromium
  * and the system libraries it loads: the CI runner has neither, nor the root
  * to install them. The checkout is mounted at its own path so the hoisted
  * node_modules resolve, and the container runs as this user so what it
  * writes stays ours.
  */
-function extensionSuite(env) {
+function browserSuite(name, dir, env) {
   if (!env.CI_EXTENSION_IN_DOCKER) {
-    return ['pnpm', ['--filter', '@oppenheimer/extension', 'e2e']];
+    return ['pnpm', ['--filter', name, 'e2e']];
   }
-  const dir = join(ROOT, 'apps', 'extension');
-  // Resolved as the extension resolves it: the linker hoists it to the root.
+  // Resolved as the package resolves it: the linker hoists it to the root.
   const locate = createRequire(join(dir, 'package.json')).resolve;
   const { version } = JSON.parse(readFileSync(locate('@playwright/test/package.json'), 'utf8'));
   const user = `${process.getuid()}:${process.getgid()}`;
@@ -47,20 +50,41 @@ function extensionSuite(env) {
   const run = ['run', '--rm', '--ipc=host', '--user', user, '-e', 'HOME=/tmp', '-v', mount];
   return ['docker', [...run, '-w', dir, image, 'node', locate('@playwright/test/cli'), 'test']];
 }
+const AGENTS_SDK = '@oppenheimer/agents-sdk';
 const STACK_UP = 'services/stack up';
 
 /**
  * @param {object} selection  `affected.mjs`'s outputs: scope, packages,
  *   filters, lintOnly (the changed files only the lint job reads), apiSuites
- *   (false when the API is affected only through copy it never reads)
+ *   (false when the API is affected only through copy it never reads),
+ *   auditEval (false when nothing the frontend audit eval runs changed),
+ *   consoleFiles (the changed console sources, when they are all that needs
+ *   the console's tests; null runs the whole suite)
  * @param {object} options  dirty: lint only, on uncommitted work; skip: jobs
- *   left out; env: the environment (`CI_EXTENSION_IN_DOCKER`, and
+ *   left out; fresh: reuse no test result of an earlier run; cores: the
+ *   machine's; env: the environment (`CI_EXTENSION_IN_DOCKER`, and
  *   `GITHUB_ACTIONS`, which caps the unit tests' concurrency)
  */
 export function plan(
-  { scope, packages, filters, lintOnly = [], apiSuites = true, auditEval = true },
-  { dirty = false, skip = new Set(), env = process.env, cores = availableParallelism() } = {},
+  {
+    scope,
+    packages,
+    filters,
+    lintOnly = [],
+    apiSuites = true,
+    auditEval = true,
+    consoleFiles = null,
+  },
+  {
+    dirty = false,
+    skip = new Set(),
+    fresh = false,
+    env = process.env,
+    cores = availableParallelism(),
+  } = {},
 ) {
+  // Turborepo's word for running a task whose saved result it could replay.
+  const force = fresh ? ['--force'] : [];
   const touches = (name) => packages.includes(name);
   const any = packages.length > 0;
   const steps = [];
@@ -75,9 +99,15 @@ export function plan(
   const needsIntegration = !dirty && apiChanged && !skip.has('integration');
   const needsE2e = !dirty && (apiChanged || touches('@oppenheimer/e2e')) && !skip.has('e2e');
   const needsStack = needsIntegration || needsE2e;
-  // The backend packages' declarations, checked whatever else the diff touched.
+  // The backend packages' and the agents SDK's declarations, checked whatever else the diff touched.
   const needsPublicApi =
-    scope === 'all' || packages.some((name) => name.startsWith('@oppenheimer/backend-'));
+    scope === 'all' ||
+    touches(AGENTS_SDK) ||
+    packages.some((name) => name.startsWith('@oppenheimer/backend-'));
+
+  // `apps/api/openapi.json` and the client generated from it: the API side
+  // and the client side can each go stale alone.
+  const needsApiClient = apiChanged || touches('@oppenheimer/api-client');
 
   // The checks that read the API alone have nothing to say about a change to
   // the console; an edit to a check itself (`lintOnly`) runs them all.
@@ -196,7 +226,7 @@ export function plan(
       'Frontend audit eval fixtures',
       'node',
       ['scripts/evals/frontend-audit/run.mjs', '--validate'],
-      any && !skip.has('test') ? { after: ['test/turbo test'] } : {},
+      any && !skip.has('test') ? { after: [unitTests(consoleFiles)] } : {},
     );
   }
   // The same for the backend packages (`knip.backend.json`): an export of
@@ -239,13 +269,24 @@ export function plan(
       '-c',
       `go list -m -f '{{.Dir}}/...' | tr '\\n' '\\0' | xargs -0 golangci-lint run`,
     ]);
-    // Go reuses a passing package whose code, and the files and environment its
-    // tests read, are what they were; the scheduled run runs every one.
-    add('go', 'go test', 'go', [
-      'test',
-      ...(env.GITHUB_ACTIONS ? ['-count=1'] : []),
-      'github.com/jordiparracrespo/oppenheimer/...',
+    // Under the race detector wherever Go has a C compiler to build it with
+    // (`CGO_ENABLED` is 0 without one); a machine that lacks it says so in the
+    // step's log and runs the same tests plain. Go reuses a passing package
+    // whose code, and the files and environment its tests read, are what they
+    // were; `fresh` runs every one.
+    add('go', 'go test', 'sh', [
+      '-c',
+      `if [ "$(go env CGO_ENABLED)" = 1 ]; then race=-race; else echo 'no C compiler: running without the race detector'; fi; go test $race${fresh ? ' -count=1' : ''} github.com/jordiparracrespo/oppenheimer/...`,
     ]);
+    // On a full run only: an advisory is published whenever someone finds a
+    // hole, whatever a branch changed. The scheduled run on main is the one
+    // meant to find it; a branch that touches no one package runs it too.
+    if (scope === 'all') {
+      add('go', 'known vulnerabilities', 'sh', [
+        '-c',
+        `dirs=$(go list -m -f '{{.Dir}}') || exit 1; printf '%s\\n' "$dirs" | while IFS= read -r dir; do (cd "$dir" && go run ${GOVULNCHECK} ./...) || exit 1; done`,
+      ]);
+    }
     add('go', 'build the runner', 'sh', [
       '-c',
       'cd apps/runner && go build -trimpath -o /dev/null ./cmd/runner',
@@ -265,7 +306,7 @@ export function plan(
     // never start a build of their own. A full run builds everything already.
     const extra = [];
     if (filters.length && needsPublicApi) extra.push('--filter=./packages/backend/*');
-    if (filters.length && needsStack) extra.push('--filter=@oppenheimer/api');
+    if (filters.length && (needsStack || needsApiClient)) extra.push('--filter=@oppenheimer/api');
     add('test', 'turbo build', 'pnpm', ['turbo', 'run', 'build', ...filters, ...extra]);
     // The backend packages must compile against their dependencies' built
     // declarations, every one of them, whenever any is affected.
@@ -285,6 +326,14 @@ export function plan(
         'apps/runner/internal',
       ]);
     }
+    // In this job, so after the build: it reads the API's `dist/`, generates
+    // in a temporary directory and compares, writing nothing here.
+    if (needsApiClient) {
+      add('test', 'API document and client are current', 'sh', [
+        '-c',
+        'node scripts/check-api-client.mjs && node --test scripts/check-api-client.test.mjs',
+      ]);
+    }
     // The go job runs every Go module's tests once; Turborepo would run them again.
     const notGo = goTouched ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner'] : [];
     // On GitHub's VM, two packages' tests at a time rather than Turborepo's
@@ -298,18 +347,46 @@ export function plan(
       : env.TURBO_CONCURRENCY
         ? []
         : [`--concurrency=${Math.max(2, Math.floor(cores / 2))}`];
-    add('test', 'turbo test', 'pnpm', [
-      'turbo',
-      'run',
-      'test',
-      ...filters,
-      ...notGo,
-      ...testConcurrency,
-    ]);
+    if (consoleFiles) {
+      // Vitest follows the imports from each spec, `import()` included, and
+      // runs those that lead to one of these files. A spec that reads a source
+      // from disk imports nothing, so `affected.mjs` names those every time.
+      add('test', REACHED, 'pnpm', [
+        '--filter',
+        '@oppenheimer/web',
+        'exec',
+        'vitest',
+        'related',
+        '--run',
+        '--passWithNoTests',
+        ...consoleFiles.map((file) => join(ROOT, file)),
+      ]);
+    } else {
+      add('test', 'turbo test', 'pnpm', [
+        'turbo',
+        'run',
+        'test',
+        ...filters,
+        ...notGo,
+        ...testConcurrency,
+        ...force,
+      ]);
+    }
     // The built extension in Chromium against a fake claude.ai: the page
     // tap, the poll, the badge, the notifications and the popup.
     if (touches('@oppenheimer/extension')) {
-      add('test', 'Extension in Chromium', ...extensionSuite(env));
+      add(
+        'test',
+        'Extension in Chromium',
+        ...browserSuite('@oppenheimer/extension', join(ROOT, 'apps', 'extension'), env),
+      );
+    }
+    // The agents SDK as others get it: packed and installed with nothing
+    // beside it, then its built modules and its example in Chromium.
+    if (touches(AGENTS_SDK)) {
+      add('test', 'Agents SDK, packed', 'pnpm', ['--filter', AGENTS_SDK, 'smoke']);
+      const suite = browserSuite(AGENTS_SDK, join(ROOT, 'packages', 'agents-sdk'), env);
+      add('test', 'Agents SDK in Chromium', ...suite);
     }
     // The build above built the web app; this weighs it.
     if (touches('@oppenheimer/web')) add('test', 'First-load budgets', 'pnpm', ['check:bundle']);
@@ -343,7 +420,7 @@ export function plan(
     if (needsIntegration) {
       // Ryuk is one more image to pull from Docker Hub; every suite stops its
       // own containers.
-      add('integration', 'pnpm test:integration', 'pnpm', ['test:integration'], {
+      add('integration', 'pnpm test:integration', 'pnpm', ['test:integration', ...force], {
         env: { TESTCONTAINERS_RYUK_DISABLED: 'true' },
         after: [STACK_UP],
       });

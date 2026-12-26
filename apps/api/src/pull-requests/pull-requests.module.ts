@@ -37,6 +37,7 @@ import { PullRequestSyncProcessor } from './infrastructure/pull-request-sync.pro
 import { PullRequestSyncJobsAdapter } from './infrastructure/pull-request-sync-jobs.adapter';
 import { PullRequestMapper } from './pull-request.mapper';
 import { PullRequestKeptAnalyticsMapper } from './pull-request-kept-analytics.mapper';
+import { PullRequestLiveAnalyticsMapper } from './pull-request-live-analytics.mapper';
 import { PullRequestQueueMapper } from './pull-request-queue.mapper';
 import {
   CI_FINDING_REPOSITORY,
@@ -125,6 +126,7 @@ const queryHandlers: Provider[] = [
     ...queryHandlers,
     PullRequestMapper,
     PullRequestQueueMapper,
+    PullRequestLiveAnalyticsMapper,
     PullRequestKeptAnalyticsMapper,
     CiFindingMapper,
     WatchedRepositoriesResolver,

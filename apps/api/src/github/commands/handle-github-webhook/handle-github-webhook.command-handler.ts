@@ -2,11 +2,13 @@ import { Inject, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { AppError } from '@oppenheimer/backend-core';
 import { ReceiveInboundDeliveryCommand } from '../../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
+import {
+  GithubAppNotConfiguredError,
+  GithubWebhookSignatureInvalidError,
+} from '../../application/github-errors.factory';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import { PullRequestTouchedDomainEvent } from '../../domain/events/pull-request-touched.domain-event';
-import { GithubErrors } from '../../domain/github.errors';
 import { GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';
 import { pullRequestTouchOf } from '../../infrastructure/github-pull-touch.util';
 import {
@@ -43,12 +45,12 @@ export class HandleGithubWebhookCommandHandler
 
   async execute(command: HandleGithubWebhookCommand): Promise<void> {
     if (!this.webhookSecret) {
-      throw new AppError(GithubErrors.APP_NOT_CONFIGURED, {
+      throw new GithubAppNotConfiguredError({
         detail: 'Set GITHUB_APP_WEBHOOK_SECRET before pointing GitHub at this endpoint.',
       });
     }
     if (!verifyWebhookSignature(this.webhookSecret, command.payload, command.signature)) {
-      throw new AppError(GithubErrors.WEBHOOK_SIGNATURE_INVALID);
+      throw new GithubWebhookSignatureInvalidError();
     }
 
     if (command.event !== 'installation') {
@@ -59,10 +61,9 @@ export class HandleGithubWebhookCommandHandler
       // failure is the emitter's to log, never the delivery's.
       const touch = pullRequestTouchOf(command.event, body);
       if (touch) {
-        await this.events.emitAsync(
-          PullRequestTouchedDomainEvent.name,
-          new PullRequestTouchedDomainEvent({ aggregateId: String(touch.githubRepoId), ...touch }),
-        );
+        const aggregateId = String(touch.githubRepoId);
+        const touched = new PullRequestTouchedDomainEvent({ aggregateId, ...touch });
+        await this.events.emitAsync(PullRequestTouchedDomainEvent.name, touched);
       }
       return;
     }
@@ -77,9 +78,8 @@ export class HandleGithubWebhookCommandHandler
         ...facts,
       });
     }
-    const result = await this.installations.applyStatusChange(
-      installationStatusChange(delivery, new Date()),
-    );
+    const change = installationStatusChange(delivery, new Date());
+    const result = await this.installations.applyStatusChange(change);
 
     if (result === 'missing') {
       this.logger.warn({

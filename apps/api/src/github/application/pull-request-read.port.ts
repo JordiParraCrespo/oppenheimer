@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import type { GithubListRead } from '../infrastructure/github-app.port';
 import type {
   GithubPullRequestFile,
   GithubReviewComment,
@@ -13,8 +14,17 @@ import type { PullRequestAddress, PullRequestSnapshot } from './pull-request-acc
  */
 export interface PullRequestReadPort {
   pullRequest(scope: AccessScope, address: PullRequestAddress): Promise<PullRequestSnapshot>;
-  files(scope: AccessScope, address: PullRequestAddress): Promise<GithubPullRequestFile[]>;
-  reviewComments(scope: AccessScope, address: PullRequestAddress): Promise<GithubReviewComment[]>;
+  files(
+    scope: AccessScope,
+    address: PullRequestAddress,
+  ): Promise<GithubListRead<GithubPullRequestFile>>;
+  reviewComments(
+    scope: AccessScope,
+    address: PullRequestAddress,
+  ): Promise<GithubListRead<GithubReviewComment>>;
   /** Its conversation: comments, commits, reviews and events, oldest first. */
-  activity(scope: AccessScope, address: PullRequestAddress): Promise<GithubTimelineItem[]>;
+  activity(
+    scope: AccessScope,
+    address: PullRequestAddress,
+  ): Promise<GithubListRead<GithubTimelineItem>>;
 }

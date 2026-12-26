@@ -1,23 +1,31 @@
-import type Redis from 'ioredis';
+import Redis from 'ioredis';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CacheService } from './cache.service';
 import { type RedisCacheOptions, RedisCacheService } from './redis-cache.service';
 
-/** The commands the service sends, recorded; each test sets the replies it needs. */
+/** A command that is refused until a test sets its reply. */
+function command<Reply>(name: string) {
+  return vi.fn<(...args: unknown[]) => Promise<Reply>>(async () => {
+    throw new Error(`Redis.${name} was called, and this test set no reply for it`);
+  });
+}
+
+/** A client that never connects; each test sets the replies of the commands it needs. */
 function fakeRedis() {
-  return {
-    get: vi.fn(),
-    mget: vi.fn(),
-    set: vi.fn(),
-    getdel: vi.fn(),
-    del: vi.fn(),
-  };
+  return Object.assign(new Redis({ lazyConnect: true }), {
+    get: command<string | null>('get'),
+    mget: command<(string | null)[]>('mget'),
+    set: command<'OK' | null>('set'),
+    getdel: command<string | null>('getdel'),
+    del: command<number>('del'),
+    eval: command<unknown>('eval'),
+  });
 }
 
 let redis: ReturnType<typeof fakeRedis>;
 
 function service(options?: RedisCacheOptions): RedisCacheService {
-  return new RedisCacheService(redis as unknown as Redis, options);
+  return new RedisCacheService(redis, options);
 }
 
 /** A promise the test resolves or rejects when it chooses. */
@@ -40,18 +48,13 @@ describe('RedisCacheService', () => {
     it('prefixes every key with cache: by default', async () => {
       redis.set.mockResolvedValue('OK');
       redis.get.mockResolvedValue(null);
-      redis.del.mockResolvedValue(1);
 
       const cache = service();
-      await cache.set('a', 1);
       await cache.set('b', 'x', 60);
       await cache.get('a');
-      await cache.del('a');
 
-      expect(redis.set).toHaveBeenCalledWith('cache:a', '1');
       expect(redis.set).toHaveBeenCalledWith('cache:b', '"x"', 'EX', 60);
       expect(redis.get).toHaveBeenCalledWith('cache:a');
-      expect(redis.del).toHaveBeenCalledWith('cache:a');
     });
 
     it('takes another prefix when given one', async () => {
@@ -61,6 +64,42 @@ describe('RedisCacheService', () => {
 
       expect(redis.get).toHaveBeenCalledWith('test:a');
     });
+  });
+
+  describe('lifetimes', () => {
+    it('rounds a fraction of a second up, on every write', async () => {
+      redis.set.mockResolvedValue('OK');
+      const cache = service();
+
+      await cache.set('a', 1, 0.2);
+      await cache.setIfAbsent('b', 1, 1.5);
+
+      expect(redis.set).toHaveBeenCalledWith('cache:a', '1', 'EX', 1);
+      expect(redis.set).toHaveBeenCalledWith('cache:b', '1', 'EX', 2, 'NX');
+    });
+
+    it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+      'refuses %s before it sends or loads anything',
+      async (ttlSeconds) => {
+        const cache = service();
+        const load = vi.fn(async () => 1);
+
+        await expect(cache.set('a', 1, ttlSeconds)).rejects.toThrow(RangeError);
+        await expect(cache.setIfAbsent('a', 1, ttlSeconds)).rejects.toThrow(RangeError);
+        await expect(cache.incrementBy('a', 1, ttlSeconds)).rejects.toThrow(RangeError);
+        await expect(cache.getOrSet('a', ttlSeconds, load)).rejects.toThrow(RangeError);
+
+        expect(load).not.toHaveBeenCalled();
+        for (const command of [redis.mget, redis.set, redis.eval]) {
+          expect(command).not.toHaveBeenCalled();
+        }
+      },
+    );
+  });
+
+  it('refuses to store undefined, which would read back as a broken entry', async () => {
+    await expect(service().set('a', undefined, 60)).rejects.toThrow(TypeError);
+    expect(redis.set).not.toHaveBeenCalled();
   });
 
   describe('get', () => {
@@ -124,8 +163,8 @@ describe('RedisCacheService', () => {
     it('runs the loader once for concurrent callers of one key', async () => {
       // The stampede: an entry expires while ten requests want it (for the
       // repository picker, ten paginated GitHub listings).
-      redis.get.mockResolvedValue(null);
-      redis.set.mockResolvedValue('OK');
+      redis.mget.mockResolvedValue([null, null]);
+      redis.eval.mockResolvedValue(1);
       const gate = deferred<string[]>();
       const load = vi.fn(() => gate.promise);
       const cache = service();
@@ -136,22 +175,30 @@ describe('RedisCacheService', () => {
 
       expect(load).toHaveBeenCalledTimes(1);
       expect(results).toEqual(Array.from({ length: 10 }, () => ['oppenheimer']));
-      expect(redis.set).toHaveBeenCalledTimes(1);
-      expect(redis.set).toHaveBeenCalledWith('cache:repos:1', '["oppenheimer"]', 'EX', 60);
+      expect(redis.eval).toHaveBeenCalledTimes(1);
+      expect(redis.eval).toHaveBeenCalledWith(
+        expect.any(String),
+        2,
+        'cache:repos:1',
+        'cache:invalidated:repos:1',
+        '["oppenheimer"]',
+        60,
+        '',
+      );
     });
 
     it('serves a hit without calling the loader', async () => {
-      redis.get.mockResolvedValue('"cached"');
+      redis.mget.mockResolvedValue(['"cached"', null]);
       const load = vi.fn(async () => 'fresh');
 
       await expect(service().getOrSet('k', 60, load)).resolves.toBe('cached');
       expect(load).not.toHaveBeenCalled();
-      expect(redis.set).not.toHaveBeenCalled();
+      expect(redis.eval).not.toHaveBeenCalled();
     });
 
     it('hands a loader failure to every waiter, caches nothing, and retries next time', async () => {
-      redis.get.mockResolvedValue(null);
-      redis.set.mockResolvedValue('OK');
+      redis.mget.mockResolvedValue([null, null]);
+      redis.eval.mockResolvedValue(1);
       const gate = deferred<string>();
       const load = vi.fn(() => gate.promise);
       const cache = service();
@@ -169,28 +216,30 @@ describe('RedisCacheService', () => {
         });
       }
       expect(load).toHaveBeenCalledTimes(1);
-      expect(redis.set).not.toHaveBeenCalled();
+      expect(redis.eval).not.toHaveBeenCalled();
 
       await expect(cache.getOrSet('k', 60, async () => 'recovered')).resolves.toBe('recovered');
     });
 
     it('falls back to the loader when Redis cannot be read', async () => {
-      redis.get.mockRejectedValue(new Error("Stream isn't writeable"));
-      redis.set.mockRejectedValue(new Error("Stream isn't writeable"));
+      redis.mget.mockRejectedValue(new Error("Stream isn't writeable"));
+      redis.eval.mockRejectedValue(new Error("Stream isn't writeable"));
 
       await expect(service().getOrSet('k', 60, async () => 'fresh')).resolves.toBe('fresh');
+      // Whether the key was invalidated meanwhile is unknown, so nothing is stored.
+      expect(redis.eval).not.toHaveBeenCalled();
     });
 
     it('does not fail the caller when the write is refused', async () => {
-      redis.get.mockResolvedValue(null);
-      redis.set.mockRejectedValue(new Error('Command timed out'));
+      redis.mget.mockResolvedValue([null, null]);
+      redis.eval.mockRejectedValue(new Error('Command timed out'));
 
       await expect(service().getOrSet('k', 60, async () => 'fresh')).resolves.toBe('fresh');
     });
 
     it('forgets the flight once it settles, so the next miss loads again', async () => {
-      redis.get.mockResolvedValue(null);
-      redis.set.mockResolvedValue('OK');
+      redis.mget.mockResolvedValue([null, null]);
+      redis.eval.mockResolvedValue(1);
       const load = vi.fn(async () => 'v');
       const cache = service();
 
@@ -201,8 +250,8 @@ describe('RedisCacheService', () => {
     });
 
     it('keeps separate keys separate', async () => {
-      redis.get.mockResolvedValue(null);
-      redis.set.mockResolvedValue('OK');
+      redis.mget.mockResolvedValue([null, null]);
+      redis.eval.mockResolvedValue(1);
       const cache = service();
 
       const [a, b] = await Promise.all([
@@ -249,8 +298,8 @@ describe('RedisCacheService', () => {
 
     it('reports getOrSet once per call: a miss, then the callers that joined it as coalesced', async () => {
       const { reads, cache } = observed();
-      redis.get.mockResolvedValue(null);
-      redis.set.mockResolvedValue('OK');
+      redis.mget.mockResolvedValue([null, null]);
+      redis.eval.mockResolvedValue(1);
       const load = deferred<number>();
 
       const first = cache.getOrSet('repos:1', 60, () => load.promise);

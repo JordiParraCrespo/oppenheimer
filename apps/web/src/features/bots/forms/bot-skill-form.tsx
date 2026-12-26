@@ -9,7 +9,7 @@ import {
   Textarea,
 } from '@oppenheimer/design-system-web';
 import type { BotSkillEntity } from '@oppenheimer/frontend-consumer';
-import { useZodResolver } from '@oppenheimer/frontend-web';
+import { KEEP_TYPED, useZodResolver } from '@oppenheimer/frontend-web';
 import {
   BOT_SKILL_BODY_MAX,
   BOT_SKILL_DESCRIPTION_MAX,
@@ -26,7 +26,8 @@ import { SkillCommandHint } from '@/features/bots/components/skill-command-hint'
 /**
  * A skill: its name (the command, typed into shape as it is written), what it
  * does, its instructions in mono, and who may run it. Both boxes start ticked;
- * the schema refuses neither.
+ * the schema refuses neither. A skill the bot rewrites meanwhile updates the
+ * fields nobody edited and keeps what was typed.
  */
 export function BotSkillForm({
   skill,
@@ -43,13 +44,14 @@ export function BotSkillForm({
   const { register, control, handleSubmit, formState } = useForm<BotSkillDto>({
     // A skill that exists may keep a name reserved after it was saved.
     resolver: useZodResolver(skill ? editBotSkillSchema : botSkillSchema),
-    defaultValues: {
+    values: {
       name: skill?.name ?? '',
       description: skill?.description ?? '',
       body: skill?.body ?? '',
       userInvocable: skill?.userInvocable ?? true,
       modelInvocable: skill?.modelInvocable ?? true,
     },
+    resetOptions: KEEP_TYPED,
   });
   const { errors } = formState;
 

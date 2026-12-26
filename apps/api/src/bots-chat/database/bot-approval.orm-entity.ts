@@ -13,12 +13,13 @@ import {
   BOT_APPROVAL_RESULT_MAX,
   BOT_APPROVAL_REVIEW_NOTE_MAX,
   BOT_APPROVAL_SUMMARY_MAX,
-} from '../domain/bot-approval.entity';
+} from '../domain/approvals/bot-approval.entity';
 
 /**
  * One call of an asking tool waiting for the bot's owner
  * (`1791002200000-AddBotApprovals`, `1791002900000-AddBotApprovalSession`,
- * `1791003600000-AddBotApprovalWorkspaceIndex`, `1791004700000-AddBotPermissions`).
+ * `1791003600000-AddBotApprovalWorkspaceIndex`, `1791004700000-AddBotPermissions`,
+ * `1798036942029-AddBotApprovalCallStarted`).
  */
 @Entity('bot_approval')
 @Index('IDX_bot_approval_bot', ['organizationId', 'botId', 'createdAt', 'id'])
@@ -110,6 +111,10 @@ export class BotApprovalOrmEntity {
 
   @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
   decidedAt!: Date | null;
+
+  /** When a worker began the call's one outside write; null until then. */
+  @Column({ type: TIMESTAMP_COLUMN_TYPE, nullable: true })
+  callStartedAt!: Date | null;
 
   @CreateDateColumn({ type: TIMESTAMP_COLUMN_TYPE })
   createdAt!: Date;

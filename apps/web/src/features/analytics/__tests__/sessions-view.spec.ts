@@ -25,18 +25,44 @@ const daysFrom = (start: string, count: number) =>
     new Date(Date.parse(`${start}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10),
   );
 
-const analytics = (days: string[]): SessionAnalytics =>
-  ({
-    days,
-    waitingByDay: days.map(() => ({ medianSeconds: 120, p75Seconds: 300, answers: 2 })),
-    startsByDay: {
-      person: days.map(() => 1),
-      automation: days.map(() => 0),
-      review: days.map(() => 0),
-      bot: days.map(() => 0),
-      failed: days.map(() => 1),
-    },
-  }) as unknown as SessionAnalytics;
+const analytics = (days: string[]): SessionAnalytics => ({
+  from: days[0] ?? '',
+  to: days.at(-1) ?? '',
+  timeZone: 'UTC',
+  projectId: null,
+  days,
+  totals: {
+    sessions: 0,
+    started: 0,
+    failedStarts: 0,
+    restarts: 0,
+    measuredSessions: 0,
+    workingSeconds: null,
+    blockedSeconds: null,
+    idleSeconds: null,
+    answers: 0,
+    answerMedianSeconds: null,
+    answerP75Seconds: null,
+    sessionsPerTask: null,
+    tasks: 0,
+    pullsFollowed: 0,
+  },
+  workingByDay: days.map(() => 0),
+  blockedByDay: days.map(() => 0),
+  idleByDay: days.map(() => 0),
+  slowestHour: null,
+  agents: [],
+  places: [],
+  hosts: [],
+  waitingByDay: days.map(() => ({ medianSeconds: 120, p75Seconds: 300, answers: 2 })),
+  startsByDay: {
+    person: days.map(() => 1),
+    automation: days.map(() => 0),
+    review: days.map(() => 0),
+    bot: days.map(() => 0),
+    failed: days.map(() => 1),
+  },
+});
 
 describe('the Sessions tab’s Starts bars', () => {
   it('draws a bar a day over a fortnight', () => {

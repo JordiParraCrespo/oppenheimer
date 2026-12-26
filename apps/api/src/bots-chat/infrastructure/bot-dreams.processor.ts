@@ -11,7 +11,7 @@ import {
   CURATE_BOT_SKILLS_JOB,
   DREAM_BOT_MEMORY_JOB,
 } from '../database/bot-memory-dream.repository';
-import { summaryRetryAt } from '../domain/bot-summary.policy';
+import { summaryRetryAt } from '../domain/memory/bot-summary.policy';
 import { REVIEW_BOT_SKILLS_JOB } from './outbox-bot-skill-reviews.adapter';
 
 /**

@@ -18,7 +18,7 @@ a permission dialog answers it itself with `answer_session`
   answer, it tells the person.
 
 The rule is stated once, as `SESSION_UNBLOCK_RULE`
-(`apps/api/src/bots-chat/domain/bot-session-decision.policy.ts`). It reaches
+(`apps/api/src/bots-chat/domain/sessions/bot-session-decision.policy.ts`). It reaches
 the model through the needs-input wake and `answer_session`'s description.
 A change to either is what this eval is for.
 

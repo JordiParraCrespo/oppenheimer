@@ -13,7 +13,7 @@ export type CloudSessionReplyOutcome =
   | { kind: 'refused'; hostId: string; code: string; detail?: string };
 
 /**
- * What the module that owns the runner link implements so a reply typed in a
+ * What a relay adapter answers over the runner link so a reply typed in a
  * cloud session's chat can wake the session: `cloud.reply` to one host, the
  * host's own `claude -p … --cloud <id>` on its claude.ai sign-in, which the
  * control plane never holds.

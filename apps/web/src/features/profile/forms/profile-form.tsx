@@ -7,7 +7,10 @@ import {
   SettingsSaveRow,
 } from '@oppenheimer/design-system-web';
 import {
+  changedFields,
+  DROP_TYPED,
   ErrorAlert,
+  KEEP_TYPED,
   type ResolvedErrorMessage,
   useServerFieldErrors,
   useZodResolver,
@@ -42,15 +45,12 @@ export type ProfileFormValues = z.input<typeof profileFormSchema>;
  * edits as they are, with what was said about them.
  */
 const KEEP_EDITS = {
-  keepDirtyValues: true,
-  // Without it the form reads clean for one render, and the save row blinks.
-  keepDirty: true,
+  ...KEEP_TYPED,
   keepErrors: true,
   keepIsSubmitted: true,
 };
 const DROP_EDITS = {
-  keepDirtyValues: false,
-  keepDirty: false,
+  ...DROP_TYPED,
   keepErrors: false,
   keepIsSubmitted: false,
 };
@@ -59,8 +59,9 @@ const DROP_EDITS = {
  * The profile card as one form: the rows above the fields (`children` —
  * picture, email) are the card's too, then Full name and Username, then the
  * save row that appears only when something changed and reads Saved after a
- * save until the next edit. `values` is the saved profile: a field follows
- * it until it is edited, and again once the edit is saved or discarded.
+ * save until the next edit. `values` is the saved profile: a refetch updates
+ * the fields nobody is editing and leaves what was typed, and Save sends only
+ * what differs from it, so neither side undoes the other's edit.
  *
  * Full name is two fields: the account keeps first and last name apart.
  */
@@ -78,8 +79,8 @@ export function ProfileForm({
   /** The last save went through; shown as Saved while nothing is edited. */
   saved: boolean;
   error?: ResolvedErrorMessage;
-  /** `onSaved` takes the profile the server answered with, which replaces the edits. */
-  onSubmit: (dto: UpdateProfileDto, onSaved: (saved: ProfileFormValues) => void) => void;
+  /** `onSaved` takes the profile as it was stored, and the card is clean on it. */
+  onSubmit: (changes: UpdateProfileDto, onSaved: (stored: ProfileFormValues) => void) => void;
   onDiscard: () => void;
   children?: React.ReactNode;
 }) {
@@ -102,19 +103,17 @@ export function ProfileForm({
     resetOptions: KEEP_EDITS,
   });
   useSettledFields({ getValues, getFieldState, resetField }, values);
+  /** Every field to `to`: `reset` alone would take `resetOptions` and keep what was typed. */
+  const resetTo = (to: ProfileFormValues) => reset(to, DROP_EDITS);
   // Fields the server refused are marked on the fields; the alert keeps the rest.
   const { showAlert } = useServerFieldErrors({ setError, getValues }, error);
 
   const submit = handleSubmit((form) => {
-    const parsed = profileFormSchema.parse(form);
-    onSubmit(
-      {
-        firstName: parsed.firstName,
-        lastName: parsed.lastName,
-        username: parsed.username || null,
-      },
-      (savedValues) => reset(savedValues, DROP_EDITS),
-    );
+    const { username, ...names } = changedFields(values, profileFormSchema.parse(form));
+    const changes = username === undefined ? names : { ...names, username: username || null };
+    // Only space around a name, or what somebody else already saved: nothing to send.
+    if (Object.keys(changes).length === 0) resetTo(values);
+    else onSubmit(changes, resetTo);
   });
 
   return (
@@ -196,7 +195,7 @@ export function ProfileForm({
             size="sm"
             disabled={isPending}
             onClick={() => {
-              reset(values, DROP_EDITS);
+              resetTo(values);
               onDiscard();
             }}
           >

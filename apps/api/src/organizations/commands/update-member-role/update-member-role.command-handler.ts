@@ -4,8 +4,8 @@ import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { MembershipAccessPolicy } from '../../application/membership-access.policy';
 import type { MemberRepositoryPort } from '../../database/member.repository.port';
-import { OrganizationErrors } from '../../domain/organization.errors';
 import type { OrganizationAuthPort } from '../../infrastructure/organization-auth.port';
+import { OrganizationMemberNotFoundError } from '../../infrastructure/organization-error.util';
 import { MEMBER_REPOSITORY, ORGANIZATION_AUTH } from '../../organizations.di-tokens';
 import { UpdateMemberRoleCommand } from './update-member-role.command';
 
@@ -31,7 +31,7 @@ export class UpdateMemberRoleCommandHandler
     // Whose application role this is; the member row names them.
     const membership = requireFound(
       await this.members.findMembershipById(organizationId, memberId),
-      OrganizationErrors.MEMBER_NOT_FOUND,
+      OrganizationMemberNotFoundError,
     );
 
     const member = await this.membershipAccess.reassign(

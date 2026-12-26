@@ -1,13 +1,13 @@
 import { Body, Controller, Param, Patch, UseGuards, Version } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuthProblemResponses, ApiProblemResponse, AppError } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
 import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
-import { FeatureFlagErrors } from '../../domain/feature-flags.errors';
+import { FeatureFlagSegmentNotFoundError } from '../../application/feature-flag-errors.factory';
 import { FlagSegmentResponseDto } from '../../dtos/flag-segment.response.dto';
 import { FlagSegmentMapper } from '../../flag-segment.mapper';
 import {
@@ -52,7 +52,7 @@ export class UpdateFlagSegmentHttpController {
       new FindFlagSegmentsQuery(key),
     );
     // Only a delete racing this request between the write and the read leaves nothing.
-    if (!view) throw new AppError(FeatureFlagErrors.SEGMENT_NOT_FOUND);
+    if (!view) throw new FeatureFlagSegmentNotFoundError();
     return this.mapper.toResponse(view.entity, view.usedBy);
   }
 }

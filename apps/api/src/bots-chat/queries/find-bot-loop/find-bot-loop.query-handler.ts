@@ -4,7 +4,7 @@ import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_LOOP_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotLoopRepositoryPort } from '../../database/bot-loop.repository.port';
-import type { BotLoopEntity } from '../../domain/bot-loop.entity';
+import type { BotLoopEntity } from '../../domain/follow-ups/bot-loop.entity';
 import { FindBotLoopQuery } from './find-bot-loop.query';
 
 /** A bot's loop, open now, or none (`/loop`). A bot in another workspace is `BOTS_001`. */

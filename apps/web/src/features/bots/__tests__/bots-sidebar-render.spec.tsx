@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BotsSidebar } from '../sections/bots-sidebar';
+import { botEntity } from './bot-entities.spec-support';
 
 /**
  * The Employees sidebar's render budget, one assertion per clock: the bots
@@ -91,16 +92,7 @@ const MINUTE = 60_000;
 const START = Date.parse('2026-10-14T10:00:00Z');
 
 function bot(id: string, groupId: string | null, position: number): BotEntity {
-  return {
-    id,
-    name: id,
-    description: '',
-    initials: id.slice(0, 2).toUpperCase(),
-    avatarColor: 'mint',
-    groupId,
-    position,
-    lastActivityAt: new Date(START - 5 * MINUTE),
-  } as unknown as BotEntity;
+  return botEntity({ id, groupId, position, lastActivityAt: new Date(START - 5 * MINUTE) });
 }
 
 const ROWS = [

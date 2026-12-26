@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import { Duration } from '@oppenheimer/shared/time';
 import { skipToken, type UseQueryOptions, useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import type {
@@ -15,7 +16,7 @@ import { useConsumerApp } from './context';
 import { mutation } from './mutation';
 
 /** How long Google's month stays fresh before a focus reads it again. */
-const GOOGLE_FRESH_MS = 2 * 60_000;
+const GOOGLE_FRESH_MS = Duration.minutes(2).toMilliseconds();
 
 /** The workspace's own events for the days on screen; `select` for one of them. */
 export function useCalendarEvents<TData = CalendarEventEntity[]>(

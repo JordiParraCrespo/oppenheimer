@@ -1,4 +1,4 @@
-import type { AutomationListStatus, BotRoutineOrder, GmailTrackDto } from '@oppenheimer/shared';
+import type { AutomationListStatus, BotRoutineOrder } from '@oppenheimer/shared';
 import type {
   AutomationRunCause,
   AutomationRunOutcome,
@@ -55,7 +55,8 @@ export interface RunReadModel {
     exitCode: number | null;
     result: string | null;
     failureDetail: string | null;
-    costUsd: number | null;
+    /** Dollars, as the text of the turn's `numeric` column. */
+    costUsd: string | null;
     permissionDenials: number;
     prompt: string | null;
   } | null;
@@ -144,24 +145,4 @@ export interface TriggerPreview {
   count: number;
   days: number;
   matches: StoredExternalEvent[];
-}
-
-/**
- * A subject some live trigger watches, and what the triggers on it narrow
- * by: each filter value, or `null` for a trigger that takes everything. A
- * tracked mail watch is listed apart, by its trigger, since what it is told
- * depends on what that trigger alone has told before.
- */
-export interface WatchedSubject {
-  organizationId: string;
-  subjectRef: string;
-  filters: (string | null)[];
-  tracked: TrackedWatch[];
-}
-
-/** One live tracked mail watch: its trigger, its Gmail query (null for the inbox) and how it tracks. */
-export interface TrackedWatch {
-  triggerId: string;
-  query: string | null;
-  track: GmailTrackDto;
 }

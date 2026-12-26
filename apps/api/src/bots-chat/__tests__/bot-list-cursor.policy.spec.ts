@@ -1,5 +1,8 @@
 import { ArgumentInvalidException, CursorCodec } from '@oppenheimer/backend-ddd';
-import { botApprovalListCursor, botFollowUpListCursor } from '../domain/bot-list-cursor.policy';
+import {
+  botApprovalListCursor,
+  botFollowUpListCursor,
+} from '../domain/messages/bot-list-cursor.policy';
 
 /**
  * The cursor a walk of a bot's approvals or follow-ups hands back: it carries

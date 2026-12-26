@@ -124,7 +124,7 @@ export interface SessionTerminalWatchSpec {
 }
 
 /**
- * What the module that owns the runner link implements so a session's work reaches a
+ * What a relay adapter answers over the runner link so a session's work reaches a
  * host.
  *
  * A port, not a queue: the desired state is the session row and the outbox is already

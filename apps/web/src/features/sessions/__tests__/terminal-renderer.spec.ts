@@ -1,5 +1,5 @@
 import type { WebglAddon } from '@xterm/addon-webgl';
-import type { Terminal } from '@xterm/xterm';
+import { Terminal } from '@xterm/xterm';
 import { describe, expect, it, vi } from 'vitest';
 import { bindTerminalRenderer, type RendererEnvironment } from '../lib/terminal-renderer';
 
@@ -14,42 +14,44 @@ import { bindTerminalRenderer, type RendererEnvironment } from '../lib/terminal-
 function fakeTerminal() {
   // Each value `fontFamily` is set to: a change is what has xterm measure.
   const familyWrites: string[] = [];
-  let family = 'mono';
-  const term = {
-    familyWrites,
-    options: {
-      get fontFamily() {
-        return family;
-      },
-      set fontFamily(value: string) {
-        familyWrites.push(value);
-        family = value;
-      },
+  const term = new Terminal({ fontFamily: 'mono', rows: 24 });
+  const options = new Proxy(term.options, {
+    set(target, name, value) {
+      if (name === 'fontFamily') familyWrites.push(value);
+      return Reflect.set(target, name, value);
     },
-    rows: 24,
-    loadAddon: vi.fn(),
-    refresh: vi.fn(),
-    clearTextureAtlas: vi.fn(),
-  };
-  return { term, asTerminal: term as unknown as Terminal };
+  });
+  vi.spyOn(term, 'options', 'get').mockReturnValue(options);
+  vi.spyOn(term, 'loadAddon').mockImplementation(() => {});
+  vi.spyOn(term, 'refresh').mockImplementation(() => {});
+  vi.spyOn(term, 'clearTextureAtlas').mockImplementation(() => {});
+  return { term, familyWrites };
 }
 
-function fakeAddon() {
-  let lose: () => void = () => {};
-  const addon = {
-    dispose: vi.fn(),
-    onContextLoss: vi.fn((listener: () => void) => {
-      lose = listener;
-    }),
-    loseContext: () => lose(),
-  };
-  return addon;
+/** WebGL as far as the page sees it: jsdom has no context to draw with, or to lose. */
+class WebglAddonStub implements WebglAddon {
+  private lose: () => void = () => {};
+  readonly dispose = vi.fn();
+  readonly clearTextureAtlas = vi.fn();
+  readonly onContextLoss = vi.fn((listener: () => void) => {
+    this.lose = listener;
+    return { dispose: () => {} };
+  });
+  readonly onChangeTextureAtlas = () => ({ dispose: () => {} });
+  readonly onAddTextureAtlasCanvas = () => ({ dispose: () => {} });
+  readonly onRemoveTextureAtlasCanvas = () => ({ dispose: () => {} });
+  activate(): void {
+    throw new Error('WebglAddon.activate: the terminal here loads no addon');
+  }
+  loseContext(): void {
+    this.lose();
+  }
 }
 
 function harness(options: { allowed?: boolean } = {}) {
   let fontsLoaded: () => void = () => {};
   const fonts = new EventTarget();
-  const addons: ReturnType<typeof fakeAddon>[] = [];
+  const addons: WebglAddonStub[] = [];
   const env: RendererEnvironment = {
     webglAllowed: () => options.allowed ?? true,
     fontsReady: () =>
@@ -57,21 +59,22 @@ function harness(options: { allowed?: boolean } = {}) {
         fontsLoaded = resolve;
       }),
     createWebgl: () => {
-      const addon = fakeAddon();
+      const addon = new WebglAddonStub();
       addons.push(addon);
-      return addon as unknown as WebglAddon;
+      return addon;
     },
-    fonts: fonts as unknown as FontFaceSet,
+    fonts,
   };
-  const { term, asTerminal } = fakeTerminal();
+  const { term, familyWrites } = fakeTerminal();
   const onCellsChanged = vi.fn();
-  const unbind = bindTerminalRenderer(asTerminal, onCellsChanged, env);
+  const unbind = bindTerminalRenderer(term, onCellsChanged, env);
   const faceLoaded = (family: string) => {
     const event = Object.assign(new Event('loadingdone'), { fontfaces: [{ family }] });
     fonts.dispatchEvent(event);
   };
   return {
     term,
+    familyWrites,
     addons,
     onCellsChanged,
     unbind,
@@ -118,16 +121,16 @@ describe('bindTerminalRenderer', () => {
   it('has xterm measure its cells again when a face arrives, on either renderer', async () => {
     const h = harness();
     await h.fontsReady();
-    h.term.familyWrites.length = 0;
+    h.familyWrites.length = 0;
 
     h.faceLoaded('"SF Mono"');
-    expect(h.term.familyWrites).toEqual(['mono ', 'mono']);
+    expect(h.familyWrites).toEqual(['mono ', 'mono']);
     expect(h.term.options.fontFamily).toBe('mono');
 
     h.addons[1]?.loseContext();
-    h.term.familyWrites.length = 0;
+    h.familyWrites.length = 0;
     h.faceLoaded('"SF Mono"');
-    expect(h.term.familyWrites).toEqual(['mono ', 'mono']);
+    expect(h.familyWrites).toEqual(['mono ', 'mono']);
   });
 
   it('ignores a face the terminal does not draw with', async () => {

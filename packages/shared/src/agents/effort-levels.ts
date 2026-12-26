@@ -1,4 +1,4 @@
-import type { CodingAgentEffort, SessionEffort } from './catalog.js';
+import type { CodingAgentEffort, SessionEffort } from './definition.js';
 
 /** A model's levels and default, frozen as the rest of the catalog is. */
 export function levels(

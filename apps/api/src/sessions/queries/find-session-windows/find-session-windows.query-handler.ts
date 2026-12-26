@@ -1,12 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { SessionWindowsResponse } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
+import { SessionFoldersTimedOutError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionWindowsPort } from '../../application/session-windows.port';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SessionWindowMapper } from '../../session-window.mapper';
 import { SESSION_WINDOWS } from '../../sessions.di-tokens';
 import { FindSessionWindowsQuery } from './find-session-windows.query';
@@ -47,7 +46,7 @@ export class FindSessionWindowsQueryHandler
         // The session is not running on the host (`SESS_003`), or tmux failed.
         return { state: 'not_supported', windows: [] };
       case 'timed_out':
-        throw new AppError(SessionErrors.FOLDERS_TIMED_OUT, {
+        throw new SessionFoldersTimedOutError({
           detail: 'The host did not list the session’s terminals in time',
         });
     }

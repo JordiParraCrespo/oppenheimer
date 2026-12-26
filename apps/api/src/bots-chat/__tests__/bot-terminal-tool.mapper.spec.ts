@@ -1,6 +1,6 @@
 import { terminalDriveSchema } from '@oppenheimer/shared/protocol';
 import { describe, expect, it } from 'vitest';
-import { hostCommandIdOf } from '../application/bot-host-command.policy';
+import { hostCommandIdOf } from '../application/hosts/bot-host-command.policy';
 import { terminalCommandIdOf, toTerminalDriveRequest } from '../bot-terminal-tool.mapper';
 
 describe('toTerminalDriveRequest', () => {

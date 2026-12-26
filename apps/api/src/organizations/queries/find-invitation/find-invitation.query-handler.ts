@@ -3,7 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { InvitationRepositoryPort } from '../../database/invitation.repository.port';
 import type { Invitation } from '../../domain/invitation.types';
-import { OrganizationErrors } from '../../domain/organization.errors';
+import { OrganizationInvitationNotFoundError } from '../../infrastructure/organization-error.util';
 import { INVITATION_REPOSITORY } from '../../organizations.di-tokens';
 import { FindInvitationQuery } from './find-invitation.query';
 
@@ -20,6 +20,6 @@ export class FindInvitationQueryHandler implements IQueryHandler<FindInvitationQ
 
   async execute(query: FindInvitationQuery): Promise<Invitation> {
     const found = await this.invitations.findOneById(query.invitationId);
-    return requireFound(found, OrganizationErrors.INVITATION_NOT_FOUND);
+    return requireFound(found, OrganizationInvitationNotFoundError);
   }
 }

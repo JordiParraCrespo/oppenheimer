@@ -17,8 +17,12 @@ rules in `apps/api/.dependency-cruiser.cjs` (`pnpm arch`) beside it.
 This page describes what the API *does*. It deliberately does not restate that
 table: a second copy would drift from the one CI enforces.
 
-Every module is there, and the structure check carries no ledgered
-violations. `admin/` and `organizations/`, the delegating Better Auth façades,
+Every module has that shape. The places that still break one of its rules are
+listed with their reason in the check's own ledger, and
+`apps/api/SCORECARD.md` counts them, before and after the refactor. To add or
+change code, start from `apps/api/CONTRIBUTING.md`: for each kind of change it
+names the file to copy, the check that holds it and what is only partly
+adopted. `admin/` and `organizations/`, the delegating Better Auth façades,
 are cut like the rest: a port and a gateway in `infrastructure/` for Better
 Auth, and one use-case slice per operation. See `apps/api/AGENTS.md`.
 :::
@@ -52,18 +56,20 @@ is domain logic, a port, an adapter, or a use case.
 Authentication is handled by [Better Auth](https://www.better-auth.com/),
 mounted into NestJS via [`@thallesp/nestjs-better-auth`](https://github.com/ThallesP/nestjs-better-auth).
 The Better Auth instance lives in `auth/infrastructure/better-auth.config.ts` and is registered in
-`AppModule` with `AuthModule.forRoot({ auth })`.
+`AppModule` with `BetterAuthModule.forRoot({ auth, … })`, the library's module
+under a name that does not clash with the app's own `AuthModule`.
 
 ### Configuration (`auth/infrastructure/better-auth.config.ts`)
 
 | Feature            | Setup                                                                 |
 | ------------------ | --------------------------------------------------------------------- |
-| Database           | Native Postgres adapter over the shared `pg` pool                     |
+| Database           | Native Postgres adapter over a `pg` pool of its own (`DB_AUTH_POOL_MAX`) |
 | Email / password   | `emailAndPassword` with `sendResetPassword` → BullMQ email queue      |
 | Email verification | `emailVerification.sendVerificationEmail` → BullMQ email queue        |
 | Social providers   | Google + GitHub (`socialProviders`), enabled when env vars are set    |
 | Custom user fields | `firstName`, `lastName`, `role`, `isActive` (additional fields)       |
 | Welcome email      | `databaseHooks.user.create.after` → BullMQ email queue                |
+| Sign-up            | the same hook raises `CompleteSignUpCommand`: the default role and the personal workspace |
 
 ### Endpoints
 
@@ -73,25 +79,36 @@ OAuth callbacks, password reset, email verification, session). Sessions are
 
 ### Sessions & guards
 
-`@thallesp/nestjs-better-auth` provides the `AuthGuard` (attaches `req.user` /
-`req.session`) and the `@Session()` decorator. The global guard is disabled
-(`disableGlobalAuthGuard: true`); protected controllers opt in explicitly.
+The library's own guard is disabled (`disableGlobalAuthGuard: true`). A
+protected controller opts in with the app's `ApiAuthGuard`, which accepts a
+session cookie, an API token or an OAuth token, and reads the caller with
+`@CurrentUser()` and `@CurrentSession()`. Two guards are global: the rate
+limiter, and `ScopesGuard`, which refuses a scoped credential on a route that
+declares no scope.
 
 ### Authorization
 
-CASL-based authorization via `PoliciesGuard` + `@CheckPolicies()` decorator,
-layered on top of Better Auth's `AuthGuard`:
+Roles decide what a person may do (`@CheckPolicies`), scopes what a credential
+may do (`@RequireScopes`). A route declares both. One that needs no role says
+so with `@NoPolicy('<why>')`, and one with no scope is reachable from a browser
+session only:
 
 ```typescript
-@UseGuards(AuthGuard, PoliciesGuard)
-@CheckPolicies({ action: 'read', subject: 'User' })
-@Get()
-findAll() { ... }
+@UseGuards(ApiAuthGuard, PoliciesGuard)
+@Controller('users')
+export class FindUserByIdHttpController {
+  @Get(':id')
+  @Version('1')
+  @CheckPolicies({ action: 'read', subject: 'User' })
+  @RequireScopes('users:read')
+  async findOne() { ... }
+}
 ```
 
-The user `role` is stored as a Better Auth additional field and read from the
-session. Permissions are defined in `packages/shared` and shared with the
-frontend.
+Permissions come from the roles stored in the database. The `roles` module
+builds them into one CASL ability per request; `packages/shared` holds the
+helper that does it and what the system roles are seeded with. The `role` on
+the user's own row gates Better Auth's admin plugin and joins that set.
 
 ## Users module
 
@@ -112,11 +129,13 @@ Each is its own slice under `commands/` or `queries/`, with one controller:
 
 | Route                      | CASL policy | Slice                            |
 | -------------------------- | ----------- | -------------------------------- |
-| `GET /v1/users`            | read User   | `queries/find-users/`            |
+| `GET /v1/users`            | manage User | `queries/find-users/`            |
 | `GET /v1/users/:id`        | read User   | `queries/find-user-by-id/`       |
 | `GET /v1/users/me`         | —           | `queries/get-me/`                |
+| `GET /v1/users/me/permissions` | —       | `queries/get-my-permissions/`    |
 | `PATCH /v1/users/:id`      | update User | `commands/update-user/`          |
 | `DELETE /v1/users/:id`     | delete User | `commands/delete-user/`          |
+| `DELETE /v1/profile`       | —           | `commands/delete-own-account/`   |
 
 ## Authentication & sessions
 
@@ -129,9 +148,10 @@ app-managed access/refresh token pair. Better Auth also provides:
   revoke sessions — gated by the `superadmin` / `admin` roles under
   `/api/auth/admin/*`.
 - **Organizations, members & invitations** (`organization` plugin): sign-up
-  creates an account and nothing else — an account belongs to no organization
-  until it creates one (`POST /v1/organizations`, which makes the caller its
-  owner) or accepts an invitation; invitations are emailed via the queue.
+  gives the account the default role and its personal workspace, one
+  organization it owns. That step is best effort; an account it did not land
+  for makes its workspace from onboarding. Invitations are emailed via the
+  queue.
 - **Workspaces** (org plugin teams): `team` / `teamMember`, scoped to an org.
 
 CASL remains the authorization engine for the app's own REST routes (see the
@@ -146,19 +166,22 @@ state change and the events it owes commit or roll back together:
 ```
 UserEntity.delete() raises UserDeletedDomainEvent
   → repository stages it on the outbox in the same transaction
-  → commit → relay delivers it → @OnEvent handler → Email Queue → Processor
+  → commit → relay delivers it → every @OnEvent handler of that event
 ```
 
 The relay claims due rows with `FOR UPDATE SKIP LOCKED`, so concurrent API
 replicas lease disjoint rows. Delivery failures retry with backoff and park as
-`failed` rather than being dropped. BullMQ still owns retries, delayed jobs and
+`failed` rather than being dropped; a handler's own failure counts as one only
+when it is declared with `{ suppressErrors: false }`, since Nest swallows it
+otherwise. BullMQ still owns retries, delayed jobs and
 concurrency for the queued work itself; the outbox solves only the one thing it
 cannot — atomicity with the database transaction.
 
 ## Error catalog
 
-Each module declares its errors in `domain/<module>.errors.ts` and throws them
-as `AppError` from `@oppenheimer/backend-core`. The global `AllExceptionsFilter`
+Each module declares its errors in `domain/<module>.errors.ts` and throws each
+entry as a named class, an `AppError` built by `namedCatalogErrors`
+(`@oppenheimer/backend-core`) in `application/<module>-errors.factory.ts`. The global `AllExceptionsFilter`
 renders every one as an **RFC 7807 problem document** served as
 `application/problem+json` — see the [error reference](../errors.md) for the
 full catalog and the response shape.
@@ -170,7 +193,7 @@ export const UserErrors = {
 } as const satisfies Record<string, ErrorDefinition>;
 
 // a handler — what varies per request is the problem *detail*
-throw new AppError(UserErrors.NOT_FOUND, { detail: `No user with id ${id}` });
+throw new UserNotFoundError({ detail: `No user with id ${id}` });
 ```
 
 Document the failure on the endpoint so it reaches the OpenAPI document and the
@@ -205,13 +228,15 @@ shared connection. The body says one word per dependency; the reason is logged.
 
 ## Configuration
 
-6 config factories, all Zod-validated:
+One Zod-validated factory per concern, listed in `apps/api/src/config/index.ts`.
+Every variable is documented in the root `.env.example`; these are the ones a
+first deployment meets:
 
 | Config     | Key env vars                                                                           |
 | ---------- | -------------------------------------------------------------------------------------- |
-| `app`      | `PORT`, `NODE_ENV`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_ADMIN_USER_IDS`, `FRONTEND_URL` |
+| `app`      | `PORT`, `NODE_ENV`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `FRONTEND_URL`, `TRUST_PROXY` |
 | `database` | `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`                      |
 | `redis`    | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_DB`                               |
 | `email`    | `EMAIL_PROVIDER`, `EMAIL_FROM`, `SMTP_*`, `RESEND_API_KEY`                             |
-| `oauth`    | `GOOGLE_CLIENT_ID/SECRET/CALLBACK`, `GITHUB_CLIENT_ID/SECRET/CALLBACK`                 |
+| `oauth`    | `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`                                   |
 | `storage`  | `STORAGE_PROVIDER`, `UPLOAD_DIR`, `S3_*`                                               |

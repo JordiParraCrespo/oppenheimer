@@ -1,10 +1,10 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
-import { BadRequestException } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LocalStorageService } from './local-storage.service';
+import { InvalidStorageKeyError, StoredFileMissingError } from './storage.errors';
 
 /**
  * The key a caller supplies reaches `resolve()` directly, so the traversal
@@ -17,10 +17,7 @@ import { LocalStorageService } from './local-storage.service';
 let uploadDir: string;
 
 function storage(publicUrl = 'https://api.example.com') {
-  const config = {
-    get: (key: string) =>
-      key === 'storage.uploadDir' ? uploadDir : key === 'storage.publicUrl' ? publicUrl : undefined,
-  } as unknown as ConfigService;
+  const config = new ConfigService({ storage: { uploadDir, publicUrl } });
   return new LocalStorageService(config);
 }
 
@@ -68,7 +65,7 @@ describe('LocalStorageService', () => {
       'a/b/../../../escaped.txt',
     ])('rejects the relative escape %s', async (key) => {
       await expect(storage().upload(Buffer.from('x'), key, 'text/plain')).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidStorageKeyError,
       );
     });
 
@@ -77,7 +74,7 @@ describe('LocalStorageService', () => {
       // directory is discarded entirely, which is the quietest form of this bug.
       await expect(
         storage().upload(Buffer.from('x'), `${sep}etc${sep}passwd`, 'text/plain'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).rejects.toBeInstanceOf(InvalidStorageKeyError);
     });
 
     it('rejects a sibling directory that shares the upload directory’s prefix', async () => {
@@ -87,7 +84,7 @@ describe('LocalStorageService', () => {
       const key = `..${sep}${uploadDir.split(sep).pop()}-evil${sep}x.txt`;
 
       await expect(storage().upload(Buffer.from('x'), key, 'text/plain')).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidStorageKeyError,
       );
     });
 
@@ -103,7 +100,7 @@ describe('LocalStorageService', () => {
       // A delete that escapes is a remote file removal, which is worse than the
       // write it mirrors.
       await expect(storage().delete('../../escaped.txt')).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidStorageKeyError,
       );
     });
 
@@ -127,9 +124,24 @@ describe('LocalStorageService', () => {
       );
     });
 
+    it('rejects a key with nothing under it as missing, as S3 does', async () => {
+      await expect(storage().download('never-existed/k.txt')).rejects.toBeInstanceOf(
+        StoredFileMissingError,
+      );
+    });
+
+    it('does not call a failed read a missing file', async () => {
+      const subject = storage();
+      await subject.upload(Buffer.from('x'), 'dir/k.txt', 'text/plain');
+
+      const failure = await subject.download('dir').catch((error: unknown) => error);
+
+      expect(failure).toMatchObject({ code: 'EISDIR' });
+    });
+
     it('is guarded like a write: a read that escapes is a remote file disclosure', async () => {
       await expect(storage().download('../../etc/passwd')).rejects.toBeInstanceOf(
-        BadRequestException,
+        InvalidStorageKeyError,
       );
     });
   });
@@ -144,10 +156,29 @@ describe('LocalStorageService', () => {
       await expect(readFile(join(uploadDir, 'k.txt'), 'utf8')).rejects.toThrow();
     });
 
-    it('surfaces a missing file rather than swallowing it', async () => {
-      // The caller decides whether a missing file is fine. Silently succeeding
-      // would hide a key mismatch between the database and the disk.
-      await expect(storage().delete('never-existed.txt')).rejects.toThrow();
+    it('treats a key with nothing under it as already deleted, as S3 does', async () => {
+      // A retried sweep deletes the same key twice. S3's DeleteObject succeeds
+      // on an absent key, so a local delete that threw ENOENT made the same
+      // retry fail in development and pass in production.
+      const subject = storage();
+      await subject.upload(Buffer.from('x'), 'k.txt', 'text/plain');
+
+      await subject.delete('k.txt');
+      await expect(subject.delete('k.txt')).resolves.toBeUndefined();
+      await expect(subject.delete('never-existed/k.txt')).resolves.toBeUndefined();
+    });
+
+    it('still surfaces every other I/O error', async () => {
+      // Only absence is success. A key that names a directory cannot be
+      // unlinked (EISDIR on Linux, EPERM on macOS), and swallowing that would
+      // report a file gone that is still there.
+      const subject = storage();
+      await subject.upload(Buffer.from('x'), 'dir/k.txt', 'text/plain');
+
+      const failure = await subject.delete('dir').catch((error: unknown) => error);
+
+      expect(failure).toMatchObject({ code: expect.not.stringMatching(/^ENOENT$/) });
+      await expect(readFile(join(uploadDir, 'dir/k.txt'), 'utf8')).resolves.toBe('x');
     });
   });
 

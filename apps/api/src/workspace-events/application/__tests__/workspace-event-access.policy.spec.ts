@@ -1,10 +1,36 @@
-import type { AppAbility } from '@oppenheimer/shared';
+import {
+  defineAbilitiesFromPermissions,
+  type Scope,
+  type Subjects,
+  toResourceScope,
+} from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
 import type { ScopeContext } from '../../../auth/domain/scope-context.types';
 import { readableTypes } from '../workspace-event-access.policy';
 
-const ability = (readable: string[]) =>
-  ({ can: (_action: string, subject: string) => readable.includes(subject) }) as AppAbility;
+/** An API token of a person, holding only `scopes`. */
+const credentialWith = (...scopes: Scope[]): ScopeContext => ({
+  kind: 'api-token',
+  credentialId: 'token-1',
+  userId: 'user-1',
+  owner: {
+    id: 'user-1',
+    email: 'ada@example.com',
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    role: 'user',
+    isActive: true,
+    emailVerified: true,
+  },
+  scopes,
+  resourceScope: toResourceScope(null),
+  expiresAt: null,
+  issuedAt: new Date(0),
+  mintingBounds: { expiresAt: null, ipAllowlist: null },
+});
+
+const ability = (readable: Subjects[]) =>
+  defineAbilitiesFromPermissions(readable.map((subject) => ({ action: 'read', subject })));
 
 /**
  * The feed opens for whoever may read any one kind of change, and carries
@@ -40,7 +66,7 @@ describe('readableTypes', () => {
   });
 
   it("narrows a credential to its scopes, on top of its person's role", () => {
-    const credential = { scopes: ['automations:read'] } as unknown as ScopeContext;
+    const credential = credentialWith('automations:read');
     expect([...readableTypes(ability(['Session', 'Host', 'Automation']), credential)]).toEqual([
       'automationRun.changed',
     ]);
@@ -52,18 +78,18 @@ describe('readableTypes', () => {
       'inboxMark.changed',
       'inboxReport.changed',
     ]);
-    const credential = { scopes: ['inbox:write'] } as unknown as ScopeContext;
+    const credential = credentialWith('inbox:write');
     expect([...readableTypes(ability([]), credential)]).toEqual(['inboxMark.changed']);
   });
 
   /** The key an agent holds hears of its reports, and of nothing the owner did to their own Inbox. */
   it('carries a report to a credential with inbox-reports:read, and no mark with it', () => {
-    const credential = { scopes: ['inbox-reports:write'] } as unknown as ScopeContext;
+    const credential = credentialWith('inbox-reports:write');
     expect([...readableTypes(ability([]), credential)]).toEqual(['inboxReport.changed']);
   });
 
   it('answers none for a credential that may read nothing it carries', () => {
-    const credential = { scopes: ['profile:read'] } as unknown as ScopeContext;
+    const credential = credentialWith('profile:read');
     expect(readableTypes(ability(['Session']), credential).size).toBe(0);
   });
 });

@@ -2,7 +2,7 @@ import {
   AggregateRoot,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import type { Role } from '@oppenheimer/shared';
 import { isAccessAllowed } from '../../auth/domain/account-access.policy';
 import { UserDeactivatedDomainEvent } from './events/user-deactivated.domain-event';

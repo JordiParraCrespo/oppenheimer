@@ -56,6 +56,9 @@ export const OWNED_PATHS = [
   [/^scripts\/check-bundle-size\.mjs$/, '@oppenheimer/web'],
   // Read by the API's own tests and by the stack its suites run against.
   [/^\.env\.example$/, '@oppenheimer/api'],
+  // `API document and client are current`. The client's, not the API's: the
+  // plan runs it for the API only when `apiSuites` holds, which this file never sets.
+  [/^scripts\/check-api-client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
 ];
 
 /**
@@ -87,8 +90,12 @@ export function classify(changed, { manifest = 'global' } = {}) {
   return { global, lintOnly, owners: [...owners].sort() };
 }
 
-/** Root scripts no job but lint runs: the repo checks, and the evals run by hand. */
-const LINT_ONLY_SCRIPT = /^(eval:|check:(?!bundle$|public-api$))/;
+/**
+ * Root scripts no job but lint runs, whatever the diff: the repo checks, and
+ * the evals run by hand. The three left out run only with the web app, or in
+ * the test job.
+ */
+const LINT_ONLY_SCRIPT = /^(eval:|check:(?!bundle$|public-api$|singletons$))/;
 
 /**
  * What an edit to the root package.json means: `lint-only` when all that
@@ -121,6 +128,34 @@ const AUDIT_PATHS = [
 
 export function auditEvalNeeded(changed) {
   return changed.some((file) => AUDIT_PATHS.some((re) => re.test(file)));
+}
+
+const CONSOLE = '@oppenheimer/web';
+const CONSOLE_SOURCE = 'apps/web/src/';
+
+/**
+ * The files whose reach decides which of the console's tests run, or null for
+ * the whole suite: when any other package is selected (what the console
+ * imports of it is a built `dist/`, which no import leads back from), when a
+ * file outside `src/` changed (its config, its dependencies), or when one is
+ * gone (nothing imports it any more, so nothing leads to it).
+ *
+ * @param {string[]} readers  sources that read files from disk rather than
+ *   import them: always included, since no import says what they depend on
+ */
+export function consoleFilesToFollow({ changed, packages, readers, exists }) {
+  if (packages.length !== 1 || packages[0] !== CONSOLE) return null;
+  const own = changed.filter((file) => file.startsWith('apps/web/'));
+  if (own.length === 0) return null;
+  if (!own.every((file) => file.startsWith(CONSOLE_SOURCE) && exists(file))) return null;
+  return [...new Set([...own, ...readers])];
+}
+
+/** Whether a source reads files itself, so its imports do not say what it depends on. */
+export function readsFromDisk(source) {
+  return /['"](node:)?(fs|fs\/promises|child_process)['"]|import\.meta\.glob|\?raw['"]/.test(
+    source,
+  );
 }
 
 /** The namespaces the API renders (email copy, problem documents); the rest is the browsers'. */

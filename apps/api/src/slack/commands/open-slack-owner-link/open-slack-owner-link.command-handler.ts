@@ -1,8 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { SlackAccountNotFoundError } from '../../application/slack-errors.factory';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
-import { SlackErrors } from '../../domain/slack.errors';
 import { SLACK_ACCOUNT_REPOSITORY } from '../../slack.di-tokens';
 import {
   type OpenedSlackOwnerLink,
@@ -25,7 +24,7 @@ export class OpenSlackOwnerLinkCommandHandler
   async execute({ scope, accountId }: OpenSlackOwnerLinkCommand): Promise<OpenedSlackOwnerLink> {
     const found = await this.accounts.findOwnById(scope, accountId);
     if (found.isNone()) {
-      throw new AppError(SlackErrors.ACCOUNT_NOT_FOUND, { extensions: { accountId } });
+      throw new SlackAccountNotFoundError({ extensions: { accountId } });
     }
     const account = found.unwrap();
     const { code, expiresAt } = account.openOwnerLink(new Date());

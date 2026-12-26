@@ -1,13 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { WhatsappAccountRepositoryPort } from '../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../database/whatsapp-message.repository.port';
-import { WhatsappErrors } from '../domain/whatsapp.errors';
 import type { WhatsappAccountEntity } from '../domain/whatsapp-account.entity';
 import type { WhatsappChat, WhatsappChatTarget } from '../domain/whatsapp-message.types';
 import { pickWhatsappChat } from '../domain/whatsapp-send.policy';
 import { WHATSAPP_ACCOUNT_REPOSITORY, WHATSAPP_MESSAGE_REPOSITORY } from '../whatsapp.di-tokens';
+import { WhatsappAccountNotFoundError, WhatsappChatNotFoundError } from './whatsapp-errors.factory';
 
 /** Chats a name is looked for among: the number's most recently active. */
 export const WHATSAPP_CHATS_SCANNED = 500;
@@ -28,7 +27,7 @@ export class WhatsappChatResolver {
 
   async account(scope: AccessScope, accountId: string): Promise<WhatsappAccountEntity> {
     const found = await this.accounts.findOwnById(scope, accountId);
-    if (found.isNone()) throw new AppError(WhatsappErrors.ACCOUNT_NOT_FOUND);
+    if (found.isNone()) throw new WhatsappAccountNotFoundError();
     return found.unwrap();
   }
 
@@ -43,7 +42,7 @@ export class WhatsappChatResolver {
     );
     const picked = pickWhatsappChat(chats, wanted);
     if (picked === 'ambiguous') {
-      throw new AppError(WhatsappErrors.CHAT_NOT_FOUND, {
+      throw new WhatsappChatNotFoundError({
         detail: `More than one chat is called "${wanted}": use the chat's id.`,
       });
     }
@@ -52,7 +51,7 @@ export class WhatsappChatResolver {
     if (phoneChat && options.allowNew) {
       return { chatId: phoneChat, chatKind: 'direct', chatName: null, isNew: true };
     }
-    throw new AppError(WhatsappErrors.CHAT_NOT_FOUND, {
+    throw new WhatsappChatNotFoundError({
       detail: `No chat on ${account.label} matches "${wanted}".`,
     });
   }

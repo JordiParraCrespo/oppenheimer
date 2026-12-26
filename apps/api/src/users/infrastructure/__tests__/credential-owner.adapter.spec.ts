@@ -1,5 +1,6 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { userRepositoryFake } from '../../__tests__/users-ports.spec-support';
 import type { UserRepositoryPort } from '../../database/user.repository.port';
 import { UserEntity, type UserProps } from '../../domain/user.entity';
 import { Email } from '../../domain/value-objects/email.value-object';
@@ -35,7 +36,7 @@ describe('UserCredentialOwnerAdapter', () => {
 
   beforeEach(() => {
     users = { findOneById: vi.fn() };
-    adapter = new UserCredentialOwnerAdapter(users as UserRepositoryPort, new UserMapper());
+    adapter = new UserCredentialOwnerAdapter(userRepositoryFake(users), new UserMapper());
   });
 
   const withOwner = (user: UserEntity) =>

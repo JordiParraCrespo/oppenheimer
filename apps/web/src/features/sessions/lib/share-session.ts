@@ -10,6 +10,7 @@ import {
   type SessionShareLifetime,
   sessionShareLifetimeAllowed,
 } from '@oppenheimer/shared/schemas/session-share';
+import { Duration } from '@oppenheimer/shared/time';
 import type { TFunction } from 'i18next';
 import { z } from 'zod';
 
@@ -152,7 +153,7 @@ export function shareRefusalOf(error: unknown): ShareRefusal | null {
   return SHARE_REFUSALS[error.code as keyof typeof SHARE_REFUSALS] ?? null;
 }
 
-const HOUR_MS = 60 * 60 * 1000;
+const HOUR_MS = Duration.hours(1).toMilliseconds();
 
 /**
  * How long a share has left, as its rows and the guest's bar write it: whole

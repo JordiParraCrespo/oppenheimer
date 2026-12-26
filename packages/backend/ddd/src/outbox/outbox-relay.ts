@@ -1,4 +1,6 @@
+import { loggedError } from '../logged-error';
 import { DEFAULT_LEASE_MS, type OutboxService } from './outbox.service';
+import type { OutboxLogger } from './outbox-log';
 import type { OutboxMessageRecord } from './outbox-message';
 
 /**
@@ -23,7 +25,7 @@ export interface OutboxRelayOptions {
    * claim the rows.
    */
   heartbeatMs?: number;
-  logger?: { warn(message: string): void };
+  logger?: OutboxLogger;
 }
 
 const DEFAULT_POLL_INTERVAL_MS = 2_000;
@@ -66,6 +68,8 @@ export class OutboxRelay {
   private running?: Promise<number>;
   /** Set when a drain was requested while one was running: run one more pass. */
   private again = false;
+  /** Set by `stop()`: the batch being delivered is the last. */
+  private stopped = false;
   /** How many publisher promises are pending; above zero only inside a delivery. */
   private delivering = 0;
 
@@ -77,6 +81,7 @@ export class OutboxRelay {
 
   start(): void {
     if (this.timer) return;
+    this.stopped = false;
     this.outbox.registerDrainer(() => this.requestDrain());
     this.timer = setInterval(
       () => void this.requestDrain(),
@@ -86,8 +91,13 @@ export class OutboxRelay {
     this.timer.unref?.();
   }
 
-  /** Stop polling and wait for any in-flight drain to settle. */
+  /**
+   * Stop polling and wait for the batch being delivered, and only that one: a
+   * process told to stop has seconds, and the rest of the backlog is any other
+   * relay's to claim. Until `start()`, a requested drain delivers nothing.
+   */
   async stop(): Promise<void> {
+    this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     this.outbox.registerDrainer(undefined);
@@ -110,7 +120,7 @@ export class OutboxRelay {
         do {
           this.again = false;
           delivered += await this.drainBatches();
-        } while (this.again);
+        } while (this.again && !this.stopped);
       } finally {
         // Cleared in the same tick as the last `again` check, so a request
         // landing after it starts a new drain instead of being dropped.
@@ -137,7 +147,7 @@ export class OutboxRelay {
   private async drainBatches(): Promise<number> {
     const batchSize = this.options.batchSize ?? DEFAULT_BATCH_SIZE;
     let delivered = 0;
-    for (;;) {
+    while (!this.stopped) {
       let batch: OutboxMessageRecord[];
       try {
         batch = await this.outbox.claim(this.options.owner, {
@@ -145,7 +155,7 @@ export class OutboxRelay {
           leaseMs: this.options.leaseMs,
         });
       } catch (error) {
-        this.options.logger?.warn(`Outbox claim failed: ${describe(error)}`);
+        this.options.logger?.warn({ message: 'Outbox claim failed', error: loggedError(error) });
         return delivered;
       }
       if (batch.length === 0) return delivered;
@@ -162,9 +172,11 @@ export class OutboxRelay {
         marked = await this.outbox.markProcessed(published, this.options.owner);
       } catch (error) {
         // The rows stay leased until it lapses, then are delivered again.
-        this.options.logger?.warn(
-          `Outbox could not mark ${published.length} delivered rows processed: ${describe(error)}`,
-        );
+        this.options.logger?.warn({
+          message: 'Outbox could not mark delivered rows processed',
+          rows: published.length,
+          error: loggedError(error),
+        });
         return delivered;
       }
       // A row whose lease was lost mid-delivery belongs to the relay that
@@ -172,6 +184,7 @@ export class OutboxRelay {
       delivered += marked.length;
       if (batch.length < batchSize) return delivered;
     }
+    return delivered;
   }
 
   /**
@@ -222,9 +235,13 @@ export class OutboxRelay {
     leased: Set<string>,
   ): Promise<void> {
     const reason = describe(error);
-    this.options.logger?.warn(
-      `Outbox delivery of ${message.eventName} (${message.id}) failed: ${reason}`,
-    );
+    this.options.logger?.warn({
+      message: 'Outbox delivery failed',
+      eventName: message.eventName,
+      rowId: message.id,
+      correlationId: message.correlationId,
+      error: loggedError(error),
+    });
     leased.delete(message.id);
     try {
       await this.outbox.markFailed(message, reason);
@@ -258,13 +275,17 @@ export class OutboxRelay {
           const lost = ids.filter((id) => leased.has(id) && !kept.includes(id));
           for (const id of lost) leased.delete(id);
           if (lost.length > 0) {
-            this.options.logger?.warn(
-              `Outbox lease lost on ${lost.length} row(s) still being delivered: ${lost.join(', ')}`,
-            );
+            this.options.logger?.warn({
+              message: 'Outbox lease lost on rows still being delivered',
+              rowIds: lost,
+            });
           }
         })
         .catch((error: unknown) => {
-          this.options.logger?.warn(`Outbox lease renewal failed: ${describe(error)}`);
+          this.options.logger?.warn({
+            message: 'Outbox lease renewal failed',
+            error: loggedError(error),
+          });
         })
         .finally(() => {
           renewing = false;

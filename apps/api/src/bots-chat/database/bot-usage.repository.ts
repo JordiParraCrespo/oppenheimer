@@ -4,7 +4,7 @@ import { ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import type { BotModelCallPurpose, BotProvider, BotUsage } from '@oppenheimer/shared';
 import type { EntityManager, Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
-import { type BotModelCall, botUsageOf, tokenCount } from '../domain/bot-usage.policy';
+import { type BotModelCall, botUsageOf, tokenCount } from '../domain/turns/bot-usage.policy';
 import { recordBackgroundCallWithin } from './bot-ledger.repository';
 import { BotModelCallOrmEntity } from './bot-model-call.orm-entity';
 import type { BotUsageRepositoryPort } from './bot-usage.repository.port';

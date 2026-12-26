@@ -1,11 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import { ProblemDetailsDto } from '@oppenheimer/backend-core';
-import { patchNestJsSwagger } from 'nestjs-zod';
-
-// Zod DTOs describe themselves to Swagger through this patch, so it is applied
-// wherever the document is built, before any controller is read.
-patchNestJsSwagger();
+import { cleanupOpenApiDoc } from 'nestjs-zod';
 
 /**
  * The API's OpenAPI document, built one way for both readers: Swagger UI in
@@ -42,6 +38,56 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       `Operation ids name more than one handler; rename one of each:\n${collisions.join('\n')}`,
     );
   }
+  // A Zod DTO describes itself to Swagger with markers of its own; this resolves them.
+  return asDocumentedTypes(withNullInEnums(withoutJsonSchema2020(cleanupOpenApiDoc(document))));
+}
+
+/**
+ * The document is OpenAPI 3.0, and `cleanupOpenApiDoc` leaves two keywords in
+ * the 2020-12 spelling Zod writes: an exclusive bound inside a query
+ * parameter's array, which it converts at the top level only, and
+ * `contentEncoding`, which 3.0 does not know (`format` already says it).
+ */
+export function withoutJsonSchema2020<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withoutJsonSchema2020) as T;
+  if (typeof value !== 'object' || value === null) return value;
+
+  const { contentEncoding, ...node } = value as Record<string, unknown>;
+  // A property may be named like the keyword; only the keyword holds a string.
+  if (typeof contentEncoding === 'object') node.contentEncoding = contentEncoding;
+  if (typeof node.exclusiveMinimum === 'number') {
+    node.minimum = node.exclusiveMinimum;
+    node.exclusiveMinimum = true;
+  }
+  if (typeof node.exclusiveMaximum === 'number') {
+    node.maximum = node.exclusiveMaximum;
+    node.exclusiveMaximum = true;
+  }
+  return Object.fromEntries(
+    Object.entries(node).map(([key, child]) => [key, withoutJsonSchema2020(child)]),
+  ) as T;
+}
+
+/**
+ * An `@ApiQuery` may document a parameter by the type a caller writes (a
+ * comma-separated string, a boolean) where the schema reads another, and
+ * Swagger lays it over the keywords the schema derived. Those that belong to
+ * the schema's type, not the documented one, are dropped, or the document
+ * would describe a string with items and a boolean that is one of two strings.
+ */
+export function asDocumentedTypes(document: OpenAPIObject): OpenAPIObject {
+  for (const path of Object.values(document.paths)) {
+    for (const operation of Object.values(path) as { parameters?: unknown[] }[]) {
+      for (const parameter of operation.parameters ?? []) {
+        const { schema } = parameter as { schema?: Record<string, unknown> };
+        if (schema?.type === undefined) continue;
+        if (schema.type !== 'array') {
+          for (const keyword of ['items', 'minItems', 'maxItems']) delete schema[keyword];
+        }
+        if (schema.type === 'boolean') delete schema.enum;
+      }
+    }
+  }
   return document;
 }
 
@@ -56,4 +102,23 @@ export function operationIdFor(controller: string, method: string): string {
   const useCase = /^(\w+)HttpController$/.exec(controller)?.[1];
   if (!useCase) return method;
   return useCase.charAt(0).toLowerCase() + useCase.slice(1);
+}
+
+/**
+ * A nullable enum lists null among its values, as OpenAPI 3.0 asks: `nullable`
+ * widens the type and `enum` still narrows it, so a client generated from a
+ * list without null never expects one. `@ApiProperty({ enum, nullable: true })`
+ * leaves it out.
+ */
+export function withNullInEnums<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withNullInEnums) as T;
+  if (typeof value !== 'object' || value === null) return value;
+
+  const node = Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [key, withNullInEnums(child)]),
+  );
+  if (node.nullable === true && Array.isArray(node.enum) && !node.enum.includes(null)) {
+    node.enum = [...node.enum, null];
+  }
+  return node as T;
 }

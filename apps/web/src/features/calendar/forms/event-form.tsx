@@ -12,9 +12,11 @@ import {
   DictationField,
   dictateIntoField,
   ErrorAlert,
+  type LiveEdit,
   type ResolvedErrorMessage,
   TimeField,
   useDatePickerCopy,
+  useLiveValues,
   useZodResolver,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
@@ -25,13 +27,18 @@ import {
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { input } from 'zod';
+import { EVENT_HOURS } from '../lib/event-changes';
 
 export type EventFormValues = input<typeof createCalendarEventSchema>;
+
+const holds = ({ edited }: LiveEdit<EventFormValues>) =>
+  EVENT_HOURS.some(edited) ? EVENT_HOURS : [];
 
 /**
  * A personal event: a title, a day, all day or from a start to an end on
  * it, and notes, which can be dictated. An end that is not after the start
- * is refused on the end field.
+ * is refused on the end field. A refetch updates the fields nobody edited
+ * and keeps what was typed.
  */
 export function EventForm({
   values,
@@ -55,14 +62,12 @@ export function EventForm({
   onDelete?: () => void;
 }) {
   const { t } = useTranslation();
-  const { register, control, handleSubmit, getValues, setValue, formState } = useForm<
-    EventFormValues,
-    unknown,
-    CreateCalendarEventDto
-  >({
+  const form = useForm<EventFormValues, unknown, CreateCalendarEventDto>({
     resolver: useZodResolver(createCalendarEventSchema),
-    values,
+    defaultValues: values,
   });
+  useLiveValues(form, values, holds);
+  const { register, control, handleSubmit, getValues, setValue, formState } = form;
   const allDay = useWatch({ control, name: 'allDay' });
   const startTime = useWatch({ control, name: 'startTime' });
   const copy = useDatePickerCopy();
@@ -102,8 +107,8 @@ export function EventForm({
                 checked={field.value}
                 onCheckedChange={(checked) => {
                   field.onChange(checked);
-                  setValue('startTime', checked ? null : '09:00');
-                  setValue('endTime', checked ? null : '10:00');
+                  setValue('startTime', checked ? null : '09:00', { shouldDirty: true });
+                  setValue('endTime', checked ? null : '10:00', { shouldDirty: true });
                 }}
               />
             )}

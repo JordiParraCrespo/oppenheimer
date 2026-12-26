@@ -1,10 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import {
+  ProjectNameReservedError,
+  ProjectNotFoundError,
+  ProjectUnassignedFixedError,
+} from '../../application/project-errors.factory';
 import { ProjectSettingsResolver } from '../../application/project-settings.resolver';
 import type { ProjectRepositoryPort } from '../../database/project.repository.port';
 import { isReservedProjectName, type ProjectEntity } from '../../domain/project.entity';
-import { ProjectErrors } from '../../domain/projects.errors';
 import { PROJECT_REPOSITORY } from '../../projects.di-tokens';
 import { UpdateProjectCommand } from './update-project.command';
 
@@ -28,19 +31,20 @@ export class UpdateProjectCommandHandler
 
   async execute({ scope, projectId, changes }: UpdateProjectCommand): Promise<ProjectEntity> {
     const found = await this.projects.findOneById(scope, projectId);
-    const project = requireFound(found, ProjectErrors.NOT_FOUND, {
-      detail: `No project with id ${projectId}`,
-    });
+    if (found.isNone()) {
+      throw new ProjectNotFoundError({ detail: `No project with id ${projectId}` });
+    }
+    const project = found.unwrap();
     // A rename is refused for the Unassigned project itself, and onto its name
     // for any other; the aggregate holds both, these give each its own code.
     if (changes.name !== undefined && changes.name !== project.name) {
       if (project.isUnassigned) {
-        throw new AppError(ProjectErrors.UNASSIGNED_FIXED, {
+        throw new ProjectUnassignedFixedError({
           detail: 'The Unassigned project keeps its name',
         });
       }
       if (isReservedProjectName(changes.name)) {
-        throw new AppError(ProjectErrors.NAME_RESERVED, {
+        throw new ProjectNameReservedError({
           detail: `“${changes.name}” would list as a second Unassigned project`,
         });
       }
@@ -62,8 +66,9 @@ export class UpdateProjectCommandHandler
     });
 
     const saved = await this.projects.saveSettingsIfActive(scope, project);
-    return requireFound(saved, ProjectErrors.NOT_FOUND, {
-      detail: `No active project with id ${projectId}`,
-    });
+    if (saved.isNone()) {
+      throw new ProjectNotFoundError({ detail: `No active project with id ${projectId}` });
+    }
+    return saved.unwrap();
   }
 }

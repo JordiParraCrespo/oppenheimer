@@ -16,11 +16,12 @@ import type {
   RepositorySyncState,
   StoredPullRequest,
 } from './database/pull-request.repository.port';
-import type { LaneReason } from './domain/pull-request-lane.policy';
+import { decideLane, type LaneReason, laneReasonOf } from './domain/pull-request-lane.policy';
 import {
-  isSessionBranch,
+  authorKindOf,
   type MergeBlocker,
   type MergeFacts,
+  waitingSecondsOf,
 } from './domain/pull-request-merge.policy';
 import type {
   PullRequestQueueResponseDto,
@@ -31,6 +32,11 @@ import { PullRequestMapper } from './pull-request.mapper';
 
 /** The row the table holds, as the ORM writes it. */
 export type PullRequestPersistence = Omit<PullRequestOrmEntity, 'id' | 'createdAt' | 'updatedAt'>;
+
+/** A lane's reason; one this release does not know, as a newer one may store, reads as size alone. */
+function reasonOf(value: unknown, size: { additions: number; deletions: number }): LaneReason {
+  return laneReasonOf(value) ?? decideLane(null, size.additions, size.deletions).reason;
+}
 
 /**
  * The stored queue's shapes: a GitHub snapshot as the row it is stored as,
@@ -69,7 +75,7 @@ export class PullRequestQueueMapper {
       draft: pull.draft,
       requestedReviewers: [...pull.requestedReviewers],
       lane: row.lane,
-      laneReason: row.laneReason as LaneReason,
+      laneReason: reasonOf(row.laneReason, pull),
       additions: pull.additions,
       deletions: pull.deletions,
       checks: row.checks,
@@ -128,7 +134,7 @@ export class PullRequestQueueMapper {
       draft: row.draft,
       requestedReviewers: row.requestedReviewers,
       lane: row.lane as PullRequestLane,
-      laneReason: row.laneReason as unknown as LaneReason,
+      laneReason: reasonOf(row.laneReason, row),
       additions: row.additions,
       deletions: row.deletions,
       checks: row.checks as MergeFacts['checks'],
@@ -153,7 +159,7 @@ export class PullRequestQueueMapper {
       number: pull.number,
       title: pull.title,
       author: pull.authorLogin,
-      authorKind: isSessionBranch(pull.headRef) ? 'session' : 'person',
+      authorKind: authorKindOf(pull.headRef),
       headRef: pull.headRef,
       headSha: pull.headSha,
       scope,
@@ -168,7 +174,7 @@ export class PullRequestQueueMapper {
       ),
       mergeable: pull.mergeable,
       blocker: pull.blocker,
-      waitingSeconds: Math.max(0, Math.round((now.getTime() - pull.openedAt.getTime()) / 1000)),
+      waitingSeconds: waitingSecondsOf(pull.openedAt, now),
       draft: pull.draft,
       htmlUrl: pull.htmlUrl,
     };
@@ -218,22 +224,11 @@ export class PullRequestQueueMapper {
       ),
       readyToMerge: sum(inQueue, (tally) => tally.ready),
       withConflicts: sum(inQueue, (tally) => tally.conflicts),
-      oldestWaitingSeconds:
-        oldest === null ? null : Math.max(0, Math.round((now.getTime() - oldest.getTime()) / 1000)),
+      oldestWaitingSeconds: oldest === null ? null : waitingSecondsOf(oldest, now),
       viewerLogin: filter.viewerLogin,
       unreadable: this.unreadableOf(page.gaps, input.syncs),
       ...freshness,
     };
-  }
-
-  /** The queue of a reader who watches nothing: nothing to sync, nothing to read. */
-  toEmptyQueue(filter: Pick<PullRequestQueueFilter, 'page' | 'limit'>, viewerLogin: string | null) {
-    return this.toQueue({
-      page: { rows: [], total: 0, tallies: [], gaps: [] },
-      syncs: [],
-      filter: { ...filter, queue: 'all', githubRepoIds: [], viewerLogin },
-      now: new Date(),
-    });
   }
 
   /**

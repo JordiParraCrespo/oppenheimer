@@ -1,7 +1,7 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
 import type { SessionCreateOutcome } from '../database/work-session.repository.port';
-import { SessionErrors } from '../domain/sessions.errors';
+import { SessionProjectArchivedError, SessionTooManyChildrenError } from './session-errors.factory';
 
 /**
  * The problem for a create the insert refused: its project was archived or its
@@ -13,12 +13,12 @@ export function throwIfRefused(
   names: { projectSlug: string; hostId: string | null },
 ): void {
   if (outcome.refused === 'project-archived') {
-    throw new AppError(SessionErrors.PROJECT_ARCHIVED, {
+    throw new SessionProjectArchivedError({
       detail: `Project ${names.projectSlug} is archived`,
     });
   }
   if (outcome.refused === 'too-many-children') {
-    throw new AppError(SessionErrors.TOO_MANY_CHILDREN);
+    throw new SessionTooManyChildrenError();
   }
   if (outcome.refused === 'host-unpaired') {
     throw new AppError(HostErrors.NOT_FOUND, {

@@ -1,13 +1,14 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { CreateAutomationCommand } from '../../../automations/commands/create-automation/create-automation.command';
 import { RunAutomationCommand } from '../../../automations/commands/run-automation/run-automation.command';
 import { FindAutomationQuery } from '../../../automations/queries/find-automation/find-automation.query';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotAutomationWriteToolsFactory } from '../bot-automation-write-tools.factory';
-import type { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+import { botMailAccountsResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotAutomationWriteToolsFactory } from '../follow-ups/bot-automation-write-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The automation writes a bot makes (#1352): `automations_create` saves one
@@ -33,11 +34,15 @@ const CREATE = {
 };
 
 function setup(permission: BotToolContext['permission'], target = 'session', runsAt = 'auto') {
-  const request = vi.fn(async () => ({ status: 'requested' as const, approvalId: 'approval-1' }));
+  const request = vi.fn<BotApprovalRequesterPort['request']>(async () => ({
+    status: 'requested',
+    approvalId: 'approval-1',
+  }));
   const context: BotToolContext = {
     owner,
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'Europe/Madrid',
@@ -69,9 +74,9 @@ function setup(permission: BotToolContext['permission'], target = 'session', run
     }),
   };
   const factory = new BotAutomationWriteToolsFactory(
-    commandBus as unknown as CommandBus,
-    queryBus as unknown as QueryBus,
-    {} as BotMailAccountsResolver,
+    commandBusFake(commandBus.execute),
+    queryBusFake(queryBus.execute),
+    botMailAccountsResolverFake(),
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);

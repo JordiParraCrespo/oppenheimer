@@ -78,7 +78,7 @@ describe('submitConsent', () => {
 
   function answer(status: number, body: unknown) {
     const fetchMock = vi.fn(
-      async () =>
+      async (_url: string, _init: RequestInit) =>
         new Response(body === undefined ? 'not json' : JSON.stringify(body), {
           status,
           headers: { 'content-type': 'application/json' },
@@ -98,7 +98,7 @@ describe('submitConsent', () => {
 
       await expect(submitConsent(accept, 'code-1')).resolves.toBe(redirectURI);
 
-      const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe('/api/auth/oauth2/consent');
       expect(init.method).toBe('POST');
       expect(init.credentials).toBe('include');

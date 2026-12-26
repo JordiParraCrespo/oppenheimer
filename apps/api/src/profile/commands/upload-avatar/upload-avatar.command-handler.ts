@@ -6,9 +6,9 @@ import type { SessionCachePort } from '../../../auth/application/session-cache.p
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
 import { USER_REPOSITORY } from '../../../users/user.di-tokens';
-import { ProfileErrors } from '../../domain/profile.errors';
 import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
 import { AVATAR_STORAGE } from '../../profile.di-tokens';
+import { ProfileNotFoundError } from '../../profile-error.mapper';
 import { UploadAvatarCommand } from './upload-avatar.command';
 
 /**
@@ -32,9 +32,8 @@ export class UploadAvatarCommandHandler
   ) {}
 
   async execute(command: UploadAvatarCommand): Promise<AggregateID> {
-    const found = await this.userRepository.findOneById(command.userId);
-    const user = requireFound(found, ProfileErrors.NOT_FOUND);
-    const previousKey = user.avatarUrl;
+    // Asked before anything is stored; the edit below reads the account again.
+    requireFound(await this.userRepository.findOneById(command.userId), ProfileNotFoundError);
 
     const key = await this.avatars.store(
       command.userId,
@@ -43,8 +42,13 @@ export class UploadAvatarCommandHandler
       command.size,
     );
 
-    user.updateProfile({ avatarUrl: key });
-    await this.userRepository.save(user);
+    // Read under the edit's lock, so two uploads retire one image each.
+    let previousKey = null as string | null;
+    const edited = await this.userRepository.edit(command.userId, (account) => {
+      previousKey = account.avatarUrl;
+      account.updateProfile({ avatarUrl: key });
+    });
+    const user = requireFound(edited, ProfileNotFoundError);
     await this.sessionCache.refreshUser(user.id);
 
     if (previousKey && previousKey !== key) {

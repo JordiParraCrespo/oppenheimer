@@ -1,6 +1,7 @@
 import { DEFAULT_USER_SETTINGS } from '@oppenheimer/shared';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { userSettingsRepositoryFake } from '../../../__tests__/profile-ports.spec-support';
 import type { UserSettingsRepositoryPort } from '../../../database/user-settings.repository.port';
 import { UserSettingsEntity } from '../../../domain/user-settings.entity';
 import { GetUserSettingsQuery } from '../get-user-settings.query';
@@ -12,7 +13,7 @@ describe('GetUserSettingsQueryHandler', () => {
 
   beforeEach(() => {
     repo = { findOneById: vi.fn().mockResolvedValue(None) };
-    handler = new GetUserSettingsQueryHandler(repo as UserSettingsRepositoryPort);
+    handler = new GetUserSettingsQueryHandler(userSettingsRepositoryFake(repo));
   });
 
   it('answers with the defaults when nothing is saved', async () => {
@@ -37,7 +38,7 @@ describe('GetUserSettingsQueryHandler', () => {
         attentionIdleSeconds: 60,
       },
     });
-    repo.findOneById = vi.fn().mockResolvedValue(Some(saved));
+    vi.mocked(repo.findOneById).mockResolvedValue(Some(saved));
 
     await expect(handler.execute(new GetUserSettingsQuery('user-uuid'))).resolves.toBe(saved);
   });

@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CacheService, issueSingleUseTicket } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
-import { SessionErrors } from '../domain/sessions.errors';
-import { ATTACH_TICKET_PREFIX, type AttachTicket } from './session-lookup.port';
+import { SessionAttachTicketUnavailableError } from './session-errors.factory';
+import { type AttachTicket, attachTicketKey } from './session-lookup.port';
 
 /**
  * A ticket is a **Redis key, not a table**: a row whose whole life is shorter than a
@@ -41,11 +40,11 @@ export class AttachTicketFactory {
   async issue(claim: AttachTicket): Promise<IssuedAttachTicket> {
     const issued = await issueSingleUseTicket(
       this.cache,
-      ATTACH_TICKET_PREFIX,
+      attachTicketKey,
       claim,
       ATTACH_TICKET_TTL_SECONDS,
     );
-    if (!issued) throw new AppError(SessionErrors.ATTACH_TICKET_UNAVAILABLE);
+    if (!issued) throw new SessionAttachTicketUnavailableError();
 
     // No hint here, deliberately: this never asks a dispatcher, so any hint it
     // invented would be a guess about a link it cannot see. Whether the host is

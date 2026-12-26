@@ -1,6 +1,8 @@
 import { RadioGroup, RadioGroupItem, SettingsForm } from '@oppenheimer/design-system-web';
 import {
+  DROP_TYPED,
   ErrorAlert,
+  KEEP_TYPED,
   type ResolvedErrorMessage,
   SettingsFormSaveRow,
   useZodResolver,
@@ -20,7 +22,8 @@ export type BotRuntimeValues = z.input<typeof botRuntimeSchema>;
  * Claude Code speaks; without either it stays visible but cannot be picked,
  * and says why. A saved `host` with the home host since cleared, or the
  * provider since changed, is shown as saved: its turns run in Oppenheimer
- * until both hold again, which is what the API does.
+ * until both hold again, which is what the API does. A refetch keeps an
+ * unsaved pick.
  */
 export function BotRuntimeForm({
   values,
@@ -38,19 +41,22 @@ export function BotRuntimeForm({
   pending: boolean;
   saved: boolean;
   error?: ResolvedErrorMessage;
-  onSubmit: (values: { runtime: BotRuntime }) => void;
+  /** `onSaved` takes what the save answered, so the card is clean on it. */
+  onSubmit: (values: { runtime: BotRuntime }, onSaved: (saved: BotRuntimeValues) => void) => void;
   onDiscard: () => void;
 }) {
   const { t } = useTranslation();
   const { control, handleSubmit, reset } = useForm<BotRuntimeValues>({
     resolver: useZodResolver(botRuntimeSchema),
     values,
+    resetOptions: KEEP_TYPED,
   });
+  const resetTo = (to: BotRuntimeValues) => reset(to, DROP_TYPED);
 
   return (
     <SettingsForm
       noValidate
-      onSubmit={handleSubmit((form) => onSubmit(botRuntimeSchema.parse(form)))}
+      onSubmit={handleSubmit((form) => onSubmit(botRuntimeSchema.parse(form), resetTo))}
     >
       <div className="p-1.5">
         <Controller
@@ -100,7 +106,7 @@ export function BotRuntimeForm({
           saved: t('bots.settings.runtime.saved'),
         }}
         onDiscard={() => {
-          reset(values);
+          resetTo(values);
           onDiscard();
         }}
       />

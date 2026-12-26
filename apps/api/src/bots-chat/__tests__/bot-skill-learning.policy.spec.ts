@@ -26,8 +26,8 @@ import {
   skillChangeAllowed,
   THEIR_SKILL_NOTE,
   withoutSkillNudge,
-} from '../domain/bot-skill-learning.policy';
-import { fenceUntrusted } from '../domain/bot-tool-text.policy';
+} from '../domain/skills/bot-skill-learning.policy';
+import { fenceUntrusted } from '../domain/tools/bot-tool-text.policy';
 
 /** Reports each call in `tools` as finished; the 1-based indexes whose result carries the reminder. */
 function run(nudge: BotSkillNudge, tools: readonly string[], asked = false): number[] {

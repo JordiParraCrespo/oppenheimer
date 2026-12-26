@@ -14,3 +14,5 @@ export const LEGACY_REPLAY_MARKER = Symbol('LEGACY_REPLAY_MARKER');
 
 /** Sends the account's "Show sessions in the Claude app" to its hosts (`HostRemoteControlPort`). */
 export const HOST_REMOTE_CONTROL = Symbol('HOST_REMOTE_CONTROL');
+/** Changes what a host lets bots do, and its preferences, on the host itself (`HostSettingsPort`). */
+export const HOST_SETTINGS = Symbol('HOST_SETTINGS');

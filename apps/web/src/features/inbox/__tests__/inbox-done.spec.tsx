@@ -1,5 +1,5 @@
 import type { InboxItem } from '@oppenheimer/frontend-consumer';
-import type { OppenheimerApp } from '@oppenheimer/frontend-core';
+import { sessionEntity } from '@oppenheimer/frontend-consumer/testing';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -13,8 +13,20 @@ import {
 } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { kernelResolving } from '@/__tests__/support/kernel';
 import { useInboxMarks } from '../hooks/use-inbox-marks';
 import { InboxCurrent } from '../sections/inbox-current';
+import {
+  approvalItem,
+  botNoticeItem,
+  noticeItem,
+  pullItem,
+  reportItem,
+  runItem,
+  sessionItem,
+  taskItem,
+  unattendedItem,
+} from './inbox-items.spec-support';
 
 /**
  * Every card on the deck has Done, and Done only marks that occurrence of
@@ -80,28 +92,26 @@ let refuse = false;
 /** Marks the server holds unanswered, to be answered in the order a spec picks. */
 let held: (() => void)[] | null = null;
 
-const kernel = {
-  container: {
-    get: (token: symbol) =>
-      new Proxy(
-        {},
-        {
-          get:
-            (_, method) =>
-            (...args: unknown[]) => {
-              calls.push({ call: `${token.description}.${String(method)}`, args });
-              if (refuse) return Promise.reject(new Error('refused'));
-              const saved = { itemKey: args[0], mark: args[1], until: null };
-              if (held) {
-                const queue = held;
-                return new Promise((resolve) => queue.push(() => resolve(saved)));
-              }
-              return Promise.resolve(saved);
-            },
-        },
-      ),
-  },
-} as unknown as OppenheimerApp;
+const kernel = kernelResolving(
+  (token) =>
+    new Proxy(
+      {},
+      {
+        get:
+          (_, method) =>
+          (...args: unknown[]) => {
+            calls.push({ call: `${token}.${String(method)}`, args });
+            if (refuse) return Promise.reject(new Error('refused'));
+            const saved = { itemKey: args[0], mark: args[1], until: null };
+            if (held) {
+              const queue = held;
+              return new Promise((resolve) => queue.push(() => resolve(saved)));
+            }
+            return Promise.resolve(saved);
+          },
+      },
+    ),
+);
 
 function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -119,27 +129,23 @@ function deck(item: InboxItem) {
   return render(<InboxCurrent />, { wrapper: Providers });
 }
 
-const asItem = (fields: Record<string, unknown>) =>
-  ({ since: new Date(), projectIds: [], low: false, ...fields }) as unknown as InboxItem;
-
-const waitingSession = asItem({
-  kind: 'session',
-  key: 'session:s-1:perm-a',
-  session: { id: 's-1', lifecycle: 'open' },
-});
-const approval = asItem({ kind: 'approval', key: 'approval:a-1', approval: { id: 'a-1' } });
+const waitingSession = sessionItem();
+const approval = approvalItem();
 
 const EVERY_KIND: InboxItem[] = [
   waitingSession,
-  asItem({ kind: 'session', key: 'session:s-2:s3', session: { id: 's-2', lifecycle: 'failed' } }),
+  sessionItem({
+    key: 'session:s-2:s3',
+    session: sessionEntity({ id: 's-2', state: 'waiting-on-you', lifecycle: 'failed' }),
+  }),
   approval,
-  asItem({ kind: 'notice', key: 'notice:s-1:n-1' }),
-  asItem({ kind: 'unattended', key: 'unattended:s-1:turn:4', session: { id: 's-1' } }),
-  asItem({ kind: 'botNotice', key: 'botnotice:b-1:n-1', notice: { botId: 'b-1', id: 'n-1' } }),
-  asItem({ kind: 'pull', key: 'pull:42#1@aaa' }),
-  asItem({ kind: 'run', key: 'run:r-1' }),
-  asItem({ kind: 'report', key: 'report:rep-1' }),
-  asItem({ kind: 'task', key: 'task:t-1', task: { id: 't-1' } }),
+  noticeItem(),
+  unattendedItem(),
+  botNoticeItem(),
+  pullItem(),
+  runItem(),
+  reportItem(),
+  taskItem(),
 ];
 
 const done = () => screen.getByRole('button', { name: 'inbox.dock.done' });
@@ -180,7 +186,7 @@ describe('Done on the Inbox deck', () => {
     expect(screen.getByText('inbox.dock.stillWaiting.approval')).toBeTruthy();
     cleanup();
 
-    deck(asItem({ kind: 'run', key: 'run:r-1' }));
+    deck(runItem());
     expect(screen.queryByText(/inbox\.dock\.stillWaiting/)).toBeNull();
     expect(done().getAttribute('aria-describedby')).toBeNull();
   });
@@ -208,7 +214,7 @@ describe('Done on the Inbox deck', () => {
   });
 
   it('says nothing more when what it puts away waits on nobody', async () => {
-    deck(asItem({ kind: 'run', key: 'run:r-1' }));
+    deck(runItem());
     fireEvent.click(done());
     await waitFor(() => expect(calls.length).toBe(1));
     expect(calls[0]?.call).toBe('InboxRepository.putMark');
@@ -224,7 +230,7 @@ describe('Done on the Inbox deck', () => {
   });
 
   it('takes up a task an agent made, and touches no other source', async () => {
-    deck(asItem({ kind: 'task', key: 'task:t-1', task: { id: 't-1' } }));
+    deck(taskItem());
     fireEvent.click(done());
     await waitFor(() => expect(calls.length).toBe(2));
     expect(calls.map(({ call }) => call).sort()).toEqual([
@@ -240,7 +246,7 @@ describe('Done on the Inbox deck', () => {
     const queue = held;
     const { result } = renderHook(() => useInboxMarks(), { wrapper: Providers });
     act(() => result.current.apply('done', waitingSession));
-    act(() => result.current.apply('done', asItem({ kind: 'run', key: 'run:r-1' })));
+    act(() => result.current.apply('done', runItem()));
     await waitFor(() => expect(queue.length).toBe(2));
     await act(async () => {
       for (const answer of queue) answer();

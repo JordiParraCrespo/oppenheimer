@@ -1,17 +1,24 @@
-import type { QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import type { SessionSharedFile } from '@oppenheimer/shared';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import {
   FindSessionSharedPreviewQuery,
   type SessionSharedPreviewRead,
 } from '../../../sessions/queries/find-session-shared-preview/find-session-shared-preview.query';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { SHOWN_IMAGES_DATA_KEY, SHOWN_IMAGES_PER_TURN } from '../../domain/bot-shown-image.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import {
+  SHOWN_IMAGES_DATA_KEY,
+  SHOWN_IMAGES_PER_TURN,
+} from '../../domain/messages/bot-shown-image.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
-import { BotSessionFileToolsFactory } from '../bot-session-file-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { BotSessionFileToolsFactory } from '../sessions/bot-session-file-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * `show_session_file` as the model sees it: an image an agent shared is shown
@@ -29,12 +36,14 @@ const context = (): BotToolContext => ({
   owner: emptyScope('owner-1', 'org-1'),
   organizationId: 'org-1',
   botId: 'bot-1',
+  conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'UTC',
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 });
 
@@ -50,16 +59,16 @@ const file = (overrides: Partial<SessionSharedFile> = {}): SessionSharedFile => 
 });
 
 function setup(read: SessionSharedPreviewRead) {
-  const queryBus = { execute: vi.fn(async () => read) };
+  const queryBus = { execute: vi.fn(async (_query: unknown) => read) };
   const attachments = { insert: vi.fn<BotAttachmentRepositoryPort['insert']>(async () => {}) };
   const files = {
     store: vi.fn<BotAttachmentFilesPort['store']>(async () => {}),
     remove: vi.fn<BotAttachmentFilesPort['remove']>(async () => {}),
   };
   const [tool] = new BotSessionFileToolsFactory(
-    queryBus as unknown as QueryBus,
-    attachments as unknown as BotAttachmentRepositoryPort,
-    files as unknown as BotAttachmentFilesPort,
+    queryBusFake(queryBus.execute),
+    botAttachmentRepositoryFake(attachments),
+    botAttachmentFilesFake(files),
   ).definitions();
   if (!tool) throw new Error('no show_session_file');
   return { queryBus, attachments, files, tool };
@@ -81,7 +90,7 @@ describe('show_session_file', () => {
       .bind(context())
       .run({ session_id: SESSION, file_id: shared.id }, { signal });
 
-    const asked = queryBus.execute.mock.calls[0]?.[0] as unknown;
+    const asked = queryBus.execute.mock.calls[0]?.[0];
     expect(asked).toBeInstanceOf(FindSessionSharedPreviewQuery);
     expect(asked).toMatchObject({ sessionId: SESSION, fileId: shared.id });
     expect(result.isError).toBeFalsy();

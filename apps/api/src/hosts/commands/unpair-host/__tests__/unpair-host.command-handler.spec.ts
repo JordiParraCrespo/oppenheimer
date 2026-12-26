@@ -2,6 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hostRepositoryFake } from '../../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../../database/host.repository.port';
 import { HostUnpairedDomainEvent } from '../../../domain/events/host-unpaired.domain-event';
 import { HostEntity } from '../../../domain/host.entity';
@@ -41,7 +42,7 @@ describe('UnpairHostCommandHandler', () => {
       findOneById: vi.fn().mockResolvedValue(Some(host())),
       save: vi.fn(async (entity) => entity),
     };
-    handler = new UnpairHostCommandHandler(hosts as HostRepositoryPort);
+    handler = new UnpairHostCommandHandler(hostRepositoryFake(hosts));
   });
 
   const command = (wipe = false) =>

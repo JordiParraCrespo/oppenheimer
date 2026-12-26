@@ -52,6 +52,7 @@ export function TaskDialog({
               <QueryState.Error fallback={t('tasks.dialog.loadFailed')} />
               <QueryState.Data>
                 <TaskEditor
+                  key={open}
                   taskId={open === NEW_TASK ? undefined : open}
                   filter={filter}
                   onClose={close}

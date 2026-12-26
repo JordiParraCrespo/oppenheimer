@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/frontend-core';
+import type { ErrorDefinition } from '@oppenheimer/frontend-core/kernel';
 
 /** `004`–`008` and `010` were the agent list's, page's and launch form's; retired with them. */
 export const CloudAgentsErrors = {

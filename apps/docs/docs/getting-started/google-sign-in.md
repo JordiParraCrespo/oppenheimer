@@ -22,10 +22,10 @@ provider on.
 | Name mapping          | `apps/api/src/auth/infrastructure/better-auth.config.ts` (`splitName`)          | Splits Google's `name` into the app's `firstName` / `lastName`            |
 | Capability detection  | `apps/api/src/capabilities/capabilities.module.ts` | Resolves `google_oauth` from config at boot, logs it, serves it over HTTP |
 | Capability endpoint   | `GET /api/v1/health/capabilities`                  | Tells clients whether the provider is configured                          |
-| Web button            | `apps/web/src/components/social-login-buttons.tsx` | Renders only when the capability read says Google is available            |
+| Web button            | `packages/frontend/web/src/auth/components/social-login-buttons.tsx` | Hides once the capability read says Google is off |
 | Sign-up gating        | `apps/api/src/auth/infrastructure/better-auth.config.ts` (`disableImplicitSignUp`) | Refuses a Google account with no user here, unless the caller asked to register |
 | Account linking       | `apps/api/src/auth/infrastructure/better-auth.config.ts` (`account.accountLinking`) | Attaches Google to an existing email/password account on the same verified address |
-| Post-sign-up hooks    | `apps/api/src/auth/infrastructure/better-auth.config.ts` (`databaseHooks`)      | Welcome email, default `user` role                                       |
+| Post-sign-up hooks    | `apps/api/src/auth/infrastructure/better-auth.config.ts` (`databaseHooks`)      | Welcome email, default `user` role, personal workspace                   |
 
 A missing `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` is not an error — it is a
 disabled capability. The API boots normally, the button hides itself, and the
@@ -141,7 +141,7 @@ Two ways to confirm it took:
 
 ```bash
 curl http://localhost:3001/api/v1/health/capabilities
-# {"google_oauth":true,"github_oauth":false,"github_app":false,"github_app_install_url":null}
+# {"google_oauth":true,"github_oauth":false,"github_app":false,…}
 ```
 
 If `google_oauth` is `off`/`false`, the API did not see both variables — the
@@ -155,17 +155,16 @@ Open http://localhost:3000/login and click **Google**. The flow is:
 2. Google redirects to `${BETTER_AUTH_URL}/api/auth/callback/google`.
 3. Better Auth signs the user in — linking Google to the account they already
    have, when the address matches one — sets the session cookie, and redirects
-   to `/dashboard`. A failure comes back to the screen the flow started from
+   to the console, or to `/onboarding/workspace` when they came from
+   registering. A failure comes back to the screen the flow started from
    with `?error=<code>` appended.
 
 On a **first** sign-up the standard hooks run, exactly as for email/password:
 the display name is split into `firstName` / `lastName`, a welcome email is
-queued, and the default `user` role is assigned. No organization is created —
-the account belongs nowhere until it creates a workspace from onboarding or an
-invitation puts it in one (the default `user` role may create organizations,
-and `POST /v1/organizations` grants the creator the org-scoped role that opens
-it), so the app sends it to onboarding rather than to a dashboard it has no
-permission to read.
+queued, the default `user` role is assigned, and the account gets its personal
+workspace. That last step is best effort: an account it did not land for is
+sent to onboarding, which creates the workspace, rather than to a console it
+has no permission to read.
 
 ## Signing in and signing up are separate doors
 

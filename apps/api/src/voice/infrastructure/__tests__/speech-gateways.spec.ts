@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatgptSpeechGateway } from '../chatgpt-speech.gateway';
 import { OpenAiCompatibleSpeechGateway } from '../openai-compatible-speech.gateway';
@@ -23,7 +23,7 @@ function json(status: number, body: unknown): Response {
 }
 
 function config(values: Record<string, string>): ConfigService {
-  return { get: (key: string) => values[key] } as ConfigService;
+  return new ConfigService(values);
 }
 
 afterEach(() => vi.unstubAllGlobals());

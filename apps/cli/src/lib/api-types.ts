@@ -21,6 +21,12 @@ export interface CurrentCredential {
   expiresAt: string | null;
 }
 
+/** One page of a list walked by cursor (`GET …/page`). */
+export interface ListPage<T> {
+  data: T[];
+  meta: { limit: number; nextCursor: string | null; total: number };
+}
+
 export interface PermissionCatalog {
   groups: PermissionGroup[];
   grantable: Scope[];

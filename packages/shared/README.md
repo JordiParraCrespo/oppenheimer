@@ -9,7 +9,7 @@ of duplicating them per app.
 
 | Export path                          | Contents                                                                                                                                       |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@oppenheimer/shared`                | Re-exports `schemas`, `types`, `constants`, `permissions` and `scopes` — **not** `agents` or `protocol` (see below)                             |
+| `@oppenheimer/shared`                | Re-exports `schemas`, `types`, `constants`, `permissions`, `scopes` and `text` — **not** `agents` or `protocol` (see below)                             |
 | `@oppenheimer/shared/schemas`        | Zod schemas — the source of truth for request/response DTOs — plus the shared primitives every schema is built from                             |
 | `@oppenheimer/shared/schemas/*`      | One narrow subpath per `src/schemas/<x>.schema.ts` (`auth`, `admin`, `profile`, `organization`, `role`, `host`, `project`, `session`, …)        |
 | `@oppenheimer/shared/types`          | `Role`, `PaginatedResponse<T>`, the deployment/client capability catalogs and the RFC 7807 problem-details helpers                               |
@@ -20,6 +20,7 @@ of duplicating them per app.
 | `@oppenheimer/shared/protocol`       | The runner link's wire vocabulary as Zod: `protocolMessageSchema`, the per-message schemas, the hint sets, and `PROTOCOL_VERSION`               |
 | `@oppenheimer/shared/feature-flags`  | The flag catalog, the evaluator and the targeting schemas; `…/feature-flags/catalog` is the catalog alone, with no Zod                            |
 | `@oppenheimer/shared/automations`    | The automation trigger catalog and schedule arithmetic                                                                                          |
+| `@oppenheimer/shared/time`           | `Time`, `Duration` and `Clock` with no dependency, for clients and domain code; backend-core re-exports the same classes. Elapsed time only |
 
 `agents`, `protocol`, `feature-flags` and `automations` are reachable **only**
 through their subpaths.
@@ -28,8 +29,8 @@ The export map is patterns, not a list: `./schemas/<x>` is
 `src/schemas/<x>.schema.ts`, `./<dir>` is `src/<dir>/index.ts`, and
 `./feature-flags/catalog` is the one file-level subpath. Each resolves to
 CommonJS for `require` and to the ESM build in `dist/esm/` for `import`, and
-the package declares its side effects (the two protocol modules that register
-JSON-Schema ids), so a bundler drops whatever a web import does not use — from
+the package declares its side effects (the one protocol module that
+registers JSON-Schema ids when it loads), so a bundler drops whatever a web import does not use — from
 a subpath or from the root.
 
 ## Usage
@@ -59,16 +60,19 @@ import { PAGINATION } from "@oppenheimer/shared/constants";
 ## Scripts
 
 ```bash
-pnpm build   # tsc -> dist (CJS + .d.ts) and dist/esm (ESM), the emit-*.cjs generators, then a Node ESM load check
-pnpm dev     # both tsc builds in watch mode
-pnpm lint    # biome check src/
+pnpm build            # tsc -> dist (CJS + .d.ts) and dist/esm (ESM), then a Node ESM load check; writes only dist/
+pnpm generate         # build, then write the committed protocol schema, samples and runner Go files
+pnpm check:generated  # name each of those that is missing or stale against the last build; writes nothing
+pnpm dev              # both tsc builds in watch mode
+pnpm lint             # biome check src/
 ```
 
-`protocol-schema/protocol.schema.json` is **generated and committed**, and it is
-emitted by `build` itself rather than by a script somebody has to remember. It is
-what the Go structs for the runner are generated from, so a wire change shows up
-as a reviewable diff in it, and the spec in `src/protocol/__tests__/` fails if the
-committed file has drifted from the schemas.
+`protocol-schema/protocol.schema.json` is **generated and committed**, by
+`generate` and never by `build`: Turborepo restores only `dist/` from its cache,
+so a cached build would leave it stale. It is what the Go structs for the runner
+are generated from, so a wire change shows up as a reviewable diff in it, and the
+spec in `src/protocol/__tests__/` fails if the committed file has drifted from
+the schemas.
 
 `protocol-schema/released.schema.json` is the same artifact frozen at the last
 runner release. `released-protocol.spec.ts` fails on any change that would break
@@ -78,11 +82,11 @@ list) unless `PROTOCOL_VERSION` was bumped for it. Refresh it when a runner
 release is cut, and only then:
 
 ```bash
-pnpm --filter @oppenheimer/shared protocol:release   # build, then copy protocol.schema.json to released.schema.json
+pnpm --filter @oppenheimer/shared protocol:release   # generate, then copy protocol.schema.json to released.schema.json
 ```
 
 ## Consumed by
 
-`apps/api`, `apps/web`, `packages/auth`, `packages/backend/core`,
-`packages/backend/authz`, and the `packages/frontend` packages (`core`,
-`consumer`, `web`).
+Every app but the docs site, `packages/auth`, `packages/http-client`,
+`packages/backend/core`, `packages/backend/authz`, and the
+`packages/frontend` packages (`core`, `consumer`, `web`, `mobile`).

@@ -1,6 +1,6 @@
 import { repositoryKey } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { projectBlock, projectInputOf } from '../lib/project-draft';
+import { projectBlock, projectChangesOf, projectInputOf } from '../lib/project-draft';
 
 const row = (id: string, isDefault: boolean) => ({ id, isDefault, branch: 'main' });
 
@@ -52,5 +52,43 @@ describe('projectInputOf', () => {
       defaultHostId: null,
       defaultAgent: null,
     });
+  });
+});
+
+/** What Save sends for a project that exists. */
+describe('projectChangesOf', () => {
+  const id = repositoryKey({ installationId: 'inst-1', githubRepoId: 2 });
+  const opened = {
+    name: 'XRP',
+    rows: [{ id, isDefault: true, branch: 'main' }],
+    defaultHostId: 'host-1',
+    defaultAgent: 'codex' as const,
+  };
+
+  it('sends the one setting the person changed, and none they left alone', () => {
+    expect(projectChangesOf(opened, { ...opened, name: 'XRP Mobile' })).toEqual({
+      name: 'XRP Mobile',
+    });
+    expect(projectChangesOf(opened, { ...opened, defaultHostId: null })).toEqual({
+      defaultHostId: null,
+    });
+    expect(projectChangesOf(opened, { ...opened, defaultAgent: 'claude-code' })).toEqual({
+      defaultAgent: 'claude-code',
+    });
+  });
+
+  it('sends the whole list when a row, its base or its default changed, and an emptied one as empty', () => {
+    expect(
+      projectChangesOf(opened, { ...opened, rows: [{ id, isDefault: true, branch: 'develop' }] }),
+    ).toEqual({
+      repositories: [
+        { installationId: 'inst-1', githubRepoId: 2, isDefault: true, baseBranch: 'develop' },
+      ],
+    });
+    expect(projectChangesOf(opened, { ...opened, rows: [] })).toEqual({ repositories: [] });
+  });
+
+  it('sends nothing when only the space around the name changed', () => {
+    expect(projectChangesOf(opened, { ...opened, name: ' XRP ' })).toEqual({});
   });
 });

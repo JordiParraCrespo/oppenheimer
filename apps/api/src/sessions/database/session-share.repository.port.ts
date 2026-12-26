@@ -14,6 +14,12 @@ export interface SessionShareRepositoryPort {
    * address; the answer is the row as stored.
    */
   upsert(share: SessionShareEntity): Promise<SessionShareEntity>;
+  /**
+   * Stores who a `people` share names and nothing else of it, so an edit loaded
+   * before the share was narrowed cannot widen it again. `false` when it is no
+   * longer there to name anyone: stopped, which this must not undo, or a link now.
+   */
+  updatePeople(share: SessionShareEntity): Promise<boolean>;
   findOneBySession(organizationId: string, sessionId: string): Promise<Option<SessionShareEntity>>;
   findOneBySlug(slug: string): Promise<Option<SessionShareEntity>>;
   findOneById(id: string): Promise<Option<SessionShareEntity>>;

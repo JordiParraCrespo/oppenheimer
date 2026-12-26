@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { type AutomationRunStatus, RUN_HISTORY_DAYS } from '@oppenheimer/shared/automations';
 import {
   AUTOMATION_REPOSITORY,
@@ -58,7 +59,7 @@ export class AutomationListingResolver {
     automations: AutomationListing['automations'],
     { statuses, webhooks = false }: ListingOptions = {},
   ): Promise<AutomationListing> {
-    const since = new Date(Date.now() - RUN_HISTORY_DAYS * 86_400_000);
+    const since = Time.now().subtract(Duration.days(RUN_HISTORY_DAYS)).toDate();
     const ids = automations.map((automation) => automation.id);
     const [digests, views] = await Promise.all([
       this.runs.digests(scope, ids, since, statuses),

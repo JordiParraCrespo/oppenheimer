@@ -1,4 +1,5 @@
 import { bracketedOf, clearOf } from '@oppenheimer/shared/agents';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import type { SessionFold } from './session-state.policy';
 import type { SessionTurnFold } from './session-turn.policy';
 
@@ -66,7 +67,9 @@ export function promptRefusal(
   if (fold.lastObservedState === 'blocked') {
     return 'The agent is waiting on a question or a permission dialog; answer that first.';
   }
-  const quietFor = fold.lastEventAt ? (now.getTime() - fold.lastEventAt.getTime()) / 1000 : 0;
+  const quietFor = fold.lastEventAt
+    ? Time.fromDate(now).since(Time.fromDate(fold.lastEventAt)).toSeconds()
+    : 0;
   if (
     latestTurn?.origin === 'follow_up' &&
     latestTurn.state === 'queued' &&
@@ -94,7 +97,9 @@ export function cloudPromptRefusal(
   // A follow-up still queued is one the vendor never confirmed (a confirmed
   // one moves its turn on): it may be running there unseen, so another is
   // held off longer than a terminal's, and never sent blind on a retry.
-  const quietFor = fold.lastEventAt ? (now.getTime() - fold.lastEventAt.getTime()) / 1000 : 0;
+  const quietFor = fold.lastEventAt
+    ? Time.fromDate(now).since(Time.fromDate(fold.lastEventAt)).toSeconds()
+    : 0;
   if (
     latestTurn?.origin === 'follow_up' &&
     latestTurn.state === 'queued' &&
@@ -110,7 +115,7 @@ export function cloudPromptRefusal(
  * long enough for a person to look at the vendor's page, short enough that
  * a lost one does not hold the session for good.
  */
-export const CLOUD_UNCONFIRMED_HOLD_SECONDS = 15 * 60;
+export const CLOUD_UNCONFIRMED_HOLD_SECONDS = Duration.minutes(15).toSeconds();
 
 /**
  * How a message is typed into `agent`: the words, then Enter, each one write,

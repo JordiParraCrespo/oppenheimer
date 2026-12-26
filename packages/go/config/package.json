@@ -8,5 +8,8 @@
     "lint": "golangci-lint run ./...",
     "test": "go test -count=1 ./...",
     "clean": "go clean ./..."
+  },
+  "devDependencies": {
+    "@oppenheimer/env": "workspace:*"
   }
 }

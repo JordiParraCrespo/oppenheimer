@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, loggedStack } from '@oppenheimer/backend-core';
 import type { VoiceTranscriptionDto } from '@oppenheimer/shared';
 import { TranscribeVoiceCommand } from '../../../voice/commands/transcribe-voice/transcribe-voice.command';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
@@ -101,7 +101,7 @@ export class TranscribeWhatsappVoiceNoteCommandHandler
       }
       this.logger.error(
         { message: 'Hearing a WhatsApp voice note failed', organizationId },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
       return { heard: false, reason: 'the speech-to-text step failed' };
     }
