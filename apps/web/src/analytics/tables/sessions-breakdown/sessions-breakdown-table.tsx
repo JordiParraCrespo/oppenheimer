@@ -1,14 +1,10 @@
 import {
-  Button,
   FigureTable,
   FigureTableCell,
   FigureTableLabel,
   FigureTableRow,
 } from '@oppenheimer/design-system-web';
-import {
-  useProjects,
-  useSuspenseSessionAnalyticsBreakdown,
-} from '@oppenheimer/frontend-consumer/react';
+import { useSuspenseSessionAnalyticsBreakdown } from '@oppenheimer/frontend-consumer/react';
 import {
   ErrorAlert,
   formatPoints,
@@ -18,9 +14,11 @@ import {
   listPageOf,
   useSearchPage,
 } from '@oppenheimer/frontend-web';
-import { Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BreakdownRowName } from '../../breakdown-row-name/breakdown-row-name';
+import { ProjectNamesFailure } from '../../components/project-names-failure';
+import { useProjectNames } from '../../hooks/use-project-names';
 import { useSessionAnalyticsBreakdownQuery } from './hooks/use-session-analytics-breakdown-query';
 import { SessionsBreakdownHead } from './sessions-breakdown-head';
 
@@ -37,42 +35,16 @@ export function SessionsBreakdownTable({ locale }: { locale: string }) {
   const query = useDeferredValue(useSessionAnalyticsBreakdownQuery());
   const { data, error } = useSuspenseSessionAnalyticsBreakdown(query);
   const { setPage } = useSearchPage();
-  // Names in rows: blank until the list answers, unnamed if it never names one.
-  const projects = useProjects({
-    select: (list) => new Map(list.map((project) => [project.id, project.name])),
-  });
-  const names = projects.data;
+  const projects = useProjectNames();
   const { group } = query;
   const time = (seconds: number | null) =>
     seconds === null ? t('analytics.table.none') : formatWorkTime(seconds, locale);
   const count = (value: number) => formatPoints(value, locale, 0);
 
-  function nameOf(row: { id: string; name: string | null }) {
-    if (group === 'sessions') {
-      return (
-        <Link to="/sessions/$sessionId" params={{ sessionId: row.id }} className="hover:underline">
-          {row.name || t('analytics.sessions.breakdown.unnamedSession')}
-        </Link>
-      );
-    }
-    if (group === 'tasks') return row.name;
-    return names && (names.get(row.id) ?? t('analytics.sessions.breakdown.unnamedProject'));
-  }
-
   const failure = (
     <>
       <ErrorAlert error={error} fallback={t('analytics.sessions.breakdown.loadFailed')} />
-      {group === 'projects' ? (
-        <ErrorAlert
-          error={projects.error}
-          fallback={t('analytics.breakdown.namesFailed')}
-          action={
-            <Button variant="ghost" size="sm" onClick={() => void projects.refetch()}>
-              {t('common.retry')}
-            </Button>
-          }
-        />
-      ) : null}
+      <ProjectNamesFailure group={group} error={projects.error} onRetry={projects.retry} />
     </>
   );
   if (!data.rows.length) {
@@ -90,7 +62,15 @@ export function SessionsBreakdownTable({ locale }: { locale: string }) {
         <SessionsBreakdownHead group={group} />
         {data.rows.map((row) => (
           <FigureTableRow key={row.id}>
-            <FigureTableLabel>{nameOf(row)}</FigureTableLabel>
+            <FigureTableLabel>
+              <BreakdownRowName
+                group={group}
+                row={row}
+                projectNames={projects.names}
+                unnamedSession={t('analytics.sessions.breakdown.unnamedSession')}
+                unnamedProject={t('analytics.sessions.breakdown.unnamedProject')}
+              />
+            </FigureTableLabel>
             {group === 'sessions' ? null : (
               <FigureTableCell from="lg">{count(row.sessions)}</FigureTableCell>
             )}

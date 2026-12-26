@@ -26,7 +26,8 @@ export class PullRequestTouchedDomainEventHandler {
     private readonly jobs: PullRequestSyncJobsPort,
   ) {}
 
-  @OnEvent(PullRequestTouchedDomainEvent.name)
+  // `suppressErrors: true`: the reconcile (`RECONCILE_INTERVAL_MS`) reads what this missed.
+  @OnEvent(PullRequestTouchedDomainEvent.name, { suppressErrors: true })
   async handle(
     event: Pick<
       PullRequestTouchedDomainEvent,

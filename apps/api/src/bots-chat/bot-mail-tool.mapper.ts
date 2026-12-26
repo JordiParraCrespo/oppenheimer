@@ -14,9 +14,9 @@ import type {
   GmailMessage,
   GmailMessageSummary,
 } from '../mail/infrastructure/gmail-provider.port';
-import { promptText } from './domain/bot-prompt-text.policy';
-import { rateLimitedPartwayLine } from './domain/bot-rate-limit.policy';
-import { cut, fenceUntrusted, formatToolTime } from './domain/bot-tool-text.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
+import { cut, fenceUntrusted, formatToolTime } from './domain/tools/bot-tool-text.policy';
+import { rateLimitedPartwayLine } from './domain/turns/bot-rate-limit.policy';
 
 /**
  * How a bot's mail tools write Gmail for

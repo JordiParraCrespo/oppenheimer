@@ -3,6 +3,7 @@ import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { IssueAccessPort } from '../../application/issue-access.port';
 import type { WorkspaceRepository } from '../../application/pull-request-access.port';
 import { ISSUE_ACCESS } from '../../github.di-tokens';
+import type { GithubListRead } from '../../infrastructure/github-app.port';
 import type { GithubIssue } from '../../infrastructure/github-issues.port';
 import { FindIssuesQuery } from './find-issues.query';
 
@@ -10,7 +11,10 @@ import { FindIssuesQuery } from './find-issues.query';
 @QueryHandler(FindIssuesQuery)
 export class FindIssuesQueryHandler
   implements
-    IQueryHandler<FindIssuesQuery, { repository: WorkspaceRepository; issues: GithubIssue[] }>
+    IQueryHandler<
+      FindIssuesQuery,
+      { repository: WorkspaceRepository; issues: GithubListRead<GithubIssue> }
+    >
 {
   constructor(
     @Inject(ISSUE_ACCESS)

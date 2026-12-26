@@ -1,8 +1,11 @@
 import { bracketedOf } from '@oppenheimer/shared/agents';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatFeedbackAction, ChatFeedbackDraft } from '../feedback-draft';
-import { type ChatStep, classify, SessionChat, toTurns } from '../session-chat';
+import { SessionChat } from '../session-chat';
+import { classify } from '../session-chat-entries';
 import { latestTodos } from '../session-chat-tasks';
+import { toTurns } from '../session-chat-turns';
+import type { ChatStep } from '../session-chat-types';
 
 /**
  * The chat view's reading of a Claude Code transcript: prompts open turns,

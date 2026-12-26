@@ -4,7 +4,7 @@ import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_MEMORY_DREAM_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMemoryDreamRepositoryPort } from '../../database/bot-memory-dream.repository.port';
-import type { DreamState } from '../../domain/bot-dream.policy';
+import type { DreamState } from '../../domain/memory/bot-dream.policy';
 import { FindBotMemoryDreamQuery } from './find-bot-memory-dream.query';
 
 /** The bot's latest dream through the caller's scope (null before its first), and whether one is under way. */

@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
+import { foreignKeyViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { DataSource, type EntityManager, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
 import { BotMessageMapper } from '../bot-message.mapper';
-import type { ChannelTurnLine } from '../domain/bot-channel-turn.policy';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
-import type { SummarizableMessage } from '../domain/bot-summary.policy';
+import type { ChannelTurnLine } from '../domain/channels/bot-channel-turn.policy';
+import type { SummarizableMessage } from '../domain/memory/bot-summary.policy';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
 import { claimShownWithin } from './bot-attachment.repository';
 import { BotMessageOrmEntity } from './bot-message.orm-entity';
 import {
@@ -356,6 +357,7 @@ export class BotMessageRepository
     const records = await after(query, afterMessageId)
       .orderBy('message.createdAt', 'DESC')
       .addOrderBy('message.position', 'DESC')
+      .addOrderBy('message.id', 'DESC')
       .take(limit)
       .getMany();
     return records.reverse().map((record) => this.mapper.toDomain(record));
@@ -421,19 +423,23 @@ export class BotMessageRepository
 }
 
 /**
- * Only the messages stored after `afterMessageId`, compared on the stored
- * time itself so the cutoff keeps the database's microseconds; every message
- * when there is no cutoff.
+ * Only the messages after `afterMessageId` in the order the chat is read,
+ * `(createdAt, position, id)`, compared on the stored row itself so the cutoff
+ * keeps the database's microseconds and a message sharing its instant is not
+ * taken for covered; every message when there is no cutoff, none past a
+ * cutoff that is gone. The time alone bounds the index range.
  */
 function after(
   query: SelectQueryBuilder<BotMessageOrmEntity>,
   afterMessageId: string | null,
 ): SelectQueryBuilder<BotMessageOrmEntity> {
   if (!afterMessageId) return query;
-  return query.andWhere(
-    `message.createdAt > (SELECT c."createdAt" FROM bot_message c WHERE c."organizationId" = :organizationId AND c.id = :afterMessageId)`,
-    { afterMessageId },
-  );
+  const cutoff = `FROM bot_message c WHERE c."organizationId" = :organizationId AND c.id = :afterMessageId`;
+  return query
+    .andWhere(`message.createdAt >= (SELECT c."createdAt" ${cutoff})`, { afterMessageId })
+    .andWhere(
+      `(message.createdAt, message.position, message.id) > (SELECT c."createdAt", c."position", c.id ${cutoff})`,
+    );
 }
 
 /**
@@ -447,11 +453,9 @@ export function isDataException(error: unknown): boolean {
   return typeof driver.code === 'string' && driver.code.startsWith('22');
 }
 
-/** A message whose turn is gone (`23503` on `FK_bot_message_turn`). */
+/** A message whose turn is gone. */
 function isTurnGone(error: unknown): boolean {
-  const own = error as { code?: unknown; constraint?: unknown };
-  const driver = (error as { driverError?: typeof own }).driverError ?? own;
-  return driver.code === '23503' && driver.constraint === 'FK_bot_message_turn';
+  return foreignKeyViolationOf(error) === 'FK_bot_message_turn';
 }
 
 /** What a message is written as, by every writer of `bot_message`, in this order. */
@@ -486,7 +490,8 @@ export async function insertMessageWithin(
   message: BotMessageEntity,
 ): Promise<void> {
   const record = mapper.toPersistence(message);
-  await ensureConsoleWithin(manager, message);
+  // A turn's line needs no look: its turn already references the conversation.
+  if (message.turnId === null) await ensureConsoleWithin(manager, message);
   await manager.query(
     `INSERT INTO bot_message (${MESSAGE_COLUMNS}) VALUES (${MESSAGE_VALUES})`,
     messageParameters(record),

@@ -4,7 +4,7 @@
 // person's skill alone?
 //
 // After a turn with real work the bot's own model rereads the conversation
-// (`apps/api/src/bots-chat/domain/bot-skill-review.policy.ts`, its words in
+// (`apps/api/src/bots-chat/domain/skills/bot-skill-review.policy.ts`, its words in
 // `domain/prompts/skills/job-review.md`) and answers one change to the
 // bot's skills or none. A change to those is what this eval is for.
 //
@@ -29,7 +29,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BOT_BUILT_IN_SKILLS } from '../../../apps/api/src/bots-chat/domain/bot-skill.policy';
+import { BOT_BUILT_IN_SKILLS } from '../../../apps/api/src/bots-chat/domain/skills/bot-skill.policy';
 import {
   BOT_SKILL_REVIEWER_PROMPT,
   composeSkillReviewRequest,
@@ -38,7 +38,7 @@ import {
   type SkillReviewSkill,
   skillReviewChange,
   skillsUsed,
-} from '../../../apps/api/src/bots-chat/domain/bot-skill-review.policy';
+} from '../../../apps/api/src/bots-chat/domain/skills/bot-skill-review.policy';
 import { arg, pool, transport, writeReport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

@@ -1,4 +1,4 @@
-import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
+import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
 
 export class UserDeletedDomainEvent extends DomainEvent {
   readonly email: string;

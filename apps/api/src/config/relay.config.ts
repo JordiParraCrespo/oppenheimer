@@ -1,5 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import { registerAs } from '@nestjs/config';
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv, positiveInt } from './env';
 
@@ -38,9 +39,7 @@ const schema = z.object({
    * a registrable domain of its own: a preview runs what the session's agent
    * wrote, and must not set a cookie the console reads.
    */
-  previewBaseUrl: z
-    .string()
-    .url()
+  previewBaseUrl: absoluteUrlSchema
     .optional()
     .refine((value) => !value || new URL(value).pathname === '/', {
       message: 'a preview base URL is an origin, with no path',

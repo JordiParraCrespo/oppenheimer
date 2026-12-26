@@ -1,36 +1,28 @@
 import { render } from '@react-email/render';
 import * as React from 'react';
-import type {
-  ActionEmailParams,
-  EmailVerificationEmailParams,
-  InvitationEmailParams,
-  PasswordResetEmailParams,
-  WelcomeEmailParams,
-} from './email.service';
+import type { EmailMessage } from './email-message';
 import { ActionEmail } from './templates/action-email';
 import { EmailVerificationEmail } from './templates/email-verification';
 import { InvitationEmail } from './templates/invitation';
 import { PasswordResetEmail } from './templates/password-reset';
 import { WelcomeEmail } from './templates/welcome';
 
-export async function renderPasswordResetEmail(params: PasswordResetEmailParams): Promise<string> {
-  return render(React.createElement(PasswordResetEmail, params));
+/** The HTML of a message, the same whichever provider delivers it. */
+export function renderEmail(message: EmailMessage): Promise<string> {
+  return render(templateOf(message));
 }
 
-export async function renderEmailVerificationEmail(
-  params: EmailVerificationEmailParams,
-): Promise<string> {
-  return render(React.createElement(EmailVerificationEmail, params));
-}
-
-export async function renderWelcomeEmail(params: WelcomeEmailParams): Promise<string> {
-  return render(React.createElement(WelcomeEmail, params));
-}
-
-export async function renderInvitationEmail(params: InvitationEmailParams): Promise<string> {
-  return render(React.createElement(InvitationEmail, params));
-}
-
-export async function renderActionEmail(params: ActionEmailParams): Promise<string> {
-  return render(React.createElement(ActionEmail, params));
+function templateOf(message: EmailMessage): React.ReactElement {
+  switch (message.kind) {
+    case 'password-reset':
+      return React.createElement(PasswordResetEmail, message.params);
+    case 'email-verification':
+      return React.createElement(EmailVerificationEmail, message.params);
+    case 'welcome':
+      return React.createElement(WelcomeEmail, message.params);
+    case 'invitation':
+      return React.createElement(InvitationEmail, message.params);
+    case 'action':
+      return React.createElement(ActionEmail, message.params);
+  }
 }

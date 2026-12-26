@@ -3,10 +3,21 @@ import { useUpdateBot } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { type BotProfileValues } from '@/bots/screens/bot-profile/bot-profile-settings/bot-profile-card/bot-profile-form';
 import { BotAvatarColor } from './bot-avatar-color';
 import { BotAvatarFace } from './bot-avatar-face';
 import { BotGroupSelect } from './bot-group-select';
 import { BotProfileForm } from './bot-profile-form';
+
+function profileValues(bot: BotEntity): BotProfileValues {
+  return {
+    name: bot.name,
+    description: bot.description,
+    avatarColor: bot.avatarColor,
+    avatarFace: bot.avatarFace,
+    groupId: bot.groupId,
+  };
+}
 
 /**
  * The Profile card: name, description, colour, face and sidebar group, one
@@ -23,19 +34,16 @@ export function BotProfileCard({ bot }: { bot: BotEntity }) {
 
   return (
     <BotProfileForm
-      values={{
-        name: bot.name,
-        description: bot.description,
-        avatarColor: bot.avatarColor,
-        avatarFace: bot.avatarFace,
-        groupId: bot.groupId,
-      }}
+      values={profileValues(bot)}
       pending={save.isPending}
       saved={saved}
       error={save.error ? resolveError(save.error, t('bots.settings.profile.failed')) : undefined}
-      onSubmit={(input) => {
+      onSubmit={(input, onSaved) => {
         setSaved(false);
-        save.mutate({ id: bot.id, input });
+        save.mutate(
+          { id: bot.id, input },
+          { onSuccess: (answered) => onSaved(profileValues(answered)) },
+        );
       }}
       onDiscard={() => save.reset()}
     >

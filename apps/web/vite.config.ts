@@ -59,10 +59,8 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),
       },
-      // One zod for the console, the app's own (3.x). The workspace's root copy
-      // is zod 4 for the API's agent SDKs (`@oppenheimer/backend-agents`), and a
-      // dependency hoisted beside it (`@hookform/resolvers`) would otherwise
-      // bundle that second zod into the forms chunk.
+      // One zod for the console: a second copy hoisted beside a dependency
+      // (`@hookform/resolvers`) would otherwise be bundled into the forms chunk.
       dedupe: ['zod'],
     },
     build: {

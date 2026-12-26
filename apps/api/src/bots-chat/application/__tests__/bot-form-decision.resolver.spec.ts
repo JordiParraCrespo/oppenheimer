@@ -2,18 +2,22 @@ import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { type BotFormValues, botFormSpecSchema, type Scope } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
-import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
+import { botLookupFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../bots/domain/bot.entity';
+import {
+  botFormRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import { DismissBotFormCommand } from '../../commands/dismiss-bot-form/dismiss-bot-form.command';
 import { DismissBotFormCommandHandler } from '../../commands/dismiss-bot-form/dismiss-bot-form.command-handler';
 import { SubmitBotFormCommand } from '../../commands/submit-bot-form/submit-bot-form.command';
 import { SubmitBotFormCommandHandler } from '../../commands/submit-bot-form/submit-bot-form.command-handler';
 import type { BotFormRepositoryPort } from '../../database/bot-form.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { BotFormEntity } from '../../domain/bot-form.entity';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-import { BotFormDecisionResolver } from '../bot-form-decision.resolver';
+import { BotFormEntity } from '../../domain/questions/bot-form.entity';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { BotFormDecisionResolver } from '../questions/bot-form-decision.resolver';
 
 /**
  * Submitting or dismissing a bot's form, the tool's resume. Either decision
@@ -74,11 +78,11 @@ function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[
   const turns = {
     findOne: vi.fn(async () => Some(asked)),
   } satisfies Partial<BotTurnRepositoryPort>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const stream = botStreamFake({ publish: async () => undefined });
   const decisions = new BotFormDecisionResolver(
-    { bot: async () => bot } as BotLookupPort,
-    forms as unknown as BotFormRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
+    botLookupFake({ bot: async () => bot }),
+    botFormRepositoryFake(forms),
+    botTurnRepositoryFake(turns),
     stream,
   );
   const submit = (values: BotFormValues, credentialScopes: Scope[] | null = null) =>

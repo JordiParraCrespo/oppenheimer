@@ -5,13 +5,19 @@ import { QueueModule } from '../queue/queue.module';
 import type { ExternalEventSourcePort } from './application/external-event-source.port';
 import { ExternalEventSourceRegistry } from './application/external-event-source.registry';
 import { InboundEventLookupResolver } from './application/inbound-event-lookup.resolver';
+import type { WatchedSubjectsPort } from './application/watched-subjects.port';
+import { WatchedSubjectsRegistry } from './application/watched-subjects.registry';
 import { ProcessInboundDeliveryCommandHandler } from './commands/process-inbound-delivery/process-inbound-delivery.command-handler';
 import { ReceiveInboundDeliveryCommandHandler } from './commands/receive-inbound-delivery/receive-inbound-delivery.command-handler';
 import { InboundDeliveryOrmEntity } from './database/inbound-delivery.orm-entity';
 import { InboundEventOrmEntity } from './database/inbound-event.orm-entity';
 import { InboundEventRepository } from './database/inbound-event.repository';
 import { InboundEventMapper } from './inbound-event.mapper';
-import { INBOUND_EVENT_LOOKUP, INBOUND_EVENT_REPOSITORY } from './inbound-events.di-tokens';
+import {
+  INBOUND_EVENT_LOOKUP,
+  INBOUND_EVENT_REPOSITORY,
+  WATCHED_SUBJECTS,
+} from './inbound-events.di-tokens';
 import { InboundEventsProcessor } from './infrastructure/inbound-events.processor';
 
 /**
@@ -21,7 +27,8 @@ import { InboundEventsProcessor } from './infrastructure/inbound-events.processo
  * It imports no provider and no consumer. Providers (`github/`, later `slack/`)
  * contribute a source adapter and dispatch `ReceiveInboundDeliveryCommand` from
  * their own verified endpoint; consumers (`automations/`) listen for
- * `ExternalEventReceivedDomainEvent` and read through `INBOUND_EVENT_LOOKUP`.
+ * `ExternalEventReceivedDomainEvent`, read through `INBOUND_EVENT_LOOKUP` and
+ * contribute what they watch, which a provider asks of `WATCHED_SUBJECTS`.
  */
 @Module({
   imports: [
@@ -36,11 +43,18 @@ import { InboundEventsProcessor } from './infrastructure/inbound-events.processo
     ProcessInboundDeliveryCommandHandler,
     InboundEventMapper,
     ExternalEventSourceRegistry,
+    WatchedSubjectsRegistry,
     InboundEventsProcessor,
     { provide: INBOUND_EVENT_REPOSITORY, useClass: InboundEventRepository },
     { provide: INBOUND_EVENT_LOOKUP, useClass: InboundEventLookupResolver },
+    { provide: WATCHED_SUBJECTS, useExisting: WatchedSubjectsRegistry },
   ],
-  exports: [ExternalEventSourceRegistry, INBOUND_EVENT_LOOKUP],
+  exports: [
+    ExternalEventSourceRegistry,
+    INBOUND_EVENT_LOOKUP,
+    WatchedSubjectsRegistry,
+    WATCHED_SUBJECTS,
+  ],
 })
 export class InboundEventsModule {
   /**
@@ -67,5 +81,27 @@ export class InboundEventsModule {
         },
       },
     ]);
+  }
+
+  /**
+   * The providers the module that owns the triggers adds to answer
+   * `WATCHED_SUBJECTS`, constructed in its own injector as a source is:
+   *
+   * ```ts
+   * providers: [...InboundEventsModule.contributeWatchedSubjects(AutomationWatchedSubjects)]
+   * ```
+   */
+  static contributeWatchedSubjects(reader: Type<WatchedSubjectsPort>): Provider[] {
+    return [
+      reader,
+      {
+        provide: Symbol.for(`WATCHED_SUBJECTS_READER:${reader.name}`),
+        inject: [WatchedSubjectsRegistry, reader],
+        useFactory: (registry: WatchedSubjectsRegistry, contributed: WatchedSubjectsPort) => {
+          registry.register(contributed);
+          return contributed;
+        },
+      },
+    ];
   }
 }

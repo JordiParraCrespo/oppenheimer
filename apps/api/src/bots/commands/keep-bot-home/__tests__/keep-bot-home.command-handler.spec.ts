@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { None, Some } from 'oxide.ts';
+import { botRepositoryFake } from '../../../__tests__/bots-ports.spec-support';
+import { storedBot } from '../../../__tests__/stored-bot.spec-support';
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotHomeBundlesPort } from '../../../infrastructure/bot-home-bundles.port';
 import { KeepBotHomeCommand } from '../keep-bot-home.command';
@@ -14,7 +16,9 @@ const botId = randomUUID();
 function setup() {
   const bots = {
     findForHomeHost: vi.fn<BotRepositoryPort['findForHomeHost']>(async (hostId, id) =>
-      hostId === 'host-1' && id === botId ? Some({ id: botId } as never) : None,
+      hostId === 'host-1' && id === botId
+        ? Some(storedBot({ id: botId, homeHostId: 'host-1' }))
+        : None,
     ),
   } satisfies Pick<BotRepositoryPort, 'findForHomeHost'>;
   const bundles = {
@@ -22,7 +26,7 @@ function setup() {
     find: vi.fn<BotHomeBundlesPort['find']>(async () => undefined),
     digest: vi.fn<BotHomeBundlesPort['digest']>(async () => undefined),
   } satisfies BotHomeBundlesPort;
-  return { bundles, handler: new KeepBotHomeCommandHandler(bots as never, bundles) };
+  return { bundles, handler: new KeepBotHomeCommandHandler(botRepositoryFake(bots), bundles) };
 }
 
 describe('keeping a bot’s home off its host', () => {

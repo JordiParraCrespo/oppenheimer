@@ -1,4 +1,5 @@
 import { DEFAULT_VOICE_SETTINGS } from '@oppenheimer/shared';
+import { turnCredentialsFake } from '../../bots/__tests__/bots-ports.spec-support';
 import type { TurnCredentialsPort } from '../../bots/application/turn-credentials.port';
 import { PolishModelResolver } from '../application/polish-model.resolver';
 
@@ -14,13 +15,13 @@ const NOW = new Date('2026-11-21T10:00:00Z');
 const BROUGHT = { provider: 'chatgpt' as const, credential: { apiKey: 'access-placeholder' } };
 
 function credentials(held: string[], opens = true): TurnCredentialsPort {
-  return {
-    has: vi.fn(async (_org, provider) => held.includes(provider)),
-    forTurn: vi.fn(async () => {
+  return turnCredentialsFake({
+    has: async (_org, provider) => held.includes(provider),
+    forTurn: async () => {
       if (!opens) throw new Error('cannot open');
       return { apiKey: 'key-placeholder' };
-    }),
-  };
+    },
+  });
 }
 
 describe('PolishModelResolver', () => {

@@ -4,7 +4,7 @@
  * the two share a model seed and a vocabulary nothing else in the catalog
  * uses.
  */
-import type { CodingAgentDefinition, CodingAgentModel, SessionEffort } from './catalog.js';
+import type { CodingAgentDefinition, CodingAgentModel, SessionEffort } from './definition.js';
 import { levels } from './effort-levels.js';
 import { OPENCODE_MODELS } from './opencode-models.js';
 import { TYPED_INPUT } from './typed-input.js';

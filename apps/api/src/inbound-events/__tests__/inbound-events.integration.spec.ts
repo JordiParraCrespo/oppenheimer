@@ -1,6 +1,7 @@
 import { OutboxMessageSchema, OutboxService } from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
+import { sentStatements } from '../../__tests__/sent-statements.spec-support';
 import { InboundDeliveryOrmEntity } from '../database/inbound-delivery.orm-entity';
 import { InboundEventOrmEntity } from '../database/inbound-event.orm-entity';
 import { InboundEventRepository } from '../database/inbound-event.repository';
@@ -106,6 +107,41 @@ describe('inbound events store (integration)', () => {
         `SELECT 1 FROM "inbound_delivery" WHERE "deliveryId" LIKE 'legacy-%'`,
       );
       expect(rows).toHaveLength(2);
+    });
+  });
+
+  describe('restageUnprocessed', () => {
+    // What breaks this: two replicas' sweeps staging one delivery twice, a
+    // delivery claimed and never staged, or an insert per delivery.
+    it('stages each stale delivery once between two sweeps at once, in one insert each', async () => {
+      const ids: { id: string }[] = await dataSource.query(
+        `INSERT INTO "inbound_delivery" ("source", "deliveryId", "eventName", "payload", "receivedAt")
+         SELECT 'github', 'stale-' || n, 'issues', '{}', now() - interval '1 hour'
+           FROM generate_series(1, 30) AS n RETURNING "id"`,
+      );
+      const now = Date.now();
+      const sweep = () =>
+        store.restageUnprocessed(new Date(now - 600_000), new Date(now - 86_400_000), 20);
+
+      let restaged = 0;
+      const statements = await sentStatements(async () => {
+        const answers = await Promise.all([sweep(), sweep()]);
+        restaged = answers.reduce((sum, answer) => sum + answer.restaged, 0);
+      });
+      while (restaged < ids.length) {
+        const again = await sweep();
+        if (again.restaged === 0) break;
+        restaged += again.restaged;
+      }
+
+      expect(
+        statements.filter(({ sql }) => sql.startsWith('INSERT INTO "outbox_message"')).length,
+      ).toBeLessThanOrEqual(2);
+      const staged: { id: string }[] = await dataSource.query(
+        `SELECT "aggregateId" AS id FROM "outbox_message" WHERE "aggregateId" = ANY($1)`,
+        [ids.map((row) => row.id)],
+      );
+      expect(staged.map((row) => row.id).sort()).toEqual(ids.map((row) => row.id).sort());
     });
   });
 

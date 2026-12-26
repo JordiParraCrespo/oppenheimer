@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { SessionPromptTyperResolver } from '../../application/session-prompt-typer.resolver';
 import type { SessionWakesPort } from '../../application/session-wakes.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
@@ -61,7 +62,7 @@ export class DeliverSessionWakeCommandHandler
     }
     await this.wakes.schedule(
       { ...wake, attempt: wake.attempt + 1 },
-      new Date(Date.now() + WAKE_RETRY_MS),
+      Time.now().add(Duration.milliseconds(WAKE_RETRY_MS)).toDate(),
       command.metadata.correlationId,
     );
   }

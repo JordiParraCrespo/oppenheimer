@@ -86,7 +86,7 @@ describe('EmailJobMapper', () => {
 
   it('builds password reset copy in the selected Spanish locale', () => {
     const email = mapper.toPasswordReset(
-      { to: 'ana@example.com', url: 'https://example.com/reset' },
+      { to: 'ana@example.com', userId: null, url: 'https://example.com/reset' },
       i18n.for('es'),
     );
 
@@ -101,6 +101,7 @@ describe('EmailJobMapper', () => {
     const email = mapper.toInvitation(
       {
         to: 'ana@example.com',
+        userId: null,
         organizationName: 'Acme',
         inviterName: 'Adri Rodrigo',
         role: 'member',
@@ -120,6 +121,7 @@ describe('EmailJobMapper', () => {
     const email = mapper.toInvitation(
       {
         to: 'ana@example.com',
+        userId: null,
         organizationName: 'Acme',
         inviterName: 'Adri',
         role: 'editor',
@@ -129,10 +131,6 @@ describe('EmailJobMapper', () => {
     );
 
     expect(email.roleLine).toBe('Joining as editor');
-  });
-
-  it('rejects malformed internal jobs instead of sending partial mail', () => {
-    expect(() => mapper.toLocaleTarget({ userId: 'user-1' })).toThrow('Email job is missing to');
   });
 
   it('writes the new-host notice with the machine and only a prefix of its fingerprint', () => {
@@ -165,6 +163,7 @@ describe('EmailJobMapper', () => {
     const params = mapper.toHostPaired(
       {
         to: 'jordi@example.com',
+        userId: null,
         hostId: 'host-1',
         hostName: 'Dev box',
         hostname: null,
@@ -186,17 +185,14 @@ describe('EmailJobMapper', () => {
         hostId: 'host-1',
         hostName: 'optimus',
         fromNetwork: {
-          ip: '195.235.113.3',
           countryCode: 'ES',
           city: 'Madrid',
-          asn: 3352,
           asnOrg: 'Telefonica',
         },
         toNetwork: {
           ip: '198.51.100.9',
           countryCode: 'FR',
           city: 'Paris',
-          asn: 16276,
           asnOrg: 'OVH SAS',
         },
         url: 'https://app.oppenheimer.dev',
@@ -218,10 +214,11 @@ describe('EmailJobMapper', () => {
     const params = mapper.toHostNetworkChanged(
       {
         to: 'jordi@example.com',
+        userId: null,
         hostId: 'host-1',
         hostName: 'optimus',
-        fromNetwork: { ip: '10.0.0.4', countryCode: null, city: null, asn: null, asnOrg: null },
-        toNetwork: { ip: '198.51.100.9', countryCode: 'FR', city: null, asn: null, asnOrg: null },
+        fromNetwork: { countryCode: null, city: null, asnOrg: null },
+        toNetwork: { ip: '198.51.100.9', countryCode: 'FR', city: null, asnOrg: null },
         url: 'https://app.oppenheimer.dev',
       },
       i18n.for('es', 'UTC'),

@@ -7,7 +7,7 @@
  * is the repository's read, in `bots-chat.integration.spec.ts`.
  */
 import type { AutomationRunCause } from '@oppenheimer/shared/automations';
-import { type HeartbeatView, routineIsIdle } from '../domain/bot-heartbeat.policy';
+import { type HeartbeatView, routineIsIdle } from '../domain/follow-ups/bot-heartbeat.policy';
 
 const at = (iso: string) => new Date(iso);
 const view = (patch: Partial<HeartbeatView> = {}): HeartbeatView => ({

@@ -2,8 +2,8 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { TaskNotFoundError } from '../../application/task-errors.factory';
 import type { TaskRepositoryPort } from '../../database/task.repository.port';
-import { TaskErrors } from '../../domain/tasks.errors';
 import { TASK_REPOSITORY } from '../../tasks.di-tokens';
 import { UnlinkTaskSessionCommand } from './unlink-task-session.command';
 
@@ -23,7 +23,7 @@ export class UnlinkTaskSessionCommandHandler
     taskId,
     sessionId,
   }: UnlinkTaskSessionCommand): Promise<AggregateID> {
-    const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskErrors.NOT_FOUND, {
+    const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskNotFoundError, {
       detail: `No task with id ${taskId}`,
     });
     await this.tasks.detach(task.actingAs(actor), sessionId);

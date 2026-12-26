@@ -1,0 +1,52 @@
+import { Controller, Get, Query, UseGuards, Version } from '@nestjs/common';
+import { QueryBus } from '@nestjs/cqrs';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { NoPolicy } from '../../../auth/decorators/check-policies.decorator';
+import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
+import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
+import type { CredentialOwner } from '../../../auth/domain/scope-context.types';
+import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
+import { PoliciesGuard } from '../../../auth/guards/policies.guard';
+import type { ListPage } from '../../../config/list-page';
+import { ApiListPageQuery, ListPageRequestDto } from '../../../config/list-page.dto';
+import { InvitationProblemResponses } from '../../decorators/invitation-problem-responses.decorator';
+import type { Invitation } from '../../domain/invitation.types';
+import { InvitationPageResponseDto } from '../../dtos/organization.response.dto';
+import { OrganizationMapper } from '../../organization.mapper';
+import { ListMyInvitationsPageQuery } from './list-my-invitations-page.query';
+
+@ApiTags('Invitations')
+@ApiBearerAuth()
+@ApiAuthProblemResponses()
+@InvitationProblemResponses()
+@UseGuards(ApiAuthGuard, PoliciesGuard)
+@Controller('invitations')
+export class ListMyInvitationsPageHttpController {
+  constructor(private readonly queryBus: QueryBus) {}
+
+  @Get('page')
+  @NoPolicy('lists invitations addressed to the caller’s own email')
+  @Version('1')
+  @RequireScopes('invitations:read')
+  @ApiOperation({
+    summary: "The caller's pending invitations, a page at a time",
+    description:
+      'Addressed to your own email, which must be verified; newest first. Send `meta.nextCursor` back as `cursor` until it is null to read every one.',
+  })
+  @ApiListPageQuery()
+  @ApiResponse({ status: 200, type: InvitationPageResponseDto })
+  async find(
+    @CurrentUser() user: CredentialOwner,
+    @Query() query: ListPageRequestDto,
+  ): Promise<InvitationPageResponseDto> {
+    const page = await this.queryBus.execute<ListMyInvitationsPageQuery, ListPage<Invitation>>(
+      new ListMyInvitationsPageQuery({
+        email: user.email,
+        emailVerified: user.emailVerified,
+        page: query,
+      }),
+    );
+    return OrganizationMapper.toInvitationPage(page, query.limit);
+  }
+}

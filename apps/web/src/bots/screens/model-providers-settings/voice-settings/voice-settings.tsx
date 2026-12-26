@@ -8,7 +8,7 @@ import type { VoiceSettings } from '@oppenheimer/shared/schemas/voice';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SynthesisVoiceDialog } from '../../../dialogs/synthesis-voice/synthesis-voice';
-import { settingsOf, voiceRows } from '../lib/voice-settings';
+import { rowChoicesOf, settingsOf, type VoiceRowId, voiceRows } from '../lib/voice-settings';
 import { OWN_VOICE, synthesisVoiceSelect } from './lib/voice-options';
 import { VoiceSelect } from './voice-select';
 import { VoiceSettingsRow } from './voice-settings-row';
@@ -21,16 +21,17 @@ import { VoiceSettingsRow } from './voice-settings-row';
  * the workspace can use now, or Automatic, the first it has, then that
  * provider's model; the voice-notes row alone adds the voice: one of OpenAI's
  * that the model speaks, or an ElevenLabs voice by id, a cloned one included.
- * A choice is saved as it is picked. Read under Suspense, in the screen's
- * `QueryState`.
+ * A choice is saved as it is picked, with the rest of its row and no other
+ * row's. Read under Suspense, in the screen's `QueryState`.
  */
 export function VoiceSettingsSection() {
   const { t } = useTranslation();
   const { data } = useSuspenseVoiceSettings();
   const update = useUpdateVoiceSettings();
-  const [ownVoiceOpen, setOwnVoiceOpen] = useState(false);
+  // The settings the voice id dialog opened on: the voice is that provider's.
+  const [ownVoiceOf, setOwnVoiceOf] = useState<VoiceSettings | null>(null);
   const settings = settingsOf(data);
-  const save = (next: VoiceSettings) => update.mutate(next);
+  const save = (row: VoiceRowId, next: VoiceSettings) => update.mutate(rowChoicesOf(row, next));
   const voice = synthesisVoiceSelect(settings, t);
 
   return (
@@ -63,23 +64,22 @@ export function VoiceSettingsSection() {
                 disabled={update.isPending}
                 onValueChange={(value) =>
                   value === OWN_VOICE
-                    ? setOwnVoiceOpen(true)
-                    : save({ ...settings, synthesisVoice: value })
+                    ? setOwnVoiceOf(settings)
+                    : save(row.id, { ...settings, synthesisVoice: value })
                 }
               />
             ) : null}
           </VoiceSettingsRow>
         ))}
       </SettingsGroup>
-      {ownVoiceOpen ? (
+      {ownVoiceOf ? (
         <SynthesisVoiceDialog
-          initial={settings.synthesisVoice}
-          onClose={() => setOwnVoiceOpen(false)}
+          initial={ownVoiceOf.synthesisVoice}
+          onClose={() => setOwnVoiceOf(null)}
           onSave={(voice) =>
-            update.mutate(
-              { ...settings, synthesisVoice: voice },
-              { onSuccess: () => setOwnVoiceOpen(false) },
-            )
+            update.mutate(rowChoicesOf('synthesis', { ...ownVoiceOf, synthesisVoice: voice }), {
+              onSuccess: () => setOwnVoiceOf(null),
+            })
           }
           isPending={update.isPending}
           error={update.error}

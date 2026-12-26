@@ -19,6 +19,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { WhatsappGrantNotFoundError } from '../../application/whatsapp-errors.factory';
 import type { WhatsappChatGrantEntity } from '../../domain/whatsapp-chat-grant.entity';
 import { WhatsappChatGrantResponseDto } from '../../dtos/whatsapp-chat-grant.response.dto';
 import { FindWhatsappChatGrantsQuery } from '../../queries/find-whatsapp-chat-grants/find-whatsapp-chat-grants.query';
@@ -68,7 +69,8 @@ export class UpdateWhatsappChatGrantHttpController {
       WhatsappChatGrantEntity[]
     >(new FindWhatsappChatGrantsQuery({ scope, accountId: id }));
     const grant = grants.find((item) => item.id === updated);
-    if (!grant) throw new Error('a WhatsApp chat grant just written could not be read back');
+    // Removed since it was written.
+    if (!grant) throw new WhatsappGrantNotFoundError({ extensions: { grantId } });
     return this.mapper.toResponse(grant);
   }
 }

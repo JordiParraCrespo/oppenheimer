@@ -16,18 +16,25 @@
 //   - The wire packages, `link` and `direct`, are transport, not contexts: they
 //     import each other, a context's domain types the protocol carries, and
 //     the shared toolkit — never a context's app or adapters.
+//   - A coding agent's folder, `sessions/adapters/agents/<agent>`, imports the
+//     contracts it is written to (agentContracts) and never another agent;
+//     the adapters that ask the agents (agentReaders) import their folders.
 //   - `<ctx>/module.go` wires only its own context.
 //   - A test is held to its package's rules, except that it may import
 //     anything in its own context (the fakes, the adapters it drives) and any
 //     shared module.
 //   - `server` and `config` (the composition root) may import anything, and
 //     so may `cli`, which is the composition root of the subcommands.
+//   - `command` is the command line: it imports the composition roots and a
+//     context's domain types, never an app or an adapter, and only
+//     `cmd/runner` imports it.
 package arch
 
 import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -43,6 +50,21 @@ const (
 var wire = []string{"link", "direct"}
 
 var contexts = []string{"apikeys", "desktop", "devices", "host", "pairing", "ports", "service", "sessions", "telegram", "updates", "whatsapp"}
+
+const (
+	// agentFolders holds one package per coding agent.
+	agentFolders = "sessions/adapters/agents/"
+)
+
+// agentContracts are what an agent's folder is written to, each asked for by
+// the shared adapter it sits under.
+var agentContracts = []string{"sessions/adapters/agenttrust/trust", "sessions/adapters/transcript/chat"}
+
+// agentReaders are the shared adapters that ask the coding agents.
+var agentReaders = []string{
+	"sessions/adapters/agentmodel", "sessions/adapters/agenttrust",
+	"sessions/adapters/manifest", "sessions/adapters/transcript",
+}
 
 // confined lists third-party modules only the named packages may import:
 // the adapters that own the systems they speak to. whatsmeow is an unofficial
@@ -138,6 +160,15 @@ func violatesInternal(from, to string) string {
 	toCtx, toLayer := split(to)
 
 	switch {
+	case to == "command" && from != "command":
+		return "only cmd/runner may import the command line"
+
+	case from == "command":
+		if to == "command" || to == "cli" || to == "server" || to == "config" || (toCtx != "" && toLayer == "domain") {
+			return ""
+		}
+		return "the command line may only import the composition roots and a context's domain"
+
 	case isWire(from):
 		if isWire(to) || to == "scopes" || (toCtx != "" && toLayer == "domain") {
 			return ""
@@ -164,6 +195,12 @@ func violatesInternal(from, to string) string {
 			return ""
 		}
 		if isWire(to) {
+			return ""
+		}
+		if slices.Contains(agentContracts, to) && (strings.HasPrefix(from, agentFolders) || from == path.Dir(to) || strings.HasPrefix(from, path.Dir(to)+"/")) {
+			return ""
+		}
+		if strings.HasPrefix(to, agentFolders) && slices.Contains(agentReaders, from) {
 			return ""
 		}
 		if toCtx == fromCtx && strings.HasPrefix(to, fromCtx+"/adapters/ws") && strings.HasPrefix(from, fromCtx+"/adapters/http") {

@@ -5,11 +5,17 @@
  * setting at its default, or a refusal losing the runner's own code.
  */
 import { describe, expect, it } from 'vitest';
+import type { HostSettings } from '../../../hosts/application/host-settings.port';
 import { preferencesOrThrow } from '../host-preferences.policy';
 
 const HOST = 'host-1';
-const switches = { browser: 'off', computer: 'off', execMode: 'off', execAllow: [] } as const;
-const preferences = {
+const switches: HostSettings = {
+  browser: 'off',
+  computer: 'off',
+  execMode: 'off',
+  execAllow: [],
+};
+const preferences: NonNullable<HostSettings['preferences']> = {
   idleStop: 'default',
   agentUpdates: 'default',
   whatsapp: 'default',
@@ -18,7 +24,7 @@ const preferences = {
   releaseChannel: 'stable',
   pinned: [],
   restarting: false,
-} as const;
+};
 
 describe('preferencesOrThrow', () => {
   it('answers the preferences the host sent', () => {

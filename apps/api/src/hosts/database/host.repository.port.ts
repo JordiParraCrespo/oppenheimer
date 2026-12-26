@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { Option } from 'oxide.ts';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { HostEntity } from '../domain/host.entity';
 import type { HostNetwork, HostVitals, StoredHostInventory } from '../domain/host-metadata.types';
 
@@ -79,6 +80,12 @@ export interface HostRepositoryPort {
     scope: AccessScope,
     options?: { includeUnpaired?: boolean },
   ): Promise<HostPresence[]>;
+  /** One page of the same hosts, and how many there are in all. */
+  findPageWithPresence(
+    scope: AccessScope,
+    options: { includeUnpaired: boolean },
+    page: ListPageRequest,
+  ): Promise<ListPage<HostPresence>>;
   /** `None` both for a missing host and for one outside the caller's scope. */
   findOneByIdWithPresence(scope: AccessScope, id: string): Promise<Option<HostPresence>>;
   /** The same scoped read, for the write paths that do not care about presence. */

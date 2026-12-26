@@ -3,6 +3,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { moveTaskSchema } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { taskRepositoryFake } from '../../../__tests__/tasks-ports.spec-support';
 import type { TaskPlacement, TaskRepositoryPort } from '../../../database/task.repository.port';
 import { userActor } from '../../../domain/plan-change.types';
 import { TaskEntity } from '../../../domain/task.entity';
@@ -33,7 +34,7 @@ function setup() {
     findOneById: vi.fn().mockResolvedValue(Some(task)),
     move: vi.fn().mockResolvedValue('placed'),
   };
-  const handler = new MoveTaskCommandHandler(tasks as TaskRepositoryPort);
+  const handler = new MoveTaskCommandHandler(taskRepositoryFake(tasks));
   const placed = async (body: unknown) => {
     await handler.execute(
       new MoveTaskCommand({

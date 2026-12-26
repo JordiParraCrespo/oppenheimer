@@ -12,7 +12,7 @@ import {
   routineActivityLine,
   routineFailureLineId,
   routineFailureOf,
-} from '../../domain/bot-routine.policy';
+} from '../../domain/follow-ups/bot-routine.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 
 /**
@@ -32,7 +32,7 @@ export class BotRoutineActivityDomainEventHandler {
     private readonly queries: QueryBus,
   ) {}
 
-  @OnEvent(BotRoutineChangedDomainEvent.name)
+  @OnEvent(BotRoutineChangedDomainEvent.name, { suppressErrors: false })
   async onChanged(
     event: Pick<
       BotRoutineChangedDomainEvent,
@@ -59,7 +59,7 @@ export class BotRoutineActivityDomainEventHandler {
     });
   }
 
-  @OnEvent(AutomationRunChangedDomainEvent.name)
+  @OnEvent(AutomationRunChangedDomainEvent.name, { suppressErrors: false })
   async onRun(
     event: Pick<
       AutomationRunChangedDomainEvent,

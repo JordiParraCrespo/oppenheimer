@@ -1,8 +1,9 @@
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv } from './env';
 
 const schema = z.object({
-  dsn: z.string().url().optional(),
+  dsn: absoluteUrlSchema.optional(),
   environment: z.string().optional(),
   release: z.string().optional(),
   tracesSampleRate: z.coerce.number().min(0).max(1).default(0),

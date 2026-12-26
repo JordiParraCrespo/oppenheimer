@@ -8,7 +8,7 @@ import {
 import { useMilestone, useProject, useProjectsBySlugs } from '@oppenheimer/frontend-consumer/react';
 import { UNASSIGNED_SLUG } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { readGate } from '../../../lib/read-gate';
+import { useFormGate } from '../../../hooks/use-form-gate';
 import { useMilestoneFieldSearch } from './use-milestone-field-search';
 
 /**
@@ -17,9 +17,9 @@ import { useMilestoneFieldSearch } from './use-milestone-field-search';
  * ones its two fields offer. `projects` and `milestones` are walks that may
  * stop before any of these, so each is read by id past them.
  *
- * The form waits for the reads it needs: values that changed once one
- * answered would reset what was typed. One that failed is said instead, since
- * the form would be drawn filed elsewhere.
+ * The form waits for the reads it needs, and once drawn it stays
+ * (`useFormGate`). One that failed before that is said instead, since the form
+ * would be drawn filed elsewhere.
  */
 export function useTaskFiling({
   taskId,
@@ -56,7 +56,7 @@ export function useTaskFiling({
     startsIn ?? (walkedUnassigned ?? readUnassigned)?.id,
   );
 
-  const gate = readGate([
+  const reads = [
     {
       needed: wanted !== undefined && !walked && !filedUnder.data,
       pending: filedUnder.isPending,
@@ -76,7 +76,9 @@ export function useTaskFiling({
       pending: filedInRead.isPending,
       read: filedInRead,
     },
-  ]);
+  ];
+  // A task that is gone has no form to keep.
+  const gate = useFormGate(reads, !taskId || Boolean(task));
 
   // Unassigned may also be the project the form starts on, read by id past the walk.
   const unassigned =

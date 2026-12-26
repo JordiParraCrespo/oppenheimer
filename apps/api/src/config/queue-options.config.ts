@@ -1,3 +1,4 @@
+import { Duration } from '@oppenheimer/backend-core';
 import type { DefaultJobOptions } from 'bullmq';
 
 /**
@@ -16,8 +17,8 @@ import type { DefaultJobOptions } from 'bullmq';
  * carry the same options.
  */
 export const DEFAULT_JOB_OPTIONS = {
-  removeOnComplete: { age: 60 * 60, count: 1_000 },
-  removeOnFail: { age: 7 * 24 * 60 * 60 },
+  removeOnComplete: { age: Duration.hours(1).toSeconds(), count: 1_000 },
+  removeOnFail: { age: Duration.days(7).toSeconds() },
 } as const satisfies DefaultJobOptions;
 
 /**
@@ -30,8 +31,8 @@ export const DEFAULT_JOB_OPTIONS = {
 export const DURABLE_JOB_OPTIONS = {
   attempts: 8,
   backoff: { type: 'exponential', delay: 5_000 },
-  removeOnComplete: { age: 24 * 60 * 60, count: 10_000 },
-  removeOnFail: { age: 7 * 24 * 60 * 60 },
+  removeOnComplete: { age: Duration.days(1).toSeconds(), count: 10_000 },
+  removeOnFail: { age: Duration.days(7).toSeconds() },
 } as const satisfies DefaultJobOptions;
 
 /**

@@ -14,12 +14,12 @@ import {
   WHITE_OFFERS_PAGE,
 } from '../../__tests__/product-pages.spec-support';
 import { BotProductOfferMapper } from '../../bot-product-offer.mapper';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { WebPagePort, WebPageResult } from '../../infrastructure/web-page.port';
-import { BotProductToolsFactory } from '../bot-product-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
-import { WEB_FETCHES_PER_TURN } from '../bot-web-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+import { BotProductToolsFactory } from '../web/bot-product-tools.factory';
+import { WEB_FETCHES_PER_TURN } from '../web/bot-web-tools.factory';
 
 /**
  * `product_lookup` as the model reads it, over retailer pages given as their

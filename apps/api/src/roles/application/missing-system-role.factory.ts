@@ -1,5 +1,5 @@
 import { AppError } from '@oppenheimer/backend-core';
-import { RoleErrors } from '../domain/role.errors';
+import { RoleSystemRoleMissingError } from './role-errors.factory';
 
 /**
  * The one way to report a system role the database does not have, for sign-up's
@@ -11,7 +11,7 @@ import { RoleErrors } from '../domain/role.errors';
  * `detail` and `extensions`, never the title: the catalog message is the stable part.
  */
 export function missingSystemRole(roleName: string, userId?: string): AppError {
-  return new AppError(RoleErrors.SYSTEM_ROLE_MISSING, {
+  return new RoleSystemRoleMissingError({
     detail: `The system role "${roleName}" is missing. Run the migrations.`,
     extensions: userId ? { roleName, userId } : { roleName },
   });

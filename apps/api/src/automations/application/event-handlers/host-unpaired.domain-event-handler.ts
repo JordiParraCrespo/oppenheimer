@@ -8,7 +8,8 @@ import type { AutomationRepositoryPort } from '../../database/automation.reposit
  * Removing a host pauses the automations that run on it (Settings: "automations
  * targeting it are paused"): they would otherwise fire, fail at dispatch, and
  * be paused one by one on their next trigger. Idempotent — an automation already
- * paused keeps its reason.
+ * paused keeps its reason. One that cannot be saved does not hold back the rest; its
+ * failure is thrown after them, and the next delivery reads it again.
  */
 @Injectable()
 export class HostUnpairedPausesAutomationsDomainEventHandler {
@@ -19,16 +20,21 @@ export class HostUnpairedPausesAutomationsDomainEventHandler {
     private readonly automations: AutomationRepositoryPort,
   ) {}
 
-  @OnEvent(HostUnpairedDomainEvent.name)
+  @OnEvent(HostUnpairedDomainEvent.name, { suppressErrors: false })
   async handle(event: Pick<HostUnpairedDomainEvent, 'aggregateId'>): Promise<void> {
     const now = new Date();
     const affected = await this.automations.findLiveOnHostForSystem(event.aggregateId);
     let paused = 0;
+    const failures: unknown[] = [];
     for (const automation of affected) {
       if (automation.isPaused) continue;
       automation.pause('host_unpaired', now);
-      await this.automations.saveForSystem(automation);
-      paused += 1;
+      try {
+        await this.automations.saveForSystem(automation);
+        paused += 1;
+      } catch (error) {
+        failures.push(error);
+      }
     }
     if (paused > 0) {
       this.logger.log({
@@ -37,5 +43,6 @@ export class HostUnpairedPausesAutomationsDomainEventHandler {
         paused,
       });
     }
+    if (failures.length > 0) throw failures[0];
   }
 }

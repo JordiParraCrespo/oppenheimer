@@ -1,4 +1,5 @@
-import type { DayBucket, FormatOptions, RelativeParts, ValueFormat } from './types';
+import { CURRENCY_MINOR_UNITS, isCurrency, Money, SafeMath } from '@oppenheimer/math';
+import type { FormatOptions, RelativeParts, ValueFormat } from './types';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -6,6 +7,43 @@ const DAY = 24 * HOUR;
 const WEEK = 7 * DAY;
 const MONTH = 30 * DAY;
 const YEAR = 365 * DAY;
+
+/**
+ * `Intl.NumberFormat.format` takes an exact decimal string since ES2023
+ * (Node 20+); the ES2022 lib this package compiles against only types numbers.
+ */
+type ExactDecimalFormat = { format(value: number | string): string };
+
+/** An amount in minor units: an integer, or the integer string a `bigint` column arrives as. */
+type MinorUnits = number | bigint | string;
+
+const INTEGER = /^-?(?:0|[1-9]\d*)$/;
+
+/**
+ * Minor units as the major-unit amount `Intl` should print, scaled by the
+ * currency's ISO 4217 minor unit. That is how an amount is stored, so it is
+ * not read from `Intl`: its `maximumFractionDigits` is CLDR's display
+ * precision (HUF, IDR, COP and IQD resolve to 0).
+ *
+ * A code the ISO table leaves out (a fund or a metal, a withdrawn one) scales
+ * by 100. An amount that is no exact integer (a fraction, NaN, a number past
+ * 2^53) is divided as a float: its digits were lost before it came here.
+ */
+function toMajorUnits(value: MinorUnits, currency: string): number | string {
+  const code = currency.toUpperCase();
+  const minor = exactInteger(value);
+  if (minor === null) return Number(value) / 10 ** (CURRENCY_MINOR_UNITS.get(code) ?? 2);
+  return isCurrency(code)
+    ? Money.fromMinorUnits(minor, code).amount
+    : SafeMath.multiply(minor, '0.01');
+}
+
+function exactInteger(value: MinorUnits): string | null {
+  if (typeof value === 'bigint') return String(value);
+  if (typeof value === 'string' && INTEGER.test(value)) return value;
+  const number = Number(value);
+  return Number.isSafeInteger(number) ? String(number) : null;
+}
 
 /**
  * Locale- and timezone-aware value formatting, built on `Intl`.
@@ -39,7 +77,11 @@ export class Formatter {
 
     switch (format) {
       case 'currency':
-        return this.currency(locale, Number(value), options.currency ?? 'EUR');
+        return this.currency(
+          locale,
+          typeof value === 'string' || typeof value === 'bigint' ? value : Number(value),
+          options.currency ?? 'EUR',
+        );
       case 'number':
         return this.number(locale, Number(value));
       case 'percent':
@@ -58,13 +100,19 @@ export class Formatter {
   /**
    * Money, from **minor units**. The database stores 3140000 and the reader
    * sees €31,400.00 — nothing between the two ever holds a float.
+   *
+   * How many minor units make a major one is the currency's ISO 4217 exponent
+   * (JPY 0, EUR 2, KWD 3); how many digits are shown is still the locale's. An
+   * integer is handed to `Intl` as an exact decimal string, because dividing
+   * it as a float drops the last cent of amounts past about 2^46. An amount
+   * past 2^53 keeps its digits only as a `bigint` or a string.
    */
-  currency(locale: string, minorUnits: number, currency: string): string {
+  currency(locale: string, minorUnits: MinorUnits, currency: string): string {
     const formatter = this.numberFormat(locale, {
       style: 'currency',
       currency,
     });
-    return formatter.format(minorUnits / 100);
+    return (formatter as ExactDecimalFormat).format(toMajorUnits(minorUnits, currency));
   }
 
   number(locale: string, value: number): string {
@@ -118,33 +166,6 @@ export class Formatter {
     if (elapsed < MONTH) return { unit: 'week', count: Math.floor(elapsed / WEEK) };
     if (elapsed < YEAR) return { unit: 'month', count: Math.floor(elapsed / MONTH) };
     return { unit: 'year', count: Math.floor(elapsed / YEAR) };
-  }
-
-  /**
-   * Which day-heading an instant belongs under, **in the reader's zone**.
-   *
-   * An instant at 23:30 in Madrid is "today" to a Madrid reader and
-   * "yesterday" to a UTC one. Computing this on the server, from the resolved
-   * timezone, is what stops the client re-deriving date boundaries it does not
-   * have the timezone to get right.
-   */
-  dayBucket(value: Date, now: Date = new Date(), timeZone = 'UTC'): DayBucket {
-    const day = this.isoDay(value, timeZone);
-    if (day === this.isoDay(now, timeZone)) return 'today';
-    if (day === this.isoDay(new Date(now.getTime() - DAY), timeZone)) return 'yesterday';
-    return 'earlier';
-  }
-
-  /** `YYYY-MM-DD` for an instant as seen in `timeZone`. */
-  isoDay(value: Date, timeZone = 'UTC'): string {
-    const parts = this.dateFormat('en-CA', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      timeZone,
-    }).format(value);
-    // en-CA renders ISO-ordered dates, so this is already `YYYY-MM-DD`.
-    return parts;
   }
 
   private toDate(value: unknown): Date {

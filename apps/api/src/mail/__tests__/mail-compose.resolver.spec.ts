@@ -1,5 +1,4 @@
 import { mailPlanSchema } from '@oppenheimer/shared';
-import type { GmailCallResolver } from '../application/gmail-call.resolver';
 import { MailComposeResolver } from '../application/mail-compose.resolver';
 import { GmailConnectionEntity } from '../domain/gmail-connection.entity';
 import type { MailLocalFiles, MailRequest } from '../domain/mail-send.policy';
@@ -8,6 +7,8 @@ import type {
   GmailMessage,
   GmailProviderPort,
 } from '../infrastructure/gmail-provider.port';
+import { gmailCallResolverFake } from './mail-collaborators.spec-support';
+import { gmailProviderFake } from './mail-ports.spec-support';
 
 /**
  * What a bot asks to write, planned and built: the alias and its signature, a
@@ -69,14 +70,14 @@ function setup() {
     })),
   } satisfies Provider;
   const grant: GmailCallGrant = { connectionId: CONNECTION.id, refreshToken: 'r' };
-  const gmail = {
+  const gmail = gmailCallResolverFake({
     call: async <T>(_c: unknown, run: (p: GmailProviderPort, g: GmailCallGrant) => Promise<T>) =>
-      run(provider as unknown as GmailProviderPort, grant),
-  } as unknown as GmailCallResolver;
+      run(gmailProviderFake(provider), grant),
+  });
   const compose = new MailComposeResolver(gmail);
   const build = async (request: Partial<MailRequest>, local: MailLocalFiles = new Map()) => {
     const plan = await compose.plan(CONNECTION, { ...REQUEST, ...request });
-    const raw = await compose.build(provider as unknown as GmailProviderPort, grant, plan, local);
+    const raw = await compose.build(gmailProviderFake(provider), grant, plan, local);
     return { plan, raw, mime: raw.raw.toString('utf8') };
   };
   return { compose, provider, build };

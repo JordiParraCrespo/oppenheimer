@@ -1,9 +1,11 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotPlanWatchResolver } from '../bot-plan-watch.resolver';
-import { BotPlanWatchToolsFactory } from '../bot-plan-watch-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { subscriptionOf } from '../../__tests__/bot-entities.spec-support';
+import { botPlanWatchResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotPlanWatchResolver } from '../projects/bot-plan-watch.resolver';
+import { BotPlanWatchToolsFactory } from '../projects/bot-plan-watch-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const ID = '3f1c2b9e-4b7a-4e0f-9d2a-6c8e1f5a7b3d';
 
@@ -11,6 +13,7 @@ const context: BotToolContext = {
   owner: emptyScope('owner-1', 'org-1'),
   organizationId: 'org-1',
   botId: 'bot-1',
+  conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'UTC',
@@ -23,10 +26,13 @@ const context: BotToolContext = {
 
 function setup() {
   const watches = {
-    watch: vi.fn(async () => ({ name: 'Web' })),
-    unwatch: vi.fn(async () => true),
+    watch: vi.fn<BotPlanWatchResolver['watch']>(async () => ({
+      subscription: subscriptionOf({ resourceKind: 'project', resourceId: ID }),
+      name: 'Web',
+    })),
+    unwatch: vi.fn<BotPlanWatchResolver['unwatch']>(async () => true),
   };
-  const factory = new BotPlanWatchToolsFactory(watches as unknown as BotPlanWatchResolver);
+  const factory = new BotPlanWatchToolsFactory(botPlanWatchResolverFake(watches));
   const call = (name: string, input: unknown) => {
     const definition = factory.definitions().find((each) => each.name === name);
     if (!definition) throw new Error(`no tool ${name}`);

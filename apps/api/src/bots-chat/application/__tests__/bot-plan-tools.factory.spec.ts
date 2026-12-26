@@ -1,7 +1,7 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { ProjectPlanSummary } from '@oppenheimer/shared/plan';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { ProjectEntity } from '../../../projects/domain/project.entity';
 import { FindProjectsQuery } from '../../../projects/queries/find-projects/find-projects.query';
 import { CreateTaskCommand } from '../../../tasks/commands/create-task/create-task.command';
@@ -12,10 +12,10 @@ import { FindPlanSummaryQuery } from '../../../tasks/queries/find-plan-summary/f
 import { FindTaskQuery } from '../../../tasks/queries/find-task/find-task.query';
 import { FindTasksQuery } from '../../../tasks/queries/find-tasks/find-tasks.query';
 import { projectPageOf } from '../../__tests__/project-page.spec-support';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotPlanToolsFactory } from '../bot-plan-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotPlanToolsFactory } from '../projects/bot-plan-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The project and plan tools a bot reads and writes through: each dispatches
@@ -30,12 +30,14 @@ const context: BotToolContext = {
   owner,
   organizationId: 'org-1',
   botId: '99999999-9999-4999-8999-999999999999',
+  conversationId: '99999999-9999-4999-8999-999999999999',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'Europe/Madrid',
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
@@ -46,10 +48,10 @@ const OTHER_TASK_ID = '44444444-4444-4444-8444-444444444444';
 
 function setup(answers: { query?: (query: unknown) => unknown; command?: () => unknown }) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answers.query?.(query)) };
-  const commandBus = { execute: vi.fn(async () => answers.command?.()) };
+  const commandBus = { execute: vi.fn(async (_command: unknown) => answers.command?.()) };
   const factory = new BotPlanToolsFactory(
-    queryBus as unknown as QueryBus,
-    commandBus as unknown as CommandBus,
+    queryBusFake(queryBus.execute),
+    commandBusFake(commandBus.execute),
   );
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
@@ -72,6 +74,8 @@ const task = (props: Partial<TaskProps> & { id?: string } = {}) =>
       notes: '',
       dueDate: null,
       dueTime: null,
+      focusDate: null,
+      offTodo: false,
       priority: null,
       completedAt: null,
       blockedReason: null,
@@ -79,6 +83,8 @@ const task = (props: Partial<TaskProps> & { id?: string } = {}) =>
       version: 3,
       idempotencyKey: null,
       createdByUserId: 'owner-1',
+      origin: 'person',
+      triagedAt: new Date('2026-10-15T08:00:00Z'),
       sessions: [],
       ...props,
     },
@@ -373,7 +379,7 @@ describe('BotPlanToolsFactory', () => {
   // The legend was written by hand in three fragments and could drift from
   // the names the console shows; it is now read from COLUMN_NAMES.
   it('names every column by its status and the name the console shows', () => {
-    const factory = new BotPlanToolsFactory({} as QueryBus, {} as CommandBus);
+    const factory = new BotPlanToolsFactory(queryBusFake(), commandBusFake());
     const schemas = JSON.stringify(
       ['list_tasks', 'create_task', 'move_task'].map(
         (name) =>

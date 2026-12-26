@@ -1,4 +1,4 @@
-import { historyEntry } from '../domain/bot-history.policy';
+import { historyEntry } from '../domain/messages/bot-history.policy';
 
 /**
  * Reactions as a later turn reads them: a note after the message they are

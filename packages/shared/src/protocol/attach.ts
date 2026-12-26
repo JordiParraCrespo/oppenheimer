@@ -1,4 +1,4 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 import { chatCommandSchema } from './chat-command.js';
 import { DEVICE_CHOICES_MAX, deviceChoiceSchema, deviceSwipeDurationSchema } from './devices.js';
 import { attachTicketHintSchema } from './hint.js';

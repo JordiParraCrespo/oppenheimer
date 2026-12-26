@@ -1,7 +1,7 @@
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { Some } from 'oxide.ts';
-import { describe, expect, it, vi } from 'vitest';
-import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
+import { describe, expect, it } from 'vitest';
+import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
 import { SessionCloudRunEntity } from '../../domain/session-cloud-run.entity';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SessionLoaderResolver } from '../session-loader.resolver';
@@ -12,7 +12,7 @@ import { SessionLoaderResolver } from '../session-loader.resolver';
  * `SESSIONS_039` before anything is sent anywhere; a host session passes.
  */
 
-const SCOPE = { userId: 'user-1', organizationId: 'org-acme' } as unknown as AccessScope;
+const SCOPE = emptyScope('user-1', 'org-acme');
 
 const cloud = WorkSessionEntity.requestCloud({
   id: 'cloud-1',
@@ -45,10 +45,9 @@ const host = WorkSessionEntity.request({
 });
 
 function loaderOf(session: WorkSessionEntity) {
-  const sessions: Pick<WorkSessionRepositoryPort, 'findOneById'> = {
-    findOneById: vi.fn().mockResolvedValue(Some(session)),
-  };
-  return new SessionLoaderResolver(sessions as WorkSessionRepositoryPort);
+  return new SessionLoaderResolver(
+    workSessionRepositoryFake({ findOneById: async () => Some(session) }),
+  );
 }
 
 describe('SessionLoaderResolver.requireLiveOnHost', () => {

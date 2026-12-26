@@ -9,6 +9,18 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.js"
+    },
+    "./sdk": {
+      "types": "./dist/sdk/index.d.ts",
+      "import": "./dist/sdk/index.js",
+      "require": "./dist/sdk/index.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "sdk": [
+        "./dist/sdk/index.d.ts"
+      ]
     }
   },
   "scripts": {
@@ -24,7 +36,7 @@
     "@anthropic-ai/sdk": "^0.134.0",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@openai/agents": "^0.21.0",
-    "@oppenheimer/backend-engine": "workspace:*",
+    "@oppenheimer/agents-sdk": "workspace:*",
     "@oppenheimer/backend-llm": "workspace:*",
     "openai": "^7.34.0",
     "zod": "^4.6.5"

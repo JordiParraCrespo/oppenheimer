@@ -3,18 +3,22 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotQuestionAnswer, Scope } from '@oppenheimer/shared';
 import { botDefaultModel } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
-import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
+import { botLookupFake } from '../../../bots/__tests__/bots-ports.spec-support';
 import { BotEntity } from '../../../bots/domain/bot.entity';
+import {
+  botQuestionRepositoryFake,
+  botStreamFake,
+  botTurnRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import { AnswerBotQuestionCommand } from '../../commands/answer-bot-question/answer-bot-question.command';
 import { AnswerBotQuestionCommandHandler } from '../../commands/answer-bot-question/answer-bot-question.command-handler';
 import { DismissBotQuestionCommand } from '../../commands/dismiss-bot-question/dismiss-bot-question.command';
 import { DismissBotQuestionCommandHandler } from '../../commands/dismiss-bot-question/dismiss-bot-question.command-handler';
 import type { BotQuestionRepositoryPort } from '../../database/bot-question.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { BotQuestionEntity } from '../../domain/bot-question.entity';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
-import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-import { BotQuestionDecisionResolver } from '../bot-question-decision.resolver';
+import { BotQuestionEntity } from '../../domain/questions/bot-question.entity';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
+import { BotQuestionDecisionResolver } from '../questions/bot-question-decision.resolver';
 
 /**
  * Answering or dismissing a bot's card of questions. Either decision moves the
@@ -78,11 +82,11 @@ function setup(options: { decided?: boolean; loses?: boolean; askedWith?: Scope[
   const turns = {
     findOne: vi.fn(async () => Some(asked)),
   } satisfies Partial<BotTurnRepositoryPort>;
-  const stream: BotStreamPort = { publish: vi.fn(async () => undefined), subscribe: vi.fn() };
+  const stream = botStreamFake({ publish: async () => undefined });
   const decisions = new BotQuestionDecisionResolver(
-    { bot: async () => bot } as BotLookupPort,
-    questions as unknown as BotQuestionRepositoryPort,
-    turns as unknown as BotTurnRepositoryPort,
+    botLookupFake({ bot: async () => bot }),
+    botQuestionRepositoryFake(questions),
+    botTurnRepositoryFake(turns),
     stream,
   );
   const answer = (answers: BotQuestionAnswer[], credentialScopes: Scope[] | null = null) =>

@@ -17,6 +17,7 @@ import {
   AI_PAGES,
   type AiPage,
   ANALYTICS_TABS,
+  type AnalyticsAddress,
   type AnalyticsTab,
   aiPagePath,
   takesProject,
@@ -38,7 +39,7 @@ const AI_ICONS: Record<AiPage, ReactNode> = {
 };
 
 /** A row's link keeps the range or the picked days, and the project where the tab takes one. */
-const keepSearch = (tab: AnalyticsTab) => (previous: Record<string, unknown>) => ({
+const keepSearch = (tab: AnalyticsTab) => (previous: Partial<AnalyticsAddress>) => ({
   range: previous.range,
   from: previous.from,
   to: previous.to,

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
 import type { TriggerInputDto } from '@oppenheimer/shared';
 import {
   externalEventDefinition,

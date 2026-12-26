@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { SCOPES, type Scope } from '@oppenheimer/shared';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 
 export class ApiTokenResponseDto {
   @ApiProperty()
@@ -61,3 +62,6 @@ export class CreatedApiTokenResponseDto extends ApiTokenResponseDto {
   })
   token!: string;
 }
+
+/** One page of a person’s API tokens, newest first. */
+export class ApiTokenPageResponseDto extends ListPageResponseDto(ApiTokenResponseDto) {}

@@ -13,8 +13,8 @@ import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-eva
 import { FLAG_EVALUATOR } from '../../feature-flags/feature-flags.di-tokens';
 import {
   DESKTOP_SOCKET_PATH,
-  DESKTOP_TICKET_PREFIX,
   type DesktopTicket,
+  desktopTicketKey,
 } from '../../hosts/application/desktop-ticket.port';
 import type { HostAccessPort } from '../../hosts/application/host-access.port';
 import { HOST_ACCESS } from '../../hosts/hosts.di-tokens';
@@ -84,7 +84,7 @@ export class DesktopAttachGateway {
   }
 
   private async judge(ws: WebSocket, ticket: string, early: EarlyFrame[]): Promise<void> {
-    const claim = await this.cache.take<DesktopTicket>(`${DESKTOP_TICKET_PREFIX}${ticket}`);
+    const claim = await this.cache.take(desktopTicketKey(ticket));
     if (!claim) {
       endSocket(ws, 'unauthorized', ATTACH_CLOSE_CODES.UNAUTHORIZED);
       return;

@@ -6,7 +6,7 @@
  * usage guide (`docs/usage/02-cli-reference.md`, `05-permissions.md`,
  * `06-sessions.md`, `03-config.md`). Not yet watched in a live session.
  */
-import type { CodingAgentDefinition } from './catalog.js';
+import type { CodingAgentDefinition } from './definition.js';
 import { levels } from './effort-levels.js';
 import { TYPED_INPUT } from './typed-input.js';
 

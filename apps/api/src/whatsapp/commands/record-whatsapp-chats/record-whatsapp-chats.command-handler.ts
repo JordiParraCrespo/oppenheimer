@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { WHATSAPP_KNOWN_CHAT_STALE_DAYS, WHATSAPP_KNOWN_CHATS_MAX } from '@oppenheimer/shared';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import type { WhatsappKnownChatRepositoryPort } from '../../database/whatsapp-known-chat.repository.port';
@@ -9,8 +10,6 @@ import {
   WHATSAPP_KNOWN_CHAT_REPOSITORY,
 } from '../../whatsapp.di-tokens';
 import { RecordWhatsappChatsCommand } from './record-whatsapp-chats.command';
-
-const DAY_MS = 86_400_000;
 
 /**
  * Keeps the chats a host's device says its number can be reached in, on the
@@ -38,7 +37,7 @@ export class RecordWhatsappChatsCommandHandler
       { organizationId: account.organizationId, accountId: account.id },
       whatsappKnownChats(account, chats),
       WHATSAPP_KNOWN_CHATS_MAX,
-      new Date(Date.now() - WHATSAPP_KNOWN_CHAT_STALE_DAYS * DAY_MS),
+      Time.now().subtract(Duration.days(WHATSAPP_KNOWN_CHAT_STALE_DAYS)).toDate(),
     );
   }
 }

@@ -1,14 +1,15 @@
+import { Duration, Time } from '@oppenheimer/shared/time';
+
 /**
  * When the stored pull requests of a watched repository are read from GitHub
  * again, and how long a webhook's refresh waits. GitHub stays the source: a
  * webhook says something moved, and the read that follows is what is stored.
  */
 
-const SECOND = 1000;
-const MINUTE = 60 * SECOND;
+const MINUTE = Duration.minutes(1).toMilliseconds();
 
 /** A repository answered whole is reconciled again after this: what webhooks missed comes back by then. */
-export const RECONCILE_INTERVAL_MS = 5 * MINUTE;
+export const RECONCILE_INTERVAL_MS = Duration.minutes(5).toMilliseconds();
 /**
  * A walk not finished in one pass comes back for the rest after this. A pass
  * spends five fills of about four requests each, and lists a stretch (10
@@ -19,11 +20,11 @@ export const RECONCILE_INTERVAL_MS = 5 * MINUTE;
  */
 const PARTIAL_RETRY_MS = MINUTE;
 /** How often the due repositories are claimed: a due one waits at most this past its time. */
-export const RECONCILE_TICK_MS = 15 * SECOND;
+export const RECONCILE_TICK_MS = Duration.seconds(15).toMilliseconds();
 /** GitHub's secondary limits last minutes: asking sooner only earns the refusal again. */
-const RATE_LIMITED_RETRY_MS = 15 * MINUTE;
+const RATE_LIMITED_RETRY_MS = Duration.minutes(15).toMilliseconds();
 /** How long a claimed reconcile holds its repository before the tick may claim it again. */
-export const RECONCILE_LEASE_MS = 2 * MINUTE;
+export const RECONCILE_LEASE_MS = Duration.minutes(2).toMilliseconds();
 /** How many repositories one tick claims; the rest wait for the next tick. */
 export const RECONCILE_BATCH = 50;
 
@@ -33,9 +34,9 @@ export const RECONCILE_BATCH = 50;
  * check waits until the cached answer is gone, or it would store the checks
  * as they were. Anything else changes `updated_at`, so it reads fresh at once.
  */
-const CHECKS_SETTLE_MS = 35 * SECOND;
+const CHECKS_SETTLE_MS = Duration.seconds(35).toMilliseconds();
 /** Webhooks come in bursts (a push is `synchronize`, then the suites): one read after the burst. */
-const BURST_SETTLE_MS = 5 * SECOND;
+const BURST_SETTLE_MS = Duration.seconds(5).toMilliseconds();
 
 export type GithubRefusalCode = 'forbidden' | 'not_found' | 'rate_limited' | 'failed';
 
@@ -61,7 +62,7 @@ export function nextReconcileAt(outcome: ReconcileOutcome, now: Date): Date {
         : outcome.refusal === 'rate_limited'
           ? RATE_LIMITED_RETRY_MS
           : RECONCILE_INTERVAL_MS;
-  return new Date(now.getTime() + wait);
+  return Time.fromDate(now).add(Duration.milliseconds(wait)).toDate();
 }
 
 /** An open pull request a walk listed but has not read whole yet: a later pass reads it without listing it again. */
@@ -260,7 +261,7 @@ export function isReadWhole(stored: StoredVersion): boolean {
  * requests. A change GitHub does not version is picked up within about 20
  * minutes, three reads an hour (`pull-requests.md`, "the queue is stored").
  */
-export const READ_FRESH_MS = 15 * MINUTE;
+export const READ_FRESH_MS = Duration.minutes(15).toMilliseconds();
 
 /**
  * Whether the pull request was read whole at its listed version earlier in
@@ -276,7 +277,9 @@ export function isReadFresh(
   return (
     stored !== undefined &&
     isReadWhole(stored) &&
-    stored.readAt.getTime() >= walkStartedAt.getTime() - READ_FRESH_MS &&
+    !Time.fromDate(stored.readAt).isBefore(
+      Time.fromDate(walkStartedAt).subtract(Duration.milliseconds(READ_FRESH_MS)),
+    ) &&
     stored.githubUpdatedAt.getTime() >= Date.parse(listedUpdatedAt)
   );
 }

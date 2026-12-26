@@ -1,4 +1,4 @@
-import { z } from 'zod/v4';
+import { z } from 'zod';
 
 /**
  * A slash command the session's agent takes, for the chat composer's `/`

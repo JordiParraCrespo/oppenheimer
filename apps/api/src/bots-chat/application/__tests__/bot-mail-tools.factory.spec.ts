@@ -1,19 +1,21 @@
-import type { QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { MailErrors } from '../../../mail/domain/mail.errors';
 import type { GmailSearchPage } from '../../../mail/infrastructure/gmail-provider.port';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
 import { ReadMailAttachmentQuery } from '../../../mail/queries/read-mail-attachment/read-mail-attachment.query';
 import { SearchMailQuery } from '../../../mail/queries/search-mail/search-mail.query';
-import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
-import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
-import { BotMailToolsFactory, MAIL_ATTACHMENTS_PER_TURN } from '../bot-mail-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import { BotMailToolsFactory, MAIL_ATTACHMENTS_PER_TURN } from '../mail/bot-mail-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The mail tools as the model sees them: an account named by its name, address
@@ -27,6 +29,7 @@ const context = (): BotToolContext => ({
   owner: emptyScope('owner-1', 'org-1'),
   organizationId: 'org-1',
   botId: 'bot-1',
+  conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'UTC',
@@ -84,12 +87,12 @@ function setup(answer: (query: unknown) => unknown) {
     if (query instanceof FindGmailConnectionsQuery) return [PERSONAL, WORK];
     return answer(query);
   });
-  const queryBus = { execute } as unknown as QueryBus;
+  const queryBus = queryBusFake(execute);
   const tools = new BotMailToolsFactory(
     queryBus,
     new BotMailAccountsResolver(queryBus),
-    { insert: vi.fn() } as unknown as BotAttachmentRepositoryPort,
-    { store: vi.fn(), remove: vi.fn() } as unknown as BotAttachmentFilesPort,
+    botAttachmentRepositoryFake({ insert: vi.fn() }),
+    botAttachmentFilesFake({ store: vi.fn(), remove: vi.fn() }),
   ).definitions();
   const tool = (name: string) => {
     const found = tools.find((definition) => definition.name === name);

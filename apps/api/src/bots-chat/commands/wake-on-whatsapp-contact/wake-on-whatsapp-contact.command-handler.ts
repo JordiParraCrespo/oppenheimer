@@ -1,7 +1,10 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { BotChannelWakeResolver } from '../../application/bot-channel-wake.resolver';
+import { BotChannelWakeResolver } from '../../application/channels/bot-channel-wake.resolver';
 import { phoneOf } from '../../bot-whatsapp-tool.mapper';
-import { whatsappContactTurn, whatsappTurnsPerHour } from '../../domain/bot-whatsapp-turn.policy';
+import {
+  whatsappContactTurn,
+  whatsappTurnsPerHour,
+} from '../../domain/channels/bot-whatsapp-turn.policy';
 import { WakeOnWhatsappContactCommand } from './wake-on-whatsapp-contact.command';
 
 /**

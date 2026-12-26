@@ -1,10 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler, QueryBus } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { FindBotQuery } from '../../../bots/queries/find-bot/find-bot.query';
+import {
+  SlackAppTakenError,
+  SlackNoActiveOrganizationError,
+  SlackNotConfiguredError,
+} from '../../application/slack-errors.factory';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
-import { SlackErrors } from '../../domain/slack.errors';
 import { SlackAccountEntity, slackTokenHintOf } from '../../domain/slack-account.entity';
 import type { SlackSealerPort } from '../../infrastructure/slack-sealer.port';
 import type { SlackWebApiPort } from '../../infrastructure/slack-web-api.port';
@@ -37,8 +40,8 @@ export class ConnectSlackCommandHandler
     signingSecret,
   }: ConnectSlackCommand): Promise<AggregateID> {
     const organizationId = scope.organizationId;
-    if (!organizationId) throw new AppError(SlackErrors.NO_ACTIVE_ORGANIZATION);
-    if (!this.sealer.isConfigured()) throw new AppError(SlackErrors.NOT_CONFIGURED);
+    if (!organizationId) throw new SlackNoActiveOrganizationError();
+    if (!this.sealer.isConfigured()) throw new SlackNotConfiguredError();
     await this.queryBus.execute(new FindBotQuery({ scope, botId }));
     const identity = await this.slack.identify(botToken);
     const credentials = {
@@ -52,11 +55,12 @@ export class ConnectSlackCommandHandler
       ? found.unwrap()
       : SlackAccountEntity.connect({ organizationId, userId: scope.userId, botId, ...credentials });
     if (found.isSome()) account.replaceCredentials(credentials);
-    if ((await this.accounts.put(account)) === 'taken') {
-      throw new AppError(SlackErrors.APP_TAKEN, {
+    const put = await this.accounts.put(account);
+    if (put === 'taken') {
+      throw new SlackAppTakenError({
         detail: `${identity.botName} in ${identity.teamName} is already another bot’s Slack app. Create a Slack app for this bot.`,
       });
     }
-    return account.id;
+    return put.id;
   }
 }

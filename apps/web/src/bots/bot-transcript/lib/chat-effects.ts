@@ -5,6 +5,7 @@ import {
   chatEffectSequence,
   isChatEffect,
 } from '@oppenheimer/shared/schemas/chat-effect';
+import { Duration } from '@oppenheimer/shared/time';
 
 /**
  * The effects a bot plays over its chat (`play_effect`): which calls are new
@@ -58,7 +59,7 @@ function finishedEffects(messages: readonly BotMessageEntity[]): PlayedEffect[] 
  * still plays the effect it ends with, while the older history a scroll up
  * reads never plays. A line older than this plays nothing, the safe way to miss.
  */
-export const EFFECT_FRESH_MS = 2 * 60_000;
+export const EFFECT_FRESH_MS = Duration.minutes(2).toMilliseconds();
 
 /**
  * What a chat has accounted for since it opened: every call id already seen,

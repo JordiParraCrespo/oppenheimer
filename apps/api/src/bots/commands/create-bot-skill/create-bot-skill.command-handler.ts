@@ -1,14 +1,17 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { BOT_SKILLS_MAX } from '@oppenheimer/shared';
+import {
+  BotNotFoundError,
+  BotSkillNameTakenError,
+  BotSkillsFullError,
+} from '../../application/bot-errors.factory';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_SKILL_REPOSITORY } from '../../bots.di-tokens';
 import type { BotSkillRepositoryPort } from '../../database/bot-skill.repository.port';
 import { type BotActor, userActor } from '../../domain/bot.types';
 import { BotSkillEntity } from '../../domain/bot-skill.entity';
-import { BotErrors } from '../../domain/bots.errors';
 import { CreateBotSkillCommand } from './create-bot-skill.command';
 
 /** A new skill, while the bot has room for one and no other skill has its name. */
@@ -37,16 +40,16 @@ export class CreateBotSkillCommandHandler
     });
     const outcome = await this.skills.insert(skill, BOT_SKILLS_MAX);
     if (outcome === 'full') {
-      throw new AppError(BotErrors.SKILLS_FULL, {
+      throw new BotSkillsFullError({
         detail: `A bot keeps at most ${BOT_SKILLS_MAX} skills; delete one first`,
       });
     }
     if (outcome === 'taken') {
-      throw new AppError(BotErrors.SKILL_NAME_TAKEN, {
+      throw new BotSkillNameTakenError({
         detail: `The bot already has a skill named "${skill.name}"`,
       });
     }
-    if (outcome === 'missing') throw new AppError(BotErrors.NOT_FOUND);
+    if (outcome === 'missing') throw new BotNotFoundError();
     return skill.id;
   }
 }

@@ -11,6 +11,8 @@ Redis cache abstraction for the NestJS API.
 src/
 ├── cache.module.ts              # global NestJS module (registerAsync, given a client)
 ├── cache.service.ts             # abstract CacheService (the port)
+├── cache-key.ts                 # cacheKey<T>: a key that knows what it holds
+├── cache-lock.ts                # acquireLock: a claim only its holder frees
 ├── redis-cache.service.ts       # Redis-backed implementation
 ├── redis-cache.service.spec.ts  # against a fake client
 ├── single-use-ticket.ts         # issueSingleUseTicket: a random key claimed with setIfAbsent
@@ -28,6 +30,14 @@ src/
 - **Every key is prefixed inside the service** (`cache:` by default). Never
   use ioredis's client-level `keyPrefix`: the client is shared, and it would
   rewrite the rate limiter's keys too. Callers keep passing unprefixed keys.
+- **One owner per key.** A key is built with `cacheKey<T>()` in one file; a key
+  two files need is a function they import. In `apps/api` the namespaces and
+  their owners are listed in `src/__tests__/cache-key-owners.spec.ts`.
+- **Cache-aside, claims and counters are never mixed on one key.** Only
+  `getOrSet` entries are invalidated with `del`; a lock is freed with
+  `acquireLock`'s `release`, never `del`, and a read-then-write on a counter or
+  a cap is a script (`incrementBy`, `setWithinLimit`).
+- Every TTL is in seconds and named `…_TTL_SECONDS`.
 - **No flush, ever.** The database also holds BullMQ jobs and rate-limit
   counters. Anything that must drop cache entries scans the prefix and
   `UNLINK`s in batches.

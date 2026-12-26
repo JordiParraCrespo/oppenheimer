@@ -1,12 +1,12 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
 import { RunHostCommandCommand } from '../../../sessions/commands/run-host-command/run-host-command.command';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotHostCommandToolsFactory } from '../bot-host-command-tools.factory';
-import { BotHostTargetResolver } from '../bot-host-target.resolver';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotHostCommandToolsFactory } from '../hosts/bot-host-command-tools.factory';
+import { BotHostTargetResolver } from '../hosts/bot-host-target.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';
 
@@ -16,12 +16,14 @@ function setup(permission: BotToolContext['permission']) {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'BOT-1',
+    conversationId: 'BOT-1',
     turnId: 'turn-1',
     homeHostId: HOST,
     timeZone: 'Europe/Madrid',
     permission,
     permissions: NO_PERMISSIONS,
     budget: new BotTurnBudget(),
+    credentialScopes: null,
     approvals: { request },
   };
   // Only HOST is the owner's: any other id is not found, as FindHostQuery answers it.
@@ -45,8 +47,8 @@ function setup(permission: BotToolContext['permission']) {
     }),
   };
   const factory = new BotHostCommandToolsFactory(
-    commandBus as unknown as CommandBus,
-    new BotHostTargetResolver(queryBus as unknown as QueryBus),
+    commandBusFake(commandBus.execute),
+    new BotHostTargetResolver(queryBusFake(queryBus.execute)),
   );
   const tool = factory.definitions()[0];
   if (!tool) throw new Error('no run_command');

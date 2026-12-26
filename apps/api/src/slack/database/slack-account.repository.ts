@@ -1,16 +1,45 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
-import { type DomainEvent, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type AggregateID,
+  type DomainEvent,
+  OutboxService,
+  uniqueViolationOf,
+} from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { Repository } from 'typeorm';
+import {
+  byInstant,
+  type ListPage,
+  type ListPageRequest,
+  readListPage,
+} from '../../config/list-page';
 import type { SlackAccountEntity } from '../domain/slack-account.entity';
 import { SlackResource } from '../slack.resource';
 import { SlackAccountMapper } from '../slack-account.mapper';
 import { SlackAccountOrmEntity } from './slack-account.orm-entity';
 import type { SlackAccountRepositoryPort } from './slack-account.repository.port';
 
-const UNIQUE_VIOLATION = '23505';
+/** What connecting writes over a bot's app: never its id, its Slack owner or its open code. */
+const CREDENTIAL_COLUMNS = [
+  'userId',
+  'status',
+  'statusReason',
+  'teamId',
+  'teamName',
+  'botUserId',
+  'botName',
+  'sealedBotToken',
+  'sealedSigningSecret',
+  'tokenHint',
+  'updatedAt',
+] as const satisfies readonly (keyof SlackAccountOrmEntity)[];
+
+/** Once, and once more over the row a rival connect just stored. */
+const PUT_ATTEMPTS = 2;
+
+const ACCOUNTS_ORDER = byInstant('account', 'ASC');
 
 @Injectable()
 export class SlackAccountRepository
@@ -37,6 +66,17 @@ export class SlackAccountRepository
     return records.map((record) => this.mapper.toDomain(record));
   }
 
+  findOwnPage(
+    scope: AccessScope,
+    filter: { botId?: string },
+    page: ListPageRequest,
+  ): Promise<ListPage<SlackAccountEntity>> {
+    // IDX_slack_account_owner; one bot's app by UQ_slack_account_bot.
+    const query = this.ownQuery(scope);
+    if (filter.botId) query.andWhere('account.botId = :botId', { botId: filter.botId });
+    return readListPage(query, ACCOUNTS_ORDER, page, (record) => this.mapper.toDomain(record));
+  }
+
   async findOwnById(scope: AccessScope, id: string): Promise<Option<SlackAccountEntity>> {
     const record = await this.ownQuery(scope).andWhere('account.id = :id', { id }).getOne();
     return record ? Some(this.mapper.toDomain(record)) : None;
@@ -60,29 +100,70 @@ export class SlackAccountRepository
     return record ? Some(this.mapper.toDomain(record)) : None;
   }
 
-  async put(account: SlackAccountEntity): Promise<'saved' | 'taken'> {
-    try {
-      // UQ_slack_account_bot: a bot's app is written over, never doubled.
-      await this.repository.upsert(this.mapper.toPersistence(account), {
-        conflictPaths: ['botId', 'organizationId'],
-        skipUpdateIfNoValuesChanged: true,
-      });
-      return 'saved';
-    } catch (error) {
-      const { code, constraint } = (error ?? {}) as { code?: string; constraint?: string };
-      if (code === UNIQUE_VIOLATION && constraint === 'UQ_slack_account_app') return 'taken';
-      throw error;
+  async put(account: SlackAccountEntity): Promise<{ id: AggregateID } | 'taken'> {
+    const record = this.mapper.toPersistence(account);
+    for (let tries = 1; ; tries += 1) {
+      try {
+        return await this.writeOver(record);
+      } catch (error) {
+        if (uniqueViolationOf(error) !== 'UQ_slack_account_app') throw error;
+        // Two first connects of one bot can meet on this index before
+        // UQ_slack_account_bot. The one that won has committed by now, so the
+        // next try writes over its row; another bot's app refuses it again.
+        if (tries === PUT_ATTEMPTS) return 'taken';
+      }
     }
   }
 
+  private writeOver(record: SlackAccountOrmEntity): Promise<{ id: AggregateID }> {
+    return this.repository.manager.transaction(async (manager) => {
+      // By the app and the person the row holds now, not the ones the caller loaded.
+      const ofBot = '"botId" = :botId AND "organizationId" = :organizationId';
+      await manager
+        .createQueryBuilder()
+        .update(SlackAccountOrmEntity)
+        .set({ ownerSlackUserId: null })
+        .where(ofBot, record)
+        .andWhere('("teamId" <> :teamId OR "botUserId" <> :botUserId)', record)
+        .execute();
+      await manager
+        .createQueryBuilder()
+        .update(SlackAccountOrmEntity)
+        .set({ ownerSlackUserId: null, ownerLinkCodeHash: null, ownerLinkExpiresAt: null })
+        .where(ofBot, record)
+        .andWhere('"userId" <> :userId', record)
+        .execute();
+      // UQ_slack_account_bot: a bot's app is written over, never doubled.
+      const result = await manager
+        .createQueryBuilder()
+        .insert()
+        .into(SlackAccountOrmEntity)
+        .values(record)
+        .orUpdate([...CREDENTIAL_COLUMNS], ['botId', 'organizationId'])
+        .returning(['id'])
+        .execute();
+      const [{ id }] = result.raw as [{ id: AggregateID }];
+      return { id };
+    });
+  }
+
   async saveStatus(account: SlackAccountEntity): Promise<void> {
-    await this.outbox.writeWithEvents([account], (manager) =>
-      manager.update(
-        SlackAccountOrmEntity,
-        { id: account.id, organizationId: account.organizationId },
-        { status: account.status, statusReason: account.statusReason },
-      ),
-    );
+    await this.outbox.transaction(async (manager) => {
+      const result = await manager
+        .createQueryBuilder()
+        .update(SlackAccountOrmEntity)
+        .set({ status: account.status, statusReason: account.statusReason })
+        .where('"id" = :id AND "organizationId" = :organizationId', {
+          id: account.id,
+          organizationId: account.organizationId,
+        })
+        .andWhere(`"status" = 'connected' AND "sealedBotToken" = :refused`, {
+          refused: account.sealedBotToken,
+        })
+        .execute();
+      if (result.affected === 1) await this.outbox.stageEvents(manager, account.domainEvents);
+    });
+    account.clearEvents();
   }
 
   async saveOwnerLink(account: SlackAccountEntity): Promise<void> {

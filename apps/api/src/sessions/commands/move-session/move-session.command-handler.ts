@@ -1,14 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
 import { requireActiveProject } from '../../application/require-active-project.policy';
+import { SessionProjectArchivedError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { MoveSessionCommand } from './move-session.command';
@@ -48,7 +47,7 @@ export class MoveSessionCommandHandler
       },
     ]);
     if (outcome === 'project-archived') {
-      throw new AppError(SessionErrors.PROJECT_ARCHIVED, {
+      throw new SessionProjectArchivedError({
         detail: `Project ${target.slug} is archived`,
       });
     }

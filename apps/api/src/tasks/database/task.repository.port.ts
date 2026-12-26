@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { TaskStatus } from '@oppenheimer/shared';
+import type { PlanSummaryTask } from '@oppenheimer/shared/plan';
 import type { Option } from 'oxide.ts';
 import type { TaskEntity, TaskSessionLink } from '../domain/task.entity';
 
@@ -105,7 +106,7 @@ export type TaskPlaceOutcome = 'placed' | 'stale-position';
  */
 export type TaskInsertOutcome = TaskPlaceOutcome | { existingId: string };
 
-/** `version-conflict` when the writer named a version the row no longer holds; nothing changed. */
+/** `version-conflict` when the row no longer holds the version the write needs; nothing changed. */
 export type TaskWriteOutcome = 'saved' | 'version-conflict';
 export type TaskMoveOutcome = TaskPlaceOutcome | 'version-conflict';
 
@@ -121,11 +122,12 @@ export type TaskAttachOutcome = 'attached' | 'session-not-found';
  */
 export interface TaskRepositoryPort {
   /**
-   * Every task matching the filter, in board order, with its links: for the
-   * plan summary, which the API computes over a project's whole board. No
-   * HTTP list reads it; those read `findPage`.
+   * What `summarizePlan` reads of every task matching the filter, in board
+   * order: for the plan summary, which the API computes over a project's
+   * whole board. One statement of those columns alone, so a board's links and
+   * notes are never read for it. No HTTP list reads it; those read `findPage`.
    */
-  findAll(scope: AccessScope, filter: TaskListFilter): Promise<TaskEntity[]>;
+  findSummaryTasks(scope: AccessScope, filter: TaskListFilter): Promise<PlanSummaryTask[]>;
   /**
    * One page of the tasks matching the filter, in board order (status, then
    * rank), after `after` (from the start when absent), at most `limit`, with
@@ -166,7 +168,12 @@ export interface TaskRepositoryPort {
   findOneById(scope: AccessScope, id: string): Promise<Option<TaskEntity>>;
   /** Insert a new task at `placement`, setting its rank. */
   insert(task: TaskEntity, placement: TaskPlacement): Promise<TaskInsertOutcome>;
-  /** Write the fields a person edits: title, notes, due date and time, project, milestone, blocked. */
+  /**
+   * Write the fields a person edits: title, notes, due date and time, project,
+   * milestone, blocked. Always only over the version and the filing `task` was
+   * read at, named or not, so an edit made since is never undone: on `version-conflict`, read
+   * the task again and edit that (`editOverRivals`).
+   */
   saveFields(task: TaskEntity): Promise<TaskWriteOutcome>;
   /** Write that its person took it up (`triagedAt`), and nothing else. */
   saveTriage(task: TaskEntity): Promise<void>;

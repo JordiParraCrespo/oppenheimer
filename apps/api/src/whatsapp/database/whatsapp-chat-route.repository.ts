@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { escapeLike } from '@oppenheimer/backend-core';
 import type { EntityManager, Repository } from 'typeorm';
 import type { WhatsappChatFacets } from '../domain/whatsapp-chat-route.policy';
 import { WhatsappChatGrantMapper } from '../whatsapp-chat-grant.mapper';
@@ -288,9 +289,4 @@ function totalOf(facets: WhatsappChatFacets, by: string): number {
   const counts = facets.byCounts;
   if (by === 'all' || by === 'answered' || by === 'none' || by === 'default') return counts[by];
   return counts.bots.find((bot) => bot.botId === by)?.count ?? 0;
-}
-
-/** `%`, `_` and the escape itself, taken literally in an `ILIKE`. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }

@@ -7,12 +7,15 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
 import { AllExceptionsFilter, QuietBootLogger, SanitizePipe } from '@oppenheimer/backend-core';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { AppModule } from './app.module';
 import { betterAuthAccountSelection } from './auth/infrastructure/account-selection.adapter';
+import {
+  exitWhenShutdownStalls,
+  SHUTDOWN_SIGNALS,
+} from './health/infrastructure/shutdown-deadline.util';
 import { createOpenApiDocument } from './openapi-document';
 import {
   BULL_BOARD_MIN_PASSWORD_LENGTH,
@@ -26,11 +29,21 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
     bodyParser: false,
+    // What `HttpDrainAdapter` does not wait for on a stop is cut, or the event
+    // streams and sockets left open would hold the stop for ever.
+    forceCloseConnections: true,
   });
   const configService = app.get(ConfigService);
   const logger = app.get(Logger);
 
   app.useLogger(new QuietBootLogger(logger));
+
+  // Exits rather than signalling itself again: as a container's first process
+  // it has no default handler to end it.
+  app.enableShutdownHooks(SHUTDOWN_SIGNALS, { useProcessExit: true });
+  exitWhenShutdownStalls((deadlineMs) =>
+    logger.warn({ message: 'Shutdown did not finish in time; exiting', deadlineMs }),
+  );
 
   // Trust the configured number of reverse-proxy hops so `req.ip` is the real
   // client (the throttler keys on it, and API-token IP allowlists and audit
@@ -95,18 +108,6 @@ async function bootstrap() {
   const bullBoardPassword = configService.get<string>('app.bullBoardPassword');
   const bullBoardMounted = setupBullBoard(
     app,
-    [
-      QUEUE_NAMES.EMAIL,
-      QUEUE_NAMES.HOST_RETENTION,
-      QUEUE_NAMES.INBOUND_EVENTS,
-      QUEUE_NAMES.AUTOMATION_RUNS,
-      QUEUE_NAMES.AUTOMATION_SCHEDULES,
-      QUEUE_NAMES.AUTOMATION_RETENTION,
-      QUEUE_NAMES.OUTBOX_RETENTION,
-      QUEUE_NAMES.BOT_ATTACHMENT_RETENTION,
-      QUEUE_NAMES.MAIL_MINUTE,
-      QUEUE_NAMES.PULL_REQUEST_SYNC,
-    ],
     bullBoardUsername && bullBoardPassword
       ? { auth: { username: bullBoardUsername, password: bullBoardPassword } }
       : {},

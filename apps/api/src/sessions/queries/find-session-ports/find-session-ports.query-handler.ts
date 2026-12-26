@@ -1,11 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
+import { SessionFoldersTimedOutError } from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionPort, SessionPortsPort } from '../../application/session-ports.port';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_PORTS } from '../../sessions.di-tokens';
 import { FindSessionPortsQuery } from './find-session-ports.query';
 
@@ -47,7 +46,7 @@ export class FindSessionPortsQueryHandler
         // `PORT_003`: the runner cannot read sockets on its platform.
         return { state: 'not_supported', ports: [] };
       case 'timed_out':
-        throw new AppError(SessionErrors.FOLDERS_TIMED_OUT, {
+        throw new SessionFoldersTimedOutError({
           detail: 'The host did not list the session’s ports in time',
         });
     }

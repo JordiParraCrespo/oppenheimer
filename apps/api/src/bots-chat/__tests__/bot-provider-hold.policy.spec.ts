@@ -1,5 +1,5 @@
 import type { BotTurnFailure, BotTurnOrigin, BotTurnStatus } from '@oppenheimer/shared';
-import { BOT_PROVIDER_HOLD_MS, heldByProvider } from '../domain/bot-provider-hold.policy';
+import { BOT_PROVIDER_HOLD_MS, heldByProvider } from '../domain/turns/bot-provider-hold.policy';
 
 /**
  * Whether a turn nobody asked for runs into a provider that just refused the

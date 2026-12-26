@@ -4,7 +4,7 @@ import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
 import { BOT_QUESTION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotQuestionRepositoryPort } from '../../database/bot-question.repository.port';
-import type { BotQuestionEntity } from '../../domain/bot-question.entity';
+import type { BotQuestionEntity } from '../../domain/questions/bot-question.entity';
 import { FindPendingBotQuestionQuery } from './find-pending-bot-question.query';
 
 /** The card of questions a bot has waiting, or none. A bot in another workspace is `BOTS_001`. */

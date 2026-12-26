@@ -4,7 +4,7 @@ Does a bot play an effect over its chat when it fits, and only then?
 
 On 2026-12-07 the owner asked for bots to launch confetti, fireworks, bombs
 and the like in the chat. The `play_effect` tool
-(`apps/api/src/bots-chat/application/bot-effect-tools.factory.ts`, its words
+(`apps/api/src/bots-chat/application/messages/bot-effect-tools.factory.ts`, its words
 in `core/tools-effects`) names one effect; the console plays it.
 
 ## How it works

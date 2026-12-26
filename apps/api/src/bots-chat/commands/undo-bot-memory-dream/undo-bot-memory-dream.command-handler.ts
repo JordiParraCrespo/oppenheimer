@@ -1,11 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { BOT_MEMORY_FACTS_MAX } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotErrors } from '../../../bots/domain/bots.errors';
+import { BotsChatDreamNotFoundError } from '../../application/bots-chat-errors.factory';
 import {
   BOT_MEMORY_DREAM_REPOSITORY,
   BOT_MESSAGE_REPOSITORY,
@@ -13,7 +12,7 @@ import {
 } from '../../bots-chat.di-tokens';
 import type { BotMemoryDreamRepositoryPort } from '../../database/bot-memory-dream.repository.port';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
-import { dreamLine, undoLineId } from '../../domain/bot-dream.policy';
+import { dreamLine, undoLineId } from '../../domain/memory/bot-dream.policy';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { UndoBotMemoryDreamCommand } from './undo-bot-memory-dream.command';
 
@@ -38,7 +37,7 @@ export class UndoBotMemoryDreamCommandHandler
     const bot = await this.lookup.bot(scope, botId);
     const undone = await this.dreams.undo(bot.organizationId, bot.id, BOT_MEMORY_FACTS_MAX);
     if (!undone) {
-      throw new AppError(BotErrors.DREAM_NOT_FOUND, {
+      throw new BotsChatDreamNotFoundError({
         detail: `Bot ${bot.id} has no dream to undo`,
       });
     }

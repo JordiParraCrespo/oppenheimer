@@ -1,4 +1,5 @@
 import { None, Some } from 'oxide.ts';
+import { inboxReportRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
 import type { InboxReportRepositoryPort } from '../../../database/inbox-report.repository.port';
 import { InboxReportEntity } from '../../../domain/inbox-report.entity';
 import { AnswerInboxReportCommand } from '../answer-inbox-report.command';
@@ -14,9 +15,7 @@ function setup(report: InboxReportEntity | null) {
     findOne: vi.fn(async (_organizationId: string, _id: string) => (report ? Some(report) : None)),
     saveAnswer: vi.fn(async (_report: InboxReportEntity) => true),
   } satisfies Partial<InboxReportRepositoryPort>;
-  const handler = new AnswerInboxReportCommandHandler(
-    reports as unknown as InboxReportRepositoryPort,
-  );
+  const handler = new AnswerInboxReportCommandHandler(inboxReportRepositoryFake(reports));
   const answer = (text = 'Roll it back') =>
     handler.execute(
       new AnswerInboxReportCommand({

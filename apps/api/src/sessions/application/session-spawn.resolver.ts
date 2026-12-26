@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, type ICommand } from '@nestjs/cqrs';
 import { SCOPE_RESOLVER, type ScopeResolverPort } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import {
   type CreateSessionDto,
   createSessionSchema,
@@ -14,9 +13,16 @@ import { WORKSPACE_LOOKUP } from '../../organizations/organizations.di-tokens';
 import { CreateSessionCommand } from '../commands/create-session/create-session.command';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import type { SessionCommandResult } from '../domain/session-command.types';
-import { SessionErrors } from '../domain/sessions.errors';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import { WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
+import {
+  SessionAlreadyResolvedError,
+  SessionCheckoutNotFoundError,
+  SessionChildTooDeepError,
+  SessionNotFoundError,
+  SessionParentNotRunningError,
+  SessionTooManyChildrenError,
+} from './session-errors.factory';
 import type { SessionSpawnPort } from './session-spawn.port';
 
 /**
@@ -61,23 +67,23 @@ export class SessionSpawnResolver implements SessionSpawnPort {
   async spawn(hostId: string, ask: SessionSpawnMessage): Promise<{ sessionId: string }> {
     const found = await this.sessions.findOneByIdForMachine(ask.parentSessionId);
     const parent = found.isSome() ? found.unwrap() : null;
-    if (!parent || parent.hostId !== hostId) throw new AppError(SessionErrors.NOT_FOUND);
-    if (parent.state === 'resolved') throw new AppError(SessionErrors.ALREADY_RESOLVED);
+    if (!parent || parent.hostId !== hostId) throw new SessionNotFoundError();
+    if (parent.state === 'resolved') throw new SessionAlreadyResolvedError();
     if (parent.state !== 'open' || parent.stoppedAt !== null) {
-      throw new AppError(SessionErrors.PARENT_NOT_RUNNING);
+      throw new SessionParentNotRunningError();
     }
     if ((await this.depthOf(parent)) >= SESSION_CHILD_MAX_DEPTH) {
-      throw new AppError(SessionErrors.CHILD_TOO_DEEP);
+      throw new SessionChildTooDeepError();
     }
     if (
       (await this.sessions.countRunningChildrenForMachine(parent.id)) >= SESSION_CHILD_MAX_RUNNING
     ) {
-      throw new AppError(SessionErrors.TOO_MANY_CHILDREN);
+      throw new SessionTooManyChildrenError();
     }
 
     const userId = parent.createdByUserId;
     if (!(await this.workspaces.isMember(parent.organizationId, userId))) {
-      throw new AppError(SessionErrors.PARENT_NOT_RUNNING, {
+      throw new SessionParentNotRunningError({
         detail: 'the parent’s owner left the workspace',
       });
     }
@@ -151,7 +157,7 @@ export class SessionSpawnResolver implements SessionSpawnPort {
   private checkoutFor(parent: WorkSessionEntity, githubRepoId: number, baseBranch?: string) {
     const checkout = parent.liveCheckouts.find((c) => c.githubRepoId === String(githubRepoId));
     if (!checkout) {
-      throw new AppError(SessionErrors.CHECKOUT_NOT_FOUND, {
+      throw new SessionCheckoutNotFoundError({
         detail: 'a child checks out one of its parent’s repositories',
       });
     }

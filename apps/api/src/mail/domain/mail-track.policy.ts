@@ -1,4 +1,5 @@
 import type { GmailTrackDto } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import type { MailWatchState, TrackedChange, TrackedItem } from './mail-track.types';
 
 /**
@@ -51,10 +52,11 @@ export function needsCatchUp(
  * already says so, and this holds the bound if Gmail's answer ever did not.
  */
 export function isWithinCatchUp(receivedAt: Date | null, now: Date, days: number): boolean {
-  return receivedAt !== null && now.getTime() - receivedAt.getTime() <= days * DAY_MS;
+  return (
+    receivedAt !== null &&
+    Time.fromDate(now).since(Time.fromDate(receivedAt)).compareTo(Duration.days(days)) <= 0
+  );
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The Gmail search a catch-up runs: the watch's own query over its window, never spam, trash, drafts, chats or sent mail. */
 export function catchUpQuery(query: string | null, days: number): string {

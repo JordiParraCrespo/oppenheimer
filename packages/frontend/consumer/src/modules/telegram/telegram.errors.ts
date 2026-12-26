@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/frontend-core';
+import type { ErrorDefinition } from '@oppenheimer/frontend-core/kernel';
 
 export const TelegramErrors = {
   FETCH_ACCOUNTS_FAILED: {

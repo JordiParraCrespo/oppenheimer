@@ -1,4 +1,5 @@
 import { registerAs } from '@nestjs/config';
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv } from './env';
 
@@ -20,8 +21,8 @@ import { parseEnv } from './env';
  */
 const schema = z.object({
   providerKey: z.string().optional(),
-  docsUrl: z.string().url().optional(),
-  googlePlacesUrl: z.string().url().default('https://places.googleapis.com'),
+  docsUrl: absoluteUrlSchema.optional(),
+  googlePlacesUrl: absoluteUrlSchema.default('https://places.googleapis.com'),
 });
 
 export const botsConfig = registerAs('bots', () =>

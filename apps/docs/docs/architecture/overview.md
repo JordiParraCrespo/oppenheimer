@@ -28,7 +28,8 @@ See [Backend Packages](./backend-packages) for the shared package details and [A
 
 ## Pluggable service pattern
 
-All backend packages follow the same pattern:
+The pluggable backend packages (`email`, `storage`, `cache`, `llm`) follow the
+same pattern; `core`, `ddd`, `authz` and the rest are libraries:
 
 1. **Abstract class** defines the interface (e.g. `EmailService`)
 2. **Concrete implementations** provide behavior (e.g. `ConsoleEmailService`, `ResendEmailService`)
@@ -38,11 +39,11 @@ This allows swapping providers (e.g. console email in dev, Resend in prod) witho
 
 ## Frontend
 
-The console (`apps/web`) builds on the `packages/frontend` tier, which implements clean architecture:
+The console (`apps/web`) builds on the `packages/frontend` tier, which splits by product for logic and by platform for UI:
 
-- **Domain layer**: Entities, repository interfaces, service interfaces
-- **Presentation layer**: Zustand stores, view models
-- **Data access layer**: Repository implementations, API client adapters
+- **`core` and `consumer`**: each module's entities, repositories and, when there is a use case to hold, a service
+- **Their `react/` folders**: the query and mutation hooks over those modules
+- **`web` and `mobile`**: the platform kits, with no product logic
 
 Dependency injection is handled by InversifyJS, allowing platform-specific implementations (storage, auth client, analytics) to be swapped in.
 

@@ -11,7 +11,7 @@ describe('restoreWorld', () => {
   it('gives the next file back a global the last one replaced by hand', () => {
     const original = globalThis.fetch;
     const world = snapshotWorld();
-    globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    globalThis.fetch = vi.fn<typeof fetch>();
 
     const leaks = restoreWorld(world);
 

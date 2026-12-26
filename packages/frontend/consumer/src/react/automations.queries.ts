@@ -1,12 +1,14 @@
 'use client';
 
-import { useQuery, useSuspenseQuery } from '@oppenheimer/frontend-core/react';
+import { useQuery, useSuspenseQuery, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
 import {
   type InfiniteData,
   keepPreviousData,
   type QueryClient,
   type QueryKey,
   skipToken,
+  type UseMutationOptions,
+  useMutation,
   useQueryClient,
   useSuspenseInfiniteQuery,
 } from '@tanstack/react-query';
@@ -288,10 +290,26 @@ export interface UpdateAutomationVariables {
   input: UpdateAutomationInput;
 }
 
-export const useUpdateAutomation = mutation<AutomationEntity, UpdateAutomationVariables>({
-  run: (app, { id, input }) => app.automations.update(id, input),
-  update: (queryClient, saved) => settleAutomation(queryClient, { saved, runs: true }),
-});
+/**
+ * Save an edit. A refused one reads the automation again: a save over somebody
+ * else's is refused until the editor is opened on what they saved, and a cached
+ * copy still counted fresh would open it on the old version once more.
+ */
+export function useUpdateAutomation(
+  options?: UseMutationOptions<AutomationEntity, Error, UpdateAutomationVariables>,
+) {
+  const app = useConsumerApp();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: UpdateAutomationVariables) => app.automations.update(id, input),
+    ...withCacheOnSuccess(options, (saved) => settleAutomation(queryClient, { saved, runs: true })),
+    onError: (...args) => {
+      const [, { id }] = args;
+      void queryClient.invalidateQueries({ queryKey: automationsKeys.detail(id), exact: true });
+      return options?.onError?.(...args);
+    },
+  });
+}
 
 export interface PauseAutomationVariables {
   id: string;

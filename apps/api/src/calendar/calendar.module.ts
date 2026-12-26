@@ -35,6 +35,8 @@ import { GoogleCalendarGateway } from './infrastructure/google-calendar.gateway'
 import { FindCalendarEventQueryHandler } from './queries/find-calendar-event/find-calendar-event.query-handler';
 import { FindCalendarEventsHttpController } from './queries/find-calendar-events/find-calendar-events.http.controller';
 import { FindCalendarEventsQueryHandler } from './queries/find-calendar-events/find-calendar-events.query-handler';
+import { FindCalendarEventsPageHttpController } from './queries/find-calendar-events-page/find-calendar-events-page.http.controller';
+import { FindCalendarEventsPageQueryHandler } from './queries/find-calendar-events-page/find-calendar-events-page.query-handler';
 import { FindGoogleCalendarConnectionQueryHandler } from './queries/find-google-calendar-connection/find-google-calendar-connection.query-handler';
 import { FindGoogleCalendarConnectionsHttpController } from './queries/find-google-calendar-connections/find-google-calendar-connections.http.controller';
 import { FindGoogleCalendarConnectionsQueryHandler } from './queries/find-google-calendar-connections/find-google-calendar-connections.query-handler';
@@ -43,6 +45,7 @@ import { FindGoogleCalendarEventsQueryHandler } from './queries/find-google-cale
 
 const httpControllers = [
   FindCalendarEventsHttpController,
+  FindCalendarEventsPageHttpController,
   CreateCalendarEventHttpController,
   UpdateCalendarEventHttpController,
   DeleteCalendarEventHttpController,
@@ -63,6 +66,7 @@ const commandHandlers: Provider[] = [
 ];
 const queryHandlers: Provider[] = [
   FindCalendarEventsQueryHandler,
+  FindCalendarEventsPageQueryHandler,
   FindCalendarEventQueryHandler,
   FindGoogleCalendarConnectionQueryHandler,
   FindGoogleCalendarConnectionsQueryHandler,

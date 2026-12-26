@@ -1,6 +1,6 @@
 import { BotMessageEntity } from '@oppenheimer/frontend-consumer';
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import {
   type ChatExportWords,
   chatExportChunk,
@@ -16,8 +16,9 @@ import {
  * the bot and the day. A `t` that echoes its key and values stands in for the
  * catalog, so the spec reads which words were asked for.
  */
-const t = ((key: string, values?: Record<string, unknown>) =>
-  values ? `${key}(${Object.values(values).join(',')})` : key) as unknown as TFunction;
+const t = echoTranslator((key, values) =>
+  values ? `${key}(${Object.values(values).join(',')})` : key,
+);
 const at = (minute: number) => new Date(2026, 9, 15, 10, minute);
 const words: ChatExportWords = {
   botName: 'Release Bot',

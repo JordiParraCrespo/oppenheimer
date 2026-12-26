@@ -3,6 +3,7 @@ package ws
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -24,6 +25,7 @@ type message struct {
 // no ping is ever answered.
 type peer struct {
 	pings    atomic.Int32
+	pongWait atomic.Int64 // how long, in nanoseconds, a ping waits for its answer
 	messages chan message
 }
 
@@ -36,6 +38,7 @@ func dial(t *testing.T, read bool) (*websocket.Conn, *peer) {
 		c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 			OnPingReceived: func(context.Context, []byte) bool {
 				p.pings.Add(1)
+				time.Sleep(time.Duration(p.pongWait.Load()))
 				return true
 			},
 		})
@@ -92,6 +95,34 @@ func (s *listSource) Next() (Frame, <-chan struct{}, error) {
 type busySource struct{}
 
 func (busySource) Next() (Frame, <-chan struct{}, error) {
+	return Frame{Data: []byte("x")}, nil, nil
+}
+
+// steadySource has a frame every few milliseconds, as a terminal printing
+// does, and keeps the longest time between two the pump took.
+type steadySource struct {
+	mu      sync.Mutex
+	last    time.Time
+	longest time.Duration
+	taken   int
+}
+
+const steadyEvery = 5 * time.Millisecond
+
+func (s *steadySource) Next() (Frame, <-chan struct{}, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	if wait := steadyEvery - now.Sub(s.last); wait > 0 {
+		ready := make(chan struct{})
+		time.AfterFunc(wait, func() { close(ready) })
+		return Frame{}, ready, nil
+	}
+	if !s.last.IsZero() {
+		s.longest = max(s.longest, now.Sub(s.last))
+	}
+	s.last = now
+	s.taken++
 	return Frame{Data: []byte("x")}, nil, nil
 }
 
@@ -182,6 +213,130 @@ func TestPumpEndsWhenAPingGoesUnanswered(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Pump kept going on a peer that answers no ping")
+	}
+}
+
+// Output keeps flowing while a ping waits for its pong. A pump that waits for
+// it holds every terminal on the socket for a round trip at each ping.
+func TestPumpKeepsWritingWhileAPingWaitsForItsPong(t *testing.T) {
+	const roundTrip = 400 * time.Millisecond
+	conn, p := dial(t, true)
+	p.pongWait.Store(int64(roundTrip))
+	src := &steadySource{}
+	ctx, cancel := context.WithTimeout(context.Background(), 900*time.Millisecond)
+	defer cancel()
+	opts := PumpOptions{PingInterval: 50 * time.Millisecond, PingTimeout: 5 * time.Second, WriteTimeout: time.Second}
+	if err := Pump(ctx, conn, src, opts); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Pump = %v, want ctx's error", err)
+	}
+	if p.pings.Load() == 0 {
+		t.Fatal("no ping was sent, so nothing was measured")
+	}
+	src.mu.Lock()
+	defer src.mu.Unlock()
+	if src.longest > roundTrip/2 {
+		t.Fatalf("output stopped for %s while a ping waited %s for its pong (%d frames)", src.longest, roundTrip, src.taken)
+	}
+}
+
+// Output that still leaves does not hide a dead peer: the socket's buffer
+// takes writes long after the far end stopped answering.
+func TestPumpEndsWhenAPingGoesUnansweredUnderOutput(t *testing.T) {
+	conn, _ := dial(t, false)
+	opts := PumpOptions{PingInterval: 20 * time.Millisecond, PingTimeout: 100 * time.Millisecond, WriteTimeout: time.Second}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := Pump(ctx, conn, &steadySource{}, opts); !errors.Is(err, ErrPing) {
+		t.Fatalf("Pump = %v, want a ping failure", err)
+	}
+}
+
+// stallingConn is a network that takes no bytes while stalled.
+type stallingConn struct {
+	net.Conn
+	mu      sync.Mutex
+	resumes chan struct{}
+}
+
+func (c *stallingConn) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	resumes := c.resumes
+	c.mu.Unlock()
+	if resumes != nil {
+		<-resumes
+	}
+	return c.Conn.Write(p)
+}
+
+func (c *stallingConn) stall() (resume func()) {
+	resumes := make(chan struct{})
+	c.mu.Lock()
+	c.resumes = resumes
+	c.mu.Unlock()
+	return func() {
+		c.mu.Lock()
+		c.resumes = nil
+		c.mu.Unlock()
+		close(resumes)
+	}
+}
+
+// A frame may take up to WriteTimeout to go out, and a ping due meanwhile
+// must not end the link sooner. The stall outlasts the five seconds the
+// library gives a ping to be written.
+func TestPumpOutlivesAFrameStuckLongerThanAPingMayWait(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer c.CloseNow()
+		for {
+			if _, _, err := c.Read(r.Context()); err != nil {
+				return
+			}
+		}
+	}))
+	defer srv.Close()
+	var network *stallingConn
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, kind, addr string) (net.Conn, error) {
+			c, err := (&net.Dialer{}).DialContext(ctx, kind, addr)
+			network = &stallingConn{Conn: c}
+			return network, err
+		},
+	}}
+	conn, _, err := websocket.Dial(context.Background(), "ws"+strings.TrimPrefix(srv.URL, "http"), &websocket.DialOptions{HTTPClient: client})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+	conn.CloseRead(context.Background())
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	src := &steadySource{}
+	opts := PumpOptions{PingInterval: 300 * time.Millisecond, PingTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second}
+	ended := make(chan error, 1)
+	resume := network.stall()
+	go func() { ended <- Pump(ctx, conn, src, opts) }()
+	select {
+	case err := <-ended:
+		resume()
+		t.Fatalf("Pump = %v while a frame was still within its WriteTimeout", err)
+	case <-time.After(6 * time.Second):
+	}
+	resume()
+	select {
+	case err := <-ended:
+		t.Fatalf("Pump = %v once the network came back", err)
+	case <-time.After(time.Second):
+	}
+	src.mu.Lock()
+	defer src.mu.Unlock()
+	if src.taken < 10 {
+		t.Fatalf("%d frames taken, want output flowing again", src.taken)
 	}
 }
 

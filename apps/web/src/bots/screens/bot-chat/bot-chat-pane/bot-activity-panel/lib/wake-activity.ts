@@ -1,6 +1,7 @@
 import type { BotConversationEntity, BotMessageEntity } from '@oppenheimer/frontend-consumer';
 import type { BotMessageEvent } from '@oppenheimer/shared/schemas/bot';
-import { isWakeEvent } from '../../../../../lib/chat-turns';
+import { Duration, Time } from '@oppenheimer/shared/time';
+import { isWakeEvent } from '@/bots/lib/chat-turns';
 
 /**
  * What came of a thing that reached the bot under the hood, as the activity
@@ -74,8 +75,6 @@ export interface WakeSummary {
   other: number;
 }
 
-const DAY = 24 * 60 * 60 * 1000;
-
 /**
  * The things of the last day, summed by kind; `now` is the reader's clock.
  * `items` is newest first, as `wakeActivityOf` answers it.
@@ -95,8 +94,9 @@ export function summaryOf(items: readonly WakeActivity[], now: number): WakeSumm
   // A session counts once, by where its latest wake left it: one that asked
   // for input and then finished is done, not still waiting on the reader.
   const sessionsSeen = new Set<string>();
+  const dayAgo = Time.fromEpochMilliseconds(now).subtract(Duration.days(1));
   for (const { event, message, outcome } of items) {
-    if (now - message.createdAt.getTime() > DAY) continue;
+    if (Time.fromDate(message.createdAt).isBefore(dayAgo)) continue;
     if (event.kind === 'session') {
       if (sessionsSeen.has(event.sessionId)) continue;
       sessionsSeen.add(event.sessionId);

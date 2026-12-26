@@ -39,8 +39,9 @@ pnpm --filter @oppenheimer/frontend-mobile arch
 - Reaching into another concern's file (`../platform/lib/mmkv`) instead of
   its `index.ts` — `concerns-meet-at-their-index`.
 - Keeping tokens in the query cache. `createQueryPersistence` writes to
-  MMKV; credentials live in `ExpoSecureStoreService`, and sensitive features
-  are named through `nonPersistedFeatures`.
+  MMKV; credentials live in `ExpoSecureStoreService`, and only the features
+  named through `persistedFeatures`, the kernel's own and a read marked
+  `PERSIST_META` are written.
 - Writing a second copy of a helper in `apps/mobile` rather than promoting
   the first one here; `pnpm check:structure` compares basenames.
 - Keeping product-neutral auth UI or flows in an app instead of reaching for

@@ -87,8 +87,8 @@ export const CLOUD_CHAT_PAGE_LINES = 500;
 /** `GET /sessions/{id}/cloud-chat`: the lines numbered `from` on, at most `limit`. */
 export const findCloudChatSchema = z.object({
   /** Absent: from the copy's first line, which an older stretch sent later moves back. */
-  from: z.coerce.number().int().optional(),
-  limit: z.coerce.number().int().min(1).max(1000).default(CLOUD_CHAT_PAGE_LINES),
+  from: z.coerce.number<number>().int().optional(),
+  limit: z.coerce.number<number>().int().min(1).max(1000).default(CLOUD_CHAT_PAGE_LINES),
 });
 
 export type FindCloudChatDto = z.infer<typeof findCloudChatSchema>;

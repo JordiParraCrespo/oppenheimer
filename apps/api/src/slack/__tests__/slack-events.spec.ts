@@ -1,15 +1,15 @@
+import { commandBusFake, queryBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { NotifySlackOwnerCommand } from '../commands/notify-slack-owner/notify-slack-owner.command';
 import { NotifySlackOwnerCommandHandler } from '../commands/notify-slack-owner/notify-slack-owner.command-handler';
 import { SLACK_LATE_LINE } from '../domain/slack-inbound.policy';
 import 'reflect-metadata';
 import { createHmac } from 'node:crypto';
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { DomainEvent } from '@oppenheimer/backend-ddd';
 import { None, Some } from 'oxide.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FindWatchedSubjectsQuery } from '../../automations/queries/find-watched-subjects/find-watched-subjects.query';
+import { watchedSubjectsFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import type { ReceiveInboundDeliveryCommand } from '../../inbound-events/commands/receive-inbound-delivery/receive-inbound-delivery.command';
 import { SlackBotAppResolver } from '../application/slack-bot-app.resolver';
 import { SlackChannelWatchResolver } from '../application/slack-channel-watch.resolver';
@@ -34,6 +34,7 @@ import type { SlackSealerPort } from '../infrastructure/slack-sealer.port';
 import type { SlackWebApiPort } from '../infrastructure/slack-web-api.port';
 import { FindSlackImagesQuery } from '../queries/find-slack-images/find-slack-images.query';
 import { FindSlackImagesQueryHandler } from '../queries/find-slack-images/find-slack-images.query-handler';
+import { slackAccountRepositoryFake } from './slack-ports.spec-support';
 
 /**
  * What stands between Slack and a bot: only a request signed with the app's
@@ -81,7 +82,7 @@ function app(owner: string | null = OWNER): SlackAccountEntity {
 
 function fakeAccounts(rows: SlackAccountEntity[]) {
   const published: DomainEvent[] = [];
-  const repository: SlackAccountRepositoryPort = {
+  const repository = slackAccountRepositoryFake({
     findAllOwn: async (scope) => rows.filter((row) => row.userId === scope.userId),
     findOwnById: async (scope, id) => {
       const row = rows.find((item) => item.id === id && item.userId === scope.userId);
@@ -101,7 +102,7 @@ function fakeAccounts(rows: SlackAccountEntity[]) {
     },
     put: vi.fn(async (account: SlackAccountEntity) => {
       if (!rows.includes(account)) rows.push(account);
-      return 'saved' as const;
+      return { id: account.id };
     }),
     saveStatus: vi.fn(async () => {}),
     saveOwnerLink: vi.fn(async () => {}),
@@ -110,7 +111,7 @@ function fakeAccounts(rows: SlackAccountEntity[]) {
       published.push(...events);
     }),
     delete: vi.fn(async () => {}),
-  };
+  });
   return { repository, published };
 }
 
@@ -142,29 +143,20 @@ function eventOf(event: Record<string, unknown>) {
   return { type: 'event_callback', team_id: 'T0ACME', event };
 }
 
-/** The buses a watched channel's message reaches: which subjects are watched, and the hub. */
+/** What a watched channel's message reaches: which subjects are watched, and the hub. */
 function fakeHub(watched: readonly string[] = []) {
   const delivered: ReceiveInboundDeliveryCommand[] = [];
-  const queryBus = {
-    execute: vi.fn(async (query: FindWatchedSubjectsQuery) =>
-      query.only && watched.includes(query.only.subjectRef)
-        ? [
-            {
-              organizationId: query.only.organizationId,
-              subjectRef: query.only.subjectRef,
-              filters: [],
-            },
-          ]
-        : [],
-    ),
-  } as unknown as QueryBus;
-  const commandBus = {
-    execute: vi.fn(async (command: ReceiveInboundDeliveryCommand) => {
+  const subjects = watchedSubjectsFake({
+    findWatchedSubjects: async (_source, only) =>
+      only && watched.includes(only.subjectRef) ? [{ ...only, filters: [], tracked: [] }] : [],
+  });
+  const commandBus = commandBusFake(
+    vi.fn(async (command: ReceiveInboundDeliveryCommand) => {
       delivered.push(command);
     }),
-  } as unknown as CommandBus;
+  );
   const resolver = (accounts: SlackAccountRepositoryPort) =>
-    new SlackChannelWatchResolver(commandBus, queryBus, accounts);
+    new SlackChannelWatchResolver(commandBus, subjects, accounts);
   return { resolver, delivered };
 }
 
@@ -820,7 +812,7 @@ describe('connecting a bot’s Slack app', () => {
         refused.repository,
         sealer,
         refusing,
-        queryBus as never,
+        queryBusFake(queryBus.execute),
       ).execute(command),
     ).rejects.toMatchObject({ code: SlackErrors.TOKEN_REFUSED.code });
     expect(refused.repository.put).not.toHaveBeenCalled();
@@ -830,7 +822,7 @@ describe('connecting a bot’s Slack app', () => {
       fakeAccounts(kept).repository,
       sealer,
       fakeSlack(),
-      queryBus as never,
+      queryBusFake(queryBus.execute),
     ).execute(
       new ConnectSlackCommand({
         scope: scopeOf(),
@@ -858,7 +850,7 @@ describe('connecting a bot’s Slack app', () => {
       fakeAccounts([account]).repository,
       sealer,
       other,
-      queryBus as never,
+      queryBusFake(queryBus.execute),
     ).execute(
       new ConnectSlackCommand({
         scope: scopeOf(),

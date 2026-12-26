@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
@@ -988,5 +989,86 @@ func TestStoppingAHermesSessionEndsItsTurnBeforeTheTerminal(t *testing.T) {
 	}
 	if typed := h.terminals.Screens[claude.Target(0)]; strings.Contains(typed, "/quit") {
 		t.Fatalf("typed into Claude Code = %q, want nothing before its kill", typed)
+	}
+}
+
+// slowTerminals holds the first Kill, or the first Create, of a session until
+// release: a command overtaken by another.
+type slowTerminals struct {
+	*fake.Terminals
+	arrived, release chan struct{}
+	held             atomic.Bool
+	holdCreate       bool
+}
+
+func (s *slowTerminals) hold(this bool) {
+	if this && s.held.CompareAndSwap(false, true) {
+		close(s.arrived)
+		<-s.release
+	}
+}
+
+func (s *slowTerminals) Kill(ctx context.Context, name string) error {
+	s.hold(!s.holdCreate)
+	return s.Terminals.Kill(ctx, name)
+}
+
+func (s *slowTerminals) Create(ctx context.Context, name, dir, command string, env map[string]string) error {
+	s.hold(s.holdCreate)
+	return s.Terminals.Create(ctx, name, dir, command, env)
+}
+
+// A session closed while another command was still at work on it stays closed.
+// The regression this guards: the late command stored its own copy, so a
+// closed child came back as stopped, and a restart left an agent running in a
+// worktree that is gone.
+func TestALateCommandDoesNotReopenAClosedSession(t *testing.T) {
+	ctx := context.Background()
+	for name, late := range map[string]func(*app.Service, string) (domain.Session, error){
+		"stop":    func(s *app.Service, id string) (domain.Session, error) { return s.Stop(ctx, id) },
+		"restart": func(s *app.Service, id string) (domain.Session, error) { return s.Restart(ctx, id) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			events, terminals := &recorder{}, fake.NewTerminals()
+			slow := &slowTerminals{
+				Terminals: terminals, arrived: make(chan struct{}), release: make(chan struct{}), holdCreate: name == "restart",
+			}
+			places := fake.NewPlaces()
+			places.SetFolder("/home/jordi/notes", true)
+			store := &memoryStore{sessions: []domain.Session{{
+				ID: creatingID, State: domain.StateWorking, Place: domain.PlaceFolder, Folder: "/home/jordi/notes",
+				Agent: domain.AgentClaude,
+			}}}
+			svc, err := app.New(app.Options{
+				Terminals: slow, Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+				Store: store, Publisher: events, Files: fake.NewFiles(), Places: places,
+				Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			done := make(chan domain.Session)
+			go func() {
+				session, _ := late(svc, creatingID)
+				done <- session
+			}()
+			<-slow.arrived
+			if _, err := svc.Close(ctx, creatingID, app.CloseInput{Force: true}); err != nil {
+				t.Fatal(err)
+			}
+			close(slow.release)
+			<-done
+
+			if got, _ := svc.Get(creatingID); got.State != domain.StateClosed {
+				t.Fatalf("the closed session is %s", got.State)
+			}
+			if last := events.states[len(events.states)-1]; last != domain.StateClosed {
+				t.Fatalf("published %q, want closed last", events.states)
+			}
+			if names, _ := terminals.List(ctx); len(names) != 0 {
+				t.Fatalf("terminals still up: %v", names)
+			}
+		})
 	}
 }

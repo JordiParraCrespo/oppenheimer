@@ -1,6 +1,7 @@
-import type { QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { listed } from '../../../github/__tests__/github-ports.spec-support';
 import { FindInstallationsQuery } from '../../../github/queries/find-installations/find-installations.query';
 import { ListInstallationRepositoriesQuery } from '../../../github/queries/list-installation-repositories/list-installation-repositories.query';
 import { FindPullRequestQuery } from '../../../pull-requests/queries/find-pull-request/find-pull-request.query';
@@ -8,10 +9,10 @@ import { FindPullRequestActivityQuery } from '../../../pull-requests/queries/fin
 import { FindPullRequestCommentsQuery } from '../../../pull-requests/queries/find-pull-request-comments/find-pull-request-comments.query';
 import { FindPullRequestFilesQuery } from '../../../pull-requests/queries/find-pull-request-files/find-pull-request-files.query';
 import { FindPullRequestsQuery } from '../../../pull-requests/queries/find-pull-requests/find-pull-requests.query';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import { BotGithubToolsFactory } from '../bot-github-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import { BotGithubToolsFactory } from '../github/bot-github-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 /**
  * The GitHub and pull request tools a bot reads through: each dispatches the
@@ -25,12 +26,14 @@ const context: BotToolContext = {
   owner,
   organizationId: 'org-1',
   botId: 'bot-1',
+  conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'Europe/Madrid',
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 };
 
@@ -45,7 +48,7 @@ const installation = (id: string, accountLogin: string, isUsable: boolean) => ({
 
 function setup(answer: (query: unknown) => unknown) {
   const queryBus = { execute: vi.fn(async (query: unknown) => answer(query)) };
-  const factory = new BotGithubToolsFactory(queryBus as unknown as QueryBus);
+  const factory = new BotGithubToolsFactory(queryBusFake(queryBus.execute));
   const call = (name: string, input: unknown) => {
     const found = factory.definitions().find((definition) => definition.name === name);
     if (!found) throw new Error(`no tool ${name}`);
@@ -89,6 +92,23 @@ describe('BotGithubToolsFactory', () => {
     expect(result.content).not.toMatch(/paste|personal access token|create a token/i);
   });
 
+  // Regression: past the most repositories one read takes, the model was told
+  // no repository matched, and told the person it does not exist.
+  it('says a listing cut short is partial, even when nothing read matches', async () => {
+    const answered = (stoppedShort: boolean) =>
+      setup((query) =>
+        query instanceof FindInstallationsQuery
+          ? [installation(INSTALLATION, 'acme', true)]
+          : listed(
+              [{ githubRepoId: 7, fullName: 'acme/api', private: true, defaultBranch: 'main' }],
+              stoppedShort,
+            ),
+      ).call('list_repositories', { name_contains: 'billing' });
+
+    expect((await answered(true)).content).toContain('may still exist');
+    expect((await answered(false)).content).not.toContain('may still exist');
+  });
+
   it('lists the repositories of each usable installation in the owner’s scope, filtered by name, and names the suspended one', async () => {
     const { call, dispatched } = setup((query) => {
       if (query instanceof FindInstallationsQuery) {
@@ -97,7 +117,7 @@ describe('BotGithubToolsFactory', () => {
           installation(SUSPENDED, 'old-org', false),
         ];
       }
-      return [
+      return listed([
         {
           githubRepoId: 7,
           fullName: 'acme/api',
@@ -114,7 +134,7 @@ describe('BotGithubToolsFactory', () => {
           archived: true,
           pushedAt: null,
         },
-      ];
+      ]);
     });
 
     const result = await call('list_repositories', { name_contains: 'API' });
@@ -219,7 +239,7 @@ describe('BotGithubToolsFactory', () => {
         });
       }
       if (query instanceof FindPullRequestActivityQuery) {
-        return [
+        return listed([
           {
             kind: 'comment',
             author: 'stranger',
@@ -231,9 +251,9 @@ describe('BotGithubToolsFactory', () => {
             event: null,
             subject: null,
           },
-        ];
+        ]);
       }
-      return [
+      return listed([
         {
           path: 'src/a.ts',
           line: 3,
@@ -242,7 +262,7 @@ describe('BotGithubToolsFactory', () => {
           authorIsInsider: true,
           createdAt: '2026-10-15T09:30:00Z',
         },
-      ];
+      ]);
     });
 
     const result = await call('get_pull_request', {

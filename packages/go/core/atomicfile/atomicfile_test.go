@@ -1,0 +1,82 @@
+package atomicfile_test
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
+)
+
+type writer func(string, []byte, fs.FileMode) error
+
+var writers = map[string]writer{"Write": atomicfile.Write, "WriteUnflushed": atomicfile.WriteUnflushed}
+
+func names(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range entries {
+		out = append(out, e.Name())
+	}
+	return out
+}
+
+// The file holds the new content in the mode asked for, whatever mode the old
+// one had, and nothing else is left in the folder. Regresses if a key written
+// over a readable file stays readable.
+func TestWriteReplacesTheFileAndItsMode(t *testing.T) {
+	for name, write := range writers {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "x.json")
+			if err := os.WriteFile(path, []byte("a longer old content"), 0o644); err != nil { //nolint:gosec // the mode to be replaced
+				t.Fatal(err)
+			}
+			if err := write(path, []byte("new"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if raw, _ := os.ReadFile(path); string(raw) != "new" {
+				t.Fatalf("content = %q", raw)
+			}
+			info, err := os.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode().Perm() != 0o600 {
+				t.Fatalf("mode = %#o, want 0600", info.Mode().Perm())
+			}
+			if got := names(t, dir); len(got) != 1 {
+				t.Fatalf("left in the folder: %v", got)
+			}
+		})
+	}
+}
+
+// A write that cannot finish leaves what was at path as it was, and no
+// temporary file beside it.
+func TestAFailedWriteLeavesNothingBehind(t *testing.T) {
+	for name, write := range writers {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "x.json")
+			// A folder with something in it cannot be renamed over.
+			if err := os.MkdirAll(filepath.Join(path, "kept"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := write(path, []byte("new"), 0o600); err == nil {
+				t.Fatal("wrote over a folder")
+			}
+			if got := names(t, dir); len(got) != 1 || got[0] != "x.json" {
+				t.Fatalf("left in the folder: %v", got)
+			}
+			if got := names(t, path); len(got) != 1 {
+				t.Fatalf("the folder at path now holds %v", got)
+			}
+		})
+	}
+}

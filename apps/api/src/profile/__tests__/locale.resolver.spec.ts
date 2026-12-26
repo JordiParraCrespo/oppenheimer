@@ -1,8 +1,10 @@
 import { I18nService } from '@oppenheimer/backend-i18n';
 import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
+import { userRepositoryFake } from '../../users/__tests__/users-ports.spec-support';
 import { LocaleResolver } from '../application/locale.resolver';
 import { UserSettingsEntity } from '../domain/user-settings.entity';
+import { userSettingsRepositoryFake } from './profile-ports.spec-support';
 
 function resolver(saved: UserSettingsEntity | null, userId: string | null = 'user-1') {
   const i18n = new I18nService({
@@ -11,11 +13,13 @@ function resolver(saved: UserSettingsEntity | null, userId: string | null = 'use
     defaultTimeZone: 'UTC',
     onMissingKey: () => {},
   });
-  const settings = { findOneById: vi.fn().mockResolvedValue(saved ? Some(saved) : None) };
+  const settings = userSettingsRepositoryFake({
+    findOneById: async () => (saved ? Some(saved) : None),
+  });
   const users = {
     findOneByEmail: vi.fn().mockResolvedValue(userId ? Some({ id: userId }) : None),
   };
-  return new LocaleResolver(i18n, settings as never, users as never);
+  return new LocaleResolver(i18n, settings, userRepositoryFake(users));
 }
 
 function savedIn(locale: 'en' | 'es'): UserSettingsEntity {

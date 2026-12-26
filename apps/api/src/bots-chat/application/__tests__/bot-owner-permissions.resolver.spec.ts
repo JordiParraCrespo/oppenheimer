@@ -1,7 +1,7 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { defineAbilitiesFromPermissions } from '@oppenheimer/shared';
-import type { AbilityFactory } from '../../../roles/application/ability.factory';
-import { BotOwnerPermissionsResolver } from '../bot-owner-permissions.resolver';
+import { abilityFactoryFake } from '../../../roles/__tests__/roles-collaborators.spec-support';
+import { BotOwnerPermissionsResolver } from '../approvals/bot-owner-permissions.resolver';
 
 /**
  * What a bot may do is what its owner's roles let them grant a token, in
@@ -18,9 +18,11 @@ describe('BotOwnerPermissionsResolver', () => {
         activeTeamId: null,
       }),
     );
-    const resolver = new BotOwnerPermissionsResolver({
-      createForUser,
-    } as unknown as AbilityFactory);
+    const resolver = new BotOwnerPermissionsResolver(
+      abilityFactoryFake({
+        createForUser,
+      }),
+    );
 
     const held = await resolver.heldScopes(emptyScope('owner-1', 'org-1'));
 

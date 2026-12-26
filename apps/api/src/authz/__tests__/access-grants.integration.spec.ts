@@ -4,11 +4,13 @@ import { createTestDatabase } from '../../__tests__/integration-services';
 import { AccessGrantMapper } from '../authz.mapper';
 import { AccessGrantOrmEntity } from '../database/access-grant.orm-entity';
 import { AccessGrantRepository } from '../database/access-grant.repository';
+import { AccessGrantEntity } from '../domain/access-grant.entity';
 
 /**
  * `AccessGrantRepository` against the migrated schema: the scope resolver's
  * principal lookup, which must be one statement shape whatever the number of
- * principals, and the organization's paginated list.
+ * principals, one grant found and revoked in its own organization alone, and
+ * the organization's paginated list.
  */
 describe('AccessGrantRepository (integration)', () => {
   let dataSource: DataSource;
@@ -176,6 +178,51 @@ describe('AccessGrantRepository (integration)', () => {
       statements.length = 0;
       await expect(grants.findActiveForPrincipals(ids.organization, [])).resolves.toEqual([]);
       expect(statements).toEqual([]);
+    });
+  });
+
+  describe('one grant', () => {
+    const issue = () =>
+      AccessGrantEntity.issue({
+        organizationId: ids.organization,
+        principalType: 'user',
+        principalId: randomUUID(),
+        resourceType: 'Project',
+        resourceId: randomUUID(),
+        grantedBy: ids.grantedBy,
+      });
+
+    it('is found and revoked in its own organization, once', async () => {
+      const grant = issue();
+      await grants.insert(grant);
+
+      const found = await grants.findOneInOrganization(ids.organization, grant.id);
+      expect(found.unwrap().resourceId).toBe(grant.resourceId);
+      const principal = { principalType: 'user', principalId: grant.principalId };
+      await expect(
+        grants.findActiveForPrincipals(ids.organization, [principal]),
+      ).resolves.toHaveLength(1);
+
+      await expect(grants.delete(grant)).resolves.toBe(true);
+      await expect(grants.delete(grant)).resolves.toBe(false);
+      await expect(grants.findActiveForPrincipals(ids.organization, [principal])).resolves.toEqual(
+        [],
+      );
+    });
+
+    it('is neither found nor revoked through another organization', async () => {
+      const grant = issue();
+      await grants.insert(grant);
+      const elsewhere = AccessGrantEntity.create({
+        id: grant.id,
+        props: { ...grant.getProps(), organizationId: ids.otherOrganization },
+      });
+
+      const found = await grants.findOneInOrganization(ids.otherOrganization, grant.id);
+      expect(found.isNone()).toBe(true);
+      await expect(grants.delete(elsewhere)).resolves.toBe(false);
+      const kept = await grants.findOneInOrganization(ids.organization, grant.id);
+      expect(kept.isSome()).toBe(true);
     });
   });
 

@@ -22,7 +22,7 @@ import {
   GithubTokenProblemResponses,
 } from '../../decorators/github-token-problem-responses.decorator';
 import { GithubTokenResponseDto } from '../../dtos/github-token.response.dto';
-import { FindGithubTokensQuery } from '../../queries/find-github-tokens/find-github-tokens.query';
+import { FindGithubTokenQuery } from '../../queries/find-github-token/find-github-token.query';
 import { AddGithubTokenCommand } from './add-github-token.command';
 import { AddGithubTokenRequest } from './add-github-token.request.dto';
 
@@ -63,9 +63,6 @@ export class AddGithubTokenHttpController {
     const tokenId = await this.commandBus.execute<AddGithubTokenCommand, string>(
       new AddGithubTokenCommand({ userId: scope.userId, label: body.label, token: body.token }),
     );
-    const [token] = await this.queryBus.execute<FindGithubTokensQuery, GithubTokenResponseDto[]>(
-      new FindGithubTokensQuery({ userId: scope.userId, tokenId }),
-    );
-    return token as GithubTokenResponseDto;
+    return this.queryBus.execute(new FindGithubTokenQuery({ userId: scope.userId, tokenId }));
   }
 }

@@ -1,4 +1,4 @@
-import type { HostEntity } from '@oppenheimer/frontend-consumer';
+import { HostEntity } from '@oppenheimer/frontend-consumer';
 import { shareEntities } from '@oppenheimer/frontend-core/react';
 import { act, cleanup, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -74,14 +74,8 @@ const MINUTE = 60_000;
 const START = Date.parse('2026-09-26T10:00:00Z');
 
 function host(id: string, minutesAgo: number): HostEntity {
-  return {
-    id,
-    name: id,
-    online: false,
-    status: 'offline',
-    lastSeenAt: new Date(START - minutesAgo * MINUTE),
-    details: { runningSessionCount: 0 },
-  } as unknown as HostEntity;
+  const lastSeenAt = new Date(START - minutesAgo * MINUTE);
+  return new HostEntity(id, id, false, null, null, null, null, lastSeenAt, new Date(START));
 }
 
 const fresh = () => [host('mac-studio', 5), host('build-box', 30)];

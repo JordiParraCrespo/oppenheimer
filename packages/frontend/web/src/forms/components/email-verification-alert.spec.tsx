@@ -1,8 +1,9 @@
-import { AppError, type OppenheimerApp } from '@oppenheimer/frontend-core';
+import { AppError } from '@oppenheimer/frontend-core';
 import { OppenheimerProvider } from '@oppenheimer/frontend-core/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { testKernel } from '../../test-kernel.spec-support';
 import { ErrorAlert } from './error-alert';
 
 /**
@@ -32,7 +33,8 @@ const unverified = () =>
   );
 
 function show(sendVerificationEmail: () => Promise<string>, error: unknown = unverified()) {
-  const app = { auth: { sendVerificationEmail } } as unknown as OppenheimerApp;
+  const app = testKernel();
+  vi.spyOn(app.auth, 'sendVerificationEmail').mockImplementation(sendVerificationEmail);
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>

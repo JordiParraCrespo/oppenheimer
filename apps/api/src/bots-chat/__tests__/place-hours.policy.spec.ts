@@ -5,7 +5,7 @@ import {
   isLocalDate,
   type PlaceHours,
   placeToday,
-} from '../domain/place-hours.policy';
+} from '../domain/places/place-hours.policy';
 
 /**
  * Which hours hold on a local date. What breaks it: a holiday answered with

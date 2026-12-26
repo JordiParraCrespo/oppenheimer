@@ -23,7 +23,11 @@ export class DeleteFlagSegmentHttpController {
   @HttpCode(204)
   @CheckPolicies({ action: 'update', subject: 'FeatureFlag' })
   @RequireScopes('flags:write')
-  @ApiOperation({ summary: 'Delete a flag segment no flag targets' })
+  @ApiOperation({
+    summary: 'Delete a flag segment no flag targets',
+    description:
+      'Refused with 409 while a flag’s rule still targets the segment: take it out of those rules first. The deletion is recorded in the change history, with `comment`.',
+  })
   @ApiQuery({
     name: 'comment',
     required: false,

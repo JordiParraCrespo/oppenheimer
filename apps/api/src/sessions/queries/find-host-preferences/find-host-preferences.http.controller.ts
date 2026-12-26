@@ -22,9 +22,8 @@ import { HostPreferencesResponseDto } from '../../dtos/host-preferences.response
 import { FindHostPreferencesQuery } from './find-host-preferences.query';
 
 /**
- * In the sessions module rather than `hosts/`: it goes down the runner link
- * through `HOST_SETTINGS`, which this module owns, and `hosts/` cannot import
- * this module, which imports it.
+ * In the sessions module rather than `hosts/`, beside the bots' reads and changes
+ * of what a host allows, which are commands and queries of this module.
  */
 @ApiTags('Hosts')
 @ApiBearerAuth()

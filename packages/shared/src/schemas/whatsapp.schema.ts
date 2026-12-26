@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { paginationSchema } from './pagination.schema.js';
+import { uuidSchema } from './scalars.js';
 
 /**
  * WhatsApp: a number the person owns, joined as a linked device by a runner on
@@ -41,43 +42,18 @@ export type WhatsappAccountStatus = (typeof WHATSAPP_ACCOUNT_STATUSES)[number];
  * pair the one already there again (after a logout, or a QR left unscanned).
  */
 export const linkWhatsappSchema = z.object({
-  hostId: z.string().uuid(),
+  hostId: uuidSchema,
   label: z.string().trim().max(WHATSAPP_LABEL_MAX).optional(),
 });
 
 export type LinkWhatsappDto = z.infer<typeof linkWhatsappSchema>;
-
-/** One of the caller's linked numbers, as Settings lists it. */
-export const whatsappAccountSchema = z.object({
-  id: z.string().uuid(),
-  hostId: z.string().uuid(),
-  label: z.string(),
-  status: z.enum(WHATSAPP_ACCOUNT_STATUSES),
-  hostOnline: z.boolean(),
-  phone: z.string().nullable(),
-  displayName: z.string().nullable(),
-  qr: z.string().nullable(),
-  qrExpiresAt: z.string().nullable(),
-  statusReason: z.string().nullable(),
-  /** The Oppenheimer bot that answers the owner on this number; null while none does. */
-  answeringBotId: z.string().uuid().nullable(),
-  /** The owner's own number, confirmed by the code it received, as `+digits`; null before. */
-  ownerNumber: z.string().nullable(),
-  /** The number a code was sent to and is waiting to be entered, as `+digits`. */
-  ownerPendingNumber: z.string().nullable(),
-  /** When the code waiting to be entered stops working. */
-  ownerCodeExpiresAt: z.string().nullable(),
-  linkedAt: z.string(),
-});
-
-export type WhatsappAccount = z.infer<typeof whatsappAccountSchema>;
 
 /**
  * `PATCH /whatsapp/accounts/:id`: which of the caller's Oppenheimer bots
  * answers them on this number by default; null for none.
  */
 export const updateWhatsappAccountSchema = z.object({
-  answeringBotId: z.string().uuid().nullable(),
+  answeringBotId: uuidSchema.nullable(),
 });
 
 export type UpdateWhatsappAccountDto = z.infer<typeof updateWhatsappAccountSchema>;
@@ -159,7 +135,7 @@ export const routeWhatsappChatsSchema = z
   .object({
     chatIds: z.array(z.string().min(3).max(128)).min(1).max(WHATSAPP_ROUTE_CHATS_MAX),
     route: z.enum(WHATSAPP_CHAT_ROUTES),
-    botId: z.string().uuid().optional(),
+    botId: uuidSchema.optional(),
   })
   .refine((body) => (body.route === 'bot') === (body.botId !== undefined), {
     message: 'A bot is named with the bot route, and only with it',
@@ -179,7 +155,7 @@ export type WhatsappChatTab = (typeof WHATSAPP_CHAT_TABS)[number];
  * (`default`), or one bot, by its id.
  */
 export const WHATSAPP_CHATS_BY = ['all', 'answered', 'none', 'default'] as const;
-export const whatsappChatsBySchema = z.union([z.enum(WHATSAPP_CHATS_BY), z.string().uuid()]);
+export const whatsappChatsBySchema = z.union([z.enum(WHATSAPP_CHATS_BY), uuidSchema]);
 export type WhatsappChatsBy = z.infer<typeof whatsappChatsBySchema>;
 
 /** A page of a number's chats, as Settings shows it. */
@@ -202,7 +178,7 @@ export const findWhatsappChatRoutesSchema = paginationSchema.extend({
    * owner's own (which only the default answers) are left out, counts and
    * all, so the page is the chats it can take.
    */
-  except: z.string().uuid().optional(),
+  except: uuidSchema.optional(),
   // A NUL can come in a query string and Postgres refuses it in a text parameter.
   q: z
     .string()
@@ -210,7 +186,7 @@ export const findWhatsappChatRoutesSchema = paginationSchema.extend({
     .pipe(z.string().trim().max(WHATSAPP_CHATS_QUERY_MAX))
     .optional(),
   limit: z.coerce
-    .number()
+    .number<number>()
     .int()
     .min(1)
     .max(WHATSAPP_CHATS_MAX_LIMIT)
@@ -233,41 +209,20 @@ export type WhatsappChatHealth = (typeof WHATSAPP_CHAT_HEALTHS)[number];
 export type WhatsappChatKind = (typeof WHATSAPP_CHAT_KINDS)[number];
 
 /**
- * A chat the owner allowed on one of their numbers (Settings → WhatsApp,
- * "Allowed chats"): a group or a person besides the owner, and the bot that
- * answers there, or the number's default bot when `botId` is null.
- */
-export const whatsappChatGrantSchema = z.object({
-  id: z.string().uuid(),
-  accountId: z.string().uuid(),
-  chatId: z.string(),
-  chatKind: z.enum(WHATSAPP_CHAT_KINDS),
-  /** The group's or person's name as the number last saw it; null when it has none yet. */
-  chatName: z.string().nullable(),
-  /** The bot that answers in this chat; null for the number's default bot. */
-  botId: z.string().uuid().nullable(),
-  /** The bot whose tool allowed it, in the owner's own chat with it; null when allowed in Settings. */
-  grantedByBotId: z.string().uuid().nullable(),
-  grantedAt: z.string(),
-});
-
-export type WhatsappChatGrant = z.infer<typeof whatsappChatGrantSchema>;
-
-/**
  * `POST /whatsapp/accounts/:id/grants`: allow a chat on the number, by its
  * chat id, its name, or (for a person who has not written yet) their phone
  * number; allowing one already allowed changes its bot.
  */
 export const allowWhatsappChatSchema = z.object({
   chat: z.string().trim().min(1).max(200),
-  botId: z.string().uuid().nullable().optional(),
+  botId: uuidSchema.nullable().optional(),
 });
 
 export type AllowWhatsappChatDto = z.infer<typeof allowWhatsappChatSchema>;
 
 /** `PATCH /whatsapp/accounts/:id/grants/:grantId`: which bot answers in the chat; null for the default. */
 export const updateWhatsappChatGrantSchema = z.object({
-  botId: z.string().uuid().nullable(),
+  botId: uuidSchema.nullable(),
 });
 
 export type UpdateWhatsappChatGrantDto = z.infer<typeof updateWhatsappChatGrantSchema>;

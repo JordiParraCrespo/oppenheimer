@@ -5,7 +5,7 @@ import {
   type WhatsappChatRouteResponseDto,
   type WhatsappChatRoutesResponseDto,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import { WHATSAPP_ROUTE_CHATS_MAX } from '@oppenheimer/shared/schemas/whatsapp';
 import { injectable } from 'inversify';
 import { WhatsappErrors } from './whatsapp.errors';

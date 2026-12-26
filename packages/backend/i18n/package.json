@@ -21,7 +21,8 @@
     "arch": "depcruise src --config .dependency-cruiser.cjs"
   },
   "dependencies": {
-    "@nestjs/common": "^11.1.28"
+    "@nestjs/common": "^11.1.28",
+    "@oppenheimer/math": "workspace:*"
   },
   "devDependencies": {
     "@oppenheimer/tsconfig": "workspace:^",

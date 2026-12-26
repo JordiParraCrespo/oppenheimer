@@ -1,5 +1,11 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionCacheFake } from '../../../auth/__tests__/auth-ports.spec-support';
+import {
+  roleRepositoryFake,
+  userRoleRepositoryFake,
+} from '../../../roles/__tests__/roles-ports.spec-support';
+import { organizationAccessRepositoryFake } from '../../__tests__/organizations-ports.spec-support';
 import { MembershipAccessPolicy } from '../membership-access.policy';
 
 const entry = (role: string) => ({ userId: 'u1', organizationId: 'org1', role });
@@ -22,10 +28,10 @@ describe('MembershipAccessPolicy', () => {
     userRoles.setRolesForUser.mockResolvedValue(undefined);
     userRoles.findScopedRoleIds.mockResolvedValue([]);
     policy = new MembershipAccessPolicy(
-      roles as never,
-      userRoles as never,
-      access as never,
-      sessionCache as never,
+      roleRepositoryFake(roles),
+      userRoleRepositoryFake(userRoles),
+      organizationAccessRepositoryFake(access),
+      sessionCacheFake(sessionCache),
     );
   });
 

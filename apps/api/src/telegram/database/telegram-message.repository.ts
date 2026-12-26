@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { None, type Option, Some } from 'oxide.ts';
 import { type EntityManager, Repository } from 'typeorm';
@@ -92,25 +93,44 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
       .execute();
   }
 
-  /** A batch picked through `IDX_telegram_message_account_sent`, deleted by `ctid`. */
+  /**
+   * The oldest batch, picked through `IDX_telegram_message_account_sent` and deleted
+   * by `ctid`. Messages of one instant go lowest `id` first, so the ones a batch
+   * leaves are the ones every read calls newer.
+   */
   async pruneBefore(account: TelegramAccountRef, before: Date, limit: number): Promise<number> {
     const [, affected]: [unknown, number] = await this.repository.query(
       `DELETE FROM telegram_message WHERE ctid = ANY (ARRAY(
          SELECT ctid FROM telegram_message
           WHERE "organizationId" = $1 AND "accountId" = $2 AND "sentAt" < $3
+          ORDER BY "sentAt", id
           LIMIT $4))`,
       [account.organizationId, account.accountId, before, limit],
     );
     return affected;
   }
 
-  /** The batch past the newest `keep`, picked by a backward walk of `IDX_telegram_message_account_sent`. */
+  /**
+   * The batch past the newest `keep`, picked through
+   * `IDX_telegram_message_account_sent`. Whether there is one is asked first, off the
+   * index alone: every inbound batch asks, nearly none is past the cap, and picking
+   * `ctid`s fetches each of the `keep` rows it walks over. That question is a count,
+   * so only the pick breaks ties by `id`, which the index lacks.
+   */
   async pruneBeyond(account: TelegramAccountRef, keep: number, limit: number): Promise<number> {
+    const past: unknown[] = await this.repository.query(
+      `SELECT 1 FROM telegram_message
+        WHERE "organizationId" = $1 AND "accountId" = $2
+        ORDER BY "sentAt" DESC
+        OFFSET $3 LIMIT 1`,
+      [account.organizationId, account.accountId, keep],
+    );
+    if (past.length === 0) return 0;
     const [, affected]: [unknown, number] = await this.repository.query(
       `DELETE FROM telegram_message WHERE ctid = ANY (ARRAY(
          SELECT ctid FROM telegram_message
           WHERE "organizationId" = $1 AND "accountId" = $2
-          ORDER BY "sentAt" DESC
+          ORDER BY "sentAt" DESC, id DESC
           OFFSET $3 LIMIT $4))`,
       [account.organizationId, account.accountId, keep, limit],
     );
@@ -147,8 +167,9 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
     limit: number,
     chatId: string | null,
   ): Promise<TelegramChat[]> {
-    // One pass over the account's slice of `IDX_telegram_message_account_sent`,
-    // or of one chat's rows within it.
+    // One pass over the account's messages, or one chat's, of the columns that
+    // decide, then each chat's one whole row by its key. The sort never carries
+    // a text.
     const rows: Array<
       TelegramMessageOrmEntity & {
         messageCount: string;
@@ -156,24 +177,27 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
         handle: string | null;
       }
     > = await this.repository.query(
-      `SELECT * FROM (
-           SELECT DISTINCT ON ("chatId") m.*,
+      `SELECT m.*, newest."messageCount", newest."lastName", newest."handle" FROM (
+         SELECT * FROM (
+           SELECT DISTINCT ON ("chatId") id, "sentAt",
                   count(*) OVER (PARTITION BY "chatId") AS "messageCount",
                   (array_agg("chatName") FILTER (WHERE "chatName" IS NOT NULL)
-                     OVER (PARTITION BY "chatId" ORDER BY "sentAt" DESC
+                     OVER (PARTITION BY "chatId" ORDER BY "sentAt" DESC, id DESC
                            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING))[1] AS "lastName",
                   (array_agg("senderUsername") FILTER (WHERE "senderUsername" IS NOT NULL
                                                          AND NOT "fromBot"
                                                          AND "senderId" = "chatId")
-                     OVER (PARTITION BY "chatId" ORDER BY "sentAt" DESC
+                     OVER (PARTITION BY "chatId" ORDER BY "sentAt" DESC, id DESC
                            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING))[1] AS "handle"
-             FROM telegram_message m
+             FROM telegram_message
             WHERE "organizationId" = $1 AND "accountId" = $2
               AND ($4::varchar IS NULL OR "chatId" = $4)
             ORDER BY "chatId", "sentAt" DESC, id DESC
          ) chats
-         ORDER BY "sentAt" DESC
-         LIMIT $3`,
+         ORDER BY "sentAt" DESC, id DESC
+         LIMIT $3) newest
+       JOIN telegram_message m ON m.id = newest.id
+       ORDER BY newest."sentAt" DESC, newest.id DESC`,
       [account.organizationId, account.accountId, limit, chatId],
     );
     return rows.map((row) => ({
@@ -216,7 +240,7 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
       .createQueryBuilder('message')
       .where('message.organizationId = :organizationId', account)
       .andWhere('message.accountId = :accountId', account)
-      .andWhere(`message.text ILIKE :pattern ESCAPE '\\'`, { pattern: `%${escapeLike(query)}%` })
+      .andWhere('message.text ILIKE :pattern', { pattern: likeContains(query) })
       .orderBy('message.sentAt', 'DESC')
       .addOrderBy('message.id', 'DESC')
       .limit(limit)
@@ -233,11 +257,6 @@ export class TelegramMessageRepository implements TelegramMessageRepositoryPort 
       .andWhere('message.sentByBotId IS NOT NULL')
       .getCount();
   }
-}
-
-/** `%`, `_` and the escape itself, taken literally in an `ILIKE`. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 /**

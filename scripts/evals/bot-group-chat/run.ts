@@ -31,14 +31,14 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contactReplyOf } from '../../../apps/api/src/bots-chat/domain/bot-channel-turn.policy';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
+import { contactReplyOf } from '../../../apps/api/src/bots-chat/domain/channels/bot-channel-turn.policy';
+import { whatsappContactOpening } from '../../../apps/api/src/bots-chat/domain/channels/bot-whatsapp-turn.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
-import { whatsappContactOpening } from '../../../apps/api/src/bots-chat/domain/bot-whatsapp-turn.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { renderTranscript } from '../../../packages/backend/agents/src/claude/claude-options';
 import { arg, pool, type Turn, transport, writeReport } from '../bot-turn';
 

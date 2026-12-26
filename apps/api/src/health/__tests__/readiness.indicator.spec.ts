@@ -8,9 +8,10 @@
  */
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RedisHealthIndicator } from '../infrastructure/redis-health.adapter';
+import { dataSourceFake } from '../../__tests__/nest-fakes.spec-support';
+import { redisFake } from '../../__tests__/store-fakes.spec-support';
+import { RedisHealthIndicator } from '../infrastructure/redis-health.adapter';
 import { ReadinessIndicator } from '../probes/readiness.indicator';
 
 const never = () => new Promise<never>(() => {});
@@ -20,11 +21,18 @@ function indicator(
   ping: () => Promise<void> = async () => {},
   isInitialized = true,
 ) {
-  const dataSource = { isInitialized, query: vi.fn(query) };
-  const redis = { ping: vi.fn(ping) } as unknown as RedisHealthIndicator;
+  const dataSource = Object.assign(dataSourceFake({ query }), { isInitialized });
+  const redis = new RedisHealthIndicator(
+    redisFake({
+      ping: vi.fn(async () => {
+        await ping();
+        return 'PONG' as const;
+      }),
+    }),
+  );
   const config = new ConfigService({ health: { databaseTimeoutMs: 2_000, redisTimeoutMs: 1_000 } });
   return {
-    readiness: new ReadinessIndicator(dataSource as unknown as DataSource, redis, config),
+    readiness: new ReadinessIndicator(dataSource, redis, config),
     dataSource,
   };
 }

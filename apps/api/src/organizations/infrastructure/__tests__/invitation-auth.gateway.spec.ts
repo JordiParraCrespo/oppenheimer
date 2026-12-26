@@ -1,24 +1,24 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const api = vi.hoisted(() => ({
+  createInvitation: vi.fn(),
+  acceptInvitation: vi.fn(),
+  rejectInvitation: vi.fn(),
+  cancelInvitation: vi.fn(),
+  getInvitation: vi.fn(),
+  listInvitations: vi.fn(),
+  listUserInvitations: vi.fn(),
+}));
+
 vi.mock('../../../auth/infrastructure/better-auth.config', () => ({
   auth: {
-    api: {
-      createInvitation: vi.fn(),
-      acceptInvitation: vi.fn(),
-      rejectInvitation: vi.fn(),
-      cancelInvitation: vi.fn(),
-      getInvitation: vi.fn(),
-      listInvitations: vi.fn(),
-      listUserInvitations: vi.fn(),
-    },
+    api,
   },
 }));
 
-import { auth } from '../../../auth/infrastructure/better-auth.config';
 import { InvitationAuthGateway } from '../invitation-auth.gateway';
 
-const api = auth.api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const headers: IncomingHttpHeaders = { cookie: 'session=abc' };
 
 const invitation = {

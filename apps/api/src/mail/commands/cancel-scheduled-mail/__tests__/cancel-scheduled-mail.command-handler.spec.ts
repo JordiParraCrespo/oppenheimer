@@ -1,5 +1,5 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
-import type { MailSendRepositoryPort } from '../../../database/mail-send.repository.port';
+import { mailSendRepositoryFake } from '../../../__tests__/mail-ports.spec-support';
 import { CancelScheduledMailCommand } from '../cancel-scheduled-mail.command';
 import { CancelScheduledMailCommandHandler } from '../cancel-scheduled-mail.command-handler';
 
@@ -10,13 +10,8 @@ import { CancelScheduledMailCommandHandler } from '../cancel-scheduled-mail.comm
  */
 describe('CancelScheduledMailCommandHandler', () => {
   it('refuses with MAIL_017 a send that no longer waits', async () => {
-    const sends = { cancelOwn: vi.fn(async () => false) } as unknown as Pick<
-      MailSendRepositoryPort,
-      'cancelOwn'
-    > & { cancelOwn: ReturnType<typeof vi.fn> };
-    const handler = new CancelScheduledMailCommandHandler(
-      sends as unknown as MailSendRepositoryPort,
-    );
+    const sends = mailSendRepositoryFake({ cancelOwn: async () => false });
+    const handler = new CancelScheduledMailCommandHandler(sends);
 
     await expect(
       handler.execute(

@@ -1,4 +1,4 @@
-import { accountStorage } from '@oppenheimer/frontend-core';
+import { accountStorage } from '@oppenheimer/frontend-core/kernel';
 /**
  * The browser's half of the host proof, the first exchange on every direct
  * channel and the reason a control plane that carries the signalling still

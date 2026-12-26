@@ -1,5 +1,5 @@
 import type { BotModelCallPurpose, BotUsage } from '@oppenheimer/shared';
-import type { BotModelCall } from '../domain/bot-usage.policy';
+import type { BotModelCall } from '../domain/turns/bot-usage.policy';
 
 export interface BotUsageRepositoryPort {
   /** Records one call a bot made outside its turns, and adds it to the bots' ledger (origin `background`). */

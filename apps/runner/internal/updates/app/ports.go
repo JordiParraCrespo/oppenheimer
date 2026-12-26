@@ -68,12 +68,13 @@ type StateStore interface {
 
 // Activities reports what the host is doing, for the safe window.
 type Activities interface {
-	Snapshot() domain.Activity
+	Snapshot(ctx context.Context) domain.Activity
 }
 
-// IdleActivity is the default while nothing reports session activity: every
-// host reads as quiet.
+// IdleActivity is the default where nothing reports session activity, as in
+// `runner update`, which a person runs and which does not wait: every host
+// reads as quiet.
 type IdleActivity struct{}
 
 // Snapshot implements Activities.
-func (IdleActivity) Snapshot() domain.Activity { return domain.Activity{} }
+func (IdleActivity) Snapshot(context.Context) domain.Activity { return domain.Activity{} }

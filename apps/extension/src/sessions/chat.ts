@@ -1,3 +1,4 @@
+import { Duration } from '@oppenheimer/shared/time';
 import { apiError } from './api-error';
 import { canonicalCloudId, cloudSessionIdPattern, codeSessionId } from './cloud-id';
 import { deadline, REQUEST_TIMEOUT_MS } from './deadline';
@@ -460,7 +461,7 @@ export function sessionsToSync(
   hot: ReadonlySet<string>,
   now: number,
 ): TrackedSession[] {
-  const day = 24 * 60 * 60_000;
+  const day = Duration.days(1).toMilliseconds();
   const due = sessions.filter((session) => {
     if (!cloudSessionIdPattern.test(session.id)) return false;
     if (hot.has(session.id)) return true;

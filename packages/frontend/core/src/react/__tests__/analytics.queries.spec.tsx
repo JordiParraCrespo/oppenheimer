@@ -2,16 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { OppenheimerApp } from '../../di/oppenheimer-app';
+import { testKernel } from '../../__tests__/test-kernel';
 import { ANALYTICS_EVENTS, type AnalyticsEvent } from '../../modules/analytics/analytics.events';
 import { useCaptureEvent, useCaptureOnMount, usePageView } from '../analytics.queries';
 import { OppenheimerProvider } from '../context';
 
 function setup() {
-  const capture = vi.fn();
-  const pageView = vi.fn();
-
-  const app = { analytics: { capture, pageView } } as unknown as OppenheimerApp;
+  const app = testKernel();
+  const capture = vi.spyOn(app.analytics, 'capture');
+  const pageView = vi.spyOn(app.analytics, 'pageView');
 
   // Retries would turn a deliberate failure into a multi-second test, and
   // caching across tests would leak one case's state into the next.

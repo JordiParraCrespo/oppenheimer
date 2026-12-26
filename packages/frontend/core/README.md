@@ -8,15 +8,19 @@ platform code: no DOM, no router. It also owns the InversifyJS container
 (`OppenheimerApp`, `TOKENS`) the product package extends, the query-cache
 persistence policy, and the contracts a product builds on.
 
-`react` and `@tanstack/react-query` are optional peer dependencies: import
-`@oppenheimer/frontend-core/react` only from a React app.
+`react` and `@tanstack/react-query` are optional peer dependencies, and only
+two entries need them: `@oppenheimer/frontend-core/react` and the root, which
+is `/kernel` plus `/react`. Code that is not React imports
+`@oppenheimer/frontend-core/kernel`, which loads with neither installed. All
+three hand out the same classes, tokens and stores, so an app may mix them.
 
 ## What it exports
 
-`@oppenheimer/frontend-core` (`src/index.ts`) — `di` and `modules`. The barrels
-export what an app imports; `pnpm check:unused` (knip) fails on an export
-nothing imports, and a documented contract with no caller yet carries
-`/** @public <why> */` on its line.
+`@oppenheimer/frontend-core/kernel` (`src/kernel.ts`) — `di` and `modules`,
+listed below; `@oppenheimer/frontend-core` (`src/index.ts`) adds the React
+bindings to it. The barrels export what an app imports; `pnpm check:unused`
+(knip) fails on an export nothing imports, and a documented contract with no
+caller yet carries `/** @public <why> */` on its line.
 
 - **di** — `OppenheimerApp`, `OppenheimerAppConfig`, `TOKENS`.
 - **modules/analytics** — `AnalyticsService`, `AnalyticsModule`,

@@ -252,6 +252,45 @@ func TestUnpackFailsWhenTheArchiveHasNoSuchMember(t *testing.T) {
 	}
 }
 
+// A member past the cap used to be cut at it and installed as if whole. The
+// archives declare a size and stop there, so no test writes 256 MB.
+func TestUnpackRefusesAMemberPastTheSizeCap(t *testing.T) {
+	const limit = 256 << 20
+	for _, c := range []struct {
+		name    string
+		size    int64
+		refused bool
+	}{
+		{"one byte past the cap", limit + 1, true},
+		{"exactly the cap", limit, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			gz := gzip.NewWriter(&buf)
+			hdr := &tar.Header{Name: "runner", Mode: 0o755, Size: c.size, Typeflag: tar.TypeReg}
+			if err := tar.NewWriter(gz).WriteHeader(hdr); err != nil {
+				t.Fatal(err)
+			}
+			if err := gz.Close(); err != nil {
+				t.Fatal(err)
+			}
+			archive := filepath.Join(t.TempDir(), "a.tar.gz")
+			if err := os.WriteFile(archive, buf.Bytes(), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			dest := filepath.Join(t.TempDir(), "runner")
+
+			err := selfupdate.Unpack(archive, "runner", dest)
+			if err == nil || errors.Is(err, selfupdate.ErrSize) != c.refused {
+				t.Fatalf("err = %v, want ErrSize: %v", err, c.refused)
+			}
+			if _, err := os.Stat(dest); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("dest survived a failed unpack: %v", err)
+			}
+		})
+	}
+}
+
 func layoutWithVersion(t *testing.T, version string) selfupdate.Layout {
 	t.Helper()
 	l, err := selfupdate.NewLayout(t.TempDir(), "runner")

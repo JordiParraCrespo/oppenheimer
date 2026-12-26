@@ -9,6 +9,7 @@ COPY patches ./patches
 COPY apps/web/package.json ./apps/web/
 COPY packages/auth/package.json ./packages/auth/
 COPY packages/shared/package.json ./packages/shared/
+COPY packages/math/package.json ./packages/math/
 COPY packages/tsconfig/package.json ./packages/tsconfig/
 COPY packages/frontend/design-system/web/package.json ./packages/frontend/design-system/web/
 COPY packages/frontend/core/package.json ./packages/frontend/core/

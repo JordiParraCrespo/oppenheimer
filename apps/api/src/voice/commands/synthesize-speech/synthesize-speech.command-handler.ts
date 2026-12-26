@@ -1,10 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import {
+  VoiceSynthesisTextInvalidError,
+  VoiceSynthesisUnavailableError,
+} from '../../application/voice-errors.factory';
 import { VoiceSynthesisResolver } from '../../application/voice-synthesis.resolver';
 import type { VoiceSettingsRepositoryPort } from '../../database/voice-settings.repository.port';
-import { VoiceErrors } from '../../domain/voice.errors';
 import { SPEECH_MAX_SECONDS, SPEECH_TEXT_MAX_CHARS } from '../../domain/voice-synthesis.policy';
 import { VOICE_SETTINGS_REPOSITORY } from '../../voice.di-tokens';
 import { type SpokenAudio, SynthesizeSpeechCommand } from './synthesize-speech.command';
@@ -33,7 +35,7 @@ export class SynthesizeSpeechCommandHandler
     requireOrganization(command.organizationId);
     const text = command.text.trim();
     if (!text || text.length > SPEECH_TEXT_MAX_CHARS) {
-      throw new AppError(VoiceErrors.SYNTHESIS_TEXT_INVALID, {
+      throw new VoiceSynthesisTextInvalidError({
         detail: `Speak 1 to ${SPEECH_TEXT_MAX_CHARS} characters; this is ${text.length}.`,
       });
     }
@@ -50,7 +52,7 @@ export class SynthesizeSpeechCommandHandler
       },
     );
     if (seconds > SPEECH_MAX_SECONDS) {
-      throw new AppError(VoiceErrors.SYNTHESIS_UNAVAILABLE, {
+      throw new VoiceSynthesisUnavailableError({
         detail: `The speech runs ${seconds} seconds; a voice note runs ${SPEECH_MAX_SECONDS} at most.`,
       });
     }

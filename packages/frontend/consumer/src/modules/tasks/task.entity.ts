@@ -1,3 +1,4 @@
+import { assignProps } from '@oppenheimer/frontend-core/kernel';
 import {
   TASK_PRIORITIES,
   type TaskOrigin,
@@ -12,6 +13,30 @@ export interface TaskSessionLink {
   linkedAt: Date;
 }
 
+/** What a {@link TaskEntity} is made from: the fields with a default are optional. */
+export type TaskEntityProps = Pick<
+  TaskEntity,
+  | 'id'
+  | 'projectId'
+  | 'milestoneId'
+  | 'status'
+  | 'rank'
+  | 'title'
+  | 'notes'
+  | 'dueDate'
+  | 'dueTime'
+  | 'completedAt'
+  | 'sessions'
+  | 'createdAt'
+  | 'updatedAt'
+> &
+  Partial<
+    Pick<
+      TaskEntity,
+      'blockedReason' | 'version' | 'focusDate' | 'origin' | 'triagedAt' | 'priority' | 'offTodo'
+    >
+  >;
+
 /**
  * A task on Plan's board: work a person asks for, in one of four columns, under
  * a project and maybe one of its milestones. Due dates are calendar days
@@ -19,36 +44,38 @@ export interface TaskSessionLink {
  * is.
  */
 export class TaskEntity {
-  constructor(
-    public readonly id: string,
-    public readonly projectId: string,
-    public readonly milestoneId: string | null,
-    public readonly status: TaskStatus,
-    /** Its place in the column; compare byte by byte with {@link compareRank}. */
-    public readonly rank: string,
-    public readonly title: string,
-    public readonly notes: string,
-    public readonly dueDate: string | null,
-    public readonly dueTime: string | null,
-    public readonly completedAt: Date | null,
-    public readonly sessions: TaskSessionLink[],
-    public readonly createdAt: Date,
-    public readonly updatedAt: Date,
-    /** Why it waits on a person, or null. Done clears it. */
-    public readonly blockedReason: string | null = null,
-    /** Goes up on every write, whoever made it. */
-    public readonly version = 1,
-    /** The day it is on To do from, until it is done; apart from when it is due. */
-    public readonly focusDate: string | null = null,
-    /** Who made it: its person, or an agent working for them. */
-    public readonly origin: TaskOrigin = 'person',
-    /** When its person took it up; null while a task an agent made waits in the Inbox. */
-    public readonly triagedAt: Date | null = null,
-    /** How much it matters, or null for none. Never moves it on the board. */
-    public readonly priority: TaskPriority | null = null,
-    /** Taken off To do by its person, its due date included, until planned or rescheduled. */
-    public readonly offTodo = false,
-  ) {}
+  readonly id!: string;
+  readonly projectId!: string;
+  readonly milestoneId!: string | null;
+  readonly status!: TaskStatus;
+  /** Its place in the column; compare byte by byte with {@link compareRank}. */
+  readonly rank!: string;
+  readonly title!: string;
+  readonly notes!: string;
+  readonly dueDate!: string | null;
+  readonly dueTime!: string | null;
+  readonly completedAt!: Date | null;
+  readonly sessions!: TaskSessionLink[];
+  readonly createdAt!: Date;
+  readonly updatedAt!: Date;
+  /** Why it waits on a person, or null. Done clears it. */
+  readonly blockedReason: string | null = null;
+  /** Goes up on every write, whoever made it. */
+  readonly version: number = 1;
+  /** The day it is on To do from, until it is done; apart from when it is due. */
+  readonly focusDate: string | null = null;
+  /** Who made it: its person, or an agent working for them. */
+  readonly origin: TaskOrigin = 'person';
+  /** When its person took it up; null while a task an agent made waits in the Inbox. */
+  readonly triagedAt: Date | null = null;
+  /** How much it matters, or null for none. Never moves it on the board. */
+  readonly priority: TaskPriority | null = null;
+  /** Taken off To do by its person, its due date included, until planned or rescheduled. */
+  readonly offTodo: boolean = false;
+
+  constructor(props: TaskEntityProps) {
+    assignProps(this, props);
+  }
 
   /**
    * A task an agent made that its person has not taken up yet: it waits in

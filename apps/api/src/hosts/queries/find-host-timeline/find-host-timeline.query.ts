@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { QueryBase } from '@oppenheimer/backend-ddd';
-import type { TimelineCursor } from '../../database/host-metadata.repository.port';
+import type { TimelineCursor } from '../../domain/host-metadata.types';
 
 export class FindHostTimelineQuery extends QueryBase {
   readonly scope: AccessScope;

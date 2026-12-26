@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { throwIfRefused } from '../../application/session-create-refusal.policy';
+import {
+  SessionNoActiveOrganizationError,
+  SessionNoCloudChatError,
+} from '../../application/session-errors.factory';
 import { SessionNamingResolver } from '../../application/session-naming.resolver';
 import { SessionPlanFactory } from '../../application/session-plan.factory';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
@@ -10,7 +13,6 @@ import type { WorkSessionRepositoryPort } from '../../database/work-session.repo
 import { hasCloudChat } from '../../domain/cloud-chat.policy';
 import { adoptedCloudEntries, adoptionKey } from '../../domain/session-log-entry.factory';
 import { mintSessionSlug } from '../../domain/session-slug.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SESSION_CLOUD_CHAT_REPOSITORY, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { RecordCloudEventsCommand } from './record-cloud-events.command';
@@ -49,7 +51,7 @@ export class RecordCloudEventsCommandHandler
 
   async execute(command: RecordCloudEventsCommand): Promise<RecordCloudEventsResult> {
     const { scope } = command;
-    if (!scope.organizationId) throw new AppError(SessionErrors.NO_ACTIVE_ORGANIZATION);
+    if (!scope.organizationId) throw new SessionNoActiveOrganizationError();
 
     const [known] = await this.sessions.findCloudByCloudIds(scope, [command.cloudSessionId]);
     // A session this workspace has under that id, but closed (launched here
@@ -60,7 +62,7 @@ export class RecordCloudEventsCommandHandler
     const session = known ?? (await this.adopt(command, scope.organizationId));
     if (!session) return { sessionId: null, accepted: 0 };
     if (known && !hasCloudChat(known)) {
-      throw new AppError(SessionErrors.NO_CLOUD_CHAT, {
+      throw new SessionNoCloudChatError({
         detail: `Session ${known.slug} is not a Claude Code cloud session`,
       });
     }

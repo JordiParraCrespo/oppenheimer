@@ -9,6 +9,34 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.js"
+    },
+    "./domain": {
+      "types": "./dist/domain.d.ts",
+      "import": "./dist/domain.js",
+      "require": "./dist/domain.js"
+    },
+    "./paging": {
+      "types": "./dist/paging.d.ts",
+      "import": "./dist/paging.js",
+      "require": "./dist/paging.js"
+    },
+    "./persistence": {
+      "types": "./dist/persistence.d.ts",
+      "import": "./dist/persistence.js",
+      "require": "./dist/persistence.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "domain": [
+        "./dist/domain.d.ts"
+      ],
+      "paging": [
+        "./dist/paging.d.ts"
+      ],
+      "persistence": [
+        "./dist/persistence.d.ts"
+      ]
     }
   },
   "scripts": {

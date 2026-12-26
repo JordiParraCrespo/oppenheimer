@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type BotProfileControl,
   BotProfileForm,
+  type BotProfileValues,
 } from '../screens/bot-profile/bot-profile-settings/bot-profile-card/bot-profile-form';
 
 /**
@@ -100,7 +101,10 @@ describe('BotProfileForm', () => {
     fireEvent.click(save() as HTMLElement);
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({ name: 'Release Bot', description: 'Ships changes' }),
+      expect(onSubmit).toHaveBeenCalledWith(
+        { name: 'Release Bot', description: 'Ships changes' },
+        expect.any(Function),
+      ),
     );
   });
 
@@ -111,7 +115,9 @@ describe('BotProfileForm', () => {
     });
     fireEvent.click(save() as HTMLElement);
 
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ name: 'Release Bot' }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ name: 'Release Bot' }, expect.any(Function)),
+    );
   });
 
   it('keeps a colour pick as a draft until Save, then sends it alone', async () => {
@@ -120,7 +126,9 @@ describe('BotProfileForm', () => {
 
     expect(onSubmit).not.toHaveBeenCalled();
     fireEvent.click(save() as HTMLElement);
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ avatarColor: 'coral' }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ avatarColor: 'coral' }, expect.any(Function)),
+    );
   });
 
   it('keeps a face pick as a draft until Save, then sends it alone', async () => {
@@ -130,9 +138,10 @@ describe('BotProfileForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
     fireEvent.click(save() as HTMLElement);
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith({
-        avatarFace: { hat: 'tophat', eyes: 'dots', mouth: 'smile' },
-      }),
+      expect(onSubmit).toHaveBeenCalledWith(
+        { avatarFace: { hat: 'tophat', eyes: 'dots', mouth: 'smile' } },
+        expect.any(Function),
+      ),
     );
   });
 
@@ -165,5 +174,55 @@ describe('BotProfileForm', () => {
 
     expect(name.value).toBe('New Bot');
     expect(save()).toBeNull();
+  });
+
+  it('keeps what was typed and picked over a refetch, takes the rest, and sends only the edits', async () => {
+    const onSubmit = vi.fn();
+    const saved = {
+      name: 'New Bot',
+      description: '',
+      avatarColor: 'mint' as const,
+      avatarFace: null,
+      groupId: null,
+    };
+    const card = (values: BotProfileValues) => (
+      <BotProfileForm
+        values={values}
+        pending={false}
+        saved={false}
+        onSubmit={onSubmit}
+        onDiscard={vi.fn()}
+      >
+        {(control) => <TophatButton control={control} />}
+      </BotProfileForm>
+    );
+    const field = (name: string) =>
+      screen.getByLabelText<HTMLInputElement>(`bots.settings.profile.${name}`);
+    const { rerender } = render(card(saved));
+    fireEvent.change(field('name'), { target: { value: 'Release Bot ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Top hat' }));
+    rerender(
+      card({
+        ...saved,
+        description: 'Ships changes',
+        avatarFace: { hat: 'cap', eyes: 'dots', mouth: 'smile' },
+      }),
+    );
+    expect(field('name').value).toBe('Release Bot ');
+    expect(field('description').value).toBe('Ships changes');
+
+    const face = { hat: 'tophat', eyes: 'dots', mouth: 'smile' } as const;
+    onSubmit.mockImplementationOnce((_changes, onSaved) =>
+      onSaved({ ...saved, name: 'Release Bot', avatarFace: face }),
+    );
+    fireEvent.click(save() as HTMLElement);
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        { name: 'Release Bot', avatarFace: face },
+        expect.any(Function),
+      ),
+    );
+    await waitFor(() => expect(save()).toBeNull());
+    expect(field('name').value).toBe('Release Bot');
   });
 });

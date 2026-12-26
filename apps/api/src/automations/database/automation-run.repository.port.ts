@@ -27,6 +27,12 @@ export interface LiveRun {
   dispatchedAt: Date;
 }
 
+/** The session a run started, and the revision the run claimed to start it. */
+export interface StartedSession {
+  sessionId: string;
+  revisionId: string;
+}
+
 /** The workspace's calendar days from `from` to `to`, both included, cut in `timeZone`. */
 export interface RunDayRange {
   from: string;
@@ -69,6 +75,20 @@ export interface AutomationRunRepositoryPort {
   findOneBySessionForSystem(sessionId: string): Promise<Option<AutomationRunEntity>>;
 
   /**
+   * The session this run's own launch made, whether or not the run recorded
+   * it: the one under `idempotencyKey` in the run's workspace, started by an
+   * automation as this automation's owner. A session a person made under the
+   * same key is not it.
+   */
+  findStartedSessionForSystem(
+    runId: string,
+    idempotencyKey: string,
+  ): Promise<Option<StartedSession>>;
+
+  /** When a run still pending last claimed its slot, just before its launch; None when it never did. */
+  findClaimedAtForSystem(runId: string): Promise<Option<Date>>;
+
+  /**
    * The sweep: re-stage the dispatch of runs still pending since before
    * `staleBefore` — their job ran out of retries, or Redis lost it — and move
    * their `availableAt` to now, so each is re-staged at most once per window.
@@ -78,7 +98,8 @@ export interface AutomationRunRepositoryPort {
 
   /**
    * Write the outcome; a deferred run re-stages its dispatch for `availableAt`,
-   * carrying `correlationId` (the dispatching command's).
+   * carrying `correlationId` (the dispatching command's). Writes nothing over
+   * an outcome another job recorded first, except a launch over a skip or expiry.
    */
   save(run: AutomationRunEntity, correlationId: string): Promise<void>;
 
@@ -118,9 +139,12 @@ export interface AutomationRunRepositoryPort {
    * is none. Counts and writes under one lock, so concurrent dispatches cannot
    * all pass the same count — see the adapter. A run whose session holds no
    * place on a host (one in the cloud) passes `null`: only the automation's
-   * own overlap is counted, under a lock of the automation's.
+   * own overlap is counted, under a lock of the automation's. The claim also
+   * records the revision the run is about to launch, and is refused when an
+   * earlier claim already launched another one at a vendor.
    */
   claimSlot(params: {
+    revisionId: string;
     runId: string;
     automationId: string;
     hostId: string | null;

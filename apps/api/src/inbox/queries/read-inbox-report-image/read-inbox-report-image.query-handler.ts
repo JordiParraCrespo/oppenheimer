@@ -1,8 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryBus, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { InboxReportImageMimeType } from '@oppenheimer/shared';
-import { InboxErrors } from '../../domain/inbox.errors';
+import { InboxReportNotFoundError } from '../../application/inbox-errors.factory';
 import type { InboxReportEntity } from '../../domain/inbox-report.entity';
 import { INBOX_REPORT_FILES } from '../../inbox.di-tokens';
 import type { InboxReportFilesPort } from '../../infrastructure/inbox-report-files.port';
@@ -31,7 +30,7 @@ export class ReadInboxReportImageQueryHandler
     );
     const image = report.images.find((candidate) => candidate.id === imageId);
     if (!image) {
-      throw new AppError(InboxErrors.REPORT_NOT_FOUND, {
+      throw new InboxReportNotFoundError({
         detail: `Report ${reportId} carries no picture ${imageId}`,
       });
     }

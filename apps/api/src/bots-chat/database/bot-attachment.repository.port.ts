@@ -1,5 +1,6 @@
+import type { KeysetCursor, KeysetPage } from '@oppenheimer/backend-ddd';
 import type { Option } from 'oxide.ts';
-import type { BotAttachmentEntity } from '../domain/bot-attachment.entity';
+import type { BotAttachmentEntity } from '../domain/messages/bot-attachment.entity';
 
 export interface BotAttachmentRepositoryPort {
   insert(attachment: BotAttachmentEntity): Promise<void>;
@@ -30,9 +31,15 @@ export interface BotAttachmentRepositoryPort {
   findForMessage(organizationId: string, messageId: string): Promise<BotAttachmentEntity[]>;
   /**
    * The oldest `limit` images no message carries that were uploaded before
-   * `cutoff`: never sent, or their message is gone. Every workspace's.
+   * `cutoff`: never sent, or their message is gone. Every workspace's, in
+   * `(createdAt, id)` order, after `after` when given; `next` is where the
+   * page after this one starts, null when this is the last.
    */
-  findUnclaimedBefore(cutoff: Date, limit: number): Promise<BotAttachmentEntity[]>;
+  findUnclaimedBefore(
+    cutoff: Date,
+    limit: number,
+    after?: KeysetCursor,
+  ): Promise<KeysetPage<BotAttachmentEntity>>;
   /** Deletes the rows of `ids` that are still unclaimed; how many it deleted. */
   deleteUnclaimed(ids: readonly string[]): Promise<number>;
 }

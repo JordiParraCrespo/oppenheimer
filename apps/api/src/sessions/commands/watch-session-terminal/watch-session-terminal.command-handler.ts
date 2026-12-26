@@ -1,15 +1,18 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
 import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import {
+  SessionNotFoundError,
+  SessionTerminalPatternInvalidError,
+  SessionTerminalWatchesFullError,
+} from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionTerminalWatchRepositoryPort } from '../../database/session-terminal-watch.repository.port';
 import {
   SESSION_TERMINAL_WATCHES_MAX,
   SessionTerminalWatchEntity,
 } from '../../domain/session-terminal-watch.entity';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_DISPATCH, SESSION_TERMINAL_WATCH_REPOSITORY } from '../../sessions.di-tokens';
 import {
   WatchSessionTerminalCommand,
@@ -40,8 +43,8 @@ export class WatchSessionTerminalCommandHandler
     const session = await this.loader.requireLiveOnHost(command.scope, command.sessionId);
     const watch = this.watchOf(session, command.pattern);
     const outcome = await this.watches.insert(watch, SESSION_TERMINAL_WATCHES_MAX);
-    if (outcome === 'full') throw new AppError(SessionErrors.TERMINAL_WATCHES_FULL);
-    if (outcome === 'missing') throw new AppError(SessionErrors.NOT_FOUND);
+    if (outcome === 'full') throw new SessionTerminalWatchesFullError();
+    if (outcome === 'missing') throw new SessionNotFoundError();
     const { hints } = await this.dispatch.watchTerminal(session, {
       watchId: watch.id,
       pattern: watch.pattern,
@@ -62,7 +65,7 @@ export class WatchSessionTerminalCommandHandler
       });
     } catch (error) {
       if (!(error instanceof ArgumentInvalidException)) throw error;
-      throw new AppError(SessionErrors.TERMINAL_PATTERN_INVALID, { detail: error.message });
+      throw new SessionTerminalPatternInvalidError({ detail: error.message });
     }
   }
 }

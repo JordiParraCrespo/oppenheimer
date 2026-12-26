@@ -1,9 +1,33 @@
 import {
   type ExternalEventDefinition,
   matchesTriggerFilter,
+  slackSubjectRef,
   slackTriggerTakes,
+  TRIGGER_SUBJECT_KINDS,
 } from '@oppenheimer/shared/automations';
 import type { AutomationTriggerProps } from './automation.types';
+
+/** The subjects a trigger watches, as `automation_trigger_subject` rows. */
+export function subjectsOf(
+  trigger: AutomationTriggerProps,
+): { subjectKind: string; subjectRef: string }[] {
+  // A webhook is found by its routine's token, never by a subject.
+  if (trigger.source === 'schedule' || trigger.source === 'webhook') return [];
+  if (trigger.source === 'gmail') {
+    return [{ subjectKind: TRIGGER_SUBJECT_KINDS.gmail, subjectRef: trigger.config.connectionId }];
+  }
+  if (trigger.source === 'slack') {
+    const { accountId } = trigger.config;
+    return trigger.config.channels.map((channel) => ({
+      subjectKind: TRIGGER_SUBJECT_KINDS.slack,
+      subjectRef: slackSubjectRef(accountId, channel),
+    }));
+  }
+  return trigger.config.repositories.map((ref) => ({
+    subjectKind: TRIGGER_SUBJECT_KINDS.github,
+    subjectRef: ref,
+  }));
+}
 
 /**
  * The attribute an event carries when it is meant for one trigger alone: a

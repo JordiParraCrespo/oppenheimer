@@ -6,6 +6,7 @@ import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
 import { HostErrors } from '../../../hosts/domain/hosts.errors';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
+import { BotGroupNotFoundError, BotNotFoundError } from '../../application/bot-errors.factory';
 import {
   BOT_DOCUMENT_REPOSITORY,
   BOT_REPOSITORY,
@@ -18,7 +19,6 @@ import { BotEntity } from '../../domain/bot.entity';
 import { userActor } from '../../domain/bot.types';
 import { BotDocumentEntity } from '../../domain/bot-document.entity';
 import { avatarColorFor, soulForDuplicate, uniqueBotName } from '../../domain/bot-naming.policy';
-import { BotErrors } from '../../domain/bots.errors';
 import { DuplicateBotCommand } from './duplicate-bot.command';
 
 /**
@@ -50,7 +50,7 @@ export class DuplicateBotCommandHandler
     requireTenant(scope);
     const source = requireFound(
       await this.bots.findOneById(scope, command.botId),
-      BotErrors.NOT_FOUND,
+      BotNotFoundError,
     );
     const [documents, skills, taken] = await Promise.all([
       this.documents.findAll(scope, source.id),
@@ -75,9 +75,10 @@ export class DuplicateBotCommandHandler
       skills: skills.map((skill) => skill.copyFor(copy.id)),
       copyOf: source.id,
     });
-    if (outcome === 'group-missing') throw new AppError(BotErrors.GROUP_NOT_FOUND);
+    if (outcome === 'group-missing') throw new BotGroupNotFoundError();
+    // With no key and no creating bot, all that is left is the source deleted under the copy.
     if (outcome !== 'saved') {
-      throw new Error(`Bot ${copy.id} was neither inserted nor already present`);
+      throw new BotNotFoundError({ detail: `Bot ${source.id} was deleted while it was copied` });
     }
     return copy.id;
   }

@@ -10,6 +10,7 @@ import { CacheModule } from '@oppenheimer/backend-cache';
 import {
   AllExceptionsFilter,
   createAuthRouteLoggingMiddleware,
+  Duration,
   LoggingModule,
   MetricsModule,
   RequestContextMiddleware,
@@ -202,7 +203,10 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
         const throttling = configService.getOrThrow<ThrottlingConfig>('throttling');
         return {
           throttlers: [
-            { ttl: throttling.defaultWindowSeconds * 1000, limit: throttling.defaultLimit },
+            {
+              ttl: Duration.seconds(throttling.defaultWindowSeconds).toMilliseconds(),
+              limit: throttling.defaultLimit,
+            },
           ],
           // Integration tests drive many requests through the same pipeline in
           // seconds; rate limiting there measures nothing but the limit itself.

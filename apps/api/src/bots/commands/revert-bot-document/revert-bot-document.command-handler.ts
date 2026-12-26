@@ -1,13 +1,17 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  BotDocumentConflictError,
+  BotDocumentNotFoundError,
+  BotRevisionNotFoundError,
+} from '../../application/bot-errors.factory';
 import { BotHomeDocumentPolicy } from '../../application/bot-home-document.policy';
 import { BotLookupResolver } from '../../application/bot-lookup.resolver';
 import { BOT_DOCUMENT_REPOSITORY } from '../../bots.di-tokens';
 import type { BotDocumentRepositoryPort } from '../../database/bot-document.repository.port';
 import { userActor } from '../../domain/bot.types';
-import { BotErrors } from '../../domain/bots.errors';
 import { RevertBotDocumentCommand } from './revert-bot-document.command';
 
 /**
@@ -32,11 +36,11 @@ export class RevertBotDocumentCommandHandler
     const bot = await this.lookup.bot(scope, botId);
     const document = requireFound(
       await this.documents.findOne(scope, bot.id, documentName),
-      BotErrors.DOCUMENT_NOT_FOUND,
+      BotDocumentNotFoundError,
     );
     const target = requireFound(
       await this.documents.findRevision(scope, bot.id, documentName, revision),
-      BotErrors.REVISION_NOT_FOUND,
+      BotRevisionNotFoundError,
       { detail: `${documentName} has no revision ${revision}` },
     );
     const base = document.content;
@@ -50,7 +54,7 @@ export class RevertBotDocumentCommandHandler
       revision: revisionShown,
     });
     if ((await this.documents.save(document)) === 'conflict') {
-      throw new AppError(BotErrors.DOCUMENT_CONFLICT, {
+      throw new BotDocumentConflictError({
         detail: `${documentName} was saved by someone else at the same time`,
       });
     }

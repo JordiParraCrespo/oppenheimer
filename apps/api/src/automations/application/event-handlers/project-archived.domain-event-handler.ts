@@ -1,6 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { emptyScope } from '@oppenheimer/backend-authz';
+import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
 import { ProjectArchivedDomainEvent } from '../../../projects/domain/events/project-archived.domain-event';
+import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 
@@ -8,7 +11,11 @@ import type { AutomationRepositoryPort } from '../../database/automation.reposit
  * Retiring a project pauses the automations set up for it: nothing new is
  * listed under it, so they would otherwise fire, fail at dispatch and be
  * paused one by one on their next trigger. Idempotent — an automation already
- * paused keeps its reason.
+ * paused keeps its reason. One that cannot be saved does not hold back the rest; its
+ * failure is thrown after them, and the next delivery reads it again.
+ *
+ * A project can be restored, and a delivery can come minutes after the archive: one
+ * that finds the project active again pauses nothing, or it would undo a resume.
  */
 @Injectable()
 export class ProjectArchivedPausesAutomationsDomainEventHandler {
@@ -17,23 +24,33 @@ export class ProjectArchivedPausesAutomationsDomainEventHandler {
   constructor(
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
+    @Inject(PROJECT_LOOKUP)
+    private readonly projects: ProjectLookupPort,
   ) {}
 
-  @OnEvent(ProjectArchivedDomainEvent.name)
+  @OnEvent(ProjectArchivedDomainEvent.name, { suppressErrors: false })
   async handle(
     event: Pick<ProjectArchivedDomainEvent, 'aggregateId' | 'organizationId'>,
   ): Promise<void> {
+    // Every member of a workspace sees its projects, so no person has to be named.
+    const scope = emptyScope('', event.organizationId);
+    if ((await this.projects.findOneById(scope, event.aggregateId)).isSome()) return;
     const now = new Date();
     const affected = await this.automations.findLiveInProjectForSystem(
       event.organizationId,
       event.aggregateId,
     );
     let paused = 0;
+    const failures: unknown[] = [];
     for (const automation of affected) {
       if (automation.isPaused) continue;
       automation.pause('project_archived', now);
-      await this.automations.saveForSystem(automation);
-      paused += 1;
+      try {
+        await this.automations.saveForSystem(automation);
+        paused += 1;
+      } catch (error) {
+        failures.push(error);
+      }
     }
     if (paused > 0) {
       this.logger.log({
@@ -42,5 +59,6 @@ export class ProjectArchivedPausesAutomationsDomainEventHandler {
         paused,
       });
     }
+    if (failures.length > 0) throw failures[0];
   }
 }

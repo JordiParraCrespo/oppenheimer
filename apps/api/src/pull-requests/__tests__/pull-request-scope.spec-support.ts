@@ -1,4 +1,4 @@
-import type { PullRequestScope } from '../domain/pull-request-merge.policy';
+import type { PullRequestScope } from '@oppenheimer/shared';
 
 /**
  * Whose a pull request is, case by case: `scopeOf` decides it for a pull

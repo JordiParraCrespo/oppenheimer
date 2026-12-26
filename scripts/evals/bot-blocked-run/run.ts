@@ -29,28 +29,28 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
 import {
   type CloudSessionPlan,
   cloudStartAnswer,
   type SessionStartInput,
   sessionStartOf,
-} from '../../../apps/api/src/bots-chat/application/bot-cloud-session.policy';
-import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-notice-tools.factory';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
+} from '../../../apps/api/src/bots-chat/application/sessions/bot-cloud-session.policy';
 import {
   QuietTurn,
   quietTurnAnswer,
   routineOpening,
-} from '../../../apps/api/src/bots-chat/domain/bot-routine.policy';
+} from '../../../apps/api/src/bots-chat/domain/follow-ups/bot-routine.policy';
 import {
   type SessionWake,
   sessionWakePrompt,
   sessionWakeText,
-} from '../../../apps/api/src/bots-chat/domain/bot-subscription.policy';
+} from '../../../apps/api/src/bots-chat/domain/subscriptions/bot-subscription.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { SESSION_EVENT_KINDS } from '../../../apps/api/src/sessions/domain/session-state.policy';
 import { WorkSessionEntity } from '../../../apps/api/src/sessions/domain/work-session.entity';
 import {

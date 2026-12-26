@@ -1,5 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { loggedStack } from '@oppenheimer/backend-core';
 import type { PullRequestWritePort } from '../../../github/application/pull-request-write.port';
 import { PULL_REQUEST_WRITES } from '../../../github/github.di-tokens';
 import { requireApp } from '../../application/app-address.policy';
@@ -42,7 +43,7 @@ export class MergePullRequestCommandHandler
     } catch (error) {
       this.logger.warn(
         { message: 'A merged pull request was not closed in the queue', number: app.number },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
     }
   }

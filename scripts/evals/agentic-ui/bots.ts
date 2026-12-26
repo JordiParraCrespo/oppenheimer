@@ -29,19 +29,19 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BotFormToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-form-tools.factory';
-import { BotQuestionToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-question-tools.factory';
+import { BotVisualToolsFactory } from '../../../apps/api/src/bots-chat/application/messages/bot-visual-tools.factory';
+import { BotFormToolsFactory } from '../../../apps/api/src/bots-chat/application/questions/bot-form-tools.factory';
+import { BotQuestionToolsFactory } from '../../../apps/api/src/bots-chat/application/questions/bot-question-tools.factory';
 import type {
   BotToolContext,
   BotToolDefinition,
-} from '../../../apps/api/src/bots-chat/application/bot-tool.factory';
-import { BotVisualToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-visual-tools.factory';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/bot-turn-budget.policy';
+} from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { arg, type EvalTool, pool, type Turn, transport, writeReport } from '../bot-turn';
 import { type HostSpec, type ProjectSpec, workspace } from '../bot-workspace';
 import { echoedNumbers, NUMERIC_BLOCKS } from './score';

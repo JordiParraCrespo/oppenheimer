@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createZodErrorMap } from '@oppenheimer/frontend-core/validation';
-import type { Resolver } from 'react-hook-form';
+import type { FieldValues, Resolver } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { input, output, ParseParams, ZodType } from 'zod';
+import type { ZodType } from 'zod';
 
 /**
  * `zodResolver` wired to the active locale. The schemas in `@oppenheimer/shared` state
@@ -14,16 +14,9 @@ import type { input, output, ParseParams, ZodType } from 'zod';
  * resolver is one small closure — a manual `useMemo` here would be the kind
  * the render rules say not to write.
  */
-export function useZodResolver<TSchema extends ZodType>(
-  schema: TSchema,
-): Resolver<input<TSchema>, unknown, output<TSchema>> {
+export function useZodResolver<Input extends FieldValues, Output>(
+  schema: ZodType<Output, Input>,
+): Resolver<Input, unknown, Output> {
   const { t } = useTranslation();
-
-  // Both casts are the resolver's typings, not ours: its Zod 3 overload wants
-  // the *full* `ParseParams` (it forwards them to `safeParse`, which reads the
-  // keys it is given), and infers `Input` from `FieldValues` rather than from
-  // the schema, so the return type has to be named here.
-  const parseOptions = { errorMap: createZodErrorMap(t) } as ParseParams;
-
-  return zodResolver(schema, parseOptions) as Resolver<input<TSchema>, unknown, output<TSchema>>;
+  return zodResolver(schema, { error: createZodErrorMap(t) });
 }

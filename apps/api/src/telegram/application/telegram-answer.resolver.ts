@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { TelegramAccountRepositoryPort } from '../database/telegram-account.repository.port';
 import type { TelegramMessageRepositoryPort } from '../database/telegram-message.repository.port';
 import type { TelegramAccountEntity } from '../domain/telegram-account.entity';
@@ -14,8 +15,6 @@ import {
 import type { TelegramMessageDraft } from '../domain/telegram-message.types';
 import { TELEGRAM_ACCOUNT_REPOSITORY, TELEGRAM_MESSAGE_REPOSITORY } from '../telegram.di-tokens';
 import { TelegramReplyResolver } from './telegram-reply.resolver';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * What new messages to a Telegram bot come to, and are answered with besides a
@@ -80,7 +79,11 @@ export class TelegramAnswerResolver {
       } else if (action.kind === 'stranger') {
         const ref = { organizationId: account.organizationId, accountId: account.id };
         if (
-          await this.messages.wroteInChatSince(ref, draft.chatId, new Date(now.getTime() - DAY_MS))
+          await this.messages.wroteInChatSince(
+            ref,
+            draft.chatId,
+            Time.fromDate(now).subtract(Duration.days(1)).toDate(),
+          )
         ) {
           continue;
         }

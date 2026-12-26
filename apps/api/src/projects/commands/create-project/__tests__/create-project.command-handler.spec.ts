@@ -1,12 +1,18 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { ProjectRepositoryInputDto } from '@oppenheimer/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectProjectError, rejectionOf } from '../../../__tests__/project-errors.spec-support';
+import {
+  type ProjectRepositoryFake,
+  projectRepositoryFake,
+} from '../../../__tests__/project-repository.spec-support';
+import { projectSettingsResolverFake } from '../../../__tests__/projects-collaborators.spec-support';
+import {
+  ProjectNameReservedError,
+  ProjectSlugUnavailableError,
+} from '../../../application/project-errors.factory';
 import type { ProjectSettingsResolver } from '../../../application/project-settings.resolver';
-import type {
-  ProjectInsertOutcome,
-  ProjectRepositoryPort,
-} from '../../../database/project.repository.port';
-import type { ProjectEntity } from '../../../domain/project.entity';
+import { ProjectErrors } from '../../../domain/projects.errors';
 import { CreateProjectCommand } from '../create-project.command';
 import { CreateProjectCommandHandler } from '../create-project.command-handler';
 
@@ -31,19 +37,19 @@ const INPUT = {
 
 describe('CreateProjectCommandHandler', () => {
   let taken: Set<string>;
-  let projects: Pick<ProjectRepositoryPort, 'insert'>;
+  let projects: ProjectRepositoryFake;
   let settings: Pick<ProjectSettingsResolver, 'repositories' | 'assertUsableHost'>;
   let handler: CreateProjectCommandHandler;
 
   beforeEach(() => {
     taken = new Set();
-    projects = {
-      insert: vi.fn(async (entity: ProjectEntity): Promise<ProjectInsertOutcome> => {
+    projects = projectRepositoryFake({
+      insert: async (entity) => {
         if (taken.has(entity.slug)) return 'slug-taken';
         taken.add(entity.slug);
         return 'inserted';
-      }),
-    };
+      },
+    });
     settings = {
       repositories: vi.fn(
         async (_scope: AccessScope, inputs: readonly ProjectRepositoryInputDto[]) =>
@@ -57,10 +63,7 @@ describe('CreateProjectCommandHandler', () => {
       ),
       assertUsableHost: vi.fn(async () => undefined),
     };
-    handler = new CreateProjectCommandHandler(
-      projects as ProjectRepositoryPort,
-      settings as ProjectSettingsResolver,
-    );
+    handler = new CreateProjectCommandHandler(projects, projectSettingsResolverFake(settings));
   });
 
   it('creates the project with its repositories and defaults', async () => {
@@ -99,12 +102,30 @@ describe('CreateProjectCommandHandler', () => {
   });
 
   it('refuses the Unassigned project’s name, which would list as a second one', async () => {
-    await expect(
+    const error = await rejectionOf(
       handler.execute(
         new CreateProjectCommand({ scope: scope(), input: { ...INPUT, name: 'unassigned ' } }),
       ),
-    ).rejects.toMatchObject({ code: 'PROJECTS_009' });
+    );
+
+    expectProjectError(error, ProjectNameReservedError, ProjectErrors.NAME_RESERVED, {
+      detail: '“unassigned ” would list as a second Unassigned project',
+    });
     expect(projects.insert).not.toHaveBeenCalled();
+  });
+
+  it('reports a name whose every slug is taken rather than retrying forever', async () => {
+    vi.mocked(projects.insert).mockResolvedValue('slug-taken');
+
+    const error = await rejectionOf(
+      handler.execute(new CreateProjectCommand({ scope: scope(), input: INPUT })),
+    );
+
+    expectProjectError(error, ProjectSlugUnavailableError, ProjectErrors.SLUG_UNAVAILABLE, {
+      detail: 'Every slug derived from “Client sites” is taken',
+    });
+    // The plain slug, then the one carrying the project's own id: no third guess.
+    expect(projects.insert).toHaveBeenCalledTimes(2);
   });
 
   it('writes nothing when a repository cannot be resolved', async () => {

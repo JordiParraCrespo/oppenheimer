@@ -1,4 +1,4 @@
-import { turnEndDeliveries } from '../domain/bot-turn-end.policy';
+import { turnEndDeliveries } from '../domain/turns/bot-turn-end.policy';
 
 /**
  * What a turn's end owes beyond itself, from the turn alone: an answer back

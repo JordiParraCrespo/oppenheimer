@@ -1,13 +1,18 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { WHATSAPP_SENDS_PER_DAY } from '@oppenheimer/shared';
 import type { WhatsappDevicePort } from '../../application/whatsapp-device.port';
+import {
+  WhatsappAccountNotFoundError,
+  WhatsappHostUnsupportedError,
+  WhatsappNotConnectedError,
+  WhatsappSendLimitReachedError,
+} from '../../application/whatsapp-errors.factory';
 import { WhatsappSendGuardResolver } from '../../application/whatsapp-send-guard.resolver';
 import { whatsappSentOrThrow } from '../../application/whatsapp-send-outcome.policy';
 import type { WhatsappAccountRepositoryPort } from '../../database/whatsapp-account.repository.port';
 import type { WhatsappMessageRepositoryPort } from '../../database/whatsapp-message.repository.port';
-import { WhatsappErrors } from '../../domain/whatsapp.errors';
 import { whatsappSendRefusal } from '../../domain/whatsapp-send.policy';
 import {
   WHATSAPP_ACCOUNT_REPOSITORY,
@@ -16,8 +21,6 @@ import {
 } from '../../whatsapp.di-tokens';
 import { WhatsappMessageMapper } from '../../whatsapp-message.mapper';
 import { SendWhatsappMessageCommand } from './send-whatsapp-message.command';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Sends a bot's message from one of its owner's numbers: only while the device
@@ -47,18 +50,19 @@ export class SendWhatsappMessageCommandHandler
 
   async execute(command: SendWhatsappMessageCommand): Promise<string> {
     const found = await this.accounts.findOwnById(command.scope, command.accountId);
-    if (found.isNone()) throw new AppError(WhatsappErrors.ACCOUNT_NOT_FOUND);
+    if (found.isNone()) throw new WhatsappAccountNotFoundError();
     const account = found.unwrap();
     const ref = { organizationId: account.organizationId, accountId: account.id };
-    const sentToday = await this.messages.countBotSendsSince(ref, new Date(Date.now() - DAY_MS));
+    const since = Time.now().subtract(Duration.days(1)).toDate();
+    const sentToday = await this.messages.countBotSendsSince(ref, since);
     const refusal = whatsappSendRefusal(account.status, sentToday, WHATSAPP_SENDS_PER_DAY);
     if (refusal === 'not_connected') {
-      throw new AppError(WhatsappErrors.NOT_CONNECTED, {
+      throw new WhatsappNotConnectedError({
         detail: `The number is ${account.status}.`,
       });
     }
     if (refusal === 'limit_reached') {
-      throw new AppError(WhatsappErrors.SEND_LIMIT_REACHED, {
+      throw new WhatsappSendLimitReachedError({
         detail: `Bots sent ${sentToday} messages from it in the last day; ${WHATSAPP_SENDS_PER_DAY} is the most.`,
       });
     }
@@ -91,7 +95,7 @@ export class SendWhatsappMessageCommandHandler
     if (!voice) return whatsappSentOrThrow(await this.device.send(hostId, chat.chatId, text));
     const outcome = await this.device.sendVoice(hostId, chat.chatId, voice.audio, voice.seconds);
     if (outcome.kind === 'not_supported') {
-      throw new AppError(WhatsappErrors.HOST_UNSUPPORTED, {
+      throw new WhatsappHostUnsupportedError({
         detail: 'The host’s runner predates sending voice notes; updating it fixes this.',
       });
     }

@@ -1,10 +1,14 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import type { MoveTaskDto } from '@oppenheimer/shared';
+import {
+  TaskNotFoundError,
+  TaskStalePositionError,
+  TaskVersionConflictError,
+} from '../../application/task-errors.factory';
 import type { TaskPlacement, TaskRepositoryPort } from '../../database/task.repository.port';
-import { TaskErrors } from '../../domain/tasks.errors';
 import { TASK_REPOSITORY } from '../../tasks.di-tokens';
 import { MoveTaskCommand } from './move-task.command';
 
@@ -25,7 +29,7 @@ export class MoveTaskCommandHandler implements ICommandHandler<MoveTaskCommand, 
   ) {}
 
   async execute({ scope, actor, taskId, move }: MoveTaskCommand): Promise<AggregateID> {
-    const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskErrors.NOT_FOUND, {
+    const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskNotFoundError, {
       detail: `No task with id ${taskId}`,
     });
     task.actingAs(actor).expectVersion(move.expectedVersion);
@@ -34,12 +38,12 @@ export class MoveTaskCommandHandler implements ICommandHandler<MoveTaskCommand, 
       after: placementOf(move),
     });
     if (outcome === 'stale-position') {
-      throw new AppError(TaskErrors.STALE_POSITION, {
+      throw new TaskStalePositionError({
         detail: `Task ${move.afterTaskId} is not in ${move.status}`,
       });
     }
     if (outcome === 'version-conflict') {
-      throw new AppError(TaskErrors.VERSION_CONFLICT, {
+      throw new TaskVersionConflictError({
         detail: `Task ${task.id} is no longer at version ${task.expectedVersion}`,
       });
     }

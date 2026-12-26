@@ -14,6 +14,9 @@ the repository when there is none — into
 TanStack Query hooks. Like the kernel it is platform-free: no DOM, no router,
 no platform kit.
 
+The root entry loads without React or React Query installed; only `/react`
+needs them.
+
 An app becomes the consumer product by loading `consumerModules` into
 `OppenheimerApp.create({ modules })`.
 

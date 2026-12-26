@@ -28,13 +28,13 @@ import { fileURLToPath } from 'node:url';
 import {
   EFFECT_SEQUENCES_PER_TURN,
   EFFECTS_PER_TURN,
-} from '../../../apps/api/src/bots-chat/domain/bot-effect.policy';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
+} from '../../../apps/api/src/bots-chat/domain/messages/bot-effect.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import {
   arg,
   type EvalTool,

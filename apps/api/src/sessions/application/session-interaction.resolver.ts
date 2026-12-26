@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import type { WorkSessionRepositoryPort } from '../database/work-session.repository.port';
 import {
   interactedEntry,
@@ -95,7 +96,10 @@ export class SessionInteractionResolver implements SessionInteractionPort {
       (fold) =>
         fold.state === 'open' &&
         fold.stoppedAt === null &&
-        (fold.lastActivityAt === null || now - fold.lastActivityAt.getTime() >= windowMs),
+        (fold.lastActivityAt === null ||
+          Time.fromEpochMilliseconds(now)
+            .since(Time.fromDate(fold.lastActivityAt))
+            .compareTo(Duration.milliseconds(windowMs)) >= 0),
     );
   }
 

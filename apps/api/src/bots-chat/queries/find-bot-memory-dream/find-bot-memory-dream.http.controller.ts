@@ -18,7 +18,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotMemoryDreamMapper } from '../../bot-memory-dream.mapper';
-import type { DreamState } from '../../domain/bot-dream.policy';
+import type { DreamState } from '../../domain/memory/bot-dream.policy';
 import { BotMemoryDreamStateResponseDto } from '../../dtos/bot-memory-dream.response.dto';
 import { FindBotMemoryDreamQuery } from './find-bot-memory-dream.query';
 

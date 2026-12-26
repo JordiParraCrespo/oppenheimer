@@ -4,10 +4,19 @@ import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-aut
 import { OutboxService } from '@oppenheimer/backend-ddd';
 import { Repository } from 'typeorm';
 import { BotResource } from '../../bots/bots.resource';
+import {
+  byInstant,
+  type ListPage,
+  type ListPageRequest,
+  readListPage,
+} from '../../config/list-page';
 import { BotNoticeMapper } from '../bot-notice.mapper';
-import type { BotNoticeEntity } from '../domain/bot-notice.entity';
+import type { BotNoticeEntity } from '../domain/notices/bot-notice.entity';
 import { BotNoticeOrmEntity } from './bot-notice.orm-entity';
 import type { BotNoticeRepositoryPort, NamedBotNotice } from './bot-notice.repository.port';
+
+/** Newest first: a notice that replaces a bot's last one goes to the top. */
+const NOTICES_ORDER = byInstant('notice', 'DESC', 'updatedAt');
 
 @Injectable()
 export class BotNoticeRepository
@@ -43,22 +52,38 @@ export class BotNoticeRepository
   }
 
   async findInWorkspace(scope: AccessScope): Promise<NamedBotNotice[]> {
-    // IDX_bot_notice_org_updated, read backwards; the bot's name by PK_bot,
-    // the composite key the notice already holds (and a notice whose bot is
-    // gone is gone with it).
-    const { entities, raw } = await this.scopedQuery(scope)
+    const { entities, raw } = await this.namedQuery(scope)
+      .orderBy('notice.updatedAt', 'DESC')
+      .addOrderBy('notice.id', 'DESC')
+      .getRawAndEntities<{ botName: string }>();
+    return entities.map((record, index) => this.toNamed(record, raw[index]));
+  }
+
+  findWorkspacePage(scope: AccessScope, page: ListPageRequest): Promise<ListPage<NamedBotNotice>> {
+    return readListPage(this.namedQuery(scope), NOTICES_ORDER, page, (record, raw) =>
+      this.toNamed(record, raw),
+    );
+  }
+
+  /**
+   * The notices the caller may read, by IDX_bot_notice_org_updated, each with
+   * its bot's name by PK_bot, the composite key the notice already holds (and
+   * a notice whose bot is gone is gone with it).
+   */
+  private namedQuery(scope: AccessScope) {
+    return this.scopedQuery(scope)
       .innerJoin(
         'bot',
         'bot',
         'bot."organizationId" = notice."organizationId" AND bot.id = notice."botId"',
       )
-      .addSelect('bot.name', 'botName')
-      .orderBy('notice.updatedAt', 'DESC')
-      .addOrderBy('notice.id', 'DESC')
-      .getRawAndEntities<{ botName: string }>();
-    return entities.map((record, index) => ({
-      notice: this.mapper.toDomain(record),
-      botName: String(raw[index]?.botName ?? ''),
-    }));
+      .addSelect('bot.name', 'botName');
+  }
+
+  private toNamed(
+    record: BotNoticeOrmEntity,
+    raw: { botName?: unknown } | undefined,
+  ): NamedBotNotice {
+    return { notice: this.mapper.toDomain(record), botName: String(raw?.botName ?? '') };
   }
 }

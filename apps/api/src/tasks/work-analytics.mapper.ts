@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { toPageMeta } from '@oppenheimer/backend-core';
+import { roundHalfUp } from '@oppenheimer/shared/decimal';
 import type {
   WorkMilestoneName,
   WorkOpenMilestone,
@@ -14,6 +15,13 @@ import {
 
 const round = (value: number | null, places = 2) =>
   value === null ? null : Math.round(value * 10 ** places) / 10 ** places;
+
+/**
+ * Exact dollars to the number of cents `v1` sends, a half cent up. It rounds
+ * the number, not the string: past 15 digits the two can be a cent apart, and
+ * the number is what these fields have always been rounded from.
+ */
+const cents = (value: string | null) => (value === null ? null : roundHalfUp(Number(value), 2));
 
 /** The Work tab's report, as the response the tab draws. */
 @Injectable()
@@ -47,8 +55,8 @@ export class WorkAnalyticsMapper {
       slipped: value.slipped,
       attendedSeconds: Math.round(value.attendedSeconds),
       tokens: value.tokens,
-      costUsd: round(value.costUsd),
-      costPerCompletedUsd: round(value.costPerCompletedUsd),
+      costUsd: cents(value.costUsd),
+      costPerCompletedUsd: cents(value.costPerCompletedUsd),
     });
     return {
       from: input.from,
@@ -67,7 +75,7 @@ export class WorkAnalyticsMapper {
         onTime: report.onTime,
         doneByAgents: report.doneByAgents,
         costPerCompleted: {
-          costUsd: round(report.costPerCompleted.costUsd),
+          costUsd: cents(report.costPerCompleted.costUsd),
           reason: report.costPerCompleted.reason,
         },
       },

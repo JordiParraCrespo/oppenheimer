@@ -9,8 +9,8 @@ import {
   isWhatsappVoiceNote,
   whatsappVoiceNoteText,
 } from '../whatsapp/domain/whatsapp-voice-note.policy';
-import { promptText } from './domain/bot-prompt-text.policy';
-import { cut, fenceUntrusted, formatToolTime } from './domain/bot-tool-text.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
+import { cut, fenceUntrusted, formatToolTime } from './domain/tools/bot-tool-text.policy';
 
 /**
  * How a bot's WhatsApp tools write a

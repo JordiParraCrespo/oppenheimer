@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import { StorageService } from '@oppenheimer/backend-storage';
 import { AVATAR_MAX_BYTES, AVATAR_MIME_TYPES, type AvatarMimeType } from '@oppenheimer/shared';
-import { ProfileErrors } from '../domain/profile.errors';
+import {
+  ProfileFileTooLargeError,
+  ProfileUnsupportedImageTypeError,
+} from '../profile-error.mapper';
 import type { AvatarStoragePort } from './avatar-storage.port';
 
 /** File extension to store each accepted image type under. */
@@ -32,14 +34,14 @@ export class AvatarStorageAdapter implements AvatarStoragePort {
    */
   async store(userId: string, file: Buffer, mimeType: string, size: number): Promise<string> {
     if (!isAcceptedMimeType(mimeType)) {
-      throw new AppError(ProfileErrors.UNSUPPORTED_IMAGE_TYPE, {
+      throw new ProfileUnsupportedImageTypeError({
         detail: `${mimeType} is not an accepted avatar type. Use one of: ${AVATAR_MIME_TYPES.join(', ')}.`,
         extensions: { acceptedMimeTypes: [...AVATAR_MIME_TYPES] },
       });
     }
 
     if (size > AVATAR_MAX_BYTES) {
-      throw new AppError(ProfileErrors.FILE_TOO_LARGE, {
+      throw new ProfileFileTooLargeError({
         detail: `That image is ${size} bytes; the limit is ${AVATAR_MAX_BYTES}.`,
         extensions: { maxBytes: AVATAR_MAX_BYTES },
       });

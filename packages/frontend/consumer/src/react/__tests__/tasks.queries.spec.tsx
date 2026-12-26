@@ -9,6 +9,7 @@ import type { HostsRepository } from '../../modules/hosts/hosts.repository';
 import { TaskEntity } from '../../modules/tasks/task.entity';
 import type { TaskWalk } from '../../modules/tasks/task-list';
 import type { TasksRepository } from '../../modules/tasks/tasks.repository';
+import { taskEntity } from '../../testing';
 import { useMilestones } from '../milestones.queries';
 import { tasksKeys } from '../tasks.keys';
 import {
@@ -47,21 +48,22 @@ function task(
     sessionIds?: string[];
   } = {},
 ): TaskEntity {
-  return new TaskEntity(
+  return taskEntity({
     id,
-    'p-1',
+    projectId: 'p-1',
     milestoneId,
     status,
     rank,
     title,
-    '',
-    null,
-    null,
-    status === 'done' ? at : null,
-    sessionIds.map((sessionId) => ({ sessionId, origin: 'linked' as const, linkedAt: at })),
-    at,
-    at,
-  );
+    completedAt: status === 'done' ? at : null,
+    sessions: sessionIds.map((sessionId) => ({
+      sessionId,
+      origin: 'linked' as const,
+      linkedAt: at,
+    })),
+    createdAt: at,
+    updatedAt: at,
+  });
 }
 
 function deferred<T>() {
@@ -230,6 +232,30 @@ describe('useMoveTask', () => {
     await act(() => result.current.update.mutateAsync({ id: 'a', input: { title: 'Renamed' } }));
     await act(async () => stale.resolve([task('a')]));
 
+    await waitFor(() => expect(result.current.tasks.data?.[0]?.title).toBe('Renamed'));
+  });
+
+  // A new status is a second request: the title may be saved when the move is refused.
+  it('reads the tasks again when a save fails', async () => {
+    const findAll = vi
+      .fn()
+      .mockResolvedValueOnce([task('a')])
+      .mockResolvedValue([task('a', { title: 'Renamed' })]);
+    const { wrapper } = setup({
+      findAll,
+      findEveryMilestone: vi.fn().mockResolvedValue(NO_MILESTONES),
+      update: vi.fn().mockRejectedValue(new Error('refused')),
+    });
+    const { result } = renderHook(() => ({ tasks: useBoard(), update: useUpdateTask() }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.tasks.isSuccess).toBe(true));
+
+    act(() =>
+      result.current.update.mutate({ id: 'a', input: { title: 'Renamed', status: 'done' } }),
+    );
+
+    await waitFor(() => expect(result.current.update.isError).toBe(true));
     await waitFor(() => expect(result.current.tasks.data?.[0]?.title).toBe('Renamed'));
   });
 
@@ -542,24 +568,16 @@ describe('the task walks', () => {
   // card still waiting for its own answer.
   it('writes a task in place in the walk that holds it and reads again the walk that did not', async () => {
     const before = task('a');
-    const after = new TaskEntity(
-      'a',
-      'p-1',
-      null,
-      'todo',
-      'a',
-      'Planned',
-      '',
-      null,
-      null,
-      null,
-      [],
-      at,
-      at,
-      null,
-      2,
-      '2026-12-19',
-    );
+    const after = taskEntity({
+      id: 'a',
+      projectId: 'p-1',
+      rank: 'a',
+      title: 'Planned',
+      createdAt: at,
+      updatedAt: at,
+      version: 2,
+      focusDate: '2026-12-19',
+    });
     const findEvery = vi.fn(async (filter: object) => ({
       tasks: 'todo' in filter ? [] : [before],
       stoppedShort: null,

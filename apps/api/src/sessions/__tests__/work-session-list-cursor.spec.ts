@@ -27,7 +27,34 @@ describe('the session list cursor', () => {
 
   it('refuses a cursor issued for another sort', () => {
     const text = encodeSessionListCursor({ sort: 'name', key: 'bold otter', id: ID });
+    // The message names both sorts, though a name is no instant either.
+    expect(() => decodeSessionListCursor(text, 'recent')).toThrow(
+      '`cursor` was issued for sort `name`; this request asks for sort `recent`',
+    );
     expect(() => decodeSessionListCursor(text, 'recent')).toThrow(ArgumentInvalidException);
+  });
+
+  // What breaks this: an instant sort decoded without its key check hands
+  // these to Postgres's cast, and the route answers a 500.
+  it.each([
+    'yesterday',
+    '',
+    'infinity',
+    '2026-02-31 10:00:00+00',
+    '2026-09-28 25:00:00+00',
+    '2026-09-28T10:00:00.123Z',
+  ])('refuses the key %j, no instant Postgres printed, in both sorts by time', (key) => {
+    for (const sort of ['recent', 'oldest'] as const) {
+      const forged = encodeSessionListCursor({ sort, key, id: ID });
+      expect(() => decodeSessionListCursor(forged, sort)).toThrow(ArgumentInvalidException);
+    }
+  });
+
+  it('keeps any text as a key in the sort by name', () => {
+    for (const key of ['bold otter', '2026-02-31 10:00:00+00', '']) {
+      const cursor = { sort: 'name' as const, key, id: ID };
+      expect(decodeSessionListCursor(encodeSessionListCursor(cursor), 'name')).toEqual(cursor);
+    }
   });
 
   it('refuses anything it did not issue', () => {

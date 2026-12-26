@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { InboxInvalidItemKeyError } from '../../application/inbox-errors.factory';
 import type { InboxMarkRepositoryPort } from '../../database/inbox-mark.repository.port';
-import { InboxErrors } from '../../domain/inbox.errors';
 import { isInboxItemKey } from '../../domain/inbox-mark.policy';
 import { INBOX_MARK_REPOSITORY } from '../../inbox.di-tokens';
 import { DeleteInboxMarkCommand } from './delete-inbox-mark.command';
@@ -22,7 +21,7 @@ export class DeleteInboxMarkCommandHandler
   async execute({ organizationId, userId, itemKey }: DeleteInboxMarkCommand): Promise<void> {
     requireOrganization(organizationId);
     if (!isInboxItemKey(itemKey)) {
-      throw new AppError(InboxErrors.INVALID_ITEM_KEY, { detail: `${itemKey} is not an item key` });
+      throw new InboxInvalidItemKeyError({ detail: `${itemKey} is not an item key` });
     }
     const found = await this.marks.findOne(organizationId, userId, itemKey);
     if (found.isNone()) return;

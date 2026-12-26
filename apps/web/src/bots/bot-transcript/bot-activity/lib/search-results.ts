@@ -1,3 +1,4 @@
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 
 /**
@@ -19,10 +20,9 @@ export interface SearchResult {
 const MAX_RESULTS = 8;
 
 /** Only web addresses: a page link never runs script or opens anything else. */
-const webUrl = z
-  .string()
-  .url()
-  .refine((url) => url.startsWith('https://') || url.startsWith('http://'));
+const webUrl = absoluteUrlSchema.refine(
+  (url) => url.startsWith('https://') || url.startsWith('http://'),
+);
 
 /** The JSON on the output's line that starts with `label`, parsed; `undefined` when absent or broken. */
 function labelledJson(output: string, label: string): unknown {

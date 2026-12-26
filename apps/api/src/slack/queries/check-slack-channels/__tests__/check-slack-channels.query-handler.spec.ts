@@ -1,6 +1,9 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
-import type { SlackAccountRepositoryPort } from '../../../database/slack-account.repository.port';
+import {
+  slackAccountRepositoryFake,
+  slackWebApiFake,
+} from '../../../__tests__/slack-ports.spec-support';
 import { SlackErrors } from '../../../domain/slack.errors';
 import { SlackAccountEntity } from '../../../domain/slack-account.entity';
 import type { SlackSealerPort } from '../../../infrastructure/slack-sealer.port';
@@ -48,10 +51,10 @@ function channelInfo(overrides: Partial<SlackChannelInfo> = {}): SlackChannelInf
 }
 
 function handlerWith(account: SlackAccountEntity | null, channel: SlackWebApiPort['channel']) {
-  const accounts = {
+  const accounts = slackAccountRepositoryFake({
     findByBotForSystem: vi.fn(async () => (account ? Some(account) : None)),
-  } as unknown as SlackAccountRepositoryPort;
-  const slack = { channel: vi.fn(channel) } as unknown as SlackWebApiPort;
+  });
+  const slack = slackWebApiFake({ channel: vi.fn(channel) });
   const query = (channels: string[]) =>
     new CheckSlackChannelsQueryHandler(accounts, sealer, slack).execute(
       new CheckSlackChannelsQuery({ organizationId: ORG, botId: 'bot-1', channels }),

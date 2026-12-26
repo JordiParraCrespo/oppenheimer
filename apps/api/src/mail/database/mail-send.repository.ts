@@ -88,13 +88,13 @@ export class MailSendRepository
     });
   }
 
-  async save(send: MailSendEntity): Promise<void> {
-    const { id, organizationId, ...changes } = this.mapper.toPersistence(send);
-    await this.repository.update({ id, organizationId }, changes);
-  }
-
-  async countSince(connectionId: string, since: Date): Promise<number> {
-    return sentSince(this.repository, connectionId, since);
+  async saveOutcome(send: MailSendEntity): Promise<void> {
+    const { id, organizationId, status, plan, gmailMessageId, gmailThreadId, sentAt } =
+      this.mapper.toPersistence(send);
+    await this.repository.update(
+      { id, organizationId, status: 'sending' },
+      { status, plan, gmailMessageId, gmailThreadId, sentAt },
+    );
   }
 
   async findDue(now: Date, limit: number): Promise<MailSendEntity[]> {

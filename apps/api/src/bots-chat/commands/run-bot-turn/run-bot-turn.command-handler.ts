@@ -4,17 +4,18 @@ import { join } from 'node:path';
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { BotEngineEvent } from '@oppenheimer/backend-agents';
-import { BotChannelAsItGoesFactory } from '../../application/bot-channel-as-it-goes.factory';
-import { BotTurnAftermathPolicy } from '../../application/bot-turn-aftermath.policy';
-import { BotTurnContextResolver } from '../../application/bot-turn-context.resolver';
-import { BotTurnFailureReportPolicy } from '../../application/bot-turn-failure-report.policy';
-import { BotTurnKeyFailoverResolver } from '../../application/bot-turn-key-failover.resolver';
-import { TurnCancelWatchFactory } from '../../application/turn-cancel-watch.factory';
-import { thrownFailure } from '../../application/turn-transcript.policy';
-import { TurnWriteFactory } from '../../application/turn-write.factory';
+import { loggedStack } from '@oppenheimer/backend-core';
+import { BotChannelAsItGoesFactory } from '../../application/channels/bot-channel-as-it-goes.factory';
+import { BotTurnAftermathPolicy } from '../../application/turns/bot-turn-aftermath.policy';
+import { BotTurnContextResolver } from '../../application/turns/bot-turn-context.resolver';
+import { BotTurnFailureReportPolicy } from '../../application/turns/bot-turn-failure-report.policy';
+import { BotTurnKeyFailoverResolver } from '../../application/turns/bot-turn-key-failover.resolver';
+import { TurnCancelWatchFactory } from '../../application/turns/turn-cancel-watch.factory';
+import { thrownFailure } from '../../application/turns/turn-transcript.policy';
+import { TurnWriteFactory } from '../../application/turns/turn-write.factory';
 import { BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import type { BotTurnEntity } from '../../domain/bot-turn.entity';
+import type { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { RunBotTurnCommand } from './run-bot-turn.command';
 
@@ -97,7 +98,7 @@ export class RunBotTurnCommandHandler implements ICommandHandler<RunBotTurnComma
     } catch (error) {
       turn.end('failed', new Date(), thrownFailure(error));
       if (this.failures.thrown(turn, error)) {
-        const stack = error instanceof Error ? error.stack : String(error);
+        const stack = loggedStack(error);
         this.logger.error({ message: 'A bot turn failed', turnId: turn.id }, stack);
       }
     } finally {

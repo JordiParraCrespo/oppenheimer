@@ -1,4 +1,5 @@
 import type { Option } from 'oxide.ts';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { InboxMarkEntity } from '../domain/inbox-mark.entity';
 
 export interface InboxMarkRepositoryPort {
@@ -29,6 +30,17 @@ export interface InboxMarkRepositoryPort {
     now: Date,
     limit: number,
   ): Promise<InboxMarkEntity[]>;
+
+  /**
+   * One page of the same marks, on `(updatedAt, id)`, with how many still hold
+   * in all. No cap: the walk reaches the first mark the person ever set.
+   */
+  findInForcePage(
+    organizationId: string,
+    userId: string,
+    now: Date,
+    page: ListPageRequest,
+  ): Promise<ListPage<InboxMarkEntity>>;
 
   /**
    * The person's marks on these occurrences that still hold at `now`, in no

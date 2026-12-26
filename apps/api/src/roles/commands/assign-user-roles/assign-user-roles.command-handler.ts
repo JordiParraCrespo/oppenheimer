@@ -1,13 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
-import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
+import { requireFound } from '@oppenheimer/backend-core';
+import type { UserLookupPort } from '../../../users/application/user-lookup.port';
 import { UserErrors } from '../../../users/domain/user.errors';
-import { USER_REPOSITORY } from '../../../users/user.di-tokens';
-import { RoleGrantPolicy } from '../../application/role-grant.policy';
+import { USER_LOOKUP } from '../../../users/user.di-tokens';
+import { RoleNotFoundError } from '../../application/role-errors.factory';
+import { RoleGrantPolicy, roleActorOf } from '../../application/role-grant.policy';
 import type { RoleRepositoryPort } from '../../database/role.repository.port';
 import type { UserRoleRepositoryPort } from '../../database/user-role.repository.port';
-import { RoleErrors } from '../../domain/role.errors';
 import { ROLE_REPOSITORY, USER_ROLE_REPOSITORY } from '../../roles.di-tokens';
 import { AssignUserRolesCommand } from './assign-user-roles.command';
 
@@ -21,8 +21,8 @@ export class AssignUserRolesCommandHandler
   implements ICommandHandler<AssignUserRolesCommand, void>
 {
   constructor(
-    @Inject(USER_REPOSITORY)
-    private readonly userRepository: UserRepositoryPort,
+    @Inject(USER_LOOKUP)
+    private readonly userRepository: UserLookupPort,
     @Inject(ROLE_REPOSITORY)
     private readonly roleRepository: RoleRepositoryPort,
     @Inject(USER_ROLE_REPOSITORY)
@@ -39,20 +39,14 @@ export class AssignUserRolesCommandHandler
       command.organizationId === undefined
         ? await this.roleRepository.findByIds(uniqueRoleIds)
         : await this.roleRepository.findByIds(uniqueRoleIds, command.organizationId);
-    if (roles.length !== uniqueRoleIds.length) throw new AppError(RoleErrors.NOT_FOUND);
+    if (roles.length !== uniqueRoleIds.length) throw new RoleNotFoundError();
 
     // No privilege escalation: assigning a role grants its permissions to the
     // target, so the caller must already hold everything those roles confer.
     // Role writes make the same check; this is the other path, a lesser admin
     // assigning a role that outranks them.
     await this.grantPolicy.assertGrantable(
-      command.actorId
-        ? {
-            id: command.actorId,
-            role: command.actorRole,
-            organizationId: command.organizationId,
-          }
-        : undefined,
+      roleActorOf(command),
       roles.flatMap((role) => role.permissions.map((permission) => permission.toDefinition())),
     );
 

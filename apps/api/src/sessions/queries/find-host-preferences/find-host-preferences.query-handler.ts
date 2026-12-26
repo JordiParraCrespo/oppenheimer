@@ -2,10 +2,9 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { HostPreferencesDto } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
-import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
+import type { HostSettingsPort } from '../../../hosts/application/host-settings.port';
+import { HOST_ACCESS, HOST_SETTINGS } from '../../../hosts/hosts.di-tokens';
 import { preferencesOrThrow } from '../../application/host-preferences.policy';
-import type { HostSettingsPort } from '../../application/host-settings.port';
-import { HOST_SETTINGS } from '../../sessions.di-tokens';
 import { FindHostPreferencesQuery } from './find-host-preferences.query';
 
 /**

@@ -1,5 +1,5 @@
-import type { TFunction } from '@oppenheimer/frontend-core';
-import { clock, dayOffset, viewerTimeZone, weekdayDate } from '@oppenheimer/frontend-core';
+import type { TFunction } from '@oppenheimer/frontend-core/kernel';
+import { clock, dayOffset, viewerTimeZone, weekdayDate } from '@oppenheimer/frontend-core/kernel';
 import { CODING_AGENTS, isCodingAgentId } from '@oppenheimer/shared/agents';
 import {
   AUTOMATION_PAUSED_REASONS,

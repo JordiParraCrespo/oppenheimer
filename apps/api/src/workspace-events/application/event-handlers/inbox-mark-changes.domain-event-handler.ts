@@ -16,7 +16,7 @@ export class InboxMarkChangesDomainEventHandler {
     private readonly bus: WorkspaceEventBusPort,
   ) {}
 
-  @OnEvent(InboxMarkChangedDomainEvent.name)
+  @OnEvent(InboxMarkChangedDomainEvent.name, { suppressErrors: false })
   async handle(event: Pick<InboxMarkChangedDomainEvent, 'userId' | 'itemKey'>): Promise<void> {
     await this.bus.publish(
       { userId: event.userId },

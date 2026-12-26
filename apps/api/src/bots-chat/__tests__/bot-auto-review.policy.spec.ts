@@ -6,8 +6,8 @@ import {
   composeAutoReview,
   ownerInstructionsFor,
   ownerMessagesFor,
-} from '../domain/bot-auto-review.policy';
-import { NO_PERMISSIONS } from '../domain/bot-tool-permission.policy';
+} from '../domain/approvals/bot-auto-review.policy';
+import { NO_PERMISSIONS } from '../domain/approvals/bot-tool-permission.policy';
 
 /**
  * Auto's reviewer, as a policy: what it is shown (the owner's own

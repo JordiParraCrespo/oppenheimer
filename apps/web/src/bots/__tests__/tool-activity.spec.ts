@@ -1,4 +1,3 @@
-import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
 import {
   groupSummary,
@@ -12,6 +11,7 @@ import {
   sharedKind,
   toolAction,
 } from '../lib/tool-activity';
+import { botMessage, botStep } from './bot-entities.spec-support';
 
 describe('readableOutput', () => {
   it('indents JSON and leaves anything else as it came', () => {
@@ -74,8 +74,7 @@ describe('liveWords', () => {
 });
 
 describe('liveOrb', () => {
-  const step = (name: string, input: Record<string, unknown> = {}) =>
-    ({ callId: 'c1', name, input, output: null }) as never;
+  const step = (name: string, input: Record<string, unknown> = {}) => botStep({ name, input });
 
   // What breaks this: a read or a search showing the solving orb, or a call
   // that changes something showing the searching globe.
@@ -145,16 +144,16 @@ describe('liveLabel', () => {
 
 describe('runningStep', () => {
   const activity = (outputs: (string | null)[]) =>
-    ({
+    botMessage({
       role: 'activity',
-      steps: outputs.map((output, index) => ({ callId: String(index), output })),
-    }) as unknown as BotMessageEntity;
+      steps: outputs.map((output, index) => botStep({ callId: String(index), output })),
+    });
 
   it('is the last call with no output yet, across the turn’s runs, and nothing once all answered', () => {
     const running = runningStep([activity(['ok']), activity(['ok', null])]);
     expect(running?.callId).toBe('1');
     expect(runningStep([activity(['ok', ''])])).toBeUndefined();
-    expect(runningStep([{ role: 'assistant' } as BotMessageEntity])).toBeUndefined();
+    expect(runningStep([botMessage({ role: 'assistant' })])).toBeUndefined();
   });
 });
 

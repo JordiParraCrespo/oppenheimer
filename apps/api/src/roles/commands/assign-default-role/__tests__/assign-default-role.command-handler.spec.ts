@@ -1,6 +1,10 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  roleRepositoryFake,
+  userRoleRepositoryFake,
+} from '../../../__tests__/roles-ports.spec-support';
 import type { RoleRepositoryPort } from '../../../database/role.repository.port';
 import type { UserRoleRepositoryPort } from '../../../database/user-role.repository.port';
 import { RoleErrors } from '../../../domain/role.errors';
@@ -21,8 +25,8 @@ describe('AssignDefaultRoleCommandHandler', () => {
       setRolesForUser: vi.fn().mockResolvedValue(undefined),
     };
     service = new AssignDefaultRoleCommandHandler(
-      roles as RoleRepositoryPort,
-      userRoles as UserRoleRepositoryPort,
+      roleRepositoryFake(roles),
+      userRoleRepositoryFake(userRoles),
     );
   });
 

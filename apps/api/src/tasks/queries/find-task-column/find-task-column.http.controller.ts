@@ -9,7 +9,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import {
   TASK_COLUMN_PAGE_DEFAULT,
   TASK_COLUMN_PAGE_MAX,
@@ -68,6 +68,11 @@ export class FindTaskColumnHttpController {
   @ApiQuery({ name: 'limit', required: false, type: Number, example: TASK_COLUMN_PAGE_DEFAULT })
   @ApiQuery({ name: 'cursor', required: false, type: String })
   @ApiResponse({ status: 200, type: TaskColumnPageResponseDto })
+  @ApiProblemResponse({
+    status: 400,
+    description: 'Not a status, a filter out of bounds, or a cursor this column did not issue',
+    code: ['VALIDATION_FAILED', 'GENERIC.ARGUMENT_INVALID'],
+  })
   async findColumn(
     @CurrentAccessScope() scope: AccessScope,
     @Param('status', new ZodValidationPipe(taskStatusSchema)) status: TaskStatus,

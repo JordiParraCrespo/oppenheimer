@@ -1,6 +1,6 @@
 import { useMilestone, useProject, useProjects } from '@oppenheimer/frontend-consumer/react';
 import { useTranslation } from 'react-i18next';
-import { readGate } from '../../../lib/read-gate';
+import { useFormGate } from '../../../hooks/use-form-gate';
 
 /**
  * What the milestone form opens on: the milestone edited, read by id since it
@@ -9,7 +9,7 @@ import { readGate } from '../../../lib/read-gate';
  *
  * The form waits for both: drawn without the milestone it would be a New
  * milestone, and without a project past the walk the field would say Choose
- * project over the id it saves.
+ * project over the id it saves. Once drawn it stays (`useFormGate`).
  */
 export function useMilestoneReads(milestoneId: string | undefined, projectId: string | undefined) {
   const { t } = useTranslation();
@@ -23,7 +23,7 @@ export function useMilestoneReads(milestoneId: string | undefined, projectId: st
   const startsOn = milestone?.projectId ?? projectId;
   const pickedRead = useProject(startsOn);
   const picked = pickedRead.data;
-  const gate = readGate([
+  const gate = useFormGate([
     {
       needed: milestoneId !== undefined && milestone === undefined,
       pending: milestoneRead.isPending,

@@ -3,7 +3,7 @@ import {
   heyApiSdk,
   type ScheduledMailResponseDto,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import { injectable } from 'inversify';
 import { GmailConnectionEntity } from './gmail-connection.entity';
 import { MailErrors } from './mail.errors';

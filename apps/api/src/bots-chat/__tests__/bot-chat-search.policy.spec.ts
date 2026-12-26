@@ -1,4 +1,4 @@
-import { searchWords, snippetAround } from '../domain/bot-chat-search.policy';
+import { searchWords, snippetAround } from '../domain/messages/bot-chat-search.policy';
 
 /**
  * A `search_chat` hit is a window of the message around what was searched

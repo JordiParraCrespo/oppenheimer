@@ -1,18 +1,17 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
 import { requireActiveProject } from '../../application/require-active-project.policy';
 import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import { SessionNotFailedError } from '../../application/session-errors.factory';
 import { SessionLaunchSpecFactory } from '../../application/session-launch.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import { SESSION_EVENT_KINDS, startCanBeRetried } from '../../domain/session-state.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SESSION_DISPATCH, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { RetrySessionCommand } from './retry-session.command';
@@ -54,7 +53,7 @@ export class RetrySessionCommandHandler
     // `startCanBeRetried` is the rule, asked again under the row's lock below;
     // this read of it only turns a refusal into SESSIONS_052 rather than a no-op.
     if (!startCanBeRetried(session.fold, session.place)) {
-      throw new AppError(SessionErrors.NOT_FAILED, {
+      throw new SessionNotFailedError({
         detail: session.cloudSessionId
           ? `Session ${session.slug} started at its vendor as ${session.cloudSessionId}; its task failed there`
           : `Session ${session.slug} is ${session.state}`,

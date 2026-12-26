@@ -1,4 +1,9 @@
-<!-- What the github tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-github-tools.factory.ts`, `bot-github-tool.mapper.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
+<!-- What the github tools tell a model: each tool's description (named for the tool), its parameters' (the tool, then the parameter), and its answers and refusals, from `bot-github-tools.factory.ts`, `bot-github-text.policy.ts`, `bot-issue-text.policy.ts`, `bot-pull-request-text.policy.ts`, `bot-pull-request-conversation.policy.ts`. The code reads each fragment by id and decides when it is said; the comment there says why. -->
+
+<!-- fragment: comment-unconfirmed -->
+<!-- A comment that was sent, or about to be, and no answer said whether GitHub took it. -->
+
+Not confirmed: the comment may already be on GitHub. Its sending began and no answer came back, so Oppenheimer did not send it again. Do not post it again on your own. Read the comments on GitHub first: if it is there, say so; if it is not, tell the person and ask before you post it.
 
 <!-- fragment: list-repositories -->
 
@@ -30,7 +35,12 @@ Installation {{id}} ({{accountLogin}}) is suspended or uninstalled, so its repos
 
 <!-- fragment: repositories-installation-unlisted -->
 
-Installation {{id}} ({{accountLogin}}) could not be listed: {{describeToolFailure}} Try again later, and tell the person if it keeps failing; the repositories above are complete for the other installations.
+Installation {{id}} ({{accountLogin}}) could not be listed: {{describeToolFailure}} Try again later, and tell the person if it keeps failing. Its repositories are missing from this list.
+
+<!-- fragment: repositories-installation-cut-short -->
+<!-- GitHub listed more repositories than one read takes: the rest are neither shown nor searched. -->
+
+Installation {{id}} ({{accountLogin}}) covers more repositories than could be read: only {{read}} of them were looked through. This list is partial, so a repository missing from it may still exist. Say that rather than that there is no such repository.
 
 <!-- fragment: repositories-none-match -->
 

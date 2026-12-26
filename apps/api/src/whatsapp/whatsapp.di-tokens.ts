@@ -1,6 +1,6 @@
 export const WHATSAPP_ACCOUNT_REPOSITORY = Symbol('WHATSAPP_ACCOUNT_REPOSITORY');
 export const WHATSAPP_MESSAGE_REPOSITORY = Symbol('WHATSAPP_MESSAGE_REPOSITORY');
-/** The host's linked device, reached over its runner link (bound by `links/`). */
+/** The host's linked device, reached over its runner link. */
 export const WHATSAPP_DEVICE = Symbol('WHATSAPP_DEVICE');
 /** Turns a voice note into what a speech model takes. */
 export const VOICE_NOTE_DECODER = Symbol('VOICE_NOTE_DECODER');

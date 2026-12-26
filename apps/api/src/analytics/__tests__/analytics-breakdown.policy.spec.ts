@@ -12,7 +12,7 @@ const session = (
   sessionId: string,
   projectId: string,
   attendedSeconds: number,
-  costUsd: number | null = 0,
+  costUsd: string | null = '0',
 ): AnalyticsSessionRow => ({
   sessionId,
   projectId,
@@ -33,9 +33,9 @@ describe('breakdownRows', () => {
     const rows = breakdownRows(
       'sessions',
       [
-        session('c', 'p', 60, 1),
-        session('b', 'p', 60, 2),
-        session('a', 'p', 60, 1),
+        session('c', 'p', 60, '1'),
+        session('b', 'p', 60, '2'),
+        session('a', 'p', 60, '1'),
         session('d', 'p', 120),
       ],
       new Map(),

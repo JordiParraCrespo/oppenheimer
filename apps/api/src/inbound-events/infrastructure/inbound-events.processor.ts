@@ -2,6 +2,7 @@ import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CommandBus } from '@nestjs/cqrs';
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Job, Queue } from 'bullmq';
 import { purgeInBatches } from '../../config/purge-in-batches';
@@ -17,11 +18,10 @@ const PURGE_JOB = 'purge';
 const SWEEP_JOB = 'sweep';
 const SCHEDULER_ID = 'inbound-events-retention-daily';
 const SWEEP_SCHEDULER_ID = 'inbound-events-sweep';
-const MINUTE = 60_000;
 /** A delivery unprocessed this long has outlived its job's retries. */
-const STALE_AFTER_MS = 15 * MINUTE;
+const STALE_AFTER = Duration.minutes(15);
 /** Past this it is not going to process; it is marked failed for a replay. */
-const ABANDON_AFTER_MS = 24 * 60 * MINUTE;
+const ABANDON_AFTER = Duration.days(1);
 const SWEEP_BATCH = 500;
 
 /**
@@ -55,7 +55,7 @@ export class InboundEventsProcessor extends WorkerHost implements OnApplicationB
     );
     await this.queue.upsertJobScheduler(
       SWEEP_SCHEDULER_ID,
-      { every: 5 * MINUTE },
+      { every: Duration.minutes(5).toMilliseconds() },
       { name: SWEEP_JOB },
     );
   }
@@ -68,10 +68,10 @@ export class InboundEventsProcessor extends WorkerHost implements OnApplicationB
     }
     if (job.name === PURGE_JOB) return this.purge();
     if (job.name === SWEEP_JOB) {
-      const now = Date.now();
+      const now = Time.now();
       return this.store.restageUnprocessed(
-        new Date(now - STALE_AFTER_MS),
-        new Date(now - ABANDON_AFTER_MS),
+        now.subtract(STALE_AFTER).toDate(),
+        now.subtract(ABANDON_AFTER).toDate(),
         SWEEP_BATCH,
       );
     }
@@ -81,11 +81,10 @@ export class InboundEventsProcessor extends WorkerHost implements OnApplicationB
 
   private async purge(): Promise<{ deliveries: number; events: number }> {
     const retention = this.config.getOrThrow<RetentionConfig>('retention');
-    const day = 24 * 60 * 60 * 1000;
-    const now = Date.now();
-    const deliveryCutoff = new Date(now - DELIVERY_RETENTION_DAYS * day);
+    const now = Time.now();
+    const deliveryCutoff = now.subtract(Duration.days(DELIVERY_RETENTION_DAYS)).toDate();
     // Normalized events: the trigger preview's week, with room to debug a recent run.
-    const eventCutoff = new Date(now - retention.inboundEventDays * day);
+    const eventCutoff = now.subtract(Duration.days(retention.inboundEventDays)).toDate();
     const deliveries = await purgeInBatches(
       (limit) => this.store.deleteDeliveriesBefore(deliveryCutoff, limit),
       retention,

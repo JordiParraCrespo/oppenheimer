@@ -33,8 +33,15 @@ func release(version string) domain.Release {
 	return domain.Release{Channel: "stable", Version: version, Artifact: domain.Artifact{URL: "https://r/x", SHA256: "ab"}}
 }
 
+func host(pinned string, activity domain.Activity, waitingSince time.Time) domain.Host {
+	return domain.Host{
+		Version: "1.0.0", Pinned: pinned, Activity: activity,
+		State: domain.State{WaitingSince: waitingSince},
+	}
+}
+
 func TestDecideTakesANewerVersionWhenTheHostIsQuiet(t *testing.T) {
-	plan := domain.Decide("1.0.0", release("1.1.0"), "", domain.Activity{}, time.Time{}, time.Now())
+	plan := domain.Decide(host("", domain.Activity{}, time.Time{}), release("1.1.0"), time.Now())
 
 	if plan.Action != domain.ActionUpdateNow {
 		t.Fatalf("plan = %+v, want an immediate update on an idle host", plan)
@@ -42,8 +49,16 @@ func TestDecideTakesANewerVersionWhenTheHostIsQuiet(t *testing.T) {
 }
 
 func TestDecideWaitsWhileSomeoneIsWatching(t *testing.T) {
-	plan := domain.Decide("1.0.0", release("1.1.0"), "",
-		domain.Activity{WorkingSessions: 1, AttachedClients: 2}, time.Now(), time.Now())
+	plan := domain.Decide(host("", domain.Activity{WorkingSessions: 1, AttachedClients: 2}, time.Now()), release("1.1.0"), time.Now())
+
+	if plan.Action != domain.ActionUpdate {
+		t.Fatalf("plan = %+v, want it to wait", plan)
+	}
+}
+
+// A host whose tmux does not answer may be in use: it waits like a busy one.
+func TestDecideWaitsWhenTheActivityCannotBeRead(t *testing.T) {
+	plan := domain.Decide(host("", domain.Activity{Unknown: true}, time.Time{}), release("1.1.0"), time.Now())
 
 	if plan.Action != domain.ActionUpdate {
 		t.Fatalf("plan = %+v, want it to wait", plan)
@@ -54,7 +69,7 @@ func TestDecideStopsWaitingAfterTheCap(t *testing.T) {
 	now := time.Now()
 	waiting := now.Add(-domain.SafeWindowCap - time.Minute)
 
-	plan := domain.Decide("1.0.0", release("1.1.0"), "", domain.Activity{WorkingSessions: 3}, waiting, now)
+	plan := domain.Decide(host("", domain.Activity{WorkingSessions: 3}, waiting), release("1.1.0"), now)
 
 	if plan.Action != domain.ActionUpdateNow {
 		t.Fatalf("plan = %+v, want the cap to win over a busy host", plan)
@@ -65,7 +80,7 @@ func TestDecideAppliesAnUrgentReleaseImmediately(t *testing.T) {
 	r := release("1.1.0")
 	r.Urgent = true
 
-	plan := domain.Decide("1.0.0", r, "", domain.Activity{WorkingSessions: 5, AttachedClients: 5}, time.Now(), time.Now())
+	plan := domain.Decide(host("", domain.Activity{WorkingSessions: 5, AttachedClients: 5}, time.Now()), r, time.Now())
 
 	if plan.Action != domain.ActionUpdateNow {
 		t.Fatalf("plan = %+v, want an urgent release to skip the window", plan)
@@ -73,7 +88,7 @@ func TestDecideAppliesAnUrgentReleaseImmediately(t *testing.T) {
 }
 
 func TestDecideRespectsAPin(t *testing.T) {
-	plan := domain.Decide("1.0.0", release("1.1.0"), "1.0.0", domain.Activity{}, time.Time{}, time.Now())
+	plan := domain.Decide(host("1.0.0", domain.Activity{}, time.Time{}), release("1.1.0"), time.Now())
 
 	if plan.Action != domain.ActionBlocked {
 		t.Fatalf("plan = %+v, want a pinned host to stay put", plan)
@@ -87,7 +102,7 @@ func TestDecideOverridesEvenAPinWhenTheRunnerIsTooOld(t *testing.T) {
 	r := release("2.0.0")
 	r.MinSupported = "1.5.0"
 
-	plan := domain.Decide("1.0.0", r, "1.0.0", domain.Activity{WorkingSessions: 4}, time.Time{}, time.Now())
+	plan := domain.Decide(host("1.0.0", domain.Activity{WorkingSessions: 4}, time.Time{}), r, time.Now())
 
 	if plan.Action != domain.ActionUpdateNow {
 		t.Fatalf("plan = %+v, want a required update to win", plan)
@@ -96,7 +111,7 @@ func TestDecideOverridesEvenAPinWhenTheRunnerIsTooOld(t *testing.T) {
 
 func TestDecideDoesNothingWhenAlreadyCurrentOrOlder(t *testing.T) {
 	for _, offered := range []string{"1.0.0", "0.9.0"} {
-		plan := domain.Decide("1.0.0", release(offered), "", domain.Activity{}, time.Time{}, time.Now())
+		plan := domain.Decide(host("", domain.Activity{}, time.Time{}), release(offered), time.Now())
 		if plan.Action != domain.ActionNone {
 			t.Fatalf("offered %s: plan = %+v, want none", offered, plan)
 		}

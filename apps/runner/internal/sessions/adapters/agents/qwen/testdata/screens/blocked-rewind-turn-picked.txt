@@ -1,0 +1,5 @@
+  │ Rewind Conversation                  │
+  │ Rewind to: now write it again │
+  │ › Restore conversation only │
+  │   Never mind │
+  │ ↑↓ to navigate · Enter to select · Esc to go back │

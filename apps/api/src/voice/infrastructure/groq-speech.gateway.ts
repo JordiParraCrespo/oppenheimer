@@ -2,7 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { UpstreamLimiter } from '@oppenheimer/backend-core';
 import { TRANSCRIPTION_MODELS, voiceModelFor } from '@oppenheimer/shared';
-import { VoiceErrors } from '../domain/voice.errors';
+import { VoiceRateLimitedError } from '../application/voice-errors.factory';
 import { exchangeSpeech, speechForm, workspaceKeyBucket } from './speech-request.util';
 import type { VoiceClip } from './speech-to-text.port';
 import type { GroqSpeechPort } from './workspace-speech.port';
@@ -26,12 +26,7 @@ export class GroqSpeechGateway implements GroqSpeechPort {
   private readonly limiter: UpstreamLimiter;
 
   constructor(@Optional() cache?: CacheService) {
-    this.limiter = new UpstreamLimiter(
-      'Groq speech-to-text',
-      VoiceErrors.RATE_LIMITED,
-      cache,
-      LIMITS,
-    );
+    this.limiter = new UpstreamLimiter('Groq speech-to-text', VoiceRateLimitedError, cache, LIMITS);
   }
 
   transcribe(clip: VoiceClip, apiKey: string): Promise<string> {

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { CacheService } from '@oppenheimer/backend-cache';
 import { UpstreamLimiter } from '@oppenheimer/backend-core';
-import { VoiceErrors } from '../domain/voice.errors';
+import { VoiceRateLimitedError } from '../application/voice-errors.factory';
 import { exchangeSpeech, speechForm } from './speech-request.util';
 import type { ChatgptSpeechAccess, ChatgptSpeechPort, VoiceClip } from './speech-to-text.port';
 
@@ -42,12 +42,7 @@ export class ChatgptSpeechGateway implements ChatgptSpeechPort {
   private readonly limiter: UpstreamLimiter;
 
   constructor(@Optional() cache?: CacheService) {
-    this.limiter = new UpstreamLimiter(
-      'ChatGPT dictation',
-      VoiceErrors.RATE_LIMITED,
-      cache,
-      LIMITS,
-    );
+    this.limiter = new UpstreamLimiter('ChatGPT dictation', VoiceRateLimitedError, cache, LIMITS);
   }
 
   async transcribe(clip: VoiceClip, access: ChatgptSpeechAccess): Promise<string> {

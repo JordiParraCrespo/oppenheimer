@@ -2,8 +2,8 @@
 
 Domain-Driven Hexagon building blocks for the API. Framework-agnostic — it has
 **no NestJS dependency** — so the domain layer stays pure. (TypeORM is a
-dependency only for the outbox building blocks; the domain bases don't
-touch it.) `Result`-based error
+dependency only of `./persistence`: the repository base, versioned writes and
+the outbox. `./domain` and `./paging` do not load it.) `Result`-based error
 handling comes from [`oxide.ts`](https://github.com/traverse1984/oxide.ts).
 
 See [`apps/api/ARCHITECTURE.md`](../../../apps/api/ARCHITECTURE.md) for how these
@@ -17,18 +17,24 @@ rules.
   `DomainPrimitive`, `Primitives`).
 - **CQRS bases**: `CommandBase`, `QueryBase`, `DomainEvent` (+ their metadata/props types).
 - **Ports**: `RepositoryPort` (`insert`, `save`, `findOneById`, `delete`),
-  `Paginated`, and the `Mapper` interface.
+  `Paginated`.
+- **Mappers**: `PersistenceMapper`, `ResponseMapper` and `Mapper`, which is
+  both ([which one](#which-mapper-contract)).
 - **Repository base**: `TypeOrmRepositoryBase`, the port's four methods for a
   non-tenant TypeORM adapter (map, write through `writeWithEvents`, map back;
-  `idColumn` for a table keyed by something other than `id`). Tenant-scoped
-  adapters use `ScopedRepositoryBase` from `@oppenheimer/backend-authz`
-  instead.
+  `idColumn` for a table keyed by something other than `id`). `delete` stages
+  its events only when it removed the row. Tenant-scoped adapters use
+  `ScopedRepositoryBase` from `@oppenheimer/backend-authz` instead.
 - **Optimistic concurrency, the default write of an existing aggregate**:
   `VersionedAggregateRoot` (carries the row's version), `writeVersioned`
   (one `UPDATE … WHERE id AND version` that bumps it, or throws
   `VersionConflictException`), `TypeOrmRepositoryBase.saveVersioned` (the
   same inside `writeWithEvents`), and `retryOnVersionConflict` for the
   handler that decides again on a fresh read.
+- **Constraint violations**: `uniqueViolationOf(error)` and
+  `foreignKeyViolationOf(error)`, the name of the constraint a refused write
+  broke, or `null` when it failed for another reason. A repository compares it
+  with the constraint it expects and rethrows the rest.
 - **Exceptions**: `ExceptionBase`, `NotFoundException`,
   `ConflictException`, `VersionConflictException`, `ArgumentInvalidException`, `ArgumentNotProvidedException`,
   `ArgumentOutOfRangeException`.
@@ -38,9 +44,12 @@ rules.
   aggregate write; claim with
   `FOR UPDATE SKIP LOCKED`; retries with backoff and expiring leases, renewed
   by `extendLease` while a batch is delivered and fenced on the owner; a
-  fire-and-forget `wake()`; `deleteProcessedBefore` for retention),
+  fire-and-forget `wake()`; `deleteProcessedBefore` for retention;
+  `OutboxService` is the whole API, and the statements on stored rows sit in
+  the internal `OutboxDeliveryRepository`, which no entrypoint exports),
   `OutboxRelay` (a drain loop that runs one drain at a time and folds wakes
-  into one more pass, + publisher contract), `OutboxMessageSchema`
+  into one more pass, and whose `stop()` waits for the batch being delivered
+  and leaves the rest pending, + publisher contract), `OutboxMessageSchema`
   (decorator-free `EntitySchema` for the `outbox_message` table), and
   `TIMESTAMP_COLUMN_TYPE` — `timestamptz`, the type its dates and every date
   column of the API's ORM entities are stored as.
@@ -63,6 +72,45 @@ rules.
 import { AggregateRoot, type RepositoryPort } from "@oppenheimer/backend-ddd";
 ```
 
+Four entrypoints, each with `types`, `import` and `require` (and
+`typesVersions` for TypeScript's `node` resolution, which the API compiles
+with):
+
+| Entrypoint | Holds | Loads |
+| --- | --- | --- |
+| `@oppenheimer/backend-ddd/domain` | `Entity`, `AggregateRoot`, `VersionedAggregateRoot`, `ValueObject`, `DomainEvent`, `CommandBase`, `QueryBase`, the exceptions, `RepositoryPort`, `Paginated`, `Mapper`, `ResponseMapper`, `RequestContextService` | Node built-ins only |
+| `@oppenheimer/backend-ddd/paging` | the cursor contract: `CursorCodec`, `keysetCursorOf`, `listCursorOf`, `isPrintedTimestamptz`, `KeysetCursor` and the policy types | Node built-ins only |
+| `@oppenheimer/backend-ddd/persistence` | `TypeOrmRepositoryBase`, `PersistenceMapper`, `writeVersioned`, `retryOnVersionConflict`, `uniqueViolationOf`, `foreignKeyViolationOf`, the outbox, `TIMESTAMP_COLUMN_TYPE`, all of paging (`./paging`, `keysetAfter`, `keysetPage`) | TypeORM |
+| `@oppenheimer/backend-ddd` | `./domain` and `./persistence`, so everything | TypeORM |
+
+A domain layer imports `/domain`, and `/paging` in a cursor policy; so does a
+package that needs no TypeORM of its own. The root is `export *`, so a class is the same binding whichever
+entrypoint it came from and `instanceof` holds across them.
+`src/__tests__/entrypoints.spec.ts` holds the split, and
+`built-entrypoints.spec.ts` what each built entrypoint loads.
+
+### Which mapper contract
+
+| The mapper | Implements | From |
+| --- | --- | --- |
+| stores and loads an aggregate, and answers no client from it alone | `PersistenceMapper<Entity, Row>`: `toPersistence`, `toDomain` | `./persistence` |
+| only answers a client | `ResponseMapper<Entity, Response>`: `toResponse` | `./domain` |
+| does all three | `Mapper<Entity, Row, Response>`, which extends both | `./domain` |
+
+`TypeOrmRepositoryBase` asks for a `PersistenceMapper`, so a repository takes
+a mapper with no `toResponse`, and a whole `Mapper` still fits. The three are
+types: none loads anything. A class that already implements `Mapper` stays as
+it is, and none is split in two to use the narrower ones.
+
+```ts
+import type { PersistenceMapper } from "@oppenheimer/backend-ddd/persistence";
+
+export class RunMapper implements PersistenceMapper<RunEntity, RunOrmEntity> {
+  toPersistence(run: RunEntity): RunOrmEntity { /* … */ }
+  toDomain(row: RunOrmEntity): RunEntity { /* … */ }
+}
+```
+
 ## Scripts
 
 ```bash
@@ -72,4 +120,4 @@ pnpm dev     # tsc --watch
 
 ## Consumed by
 
-`apps/api`, `@oppenheimer/backend-core`.
+`apps/api`, `@oppenheimer/backend-core`, `@oppenheimer/backend-error-reporting`.

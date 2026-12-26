@@ -1,11 +1,11 @@
-import type { ConfigService } from '@nestjs/config';
-import type { AccessScope } from '@oppenheimer/backend-authz';
+import { ConfigService } from '@nestjs/config';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import type { BotStreamEvent } from '@oppenheimer/shared';
 import Redis from 'ioredis';
 import { firstValueFrom, type Observable, take, toArray } from 'rxjs';
 import { useTestRedis } from '../../__tests__/integration-services';
+import { storedBot } from '../../bots/__tests__/stored-bot.spec-support';
 import type { BotLookupPort } from '../../bots/application/bot-lookup.port';
-import type { BotEntity } from '../../bots/domain/bot.entity';
 import { redisConfigFromEnv, redisConnectionOptions } from '../../config/redis.config';
 import { RedisPubSubAdapter } from '../../redis/infrastructure/redis-pub-sub.adapter';
 import { RedisBotStreamAdapter } from '../infrastructure/redis-bot-stream.adapter';
@@ -32,9 +32,9 @@ describe('Bot stream (integration)', () => {
     await useTestRedis();
     const config = redisConfigFromEnv();
     redis = new Redis(redisConnectionOptions(config));
-    pubSub = new RedisPubSubAdapter(redis, { get: () => config } as unknown as ConfigService);
+    pubSub = new RedisPubSubAdapter(redis, new ConfigService({ redis: config }));
     stream = new RedisBotStreamAdapter(pubSub, redis);
-    const lookup = { bot: async () => ({}) as BotEntity } satisfies BotLookupPort;
+    const lookup = { bot: async () => storedBot() } satisfies BotLookupPort;
     handler = new StreamBotQueryHandler(lookup, stream);
   });
 
@@ -50,7 +50,7 @@ describe('Bot stream (integration)', () => {
   /** A chat opening on the bot: the first `count` frames it is sent, keepalives aside. */
   async function connect(botId: string, count: number): Promise<BotStreamFrame[]> {
     const frames = (await handler.execute(
-      new StreamBotQuery({} as AccessScope, botId),
+      new StreamBotQuery(emptyScope('owner-1', 'org-1'), botId),
     )) as Observable<BotStreamFrame>;
     return firstValueFrom(frames.pipe(take(count), toArray()));
   }

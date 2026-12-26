@@ -1,12 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CacheService, issueSingleUseTicket } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
-import { HostErrors } from '../domain/hosts.errors';
-import {
-  DESKTOP_SOCKET_PATH,
-  DESKTOP_TICKET_PREFIX,
-  type DesktopTicket,
-} from './desktop-ticket.port';
+import { DESKTOP_SOCKET_PATH, type DesktopTicket, desktopTicketKey } from './desktop-ticket.port';
+import { HostDesktopTicketUnavailableError } from './host-errors.factory';
 
 /** Single use, and long enough for a cold radio's DNS, TLS and upgrade (`AttachTicketFactory`). */
 export const DESKTOP_TICKET_TTL_SECONDS = 60;
@@ -30,11 +25,11 @@ export class DesktopTicketFactory {
   async issue(claim: DesktopTicket): Promise<IssuedDesktopTicket> {
     const issued = await issueSingleUseTicket(
       this.cache,
-      DESKTOP_TICKET_PREFIX,
+      desktopTicketKey,
       claim,
       DESKTOP_TICKET_TTL_SECONDS,
     );
-    if (!issued) throw new AppError(HostErrors.DESKTOP_TICKET_UNAVAILABLE);
+    if (!issued) throw new HostDesktopTicketUnavailableError();
     return { ...issued, url: DESKTOP_SOCKET_PATH };
   }
 }

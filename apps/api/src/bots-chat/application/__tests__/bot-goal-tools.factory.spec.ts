@@ -6,16 +6,19 @@
  * word without the reviewer; blocked ending a goal the owner could resume;
  * ending or replacing a goal leaving its waiting continuation to run.
  */
+
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { botGoalRepositoryFake } from '../../__tests__/bot-chat-ports.spec-support';
+import { botGoalResolverFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { BotGoalMapper } from '../../bot-goal.mapper';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
-import { BotGoalEntity } from '../../domain/bot-goal.entity';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import type { BotGoalResolver } from '../bot-goal.resolver';
-import { BotGoalToolsFactory } from '../bot-goal-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotGoalEntity } from '../../domain/follow-ups/bot-goal.entity';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import type { BotGoalResolver } from '../follow-ups/bot-goal.resolver';
+import { BotGoalToolsFactory } from '../follow-ups/bot-goal-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
 
 function open(objective = 'Triage the bugs'): BotGoalEntity {
   return BotGoalEntity.set({
@@ -41,14 +44,15 @@ function setup(stored: BotGoalEntity | null = null, origin: BotToolContext['orig
     cancelWaiting: vi.fn<BotGoalResolver['cancelWaiting']>(async () => undefined),
   };
   const factory = new BotGoalToolsFactory(
-    goals as unknown as BotGoalRepositoryPort,
-    goalsOf as unknown as BotGoalResolver,
+    botGoalRepositoryFake(goals),
+    botGoalResolverFake(goalsOf),
     new BotGoalMapper(),
   );
   const context: BotToolContext = {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'Europe/Madrid',

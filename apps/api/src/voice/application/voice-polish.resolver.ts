@@ -8,6 +8,7 @@ import {
 import type { PolishLlmPort } from '../infrastructure/polish-llm.port';
 import { POLISH_LLM } from '../voice.di-tokens';
 import type { PolishModel } from './speech-provider.port';
+import { noPolishLog } from './voice-polish-log.factory';
 
 /**
  * Tidies a transcript into writing, after the speech model has heard it.
@@ -57,9 +58,7 @@ export class VoicePolishResolver {
       });
       return cleanPolished(completion.text, raw);
     } catch (error) {
-      this.logger.warn(
-        `No polish; using the transcript as heard: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn(noPolishLog(error));
       return null;
     }
   }

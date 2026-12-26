@@ -14,6 +14,9 @@ export interface RedisPubSubPort {
    * subscription, which then hears nothing more: what was published while it
    * was down never arrives, so the caller reads again and subscribes afresh.
    * Answers the call that ends the subscription.
+   *
+   * Neither callback can fail another subscription: what one throws is
+   * logged, once per subscription and callback, and the subscription stays.
    */
   subscribe(
     channels: readonly string[],

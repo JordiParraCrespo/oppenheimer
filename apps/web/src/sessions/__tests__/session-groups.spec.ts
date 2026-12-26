@@ -4,8 +4,8 @@ import {
   sessionCheckout,
   sessionEntity,
 } from '@oppenheimer/frontend-consumer/testing';
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import { currentProjectOf, emptyMessage, shownGroups } from '../lib/session-groups';
 
 /**
@@ -59,8 +59,7 @@ describe('shownGroups', () => {
 });
 
 describe('emptyMessage', () => {
-  const t = ((key: string, values?: Record<string, string>) =>
-    values ? `${key}:${values.query}` : key) as unknown as TFunction;
+  const t = echoTranslator((key, values) => (values ? `${key}:${values.query}` : key));
 
   it('says the project is empty when nothing narrows the list', () => {
     expect(emptyMessage(t, false, '')).toBe('sessions.sidebar.emptyProject');

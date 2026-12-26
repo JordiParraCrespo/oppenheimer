@@ -62,14 +62,23 @@ export class RepositoryListMetaDto {
   totalPages!: number;
 }
 
+/** The same, of a listing GitHub gives a bounded number of pages of. */
+export class CappedRepositoryListMetaDto extends RepositoryListMetaDto {
+  @ApiProperty({
+    description:
+      'GitHub lists more than the ten thousand rows this API reads: `total` counts the ones read, and one that is missing may still exist.',
+  })
+  stoppedShort!: boolean;
+}
+
 /** One page of the repositories an installation covers, in GitHub's order. */
 export class RepositoryPageResponseDto extends PaginatedResponseDto(
   RepositoryResponseDto,
-  RepositoryListMetaDto,
+  CappedRepositoryListMetaDto,
 ) {}
 
 /** One page of a repository's branches, the default first. */
 export class RepositoryBranchPageResponseDto extends PaginatedResponseDto(
   RepositoryBranchResponseDto,
-  RepositoryListMetaDto,
+  CappedRepositoryListMetaDto,
 ) {}

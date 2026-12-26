@@ -1,5 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { pullRequestReadFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { PullRequestReadPort } from '../../../../github/application/pull-request-read.port';
 import type { CiFindingRepositoryPort } from '../../../database/ci-finding.repository.port';
 import type { CiFindingEntity } from '../../../domain/ci-finding.entity';
@@ -48,10 +49,7 @@ function setup(checks: { value: unknown; refusal: string | null }) {
     tallyIn: vi.fn(),
     latestIn: vi.fn(),
   } satisfies CiFindingRepositoryPort;
-  const handler = new RecordCiFindingsCommandHandler(
-    access as unknown as PullRequestReadPort,
-    findings,
-  );
+  const handler = new RecordCiFindingsCommandHandler(pullRequestReadFake(access), findings);
   const run = (...checksFound: string[]) =>
     handler.execute(
       new RecordCiFindingsCommand({

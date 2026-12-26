@@ -38,7 +38,7 @@ export function TaskEditor({
   const today = useToday();
   const { task, projects, milestones, error } = useSuspenseTaskDialog(taskId);
   const projectSearch = useProjectFieldSearch();
-  const { waiting, failed, ...filed } = useTaskFiling({
+  const { drawn, waiting, failed, ...filed } = useTaskFiling({
     taskId,
     task,
     filter,
@@ -57,22 +57,23 @@ export function TaskEditor({
       </>
     );
   if (waiting) return <TaskEditorSkeleton existing={Boolean(task)} />;
-  if (failed)
-    return (
-      <ErrorAlert
-        error={failed.error}
-        fallback={t('tasks.dialog.loadFailed')}
-        action={
-          <Button variant="ghost" size="sm" onClick={() => void failed.refetch()}>
-            {t('common.retry')}
-          </Button>
-        }
-      />
-    );
+  const filingAlert = failed ? (
+    <ErrorAlert
+      error={failed.error}
+      fallback={t('tasks.dialog.loadFailed')}
+      action={
+        <Button variant="ghost" size="sm" onClick={() => void failed.refetch()}>
+          {t('common.retry')}
+        </Button>
+      }
+    />
+  ) : null;
+  if (!drawn) return filingAlert;
 
   return (
-    <>
+    <div className="flex flex-col gap-5">
       {alert}
+      {filingAlert}
       <TaskForm
         values={
           task
@@ -114,6 +115,6 @@ export function TaskEditor({
           onConfirm={() => removal.confirm(task.id)}
         />
       ) : null}
-    </>
+    </div>
   );
 }

@@ -4,7 +4,7 @@ import { requireOrganization } from '@oppenheimer/backend-authz';
 import type { PlacesUsage } from '@oppenheimer/shared';
 import { PLACES_USAGE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { PlacesUsageRepositoryPort } from '../../database/places-usage.repository.port';
-import { placesBillingMonthOf, placesUsageOf } from '../../domain/places-usage.policy';
+import { placesBillingMonthOf, placesUsageOf } from '../../domain/places/places-usage.policy';
 import { FindPlacesUsageQuery } from './find-places-usage.query';
 
 /**

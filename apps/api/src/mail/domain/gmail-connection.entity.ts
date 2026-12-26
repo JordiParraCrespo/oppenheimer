@@ -3,7 +3,7 @@ import {
   AggregateRoot,
   ArgumentInvalidException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { GMAIL_LABEL_MAX, type GmailWatchState } from '@oppenheimer/shared';
 import { type GmailWatchCheck, watchStateOf } from './mail-watch.policy';
 

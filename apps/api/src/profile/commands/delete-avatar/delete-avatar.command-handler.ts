@@ -6,9 +6,9 @@ import type { SessionCachePort } from '../../../auth/application/session-cache.p
 import { SESSION_CACHE } from '../../../auth/auth.di-tokens';
 import type { UserRepositoryPort } from '../../../users/database/user.repository.port';
 import { USER_REPOSITORY } from '../../../users/user.di-tokens';
-import { ProfileErrors } from '../../domain/profile.errors';
 import type { AvatarStoragePort } from '../../infrastructure/avatar-storage.port';
 import { AVATAR_STORAGE } from '../../profile.di-tokens';
+import { ProfileNotFoundError } from '../../profile-error.mapper';
 import { DeleteAvatarCommand } from './delete-avatar.command';
 
 /**
@@ -32,12 +32,12 @@ export class DeleteAvatarCommandHandler
   ) {}
 
   async execute(command: DeleteAvatarCommand): Promise<AggregateID> {
-    const found = await this.userRepository.findOneById(command.userId);
-    const user = requireFound(found, ProfileErrors.NOT_FOUND);
-    const previousKey = user.avatarUrl;
-
-    user.updateProfile({ avatarUrl: null });
-    await this.userRepository.save(user);
+    let previousKey = null as string | null;
+    const edited = await this.userRepository.edit(command.userId, (account) => {
+      previousKey = account.avatarUrl;
+      account.updateProfile({ avatarUrl: null });
+    });
+    const user = requireFound(edited, ProfileNotFoundError);
     await this.sessionCache.refreshUser(user.id);
     await this.avatars.remove(previousKey);
 

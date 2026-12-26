@@ -46,6 +46,9 @@ export interface ToolRow extends ToolCalls {
 
 /** A tool ranked by the share of its reported calls that failed, 0 to 1. */
 export interface FailingToolRow extends ToolRow {
+  /** Never null here: a tool no agent reported on has no rate. */
+  errors: number;
+  /** Unrounded, so ranking never ties on a rounded figure; the response rounds it. */
   rate: number;
 }
 
@@ -98,7 +101,7 @@ export function failingTools(tools: readonly ToolRow[], limit: number): FailingT
   return tools
     .flatMap((row) =>
       row.errors !== null && row.errors > 0 && row.measuredCalls >= TOOL_FAILURE_RATE_MIN_CALLS
-        ? [{ ...row, rate: row.errors / row.measuredCalls }]
+        ? [{ ...row, errors: row.errors, rate: row.errors / row.measuredCalls }]
         : [],
     )
     .sort((a, b) => b.rate - a.rate || b.calls - a.calls || byName(a, b))

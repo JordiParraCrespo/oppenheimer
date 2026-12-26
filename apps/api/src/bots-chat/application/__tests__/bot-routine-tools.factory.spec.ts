@@ -1,16 +1,41 @@
-import type { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { emptyScope } from '@oppenheimer/backend-authz';
+import { z } from 'zod';
+import { commandBusFake, queryBusFake } from '../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../__tests__/port-fake.spec-support';
+import {
+  routine as storedRoutine,
+  triggers,
+} from '../../../automations/__tests__/automation-rows.spec-support';
 import { SaveBotRoutineCommand } from '../../../automations/commands/save-bot-routine/save-bot-routine.command';
-import type { AutomationEntity } from '../../../automations/domain/automation.entity';
+import { AutomationEntity } from '../../../automations/domain/automation.entity';
 import { GmailConnectionEntity } from '../../../mail/domain/gmail-connection.entity';
 import { FindGmailConnectionsQuery } from '../../../mail/queries/find-gmail-connections/find-gmail-connections.query';
+import { approvedWriteFake } from '../../__tests__/bots-chat-collaborators.spec-support';
 import { routineTriggers } from '../../bot-routine-tool.mapper';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
-import type { BotApprovalRequesterPort } from '../bot-approval-requester.port';
-import { BotMailAccountsResolver } from '../bot-mail-accounts.resolver';
-import { BotRoutineToolsFactory } from '../bot-routine-tools.factory';
-import type { BotToolContext } from '../bot-tool.factory';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotApprovalRequesterPort } from '../approvals/bot-approval-requester.port';
+import { BotRoutineToolsFactory } from '../follow-ups/bot-routine-tools.factory';
+import { BotMailAccountsResolver } from '../mail/bot-mail-accounts.resolver';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+
+const watch = watchUnexpectedCalls();
+
+/** The stored triggers of a card that watches mail, as `routineTriggers` takes them. */
+const MAIL_TRIGGERS = z.array(
+  z.strictObject({
+    source: z.literal('gmail'),
+    account: z.string(),
+    query: z.string().optional(),
+    track: z
+      .strictObject({
+        key_after: z.string(),
+        states: z.array(z.string()),
+        reconcile_days: z.number().optional(),
+      })
+      .optional(),
+  }),
+);
 
 /**
  * `update_routine`, as Grok Bot's one routine tool: what it asks for and what
@@ -23,13 +48,27 @@ import type { BotToolContext } from '../bot-tool.factory';
  */
 const ROUTINE = '0d9f6a4e-0000-4000-8000-000000000001';
 
-const routine = {
+const routine = AutomationEntity.create({
   id: ROUTINE,
-  name: 'Morning PR digest',
-  isPaused: false,
-  triggers: [],
-  revision: { prompt: 'List the open pull requests.' },
-} as unknown as AutomationEntity;
+  props: {
+    ...storedRoutine().getProps(),
+    name: 'Morning PR digest',
+    triggers: [triggers().schedule],
+    target: {
+      kind: 'bot',
+      botId: 'bot-1',
+      credentialScopes: null,
+      revision: {
+        kind: 'bot',
+        id: 'revision-1',
+        number: 1,
+        prompt: 'List the open pull requests.',
+        createdByUserId: 'owner-1',
+        createdAt: new Date('2026-12-01T08:00:00Z'),
+      },
+    },
+  },
+});
 
 const ACCOUNT = GmailConnectionEntity.connect({
   organizationId: 'org-1',
@@ -42,15 +81,15 @@ const ACCOUNT = GmailConnectionEntity.connect({
 });
 
 function setup(ranCommand: string | null = null) {
-  const execute = vi.fn(async () => ROUTINE);
-  const commandBus = { execute } as unknown as CommandBus;
-  const queryBus = {
-    execute: vi.fn(async (query: unknown) =>
+  const execute = vi.fn(async (_command: unknown) => ROUTINE);
+  const commandBus = commandBusFake(execute);
+  const queryBus = queryBusFake(
+    vi.fn(async (query: unknown) =>
       query instanceof FindGmailConnectionsQuery
         ? [ACCOUNT]
         : { automations: [routine], digests: new Map() },
     ),
-  } as unknown as QueryBus;
+  );
   const [tool] = new BotRoutineToolsFactory(
     commandBus,
     queryBus,
@@ -66,6 +105,7 @@ function setup(ranCommand: string | null = null) {
     owner: emptyScope('owner-1', 'org-1'),
     organizationId: 'org-1',
     botId: 'bot-1',
+    conversationId: 'bot-1',
     turnId: 'turn-1',
     homeHostId: null,
     timeZone: 'Europe/Madrid',
@@ -144,7 +184,7 @@ describe('update_routine', () => {
     const [request] = approvals.request.mock.calls[0];
     expect(request.summary).toContain('the state of each Shipment in');
     expect(request.summary).toContain('(delivered, shipped)');
-    expect(routineTriggers(request.input.triggers, 'Europe/Madrid')).toEqual({
+    expect(routineTriggers(MAIL_TRIGGERS.parse(request.input.triggers), 'Europe/Madrid')).toEqual({
       triggers: [
         {
           source: 'gmail',
@@ -191,11 +231,9 @@ describe('update_routine', () => {
 
   it("saves an approved routine with the turn's zone and the turn's credential scopes", async () => {
     const { execute } = setup();
-    const queryBus = {
-      execute: vi.fn(async () => ({ automations: [], digests: new Map() })),
-    } as unknown as QueryBus;
+    const queryBus = queryBusFake(vi.fn(async () => ({ automations: [], digests: new Map() })));
     const [tool] = new BotRoutineToolsFactory(
-      { execute } as unknown as CommandBus,
+      commandBusFake(execute),
       queryBus,
       new BotMailAccountsResolver(queryBus),
     ).definitions();
@@ -205,14 +243,15 @@ describe('update_routine', () => {
         owner: emptyScope('owner-1', 'org-1'),
         organizationId: 'org-1',
         botId: 'bot-1',
+        conversationId: 'bot-1',
         turnId: 'turn-1',
         homeHostId: null,
         timeZone: 'Europe/Madrid',
         permission: 'auto',
-        permissions: NO_PERMISSIONS,
         budget: new BotTurnBudget(),
         credentialScopes: ['automations:write'],
         approvalId: 'approval-1',
+        ...watch(approvedWriteFake()),
       },
       new AbortController().signal,
     );

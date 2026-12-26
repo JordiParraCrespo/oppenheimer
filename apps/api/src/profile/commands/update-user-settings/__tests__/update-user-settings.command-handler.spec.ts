@@ -1,5 +1,5 @@
-import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { userSettingsRepositoryFake } from '../../../__tests__/profile-ports.spec-support';
 import type { UserSettingsRepositoryPort } from '../../../database/user-settings.repository.port';
 import { UserSettingsEntity } from '../../../domain/user-settings.entity';
 import { UpdateUserSettingsCommand } from '../update-user-settings.command';
@@ -16,43 +16,37 @@ const COMMAND = new UpdateUserSettingsCommand({
 
 describe('UpdateUserSettingsCommandHandler', () => {
   let service: UpdateUserSettingsCommandHandler;
-  let repo: Pick<UserSettingsRepositoryPort, 'findOneById' | 'save'>;
+  let repo: Pick<UserSettingsRepositoryPort, 'edit'>;
+  /** The account's row as the repository hands it to an edit: its own, or the defaults. */
+  let stored: UserSettingsEntity;
 
   beforeEach(() => {
+    stored = UserSettingsEntity.createDefault('user-uuid');
     repo = {
-      findOneById: vi.fn().mockResolvedValue(None),
-      save: vi.fn().mockImplementation(async (entity) => entity),
+      edit: vi.fn(async (_userId, change) => {
+        change(stored);
+        return stored;
+      }),
     };
-    service = new UpdateUserSettingsCommandHandler(repo as UserSettingsRepositoryPort);
+    service = new UpdateUserSettingsCommandHandler(userSettingsRepositoryFake(repo));
   });
 
-  it('creates the record on a first save', async () => {
+  it('replaces every preference the pane shows, and answers the account’s id', async () => {
     const id = await service.execute(COMMAND);
 
     expect(id).toBe('user-uuid');
-    const saved = vi.mocked(repo.save).mock.calls[0][0] as UserSettingsEntity;
-    expect(saved.userId).toBe('user-uuid');
-    expect(saved.theme).toBe('dark');
-    expect(saved.locale).toBe('en');
-    expect(saved.density).toBe('compact');
-    expect(saved.weeklyDigest).toBe(false);
-    expect(saved.productUpdates).toBe(true);
-  });
-
-  it('updates the existing record rather than making a second one', async () => {
-    const existing = UserSettingsEntity.createDefault('user-uuid');
-    repo.findOneById = vi.fn().mockResolvedValue(Some(existing));
-
-    await service.execute(COMMAND);
-
-    expect(repo.save).toHaveBeenCalledWith(existing);
-    expect(existing.theme).toBe('dark');
+    expect(repo.edit).toHaveBeenCalledWith('user-uuid', expect.any(Function));
+    expect(stored.theme).toBe('dark');
+    expect(stored.locale).toBe('en');
+    expect(stored.density).toBe('compact');
+    expect(stored.weeklyDigest).toBe(false);
+    expect(stored.productUpdates).toBe(true);
   });
 
   it('writes defaults back over saved non-default preferences', async () => {
     // The reset path: switching back to comfortable, or opting out of product
     // updates, must replace the saved value rather than leave it stuck.
-    const existing = UserSettingsEntity.create({
+    stored = UserSettingsEntity.create({
       id: 'user-uuid',
       props: {
         theme: 'light',
@@ -64,7 +58,6 @@ describe('UpdateUserSettingsCommandHandler', () => {
         attentionIdleSeconds: 60,
       },
     });
-    repo.findOneById = vi.fn().mockResolvedValue(Some(existing));
 
     await service.execute(
       new UpdateUserSettingsCommand({
@@ -77,9 +70,8 @@ describe('UpdateUserSettingsCommandHandler', () => {
       }),
     );
 
-    expect(repo.save).toHaveBeenCalledWith(existing);
-    expect(existing.density).toBe('comfortable');
-    expect(existing.weeklyDigest).toBe(false);
-    expect(existing.productUpdates).toBe(false);
+    expect(stored.density).toBe('comfortable');
+    expect(stored.weeklyDigest).toBe(false);
+    expect(stored.productUpdates).toBe(false);
   });
 });

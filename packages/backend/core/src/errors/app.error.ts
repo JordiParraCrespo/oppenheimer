@@ -1,5 +1,5 @@
 import { HttpException } from '@nestjs/common';
-import { type ErrorDefinition } from '@oppenheimer/backend-ddd';
+import { type ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export type { ErrorDefinition };
 

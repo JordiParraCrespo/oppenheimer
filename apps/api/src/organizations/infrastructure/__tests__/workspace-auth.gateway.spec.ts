@@ -1,26 +1,26 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const api = vi.hoisted(() => ({
+  createTeam: vi.fn(),
+  updateTeam: vi.fn(),
+  removeTeam: vi.fn(),
+  setActiveTeam: vi.fn(),
+  listOrganizationTeams: vi.fn(),
+  listUserTeams: vi.fn(),
+  listTeamMembers: vi.fn(),
+  addTeamMember: vi.fn(),
+  removeTeamMember: vi.fn(),
+}));
+
 vi.mock('../../../auth/infrastructure/better-auth.config', () => ({
   auth: {
-    api: {
-      createTeam: vi.fn(),
-      updateTeam: vi.fn(),
-      removeTeam: vi.fn(),
-      setActiveTeam: vi.fn(),
-      listOrganizationTeams: vi.fn(),
-      listUserTeams: vi.fn(),
-      listTeamMembers: vi.fn(),
-      addTeamMember: vi.fn(),
-      removeTeamMember: vi.fn(),
-    },
+    api,
   },
 }));
 
-import { auth } from '../../../auth/infrastructure/better-auth.config';
 import { WorkspaceAuthGateway } from '../workspace-auth.gateway';
 
-const api = auth.api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 const headers: IncomingHttpHeaders = { cookie: 'session=abc' };
 
 const workspace = {

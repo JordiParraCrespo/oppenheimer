@@ -16,7 +16,7 @@ import {
   searchQueryOf,
   type WalkedPage,
   walkPages,
-} from '@oppenheimer/frontend-core';
+} from '@oppenheimer/frontend-core/kernel';
 import { PAGINATION } from '@oppenheimer/shared/constants';
 import {
   MILESTONES_QUERY_MAX,
@@ -80,32 +80,32 @@ function toPlanStats(data: PlanStatsResponseDto): PlanStats {
 }
 
 function toTask(data: TaskResponseDto): Task {
-  return new TaskEntity(
-    data.id,
-    data.projectId,
-    data.milestoneId ?? null,
-    data.status,
-    data.rank,
-    data.title,
-    data.notes,
-    data.dueDate ?? null,
-    data.dueTime ?? null,
-    data.completedAt ? new Date(data.completedAt) : null,
-    data.sessions.map((link) => ({
+  return new TaskEntity({
+    id: data.id,
+    projectId: data.projectId,
+    milestoneId: data.milestoneId ?? null,
+    status: data.status,
+    rank: data.rank,
+    title: data.title,
+    notes: data.notes,
+    dueDate: data.dueDate ?? null,
+    dueTime: data.dueTime ?? null,
+    completedAt: data.completedAt ? new Date(data.completedAt) : null,
+    sessions: data.sessions.map((link) => ({
       sessionId: link.sessionId,
       origin: link.origin,
       linkedAt: new Date(link.linkedAt),
     })),
-    new Date(data.createdAt),
-    new Date(data.updatedAt),
-    data.blockedReason ?? null,
-    data.version,
-    data.focusDate ?? null,
-    data.origin,
-    data.triagedAt ? new Date(data.triagedAt) : null,
-    data.priority ?? null,
-    data.offTodo ?? false,
-  );
+    createdAt: new Date(data.createdAt),
+    updatedAt: new Date(data.updatedAt),
+    blockedReason: data.blockedReason ?? null,
+    version: data.version,
+    focusDate: data.focusDate ?? null,
+    origin: data.origin,
+    triagedAt: data.triagedAt ? new Date(data.triagedAt) : null,
+    priority: data.priority ?? null,
+    offTodo: data.offTodo ?? false,
+  });
 }
 
 function toMilestone(data: MilestoneResponseDto): MilestoneEntity {
@@ -269,11 +269,18 @@ export class TasksRepository {
     });
   }
 
-  update(id: string, input: Partial<TaskInput>): Promise<Task> {
+  /**
+   * Save an edit. The API takes a new status as a move, not in the edit: the
+   * other fields go first, so a refused edit moves nothing, then the task goes
+   * to the end of its new column, as Move to does.
+   */
+  update(id: string, { status, ...changes }: Partial<TaskInput>): Promise<Task> {
     return callApi(TasksErrors.SAVE_FAILED, async (api) => {
-      const { status: _status, ...changes } = input;
-      const data = await api.body(heyApiSdk.updateTask({ path: { id }, body: changes }));
-      return toTask(data);
+      const edit = () => heyApiSdk.updateTask({ path: { id }, body: changes });
+      if (status === undefined) return toTask(await api.body(edit()));
+      if (Object.keys(changes).length > 0) await api.body(edit());
+      const move = moveBodyOf({ status, position: 'end' });
+      return toTask(await api.body(heyApiSdk.moveTask({ path: { id }, body: move })));
     });
   }
 

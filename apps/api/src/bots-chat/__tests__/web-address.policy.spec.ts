@@ -1,4 +1,4 @@
-import { isPublicAddress, refuseUrl } from '../domain/web-address.policy';
+import { isPublicAddress, refuseUrl } from '../domain/web/web-address.policy';
 
 /**
  * What `web_fetch` may reach: public unicast addresses only. The battle

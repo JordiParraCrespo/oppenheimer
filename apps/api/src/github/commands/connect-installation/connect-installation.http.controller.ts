@@ -2,7 +2,7 @@ import { Body, Controller, Post, UseGuards, UseInterceptors, Version } from '@ne
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { ApiAuthProblemResponses, ApiProblemResponse, AppError } from '@oppenheimer/backend-core';
+import { ApiAuthProblemResponses, ApiProblemResponse } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
 import { CheckPolicies } from '../../../auth/decorators/check-policies.decorator';
 import { RequireScopes } from '../../../auth/decorators/require-scopes.decorator';
@@ -10,7 +10,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
-import { GithubErrors } from '../../domain/github.errors';
+import { GithubNoActiveOrganizationError } from '../../application/github-errors.factory';
 import type { GithubInstallationEntity } from '../../domain/github-installation.entity';
 import { InstallationResponseDto } from '../../dtos/installation.response.dto';
 import { GithubInstallationMapper } from '../../github-installation.mapper';
@@ -59,6 +59,11 @@ export class ConnectInstallationHttpController {
     code: 'GITHUB_004',
   })
   @ApiProblemResponse({
+    status: 404,
+    description: 'The installation was disconnected while it was being connected; connect it again',
+    code: 'GITHUB_001',
+  })
+  @ApiProblemResponse({
     status: 409,
     description: 'Another workspace already holds that installation',
     code: 'GITHUB_003',
@@ -75,7 +80,7 @@ export class ConnectInstallationHttpController {
     // Taking the tenant from the resolved scope rather than the body is what
     // stops a client filing an installation into someone else's workspace.
     if (!scope.organizationId) {
-      throw new AppError(GithubErrors.NO_ACTIVE_ORGANIZATION);
+      throw new GithubNoActiveOrganizationError();
     }
 
     const installationId = await this.commandBus.execute<ConnectInstallationCommand, AggregateID>(

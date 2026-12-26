@@ -1,12 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { BotGroupNameTakenError } from '../../application/bot-errors.factory';
 import { BOT_GROUP_REPOSITORY } from '../../bots.di-tokens';
 import type { BotGroupRepositoryPort } from '../../database/bot-group.repository.port';
 import { BotGroupEntity } from '../../domain/bot-group.entity';
-import { BotErrors } from '../../domain/bots.errors';
 import { CreateBotGroupCommand } from './create-bot-group.command';
 
 /** A new sidebar group, last, under a name no other group of the workspace has. */
@@ -26,7 +25,7 @@ export class CreateBotGroupCommandHandler
       name: input.name,
     });
     if ((await this.groups.insert(group)) === 'name-taken') {
-      throw new AppError(BotErrors.GROUP_NAME_TAKEN, { detail: `${group.name} is taken` });
+      throw new BotGroupNameTakenError({ detail: `${group.name} is taken` });
     }
     return group.id;
   }

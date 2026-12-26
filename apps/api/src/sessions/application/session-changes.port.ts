@@ -17,7 +17,7 @@ export type SessionChangesOutcome =
   | { kind: 'failed'; code: string; detail?: string };
 
 /**
- * What the module that owns the runner link implements so the console's
+ * What a relay adapter answers over the runner link so the console's
  * Review can read what a session's checkouts changed: git run on the host
  * now, over the link. Nothing is stored.
  */

@@ -82,8 +82,6 @@ describe('Several accounts on one device (integration)', () => {
 
   afterAll(async () => {
     await app?.close();
-    const { emailQueue } = await import('../infrastructure/email-queue.util');
-    await emailQueue.close().catch(() => {});
   });
 
   async function call(

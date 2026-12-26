@@ -1,14 +1,11 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { AutomationListStatus } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
+import type { WatchedSubject } from '../../inbound-events/domain/watched-subject.types';
 import type { AutomationEntity } from '../domain/automation.entity';
 import type { AutomationTriggerProps } from '../domain/automation.types';
 import type { WorkspaceLimits } from '../domain/automation-limits.policy';
-import type {
-  AutomationFacets,
-  AutomationListFilter,
-  WatchedSubject,
-} from '../domain/automation-read.types';
+import type { AutomationFacets, AutomationListFilter } from '../domain/automation-read.types';
 import type { AutomationRunEntity } from '../domain/automation-run.entity';
 
 /** A trigger that matched an event, with the automation it belongs to. */
@@ -53,7 +50,11 @@ export interface AutomationRepositoryPort {
    */
   save(entity: AutomationEntity, expectedVersion: number): Promise<'saved' | 'conflict'>;
 
-  /** One bot's live routines, oldest first, every one: what its chat tools read. */
+  /**
+   * One bot's live routines, oldest first, every one: what its chat tools read.
+   * Unbounded on purpose, like the three `…ForSystem` lists below: a person sets
+   * each automation up by hand, and 10,000 of them read in well under a second.
+   */
   findRoutinesOfBot(scope: AccessScope, botId: string): Promise<AutomationEntity[]>;
 
   /** One page of the live automations the caller can reach, oldest first. */
@@ -74,6 +75,13 @@ export interface AutomationRepositoryPort {
 
   /** Unscoped, deleted included: the dispatcher and the scheduler, acting for the owner. */
   findOneByIdForSystem(id: string): Promise<Option<AutomationEntity>>;
+
+  /**
+   * A pending run's automation as it stood when the run last claimed its slot
+   * to launch, at the revision it claimed with; `None` before it has. To
+   * launch from and never to save, since it may hold an older revision.
+   */
+  findOneClaimedByRunForSystem(runId: string): Promise<Option<AutomationEntity>>;
 
   /**
    * Every subject live, unpaused triggers of a source watch, across workspaces,
@@ -122,10 +130,14 @@ export interface AutomationRepositoryPort {
     projectId: string,
   ): Promise<AutomationEntity[]>;
 
-  /** A bot's live routines, unscoped: the bot's own spend guard is asking. */
+  /** A bot's live routines, unscoped: the loss of its Slack app is asking. */
   findRoutinesOfBotForSystem(organizationId: string, botId: string): Promise<AutomationEntity[]>;
 
-  /** Write a system change (pause) without a caller's version. */
+  /**
+   * Write a system change (a pause) against the version it was loaded at.
+   * Throws `VersionConflictException` when somebody saved in between: nothing
+   * was written, and the caller reads the automation again or lets it be.
+   */
   saveForSystem(entity: AutomationEntity): Promise<void>;
 
   /** Account erasure: every automation of a workspace, with its runs. */

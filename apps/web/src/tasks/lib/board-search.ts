@@ -13,7 +13,6 @@ export const boardSearchSchema = z.object({
   task: searchText,
   start: searchText,
 });
-export type BoardSearch = z.infer<typeof boardSearchSchema>;
 
 /** `?task=new`: the New task dialog rather than one task's. */
 export const NEW_TASK = 'new';

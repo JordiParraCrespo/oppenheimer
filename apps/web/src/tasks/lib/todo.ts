@@ -27,7 +27,6 @@ export const todoSearchSchema = z.object({
   task: searchText,
   start: searchText,
 });
-export type TodoSearch = z.infer<typeof todoSearchSchema>;
 
 export type { TodoReason };
 

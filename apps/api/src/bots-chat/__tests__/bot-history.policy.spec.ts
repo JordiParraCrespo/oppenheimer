@@ -5,7 +5,7 @@ import {
   estimateTokens,
   type HistoryMessage,
   historyEntry,
-} from '../domain/bot-history.policy';
+} from '../domain/messages/bot-history.policy';
 
 /**
  * What a turn is sent of the conversation before it: the stored summary

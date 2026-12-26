@@ -2,7 +2,7 @@ import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotGoalResolver } from '../../application/bot-goal.resolver';
+import { BotGoalResolver } from '../../application/follow-ups/bot-goal.resolver';
 import { BOT_GOAL_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotGoalRepositoryPort } from '../../database/bot-goal.repository.port';
 import { ResumeBotGoalCommand } from './resume-bot-goal.command';

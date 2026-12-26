@@ -5,7 +5,7 @@ import {
   ArgumentNotProvidedException,
   ArgumentOutOfRangeException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import {
   SESSION_SHARE_LIFETIME_MS,
   type SessionShareAccess,
@@ -13,6 +13,7 @@ import {
   type SessionShareLifetime,
   sessionShareLifetimeAllowed,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 
 /** Bytes of entropy in a share's address: 128 bits, 22 base64url characters. */
 const SHARE_SLUG_BYTES = 16;
@@ -79,7 +80,9 @@ function settingsProps(
     access: settings.access,
     people: settings.audience === 'people' ? normalisedPeople(settings.people) : [],
     expiresAt: settings.lifetime
-      ? new Date(now.getTime() + SESSION_SHARE_LIFETIME_MS[settings.lifetime])
+      ? Time.fromDate(now)
+          .add(Duration.milliseconds(SESSION_SHARE_LIFETIME_MS[settings.lifetime]))
+          .toDate()
       : null,
   };
 }
@@ -97,7 +100,7 @@ export class SessionShareEntity extends AggregateRoot<SessionShareProps> {
     return new SessionShareEntity(create);
   }
 
-  /** A new share, at a new address. */
+  /** A new share, at a new address; storing it over one the session has keeps that one's. */
   static share(props: {
     organizationId: string;
     sessionId: string;
@@ -114,16 +117,6 @@ export class SessionShareEntity extends AggregateRoot<SessionShareProps> {
         ...settingsProps(props.sharedByUserId, props.settings, props.now ?? new Date()),
       },
     });
-  }
-
-  /**
-   * Replace how the session is shared, keeping its address: the people on
-   * the list, what they may do and until when all become what was asked,
-   * and the share now acts as whoever asked.
-   */
-  reshare(byUserId: string, settings: SessionShareSettings, now: Date = new Date()): void {
-    Object.assign(this.props, settingsProps(byUserId, settings, now));
-    this.validate();
   }
 
   /** Narrow a `people` share's list, leaving everything else as it is. */

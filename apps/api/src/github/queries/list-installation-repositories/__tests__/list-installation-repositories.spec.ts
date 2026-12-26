@@ -1,11 +1,20 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { type CacheService, RedisCacheService } from '@oppenheimer/backend-cache';
-import type Redis from 'ioredis';
+import { RedisCacheService } from '@oppenheimer/backend-cache';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { redisFake } from '../../../../__tests__/store-fakes.spec-support';
+import {
+  githubAppFake,
+  githubInstallationRepositoryFake,
+  listed,
+} from '../../../__tests__/github-ports.spec-support';
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../../domain/github-installation.entity';
-import type { GithubAppPort, GithubRepository } from '../../../infrastructure/github-app.port';
+import type {
+  GithubAppPort,
+  GithubListRead,
+  GithubRepository,
+} from '../../../infrastructure/github-app.port';
 import { ListInstallationRepositoriesQuery } from '../list-installation-repositories.query';
 import { ListInstallationRepositoriesQueryHandler } from '../list-installation-repositories.query-handler';
 
@@ -16,7 +25,7 @@ import { ListInstallationRepositoriesQueryHandler } from '../list-installation-r
  * reach never reaches GitHub at all.
  */
 
-const REPOSITORIES: GithubRepository[] = [
+const REPOSITORIES: GithubListRead<GithubRepository> = listed([
   {
     githubRepoId: 831004242,
     name: 'oppenheimer',
@@ -26,7 +35,7 @@ const REPOSITORIES: GithubRepository[] = [
     archived: false,
     pushedAt: '2026-09-18T10:00:00.000Z',
   },
-];
+]);
 
 const scope: AccessScope = {
   userId: 'ana',
@@ -54,14 +63,19 @@ function installation(githubInstallationId = 45678901): GithubInstallationEntity
  */
 function fakeCache() {
   const store = new Map<string, string>();
-  const redis = {
-    get: vi.fn(async (key: string) => store.get(key) ?? null),
-    set: vi.fn(async (key: string, value: string, ..._expiry: unknown[]) => {
-      store.set(key, value);
-      return 'OK';
-    }),
-  };
-  return { cache: new RedisCacheService(redis as unknown as Redis), redis };
+  const redis = redisFake({
+    mget: vi.fn(async (...keys: string[]) => keys.map((key) => store.get(key) ?? null)),
+    /** The store of a loaded value, unless the key's invalidation stamp moved since the read. */
+    eval: vi.fn(
+      async (_script: string, _keys: number, key: string, stampKey: string, ...args: unknown[]) => {
+        const [value, , stamp] = args;
+        if ((store.get(stampKey) ?? '') !== stamp) return 0;
+        store.set(key, String(value));
+        return 1;
+      },
+    ),
+  });
+  return { cache: new RedisCacheService(redis), redis };
 }
 
 function build(...found: GithubInstallationEntity[]) {
@@ -79,9 +93,9 @@ function build(...found: GithubInstallationEntity[]) {
   const { cache, redis } = fakeCache();
 
   const handler = new ListInstallationRepositoriesQueryHandler(
-    installations as unknown as GithubInstallationRepositoryPort,
-    github as unknown as GithubAppPort,
-    cache as unknown as CacheService,
+    githubInstallationRepositoryFake(installations),
+    githubAppFake(github),
+    cache,
   );
 
   return { handler, installations, github, redis };
@@ -134,10 +148,11 @@ describe('list installation repositories', () => {
       [45678901],
       [99999999],
     ]);
-    for (const call of subject.redis.set.mock.calls) {
-      expect(call.slice(2)).toEqual(['EX', 60]);
-    }
-    expect(subject.redis.set).toHaveBeenCalledTimes(2);
+    const stored = subject.redis.eval.mock.calls.map(([, , key, , , ttl]) => ({ key, ttl }));
+    expect(stored).toEqual([
+      { key: `cache:github:repository-list:${connected.id}`, ttl: 60 },
+      { key: `cache:github:repository-list:${other.id}`, ttl: 60 },
+    ]);
   });
 
   it('re-reads the installation under the caller’s scope every time', async () => {

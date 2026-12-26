@@ -18,6 +18,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { WhatsappGrantNotFoundError } from '../../application/whatsapp-errors.factory';
 import type { WhatsappChatGrantEntity } from '../../domain/whatsapp-chat-grant.entity';
 import { WhatsappChatGrantResponseDto } from '../../dtos/whatsapp-chat-grant.response.dto';
 import { FindWhatsappChatGrantsQuery } from '../../queries/find-whatsapp-chat-grants/find-whatsapp-chat-grants.query';
@@ -53,6 +54,11 @@ export class AllowWhatsappChatHttpController {
   @ApiResponse({ status: 201, type: WhatsappChatGrantResponseDto })
   @ApiProblemResponse({ status: 404, description: 'No such linked number', code: 'WHATSAPP_001' })
   @ApiProblemResponse({ status: 404, description: 'No such chat', code: 'WHATSAPP_010' })
+  @ApiProblemResponse({
+    status: 404,
+    description: 'The chat was removed again meanwhile',
+    code: 'WHATSAPP_016',
+  })
   @ApiProblemResponse({ status: 404, description: 'No such bot of the caller’s', code: 'BOTS_001' })
   @ApiProblemResponse({
     status: 409,
@@ -84,7 +90,8 @@ export class AllowWhatsappChatHttpController {
       WhatsappChatGrantEntity[]
     >(new FindWhatsappChatGrantsQuery({ scope, accountId: id }));
     const grant = grants.find((item) => item.id === grantId);
-    if (!grant) throw new Error('a WhatsApp chat grant just written could not be read back');
+    // Removed since it was written.
+    if (!grant) throw new WhatsappGrantNotFoundError({ extensions: { grantId } });
     return this.mapper.toResponse(grant);
   }
 }

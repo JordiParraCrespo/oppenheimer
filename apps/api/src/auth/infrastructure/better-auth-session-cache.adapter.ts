@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Time } from '@oppenheimer/backend-core';
 import type { SessionCachePort } from '../application/session-cache.port';
 import { auth } from './better-auth.config';
 import { sessionStore } from './better-auth-secondary-storage.adapter';
@@ -23,38 +24,49 @@ interface SessionRow {
  * lost — would otherwise be missed exactly when it matters.
  *
  * Failures propagate. A refresh that cannot write the new copy evicts the old
- * one instead (the session then answers from the database); one that can do
+ * one instead (the session then answers from the database), and so does one that
+ * raced another write of the same copy; one that can do
  * neither throws, because a stale copy of a deactivated account is a session
  * that should not work and still does.
  */
 @Injectable()
 export class BetterAuthSessionCacheAdapter implements SessionCachePort {
   async refreshUser(userId: string): Promise<void> {
+    const copies = await this.cachedCopies(userId);
     const context = await auth.$context;
+    // Read after the copies: a write or a revocation that lands from here on
+    // finds its copy changed or gone, and `replace` then leaves it dropped.
     const [user, sessions] = await Promise.all([
       context.internalAdapter.findUserById(userId),
-      this.sessionRows(userId),
+      copies.size > 0 ? this.sessionRows(userId) : [],
     ]);
     if (!user) {
       await this.evictUser(userId);
       return;
     }
 
+    const rows = new Map(sessions.map((session) => [session.token, session]));
     const now = Date.now();
     await Promise.all(
-      sessions.map(async (session) => {
-        if (!(await sessionStore.get(session.token))) return;
+      [...copies].map(async ([token, copy]) => {
+        const session = rows.get(token);
+        // Revoked since the copies were read.
+        if (!session) return sessionStore.delete(token);
 
-        const ttlSeconds = Math.floor((new Date(session.expiresAt).getTime() - now) / 1000);
+        const ttlSeconds = Math.floor(
+          Time.fromDate(new Date(session.expiresAt))
+            .since(Time.fromEpochMilliseconds(now))
+            .toSeconds(),
+        );
         if (ttlSeconds <= 0) {
-          await sessionStore.delete(session.token);
+          await sessionStore.delete(token);
           return;
         }
         // The shape Better Auth writes on sign-in (`{ session, user }`), from
         // the same adapter reads, so its own `findSession` parses it unchanged.
         await sessionStore
-          .set(session.token, JSON.stringify({ session, user }), ttlSeconds)
-          .catch(() => sessionStore.delete(session.token));
+          .replace(token, copy, JSON.stringify({ session, user }), ttlSeconds)
+          .catch(() => sessionStore.delete(token));
       }),
     );
   }
@@ -83,6 +95,18 @@ export class BetterAuthSessionCacheAdapter implements SessionCachePort {
     // Deletes the rows; the `session.delete.before` hook in the config deletes
     // each one's cached copy first.
     await context.internalAdapter.deleteSessions(others.map((session) => session.token));
+  }
+
+  /** The user's sessions that have a cached copy, by token, each with its copy as stored. */
+  private async cachedCopies(userId: string): Promise<Map<string, string>> {
+    const copies = new Map<string, string>();
+    await Promise.all(
+      (await this.sessionRows(userId)).map(async ({ token }) => {
+        const copy = await sessionStore.get(token);
+        if (copy) copies.set(token, copy);
+      }),
+    );
+    return copies;
   }
 
   private async sessionRows(userId: string): Promise<SessionRow[]> {

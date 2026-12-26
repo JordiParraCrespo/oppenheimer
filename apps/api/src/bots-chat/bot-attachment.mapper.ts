@@ -3,7 +3,7 @@ import type { BotTurnImage } from '@oppenheimer/backend-agents';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { BotImageMimeType } from '@oppenheimer/shared';
 import { BotAttachmentOrmEntity } from './database/bot-attachment.orm-entity';
-import { BotAttachmentEntity } from './domain/bot-attachment.entity';
+import { BotAttachmentEntity } from './domain/messages/bot-attachment.entity';
 import { BotAttachmentResponseDto } from './dtos/bot-attachment.response.dto';
 
 @Injectable()

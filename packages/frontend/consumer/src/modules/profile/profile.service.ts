@@ -1,4 +1,4 @@
-import { AppError } from '@oppenheimer/frontend-core';
+import { AppError } from '@oppenheimer/frontend-core/kernel';
 import {
   AVATAR_MAX_BYTES,
   AVATAR_MIME_TYPES,

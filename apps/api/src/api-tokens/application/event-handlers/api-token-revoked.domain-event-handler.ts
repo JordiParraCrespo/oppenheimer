@@ -3,6 +3,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { DELEGATED_SESSION } from '../../../auth/auth.di-tokens';
 import type { DelegatedSessionPort } from '../../../auth/infrastructure/delegated-session.port';
 import { ApiTokenRevokedDomainEvent } from '../../domain/events/api-token-revoked.domain-event';
+import { apiTokenRevokedLog } from '../api-token-log.factory';
 
 /**
  * Drops the delegated Better Auth session cached for a revoked token. The
@@ -23,9 +24,10 @@ export class ApiTokenRevokedDomainEventHandler {
     private readonly delegatedSessions: DelegatedSessionPort,
   ) {}
 
-  @OnEvent(ApiTokenRevokedDomainEvent.name)
+  // `suppressErrors: true`: the token is already refused, and what stays cached expires.
+  @OnEvent(ApiTokenRevokedDomainEvent.name, { suppressErrors: true })
   async handle(event: ApiTokenRevokedDomainEvent): Promise<void> {
     await this.delegatedSessions.invalidate(event.aggregateId, event.userId);
-    this.logger.log(`API token revoked: ${event.aggregateId}`);
+    this.logger.log(apiTokenRevokedLog({ tokenId: event.aggregateId }));
   }
 }

@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
 import type { UserEntity } from '../users/domain/user.entity';
+import { profileSessionCursor } from './application/profile-session-cursor.policy';
 import { UserSettingsOrmEntity } from './database/user-settings.orm-entity';
 import { UserSettingsEntity } from './domain/user-settings.entity';
 import { ProfileResponseDto } from './dtos/profile.response.dto';
+import type { UserSessionPageResponseDto } from './dtos/user-session.response.dto';
 import { UserSessionResponseDto } from './dtos/user-session.response.dto';
 import { UserSettingsResponseDto } from './dtos/user-settings.response.dto';
 
@@ -115,5 +119,15 @@ export class ProfileMapper
     dto.updatedAt = record.updatedAt;
     dto.expiresAt = record.expiresAt;
     return dto;
+  }
+
+  toSessionPageResponse(
+    page: ListPage<SessionRecord>,
+    limit: number,
+    currentSessionId: string | null,
+  ): UserSessionPageResponseDto {
+    return toListPageResponse(page, limit, profileSessionCursor.encode, (session) =>
+      this.toSessionResponse(session, currentSessionId),
+    );
   }
 }

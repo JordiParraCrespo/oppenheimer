@@ -4,7 +4,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
-import type { MilestoneEntity } from '../../modules/tasks/task.entity';
+import { MilestoneEntity } from '../../modules/tasks/task.entity';
 import {
   useMilestone,
   useMilestoneOptions,
@@ -20,13 +20,9 @@ import { fakeKernel } from './fake-kernel';
  * from a page that may not hold it.
  */
 
-class Milestone {
-  constructor(
-    public readonly id: string,
-    public readonly name: string,
-  ) {}
-}
-const milestone = (id: string, name = id) => new Milestone(id, name) as unknown as MilestoneEntity;
+const AT = new Date('2026-10-01T09:00:00Z');
+const milestone = (id: string, name = id) =>
+  new MilestoneEntity(id, 'p-1', name, null, null, 0, 0, AT);
 
 function setup(service: Record<string, unknown>) {
   const app = fakeKernel({ [TOKENS.TasksRepository]: service });
