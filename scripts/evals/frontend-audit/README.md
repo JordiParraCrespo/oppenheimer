@@ -10,7 +10,7 @@ HEAD in a throwaway worktree. The auditor then runs exactly what the routine
 runs, in diff mode against the commit before the case, with `scripts/evals`
 removed so the expectations are out of its reach. Thirteen cases plant one break
 each. Five decoys are the same kind of code done right: a tick kept in the
-leaf that shows it, a debounced search, an effect that names its system, a
+leaf that shows it, a debounced search, a shared listener, a
 component composed from slots rather than configured by props, and a loading
 placeholder drawn in the shape of what replaces it.
 

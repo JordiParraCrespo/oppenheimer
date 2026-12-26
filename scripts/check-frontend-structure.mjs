@@ -26,6 +26,7 @@ import { listReadProblems } from './list-reads.mjs';
 import { moduleComponents, moduleLayoutProblems, modulesOfApp } from './module-layout.mjs';
 import { nestedTernaryLines } from './nested-ternaries.mjs';
 import { queryStateSlotProblems } from './query-state-slots.mjs';
+import { effectLines, effectsBanned } from './react-effects.mjs';
 import { skeletonSlabProblems } from './skeleton-shape.mjs';
 import { SLAB_DEBT } from './skeleton-slab-debt.mjs';
 
@@ -673,13 +674,31 @@ for (const file of skeletonFiles) {
   for (const { line, message } of slabs) fail(`${name}:${line}: ${message}`);
 }
 
-// No new nested ternary in the frontend. A file that had some when the rule
-// landed is held to its count, like the slabs above: the list only shrinks.
-const TERNARY_DEBT = JSON.parse(
-  readFileSync(new URL('./nested-ternary-debt.json', import.meta.url), 'utf8'),
-);
+// Two rules that landed on code which broke them: a file that had some is held
+// to its count, like the slabs above, and the list only shrinks.
+const debtOf = (file) => JSON.parse(readFileSync(new URL(`./${file}`, import.meta.url), 'utf8'));
+const COUNTED = [
+  {
+    ledger: 'nested-ternary-debt.json',
+    covers: () => true,
+    linesOf: nestedTernaryLines,
+    what: 'a ternary inside another',
+    many: 'nested ternaries',
+    instead:
+      'return each case early from a function in lib/, or read it off a record keyed by the state',
+  },
+  {
+    ledger: 'react-effect-debt.json',
+    covers: effectsBanned,
+    linesOf: effectLines,
+    what: "a call to one of React's effects",
+    many: 'effects',
+    instead:
+      'derive it in render, do it in the event handler, or call a shared hook ("No effects" in .agents/rules/frontend-architecture.md)',
+  },
+];
 const GENERATED = /\/api-client\/|\.gen\.ts$|\/(?:node_modules|dist|ios|android)\//;
-const ternaryFiles = [
+const frontendFiles = [
   ...APPS.flatMap(({ app, features, routes }) =>
     [
       join(root, app, 'src'),
@@ -690,27 +709,28 @@ const ternaryFiles = [
   ),
   ...sources(join(root, 'packages/frontend')),
 ].filter((file) => !GENERATED.test(file));
-const counted = new Set();
-for (const file of ternaryFiles) {
-  const name = relative(root, file);
-  counted.add(name);
-  const lines = nestedTernaryLines(readFileSync(file, 'utf8'), name);
-  const owed = TERNARY_DEBT[name] ?? 0;
-  if (lines.length > owed) {
-    fail(
-      `${name}: a ternary inside another (line ${lines.join(', ')}${owed ? `; the file may hold ${owed}, from before the rule` : ''}) — return each case early from a function in lib/, or read it off a record keyed by the state`,
-    );
-  } else if (lines.length < owed) {
-    fail(
-      `${name}: holds ${lines.length} nested ternaries, scripts/nested-ternary-debt.json says ${owed} — lower its count there (remove it at zero)`,
-    );
+for (const { ledger, covers, linesOf, what, many, instead } of COUNTED) {
+  const debt = debtOf(ledger);
+  const counted = new Set();
+  for (const file of frontendFiles) {
+    const name = relative(root, file);
+    if (!covers(name)) continue;
+    counted.add(name);
+    const lines = linesOf(readFileSync(file, 'utf8'), name);
+    const owed = debt[name] ?? 0;
+    if (lines.length > owed) {
+      const allowed = owed ? `; the file may hold ${owed}, from before the rule` : '';
+      fail(`${name}: ${what} (line ${lines.join(', ')}${allowed}) — ${instead}`);
+    } else if (lines.length < owed) {
+      fail(
+        `${name}: holds ${lines.length} ${many}, scripts/${ledger} says ${owed} — lower its count there (remove it at zero)`,
+      );
+    }
   }
-}
-for (const name of Object.keys(TERNARY_DEBT)) {
-  if (!counted.has(name)) {
-    fail(
-      `scripts/nested-ternary-debt.json: ${name} is not a frontend file; move or remove its entry`,
-    );
+  for (const name of Object.keys(debt)) {
+    if (!counted.has(name)) {
+      fail(`scripts/${ledger}: ${name} is not a frontend file it covers; move or remove its entry`);
+    }
   }
 }
 

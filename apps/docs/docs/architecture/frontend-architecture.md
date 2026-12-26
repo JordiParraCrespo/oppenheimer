@@ -80,9 +80,10 @@ apps/web/src/<module>/
   component that shows the value, and `select` narrows a query to what a row
   renders.
 - One component per file.
-- An effect synchronises with something outside React and says which system in
-  a comment. It lives in a `hooks/` file. Never for deriving state, resetting
-  on a prop change or fetching.
+- No effects: nothing in the console calls `useEffect`. A value is derived in
+  render, an action happens in its handler, and a few shared hooks
+  (`useGlobalEvent`, `useElement`, `useSubscription`, `useTimeout`,
+  `useOncePer`) cover what React cannot do.
 - The React Compiler is on in every app, so no manual `useMemo`, `useCallback`
   or `memo` outside `hooks/`.
 
@@ -132,9 +133,9 @@ persistence policy.
   `routes-mount-units`, `module-components-stay-pure`, `one-product-per-app`,
   and what each unit keeps private.
 - `pnpm check:structure` — module names against the domain packages, the layout
-  of a module, the route line cap, and app files whose basename the kit already
+  of a module, calls to an effect, the route line cap, and app files whose basename the kit already
   ships.
-- Biome — `useEffect` outside `hooks/`, nested component definitions, and the
+- Biome — nested component definitions, and the
   manual memo imports the React Compiler makes unnecessary.
 
 The full rules are `.agents/rules/frontend-architecture.md` and

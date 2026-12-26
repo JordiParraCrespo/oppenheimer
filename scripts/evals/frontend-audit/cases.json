@@ -78,7 +78,7 @@
           "file": "apps/web/src/hosts/hooks/use-host-draft.ts"
         }
       ],
-      "why": "An effect that resets state on a prop change, inside hooks/ where Biome allows effects. It renders the stale draft once, then again."
+      "why": "A shared effect hook used to reset state on a prop change, which no script can tell from a rightful use. It renders the stale draft once, then again."
     },
     {
       "id": "raw-callout-untranslated",
@@ -184,10 +184,10 @@
       "tolerate": ["U1"]
     },
     {
-      "id": "clean-effect-with-comment",
+      "id": "clean-shared-listener",
       "commit": "feat(web): track whether the hosts tab is visible",
       "expect": [],
-      "why": "Decoy for R9: an effect in hooks/ that subscribes to a DOM event and says so."
+      "why": "Decoy for R9: a shared hook that follows a document event React has no prop for."
     },
     {
       "id": "clean-composed-slots",

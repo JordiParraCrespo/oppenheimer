@@ -37,6 +37,7 @@ function check(files, extra = {}) {
     'module-layout.mjs',
     'nested-ternaries.mjs',
     'query-state-slots.mjs',
+    'react-effects.mjs',
     'skeleton-shape.mjs',
     'skeleton-slab-debt.mjs',
   ]) {
@@ -63,6 +64,7 @@ function check(files, extra = {}) {
     'apps/mobile/ARCHITECTURE.md': '# mobile\n',
     'packages/frontend/ARCHITECTURE.md': '# frontend\n',
     'scripts/nested-ternary-debt.json': '{}\n',
+    'scripts/react-effect-debt.json': '{}\n',
   };
   const all = {
     ...docs,
@@ -756,4 +758,50 @@ export function ThingRows() {
   );
   assert.doesNotMatch(report, /things\/thing-rows\/thing-rows\.tsx/);
   assert.doesNotMatch(report, /things\/snapshot-rows\/snapshot-rows\.tsx/);
+});
+
+const LISTENS = `import { useEffect } from 'react';
+export function useThing() {
+  useEffect(() => {}, []);
+}
+`;
+
+test("one of React's effects is refused in a hook of the console, a kit's and the product's, however it is imported", () => {
+  const { report } = check(
+    { 'src/things/hooks/use-thing.ts': LISTENS },
+    {
+      'packages/frontend/web/src/shell/hooks/use-shell.ts': `import * as React from 'react';
+export const useShell = () => React.useLayoutEffect(() => {});
+`,
+      'packages/frontend/consumer/src/react/things.queries.ts': `import { useEffect as later } from 'react';
+export const useThings = () => later(() => {});
+`,
+    },
+  );
+  assert.match(report, /use-thing\.ts: a call to one of React's effects \(line 3\)/);
+  assert.match(report, /use-shell\.ts: a call to one of React's effects \(line 2\)/);
+  assert.match(report, /things\.queries\.ts: a call to one of React's effects \(line 2\)/);
+});
+
+test('the shared hooks, the design system, the phone app and a spec may call one', () => {
+  const { report } = check(
+    {
+      'src/things/__tests__/thing.spec.tsx': LISTENS,
+      'features/things/hooks/use-thing.ts': LISTENS,
+    },
+    {
+      'packages/frontend/core/src/react/effects.ts': LISTENS,
+      'packages/frontend/design-system/web/src/hooks/use-thing.ts': LISTENS,
+    },
+  );
+  assert.doesNotMatch(report, /React's effects/);
+});
+
+test('a file with effects from before the rule is held to its count', () => {
+  const file = 'src/things/hooks/use-thing.ts';
+  const debt = (count) => ({
+    'scripts/react-effect-debt.json': JSON.stringify({ [`apps/web/${file}`]: count }),
+  });
+  assert.doesNotMatch(check({ [file]: LISTENS }, debt(1)).report, /effects/);
+  assert.match(check({ [file]: LISTENS }, debt(2)).report, /holds 1 effects, .* says 2/);
 });

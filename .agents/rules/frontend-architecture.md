@@ -8,7 +8,7 @@ paths:
 
 Where a thing goes on the frontend, and what it may import. Every rule here is
 checked: dependency-cruiser (`pnpm arch`) for imports, `pnpm check:structure`
-for names, shapes and where a query is subscribed to, Biome for effects and
+for names, shapes, effects and where a query is subscribed to, Biome for
 memo, Biome plugins in `biome-plugins/` for query keys, `skipToken` and
 mutation cache updates (the rules are
 [`apps/docs/docs/architecture/query-keys.md`](../../apps/docs/docs/architecture/query-keys.md)),
@@ -203,11 +203,42 @@ name the jobs and split *those*.
   catches one declared inside another; `pnpm check:structure` catches two
   declared side by side, which Biome does not see. The kit is exempt: a
   primitives file there exports a family meant to be read together.
-- **An effect synchronises with something outside React, and says what.**
-  A DOM listener, a subscription, a timer, an imperative library, the URL.
-  Never deriving state, resetting on a prop change, chaining updates or
-  fetching. It lives in a `hooks/` file with a one-line comment naming the
-  system. Biome forbids `useEffect` anywhere else.
+- **No effects.** Nothing in the console calls `useEffect`, `useLayoutEffect`
+  or `useInsertionEffect`: not a component, not a hook in a `hooks/` file, not
+  a package's hook. `pnpm check:structure` refuses the call. Find the need on
+  the left; most need no hook at all:
+
+  | The need | What to write |
+  | --- | --- |
+  | a value made from props, state or a query | compute it in render, in a `lib/` function |
+  | something a person did (saved, picked, closed) | that handler, or the mutation's `onSuccess` |
+  | remember a choice on this device | the setter writes it, in the same call |
+  | start again when the record changes | a `key` on the component; a form's `values` |
+  | data, a poll, a debounce, a clock, a copy flash | the product package's query hook; `useDebouncedValue`, `useNow`, `useCopy` |
+  | a value that lives outside React (a media query, a store) | `useSyncExternalStore` in a hook named after it |
+  | an event on an element | that element's prop |
+  | a redirect, a default for the address | the route's `beforeLoad`; `<Navigate replace>` |
+  | a shortcut, any event of the window or the document | `useGlobalEvent` |
+  | code that works on an element: an observer, a canvas, an editor | `ref={useElement(attach, deps)}` |
+  | a socket, a stream, a register: open now, stop later | `useSubscription(key, open)` |
+  | one timer | `useTimeout(key, ms, run)` |
+  | what a listener or a timer calls, up to date | `useLatest(value)` |
+  | stop what a handler started | `useOnUnmount(run)` |
+  | a write owed because something appeared, not because someone acted: mark what opened as read, exchange an OAuth code | `useOncePer(key, run)` |
+
+  The last seven rows are the shared hooks, and the only code that calls an
+  effect: `useGlobalEvent` and `useElement` from
+  `@oppenheimer/design-system-web`, the others from
+  `@oppenheimer/frontend-core/react` (`src/react/effects.ts`). They take a key,
+  not a dependency array: `null` is "not now", and what they call is always the
+  latest function. `useOncePer` is the last resort. Setting state in it from
+  props, a query or other state is the effect this rule removed, under another
+  name: derive it. A new shared hook needs a need no row covers, and a decision
+  in `product/decisions.md`; a second copy of one never does.
+
+  The design system wraps the DOM and keeps its own effects. The phone app is
+  not covered yet: there an effect lives in a `hooks/` file and names the
+  system it synchronises with (Biome).
 - **The React Compiler is on** in the app. No manual `useMemo`,
   `useCallback` or `memo` outside `hooks/` (where a library may need a stable
   identity). Biome forbids the import.
@@ -399,7 +430,7 @@ product and kit packages, and fails on an unused file, dependency or export.
 - Passing a whole collection to a cell that needs one entry of it: a `Map`
   rebuilt each render invalidates the column factory that closes over it, and
   every cell with it.
-- Reaching for `useEffect` to reset a form when a prop changes: React Hook
+- Reaching for `useOncePer` to reset a form when a prop changes: React Hook
   Form's `values` option does it.
 - Renaming a route file without checking the URL it produces. In file-based
   routing a rename is a URL change; `/tanstack-routing` has the diff that
