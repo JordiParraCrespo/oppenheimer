@@ -1,22 +1,22 @@
-package transcript
+package parts
 
 import "time"
 
-// How OpenCode's conversation is made to read as the transcript the chat
+// How a conversation is made to read as the transcript the chat
 // already draws (`claude_chat.go`): its times, and its tools and their
 // fields under the names the chat knows them by.
 
-// openCodeStamp is a time OpenCode keeps in Unix milliseconds as the chat
+// stamp is a time a store keeps in Unix milliseconds as the chat
 // reads one; "" for none.
-func openCodeStamp(ms int64) string {
+func stamp(ms int64) string {
 	if ms <= 0 {
 		return ""
 	}
 	return time.UnixMilli(ms).UTC().Format(time.RFC3339Nano)
 }
 
-// openCodeTools are OpenCode's tools by the names the chat knows them by.
-var openCodeTools = map[string]string{
+// toolNames are the tools by the names the chat knows them by.
+var toolNames = map[string]string{
 	"bash":      "Bash",
 	"read":      "Read",
 	"edit":      "Edit",
@@ -31,19 +31,19 @@ var openCodeTools = map[string]string{
 	"task":      "Task",
 }
 
-// openCodeFields are the input fields OpenCode spells its own way, by the
+// fieldNames are the input fields the parts spell their own way, by the
 // names the chat reads.
-var openCodeFields = map[string]string{
+var fieldNames = map[string]string{
 	"filePath":   "file_path",
 	"oldString":  "old_string",
 	"newString":  "new_string",
 	"replaceAll": "replace_all",
 }
 
-// openCodeTool is a call's tool and input as the chat reads them: a tool it
+// tool is a call's tool and input as the chat reads them: a tool it
 // knows by its name there and its fields renamed, any other as it came.
-func openCodeTool(name string, input any) (string, any) {
-	known, ok := openCodeTools[name]
+func tool(name string, input any) (string, any) {
+	known, ok := toolNames[name]
 	if !ok {
 		return name, input
 	}
@@ -55,7 +55,7 @@ func renameFields(value any) any {
 	case map[string]any:
 		out := make(map[string]any, len(v))
 		for key, item := range v {
-			if renamed, ok := openCodeFields[key]; ok {
+			if renamed, ok := fieldNames[key]; ok {
 				key = renamed
 			}
 			out[key] = renameFields(item)

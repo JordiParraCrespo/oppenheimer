@@ -5,6 +5,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/opencode"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/qwen"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -49,7 +50,7 @@ type Options struct {
 // list of them. A new agent with a chat is a folder under `adapters/agents`
 // and a line here.
 func agentReaders(opts Options) map[domain.Agent]any {
-	agents := map[domain.Agent]any{domain.AgentOpenCode: openCodeAgent{owners: newOpenCodeOwners()}}
+	agents := map[domain.Agent]any{domain.AgentOpenCode: opencode.New()}
 	if opts.ClaudeProjects != "" {
 		agents[domain.AgentClaude] = claudeAgent{
 			claudeReader: claudeReader{projects: opts.ClaudeProjects, statusDir: opts.StatusDir, paths: newClaudePaths()},

@@ -67,7 +67,6 @@ var agentFilesLeft = []string{
 	"sessions/adapters/manifest/manifests/hermes.json",
 	"sessions/adapters/manifest/manifests/muse.json",
 	"sessions/adapters/manifest/manifests/omp.json",
-	"sessions/adapters/manifest/manifests/opencode.json",
 	"sessions/adapters/manifest/manifests/pi.json",
 	"sessions/adapters/manifest/manifests/zcode.json",
 	"sessions/adapters/transcript/antigravity.go",
@@ -78,9 +77,6 @@ var agentFilesLeft = []string{
 	"sessions/adapters/transcript/claude_subagents.go",
 	"sessions/adapters/transcript/claude_usage.go",
 	"sessions/adapters/transcript/hermes.go",
-	"sessions/adapters/transcript/opencode.go",
-	"sessions/adapters/transcript/opencode_api.go",
-	"sessions/adapters/transcript/opencode_shape.go",
 	"sessions/adapters/transcript/zcode.go",
 }
 
