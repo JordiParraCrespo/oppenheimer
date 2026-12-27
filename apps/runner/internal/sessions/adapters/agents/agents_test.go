@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -13,13 +12,6 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
-
-// notMoved are the agents still spread over the shared adapters. It only gets
-// shorter, and an agent added now starts with a folder.
-var notMoved = []domain.Agent{
-	domain.AgentClaude, domain.AgentFx,
-	domain.AgentMuse, domain.AgentOmp, domain.AgentPi,
-}
 
 // Every agent the runner can start has a folder, so what one agent does has
 // one place. Regression: a new agent added to the shared adapters, with
@@ -33,11 +25,8 @@ func TestEveryAgentHasAFolder(t *testing.T) {
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			t.Fatal(err)
 		}
-		switch moved, listed := err == nil, slices.Contains(notMoved, agent); {
-		case !moved && !listed:
+		if err != nil {
 			t.Errorf("%s has no folder: make adapters/agents/%s (doc.go says what is in it)", agent, agent)
-		case moved && listed:
-			t.Errorf("%s has its folder: take it out of notMoved", agent)
 		}
 	}
 }

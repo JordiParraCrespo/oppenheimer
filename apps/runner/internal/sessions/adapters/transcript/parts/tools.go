@@ -3,7 +3,7 @@ package parts
 import "time"
 
 // How a conversation is made to read as the transcript the chat
-// already draws (`claude_chat.go`): its times, and its tools and their
+// already draws (`agents/claude/entries.go`): its times, and its tools and their
 // fields under the names the chat knows them by.
 
 // stamp is a time a store keeps in Unix milliseconds as the chat

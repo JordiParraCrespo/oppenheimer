@@ -51,7 +51,7 @@ nothing reads or relays the person's Claude credentials.
 
 - **Runner** (`sessions/adapters/transcript/follow.go`; each agent's reader
   says where its conversation is and how a line reads as an entry, Claude's
-  in `claude.go` and `claude_chat.go`): checks the file every 300 ms, holds a half-written line, starts over if
+  in `agents/claude/conversation.go` and `entries.go`): checks the file every 300 ms, holds a half-written line, starts over if
   the file is replaced, and compacts each line before it leaves the host:
   the CLI's bookkeeping lines are dropped, an empty thinking block (only
   its signature) is dropped, and a tool's output and the file a tool wrote

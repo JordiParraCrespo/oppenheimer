@@ -19,6 +19,5 @@
 //
 // An agent imports the contracts and never another agent. The tests in
 // `internal/arch` keep its name out of everything else, and the test here
-// fails an agent with no saved examples. Agents that have not moved yet are
-// listed there.
+// fails an agent with no folder or no saved examples.
 package agents

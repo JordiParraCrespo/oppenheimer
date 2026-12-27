@@ -16,8 +16,8 @@ import (
 // What the runner knows of one coding agent lives in that agent's folder,
 // `sessions/adapters/agents/<agent>`, and everything else asks it. Without a
 // check it spreads: one agent was once a dozen files, and adding one meant
-// knowing all of them. These two tests hold what has moved, and count down
-// what has not.
+// knowing all of them. The first of these two tests counts down the names still
+// outside the folders, and the second keeps every file inside.
 
 // agentsDeclaredIn is where the agents are declared, which names them all.
 const agentsDeclaredIn = "sessions/domain/session.go"
@@ -54,22 +54,6 @@ var agentNamesLeft = map[string]int{
 	"sessions/cloud.go":                   1,
 	"sessions/domain/briefing.go":         3,
 	"sessions/domain/launch.go":           5,
-}
-
-// agentFilesLeft are the files of the shared adapters that are one agent's,
-// still to move to its folder with their tests. It only gets shorter.
-var agentFilesLeft = []string{
-	"sessions/adapters/manifest/manifests/claude.json",
-	"sessions/adapters/manifest/manifests/fx.json",
-	"sessions/adapters/manifest/manifests/muse.json",
-	"sessions/adapters/manifest/manifests/omp.json",
-	"sessions/adapters/manifest/manifests/pi.json",
-	"sessions/adapters/transcript/claude.go",
-	"sessions/adapters/transcript/claude_agent.go",
-	"sessions/adapters/transcript/claude_chat.go",
-	"sessions/adapters/transcript/claude_page.go",
-	"sessions/adapters/transcript/claude_subagents.go",
-	"sessions/adapters/transcript/claude_usage.go",
 }
 
 func TestAgentsAreNamedOnlyInTheirFolders(t *testing.T) {
@@ -109,7 +93,6 @@ func TestAgentsAreNamedOnlyInTheirFolders(t *testing.T) {
 
 func TestSharedAdaptersKeepNoFileOfOneAgent(t *testing.T) {
 	_, ids := declaredAgents(t)
-	var found []string
 	for _, adapter := range agentReaders {
 		err := filepath.WalkDir(filepath.Join("..", adapter), func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -126,23 +109,12 @@ func TestSharedAdaptersKeepNoFileOfOneAgent(t *testing.T) {
 			}
 			agent, _, _ := strings.Cut(strings.TrimSuffix(d.Name(), filepath.Ext(path)), "_")
 			if ids[agent] {
-				rel, _ := filepath.Rel("..", path)
-				found = append(found, filepath.ToSlash(rel))
+				t.Errorf("%s is one coding agent's: it belongs in %s<agent>", path, agentFolders)
 			}
 			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
-		}
-	}
-	for _, file := range found {
-		if !slices.Contains(agentFilesLeft, file) {
-			t.Errorf("%s is one coding agent's: it belongs in %s<agent>", file, agentFolders)
-		}
-	}
-	for _, file := range agentFilesLeft {
-		if !slices.Contains(found, file) {
-			t.Errorf("%s has moved: take it out of agentFilesLeft, so it cannot come back", file)
 		}
 	}
 }

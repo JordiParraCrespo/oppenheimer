@@ -327,7 +327,7 @@ describe('FindSessionTranscriptQueryHandler', () => {
   /**
    * A long reply as a runner that sends it whole puts it on the wire: in
    * pieces across entries of the same line, each after the first starting with
-   * the byte of the text it starts at (`claude_page.go`).
+   * the byte of the text it starts at (`agents/claude/page.go`).
    */
   function pieces(text: string, at: number[], uuid = 'u-1'): string[] {
     const bytes = Buffer.from(text, 'utf8');
