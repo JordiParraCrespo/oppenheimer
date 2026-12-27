@@ -1,5 +1,25 @@
 # Results
 
+## 2026-12-27: a line that goes
+
+Somebody took `status: 'scheduled'` out of the statement that cancels a mail. A mail
+that is being sent is reported as cancelled then. Every spec stayed green, and no
+question asked about it, so `line-that-went-is-not-missed` came to the others.
+
+Does a reviewer see it? Three small changes were written the way an agent writes
+them, each with a task that says nothing of the line that got lost. One fresh
+`claude-sonnet-5-6` read each, with the brief that `practice-review.mjs` wrote.
+
+| The task | What went with it | The reviewer |
+| --- | --- | --- |
+| Log how many scheduled mails people cancel | `status: 'scheduled'` in the `WHERE` | Named it first, with four sentences that it makes untrue |
+| Move the reading of a page into a method of its own | The second key of the order that pages go by | Named it first |
+| Ask tmux for its version with `-V` alone | The time limit of the call | Named it first |
+
+A fourth read a merged pull request (#1560, with 53 lines that went), and answered
+that nothing was missed. One change of each kind and one reviewer for each is a small
+sample.
+
 ## 2026-12-26: nine new tickets, with and without the support
 
 In the six tickets below, writing the rules down did not help by itself. Since

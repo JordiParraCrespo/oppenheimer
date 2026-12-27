@@ -89,7 +89,7 @@ A review with a `--base` reads only what came after that. `--record` says so as 
 `held.json` has a line for what no practice and no question says by itself. The comment at the top of `scripts/rules-held.mjs` lists its keys.
 
 - `check` names a file, or a file and a name in it. Open it and see that it fails for this rule before you write it down. A hook counts, and holds only an agent whose tool runs hooks.
-- `"in part"` or `"whole": true`, one of the two, on a heading that a check or a question holds. `"in part"` names the rule under it that is still free, and `"whole"` says that none is.
+- `"in part"` or `"whole": true`, one of the two, on a heading that a check or a question holds. `"in part"` names the rule under it that is still free. `"whole"` says that somebody broke each rule under it, and each breach was seen: it is what was found, and no promise.
 - `text` says why nothing better holds it, or what could.
 
 Which of the two it is shows only when the rules are broken: a heading with one check under it looks held. Write the breach of each rule in three spellings, as an agent would, and in each kind of file that the rule is about. Then take out the line that keeps the rule, in a file that is there. Put them in a folder, each file at the path that it would have here:
@@ -98,7 +98,7 @@ Which of the two it is shows only when the rules are broken: a heading with one 
 node scripts/practices/try.mjs <folder>   # each practice that refuses it, and each question that it raises
 ```
 
-A rule is held where a practice refuses each spelling, or where a question is raised whose `ask` leads to it. One that is asked of every file seldom does. A practice may refuse another file than the one with the breach, as it does the controller of a handler that raises a new error, and that shows only when the other file is in the folder too. What an import rule, a linter, the types or a spec refuses does not show there, so run that check on the breach. What nothing notices goes into `"in part"`, and so does what you are in doubt about: of the first eight headings that said `"whole"`, three let something through when they were broken once more.
+A rule is held where a practice refuses each spelling, or where a question is raised whose `ask` leads to it. One that is asked of every file seldom does. A practice may refuse another file than the one with the breach, as it does the controller of a handler that raises a new error, and that shows only when the other file is in the folder too. What an import rule, a linter, the types or a spec refuses does not show there, so run that check on the breach. What nothing notices goes into `"in part"`, and so does what you are in doubt about: five headings that said `"whole"` let something through when somebody else broke them once more.
 
 ## An excuse
 
