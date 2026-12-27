@@ -109,37 +109,43 @@ func (s *Service) RefreshAll(ctx context.Context) ([]domain.Session, error) {
 // next to nothing while no agent speaks, so a loop can ask it far more often
 // than RefreshAll, which stays the truth: a word missed here is read there.
 //
-// Only the agent's state counts, and why it is blocked. The words beside them
-// change many times in a turn, and each would be an event of its own.
+// An agent that says it is blocked is looked at once it has said so for
+// BlockedConfirmAfter. What a person answers sooner, or an agent settles by
+// itself, is no news to anyone else.
 func (s *Service) RefreshReported(ctx context.Context) (bool, error) {
-	if s.observer.program == nil || !s.observer.program.Moved() {
+	if s.observer.program == nil {
 		return false, nil
 	}
+	moved := s.observer.program.Moved()
 	s.mu.Lock()
-	var live []string
+	var due, live []string
 	for id, session := range s.recordsLocked() {
 		if session.State.Live() {
 			live = append(live, id)
 		}
 	}
 	s.mu.Unlock()
-	var looked bool
-	var errs []error
 	for _, id := range live {
-		if !s.heardAnew(id) {
-			continue
+		if moved {
+			s.listen(id)
 		}
-		looked = true
+		if s.dueToLook(id) {
+			due = append(due, id)
+		}
+	}
+	var errs []error
+	for _, id := range due {
 		if _, err := s.Refresh(ctx, id); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	return looked, errors.Join(errs...)
+	return len(due) > 0, errors.Join(errs...)
 }
 
-// heardAnew reads what id's agent says it is doing, and reports whether that is
-// new.
-func (s *Service) heardAnew(id string) bool {
+// listen reads what id's agent says it is doing and, when that is new, sets when
+// to look. Only its state counts, and why it is blocked: the words beside them
+// change many times in a turn, and each would be an event of its own.
+func (s *Service) listen(id string) {
 	report, _ := s.observer.program.Read(id)
 	root, _ := report.Root()
 	word := root.State + " " + root.Kind
@@ -147,9 +153,24 @@ func (s *Service) heardAnew(id string) bool {
 	defer s.mu.Unlock()
 	e, ok := s.entries[id]
 	if !ok || e.heard == word {
+		return
+	}
+	e.heard, e.lookAt, e.blockHeard = word, s.now(), time.Time{}
+	if root.State != "" && root.SessionState() == domain.StateBlocked {
+		e.blockHeard, e.lookAt = e.lookAt, e.lookAt.Add(BlockedConfirmAfter)
+	}
+}
+
+// dueToLook reports whether to look at id now, once for each new word. A look
+// while a command works on the session would be dropped, so it waits.
+func (s *Service) dueToLook(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.entries[id]
+	if !ok || e.working > 0 || e.lookAt.IsZero() || s.now().Before(e.lookAt) {
 		return false
 	}
-	e.heard = word
+	e.lookAt = time.Time{}
 	return true
 }
 
@@ -292,6 +313,9 @@ func (s *Service) observe(session domain.Session, seen uint64, obs observation) 
 		e.confirmed, e.blockedSince = false, time.Time{}
 		if state == domain.StateBlocked {
 			e.blockedSince = s.now()
+			if !e.blockHeard.IsZero() {
+				e.blockedSince = e.blockHeard
+			}
 		}
 		stateChanged = cur.State != state
 		cur.State = state

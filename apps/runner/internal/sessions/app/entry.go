@@ -51,9 +51,12 @@ type entry struct {
 	// window opened meanwhile does not move (it writes `Updated`).
 	confirmed    bool
 	blockedSince time.Time
-	// heard is what the session's agent last said it is doing, as
-	// RefreshReported looked at it.
-	heard string
+	// heard is what the session's agent last said it is doing (listen), lookAt
+	// when RefreshReported looks at it for that, zero for no more, and
+	// blockHeard when an agent that says it is blocked began to.
+	heard      string
+	lookAt     time.Time
+	blockHeard time.Time
 	// decision is the id of the decision last reported for the session, ""
 	// when its agent waits on none (reportDecision).
 	decision string

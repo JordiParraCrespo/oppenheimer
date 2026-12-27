@@ -165,31 +165,56 @@ func TestARewordedReportKeepsTheStatesClock(t *testing.T) {
 
 // A session is looked at when its agent says it does something else, and not
 // when it only words it anew, which it does many times in a turn: each look is
-// a few tmux calls and may be an event.
+// a few tmux calls and may be an event. A block is looked at once it has lasted,
+// so one answered at once wakes nobody. A new agent is heard afresh.
 func TestOnlyANewStateIsLookedAtBetweenPolls(t *testing.T) {
 	ctx := t.Context()
-	svc, _, reports, events := newReportingService(t, nil)
+	clock := time.Date(2026, 12, 27, 9, 0, 0, 0, time.UTC)
+	svc, _, reports, events := newReportingService(t, func() time.Time { return clock })
 	session, err := svc.Create(ctx, app.CreateInput{Repo: "jordi/oppenheimer", BaseBranch: "main", Agent: domain.AgentClaude})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, step := range []struct {
+	for i, step := range []struct {
 		says   string
+		after  time.Duration
 		looked bool
 	}{
-		{"state=working:msg=YQ==", true},
-		{"state=working:progress=50:msg=Yg==", false},
-		{"state=blocked:kind=permission:msg=Yg==", true},
-		{"state=blocked:kind=permission:msg=YQ==", false},
-		{"state=blocked:kind=question:msg=YQ==", true},
-		{"state=done", true},
+		{"state=working:msg=YQ==", 0, true},
+		{"state=working:progress=50:msg=Yg==", 0, false},
+		{"state=blocked:kind=permission:msg=Yg==", 0, false},
+		{"state=working", 2 * time.Second, true},
+		{"state=blocked:kind=permission:msg=Yg==", 2 * time.Second, false},
+		{"state=blocked:kind=permission:msg=YQ==", app.BlockedConfirmAfter, true},
+		{"state=blocked:kind=permission:msg=Yg==", 0, false},
+		{"state=done", 0, true},
+		{"restart", 0, false},
+		{"state=done", 0, true},
 	} {
-		reports.say(session.ID, step.says)
-		before := events.count()
-		looked, err := svc.RefreshReported(ctx)
-		if err != nil || looked != step.looked || (events.count() > before) != step.looked {
-			t.Fatalf("%s: looked = %v, %d events, err = %v; want looked %v", step.says, looked, events.count()-before, err, step.looked)
+		clock = clock.Add(step.after)
+		if step.says == "restart" {
+			if _, err := svc.Stop(ctx, session.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.Restart(ctx, session.ID); err != nil {
+				t.Fatal(err)
+			}
+			continue
 		}
+		reports.say(session.ID, step.says)
+		looked, err := svc.RefreshReported(ctx)
+		if err != nil || looked != step.looked {
+			t.Fatalf("step %d, %s: looked = %v, err = %v; want looked %v", i, step.says, looked, err, step.looked)
+		}
+	}
+	var blocked int
+	for _, told := range events.sessions {
+		if told.State == domain.StateBlocked {
+			blocked++
+		}
+	}
+	if blocked != 1 {
+		t.Fatalf("told of %d blocks, want only the one that lasted", blocked)
 	}
 	if got := events.last(); got.State != domain.StateDone {
 		t.Fatalf("last told %s, want done", got.State)

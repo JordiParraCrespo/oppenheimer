@@ -126,11 +126,11 @@ func (p *told) times() int {
 	return p.blocked
 }
 
-// An agent that says it waits on the person is heard at once, whenever in the
-// interval it says so, and the second report that tells the person follows when
-// it is due. Regresses if the loop only looks every interval: "needs you" then
-// came up to thirteen seconds late.
-func TestABlockedAgentReachesThePersonWithinFourSeconds(t *testing.T) {
+// An agent that says it waits on the person is reported once that has lasted,
+// whenever in the interval it says so, and again at once, which is what tells the
+// person. Regresses if the loop only looks every interval: "needs you" then came
+// up to thirteen seconds late.
+func TestABlockedAgentReachesThePersonWithinSeconds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, stop := context.WithCancel(context.Background())
 		agent, person := &said{}, &told{}
@@ -153,15 +153,15 @@ func TestABlockedAgentReachesThePersonWithinFourSeconds(t *testing.T) {
 		time.Sleep(1200 * time.Millisecond)
 
 		agent.say("blocked")
-		time.Sleep(reportedEvery)
+		time.Sleep(sessionsapp.BlockedConfirmAfter - time.Millisecond)
 		synctest.Wait()
-		if got := person.times(); got != 1 {
-			t.Errorf("announced %d times %s after the block, want 1", got, reportedEvery)
+		if got := person.times(); got != 0 {
+			t.Errorf("announced %d times before the block lasted, want 0", got)
 		}
-		time.Sleep(4*time.Second - reportedEvery)
+		time.Sleep(2 * time.Second)
 		synctest.Wait()
 		if got := person.times(); got != 2 {
-			t.Errorf("announced %d times 4 s after the block, want 2", got)
+			t.Errorf("announced %d times 5 s after the block, want 2", got)
 		}
 		stop()
 		<-done
