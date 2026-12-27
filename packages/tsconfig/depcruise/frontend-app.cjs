@@ -1,6 +1,6 @@
 /**
- * Dependency-cruiser rules for a frontend app (`apps/web`). The app's
- * `.dependency-cruiser.cjs` calls this with its product and its route
+ * Dependency-cruiser rules for a frontend app (`apps/web`, `apps/mobile`). The
+ * app's `.dependency-cruiser.cjs` calls this with its product and its route
  * directory; the rules are the frontend layout contract.
  *
  * The kind directories of a feature are import boundaries as much as folders:
@@ -10,9 +10,11 @@
  * feature's internals. Features never import each other — what two need moves
  * to the platform kit.
  */
+const frontendPackagePath = require('./frontend-package-path.cjs');
+
 const QUERY_PORT = [
-  // the domain packages' React bindings, resolved through the workspace link
-  'packages/frontend/(core|consumer|admin)/(dist|src)/react/',
+  // the domain packages' React bindings
+  frontendPackagePath('(core|consumer|admin)/((dist|src)/)?react'),
   'node_modules/@tanstack/react-query/',
 ];
 const ROUTER = ['node_modules/@tanstack/react-router/', 'node_modules/expo-router/'];
@@ -103,7 +105,7 @@ module.exports = function frontendApp({
         comment: `This app is the ${product} product and never loads the ${other} package.`,
         severity: 'error',
         from: {},
-        to: { path: `packages/frontend/${other}/` },
+        to: { path: frontendPackagePath(other) },
       },
       {
         name: 'kit-through-its-entry',

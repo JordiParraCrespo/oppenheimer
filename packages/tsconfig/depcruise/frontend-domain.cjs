@@ -1,3 +1,8 @@
+const frontendPackagePath = require('./frontend-package-path.cjs');
+
+/** The product packages that each role never imports. */
+const OTHER_PRODUCTS = { core: 'consumer|admin', consumer: 'admin', admin: 'consumer' };
+
 /**
  * Dependency-cruiser rules for a domain package (`packages/frontend/core`,
  * `/consumer`). The domain is platform-free and product-scoped: `modules/`
@@ -8,10 +13,6 @@
  * @param {'core' | 'consumer' | 'admin'} options.role
  */
 module.exports = function frontendDomain({ role }) {
-  const forbiddenPackages =
-    role === 'core'
-      ? ['packages/frontend/(consumer|admin)/']
-      : [`packages/frontend/${role === 'consumer' ? 'admin' : 'consumer'}/`];
   return {
     forbidden: [
       {
@@ -47,7 +48,7 @@ module.exports = function frontendDomain({ role }) {
             : 'A product package never imports another product package. Where products meet, the meeting point is a kernel contract.',
         severity: 'error',
         from: {},
-        to: { path: forbiddenPackages },
+        to: { path: frontendPackagePath(OTHER_PRODUCTS[role]) },
       },
       {
         name: 'domain-knows-no-platform',
@@ -56,7 +57,7 @@ module.exports = function frontendDomain({ role }) {
         from: {},
         to: {
           path: [
-            'packages/frontend/(web|mobile)/',
+            frontendPackagePath('web|mobile'),
             'node_modules/(react-dom|@tanstack/react-router)/',
             'node_modules/(react-native|expo-[a-z-]+)/',
           ],

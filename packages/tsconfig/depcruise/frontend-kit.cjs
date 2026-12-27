@@ -1,15 +1,18 @@
+const frontendPackagePath = require('./frontend-package-path.cjs');
+
 /**
- * Dependency-cruiser rules for a platform kit (`packages/frontend/web`). A kit
- * is organised by concern; each concern has the kind directories a feature
- * has. The concerns are layered, and the layering is what keeps `shell` from
- * becoming everything's dependency.
+ * Dependency-cruiser rules for a platform kit (`packages/frontend/web`,
+ * `/mobile`). A kit is organised by concern; each concern has the kind
+ * directories a feature has. The concerns are layered, and the layering is what
+ * keeps `shell` from becoming everything's dependency.
  *
  * @param {object} options
  * @param {string[]} options.leaves concerns that import the design system, the kernel and each other
+ * @param {boolean} [options.leavesImportNoLeaf] true where a leaf may not import another leaf
  * @param {string[]} options.middle concerns that build on the leaves
  * @param {string[]} options.top concerns that may import anything below
  */
-module.exports = function frontendKit({ leaves, middle, top }) {
+module.exports = function frontendKit({ leaves, leavesImportNoLeaf = false, middle, top }) {
   const group = (names) => `^src/(${names.join('|')})/`;
   return {
     forbidden: [
@@ -22,11 +25,22 @@ module.exports = function frontendKit({ leaves, middle, top }) {
       },
       {
         name: 'leaves-stay-leaves',
-        comment: `${leaves.join(', ')} import only the design system and the kernel — never another concern above them.`,
+        comment: `${leaves.join(', ')} never import a concern above them.`,
         severity: 'error',
         from: { path: group(leaves) },
         to: { path: group([...middle, ...top]) },
       },
+      ...(leavesImportNoLeaf
+        ? [
+            {
+              name: 'leaves-import-no-leaf',
+              comment: `${leaves.join(', ')} never import each other. A concern that builds on a leaf belongs in the middle.`,
+              severity: 'error',
+              from: { path: group(leaves) },
+              to: { path: group(leaves), pathNot: '^src/$1/' },
+            },
+          ]
+        : []),
       {
         name: 'middle-below-top',
         comment: `${middle.join(', ')} build on the leaves and never on ${top.join(', ')}.`,
@@ -55,7 +69,7 @@ module.exports = function frontendKit({ leaves, middle, top }) {
           'The kit sits below the apps of its platform and imports only the kernel, never a product package. A component that needs a product hook is a feature, not kit.',
         severity: 'error',
         from: {},
-        to: { path: 'packages/frontend/(consumer|admin)/' },
+        to: { path: frontendPackagePath('consumer|admin') },
       },
       {
         name: 'kit-knows-no-app',

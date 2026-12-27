@@ -5,9 +5,9 @@
  * These police the direction of dependencies; the shape of a module (which
  * directories exist, what a file may be called) is `scripts/check-api-structure.mjs`.
  *
- * A `pathNot` exception naming specific files is a ledger entry, not a carve-out: a
- * known violation waiting on a refactor, and the comment says which. Adding a name to
- * one of those lists needs the same scrutiny as deleting the rule.
+ * A `pathNot` exception naming specific files is a ledger entry, not a carve-out: the
+ * comment says why it is accepted, or which refactor a known violation waits on. Adding
+ * a name to one of those lists needs the same scrutiny as deleting the rule.
  */
 
 const { agentSdksLiveInAgents } = require('@oppenheimer/tsconfig/depcruise/backend-package.cjs');
@@ -18,6 +18,9 @@ const { agentSdksLiveInAgents } = require('@oppenheimer/tsconfig/depcruise/backe
  * Tests are held to the structure contract, not to the dependency direction.
  */
 const TESTS = ['\\.spec\\.ts$', '^src/[^/]+/__tests__/', '^src/__tests__/'];
+
+/** What speaks to a table or to another system, behind a port. */
+const ADAPTERS = '\\.(repository|adapter|gateway)\\.ts$';
 
 /**
  * What one module may reach for in another. Anything else — a handler, a
@@ -75,7 +78,7 @@ module.exports = {
     {
       name: 'domain-stays-pure',
       comment:
-        'The domain layer may only depend on @oppenheimer/backend-ddd, @oppenheimer/backend-authz, @oppenheimer/shared and node core. No NestJS, TypeORM, oxide.ts, @oppenheimer/backend-core, or any other infrastructure.',
+        'The domain layer may only depend on @oppenheimer/backend-ddd, @oppenheimer/backend-authz, @oppenheimer/shared and what `domain-does-no-io` allows of node core. No NestJS, TypeORM, oxide.ts, @oppenheimer/backend-core, or any other infrastructure.',
       severity: 'error',
       from: { path: '^src/[^/]+/domain/' },
       to: {
@@ -95,6 +98,37 @@ module.exports = {
       },
     },
     {
+      name: 'only-a-cursor-policy-pages',
+      comment:
+        'A list’s cursor is written and read in a *-cursor.policy.ts. No other file of a domain needs @oppenheimer/backend-ddd/paging: an entity or another policy knows nothing of pages.',
+      severity: 'error',
+      from: {
+        path: '^src/[^/]+/domain/',
+        pathNot: ['-cursor\\.policy\\.ts$', ...TESTS],
+      },
+      to: { path: 'packages/backend/ddd/(dist|src)/paging' },
+    },
+    {
+      name: 'domain-does-no-io',
+      comment:
+        'A domain reads no file, opens no connection and starts no process: an adapter does, behind a port. So of node core it loads only what does none of that, such as crypto, path and util. When it needs another such module, add the module to this rule. A type loads nothing and is allowed.',
+      severity: 'error',
+      from: {
+        path: '^src/[^/]+/domain/',
+        pathNot: [
+          ...TESTS,
+          // Accepted: it takes `BlockList` and `isIP`, which judge an address and open
+          // no connection. Node keeps them in `net`.
+          '^src/bots-chat/domain/web/web-address\\.policy\\.ts$',
+        ],
+      },
+      to: {
+        dependencyTypes: ['core'],
+        dependencyTypesNot: ['type-only'],
+        pathNot: '^(buffer|crypto|events|path|url|util)(/|$)',
+      },
+    },
+    {
       name: 'domain-no-outward-imports',
       comment:
         'The domain must not depend on its own outer layers. It is the centre: everything else may look in, it looks at nothing.',
@@ -102,6 +136,45 @@ module.exports = {
       from: { path: '^src/([^/]+)/domain/' },
       to: {
         path: '^src/$1/(database|infrastructure|commands|queries|application|dtos|guards|decorators|interceptors)/',
+      },
+    },
+    {
+      name: 'application-knows-no-interface',
+      comment:
+        'A policy, a resolver or a factory in application/ serves a job or a listener as well as a route, so it names no response DTO, guard, decorator or interceptor. What one of those shares with it is declared in application/ or domain/, and imported from there. A handler is not held to this: many answer with a response DTO.',
+      severity: 'error',
+      from: {
+        path: '^src/[^/]+/application/',
+        pathNot: [
+          ...TESTS,
+          // Accepted: it answers the response DTO, for the controllers of `sessions`. A
+          // response shows the reader’s mutes. They come from a port, and a mapper has none.
+          '^src/sessions/application/session-response\\.factory\\.ts$',
+        ],
+      },
+      to: { path: '^src/[^/]+/(dtos|guards|decorators|interceptors)/' },
+    },
+    {
+      name: 'use-cases-are-the-outer-layer',
+      comment:
+        'What is in application/, database/ and infrastructure/ serves the use cases of its module, so it imports no handler, controller or request DTO of theirs. It may dispatch a message, and `import type` what a handler answers.',
+      severity: 'error',
+      from: { path: '^src/([^/]+)/(application|database|infrastructure)/', pathNot: TESTS },
+      to: {
+        path: '^src/$1/(commands|queries)/',
+        pathNot: '\\.(command|query)\\.ts$',
+        dependencyTypesNot: ['type-only'],
+      },
+    },
+    {
+      name: 'request-dto-stays-in-its-use-case',
+      comment:
+        'A request DTO is the shape of one route, and the controller of that route turns it into a message. So application/, database/ and infrastructure/ name no request DTO and no controller, not even with `import type`. They declare for themselves what they take, as FindUsersParams in user.repository.port.ts.',
+      severity: 'error',
+      from: { path: '^src/([^/]+)/(application|database|infrastructure)/', pathNot: TESTS },
+      to: {
+        path: '^src/$1/(commands|queries)/',
+        pathNot: '\\.(command|query)(-handler)?\\.ts$',
       },
     },
     {
@@ -113,22 +186,57 @@ module.exports = {
         path: '^src/[^/]+/(commands|queries|application)/',
         pathNot: TESTS,
       },
-      to: {
-        path: '\\.(repository|adapter|gateway)\\.ts$',
-      },
+      to: { path: ADAPTERS },
+    },
+    {
+      name: 'guards-depend-on-port-not-adapter',
+      comment:
+        'A guard, a decorator or an interceptor asks a port, never the concrete adapter (*.repository.ts, *.adapter.ts, *.gateway.ts). The adapter is chosen once, in the module.',
+      severity: 'error',
+      from: { path: '^src/[^/]+/(guards|decorators|interceptors)/', pathNot: TESTS },
+      to: { path: ADAPTERS },
     },
     {
       name: 'controllers-go-through-the-bus',
       comment:
-        'An HTTP controller translates a request into a command or query and maps the result back. It does not reach for persistence — no repository, no port, no ORM model. If it needs data, it dispatches for it.',
+        'A controller translates a request into a command or query and maps the result back. It does not reach for persistence — no repository, no port, no ORM model. If it needs data, it dispatches for it. A probe has no use case behind it, and its controller asks an indicator.',
       severity: 'error',
-      from: { path: '\\.http\\.controller\\.ts$' },
+      from: { path: '\\.controller\\.ts$' },
       to: {
         path: '^src/[^/]+/database/',
         // A read model's shape may be named in a signature; what a controller
         // may not do is call persistence. Only runtime edges are the offence.
         dependencyTypesNot: ['type-only'],
       },
+    },
+    {
+      name: 'controllers-call-no-handler',
+      comment:
+        'A controller dispatches a message, and the bus finds the handler. One that calls a handler ties its route to how the use case is built. It may `import type` what a handler answers.',
+      severity: 'error',
+      from: { path: '\\.controller\\.ts$' },
+      to: {
+        path: '\\.(command|query)-handler\\.ts$',
+        dependencyTypesNot: ['type-only'],
+      },
+    },
+    {
+      name: 'controllers-inject-no-port',
+      comment:
+        'A DI token is how a class is handed a port. A controller needs none: it dispatches, and the handler asks the port.',
+      severity: 'error',
+      from: {
+        path: '\\.controller\\.ts$',
+        pathNot: [
+          // These four ask the avatar storage for the avatar’s link and hand it to the
+          // mapper. They wait for `GetProfileQuery` to answer the link beside the account.
+          '^src/profile/commands/delete-avatar/delete-avatar\\.http\\.controller\\.ts$',
+          '^src/profile/commands/update-profile/update-profile\\.http\\.controller\\.ts$',
+          '^src/profile/commands/upload-avatar/upload-avatar\\.http\\.controller\\.ts$',
+          '^src/profile/queries/get-profile/get-profile\\.http\\.controller\\.ts$',
+        ],
+      },
+      to: { path: '\\.di-tokens\\.ts$' },
     },
     {
       name: 'orm-entity-stays-in-database',
@@ -143,12 +251,29 @@ module.exports = {
     {
       name: 'typeorm-stays-in-the-adapters',
       comment:
-        'TypeORM is a detail of the persistence adapter. Everything inside it — including application-layer policies and resolvers — asks a repository port instead, so the store can change without them noticing.',
+        'TypeORM is a detail of the persistence adapter. Everything inside it — including application-layer policies and resolvers — asks a repository port instead, so the store can change without them noticing. A probe is left out: whether the database answers is what it asks.',
       severity: 'error',
       from: {
-        path: '^src/[^/]+/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/',
+        path: [
+          '^src/[^/]+/(domain|commands|queries|application|dtos|guards|decorators|interceptors)/',
+          // What a module keeps at its root beside its wiring.
+          '^src/[^/]+/[^/]+\\.(mapper|di-tokens|resource)\\.ts$',
+        ],
       },
       to: { path: 'node_modules/(typeorm|@nestjs/typeorm)/' },
+    },
+    {
+      name: 'member-tables-have-one-writer',
+      comment:
+        'A session is one aggregate over several tables. WorkSessionRepository writes them all in the transaction it opens, and constructs the repositories of the member tables for that. Another class that uses one writes part of a session on its own.',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: ['^src/sessions/database/work-session\\.repository\\.ts$', ...TESTS],
+      },
+      to: {
+        path: '^src/sessions/database/(session-checkout|session-cloud-run|session-turn|work-session-event)\\.repository\\.ts$',
+      },
     },
     {
       name: 'better-auth-stays-behind-an-adapter',
@@ -169,15 +294,12 @@ module.exports = {
           // The seed is a composition root of its own: a standalone script
           // that signs its accounts up through Better Auth, as the app does.
           '^src/database/seed\\.ts$',
-          // Ledger: profile's error mapper folds Better Auth's error codes onto
-          // this module's catalog, which needs the invoker but is not itself an
-          // adapter. It belongs beside the gateway once that file moves.
-          '^src/profile/profile-error\\.mapper\\.ts$',
         ],
       },
       to: {
         path: [
-          'node_modules/better-auth/',
+          'node_modules/(better-auth|@better-auth/[^/]+|@thallesp/nestjs-better-auth)/',
+          'packages/auth/', // the configuration that the API shares with its clients
           // The configured instance is the same dependency wearing a local
           // path. Without this the rule is vacuously true: nothing imports the
           // library directly, everything imports `auth` from here.
@@ -241,9 +363,20 @@ module.exports = {
       to: { path: '^src/(?!config/)[^/]+/' },
     },
     {
+      name: 'reporter-starts-before-nest',
+      comment:
+        'instrument.ts starts the error reporter, which patches Nest, Express and the drivers as they load. Load one first, as a config made with `registerAs` does, and the traces lose their spans while everything else works. What the two share is a plain function, as `errorReportingConfig` is. An `import type` on the way counts too: a rule about what is reachable cannot tell it apart.',
+      severity: 'error',
+      from: { path: '^src/config/instrument\\.ts$' },
+      to: {
+        path: 'node_modules/(@nestjs|express|pg|ioredis|bullmq|typeorm)/',
+        reachable: true,
+      },
+    },
+    {
       name: 'no-cross-module-internals',
       comment:
-        'A module publishes its domain, its DTOs, its ports, its DI tokens, its bus messages and its inbound adapters. Its handlers, controllers, mappers and concrete adapters are its own. Reaching past that surface couples two modules at the seam that is meant to be replaceable.',
+        'A module publishes its domain, its DTOs, its ports, its DI tokens, its bus messages, its inbound adapters, its resources and its ORM entities. Its handlers, controllers, mappers and concrete adapters are its own. Reaching past that surface couples two modules at the seam that is meant to be replaceable.',
       severity: 'error',
       from: {
         path: '^src/([^/]+)/',

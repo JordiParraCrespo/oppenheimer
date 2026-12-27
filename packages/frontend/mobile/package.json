@@ -25,7 +25,7 @@
   "scripts": {
     "lint": "biome check src/",
     "test": "vitest run --passWithNoTests",
-    "arch": "depcruise src --config .dependency-cruiser.cjs"
+    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",
