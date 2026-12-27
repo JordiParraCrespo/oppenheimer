@@ -22,7 +22,10 @@ vi.mock('../session-terminal/lib/terminal-runtime', () => ({
     return () => options.keepSnapshot?.(`picture of ${mounted.length}`);
   },
 }));
-vi.mock('@oppenheimer/frontend-core/react', () => ({ useFeatureFlag: () => false }));
+vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
+  ...(await original<typeof import('@oppenheimer/frontend-core/react')>()),
+  useFeatureFlag: () => false,
+}));
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   useHostPresence: () => ({ dataUpdatedAt: 0 }),
 }));

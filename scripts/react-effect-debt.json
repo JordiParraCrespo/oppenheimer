@@ -1,14 +1,1 @@
-{
-  "apps/web/src/sessions/hooks/use-session-chat.ts": 1,
-  "apps/web/src/sessions/session-chat/hooks/use-chat-find-highlights.ts": 1,
-  "apps/web/src/sessions/session-chat/hooks/use-earlier-on-reach.ts": 2,
-  "apps/web/src/sessions/session-chat/session-chat-send/hooks/use-permission-answer.ts": 1,
-  "apps/web/src/sessions/session-pane/hooks/use-read-on-open.ts": 1,
-  "apps/web/src/sessions/session-pane/hooks/use-restart-on-open.ts": 2,
-  "apps/web/src/sessions/session-pane/hooks/use-session-attention.ts": 2,
-  "apps/web/src/sessions/session-pane/session-cloud-chat/hooks/use-cloud-session-chat.ts": 1,
-  "apps/web/src/sessions/session-pane/session-provisioning/hooks/use-start-log-stalled.ts": 1,
-  "apps/web/src/sessions/session-pane/session-side-pane/hooks/use-side-pane.ts": 1,
-  "apps/web/src/sessions/session-pane/session-side-pane/session-device/hooks/use-session-device.ts": 1,
-  "apps/web/src/sessions/session-terminal/hooks/use-terminal.ts": 6
-}
+{}
