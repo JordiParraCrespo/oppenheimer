@@ -33,9 +33,11 @@ function choicesIn(glob) {
 
 /** A folder that a feature of the phone may have (`apps/mobile/ARCHITECTURE.md`) and none has yet. */
 const NONE_YET = 'apps/mobile/features/*/dialogs/';
+/** A release takes out every changeset that waits for it, and leaves the folder's README. */
+const CHANGESETS = '.changeset/';
 /** An agent under test runs this too, without the evals (`scripts/evals/support/hide-evals.mjs`). */
 const EVALS = 'scripts/evals/';
-const MAY_BE_MISSING = existsSync(join(ROOT, EVALS)) ? [NONE_YET] : [NONE_YET, EVALS];
+const MAY_BE_MISSING = [NONE_YET, CHANGESETS, ...(existsSync(join(ROOT, EVALS)) ? [] : [EVALS])];
 
 // Regression: a folder is renamed and the questions about it are never asked again, or one half
 // of `{web,mobile}` was never there and the other half hides it.
