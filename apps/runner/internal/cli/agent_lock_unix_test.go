@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 )
 
 type slowUpdater struct {
@@ -25,7 +27,7 @@ func (s *slowUpdater) run() error {
 }
 
 func TestAgentLockSerialisesUpdatersAndHoldsLaunches(t *testing.T) {
-	paths := Paths{Home: t.TempDir()}
+	paths := layout.Paths{Home: t.TempDir()}
 	if err := os.MkdirAll(paths.Run(), 0o700); err != nil {
 		t.Fatal(err)
 	}

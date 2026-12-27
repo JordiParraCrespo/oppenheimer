@@ -20,7 +20,7 @@ import {
  * (with the window an open made), by the runner's refusal, or by nothing in
  * time; and never sent to a runner too old to answer, which would open a
  * window without saying which. The runner's half is
- * `apps/runner/internal/cli/link_windows_test.go`.
+ * `apps/runner/internal/daemon/link_windows_test.go`.
  */
 
 const HOST = 'd0c6e4f2-3041-4c5d-8e6f-70819203b4c5';

@@ -5,21 +5,15 @@ package cli
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"syscall"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 )
-
-// AgentLock is the lock file of one agent CLI: held exclusively while its
-// updater runs, shared while a session starts it. A file lock rather than a
-// mutex because the two may be in different processes — the daemon's round
-// and a `runner agents update` typed on the host.
-func (p Paths) AgentLock(tool string) string {
-	return filepath.Join(p.Run(), "agent-"+tool+".lock")
-}
 
 // agentLockPoll is how often a wait for an agent's lock tries again.
 const agentLockPoll = 100 * time.Millisecond
@@ -55,7 +49,7 @@ func lockAgent(ctx context.Context, path string, how int) (release func(), err e
 // withAgentLock runs fn holding tool's exclusive lock: whatever changes an
 // agent CLI's files, an update or an install, runs alone and never under a
 // session starting it.
-func withAgentLock(ctx context.Context, paths Paths, tool string, fn func() error) error {
+func withAgentLock(ctx context.Context, paths layout.Paths, tool string, fn func() error) error {
 	release, err := lockAgent(ctx, paths.AgentLock(tool), syscall.LOCK_EX)
 	if err != nil {
 		return err
@@ -65,7 +59,7 @@ func withAgentLock(ctx context.Context, paths Paths, tool string, fn func() erro
 }
 
 // agentGate is the sessions' LaunchGate on the same locks.
-type agentGate struct{ paths Paths }
+type agentGate struct{ paths layout.Paths }
 
 var _ sessionsapp.LaunchGate = agentGate{}
 
