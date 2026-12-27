@@ -77,9 +77,13 @@ func (r Runner) saving() Finding {
 	return fine("saving sessions", "every change is on disk")
 }
 
-// NotRunning is in the place of the runner's own checks when none answers.
-func NotRunning() Check {
+// NotRunning is in the place of the runner's own checks when none answers;
+// blocked is why one could not start here, nil when nothing was seen to stop it.
+func NotRunning(blocked error) Check {
 	return Check{"runner", func(context.Context) []Finding {
+		if blocked != nil {
+			return []Finding{CannotStart.finding("runner", "no runner is running, and one cannot start here: %s", words(blocked))}
+		}
 		return []Finding{RunnerDown.finding("runner", "no runner is running on this host")}
 	}}
 }

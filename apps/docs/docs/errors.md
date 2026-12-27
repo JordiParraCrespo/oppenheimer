@@ -1738,8 +1738,9 @@ code keeps its meaning whatever the words beside it.
 | `DOCTOR_012` <a id="doctor_012" /> | Not installed as a service | Nothing starts the runner after a reboot or a crash. |
 | `DOCTOR_013` <a id="doctor_013" /> | The service is stopped | Installed, and launchd or systemd is not running it. |
 | `DOCTOR_014` <a id="doctor_014" /> | The runner stops at logout | systemd ends a user's services with their last login unless lingering is on. |
-| `DOCTOR_015` <a id="doctor_015" /> | The runner crashed in the last week | The service manager started it again. The report names the file with every goroutine. |
+| `DOCTOR_015` <a id="doctor_015" /> | The runner crashed in the last week | The service manager starts it again. The report names the file with every goroutine. |
 | `DOCTOR_016` <a id="doctor_016" /> | The runner does not answer | The process is there and is stuck. |
+| `DOCTOR_017` <a id="doctor_017" /> | A runner cannot start here | None is running, and what a start does first failed: a file or folder of `~/.oppenheimer` that this user cannot read or write. The finding names it. |
 | `DOCTOR_020` <a id="doctor_020" /> | Not paired | No account on this machine. |
 | `DOCTOR_021` <a id="doctor_021" /> | Unpaired from the console | Someone removed the host; the runner does not call again until it is paired. A warning while another account is still paired. |
 | `DOCTOR_022` <a id="doctor_022" /> | An identity cannot be read | The account's files under `~/.oppenheimer/identities` are damaged, or written by a newer runner. |

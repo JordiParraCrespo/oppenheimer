@@ -24,6 +24,7 @@ var (
 	ServiceStopped = Problem{"DOCTOR_013", Fail, "Run `oppenheimer-runner install`, which starts it again"}
 	StopsAtLogout  = Problem{"DOCTOR_014", Warn, "Run `sudo loginctl enable-linger $USER`"}
 	RunnerStuck    = Problem{"DOCTOR_016", Fail, "Write a report first (`oppenheimer-runner doctor --report <file>`), then restart its service"}
+	CannotStart    = Problem{"DOCTOR_017", Fail, "Put right what it says, then start it with `oppenheimer-runner install`"}
 	Crashed        = Problem{"DOCTOR_015", Warn, "Nothing to do now; send the report file so the bug can be fixed"}
 
 	NotPaired    = Problem{"DOCTOR_020", Fail, "Pair it from the console: Settings → Hosts → Add host"}

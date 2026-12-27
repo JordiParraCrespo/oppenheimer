@@ -64,13 +64,19 @@ func (a *App) examine(ctx context.Context) doctor.Report {
 		return report
 	}
 	host := doctor.Host{Paths: a.Paths, Machine: a.Host, Service: a.Service, Identities: a.Identities, Updates: a.Recovery}
-	down := doctor.NotRunning()
+	var down doctor.Check
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
 		down = doctor.Stuck(askPatience)
 	case a.daemonSocket().answers(ctx):
 		// It answers, but not this: it is an older one, not a dead one.
 		down = doctor.TooOld(a.Version)
+	default:
+		// What a start does first, for what would stop it. Before the other
+		// checks: like any start, it sets aside a session's file that does not
+		// read, which one of them tells.
+		_, err := New(a.Version)
+		down = doctor.NotRunning(err)
 	}
 	return doctor.Examine(ctx, a.Version, false, append([]doctor.Check{down}, host.Checks()...))
 }

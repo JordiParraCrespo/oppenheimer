@@ -810,7 +810,8 @@ all of them (`GET /v1/health` on the local socket), the ones on itself
 included: each account's link and its last error, and whether the sessions are
 reaching the disk, which before failed in silence. With no daemon, `runner
 doctor` says so and makes the rest itself, without what a broken
-`~/.oppenheimer` would stop (`newForDoctor`). `--report` writes one readable file
+`~/.oppenheimer` would stop (`newForDoctor`), after trying what a start does
+first, so what keeps a runner from starting is named too. `--report` writes one readable file
 with the findings, the logs' ends, the crashes and every goroutine; nothing is
 sent anywhere.
 

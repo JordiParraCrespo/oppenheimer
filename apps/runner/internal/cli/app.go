@@ -111,12 +111,16 @@ func newForDoctor(version string) (*App, error) {
 		return nil, err
 	}
 	_ = paths.Ensure()
-	return newGround(paths, version)
+	app, err := newGround(paths, version)
+	if err != nil {
+		return nil, err
+	}
+	_ = app.addUpdates()
+	return app, nil
 }
 
 // newGround is what the rest of App stands on: who the runner is, the machine,
-// its service and its updates. It writes nothing. It reads the identity when
-// there is one, which is what decides whether the update context exists at all.
+// and its service. It writes nothing.
 func newGround(paths layout.Paths, version string) (*App, error) {
 	identities := pairing.New(pairing.Deps{Home: paths.Home, UserAgent: "oppenheimer-runner/" + version}).Identities
 	pairingSvc := identities.Primary()
@@ -177,21 +181,28 @@ func newGround(paths layout.Paths, version string) (*App, error) {
 		app.Preferences = machine.Preferences
 	}
 
-	updateDeps := updates.Deps{BinDir: paths.Bin(), Bundle: "", StateDir: paths.State(), Version: version, Restarter: serviceSvc, Follows: nil}
+	return app, nil
+}
+
+// addUpdates wires the update context. It makes the folder of the binaries,
+// and reads the identity when there is one, which is what decides whether
+// Updates exists at all.
+func (a *App) addUpdates() error {
+	updateDeps := updates.Deps{BinDir: a.Paths.Bin(), Bundle: "", StateDir: a.Paths.State(), Version: a.Version, Restarter: a.Service, Follows: nil}
 	if runtime.GOOS == "darwin" {
 		updateDeps.Bundle = layout.AppBundle
 	}
-	if machineErr == nil {
+	if machine, err := a.Pairing.Identity(); err == nil {
 		updateDeps.Follows = &updates.ReleaseLine{
 			BaseURL: releaseBaseURL(machine), Channel: string(machine.Channel), Pinned: machine.PinnedVersion,
 		}
 	}
 	updating, err := updates.New(updateDeps)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	app.Updates, app.Recovery, app.Binaries = updating.Service, updating.Recovery, updating.Binaries
-	return app, nil
+	a.Updates, a.Recovery, a.Binaries = updating.Service, updating.Recovery, updating.Binaries
+	return nil
 }
 
 // New wires the host agent.
@@ -206,6 +217,9 @@ func New(version string) (*App, error) {
 	linkRunner(paths)
 	app, err := newGround(paths, version)
 	if err != nil {
+		return nil, err
+	}
+	if err := app.addUpdates(); err != nil {
 		return nil, err
 	}
 	paths = app.Paths

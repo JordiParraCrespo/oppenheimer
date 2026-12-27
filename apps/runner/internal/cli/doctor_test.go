@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"net"
 	"net/http"
 	"os"
@@ -11,27 +12,67 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/doctor"
 )
 
-// What breaks this: the folder of the runner's own that is broken stopping the
-// doctor before it says so.
-func TestTheDoctorTellsAHomeItCannotUse(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("RUNNER_HOME", home)
-	t.Setenv("RUNNER_WORKSPACES", filepath.Join(home, "work"))
-	if err := os.MkdirAll(filepath.Join(home, "state"), 0o700); err != nil {
+// What breaks this: what is broken in the runner's own folder stopping the
+// doctor before it says so, or a runner that cannot start reported as one that
+// only has to be started.
+func TestTheDoctorTellsAHomeARunnerCannotStartIn(t *testing.T) {
+	for name, c := range map[string]struct {
+		// broken is made a folder where a file belongs, or a file where a
+		// folder does, which stops even root.
+		broken string
+		folder bool
+		want   []string
+	}{
+		"the sessions":  {"state/sessions", false, []string{doctor.CannotStart.Code, doctor.HomeShut.Code}},
+		"tmux's config": {"tmux.conf", true, []string{doctor.CannotStart.Code}},
+		"its binaries":  {"bin", false, []string{doctor.CannotStart.Code}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("RUNNER_HOME", home)
+			t.Setenv("RUNNER_WORKSPACES", filepath.Join(home, "work"))
+			path := filepath.Join(home, c.broken)
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			err := os.WriteFile(path, nil, 0o600)
+			if c.folder {
+				err = errors.Join(os.Remove(path), os.Mkdir(path, 0o700))
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out strings.Builder
+			healthy, err := Doctor(t.Context(), "1.2.3", &out, DoctorOptions{JSON: true, Report: ""})
+			if err != nil || healthy {
+				t.Fatalf("healthy %v, err %v", healthy, err)
+			}
+			for _, code := range c.want {
+				if !strings.Contains(out.String(), code) {
+					t.Errorf("no %s in\n%s", code, out.String())
+				}
+			}
+		})
+	}
+}
+
+// What breaks this: a session's damaged file called fine by the doctor of a
+// host with no runner to have set it aside.
+func TestTheDoctorTellsADamagedSessionWithNoRunner(t *testing.T) {
+	app := doctorHome(t, nil)
+	sessions := filepath.Join(app.Paths.State(), "sessions")
+	if err := os.MkdirAll(sessions, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// A file where a folder should be, which even root cannot read as one.
-	if err := os.WriteFile(filepath.Join(home, "state", "sessions"), nil, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(sessions, "s-1.json"), []byte("{bad"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var out strings.Builder
-	healthy, err := Doctor(t.Context(), "1.2.3", &out, DoctorOptions{JSON: true, Report: ""})
-	if err != nil || healthy {
-		t.Fatalf("healthy %v, err %v", healthy, err)
+	for _, finding := range app.examine(t.Context()).Findings {
+		if finding.Code == doctor.SessionsDamaged.Code {
+			return
+		}
 	}
-	if !strings.Contains(out.String(), doctor.HomeShut.Code) {
-		t.Fatalf("does not name the folder:\n%s", out.String())
-	}
+	t.Fatal("the damaged file is not told")
 }
 
 // doctorHome is a runner home whose socket handler answers; nil is no runner.

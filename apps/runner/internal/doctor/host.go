@@ -218,12 +218,15 @@ func damagedSessions(state string, now time.Time) Finding {
 		}
 	}
 	if len(damaged) == 0 {
-		return fine("sessions on disk", "every file reads")
+		return fine("sessions on disk", "none was set aside as damaged in the last week")
 	}
 	return SessionsDamaged.finding("sessions on disk", "a file could not be read and was set aside: %s", strings.Join(damaged, ", ")).at(last)
 }
 
 func (h Host) update(context.Context) []Finding {
+	if h.Updates == nil {
+		return []Finding{CheckBroken.finding("last update", "the runner's own folder cannot be used")}
+	}
 	state, err := h.Updates.State()
 	if err != nil {
 		return []Finding{CheckBroken.finding("last update", "%s", words(err))}
