@@ -19,12 +19,17 @@
 //   - A coding agent's folder, `sessions/adapters/agents/<agent>`, imports the
 //     contracts it is written to (agentContracts) and never another agent;
 //     the adapters that ask the agents (agentReaders) import their folders.
-//   - `<ctx>/module.go` wires only its own context.
+//   - `<ctx>/module.go` wires only its own context, and hands its link adapter
+//     out as a wire package's Route.
 //   - A test is held to its package's rules, except that it may import
 //     anything in its own context (the fakes, the adapters it drives) and any
 //     shared module.
 //   - `server` and `config` (the composition root) may import anything, and
 //     so may `cli`, which is the composition root of the subcommands.
+//   - `daemon` is `runner run`: it is handed the contexts, so it imports their
+//     modules and services and never a composition root. `cli` builds it.
+//   - `layout` (where the runner keeps things) and `localapi` (what is said on
+//     its local socket) sit under both, and import neither.
 //   - `command` is the command line: it imports the composition roots and a
 //     context's domain types, never an app or an adapter, and only
 //     `cmd/runner` imports it.
@@ -58,7 +63,10 @@ const (
 
 // agentContracts are what an agent's folder is written to, each asked for by
 // the shared adapter it sits under.
-var agentContracts = []string{"sessions/adapters/agenttrust/trust", "sessions/adapters/transcript/chat"}
+var agentContracts = []string{
+	"sessions/adapters/agentmodel/setting", "sessions/adapters/agenttrust/trust",
+	"sessions/adapters/transcript/chat", "sessions/adapters/transcript/parts",
+}
 
 // agentReaders are the shared adapters that ask the coding agents.
 var agentReaders = []string{
@@ -69,14 +77,14 @@ var agentReaders = []string{
 // confined lists third-party modules only the named packages may import:
 // the adapters that own the systems they speak to. whatsmeow is an unofficial
 // WhatsApp client, and keeping it (and the SQLite driver its store needs) in
-// one adapter is what keeps replacing it one package's work. The transcript
-// adapter reads ZCode's and Hermes' conversations out of their SQLite databases.
+// one adapter is what keeps replacing it one package's work. Antigravity's,
+// Hermes' and ZCode's conversations are read out of their SQLite databases.
 // purego calls macOS frameworks from a binary built without cgo; only the
 // CoreGraphics pointer reader needs one.
 var confined = map[string][]string{
 	"github.com/ebitengine/purego": {"desktop/adapters/coregraphics"},
 	"go.mau.fi/":                   {"whatsapp/adapters/whatsmeow"},
-	"modernc.org/sqlite":           {"whatsapp/adapters/whatsmeow", "sessions/adapters/transcript"},
+	"modernc.org/sqlite":           {"whatsapp/adapters/whatsmeow", "sessions/adapters/agents/antigravity", "sessions/adapters/agents/hermes", "sessions/adapters/agents/zcode"},
 }
 
 func TestImportBoundaries(t *testing.T) {
@@ -164,10 +172,22 @@ func violatesInternal(from, to string) string {
 		return "only cmd/runner may import the command line"
 
 	case from == "command":
-		if to == "command" || to == "cli" || to == "server" || to == "config" || (toCtx != "" && toLayer == "domain") {
+		if to == "command" || to == "cli" || to == "daemon" || to == "server" || to == "config" || (toCtx != "" && toLayer == "domain") {
 			return ""
 		}
 		return "the command line may only import the composition roots and a context's domain"
+
+	case from == "daemon" && slices.Contains([]string{"cli", "server", "config"}, to):
+		return "the daemon is handed what it runs on, and never imports a composition root"
+
+	case from == "layout" || from == "localapi":
+		if toCtx != "" && (toLayer == "domain" || toLayer == "app") {
+			return ""
+		}
+		return "layout and localapi sit under the composition roots and the daemon, and import neither"
+
+	case fromCtx != "" && slices.Contains([]string{"cli", "daemon", "layout", "localapi"}, to):
+		return "a context is handed what it needs by whoever wires it"
 
 	case isWire(from):
 		if isWire(to) || to == "scopes" || (toCtx != "" && toLayer == "domain") {
@@ -214,7 +234,7 @@ func violatesInternal(from, to string) string {
 
 	case fromLayer == "" && fromCtx != "":
 		// module.go: the context's own wiring.
-		if toCtx == fromCtx || to == "scopes" {
+		if toCtx == fromCtx || to == "scopes" || isWire(to) {
 			return ""
 		}
 		return "a module wires only its own context"

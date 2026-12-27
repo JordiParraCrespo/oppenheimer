@@ -9,6 +9,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 )
 
 type slowUpdater struct {
@@ -16,7 +18,7 @@ type slowUpdater struct {
 	overlap atomic.Bool
 }
 
-func (s *slowUpdater) Update(context.Context, string, string, []string, []string) error {
+func (s *slowUpdater) run() error {
 	if s.running.Add(1) > 1 {
 		s.overlap.Store(true)
 	}
@@ -25,18 +27,9 @@ func (s *slowUpdater) Update(context.Context, string, string, []string, []string
 	return nil
 }
 
-// blockingUpdater holds its agent's lock until the test lets it finish.
-type blockingUpdater struct{ held, finish chan struct{} }
-
-func (b blockingUpdater) Update(context.Context, string, string, []string, []string) error {
-	close(b.held)
-	<-b.finish
-	return nil
-}
-
 func TestAgentLockSerialisesUpdatersAndHoldsLaunches(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		paths := Paths{Home: t.TempDir()}
+		paths := layout.Paths{Home: t.TempDir()}
 		if err := os.MkdirAll(paths.Run(), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +39,7 @@ func TestAgentLockSerialisesUpdatersAndHoldsLaunches(t *testing.T) {
 		done := make(chan struct{}, 2)
 		for range 2 {
 			go func() {
-				_ = lockedUpdater{paths: paths, next: inner}.Update(context.Background(), "claude", "/bin/claude", []string{"update"}, nil)
+				_ = withAgentLock(t.Context(), paths, "claude", inner.run)
 				done <- struct{}{}
 			}()
 		}
@@ -78,8 +71,11 @@ func TestAgentLockSerialisesUpdatersAndHoldsLaunches(t *testing.T) {
 		finish := make(chan struct{})
 		updated := make(chan error, 1)
 		go func() {
-			updated <- lockedUpdater{paths: paths, next: blockingUpdater{held: held, finish: finish}}.
-				Update(context.Background(), "claude", "/bin/claude", []string{"update"}, nil)
+			updated <- withAgentLock(t.Context(), paths, "claude", func() error {
+				close(held)
+				<-finish
+				return nil
+			})
 		}()
 		<-held
 		codex := make(chan struct{})

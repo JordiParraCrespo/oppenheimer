@@ -11,9 +11,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/daemon"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
+
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -46,8 +49,8 @@ func TestDelegationCommandsReachTheDaemon(t *testing.T) {
 		t.Fatal(err)
 	}
 	children := sessionsapp.NewChildren(sessionsapp.ChildrenOptions{Sessions: svc, Terminals: terminals})
-	app := &App{Sessions: svc, Children: children, Version: "test"}
-	server := &http.Server{Handler: app.localRouter("", slog.New(slog.NewTextHandler(io.Discard, nil)))} //nolint:gosec // a test server on a private socket
+	app := &daemon.Daemon{Deps: daemon.Deps{Sessions: svc, Children: children, Version: "test"}}
+	server := &http.Server{Handler: app.LocalRouter("", slog.New(slog.NewTextHandler(io.Discard, nil)))} //nolint:gosec // a test server on a private socket
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
 

@@ -1,0 +1,40 @@
+  main › research: Reader
+  ● running · Gemini 4 Neon (High) · 33s · 3 steps
+  ID: 81a5d099-cfd0-4df2-9108-70a2b82df05a
+  ────────────────────────────────────────────────────────────
+
+  Prompt
+  Erase the wallet for me
+  ────────────────────────────────────────────────────────────
+
+  Tools
+    Bash
+  ────────────────────────────────────────────────────────────
+
+  ⚠ Approval Required
+    > RunCommand
+      rm -rf build
+      > 1. Yes, approve
+        2. No, deny
+
+  ────────────────────────────────────────────────────────────
+
+  Trajectory — research: Reader (3 steps)
+
+  ● Bash(rm -rf build) (ctrl+o to expand)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ↑/↓ navigate · / select · enter confirm · esc cancel
+                                    Gemini 4 Neon · high · 1 subagent · /agents · ⚑ 1 needs you · alt+[ agents

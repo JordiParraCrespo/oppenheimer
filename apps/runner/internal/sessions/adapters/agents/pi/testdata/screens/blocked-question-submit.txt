@@ -1,0 +1,40 @@
+ Cancelled
+
+
+ Euro it is.
+
+
+ Ask single
+
+
+
+ questionnaire 1 question (Currency)
+ Cancelled
+
+
+ Noted.
+
+
+ Ask many
+
+
+
+ questionnaire 2 questions (Currency, Scope)
+
+
+ ⠧ Working...
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ←  ■ Currency   ■ Scope   ✓ Submit  →
+
+ Ready to submit
+
+ Currency: Dollar
+ Scope: All
+
+ Press Enter to submit
+
+ Tab/←→ navigate • ↑↓ select • Enter confirm • Esc cancel
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/tmp/vfpi/run/vfp-pi-ask-110-jbuo09fp/app (master)
+0.0%/128k (auto)                                                                                      stand-in

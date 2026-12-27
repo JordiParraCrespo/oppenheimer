@@ -16,8 +16,8 @@ import (
 // What the runner knows of one coding agent lives in that agent's folder,
 // `sessions/adapters/agents/<agent>`, and everything else asks it. Without a
 // check it spreads: one agent was once a dozen files, and adding one meant
-// knowing all of them. These two tests hold what has moved, and count down
-// what has not.
+// knowing all of them. The first of these two tests counts down the names still
+// outside the folders, and the second keeps every file inside.
 
 // agentsDeclaredIn is where the agents are declared, which names them all.
 const agentsDeclaredIn = "sessions/domain/session.go"
@@ -25,6 +25,7 @@ const agentsDeclaredIn = "sessions/domain/session.go"
 // agentLists are where a shared adapter lists the agents it asks, which name
 // each of them for good.
 var agentLists = []string{
+	"sessions/adapters/agentmodel/agents.go",
 	"sessions/adapters/agenttrust/agents.go",
 	"sessions/adapters/transcript/agents.go",
 }
@@ -33,55 +34,26 @@ var agentLists = []string{
 // names one: a `domain.Agent<Name>` constant or the agent's id as a string.
 // It only gets shorter: a new name belongs in the agent's folder.
 var agentNamesLeft = map[string]int{
-	"cli/agent_homes.go":                         5,
-	"cli/app.go":                                 1,
-	"cli/link.go":                                1,
-	"cli/link_cloud.go":                          3,
-	"cli/link_cloud_antigravity.go":              2,
-	"cli/link_cloud_codex.go":                    1,
-	"cli/mcp.go":                                 1,
-	"command/sessions_create.go":                 1,
-	"host/adapters/system/claude_help.go":        1,
-	"host/app/bot_turn.go":                       1,
-	"host/domain/facts.go":                       11,
-	"sessions/adapters/agentmodel/agentmodel.go": 1,
-	"sessions/adapters/cloud/cloud.go":           1,
-	"sessions/adapters/cloud/codex.go":           2,
-	"sessions/adapters/cloud/reply.go":           1,
-	"sessions/app/children.go":                   1,
-	"sessions/app/conversations.go":              1,
-	"sessions/app/create.go":                     1,
-	"sessions/app/service.go":                    1,
-	"sessions/domain/briefing.go":                3,
-	"sessions/domain/launch.go":                  5,
-}
-
-// agentFilesLeft are the files of the shared adapters that are one agent's,
-// still to move to its folder with their tests. It only gets shorter.
-var agentFilesLeft = []string{
-	"sessions/adapters/agentmodel/zcode.go",
-	"sessions/adapters/agenttrust/antigravity.go",
-	"sessions/adapters/manifest/manifests/antigravity.json",
-	"sessions/adapters/manifest/manifests/claude.json",
-	"sessions/adapters/manifest/manifests/fx.json",
-	"sessions/adapters/manifest/manifests/hermes.json",
-	"sessions/adapters/manifest/manifests/muse.json",
-	"sessions/adapters/manifest/manifests/omp.json",
-	"sessions/adapters/manifest/manifests/opencode.json",
-	"sessions/adapters/manifest/manifests/pi.json",
-	"sessions/adapters/manifest/manifests/zcode.json",
-	"sessions/adapters/transcript/antigravity.go",
-	"sessions/adapters/transcript/claude.go",
-	"sessions/adapters/transcript/claude_agent.go",
-	"sessions/adapters/transcript/claude_chat.go",
-	"sessions/adapters/transcript/claude_page.go",
-	"sessions/adapters/transcript/claude_subagents.go",
-	"sessions/adapters/transcript/claude_usage.go",
-	"sessions/adapters/transcript/hermes.go",
-	"sessions/adapters/transcript/opencode.go",
-	"sessions/adapters/transcript/opencode_api.go",
-	"sessions/adapters/transcript/opencode_shape.go",
-	"sessions/adapters/transcript/zcode.go",
+	"cli/agent_homes.go":                  5,
+	"daemon/link_hello.go":                1,
+	"daemon/link_cloud.go":                2,
+	"daemon/link_cloud_antigravity.go":    2,
+	"daemon/link_cloud_codex.go":          1,
+	"cli/mcp.go":                          1,
+	"command/sessions_create.go":          1,
+	"host/adapters/system/claude_help.go": 1,
+	"host/app/bot_turn.go":                1,
+	"host/domain/facts.go":                11,
+	"sessions/adapters/cloud/cloud.go":    1,
+	"sessions/adapters/cloud/codex.go":    2,
+	"sessions/adapters/cloud/reply.go":    1,
+	"sessions/app/children.go":            1,
+	"sessions/app/conversations.go":       1,
+	"sessions/app/create.go":              1,
+	"sessions/app/service.go":             1,
+	"sessions/cloud.go":                   1,
+	"sessions/domain/briefing.go":         3,
+	"sessions/domain/launch.go":           5,
 }
 
 func TestAgentsAreNamedOnlyInTheirFolders(t *testing.T) {
@@ -121,7 +93,6 @@ func TestAgentsAreNamedOnlyInTheirFolders(t *testing.T) {
 
 func TestSharedAdaptersKeepNoFileOfOneAgent(t *testing.T) {
 	_, ids := declaredAgents(t)
-	var found []string
 	for _, adapter := range agentReaders {
 		err := filepath.WalkDir(filepath.Join("..", adapter), func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -138,23 +109,12 @@ func TestSharedAdaptersKeepNoFileOfOneAgent(t *testing.T) {
 			}
 			agent, _, _ := strings.Cut(strings.TrimSuffix(d.Name(), filepath.Ext(path)), "_")
 			if ids[agent] {
-				rel, _ := filepath.Rel("..", path)
-				found = append(found, filepath.ToSlash(rel))
+				t.Errorf("%s is one coding agent's: it belongs in %s<agent>", path, agentFolders)
 			}
 			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
-		}
-	}
-	for _, file := range found {
-		if !slices.Contains(agentFilesLeft, file) {
-			t.Errorf("%s is one coding agent's: it belongs in %s<agent>", file, agentFolders)
-		}
-	}
-	for _, file := range agentFilesLeft {
-		if !slices.Contains(found, file) {
-			t.Errorf("%s has moved: take it out of agentFilesLeft, so it cannot come back", file)
 		}
 	}
 }

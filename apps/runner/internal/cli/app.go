@@ -1,7 +1,13 @@
+// Package cli is the composition root for everything the runner does outside
+// the HTTP server: the subcommands a person types and the installer runs. It
+// is the CLI's counterpart to internal/server, and the only other place that
+// wires the contexts. What `runner run` keeps going is internal/daemon.
 package cli
 
 import (
 	"context"
+	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -10,60 +16,43 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"sync"
-	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/daemon"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
-	desktopapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop/app"
-	devapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/chrome"
-	hostdesktop "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/desktop"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/execpolicy"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/folders"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/jobproc"
-	hostlink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/linkhandler"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/policyfile"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/adapters/system"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+
+	devdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host"
+
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
+
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/controlplane"
-	pairfile "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/file"
-	pairtoken "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/adapters/token"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing"
+
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
+
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports"
-	portsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/adapters/launchd"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/adapters/systemd"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service"
+
 	svcapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/app"
+
 	svcdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/domain"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agentmodel"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agenttrust"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/cloud"
-	filestore "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/files"
-	gitadapter "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/git"
-	sessionslink "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/linkhandler"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/slashcommands"
-	sessionstate "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/state"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/statuspty"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/tmux"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/workfolder"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
+
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
-	tgapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram/app"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/binaries"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/release"
-	updstate "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/adapters/state"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates"
+
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
-	waapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp/app"
 )
 
 // App is the assembled host agent: the contexts a subcommand needs, wired to
 // real adapters. Nothing below this file knows which adapter it got.
 type App struct {
-	Paths   Paths
+	Paths   layout.Paths
 	Version string
 
 	Host *hostapp.Service
@@ -88,74 +77,41 @@ type App struct {
 	// Updates is nil on a host that is not paired: the release URL and the
 	// channel come from the identity, so there is nothing to build from.
 	Updates *updapp.Service
+	// Recovery rolls a failed update back, paired or not (noteBoot).
+	Recovery *updapp.Service
 	// Binaries is the versioned layout, exposed for `status`.
-	Binaries *binaries.Store
-	// StatePath is update.json's location.
-	StatePath string
-	// UnitPath is the service unit's location.
-	UnitPath string
-	// Terminals is the runner's tmux server.
-	Terminals *tmux.Server
+	Binaries *updates.Binaries
+	// Clients counts who is attached to the sessions' terminals.
+	Clients sessionsapp.TerminalClients
 	// Worktrees is the sessions' git, kept for waiting on the spare worktree
 	// it makes after a create (CreateSession).
-	Worktrees *gitadapter.Client
-	// Cloud starts a task in Claude Code's cloud with the host's own
-	// `claude` (link_cloud.go); nil is the real CLI.
-	Cloud CloudStarter
-	// CloudReplies sends a reply to a Claude Code cloud session with the
-	// host's own `claude -p … --cloud <id>` (sessions/adapters/linkhandler); nil is the
-	// real CLI.
-	CloudReplies sessionslink.CloudReplier
-	// CodexCloud starts threads in Codex cloud with the host's own ChatGPT
-	// sign-in and reads their status (link_cloud_codex.go); nil is Codex
-	// cloud itself.
-	CodexCloud CodexCloud
-	// AntigravityCloud opens conversations in Google's Remote Agents with the
-	// host's own `agy --remote-agent` (link_cloud_antigravity.go); nil is the
-	// real CLI.
-	AntigravityCloud AntigravityCloud
+	Worktrees *sessions.Worktrees
+	// ClaudeCloud starts a task in Claude Code's cloud with an account's own
+	// `claude` (link_cloud.go).
+	ClaudeCloud func(account string, env []string) sessions.ClaudeCloud
 	// WorkFolder is the work folder's own bookkeeping: its layout file and
 	// the markers of the folders the runner makes there.
-	WorkFolder *workfolder.Folder
-	// links are the daemon's control-plane links, one per account, and the
-	// sessions' publisher; each answers the credential helper for its own
-	// account's sessions.
-	links *accountLinks
+	WorkFolder *sessions.WorkFolder
 	// Homes is where each account's agents keep their homes and logins.
 	Homes *agentHomes
-	// legacyDropped removes an older runner's identity once a link served.
-	legacyDropped sync.Once
 	// Devices is the simulators and emulators this host offers its sessions,
-	// one each; nil is a host that offers none.
-	Devices *devapp.Service
+	// one each.
+	Devices devices.Module
 	// Ports is the TCP ports sessions' processes listen on, for the
-	// console's preview; nil where the runner cannot read them.
-	Ports *portsapp.Service
+	// console's preview.
+	Ports ports.Module
 	// Desktop is the host's own screen, through the screen-sharing server
 	// on its loopback, when its owner shares it (`runner desktop`).
-	Desktop *desktopapp.Service
-	// WhatsApp is the host's WhatsApp linked device (whatsapp/adapters/linkhandler),
-	// built by the daemon's link; nil is a host that offers none
-	// (RUNNER_WHATSAPP=off), or a subcommand that holds no link.
-	WhatsApp *waapp.Service
-	// Telegram is the host's Telegram bot (telegram/adapters/linkhandler), built by the
-	// daemon's link; nil is a host that offers none (RUNNER_TELEGRAM=off), or
-	// a subcommand that holds no link.
-	Telegram *tgapp.Service
+	Desktop desktop.Module
 	// BotTools carries a bot turn's calls to Oppenheimer's tools, from
 	// `runner mcp` on the socket to the control plane on the link.
-	BotTools *hostlink.ToolBridge
-
-	// downloads keeps the runner's own update check and a round of agent
-	// updates from running at once: two downloads on one link, and a
-	// self-update restart landing in the middle of an agent's install.
-	downloads turn
+	BotTools *host.ToolBridge
 }
 
 // New wires the host agent. It reads the identity when there is one, which is
 // what decides whether the update context exists at all.
 func New(version string) (*App, error) {
-	paths, err := ResolvePaths()
+	paths, err := layout.ResolvePaths()
 	if err != nil {
 		return nil, err
 	}
@@ -164,12 +120,7 @@ func New(version string) (*App, error) {
 	}
 	linkRunner(paths)
 
-	identities := pairapp.NewIdentities(pairapp.IdentitiesOptions{
-		Registry:     pairfile.NewRegistry(paths.Home),
-		ControlPlane: controlplane.New(controlplane.Options{UserAgent: "oppenheimer-runner/" + version}),
-		Signer:       pairtoken.New(),
-		Unsealer:     pairtoken.Unsealer{},
-	})
+	identities := pairing.New(pairing.Deps{Home: paths.Home, UserAgent: "oppenheimer-runner/" + version}).Identities
 	pairingSvc := identities.Primary()
 	// The directory the user chose at install lives in the first identity's
 	// config.json; the environment still wins, which is how a second runner
@@ -199,237 +150,121 @@ func New(version string) (*App, error) {
 		version:   version,
 		client:    &http.Client{},
 	}
-	hostSvc := hostapp.New(hostapp.Options{
-		Prober:        system.New(),
-		Updater:       lockedUpdater{paths: paths, next: system.Updater{}},
-		Installer:     lockedInstaller{paths: paths, next: system.Installer{}},
-		Directories:   folders.Disk{},
-		WorkspaceRoot: paths.Workspaces, Version: version,
-		ClaudeAccount:         func() string { return system.ClaudeAccount(claudeConfigPath(paths)) },
-		ExecPolicies:          execpolicy.File{Path: paths.ExecPolicy()},
-		Executor:              system.Executor{},
-		ComputerPolicies:      policyfile.Computer{Path: paths.ComputerPolicy()},
-		BrowserPolicies:       policyfile.Browser{Path: paths.BrowserPolicy()},
-		RemoteControlPolicies: policyfile.RemoteControl{Path: paths.RemoteControlPolicy()},
-		ClaudeHelp:            system.ClaudeHelp,
-		BotTurns:              system.BotTurns{},
-		BotHomes:              system.BotHomeGit{},
-		BotHomeVault:          vault,
-		BotState:              filepath.Join(paths.Home, "bots"),
-		BotJobs:               jobproc.Processes{},
-		RunnerPath:            runnerExecutable(),
-		Socket:                paths.Socket(),
-		AgentPath: func(ctx context.Context, command string) (string, error) {
-			return agentPath(ctx, command), nil
+	machineHost := host.New(host.Deps{
+		Version: version, WorkspaceRoot: paths.Workspaces,
+		UserHome: paths.UserHome, ClaudeConfig: claudeConfigPath(paths),
+		Policies: host.PolicyFiles{
+			Exec: paths.ExecPolicy(), Computer: paths.ComputerPolicy(),
+			Browser: paths.BrowserPolicy(), RemoteControl: paths.RemoteControlPolicy(),
 		},
-		Browsers: chrome.New(chrome.Options{
-			Dir: paths.Browsers(), Display: os.Getenv("DISPLAY"), Wayland: os.Getenv("WAYLAND_DISPLAY"),
-		}),
-		Desktop: hostdesktop.New(hostdesktop.Options{
-			Display: os.Getenv("DISPLAY"), Home: paths.UserHome,
-			Wayland: hostdesktop.WaylandSession(os.Getenv("XDG_SESSION_TYPE"), os.Getenv("WAYLAND_DISPLAY"), os.Getenv("XDG_RUNTIME_DIR")),
-		}),
+		BotState: filepath.Join(paths.Home, "bots"), Browsers: paths.Browsers(),
+		Screen: host.Screen{
+			Display: os.Getenv("DISPLAY"), WaylandDisplay: os.Getenv("WAYLAND_DISPLAY"),
+			SessionType: os.Getenv("XDG_SESSION_TYPE"), RuntimeDir: os.Getenv("XDG_RUNTIME_DIR"),
+		},
+		RunnerPath: runnerExecutable(), Socket: paths.Socket(),
+		Vault: vault, AgentPath: agentPath,
+		Exclusive: func(ctx context.Context, tool string, change func() error) error {
+			return withAgentLock(ctx, paths, tool, change)
+		},
 	})
+	hostSvc := machineHost.Service
 
-	manager := serviceManager(paths)
-	serviceSvc := svcapp.New(svcapp.Options{Manager: manager, Unit: unit(paths)})
+	serviceSvc := service.New(service.Deps{OS: runtime.GOOS, Home: paths.UserHome, UID: os.Getuid(), Unit: unit(paths)}).Service
 
 	app := &App{
 		Paths: paths, Version: version,
 		Host: hostSvc, Identities: identities, Pairing: pairingSvc, Service: serviceSvc,
-		StatePath: filepath.Join(paths.State(), updstate.FileName),
-		BotTools:  hostlink.NewToolBridge(),
-	}
-	if manager != nil {
-		app.UnitPath = manager.Path()
+		BotTools: machineHost.Tools,
 	}
 	if machineErr == nil {
 		app.Preferences = machine.Preferences
 	}
 
-	terminals, err := tmux.New(tmux.Options{ConfigPath: filepath.Join(paths.Home, "tmux.conf")})
-	if err != nil {
+	app.Homes = newAgentHomes(paths, identities)
+	if app.Devices, err = hostDevices(false, app.setting(layout.EnvDeviceScreenWidth)); err != nil {
 		return nil, err
 	}
-	layout := sessionsdomain.Layout{Root: paths.Workspaces}
-	places := workfolder.New(workfolder.Options{Layout: layout})
-	worktrees := gitadapter.New(gitadapter.Options{
-		Layout:           layout,
-		CredentialHelper: credentialHelper(),
-		// A create takes a worktree checked out ahead of it and leaves
-		// the next one behind.
-		Spares: true,
-	})
-	devices, err := hostDevices(false, app.setting(EnvDeviceScreenWidth))
-	if err != nil {
-		return nil, err
-	}
-	app.Devices = devices
-	app.Ports = ports.New()
-	app.Desktop = desktop.New(paths.Desktop())
-	programStatus := statuspty.New(statuspty.Options{Executable: stableRunner(paths), Dir: programStatusDir(paths)})
-	trust := agenttrust.New(agenttrust.Options{
-		ClaudeConfig: claudeConfigPath(paths), ClaudeProjects: claudeProjectsPath(paths),
-		CodexConfig:         agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
-		AntigravitySettings: antigravitySettings(paths),
-	})
-	models := agentmodel.New(agentmodel.Options{ZCodeProviders: zcodeProvidersPath(paths)})
-	homes := newAgentHomes(paths, identities, sessionsapp.AccountReaders{ModelSettings: models})
-	app.Homes = homes
-	transcripts := transcript.New(transcript.Options{
-		ClaudeProjects:  claudeProjectsPath(paths),
-		StatusDir:       StatusDir(paths),
-		FilesDir:        paths.Files(),
-		CodexSessions:   agentSessionsPath(paths, "CODEX_HOME", ".codex"),
-		GrokSessions:    agentSessionsPath(paths, "GROK_HOME", ".grok"),
-		QwenProjects:    agentHomeFile(paths, "QWEN_HOME", ".qwen", "projects"),
-		ZCodeDatabase:   zcodeDatabase(paths),
-		HermesState:     agentHomeFile(paths, "HERMES_HOME", ".hermes", "state.db"),
-		AntigravityHome: antigravityHome(paths),
-	})
-	sessions, err := sessionsapp.New(sessionsapp.Options{
-		Terminals:  terminals,
-		Worktrees:  worktrees,
-		Classifier: manifest.New(manifest.Options{Dir: paths.Manifests()}),
-		Store:      sessionstate.New(paths.State()),
-		// A kept session lost to a reboot comes back on its own.
-		Rebooted: rebootedSinceSaved(sessionstate.New(paths.State()).Path()),
-		Files:    filestore.New(paths.Files()),
-		Places:   places,
-		Layout:   layout,
-		Env: func(session sessionsdomain.Session) map[string]string {
-			env := sessionEnv(paths, session)
-			// Its account's own agent homes, if it was made on them.
-			if session.OwnHomes {
-				for key, value := range homes.Env(session.Owner) {
-					env[key] = value
-				}
-			}
-			// Its commits are signed as its creator, in its account.
-			for key, value := range session.GitAuthor.Env() {
-				env[key] = value
-			}
-			pinned, device := pinDevice(app.Devices, session)
-			for key, value := range pinned {
-				env[key] = value
-			}
-			writeSessionNote(session, app.Ports != nil, device)
-			return env
+	app.Ports = ports.New(ports.Deps{OS: runtime.GOOS})
+	app.Desktop = desktop.New(desktop.Deps{SettingsPath: paths.Desktop()})
+	work, err := sessions.New(sessions.Deps{
+		WorkRoot: paths.Workspaces,
+		Dirs: sessions.Dirs{
+			TmuxConfig: filepath.Join(paths.Home, "tmux.conf"), Manifests: paths.Manifests(),
+			State: paths.State(), Files: paths.Files(),
+			Status: StatusDir(paths), ProgramStatus: programStatusDir(paths),
 		},
-		// A session never starts an agent CLI its updater is replacing.
-		Gate: agentGate{paths: paths},
-		// An agent missing from this host opens a shell that says how to
-		// install it, rather than a pane that exits and ends the session.
+		Executable: stableRunner(paths), CredentialHelper: credentialHelper(),
+		SystemAgents: systemAgentFiles(paths), AccountAgents: app.Homes.Files,
+		Rebooted: rebootedSinceSaved,
+		Env:      app.sessionEnviron,
+		Gate:     agentGate{paths: paths},
 		AgentOnHost: func(command string) (bool, string) {
-			return agentOnHost(context.Background(), system.New().Platform, command)
+			return agentOnHost(context.Background(), host.Platform, command)
 		},
-		// The window that waits for it asks this runner when to start it.
 		AgentReady: func(command string) []string {
 			if executable := stableRunner(paths); executable != "" {
 				return []string{executable, "agents", "ready", command}
 			}
 			return nil
 		},
-		// It says when it has started the agent, and takes typed text only
-		// from then on.
 		AgentStarted: agentHandoffs{dir: filepath.Join(paths.Run(), "handoffs")},
-		// A session nobody is asked to approve starts in a folder already
-		// trusted, rather than on a question in an empty terminal.
-		Trust: trust,
-		// ZCode takes no `--model`: the model a session picked goes in its
-		// own settings just before it starts.
-		ModelSettings: models,
-		// A session launched with no task is named from the first message
-		// typed into its agent, read off the agent's own transcript.
-		Transcripts: transcripts,
-		// Claude Code hands its status line the context and the plan's usage,
-		// which the chat shows; the runner's own takes them on the way.
-		StatusLine: statusLineCommand,
-		// Claude Code sessions are reachable from the Claude app too when the
-		// host says so; a setting that cannot be read is off, never a failed
-		// launch.
+		StatusLine:   statusLineCommand,
+		// The session and the socket are the MCP server's arguments, not its
+		// environment, which Codex does not pass to one.
+		Tools: func(session string) []string { return sessionTools(paths, session) },
+		// A setting that cannot be read is off, never a failed launch.
 		RemoteControl: func() bool {
 			policy, err := hostSvc.RemoteControlPolicy()
 			return err == nil && policy.Enabled
 		},
-		// Each agent is handed the runner's MCP server (`runner mcp`), the
-		// same commands as `runner sessions …` as tools. The session and
-		// the socket are its arguments, not its environment, which Codex
-		// does not pass to an MCP server.
-		Tools: func(session string) []string { return sessionTools(paths, session) },
-		// Codex's developer_instructions, which the briefing sets, keep the
-		// person's own first.
-		OwnInstructions: trust,
-		// OpenCode serves its conversation on a loopback port the runner
-		// picks, which the chat view reads it through.
 		FreePort: freeLoopbackPort,
-		// The agent runs under `runner pty`, which answers its OSC 7501
-		// probe and keeps what it reports: its own word on what it does,
-		// ahead of the screen classifier.
-		ProgramStatus: programStatus,
-		// The same wrappers, found in the process table: what makes sure an
-		// agent that ignores its hangup does not outlive its session.
-		Wrappers: programStatus,
-		// A person attached on the host keeps a session from stopping as
-		// idle, as the console's attaches do.
-		Clients: terminals,
-		// Each account's transcripts, trusted folders and settings are read
-		// in its own agent homes.
-		Readers: homes.Readers,
 	})
 	if err != nil {
 		return nil, err
 	}
-	app.Sessions = sessions
-	app.links = newAccountLinks(sessions)
-	app.Conversations = sessionsapp.NewConversations(sessionsapp.ConversationsOptions{
-		Sessions: sessions, Transcripts: transcripts, Commands: slashcommands.Reader{},
-	})
-	// Agents run agents: children of a session's agent, on this host.
-	app.Children = sessionsapp.NewChildren(sessionsapp.ChildrenOptions{
-		Sessions: sessions, Terminals: terminals, ProgramStatus: programStatus,
-	})
-	app.Worktrees = worktrees
-	app.Cloud = cloud.Starter{
-		Trust:   func(dir string) error { return trust.Trust(sessionsdomain.AgentClaude, dir) },
-		Prepare: trust.KeepCloudSettingsLocal,
-		Forget:  trust.Forget,
-	}
-	app.WorkFolder = places
-	app.Terminals = terminals
+	app.Sessions, app.Conversations, app.Children = work.Service, work.Conversations, work.Children
+	app.Worktrees, app.WorkFolder, app.Clients = work.Worktrees, work.WorkFolder, work.Clients
+	app.ClaudeCloud = work.ClaudeCloud
 
-	binOpts := binaries.Options{
-		Dir: paths.Bin(), Name: "runner", HTTP: &http.Client{Timeout: 10 * time.Minute},
-	}
+	updateDeps := updates.Deps{BinDir: paths.Bin(), Bundle: "", StateDir: paths.State(), Version: version, Restarter: serviceSvc, Follows: nil}
 	if runtime.GOOS == "darwin" {
-		binOpts.Bundle = AppBundle
+		updateDeps.Bundle = layout.AppBundle
 	}
-	binStore, err := binaries.New(binOpts)
+	if identity, err := pairingSvc.Identity(); err == nil {
+		updateDeps.Follows = &updates.ReleaseLine{
+			BaseURL: releaseBaseURL(identity), Channel: string(identity.Channel), Pinned: identity.PinnedVersion,
+		}
+	}
+	updating, err := updates.New(updateDeps)
 	if err != nil {
 		return nil, err
 	}
-	app.Binaries = binStore
-
-	if identity, err := pairingSvc.Identity(); err == nil {
-		app.Updates = updapp.New(updapp.Options{
-			Releases: release.New(release.Options{BaseURL: releaseBaseURL(identity)}),
-			Binaries: binStore,
-			// Restarting the service is how a new binary starts running.
-			Restarter: serviceSvc,
-			State:     updstate.New(paths.State()),
-			Version:   version,
-			Channel:   string(identity.Channel),
-			Pinned:    identity.PinnedVersion,
-		})
-	}
+	app.Updates, app.Recovery, app.Binaries = updating.Service, updating.Recovery, updating.Binaries
 	return app, nil
+}
+
+// sessionEnviron is everything a session's tmux environment holds, and writes
+// the session's note, which names the same device.
+func (a *App) sessionEnviron(session sessionsdomain.Session) map[string]string {
+	env := sessionEnv(a.Paths, session)
+	// Its account's own agent homes, if it was made on them.
+	if session.OwnHomes {
+		maps.Copy(env, a.Homes.Env(session.Owner))
+	}
+	// Its commits are signed as its creator, in its account.
+	maps.Copy(env, session.GitAuthor.Env())
+	pinned, device := pinDevice(a.Devices.Service, session)
+	maps.Copy(env, pinned)
+	writeSessionNote(session, a.Ports.Service != nil, device)
+	return env
 }
 
 // sessionEnv is a session's tmux environment. A worktree session's git asks
 // the runner's credential helper for the session's own token; a folder
 // session's folder is the person's, so its git keeps the person's own
 // credentials and is told nothing.
-func sessionEnv(paths Paths, session sessionsdomain.Session) map[string]string {
+func sessionEnv(paths layout.Paths, session sessionsdomain.Session) map[string]string {
 	env := map[string]string{
 		"OPPENHEIMER_SESSION": session.ID,
 		"OPPENHEIMER_SOCKET":  paths.Socket(),
@@ -461,51 +296,33 @@ func releaseBaseURL(identity pairdomain.Identity) string {
 	return DefaultReleaseBaseURL
 }
 
-// serviceManager picks the init system; an unsupported platform gets nil.
-func serviceManager(paths Paths) svcapp.Manager {
-	switch runtime.GOOS {
-	case "darwin":
-		return launchd.New(launchd.Options{
-			Dir: filepath.Join(paths.UserHome, "Library", "LaunchAgents"),
-			UID: os.Getuid(),
-		})
-	case "linux":
-		return systemd.New(systemd.Options{
-			Dir:  filepath.Join(paths.UserHome, ".config", "systemd", "user"),
-			User: accountName(),
-		})
-	default:
-		return nil
-	}
-}
-
 // unit is the service unit this host would install. It executes the `current`
 // symlink, never a versioned path, so an update is a symlink swap plus a
 // restart.
-func unit(paths Paths) svcdomain.Unit {
+func unit(paths layout.Paths) svcdomain.Unit {
 	env := map[string]string{}
-	if home := os.Getenv(EnvHome); home != "" {
-		env[EnvHome] = home
+	if home := os.Getenv(layout.EnvHome); home != "" {
+		env[layout.EnvHome] = home
 	}
-	if workspaces := os.Getenv(EnvWorkspaces); workspaces != "" {
-		env[EnvWorkspaces] = workspaces
+	if workspaces := os.Getenv(layout.EnvWorkspaces); workspaces != "" {
+		env[layout.EnvWorkspaces] = workspaces
 	}
 	// An install that opted out of agent updates stays opted out under the
 	// service, which would not otherwise see the installer's environment.
-	if updates := os.Getenv(EnvAgentUpdates); updates != "" {
-		env[EnvAgentUpdates] = updates
+	if updates := os.Getenv(layout.EnvAgentUpdates); updates != "" {
+		env[layout.EnvAgentUpdates] = updates
 	}
-	if whatsApp := os.Getenv(EnvWhatsApp); whatsApp != "" {
-		env[EnvWhatsApp] = whatsApp
+	if whatsApp := os.Getenv(layout.EnvWhatsApp); whatsApp != "" {
+		env[layout.EnvWhatsApp] = whatsApp
 	}
-	if telegram := os.Getenv(EnvTelegram); telegram != "" {
-		env[EnvTelegram] = telegram
+	if telegram := os.Getenv(layout.EnvTelegram); telegram != "" {
+		env[layout.EnvTelegram] = telegram
 	}
-	if idle := os.Getenv(EnvIdleStop); idle != "" {
-		env[EnvIdleStop] = idle
+	if idle := os.Getenv(layout.EnvIdleStop); idle != "" {
+		env[layout.EnvIdleStop] = idle
 	}
 	// The devices and the Argent the installer was told about.
-	for _, key := range []string{EnvDevices, EnvArgentSimulatorServer, EnvArgentToolsURL, EnvArgentToken, EnvDeviceScreenWidth, "ANDROID_HOME"} {
+	for _, key := range []string{layout.EnvDevices, layout.EnvArgentSimulatorServer, layout.EnvArgentToolsURL, layout.EnvArgentToken, layout.EnvDeviceScreenWidth, "ANDROID_HOME"} {
 		if value := os.Getenv(key); value != "" {
 			env[key] = value
 		}
@@ -559,7 +376,7 @@ func rebootedSinceSaved(path string) bool {
 	if err != nil {
 		return false
 	}
-	booted, ok := system.BootTime(context.Background())
+	booted, ok := host.BootTime(context.Background())
 	return ok && booted.After(info.ModTime())
 }
 
@@ -617,7 +434,7 @@ func utf8Locale(current string) string {
 // path (`credential.useHttpPath`), which is how the helper tells whose token
 // a fetch wants. A session of one does not: its helper needs no path, and the
 // setting would reach the person's own helpers for GitHub too.
-func shellCredentialHelper(paths Paths, byPath bool) map[string]string {
+func shellCredentialHelper(paths layout.Paths, byPath bool) map[string]string {
 	helper := credentialHelper()
 	if _, err := os.Stat(paths.Current()); err == nil {
 		helper = paths.Current() + " credential-helper"
@@ -666,11 +483,27 @@ func accountName() string {
 // into another context's domain for a constant.
 var RequiredTools = hostdomain.RequiredTools
 
+// systemAgentFiles are the agents' files in the person's own homes, wherever
+// the agents' own variables put them.
+func systemAgentFiles(paths layout.Paths) sessions.AgentFiles {
+	return sessions.AgentFiles{
+		ClaudeConfig: claudeConfigPath(paths), ClaudeProjects: claudeProjectsPath(paths),
+		CodexConfig:     agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
+		CodexSessions:   agentHomeFile(paths, "CODEX_HOME", ".codex", "sessions"),
+		GrokSessions:    agentHomeFile(paths, "GROK_HOME", ".grok", "sessions"),
+		QwenProjects:    agentHomeFile(paths, "QWEN_HOME", ".qwen", "projects"),
+		HermesState:     agentHomeFile(paths, "HERMES_HOME", ".hermes", "state.db"),
+		ZCodeDatabase:   zcodeDatabase(paths),
+		ZCodeProviders:  zcodeProvidersPath(paths),
+		AntigravityHome: antigravityHome(paths), AntigravitySettings: antigravitySettings(paths),
+	}
+}
+
 // claudeConfigPath is where Claude Code keeps its global state: in
 // `$CLAUDE_CONFIG_DIR` when that is set, the account's home otherwise. The
 // agent runs in a tmux server started by this process, so it sees the same
 // variable.
-func claudeConfigPath(paths Paths) string {
+func claudeConfigPath(paths layout.Paths) string {
 	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
 		return filepath.Join(dir, ".claude.json")
 	}
@@ -684,7 +517,7 @@ func claudeConfigPath(paths Paths) string {
 // per working directory: `projects/` under `$CLAUDE_CONFIG_DIR` when that is
 // set, under `~/.claude` otherwise. Unlike its global state, which sits
 // beside that folder in the home, the transcripts are inside it.
-func claudeProjectsPath(paths Paths) string {
+func claudeProjectsPath(paths layout.Paths) string {
 	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
 		return filepath.Join(dir, "projects")
 	}
@@ -694,16 +527,9 @@ func claudeProjectsPath(paths Paths) string {
 	return filepath.Join(paths.UserHome, ".claude", "projects")
 }
 
-// agentSessionsPath is an agent CLI's `sessions/` folder: under the home its
-// variable names (`CODEX_HOME`, `GROK_HOME`), else under its folder in the
-// user's home. "" when there is no home to look in.
-func agentSessionsPath(paths Paths, homeEnv, folder string) string {
-	return agentHomeFile(paths, homeEnv, folder, "sessions")
-}
-
 // zcodeDatabase is where ZCode keeps its conversations, under the person's
 // home; "" when there is no home to look in.
-func zcodeDatabase(paths Paths) string {
+func zcodeDatabase(paths layout.Paths) string {
 	if paths.UserHome == "" {
 		return ""
 	}
@@ -712,7 +538,7 @@ func zcodeDatabase(paths Paths) string {
 
 // antigravityHome is where Antigravity (`agy`) keeps its conversations and
 // workspace map, under the person's home; "" when there is no home to look in.
-func antigravityHome(paths Paths) string {
+func antigravityHome(paths layout.Paths) string {
 	if paths.UserHome == "" {
 		return ""
 	}
@@ -721,7 +547,7 @@ func antigravityHome(paths Paths) string {
 
 // antigravitySettings is agy's settings.json, where it keeps the folders it
 // was told to trust; "" when there is no home to find it in.
-func antigravitySettings(paths Paths) string {
+func antigravitySettings(paths layout.Paths) string {
 	if home := antigravityHome(paths); home != "" {
 		return filepath.Join(home, "settings.json")
 	}
@@ -730,7 +556,7 @@ func antigravitySettings(paths Paths) string {
 
 // agentHomeFile is name inside an agent CLI's home: `$<homeEnv>` when that is
 // set, `~/<folder>` otherwise; "" when there is no home to look in.
-func agentHomeFile(paths Paths, homeEnv, folder, name string) string {
+func agentHomeFile(paths layout.Paths, homeEnv, folder, name string) string {
 	if dir := os.Getenv(homeEnv); dir != "" {
 		return filepath.Join(dir, name)
 	}
@@ -744,7 +570,7 @@ func agentHomeFile(paths Paths, homeEnv, folder, name string) string {
 // `defaultModelSelection` a new ZCode starts from: under the folder
 // `ZCODE_DATA_BASE_DIR` names, else the home (`provider-runtime-env.ts`,
 // ZCode 4.0.0). "" when there is no home to find it in.
-func zcodeProvidersPath(paths Paths) string {
+func zcodeProvidersPath(paths layout.Paths) string {
 	base := os.Getenv("ZCODE_DATA_BASE_DIR")
 	if base == "" {
 		base = paths.UserHome
@@ -767,4 +593,35 @@ func freeLoopbackPort() (int, error) {
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
 	return port, listener.Close()
+}
+
+// Run is the host agent, the process the service unit starts: the daemon over
+// the contexts New wired.
+func (a *App) Run(ctx context.Context, logger *slog.Logger, opts daemon.RunOptions) error {
+	// The daemon is the one process that looks for the host's running
+	// devices: New offered only those RUNNER_DEVICES names (hostDevices).
+	if a.Devices.Service == nil {
+		found, err := hostDevices(true, a.setting(layout.EnvDeviceScreenWidth))
+		if err != nil {
+			return err
+		}
+		a.Devices = found
+	}
+	return daemon.New(daemon.Deps{
+		Paths: a.Paths, Version: a.Version,
+		Identities: a.Identities, Pairing: a.Pairing, Preferences: a.Preferences,
+		Host: a.Host, Service: a.Service, Updates: a.Updates, Recovery: a.Recovery,
+		Sessions: a.Sessions, Conversations: a.Conversations, Children: a.Children, Clients: a.Clients,
+		Worktrees: a.Worktrees, WorkFolder: a.WorkFolder, ClaudeCloud: a.ClaudeCloud, Homes: a.Homes,
+		Devices: a.Devices, Ports: a.Ports, Desktop: a.Desktop, BotTools: a.BotTools,
+		WriteNote: func(session sessionsdomain.Session, device *devdomain.Device) {
+			writeSessionNote(session, a.Ports.Service != nil, device)
+		},
+	}).Run(ctx, logger, opts)
+}
+
+// setting is the value a host preference is in effect at: the runner's
+// environment, else the host's saved choice, else empty, the default.
+func (a *App) setting(env string) string {
+	return layout.Setting(env, a.Preferences)
 }
