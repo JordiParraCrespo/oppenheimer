@@ -43,11 +43,12 @@
 //
 // What somebody writes while the session waits for a prompt is not the agent's,
 // so UserPromptSubmit moves the look on. It does not when an agent was at work
-// since the look. That is so after an interrupted turn, which has no Stop, and
-// Interrupt says it of a turn that another hook had held. The same goes for a
-// subagent at work between two turns: Stop lists those that go on after the
-// turn, and SubagentStart tells of one that a person starts. SubagentStop is no
-// sign of one, because Claude Code's own helpers send it too, after most turns.
+// since the look. That is so after an interrupted turn, which has no Stop. The
+// same goes for a subagent at work between two turns: Stop lists those that go
+// on after the turn, and SubagentStart tells of one that a person starts.
+// SubagentStop is no sign of one, because Claude Code's own helpers send it too,
+// after most turns. One case goes by: a turn that another hook held, in which
+// only the shell wrote, and that an interrupt or an error ended.
 //
 // It asks only for what it can stand behind: a file is never refused twice for
 // the same document, a document is asked for on three files at most (an agent
@@ -386,8 +387,6 @@ const IDLE = 'idle';
 /** It was given a prompt, or one of its agents worked without one. */
 const AT_WORK = 'at work';
 
-/** The events that tell of an agent at work, besides those of a tool. */
-const OF_AN_AGENT = ['SubagentStart', 'Interrupt'];
 /** The tasks that Stop lists as still running and that have an agent, which can write files. */
 const WITH_AN_AGENT = ['subagent', 'workflow'];
 
@@ -642,7 +641,7 @@ function reminder(documents) {
 function answerTo(event) {
   const { hook_event_name, session_id, source, tool_name } = event;
   const [since, state] = lastLook(event);
-  const isOfAnAgent = tool_name || OF_AN_AGENT.includes(hook_event_name);
+  const isOfAnAgent = tool_name || hook_event_name === 'SubagentStart';
   // No prompt set that agent to work: another hook held its turn, or it is a subagent.
   if (isOfAnAgent && state === IDLE) note(recordOf({ session_id }), [[LOOKED, since, AT_WORK]]);
   if (hook_event_name === 'PreToolUse') {

@@ -411,7 +411,6 @@ describe('.claude/settings.json', () => {
     ['PostToolUse', { tool_name: 'Bash', tool_input: { command: 'node write.mjs' } }, []],
     ['InstructionsLoaded', { load_reason: 'path_glob_match' }, RULES_FIRST],
     ['SubagentStart', { agent_type: 'general-purpose' }, RULES_FIRST],
-    ['Interrupt', { source: 'user' }, RULES_FIRST],
     ['Stop', {}, ['arch-check.sh', CLOUD_CHAT, ...RULES_FIRST]],
   ])
     it(`starts ${files.join(', ') || 'nothing'} on ${event} ${JSON.stringify(input)}`, () => {
@@ -419,6 +418,22 @@ describe('.claude/settings.json', () => {
       const names = started.map(({ file }) => basename(file));
       assert.deepEqual(names.sort(), files.toSorted());
     });
+
+  // Regression: `Interrupt` came with 2.1.335. A Claude Code older than that opened each session on
+  // a warning that it does not know the event, and the first prompt waited for an answer to it.
+  it('names no event that is newer than `InstructionsLoaded`, of 2.1.69', () => {
+    const known = [
+      'SessionStart',
+      'UserPromptSubmit',
+      'SubagentStart',
+      'PreToolUse',
+      'PostToolUse',
+      'InstructionsLoaded',
+      'Stop',
+    ];
+    const events = registered.map(({ event }) => event);
+    assert.deepEqual(events.filter((event) => !known.includes(event)), []);
+  });
 
   it('names files that are there', () => {
     const files = registered.map(({ file }) => file);

@@ -196,7 +196,6 @@ describe('the hook', () => {
         file_path: join(work, file),
       });
     const started = (source) => run({ hook_event_name: 'SessionStart', source });
-    const interrupted = () => run({ hook_event_name: 'Interrupt', source: 'user' });
     /** What a subagent sends as it begins. */
     const spawned = () => run({ hook_event_name: 'SubagentStart', agent_type: 'fork' });
     /** What Claude Code's own helper sends when it has suggested the next prompt. */
@@ -217,7 +216,7 @@ describe('the hook', () => {
     /** What the end of a turn is held for: each document, with the files it is for. */
     const stopped = (event) =>
       [...told(event).matchAll(/^- (.+)$/gm)].map(([, line]) => line.slice(work.length + 1));
-    const events = { loaded, started, interrupted, spawned, suggested, prompted, told, stopped };
+    const events = { loaded, started, spawned, suggested, prompted, told, stopped };
     return { change, write, ran, ...events, session_id };
   }
 
@@ -678,12 +677,6 @@ describe('the hook', () => {
         shellWrites(GO_SPEC);
         started('resume');
         prompted();
-      },
-      'a turn that another hook held, and that was interrupted then': (session) => {
-        session.stopped();
-        shellWrites(GO_SPEC);
-        session.interrupted();
-        session.prompted();
       },
       'a turn that another hook held, and that an error ended after a tool': (session) => {
         session.stopped();
