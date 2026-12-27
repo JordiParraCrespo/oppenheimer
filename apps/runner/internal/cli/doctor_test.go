@@ -7,8 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/doctor"
 )
@@ -128,14 +130,36 @@ func TestTheDoctorAnswersWithoutARunnerThatCan(t *testing.T) {
 	}
 }
 
-// What breaks this: a doctor that hangs on the lock or the dead mount it is
-// asked about.
+// What breaks this: a doctor that hangs on the lock it is asked about.
 func TestWhatHangsIsGivenUpOn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		hung := make(chan struct{})
 		defer close(hung)
-		if err := within(t.Context(), startPatience, func() error { <-hung; return nil }); err == nil {
-			t.Fatal("what never ended ended well")
+		_, err := within(t.Context(), startPatience, func() (*App, error) { <-hung; return nil, nil })
+		if !errors.Is(err, errHung) {
+			t.Fatalf("what never ended ended with %v", err)
 		}
 	})
+}
+
+// What breaks this: a home on a network disk that is gone holding the doctor
+// for ever, before the first check and its limit. A pipe nobody writes to
+// blocks its reader the same way.
+func TestAHomeThatDoesNotAnswerIsTold(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("RUNNER_HOME", home)
+	if err := syscall.Mkfifo(filepath.Join(home, "config.json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, report, err := look(t.Context(), "test", 50*time.Millisecond)
+	if err != nil || a != nil || len(report.Findings) != 1 || report.Findings[0].Code != doctor.HomeShut.Code {
+		t.Fatalf("found %+v, %v", report.Findings, err)
+	}
+	file := filepath.Join(t.TempDir(), "report.txt")
+	if err := writeReport(t.Context(), a, file, report); err != nil {
+		t.Fatal(err)
+	}
+	if text, _ := os.ReadFile(file); !strings.Contains(string(text), doctor.HomeShut.Code) {
+		t.Fatalf("the report says %q", text)
+	}
 }

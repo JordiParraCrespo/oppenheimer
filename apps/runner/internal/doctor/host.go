@@ -188,7 +188,18 @@ func runnerFolder(state string) Finding {
 
 func workFolder(dir string) Finding {
 	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
-		return fine("work folder", "%s, made with the first session", dir)
+		// A start makes it, in the closest folder above that is there.
+		above := filepath.Dir(dir)
+		for above != filepath.Dir(above) {
+			if _, err := os.Stat(above); !errors.Is(err, fs.ErrNotExist) {
+				break
+			}
+			above = filepath.Dir(above)
+		}
+		if err := tryWrite(above); err != nil {
+			return WorkFolderShut.shut("work folder", "sessions' folder is not there and cannot be made: "+above, err)
+		}
+		return fine("work folder", "%s, made when the runner starts", dir)
 	}
 	if err := tryWrite(dir); err != nil {
 		return WorkFolderShut.shut("work folder", "sessions' folder", err)

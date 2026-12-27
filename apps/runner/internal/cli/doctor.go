@@ -29,11 +29,10 @@ type DoctorOptions struct {
 // Doctor says what is wrong with this host and what to do about it, and
 // reports whether anything keeps it from being used.
 func Doctor(ctx context.Context, version string, out io.Writer, opts DoctorOptions) (healthy bool, err error) {
-	a, err := newForDoctor(version)
+	a, report, err := look(ctx, version, startPatience)
 	if err != nil {
 		return false, err
 	}
-	report := a.examine(ctx)
 	healthy = report.Worst() != doctor.Fail
 	if opts.JSON {
 		encoder := json.NewEncoder(out)
@@ -45,7 +44,7 @@ func Doctor(ctx context.Context, version string, out io.Writer, opts DoctorOptio
 	if err != nil || opts.Report == "" {
 		return healthy, err
 	}
-	if err := a.writeReport(ctx, opts.Report, report); err != nil {
+	if err := writeReport(ctx, a, opts.Report, report); err != nil {
 		return healthy, err
 	}
 	if opts.JSON {
@@ -53,6 +52,19 @@ func Doctor(ctx context.Context, version string, out io.Writer, opts DoctorOptio
 	}
 	_, err = fmt.Fprintf(out, "\nWrote %s. It names this machine's folders, accounts and sessions, and holds the end of the\nrunner's log: read it before you send it.\n", opts.Report)
 	return healthy, err
+}
+
+// look is what the doctor found and what it looked through, which is nil when
+// the runner's own folder did not answer within patience.
+func look(ctx context.Context, version string, patience time.Duration) (*App, doctor.Report, error) {
+	a, err := within(ctx, patience, func() (*App, error) { return newForDoctor(version) })
+	if errors.Is(err, errHung) {
+		return nil, doctor.Examine(ctx, version, false, []doctor.Check{doctor.HomeHung(patience)}), nil
+	}
+	if err != nil {
+		return nil, doctor.Report{}, err
+	}
+	return a, a.examine(ctx), nil
 }
 
 // examine asks the running runner, which knows most, and looks by itself when
@@ -75,10 +87,8 @@ func (a *App) examine(ctx context.Context) doctor.Report {
 		// What a start does first, for what would stop it. Before the other
 		// checks: like any start, it sets aside a session's file that does not
 		// read, which one of them tells.
-		down = doctor.NotRunning(within(ctx, startPatience, func() error {
-			_, err := New(a.Version)
-			return err
-		}))
+		_, blocked := within(ctx, startPatience, func() (*App, error) { return New(a.Version) })
+		down = doctor.NotRunning(blocked)
 	}
 	return doctor.Examine(ctx, a.Version, false, append([]doctor.Check{down}, host.Checks()...))
 }
@@ -92,18 +102,27 @@ const askPatience = 15 * time.Second
 // waits for a folder's lock and for its disk with no limit of its own.
 const startPatience = 10 * time.Second
 
-// within is do's error, or that it did not end in time. do goes on by itself
-// then, to the end of the process.
-func within(ctx context.Context, limit time.Duration, do func() error) error {
-	done := make(chan error, 1)
-	go func() { done <- do() }()
+var errHung = errors.New("getting ready did not end in time, waiting for a lock or for the disk")
+
+// within is what do answers, or errHung when it does not end in time. do goes
+// on by itself then, to the end of the process.
+func within(ctx context.Context, limit time.Duration, do func() (*App, error)) (*App, error) {
+	type answer struct {
+		app *App
+		err error
+	}
+	done := make(chan answer, 1)
+	go func() {
+		app, err := do()
+		done <- answer{app, err}
+	}()
 	select {
-	case err := <-done:
-		return err
+	case got := <-done:
+		return got.app, got.err
 	case <-ctx.Done():
-		return ctx.Err()
+		return nil, ctx.Err()
 	case <-time.After(limit):
-		return fmt.Errorf("getting ready did not end within %s, waiting for a lock or for the disk", limit)
+		return nil, errHung
 	}
 }
 
@@ -154,8 +173,9 @@ func since(finding doctor.Finding) string {
 const logTail = 512 << 10
 
 // writeReport puts what the doctor found, the ends of the logs, the crashes
-// and what every goroutine is at into one readable file.
-func (a *App) writeReport(ctx context.Context, path string, report doctor.Report) error {
+// and what every goroutine is at into one readable file. With no a, the folder
+// all but the first are in does not answer.
+func writeReport(ctx context.Context, a *App, path string, report doctor.Report) error {
 	var file strings.Builder
 	section := func(title, body string) {
 		fmt.Fprintf(&file, "===== %s =====\n%s\n\n", title, strings.TrimRight(body, "\n"))
@@ -164,7 +184,10 @@ func (a *App) writeReport(ctx context.Context, path string, report doctor.Report
 	if err != nil {
 		return err
 	}
-	section("runner doctor "+a.Version+", "+time.Now().UTC().Format(time.RFC3339), string(found))
+	section("runner doctor "+report.Version+", "+time.Now().UTC().Format(time.RFC3339), string(found))
+	if a == nil {
+		return atomicfile.Write(path, []byte(file.String()), 0o600)
+	}
 	section("update.json", tail(filepath.Join(a.Paths.State(), "update.json")))
 	// The night a bug happened in may be in the one before.
 	if before := a.Paths.RunnerLog() + ".1"; exists(before) {

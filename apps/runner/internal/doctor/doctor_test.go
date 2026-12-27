@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -177,6 +178,19 @@ func TestAWorkFolderIsTriedAndLeftAsItWas(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(dir); len(left) != 0 {
 		t.Fatalf("left %v behind", left)
+	}
+	missing := filepath.Join(dir, "not", "yet")
+	if got := workFolder(missing); got.Status != OK {
+		t.Fatalf("found %+v", got)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Fatalf("left %v behind", left)
+	}
+	// Nobody makes a folder in /proc, root included.
+	if runtime.GOOS == "linux" {
+		if got := workFolder("/proc/not/yet"); got.Code != WorkFolderShut.Code {
+			t.Fatalf("a folder that cannot be made was found %+v", got)
+		}
 	}
 	// A file where the folder should be, which even root cannot write into.
 	file := filepath.Join(dir, "file")

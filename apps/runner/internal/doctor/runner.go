@@ -88,6 +88,14 @@ func NotRunning(blocked error) Check {
 	}}
 }
 
+// HomeHung is all there is to say when the runner's own folder does not answer,
+// as on a network disk that is gone: every other check needs it.
+func HomeHung(waited time.Duration) Check {
+	return Check{"runner folder", func(context.Context) []Finding {
+		return []Finding{HomeShut.finding("runner folder", "the runner's own folder did not answer within %s; the disk it is on may be gone", waited)}
+	}}
+}
+
 // Stuck is in their place when one is there and gives no answer.
 func Stuck(waited time.Duration) Check {
 	return Check{"runner", func(context.Context) []Finding {
