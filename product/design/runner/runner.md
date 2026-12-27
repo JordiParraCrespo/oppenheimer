@@ -796,8 +796,8 @@ it waited in its lane and ran, and `command done`, or `command failed` with
 the code and detail the console was given. The ones a console sends many a
 minute, as somebody types or looks around, are written at `debug`, unless they
 failed or took 10 s. A line never holds what a command carries (a prompt, a
-file, a key); the detail of one that failed may name a folder or a program, as
-the console's own message does. Before, the log had a line only for a failure, with an id and no
+file, a key); the detail of one that failed is the console's own message, which may name
+a folder or a program, or quote a pattern that does not read. Before, the log had a line only for a failure, with an id and no
 type, and a command that never ended left nothing to compare.
 
 ### 11. State on disk

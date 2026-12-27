@@ -67,9 +67,9 @@ func TestACommandHasOneLineSayingHowItEnded(t *testing.T) {
 	}
 }
 
-// What breaks this: somebody's prompt, or a file's path, copied into a log that
-// is sent along with a bug report.
-func TestACommandsLineNeverHoldsWhatItCarries(t *testing.T) {
+// What breaks this: what every command carries, a prompt or a folder, copied
+// into a log that is sent along with a bug report.
+func TestTheLineOfACommandThatWorkedNamesOnlyIDs(t *testing.T) {
 	p, log := logged(t)
 	folder := filepath.Join(t.TempDir(), "my-secret-place")
 	if err := os.Mkdir(folder, 0o700); err != nil {

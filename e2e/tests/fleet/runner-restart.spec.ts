@@ -119,3 +119,38 @@ test('deleting a session its runner forgot ends the agent', async () => {
   await waitForLifecycle(api, id, 'resolved', 60_000);
   expect(terminals(box.host)).not.toContain(`opp-${id}`);
 });
+
+test('a runner that crashes keeps the crash, and its log says how each command ended', async () => {
+  const { api } = await signedUpContext('fleetcrash');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'crash');
+  const id = await createSession(api, box.id, installationId, { prompt: 'a secret plan' });
+  await waitForLifecycle(api, id, 'open');
+  const line = (...parts: string[]) =>
+    box.host
+      .logs()
+      .split('\n')
+      .filter((text) => parts.every((part) => text.includes(part)));
+  await expect
+    .poll(() => line('command done', 'session.create', id).length, { timeout: 60_000 })
+    .toBe(1);
+
+  // SIGABRT is a crash of the Go runtime's own: it prints every goroutine.
+  box.host.exec(`pkill -ABRT -u "$(id -u)" -f '^runner run$'`);
+  await expect
+    .poll(() => line('the runner crashed the last time it ran', 'SIGABRT').length, {
+      timeout: 60_000,
+    })
+    .toBe(1);
+  const kept = box.host.exec(`grep -c '^goroutine ' "$HOME"/.oppenheimer/log/crash-*.txt`).trim();
+  expect(Number(kept)).toBeGreaterThan(5);
+  expect(terminals(box.host)).toContain(`opp-${id}`);
+
+  await expect
+    .poll(async () => (await api.post(`/api/v1/sessions/${id}/stop`)).status(), { timeout: 60_000 })
+    .toBeLessThan(300);
+  await expect
+    .poll(() => line('command done', 'session.stop', id).length, { timeout: 60_000 })
+    .toBe(1);
+  expect(line('a secret plan')).toEqual([]);
+});
