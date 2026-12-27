@@ -46,13 +46,15 @@ export function checkoutTree(root) {
     const paths = [...kept, ...had].sort();
     // What the branch left alone says on the disk what it said there.
     const read = (path) => (touched.has(path) ? since.before(path) : since.read(path));
-    return {
+    const then = {
       read,
       list: (prefix) => paths.filter((path) => path.startsWith(prefix)),
       changed: () => [],
       removed: () => [],
       before: read,
+      treeBefore: () => then,
     };
+    return then;
   }
 
   return {

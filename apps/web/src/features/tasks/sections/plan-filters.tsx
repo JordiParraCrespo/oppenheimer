@@ -58,6 +58,8 @@ export function PlanFilters({ view }: { view: PlanFilterView }) {
   const picked = pickedRead.data;
   // The view narrows by these ids, so a failed read is said, never drawn as no tasks.
   const pickedFailed = slugs.length > 0 && pickedRead.isError && picked === undefined;
+  // allow(failure-drawn-as-empty): the pill lists its own search and says when that fails. The
+  // walk adds the names of the picks, and No project where the search's page does not hold it.
   const projects = walk || picked ? [...(picked ?? []), ...(walk ?? [])] : undefined;
   const picker = useProjectPicker(t('common.projectFilter.none'));
   const { data: counts } = useTaskBreakdown({ select: planCounts });

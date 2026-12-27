@@ -15,6 +15,17 @@ export function importedPaths({ fileName, statements }) {
   return paths;
 }
 
+/** The names a file has as types alone: `import type { A }`, `import { type A }`, `import type A`. */
+export function typesImportedBy({ statements }) {
+  const clauses = statements.filter(ts.isImportDeclaration).map(({ importClause }) => importClause);
+  const names = clauses.flatMap((clause) =>
+    [clause, ...(clause?.namedBindings?.elements ?? [])]
+      .filter((each) => clause?.isTypeOnly || each?.isTypeOnly)
+      .map(({ name }) => name?.text),
+  );
+  return new Set(names);
+}
+
 /** The handler's file, from the file of a command or a query; undefined for any other file. */
 export const handlerOf = (path = '') =>
   COMMAND_OR_QUERY.test(path) ? path.replace(COMMAND_OR_QUERY, '.$1-handler.ts') : undefined;

@@ -5,6 +5,7 @@
  */
 import ts from 'typescript';
 import { isProduction } from './paths.mjs';
+import { propertyOf } from './statements.mjs';
 
 export const SHARED = 'packages/shared/';
 
@@ -80,7 +81,7 @@ export function namesAround(node, isOutside = () => false) {
     if (at.name && !ts.isPropertyAccessExpression(at)) names.push(at.name.getText());
     if (!ts.isObjectLiteralExpression(at)) continue;
     // `@ApiQuery({ name: 'scope', enum: […] })`
-    const name = at.properties.find((property) => property.name?.getText() === 'name');
+    const name = propertyOf(at, 'name');
     if (name?.initializer && ts.isStringLiteralLike(name.initializer)) {
       names.push(name.initializer.text);
     }

@@ -365,6 +365,8 @@ const other = 1;
     assert.equal(linesOf('after it', 'a.ts', code), '17-17');
     const go = '// Read reads.\nfunc Read() {\n\tall()\n}\nvar other = 1\n';
     assert.equal(linesOf('Read reads.', 'a.go', go), '2-4');
+    const markup = '{/* Over one. */}\n<Load />\n{/* Over the next. */}\n<Disk />\n';
+    assert.equal(linesOf('Over one.', 'a.tsx', markup), '2-2');
   });
 
   it('counts by how close each sentence of it is to the change, and each next one less', () => {
@@ -534,6 +536,13 @@ describe('a list of the change', () => {
     assert.deepEqual(gained('a.ts', tools('list', 'read'), tools('list', 'read', 'hold')), [
       'the values of TOOLS: + hold | list read',
     ]);
+    const rows = (key, ...names) =>
+      `const ROWS = [${names.map((name) => `{ rank: 'first', ${key}: '${name}' }`).join(', ')}];`;
+    for (const key of ['id', 'key', 'scope', 'path']) {
+      assert.deepEqual(gained('a.ts', rows(key, 'on', 'off'), rows(key, 'on', 'off', 'held')), [
+        'the values of ROWS: + held | on off',
+      ]);
+    }
     const row = (
       ...props
     ) => `function Row({}: { ${props.map((prop) => `${prop}: 1`).join('; ')} }) {

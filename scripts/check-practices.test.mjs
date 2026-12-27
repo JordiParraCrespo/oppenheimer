@@ -57,10 +57,16 @@ test('a hit is excused by a reason above it, and by nothing shorter or meant for
     [3],
   );
   const strict = { ...noDebugger, excusable: false };
-  assert.deepEqual(
-    lines('// allow(no-debugger): the inspector stops here\ndebugger;', strict),
-    [2],
-  );
+  const strictHere = {
+    ...noDebugger,
+    on: { DebuggerStatement: (node, file) => file.hit(node, 'one', { excusable: false }) },
+  };
+  for (const practice of [strict, strictHere]) {
+    assert.deepEqual(
+      lines('// allow(no-debugger): the inspector stops here\ndebugger;', practice),
+      [2],
+    );
+  }
 });
 
 test('a reason is read in any comment that ends above the hit, and its closing marks say nothing', () => {
@@ -185,6 +191,46 @@ test('a practice that takes an excuse says how to write one, once, and no other 
     const ways = adviceOf(practice).split(`allow(${practice.id}):`).length - 1;
     assert.equal(ways, practice.excusable ? 1 : 0, practice.id);
   }
+});
+
+/** One that loses its `excusable: true` also refuses the lines that say why they are right. */
+const TAKES_AN_EXCUSE = [
+  'account-skips-session-cache',
+  'breaking-migration',
+  'cast',
+  'check-behind-its-catalog',
+  'clock-in-domain',
+  'event-skips-outbox',
+  'failure-drawn-as-empty',
+  'faked-by-cast',
+  'float-money',
+  'foreign-table-write',
+  'late-answer-wins',
+  'limit-in-text',
+  'log-shape',
+  'lost-cause',
+  'plain-error',
+  'raw-time',
+  'read-per-row',
+  'recurring-work',
+  'repeated-limit',
+  'repeated-pattern',
+  'repeated-set',
+  'rewritten-migration',
+  'row-stops-the-rest',
+  'stale-name-in-comment',
+  'statement-skips-transaction',
+  'states-typed-in-sql',
+  'undocumented-failure',
+  'unnamed-number',
+  'unscoped-read',
+  'unused-expression-index',
+];
+
+test('these practices take an excuse, and no other does', async () => {
+  const practices = await loadPractices();
+  const found = practices.filter(({ excusable }) => excusable).map(({ id }) => id);
+  assert.deepEqual(found, TAKES_AN_EXCUSE);
 });
 
 // Regression: on a machine that shows a diff in a tool of its own, in colour, or with the lines between
@@ -620,7 +666,7 @@ test('--changed reads the files of the branch, and says and lowers nothing of th
   assert.match(run([]).said, /src\/not-in-the-ledger\.mjs .*\n {6}line 1/);
   assert.deepEqual(run(['--changed']), {
     status: 0,
-    said: '1 practices hold in the 0 files that this branch changed; 0 known hits are left in their ledgers.\n',
+    said: '1 practices hold in the 0 files that this branch changed; 0 known hits are left in their ledgers. A change can break a file that it does not touch: `pnpm check:practices` reads them all.\n',
   });
 
   write('src/a.mjs', 'debugger;\n');

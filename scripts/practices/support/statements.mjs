@@ -8,7 +8,10 @@ import ts from 'typescript';
 const ADDS = /^(push|where|andWhere)$/;
 const CLASS_NAME = /^[A-Z]\w*[a-z]\w*$/;
 const SQL_WRITES =
-  /\b(?:INSERT\s+INTO\s+"?(\w*)|DELETE\s+FROM\s+"?(\w*)|UPDATE\s+"?(\w+)"?(?:\s+AS)?(?:\s+"?\w+"?)?\s+SET\b)/gi;
+  /\b(?:(?:INSERT|MERGE)\s+INTO\s+"?(\w*)|DELETE\s+FROM\s+"?(\w*)|TRUNCATE\s+(?:TABLE\s+)?"?(\w*)|UPDATE\s+"?(\w+)"?(?:\s+AS)?(?:\s+"?\w+"?)?\s+SET\b)/gi;
+
+const TYPEORM_WRITES =
+  /^(insert|update|upsert|save|delete|remove|softDelete|softRemove|restore|increment|decrement)$/;
 
 export const isFunction = (node) => ts.isMethodDeclaration(node) || ts.isFunctionDeclaration(node);
 export const functionAround = (node) => ts.findAncestor(node.parent, isFunction);
@@ -25,7 +28,7 @@ const LOCKS = /\b(lock|lock[A-Z]\w*|setLock|pg_advisory_xact_lock)[:(]|\bFOR (NO
 /** Whether a method locks a row, or an owner, while it runs. */
 export const takesLock = (method) => LOCKS.test(method.getText());
 
-/** The tables that SQL inserts into, updates or deletes from; undefined for a name it works out. */
+/** The tables whose rows SQL adds, changes or takes out; undefined for a name it works out. */
 export const tablesWritten = (sql) =>
   [...sql.matchAll(SQL_WRITES)].map((match) => match.slice(1).find(Boolean));
 
@@ -39,6 +42,10 @@ export function nodesUnder(node, passes) {
   return found;
 }
 
+/** What an object literal, or the attributes of an element, have under a name: `name: value`, `name`, `name={value}`. */
+export const propertyOf = (object, name) =>
+  object?.properties?.find((property) => property.name?.getText() === name);
+
 /** The method calls of a file, `a.b(…)`. */
 export const methodCallsIn = (source) =>
   nodesUnder(
@@ -51,6 +58,23 @@ export function wholeChain(call) {
   const { parent } = call;
   if (!ts.isPropertyAccessExpression(parent) || !ts.isCallExpression(parent.parent)) return call;
   return wholeChain(parent.parent);
+}
+
+/** Whether a call is the last of its chain, and so stands for all of it. */
+export const isWholeChain = (node) => ts.isCallExpression(node) && wholeChain(node) === node;
+
+/** `a.b(…).c(…)` as its calls in the order they run: `a.b(…)`, then the whole. */
+export function callsOf(chain) {
+  const { expression: receiver } = chain.expression;
+  return receiver && ts.isCallExpression(receiver) ? [...callsOf(receiver), chain] : [chain];
+}
+
+/** The method of the same class a chain starts with: `this.remind(token)`. */
+export function ownMethod(chain) {
+  const [first] = callsOf(chain);
+  if (first.expression.expression?.kind !== ts.SyntaxKind.ThisKeyword) return undefined;
+  const owner = ts.findAncestor(chain, ts.isClassLike);
+  return owner?.members.find((m) => m.body && m.name?.getText() === calledName(first));
 }
 
 /**
@@ -138,4 +162,12 @@ export function entityOf(call, names) {
   const held = meaningsOf(name, call, names).map(entityHeld).find(Boolean);
   const chained = wholeChain(call).getText();
   return held ?? chained.match(/\.(?:from|into)\((\w+)/)?.[1];
+}
+
+/** The tables a method call writes, or their entities. */
+export function writtenBy(call, names) {
+  const name = calledName(call);
+  if (name !== 'query') return TYPEORM_WRITES.test(name) ? [entityOf(call, names)] : [];
+  const [sql] = call.arguments;
+  return sql ? tablesWritten(wordsOf(sql, names)) : [];
 }

@@ -6,6 +6,7 @@
 import ts from 'typescript';
 import { parse } from '../../check-practices.mjs';
 import { isApi } from '../../practices/support/paths.mjs';
+import { propertyOf } from '../../practices/support/statements.mjs';
 
 const CATALOG = 'packages/shared/src/scopes/catalog.ts';
 
@@ -38,7 +39,7 @@ function scopesByLine(text) {
   const visit = (node) => {
     ts.forEachChild(node, visit);
     if (!ts.isObjectLiteralExpression(node)) return;
-    const scope = node.properties.find(({ name }) => name?.getText() === 'scope')?.initializer;
+    const scope = propertyOf(node, 'scope')?.initializer;
     if (!scope || !ts.isStringLiteralLike(scope)) return;
     const last = lineOf(node.end);
     for (let line = lineOf(node.getStart()); line <= last; line += 1) scopes.set(line, scope.text);

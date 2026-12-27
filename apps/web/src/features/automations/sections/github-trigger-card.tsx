@@ -76,6 +76,7 @@ export function GithubTriggerCard({
       ? (picked[0]?.name ?? '')
       : t('automations.editor.someRepos', { count: picked.length });
 
+  // allow(failure-drawn-as-empty): drawn under the summary, and there is none without an answer.
   const matches = preview.data?.matches ?? [];
   const summary = preview.data
     ? preview.data.count

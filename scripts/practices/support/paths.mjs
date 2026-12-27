@@ -9,7 +9,9 @@ import { isGenerated, isSample } from '../../../.agents/hooks/file-kinds.mjs';
 export { isGenerated };
 
 const SOURCE = /\.(ts|tsx|mts|mjs)$/;
-const SPEC = /(\.(spec|test|e2e)\.[cm]?[jt]sx?$|\.spec-support\.ts$|\/__tests__\/|\/test\/|^e2e\/)/;
+/** The samples of the link's messages are for the tests of its two ends. */
+const SPEC =
+  /(\.(spec|test|e2e)\.[cm]?[jt]sx?$|\.spec-support\.ts$|\/__tests__\/|\/test\/|\/protocol\/samples\.ts$|^e2e\/)/;
 
 /** Not held to a practice either: types without code, and what is installed or built. */
 const NOT_OURS = [/\.d\.[cm]?ts$/, /(^|\/)(node_modules|dist)\//];

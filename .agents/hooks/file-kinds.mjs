@@ -1,7 +1,8 @@
-// Files that nobody reads line by line, by repository-relative path. The lists
-// are here and not in `scripts/practices/support/paths.mjs`, which builds on
-// them, because the verification guard needs them too, and a hook imports
-// nothing from `scripts/`: a checkout may be pruned of it.
+// Which files nobody reads line by line, by repository-relative path, and which
+// lines are only a comment. The answers are here and not in
+// `scripts/practices/support/`, which builds on them, because the verification
+// guard needs them too, and a hook imports nothing from `scripts/`: a checkout may
+// be pruned of it.
 
 /**
  * What is written again from a file that is ours: by a tool, and the product
@@ -31,3 +32,6 @@ export const isSample = (path) => SAMPLES.some((sample) => sample.test(path));
 
 /** What says how much may still break a rule: a practice's count for each file, or one number for them all. */
 export const isLedgerOrBudget = (path) => /(\.ledger|-budget)\.json$/.test(path);
+
+/** Whether a line is only a comment, that of markup (`{/*`) too, by how it begins. */
+export const isCommentLine = (line) => /^\s*(\/\/|\/?\*|\{\/\*)/.test(line);

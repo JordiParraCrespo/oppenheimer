@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { parse } from '../check-practices.mjs';
 import { isCopy, messagesIn } from '../practices/support/messages.mjs';
 import { isSource } from '../practices/support/paths.mjs';
+import { propertyOf } from '../practices/support/statements.mjs';
 
 /**
  * Each list as `{ of, name, members }`, the `fields` of `HostEntity`, by a key
@@ -78,9 +79,7 @@ function entryName(entry) {
   const [argument] = ts.isCallExpression(entry) ? entry.arguments : [];
   if (argument) return entryName(argument);
   if (!ts.isObjectLiteralExpression(entry)) return undefined;
-  const values = NAMED_BY.map(
-    (key) => entry.properties.find((property) => property.name?.getText() === key)?.initializer,
-  );
+  const values = NAMED_BY.map((key) => propertyOf(entry, key)?.initializer);
   return values.find((value) => value && ts.isStringLiteralLike(value))?.text;
 }
 

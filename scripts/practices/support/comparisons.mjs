@@ -20,3 +20,9 @@ export const comparesSameness = isOneOf(SAME);
 export const comparesSize = isOneOf(SIZE);
 /** `??` and `||`, which answer one of their sides as it is. */
 export const isFallback = isOneOf(FALLBACKS);
+
+/** Whether `outer` answers the value of `inner` as it is: parentheses, a cast, an arm of a choice. */
+export function handsOn(outer, inner) {
+  if (ts.isConditionalExpression(outer)) return outer.condition !== inner;
+  return isFallback(outer) || ts.isParenthesizedExpression(outer) || ts.isAsExpression(outer);
+}

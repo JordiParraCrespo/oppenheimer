@@ -5,11 +5,11 @@
  * A block counts its lines from 1 and `lines` counts from 0, so the number of a
  * comment's last line is also the place of the first line under it.
  */
+import { isCommentLine } from '../../.agents/hooks/file-kinds.mjs';
 
 const isBlank = (line) => line === undefined || line.trim() === '';
 const indentOf = (line) => line.length - line.trimStart().length;
 const isDecorator = (line) => line?.trim().startsWith('@');
-const isComment = (line) => /^\s*(\/\/|\/?\*)/.test(line);
 const closesSomething = (line) => /^\s*[)\]}]/.test(line);
 
 /**
@@ -41,7 +41,7 @@ export function codeAt(lines, start) {
 export const textOf = (lines, { start, end }) =>
   lines
     .slice(start, end + 1)
-    .filter((line) => !isBlank(line) && !isComment(line))
+    .filter((line) => !isBlank(line) && !isCommentLine(line))
     .map((line) => line.trim());
 
 /** The last line of what starts at `start`: all that is further in, and what closes it. */
@@ -61,7 +61,7 @@ function endOf(lines, start) {
 /** A comment inside a function is over the statements up to a blank line or the next comment. */
 function endOfParagraph(lines, { start, end }) {
   const goesOn = (line) =>
-    !isBlank(line) && !isComment(line) && indentOf(line) === indentOf(lines[start]);
+    !isBlank(line) && !isCommentLine(line) && indentOf(line) === indentOf(lines[start]);
   let last = end;
   while (goesOn(lines[last + 1])) last = endOf(lines, last + 1);
   return last;

@@ -1,0 +1,12 @@
+{
+  "apps/web/src/features/automations/components/filter-token.tsx": 1,
+  "apps/web/src/features/bots/components/group-name-input.tsx": 1,
+  "apps/web/src/features/bots/sections/bot-fact-row.tsx": 1,
+  "apps/web/src/features/sessions/sections/session-chat-find.tsx": 1,
+  "apps/web/src/features/tasks/sections/todo-add.tsx": 1,
+  "packages/frontend/design-system/web/src/components/chat-header.tsx": 1,
+  "packages/frontend/design-system/web/src/components/session-item.tsx": 1,
+  "packages/frontend/design-system/web/src/components/settings-group.tsx": 1,
+  "packages/frontend/design-system/web/src/components/task-board.tsx": 1,
+  "packages/frontend/web/src/chat/components/emoji-picker.tsx": 1
+}

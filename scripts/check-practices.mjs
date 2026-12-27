@@ -18,7 +18,8 @@
  *    `checkoutTree` in `support/checkout.mjs`). What it returns is `file.facts`
  *    in the visitors.
  *  - `excusable: true`: a line may be right to break it. The comment above says
- *    so and why: `// allow(<id>): <why>`. Without it nothing excuses a hit.
+ *    so and why: `// allow(<id>): <why>`. Without it nothing excuses a hit, and
+ *    neither does it one reported with `{ excusable: false }` as a third argument.
  *
  * What broke a practice before it was checked is in `<id>.ledger.json`, a count
  * for each file. A ledger only shrinks: more hits than it holds fail, and so do
@@ -41,6 +42,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { readCommandLine } from '../.agents/hooks/command-line.mjs';
+import { isCommentLine } from '../.agents/hooks/file-kinds.mjs';
 import { isMain } from '../.agents/hooks/is-main.mjs';
 import { checkoutTree } from './practices/support/checkout.mjs';
 import { isSource } from './practices/support/paths.mjs';
@@ -63,9 +65,7 @@ export function parse(path, text) {
 /** The comment lines directly above a line, and the line itself. */
 function wordsAbove(lines, line) {
   const words = [lines[line - 1]];
-  for (let i = line - 2; i >= 0 && /^\s*(\/\/|\/?\*|\{\/\*)/.test(lines[i]); i -= 1) {
-    words.unshift(lines[i]);
-  }
+  for (let i = line - 2; i >= 0 && isCommentLine(lines[i]); i -= 1) words.unshift(lines[i]);
   return words.join('\n');
 }
 
@@ -147,11 +147,11 @@ export function findHits(practices, tree, onCrash = rethrow) {
       const file = {
         ...opened,
         facts: facts.get(practice),
-        hit(at, what) {
+        hit(at, what, { excusable = true } = {}) {
           const node = typeof at === 'number' ? null : at;
           const line = node ? opened.lineOf(node) : at;
           const statementLine = node ? statementLineOf(opened, node) : null;
-          if (isExcused(practice, opened, { line, statementLine })) return;
+          if (excusable && isExcused(practice, opened, { line, statementLine })) return;
           hits.push({ practice: practice.id, path, line, what });
         },
       };
@@ -220,10 +220,13 @@ function writeLedger(id, counts) {
   else writeFileSync(ledgerPath(id), `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
+/** The one script in the folder that is no practice: it tries them all on a breach. */
+const TRIAL = 'try.mjs';
+
 /** Every practice, or the one named. */
 export async function loadPractices(only) {
   const ids = readdirSync(PRACTICES)
-    .filter((file) => file.endsWith('.mjs') && !file.includes('.test.'))
+    .filter((file) => file.endsWith('.mjs') && !file.includes('.test.') && file !== TRIAL)
     .map((file) => file.replace(/\.mjs$/, ''))
     .filter((id) => !only || id === only);
   return Promise.all(
@@ -402,8 +405,12 @@ async function main() {
   const read = changedOnly
     ? `the ${counted(paths.length, 'file')} that this branch changed`
     : 'the whole tree';
+  // A handler throws a new code, and it is the controller that has to say so.
+  const rest = changedOnly
+    ? ' A change can break a file that it does not touch: `pnpm check:practices` reads them all.'
+    : '';
   console.log(
-    `${practices.length} practices hold in ${read}; ${known} known hits are left in their ledgers.`,
+    `${practices.length} practices hold in ${read}; ${known} known hits are left in their ledgers.${rest}`,
   );
   if (tooHighBefore > 0) {
     // Beginning like this, a line reaches the report (`REMARK` in `scripts/ci/run.mjs`).
