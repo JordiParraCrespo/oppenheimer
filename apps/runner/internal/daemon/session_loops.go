@@ -55,18 +55,34 @@ func (d *Daemon) sessionLoop(ctx context.Context, logger *slog.Logger) {
 	}
 }
 
+// noteSaves says in the log when the sessions stop reaching the disk, and when
+// they do again. was is what it answered the last time.
+func (d *Daemon) noteSaves(logger *slog.Logger, was bool) (saving bool) {
+	since, err := d.Sessions.SavesFailing()
+	switch {
+	case err != nil && was:
+		logger.Error("the sessions are not being saved; a restart would forget what changed",
+			slog.Time("since", since), slog.Any("error", err))
+	case err == nil && !was:
+		logger.Info("the sessions are saved again")
+	}
+	return err == nil
+}
+
 // sessionUpkeepLoop does, every sessionLoopInterval, what else the sessions
 // need of a runner that runs for days. It is a loop of its own because a step
 // may wait: on an agent's own server, or on a terminal that starts.
 func (d *Daemon) sessionUpkeepLoop(ctx context.Context, logger *slog.Logger) {
 	ticker := time.NewTicker(sessionLoopInterval)
 	defer ticker.Stop()
+	saving := true
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 		}
+		saving = d.noteSaves(logger, saving)
 		// A kept session the host's reboot stopped is brought back.
 		for _, session := range d.Sessions.RecoverKept(ctx) {
 			logger.Info("kept session restarted after a reboot", slog.String("session", session.ID))

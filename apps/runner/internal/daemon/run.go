@@ -37,6 +37,7 @@ func (d *Daemon) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) 
 	}
 	defer release()
 
+	d.started = time.Now()
 	d.noteCrash(logger)
 	// Before anything else that can fail: a new version that crashes here is
 	// only rolled back if the crash was counted.

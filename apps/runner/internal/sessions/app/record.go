@@ -203,9 +203,33 @@ func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (
 	s.mu.Unlock()
 
 	if s.store != nil {
-		_ = s.store.Save(snapshot)
+		s.persist(snapshot)
 	}
 	return next, true, publisher
+}
+
+// persist writes the sessions to disk. A write that fails is not the caller's
+// failure, whose change holds in memory and goes with the next one that lands:
+// SavesFailing says it meanwhile. Callers hold save.
+func (s *Service) persist(sessions []domain.Session) {
+	err := s.store.Save(sessions)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err != nil && s.saveErr == nil {
+		s.savesFailing = s.now()
+	}
+	s.saveErr = err
+}
+
+// SavesFailing is since when the sessions have not been written to disk, and
+// why; a nil error is that the last write landed.
+func (s *Service) SavesFailing() (since time.Time, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.saveErr == nil {
+		return time.Time{}, nil
+	}
+	return s.savesFailing, s.saveErr
 }
 
 // snapshotLocked is everything the store keeps. Callers hold mu.

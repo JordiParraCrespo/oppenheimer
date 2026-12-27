@@ -60,6 +60,7 @@ user-facing diagnostics are the same artifact and the same version.
 | `install` / `uninstall` | write, load and remove the launchd or systemd user unit; `uninstall` also revokes the host key, and refuses while the runner's sessions run unless `--force`, which ends them (`runner-install-and-update.md` §4) |
 | `workspaces` | where sessions' checkouts live and why (`config`, `env` or `default`); `--set` moves it for new sessions, refused while any session has a checkout in the old one |
 | `status` | local diagnostics: link state, sessions, versions, preflight, disk. Exit codes are a contract, as in `apps/cli` |
+| `doctor` | what is wrong with this host and what to do about each thing (§10) |
 | `credential-helper` | git's credential protocol on stdin/stdout, answered over the Unix socket (§8) |
 | `update` | check, apply, pin or roll back a version (`runner-install-and-update.md` §5) |
 | `agents update` | bring every installed agent CLI current now, the round `run` does on its own (§10) |
@@ -799,6 +800,17 @@ failed or took 10 s. A line never holds what a command carries (a prompt, a
 file, a key); the detail of one that failed is the console's own message, which may name
 a folder or a program, or quote a pattern that does not read. Before, the log had a line only for a failure, with an id and no
 type, and a command that never ended left nothing to compare.
+
+**The doctor** (2026-12-27, `internal/doctor`). Each check answers with a
+finding: a code that never changes its meaning, one sentence, since when, and
+what to do. The checks run side by side, ten seconds each at most, and one that
+hangs or breaks says so instead of taking the report with it. The daemon makes
+all of them (`GET /v1/health` on the local socket), the ones on itself
+included: each account's link and its last error, and whether the sessions are
+reaching the disk, which before failed in silence. With no daemon, `runner
+doctor` says so and makes the rest itself. `--report` writes one readable file
+with the findings, the logs' ends, the crashes and every goroutine; nothing is
+sent anywhere.
 
 ### 11. State on disk
 

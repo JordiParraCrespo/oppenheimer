@@ -10,6 +10,7 @@ package daemon
 
 import (
 	"sync"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
@@ -52,6 +53,8 @@ type Deps struct {
 
 	Host    *hostapp.Service
 	Service *svcapp.Service
+	// Installed is the version the service unit would start.
+	Installed func() string
 	// Updates is nil on a host that is not paired.
 	Updates *updapp.Service
 	// Recovery rolls a failed update back, paired or not (noteBoot).
@@ -121,6 +124,8 @@ type Daemon struct {
 	// publisher; each answers the credential helper for its own account's
 	// sessions.
 	links *accountLinks
+	// started is when Run began.
+	started time.Time
 	// legacyDropped removes an older runner's identity once a link served.
 	legacyDropped sync.Once
 	// downloads keeps the runner's own update check and a round of agent

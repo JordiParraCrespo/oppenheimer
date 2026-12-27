@@ -32,11 +32,16 @@ type fakeHarness struct {
 type memoryStore struct {
 	sessions []domain.Session
 	saves    int
+	// refuses is what Save answers instead of keeping anything.
+	refuses error
 }
 
 func (m *memoryStore) Load() ([]app.StoredSession, error) { return stored(m.sessions, false), nil }
 
 func (m *memoryStore) Save(sessions []domain.Session) error {
+	if m.refuses != nil {
+		return m.refuses
+	}
 	m.sessions = sessions
 	m.saves++
 	return nil
@@ -411,6 +416,32 @@ func TestAttachRefusesAStoppedSession(t *testing.T) {
 	var prob *problem.Error
 	if !errors.As(err, &prob) || prob.Code != "SESS_003" {
 		t.Fatalf("err = %v, want SESS_003 for a stopped session", err)
+	}
+}
+
+// What breaks this: a full disk that drops every change to the sessions, and
+// nobody told until a restart brings back what they were.
+func TestSavesThatFailAreToldUntilOneLands(t *testing.T) {
+	h := newFakeHarness(t)
+	session := h.open(t)
+	h.store.refuses = errors.New("no space left on device")
+	if _, err := h.svc.OpenWindow(t.Context(), session.ID, app.WindowInput{}); err != nil {
+		t.Fatalf("a change was refused for a save that failed: %v", err)
+	}
+	since, err := h.svc.SavesFailing()
+	if !errors.Is(err, h.store.refuses) || since.IsZero() {
+		t.Fatalf("saves failing since %v: %v", since, err)
+	}
+
+	h.store.refuses = nil
+	if _, err := h.svc.OpenWindow(t.Context(), session.ID, app.WindowInput{}); err != nil {
+		t.Fatal(err)
+	}
+	if since, err := h.svc.SavesFailing(); err != nil || !since.IsZero() {
+		t.Fatalf("still failing since %v: %v", since, err)
+	}
+	if len(h.store.sessions) != 1 || len(h.store.sessions[0].Windows) != 3 {
+		t.Fatalf("stored = %+v", h.store.sessions)
 	}
 }
 

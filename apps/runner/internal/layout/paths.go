@@ -285,6 +285,12 @@ func (p Paths) Commands() string { return filepath.Join(p.Bin(), "path") }
 // Log is the log directory.
 func (p Paths) Log() string { return filepath.Join(p.Home, DirLog) }
 
+// RunnerLog and RunnerErrLog are the service's two streams, as its unit names
+// them.
+func (p Paths) RunnerLog() string { return filepath.Join(p.Log(), "runner.log") }
+
+func (p Paths) RunnerErrLog() string { return filepath.Join(p.Log(), "runner.err.log") }
+
 // Run holds the socket, the single-instance lock and the agent locks.
 func (p Paths) Run() string { return filepath.Join(p.Home, DirRun) }
 

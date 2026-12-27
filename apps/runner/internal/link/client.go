@@ -104,6 +104,18 @@ type Client struct {
 	out   *outbox
 	epoch atomic.Uint64
 	live  atomic.Bool
+	state State
+}
+
+// State is how the link stands, for a person asking why the host is quiet.
+type State struct {
+	Up bool
+	// Since is when it came up, or when it went down: a try that fails does
+	// not move it.
+	Since time.Time
+	// Err is how the last try or link ended, nil while it is up and before
+	// the first try ended.
+	Err error
 }
 
 // New builds a client; Run dials.
@@ -129,7 +141,7 @@ func New(opts Options) (*Client, error) {
 	if _, err := dialURL(opts.ControlPlaneURL); err != nil {
 		return nil, err
 	}
-	return &Client{opts: opts, logger: opts.Logger}, nil
+	return &Client{opts: opts, logger: opts.Logger, state: State{Up: false, Since: time.Now(), Err: nil}}, nil
 }
 
 // dialURL turns the paired origin into the link's WebSocket URL.
@@ -157,6 +169,23 @@ func dialURL(origin string) (string, error) {
 // number. Zero before the first welcome.
 func (c *Client) Epoch() uint64 { return c.epoch.Load() }
 
+// State is how the link stands now.
+func (c *Client) State() State {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.state
+}
+
+// note keeps how the link stands.
+func (c *Client) note(up bool, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state.Up != up {
+		c.state.Up, c.state.Since = up, time.Now()
+	}
+	c.state.Err = err
+}
+
 // Live reports whether a link is up right now.
 func (c *Client) Live() bool { return c.live.Load() }
 
@@ -173,6 +202,7 @@ func (c *Client) Run(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		c.note(false, err)
 		if errors.Is(err, ErrUnpaired) {
 			c.logger.Error("the control plane unpaired this host; the link will not redial",
 				slog.Any("error", err))
@@ -285,6 +315,7 @@ func (c *Client) dialAndServe(ctx context.Context) error {
 	c.conn, c.out = conn, out
 	c.mu.Unlock()
 	c.live.Store(true)
+	c.note(true, nil)
 	defer func() {
 		c.live.Store(false)
 		c.mu.Lock()

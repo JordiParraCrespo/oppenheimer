@@ -12,6 +12,7 @@ func root() *Command {
 			install(),
 			uninstall(),
 			status(),
+			doctor(),
 			update(),
 			workspaces(),
 			sessions(),
