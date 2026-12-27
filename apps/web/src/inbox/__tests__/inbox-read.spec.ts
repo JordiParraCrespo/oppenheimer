@@ -39,6 +39,14 @@ describe('useMarkRead', () => {
     renderHook(() => useMarkRead('approval:wide', false));
     expect(inboxRead.get().has('approval:wide')).toBe(true);
   });
+
+  it('marks nothing when the window is made wider over an item never opened', () => {
+    viewport(false);
+    const { rerender } = renderHook(() => useMarkRead('approval:resized', false));
+    viewport(true);
+    rerender();
+    expect(inboxRead.get().has('approval:resized')).toBe(false);
+  });
 });
 
 describe('inboxRead across accounts', () => {

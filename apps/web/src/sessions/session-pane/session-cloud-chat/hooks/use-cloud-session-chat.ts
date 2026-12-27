@@ -1,7 +1,9 @@
 import type { PendingCloudReply, SessionChat } from '@oppenheimer/frontend-consumer';
 import { useCloudChatFeed } from '@oppenheimer/frontend-consumer/react';
-import { useEffect, useState } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { useState } from 'react';
 import { useSessionChat } from '../../../hooks/use-session-chat';
+import { identityKey } from '../../../lib/identity-key';
 
 /** Replies listed by id and state, so a read that changes none of them changes nothing on screen. */
 const keyOf = (replies: readonly PendingCloudReply[]) =>
@@ -26,9 +28,9 @@ export function useCloudSessionChat(sessionId: string): {
   const open = useCloudChatFeed(sessionId);
   const [pending, setPending] = useState<readonly PendingCloudReply[]>([]);
   const [failure, setFailure] = useState<unknown>(null);
-  // Effect: reads the session's chat from the API on a timer, and lends the
+  // Reads the session's chat from the API on a timer, and lends the
   // chat's composer the way to send a reply, until the pane goes.
-  useEffect(() => {
+  useSubscription(identityKey(open, chat), () => {
     let stop: (() => void) | null = null;
     let gone = false;
     void open(chat, {
@@ -41,6 +43,6 @@ export function useCloudSessionChat(sessionId: string): {
       gone = true;
       stop?.();
     };
-  }, [open, chat]);
+  });
   return { chat, pending, failure, dismissFailure: () => setFailure(null) };
 }

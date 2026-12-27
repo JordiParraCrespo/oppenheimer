@@ -3,6 +3,7 @@ import { botEntity } from '@oppenheimer/frontend-consumer/testing';
 import type { BotSection } from '@oppenheimer/shared/schemas/bot';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { rememberedBotCount } from '../section-bots/lib/section-bot-count';
 import { SectionBotsList } from '../section-bots/section-bots-list';
 
 /**
@@ -81,6 +82,21 @@ afterEach(() => {
 });
 
 describe('SectionBotsList', () => {
+  it('keeps how many bots it drew for its next placeholder, back to a count it had before', () => {
+    const list = () => (
+      <SectionBotsList section="plan" onAdd={() => {}} onHide={() => {}} {...heading} />
+    );
+    listed.bots = [bot('b1', 'Release Bot', ['plan'])];
+    const view = render(list());
+    expect(rememberedBotCount('plan')).toBe(1);
+    listed.bots = [];
+    view.rerender(list());
+    expect(rememberedBotCount('plan')).toBe(0);
+    listed.bots = [bot('b1', 'Release Bot', ['plan'])];
+    view.rerender(list());
+    expect(rememberedBotCount('plan')).toBe(1);
+  });
+
   it('opens a bot’s chat inside Pull requests, beside that section’s list', () => {
     listed.bots = [bot('b1', 'Release Bot', ['plan'])];
     render(<SectionBotsList section="plan" onAdd={() => {}} onHide={() => {}} {...heading} />);

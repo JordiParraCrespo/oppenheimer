@@ -1,5 +1,7 @@
+import { useElement } from '@oppenheimer/design-system-web';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
 import { useLocation, useMatches, useRouterState } from '@tanstack/react-router';
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefCallback, useRef } from 'react';
 
 /** How far each history entry was scrolled, by the router's key for the entry. */
 const positions = new Map<string, number>();
@@ -13,10 +15,10 @@ function remember(entry: string, top: number) {
 }
 
 /**
- * A ref for a scroller that one frame keeps across pages, and the effect that
- * places it when the page changes: the leaf route (a search param over the
- * same page, `?task=` over the board, keeps its place) or the measure it is
- * drawn at (a pull request's briefing and its description).
+ * A ref for a scroller that one frame keeps across pages, placed when the page
+ * changes: the leaf route (a search param over the same page, `?task=` over
+ * the board, keeps its place) or the measure it is drawn at (a pull request's
+ * briefing and its description).
  *
  * A new page opens at the top. Going back (or forward) to a page opens it
  * where the person left it: each history entry remembers how far the scroller
@@ -34,8 +36,8 @@ function remember(entry: string, top: number) {
  * The scroller stays mounted across pages it frames. Remounting it to reset
  * the scroll would take the page's state, focus and transitions with it.
  */
-export function useScrollReset<T extends HTMLElement>(measure: string): RefObject<T | null> {
-  const scroller = useRef<T>(null);
+export function useScrollReset<T extends HTMLElement>(measure: string): RefCallback<T> {
+  const scroller = useRef<T | null>(null);
   const page = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   const entry = useLocation({ select: (location) => location.state.__TSR_key ?? location.href });
   const settled = useRouterState({ select: (state) => state.status === 'idle' });
@@ -44,31 +46,23 @@ export function useScrollReset<T extends HTMLElement>(measure: string): RefObjec
   /** What the scroller was last placed for; `null` until a frame that just mounted has been placed. */
   const shown = useRef<{ entry: string; page: typeof page; measure: string } | null>(null);
 
-  // Subscribes to the scroller, to keep the shown entry's position as the person scrolls.
-  useEffect(() => {
-    const element = scroller.current;
-    if (!element) return;
+  const ref = useElement<T>((element) => {
+    scroller.current = element;
     const onScroll = () => {
       if (placedFor.current) remember(placedFor.current, element.scrollTop);
     };
     element.addEventListener('scroll', onScroll, { passive: true });
-    return () => element.removeEventListener('scroll', onScroll);
+    return () => {
+      element.removeEventListener('scroll', onScroll);
+      scroller.current = null;
+    };
   }, []);
 
-  // Synchronises the DOM's scroll position with the history entry shown, once
-  // the router has settled: an entry visited before goes back to its place, a
-  // new page to the top, and a new entry over the same page (a search param)
-  // keeps the place it opens at.
-  useEffect(() => {
-    const element = scroller.current;
-    if (!element) return;
-    if (!settled) {
-      placedFor.current = null;
-      return;
-    }
+  // An entry visited before goes back to its place, a new page to the top, and
+  // a new entry over the same page (a search param) keeps the place it opens at.
+  function place(element: T) {
     const last = shown.current;
     shown.current = { entry, page, measure };
-    placedFor.current = entry;
     const saved = positions.get(entry);
     if (!last) {
       if (saved !== undefined) element.scrollTo({ top: saved });
@@ -78,6 +72,16 @@ export function useScrollReset<T extends HTMLElement>(measure: string): RefObjec
     if (saved !== undefined) element.scrollTo({ top: saved });
     else if (last.page === page && last.measure === measure) remember(entry, element.scrollTop);
     else element.scrollTo({ top: 0 });
-  }, [entry, page, measure, settled]);
-  return scroller;
+  }
+
+  // Not in the ref: a page's own effects may scroll as it opens, and this has the last word.
+  useSubscription(settled ? [entry, page, measure].join('\n') : null, () => {
+    if (!scroller.current) return;
+    placedFor.current = entry;
+    place(scroller.current);
+    return () => {
+      placedFor.current = null;
+    };
+  });
+  return ref;
 }

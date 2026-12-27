@@ -1,5 +1,6 @@
 import { useBots, useBotsStoppedShort, useSessions } from '@oppenheimer/frontend-consumer/react';
-import { useEffect, useState } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useState } from 'react';
 import {
   openTabOf,
   readDrawnTabCount,
@@ -54,8 +55,8 @@ export function useDrawnTabs(shownKey: string | null) {
   const drawn = withPlaceholdersCapped(listed, lastCount).map(({ key, tab }) => ({ key, tab }));
   const settled = sessionsAnswered && botsAnswered ? drawn.length : null;
   // Remembers the count on this device (localStorage) for the next load's placeholders.
-  useEffect(() => {
+  useOncePer(settled, () => {
     if (settled !== null) writeDrawnTabCount(settled);
-  }, [settled]);
+  });
   return { drawn, sessions, close: tabs.close, reorder: tabs.reorder };
 }

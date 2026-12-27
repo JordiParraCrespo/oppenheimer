@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { type RefObject, useRef } from 'react';
 import { subscribeBotDraftFocus } from '../../lib/bot-drafts';
 
 /** Focus in the field with the caret after the last character, so writing carries on. */
@@ -17,8 +18,7 @@ function focusAtEnd(field: HTMLTextAreaElement): void {
 export function useComposerFocus(botId: string): RefObject<HTMLTextAreaElement | null> {
   const field = useRef<HTMLTextAreaElement>(null);
 
-  // Moves the browser's focus, a DOM state outside React: on open and on a fill request.
-  useEffect(() => {
+  useSubscription(botId, () => {
     const box = field.current;
     const coarse = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
     if (box && !coarse) focusAtEnd(box);
@@ -26,7 +26,7 @@ export function useComposerFocus(botId: string): RefObject<HTMLTextAreaElement |
       // After the fill has rendered, so the caret lands after the new text.
       if (filled === botId) requestAnimationFrame(() => field.current && focusAtEnd(field.current));
     });
-  }, [botId]);
+  });
 
   return field;
 }

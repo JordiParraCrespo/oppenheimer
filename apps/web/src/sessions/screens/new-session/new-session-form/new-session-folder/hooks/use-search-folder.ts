@@ -1,6 +1,7 @@
 import { useHostFolders } from '@oppenheimer/frontend-consumer/react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
 import { expandPath } from '@oppenheimer/shared/sessions';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 /**
  * Turn an address's `?path=~/…` into the host's absolute path once the host
@@ -14,15 +15,15 @@ export function useSearchFolder(
   onResolved: (path: string, home: string) => void,
 ) {
   const { data: home } = useHostFolders(hostId, null, { select: (listing) => listing.home });
-  const applied = useRef<string | null>(null);
+  const absolute = home ? expandPath(path, home) : null;
+  const key = `${hostId}:${path}`;
 
-  // The host's answer arrives from outside React; the draft is told once.
-  useEffect(() => {
-    const key = `${hostId}:${path}`;
-    if (!home || applied.current === key) return;
-    const absolute = expandPath(path, home);
-    if (!absolute) return;
+  // `useOncePer` forgets while another host has not answered; the folder must
+  // not be written again over a pick by hand when the first host is back.
+  const applied = useRef<string | null>(null);
+  useOncePer(absolute ? key : null, () => {
+    if (!home || !absolute || applied.current === key) return;
     applied.current = key;
     onResolved(absolute, home);
-  }, [hostId, path, home, onResolved]);
+  });
 }

@@ -16,7 +16,10 @@ import { useTerminal } from '../session-terminal/hooks/use-terminal';
 vi.mock('../session-terminal/lib/terminal-runtime', () => ({
   mountSessionTerminal: () => () => {},
 }));
-vi.mock('@oppenheimer/frontend-core/react', () => ({ useFeatureFlag: () => false }));
+vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
+  ...(await original<typeof import('@oppenheimer/frontend-core/react')>()),
+  useFeatureFlag: () => false,
+}));
 
 let presence: { data?: { name: string; online: boolean }; dataUpdatedAt: number };
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({

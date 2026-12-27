@@ -1,4 +1,6 @@
-import { type RefObject, useLayoutEffect } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import type { RefObject } from 'react';
+import { identityKey } from '../../lib/identity-key';
 import { type ChatFindHit, findRangesIn } from '../lib/chat-find';
 
 /** The names the console's stylesheet paints (`::highlight(...)`, `globals.css`). */
@@ -57,10 +59,10 @@ function paint(box: HTMLElement, needle: string, hit: ChatFindHit | null): Range
  * opens it. A browser without the CSS Custom Highlight API paints nothing
  * and still scrolls.
  *
- * Effect: the browser's highlight registry, the scroller's position, and a
- * `MutationObserver` on the chat's content. One layout effect does all
- * three, so the registry a step cleans up is the one the step before it
- * painted, never the one it paints itself.
+ * One subscription holds the browser's highlight registry, the scroller's
+ * position and a `MutationObserver` on the chat's content, so the registry a
+ * step cleans up is the one the step before it painted, never the one it
+ * paints itself.
  */
 export function useChatFindHighlights(
   scroller: RefObject<HTMLElement | null>,
@@ -69,11 +71,12 @@ export function useChatFindHighlights(
 ): void {
   const needle = query?.trim().toLocaleLowerCase() ?? '';
 
-  // Layout: the turn a hit opened or drew is in the DOM by now, and the
+  // Before paint: the turn a hit opened or drew is in the DOM by now, and the
   // scroll lands before the frame is painted.
-  useLayoutEffect(() => {
+  const painted = needle ? identityKey(scroller, needle, hit) : null;
+  const open = () => {
     const box = scroller.current;
-    if (!box || !needle) return;
+    if (!box) return;
     const current = paint(box, needle, hit);
     if (current) {
       // A match in a reply's closed fold opens it, so the words are drawn.
@@ -96,5 +99,6 @@ export function useChatFindHighlights(
       CSS.highlights.delete(ALL);
       CSS.highlights.delete(CURRENT);
     };
-  }, [scroller, needle, hit]);
+  };
+  useSubscription(painted, open, { beforePaint: true });
 }

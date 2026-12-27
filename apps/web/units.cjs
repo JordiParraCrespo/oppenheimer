@@ -29,6 +29,9 @@ module.exports = {
   'analytics/screens/analytics-sessions': {
     reads: ['sessions-overview', 'sessions-places'],
   },
+  'analytics/screens/analytics-tabs': {
+    reads: ['analytics-project-picker'],
+  },
   'analytics/screens/analytics-tools': {
     reads: ['ai-tools'],
   },

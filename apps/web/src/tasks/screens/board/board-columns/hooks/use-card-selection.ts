@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useGlobalEvent } from '@oppenheimer/design-system-web';
+import { useState } from 'react';
 import {
   type CardPick,
   type CardSelection,
@@ -17,14 +18,10 @@ export function useCardSelection(order: readonly string[]) {
   const picked = order.filter((id) => selection.ids.includes(id));
   const selecting = picked.length > 0;
 
-  useEffect(() => {
-    if (!selecting) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) setSelection(NO_CARD_SELECTION);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selecting]);
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) setSelection(NO_CARD_SELECTION);
+  };
+  useGlobalEvent('window', 'keydown', selecting ? onKeyDown : null);
 
   return {
     picked,

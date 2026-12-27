@@ -1,6 +1,6 @@
+import { useGlobalEvent } from '@oppenheimer/design-system-web';
 import type { ApprovalDecisionLook } from '@oppenheimer/frontend-consumer';
 import type { BotApprovalDecision } from '@oppenheimer/shared/schemas/bot';
-import { useEffect, useEffectEvent } from 'react';
 import { decisionForKey } from '../lib/approval-decisions';
 
 /** Whether a key press lands where someone writes: then it is a letter, not a decision. */
@@ -24,7 +24,7 @@ export function useApprovalShortcuts(
   enabled: boolean,
   onDecide: (decision: BotApprovalDecision) => void,
 ): void {
-  const press = useEffectEvent((event: KeyboardEvent) => {
+  const press = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.repeat) return;
     const decision = decisionForKey(looks, {
       key: event.key,
@@ -36,13 +36,6 @@ export function useApprovalShortcuts(
     if (!decision) return;
     event.preventDefault();
     onDecide(decision);
-  });
-
-  // Listens to the document's key presses, a DOM event outside React, while the card is up.
-  useEffect(() => {
-    if (!enabled) return;
-    const onKeyDown = (event: KeyboardEvent) => press(event);
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [enabled]);
+  };
+  useGlobalEvent('document', 'keydown', enabled ? press : null);
 }

@@ -1,6 +1,7 @@
 import type { SessionEntity } from '@oppenheimer/frontend-consumer';
 import { useAcknowledgeSessionReport } from '@oppenheimer/frontend-consumer/react';
-import { useEffect, useRef } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { useRef } from 'react';
 
 type ReadOnOpenSession = Pick<SessionEntity, 'id' | 'state' | 'lastEventAt'>;
 
@@ -30,8 +31,7 @@ export function useReadOnOpen(session: ReadOnOpenSession, enabled = true): void 
   const key = enabled ? tryKey(session) : null;
   const { id } = session;
 
-  useEffect(() => {
-    if (!key) return;
+  useSubscription(key, () => {
     const read = () => {
       if (document.visibilityState !== 'visible') tried.current = null;
       else if (tried.current !== key) {
@@ -42,5 +42,5 @@ export function useReadOnOpen(session: ReadOnOpenSession, enabled = true): void 
     read();
     document.addEventListener('visibilitychange', read);
     return () => document.removeEventListener('visibilitychange', read);
-  }, [id, key, mutate]);
+  });
 }

@@ -41,6 +41,17 @@ describe('session unread marks', () => {
     expect(row.result.current.unread).toBe(false);
   });
 
+  it('leaves the mark on a session drawn without being opened, until it is', () => {
+    const row = renderHook(() => useSessionUnread('s1'));
+    act(() => row.result.current.setUnread(true));
+    const pane = renderHook(({ open }) => useClearUnreadOnOpen('s1', open), {
+      initialProps: { open: false },
+    });
+    expect(row.result.current.unread).toBe(true);
+    pane.rerender({ open: true });
+    expect(row.result.current.unread).toBe(false);
+  });
+
   it('redraws a row when another tab marks its session, so this tab acts on the mark as it is', () => {
     const row = renderHook(() => useSessionUnread('s1'));
     accountStorage.setItem('oppenheimer.sidebar.unread', JSON.stringify(['s1']));

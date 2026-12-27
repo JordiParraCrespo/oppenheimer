@@ -239,7 +239,7 @@ each.
 | A pane or control a route or several units mount | `<unit>/<unit>.tsx` at the module's root, always a folder | the entry |
 | A form: props in, `onSubmit` out | the dialog or screen that uses it; `forms/` when several do | **no** |
 | Entity UI: a row, a cell, a pill, a menu, a `<view>-skeleton` | beside the entry that draws it; `components/` when several units do | **no** |
-| `use-*.ts`, the only place an effect may live | the unit's `hooks/`, or the module's when several units use it | yes |
+| `use-*.ts`: one interaction's state and actions | the unit's `hooks/`, or the module's when several units use it | yes |
 | Types, mappers, constants; no JSX | the unit's `lib/`, or the module's when several units use it; a route's search schema in the module's | — |
 
 - **What a unit keeps private:** outside its folder, only its entry and its
@@ -343,8 +343,9 @@ first file. Then write the pieces from your plan, following `references/template
   `toLocaleDateString()` without a locale, never an `Intl` formatter built in
   render, and never read `i18n.language` directly.
 - **Effects and memo:**
-  - An effect goes in `hooks/`, with a one-line comment naming the external
-    system it syncs with.
+  - No effect anywhere, a `hooks/` file included. The table under "No effects"
+    in `.agents/rules/frontend-architecture.md` says what to write instead, and
+    which shared hook covers the few needs React cannot.
   - No `useMemo`, `useCallback` or `memo` outside `hooks/`; the React
     Compiler is on. `pnpm check:compiler` lists what it silently left
     uncompiled; a new entry on a fast clock is yours to fix.

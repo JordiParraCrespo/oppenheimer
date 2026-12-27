@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { useState } from 'react';
 import { encodeQr } from '../lib/qr-encoder';
 
 type Modules = readonly (readonly boolean[])[];
 
 /**
- * A QR code's modules for `text`. The effect synchronises with the encoder's
- * lazy load (`encodeQr`); null until it has answered for this text.
+ * A QR code's modules for `text`; null until the encoder, loaded on first use
+ * (`encodeQr`), has answered for this text. A code replaced while it was being
+ * encoded is dropped, so it never takes the place of the newer one.
  */
 export function useQrModules(text: string | null): Modules | null {
   const [encoded, setEncoded] = useState<{ text: string; modules: Modules } | null>(null);
-  useEffect(() => {
+  useSubscription(text || null, () => {
     if (!text) return;
     let live = true;
     void encodeQr(text).then((modules) => {
@@ -18,6 +20,6 @@ export function useQrModules(text: string | null): Modules | null {
     return () => {
       live = false;
     };
-  }, [text]);
+  });
   return encoded && encoded.text === text ? encoded.modules : null;
 }

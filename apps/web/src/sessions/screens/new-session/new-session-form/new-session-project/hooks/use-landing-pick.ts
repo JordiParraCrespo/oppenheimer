@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useRef } from 'react';
 
 /**
  * Apply the project New session lands on, once, when nothing named one: once
@@ -17,12 +18,13 @@ export function useLandingPick<T extends { id: string }>(
   named: boolean,
   pick: (item: T) => void,
 ) {
+  // `useOncePer` forgets if a list stops answering; the decision is made once a visit.
   const decided = useRef(false);
-  useEffect(() => {
-    if (decided.current || !items || !ready) return;
+  useOncePer(items && ready ? 'arrived' : null, () => {
+    if (decided.current || !items) return;
     decided.current = true;
     if (named) return;
     const item = items.find((candidate) => candidate.id === landing);
     if (item) pick(item);
-  }, [landing, items, ready, named, pick]);
+  });
 }

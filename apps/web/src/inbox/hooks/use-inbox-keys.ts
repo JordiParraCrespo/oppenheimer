@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useGlobalEvent } from '@oppenheimer/design-system-web';
 
 function typing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -29,34 +29,31 @@ export interface InboxKeyHandlers {
  * them: E is Done, J / → and K / ← move to the next and previous item, and
  * 1–9 press the card's answer with that number.
  * Not while the reader is typing, not with a modifier, so ⌘L and the
- * browser keep theirs, and not the arrows where they already move focus. Syncs with the document's key events; `null` listens
- * for nothing.
+ * browser keep theirs, and not the arrows where they already move focus.
+ * `null` listens for nothing.
  */
 export function useInboxKeys(handlers: InboxKeyHandlers | null): void {
-  useEffect(() => {
+  const onKeyDown = (event: KeyboardEvent) => {
     if (!handlers) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || typing(event.target)) return;
-      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
-      const key = event.key.toLowerCase();
-      if (key.startsWith('arrow') && arrowsTaken(event.target)) return;
-      if (key === 'e') handlers.onDone();
-      else if (key === 'j' || key === 'arrowright') handlers.onNext();
-      else if (key === 'k' || key === 'arrowleft') handlers.onPrevious();
-      else if (/^[1-9]$/.test(key)) {
-        if (!handlers.onAnswer(Number(key))) return;
-      } else return;
-      event.preventDefault();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [handlers]);
+    if (event.defaultPrevented || typing(event.target)) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+    const key = event.key.toLowerCase();
+    if (key.startsWith('arrow') && arrowsTaken(event.target)) return;
+    if (key === 'e') handlers.onDone();
+    else if (key === 'j' || key === 'arrowright') handlers.onNext();
+    else if (key === 'k' || key === 'arrowleft') handlers.onPrevious();
+    else if (/^[1-9]$/.test(key)) {
+      if (!handlers.onAnswer(Number(key))) return;
+    } else return;
+    event.preventDefault();
+  };
+  useGlobalEvent('document', 'keydown', handlers ? onKeyDown : null);
 }
 
 /**
  * The list's selecting keys: X checks the item on the deck (or unchecks it),
  * Escape leaves selecting. Not while the reader is typing or with a modifier.
- * Syncs with the document's key events; a `null` handler listens for nothing.
+ * With both handlers `null` it listens for nothing.
  * The listener stays put while the handlers change: the selection's own
  * Escape listener clears the checked rows first, the re-render that follows
  * runs between the two listeners, and a listener swapped then would miss the
@@ -68,18 +65,13 @@ export function useInboxSelectKeys(handlers: {
 }): void {
   const { onToggle, onLeave } = handlers;
   const listening = onToggle !== null || onLeave !== null;
-  const press = useEffectEvent((event: KeyboardEvent) => {
+  const press = (event: KeyboardEvent) => {
     if (event.defaultPrevented || typing(event.target)) return;
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
     if (event.key.toLowerCase() === 'x' && onToggle) onToggle();
     else if (event.key === 'Escape' && onLeave) onLeave();
     else return;
     event.preventDefault();
-  });
-  useEffect(() => {
-    if (!listening) return;
-    const onKeyDown = (event: KeyboardEvent) => press(event);
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [listening]);
+  };
+  useGlobalEvent('document', 'keydown', listening ? press : null);
 }
