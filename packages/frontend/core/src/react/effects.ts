@@ -80,11 +80,14 @@ export function useSubscription(
  * `useDebouncedValue`; for a clock, `useNow`.
  */
 export function useTimeout(key: Key, ms: number | (() => number), run: () => void): void {
-  const latest = useLatest({ ms, run });
+  const latest = useLatest({ key, ms, run });
   useSubscription(key, () => {
     const { ms: wait } = latest.current;
     const timer = setTimeout(
-      () => latest.current.run(),
+      () => {
+        // A new key has rendered, and this timer is about to be cleared.
+        if (Object.is(latest.current.key, key)) latest.current.run();
+      },
       typeof wait === 'function' ? wait() : wait,
     );
     return () => clearTimeout(timer);
