@@ -131,7 +131,7 @@ func (c *Client) fill(ctx context.Context, store, path string, checkout []string
 	if err != nil {
 		return err
 	}
-	_, err = c.run(ctx, command{timeout: fetchTimeout, dir: path}, checkout...)
+	_, err = c.run(ctx, command{timeout: fetchTimeout, dir: path, mark: checkoutMark(path)}, checkout...)
 	done()
 	if err == nil {
 		// One left locked would be taken for half made, with an agent in it.

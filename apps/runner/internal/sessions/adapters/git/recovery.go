@@ -123,6 +123,9 @@ func (c *Client) clear(ctx context.Context, store, path string, at found) error 
 // short is still registered, and so still known for what it is. The lock goes
 // next, since prune keeps a locked record.
 func (c *Client) removeRecorded(ctx context.Context, store, path string, record *worktreeRecord) error {
+	if record.unmade() {
+		c.endLeftover(ctx, path)
+	}
 	if err := os.RemoveAll(path); err != nil {
 		return domain.ErrWorktree.WithDetail("remove %s: %v", path, err).WithCause(err)
 	}

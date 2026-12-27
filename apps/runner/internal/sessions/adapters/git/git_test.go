@@ -33,6 +33,9 @@ func hermetic(m *testing.M) int {
 	if err := os.Setenv("GIT_CONFIG_GLOBAL", empty.Name()); err != nil {
 		panic(err)
 	}
+	if os.Getenv(addAndDie) != "" {
+		return addUntilKilled()
+	}
 	return m.Run()
 }
 

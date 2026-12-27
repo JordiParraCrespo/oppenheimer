@@ -293,7 +293,8 @@ Then, in order:
    attempt left there is this session's own and the next create takes it
    over rather than refusing it: a worktree registered on the session's
    branch is adopted (one still locked was cut short with its files half
-   written, and is made again), a registration whose directory is gone is pruned, and a
+   written, and is made again, once the git a killed runner left writing
+   them is ended), a registration whose directory is gone is pruned, and a
    branch the attempt cut is reused only while it holds nothing the base
    does not. Anything else at the path is `SESS_004`.
    **Sessions started together** on one repository are registered with git one

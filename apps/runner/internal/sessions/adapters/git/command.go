@@ -31,6 +31,8 @@ type command struct {
 	// index, when set, is the index file git reads in place of the
 	// worktree's own (GIT_INDEX_FILE).
 	index string
+	// mark, when set, goes on the command line for endLeftover to find.
+	mark string
 }
 
 // run executes git. Every invocation is non-interactive: a git that stops to
@@ -53,6 +55,9 @@ func (c *Client) run(ctx context.Context, how command, args ...string) (string, 
 		// and the path is how the helper says which one git is fetching.
 		full = append(full, "-c", "credential.helper=", "-c", "credential.helper="+c.credentialHelper,
 			"-c", "credential.useHttpPath=true")
+	}
+	if how.mark != "" {
+		full = append(full, "-c", how.mark)
 	}
 	full = append(full, args...)
 
