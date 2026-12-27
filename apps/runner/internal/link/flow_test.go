@@ -3,32 +3,35 @@ package link
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
 func TestFlowWindowPausesAtTheWindowAndResumesOnCredit(t *testing.T) {
-	w := NewFlowWindow()
-	ctx := context.Background()
-	if !w.Acquire(ctx) {
-		t.Fatal("a fresh window must admit a read")
-	}
-	w.Sent(CreditWindow)
-	acquired := make(chan bool, 1)
-	go func() { acquired <- w.Acquire(ctx) }()
-	select {
-	case <-acquired:
-		t.Fatal("a spent window must block the next read")
-	case <-time.After(50 * time.Millisecond):
-	}
-	w.Credit(1)
-	select {
-	case ok := <-acquired:
-		if !ok {
-			t.Fatal("credit must let the read proceed")
+	synctest.Test(t, func(t *testing.T) {
+		w := NewFlowWindow()
+		ctx := context.Background()
+		if !w.Acquire(ctx) {
+			t.Fatal("a fresh window must admit a read")
 		}
-	case <-time.After(time.Second):
-		t.Fatal("credit did not wake the reader")
-	}
+		w.Sent(CreditWindow)
+		acquired := make(chan bool, 1)
+		go func() { acquired <- w.Acquire(ctx) }()
+		select {
+		case <-acquired:
+			t.Fatal("a spent window must block the next read")
+		case <-time.After(50 * time.Millisecond):
+		}
+		w.Credit(1)
+		select {
+		case ok := <-acquired:
+			if !ok {
+				t.Fatal("credit must let the read proceed")
+			}
+		case <-time.After(time.Second):
+			t.Fatal("credit did not wake the reader")
+		}
+	})
 }
 
 func TestFlowWindowReleasesOnCloseAndOnContext(t *testing.T) {
