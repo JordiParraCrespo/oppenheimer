@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useOnUnmount, useSubscription } from '@oppenheimer/frontend-core/react';
+import { useSyncExternalStore } from 'react';
 import { type InboxVisit, inboxVisit } from '../lib/inbox-visit';
 
 /** This visit's Later order and done keys; the list and the pane read the same one. */
@@ -8,19 +9,20 @@ export function useInboxVisit(): InboxVisit {
 
 /**
  * Forgets the visit when the reader leaves the Inbox (Show done lasts until
- * you leave). Syncs with the visit store outside React.
+ * you leave).
  */
 export function useForgetVisitOnLeave(): void {
-  useEffect(() => () => inboxVisit.clear(), []);
+  useOnUnmount(inboxVisit.clear);
 }
 
 /**
  * Tells the visit which item follows the one in hand (`key`), so the deck
- * goes on to it once that one leaves, however it leaves. Syncs with the
- * visit store outside React.
+ * goes on to it once that one leaves, however it leaves. A subscription, not
+ * a `useOncePer`: Strict Mode's remount clears the visit
+ * (`useForgetVisitOnLeave`), and it has to be told again.
  */
 export function useFollowNext(key: string | null, next: string | null): void {
-  useEffect(() => {
+  useSubscription(key && `${key} ${next}`, () => {
     if (key) inboxVisit.follow(key, next);
-  }, [key, next]);
+  });
 }

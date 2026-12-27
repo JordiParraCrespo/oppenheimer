@@ -1,5 +1,6 @@
 import { useSortableGroups } from '@oppenheimer/design-system-web';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useState } from 'react';
 import { inStoredOrder, pinnedOrder, rememberTodoOrder, storedTodoOrder } from '../lib/todo-order';
 
 /** The `SortableGroup` id a day's To do sits in. */
@@ -22,13 +23,10 @@ export function useTodoOrder(day: string, today: string, ids: readonly string[])
     setPinned({ day, ids: next });
     if (save) rememberTodoOrder(day, next, today);
   };
-  const pinNewcomers = useEffectEvent((next: string) => commit(next.split('\n'), true));
   const known = new Set(current);
   const unpinned = order.some((id) => !known.has(id)) ? pinnedOrder(current, order).join('\n') : '';
   // Pins a task new to the day in this device's storage, where it is drawn: at the foot.
-  useEffect(() => {
-    if (unpinned) pinNewcomers(unpinned);
-  }, [unpinned]);
+  useOncePer(unpinned || null, () => commit(unpinned.split('\n'), true));
   const handlers = useSortableGroups({ [TODO_GROUP]: order }, (next, { settled }) =>
     commit(pinnedOrder(current, next[TODO_GROUP] ?? order), settled),
   );

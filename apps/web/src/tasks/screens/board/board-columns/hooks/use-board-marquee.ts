@@ -1,4 +1,5 @@
-import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { useOnUnmount } from '@oppenheimer/frontend-core/react';
+import { type PointerEvent, useRef, useState } from 'react';
 import {
   type Box,
   MARQUEE_THRESHOLD,
@@ -33,7 +34,7 @@ export function useBoardMarquee({
   const drag = useRef<AbortController | null>(null);
 
   // The window's pointer listeners: a drag still running when the board unmounts lets go.
-  useEffect(() => () => drag.current?.abort(), []);
+  useOnUnmount(() => drag.current?.abort());
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || event.pointerType !== 'mouse') return;

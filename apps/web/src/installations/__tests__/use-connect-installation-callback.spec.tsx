@@ -1,4 +1,5 @@
 import { cleanup, renderHook } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useConnectInstallationCallback } from '../screens/onboarding-github/hooks/use-connect-installation-callback';
 
@@ -42,6 +43,20 @@ describe('useConnectInstallationCallback', () => {
       state: NONCE,
     });
     expect(result.current.unstarted).toBe(false);
+  });
+
+  it('never posts a state twice, in Strict Mode or when a cleared address comes back', () => {
+    const { rerender } = renderHook(
+      ({ state }: { state?: string }) =>
+        useConnectInstallationCallback(state ? 4242 : undefined, state && 'abc', state),
+      { initialProps: { state: NONCE as string | undefined }, wrapper: StrictMode },
+    );
+    rerender({ state: undefined });
+    rerender({ state: NONCE });
+    expect(mutate).toHaveBeenCalledTimes(1);
+
+    rerender({ state: 'another-nonce' });
+    expect(mutate).toHaveBeenCalledTimes(2);
   });
 
   it('is quiet on a visit that is not a callback at all', () => {

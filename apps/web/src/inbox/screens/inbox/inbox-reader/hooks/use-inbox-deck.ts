@@ -1,5 +1,6 @@
 import type { InboxDeckExit } from '@oppenheimer/design-system-web';
-import { useEffect, useRef, useState } from 'react';
+import { useOnUnmount } from '@oppenheimer/frontend-core/react';
+import { useRef, useState } from 'react';
 
 /** How long the card in hand takes to leave: the deck's base duration. */
 const EXIT_MS = 220;
@@ -14,8 +15,8 @@ export type InboxPutAway = (key: string, exit: InboxDeckExit, then: () => void) 
  * going off (right for done, left for the next) and does the
  * action once it has gone, so the next card rises in its place; with reduced
  * motion it does it at once. One card leaves at a time. A card the action
- * did not take away (a refused write) settles back after a moment. Syncs
- * with the browser's timers, cleared on unmount.
+ * did not take away (a refused write) settles back after a moment. Leaving
+ * the deck clears the timers: a card still on its way out does nothing then.
  */
 export function useInboxDeck(itemKey: string | null) {
   const [away, setAway] = useState<{ key: string; exit: InboxDeckExit } | null>(null);
@@ -44,12 +45,9 @@ export function useInboxDeck(itemKey: string | null) {
     };
     return send;
   });
-  useEffect(
-    () => () => {
-      for (const timer of timers.current) window.clearTimeout(timer);
-    },
-    [],
-  );
+  useOnUnmount(() => {
+    for (const timer of timers.current) window.clearTimeout(timer);
+  });
 
   return { leaving: away && away.key === itemKey ? away.exit : null, putAway };
 }
