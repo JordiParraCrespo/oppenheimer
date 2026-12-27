@@ -159,8 +159,9 @@ What belongs here is what the runner does with it:
   of it, is cut short instead of finishing a clone for a session nobody
   wants anymore. That is not a failure of the create, so none is reported.
   It is saved like one a runner's death cut short: after a stop, Restart
-  finishes it, first task included; a close removes what it had made, but
-  for a worktree somebody changed. A stopped one is reported started and
+  finishes it, first task included; a close removes what it had made,
+  whichever runner cut it, and pushes or refuses like any other close when
+  somebody left work there. A stopped one is reported started and
   then stopped, whoever stopped it: its row may still be `starting`, and a
   hello sends the create of such a row again. The files of a first task are
   the one thing a stop waits for (at most a minute), because the control

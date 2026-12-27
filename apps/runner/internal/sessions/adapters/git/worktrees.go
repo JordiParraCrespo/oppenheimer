@@ -151,17 +151,44 @@ func (c *Client) Remove(ctx context.Context, repo domain.Repository, path string
 }
 
 // RemoveUnfinished is Remove for the worktree of a create that was cut short,
-// on what was to be branch. One left half written goes, by an add (unmade) or
-// by the claim of a spare, which makes the branch last: to git both are full of
-// changes, and nobody made them. One that was finished goes unless somebody
-// changed it since.
-func (c *Client) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, branch string) error {
+// on what was to be branch, cut from the commit from ("" for a branch of
+// origin's). One left half written goes, by an add (unmade) or by the claim of a
+// spare, which makes the branch last: to git both are full of changes, and
+// nobody made them. One that was finished goes unless there is work in it,
+// which is domain.ErrHasWork: a change, or a commit origin does not have.
+func (c *Client) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, branch, from string) error {
 	store := c.storeOf(repo)
 	record, err := c.recordAt(ctx, store, path)
-	if err == nil && record != nil && record.branch == "" && !c.hasBranch(ctx, store, branch) {
+	switch {
+	case err != nil:
+		return err
+	case record == nil || record.unmade() || !c.Exists(path):
+	case record.branch == "" && !c.hasBranch(ctx, store, branch):
 		return c.removeRecorded(ctx, store, path, record)
+	default:
+		work, err := c.hasWork(ctx, path, from)
+		if err != nil {
+			return err
+		}
+		if work {
+			return domain.ErrHasWork
+		}
 	}
 	return c.Remove(ctx, repo, path, false)
+}
+
+// hasWork reports a change in the worktree at path, or a commit in it that
+// neither origin nor from has.
+func (c *Client) hasWork(ctx context.Context, path, from string) (bool, error) {
+	if dirty, err := c.Dirty(ctx, path); err != nil || dirty {
+		return dirty, err
+	}
+	args := []string{"rev-list", "--max-count=1", "HEAD", "--not", "--remotes=origin"}
+	if from != "" {
+		args = append(args, from)
+	}
+	out, err := c.run(ctx, command{timeout: quickTimeout, dir: path, stdout: true}, args...)
+	return strings.TrimSpace(out) != "", err
 }
 
 // unregistered reports a path git has no worktree record of. A listing that

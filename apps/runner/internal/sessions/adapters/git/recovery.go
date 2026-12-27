@@ -69,14 +69,14 @@ func (c *Client) inspect(ctx context.Context, store, path, branch string) (found
 	_, statErr := os.Stat(path)
 	onDisk := statErr == nil
 	switch {
+	case record.unmade():
+		return found{kind: recreate, record: record}, nil
 	case record != nil && record.branch == "" && onDisk:
 		// Detached at a path derived from a session id: only a claim makes
 		// that (spares.go), and the claim's next step is what is missing.
 		return found{kind: claimed, record: record}, nil
 	case record != nil && record.branch != "refs/heads/"+branch:
 		return found{kind: refuse, reason: path + " already exists, on " + describeBranch(record.branch)}, nil
-	case record.unmade():
-		return found{kind: recreate, record: record}, nil
 	case record != nil && onDisk:
 		return found{kind: adopt, record: record}, nil
 	case record != nil:

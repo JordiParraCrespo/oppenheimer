@@ -25,11 +25,7 @@ func (s *Service) Stop(ctx context.Context, id string) (domain.Session, error) {
 		if err := s.endTerminal(ctx, left); err != nil {
 			return domain.Session{}, err
 		}
-		// Its record stays as it is, for Restart to finish.
-		left.State = domain.StateStopped
-		s.announce(left)
-		s.announced(left, true)
-		return left, nil
+		return s.stoppedUnfinished(left), nil
 	}
 	session, err := s.recorded(id)
 	if err != nil {
@@ -42,6 +38,15 @@ func (s *Service) Stop(ctx context.Context, id string) (domain.Session, error) {
 		return domain.Session{}, err
 	}
 	return s.decide(session, domain.StateStopped, ""), nil
+}
+
+// stoppedUnfinished announces a session whose create was cut short as stopped.
+// Its record stays as it is, for Restart to finish.
+func (s *Service) stoppedUnfinished(left domain.Session) domain.Session {
+	left.State = domain.StateStopped
+	s.announce(left)
+	s.announced(left, true)
+	return left
 }
 
 // CloseInput tunes what closing does.
@@ -59,11 +64,10 @@ type CloseInput struct {
 // says otherwise. A folder session only loses its terminal: its folder is the
 // person's, and nothing in it is pushed, checked or removed.
 //
-// A session with no record here only loses its terminal, and so does one
-// whose create an earlier runner did not finish unless Force: what is on disk
-// is left there, since nothing says it is not work. A create cut short here,
-// by this close or a stop before it, had no agent at work yet: what it made
-// goes, but for a worktree somebody changed.
+// A session with no record here only loses its terminal. One whose create was
+// cut short, by this close, a stop before it or the end of an earlier runner,
+// loses what the create had made, and is refused like any other when there is
+// work in it.
 func (s *Service) Close(ctx context.Context, id string, in CloseInput) (domain.Session, error) {
 	return s.closeFor(ctx, id, "", in)
 }
@@ -86,10 +90,10 @@ func (s *Service) closeHeld(ctx context.Context, id, account string, in CloseInp
 		if err := s.endTerminal(ctx, left); err != nil {
 			return domain.Session{}, err
 		}
-		if in.Force || s.wasCut(id) {
-			if err := s.removeUnfinished(ctx, left, in.Force); err != nil && in.Force {
-				return domain.Session{}, err
-			}
+		if err := s.removeUnfinished(ctx, left, in); err != nil {
+			// It stays as a stop leaves it, for a restart or another close.
+			s.stoppedUnfinished(left)
+			return domain.Session{}, err
 		}
 		s.discardFiles(id)
 		left.Unfinished = nil
@@ -157,14 +161,6 @@ func (s *Service) forgottenUp(ctx context.Context, id string) (bool, error) {
 func (s *Service) terminalUp(ctx context.Context, session domain.Session) (bool, error) {
 	names, err := s.terminals.List(ctx)
 	return slices.Contains(names, session.TmuxName()), err
-}
-
-// wasCut reports whether the last create for id was cut short in this process.
-func (s *Service) wasCut(id string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	e, ok := s.entries[id]
-	return ok && e.cut
 }
 
 // leftUnfinished is the session of a create an earlier runner, or this one as

@@ -31,9 +31,6 @@ type entry struct {
 	// token in. working counts that command and those waiting for it.
 	turn    chan struct{}
 	working int
-	// cut says the last create for the session was cut short here (Ending):
-	// its agent never got to work in what it made.
-	cut bool
 	// ending counts the commands that came to end the session and have not yet
 	// (Ending), and letLaunch, set while the one at work waits for its agent's
 	// update (holdLaunch), ends that wait: nobody sits out an update for an

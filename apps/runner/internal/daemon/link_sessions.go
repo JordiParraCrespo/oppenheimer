@@ -187,6 +187,10 @@ func (h *linkHandler) stop(ctx context.Context, m link.SessionStop) error {
 
 func (h *linkHandler) restart(ctx context.Context, m link.SessionRestart) error {
 	session, err := h.view().Restart(ctx, m.SessionID)
+	if errors.Is(err, sessionsapp.ErrCutShort) {
+		// Not a failure: the stop or the close that cut it short answers.
+		return nil
+	}
 	if err != nil {
 		return err
 	}

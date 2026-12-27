@@ -582,9 +582,7 @@ func (s *Service) end(c *creation, session domain.Session, err error) {
 	}
 	s.mu.Lock()
 	e := s.entryLocked(c.session.ID)
-	// A restart that fails to finish it changes nothing: no agent has worked in
-	// what was made.
-	e.creation, e.cut = nil, err != nil && (e.cut || errors.Is(err, ErrCutShort))
+	e.creation = nil
 	s.tidyLocked(c.session.ID)
 	c.result, c.err = session, err
 	s.mu.Unlock()

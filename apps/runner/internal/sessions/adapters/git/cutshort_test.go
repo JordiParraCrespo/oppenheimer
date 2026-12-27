@@ -4,6 +4,7 @@ package git_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -158,7 +159,7 @@ func TestAWorktreeCutShortIsRemoved(t *testing.T) {
 	eachCut(t, func(t *testing.T, claim, kill bool) {
 		c, layout, path := cutShort(t, claim, kill)
 
-		if err := c.RemoveUnfinished(t.Context(), repo, path, cutBranch); err != nil {
+		if err := c.RemoveUnfinished(t.Context(), repo, path, cutBranch, ""); err != nil {
 			t.Fatalf("remove: %v", err)
 		}
 
@@ -171,25 +172,34 @@ func TestAWorktreeCutShortIsRemoved(t *testing.T) {
 	})
 }
 
-// One that was made whole goes too, unless somebody changed it since, whatever
-// branch they left it on.
-func TestAFinishedWorktreeSomebodyChangedIsKept(t *testing.T) {
+// One that was made whole goes too, unless there is work in it, whatever branch
+// it was left on. Regresses if only git's own refusal is asked, which lets a
+// commit nobody pushed go with the worktree.
+func TestAFinishedWorktreeWithWorkInItIsKept(t *testing.T) {
+	origins := func(*testing.T, string) string { return "" }
+	commit := func(t *testing.T, path string) {
+		git(t, path, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "--allow-empty", "-m", "mine")
+	}
 	for name, tc := range map[string]struct {
 		change func(t *testing.T, path string)
+		from   func(t *testing.T, path string) string
 		kept   bool
 	}{
-		"nobody": {func(*testing.T, string) {}, false},
+		"nothing":  {func(*testing.T, string) {}, origins, false},
+		"a commit": {commit, origins, true},
+		// A child's branch starts at its parent's HEAD, pushed or not.
+		"the commit it was cut from": {commit, func(t *testing.T, path string) string { return head(t, path, "HEAD") }, false},
 		"a new file": {func(t *testing.T, path string) {
 			if err := os.WriteFile(filepath.Join(path, "mine.txt"), nil, 0o600); err != nil {
 				t.Fatal(err)
 			}
-		}, true},
+		}, origins, true},
 		"a new file, detached": {func(t *testing.T, path string) {
 			git(t, path, "checkout", "-q", "--detach")
 			if err := os.WriteFile(filepath.Join(path, "mine.txt"), nil, 0o600); err != nil {
 				t.Fatal(err)
 			}
-		}, true},
+		}, origins, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, layout := client(t)
@@ -202,11 +212,36 @@ func TestAFinishedWorktreeSomebodyChangedIsKept(t *testing.T) {
 			}
 			tc.change(t, path)
 
-			err := c.RemoveUnfinished(t.Context(), repo, path, cutBranch)
+			err := c.RemoveUnfinished(t.Context(), repo, path, cutBranch, tc.from(t, path))
 
-			if kept := c.Exists(path); kept != tc.kept || (err != nil) != tc.kept {
+			if kept := c.Exists(path); kept != tc.kept || errors.Is(err, domain.ErrHasWork) != tc.kept {
 				t.Fatalf("kept = %v, err = %v; want kept %v", kept, err, tc.kept)
 			}
 		})
+	}
+}
+
+// A create waiting for its turn at a repository another create is downloading
+// ends when it is cut short. Regresses if the wait ignores its context: a delete
+// then waits out the other session's clone.
+func TestAWaitForAnotherSessionsCloneEndsWithItsContext(t *testing.T) {
+	c, layout := client(t)
+	store := layout.Store(repo)
+	release, err := gitadapter.Lock(c, t.Context(), store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	waited := make(chan error, 1)
+	go func() { waited <- c.Add(ctx, repo, checkout(layout, "second"), cutBranch, "main", "", true) }()
+	select {
+	case err := <-waited:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("add = %v, want the end of its context", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("still waiting")
 	}
 }

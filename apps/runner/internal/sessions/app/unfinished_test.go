@@ -487,77 +487,113 @@ func TestACreateIsCutShortByItsAccountAlone(t *testing.T) {
 	}
 }
 
-// A close of a create cut short here removes the worktree it had made, since
-// no agent worked in it, and keeps one somebody changed.
-func TestACloseRemovesWhatACutCreateMade(t *testing.T) {
-	for _, changed := range []bool{false, true} {
-		h := newHost(t)
-		gate := &updateGate{updating: true}
-		git := &madeWorktree{Worktrees: h.worktrees, changed: changed}
-		svc, err := app.New(app.Options{
-			Terminals: h.terminals, Worktrees: git, Classifier: manifest.New(manifest.Options{}),
-			Places: fake.NewPlaces(), Files: h.files, Gate: gate, Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		added := make(chan struct{})
-		in := taskInput()
-		in.Progress = func(e domain.StageEvent) {
-			if e.Stage == domain.StageAgent && !e.Done {
-				close(added)
-			}
-		}
-		go func() { _, _ = svc.Create(context.Background(), in) }()
-		<-added
-		closed, err := svc.Close(t.Context(), creatingID, app.CloseInput{Push: true})
-		if err != nil || closed.State != domain.StateClosed {
-			t.Fatalf("changed %v: closed = %s, err = %v", changed, closed.State, err)
-		}
-		if kept := git.Exists(closed.Worktree); kept != changed {
-			t.Fatalf("changed %v: the worktree was kept: %v", changed, kept)
-		}
-	}
-}
-
-// madeWorktree is git that keeps, as git does, a worktree with changes in it.
-type madeWorktree struct {
-	*fake.Worktrees
-	changed bool
-}
-
-func (g *madeWorktree) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, branch string) error {
-	if g.changed {
-		return domain.ErrGitCommand.WithDetail("contains modified or untracked files")
-	}
-	return g.Worktrees.RemoveUnfinished(ctx, repo, path, branch)
-}
-
-// A restart that could not finish a stopped create does not turn what was made
-// into somebody's work: the close after it removes it all the same.
-func TestACloseRemovesWhatAFailedRestartLeft(t *testing.T) {
+// madeTwo is a session over two repositories whose create an earlier runner did
+// not finish, with both worktrees made, on a runner started since.
+func madeTwo(t *testing.T, git func(*fake.Worktrees) app.Worktrees) (*host, *app.Service, []domain.Checkout) {
+	t.Helper()
 	h := newHost(t)
-	git := &gatedGit{Worktrees: h.worktrees, release: make(chan struct{}), err: domain.ErrGitCommand.WithDetail("no network")}
-	close(git.release)
-	svc := h.boot(t, git)
-	done := svc.Ending(creatingID)
-	if _, err := svc.Create(t.Context(), taskInput()); !errors.Is(err, app.ErrCutShort) {
+	first := h.boot(t, h.worktrees)
+	in := taskInput()
+	in.More = []app.CheckoutInput{{Repo: "acme-labs/docs", BaseBranch: "main"}}
+	done := first.Ending(creatingID)
+	if _, err := first.Create(t.Context(), in); !errors.Is(err, app.ErrCutShort) {
 		t.Fatalf("the create answered %v, want ErrCutShort", err)
 	}
 	done()
-	left, err := svc.Stop(t.Context(), creatingID)
+	left, err := first.Stop(t.Context(), creatingID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.worktrees.Paths[left.Worktree] = left.Branch
-	if _, err := svc.Restart(t.Context(), creatingID); err == nil {
-		t.Fatal("a restart with no network answered a session")
+	for _, checkout := range left.Checkouts() {
+		h.worktrees.Paths[checkout.Worktree] = left.Branch
+	}
+	return h, h.boot(t, git(h.worktrees)), left.Checkouts()
+}
+
+func plain(git *fake.Worktrees) app.Worktrees { return git }
+
+// A close removes what a create cut short had made, whichever runner cut it.
+// Regresses if that is remembered in the process alone: a session stopped, then
+// deleted after the runner updated itself, left its checkout for good.
+func TestACloseRemovesWhatACutCreateMade(t *testing.T) {
+	h, svc, checkouts := madeTwo(t, plain)
+
+	closed, err := svc.Close(t.Context(), creatingID, app.CloseInput{Push: true})
+	if err != nil || closed.State != domain.StateClosed {
+		t.Fatalf("closed = %s, err = %v", closed.State, err)
+	}
+	for _, checkout := range checkouts {
+		if h.worktrees.Exists(checkout.Worktree) {
+			t.Fatalf("%s was kept", checkout.Worktree)
+		}
+	}
+}
+
+// One with work in it refuses the close, as any session does, and says so: the
+// other checkouts go, Restart still finishes the session, and a close that
+// accepts the loss removes it. Regresses if the refusal is swallowed: the
+// session is closed and nobody is told of the work left on the host.
+func TestACloseOfACutCreateWithWorkInItIsRefused(t *testing.T) {
+	h, svc, checkouts := madeTwo(t, plain)
+	h.worktrees.DirtyPaths[checkouts[0].Worktree] = true
+
+	_, err := svc.Close(t.Context(), creatingID, app.CloseInput{Push: true})
+	if err == nil || problem.From(err).Code != domain.ErrPushRejected.Code {
+		t.Fatalf("close = %v, want %s", err, domain.ErrPushRejected.Code)
+	}
+	if !h.worktrees.Exists(checkouts[0].Worktree) || h.worktrees.Exists(checkouts[1].Worktree) {
+		t.Fatalf("worktrees left: %v, want the changed one", h.worktrees.Paths)
+	}
+	if !slices.Equal(h.events.states, []domain.State{domain.StateStopped}) {
+		t.Fatalf("published %q, want [stopped]", h.events.states)
 	}
 
-	if _, err := svc.Close(t.Context(), creatingID, app.CloseInput{}); err != nil {
+	if _, err := svc.Close(t.Context(), creatingID, app.CloseInput{Push: true, Force: true}); err != nil {
 		t.Fatal(err)
 	}
-	if h.worktrees.Exists(left.Worktree) {
-		t.Fatal("the worktree was kept")
+	if h.worktrees.Exists(checkouts[0].Worktree) {
+		t.Fatal("the close that accepts the loss kept the worktree")
+	}
+}
+
+// committedWorktrees is git whose worktrees each hold a commit nobody pushed.
+type committedWorktrees struct{ *fake.Worktrees }
+
+func (committedWorktrees) RemoveUnfinished(context.Context, domain.Repository, string, string, string) error {
+	return domain.ErrHasWork
+}
+
+// Commits somebody made there are pushed, and then nothing keeps the worktrees.
+func TestACloseOfACutCreatePushesItsCommits(t *testing.T) {
+	h, svc, checkouts := madeTwo(t, func(git *fake.Worktrees) app.Worktrees { return committedWorktrees{git} })
+
+	if _, err := svc.Close(t.Context(), creatingID, app.CloseInput{}); err == nil {
+		t.Fatal("a close that pushes nothing threw the commits away")
+	}
+	if _, err := svc.Close(t.Context(), creatingID, app.CloseInput{Push: true}); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.worktrees.Pushed) != len(checkouts) || len(h.worktrees.Paths) != 0 {
+		t.Fatalf("pushed %v and kept %v", h.worktrees.Pushed, h.worktrees.Paths)
+	}
+}
+
+// abandonedWorktrees is git stopped in the middle of a removal.
+type abandonedWorktrees struct{ *fake.Worktrees }
+
+func (abandonedWorktrees) RemoveUnfinished(context.Context, domain.Repository, string, string, string) error {
+	return domain.ErrGitAbandoned
+}
+
+// A removal that did not finish is no close: answered closed, the control plane
+// would never ask again.
+func TestACloseThatCouldNotRemoveIsNotAnsweredClosed(t *testing.T) {
+	h, svc, _ := madeTwo(t, func(git *fake.Worktrees) app.Worktrees { return abandonedWorktrees{git} })
+
+	if _, err := svc.Close(t.Context(), creatingID, app.CloseInput{Push: true}); err == nil {
+		t.Fatal("closed with the worktrees still there")
+	}
+	if slices.Contains(h.events.states, domain.StateClosed) {
+		t.Fatalf("published %q", h.events.states)
 	}
 }

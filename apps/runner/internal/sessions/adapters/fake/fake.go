@@ -545,7 +545,10 @@ func (w *Worktrees) Remove(_ context.Context, _ domain.Repository, path string, 
 }
 
 // RemoveUnfinished implements app.Worktrees.
-func (w *Worktrees) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, _ string) error {
+func (w *Worktrees) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, _, _ string) error {
+	if work, _ := w.Dirty(ctx, path); work {
+		return domain.ErrHasWork
+	}
 	return w.Remove(ctx, repo, path, false)
 }
 
