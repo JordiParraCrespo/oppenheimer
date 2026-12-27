@@ -116,7 +116,7 @@ describe('the review of a branch', () => {
     git('checkout', '-q', '-f', 'mine');
     const { status, said } = recorded('--started-on', 'of-hosts');
     assert.equal(status, 2);
-    assert.match(said, /is of other work: .+ Its task was: Do the hosts\.\n/);
+    assert.match(said, /started on `of-hosts` is of other work: .+ Its task was: Do the hosts\.\n/);
     assert.match(recorded().said, /The task of its review was: Do mine\.\n$/);
   });
 
@@ -175,7 +175,10 @@ describe('the review of a branch', () => {
     write(HOSTS, code(40, 'host'));
     review('--task', 'Do the hosts.');
     git('checkout', '-q', '-f', '-B', 'used-before', 'named-otherwise');
-    assert.match(recorded().said, /is of other work: .+ Its task was: Do the hosts\.\n/);
+    assert.match(
+      recorded().said,
+      /started here is of other work: .+ Its task was: Do the hosts\.\n/,
+    );
     for (const option of [['--started-on', 'named-otherwise'], []])
       assert.match(recorded(...option).said, /The task of its review was: Do named-otherwise\.\n$/);
   });

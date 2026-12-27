@@ -131,10 +131,20 @@ function requireHere(ref) {
   process.exit(2);
 }
 
+/** Ends the run where no commit is here that the branch and its base both have, as in a shallow clone. */
+function requireShared(ref) {
+  if (spawnSync('git', ['merge-base', ref, 'HEAD'], { cwd: ROOT }).status === 0) return;
+  console.error(
+    `ci:local: no commit is here that \`${ref}\` and this branch both have. In a shallow clone, fetch the rest of it: git fetch --unshallow`,
+  );
+  process.exit(2);
+}
+
 /** `affected.mjs`'s outputs, exactly as the workflow reads them. */
 function selection() {
   if (base?.startsWith('origin/')) fetchBase(base.slice('origin/'.length));
   else if (base) requireHere(base);
+  if (base) requireShared(base);
   const dir = mkdtempSync(join(tmpdir(), 'ci-local-'));
   const output = join(dir, 'output');
   writeFileSync(output, '');

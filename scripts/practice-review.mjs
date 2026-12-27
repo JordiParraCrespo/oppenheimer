@@ -137,8 +137,9 @@ function reviewOfThis(startedOn) {
   if (!isOfThisWork(review)) {
     const before = reviewsBefore(ROOT, review).find(isOfThisWork);
     const start = before ? `${START} --base ${shortIdOf(before.readLast)}` : HOW_TO_START;
+    const where = startedOn ? `on \`${startedOn}\`` : 'here';
     throw new Error(
-      `the review that was started here is of other work: little of what it read is in this change. Its task was: ${nameOf(review)}\nStart one for this work: ${start}`,
+      `the review that was started ${where} is of other work: little of what it read is in this change. Its task was: ${nameOf(review)}\nStart one for this work: ${start}`,
     );
   }
   keepReview(ROOT, review.readLast);

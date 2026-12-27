@@ -87,6 +87,21 @@ test('a base that names nothing here ends the run, with how a branch of origin i
   assert.doesNotMatch(said.join('\n'), /^ci:local:/m);
 });
 
+// Regression: in a shallow clone the run ended in a stack trace of the next script.
+test('a base that shares no commit with the branch ends the run, with how to fetch the rest', () => {
+  const base = 'refs/remotes/origin/main';
+  git('checkout', '--quiet', '--orphan', 'shares-nothing');
+  git('commit', '--quiet', '--message=init again');
+  assert.deepEqual(ciLocal('--base', base), {
+    status: 2,
+    stdout: '',
+    said: [
+      `ci:local: no commit is here that \`${base}\` and this branch both have. In a shallow clone, fetch the rest of it: git fetch --unshallow`,
+    ],
+  });
+  git('checkout', '--quiet', 'main');
+});
+
 // What breaks this: the scheduled run on `main` ends before its first job.
 test('a run of everything looks for no base', () => {
   assert.doesNotMatch(ciLocal('--all').said.join('\n'), /^ci:local:/m);
