@@ -21,6 +21,7 @@ Read all of it. The rest of the change is what it has to fit.
    - **Is it still what was asked?** Lay it beside the ticket, word by word. A fix answers its finding and forgets the ticket.
    - **Who tells it what it relies on, and when is that not so?** Open the code on the other side: the runner, the queue, the vendor, the last release, a row from before. Look for when it says it too early, says it twice, or never says it.
    - **What is untrue now?** Whatever counted on the code as it was: a comment, a note, a description, a list of all of a kind, the words on a screen. Search for the words of the old behaviour, and read each document that the change edited.
+   - **What went with it?** A condition, a lock, an order, a limit or a check that the fix took out or loosened: which line does now what that one did?
    - **Which of its lines can be broken with every spec green?** A fix comes with the case of its finding, and seldom with one for the condition beside it.
    - **Does it keep the rules of its folder?** Open these at the headings about what you see: {{documents}}.
 3. Hold what is new against the architecture, and each new excuse against the code beside it. {{questions}}

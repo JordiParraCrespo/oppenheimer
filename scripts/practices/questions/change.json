@@ -77,8 +77,29 @@
       "\\b(expect|assert)\\w*[.(]|\\b(t|b|tb)\\.(Error|Fatal)",
       "\\bvi\\.(fn|hoisted)\\(|\\.mock(Implementation|Resolved|Return)"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Would each new test still pass after a rewrite that keeps the behaviour its name states, and fail when that behaviour breaks? Does each case build fakes of its own, which answer in the shape of the real thing? Is it beside what it tests, in the cheapest tier that can see the failure, with no export, flag or parameter in production code that only it uses? For each case or expectation that is taken out or loosened, which test protects that behaviour now, or why is the behaviour gone?"
+  },
+  {
+    "id": "line-that-went-is-not-missed",
+    "rule": ".agents/rules/edge-cases.md#Removing, renaming and migrating",
+    "paths": [
+      "apps/{api,web,cli,mcp,extension}/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/**/src/**/!(*.spec|*.spec-support|*.gen).{ts,tsx}",
+      "apps/runner/{cmd,internal}/**/!(*_test|*.gen).go",
+      "packages/go/**/!(*_test).go",
+      "apps/{web,extension}/public/**/*.{js,mjs}",
+      "apps/*/scripts/**/!(*.test).mjs",
+      "packages/**/scripts/**/!(*.test).{mjs,cjs}",
+      "scripts/**/!(*.test).{mjs,sh}",
+      "scripts/evals/{*,*/*}.ts",
+      ".agents/hooks/!(*.test).{mjs,sh}",
+      "{deploy,docker}/**/*.{conf,yml,yaml,sh}",
+      "apps/*/{Dockerfile,nginx.conf}"
+    ],
+    "takesOut": "\\w",
+    "ask": "Read the lines that this change takes out or loosens, `-` in the diff. What did each one do that refused, narrowed, locked, ordered, limited, timed, cleaned up, made a text safe or told somebody? Name the line that does it now, or the words of the task that let it go. Where there is neither, play it: two requests at once, an id from another workspace, the second page, a side that never answers. That every spec stays green is no answer."
   },
   {
     "id": "nothing-still-says-the-old-thing",
@@ -175,7 +196,7 @@
       "{apps/web/vite.config.ts,apps/mobile/app.config.ts}"
     ],
     "adds": "^\\s*[^\\s/*#]",
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Read each line that this change adds to the settings of a linter or of the React compiler, or to the import rules, and each one that it takes out of them. What does it let through that was refused before: a rule that is gone, off or only a warning, a folder or a name that is left out, a `pathNot`? Is it as narrow as it can be, and does the change say why the code cannot do what the rule asks?"
   },
   {

@@ -192,25 +192,27 @@ function questionsOf(root, file) {
 }
 
 /** Why a question can never be raised, or null. */
-function flawOf({ paths, adds }) {
+function flawOf({ paths, adds, takesOut }) {
   const isList = Array.isArray(paths) && paths.every((path) => typeof path === 'string');
   if (!isList) return 'has no `paths`, the list of globs it is about';
   try {
     patternsOf(adds);
+    patternsOf(takesOut);
   } catch (error) {
-    return `has an \`adds\` that does not compile: ${error.message}`;
+    return `has a pattern that does not compile: ${error.message}`;
   }
   return null;
 }
 
-/** The `adds` of a question: one pattern, or a list of them with a theme each. A line matches one. */
-const patternsOf = (adds = []) => [adds].flat().map((pattern) => new RegExp(pattern));
+/** The `adds` or the `takesOut` of a question: one pattern, or a list of them with a theme each. A line matches one. */
+const patternsOf = (patterns = []) => [patterns].flat().map((pattern) => new RegExp(pattern));
 
 /**
  * The questions a change (`changeSince`) raises, each with its `files`: the
  * changed ones in its `paths` that a reviewer is shown and that also gain a line
- * matching its `adds`, where it has one. With `orTakesOut` a line that they lose
- * counts as well. A line with nothing but a comment on it counts only with `inComments`.
+ * matching its `adds` or lose one matching its `takesOut`, where it has either.
+ * With `takesOut: true` a line that goes is held against `adds` as well. A line
+ * with nothing but a comment on it counts only with `inComments`.
  */
 export function raisedBy(change, questions) {
   const shown = change.paths.filter((path) => isShown(change, path));
@@ -226,13 +228,17 @@ export function raisedBy(change, questions) {
 export const isShown = ({ isLoosened }, path) => !isGenerated(path) || isLoosened(path);
 
 /** A ledger or a budget counts when it lets more through: a lower number is a line too, and no new excuse. */
-function hasItsLine({ added, removed, isLoosened }, path, { adds, inComments, orTakesOut }) {
-  if (!adds) return true;
+function hasItsLine({ added, removed, isLoosened }, path, { adds, takesOut, inComments }) {
+  if (!adds && !takesOut) return true;
   if (isLedgerOrBudget(path)) return isLoosened(path);
-  const patterns = patternsOf(adds);
-  const isItsLine = (line) =>
-    (inComments === true || !isCommentLine(line)) && patterns.some((pattern) => pattern.test(line));
-  return added(path).some(isItsLine) || (orTakesOut === true && removed(path).some(isItsLine));
+  const has = (lines, patterns) =>
+    lines.some(
+      (line) =>
+        (inComments === true || !isCommentLine(line)) &&
+        patterns.some((pattern) => pattern.test(line)),
+    );
+  const ofWhatGoes = takesOut === true ? adds : takesOut;
+  return has(added(path), patternsOf(adds)) || has(removed(path), patternsOf(ofWhatGoes));
 }
 
 /**

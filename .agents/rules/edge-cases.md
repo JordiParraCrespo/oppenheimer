@@ -149,6 +149,11 @@ voice note is recoverable, running a destructive command is not.
   records point at drops what they carried; a new column that a guard
   reads is backfilled or the guard handles `null`. Jobs, events and cached values
   outlive the release that wrote them too.
+- **A line that goes was there for something.** Before a condition, a lock, an
+  order, a limit, a time limit or a check is taken out, name the line that does
+  it from now on, or the words of the task that let it go. Green specs do not
+  tell: without `status: 'scheduled'` in the statement that cancels a mail, one
+  that is being sent is reported as cancelled, and in a trial no spec saw it.
 - **What mounts once at the root is checked at the root.** A provider, a
   portal host, a stream subscription: a new screen that needs one confirms
   the app's root mounts it (no portal host, so every dialog opened

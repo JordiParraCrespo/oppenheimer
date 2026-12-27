@@ -94,7 +94,7 @@
       "className=.*\\b(max-w-|p[xytb]?-\\d|overflow-|h-full|min-h-|bg-)",
       "className=.*[\"\\s](-m[xytblr]?-\\d|sticky|fixed)\\b"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Find the outermost element of each new or changed screen, in every state it draws. Does it leave width, padding, ground and scroll to the shell, with the measure named once in `staticData.pane` on the layout route (under `_auth`, `authWidth` and the page's own `legalNoteKey`)? Where the route says `bar: 'own'`, are the bar and its `SidebarToggle` there at 390 pixels as at 1280, while it loads, when it fails and when nothing is found? Is a fixed bar in `PaneBar`, a `PageBar` only where the route says `own`, and what reaches the edge `data-bleed`?"
   },
   {
@@ -135,7 +135,7 @@
       "\\buse(Layout|Insertion)?Effect\\(|useSyncExternalStore\\(",
       "\\breturn \\(\\) => |removeEventListener|\\bclear(Interval|Timeout)\\("
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Name what each new or changed effect joins outside React (a listener, a timer, a socket, a library, the address) and the line that lets go of it. Does its comment name the same thing? In an app, is it in a `hooks/` file? Is there nothing in it that render could work out, a `key` could reset or the handler that caused it could do? Is a timer never there to ask the API again?"
   },
   {
@@ -147,7 +147,7 @@
       "useMutation\\(|\\bmutation(<.*>)?\\(|\\brun: |withCacheOnSuccess|invalidate|setQuer(y|ies)Data",
       "[pP]ollWhile|LIVE_POLL|refetchInterval|inBackground|REFRESHES|streamCanCover|\\bretry(Delay)?: "
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "For each new or changed read, name what can change its answer: a write of this console, a second device, an agent, a job. For each new or changed write, search every `*.keys.ts` for the reads that show what it alters, those of other modules too. Is each read written or invalidated by the write, also when it fails half-way, or brought up to date by an event in `workspace-events.ts` or a poll that stops once nothing can move? Has a read that an event covers no poll, and is each wait and retry count in `CORE_CONFIG` or `CONSUMER_CONFIG`?"
   },
   {
@@ -180,7 +180,7 @@
       "\\b(SAMPLE|MOCK|DEMO|FAKE|DUMMY|PLACEHOLDER)|\\b(sample|mock|demo|fake|dummy)(?!Rate)[A-Z]",
       "= \\[\\d[\\d.]*(, \\d[\\d.]*){2,}"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Play each read this change draws from (a name's, a count's, a picker's options too), each it now says less about, and each new value: not answered yet, failed, failed later over older or empty data, empty, and a value this build does not know. Is what the screen then says true, beside the part it is about, with a way to try again and the rest still usable? Is nothing missing or unknown mapped or drawn as none, `0`, \"not run yet\" or \"not found\"? Does a mark that the event stream keeps say when the stream is down?"
   },
   {
@@ -195,7 +195,7 @@
       "apps/web/src/features/*/{screens,sections,dialogs,components}/!(*.spec).tsx"
     ],
     "adds": "^\\s*(return |\\{.*(\\?|&&) )?\\(?<[A-Za-z]|\\baria-busy\\b",
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Put each placeholder beside the view it stands for, and do it too where this change only gave the view a line, a column or a control, or took one away. Has it the same container and parts, the headings and labels in words, and a bar for each line, so that nothing moves when the data lands? Has its root `aria-busy`?"
   },
   {
@@ -216,7 +216,7 @@
       "\\}…|…[`'\"]|\\b([sS]ha|[bB]ranch|[pP]ath|[iI]d|hash)\\.slice\\(",
       "\\b(name|title|branch|path): \\w+(\\.\\w+)+ \\}\\)"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Draw each new or changed part with the longest name, branch and Spanish label it can get, with one row and with ten times the usual, at 390, 500 and 900 pixels. Does each text wrap or truncate, with a branch or a path cut in the middle and the full value on focus as well as hover? Does nothing overlap, or sit behind the bottom rail? Is each thing to press at least 24 pixels each way?"
   },
   {
@@ -237,7 +237,7 @@
       "<(PillTabs|SegmentedControl|ChipSelect)\\b|<(Flat|Flash|Section)List\\b|\\{[a-z]\\w*(\\??\\.\\w+)*\\.map\\(",
       "(\\.length === 0|(?<!!)![\\w.]+\\.length\\b|\\.length \\? |\\.length > 0 (\\?|&&))(?!.*(onClose|\\bclose|return;|return \\[))"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Open each new or changed list before its first record, after everything in it is done, and with a search that matches nothing. Are these three different texts, and does the last keep what was typed beside a control that clears it? Are the filters that apply in sight and removable without opening a menu, and the letters that matched marked? Does the first of the three name the act that fills the list, and does a search say where it looks?"
   },
   {
@@ -256,7 +256,7 @@
       "[pP]ermissions?\\??\\.(includes|has|some)\\(|\\bhas(Scope|Permission|Role|Access)\\w*\\(",
       "\\b[rR]ole [!=]==|\\bis(Owner|Admin|Allowed|Mine|Owned|Manager|Editor|Viewer|Member|Creator)\\b"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "For each control this change can disable, hide or refuse, or whose reason it takes out: which text on the screen, and not in a tooltip or a `title`, says why, and what to do about it? Can the submit of a form still be pressed, and does it then say what is missing?"
   },
   {
@@ -290,7 +290,7 @@
       "\\bonSuccess: |\\bisSuccess\\b|\\bis(Saved|Sent|Done|Copied)\\b|\\bset\\w*(Saved|Done|Sent|Copied)\\(",
       "\\bset(Notice|Message|Result)\\(|\\bon(Close|Done|Saved)\\(\\)"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Press each new or changed control with an API that takes fifteen seconds. Does the control itself change at once, with progress shown past a second, and past ten a count and a way out? Does an act that cannot be undone first ask in a `ConfirmDialog` that names the thing, the loss and the act, and does any other run at once, with a way back that does not time out? Is a success toasted only when its result is out of sight, and a failure told beside the control, never in a toast?"
   },
   {
@@ -315,7 +315,7 @@
       "\\.send\\(|\\bpostMessage\\(|\\bsendBeacon\\(|\\bkeepalive\\b|\\b([oO]utbox|[qQ]ueue)\\w*\\.\\w+\\(",
       "\\bvoid (send|save|post|submit|reply|answer|mark|acknowledge)\\w*\\("
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Let each new or changed write be refused, then let the connection drop before it and in the middle of it, while the person types something new. Are their words still there, with the reason beside them and a way to send again? When one of several sends fails, does the screen say which one? Is a write that nobody sees, such as mark read, tried again at the next chance, and not refused for what its first attempt already changed?"
   },
   {
@@ -342,7 +342,7 @@
       "=\\{\\w+(\\.\\w+)*\\[0\\]\\}|\\(\\w+(\\.\\w+)*\\[0\\][!?]?\\)|=> \\w+(\\.\\w+)*\\[0\\]|\\[\\w+\\]\\??\\.id\\b",
       "\\bconst \\w+ = [a-z][\\w.]*(\\.(at|find)\\(|\\[\\w*([iI]ndex|[pP]osition|[cC]ursor)\\w*\\]|\\[i\\])"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Save twice and let the first answer, or a read sent before them, come last; then let the list reload under an open menu, a confirmation or a pick. Does the last save stand, does the act go by id to the record it was opened on, and does the pick stay? Is only a toggle, a rename or a reorder shown before the API answers, and put back in sight when it fails? Does a row shown before it has an id keep its key, focus and animation once it has one?"
   },
   {
@@ -363,7 +363,7 @@
       "\\buseState(<.*>)?\\((?!true|false|null|undefined)[a-z]\\w*(\\??\\.\\w|\\))",
       "\\bkey=\\{([^}]*(updatedAt|[vV]ersion)|`)"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Open each new or changed edit form on a cached copy, change the record from a second device, then type in one field and save. Does the request carry only what the person changed, compared with the copy the form opened on? Do the fields left alone follow the newer version, and does what was typed stay? Where one field limits another, do both still agree then?"
   },
   {
@@ -381,7 +381,7 @@
       "useState(<(Readonly)?(Set|Map)\\b|<Record<string, (boolean|true)>|<string\\[\\]|\\(\\(\\) => new Set)",
       "\\.map\\(\\(\\w+\\) => \\w+\\.id\\)|\\b([pP]icked|[cC]hecked|[mM]arked|[sS]elected)\\w*\\.filter\\("
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Select rows, then narrow the list, scroll and let it reload. Does the next bulk act touch only rows the person can see marked, and does the count beside it say the same number?"
   },
   {
@@ -467,7 +467,7 @@
       "\\b(transition|animation|box-shadow|background(-image)?|font-weight): ",
       "\\b(color|background|fill|stroke)\\w*: ['\"`]"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Look at each new dot, badge, tint, gradient, eyebrow, emoji, icon and movement, and each that lost its word, in grey, without hovering. Does a word or a shape on the screen, not only a `title` or an `aria-label`, still tell its states apart? Name the field that sets it and what clears it. Is blue left to the primary action and the selection? Do `frontend-ui.md` (\"One colour vocabulary\", \"Weight, motion and decoration\") and `interface-design.md` (\"Decoration\") allow each class, tag, token, icon and arrow?"
   },
   {
@@ -487,7 +487,7 @@
       "<(ConfirmDialog|Dialog|Popover|DropdownMenu|IconButton|Sheet)\\b|= use(Create|Add|Start)\\w*\\(",
       "onPointer|[sS]ortable|[dD]raggable"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Do each new or changed act by keyboard alone, in reading order. Does focus go to the first field, or a confirmation's safe button, and after closing to what opened it, the new row, or the next row where that is gone? Is each shortcut beside its act? Does a single key do nothing in a field or behind a dialog, and Escape close only the surface with focus? Does a control in a draggable row act and drag nothing, and an input that moves through a list set `aria-activedescendant`?"
   },
   {
@@ -551,7 +551,7 @@
       ", ['\"][A-Z][\\w’']*( [\\w’',-]+)+\\.?['\"]\\)|, ['\"][A-Z]\\w+['\"]\\)",
       "^\\s+['\"][A-Z][\\w’']*( [\\w’',-]+)*\\.?['\"],?$"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Break each rule of each new or changed field once. Is it the API's own schema from `packages/shared` that refuses, with the text under that field, in both languages, in words that name what is wrong with this value, and with every number in that text handed in from the constant? Has the form `noValidate`, its `Field` `data-invalid`, its control `aria-invalid`, and a control with no ref a `Controller`?"
   },
   {
@@ -709,7 +709,7 @@
       "<Controller\\b|\\bregister\\(|\\bintent=|requestSignUp|polyfills|\\bscheme\\b|MOBILE_SCHEME",
       "WorkspaceGate|\\baccountId\\b|\\bsettled\\b|[dD]eviceAccounts?\\b|[sS]witchAccount"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Is each new field a `Controller` that hands `field.onBlur` to its input? Does only Create account pass the `sign-up` intent? Does `WorkspaceGate` draw nothing until the session is read as the active account, and key what it draws by it? Is an account added, or gone back to, through `useDeviceAccountMove`? Is the polyfill still the first import of `index.ts`, and is the scheme the same in `app.config.ts`, `lib/auth-client.ts` and the API's `MOBILE_SCHEME`?"
   },
   {

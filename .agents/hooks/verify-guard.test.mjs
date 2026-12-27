@@ -109,7 +109,7 @@ describe('the questions a change raises', () => {
 
   // Regression: a sentence with "if" in it asked for the spec of a branch that nobody wrote.
   it('are not raised by a line that is only a comment, unless they ask about comments', () => {
-    const reads = { ...question, adds: 'WHERE', orTakesOut: true };
+    const reads = { ...question, adds: 'WHERE', takesOut: true };
     for (const line of ['// WHERE a', '  * WHERE a', '/** WHERE a */', '  {/* WHERE a */}']) {
       assert.deepEqual(raised(reads, { [REPOSITORY]: [line] }), [], line);
       assert.deepEqual(raised(reads, {}, { [REPOSITORY]: [line] }), [], line);
@@ -117,6 +117,21 @@ describe('the questions a change raises', () => {
       assert.deepEqual(raised(commented, { [REPOSITORY]: [line] }), [[REPOSITORY]], line);
     }
     assert.deepEqual(raised(reads, {}, { [REPOSITORY]: ['WHERE a // b'] }), [[REPOSITORY]]);
+  });
+
+  // Regression: no question on the API was raised by a line that goes. One that says from which state a
+  // row may change was taken out of its statement, and nobody was asked about it.
+  it('are those whose line goes, by patterns of their own or by the ones for a line that is new', () => {
+    const lost = { ...question, takesOut: ['\\bWHERE\\b', '\\bLIMIT\\b'] };
+    assert.deepEqual(raised(lost, {}, { [REPOSITORY]: ['LIMIT 1'] }), [[REPOSITORY]]);
+    assert.deepEqual(raised(lost, {}, { [REPOSITORY]: ['SELECT 1'], [SPEC]: ['LIMIT 1'] }), []);
+    assert.deepEqual(raised(lost, { [REPOSITORY]: ['LIMIT 1'] }), []);
+    const both = { ...question, adds: 'INSERT', takesOut: 'LIMIT' };
+    assert.deepEqual(raised(both, { [REPOSITORY]: ['INSERT'] }), [[REPOSITORY]]);
+    assert.deepEqual(raised(both, {}, { [REPOSITORY]: ['INSERT'] }), []);
+    assert.deepEqual(raised({ ...both, takesOut: true }, {}, { [REPOSITORY]: ['INSERT'] }), [
+      [REPOSITORY],
+    ]);
   });
 
   // Regression: a count raised from 1 to 99 raised nothing, because no `adds` matches a number.
@@ -591,12 +606,17 @@ describe('the hook in a checkout out of the ordinary', () => {
     [
       'has a question that does not compile',
       '[{ "id": "names", "paths": ["**"], "adds": "(" }]',
-      /names in `.*api\.json` has an `adds` that does not compile/,
+      /names in `.*api\.json` has a pattern that does not compile/,
     ],
     [
       'has a list with a pattern that does not compile',
       '[{ "id": "names", "paths": ["**"], "adds": ["a", "("] }]',
-      /names in `.*api\.json` has an `adds` that does not compile/,
+      /names in `.*api\.json` has a pattern that does not compile/,
+    ],
+    [
+      'has one for a line that goes that does not compile',
+      '[{ "id": "names", "paths": ["**"], "takesOut": "(" }]',
+      /names in `.*api\.json` has a pattern that does not compile/,
     ],
   ])
     it(`refuses when a file of questions ${broken}, and still asks what the other checks ask`, () => {

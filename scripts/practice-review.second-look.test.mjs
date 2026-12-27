@@ -53,7 +53,7 @@ describe('the second look', () => {
         rule: 'rules/checks.md#Excuses',
         paths: ['biome.json'],
         adds: 'error',
-        orTakesOut: true,
+        takesOut: true,
         ask: 'Is each rule still asked?',
       },
     ]),

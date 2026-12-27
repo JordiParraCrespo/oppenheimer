@@ -68,6 +68,14 @@ scripts/practices/try.mjs
   );
 });
 
+// What breaks this: a file is tried without the line that keeps a rule, and it seems that nobody asks about it.
+test('a line that is missing raises the question about what it was there for', () => {
+  const path = 'scripts/practices/try.mjs';
+  const [last] = readFileSync(SCRIPT, 'utf8').match(/^.*isMain\(import.*$/m);
+  const { stdout } = tryOut({ [path]: readFileSync(SCRIPT, 'utf8').replace(last, '{') });
+  assert.match(stdout, new RegExp(`^\\? line-that-went-is-not-missed: ${path}$`, 'm'));
+});
+
 test('with nothing to try it says what to name, and does not answer that nobody refuses it', () => {
   for (const { status, stdout, stderr } of [run(), run('/nowhere'), run(SCRIPT), tryOut({})]) {
     assert.equal(status, 2);

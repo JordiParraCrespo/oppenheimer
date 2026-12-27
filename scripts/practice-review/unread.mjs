@@ -61,7 +61,7 @@ export function unreadIn(review) {
   const isToRead = (path) => hasToBeRead(path) && !saysTheSameAs(since.before, path);
   const aboutExcuses = questionsIn(ROOT).filter(({ id }) => ASKS_ABOUT_EXCUSES.includes(id));
   const raised = aboutExcuses.flatMap((question) => {
-    const own = question.orTakesOut ? asInTheDiff : lines;
+    const own = question.takesOut ? asInTheDiff : lines;
     return raisedBy({ paths, isLoosened, ...own }, [question]);
   });
   return {

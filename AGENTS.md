@@ -197,6 +197,9 @@ What to look for in the diff:
   neighbours of what you added: endpoint summaries, MCP and bot tool descriptions,
   the guide, `product/`, the copy in each language, the comment above the code you
   moved.
+- **What you took out is not missed.** For each line that refused, narrowed,
+  locked, ordered, limited or cleaned up something: name the line that does it
+  now, or the words of the task that let it go.
 - **The happy path is not the only one tried**: the second of two requests at
   once, a hundred items in a loop of queries, one item that fails in a batch, a
   value that is missing.

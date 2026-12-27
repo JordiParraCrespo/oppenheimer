@@ -68,7 +68,7 @@
     "adds": [
       "\\bif \\(|\\? |\\b(case|CASE) ['\\w]|[!=]== ['A-Z\\d]|(?<!=)[<>]=? [A-Z\\d]",
       "\\.(filter|some|every|sort|toSorted)\\(",
-      "WHERE|HAVING|ORDER BY|\\bAND \\w|\\.(where|andWhere)\\(|[oO]rderBy\\(|\\bIn\\(\\[|\\bNot\\(",
+      "WHERE|HAVING|ORDER BY|\\bAND \\w|\\.(where|andWhere)\\(|[oO]rderBy\\(|\\b(In|Not|Raw)\\(|[bB]y\\(\\[",
       "\\bwhere\\b(: | = |: .* = )\\["
     ],
     "ask": "Name each branch outside `domain/` that settles something the product could want otherwise: what counts, who may, which state it is, how soon, how much is enough, what comes first. A table keyed by a state is a branch, and so are the `WHERE`, `HAVING`, `CASE` and `ORDER BY` of the SQL. Does an entity or a `*.policy.ts` give each answer, once, and does the SQL take its dates and limits from there?"
@@ -122,7 +122,7 @@
       "jsonb|\\bjob\\.data|JobData|JobPayload|^\\s+(public )?readonly \\w+\\??: ",
       "\\bas const\\b|z\\.enum\\(|z\\.literal\\(|^\\s+'(?!CHK_|UQ_|IDX_)[\\w.:-]+',$|^\\s+(\\{ )?id: '"
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Take what the release before this one wrote: a row, JSON in a column, a queued job, an event on the outbox, a cache entry. Does this change still read each one, with a value that has left its list, a key that was renamed, a new field that is missing? Does each field of an event survive JSON, with no `Date`, class or method in it? And if this release is rolled back after an hour, does the one before it run on what this one wrote?"
   },
   {
@@ -136,7 +136,7 @@
       "apps/runner/internal/**/linkhandler/**/!(*_test).go"
     ],
     "adds": "\\bz\\.|[cC]apabilit|\\btype: '|\\.send\\(|\\.Send\\(|json:\"|Type:",
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Take a runner of the last release. For each message, field or value the control plane newly sends it: is a capability of its `hello` checked first, or does ignoring it do no harm? For each one a runner newly sends: does the API still work with a runner that never sends it? Is `packages/shared/protocol-schema/released.schema.json` as it was, unless this change cuts a runner release? Does each uuid, email and instant come from `formats.ts`?"
   },
   {
@@ -286,7 +286,7 @@
       "packages/frontend/**/!(*.spec|*.test).{ts,tsx}"
     ],
     "adds": "\\buseFeatureFlag\\w*\\(|@RequireFlag\\(|\\.isEnabled\\('|type: 'boolean'",
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Turn off each flag that this change adds, reads or no longer reads. Name every way into what it gates: the routes, a tool of a bot or of the MCP server, a job, a listener. Does each refuse or stand still, and not only the screen hide its button? Is a flow that must not change half-way read with `sticky`?"
   },
   {
@@ -346,7 +346,7 @@
       "INSERT INTO|DELETE FROM|(?<!(FOR|KEY) )UPDATE [\"a-z$]|\\.(insert|save|update|delete|edit)\\w*\\(",
       "addEvent\\(|stageEvents\\(|@OnEvent\\("
     ],
-    "orTakesOut": true,
+    "takesOut": true,
     "ask": "Keep the same screen open on a second device while each new write happens, a job's and a host's included. Does an event that the owner stages in the write's own transaction reach that screen through `workspace-events/`, or is the value one that a poll of that screen reads again? Where an event or its listener is taken out, what brings each screen that heard of it up to date now?"
   },
   {

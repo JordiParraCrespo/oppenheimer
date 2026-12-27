@@ -20,6 +20,10 @@ const FILES = git(ROOT, 'ls-files', '--cached', '--others', '--exclude-standard'
   .filter(Boolean)
   .reverse();
 
+/** What a line has to match, one that is new or one that goes. */
+const patternsOf = ({ adds = [], takesOut = [] }) =>
+  [adds, takesOut === true ? [] : takesOut].flat();
+
 /** A glob once for each choice in its braces: `{a,b}/*.ts` as `a/*.ts` and as `b/*.ts`. */
 function choicesIn(glob) {
   assert.doesNotMatch(glob, /\{[^}]*\{/, 'braces in braces: write two globs');
@@ -62,9 +66,9 @@ const LEAVES_OUT = /\(\?<?!([^()]|\([^()]*\))*\)/g;
 test('each pattern of a question is short enough that a diff shows what was added to it', () => {
   const isTooLong = (pattern) => pattern.replace(LEAVES_OUT, '').length > LONGEST_PATTERN;
   assert.deepEqual(
-    QUESTIONS.filter(({ adds = [] }) => [adds].flat().some(isTooLong)).map(({ id }) => id),
+    QUESTIONS.filter((question) => patternsOf(question).some(isTooLong)).map(({ id }) => id),
     [],
-    `a pattern over ${LONGEST_PATTERN} characters: write \`adds\` as a list, one theme to a string`,
+    `a pattern over ${LONGEST_PATTERN} characters: write a list, one theme to a string`,
   );
 });
 
@@ -126,8 +130,8 @@ function isRaisedBy(path, question, side) {
 
 /** The patterns of a question that match no line, in any file that it is about. */
 function unmatchedOf(question) {
-  const { paths, adds = [] } = question;
-  let left = [adds].flat();
+  const { paths } = question;
+  let left = patternsOf(question);
   for (const path of FILES) {
     if (left.length === 0) break;
     // The globs take the time, so a file is held against them once for all the patterns.
@@ -147,7 +151,7 @@ test('each pattern of a question is matched by a line in a file that it is about
   );
 });
 
-/** The questions with `orTakesOut`: each is about a rule that taking a line out breaks too. */
+/** The questions with `takesOut`: each is about a rule that taking a line out breaks too. */
 const ABOUT_WHAT_GOES = [
   'bulk-action-takes-what-is-seen',
   'change-reaches-every-open-screen',
@@ -158,6 +162,7 @@ const ABOUT_WHAT_GOES = [
   'form-refuses-as-the-api-does',
   'keyboard-does-what-the-pointer-does',
   'layout-holds-long-many-and-narrow',
+  'line-that-went-is-not-missed',
   'linter-asks-as-much-as-before',
   'nothing-matched-has-a-way-out',
   'old-data-and-jobs-still-load',
@@ -179,12 +184,14 @@ const ABOUT_WHAT_GOES = [
 test('a line that goes raises the questions about what is taken out, and no others', () => {
   const isRaisedByItsLoss = (question) => {
     // Only a line like these can raise it, so one file tells for all. To ask each takes half a minute.
-    const path = FILES.find((file) => isRaisedBy(file, question, 'added'));
+    const path = FILES.find((file) =>
+      isRaisedBy(file, question, question.adds ? 'added' : 'removed'),
+    );
     return isRaisedBy(path, question, 'removed');
   };
   const isOtherwise = (question) =>
     isRaisedByItsLoss(question) !== ABOUT_WHAT_GOES.includes(question.id);
-  const byTheirLines = QUESTIONS.filter(({ adds }) => adds);
+  const byTheirLines = QUESTIONS.filter(({ adds, takesOut }) => adds ?? takesOut);
   assert.deepEqual(
     byTheirLines.filter(isOtherwise).map(({ id }) => id),
     [],

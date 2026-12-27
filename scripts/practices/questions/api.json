@@ -75,7 +75,7 @@
     ],
     "adds": [
       "INSERT INTO|CREATE (UNIQUE|TABLE)|\\bUNIQUE\\b|insertWithin",
-      "\\.(insert\\w*|save)\\(|\\.count(?!By\\()[A-Z]\\w*\\("
+      "\\.(insert\\w*|save)\\(|\\.count(?!By\\()[A-Z]\\w*\\(|\\.exists\\w*\\("
     ],
     "ask": "Send the request that makes this row twice at the same moment. Where the product means one, does the database refuse the second: with part of the key null, with the older row deleted, in another letter case? May two workspaces still use the same name? Does a row from another system keep that system's id and its time? Is an \"at most N\" counted in the transaction that inserts, under one lock, also when the count and the insert are in two files?"
   },
@@ -341,7 +341,9 @@
     "paths": [
       "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
       "packages/shared/src/{plan,time,schemas,automations}/!(*.spec).ts",
-      "packages/{agents-sdk,backend/*}/src/**/!(*.spec).ts"
+      "packages/{agents-sdk,backend/*}/src/**/!(*.spec).ts",
+      "packages/frontend/consumer/src/modules/automations/!(*.spec).ts",
+      "apps/web/src/features/automations/**/!(*.spec).{ts,tsx}"
     ],
     "adds": [
       "new Date\\(\\)|\\bDate\\.now\\(|\\bTime\\.now\\(",
@@ -396,11 +398,11 @@
     ],
     "adds": [
       "By(Name|Title|Branch)\\b|--continue",
-      "(?<!job|error|constructor)\\.(name|title|label|branch|text)(\\.\\w+\\(\\))* === (?!null|undefined)\\w",
+      "(?<!job|error|constructor)\\.(name|title|label|branch|text)(\\.\\w+\\(\\))* [=!]== (?!null|undefined)\\w",
       "\\b(name|title|label|branch)\"? = [:$]\\w|\\bwhere: \\{[^}]*\\b(name|title|label|branch)\\b",
       "\\.([nN]ame|[tT]itle|[lL]abel|[bB]ranch) == [a-z]\\w*\\b",
       "\\b([eE]rror|cause|reason|failure|refusal)\\.message( [=!]==|\\.(includes|startsWith|match|test)\\()",
-      "getStatus\\(\\) [=!]==|\\.name === '(?!Abort|Timeout|Type|Syntax|Zod)\\w+Error'"
+      "getStatus\\(\\) [=!]==|\\.name [=!]== '(?!Abort|Timeout|Type|Syntax|Zod)\\w+Error'"
     ],
     "ask": "Give two rows the same name, label, branch and text. Does every lookup, match, resume and log line of this change still mean the right one, by its id? Is a refusal of ours told by its `code`, and never by its status or its words?"
   },

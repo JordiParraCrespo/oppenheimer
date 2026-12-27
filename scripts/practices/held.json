@@ -878,7 +878,12 @@
       "in part": "a version that a new aggregate does not carry, or that an old table gets for one edit, a conflict that reaches a person under the generic code, and a versioned write outside the transaction that stages its events"
     },
     "A transition two writers can race is a conditional write": {
-      "review": ["two-edits-both-hold", "claim-is-given-back", "listener-runs-twice-and-late"],
+      "review": [
+        "two-edits-both-hold",
+        "claim-is-given-back",
+        "listener-runs-twice-and-late",
+        "line-that-went-is-not-missed"
+      ],
       "whole": true
     },
     "A limit, a side effect or a loop is part of the write": {
@@ -1519,7 +1524,7 @@
         "scripts/practices/undescribed-operation.mjs",
         "scripts/practices/misdescribed-answer.mjs"
       ],
-      "review": ["row-past-the-last-is-reached", "excuse-is-true"],
+      "review": ["row-past-the-last-is-reached", "excuse-is-true", "line-that-went-is-not-missed"],
       "whole": true
     },
     "The paging primitives": {
@@ -1529,7 +1534,8 @@
         "helper-was-searched-for",
         "last-record-is-found-by-typing",
         "every-refusal-is-on-the-route",
-        "left-out-is-not-null"
+        "left-out-is-not-null",
+        "line-that-went-is-not-missed"
       ],
       "whole": true
     },

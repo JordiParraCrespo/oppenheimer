@@ -41,12 +41,12 @@ An entry in `questions/<area>.json`:
 }
 ```
 
-It is asked when a changed file matches `paths` and, where there is an `adds`, gains a line that matches it. `adds` is one pattern or a list of them, and a line has to match one. Each has one theme and at most 100 characters, not counting what it leaves out (`(?!…)`): in one long string no diff shows what somebody added. Each choice in a glob's braces has to match a file that is there, and each pattern of `adds` a line in a file of its `paths`, or the question is quietly never asked (`questions.test.mjs`). For a pattern that no line matches yet, write one that it is for into `MADE_UP` there. A word in a pattern that nothing says yet may stay, for the change that says it first.
+It is asked when a changed file matches `paths` and, where there is an `adds`, gains a line that matches it, or, where there is a `takesOut`, loses one that matches that. Each of the two is one pattern or a list of them, and a line has to match one. A pattern has one theme and at most 100 characters, not counting what it leaves out (`(?!…)`): in one long string no diff shows what somebody added. Each choice in a glob's braces has to match a file that is there, and each pattern a line in a file of its `paths`, or the question is quietly never asked (`questions.test.mjs`). For a pattern that no line matches yet, write one that it is for into `MADE_UP` there. A word in a pattern that nothing says yet may stay, for the change that says it first.
 
 Which lines count:
 
 - One with nothing but a comment on it counts only with `"inComments": true`, for a question about comments, such as the one on excuses.
-- One that the file loses counts only with `"orTakesOut": true`, for a rule that is broken by deleting, as with a test or an import rule. After a review so does one that has another place or indent by now, since in such a file those can change what it says.
+- What a line that goes was there for is asked of every change, by `line-that-went-is-not-missed`. Another question needs a `takesOut` where its own rule is broken by deleting and it asks for something else then, as with a test or an import rule. `"takesOut": true` holds the line that goes against the patterns of `adds`. After a review a line that has another place or indent by now counts too, since in a linter's settings those can change what it says.
 - A ledger or a budget (`-budget.json`) counts as gaining one when it lets more through than it did: a lower number, or an entry that moved with its file, raises nothing. Any other file that a tool wrote raises no question, since no reviewer is shown it.
 
 `ask` names what to find and what to compare it with, so that nobody can say yes without looking. It has at most a hundred words, because a sentence for each hole that was ever found makes a list that nobody works through. Do not ask what a check answers. A reviewer with fifteen questions looks and one with forty ticks, so join two that lead to the same lines.
@@ -92,7 +92,7 @@ A review with a `--base` reads only what came after that. `--record` says so as 
 - `"in part"` or `"whole": true`, one of the two, on a heading that a check or a question holds. `"in part"` names the rule under it that is still free, and `"whole"` says that none is.
 - `text` says why nothing better holds it, or what could.
 
-Which of the two it is shows only when the rules are broken: a heading with one check under it looks held. Write the breach of each rule in three spellings, as an agent would, and in each kind of file that the rule is about. Put them in a folder, each file at the path that it would have here:
+Which of the two it is shows only when the rules are broken: a heading with one check under it looks held. Write the breach of each rule in three spellings, as an agent would, and in each kind of file that the rule is about. Then take out the line that keeps the rule, in a file that is there. Put them in a folder, each file at the path that it would have here:
 
 ```bash
 node scripts/practices/try.mjs <folder>   # each practice that refuses it, and each question that it raises
