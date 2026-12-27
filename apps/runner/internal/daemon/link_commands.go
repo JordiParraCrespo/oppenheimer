@@ -28,7 +28,7 @@ var quietCommands = map[string]bool{
 	link.TypeDeviceAttach: true, link.TypeDeviceInput: true, link.TypeDesktopOpen: true,
 	link.TypeBrowserAct: true, link.TypeComputerAct: true,
 	link.TypeBotComputerLook: true, link.TypeBotComputerRead: true,
-	link.TypeHostPreflight: true, link.TypeSharedPreviewGet: true,
+	link.TypeHostPreflight: true, link.TypeHostDiagnose: true, link.TypeSharedPreviewGet: true,
 	link.TypeWhatsappAck: true, link.TypeWhatsappMediaGet: true, link.TypeTelegramAck: true,
 }
 

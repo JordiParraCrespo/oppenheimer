@@ -813,7 +813,8 @@ doctor` says so and makes the rest itself, without what a broken
 `~/.oppenheimer` would stop (`newForDoctor`), after trying what a start does
 first, so what keeps a runner from starting is named too. `--report` writes one readable file
 with the findings, the logs' ends, the crashes and every goroutine; nothing is
-sent anywhere.
+sent anywhere. The findings alone also answer `host.diagnose` over the link, so
+Settings → Hosts shows them on the host's card.
 
 ### 11. State on disk
 

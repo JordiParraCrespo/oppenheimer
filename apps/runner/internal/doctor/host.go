@@ -36,6 +36,12 @@ type Host struct {
 	Service    *svcapp.Service
 	Identities *pairapp.Identities
 	Updates    *updapp.Service
+	// Account is whose report this is: with one, the other accounts paired
+	// with the machine stay out of it. Empty is a person on the machine.
+	Account string
+	// Elsewhere reports whether a session is another account's; nil is that
+	// none is.
+	Elsewhere func(session string) bool
 }
 
 // Checks are the ones that need no running runner, in the order a person
@@ -47,7 +53,7 @@ func (h Host) Checks() []Check {
 		{"pairing", h.pairing},
 		{"runner folder", func(context.Context) []Finding { return []Finding{runnerFolder(h.Paths.State())} }},
 		{"work folder", func(context.Context) []Finding { return []Finding{workFolder(h.Paths.Workspaces)} }},
-		{"sessions on disk", func(context.Context) []Finding { return []Finding{damagedSessions(h.Paths.State(), time.Now())} }},
+		{"sessions on disk", func(context.Context) []Finding { return []Finding{h.damagedSessions(time.Now())} }},
 		{"last update", h.update},
 		{"crashes", func(context.Context) []Finding { return []Finding{crashes(h.Paths.Log(), time.Now())} }},
 	}
@@ -136,6 +142,11 @@ func (h Host) pairing(context.Context) []Finding {
 		return []Finding{NotPaired.finding("pairing", "no account is paired with this machine")}
 	}
 	identities, err := h.Identities.All()
+	if h.Account != "" {
+		// What cannot be read is another's: this account's link is up.
+		err = nil
+		identities = slices.DeleteFunc(identities, func(i pairdomain.Identity) bool { return i.Account() != h.Account })
+	}
 	unpaired := Unpaired
 	if slices.ContainsFunc(identities, func(i pairdomain.Identity) bool { return !i.Revoked() }) {
 		// The host is of use to another account.
@@ -209,7 +220,8 @@ func workFolder(dir string) Finding {
 
 // damagedSessions counts the files a starting runner set aside of late
 // (atomicfile.SetAside).
-func damagedSessions(state string, now time.Time) Finding {
+func (h Host) damagedSessions(now time.Time) Finding {
+	state := h.Paths.State()
 	var damaged []string
 	var last time.Time
 	for _, dir := range []string{state, filepath.Join(state, "sessions")} {
@@ -222,6 +234,10 @@ func damagedSessions(state string, now time.Time) Finding {
 			if !ok || now.Sub(at) > recent {
 				continue
 			}
+			session, _, _ := strings.Cut(entry.Name(), ".json")
+			if h.Elsewhere != nil && h.Elsewhere(session) {
+				continue
+			}
 			damaged = append(damaged, entry.Name())
 			if at.After(last) {
 				last = at
@@ -230,6 +246,10 @@ func damagedSessions(state string, now time.Time) Finding {
 	}
 	if len(damaged) == 0 {
 		return fine("sessions on disk", "none was set aside as damaged in the last week")
+	}
+	if h.Account != "" {
+		// Whose a session nobody knows any more was is not known either.
+		return SessionsDamaged.finding("sessions on disk", "%d of the machine's session files could not be read and were set aside", len(damaged)).at(last)
 	}
 	return SessionsDamaged.finding("sessions on disk", "a file could not be read and was set aside: %s", strings.Join(damaged, ", ")).at(last)
 }

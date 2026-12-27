@@ -71,6 +71,12 @@ const ChatBatchMaxEntries = 256
 // ChatCommandsMax is the most slash commands one `attachment.chat` names.
 const ChatCommandsMax = 200
 
+// HostDiagnosisMaxFindings is the most findings one `host.diagnosis` carries.
+const HostDiagnosisMaxFindings = 100
+
+// HostFindingMaxText is the longest sentence of a finding, in UTF-16 units.
+const HostFindingMaxText = 2000
+
 // ExecOutputMaxBytes is how many bytes of each stream `host.exec.result`
 // keeps: the last ones.
 const ExecOutputMaxBytes = 32768
@@ -177,6 +183,7 @@ const (
 	CapabilityHostSettings             = "host.settings"
 	CapabilityHostPreferences          = "host.preferences"
 	CapabilityHostRemoteControl        = "host.remote-control"
+	CapabilityHostDiagnose             = "host.diagnose"
 )
 
 // The `type` of every message on the link.
@@ -206,6 +213,8 @@ const (
 	TypeSessionStop             = "session.stop"
 	TypeSessionRestart          = "session.restart"
 	TypeHostPreflight           = "host.preflight"
+	TypeHostDiagnose            = "host.diagnose"
+	TypeHostDiagnosis           = "host.diagnosis"
 	TypeHostUpdate              = "host.update"
 	TypeCredentialsToken        = "credentials.token"
 	TypeCredentialsGrant        = "credentials.grant"
@@ -323,6 +332,8 @@ var MessageTypes = []string{
 	TypeSessionStop,
 	TypeSessionRestart,
 	TypeHostPreflight,
+	TypeHostDiagnose,
+	TypeHostDiagnosis,
 	TypeHostUpdate,
 	TypeCredentialsToken,
 	TypeCredentialsGrant,
@@ -467,6 +478,10 @@ func NewMessage(messageType string) (any, bool) {
 		return new(SessionRestart), true
 	case TypeHostPreflight:
 		return new(HostPreflight), true
+	case TypeHostDiagnose:
+		return new(HostDiagnose), true
+	case TypeHostDiagnosis:
+		return new(HostDiagnosis), true
 	case TypeHostUpdate:
 		return new(HostUpdate), true
 	case TypeCredentialsToken:
@@ -1029,6 +1044,35 @@ type HostPreflight struct {
 
 // MessageType implements Body.
 func (HostPreflight) MessageType() string { return TypeHostPreflight }
+
+// HostDiagnose is the `host.diagnose` message.
+type HostDiagnose struct {
+	Type      string `json:"type"`
+	CommandID string `json:"commandId"`
+}
+
+// MessageType implements Body.
+func (HostDiagnose) MessageType() string { return TypeHostDiagnose }
+
+// HostDiagnosis is the `host.diagnosis` message.
+type HostDiagnosis struct {
+	Type      string        `json:"type"`
+	CommandID string        `json:"commandId"`
+	Findings  []HostFinding `json:"findings"`
+}
+
+// MessageType implements Body.
+func (HostDiagnosis) MessageType() string { return TypeHostDiagnosis }
+
+// HostFinding is HostDiagnosis.Findings.
+type HostFinding struct {
+	Check  string     `json:"check"`
+	Status string     `json:"status"`
+	Code   string     `json:"code,omitempty"`
+	Says   string     `json:"says"`
+	Fix    string     `json:"fix,omitempty"`
+	Since  *time.Time `json:"since,omitempty"`
+}
 
 // HostUpdate is the `host.update` message.
 type HostUpdate struct {

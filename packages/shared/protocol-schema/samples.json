@@ -800,6 +800,29 @@
     "releaseChannel": "beta",
     "remoteControl": "on"
   },
+  "host.diagnose": {
+    "type": "host.diagnose",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+  },
+  "host.diagnosis": {
+    "type": "host.diagnosis",
+    "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+    "findings": [
+      {
+        "check": "pairing",
+        "status": "ok",
+        "says": "account acct_1 is paired"
+      },
+      {
+        "check": "disk",
+        "status": "fail",
+        "code": "DOCTOR_033",
+        "says": "1.2 GiB free where sessions live, under the 2.0 GiB a new one needs",
+        "fix": "Free some space: close sessions you are done with, whose checkouts go with them",
+        "since": "2026-12-27T03:12:00.123Z"
+      }
+    ]
+  },
   "host.settings": {
     "type": "host.settings",
     "commandId": "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d6e",

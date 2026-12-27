@@ -1071,6 +1071,84 @@
       "properties": {
         "type": {
           "type": "string",
+          "const": "host.diagnose"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        }
+      },
+      "required": [
+        "type",
+        "commandId"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "host.diagnosis"
+        },
+        "commandId": {
+          "$ref": "#/$defs/commandId"
+        },
+        "findings": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "check": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "warn",
+                  "fail"
+                ]
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "says": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "fix": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              }
+            },
+            "required": [
+              "check",
+              "status",
+              "says"
+            ]
+          }
+        }
+      },
+      "required": [
+        "type",
+        "commandId",
+        "findings"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
           "const": "host.update"
         },
         "commandId": {
@@ -5334,13 +5412,16 @@
       "session.window.agent",
       "host.settings",
       "host.preferences",
-      "host.remote-control"
+      "host.remote-control",
+      "host.diagnose"
     ],
     "helloCapabilitiesMax": 256,
     "maxEventPayloadBytes": 8192,
     "chatEntryMaxBytes": 65536,
     "chatBatchMaxEntries": 256,
     "chatCommandsMax": 200,
+    "hostDiagnosisMaxFindings": 100,
+    "hostFindingMaxText": 2000,
     "execOutputMaxBytes": 32768,
     "botTurnOutputMaxLines": 256,
     "botTurnOutputLineMaxChars": 160000,

@@ -280,6 +280,14 @@ runner does with it and point back.
   created while its host is offline therefore keeps its task in the log
   and delivers it when the launch is finally dispatched.
 - `host.preflight`, `host.update`
+- `host.diagnose` — what is wrong with the host: the checks of `runner doctor`
+  (`../runner/runner.md` §10), run on the live daemon and answered with
+  `host.diagnosis`, a finding or more per check: its code, `ok`, `warn` or
+  `fail`, a sentence, what to do and since when. The API sends it when a
+  person opens Settings → Hosts and keeps nothing. Announced as a capability,
+  so an older runner is not asked. The other accounts paired on the machine and
+  their sessions are not named in the answer; what is wrong with the machine
+  itself (its disk, a crash) is told to each.
 - `repository.prepare` — get a repository ready on the host before any
   session asks for it: the store cloned or fetched and a spare worktree
   made at the base (`../runner/runner.md` §5). The console sends it through
