@@ -175,8 +175,8 @@ implements the interfaces of `transcript/chat` the agent supports.
 - **Wire it in**: an `Options` field and a line in `transcript/agents.go`; a
   field for the path in `AgentFiles` (`internal/sessions/agents.go`), copied
   into the adapter's `Options` in `agentReaders.over` there; its value in
-  `systemAgentFiles` (`internal/cli/app.go`, with `agentHomeFile`, honouring
-  the agent's home variable). An agent with a home variable also gets a line in
+  `systemAgentFiles` (in `internal/cli`, with `agentHomeFile`, honouring the
+  agent's home variable). An agent with a home variable also gets a line in
   `agentHomes.Files` (`internal/cli/agent_homes.go`), or an account with its
   own homes reads the system's.
 - **Only this session's conversation**: in its directory, since it launched,
