@@ -16,7 +16,7 @@ import (
 // which is what Restart needs afterwards. It is not Close: nothing is pushed
 // and nothing is removed.
 func (s *Service) Stop(ctx context.Context, id string) (domain.Session, error) {
-	release, err := s.hold(ctx, id)
+	release, err := s.holdToEnd(ctx, id)
 	if err != nil {
 		return domain.Session{}, err
 	}
@@ -59,7 +59,7 @@ func (s *Service) Close(ctx context.Context, id string, in CloseInput) (domain.S
 // closeFor is Close asked by account, or by the host itself with "": who
 // hears of a session nobody has a record of (gone).
 func (s *Service) closeFor(ctx context.Context, id, account string, in CloseInput) (domain.Session, error) {
-	release, err := s.hold(ctx, id)
+	release, err := s.holdToEnd(ctx, id)
 	if err != nil {
 		return domain.Session{}, err
 	}
@@ -366,7 +366,7 @@ const wipeWait = 30 * time.Second
 func (s *Service) closeSoon(ctx context.Context, id string) error {
 	waiting, cancel := context.WithTimeout(ctx, wipeWait)
 	defer cancel()
-	release, err := s.hold(waiting, id)
+	release, err := s.holdToEnd(waiting, id)
 	if err != nil {
 		return err
 	}

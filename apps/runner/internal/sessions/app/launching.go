@@ -224,11 +224,28 @@ func (s *Service) openInstallTab(ctx context.Context, session *domain.Session) {
 
 // holdLaunch waits, through the gate, until nothing is replacing the agent's
 // executable. The blank terminal launches nothing and never waits.
-func (s *Service) holdLaunch(ctx context.Context, agent domain.Agent) (release func()) {
+//
+// The caller holds id's turn. A command that comes to end the session ends the
+// wait (holdToEnd): the agent starts at once, and is then ended.
+func (s *Service) holdLaunch(ctx context.Context, id string, agent domain.Agent) (release func()) {
 	command := agent.Command()
 	if s.gate == nil || command == "" {
 		return func() {}
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	s.mu.Lock()
+	e := s.entryLocked(id)
+	e.letLaunch = cancel
+	if e.ending > 0 {
+		cancel()
+	}
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		e.letLaunch = nil
+	}()
 	return s.gate.Hold(ctx, command)
 }
 

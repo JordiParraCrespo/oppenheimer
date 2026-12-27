@@ -31,6 +31,12 @@ type entry struct {
 	// token in. working counts that command and those waiting for it.
 	turn    chan struct{}
 	working int
+	// ending counts the commands waiting for the turn to end the session, and
+	// letLaunch, set while the one at work waits for its agent's update
+	// (holdLaunch), ends that wait: nobody sits out an update for an agent
+	// about to be killed.
+	ending    int
+	letLaunch context.CancelFunc
 	// rev counts the writes to the session and the commands that worked on
 	// it. A refresh reads a session, spends a few tmux calls looking at it and
 	// only then writes what it saw: it keeps that write only if the revision
@@ -67,7 +73,7 @@ func (s *Service) entryLocked(id string) *entry {
 
 // tidyLocked lets go of an entry that holds nothing. Callers hold mu.
 func (s *Service) tidyLocked(id string) {
-	if e, ok := s.entries[id]; ok && !e.known && e.creation == nil && e.unfinished == nil && e.working == 0 {
+	if e, ok := s.entries[id]; ok && !e.known && e.creation == nil && e.unfinished == nil && e.working == 0 && e.ending == 0 {
 		delete(s.entries, id)
 	}
 }
@@ -128,6 +134,25 @@ func (s *Service) hold(ctx context.Context, id string) (release func(), err erro
 		return nil, stillCreating(id)
 	}
 	return s.takeTurn(ctx, id)
+}
+
+// holdToEnd is hold for a command that ends the session: the one at work stops
+// waiting for its agent's update, and lands at once.
+func (s *Service) holdToEnd(ctx context.Context, id string) (release func(), err error) {
+	s.mu.Lock()
+	e := s.entryLocked(id)
+	e.ending++
+	if e.letLaunch != nil {
+		e.letLaunch()
+	}
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		e.ending--
+		s.tidyLocked(id)
+	}()
+	return s.hold(ctx, id)
 }
 
 // takeTurn is hold for a create, which may find another running.

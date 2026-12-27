@@ -73,7 +73,7 @@ func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error
 		launch.Saved = reader.SavedConversation(session)
 	}
 	s.decorate(&launch, session.Agent, session, true)
-	letLaunch := s.holdLaunch(ctx, session.Agent)
+	letLaunch := s.holdLaunch(ctx, session.ID, session.Agent)
 	line, missing := s.commandLine(launch, session.Agent, session.ID, 0)
 	err = s.terminals.Create(ctx, session.TmuxName(), session.Cwd(), line, s.sessionEnv(session))
 	letLaunch()

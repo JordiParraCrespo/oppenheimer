@@ -63,7 +63,9 @@ turn with `hold`: one command at a time, whether it came from a link, the local
 socket, the idle stop or a parent session. What the command writes are edits to
 the record as it stands then (`decide`, `changeWindows`), never the copy it read
 when it began. No command takes a second session's turn while it holds one.
-Reading, attaching and typing take none.
+Reading, attaching and typing take none, and neither do adopting the sessions
+at start and ending every terminal of a host (`EndAll`), which must not wait on
+a stuck command.
 
 `sessions/adapters/manifest` is the one adapter whose behaviour is **data**:
 one JSON manifest per agent (bundled with `go:embed`, overridable from

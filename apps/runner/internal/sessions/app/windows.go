@@ -83,7 +83,7 @@ func (s *Service) launchInWindow(ctx context.Context, session domain.Session, in
 	agent := in.Agent
 	launch := windowLaunch(session, in)
 	s.decorate(&launch, agent, session, false)
-	defer s.holdLaunch(ctx, agent)()
+	defer s.holdLaunch(ctx, session.ID, agent)()
 	line, missing := s.commandLine(launch, agent, session.ID, index)
 	return missing, s.terminals.Launch(ctx, session.Target(index), session.Cwd(), line)
 }

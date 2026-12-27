@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
@@ -35,14 +36,18 @@ func (t *haltingTerminals) NewWindow(ctx context.Context, name, dir, title strin
 	return t.Terminals.NewWindow(ctx, name, dir, title)
 }
 
-func newHaltingService(t *testing.T) (*app.Service, *haltingTerminals, domain.Session) {
+func newHaltingService(t *testing.T, with ...func(*app.Options)) (*app.Service, *haltingTerminals, domain.Session) {
 	t.Helper()
 	terminals := &haltingTerminals{Terminals: fake.NewTerminals()}
-	svc, err := app.New(app.Options{
+	opts := app.Options{
 		Terminals: terminals, Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
 		Store: &memoryStore{}, Files: fake.NewFiles(), Places: fake.NewPlaces(),
 		Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
-	})
+	}
+	for _, set := range with {
+		set(&opts)
+	}
+	svc, err := app.New(opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,4 +188,61 @@ func TestAWipeGoesOnPastAStuckCommand(t *testing.T) {
 			t.Fatalf("a second wipe closed %v (%v), want %s", closed, err, stuck.ID)
 		}
 	})
+}
+
+// updateGate is an agent whose update takes five minutes, once it began.
+type updateGate struct{ updating bool }
+
+func (g *updateGate) Hold(ctx context.Context, _ string) func() {
+	if g.updating {
+		select {
+		case <-ctx.Done():
+		case <-time.After(5 * time.Minute):
+		}
+	}
+	return func() {}
+}
+
+// Ending a session does not sit out an agent's update that a tab or a restart
+// is waiting for. A parent gives its children thirty seconds to end and does
+// not come back: a child waiting longer kept running with no parent.
+func TestEndingASessionDoesNotWaitForAnAgentsUpdate(t *testing.T) {
+	for name, wait := range map[string]func(*app.Service, context.Context, string) error{
+		"a tab opening": func(svc *app.Service, ctx context.Context, id string) error {
+			_, err := svc.OpenWindow(ctx, id, app.WindowInput{Agent: domain.AgentCodex})
+			return err
+		},
+		"a restart": func(svc *app.Service, ctx context.Context, id string) error {
+			if _, err := svc.Stop(ctx, id); err != nil {
+				return err
+			}
+			_, err := svc.Restart(ctx, id)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				gate := &updateGate{}
+				svc, terminals, session := newHaltingService(t, func(o *app.Options) { o.Gate = gate })
+				gate.updating = true
+				landed := make(chan error, 1)
+				go func() { landed <- wait(svc, t.Context(), session.ID) }()
+				synctest.Wait()
+
+				asked := time.Now()
+				if _, err := svc.Stop(t.Context(), session.ID); err != nil {
+					t.Fatal(err)
+				}
+				if took := time.Since(asked); took > time.Second {
+					t.Fatalf("the stop waited %s", took)
+				}
+				if err := <-landed; err != nil {
+					t.Fatal(err)
+				}
+				if up, _ := terminals.Has(t.Context(), session.TmuxName()); up {
+					t.Fatal("the session was stopped and its terminal still runs")
+				}
+			})
+		})
+	}
 }
