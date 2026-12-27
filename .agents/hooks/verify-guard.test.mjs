@@ -78,10 +78,15 @@ describe('the questions a change raises', () => {
   const REPOSITORY = 'apps/api/src/hosts/database/host.repository.ts';
   const SPEC = 'apps/api/src/hosts/__tests__/host.repository.spec.ts';
   const question = { id: 'reads-agree', paths: ['apps/api/src/**/!(*.spec).ts'] };
-  const raised = (asked, gained) =>
-    raisedBy({ paths: Object.keys(gained), added: (path) => gained[path] }, [asked]).map(
-      ({ files }) => files,
-    );
+  const raised = (asked, gained, lost = {}) =>
+    raisedBy(
+      {
+        paths: Object.keys({ ...gained, ...lost }),
+        added: (path) => gained[path] ?? [],
+        removed: (path) => lost[path] ?? [],
+      },
+      [asked],
+    ).map(({ files }) => files);
 
   it('are those about a file it changes', () => {
     assert.deepEqual(raised(question, { [REPOSITORY]: [], [SPEC]: [] }), [[REPOSITORY]]);
@@ -92,6 +97,26 @@ describe('the questions a change raises', () => {
     const reads = { ...question, adds: '\\bWHERE\\b' };
     assert.deepEqual(raised(reads, { [REPOSITORY]: ['SELECT 1', 'WHERE a'] }), [[REPOSITORY]]);
     assert.deepEqual(raised(reads, { [REPOSITORY]: ['SELECT 1'], [SPEC]: ['WHERE a'] }), []);
+  });
+
+  it('are those with a list of patterns, one of which the line matches', () => {
+    const reads = { ...question, adds: ['\\bWHERE\\b', '\\.find\\('] };
+    for (const line of ['WHERE a', 'hosts.find(id)']) {
+      assert.deepEqual(raised(reads, { [REPOSITORY]: [line] }), [[REPOSITORY]], line);
+    }
+    assert.deepEqual(raised(reads, { [REPOSITORY]: ['hosts.save(host)'] }), []);
+  });
+
+  // Regression: a sentence with "if" in it asked for the spec of a branch that nobody wrote.
+  it('are not raised by a line that is only a comment, unless they ask about comments', () => {
+    const reads = { ...question, adds: 'WHERE', orTakesOut: true };
+    for (const line of ['// WHERE a', '  * WHERE a', '/** WHERE a */', '  {/* WHERE a */}']) {
+      assert.deepEqual(raised(reads, { [REPOSITORY]: [line] }), [], line);
+      assert.deepEqual(raised(reads, {}, { [REPOSITORY]: [line] }), [], line);
+      const commented = { ...reads, inComments: true };
+      assert.deepEqual(raised(commented, { [REPOSITORY]: [line] }), [[REPOSITORY]], line);
+    }
+    assert.deepEqual(raised(reads, {}, { [REPOSITORY]: ['WHERE a // b'] }), [[REPOSITORY]]);
   });
 
   // Regression: a count raised from 1 to 99 raised nothing, because no `adds` matches a number.
@@ -463,11 +488,53 @@ describe('the hook and the reviewers’ questions', () => {
     assert.equal(pushFromLaptop(), null);
   });
 
-  it('ask again after a fix, and are answered by saying what it changed', () => {
+  // Regression: what to do after a fix stood at the end of the text, and authors had it all reviewed again.
+  it('ask again after a fix, and say before anything else that a record is enough then', () => {
     write(SERVICE, 'export const a = 2;\n');
-    assert.match(pushFromLaptop() ?? '', /record again, saying what changed since/);
+    assert.match(
+      pushFromLaptop() ?? '',
+      /\nWhere fresh agents have read this branch already.*--record ".*Otherwise.*--task "/,
+    );
     reviewed('reviewed before; since then a is 2');
     assert.equal(pushFromLaptop(), null);
+  });
+
+  // Regression: beside the record of another branch, briefs that nobody had read counted as a review.
+  it('ask for a review on a branch that has only started one, whatever was recorded on the last', () => {
+    reviewed('of the last one');
+    git('checkout', '-q', '-b', 'next');
+    git('update-ref', 'refs/practice-review/next', 'HEAD');
+    write(SERVICE, 'export const a = 4;\n');
+    assert.match(pushFromLaptop() ?? '', /practice-review\.mjs --task/);
+    git('checkout', '-q', 'HEAD', '--', SERVICE);
+    git('checkout', '-q', 'feature');
+  });
+
+  // Regression: the next branch's record took the place of this one's, and here a push was told that
+  // nobody had read it.
+  it('stay answered on a branch that one comes back to, once another was recorded', () => {
+    reviewed('of this one');
+    git('checkout', '-q', '-b', 'beside');
+    write(SERVICE, 'export const a = 5;\n');
+    reviewed('of the one beside it');
+    assert.equal(pushFromLaptop(), null);
+    git('checkout', '-q', 'HEAD', '--', SERVICE);
+    git('checkout', '-q', 'feature');
+    assert.equal(pushFromLaptop(), null);
+  });
+
+  // The file would grow with every review. An entry with no branch is from before they said theirs.
+  it('forget what this branch recorded for code that it no longer has', () => {
+    const file = '.practices/reviewed.json';
+    const entries = () => JSON.parse(fs.readFileSync(join(root, file), 'utf8')).entries;
+    const notes = () => entries().map(({ note }) => note);
+    rmSync(join(root, file), { force: true });
+    reviewed('once a is 1');
+    write(file, JSON.stringify({ entries: [...entries(), { note: 'long ago', fingerprint: 'a' }] }));
+    write(SERVICE, 'export const a = 6;\n');
+    reviewed('once a is 6');
+    assert.deepEqual(notes(), ['once a is 6']);
+    git('checkout', '-q', 'HEAD', '--', SERVICE);
   });
 });
 
@@ -524,6 +591,11 @@ describe('the hook in a checkout out of the ordinary', () => {
     [
       'has a question that does not compile',
       '[{ "id": "names", "paths": ["**"], "adds": "(" }]',
+      /names in `.*api\.json` has an `adds` that does not compile/,
+    ],
+    [
+      'has a list with a pattern that does not compile',
+      '[{ "id": "names", "paths": ["**"], "adds": ["a", "("] }]',
       /names in `.*api\.json` has an `adds` that does not compile/,
     ],
   ])

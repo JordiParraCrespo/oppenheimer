@@ -67,13 +67,18 @@
     "id": "test-names-what-it-protects",
     "rule": "AGENTS.md#Hard rules",
     "paths": [
-      "{apps,packages,e2e}/**/*.spec.{ts,tsx}",
+      "{apps,packages,e2e}/**/*.{spec,spec-support}.{ts,tsx}",
       "{apps,packages}/**/*_test.go",
       "scripts/**/*.test.mjs",
       ".agents/hooks/*.test.mjs"
     ],
-    "adds": "\\b(it|test)(\\.\\w+)?\\(|\\bfunc Test",
-    "ask": "Would each new test still pass after a rewrite that keeps the behaviour its name states, and fail when that behaviour breaks? Is it beside what it tests, in the cheapest tier that can see the failure, with no export, flag or parameter in production code that only it uses?"
+    "adds": [
+      "\\b(it|test)(\\.\\w+)?\\(|\\bfunc Test",
+      "\\b(expect|assert)\\w*[.(]|\\b(t|b|tb)\\.(Error|Fatal)",
+      "\\bvi\\.(fn|hoisted)\\(|\\.mock(Implementation|Resolved|Return)"
+    ],
+    "orTakesOut": true,
+    "ask": "Would each new test still pass after a rewrite that keeps the behaviour its name states, and fail when that behaviour breaks? Does each case build fakes of its own, which answer in the shape of the real thing? Is it beside what it tests, in the cheapest tier that can see the failure, with no export, flag or parameter in production code that only it uses? For each case or expectation that is taken out or loosened, which test protects that behaviour now, or why is the behaviour gone?"
   },
   {
     "id": "nothing-still-says-the-old-thing",
@@ -92,11 +97,13 @@
       "scripts/evals/{*,*/*}.ts",
       ".agents/hooks/!(*.test).{mjs,sh}",
       "packages/translations/en/!(index|browser).json",
+      "apps/docs/docs/guide/**/*.md",
+      "apps/api/src/**/prompts/**/*.md",
       ".changeset/!(README).md",
       "product/design/**/*.md",
       "product/decisions.md"
     ],
-    "ask": "Take each field, state, route, limit and name this change adds, alters or removes, and the words of its neighbours. Search for them in `apps/docs`, `product/`, `apps/mcp`, `apps/cli`, the bot tools, the routes' descriptions, `packages/translations`, `.agents`, the e2e specs, the evals and the seeds. Is each sentence that lists or describes them true after the change, the new one in it, with no use left of what is gone? Is each comment, note, text and changeset that the change wrote true of its code, the cases that fail included?"
+    "ask": "Take each field, state, route, limit and name this change adds, alters or removes, and the words of its neighbours. Search for them in `apps/docs`, `product/`, `apps/mcp`, `apps/cli`, the bot tools, the routes' descriptions, `packages/translations`, `.agents`, the package's own `README.md`, `AGENTS.md` and `ARCHITECTURE.md`, the e2e specs, the evals and the seeds. Is each sentence that lists or describes them true after the change, the new one in it, with no use left of what is gone? Is each comment, note, text and changeset that the change wrote true of its code, the cases that fail included?"
   },
   {
     "id": "decision-is-in-its-note",
@@ -111,7 +118,7 @@
       "product/decisions.md",
       ".changeset/!(README).md"
     ],
-    "ask": "Find the note in `product/design/` that covers what this change alters. Does it say what a person now sees and can do? Where the change replaces something decided before, does `product/decisions.md` have a dated line that says what and why, in the log that decision belongs to? Does the changeset say what a person will notice: a new limit, a changed default, what it does not do yet?"
+    "ask": "Find the note in `product/design/` that covers what this change alters. Does it say what a person now sees and can do? Where the change replaces something decided before, does `product/decisions.md` have a dated line that says what and why, in the log that decision belongs to, with every line before it left as it was? Does the changeset say what a person will notice: a new limit, a changed default, what it does not do yet?"
   },
   {
     "id": "excuse-is-true",
@@ -123,26 +130,37 @@
       ".agents/hooks/*.mjs",
       "apps/web/bundle-budget.json"
     ],
-    "adds": "\\ballow\\([a-z-]+\\)|Bounded:|biome-ignore|@ts-expect-error|(es|ox)lint-disable|nolint|#nosec|@NoPolicy\\(|\\.[sS]kip(If|f|Now)?\\(",
-    "ask": "Open the code beside each excuse this change adds or widens: `// allow(…)`, `// Bounded:`, a linter's ignore, a route with `@NoPolicy(…)`, a skipped test, an entry in a ledger or a budget. Is its reason true, and does it say why the line cannot be written as the rule asks?"
+    "adds": [
+      "\\ballow\\([a-z-]+\\)|Bounded:|biome-ignore|(es|ox)lint-disable|@ts-expect-error|nolint|#nosec",
+      "'use no memo'|@public\\b|@(NoPolicy|ApiExclude\\w+)\\(|\\bgetHttpAdapter\\(|\\bapp\\.use\\(['`]",
+      "\\.[sS]kip(If|f|Now)?\\("
+    ],
+    "inComments": true,
+    "ask": "Open the code beside each excuse this change adds or widens: `// allow(…)`, `// Bounded:`, a linter's ignore, `'use no memo'`, a route with `@NoPolicy(…)` or left out of the reference, an export tagged `@public`, a skipped test, an entry in a ledger or a budget. Is its reason true, and does it say why the line cannot be written as the rule asks?"
   },
   {
     "id": "exception-in-a-check-is-true",
     "rule": "apps/api/CONTRIBUTING.md#18. What is enforced, and what is not",
     "paths": [
-      "apps/api/src/__tests__/{access-log-redaction,environment-coverage,event-listener-retry,route-auth-coverage,route-scope-coverage}.spec.ts",
+      "apps/api/src/__tests__/{access-log-redaction,event-listener-retry,route-auth-coverage,route-scope-coverage}.spec.ts",
       "apps/api/src/__tests__/{schema-rules.ts,schema.inventory.json}",
       "apps/api/src/auth/__tests__/closed-auth-paths.spec.ts",
       "apps/api/module-graph.json",
       "apps/runner/internal/arch/{agents,arch,exceptions}_test.go",
       "packages/frontend/design-system/{web,mobile}/scripts/check-exports.mjs",
-      "scripts/check-{api-structure,backend-public-api,comments,frontend-structure,prompt-strings}.mjs",
-      "scripts/dependency-map.json",
+      "scripts/check-{api-structure,api-module-graph,backend-public-api,comments,frontend-structure,prompt-strings}.mjs",
+      "scripts/{dependency-map.json,environment-coverage.test.mjs}",
       "scripts/practices/unscoped-read.mjs",
       "scripts/*-debt.mjs"
     ],
-    "adds": "^\\s*(reason|why):|\\bcount: \\d|^\\s*'[^']+':( ['\"{\\[A-Z]|$)|^( {6}|  [A-Z]+_)\\w+: (['\"][^'\"]* |[A-Z_]+,$)|^\\s*\\[?'[@/\\w][\\w@./*-]+',|^\\s*/.*/,$|^ +\\w+: \\d+,|^const [A-Z_]+ = (new Set\\()?\\['|^var \\w+ = \\[\\]string\\{\"|\\ballow: \\['|\"[\\w-]+\"(,|\\]|$)|^\\s*\".+\"(: +(\\d+|\\{.*\\}))?,?$",
-    "ask": "Read each entry that this change adds to the list a check or a spec keeps of what it lets through. Does it let through the one thing it names, and nothing beside it? Is there a reason next to it, is that true, and does it say why the code cannot do what the rule asks? A new edge between two modules or packages has no room for one: find it in the code that needs the edge."
+    "adds": [
+      "\\b(reason|why):( |$)|\\bcount: \\d|_CAP = \\d|^ +\\w+: \\d+,",
+      "^\\s*'[^']+':( ['\"{\\[A-Z]|$)|^( {6}|  [A-Z]+_)\\w+: (['\"][^'\"]* |[A-Z_]+,$)",
+      "^\\s*\\[?'[@/\\w][\\w@./*-]+',|^\\s*/.*/,$",
+      "^const [A-Z_]+ = (new Set\\()?\\['|^var \\w+ = \\[\\]string\\{\"|\\ballow: \\['",
+      "\"[\\w-]+\"(,|\\]|$)|^\\s*\".+\"(: +(\\d+|\\{.*\\}))?,?$"
+    ],
+    "ask": "Read each entry that this change adds to the list a check or a spec keeps of what it lets through. Does it let through the one thing it names, and nothing beside it? Is there a reason next to it, is that true, and does it say why the code cannot do what the rule asks? Is no cap higher than it was? A new edge between two modules or packages has no room for a reason: find it in the code that needs the edge."
   },
   {
     "id": "linter-asks-as-much-as-before",
@@ -153,11 +171,12 @@
       "biome.json",
       "knip*.json",
       ".golangci.yml",
-      "packages/frontend/design-system/{web,mobile}/oxlint.design.json"
+      "packages/frontend/design-system/{web,mobile}/oxlint.design.json",
+      "{apps/web/vite.config.ts,apps/mobile/app.config.ts}"
     ],
     "adds": "^\\s*[^\\s/*#]",
     "orTakesOut": true,
-    "ask": "Read each line that this change adds to the settings of a linter or to the import rules, and each one that it takes out of them. What does it let through that was refused before: a rule that is gone, off or only a warning, a folder or a name that is left out, a `pathNot`? Is it as narrow as it can be, and does the change say why the code cannot do what the rule asks?"
+    "ask": "Read each line that this change adds to the settings of a linter or of the React compiler, or to the import rules, and each one that it takes out of them. What does it let through that was refused before: a rule that is gone, off or only a warning, a folder or a name that is left out, a `pathNot`? Is it as narrow as it can be, and does the change say why the code cannot do what the rule asks?"
   },
   {
     "id": "helper-was-searched-for",
@@ -176,8 +195,12 @@
       ".agents/hooks/!(*.test).{mjs,sh}",
       "apps/api/src/**/*.spec-support.ts"
     ],
-    "adds": "\\bfunction \\w+|\\bconst \\w+ = (async )?\\([^)]*\\)[^=]*=>|\\bfunc (\\([^)]*\\) )?\\w+|^export (const|class|type|interface) |\\bt\\('[\\w.]+'",
-    "ask": "For each new function, hook, component, type and fake, search by what it does (cut, round, hash, page, join, count, format a date) in `packages/shared`, `packages/math`, `packages/backend/core`, the kit and its own module. For each new block of markup, search its feature for the translation keys it shows. Is there none already that does it or draws it, or nearly?"
+    "adds": [
+      "\\bfunction \\w+|\\bfunc (\\([^)]*\\) )?\\w+|\\bconst \\w+ = (async )?\\([^)]*\\)[^=]*=>",
+      "^export (const|(abstract )?class|type|interface) |^(type|interface) \\w",
+      "\\bt\\('[\\w.]+'"
+    ],
+    "ask": "For each new function, hook, component, type, schema and fake, search by what it does (cut, round, hash, page, encode a cursor, join, count, format a date) in `packages/shared`, `packages/math`, `packages/backend/{core,ddd}`, the kit and its own module. For each new block of markup, search its feature for the translation keys it shows. Is there none already that does it or draws it, or nearly? Is one that knows nothing of its module in a package, and not in the app?"
   },
   {
     "id": "file-reads-once",
@@ -195,14 +218,17 @@
       "scripts/evals/{*,*/*}.ts",
       ".agents/hooks/!(*.test).{mjs,sh}"
     ],
-    "adds": "\\bfunction \\w+|\\bconst \\w+ = (async )?\\([^)]*\\)[^=]*=>|\\bfunc (\\([^)]*\\) )?\\w+|\\bclass \\w+|^\\s+(private |protected )?(async )?\\w+\\([^)]*\\)(: [\\w<>\\[\\]| ]+)? \\{$",
+    "adds": [
+      "\\bfunction \\w+|\\bfunc (\\([^)]*\\) )?\\w+|\\bclass \\w+|\\bconst \\w+ = (async )?\\([^)]*\\)[^=]*=>",
+      "^\\s+(private |protected )?(async )?\\w+\\([^)]*\\)(: [\\w<>\\[\\]| ]+)? \\{$"
+    ],
     "ask": "Read each new or grown file once, from the top. Can you say what it is for in one sentence without \"and\", and is that its name? Does each function do what its name says, with the type of its answer written down where other files use it?"
   },
   {
     "id": "copy-says-the-same-in-each-language",
     "rule": "packages/translations/AGENTS.md#Conventions",
     "paths": ["packages/translations/{en,es}/!(index|browser).json"],
-    "ask": "Read each new or changed text in English and in Spanish, beside the code that shows it. Do both say the same, as a person would say it in that language? Does a message say what happened and then what to do, and does a button name its result?"
+    "ask": "Read each new or changed text in English and in Spanish, beside the code that shows it. Do both say the same, as a person would say it in that language, with one and with five of what it counts? Does a message say what happened and then what to do, and does a button name its result?"
   },
   {
     "id": "model-had-a-case-that-failed",

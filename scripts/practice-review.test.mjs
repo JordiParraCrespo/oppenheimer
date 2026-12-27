@@ -423,6 +423,90 @@ describe('the repository’s questions', () => {
       assert.deepEqual(raised(path), ['excuse-is-true'], path);
   });
 
+  // Regression: `UpdateProjectDto` of packages/shared is a type, so nothing refuses a name of 100,000
+  // characters, and the line looked like one with a request DTO.
+  it('ask who parses what a route takes, unless a pipe or a request DTO does', () => {
+    const path = 'apps/api/src/projects/commands/rename-project/rename-project.http.controller.ts';
+    const isAsked = (parameter) =>
+      raised(path, [`    ${parameter},`]).includes('outside-data-is-parsed-once');
+    for (const parameter of [
+      '@Body() body: UpdateProjectDto',
+      '@Body() body: RenameProjectRequestBody',
+      '@Body(new ZodValidationPipe(renameProjectSchema)) body: UpdateProjectDto',
+      "@Query('name') name: string",
+      "@Headers('x-signature') signature: string",
+      "@Param('name') name: string",
+      '@Req() request: Request',
+    ]) {
+      assert.equal(isAsked(parameter), true, parameter);
+    }
+    for (const parameter of [
+      '@Body() body: RenameProjectRequestDto',
+      '@Query() query: RenameProjectRequest',
+      "@Param('id', ParseUUIDPipe) id: string",
+    ]) {
+      assert.equal(isAsked(parameter), false, parameter);
+    }
+  });
+
+  // Regression: the same list written in `where: [` or handed in by a name says as much as a WHERE does.
+  it('ask whose rule a condition is, and which index serves it, however a query is written', () => {
+    const path = 'apps/api/src/projects/database/project.repository.ts';
+    const isAsked = (id, line) => raised(path, [line]).includes(id);
+    for (const line of [
+      '      where: [',
+      "    const where = [{ ownerId, status: 'open' }, { isShared: true }];",
+      '    const where: FindOptionsWhere<ProjectOrmEntity>[] = [',
+      "      .andWhere('project.isArchived = false')",
+    ]) {
+      assert.ok(isAsked('rule-is-in-the-domain-once', line), line);
+      assert.ok(isAsked('index-and-query-fit', line), line);
+    }
+    for (const line of [
+      "      order: { createdAt: 'DESC' },",
+      '    return this.projects.findBy({ organizationId });',
+      '    return this.projects.existsBy({ organizationId, name });',
+      '    return this.projects.findOneBy({ id, organizationId });',
+      '    return this.projects.countBy({ organizationId });',
+      '    await this.projects.delete({ organizationId });',
+      '    await this.projects.update({ organizationId }, { archivedAt: at });',
+    ]) {
+      assert.ok(isAsked('index-and-query-fit', line), line);
+    }
+  });
+
+  // Regression: no check sees that a page kept first and taken apart later was counted, and nobody was asked.
+  it('ask what two requests at once make of a row that a handler saves', () => {
+    const path = 'apps/api/src/projects/commands/add-note/add-note.command-handler.ts';
+    for (const line of ['    await this.notes.save(note);', '    await this.notes.insert(note);']) {
+      assert.ok(raised(path, [line]).includes('two-creates-make-one'), line);
+    }
+  });
+
+  // Regression: "spend" was found in the middle of a word, so a suspended project was asked about its cents.
+  it('ask how money is rounded where a field is what was spent, and not where one is suspended', () => {
+    const path = 'packages/shared/src/schemas/project.schema.ts';
+    const isAsked = (line) => raised(path, [line]).includes('amount-is-rounded-once');
+    for (const line of [
+      '  spent: number;',
+      '  monthlySpend: z.number(),',
+      '  budgetSpent?: number;',
+      '  monthlyBudget: number;',
+    ]) {
+      assert.equal(isAsked(line), true, line);
+    }
+    assert.equal(isAsked('  suspended: number;'), false);
+  });
+
+  // Regression: a field that is saved as one types had a pattern that no line of ours matched any more.
+  it('ask what a late answer changes where a field is saved, sent or updated after a pause', () => {
+    const path = 'apps/web/src/features/projects/forms/rename-project-form.tsx';
+    for (const act of ['saveDraft()', 'rename.mutate(draft)', 'update(draft)']) {
+      const line = `  const timer = setTimeout(() => ${act}, SAVE_AFTER_MS);`;
+      assert.ok(raised(path, [line]).includes('older-answer-changes-nothing'), line);
+    }
+  });
+
   // Regression: a fix opened a route to everybody, or skipped a test in Go, and nobody read it.
   it('ask about each new entry in the list that a check keeps, and each excuse beside the code', () => {
     const SPECS = 'apps/api/src/__tests__';
@@ -441,7 +525,7 @@ describe('the repository’s questions', () => {
       [`${SPECS}/schema-rules.ts`, `      host: "its owner's",`],
       [`${SPECS}/schema-rules.ts`, "  UQ_host_name: 'TypeORM has no words for it',"],
       [`${SPECS}/schema.inventory.json`, '    "ALTER TABLE \\"host\\" DROP COLUMN \\"name\\"",'],
-      [`${SPECS}/environment-coverage.spec.ts`, "  CI_TOKEN: 'set by the script itself',"],
+      ['scripts/environment-coverage.test.mjs', "  CI_TOKEN: 'set by the script itself',"],
       ['apps/api/src/auth/__tests__/closed-auth-paths.spec.ts', "  '/organization/leave',"],
       [`${RUNNER_RULES}/agents_test.go`, '\t"sessions/adapters/transcript/pi.go",'],
       [`${RUNNER_RULES}/exceptions_test.go`, '\t\t\t"cli/app.go":             25,'],
@@ -525,6 +609,17 @@ describe('the repository’s questions', () => {
       ['biome.json', ''],
     ])
       assert.deepEqual(raisedOnExcuses(path, [line], [line]), [], line);
+  });
+
+  // Such a line quiets `check-api-structure.mjs` in the one and `list-reads.mjs` in the other, true or not.
+  it('ask of a list whether it is bounded, where the comment that says so is all that is added', () => {
+    for (const path of [
+      'apps/api/src/hosts/queries/find-hosts/find-hosts.http.controller.ts',
+      'packages/frontend/consumer/src/modules/hosts/hosts.repository.ts',
+    ]) {
+      const asked = raised(path, ['  // Bounded: three are named']);
+      assert.ok(asked.includes('row-past-the-last-is-reached'), path);
+    }
   });
 
   // Regression: a dialog and a section with an action were added to a screen that had its spec,

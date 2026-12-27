@@ -38,7 +38,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, matchesGlob } from 'node:path';
 import { checkedOut } from './branch.mjs';
 import { changeSince } from './change-since.mjs';
-import { isGenerated, isLedgerOrBudget, isSample } from './file-kinds.mjs';
+import { isCommentLine, isGenerated, isLedgerOrBudget, isSample } from './file-kinds.mjs';
 import { branchChange } from './visual-change.mjs';
 
 const REVIEW = 'scripts/practice-review.mjs';
@@ -196,18 +196,21 @@ function flawOf({ paths, adds }) {
   const isList = Array.isArray(paths) && paths.every((path) => typeof path === 'string');
   if (!isList) return 'has no `paths`, the list of globs it is about';
   try {
-    if (adds) new RegExp(adds);
+    patternsOf(adds);
   } catch (error) {
     return `has an \`adds\` that does not compile: ${error.message}`;
   }
   return null;
 }
 
+/** The `adds` of a question: one pattern, or a list of them with a theme each. A line matches one. */
+const patternsOf = (adds = []) => [adds].flat().map((pattern) => new RegExp(pattern));
+
 /**
  * The questions a change (`changeSince`) raises, each with its `files`: the
  * changed ones in its `paths` that a reviewer is shown and that also gain a line
  * matching its `adds`, where it has one. With `orTakesOut` a line that they lose
- * counts as well.
+ * counts as well. A line with nothing but a comment on it counts only with `inComments`.
  */
 export function raisedBy(change, questions) {
   const shown = change.paths.filter((path) => isShown(change, path));
@@ -223,12 +226,13 @@ export function raisedBy(change, questions) {
 export const isShown = ({ isLoosened }, path) => !isGenerated(path) || isLoosened(path);
 
 /** A ledger or a budget counts when it lets more through: a lower number is a line too, and no new excuse. */
-function hasItsLine({ added, removed, isLoosened }, path, { adds, orTakesOut }) {
+function hasItsLine({ added, removed, isLoosened }, path, { adds, inComments, orTakesOut }) {
   if (!adds) return true;
   if (isLedgerOrBudget(path)) return isLoosened(path);
-  const itsLine = new RegExp(adds);
-  const isThere = (lines) => lines.some((line) => itsLine.test(line));
-  return isThere(added(path)) || (orTakesOut === true && isThere(removed(path)));
+  const patterns = patternsOf(adds);
+  const isItsLine = (line) =>
+    (inComments === true || !isCommentLine(line)) && patterns.some((pattern) => pattern.test(line));
+  return added(path).some(isItsLine) || (orTakesOut === true && removed(path).some(isItsLine));
 }
 
 /**
@@ -282,18 +286,22 @@ export function recorded(root, name) {
 /**
  * Records `entry` as answering the branch's change to `name`'s paths, the
  * one in `options.change` when the caller already has it (taken before the
- * work it vouches for), else the change now. Entries for other fingerprints
- * are dropped: they answer code that is no longer there. Returns the change,
- * or null when there is none.
+ * work it vouches for), else the change now. What this branch recorded for an
+ * older change is dropped: it answers code that is no longer there. What other
+ * branches recorded stays, for whoever goes back to one. Returns the change, or
+ * null when there is none.
  */
 export function record(root, name, entry, { change: given, ...options } = {}) {
   const change = given === undefined ? changeFor(root, name, options) : given;
   if (!change) return null;
   const path = join(root, CHECKS[name].record);
   mkdirSync(dirname(path), { recursive: true });
+  const branch = checkedOut(root);
+  const isOutdated = (e) =>
+    e.fingerprint !== change.fingerprint && (e.branch ?? branch) === branch;
   const entries = [
-    ...entriesOf(root, name).filter((e) => e.fingerprint === change.fingerprint),
-    { ...entry, at: new Date().toISOString(), fingerprint: change.fingerprint },
+    ...entriesOf(root, name).filter((e) => !isOutdated(e)),
+    { ...entry, branch, at: new Date().toISOString(), fingerprint: change.fingerprint },
   ];
   writeFileSync(path, `${JSON.stringify({ entries }, null, 2)}\n`);
   return change;

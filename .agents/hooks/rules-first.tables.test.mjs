@@ -1,11 +1,11 @@
 // The tables of the rules-first hook, held to the repository: a document that is
 // gone, a rule file nobody is sent to, a rule asked for where its own `paths` do
-// not reach. A change that touches no hook can break each of them, so
-// `pnpm check:practices` runs this file on every branch.
+// not reach, a `CLAUDE.md` with a text of its own. A change that touches no hook
+// can break each of them, so `pnpm check:practices` runs this file on every branch.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
+import { join, normalize } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DOCUMENTS, documentsFor, matches } from './rules-first.mjs';
@@ -54,5 +54,18 @@ describe('the tables and the repository', () => {
         .map((document) => `${document} for ${file}`),
     );
     assert.deepEqual(astray, []);
+  });
+
+  // The hook counts a `CLAUDE.md` that was opened as the `AGENTS.md` beside it.
+  it('find every `CLAUDE.md` a link to the `AGENTS.md` beside it', () => {
+    const isLink = (path) =>
+      lstatSync(path).isSymbolicLink() && normalize(readlinkSync(path)) === 'AGENTS.md';
+    const files = tracked('*CLAUDE.md');
+    assert.ok(files.length > 0, 'no CLAUDE.md was found');
+    assert.deepEqual(
+      files.filter((path) => !isLink(join(ROOT, path))),
+      [],
+      'move what it says into the AGENTS.md beside it, then, in its folder: ln -sf AGENTS.md CLAUDE.md',
+    );
   });
 });

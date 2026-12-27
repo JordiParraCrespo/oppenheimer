@@ -50,15 +50,144 @@ test('each question is about files that are there, by every glob it names and ea
   );
 });
 
-// Regression: `@Column` was looked for in files that hold no column.
-test('each question is raised by a line that is in the repository', () => {
-  const linesOf = (path) => (textOf(join(ROOT, path)) ?? '').split('\n');
-  const isRaisedBy = (path, question) =>
-    raisedBy({ paths: [path], added: linesOf, isLoosened: () => false }, [question]).length > 0;
+/**
+ * As much as one theme needs. What a pattern leaves out, `(?!…)`, is not counted: a list of
+ * patterns finds what any of them does, so only the rest can be split.
+ */
+const LONGEST_PATTERN = 100;
+const LEAVES_OUT = /\(\?<?!([^()]|\([^()]*\))*\)/g;
+
+// Regression: five authors each added a spelling to one string of 1,900 characters. No diff showed
+// which, and some were in it twice.
+test('each pattern of a question is short enough that a diff shows what was added to it', () => {
+  const isTooLong = (pattern) => pattern.replace(LEAVES_OUT, '').length > LONGEST_PATTERN;
   assert.deepEqual(
-    QUESTIONS.filter((question) => !FILES.some((path) => isRaisedBy(path, question))).map(
-      ({ id, adds }) => `${id}: ${adds}`,
-    ),
+    QUESTIONS.filter(({ adds = [] }) => [adds].flat().some(isTooLong)).map(({ id }) => id),
     [],
+    `a pattern over ${LONGEST_PATTERN} characters: write \`adds\` as a list, one theme to a string`,
+  );
+});
+
+/** In words. A reviewer answers fifteen of these, and does all of what a short one asks for. */
+const LONGEST_ASK = 100;
+
+// Regression: each hole that was found added a sentence, and four asks had grown to 120 words and
+// more, with ten things to look for in one.
+test('each question asks for no more than a reviewer does', () => {
+  const isTooLong = ({ ask }) => ask.trim().split(/\s+/).length > LONGEST_ASK;
+  assert.deepEqual(
+    QUESTIONS.filter(isTooLong).map(({ id }) => id),
+    [],
+    `an \`ask\` over ${LONGEST_ASK} words: join what leads to the same lines, leave out what a check answers, or write a second question`,
+  );
+});
+
+/** For the patterns that match no line of the repository, or one alone, which the next branch may take out. */
+const MADE_UP = {
+  'amount-is-rounded-once': ['  monthlyBudget: number;'],
+  'catalog-has-no-row-for-it': [
+    '<Badge variant="secondary">{name}</Badge>',
+    '<Link to="/hosts" className="rounded-md border px-3">',
+  ],
+  'claim-is-given-back': ['    this.running += 1;'],
+  'design-notes-still-hold': ["  backgroundColor: '#0d1117',"],
+  'failed-send-keeps-the-text': ['  void send(draft);'],
+  'form-refuses-as-the-api-does': ["  name: z.string().min(1, 'Give it a name'),"],
+  'go-error-reaches-the-caller': ['\t\thttp.Error(w, err.Error(), http.StatusNotFound)'],
+  'no-text-outside-the-catalogs': ['<span>{count} hosts online</span>'],
+  'older-answer-changes-nothing': [
+    '  const timer = setTimeout(() => rename.mutate(draft), SAVE_AFTER_MS);',
+  ],
+  'outside-data-is-parsed-once': [
+    "import type { PairHostRequestDto } from './pair-host.request.dto';",
+  ],
+  'provider-falls-back-by-the-rule': [
+    '    for (const provider of this.providers) {',
+    '    const text = await this.groq.transcribe(audio);',
+  ],
+  'refusal-says-why-and-what-next': ["  const canEdit = permissions.includes('hosts:write');"],
+  'screen-is-true-in-every-state': ['const SAMPLE_HOSTS = [];'],
+  'shell-draws-the-frame': ['<header className="sticky top-0">'],
+};
+
+const texts = new Map();
+/** The lines of a file, which is read once for all the questions about it. */
+function linesOf(path) {
+  if (!texts.has(path)) texts.set(path, (textOf(join(ROOT, path)) ?? '').split('\n'));
+  return texts.get(path);
+}
+
+/** Whether a file raises a question when all its lines are `added` or `removed`, and those made up with them. */
+function isRaisedBy(path, question, side) {
+  const lines = () => [...(MADE_UP[question.id] ?? []), ...linesOf(path)];
+  const nothing = { added: () => [], removed: () => [], isLoosened: () => false };
+  return raisedBy({ ...nothing, [side]: lines, paths: [path] }, [question]).length > 0;
+}
+
+/** The patterns of a question that match no line, in any file that it is about. */
+function unmatchedOf(question) {
+  const { paths, adds = [] } = question;
+  let left = [adds].flat();
+  for (const path of FILES) {
+    if (left.length === 0) break;
+    // The globs take the time, so a file is held against them once for all the patterns.
+    if (!isIn(paths, path)) continue;
+    left = left.filter((pattern) => !isRaisedBy(path, { ...question, adds: pattern }, 'added'));
+  }
+  return left;
+}
+
+// Regression: `@Column` was looked for in files that hold no column, and a pattern that matched nothing
+// did not show beside the others in its list.
+test('each pattern of a question is matched by a line in a file that it is about', () => {
+  assert.deepEqual(
+    QUESTIONS.flatMap((question) => unmatchedOf(question).map((adds) => `${question.id}: ${adds}`)),
+    [],
+    'a pattern that no line matches: mend it, or, where nobody has written such a line yet, put one in MADE_UP',
+  );
+});
+
+/** The questions with `orTakesOut`: each is about a rule that taking a line out breaks too. */
+const ABOUT_WHAT_GOES = [
+  'bulk-action-takes-what-is-seen',
+  'change-reaches-every-open-screen',
+  'edit-sends-only-what-was-changed',
+  'effect-joins-something-outside-react',
+  'failed-send-keeps-the-text',
+  'flag-closes-the-route-too',
+  'form-refuses-as-the-api-does',
+  'keyboard-does-what-the-pointer-does',
+  'layout-holds-long-many-and-narrow',
+  'linter-asks-as-much-as-before',
+  'nothing-matched-has-a-way-out',
+  'old-data-and-jobs-still-load',
+  'older-answer-changes-nothing',
+  'older-runner-is-sent-only-what-it-knows',
+  'open-screens-hear-of-it',
+  'phone-starts-and-signs-in',
+  'placeholder-is-the-shape-that-lands',
+  'press-is-answered-and-can-be-undone',
+  'refusal-says-why-and-what-next',
+  'screen-is-true-in-every-state',
+  'shell-draws-the-frame',
+  'state-is-told-in-words',
+  'test-names-what-it-protects',
+];
+
+// Regression: the flag could go from any of these and no spec failed. Without it a branch that only
+// deletes test cases is read by nobody.
+test('a line that goes raises the questions about what is taken out, and no others', () => {
+  const isRaisedByItsLoss = (question) => {
+    // Only a line like these can raise it, so one file tells for all. To ask each takes half a minute.
+    const path = FILES.find((file) => isRaisedBy(file, question, 'added'));
+    return isRaisedBy(path, question, 'removed');
+  };
+  const isOtherwise = (question) =>
+    isRaisedByItsLoss(question) !== ABOUT_WHAT_GOES.includes(question.id);
+  const byTheirLines = QUESTIONS.filter(({ adds }) => adds);
+  assert.deepEqual(
+    byTheirLines.filter(isOtherwise).map(({ id }) => id),
+    [],
+    'raised by a line that goes and not in ABOUT_WHAT_GOES, or in it and not raised',
   );
 });

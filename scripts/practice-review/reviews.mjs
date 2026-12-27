@@ -20,8 +20,9 @@ import { checkedOut, git, parentsOfNext } from '../../.agents/hooks/branch.mjs';
 import { inShell, shortened } from '../practices/support/text.mjs';
 
 /**
- * `git push` leaves these refs on the machine. They are not under `refs/worktree/`, since a `git gc` in
- * another worktree clears away what those lead to, and from then on `git fetch` fails in this one.
+ * Where git keeps the reviews, by branch. `git push` leaves these refs on the machine. They are not
+ * under `refs/worktree/`, since a `git gc` in another worktree clears away what those lead to, and from
+ * then on `git fetch` fails in this one.
  */
 const REVIEWS = 'refs/practice-review/';
 /** The one that was started with no branch checked out, in this worktree alone. */

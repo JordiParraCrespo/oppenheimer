@@ -38,6 +38,7 @@ describe('the second look', () => {
         rule: 'rules/checks.md#Excuses',
         paths: ['apps/**/*.ts', 'scripts/**/*.json'],
         adds: 'allow\\(',
+        inComments: true,
         ask: 'Is each excuse true?',
       },
       {
