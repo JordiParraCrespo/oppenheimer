@@ -150,6 +150,8 @@ func (d *Daemon) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 				// At once, so each still answers within the drain what became
 				// of it.
 				defer context.AfterFunc(ctx, d.commands.stop)()
+				// And when the socket fails on its own, which ends the daemon.
+				defer d.commands.stop()
 				return httpx.Serve(ctx, logger, httpx.ServerOptions{
 					Listener:          listener,
 					ShutdownTimeout:   socketDrain,
