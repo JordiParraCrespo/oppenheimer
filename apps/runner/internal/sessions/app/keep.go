@@ -31,8 +31,8 @@ type recovery struct {
 }
 
 // keeper holds the kept sessions a reboot stopped, each with its backoff,
-// until each is back. It is filled once, when the service loads a session
-// map the host booted after (Options.Rebooted).
+// until each is back. It is filled when the service loads the sessions
+// (StoredSession.Rebooted).
 type keeper struct {
 	mu   sync.Mutex
 	lost map[string]*recovery

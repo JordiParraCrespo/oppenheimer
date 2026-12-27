@@ -77,6 +77,15 @@ daemon's work for such a command is a `hostCommands` one: it outlives the
 client, holds an update back, and is cancelled and waited for when the daemon
 stops.
 
+**Each session is a file** (`sessions/adapters/state`):
+`state/sessions/<id>.json`, with a version and the boot of the machine it was
+saved in, which is how a session a reboot ended is told from one whose agent
+exited. A change writes that file. The list every earlier version kept,
+`state/sessions.json`, is written beside them so that a rollback finds its
+sessions; what a rolled back runner wrote there is taken in at the next
+start. A field added to `domain.Session` needs nothing here; one that changes
+its meaning needs a new `recordVersion` and a reader for the old one.
+
 `sessions/adapters/manifest` is the one adapter whose behaviour is **data**:
 one JSON manifest per agent (bundled with `go:embed`, overridable from
 `~/.oppenheimer/manifests/`) describing what that agent's terminal looks like

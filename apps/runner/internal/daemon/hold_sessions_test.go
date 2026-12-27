@@ -24,7 +24,7 @@ func processOver(t *testing.T, dir string, terminals *fake.Terminals) *Daemon {
 	t.Helper()
 	svc, err := sessionsapp.New(sessionsapp.Options{
 		Terminals: terminals, Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
-		Store: state.New(dir), Places: fake.NewPlaces(), Layout: sessionsdomain.Layout{Root: dir},
+		Store: state.New(state.Options{Dir: dir}), Places: fake.NewPlaces(), Layout: sessionsdomain.Layout{Root: dir},
 	})
 	if err != nil {
 		t.Fatal(err)

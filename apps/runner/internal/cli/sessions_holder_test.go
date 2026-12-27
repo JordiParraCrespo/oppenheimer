@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -87,7 +88,7 @@ func TestACommandReadsWhatTheLastHolderWrote(t *testing.T) {
 	process := func() *sessionsapp.Service {
 		svc, err := sessionsapp.New(sessionsapp.Options{
 			Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
-			Store: state.New(dir), Places: fake.NewPlaces(), Layout: sessionsdomain.Layout{Root: dir},
+			Store: state.New(state.Options{Dir: dir}), Places: fake.NewPlaces(), Layout: sessionsdomain.Layout{Root: dir},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -154,5 +155,22 @@ func TestACommandRefusesWhatIsNoSessionsID(t *testing.T) {
 				t.Errorf("%s %q answered %v", name, id, err)
 			}
 		}
+	}
+}
+
+// A close that drops the work it could not push says so. Regresses if it says
+// "pushed" whatever the push did: the branch is then on no remote, its
+// worktree is gone, and the person was told otherwise.
+func TestAForcedCloseSaysTheBranchCouldNotBePushed(t *testing.T) {
+	worktrees := fake.NewWorktrees()
+	app, _ := hostApp(t, fake.NewTerminals(), worktrees)
+	session := openSession(t, app)
+	worktrees.PushErr = errors.New("no ssh")
+	var out bytes.Buffer
+	if err := app.CloseSession(t.Context(), &out, session.ID, cli.CloseSessionOptions{Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "could not be pushed") {
+		t.Fatalf("said %q", out.String())
 	}
 }

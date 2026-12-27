@@ -80,3 +80,29 @@ func TestAFailedWriteLeavesNothingBehind(t *testing.T) {
 		})
 	}
 }
+
+// A file set aside keeps its content under a name of its own, twice over, and
+// leaves its path free.
+func TestSetAsideKeepsTheFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "x.json")
+	kept := map[string]string{}
+	for _, content := range []string{"first", "second"} {
+		if err := atomicfile.Write(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		at, err := atomicfile.SetAside(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kept[at] = content
+	}
+	if len(kept) != 2 || len(names(t, dir)) != 2 {
+		t.Fatalf("kept %v, in a folder with %v", kept, names(t, dir))
+	}
+	for at, content := range kept {
+		if raw, _ := os.ReadFile(at); string(raw) != content {
+			t.Fatalf("%s = %q, want %q", at, raw, content)
+		}
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // Write replaces path with data, in mode, and flushes data to disk before it
@@ -21,10 +22,19 @@ func Write(path string, data []byte, mode fs.FileMode) error {
 }
 
 // WriteUnflushed is Write without the flush, for what is written again within
-// seconds and is worth nothing after a reboot: a program's live status. A
+// seconds and is worth nothing after a reboot (a program's live status), and
+// for a copy made again from files that are flushed. A
 // flush can take tens of milliseconds and slows every other write to the disk.
 func WriteUnflushed(path string, data []byte, mode fs.FileMode) error {
 	return write(path, data, mode, false)
+}
+
+// SetAside moves a file that could not be read out of the way, whole, and
+// returns where it is kept: `<path>.damaged-<time>`. What is written at path
+// next then replaces nothing.
+func SetAside(path string) (kept string, err error) {
+	kept = path + ".damaged-" + time.Now().UTC().Format("20060102T150405.000000000Z")
+	return kept, os.Rename(path, kept)
 }
 
 func write(path string, data []byte, mode fs.FileMode, flush bool) (err error) {

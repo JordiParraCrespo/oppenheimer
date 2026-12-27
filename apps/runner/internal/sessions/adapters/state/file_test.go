@@ -2,328 +2,420 @@ package state_test
 
 import (
 	"bytes"
-	"fmt"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/state"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-func byID(t *testing.T, s *state.Store) map[string]domain.Session {
+const boot = "this-boot"
+
+func open(dir string) *state.Store {
+	return state.New(state.Options{Dir: dir, BootID: boot})
+}
+
+func load(t *testing.T, s *state.Store) map[string]app.StoredSession {
 	t.Helper()
 	sessions, err := s.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := map[string]domain.Session{}
+	out := map[string]app.StoredSession{}
 	for _, session := range sessions {
 		out[session.ID] = session
 	}
 	return out
 }
 
-// Two runner processes over one state directory (`runner sessions create`
-// run twice at once, with no daemon to go through) each write the sessions
-// they made, and neither loses the other's. Regresses if a save writes the
-// process's whole map over the file: the last one to save wins and the
-// other's session is no longer on this host.
-func TestTwoProcessesEachKeepTheSessionsTheyMade(t *testing.T) {
-	dir := t.TempDir()
-	first, second := state.New(dir), state.New(dir)
-	_, _ = first.Load()
-	_, _ = second.Load()
-
-	if err := first.Save([]domain.Session{{ID: "a", State: domain.StateWorking}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := second.Save([]domain.Session{{ID: "b", State: domain.StateWorking}}); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := byID(t, state.New(dir)); len(got) != 2 {
-		t.Fatalf("sessions on disk = %v, want a and b", got)
-	}
-}
-
-// A session one process closed stays closed when another process, which
-// still holds the copy it loaded before, saves its own change. Regresses if
-// that stale copy is written back and the closed session reappears.
-func TestASessionClosedByOneProcessIsNotReopenedByAnother(t *testing.T) {
-	dir := t.TempDir()
-	seed := state.New(dir)
-	if err := seed.Save([]domain.Session{{ID: "a", State: domain.StateWorking}, {ID: "b", State: domain.StateWorking}}); err != nil {
-		t.Fatal(err)
-	}
-	first, second := state.New(dir), state.New(dir)
-	loaded, _ := first.Load()
-	stale, _ := second.Load()
-
-	for i := range loaded {
-		if loaded[i].ID == "a" {
-			loaded[i].State = domain.StateClosed
-		}
-	}
-	if err := first.Save(loaded); err != nil {
-		t.Fatal(err)
-	}
-	for i := range stale {
-		if stale[i].ID == "b" {
-			stale[i].State = domain.StateClosed
-		}
-	}
-	if err := second.Save(stale); err != nil {
-		t.Fatal(err)
-	}
-
-	got := byID(t, state.New(dir))
-	if got["a"].State != domain.StateClosed || got["b"].State != domain.StateClosed {
-		t.Fatalf("a = %s, b = %s; want both closed", got["a"].State, got["b"].State)
-	}
-}
-
-// Many processes saving at once, each its own session, leave every one on
-// disk. Regresses without a lock across the read and the write.
-func TestConcurrentSavesFromManyProcessesLoseNothing(t *testing.T) {
-	dir := t.TempDir()
-	const n = 20
-	var wg sync.WaitGroup
-	for i := range n {
-		wg.Go(func() {
-			s := state.New(dir)
-			_, _ = s.Load()
-			if err := s.Save([]domain.Session{{ID: fmt.Sprintf("s-%d", i), State: domain.StateWorking}}); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	wg.Wait()
-
-	if got := byID(t, state.New(dir)); len(got) != n {
-		t.Fatalf("%d of %d sessions on disk", len(got), n)
-	}
-}
-
-// One process's own sessions are written as it holds them, its later
-// changes included, and the file it reads back is what it wrote.
-func TestAProcessSeesItsOwnChanges(t *testing.T) {
-	dir := t.TempDir()
-	s := state.New(dir)
-	if err := s.Save([]domain.Session{{ID: "a", State: domain.StateCreating}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Save([]domain.Session{{ID: "a", State: domain.StateWorking}}); err != nil {
-		t.Fatal(err)
-	}
-	if got := byID(t, s); got["a"].State != domain.StateWorking {
-		t.Fatalf("a = %s, want working", got["a"].State)
-	}
-}
-
-// A session the host's CLI closed stays closed when the daemon, which still
-// holds it live and sees its terminal gone, saves it as stopped. Regresses
-// if a save writes its own change over one another process made to the same
-// session since this one loaded it.
-func TestADaemonsStaleChangeDoesNotReopenASessionTheCLIClosed(t *testing.T) {
-	dir := t.TempDir()
-	if err := state.New(dir).Save([]domain.Session{{ID: "x", State: domain.StateWorking}}); err != nil {
-		t.Fatal(err)
-	}
-	cli, daemon := state.New(dir), state.New(dir)
-	closing, _ := cli.Load()
-	live, _ := daemon.Load()
-
-	closing[0].State = domain.StateClosed
-	if err := cli.Save(closing); err != nil {
-		t.Fatal(err)
-	}
-	live[0].State = domain.StateStopped
-	if err := daemon.Save(live); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := byID(t, state.New(dir)); got["x"].State != domain.StateClosed {
-		t.Fatalf("x = %s, want closed", got["x"].State)
-	}
-}
-
-// A session this process closed and then started again under the same id
-// is written as it holds it: only another process's close is kept.
-func TestAProcessMayReopenASessionItClosedItself(t *testing.T) {
-	dir := t.TempDir()
-	s := state.New(dir)
-	if err := s.Save([]domain.Session{{ID: "x", State: domain.StateClosed}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Save([]domain.Session{{ID: "x", State: domain.StateWorking}}); err != nil {
-		t.Fatal(err)
-	}
-	if got := byID(t, s); got["x"].State != domain.StateWorking {
-		t.Fatalf("x = %s, want working", got["x"].State)
-	}
-}
-
-// damage is what a crash or a power cut can leave where the map was.
-var damage = map[string][]byte{
-	"empty": {},
-	"half":  []byte(`[{"id":"a","state":"work`),
-	"nul":   make([]byte, 512),
-}
-
-func setAside(t *testing.T, dir string) []string {
+func save(t *testing.T, s *state.Store, sessions ...domain.Session) {
 	t.Helper()
-	kept, err := filepath.Glob(filepath.Join(dir, state.FileName+".damaged-*"))
+	if err := s.Save(sessions); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// states is each session on disk and its state, as the next runner reads them.
+func states(t *testing.T, dir string) string {
+	t.Helper()
+	var out []string
+	for id, session := range load(t, open(dir)) {
+		out = append(out, id+"="+string(session.State))
+	}
+	slices.Sort(out)
+	return strings.Join(out, " ")
+}
+
+func file(dir, id string) string { return filepath.Join(dir, "sessions", id+".json") }
+func list(dir string) string     { return filepath.Join(dir, state.ListName) }
+
+func write(t *testing.T, path string, content []byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func setAside(t *testing.T, path string) []string {
+	t.Helper()
+	kept, err := filepath.Glob(path + ".damaged-*")
 	if err != nil {
 		t.Fatal(err)
 	}
 	return kept
 }
 
-// A runner that starts on a damaged map starts, and the damaged file is
-// still on disk, byte for byte, after the next session is saved. Regresses
-// if the file is read as "no sessions": the first save then writes over the
-// only record of what was there.
-func TestADamagedMapIsSetAsideNotOverwritten(t *testing.T) {
+// earlierVersion is a change made by a runner that keeps the list alone: it
+// reads the list into a session's own fields and writes all of it back.
+func earlierVersion(t *testing.T, dir string, change func([]domain.Session) []domain.Session) {
+	t.Helper()
+	var sessions []domain.Session
+	if raw, err := os.ReadFile(list(dir)); err == nil {
+		if err := json.Unmarshal(raw, &sessions); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw, err := json.Marshal(change(sessions))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, list(dir), raw)
+}
+
+var (
+	working = domain.Session{ID: "a", State: domain.StateWorking}
+	idle    = domain.Session{ID: "b", State: domain.StateIdle}
+	closed  = domain.Session{ID: "a", State: domain.StateClosed}
+)
+
+// damage is what a crash or a power cut can leave where a file was.
+var damage = map[string][]byte{
+	"empty":   {},
+	"half":    []byte(`{"version":1,"session":{"id":"a","state":"work`),
+	"nul":     make([]byte, 512),
+	"nothing": []byte(`{}`),
+}
+
+// A change to one session writes that session's file and no other's.
+// Regresses if a save goes back to writing every session: a busy host then
+// writes all it ever held at each turn of one agent.
+func TestAChangeWritesOneSession(t *testing.T) {
+	dir := t.TempDir()
+	s := open(dir)
+	save(t, s, working, idle)
+	before, err := os.Stat(file(dir, "b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	save(t, s, closed, idle)
+
+	after, err := os.Stat(file(dir, "b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(before, after) {
+		t.Fatal("b was written again with a's change")
+	}
+	if got := states(t, dir); got != "a=closed b=idle" {
+		t.Fatalf("on disk: %s", got)
+	}
+}
+
+// One damaged file costs that session's file alone: it is kept, byte for
+// byte, every other session loads, and the session itself comes back from the
+// list. Regresses if the file is read as "no such session" or written over.
+func TestADamagedFileIsSetAsideAndItsSessionRestored(t *testing.T) {
 	for name, content := range damage {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
-			path := filepath.Join(dir, state.FileName)
-			if err := os.WriteFile(path, content, 0o600); err != nil {
-				t.Fatal(err)
-			}
-			s := state.New(dir)
-			if got := byID(t, s); len(got) != 0 {
-				t.Fatalf("a damaged map loaded as %v", got)
-			}
-			if err := s.Save([]domain.Session{{ID: "new", State: domain.StateWorking}}); err != nil {
-				t.Fatal(err)
-			}
+			save(t, open(dir), working, idle)
+			write(t, file(dir, "a"), content)
 
-			kept := setAside(t, dir)
+			if got := states(t, dir); got != "a=working b=idle" {
+				t.Fatalf("loaded: %s", got)
+			}
+			kept := setAside(t, file(dir, "a"))
 			if len(kept) != 1 {
 				t.Fatalf("set aside = %v, want the one damaged file", kept)
 			}
 			if raw, _ := os.ReadFile(kept[0]); !bytes.Equal(raw, content) {
 				t.Fatalf("set aside %q, want %q", raw, content)
 			}
-			if got := byID(t, state.New(dir)); len(got) != 1 || got["new"].ID == "" {
-				t.Fatalf("sessions on disk = %v, want the new one", got)
+			// Restored on disk too, not only in what this load answered.
+			if err := os.Remove(list(dir)); err != nil {
+				t.Fatal(err)
+			}
+			if got := states(t, dir); got != "a=working b=idle" {
+				t.Fatalf("left on disk: %s", got)
 			}
 		})
 	}
 }
 
-// A map damaged while a runner holds it costs nothing: the next save sets
-// the file aside and writes back every session the runner has, the ones it
-// did not change included.
-func TestAMapDamagedUnderARunningRunnerIsWrittenBackWhole(t *testing.T) {
+// With no list to restore it from, a damaged file still costs one session.
+func TestADamagedFileCostsNoOtherSession(t *testing.T) {
 	dir := t.TempDir()
-	if err := state.New(dir).Save([]domain.Session{{ID: "a", State: domain.StateIdle}, {ID: "b", State: domain.StateIdle}}); err != nil {
-		t.Fatal(err)
+	save(t, open(dir), working, idle)
+	write(t, file(dir, "a"), []byte("{"))
+	write(t, list(dir), []byte("{"))
+
+	if got := states(t, dir); got != "b=idle" {
+		t.Fatalf("loaded: %s", got)
 	}
-	s := state.New(dir)
-	held, err := s.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, state.FileName), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Save(append(held, domain.Session{ID: "c", State: domain.StateWorking})); err != nil {
-		t.Fatal(err)
-	}
-	if got := byID(t, state.New(dir)); len(got) != 3 {
-		t.Fatalf("sessions on disk = %v, want a, b and c", got)
-	}
-	if kept := setAside(t, dir); len(kept) != 1 {
-		t.Fatalf("set aside = %v, want the one damaged file", kept)
+	if len(setAside(t, file(dir, "a"))) != 1 || len(setAside(t, list(dir))) != 1 {
+		t.Fatal("a damaged file was not kept")
 	}
 }
 
-// When a damaged map cannot be moved out of the way, a save fails and the
-// file stays as it is. Regresses if the save goes on and writes over it.
-func TestADamagedMapThatCannotBeSetAsideIsNotWrittenOver(t *testing.T) {
+// A damaged list costs nothing: it is set aside and written again, by the
+// next runner or by the next save of the one running.
+func TestADamagedListIsWrittenAgainFromTheFiles(t *testing.T) {
+	for _, running := range []bool{false, true} {
+		dir := t.TempDir()
+		s := open(dir)
+		save(t, s, working, idle)
+		write(t, list(dir), nil)
+		if running {
+			save(t, s, closed, idle)
+		}
+		if got := states(t, dir); !strings.HasSuffix(got, "b=idle") || !strings.HasPrefix(got, "a=") {
+			t.Fatalf("running %v, loaded: %s", running, got)
+		}
+		if kept := setAside(t, list(dir)); len(kept) != 1 {
+			t.Fatalf("running %v, set aside = %v", running, kept)
+		}
+		earlierVersion(t, dir, func(sessions []domain.Session) []domain.Session {
+			if len(sessions) != 2 {
+				t.Errorf("running %v, the list has %d sessions, want 2", running, len(sessions))
+			}
+			return sessions
+		})
+	}
+}
+
+// A damaged file that cannot be moved out of the way stays as it is, and the
+// runner starts all the same.
+func TestADamagedFileThatCannotBeSetAsideIsNotWrittenOver(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root renames in a read-only directory")
 	}
 	dir := t.TempDir()
-	s := state.New(dir)
-	if err := s.Save(nil); err != nil {
+	save(t, open(dir), working)
+	write(t, file(dir, "a"), []byte("{"))
+	folder := filepath.Dir(file(dir, "a"))
+	if err := os.Chmod(folder, 0o500); err != nil { //nolint:gosec // read-only on purpose
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, state.FileName)
-	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
+	t.Cleanup(func() { _ = os.Chmod(folder, 0o700) }) //nolint:gosec // a directory: 0700 is the private mode
+	if got := states(t, dir); got != "a=working" {
+		t.Fatalf("loaded: %s", got)
 	}
-	if err := os.Chmod(dir, 0o500); err != nil { //nolint:gosec // read-only on purpose
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a directory: 0700 is the private mode
-	if _, err := s.Load(); err != nil {
-		t.Fatalf("a damaged map stopped the runner: %v", err)
-	}
-	if err := s.Save([]domain.Session{{ID: "new"}}); err == nil {
-		t.Fatal("the save went through")
-	}
-	if raw, _ := os.ReadFile(path); string(raw) != "{" {
-		t.Fatalf("the damaged map now holds %q", raw)
+	if raw, _ := os.ReadFile(file(dir, "a")); string(raw) != "{" {
+		t.Fatalf("the damaged file now holds %q", raw)
 	}
 }
 
-// Many runner processes starting on one damaged map set aside one file, and
-// none of them moves away the good map another has already written.
-func TestProcessesStartingOnADamagedMapSetItAsideOnce(t *testing.T) {
+// The first start after an update takes in the list the earlier version left,
+// a session still being created included.
+func TestTheListOfAnEarlierVersionIsTakenIn(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, state.FileName), []byte("{"), 0o600); err != nil {
+	unfinished := domain.Session{ID: "c", State: domain.StateCreating, Unfinished: &domain.Unfinished{Files: []string{"/x"}}}
+	earlierVersion(t, dir, func([]domain.Session) []domain.Session {
+		return []domain.Session{working, idle, unfinished}
+	})
+
+	if got := load(t, open(dir)); len(got) != 3 || got["c"].Unfinished == nil {
+		t.Fatalf("loaded: %v", got)
+	}
+	if err := os.Remove(list(dir)); err != nil {
 		t.Fatal(err)
 	}
-	const n = 10
+	if got := states(t, dir); got != "a=working b=idle c=creating" {
+		t.Fatalf("left in the files: %s", got)
+	}
+}
+
+// A runner rolled back to an earlier version finds every session, and what it
+// did to them holds when a later runner starts again: a session it closed,
+// one it made, and a create it gave up. Regresses if the files, older than
+// the list by then, are taken over it: the closed session is live again and
+// the new one is gone.
+func TestWhatARolledBackRunnerDidIsTakenIn(t *testing.T) {
+	dir := t.TempDir()
+	creating := domain.Session{ID: "c", State: domain.StateCreating, Unfinished: &domain.Unfinished{}}
+	save(t, open(dir), working, idle, creating)
+
+	earlierVersion(t, dir, func(sessions []domain.Session) []domain.Session {
+		if len(sessions) != 3 {
+			t.Fatalf("the rolled back runner finds %d sessions, want 3", len(sessions))
+		}
+		return []domain.Session{closed, idle, {ID: "d", State: domain.StateWorking}}
+	})
+
+	for range 2 {
+		if got := states(t, dir); got != "a=closed b=idle d=working" {
+			t.Fatalf("after the update: %s", got)
+		}
+	}
+}
+
+// A runner that died between writing a session's file and the list loses
+// neither: the file is what counts, and the next save brings the list along.
+func TestASaveCutShortBeforeTheList(t *testing.T) {
+	dir := t.TempDir()
+	save(t, open(dir), working, idle)
+	before, err := os.ReadFile(list(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	save(t, open(dir), closed, idle, domain.Session{ID: "d", State: domain.StateStarting})
+	write(t, list(dir), before)
+
+	if got := states(t, dir); got != "a=closed b=idle d=starting" {
+		t.Fatalf("loaded: %s", got)
+	}
+	s := open(dir)
+	load(t, s)
+	save(t, s, closed, domain.Session{ID: "b", State: domain.StateDone}, domain.Session{ID: "d", State: domain.StateStarting})
+	raw, _ := os.ReadFile(list(dir))
+	var listed []domain.Session
+	if err := json.Unmarshal(raw, &listed); err != nil || len(listed) != 3 || listed[0].State != domain.StateClosed {
+		t.Fatalf("the list holds %v (%v)", listed, err)
+	}
+}
+
+// A create that was given up leaves the disk, since it holds the first task
+// of a session that never was. A session missing from a save otherwise stays:
+// the service leaves out the ones it does not understand.
+func TestOnlyACreateGivenUpIsRemoved(t *testing.T) {
+	dir := t.TempDir()
+	s := open(dir)
+	creating := domain.Session{ID: "c", State: domain.StateCreating, Unfinished: &domain.Unfinished{}}
+	save(t, s, working, idle, creating)
+	save(t, s, idle)
+	if got := states(t, dir); got != "a=working b=idle" {
+		t.Fatalf("on disk: %s", got)
+	}
+	earlierVersion(t, dir, func(sessions []domain.Session) []domain.Session {
+		if len(sessions) != 2 {
+			t.Errorf("the list has %d sessions, want 2", len(sessions))
+		}
+		return sessions
+	})
+}
+
+// A save that failed is made good by the next one, whatever that one is for.
+// Regresses if a session counts as saved before it is: a disk that was full
+// for a moment then leaves it as it was until it next changes.
+func TestAFailedSaveIsMadeGoodByTheNext(t *testing.T) {
+	dir := t.TempDir()
+	s := open(dir)
+	save(t, s, idle)
+	// A folder where the file goes: the write of a's file cannot land.
+	if err := os.MkdirAll(filepath.Join(file(dir, "a"), "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save([]domain.Session{working, idle}); err == nil {
+		t.Fatal("the save went through")
+	}
+	if err := os.RemoveAll(file(dir, "a")); err != nil {
+		t.Fatal(err)
+	}
+	save(t, s, working, domain.Session{ID: "b", State: domain.StateDone})
+	if got := states(t, dir); got != "a=working b=done" {
+		t.Fatalf("on disk: %s", got)
+	}
+}
+
+// A file a newer runner wrote is neither read, moved nor written over by a
+// change to another session.
+func TestAFileOfANewerRunnerIsLeftAlone(t *testing.T) {
+	dir := t.TempDir()
+	newer := []byte(`{"version":2,"session":{"identity":"a"}}`)
+	write(t, file(dir, "a"), newer)
+	s := open(dir)
+	if got := load(t, s); len(got) != 0 {
+		t.Fatalf("loaded: %v", got)
+	}
+	save(t, s, idle)
+	if raw, _ := os.ReadFile(file(dir, "a")); !bytes.Equal(raw, newer) {
+		t.Fatalf("the file now holds %q", raw)
+	}
+}
+
+// A session is lost to a reboot by the boot it was saved in, each on its own.
+// Regresses if one save after the reboot makes the others look like sessions
+// of this boot (a kept one is then never brought back), or if the clock
+// decides: one set forward at boot, or by hand, tells a reboot that was not.
+func TestASessionKnowsTheBootItWasSavedIn(t *testing.T) {
+	dir := t.TempDir()
+	first := state.New(state.Options{Dir: dir, BootID: "one"})
+	save(t, first, working, idle)
+
+	second := state.New(state.Options{Dir: dir, BootID: "two"})
+	if got := load(t, second); !got["a"].Rebooted || !got["b"].Rebooted {
+		t.Fatalf("after a reboot: %v", got)
+	}
+	save(t, second, domain.Session{ID: "a", State: domain.StateStarting}, idle)
+	got := load(t, state.New(state.Options{Dir: dir, BootID: "two"}))
+	if got["a"].Rebooted || !got["b"].Rebooted {
+		t.Fatalf("a was saved since the reboot and b was not: %v", got)
+	}
+	if got := load(t, state.New(state.Options{Dir: dir})); got["b"].Rebooted {
+		t.Fatal("a machine that names no boot was taken for rebooted")
+	}
+}
+
+// The list names no boot, so one an earlier version wrote before the machine
+// started holds sessions lost to that reboot, and one written since does not.
+func TestTheBootOfAnEarlierVersionsList(t *testing.T) {
+	for name, tc := range map[string]struct {
+		booted time.Duration
+		want   bool
+	}{"rebooted since": {time.Hour, true}, "same boot": {-time.Hour, false}} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			earlierVersion(t, dir, func([]domain.Session) []domain.Session { return []domain.Session{working} })
+			options := state.Options{Dir: dir, BootID: boot, BootTime: func() (time.Time, bool) {
+				return time.Now().Add(tc.booted), true
+			}}
+			// Twice: the second time from the file the first one made.
+			for range 2 {
+				if got := load(t, state.New(options)); got["a"].Rebooted != tc.want {
+					t.Fatalf("rebooted = %v, want %v", got["a"].Rebooted, tc.want)
+				}
+			}
+		})
+	}
+}
+
+// Many runner processes starting at once on what needs putting right do it
+// once, and each reads every session.
+func TestProcessesStartingTogetherPutThingsRightOnce(t *testing.T) {
+	dir := t.TempDir()
+	save(t, open(dir), working, idle)
+	write(t, file(dir, "a"), []byte("{"))
 	var wg sync.WaitGroup
-	for i := range n {
+	for range 10 {
 		wg.Go(func() {
-			s := state.New(dir)
-			_, _ = s.Load()
-			if err := s.Save([]domain.Session{{ID: fmt.Sprintf("s-%d", i), State: domain.StateWorking}}); err != nil {
-				t.Error(err)
+			if sessions, err := open(dir).Load(); err != nil || len(sessions) != 2 {
+				t.Errorf("loaded %d sessions, %v", len(sessions), err)
 			}
 		})
 	}
 	wg.Wait()
-	if got := byID(t, state.New(dir)); len(got) != n {
-		t.Fatalf("%d of %d sessions on disk", len(got), n)
-	}
-	if kept := setAside(t, dir); len(kept) != 1 {
+	if kept := setAside(t, file(dir, "a")); len(kept) != 1 {
 		t.Fatalf("set aside = %v, want the one damaged file", kept)
-	}
-}
-
-// A create one process gave up leaves the map, and a second process that
-// loaded it meanwhile does not write it back: it holds the first task of a
-// session that never was. Every other session either holds stays.
-func TestACreateGivenUpLeavesTheMapForEveryProcess(t *testing.T) {
-	dir := t.TempDir()
-	daemon, cli := state.New(dir), state.New(dir)
-	working := domain.Session{ID: "s-1", State: domain.StateWorking}
-	creating := domain.Session{ID: "s-2", State: domain.StateCreating, Unfinished: &domain.Unfinished{}}
-	if err := daemon.Save([]domain.Session{working, creating}); err != nil {
-		t.Fatal(err)
-	}
-	loaded, err := cli.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := daemon.Save([]domain.Session{working}); err != nil {
-		t.Fatal(err)
-	}
-	if err := cli.Save(append(loaded, domain.Session{ID: "s-3", State: domain.StateWorking})); err != nil {
-		t.Fatal(err)
-	}
-
-	got := byID(t, state.New(dir))
-	if _, kept := got["s-2"]; kept || len(got) != 2 {
-		t.Fatalf("the map holds %v, want s-1 and s-3", got)
 	}
 }

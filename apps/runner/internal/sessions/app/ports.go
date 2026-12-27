@@ -194,12 +194,22 @@ type Classifier interface {
 	Classify(screen Screen, agent domain.Agent) (domain.State, string)
 }
 
-// Store persists the session map across restarts. It is a cache — the control
+// StoredSession is a session as the store kept it.
+type StoredSession struct {
+	domain.Session
+	// Rebooted says the machine started again after the session was saved: a
+	// session saved live was lost to that reboot, and a kept one is brought
+	// back (RecoverKept).
+	Rebooted bool
+}
+
+// Store persists the sessions across restarts. It is a cache — the control
 // plane is the source of truth and tmux is the live registry — that exists so
 // a runner which boots before the link comes up still knows which tmux
 // session is which.
 type Store interface {
-	Load() ([]domain.Session, error)
+	Load() ([]StoredSession, error)
+	// Save is given every session there is.
 	Save([]domain.Session) error
 }
 

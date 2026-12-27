@@ -51,7 +51,9 @@ only the standard library.
 - `Write(path, data, mode)` replaces a file whole: a temporary file beside
   it, flushed to disk, then renamed over it. A power cut leaves the old
   content or the new one. `WriteUnflushed` skips the flush, only for a live
-  status that is rewritten within seconds and worth nothing after a reboot.
+  status that is rewritten within seconds and worth nothing after a reboot, or
+  a copy that is made again from files that are flushed. `SetAside(path)` moves
+  a file that could not be read to `<path>.damaged-<time>`.
 
 `retry/retry.go`
 

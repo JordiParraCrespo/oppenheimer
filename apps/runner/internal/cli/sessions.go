@@ -264,9 +264,12 @@ func (a *App) CloseSession(ctx context.Context, out io.Writer, id string, opts C
 		p.printf("session %s is not on this host; there was nothing to close\n", session.ID)
 		return p.err
 	}
-	if opts.NoPush {
+	switch {
+	case opts.NoPush:
 		p.printf("session %s closed; the worktree is removed and %s was not pushed\n", session.ID, session.Branch)
-	} else {
+	case session.Unpushed:
+		p.printf("session %s closed; the worktree is removed, and %s could not be pushed\n", session.ID, session.Branch)
+	default:
 		p.printf("session %s closed; %s pushed and the worktree removed\n", session.ID, session.Branch)
 	}
 	return p.err
