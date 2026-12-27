@@ -153,6 +153,7 @@ frontmatter; this is the index.
 | writing anything in `apps/api` | `apps/api/ARCHITECTURE.md` (Domain-Driven Hexagon), `nestjs-architecture.md` (slices, CQRS, errors as RFC 7807, events), `nestjs-di.md`, `api-config.md` (config, controllers, Swagger, rate limits); a new module is `/scaffold-module` |
 | touching a table, an entity or a migration | `database-design.md`, `typeorm.md`; a new table is `/design-database` |
 | writing or pruning a backend test | `testing-backend.md`; the value bar is `/test-audit` |
+| writing a console test, or a console change that needs one | `testing-frontend.md` |
 | building a `packages/backend/*` package | `backend-packages.md` (exports, pluggable vs library) |
 | guarding a route | `rbac-roles.md` (roles), `scopes-and-credentials.md` (API tokens, OAuth clients, a scope grants no more than its name) |
 | handling text, input, limits, ids, schedules, or removing anything | `edge-cases.md` (where most review-found bugs came from) |

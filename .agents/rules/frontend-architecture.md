@@ -183,7 +183,9 @@ name the jobs and split *those*.
 
 - **State lives in the lowest component that reads it.** A toggle belongs to
   the input, an open menu to the row, a draft to the field. A page holds only
-  what two siblings share. The exception worth knowing: a dialog opened from a
+  what two siblings share. A list's highlight, cursor or pick lives in a
+  component around the rows, so moving it redraws neither the query's owner nor
+  the filters and the pager. The exception worth knowing: a dialog opened from a
   `rowActions` menu cannot own its own open state, because that menu's content
   unmounts when the popup closes — those stay with the list, and cost it
   nothing.
@@ -419,7 +421,13 @@ product and kit packages, and fails on an unused file, dependency or export.
   unit of its own.
 - Threading a query's result down because a private file may not read. Make
   that file a unit, or declare it under `reads`.
-- Writing a helper a second time instead of promoting the first.
+- Writing a helper a second time instead of promoting the first. Search by what
+  it does before writing one, not by the name you would give it: `git grep` the
+  selector, the constant or the formula (`86_400_000`, `isContentEditable`,
+  `[role="dialog"]`) across `apps/web`, `packages/frontend` and
+  `packages/shared`. Days are `calendar-day.ts` in the kernel. A second copy in
+  another module moves to the kernel, the kit or the product package in the
+  same change.
 - Putting `useWatch` or a query in the page and threading the value down. The
   page is where an agent lands first, and `/scaffold-feature` hands it a
   screen *and* the panel it composes for exactly that reason.

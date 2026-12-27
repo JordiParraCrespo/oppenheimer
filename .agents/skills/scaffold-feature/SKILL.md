@@ -406,6 +406,9 @@ Beyond that:
   into, anything on a tick) gets a `*-render.spec.tsx` asserting what one
   update renders, one assertion per clock. It runs in the `render-budget`
   project with the compiler off; see `sessions-sidebar-render.spec.tsx`.
+- **Every place the feature shows** has a rendered spec on the real unit
+  (`.agents/rules/testing-frontend.md`). Delete the line that mounts each one
+  and see its spec fail.
 - **A screen wired to the API** needs an e2e spec in the web suite
   (`references/templates.md` §9). If an existing spec drives UI you changed
   (labels, headings, URLs), update it in the same change. It needs the stack
