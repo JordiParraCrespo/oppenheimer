@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"os"
 	"runtime/pprof"
 	"slices"
 	"strings"
@@ -41,8 +42,11 @@ func (d *Daemon) health(ctx context.Context, mine *sessions.AccountSessions) doc
 		account, elsewhere = mine.Account(), mine.HeldElsewhere
 		saves = func() (time.Time, error) {
 			since, err := d.Sessions.SavesFailing()
+			// Both name the file, which is named after a session, whoever's.
 			if file := (*fs.PathError)(nil); errors.As(err, &file) {
-				err = file.Err // the file is named after a session, whoever's
+				err = file.Err
+			} else if move := (*os.LinkError)(nil); errors.As(err, &move) {
+				err = move.Err
 			}
 			return since, err
 		}
