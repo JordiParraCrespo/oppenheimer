@@ -112,9 +112,9 @@ const HERE_DOCUMENT =
 /** Whether `words` run a shell, or give a text or a file to the one that reads them. */
 function runsShell(words) {
   const program = words[programAt(words)] ?? '';
-  // A program that is given by its path can be a script that the line has just written.
-  if (program.includes('/') || ['eval', 'source', '.'].includes(program)) return true;
-  return words.some((word) => /^(ba|da|z)?sh$/.test(basename(word)));
+  // One that is given by its path or a variable can be a shell, or a script that the line wrote.
+  if (/[/$]/.test(program) || ['eval', 'source', '.'].includes(program)) return true;
+  return words.some((word) => /^((ba|da|k|s|z)?sh|su)$/.test(basename(word)));
 }
 
 /**
@@ -128,7 +128,8 @@ export function commands(line) {
   const texts = [];
   const rest = line.replace(HERE_DOCUMENT, (_, opening, quote, marker, text) => {
     texts.push({ quote, text });
-    return opening;
+    // A shell needs no space before the `<<`: `bash<<EOF` runs `bash`.
+    return ` ${opening}`;
   });
   const result = [[]];
   for (const word of tokenize(rest)) {

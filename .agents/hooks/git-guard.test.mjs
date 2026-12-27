@@ -42,6 +42,10 @@ const blocked = [
   "cat > a <<'EOF'\nIt isn't.\nEOF\ngit push origin main\ncat > b <<'EOF'\nIt isn't.\nEOF",
   // in the text of one, where a shell runs it
   "bash <<'EOF'\ngit push origin main\nEOF",
+  "bash<<'EOF'\ngit push origin main\nEOF",
+  ...['ksh', 'ssh a-host', 'su deploy', '$SHELL', '"$SHELL"'].map(
+    (shell) => `${shell} <<'EOF'\ngit push origin main\nEOF`,
+  ),
   "cat <<'EOF' | sudo /bin/sh -s\ngit push origin main\nEOF",
   ...['./run', 'nohup ./run', 'source run', '. run', 'zsh run', 'dash run'].map(
     (runs) => `cat > run <<'EOF'\ngit push origin main\nEOF\n${runs}`,
