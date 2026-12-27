@@ -110,8 +110,11 @@ describe('BotComposer images', () => {
       name: 'shot.png',
     });
     paste(composer(), png());
+    expect(URL.createObjectURL).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'bots.chat.images.remove' }));
     expect(screen.queryByRole('img', { name: 'shot.png' })).toBeNull();
+    // Its bytes go with it: a URL never revoked keeps the file in memory.
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:preview');
   });
 
   it('refuses images for a model that reads none, uploading nothing and keeping the words', () => {

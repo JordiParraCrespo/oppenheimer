@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useSyncExternalStore } from 'react';
 import { botUnread } from '../lib/bot-unread';
 
 /** One row's unread mark, and the mark; re-renders when it changes, whoever wrote it. */
@@ -13,6 +14,5 @@ export function useBotUnread(id: string) {
  * its chat is open keeps the mark until the reader comes back to it.
  */
 export function useClearBotUnreadOnOpen(botId: string): void {
-  // Syncs the device's unread marks (localStorage) with the chat on screen.
-  useEffect(() => botUnread.set(botId, false), [botId]);
+  useOncePer(botId, () => botUnread.set(botId, false));
 }

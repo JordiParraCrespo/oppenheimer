@@ -1,13 +1,6 @@
 import { isSendingBotTurn } from '@oppenheimer/frontend-consumer';
-import {
-  createContext,
-  type RefObject,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useLatest, useSubscription } from '@oppenheimer/frontend-core/react';
+import { createContext, type RefObject, useContext, useMemo, useRef, useState } from 'react';
 
 /**
  * The chat's scrolling pane, for what inside it moves the scroll: the pane,
@@ -83,29 +76,34 @@ export function useSentGlide(sentId: string | undefined): void {
   if (sentId !== named.id) setNamed({ id: sentId, glide });
   const opened = useRef(glide);
   const anchor = useRef<HTMLElement | null>(null);
+  const newest = useLatest(sentId);
+  // The gliding message as it is drawn now: another element once its stored
+  // message takes the place of the one drawn on send.
+  const anchorIn = (box: HTMLElement) => {
+    const id = newest.current;
+    if (anchor.current && id !== undefined && anchor.current.dataset.messageId !== id) {
+      anchor.current = sentElement(box, id);
+    }
+    return anchor.current;
+  };
 
-  // Sizes the room to the pane and the transcript as they change, DOM state outside React.
-  useEffect(() => {
+  // Sizes the room to the pane and the transcript as they change.
+  useSubscription(pane, () => {
     const box = pane?.scroller.current;
     const room = pane?.room.current;
     const transcript = room?.previousElementSibling;
     if (!box || !room || !transcript || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => reserve(box, room, anchor.current));
+    const observer = new ResizeObserver(() => reserve(box, room, anchorIn(box)));
     observer.observe(box);
     observer.observe(transcript);
     return () => observer.disconnect();
-  }, [pane]);
+  });
 
-  // The anchor follows the message you sent onto the element that now draws it.
-  useLayoutEffect(() => {
-    const box = pane?.scroller.current;
-    if (!box || sentId === undefined || anchor.current?.dataset.messageId === sentId) return;
-    if (anchor.current) anchor.current = sentElement(box, sentId);
-  }, [pane, sentId]);
-
-  // Glides each new send to the top, a frame loop over the pane's scroll; a
-  // layout effect, so it holds the scroll before the pane follows the growth.
-  useLayoutEffect(() => {
+  // Glides each new send to the top, a frame loop over the pane's scroll. Before
+  // paint, so it holds the scroll before the pane follows the growth. A new
+  // pane value stops the glide under way, as a new send does.
+  const send = useMemo(() => (glide === undefined ? null : { pane, glide }), [pane, glide]);
+  const slide = () => {
     const box = pane?.scroller.current;
     const room = pane?.room.current;
     if (!pane || !box || !room || glide === undefined || glide === opened.current) return;
@@ -120,9 +118,8 @@ export function useSentGlide(sentId: string | undefined): void {
     }
 
     const rest = padding(box).top;
-    // Read through the anchor: the message's element changes when the stored one takes its place.
     const offset = () =>
-      (anchor.current ?? element).getBoundingClientRect().top - box.getBoundingClientRect().top;
+      (anchorIn(box) ?? element).getBoundingClientRect().top - box.getBoundingClientRect().top;
     const from = Math.min(Math.max(offset(), rest), box.clientHeight);
     const start = performance.now();
     let left = box.scrollTop;
@@ -151,7 +148,8 @@ export function useSentGlide(sentId: string | undefined): void {
       if (frame !== undefined) cancelAnimationFrame(frame);
       pane.hold(false);
     };
-  }, [pane, glide]);
+  };
+  useSubscription(send, slide, { beforePaint: true });
 }
 
 /** The element that draws the message, by its id. */

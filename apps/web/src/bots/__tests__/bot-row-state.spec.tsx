@@ -81,4 +81,15 @@ describe('a bot row’s state', () => {
     renderHook(() => useClearBotUnreadOnOpen('b1'));
     expect(state(false).unread).toBe(false);
   });
+
+  it('keeps a mark made while the chat is open, until the reader comes back to it', () => {
+    const chat = renderHook((id: string) => useClearBotUnreadOnOpen(id), { initialProps: 'b1' });
+    const menu = renderHook(() => useBotUnread('b1'));
+    act(() => menu.result.current.setUnread(true));
+    chat.rerender('b1');
+    expect(menu.result.current.unread).toBe(true);
+    act(() => chat.rerender('b2'));
+    act(() => chat.rerender('b1'));
+    expect(menu.result.current.unread).toBe(false);
+  });
 });

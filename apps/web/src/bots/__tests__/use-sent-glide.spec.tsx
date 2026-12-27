@@ -1,5 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react';
-import { useRef } from 'react';
+import { Component, type ReactNode, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { ChatScroll, useSentGlide } from '../hooks/use-sent-glide';
@@ -10,14 +10,30 @@ import { ChatScroll, useSentGlide } from '../hooks/use-sent-glide';
  * had already sent (it opens where it is), and the glide pulling back down a
  * reader who took hold of the scroll mid-way, the stored message that takes
  * the place of one drawn on send gliding it again, and a second send made
- * while the first is answering not gliding at all.
+ * while the first is answering not gliding at all. Also: the scroll held only
+ * once the browser drew the send, so the pane follows the growth first; and the
+ * room sized from a drawn message that its stored one has replaced.
  */
 
 let held = false;
+/** Whether the glide held the scroll as the last commit was about to paint. */
+let heldAtPaint = false;
+let resize: (() => void) | undefined;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
-  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  vi.stubGlobal(
+    'ResizeObserver',
+    class extends ResizeObserverStub {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        resize = () => this.resize();
+      }
+      override disconnect() {
+        resize = undefined;
+      }
+    },
+  );
 });
 
 afterEach(() => {
@@ -28,6 +44,16 @@ afterEach(() => {
 function Transcript({ sent }: { sent: string[] }) {
   useSentGlide(sent.at(-1));
   return sent.map((id) => <div key={id} data-message-id={id} />);
+}
+
+/** Told of each commit after the transcript's own layout work, before the browser draws. */
+class BeforePaint extends Component<{ children: ReactNode }> {
+  override componentDidUpdate() {
+    heldAtPaint = held;
+  }
+  override render() {
+    return this.props.children;
+  }
 }
 
 function Harness({ sent }: { sent: string[] }) {
@@ -45,9 +71,11 @@ function Harness({ sent }: { sent: string[] }) {
     >
       <div ref={scroller} data-testid="scroller">
         <div>
-          <Transcript sent={sent} />
+          <BeforePaint>
+            <Transcript sent={sent} />
+          </BeforePaint>
         </div>
-        <div ref={room} />
+        <div ref={room} data-testid="room" />
       </div>
     </ChatScroll>
   );
@@ -136,5 +164,31 @@ describe('useSentGlide', () => {
     act(() => vi.advanceTimersByTime(400));
     view.rerender(<Harness sent={['m1', 'sending:a', 'sending:b']} />);
     expect(held).toBe(true);
+  });
+
+  it('holds the scroll before the send is drawn, and lets go when the chat closes mid-way', () => {
+    const view = render(<Harness sent={['m1']} />);
+    measure(view.getByTestId('scroller'));
+    view.rerender(<Harness sent={['m1', 'm2']} />);
+    expect(heldAtPaint).toBe(true);
+    view.unmount();
+    expect(held).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(resize).toBeUndefined();
+  });
+
+  it('sizes the room from the stored message once it takes the drawn one’s place', () => {
+    const view = render(<Harness sent={['m1']} />);
+    const box = view.getByTestId('scroller');
+    const room = view.getByTestId('room');
+    measure(box);
+    resize?.();
+    expect(room.style.height).toBe('0px');
+
+    view.rerender(<Harness sent={['m1', 'sending:a']} />);
+    expect(room.style.height).toBe('300px');
+    view.rerender(<Harness sent={['m1', 'm2']} />);
+    resize?.();
+    expect(room.style.height).toBe('300px');
   });
 });
