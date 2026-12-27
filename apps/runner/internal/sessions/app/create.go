@@ -355,19 +355,22 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 	}); err != nil {
 		return domain.Session{}, err
 	}
-	// A stage that fails from here leaves no pane behind: the session never
-	// became one, and a terminal nothing is running in is not a session.
-	abandon := func(err error) (domain.Session, error) {
-		_ = s.terminals.Kill(context.WithoutCancel(ctx), session.TmuxName())
-		return domain.Session{}, err
-	}
+	// A create that ends early from here, by an error or a panic, leaves no
+	// pane behind: the session never became one, and a terminal nothing is
+	// running in is not a session.
+	made := false
+	defer func() {
+		if !made {
+			_ = s.terminals.Kill(context.WithoutCancel(ctx), session.TmuxName())
+		}
+	}()
 	// The pane exists, so an attach waiting on it may go. Nothing else changes:
 	// the create holds its lane to the end, so a stop, a list or an unpair
 	// still see the session only once it has landed.
 	s.paneReady(session)
 
 	if err := s.checkout(ctx, in, session, run); err != nil {
-		return abandon(err)
+		return domain.Session{}, err
 	}
 	session.State = domain.StateStarting
 	if err := run(domain.StageEvent{Stage: domain.StageAgent}, func() error {
@@ -397,9 +400,10 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 		// Leave the worktree and its folder: they are on disk, the work in
 		// them is the user's, and a half-created session they can see beats
 		// one that vanished.
-		return abandon(err)
+		return domain.Session{}, err
 	}
 	session.Unfinished = nil
+	made = true
 	return session, nil
 }
 

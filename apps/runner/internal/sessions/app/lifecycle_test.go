@@ -518,6 +518,9 @@ func TestACreateThatPanickedCanBeSentAgainAndClosed(t *testing.T) {
 		_, _ = h.svc.Create(ctx, in)
 	}()
 
+	if up, err := h.terminals.Has(ctx, "opp-s-1"); err != nil || up {
+		t.Fatalf("the terminal of a create that panicked: up %v, err %v; want it gone", up, err)
+	}
 	in.Progress = nil
 	if _, err := h.svc.Create(ctx, in); err != nil {
 		t.Fatalf("the create sent again: %v", err)

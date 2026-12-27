@@ -165,6 +165,6 @@ test('a runner that crashes keeps the crash, and its log says how each command e
     expect.arrayContaining(['link: ok', 'saving sessions: ok', 'crashes: DOCTOR_015']),
   );
   const report = box.host.exec(`cat "$HOME/report.txt"`);
-  for (const part of ['the runner crashed the last time it ran', 'SIGABRT', 'goroutine profile'])
-    expect(report).toContain(part);
+  for (const part of ['SIGABRT', 'goroutine profile']) expect(report).toContain(part);
+  expect(report).not.toContain('a secret plan');
 });

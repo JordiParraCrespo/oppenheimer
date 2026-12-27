@@ -793,8 +793,9 @@ needs a link message and is open question 10.
 
 **What the log says** (2026-12-27). Each command off the link has one line
 in `log/runner.log` once it is over: its type, its id and session, how long
-it waited in its lane and ran, and `command done`, or `command failed` with
-the code and detail the console was given. The ones a console sends many a
+it waited in its lane and ran, and `command done`, `command cut short` for a
+create that a stop or a close ended, or `command failed` with the code and
+detail the console was given. The ones a console sends many a
 minute, as somebody types or looks around, are written at `debug`, unless they
 failed or took 10 s. A line never holds what a command carries (a prompt, a
 file, a key); the detail of one that failed is the console's own message, which may name
