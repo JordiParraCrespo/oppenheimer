@@ -30,6 +30,16 @@ only the standard library.
 
 - `New(w, Options)` — JSON or text handler at the given level, stamped with
   `service` and `version`.
+- `Rotating(stream, path, Rotation)` (darwin, linux): `stream` as a writer
+  that keeps `path` under a size and a few older files beside it, for a
+  process whose service manager appends to a file and never rotates it. A
+  stream that is not that file is left as it is.
+
+`crash/crash.go`
+
+- `Record(dir)` has the Go runtime write a crash of this process to `dir`,
+  and returns the one that ended the last process, once. `Kept(dir)` lists the
+  five kept. A process killed from outside leaves nothing.
 
 `filelock/filelock.go` (darwin, linux)
 

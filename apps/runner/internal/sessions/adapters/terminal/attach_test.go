@@ -257,7 +257,7 @@ type heldLanes struct {
 	queued int
 }
 
-func (p *heldLanes) Run(string, func()) {
+func (p *heldLanes) Run(string, link.Body, func()) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.queued++

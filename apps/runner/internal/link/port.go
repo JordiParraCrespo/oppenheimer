@@ -13,8 +13,12 @@ type Port interface {
 	Streams() *Streams
 	// Fail answers commandID with command.failed, its code read off err.
 	Fail(commandID string, err error)
-	// Run queues job on lane, after the jobs already waiting there.
-	Run(lane string, job func())
+	// Run queues job, what m asks for, on lane, after the jobs already waiting
+	// there.
+	Run(lane string, m Body, job func())
+	// Go runs job, what m asks for, at once and off the read loop, beside
+	// whatever else is running.
+	Go(m Body, job func())
 	Life() context.Context
 }
 

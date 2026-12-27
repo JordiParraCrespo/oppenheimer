@@ -50,22 +50,22 @@ func (h *Handler) Takes() []link.Take {
 			// Starting a simulator-server takes seconds: off the read loop.
 			streams := h.port.Streams()
 			epoch := streams.Epoch()
-			go func() {
+			h.port.Go(m, func() {
 				if streams.Live(epoch) {
 					h.deviceAttach(m, epoch)
 				}
-			}()
+			})
 		}),
 		link.On(func(m link.DeviceInput) {
 			// A gesture takes a round trip to Argent. One lane per device
 			// attachment, so a tap and the text after it land in order.
-			h.port.Run(fmt.Sprintf("device:%d", m.AttachmentID), func() { h.deviceInput(m) })
+			h.port.Run(fmt.Sprintf("device:%d", m.AttachmentID), m, func() { h.deviceInput(m) })
 		}),
 		link.On(func(m link.DeviceSelect) {
 			// Opening the new device's screen takes seconds: off the read
 			// loop, on the attachment's lane, so a pick lands after the input
 			// sent before it and two picks never overlap.
-			h.port.Run(fmt.Sprintf("device:%d", m.AttachmentID), func() { h.deviceSelect(m) })
+			h.port.Run(fmt.Sprintf("device:%d", m.AttachmentID), m, func() { h.deviceSelect(m) })
 		}),
 		link.On(func(m link.DeviceDetach) {
 			h.dropScreen(m.AttachmentID)

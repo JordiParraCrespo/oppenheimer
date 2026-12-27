@@ -60,6 +60,19 @@ func (h *linkHandler) createCloud(ctx context.Context, m link.SessionCreate) {
 	if _, running := h.cloudStarts.LoadOrStore(m.SessionID, true); running {
 		return
 	}
+	returned := false
+	defer func() {
+		// A start that panicked is one that failed: it may be sent again.
+		if !returned {
+			h.cloudStarts.Delete(m.SessionID)
+		}
+	}()
+	h.startCloud(ctx, m)
+	returned = true
+}
+
+// startCloud is createCloud past the mark that keeps it to one at a time.
+func (h *linkHandler) startCloud(ctx context.Context, m link.SessionCreate) {
 	ledger := newCloudLedger(h.daemon.Paths.State())
 	if started, ok := ledger.find(m.SessionID, h.account()); ok {
 		h.reportCloudStarted(m.SessionID, started)

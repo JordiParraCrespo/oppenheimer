@@ -790,6 +790,16 @@ gets each missing tool onto the host. Asking for the install from the
 console — a session for an agent the host lacks offering to install it —
 needs a link message and is open question 10.
 
+**What the log says** (2026-12-27). Each command off the link has one line
+in `log/runner.log` once it is over: its type, its id and session, how long
+it waited in its lane and ran, and `command done`, or `command failed` with
+the code and detail the console was given. The ones a console sends many a
+minute, as somebody types or looks around, are written at `debug`, unless they
+failed or took 10 s. A line never holds what a command carries (a prompt, a
+file, a key); the detail of one that failed is the console's own message, which may name
+a folder or a program, or quote a pattern that does not read. Before, the log had a line only for a failure, with an id and no
+type, and a command that never ended left nothing to compare.
+
 ### 11. State on disk
 
 One tree, named here and pointed at from `runner-install-and-update.md`:
@@ -806,7 +816,7 @@ One tree, named here and pointed at from `runner-install-and-update.md`:
   images/<session>/    0700  files pasted into or attached to a session's prompt (images, PDF, text), 0600 each, named by command id; dropped when the tmux session ends (stop, close, a reboot)
   bin/                       runner-<version> binaries and the `current` symlink (`runner-install-and-update.md` §5)
   run/                       runner.sock, runner.lock, sessions.lock
-  log/                       runner.log, rotated at 10 MB × 3
+  log/                       runner.log and runner.err.log, each rotated at 10 MB × 3; crash-<time>.txt, the last five
 ~/oppenheimer/<account>/<workspace>/{repos/<store>.git, sessions/<slug>/<dir>}   the work folder, the user's code (`../sessions/session-places.md` §2)
 ```
 
@@ -860,6 +870,8 @@ offline. Logs never contain PTY bytes or tokens.
 | `claude` missing | Session starts; the terminal shows the install hint |
 | Disk nearly full | Status event and a banner before the failure, refuse new sessions under the floor |
 | Branch push rejected on close | Session closes, worktree kept, event carries the git error |
+| A command meets a bug in the runner (a panic) | That command fails with `RUNNER_500`, a create also as `session.failed`; the stack is in the log, and every other session goes on |
+| The runner itself crashes | The service manager starts it again; what the runtime printed, every goroutine included, is kept as `log/crash-<time>.txt`, and the next start's log says when and why. A process killed from outside (memory, `SIGKILL`) leaves nothing |
 | A second runner starts | Fails on the lock with `RUNNER_001`, never a split brain |
 
 ### 13. Configuration

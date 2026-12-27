@@ -38,61 +38,62 @@ func (h *linkHandler) takes() []link.Take {
 		// A session's commands share its lane, so a watch, a listing or a stop
 		// sent right after its create finds the session the create made.
 		link.On(func(m link.SessionCreate) {
-			h.lanes.run(m.SessionID, func() { h.create(h.life, m) })
+			h.run(m.SessionID, m, func() { h.create(h.life, m) })
 		}),
 		link.On(func(m link.SessionImage) {
-			h.lanes.run(m.SessionID, func() { h.file(h.life, m) })
+			h.run(m.SessionID, m, func() { h.file(h.life, m) })
 		}),
 		link.On(func(m link.SessionWatch) {
-			h.lanes.run(m.SessionID, func() { h.watch(m) })
+			h.run(m.SessionID, m, func() { h.watch(m) })
 		}),
 		link.On(func(m link.SessionUnwatch) {
-			h.lanes.run(m.SessionID, func() { h.view().Unwatch(m.SessionID, m.WatchID) })
+			h.run(m.SessionID, m, func() { h.view().Unwatch(m.SessionID, m.WatchID) })
 		}),
 		link.On(func(m link.SessionWindowsList) {
-			h.lanes.run(m.SessionID, func() { h.windows(h.life, m.CommandID, m.SessionID, 0) })
+			h.run(m.SessionID, m, func() { h.windows(h.life, m.CommandID, m.SessionID, 0) })
 		}),
 		link.On(func(m link.SessionStop) {
-			h.ending(m.SessionID, m.CommandID, func() error { return h.stop(h.life, m) })
+			h.ending(m, func() error { return h.stop(h.life, m) })
 		}),
 		link.On(func(m link.SessionRestart) {
-			h.command(m.SessionID, m.CommandID, func() error { return h.restart(h.life, m) })
+			h.command(m, func() error { return h.restart(h.life, m) })
 		}),
 		link.On(func(m link.SessionClose) {
-			h.ending(m.SessionID, m.CommandID, func() error { return h.close(h.life, m) })
+			h.ending(m, func() error { return h.close(h.life, m) })
 		}),
 		link.On(func(m link.SessionWindowOpen) {
-			h.command(m.SessionID, m.CommandID, func() error { return h.openWindow(h.life, m) })
+			h.command(m, func() error { return h.openWindow(h.life, m) })
 		}),
 		link.On(func(m link.SessionWindowClose) {
-			h.command(m.SessionID, m.CommandID, func() error { return h.closeWindow(h.life, m) })
+			h.command(m, func() error { return h.closeWindow(h.life, m) })
 		}),
 
 		// The host's own run each on a lane of theirs: a preflight must not
 		// queue behind a download that can take minutes.
 		link.On(func(m link.HostPreflight) {
-			h.lanes.run(laneHostPreflight, func() { h.preflight(h.life, m.CommandID) })
+			h.run(laneHostPreflight, m, func() { h.preflight(h.life, m.CommandID) })
 		}),
 		link.On(func(m link.HostUpdate) {
-			h.lanes.run(laneHostUpdate, func() { h.update(h.life, m) })
+			h.run(laneHostUpdate, m, func() { h.update(h.life, m) })
 		}),
 		link.On(func(m link.RepositoryPrepare) {
 			// One lane per store, a repository in a workspace: a second pick
 			// of the same one waits for the first rather than racing it, and
 			// other stores and every session go on meanwhile.
-			h.lanes.run(laneRepoPrepare+m.WorkspaceID+"/"+m.RepositoryFullName, func() { h.prepareRepository(h.life, m) })
+			h.run(laneRepoPrepare+m.WorkspaceID+"/"+m.RepositoryFullName, m, func() { h.prepareRepository(h.life, m) })
 		}),
 		link.On(func(m link.SharedPreviewGet) {
-			h.lanes.run(laneSharedPreview, func() { h.sharedPreview(m) })
+			h.run(laneSharedPreview, m, func() { h.sharedPreview(m) })
 		}),
 	}
 }
 
-// command runs do on lane, and answers commandID as failed when it fails.
-func (h *linkHandler) command(lane, commandID string, do func() error) {
-	h.lanes.run(lane, func() {
+// command runs do on its session's lane, and answers m as failed when it fails.
+func (h *linkHandler) command(m link.Body, do func() error) {
+	subject := link.SubjectOf(m)
+	h.run(subject.SessionID, m, func() {
 		if err := do(); err != nil {
-			h.fail(commandID, err)
+			h.fail(subject.CommandID, err)
 		}
 	})
 }
@@ -100,12 +101,13 @@ func (h *linkHandler) command(lane, commandID string, do func() error) {
 // ending is command for one that ends its session. It keeps its place in the
 // lane, but the commands ahead of it hear of it now: a create stuck in a clone
 // would otherwise have to finish a session nobody wants anymore.
-func (h *linkHandler) ending(sessionID, commandID string, do func() error) {
-	done := h.view().Ending(sessionID)
-	h.lanes.runOr(sessionID, func() {
+func (h *linkHandler) ending(m link.Body, do func() error) {
+	subject := link.SubjectOf(m)
+	done := h.view().Ending(subject.SessionID)
+	h.lanes.runOr(subject.SessionID, h.tracked(m, func() {
 		defer done()
 		if err := do(); err != nil {
-			h.fail(commandID, err)
+			h.fail(subject.CommandID, err)
 		}
-	}, done)
+	}), done)
 }

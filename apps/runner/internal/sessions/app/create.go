@@ -193,27 +193,28 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Session, e
 	if c == nil {
 		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", id)
 	}
-	// The files go to disk, then the record that names them, then the work: a
-	// runner that dies anywhere past here leaves a create that can be
-	// finished (finish), its first task included.
-	if session.Unfinished.Files, err = s.saveFiles(id, in.Files); err != nil {
-		s.end(c, domain.Session{}, err)
-		return domain.Session{}, err
-	}
-	if len(in.Files) == 0 && c.left != nil {
-		session.Unfinished.Files = c.left.Unfinished.Files
-	}
-	s.leave(session)
-	created, err := s.create(domain.WithSession(work, id), in, session)
-	// A create that was cancelled (the runner stopping, or a command that
-	// came to end the session) did not fail: it stays there to be finished.
-	// One that failed is answered as failed, and a retry sends it whole again.
-	if err != nil && work.Err() == nil {
-		s.forget(id)
-	}
-	err = cutShort(work, id, err)
-	s.end(c, created, err)
-	return created, err
+	return s.settle(c, func() (domain.Session, error) {
+		// The files go to disk, then the record that names them, then the work: a
+		// runner that dies anywhere past here leaves a create that can be
+		// finished (finish), its first task included.
+		files, err := s.saveFiles(id, in.Files)
+		if err != nil {
+			return domain.Session{}, err
+		}
+		session.Unfinished.Files = files
+		if len(in.Files) == 0 && c.left != nil {
+			session.Unfinished.Files = c.left.Unfinished.Files
+		}
+		s.leave(session)
+		created, err := s.create(domain.WithSession(work, id), in, session)
+		// A create that was cancelled (the runner stopping, or a command that
+		// came to end the session) did not fail: it stays there to be finished.
+		// One that failed is answered as failed, and a retry sends it whole again.
+		if err != nil && work.Err() == nil {
+			s.forget(id)
+		}
+		return created, cutShort(work, id, err)
+	})
 }
 
 // ErrCutShort is a create that did not fail but was stopped, by a command that
@@ -252,10 +253,10 @@ func (s *Service) finish(ctx context.Context, left domain.Session) (domain.Sessi
 	case c == nil:
 		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", left.ID)
 	}
-	created, err := s.create(domain.WithSession(work, left.ID), unfinishedInput(left), left)
-	err = cutShort(work, left.ID, err)
-	s.end(c, created, err)
-	return created, err
+	return s.settle(c, func() (domain.Session, error) {
+		created, err := s.create(domain.WithSession(work, left.ID), unfinishedInput(left), left)
+		return created, cutShort(work, left.ID, err)
+	})
 }
 
 // unfinished is what is recorded of the create for finish.
@@ -601,6 +602,18 @@ func (s *Service) end(c *creation, session domain.Session, err error) {
 	c.result, c.err = session, err
 	s.mu.Unlock()
 	close(c.done)
+}
+
+// errBroke is what the creates that joined one which panicked are answered.
+var errBroke = errors.New("a bug in the runner stopped the session from being created")
+
+// settle does the work of c and ends it with the outcome. A panic ends it too,
+// on its way up: the next command for the session would wait for ever for a
+// create nobody is making.
+func (s *Service) settle(c *creation, work func() (domain.Session, error)) (session domain.Session, err error) {
+	err = errBroke
+	defer func() { s.end(c, session, err) }()
+	return work()
 }
 
 // wait is a joined create: the first one's outcome, or ctx's end.

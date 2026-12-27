@@ -47,7 +47,7 @@ func (h *Handler) LinkUp() {}
 func (h *Handler) Takes() []link.Take {
 	return []link.Take{
 		link.On(func(m link.PortList) {
-			h.port.Run(lanePortList+m.SessionID, func() { h.list(h.port.Life(), m) })
+			h.port.Run(lanePortList+m.SessionID, m, func() { h.list(h.port.Life(), m) })
 		}),
 		link.On(func(m link.PortOpen) {
 			// One per connection a page makes, so never queued behind another.
@@ -56,11 +56,11 @@ func (h *Handler) Takes() []link.Take {
 			streams := h.port.Streams()
 			epoch := streams.Epoch()
 			streams.Dialing(m.AttachmentID)
-			go func() {
+			h.port.Go(m, func() {
 				if streams.Live(epoch) {
 					h.open(m, epoch)
 				}
-			}()
+			})
 		}),
 		link.On(func(m link.PortClose) {
 			link.HangUpTunnel(h.port.Streams(), m.AttachmentID)

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/filelock"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
@@ -36,6 +37,7 @@ func (d *Daemon) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) 
 	}
 	defer release()
 
+	d.noteCrash(logger)
 	// Before anything else that can fail: a new version that crashes here is
 	// only rolled back if the crash was counted.
 	stopped, rolledBack := d.noteBoot(ctx, logger)
@@ -74,6 +76,19 @@ func (d *Daemon) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) 
 	err = daemon.Run(ctx)
 	logger.Info("runner stopped")
 	return err
+}
+
+// noteCrash says in the log how the last process ended, if it crashed, and has
+// this one leave the same trace.
+func (d *Daemon) noteCrash(logger *slog.Logger) {
+	last, err := crash.Record(d.Paths.Log())
+	if err != nil {
+		logger.Warn("a crash of this runner would not be kept", slog.Any("error", err))
+	}
+	if last != nil {
+		logger.Error("the runner crashed the last time it ran",
+			slog.Time("at", last.At), slog.String("reason", last.Reason), slog.String("report", last.Path))
+	}
 }
 
 // parts is everything the daemon runs, in the order it starts; it stops in

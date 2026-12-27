@@ -48,7 +48,8 @@ func (p *recordingPort) Fail(commandID string, _ error) {
 	defer p.mu.Unlock()
 	p.failed = append(p.failed, commandID)
 }
-func (p *recordingPort) Run(_ string, job func()) {
+func (p *recordingPort) Go(_ link.Body, job func()) { go job() }
+func (p *recordingPort) Run(_ string, _ link.Body, job func()) {
 	p.jobs.Add(1)
 	go func() {
 		defer p.jobs.Done()

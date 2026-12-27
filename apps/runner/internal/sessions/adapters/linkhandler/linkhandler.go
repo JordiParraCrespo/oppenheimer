@@ -87,23 +87,23 @@ func (h *Handler) LinkUp() {}
 func (h *Handler) Takes() []link.Take {
 	return []link.Take{
 		link.On(func(m link.TranscriptRead) {
-			h.port.Run(laneTranscriptRead, func() { h.transcriptRead(m) })
+			h.port.Run(laneTranscriptRead, m, func() { h.transcriptRead(m) })
 		}),
 		link.On(func(m link.SessionChangesRead) {
 			// The read's time starts now, not when it leaves the lane: the
 			// control plane's wait does, and reads queue behind each other.
 			arrived := time.Now()
-			h.port.Run(laneChangesRead, func() { h.ChangesRead(h.port.Life(), arrived, m) })
+			h.port.Run(laneChangesRead, m, func() { h.ChangesRead(h.port.Life(), arrived, m) })
 		}),
 		link.On(func(m link.CloudReply) {
 			// A round trip to claude.ai, and its budget starts on arrival.
 			received := time.Now()
-			h.port.Run(laneCloudReply+m.CloudSessionID, func() { h.CloudReply(h.port.Life(), m, received) })
+			h.port.Run(laneCloudReply+m.CloudSessionID, m, func() { h.CloudReply(h.port.Life(), m, received) })
 		}),
 		link.On(func(m link.TerminalDrive) {
 			// One lane per session, so two drives of one terminal type in
 			// the order they were sent and never into each other.
-			h.port.Run(laneTerminal+m.SessionID, func() { h.driveTerminal(h.port.Life(), m) })
+			h.port.Run(laneTerminal+m.SessionID, m, func() { h.driveTerminal(h.port.Life(), m) })
 		}),
 	}
 }

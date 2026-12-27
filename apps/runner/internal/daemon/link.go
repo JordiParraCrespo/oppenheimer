@@ -82,6 +82,8 @@ type linkHandler struct {
 	endLife context.CancelFunc
 	// lanes orders each session's commands off the read loop.
 	lanes *lanes
+	// commands writes the log line of each command (link_commands.go).
+	commands commandLog
 
 	// devices, ports and desktop are the machine's, which every account's link
 	// serves. One the host does not offer is its module's zero value, and the
@@ -278,6 +280,7 @@ func (h *linkHandler) Frame(_ context.Context, attachmentID uint32, bytes []byte
 // account gate let it through. One nobody could take is answered as failed, so
 // the control plane says why instead of waiting it out.
 func (h *linkHandler) Message(_ context.Context, msg link.Message) {
+	defer h.survive(msg.Subject)
 	if h.refusedForAccount(msg) {
 		return
 	}
@@ -286,12 +289,8 @@ func (h *linkHandler) Message(_ context.Context, msg link.Message) {
 		return
 	}
 	h.logger.Warn("a message from the control plane was not taken", slog.String("type", msg.Type), slog.Any("error", err))
-	// Only the id: any other field may be what did not read.
-	var m struct {
-		CommandID string `json:"commandId"`
-	}
-	if !answersThisHost(msg.Type) && msg.Decode(&m) == nil && m.CommandID != "" {
-		h.fail(m.CommandID, fmt.Errorf("%s: %w", msg.Type, err))
+	if commandID := msg.Subject().CommandID; !answersThisHost(msg.Type) && commandID != "" {
+		h.fail(commandID, fmt.Errorf("%s: %w", msg.Type, err))
 	}
 }
 
@@ -330,7 +329,9 @@ func (h *linkHandler) fail(commandID string, err error) {
 			detail = pe.Detail
 		}
 	}
-	h.logger.Warn("command failed", slog.String("command", commandID), slog.String("code", code), slog.String("detail", detail))
+	if !h.commands.failed(commandID, &problem.Error{Code: code, Detail: detail}) {
+		h.logger.Warn("command failed", slog.String("command", commandID), slog.String("code", code), slog.String("detail", detail))
+	}
 	_ = h.client.Send(link.CommandFailed{Type: "command.failed", CommandID: commandID, Code: code, Detail: truncate(detail, 500)})
 }
 

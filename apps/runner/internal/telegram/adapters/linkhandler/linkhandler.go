@@ -89,7 +89,7 @@ func (h *Handler) LinkUp() {
 func (h *Handler) Takes() []link.Take {
 	return []link.Take{
 		link.On(func(m link.TelegramLink) {
-			h.port.Run(laneLink, func() {
+			h.port.Run(laneLink, m, func() {
 				if h.bot == nil {
 					h.port.Fail(m.CommandID, domain.ErrNotConnected.WithDetail("this host offers no Telegram bot"))
 					return
@@ -102,7 +102,7 @@ func (h *Handler) Takes() []link.Take {
 			})
 		}),
 		link.On(func(m link.TelegramUnlink) {
-			h.port.Run(laneLink, func() {
+			h.port.Run(laneLink, m, func() {
 				if h.bot == nil {
 					_ = h.port.Send(link.TelegramState{Type: link.TypeTelegramState, State: string(domain.StateUnlinked)})
 					return
@@ -113,11 +113,11 @@ func (h *Handler) Takes() []link.Take {
 			})
 		}),
 		link.On(func(m link.TelegramSend) {
-			h.port.Run(laneSend, func() { h.send(m) })
+			h.port.Run(laneSend, m, func() { h.send(m) })
 		}),
 		link.On(func(m link.TelegramAck) {
 			if h.bot != nil {
-				h.port.Run(laneAck, func() { h.bot.Ack(h.port.Life(), m.Keys) })
+				h.port.Run(laneAck, m, func() { h.bot.Ack(h.port.Life(), m.Keys) })
 			}
 		}),
 	}
