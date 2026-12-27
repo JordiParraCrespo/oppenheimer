@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
 import type { UseFormReturn } from 'react-hook-form';
 import type { ProfileFormValues } from '../profile-form';
 
@@ -16,12 +16,11 @@ export function useSettledFields(
   }: Pick<UseFormReturn<ProfileFormValues>, 'getValues' | 'getFieldState' | 'resetField'>,
   { firstName, lastName, username }: ProfileFormValues,
 ) {
-  // Synchronises React Hook Form's store with the saved profile. Called after
-  // `useForm`, so its own reset to the new values has already run.
-  useEffect(() => {
+  // Called after `useForm`, so its own reset to the new values has already run.
+  useOncePer(JSON.stringify([firstName, lastName, username]), () => {
     const saved = { firstName, lastName, username };
     for (const name of ['firstName', 'lastName', 'username'] as const) {
       if (getFieldState(name).isDirty && getValues(name) === saved[name]) resetField(name);
     }
-  }, [firstName, lastName, username, getValues, getFieldState, resetField]);
+  });
 }

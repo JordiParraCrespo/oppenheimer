@@ -1,12 +1,13 @@
 import type { InstallationEntity } from '@oppenheimer/frontend-consumer';
 import { useConnectInstallation } from '@oppenheimer/frontend-consumer/react';
-import { useEffect, useRef } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useRef } from 'react';
 
 /**
  * Exchange the `installation_id`, `code` and `state` GitHub put on the return
  * leg, once per state: both are one-shot and a second POST fails, so
- * `exchanged` guards against React's dev double invoke and a mid-flight
- * re-render.
+ * `exchanged` also stops the same state coming back after the address was
+ * cleared, which `useOncePer` alone would run again.
  *
  * **No state, no post.** The state is the nonce this console minted on
  * Connect; a callback without one (someone else's half-finished install link,
@@ -37,13 +38,13 @@ export function useConnectInstallationCallback(
   const { mutate, data: connected, isPending, error } = useConnectInstallation();
   const exchanged = useRef<string | null>(null);
 
-  useEffect(() => {
+  useOncePer(githubInstallationId && code && state ? state : null, () => {
     if (!githubInstallationId || !code || !state) return;
     if (exchanged.current === state) return;
     exchanged.current = state;
 
     mutate({ githubInstallationId, code, state }, { onSuccess: () => onExchanged?.() });
-  }, [githubInstallationId, code, state, onExchanged, mutate]);
+  });
 
   return {
     isExchanging: isPending,
