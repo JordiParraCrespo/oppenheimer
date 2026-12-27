@@ -1,6 +1,7 @@
 import type { ChatPendingPermission } from '@oppenheimer/frontend-consumer';
 import { useSubscription } from '@oppenheimer/frontend-core/react';
 import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatFindHighlights } from '../session-chat/hooks/use-chat-find-highlights';
 import { useEarlierOnReach } from '../session-chat/hooks/use-earlier-on-reach';
@@ -66,6 +67,19 @@ describe('useEarlierOnReach', () => {
     expect(observers).toHaveLength(1);
     act(() => watching()[0].reach());
     expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('looks only after the chat has scrolled itself to its end', () => {
+    const seenAtScroll: number[] = [];
+    function Chat() {
+      const top = useEarlierOnReach(vi.fn());
+      // Where the chat's own hook puts its scroll at the end.
+      useEffect(() => void seenAtScroll.push(observers.length), []);
+      return <p ref={top} />;
+    }
+    render(<Chat />);
+    expect(seenAtScroll).toEqual([0]);
+    expect(watching()).toHaveLength(1);
   });
 
   it('draws nothing once the chat has closed', () => {
