@@ -109,15 +109,6 @@ func Encode(entry Entry) [][]byte {
 	return [][]byte{encoded}
 }
 
-// AssistantEntry is one assistant line of the chat's transcript. It names
-// no model, for an agent whose transcript does not say which one answered.
-func AssistantEntry(id, at string, blocks ...Block) [][]byte {
-	return Encode(Entry{
-		Type: "assistant", UUID: id, Timestamp: at,
-		Message: Message{Role: "assistant", Content: blocks},
-	})
-}
-
 // CompactValue cuts every string in a tool's input to max bytes, which keeps
 // a short command whole and a file the tool wrote to its head.
 func CompactValue(value any, max int) (any, bool) {

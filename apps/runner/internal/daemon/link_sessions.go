@@ -11,12 +11,12 @@ import (
 	"errors"
 	"slices"
 	"time"
-	"unicode/utf16"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 func (h *linkHandler) create(ctx context.Context, m link.SessionCreate) {
@@ -264,7 +264,7 @@ func (h *linkHandler) windows(ctx context.Context, commandID, sessionID string, 
 		if len(listed) == sessionWindowsMax {
 			break
 		}
-		window := link.Window{Index: w.Index, Name: truncate(w.Name, windowNameMax)}
+		window := link.Window{Index: w.Index, Name: wiretext.Fit(w.Name, windowNameMax)}
 		if w.Waiting {
 			window.AgentMissing = &link.WindowAgentMissing{Install: w.Install}
 		}
@@ -301,22 +301,10 @@ func (h *linkHandler) diagnose(ctx context.Context, commandID string) {
 	for _, finding := range found {
 		out.Findings = append(out.Findings, link.HostFinding{
 			Check: finding.Check, Status: string(finding.Status), Code: finding.Code,
-			Says: sentence(finding.Says), Fix: sentence(finding.Fix), Since: finding.Since,
+			Says: wiretext.Fit(finding.Says, link.HostFindingMaxText), Fix: wiretext.Fit(finding.Fix, link.HostFindingMaxText), Since: finding.Since,
 		})
 	}
 	_ = h.client.Send(out)
-}
-
-// sentence is text as long as a finding may be. The limit counts UTF-16
-// units.
-func sentence(text string) string {
-	units := 0
-	for i, character := range text {
-		if units += utf16.RuneLen(character); units > link.HostFindingMaxText {
-			return text[:i]
-		}
-	}
-	return text
 }
 
 // prepareRepository gets a repository ready for the create a person is about to

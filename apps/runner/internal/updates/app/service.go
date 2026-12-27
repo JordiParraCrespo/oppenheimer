@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
@@ -350,16 +349,5 @@ func (s *Service) rollBack(ctx context.Context, state domain.State, reason strin
 
 // State exposes the record for `runner status`.
 func (s *Service) State() (domain.State, error) {
-	state, err := s.state.Load()
-	if err != nil && !errors.Is(err, errNoState) {
-		return domain.State{}, err
-	}
-	return state, nil
+	return s.state.Load()
 }
-
-var errNoState = errors.New("no update has been recorded")
-
-// ErrNoState is what a StateStore may return for a host that never updated;
-// State reads it as an empty record. The file store answers an empty record
-// instead.
-func ErrNoState() error { return errNoState }

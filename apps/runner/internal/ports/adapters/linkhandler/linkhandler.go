@@ -11,6 +11,7 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // lanePortList prefixes one lane per session: reading every process's
@@ -84,7 +85,7 @@ func (h *Handler) list(ctx context.Context, m link.PortList) {
 		if len(ports) == listingMax {
 			break
 		}
-		ports = append(ports, link.ListedPort{Port: l.Port, Process: cut(l.Process, 100)})
+		ports = append(ports, link.ListedPort{Port: l.Port, Process: wiretext.Fit(l.Process, 100)})
 	}
 	_ = h.port.Send(link.PortListing{Type: link.TypePortListing, CommandID: m.CommandID, Ports: ports})
 }
@@ -110,12 +111,4 @@ func (h *Handler) open(m link.PortOpen, epoch uint64) {
 	}
 	_ = h.port.Send(link.PortOpened{Type: link.TypePortOpened, AttachmentID: t.ID()})
 	t.Start(ctx)
-}
-
-// cut keeps the first n bytes of s.
-func cut(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }

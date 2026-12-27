@@ -21,6 +21,7 @@ import (
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // Host commands run off the read loop too, each on a lane of its own: a
@@ -332,22 +333,15 @@ func (h *linkHandler) fail(commandID string, err error) {
 	if !h.commands.failed(commandID, &problem.Error{Code: code, Detail: detail}) {
 		h.logger.Warn("command failed", slog.String("command", commandID), slog.String("code", code), slog.String("detail", detail))
 	}
-	_ = h.client.Send(link.CommandFailed{Type: "command.failed", CommandID: commandID, Code: code, Detail: truncate(detail, 500)})
+	_ = h.client.Send(link.CommandFailed{Type: "command.failed", CommandID: commandID, Code: code, Detail: wiretext.Fit(detail, 500)})
 }
 
 func failurePayload(err error) map[string]any {
-	payload := map[string]any{"detail": truncate(err.Error(), 500)}
+	payload := map[string]any{"detail": wiretext.Fit(err.Error(), 500)}
 	if pe := problem.From(err); pe != nil && pe.Code != "" {
 		payload["code"] = pe.Code
 	}
 	return payload
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }
 
 // unseal opens what the control plane sealed to this link's identity.

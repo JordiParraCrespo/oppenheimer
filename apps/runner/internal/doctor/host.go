@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -167,14 +168,18 @@ func (h Host) pairing(context.Context) []Finding {
 }
 
 // tryWrite writes a file in dir and takes it away: a folder's mode does not
-// say what a mount or a full quota does.
+// say what a mount or a full quota does. Its error names the folder, not the
+// file.
 func tryWrite(dir string) error {
 	probe, err := os.CreateTemp(dir, ".oppenheimer-probe-*")
-	if err != nil {
-		return err
+	if err == nil {
+		_, err = probe.WriteString("probe")
+		err = errors.Join(err, probe.Close(), os.Remove(probe.Name()))
 	}
-	_, err = probe.WriteString("probe")
-	return errors.Join(err, probe.Close(), os.Remove(probe.Name()))
+	if file := (*fs.PathError)(nil); errors.As(err, &file) {
+		return fmt.Errorf("%s: %w", dir, file.Err)
+	}
+	return err
 }
 
 // shut is the problem of a folder that could not be written because of err: a
@@ -208,7 +213,7 @@ func workFolder(dir string) Finding {
 			above = filepath.Dir(above)
 		}
 		if err := tryWrite(above); err != nil {
-			return WorkFolderShut.shut("work folder", "sessions' folder is not there and cannot be made: "+above, err)
+			return WorkFolderShut.shut("work folder", "sessions' folder is not there and cannot be made, since the one above it", err)
 		}
 		return fine("work folder", "%s, made when the runner starts", dir)
 	}
@@ -235,7 +240,7 @@ func (h Host) damagedSessions(now time.Time) Finding {
 				continue
 			}
 			session, _, _ := strings.Cut(entry.Name(), ".json")
-			if h.Elsewhere != nil && h.Elsewhere(session) {
+			if h.Account != "" && dir == state || h.Elsewhere != nil && h.Elsewhere(session) {
 				continue
 			}
 			damaged = append(damaged, entry.Name())
@@ -249,7 +254,10 @@ func (h Host) damagedSessions(now time.Time) Finding {
 	}
 	if h.Account != "" {
 		// Whose a session nobody knows any more was is not known either.
-		return SessionsDamaged.finding("sessions on disk", "%d of the machine's session files could not be read and were set aside", len(damaged)).at(last)
+		if len(damaged) == 1 {
+			return SessionsDamaged.finding("sessions on disk", "a session's file on this machine could not be read and was set aside").at(last)
+		}
+		return SessionsDamaged.finding("sessions on disk", "%d sessions' files on this machine could not be read and were set aside", len(damaged)).at(last)
 	}
 	return SessionsDamaged.finding("sessions on disk", "a file could not be read and was set aside: %s", strings.Join(damaged, ", ")).at(last)
 }
