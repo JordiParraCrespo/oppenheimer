@@ -84,3 +84,28 @@ func TestAnAntigravityCloudCreateWithoutAProjectIsRefused(t *testing.T) {
 		t.Fatalf("events = %q", got)
 	}
 }
+
+// brokenAntigravity panics on its first start, as a bug would.
+type brokenAntigravity struct{ fakeAntigravity }
+
+func (b *brokenAntigravity) Start(ctx context.Context, args []string) (cloud.Started, error) {
+	started, err := b.fakeAntigravity.Start(ctx, args)
+	if len(b.starts) == 1 {
+		panic("bug")
+	}
+	return started, err
+}
+
+// What breaks this: Try again doing nothing, for as long as the runner lives,
+// after a bug stopped the first start.
+func TestACloudCreateThatPanickedCanBeSentAgain(t *testing.T) {
+	h, _, sent := newAntigravityHarness(t)
+	h.daemon.AntigravityCloud = &brokenAntigravity{}
+	m := antigravityCreate("Payments")
+	for range 2 {
+		h.tracked(m, func() { h.createCloud(t.Context(), m) })()
+	}
+	if got := kinds(sent.take()); !reflect.DeepEqual(got, []string{"session.failed:", "session.started:conv_1"}) {
+		t.Fatalf("events = %q", got)
+	}
+}

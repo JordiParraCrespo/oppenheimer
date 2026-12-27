@@ -463,6 +463,39 @@ func TestCreateReportsEachStageAsItStartsAndLands(t *testing.T) {
 	}
 }
 
+// What breaks this: Try again, a stop and a close of the session all waiting,
+// for as long as the runner lives, for a create a bug stopped.
+func TestACreateThatPanickedCanBeSentAgainAndClosed(t *testing.T) {
+	h := newFakeHarness(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	in := app.CreateInput{
+		ID: "s-1", Repo: "jordi/oppenheimer", Remote: "https://github.test/jordi/oppenheimer.git",
+		BaseBranch: "main", Agent: domain.AgentClaude,
+		Progress: func(ev domain.StageEvent) {
+			if ev.Stage == domain.StageWorktree {
+				panic("bug")
+			}
+		},
+	}
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic did not reach whoever ran the create")
+			}
+		}()
+		_, _ = h.svc.Create(ctx, in)
+	}()
+
+	in.Progress = nil
+	if _, err := h.svc.Create(ctx, in); err != nil {
+		t.Fatalf("the create sent again: %v", err)
+	}
+	if _, err := h.svc.Close(ctx, "s-1", app.CloseInput{Force: true}); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+}
+
 // A failure is reported by the caller as `session.failed`; what the stages
 // say is which one it was — the last to start, and it never lands.
 func TestCreateThatFailsLeavesTheFailingStageUnlanded(t *testing.T) {
