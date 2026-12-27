@@ -1,19 +1,36 @@
 // Which steps a selection runs, and what each waits for. The regressions
 // these guard: two Turborepo builds of one package at once, the suites
 // reaching an API built before this commit, a slow or unrelated step coming
-// back on every run, and `--dirty` running more than the lint job.
+// back on every run, a run that starts for a branch which still owes a review,
+// and `--dirty` running more than the lint job.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { plan, teardown } from './plan.mjs';
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { plan as planOf, SKIPPABLE, teardown } from './plan.mjs';
+import { runSteps } from './run.mjs';
+import { classify, isTool } from './selection.mjs';
 
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
+/** As on a contributor's machine, wherever this runs: GitHub's is asked for by name. */
+const plan = (selection, options) => planOf(selection, { env: {}, ...options });
 const affected = (...packages) => ({
   scope: 'affected',
   packages,
   filters: packages.map((name) => `--filter=${name}`),
 });
 const everything = (...packages) => ({ scope: 'all', packages, filters: [] });
+/** The plan of a branch that changes one file outside every package, by its path alone. */
+const planFor = (file, options) => {
+  const { global, lintOnly } = classify([file]);
+  return plan({ ...(global.length > 0 ? everything() : affected()), lintOnly }, options);
+};
 const names = (steps) => steps.map((s) => s.id);
 const step = (steps, id) => steps.find((s) => s.id === id);
+const PUSH_READY = 'push-ready/What a push waits for';
 
 test('every step that reads dist/ waits for the one build', () => {
   const steps = plan(affected('@oppenheimer/api', '@oppenheimer/backend-core'));
@@ -38,9 +55,10 @@ test('the suites wait for the API this run started, and stop only the stale API 
     'down',
     '--api',
   ]);
-  assert.deepEqual(step(steps, 'integration/pnpm test:integration').after, ['services/stack up']);
-  assert.deepEqual(step(steps, 'e2e/e2e:api').after, ['services/stack up']);
-  // The services start at once, beside the build.
+  for (const suite of ['integration/pnpm test:integration', 'e2e/e2e:api']) {
+    assert.deepEqual(step(steps, suite).after, [PUSH_READY, 'services/stack up'], suite);
+  }
+  // The services start beside the build.
   assert.equal(step(steps, 'services/stack services').after, undefined);
 });
 
@@ -52,7 +70,7 @@ test('a full run builds everything, without narrowing filters', () => {
 test('a frontend-only change runs no stack, no backend public API and no go', () => {
   const steps = plan(affected('@oppenheimer/web', '@oppenheimer/frontend-web'));
   const jobs = new Set(steps.map((s) => s.job));
-  assert.deepEqual([...jobs].sort(), ['lint', 'test']);
+  assert.deepEqual([...jobs].sort(), ['lint', 'push-ready', 'test']);
   assert.equal(step(steps, 'test/Backend public API'), undefined);
   // The web app is built once, by the build.
   assert.equal(steps.filter((s) => s.name === 'build the web app').length, 0);
@@ -96,7 +114,59 @@ test('the frontend audit eval runs when its cases change and on a full run, not 
   };
   assert.ok(step(plan(edited), id));
   // After the unit tests: run beside them it starved them past their timeouts.
-  assert.deepEqual(step(plan(everything('@oppenheimer/web')), id).after, ['test/turbo test']);
+  assert.deepEqual(step(plan(everything('@oppenheimer/web')), id).after, [
+    PUSH_READY,
+    'test/turbo test',
+  ]);
+});
+
+test('the rules are checked whatever changed: the practices and the dependency map', () => {
+  const steps = plan(affected());
+  for (const [name, script] of [
+    ['Practices', 'check:practices'],
+    ['Dependency map', 'check:dependency-map'],
+  ]) {
+    const { command, args } = step(steps, `lint/${name}`) ?? {};
+    assert.deepEqual([command, args], ['pnpm', [script]], name);
+  }
+});
+
+const withoutPushReady = (steps) => {
+  assert.ok(steps.length > 0);
+  return steps.every(({ id, after = [] }) => ![id, ...after].includes(PUSH_READY));
+};
+
+// Regression: it was a step of the lint job. By the time it failed, the API that its record needs
+// was down, and without fail-fast every other job ran to its end.
+test('a branch that owes what a push waits for starts nothing else', async () => {
+  const steps = plan(everything('@oppenheimer/api', '@oppenheimer/web', '@oppenheimer/runner'));
+  const { command, args } = step(steps, PUSH_READY);
+  assert.deepEqual([command, ...args], ['node', '.agents/hooks/push-ready.mjs']);
+  assert.deepEqual(
+    [...new Set(steps.map(({ job }) => job))].sort(),
+    [...SKIPPABLE, 'services'].sort(),
+  );
+
+  const logDir = mkdtempSync(join(tmpdir(), 'ci-plan-test-'));
+  after(() => rmSync(logDir, { recursive: true, force: true }));
+  const pretended = steps.map((each) => ({
+    ...each,
+    command: 'test',
+    args: [each.id, '!=', PUSH_READY],
+  }));
+  const rows = await runSteps(pretended, { cwd: logDir, logDir, print: () => {} });
+  const began = rows.filter(({ status }) => status !== 'not run');
+  assert.deepEqual(names(began), [PUSH_READY]);
+  assert.equal(teardown(rows), null, 'and the stack stays up for the record');
+});
+
+test('what a push waits for is not asked of uncommitted work, on GitHub, or when it is skipped', () => {
+  const api = affected('@oppenheimer/api');
+  assert.ok(withoutPushReady(plan(api, { dirty: true })));
+  // The records that answer it are on the machine they were made on.
+  assert.ok(withoutPushReady(plan(api, { env: { GITHUB_ACTIONS: 'true' } })));
+  assert.ok(withoutPushReady(plan(api, { skip: new Set(['push-ready']) })));
+  assert.ok(SKIPPABLE.includes('push-ready'));
 });
 
 test('--dirty is the lint job alone, nothing that waits for a build or reads HEAD', () => {
@@ -112,12 +182,11 @@ test('--skip leaves a job out, and skipping both suites starts no stack', () => 
   assert.equal(teardown(steps), null);
 });
 
-test('the stack is asked to come down after the run, keeping a console it serves', () => {
-  const steps = plan(affected('@oppenheimer/api'));
-  assert.deepEqual(teardown(steps), [
-    'node',
-    ['scripts/stack/stack.mjs', 'down', '--keep-console'],
-  ]);
+test('the stack is asked to come down after a run that touched it, keeping a console it serves', () => {
+  const rows = plan(affected('@oppenheimer/api')).map((each) => ({ ...each, status: 'not run' }));
+  assert.equal(teardown(rows), null);
+  rows.find(({ job }) => job === 'services').status = 'stopped';
+  assert.deepEqual(teardown(rows), ['node', ['scripts/stack/stack.mjs', 'down', '--keep-console']]);
 });
 
 test('step ids are unique, and every wait names a step of the plan', () => {
@@ -164,12 +233,14 @@ test('a change to the agents SDK is packed, run in Chromium and held to its publ
 test('Go waits for every step that rewrites the generated Go files', () => {
   const steps = plan(affected('@oppenheimer/shared', '@oppenheimer/runner'));
   assert.deepEqual(step(steps, 'go/go vet').after, [
+    PUSH_READY,
     'test/turbo build',
     'test/Generated files unchanged',
   ]);
   for (const id of step(steps, 'go/go vet').after) assert.ok(step(steps, id), id);
   // A Go change alone regenerates nothing: it waits for the build only.
   assert.deepEqual(step(plan(affected('@oppenheimer/go-core')), 'go/go vet').after, [
+    PUSH_READY,
     'test/turbo build',
   ]);
 });
@@ -203,4 +274,121 @@ test('the API client check runs after the one build, which includes the API it r
   }
   // A client change starts no stack: its check needs the API built, not running.
   assert.equal(teardown(plan(affected('@oppenheimer/api-client'))), null);
+});
+
+const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+/** The test files that these steps run, as their commands name them. */
+function testsIn(steps) {
+  const commands = steps.map(({ command, args }) =>
+    command === 'pnpm' ? scripts[args[0]] : args.join(' '),
+  );
+  const globs = commands
+    .join(' ')
+    .split(' ')
+    .filter((word) => word.endsWith('.test.mjs'));
+  return new Set(globs.flatMap((glob) => globSync(glob, { cwd: ROOT })));
+}
+
+// Regression: the plan named each eval's tests one by one, and those of one eval never ran.
+test('every test of a script, an eval or a hook runs on a full run', () => {
+  const run = testsIn(plan(everything('@oppenheimer/api', '@oppenheimer/web')));
+  const tests = globSync('{scripts,.agents/hooks}/**/*.test.mjs', { cwd: ROOT });
+  assert.deepEqual(
+    tests.filter((file) => !run.has(file)),
+    [],
+  );
+});
+
+const COMPONENT = 'apps/web/src/features/hosts/components/host-row.tsx';
+/** Of what we work with and not of the product: a tool, an eval, this pipeline. */
+const isOurs = (file) => isTool(file) || /^scripts\/(ci|evals)\//.test(file);
+
+// Regression: every branch waited minutes for the tests of tools that it had not touched.
+test('a change of the console runs those tests of our tools that read the repository, and no other', () => {
+  const quick = new Set([
+    '.agents/hooks/arch-check.packages.test.mjs',
+    '.agents/hooks/rules-first.tables.test.mjs',
+    'scripts/practices/ledgers.test.mjs',
+    'scripts/practices/questions.test.mjs',
+    'scripts/practices/samples.test.mjs',
+    'scripts/practices/unscoped-read.test.mjs',
+    'scripts/rules-held.test.mjs',
+    ...globSync('scripts/evals/*/run.test.mjs', { cwd: ROOT }),
+  ]);
+  for (const file of [
+    COMPONENT,
+    // Ordinary work changes these two, and the checks that run every time read them.
+    'scripts/practices/raw-time.ledger.json',
+    'scripts/practices/held.json',
+  ])
+    for (const options of [{}, { dirty: true }]) {
+      const run = [...testsIn(planFor(file, options))];
+      assert.deepEqual(new Set(run.filter(isOurs)), quick, file);
+    }
+});
+
+/** The tests that a branch of the console leaves out: they wait for a change of what they test. */
+function waitingTests() {
+  const run = testsIn(planFor(COMPONENT));
+  return [...testsIn(plan(everything()))].filter((file) => !run.has(file));
+}
+
+/** These files, what they import, and what that imports. */
+function withImports(files) {
+  const loaded = new Set(files);
+  // The set grows while it is read.
+  for (const file of loaded) {
+    const text = readFileSync(join(ROOT, file), 'utf8');
+    for (const [, path] of text.matchAll(/(?:from |import\()'(\.[^']+)'/g)) {
+      const imported = join(dirname(file), path);
+      // An import in the text of a fixture leads nowhere.
+      if (existsSync(join(ROOT, imported))) loaded.add(imported);
+    }
+  }
+  return loaded;
+}
+
+test('every test that waits runs when a tool changes, or what a test of a tool imports', () => {
+  const waiting = waitingTests();
+  for (const file of [
+    '.agents/hooks/session-start.sh',
+    '.claude/settings.json',
+    '.claude/hooks/oppenheimer-cloud-chat.mjs',
+    'scripts/practices/questions/api.json',
+    'scripts/practices/jobs/old-text.md',
+    // A test of the hooks starts these two.
+    'scripts/check-dependency-map.mjs',
+    'scripts/evals/record.mjs',
+    ...withImports(waiting.filter(isTool)),
+  ])
+    for (const options of [{}, { dirty: true }]) {
+      const run = testsIn(planFor(file, options));
+      assert.deepEqual(
+        waiting.filter((each) => !run.has(each)),
+        [],
+        file,
+      );
+    }
+});
+
+test("a change of an eval runs the tests of every eval and of this pipeline, while a tool's wait", () => {
+  const waiting = waitingTests();
+  const ofNoTool = waiting.filter((file) => !isTool(file));
+  const run = testsIn(planFor('scripts/evals/bot-skills/cases.json'));
+  assert.deepEqual(
+    waiting.filter((file) => run.has(file)),
+    ofNoTool,
+  );
+});
+
+test('the tests of the evals run when something that one of them imports changes', () => {
+  const ofEvals = waitingTests().filter((file) => file.startsWith('scripts/evals/'));
+  for (const file of withImports(ofEvals)) {
+    const run = testsIn(planFor(file));
+    assert.deepEqual(
+      ofEvals.filter((each) => !run.has(each)),
+      [],
+      file,
+    );
+  }
 });

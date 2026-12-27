@@ -90,9 +90,10 @@ let apiSuites = true;
 
 /** The files the branch changes: committed, and with `--dirty` uncommitted and untracked too. */
 function changedFiles() {
-  if (!dirty) return git('diff', '--name-only', `${base}...HEAD`).split('\n').filter(Boolean);
-  const since = git('merge-base', base, 'HEAD');
-  const tracked = git('diff', '--name-only', since).split('\n');
+  // Git would name a file that moved by its new path alone, and the old one selects too.
+  const names = (range) => git('diff', '--no-renames', '--name-only', range).split('\n');
+  if (!dirty) return names(`${base}...HEAD`).filter(Boolean);
+  const tracked = names(git('merge-base', base, 'HEAD'));
   const untracked = git('ls-files', '--others', '--exclude-standard').split('\n');
   return [...new Set([...tracked, ...untracked])].filter(Boolean);
 }

@@ -5,8 +5,9 @@
  *
  *   global     something every job relies on (the workflow, the lockfile,
  *              the Docker context, the CI scripts themselves): a full run
- *   lint-only  a repo check the lint job runs whatever the diff, or an eval's
- *              fixtures: changing one selects no package
+ *   lint-only  what only the lint job runs or reads (a repo check, a hook of an
+ *              agent's session, an eval's fixtures): changing one selects no
+ *              package
  *   owned      a root script that only one package's step runs: changing it
  *              selects that package, as an edit inside it would
  *
@@ -37,13 +38,37 @@ export const GLOBAL_PATHS = [
 ];
 
 /**
- * Under `scripts/`, but read only by the lint job, which runs every time:
- * the repo checks and their tests, and the evals' cases. A change here runs
- * lint and selects nothing else.
+ * Our own tools, with all that their tests read: the practices, the review step,
+ * the hooks of an agent's session, and what breaks a line to see whether a spec
+ * notices. Those tests take minutes, so they wait for a change here. One that
+ * reads anything else of the repository runs every time, in `check:practices`.
+ */
+const TOOL_PATHS = [
+  /^\.agents\/hooks\//,
+  /^\.claude\/(hooks\/|settings\.json$)/,
+  // A test of the hooks starts these two.
+  /^scripts\/(check-dependency-map|evals\/record)\.mjs$/,
+  /^scripts\/(check-practices|rules-held)(\.test)?\.mjs$/,
+  /^scripts\/(practice-review|practices|stale-sentences|tests-prove)[./]/,
+];
+
+/** What ordinary work changes in those folders. The checks that run every time read it. */
+const RECORDS = /^scripts\/practices\/(held|[a-z-]+\.ledger)\.json$/;
+
+/** Whether the tests of the tools have to run when this file changes. */
+export const isTool = (file) =>
+  !RECORDS.test(file) && TOOL_PATHS.some((pattern) => pattern.test(file));
+
+/**
+ * Read only by the lint job, which runs every time: the repo checks and their
+ * tests, the tools above, and the evals' cases. A change here runs lint and
+ * selects nothing else.
  */
 export const LINT_ONLY_PATHS = [
+  ...TOOL_PATHS,
   /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
-  /^scripts\/check-(frontend-structure|react-compiler|singletons)(\.test)?\.mjs$/,
+  /^scripts\/check-(dependency-map|frontend-structure|react-compiler|singletons)(\.test)?\.mjs$/,
+  /^scripts\/dependency-map\.json$/,
   /^scripts\/(query-state-slots|skeleton-shape|skeleton-slab-debt|ui-catalog)(\.test)?\.mjs$/,
   /^scripts\/evals\//,
 ];

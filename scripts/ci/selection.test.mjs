@@ -23,6 +23,7 @@ test('a repo check the lint job runs, or its test, selects nothing', () => {
     'scripts/check-feature-flags.mjs',
     'scripts/check-feature-flags.test.mjs',
     'scripts/check-api-structure.mjs',
+    'scripts/check-dependency-map.test.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
@@ -35,6 +36,24 @@ test("the frontend's checks and their helpers select nothing", () => {
     'scripts/skeleton-slab-debt.mjs',
     'scripts/query-state-slots.test.mjs',
     'scripts/ui-catalog.mjs',
+  ];
+  assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
+});
+
+test('the practices, the review step, the hooks and their tests select nothing', () => {
+  const files = [
+    '.agents/hooks/verify-guard.mjs',
+    '.claude/hooks/oppenheimer-cloud-chat.mjs',
+    '.claude/settings.json',
+    'scripts/check-practices.test.mjs',
+    'scripts/practice-review.mjs',
+    'scripts/practice-review.test.mjs',
+    'scripts/practice-review.second-look.test.mjs',
+    'scripts/practice-review/reviews.mjs',
+    'scripts/practices/raw-time.ledger.json',
+    'scripts/rules-held.mjs',
+    'scripts/stale-sentences.mjs',
+    'scripts/tests-prove/lane.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });

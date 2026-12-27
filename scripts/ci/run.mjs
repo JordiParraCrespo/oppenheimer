@@ -17,13 +17,23 @@ import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** How a step ended, as the report shows it. */
-export const MARKS = {
+const MARKS = {
   passed: '✅',
   failed: '❌',
   skipped: '⏭️',
   stopped: '⏹️ stopped',
   'not run': '➖ not run',
 };
+
+/**
+ * What a step that passed still has to say: each line of its output that
+ * starts with this is in its row of the report.
+ */
+export const REMARK = '⚠ ';
+
+/** A step's line in the report. */
+export const rowOf = ({ job, name, status, seconds, remarks = [] }) =>
+  `| ${job} | ${name} | ${[MARKS[status], ...remarks].join(' ')} | ${seconds}s |`;
 
 const TAIL_LINES = 60;
 
@@ -64,8 +74,8 @@ function deferred() {
 }
 
 /**
- * @returns {Promise<Array<{ id, job, name, status, seconds, log? }>>} one row
- *   per step, in the order of `steps`
+ * @returns {Promise<Array<{ id, job, name, status, seconds, log?, remarks? }>>}
+ *   one row per step, in the order of `steps`
  */
 export async function runSteps(
   steps,
@@ -135,6 +145,7 @@ export async function runSteps(
       }
     })();
     const text = code.error ? `${output}${code.error.message}\n` : output;
+    row.remarks = text.split('\n').filter((line) => line.startsWith(REMARK));
     print(`${MARKS[row.status]} [${step.job}] ${step.name} (${row.seconds}s)`);
     if (echo) print(text);
     else if (row.status === 'failed') {

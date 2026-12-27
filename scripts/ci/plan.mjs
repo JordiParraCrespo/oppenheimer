@@ -6,21 +6,22 @@
  * A step is `{ id, job, name, command, args, env?, after? }`. Steps of one job
  * run in order and the job stops at its first failure; jobs run side by side.
  * `after` names steps of other jobs this one waits for, and a step whose wait
- * failed does not run. The waits are what keeps two Turborepo runs from
- * building the same package at once: `test/turbo build` is the one build, and
- * everything that reads `dist/` waits for it.
+ * failed does not run. Every job waits for `push-ready`, so nothing starts for
+ * a branch that no push guard would let through. The other waits are what keeps
+ * two Turborepo runs from building the same package at once: `test/turbo build`
+ * is the one build, and everything that reads `dist/` waits for it.
  */
 
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isTool } from './selection.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export const JOBS = ['lint', 'evals', 'go', 'test', 'services', 'integration', 'e2e'];
-/** The jobs `--skip` accepts; `services` follows from integration and e2e. */
-export const SKIPPABLE = ['lint', 'evals', 'go', 'test', 'integration', 'e2e'];
+/** The jobs `--skip` accepts; `services`, the one other, follows from integration and e2e. */
+export const SKIPPABLE = ['push-ready', 'lint', 'evals', 'go', 'test', 'integration', 'e2e'];
 
 const BUILD = 'test/turbo build';
 const GOVULNCHECK = 'golang.org/x/vuln/cmd/govulncheck@v1.11.0';
@@ -55,7 +56,8 @@ const STACK_UP = 'services/stack up';
  *   (false when the API is affected only through copy it never reads)
  * @param {object} options  dirty: lint only, on uncommitted work; skip: jobs
  *   left out; env: the environment (`CI_EXTENSION_IN_DOCKER`, and
- *   `GITHUB_ACTIONS`, which caps the unit tests' concurrency)
+ *   `GITHUB_ACTIONS`, which caps the unit tests' concurrency and leaves out
+ *   what a push waits for)
  */
 export function plan(
   { scope, packages, filters, lintOnly = [], apiSuites = true },
@@ -66,7 +68,11 @@ export function plan(
   const steps = [];
   const add = (job, name, command, args, extra = {}) => {
     if (skip.has(job)) return;
-    steps.push({ id: `${job}/${name}`, job, name, command, args, ...extra });
+    const step = { id: `${job}/${name}`, job, name, command, args, ...extra };
+    const pushReady = steps.find((each) => each.job === 'push-ready');
+    const isFirst = !steps.some((each) => each.job === job);
+    if (pushReady && isFirst) step.after = [pushReady.id, ...(extra.after ?? [])];
+    steps.push(step);
   };
   /** Waits for the build, when this run has one. */
   const afterBuild = () => (any && !dirty && !skip.has('test') ? { after: [BUILD] } : {});
@@ -85,6 +91,19 @@ export function plan(
   // and the client side can each go stale alone.
   const needsApiClient = apiChanged || touches('@oppenheimer/api-client');
 
+  // The tests of our own tools take minutes, and only a change of a tool breaks them.
+  const toolsChanged = scope === 'all' || lintOnly.some(isTool);
+  // The evals start some of the tools, and this pipeline's own tests read both.
+  const evalsChanged = toolsChanged || lintOnly.some((file) => file.startsWith('scripts/evals/'));
+
+  // The review, the run on the stack, the evals and the screenshots. The push guards ask for them
+  // too, but no hook runs in a session that was started outside the checkout. A job of its own, and
+  // the first: `services` stops the API that a run on the stack is recorded against. The records
+  // that answer it stay on the machine they were made on: GitHub has none.
+  if (!dirty && !env.GITHUB_ACTIONS) {
+    add('push-ready', 'What a push waits for', 'node', ['.agents/hooks/push-ready.mjs']);
+  }
+
   // lint — always.
   // `pnpm check` is the contributor's command and writes the fixes it can; a
   // drift Biome could fix would then pass. Check without writing.
@@ -96,25 +115,30 @@ export function plan(
   add('lint', 'Prompt strings', 'pnpm', ['check:prompt-strings']);
   // The comment standard (`.claude/skills/deslop/SKILL.md`): its five mechanical shapes.
   add('lint', 'Comment standard', 'pnpm', ['check:comments']);
+  // The written rules a script can see (`scripts/practices/`), against ledgers of
+  // the old breaches; and that every rule says what holds it (`rules-held.mjs`).
+  // With them, the tests of our tools that read the repository: any branch can break one.
+  add('lint', 'Practices', 'pnpm', ['check:practices']);
+  if (toolsChanged) {
+    // The practices one by one, the review step and the list of sentences that may be out of date.
+    add('lint', 'Tests of the practices', 'pnpm', ['test:practices']);
+    // The tool that breaks each new line to see whether a spec notices, on fixtures of its own.
+    add('lint', 'Tests prove', 'pnpm', ['check:tests-prove']);
+    // What the hooks of an agent's session (`.agents/hooks/`) refuse and let through, case by case.
+    add('lint', 'Agent hooks', 'pnpm', ['check:hooks']);
+  }
+  // Which workspace package may depend on which: a new edge joins the list or fails.
+  add('lint', 'Dependency map', 'pnpm', ['check:dependency-map']);
   add('lint', 'Feature flags', 'pnpm', ['check:flags']);
-  // The agent git guard (`.agents/hooks/git-guard.mjs`): its policy, case by case.
-  add('lint', 'Agent git guard', 'pnpm', ['check:hooks']);
   add('lint', 'Dev bootstrap', 'pnpm', ['check:bootstrap']);
-  // The bot launch eval's grader and cases (`scripts/evals/bot-session-launch/`):
-  // the eval itself needs a bot on a model, so it runs by hand.
-  add('lint', 'Bot launch eval grader', 'node', [
-    '--test',
-    'scripts/evals/bot-session-launch/run.test.mjs',
-  ]);
-  // The autoreview eval's fixtures and grader (`scripts/evals/autoreview/`):
-  // every case parses, adds only new files and is graded as its pull request
-  // says. The eval itself needs a reviewer on a model, so it runs by hand.
-  add('lint', 'Autoreview eval fixtures', 'node', [
-    '--test',
-    'scripts/evals/autoreview/run.test.mjs',
-  ]);
+  // The tests an eval has of its own: that its cases can be read, and that its
+  // grader tells a good answer from a bad one. The evals themselves need an
+  // agent on a model, so they run by hand. `run.test.mjs` holds the cases to the
+  // repository, so it runs whatever changed.
+  const evalTests = `scripts/evals/*/${evalsChanged ? '*' : 'run'}.test.mjs`;
+  add('lint', 'Eval graders and cases', 'node', ['--test', evalTests]);
   // This pipeline's own selection and runner.
-  add('lint', 'CI selection and runner', 'pnpm', ['check:ci']);
+  if (evalsChanged) add('lint', 'CI selection and runner', 'pnpm', ['check:ci']);
   // The pending changesets assemble into the plan the Release workflow builds
   // on main; a changeset mixing an ignored package with versioned ones fails here.
   add('lint', 'Changesets', 'pnpm', ['check:changesets']);
@@ -182,9 +206,10 @@ export function plan(
   }
   // The frontend audit's fixtures: each case still typechecks, and the
   // mechanical checks fail only where the case says they should. Slow (a
-  // worktree and a typecheck per case, six minutes), so it is a job of its
+  // worktree and a typecheck per case, about eight minutes), so it is a job of its
   // own, and runs when the eval changes and on the scheduled run, which
-  // catches the console moving under a case.
+  // catches the console moving under a case. What a new practice refuses in one
+  // shows in the eval's own tests, above.
   if (
     !dirty &&
     (scope === 'all' || lintOnly.some((f) => f.startsWith('scripts/evals/frontend-audit/')))
@@ -381,9 +406,10 @@ export function plan(
   return steps;
 }
 
-/** What to run once every step has finished, whatever happened. */
-export function teardown(steps) {
-  if (!steps.some((s) => s.job === 'services')) return null;
+/** What to run once the run is over, whatever happened, by the rows of its steps. */
+export function teardown(rows) {
+  // A stack that no step has touched is still the one of whoever brought it up.
+  if (!rows.some(({ job, status }) => job === 'services' && status !== 'not run')) return null;
   // The stack decides: a console it serves (`up --web`, for the screenshots)
   // keeps it up, with the API this run built; otherwise it comes down.
   return ['node', ['scripts/stack/stack.mjs', 'down', '--keep-console']];
