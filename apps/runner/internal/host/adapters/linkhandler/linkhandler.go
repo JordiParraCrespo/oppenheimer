@@ -113,32 +113,32 @@ func (h *Handler) LinkUp() {
 func (h *Handler) Takes() []link.Take {
 	return []link.Take{
 		link.On(func(m link.HostExec) {
-			h.port.Run(laneExec+m.CommandID, func() { h.exec(h.port.Life(), m) })
+			h.port.Run(laneExec+m.CommandID, m, func() { h.exec(h.port.Life(), m) })
 		}),
 		link.On(func(m link.ComputerAct) {
-			h.port.Run(laneComputer, func() { h.computerAct(h.port.Life(), m) })
+			h.port.Run(laneComputer, m, func() { h.computerAct(h.port.Life(), m) })
 		}),
 		link.On(func(m link.BrowserAct) {
-			h.port.Run(laneBrowser+m.Browser, func() { h.browserAct(h.port.Life(), m) })
+			h.port.Run(laneBrowser+m.Browser, m, func() { h.browserAct(h.port.Life(), m) })
 		}),
 		link.On(func(m link.HostSettingsSet) {
-			h.port.Run(laneSettings, func() { h.setSettings(m) })
+			h.port.Run(laneSettings, m, func() { h.setSettings(m) })
 		}),
 		link.On(func(m link.FsList) {
-			h.port.Run(laneFsList, func() { h.listFolders(m) })
+			h.port.Run(laneFsList, m, func() { h.listFolders(m) })
 		}),
 		link.On(func(m link.BotTurn) {
 			onLink := h.turns.linkNow()
-			h.port.Run(laneBotTurn+m.CommandID, func() { h.botTurn(m, onLink) })
+			h.port.Run(laneBotTurn+m.CommandID, m, func() { h.botTurn(m, onLink) })
 		}),
 		link.On(func(m link.BotComputerLook) {
-			h.port.Run(laneBotComputer, func() { h.botComputerLook(m) })
+			h.port.Run(laneBotComputer, m, func() { h.botComputerLook(m) })
 		}),
 		link.On(func(m link.BotComputerRead) {
-			h.port.Run(laneBotComputer, func() { h.botComputerRead(m) })
+			h.port.Run(laneBotComputer, m, func() { h.botComputerRead(m) })
 		}),
 		link.On(func(m link.BotHomeWrite) {
-			h.port.Run(laneBotTurn+m.CommandID, func() { h.botHomeWrite(m) })
+			h.port.Run(laneBotTurn+m.CommandID, m, func() { h.botHomeWrite(m) })
 		}),
 		link.On(func(m link.BotTurnStop) {
 			h.turns.stop(m.CommandID)
@@ -154,7 +154,7 @@ func (h *Handler) Takes() []link.Take {
 			}
 		}),
 		link.On(func(m link.FsFind) {
-			h.port.Run(laneFsFind, func() { h.findFolders(m) })
+			h.port.Run(laneFsFind, m, func() { h.findFolders(m) })
 		}),
 	}
 }

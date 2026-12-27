@@ -9,7 +9,8 @@ the shared modules under `packages/go/` (the Go counterpart of
 
 ```
 packages/go/                  shared toolkit, one Go module each (see its README)
-  core/problem core/logging   RFC 7807 documents, slog setup
+  core/problem core/logging   RFC 7807 documents, slog setup and log rotation
+  core/crash                  a crash of the process, kept for the next start to tell
   core/wiretext core/batch    text cut as a JS schema counts it, frame-sized batches
   core/atomicfile core/retry  whole-file replacement flushed to disk, backoff between tries
   core/lifecycle              a process's long-lived parts, started in order and stopped in reverse

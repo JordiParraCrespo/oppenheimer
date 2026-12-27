@@ -220,7 +220,9 @@ host: remove it under Settings → Hosts).
   state/whatsapp/ 0700  whatsapp.db (0600): the WhatsApp linked device's keys and its outbox
   state/telegram/ 0700  bot.json (0600): the Telegram bot's token; state.json (0600): its poll offset and outbox
   manifests/          agent detection rules newer than the bundled ones
-  log/ run/           logs, the Unix socket, the single-instance lock
+  log/                runner.log and runner.err.log, three files of 10 MB each
+                      (`.1`, `.2`), and crash-<time>.txt, the last five crashes
+  run/                the Unix socket, the single-instance lock
   images/             files pasted into sessions, one directory per session
 
 ~/oppenheimer/                                   the work folder (--workspaces, RUNNER_WORKSPACES)

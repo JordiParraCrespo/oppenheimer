@@ -96,7 +96,7 @@ func (h *Handler) LinkUp() {
 func (h *Handler) Takes() []link.Take {
 	return []link.Take{
 		link.On(func(m link.WhatsappLink) {
-			h.port.Run(lanePair, func() {
+			h.port.Run(lanePair, m, func() {
 				if h.device == nil {
 					h.port.Fail(m.CommandID, domain.ErrNotConnected.WithDetail("this host offers no WhatsApp device"))
 					return
@@ -107,7 +107,7 @@ func (h *Handler) Takes() []link.Take {
 			})
 		}),
 		link.On(func(m link.WhatsappUnlink) {
-			h.port.Run(laneSend, func() {
+			h.port.Run(laneSend, m, func() {
 				if h.device == nil {
 					_ = h.port.Send(link.WhatsappState{Type: link.TypeWhatsappState, State: string(domain.StateUnlinked)})
 					return
@@ -118,21 +118,21 @@ func (h *Handler) Takes() []link.Take {
 			})
 		}),
 		link.On(func(m link.WhatsappSend) {
-			h.port.Run(laneSend, func() { h.send(m) })
+			h.port.Run(laneSend, m, func() { h.send(m) })
 		}),
 		link.On(func(m link.WhatsappSendVoice) {
-			h.port.Run(laneSend, func() { h.sendVoice(m) })
+			h.port.Run(laneSend, m, func() { h.sendVoice(m) })
 		}),
 		link.On(func(m link.WhatsappReact) {
-			h.port.Run(laneSend, func() { h.react(m) })
+			h.port.Run(laneSend, m, func() { h.react(m) })
 		}),
 		link.On(func(m link.WhatsappAck) {
 			if h.device != nil {
-				h.port.Run(laneAck, func() { h.device.Ack(h.port.Life(), m.Keys) })
+				h.port.Run(laneAck, m, func() { h.device.Ack(h.port.Life(), m.Keys) })
 			}
 		}),
 		link.On(func(m link.WhatsappMediaGet) {
-			h.port.Run(laneMedia, func() { h.media(m) })
+			h.port.Run(laneMedia, m, func() { h.media(m) })
 		}),
 	}
 }

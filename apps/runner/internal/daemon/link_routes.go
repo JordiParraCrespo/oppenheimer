@@ -26,11 +26,12 @@ type linkPort struct{ h *linkHandler }
 
 var _ link.Port = linkPort{}
 
-func (p linkPort) Send(message any) error           { return p.h.client.Send(message) }
-func (p linkPort) Fail(commandID string, err error) { p.h.fail(commandID, err) }
-func (p linkPort) Run(lane string, job func())      { p.h.lanes.run(lane, job) }
-func (p linkPort) Life() context.Context            { return p.h.life }
-func (p linkPort) Streams() *link.Streams           { return &p.h.streams }
+func (p linkPort) Send(message any) error                   { return p.h.client.Send(message) }
+func (p linkPort) Fail(commandID string, err error)         { p.h.fail(commandID, err) }
+func (p linkPort) Run(lane string, m link.Body, job func()) { p.h.run(lane, m, job) }
+func (p linkPort) Go(m link.Body, job func())               { p.h.beside(m, job) }
+func (p linkPort) Life() context.Context                    { return p.h.life }
+func (p linkPort) Streams() *link.Streams                   { return &p.h.streams }
 func (p linkPort) SendFrame(ctx context.Context, attachmentID uint32, bytes []byte) error {
 	return p.h.client.SendFrame(ctx, attachmentID, bytes)
 }

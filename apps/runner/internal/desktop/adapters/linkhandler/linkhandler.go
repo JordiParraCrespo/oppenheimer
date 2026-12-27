@@ -71,11 +71,11 @@ func (h *Handler) Takes() []link.Take {
 			streams := h.port.Streams()
 			epoch := streams.Epoch()
 			streams.Dialing(m.AttachmentID)
-			go func() {
+			h.port.Go(m, func() {
 				if streams.Live(epoch) {
 					h.open(m, epoch)
 				}
-			}()
+			})
 		}),
 		link.On(func(m link.DesktopControl) {
 			h.control(m)

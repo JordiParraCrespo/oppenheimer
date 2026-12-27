@@ -117,14 +117,14 @@ func (h *Handler) Takes() []link.Take {
 			// whole of what building the terminal first was meant to avoid.
 			streams := h.port.Streams()
 			epoch := streams.Epoch()
-			go func() {
+			h.port.Go(m, func() {
 				if streams.Live(epoch) {
 					h.attach(h.port.Life(), m, epoch)
 				}
-			}()
+			})
 		}),
 		link.On(func(m link.SessionInput) {
-			h.port.Run(m.SessionID, func() { h.input(h.port.Life(), m) })
+			h.port.Run(m.SessionID, m, func() { h.input(h.port.Life(), m) })
 		}),
 		link.On(func(m link.SessionResize) {
 			// An ioctl on an open PTY, done here like a credit, so a resize
@@ -136,13 +136,13 @@ func (h *Handler) Takes() []link.Take {
 			}
 		}),
 		link.On(func(m link.SessionDetach) {
-			h.port.Run(m.SessionID, func() { h.detach(m.AttachmentID) })
+			h.port.Run(m.SessionID, m, func() { h.detach(m.AttachmentID) })
 		}),
 		link.On(func(m link.AttachmentDirectOffer) {
 			// Gathering candidates takes up to seconds, and the attachment
 			// may still be opening: never on the read loop.
 			epoch := h.port.Streams().Epoch()
-			go h.directOffer(m, epoch)
+			h.port.Go(m, func() { h.directOffer(m, epoch) })
 		}),
 		link.On(func(m link.AttachmentPath) {
 			h.directInputOffset(m)

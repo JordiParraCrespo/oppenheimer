@@ -55,7 +55,10 @@ func (p *Port) Fail(commandID string, err error) {
 }
 
 // Run runs job at once, on the caller's goroutine.
-func (p *Port) Run(_ string, job func()) { job() }
+func (p *Port) Run(_ string, _ link.Body, job func()) { job() }
+
+// Go runs job on a goroutine of its own, as the runner does.
+func (p *Port) Go(_ link.Body, job func()) { go job() }
 
 func (p *Port) Life() context.Context { return context.Background() }
 
