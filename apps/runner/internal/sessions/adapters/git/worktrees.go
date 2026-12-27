@@ -49,7 +49,7 @@ func (c *Client) Add(ctx context.Context, repo domain.Repository, path, branch, 
 	case refuse:
 		return domain.ErrSessionExists.WithDetail("%s", found.reason)
 	case adopt:
-		return c.adopt(ctx, store, path, found)
+		return nil
 	case claimed:
 		if !newBranch {
 			return domain.ErrSessionExists.WithDetail("%s already exists, on a detached HEAD", path)
@@ -120,9 +120,14 @@ func (c *Client) AddDetached(ctx context.Context, repo domain.Repository, path, 
 // empty"), and every later attempt is then "not a working tree", so the
 // session could never close. The leftover's `.git` may name a record git
 // has since given to another worktree, so nothing runs git inside it.
+//
+// One git was killed while adding goes without force too (unmade).
 func (c *Client) Remove(ctx context.Context, repo domain.Repository, path string, force bool) error {
 	store := c.storeOf(repo)
 	quick := command{timeout: quickTimeout, dir: store}
+	if record, err := c.recordAt(ctx, store, path); err == nil && record.unmade() {
+		return c.removeRecorded(ctx, store, path, record)
+	}
 	if !c.Exists(path) {
 		_, err := c.run(ctx, quick, "worktree", "prune")
 		return err
@@ -143,6 +148,20 @@ func (c *Client) Remove(ctx context.Context, repo domain.Repository, path string
 	}
 	_, err := c.run(ctx, quick, "worktree", "prune")
 	return err
+}
+
+// RemoveUnfinished is Remove for the worktree of a create that was cut short,
+// on what was to be branch. One left half written goes, by an add (unmade) or
+// by the claim of a spare, which makes the branch last: to git both are full of
+// changes, and nobody made them. One that was finished goes unless somebody
+// changed it since.
+func (c *Client) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, branch string) error {
+	store := c.storeOf(repo)
+	record, err := c.recordAt(ctx, store, path)
+	if err == nil && record != nil && record.branch == "" && !c.hasBranch(ctx, store, branch) {
+		return c.removeRecorded(ctx, store, path, record)
+	}
+	return c.Remove(ctx, repo, path, false)
 }
 
 // unregistered reports a path git has no worktree record of. A listing that

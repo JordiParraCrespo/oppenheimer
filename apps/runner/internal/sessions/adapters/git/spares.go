@@ -15,6 +15,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -77,7 +78,9 @@ func (c *Client) claim(ctx context.Context, store, path, branch, start string) b
 	}
 
 	quick := command{timeout: quickTimeout, dir: store}
-	if _, err := c.run(ctx, quick, "worktree", "move", s.path, path); err != nil {
+	// Not cut short: between git's rename and its record of it, the worktree is
+	// one nobody can find again.
+	if _, err := c.run(context.WithoutCancel(ctx), quick, "worktree", "move", s.path, path); err != nil {
 		c.discard(ctx, store, s.path)
 		return false
 	}
@@ -91,14 +94,31 @@ func (c *Client) claim(ctx context.Context, store, path, branch, start string) b
 // checkoutSession puts a worktree that is detached somewhere — a spare just
 // moved into place, or one a claim cut short left there — on the session's
 // new branch, cut from start. Only the files that differ are written.
+//
+// The branch is the last thing git makes, so without one the files may be half
+// written by a checkout that was cut short: it is forced past them, and past
+// the lock on the index a killed one left. Nobody has worked there yet.
 func (c *Client) checkoutSession(ctx context.Context, store, path, branch, start string) error {
-	flag := "-b"
-	if c.leftoverBranch(ctx, store, branch, start) {
-		flag = "-B"
+	flags := []string{"--force", "-b"}
+	switch {
+	case c.leftoverBranch(ctx, store, branch, start):
+		flags = []string{"-B"}
+	case !c.hasBranch(ctx, store, branch):
+		c.unlockIndex(ctx, path)
 	}
 	// --no-track for the reason Add gives.
-	_, err := c.run(ctx, command{timeout: fetchTimeout, dir: path}, "checkout", "--quiet", "--no-track", flag, branch, start)
+	args := append([]string{"checkout", "--quiet", "--no-track"}, flags...)
+	_, err := c.run(ctx, command{timeout: fetchTimeout, dir: path}, append(args, branch, start)...)
 	return err
+}
+
+// unlockIndex removes the index lock a killed git left in the worktree at path.
+func (c *Client) unlockIndex(ctx context.Context, path string) {
+	lock, err := c.run(ctx, command{timeout: quickTimeout, dir: path, stdout: true},
+		"rev-parse", "--path-format=absolute", "--git-path", "index.lock")
+	if err == nil {
+		_ = os.Remove(strings.TrimSpace(lock))
+	}
 }
 
 // discard removes a worktree the runner made and no session holds.

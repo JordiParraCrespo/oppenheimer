@@ -366,6 +366,15 @@ func TestRemovingTheHostEndsACreateCutShort(t *testing.T) {
 	}
 }
 
+// ended hears the sessions that ended, as Children does to tell their parents.
+type ended struct{ states []domain.State }
+
+func (e *ended) SessionMoved(session domain.Session, stateChanged bool) {
+	if stateChanged && !session.State.Live() {
+		e.states = append(e.states, session.State)
+	}
+}
+
 // cutMidClone is a runner whose create for creatingID is stuck in its clone,
 // and what the create answers once it ends.
 func cutMidClone(t *testing.T) (*host, *app.Service, <-chan error) {
@@ -385,9 +394,12 @@ func cutMidClone(t *testing.T) (*host, *app.Service, <-chan error) {
 // A close does not wait for the clone of a session nobody wants anymore: the
 // create ends there, as no failure, and leaves nothing behind. Regresses if
 // the close queues behind the create: the console's Delete then does nothing
-// for as long as a stuck clone lasts.
+// for as long as a stuck clone lasts. A parent agent is told of the end of its
+// child, which it would otherwise wait on for ever.
 func TestACloseCutsShortACreate(t *testing.T) {
 	h, svc, created := cutMidClone(t)
+	heard := &ended{}
+	svc.Listen(heard)
 
 	closed, err := svc.Close(t.Context(), creatingID, app.CloseInput{Push: true})
 	if err != nil || closed.State != domain.StateClosed {
@@ -402,6 +414,9 @@ func TestACloseCutsShortACreate(t *testing.T) {
 	if !slices.Equal(h.events.states, []domain.State{domain.StateClosed}) {
 		t.Fatalf("published %q, want [closed]", h.events.states)
 	}
+	if !slices.Equal(heard.states, []domain.State{domain.StateClosed}) {
+		t.Fatalf("its parent heard %q, want [closed]", heard.states)
+	}
 }
 
 // A stop ends the create the same way and keeps what it takes to finish it:
@@ -409,6 +424,8 @@ func TestACloseCutsShortACreate(t *testing.T) {
 // session stopped, whoever stopped it.
 func TestAStoppedCreateIsFinishedByRestart(t *testing.T) {
 	h, svc, created := cutMidClone(t)
+	heard := &ended{}
+	svc.Listen(heard)
 
 	stopped, err := svc.ForAccount("acct_a", nil).Stop(t.Context(), creatingID)
 	if err != nil || stopped.State != domain.StateStopped {
@@ -419,6 +436,9 @@ func TestAStoppedCreateIsFinishedByRestart(t *testing.T) {
 	}
 	if !slices.Equal(h.events.states, []domain.State{domain.StateStopped}) {
 		t.Fatalf("published %q, want [stopped]", h.events.states)
+	}
+	if !slices.Equal(heard.states, []domain.State{domain.StateStopped}) {
+		t.Fatalf("its parent heard %q, want [stopped]", heard.states)
 	}
 
 	next := h.boot(t, h.worktrees)
@@ -500,16 +520,44 @@ func TestACloseRemovesWhatACutCreateMade(t *testing.T) {
 	}
 }
 
-// madeWorktree is git that refuses, as git does, to remove a worktree with
-// changes in it unless forced.
+// madeWorktree is git that keeps, as git does, a worktree with changes in it.
 type madeWorktree struct {
 	*fake.Worktrees
 	changed bool
 }
 
-func (g *madeWorktree) Remove(ctx context.Context, repo domain.Repository, path string, force bool) error {
-	if g.changed && !force {
+func (g *madeWorktree) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, branch string) error {
+	if g.changed {
 		return domain.ErrGitCommand.WithDetail("contains modified or untracked files")
 	}
-	return g.Worktrees.Remove(ctx, repo, path, force)
+	return g.Worktrees.RemoveUnfinished(ctx, repo, path, branch)
+}
+
+// A restart that could not finish a stopped create does not turn what was made
+// into somebody's work: the close after it removes it all the same.
+func TestACloseRemovesWhatAFailedRestartLeft(t *testing.T) {
+	h := newHost(t)
+	git := &gatedGit{Worktrees: h.worktrees, release: make(chan struct{}), err: domain.ErrGitCommand.WithDetail("no network")}
+	close(git.release)
+	svc := h.boot(t, git)
+	done := svc.Ending(creatingID)
+	if _, err := svc.Create(t.Context(), taskInput()); !errors.Is(err, app.ErrCutShort) {
+		t.Fatalf("the create answered %v, want ErrCutShort", err)
+	}
+	done()
+	left, err := svc.Stop(t.Context(), creatingID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.worktrees.Paths[left.Worktree] = left.Branch
+	if _, err := svc.Restart(t.Context(), creatingID); err == nil {
+		t.Fatal("a restart with no network answered a session")
+	}
+
+	if _, err := svc.Close(t.Context(), creatingID, app.CloseInput{}); err != nil {
+		t.Fatal(err)
+	}
+	if h.worktrees.Exists(left.Worktree) {
+		t.Fatal("the worktree was kept")
+	}
 }

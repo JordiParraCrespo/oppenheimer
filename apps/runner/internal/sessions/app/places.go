@@ -350,7 +350,13 @@ func (s *Service) removeUnfinished(ctx context.Context, session domain.Session, 
 		return nil
 	}
 	for _, checkout := range session.Checkouts() {
-		err := s.worktrees.Remove(ctx, session.RepositoryOf(checkout), checkout.Worktree, force)
+		repo := session.RepositoryOf(checkout)
+		var err error
+		if force {
+			err = s.worktrees.Remove(ctx, repo, checkout.Worktree, true)
+		} else {
+			err = s.worktrees.RemoveUnfinished(ctx, repo, checkout.Worktree, session.Branch)
+		}
 		if err != nil && s.worktrees.Exists(checkout.Worktree) {
 			return err
 		}

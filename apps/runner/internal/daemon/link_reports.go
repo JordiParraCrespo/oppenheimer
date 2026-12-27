@@ -40,7 +40,13 @@ func (h *linkHandler) SessionChanged(session sessionsdomain.Session) {
 		ordered := h.decided[session.ID]
 		delete(h.decided, session.ID)
 		h.mu.Unlock()
-		if ordered {
+		if session.Unfinished != nil {
+			// Stopped before it was made. The control plane may not have heard of
+			// its terminal yet, and sends a create that never started again; or
+			// hears of it only after recording the stop, and would show it running.
+			// So it is told both, whoever asked, in the order that ends stopped.
+			h.started(session)
+		} else if ordered {
 			// One action, one entry: the control plane recorded the stop it ordered.
 			return
 		}

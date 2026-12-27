@@ -118,6 +118,33 @@ func TestStoppingCommandsWaitsForTheOneRunning(t *testing.T) {
 	})
 }
 
+// A stop that never ran, because the host was unpaired while it queued or
+// before it came, no longer waits on its session: one paired again and
+// restarted is made. Regresses if the wait outlives the command, and every later
+// restart of that session is cut short.
+func TestADroppedStopLeavesItsSessionAlone(t *testing.T) {
+	h, svc, git, _ := newCreateHarness(t)
+	h.lanes.run(sessionUnderTest, func() { <-git.release })
+	stop := message(t, "session.stop", map[string]any{
+		"commandId": "33333333-3333-4333-8333-333333333333", "sessionId": sessionUnderTest,
+	})
+	h.Message(t.Context(), stop)
+	if h.lanes.close(time.Millisecond) {
+		t.Fatal("the lane was idle, so the stop did not queue")
+	}
+	h.Message(t.Context(), stop)
+	close(git.release)
+
+	in, err := createInput(link.SessionCreate{SessionID: sessionUnderTest, Agent: "claude-code",
+		Checkouts: []link.Checkout{{CheckoutID: "c-1", RepositoryFullName: "acme/web", BaseBranch: "main"}}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Create(t.Context(), in); err != nil {
+		t.Fatalf("create after the stops were dropped: %v", err)
+	}
+}
+
 // A runner told to stop cancels the create it is on, and the next runner
 // finishes it. Told so while the link is still up, the console would show the
 // session as failed.

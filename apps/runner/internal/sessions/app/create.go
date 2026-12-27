@@ -487,7 +487,7 @@ func (s *Service) begin(session domain.Session, cut context.CancelCauseFunc) (c 
 		}
 		c.left = e.unfinished
 	}
-	e.creation, e.cut = c, false
+	e.creation = c
 	if e.ending > 0 {
 		cut(errCut)
 	}
@@ -582,7 +582,9 @@ func (s *Service) end(c *creation, session domain.Session, err error) {
 	}
 	s.mu.Lock()
 	e := s.entryLocked(c.session.ID)
-	e.creation, e.cut = nil, errors.Is(err, ErrCutShort)
+	// A restart that fails to finish it changes nothing: no agent has worked in
+	// what was made.
+	e.creation, e.cut = nil, err != nil && (e.cut || errors.Is(err, ErrCutShort))
 	s.tidyLocked(c.session.ID)
 	c.result, c.err = session, err
 	s.mu.Unlock()

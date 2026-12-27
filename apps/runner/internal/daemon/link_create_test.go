@@ -155,7 +155,9 @@ func TestACreateOutlivesItsLinkAndWhatWaitedOnItRunsAfter(t *testing.T) {
 
 // A stop or a close of a session whose clone is stuck ends the create at once,
 // with the redelivered create queued behind it, and the control plane hears no
-// failure: it recorded the stop it ordered, and a close answers for itself.
+// failure. It hears a stopped one started and then stopped: its row is still
+// starting when the stop beats the terminal, and a create is sent again for one
+// of those at every hello, which would start the agent somebody stopped.
 // Regresses if the command only waits its turn in the lane, or if the create
 // it ended is reported failed, which turns the console's row red.
 func TestAStuckCreateIsEndedByTheStopOrTheCloseOfItsSession(t *testing.T) {
@@ -187,6 +189,9 @@ func TestAStuckCreateIsEndedByTheStopOrTheCloseOfItsSession(t *testing.T) {
 			}
 			got := kinds(sent.take())
 			if slices.Contains(got, "session.failed:") {
+				t.Fatalf("reported %q", got)
+			}
+			if stopped := len(got) > 1 && slices.Equal(got[len(got)-2:], []string{"session.started:", "session.stopped:"}); stopped != (kind == "session.stop") {
 				t.Fatalf("reported %q", got)
 			}
 			if closed := slices.Contains(got, "session.closed:"); closed != (kind == "session.close") {

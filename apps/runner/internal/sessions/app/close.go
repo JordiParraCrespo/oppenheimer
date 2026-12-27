@@ -26,8 +26,9 @@ func (s *Service) Stop(ctx context.Context, id string) (domain.Session, error) {
 			return domain.Session{}, err
 		}
 		// Its record stays as it is, for Restart to finish.
-		left.State, left.Unfinished = domain.StateStopped, nil
+		left.State = domain.StateStopped
 		s.announce(left)
+		s.announced(left, true)
 		return left, nil
 	}
 	session, err := s.recorded(id)
@@ -92,7 +93,9 @@ func (s *Service) closeHeld(ctx context.Context, id, account string, in CloseInp
 		}
 		s.discardFiles(id)
 		left.Unfinished = nil
-		return s.decide(left, domain.StateClosed, ""), nil
+		closed := s.decide(left, domain.StateClosed, "")
+		s.announced(closed, true)
+		return closed, nil
 	}
 	if up, err := s.forgottenUp(ctx, id); err != nil {
 		return domain.Session{}, err

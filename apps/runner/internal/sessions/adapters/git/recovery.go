@@ -27,7 +27,8 @@ const (
 	// adopt: this session's worktree, registered on its branch, on disk.
 	adopt
 	// recreate: something to clear before a fresh add — a registration
-	// whose directory is gone, or an empty directory git never registered.
+	// whose directory is gone or that git had not finished making, or an
+	// empty directory git never registered.
 	recreate
 	// refuse: something that is not this session's to take over.
 	refuse
@@ -41,6 +42,14 @@ type found struct {
 	kind   pathKind
 	record *worktreeRecord
 	reason string
+}
+
+// unmade reports a worktree git was killed while adding. What it wrote is some
+// of the files, perhaps no `.git` among them, and the dead git's lock on the
+// index, so it is made again rather than completed. No agent starts in a
+// worktree before its add has returned, so there is no work in it.
+func (r *worktreeRecord) unmade() bool {
+	return r != nil && r.locked && r.lockReason == lockInitializing
 }
 
 // worktreeRecord is one entry of `git worktree list --porcelain`.
@@ -66,6 +75,8 @@ func (c *Client) inspect(ctx context.Context, store, path, branch string) (found
 		return found{kind: claimed, record: record}, nil
 	case record != nil && record.branch != "refs/heads/"+branch:
 		return found{kind: refuse, reason: path + " already exists, on " + describeBranch(record.branch)}, nil
+	case record.unmade():
+		return found{kind: recreate, record: record}, nil
 	case record != nil && onDisk:
 		return found{kind: adopt, record: record}, nil
 	case record != nil:
@@ -78,24 +89,8 @@ func (c *Client) inspect(ctx context.Context, store, path, branch string) (found
 	return found{kind: vacant}, nil
 }
 
-// adopt takes over this session's worktree. One git still holds locked
-// "initializing" was killed during `worktree add`, possibly before its
-// checkout finished: the lock goes and the checkout is completed, which is
-// exactly what the killed add would have done next.
-func (c *Client) adopt(ctx context.Context, store, path string, at found) error {
-	if !at.record.locked || at.record.lockReason != lockInitializing {
-		return nil
-	}
-	if _, err := c.run(ctx, command{timeout: quickTimeout, dir: store}, "worktree", "unlock", path); err != nil {
-		return err
-	}
-	_, err := c.run(ctx, command{timeout: fetchTimeout, dir: path}, "reset", "--hard", "--quiet")
-	return err
-}
-
-// clear removes what is in the way of a fresh add: git's record of a
-// directory that is gone (its lock first, since prune keeps locked ones), or
-// an empty directory git never registered.
+// clear removes what is in the way of a fresh add: an empty directory git
+// never registered, or a registration, with whatever its killed add wrote.
 func (c *Client) clear(ctx context.Context, store, path string, at found) error {
 	if at.record == nil {
 		if err := os.Remove(path); err != nil {
@@ -103,8 +98,19 @@ func (c *Client) clear(ctx context.Context, store, path string, at found) error 
 		}
 		return nil
 	}
+	return c.removeRecorded(ctx, store, path, at.record)
+}
+
+// removeRecorded deletes a worktree directory and git's record of it, without
+// asking git to look inside. The files go first: what is left of a removal cut
+// short is still registered, and so still known for what it is. The lock goes
+// next, since prune keeps a locked record.
+func (c *Client) removeRecorded(ctx context.Context, store, path string, record *worktreeRecord) error {
+	if err := os.RemoveAll(path); err != nil {
+		return domain.ErrWorktree.WithDetail("remove %s: %v", path, err).WithCause(err)
+	}
 	quick := command{timeout: quickTimeout, dir: store}
-	if at.record.locked {
+	if record.locked {
 		_, _ = c.run(ctx, quick, "worktree", "unlock", path)
 	}
 	_, err := c.run(ctx, quick, "worktree", "prune")
@@ -115,11 +121,11 @@ func (c *Client) clear(ctx context.Context, store, path string, at found) error 
 // its worktree existed: it exists, is checked out nowhere, and holds nothing
 // the start point does not — so resetting it to the start point loses nothing.
 func (c *Client) leftoverBranch(ctx context.Context, store, branch, start string) bool {
-	quick := command{timeout: quickTimeout, dir: store}
-	ref := "refs/heads/" + branch
-	if _, err := c.run(ctx, quick, "rev-parse", "--verify", "--quiet", ref); err != nil {
+	if !c.hasBranch(ctx, store, branch) {
 		return false
 	}
+	quick := command{timeout: quickTimeout, dir: store}
+	ref := "refs/heads/" + branch
 	records, err := c.records(ctx, store)
 	if err != nil {
 		return false
@@ -130,6 +136,11 @@ func (c *Client) leftoverBranch(ctx context.Context, store, branch, start string
 		}
 	}
 	_, err = c.run(ctx, quick, "merge-base", "--is-ancestor", ref, start)
+	return err == nil
+}
+
+func (c *Client) hasBranch(ctx context.Context, store, branch string) bool {
+	_, err := c.run(ctx, command{timeout: quickTimeout, dir: store}, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
 	return err == nil
 }
 

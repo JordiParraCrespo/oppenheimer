@@ -69,6 +69,14 @@ test('a session stuck in its clone stops and closes at once', async () => {
   expect((await api.post(`/api/v1/sessions/${kept}/stop`)).status()).toBeLessThan(300);
   await expect.poll(() => terminals(box.host), ends).not.toContain(`opp-${kept}`);
 
+  // Stopped before its runner has said anything of it, it is stopped too, not
+  // left starting for the next hello to launch.
+  const early = await createSession(api, box.id, installationId, { prompt: 'too soon' });
+  expect((await api.post(`/api/v1/sessions/${early}/stop`)).status()).toBeLessThan(300);
+  await expect
+    .poll(async () => (await waitForLifecycle(api, early, 'open', ends.timeout)).stoppedAt, ends)
+    .not.toBeNull();
+
   const dropped = await createSession(api, box.id, installationId, { prompt: 'never mind' });
   await expect.poll(() => terminals(box.host), ends).toContain(`opp-${dropped}`);
   expect((await api.delete(`/api/v1/sessions/${dropped}`)).status()).toBeLessThan(300);
@@ -83,7 +91,9 @@ test('a session stuck in its clone stops and closes at once', async () => {
   const starts = () =>
     box.host.exec(`grep -c '${FIRST_TASK}' "$HOME/claude-argv.log" 2>/dev/null || true`).trim();
   await expect.poll(starts, { timeout: 60_000 }).toBe('1');
-  expect(box.host.exec(`grep -c 'never mind' "$HOME/claude-argv.log" || true`).trim()).toBe('0');
+  expect(
+    box.host.exec(`grep -cE 'never mind|too soon' "$HOME/claude-argv.log" || true`).trim(),
+  ).toBe('0');
 });
 
 test('deleting a session its runner forgot ends the agent', async () => {

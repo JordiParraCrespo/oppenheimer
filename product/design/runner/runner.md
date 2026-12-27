@@ -160,7 +160,13 @@ What belongs here is what the runner does with it:
   wants anymore. That is not a failure of the create, so none is reported.
   It is saved like one a runner's death cut short: after a stop, Restart
   finishes it, first task included; a close removes what it had made, but
-  for a worktree somebody changed. The context those
+  for a worktree somebody changed. A stopped one is reported started and
+  then stopped, whoever stopped it: its row may still be `starting`, and a
+  hello sends the create of such a row again. The files of a first task are
+  the one thing a stop waits for (at most a minute), because the control
+  plane hands each over only once. A git that is cut short is asked to end
+  before it is killed, so it takes its locks and its half-written checkout
+  with it; what a killed one leaves is made again, never adopted. The context those
   commands run on is the daemon's, so a link that drops mid-clone does
   not take the clone with it; their outcomes reach the control plane
   through the event log, which is resent on the next link. The one

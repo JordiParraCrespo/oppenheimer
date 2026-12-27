@@ -40,6 +40,9 @@ const (
 	removeTimeout = 10 * time.Minute
 	// waitDelay bounds how long a killed git's output is waited on.
 	waitDelay = 5 * time.Second
+	// endGrace is how long a cancelled git has to clean up after itself: less
+	// than a daemon that is stopping waits for its commands.
+	endGrace = 3 * time.Second
 )
 
 // SessionEnv is the variable the credential helper reads to say which

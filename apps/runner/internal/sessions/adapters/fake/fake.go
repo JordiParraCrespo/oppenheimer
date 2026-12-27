@@ -544,6 +544,11 @@ func (w *Worktrees) Remove(_ context.Context, _ domain.Repository, path string, 
 	return nil
 }
 
+// RemoveUnfinished implements app.Worktrees.
+func (w *Worktrees) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, _ string) error {
+	return w.Remove(ctx, repo, path, false)
+}
+
 // Exists implements app.Worktrees.
 func (w *Worktrees) Exists(path string) bool {
 	w.mu.Lock()

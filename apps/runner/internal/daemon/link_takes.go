@@ -102,8 +102,10 @@ func (h *linkHandler) command(lane, commandID string, do func() error) {
 // would otherwise have to finish a session nobody wants anymore.
 func (h *linkHandler) ending(sessionID, commandID string, do func() error) {
 	done := h.view().Ending(sessionID)
-	h.command(sessionID, commandID, func() error {
+	h.lanes.runOr(sessionID, func() {
 		defer done()
-		return do()
-	})
+		if err := do(); err != nil {
+			h.fail(commandID, err)
+		}
+	}, done)
 }

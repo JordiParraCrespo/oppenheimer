@@ -16,7 +16,7 @@ directives so it stays buildable and tidy-able on its own.
 | `ws`         | `@oppenheimer/go-ws`     | WebSocket hub: topics, backpressure, keepalive, graceful going-away; the one writer pump (`Pump`) |
 | `postgres`   | `@oppenheimer/go-postgres` | Pooled `pgx` connection, forward-only SQL migrator (advisory-locked), readiness checker |
 | `selfupdate` | `@oppenheimer/go-selfupdate` | Signed release manifests, digest-checked downloads, atomic versioned binary swaps |
-| `execx`      | `@oppenheimer/go-execx`  | Runs a command to completion: timeout, collected output, bounded wait, process-group kill |
+| `execx`      | `@oppenheimer/go-execx`  | Runs a command to completion: timeout, collected output, bounded wait, process-group kill after an optional grace |
 
 Dependency flow: `core` ← `httpx` ← `health`, `auth` ← `ws`; `config`,
 `postgres`, `selfupdate` and `execx` stand alone. A module never imports an app.
