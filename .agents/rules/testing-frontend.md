@@ -1,0 +1,49 @@
+---
+paths:
+  - "apps/web/**/__tests__/**"
+  - "apps/web/src/**/*.tsx"
+  - "packages/frontend/**/__tests__/**"
+---
+
+# Frontend Testing Rules
+
+The console and its packages test with **Vitest** and Testing Library. The bar
+for a test is [`test-audit`](../skills/test-audit/SKILL.md): it names the
+behavior it protects and the change that breaks it.
+
+## Mount the real thing
+
+- **Every place a change shows something has a rendered assertion.** A badge
+  in a list and in a dialog is two places and two specs. A fixture that gains a
+  field so an old spec still renders proves nothing.
+- **Render the unit's entry, never a stand-in.** A hook that moves a highlight
+  is proved on the table that draws it, not on a list the spec made up: what
+  breaks is the wiring between them (an attribute dropped, a row disabled, a
+  prop not passed).
+- **Use the real query hooks over a fake API**, with a fresh `QueryClient`.
+  Mocking the hook skips the wait, the failure and the refetch, which are half
+  of what the unit draws.
+- **A fake API answers from a variable the spec changes**, not from
+  `mockResolvedValueOnce`: a read that refetches on mount uses up the first
+  answer before the spec looks. Move a poll with fake timers.
+- **A module mock keeps the rest of the module**: spread `await original()`
+  first. A mock that replaces `@oppenheimer/frontend-core/react` whole takes
+  the shared hooks with it.
+- A route's guard or remembered filter is proved with that route's own
+  `beforeLoad`, under a memory history.
+
+## Which spec holds what
+
+| What the change decides | The spec |
+| --- | --- |
+| a calculation, a rule of the product | plain, beside its function in the package or `lib/`: each edge as a value |
+| what a person reads, presses or hears | rendered, in the module's `__tests__/` |
+| the wait, the first failure and its retry, the empty answer, a refetch that fails | rendered, one case each |
+| what one keystroke, poll or tick redraws | `*-render.spec.tsx` ("a component whose cost is the point", `frontend-architecture.md`) |
+| a screen wired to the API | `e2e/tests/web/` |
+
+## Prove the spec
+
+For each thing the ticket asks for, delete the line that mounts or wires it
+and run the spec. If nothing fails, nothing is tested. Say in the summary which
+lines you broke.
