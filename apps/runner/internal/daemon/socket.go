@@ -82,6 +82,8 @@ func (d *Daemon) LocalRouter(errorTypeBaseURL string, logger *slog.Logger) http.
 		return httpx.WriteJSON(w, http.StatusOK, session)
 	})
 	router.HandleFunc("GET /v1/sessions/{id}/attach", d.localAttach)
+	// `runner sessions create|restart|close|window`, `uninstall` and `unpair`.
+	d.lifecycleRoutes(router)
 	// A session's agent starts, tells and waits on children.
 	d.delegateRoutes(router)
 	// A session's agent shows the person a file in its chat.

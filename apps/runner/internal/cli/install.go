@@ -80,10 +80,9 @@ func (a *App) Uninstall(ctx context.Context, out io.Writer, opts UninstallOption
 	} else {
 		p.println(p.look().State("ok", "service removed"))
 	}
-	// After the service is gone, so the daemon is not writing the same
-	// session records while they are marked stopped.
+	// After the service is gone, so nothing starts one again.
 	if opts.Force && len(running) > 0 {
-		ended, err := a.Sessions.EndAll(ctx)
+		ended, err := a.endSessions(ctx, "")
 		p.printf("ended %d session(s); their checkouts are still in %s\n", len(ended), a.Paths.Workspaces)
 		// A session that could not be ended is an agent still working. Stop
 		// before the identity goes, so the host stays paired and visible, and

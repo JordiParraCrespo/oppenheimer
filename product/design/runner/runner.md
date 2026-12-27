@@ -450,8 +450,8 @@ same from outside, so `closed` means nothing of the session runs. And
 the daemon looks at boot and every 5 minutes for a wrapper whose session
 has no tmux session (closing and stopping kill it), and ends it the same
 way, logging the session and pid. The tmux session is the witness, not
-the daemon's map: `runner sessions restart` runs in a process of its own,
-and a session it restarts still reads stopped in the daemon for a while. A wrapper is this runner's only when it runs
+the daemon's map, which can be behind: a runner older than the rule in §11
+restarts a session in a process of its own. A wrapper is this runner's only when it runs
 as this account and its command line is `pty --report <file> --` with
 the file in this runner's own `state/program-status/`: the user's own
 tmux and their other `claude` processes are never looked at.
@@ -775,10 +775,18 @@ One tree, named here and pointed at from `runner-install-and-update.md`:
   manifests/                 agent manifests newer than the bundled ones (§9)
   images/<session>/    0700  files pasted into or attached to a session's prompt (images, PDF, text), 0600 each, named by command id; dropped when the tmux session ends (stop, close, a reboot)
   bin/                       runner-<version> binaries and the `current` symlink (`runner-install-and-update.md` §5)
-  run/                       runner.sock, runner.lock
+  run/                       runner.sock, runner.lock, sessions.lock
   log/                       runner.log, rotated at 10 MB × 3
 ~/oppenheimer/<account>/<workspace>/{repos/<store>.git, sessions/<slug>/<dir>}   the work folder, the user's code (`../sessions/session-places.md` §2)
 ```
+
+**One process changes the sessions** (2026-12-27). It is the daemon for as
+long as it runs, holding `run/sessions.lock`: `runner sessions
+create|restart|close|window|ls`, `unpair` and `uninstall` ask it over the
+local socket. With no daemon, the command takes the lock and does the work
+itself, and a daemon that starts meanwhile waits for it, then reads the
+sessions again. Before, each command worked in its own process, and the
+daemon neither knew a session made that way nor noticed one closed.
 
 **The boot path trusts tmux.** It is the only one of the three that
 cannot be stale: a tmux session either exists on our socket or it does

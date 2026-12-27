@@ -333,6 +333,12 @@ func (p Paths) Socket() string { return filepath.Join(p.Run(), "runner.sock") }
 // Lock is the single-instance lock file.
 func (p Paths) Lock() string { return filepath.Join(p.Run(), "runner.lock") }
 
+// SessionsLock is held by the one process that changes this host's sessions:
+// the daemon for as long as it runs, or, with none running, a command for as
+// long as it works. It is not Lock, which a daemon that finds it taken exits
+// over: a daemon waits for a command to finish.
+func (p Paths) SessionsLock() string { return filepath.Join(p.Run(), "sessions.lock") }
+
 // AgentLock is the lock file of one agent CLI: held exclusively while its
 // updater runs, shared while a session starts it. A file lock rather than a
 // mutex because the two may be in different processes — the daemon's round

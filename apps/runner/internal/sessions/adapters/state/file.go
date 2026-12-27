@@ -1,13 +1,13 @@
 // Package state persists the session map (app.Store): which tmux session
 // belongs to which worktree, branch and repository.
 //
-// More than one runner process can hold the map at once: the daemon, and
-// `runner sessions …` run on the host with no daemon to go through, several
-// at a time. Each holds the copy it loaded, so a save merges rather than
-// overwrites: under a lock across processes, it reads the file and writes
-// over it only the sessions this process changed since it last loaded or
-// saved them. Another process's sessions, and its changes to sessions this
-// one only holds a stale copy of, are kept; so is a close another process
+// One process changes the sessions at a time (layout.SessionsLock), but a
+// runner of an earlier version does not know to, so two can hold the map at
+// once after an update or a rollback. Each holds the copy it loaded, so a save
+// merges rather than overwrites: under a lock across processes, it reads the
+// file and writes over it only the sessions this process changed since it last
+// loaded or saved them. Another process's sessions, and its changes to sessions
+// this one only holds a stale copy of, are kept; so is a close another process
 // made, over this one's change to the same session.
 //
 // A map that does not parse is moved aside, whole, before anything is written

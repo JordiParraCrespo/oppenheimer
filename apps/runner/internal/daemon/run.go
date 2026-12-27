@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/filelock"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/lifecycle"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/httpx"
@@ -84,17 +85,20 @@ func (d *Daemon) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 			return nil
 		}
 	}
+	releaseSessions := func() {}
 	parts := []lifecycle.Part{
 		{Name: "work folder", Start: func(context.Context) error {
 			d.prepareWorkFolder(logger)
 			return nil
 		}},
 		{Name: "sessions", Start: func(ctx context.Context) error {
+			releaseSessions = d.holdSessions(ctx, logger)
 			d.adoptSessions(ctx, logger)
 			return nil
 		}, Run: loop(d.sessionLoop), Stop: func(context.Context) error {
 			// The children being ended because their parent did.
 			d.Children.Settle()
+			releaseSessions()
 			return nil
 		}},
 		{Name: "stray agents", Run: loop(d.strayWrapperLoop)},
@@ -171,6 +175,28 @@ func (d *Daemon) prepareWorkFolder(logger *slog.Logger) {
 	// Every level's README.md and AGENTS.md, for a folder an older runner
 	// made and for anything that changed while none was running.
 	d.WorkFolder.WriteGuides()
+}
+
+// holdSessions makes this process the one that changes the host's sessions
+// (layout.SessionsLock): `runner sessions …` comes to it over the local socket
+// from here on. It waits for a command that is changing them now, then reads
+// what that command wrote.
+func (d *Daemon) holdSessions(ctx context.Context, logger *slog.Logger) (release func()) {
+	release, free, err := filelock.TryAcquire(d.Paths.SessionsLock())
+	if err == nil && !free {
+		logger.Info("waiting for a command that is changing this host's sessions")
+		release, err = filelock.Acquire(ctx, d.Paths.SessionsLock())
+	}
+	if err != nil {
+		// Without the lock a command may change them beside this process, which
+		// is worth less than a host with no sessions at all.
+		logger.Warn("could not take the sessions' lock", slog.Any("error", err))
+		release = func() {}
+	}
+	if err := d.Sessions.Reload(); err != nil {
+		logger.Warn("could not read the sessions again", slog.Any("error", err))
+	}
+	return release
 }
 
 // adoptSessions takes back over the sessions that outlived the last process

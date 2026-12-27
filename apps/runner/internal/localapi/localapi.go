@@ -22,6 +22,39 @@ type ChildRequest struct {
 	Keep          bool   `json:"keep,omitempty"`
 }
 
+// CreateRequest is `POST /v1/sessions`: `runner sessions create`'s flags.
+type CreateRequest struct {
+	Repo     string `json:"repo"`
+	Remote   string `json:"remote"`
+	Base     string `json:"base,omitempty"`
+	Branch   string `json:"branch,omitempty"`
+	Existing bool   `json:"existing,omitempty"`
+	Name     string `json:"name,omitempty"`
+	Agent    string `json:"agent,omitempty"`
+	// Account is the paired account the session is for; empty on a machine
+	// paired with none.
+	Account string `json:"account,omitempty"`
+}
+
+// CloseRequest is `POST /v1/sessions/{id}/close`.
+type CloseRequest struct {
+	Push  bool `json:"push"`
+	Force bool `json:"force"`
+}
+
+// EndRequest is `POST /v1/sessions/end`: end every terminal the runner has on
+// this host, or one account's.
+type EndRequest struct {
+	Account string `json:"account,omitempty"`
+}
+
+// Ended is its answer.
+type Ended struct {
+	Sessions []string `json:"sessions"`
+	// Failed says why the others could not be ended.
+	Failed string `json:"failed,omitempty"`
+}
+
 // KeepRequest is `POST /v1/sessions/{id}/keep`.
 type KeepRequest struct {
 	Keep bool `json:"keep"`

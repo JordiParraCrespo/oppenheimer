@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -205,6 +206,10 @@ func (d Delegation) table(children []localapi.Child) error {
 	return tw.Flush()
 }
 
+// noRoute is how the socket's router begins its answer to a path it does not
+// serve, which a daemon of another version gives to a command newer than it.
+const noRoute = "no route for "
+
 // call is one request to the daemon; a problem it answers comes back as the
 // same problem, so the exit code is what the daemon decided.
 func (d Delegation) call(ctx context.Context, method, path string, body, out any) error {
@@ -245,6 +250,10 @@ func (d Delegation) call(ctx context.Context, method, path string, body, out any
 		_ = json.Unmarshal(raw, &doc)
 		if doc.Title == "" {
 			doc.Title = resp.Status
+		}
+		if resp.StatusCode == http.StatusMethodNotAllowed || strings.HasPrefix(doc.Detail, noRoute) {
+			return hostdomain.ErrRunnerDown.WithDetail(
+				"the runner that is running is another version, which cannot do this; restart its service (%s)", doc.Detail)
 		}
 		return problem.New(doc.Code, resp.StatusCode, doc.Title).WithDetail("%s", doc.Detail)
 	}

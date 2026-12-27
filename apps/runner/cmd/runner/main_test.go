@@ -305,3 +305,38 @@ func TestAChildIsAnsweredAcrossADaemonRestart(t *testing.T) {
 		t.Errorf("%d agents were started, want the parent's and the child's: replacing the daemon leaves them running", starts)
 	}
 }
+
+// Sessions made and ended from a shell while the daemon runs are the daemon's
+// own: it keeps one it was not told of over the link, runs a child under it,
+// ends that child with it, and still has it right after a restart.
+// Breaks if a command changes the sessions in its own process beside a daemon
+// that holds them, which then does not know the new one and writes back an old
+// copy of a changed one.
+func TestTheDaemonHoldsWhatIsTypedOnTheHost(t *testing.T) {
+	m := newMachine(t)
+	m.pair()
+	stop := m.daemon()
+
+	id := m.create()
+	m.reads(id, "idle")
+	if kept := m.sessions("", "keep", id); !strings.Contains(kept, "comes back on its own") {
+		t.Errorf("keep printed %q", kept)
+	}
+	child := strings.TrimSpace(m.sessions(id, "run", "--name", "helper", "ask delete it"))
+	m.reads(child, "blocked")
+	if opened := m.sessions("", "window", id); !strings.Contains(opened, "window 1 opened") {
+		t.Errorf("window printed %q", opened)
+	}
+
+	if closed := m.sessions("", "close", id); !strings.Contains(closed, "pushed") {
+		t.Errorf("close printed %q", closed)
+	}
+	m.reads(id, "closed")
+	m.reads(child, "stopped")
+	stop()
+	m.daemon()
+	m.reads(id, "closed")
+	m.sessions("", "restart", child)
+	// It asks its question again.
+	m.reads(child, "blocked")
+}
