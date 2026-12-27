@@ -4,7 +4,6 @@
  * calls one of those. The rule, and which hook answers which need, is "No
  * effects" in `.agents/rules/frontend-architecture.md`.
  *
- * What was there when the rule landed is `react-effect-debt.json`, by file.
  * Used by `check-frontend-structure.mjs`.
  */
 import ts from 'typescript';

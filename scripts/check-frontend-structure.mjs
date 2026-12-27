@@ -674,9 +674,10 @@ for (const file of skeletonFiles) {
   for (const { line, message } of slabs) fail(`${name}:${line}: ${message}`);
 }
 
-// Two rules that landed on code which broke them: a file that had some is held
-// to its count, like the slabs above, and the list only shrinks.
-const debtOf = (file) => JSON.parse(readFileSync(new URL(`./${file}`, import.meta.url), 'utf8'));
+// A rule that landed on code which broke it has a ledger: a file that had some
+// is held to its count, like the slabs above, and the list only shrinks.
+const debtOf = (file) =>
+  file ? JSON.parse(readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')) : {};
 const COUNTED = [
   {
     ledger: 'nested-ternary-debt.json',
@@ -688,11 +689,9 @@ const COUNTED = [
       'return each case early from a function in lib/, or read it off a record keyed by the state',
   },
   {
-    ledger: 'react-effect-debt.json',
     covers: effectsBanned,
     linesOf: effectLines,
     what: "a call to one of React's effects",
-    many: 'effects',
     instead:
       'derive it in render, do it in the event handler, or call a shared hook ("No effects" in .agents/rules/frontend-architecture.md)',
   },

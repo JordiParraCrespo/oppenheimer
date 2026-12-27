@@ -64,7 +64,6 @@ function check(files, extra = {}) {
     'apps/mobile/ARCHITECTURE.md': '# mobile\n',
     'packages/frontend/ARCHITECTURE.md': '# frontend\n',
     'scripts/nested-ternary-debt.json': '{}\n',
-    'scripts/react-effect-debt.json': '{}\n',
   };
   const all = {
     ...docs,
@@ -795,13 +794,4 @@ test('the shared hooks, the design system, the phone app and a spec may call one
     },
   );
   assert.doesNotMatch(report, /React's effects/);
-});
-
-test('a file with effects from before the rule is held to its count', () => {
-  const file = 'src/things/hooks/use-thing.ts';
-  const debt = (count) => ({
-    'scripts/react-effect-debt.json': JSON.stringify({ [`apps/web/${file}`]: count }),
-  });
-  assert.doesNotMatch(check({ [file]: LISTENS }, debt(1)).report, /effects/);
-  assert.match(check({ [file]: LISTENS }, debt(2)).report, /holds 1 effects, .* says 2/);
 });

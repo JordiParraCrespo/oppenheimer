@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { StrictMode, useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useOncePer, useOnUnmount, useSubscription, useTimeout } from '../effects';
 
@@ -78,6 +78,24 @@ describe('useTimeout', () => {
     rerender({ key: null, say: 'three' });
     act(() => void vi.advanceTimersByTime(500));
     expect(seen).toEqual(['two']);
+  });
+
+  it('does not act on a new key when the last timer fires before it is cleared', () => {
+    const seen: string[] = [];
+    const { rerender } = renderHook(
+      ({ key }) => {
+        useTimeout(key, 100, () => seen.push(key));
+        // The new key is drawn, and the last timer is not cleared yet.
+        useLayoutEffect(() => {
+          if (key === 'b') vi.advanceTimersByTime(100);
+        }, [key]);
+      },
+      { initialProps: { key: 'a' } },
+    );
+    rerender({ key: 'b' });
+    expect(seen).toEqual([]);
+    act(() => void vi.advanceTimersByTime(100));
+    expect(seen).toEqual(['b']);
   });
 });
 
