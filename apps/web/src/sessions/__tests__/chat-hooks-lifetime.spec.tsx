@@ -1,7 +1,6 @@
 import type { ChatPendingPermission } from '@oppenheimer/frontend-consumer';
-import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { useOncePer, useSubscription } from '@oppenheimer/frontend-core/react';
 import { act, cleanup, render, renderHook } from '@testing-library/react';
-import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatFindHighlights } from '../session-chat/hooks/use-chat-find-highlights';
 import { useEarlierOnReach } from '../session-chat/hooks/use-earlier-on-reach';
@@ -74,7 +73,7 @@ describe('useEarlierOnReach', () => {
     function Chat() {
       const top = useEarlierOnReach(vi.fn());
       // Where the chat's own hook puts its scroll at the end.
-      useEffect(() => void seenAtScroll.push(observers.length), []);
+      useOncePer('drawn', () => void seenAtScroll.push(observers.length));
       return <p ref={top} />;
     }
     render(<Chat />);
