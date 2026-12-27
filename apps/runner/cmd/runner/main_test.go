@@ -295,7 +295,9 @@ func TestAChildIsAnsweredAcrossADaemonRestart(t *testing.T) {
 	stop()
 	m.daemon()
 	settles("blocked")
-	m.sessions(parent, "send", child, "yes")
+	if told := m.sessions(parent, "send", child, "yes"); !strings.Contains(told, "the agent started working") {
+		t.Errorf("send printed %q, want it to say the agent started on the answer", told)
+	}
 	settles("done")
 	m.hears(child, "yes")
 	m.hears(parent, child, "done")

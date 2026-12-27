@@ -72,9 +72,12 @@ type Deps struct {
 	// Homes is where each account's agents keep their homes and logins.
 	Homes AgentHomes
 
-	// Devices, Ports and Desktop are the zero module where the host offers
-	// none.
-	Devices devices.Module
+	// FindDevices looks for the devices this host offers its sessions. Run
+	// calls it once, after the instance lock is held and the boot is counted,
+	// so a second `runner run` never gets to it and a crash in it counts
+	// towards a rollback.
+	FindDevices func() (devices.Module, error)
+	// Ports and Desktop are the zero module where the host offers none.
 	Ports   ports.Module
 	Desktop desktop.Module
 	// BotTools carries a bot turn's calls to Oppenheimer's tools, from
@@ -111,6 +114,9 @@ type AgentHomes interface {
 type Daemon struct {
 	Deps
 
+	// devices is what FindDevices answered, the zero module until Run asked.
+	devices devices.Module
+
 	// links are the control-plane links, one per account, and the sessions'
 	// publisher; each answers the credential helper for its own account's
 	// sessions.
@@ -123,7 +129,7 @@ type Daemon struct {
 	downloads turn
 }
 
-// NewDaemon is the daemon over deps. Nothing runs until Run.
+// New is the daemon over deps. Nothing runs until Run.
 func New(deps Deps) *Daemon {
 	return &Daemon{Deps: deps, links: newAccountLinks(deps.Sessions)}
 }

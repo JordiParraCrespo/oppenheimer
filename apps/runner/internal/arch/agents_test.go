@@ -50,10 +50,12 @@ var agentNamesLeft = map[string]int{
 	"sessions/app/children.go":            1,
 	"sessions/app/conversations.go":       1,
 	"sessions/app/create.go":              1,
-	"sessions/app/service.go":             1,
+	"sessions/app/record.go":              1,
 	"sessions/cloud.go":                   1,
 	"sessions/domain/briefing.go":         3,
-	"sessions/domain/launch.go":           5,
+	"sessions/domain/agent_server.go":     2,
+	"sessions/domain/launch.go":           1,
+	"sessions/domain/launch_args.go":      2,
 }
 
 func TestAgentsAreNamedOnlyInTheirFolders(t *testing.T) {

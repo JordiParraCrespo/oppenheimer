@@ -9,17 +9,16 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 
-	// The host's preferences on the link: the console's choices for idle stop,
-	// agent updates, the bots' channels, the device screen width and the release
-	// channel, which ride `host.settings.set`. They are kept in the pairing identity's config.json and read once,
-	// when `run` starts, so a change restarts the service to apply it.
-
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
 // linkPreferences is the host link handler's Preferences, over the pairing
-// identity and the service manager.
+// identity and the service manager: the console's choices for idle stop, agent
+// updates, the bots' channels, the device screen width and the release channel,
+// which ride `host.settings.set`. They are kept in the pairing identity's
+// config.json and read once, when `run` starts, so a change restarts the
+// service to apply it.
 type linkPreferences struct{ h *linkHandler }
 
 var _ host.Preferences = linkPreferences{}

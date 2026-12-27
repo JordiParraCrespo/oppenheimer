@@ -54,6 +54,19 @@ func hostDevices(discover bool, screenWidthSpec string) (devices.Module, error) 
 	}), nil
 }
 
+// findDevices is the daemon's: it looks for the host's running devices when
+// RUNNER_DEVICES named none, and keeps them for the sessions' environment.
+func (a *App) findDevices() (devices.Module, error) {
+	if a.Devices.Service == nil {
+		found, err := hostDevices(true, a.setting(layout.EnvDeviceScreenWidth))
+		if err != nil {
+			return devices.Module{}, err
+		}
+		a.Devices = found
+	}
+	return a.Devices, nil
+}
+
 // pinDevice gives the session its device, when the host offers one: the
 // serial in its environment (adb reads ANDROID_SERIAL). A host whose devices
 // are all held gives the session none, and the console says so when it asks
