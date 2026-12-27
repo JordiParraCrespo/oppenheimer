@@ -18,23 +18,23 @@
 // - `git add` of an env file: `.env`, `.env.local`, `.env.<anything>`, except
 //   the committed `.env.example`, which documents them.
 //
-// `.claude/settings.json` denies the same force-push, reset, branch-delete
-// and remote-delete commands, but its rules are glob prefixes over the raw
-// command line: `git -C repo push --force`, `git -c k=v push`, a quoted
-// argument or a second command after `&&` slips past them. They stay as the
-// first line; this hook is the precise check. It parses the command the way
-// a shell splits it (quotes, escapes, `&&` `||` `;` `|` `&`, newlines,
-// subshells, `$(...)`), skips leading `VAR=value` words and wrappers such as
-// `env` or `command`, then git's global options (`-C <path>`, `-c <k=v>`,
-// `--git-dir=…`, `--no-pager`, …) to find the subcommand, and honours `--`.
-// The parser is shared: `screenshot-guard.mjs` reads pushes and `gh pr`
-// commands, and the checkout each runs in, through `gitInvocation`,
-// `ghInvocation` and `located`. `.agents/hooks/git-guard.test.mjs` holds the
-// cases.
+// `.claude/settings.json` denies most of these commands too, but its rules are
+// glob prefixes over the raw command line: `git -C repo push --force`, `git -c
+// k=v push`, a quoted argument or a second command after `&&` slips past them.
+// They stay as the first line; this hook is the precise check. It parses the
+// command the way a shell splits it (quotes, escapes, `&&` `||` `;` `|` `&`,
+// newlines, subshells, `$(...)`, here-documents), skips leading `VAR=value`
+// words and wrappers such as `env` or `command`, then git's global options
+// (`-C <path>`, `-c <k=v>`, `--git-dir=…`, `--no-pager`, …) to find the
+// subcommand, and honours `--`. The parser is shared: with it
+// `screenshot-guard.mjs` finds the pushes and the `gh pr` commands of a line and
+// the checkout each runs in, for both push guards, and `rules-first.mjs` the
+// documents that a line prints.
+// `.agents/hooks/git-guard.test.mjs` holds the cases.
 
 import { readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMain } from './is-main.mjs';
 
 const SEPARATORS = new Set(['&&', '||', ';', '|', '&', '\n', '(', ')', '$(', '`']);
 /** Words that run the command after them (and their own options). */
@@ -105,13 +105,39 @@ export function tokenize(line) {
   return words;
 }
 
-/** The simple commands in `line`, each as its words, separators dropped. */
+/** A here-document: its line from the `<<` on, a quote before the marker, the marker, the text. */
+const HERE_DOCUMENT =
+  /((?<!<)<<-?[ \t]*(['"\\]?)(?<marker>[\w-]+).*\n)((?:.*\n)*?)\t*\k<marker>(?=\n|$)/g;
+
+/** Whether `words` run a shell, or give a text or a file to the one that reads them. */
+function runsShell(words) {
+  const program = words[programAt(words)] ?? '';
+  // A program that is given by its path can be a script that the line has just written.
+  if (program.includes('/') || ['eval', 'source', '.'].includes(program)) return true;
+  return words.some((word) => /^(ba|da|z)?sh$/.test(basename(word)));
+}
+
+/**
+ * The simple commands in `line`, each as its words, separators dropped. The text
+ * of a here-document is no part of the line: a quote mark in it opens no quotes.
+ * Its commands come after those of the line, where the line runs a shell, and also
+ * where the marker has no quotes: the shell that reads the line runs a `$(…)` in
+ * such a text, so all of its lines count.
+ */
 export function commands(line) {
+  const texts = [];
+  const rest = line.replace(HERE_DOCUMENT, (_, opening, quote, marker, text) => {
+    texts.push({ quote, text });
+    return opening;
+  });
   const result = [[]];
-  for (const word of tokenize(line)) {
+  for (const word of tokenize(rest)) {
     if (SEPARATORS.has(word)) result.push([]);
     else result.at(-1).push(word);
   }
+  const hasShell = result.some(runsShell);
+  const scripts = texts.filter(({ quote }) => quote === '' || hasShell);
+  result.push(...scripts.flatMap(({ text }) => commands(text)));
   return result.filter((words) => words.length > 0);
 }
 
@@ -318,4 +344,4 @@ function main() {
   process.exit(0);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

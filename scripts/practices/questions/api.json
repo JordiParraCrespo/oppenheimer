@@ -1,0 +1,358 @@
+[
+  {
+    "id": "listener-runs-twice-and-late",
+    "rule": "apps/api/CONTRIBUTING.md#6. Events and jobs",
+    "paths": ["apps/api/src/**/*.{domain-event-handler,processor}.ts"],
+    "ask": "Run each new or changed listener and job twice for the same event, and once more ten minutes late, after a person has undone what it tells of. Is the effect keyed on a stable id, so that the second run changes nothing? Does one that acts read the row as it is now first, and does one that only records what happened date it by the event?"
+  },
+  {
+    "id": "claim-is-given-back",
+    "rule": ".agents/rules/nestjs-architecture.md#A limit, a side effect or a loop is part of the write",
+    "paths": ["apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bclaim\\w*\\(|\\brelease\\w*\\(|acquireLock|setIfAbsent|SKIP LOCKED|\\b[lL]ease(d|Until)?\\b|([cC]laimed|[dD]ispatched|\\w(Queued|Sent|Notified|Reminded))At\\b)",
+    "ask": "For each claim (a `claimedAt` or a `leaseUntil`, a status, a lock, a slot), list how the work behind it can end: done, failed, refused as unreadable, given up after the last attempt, the process gone. For each end where the work was not done, is there a line that gives the claim back, and only while it is still this run's own?"
+  },
+  {
+    "id": "lost-answer-is-not-done-twice",
+    "rule": "apps/api/CONTRIBUTING.md#12. Outbound transport",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
+      "packages/backend/{email,llm}/src/**/!(*.spec).ts",
+      "apps/cli/src/**/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*((?<!link)\\.send\\w*\\(|method: '(POST|PUT|PATCH|DELETE)'|[iI]dempotency-?[kK]ey)",
+    "ask": "Take each mail, message or write to another system that this change can try again. The other side did it, and its answer was lost. Does the second attempt carry an id that makes it the same one (an `Idempotency-Key`, an id the vendor remembers), and is the claim kept on an error that may hide a success?"
+  },
+  {
+    "id": "nothing-is-dropped-in-silence",
+    "rule": "apps/api/CONTRIBUTING.md#9. Logs and metrics",
+    "paths": ["apps/api/src/**/*.{command-handler,domain-event-handler,processor,resolver}.ts"],
+    "adds": "\\bcontinue;|\\bbreak;|\\bcatch\\b|allSettled|\\breturn( \\w+)?;$|@Processor\\(",
+    "ask": "Follow each `continue`, `break`, early `return` and caught error that this change adds to a job, a loop or a list, and each new job to the failure of its last attempt. Does each leave a line in the log with the id it left out and why, or an answer that says it is partial? When a run ends early, does the rest go on as soon as the reason is over, and not at the next scheduled run?"
+  },
+  {
+    "id": "rate-limit-is-waited-out",
+    "rule": ".agents/rules/integrations.md#One exchange per system, in the API",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
+      "packages/backend/{email,llm,agents}/src/**/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*([rR]ateLimit|RATE_LIMIT|resetAt)",
+    "ask": "The vendor refuses for rate half way through the work. Is what was done kept, does the rest wait until `resetAt` and no longer, does a job lose no attempt, and is the person or the model told when?"
+  },
+  {
+    "id": "two-edits-both-hold",
+    "rule": ".agents/rules/nestjs-architecture.md#Writing an existing aggregate: versioned by default",
+    "paths": ["apps/api/src/**/*.{repository,command-handler}.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(UPDATE \"|DO UPDATE|\\.(update|save|edit)\\w*\\(|saveIf|writeVersioned)",
+    "ask": "Take each write this change makes to a row that exists. Two requests load it, change different fields and both save: are both changes there at the end? Two make the same change of state: does one win, with one event, and the other write nothing? Does a late report leave a newer one alone?"
+  },
+  {
+    "id": "two-creates-make-one",
+    "rule": ".agents/rules/database-design.md#Keys",
+    "paths": ["apps/api/src/**/*.repository.ts", "apps/api/src/**/migrations/*.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(INSERT INTO|\\.insert\\(|CREATE (UNIQUE|TABLE)|\\bUNIQUE\\b|insertWithin)",
+    "ask": "Send the request that makes this row twice at the same moment. Where the product means one, does the database refuse the second: with part of the key null, with the older row deleted, in another letter case? Is an \"at most N\" counted in the transaction that inserts, under one lock, also when the count and the insert are in two files?"
+  },
+  {
+    "id": "foreign-id-is-not-found",
+    "rule": "apps/api/CONTRIBUTING.md#3. Query boundaries",
+    "paths": [
+      "apps/api/src/**/*.{http.controller,query-handler,command-handler,repository}.ts",
+      "apps/api/src/bots-chat/application/**/*tool*.factory.ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(@Param\\(|\"organizationId\"|scopedQuery|applyAccessScope|[tT]enantPredicate|\\bscope, \\w|scope: AccessScope|organizationId as string)",
+    "ask": "Give each new or changed route, tool and command an id from another workspace, for every id it takes in its path, query and body. Does it answer the same \"not found\" as for an id that never was, and not an empty list, a null or a zero, with the workspace taken from the caller's scope all the way into the SQL?"
+  },
+  {
+    "id": "row-past-the-last-is-reached",
+    "rule": ".agents/rules/edge-cases.md#A list is read past its cap",
+    "paths": [
+      "apps/api/src/**/*.{repository,query-handler,resolver,http.controller,adapter,gateway}.ts",
+      "apps/api/src/bots-chat/application/**/*tool*.factory.ts",
+      "apps/{mcp,cli}/src/**/!(*.spec).ts"
+    ],
+    "adds": "\\bLIMIT (?!1\\b)|\\.limit\\(|\\btake\\(|\\blimit: |\\.slice\\(0, [A-Za-z]|getMany|Bounded:|_PAGE\\b|\\bisArray: true|walkPages",
+    "ask": "Name each list this change reads or answers, and how many rows it can hold after a year. Is the row after the last one read still reached: by a next page, or because the write that adds it is refused, on a line you can name? Does a route that answers the whole list say what bounds it: `// Bounded:` on a bare array, the `description` of the field inside an object? Is nothing looked up by id or name in a list that stops?"
+  },
+  {
+    "id": "reads-of-the-same-rows-agree",
+    "rule": "apps/api/CONTRIBUTING.md#3. Query boundaries",
+    "paths": ["apps/api/src/**/*.repository.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bWHERE\\b|^\\s*AND |\\.where\\(|\\.andWhere\\(|\\bHAVING\\b|FILTER \\()",
+    "ask": "Take each condition this change adds to a read: a filter, a state, what counts. Which other reads answer about the same rows (the count, the summary, the export, the single row, another screen)? Do they take the condition from the same function, so that no two of them disagree?"
+  },
+  {
+    "id": "independent-reads-start-together",
+    "rule": ".agents/rules/nestjs-architecture.md#Reads",
+    "paths": ["apps/api/src/**/*.{query-handler,command-handler,resolver,factory}.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*([=:(] await |return \\{.*await )",
+    "ask": "In each handler, resolver and tool this change touches, write down the awaited reads in order, with those inside the methods they call. Does each wait only for an answer it uses (a row that has to exist first counts as one), with the others started together in a `Promise.all`?"
+  },
+  {
+    "id": "sql-answer-is-read-by-key",
+    "rule": "apps/api/CONTRIBUTING.md#4. Insert and update boundaries",
+    "paths": ["apps/api/src/**/*.repository.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(ON CONFLICT|RETURNING|= ANY\\(|IN \\(:\\.\\.\\.|\\bunnest\\(|\\bIn\\(|\\.query\\()",
+    "ask": "Take each statement over many ids or rows, and each raw one that gives rows back. Are the rows matched to what was asked by their key and never by their place, with a repeated id, a missing one and an empty list each answered rightly? Is an `UPDATE` or `DELETE … RETURNING` read as `[rows, affected]` (`typeorm.md`)?"
+  },
+  {
+    "id": "row-refuses-what-the-product-refuses",
+    "rule": ".agents/rules/database-design.md#Columns and types",
+    "paths": [
+      "apps/api/src/**/*.{entity,orm-entity,value-object}.ts",
+      "apps/api/src/**/migrations/*.ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(@Column|ADD (COLUMN\\b|\")|CREATE TABLE|^\\s+(readonly )?\\w+\\??: (number|string|Date|boolean)( \\| null)?;)",
+    "ask": "For each new field, list what the product refuses: negative, empty, too long, an end before its start, one value without its partner. Does the entity refuse each however the row is made or changed, and does the column's type or a `CHECK` refuse it too?"
+  },
+  {
+    "id": "last-release-can-still-write",
+    "rule": "apps/api/CONTRIBUTING.md#5. Migrations",
+    "paths": ["apps/api/src/**/migrations/*.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(CHECK|UNIQUE|FOREIGN KEY|NOT NULL|INDEX|ALTER|UPDATE)",
+    "ask": "Run the release of today on the schema this migration leaves. Is all that it still writes, and every row that is there, accepted by each new `CHECK`, unique index, foreign key and `NOT NULL`? On a table of a million rows, is each statement quick, with no lock held while it reads or rewrites them all?"
+  },
+  {
+    "id": "index-and-query-fit",
+    "rule": ".agents/rules/database-design.md#Indexes",
+    "paths": ["apps/api/src/**/*.{repository,orm-entity}.ts", "apps/api/src/**/migrations/*.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bWHERE\\b|ORDER BY|\\.where\\(|[oO]rderBy\\(|CREATE (UNIQUE )?INDEX|@Index)",
+    "ask": "For each query this change adds or narrows: does an index begin with its equality filters and end with its sort? For each new index: does it serve a query of this change and hold only the rows that query can return, as its comment says?"
+  },
+  {
+    "id": "growing-table-is-emptied",
+    "rule": ".agents/rules/database-design.md#Timestamps and lifecycle",
+    "paths": ["apps/api/src/**/migrations/*.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(CREATE TABLE)",
+    "ask": "If the new table gains a row for every message, run, event or request, with no end: does the migration say how long a row lives, and does a job in this change delete the old ones?"
+  },
+  {
+    "id": "often-written-column-is-apart",
+    "rule": ".agents/rules/database-design.md#Scale",
+    "paths": ["apps/api/src/**/*.{repository,orm-entity}.ts", "apps/api/src/**/migrations/*.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(lastSeen|[hH]eartbeat|[cC]ounter\\b|\" = \"\\w+\" \\+ |[lL]astUsedAt|[lL]astReadAt)",
+    "ask": "How often is each column this change writes rewritten? Is one that changes every few seconds, or that many requests raise at once, in a narrow table of its own and in no index, a partial index's `WHERE` included?"
+  },
+  {
+    "id": "sweep-leaves-what-is-in-use",
+    "rule": ".agents/rules/edge-cases.md#Time and schedules",
+    "paths": [
+      "apps/api/src/**/*.{repository,processor,command-handler,policy,resolver}.ts",
+      "apps/runner/internal/**/!(*_test|*.gen).go"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(DELETE FROM|\\bpurge\\w*\\(|\\bexpire\\w*\\(|[rR]etention|\\bsweep\\w*\\(|os\\.RemoveAll|[sS]tale)",
+    "ask": "For each row, file or session that a sweep removes for its age: does it first check that nothing points at it or still uses it, on a host that slept too? Does it remove them a bounded number at a time (`database-design.md`, \"Scale\"), up to a moment fixed when it began?"
+  },
+  {
+    "id": "vendor-budget-is-written-down",
+    "rule": ".agents/rules/integrations.md#Before writing the adapter: know the budget",
+    "paths": ["apps/api/src/**/*.{gateway,adapter,util}.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(new UpstreamLimiter|\\.exchange\\()",
+    "ask": "Does the adapter's comment say what the vendor counts and against what, over which windows, how it says stop, and what one screen or one job costs of that? Is each bucket what the vendor counts (the installation, the person, the project), and its published number the limiter's `budget`?"
+  },
+  {
+    "id": "vendor-fault-becomes-ours",
+    "rule": "apps/api/CONTRIBUTING.md#8. Errors",
+    "paths": [
+      "apps/api/src/**/*.{gateway,adapter,util}.ts",
+      "packages/backend/{email,llm,agents,storage}/src/**/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\.exchange\\(|fetchUpstream\\(|TransportRequest|\\bfrom '(resend|@?openai|@anthropic-ai|@aws-sdk|nodemailer))",
+    "ask": "Answer each new call to another system with a 401, a 404, a 429, a 500, a page of HTML, an empty body, a body without one field, and nothing at all. Does each become the right error of ours, with the original as `cause` and none of the vendor's words in `detail`, and does a spec play the refusal for rate and one fault? Has a vendor's own SDK a deadline too?"
+  },
+  {
+    "id": "cached-answer-is-the-askers",
+    "rule": "apps/api/CONTRIBUTING.md#11. Cache and shared state",
+    "paths": ["apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(cacheKey[<(]|getOrSet|setIfAbsent|setWithinLimit|acquireLock|incrementBy|\\.mget\\()",
+    "ask": "For each new cache entry: does its key hold all that the answer depends on (the workspace, the person, the language, the zone, the parameters)? Does every write that makes it wrong drop it? With Redis down, can the caller bear what the call it uses does: throw, or load again?"
+  },
+  {
+    "id": "description-is-true",
+    "rule": ".agents/rules/api-config.md#Swagger decorators required",
+    "paths": [
+      "apps/api/src/**/*.{http.controller,response.dto,request.dto}.ts",
+      "apps/api/src/bots-chat/application/**/*tool*.factory.ts",
+      "apps/mcp/src/tools/!(*.spec).ts"
+    ],
+    "adds": "description:|summary:|^\\s+['\"`]",
+    "ask": "Read each new or changed summary and description beside the code it describes. Is it true in every case: what the route or the tool does and refuses, what a value is and in which unit, why a field is null, what it holds after a second call?"
+  },
+  {
+    "id": "every-refusal-is-on-the-route",
+    "rule": ".agents/rules/nestjs-architecture.md#Documenting failures",
+    "paths": ["apps/api/src/**/*.{http.controller,command-handler,query-handler,entity,errors}.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bthrow |\\b(require|assert)[A-Z]\\w*\\(|@ApiProblemResponse|@(Get|Post|Put|Patch|Delete)\\(|httpStatus:)",
+    "ask": "Go from each new or changed route into what its handler calls: the entity, the ports, the resolvers, the read after a write. Is each catalog error that can come out of them on the route, with its status and code? Does what a client has to act on reach it in `extensions`, under a name the problem document does not drop?"
+  },
+  {
+    "id": "left-out-is-not-null",
+    "rule": "apps/api/CONTRIBUTING.md#7. DTOs and mappers",
+    "paths": [
+      "packages/shared/src/schemas/!(*.spec).ts",
+      "apps/api/src/**/*.{command,command-handler,entity}.ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\.(optional|nullable|partial|default)\\(|[!=]== undefined|\\?\\? null|\\w\\?: )",
+    "ask": "Send each new field of a request left out, `null` and empty. Does each mean what its description says all the way from the schema through the command and the handler to the row, and does an update change nothing that was not sent?"
+  },
+  {
+    "id": "secret-stays-inside",
+    "rule": ".agents/rules/scopes-and-credentials.md#Credential handling",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
+      "packages/backend/*/src/**/!(*.spec|*.spec-support).ts",
+      "apps/{cli,mcp,extension}/src/**/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(([aA]ccess|[rR]efresh|[bB]earer|[sS]ession|[aA]pi|[bB]ot|[iI]nstallation|[pP]airing)_?[tT]oken\\b|\\w[sS]ecret\\b|\\bsecret\\b|[pP]assword|[aA]pi_?[kK]ey\\b|[aA]uthorization\\b|[pP]rivateKey|[cC]ookie|tokenHash)",
+    "ask": "Follow each secret this change touches (a token, a key, a password, a code, a signed link) into the answer, the log, an error's detail, an event, a job's payload, a cache key and a vendor's URL. Is it in none of them, shown at most once, and stored only as a digest or encrypted?"
+  },
+  {
+    "id": "nobody-gives-more-than-they-hold",
+    "rule": ".agents/rules/rbac-roles.md#Nobody grants what they do not hold",
+    "paths": [
+      "apps/api/src/{roles,authz,api-tokens,organizations,auth,hosts,bots,bots-chat}/**/!(*.spec|*.spec-support|*.gen).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\b(assign|grant|mint|invite)\\w*\\(|\\bpermissions: |\\bscopes: |\\broleIds?\\b|setRoles)",
+    "ask": "Does each path that gives someone a role, a grant, a scope or a token first ask `RoleGrantPolicy`, `canGrantScope` or `ungrantableScopes` what the giver holds, conditions included, and not only whether they may do the action on that type?"
+  },
+  {
+    "id": "text-is-safe-where-it-lands",
+    "rule": ".agents/rules/edge-cases.md#Text is code points, and storage has rules",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
+      "packages/backend/email/src/**/!(*.spec).{ts,tsx}",
+      "packages/shared/src/text/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\.slice\\(0, [A-Z]|\\.substring\\(|storable(Text|Json)|[eE]scape\\w*\\(|\\bhtml\\b|HTML|[mM]arkdown|[mM]rkdwn|[tT]runcate|[tT]ranscript)",
+    "ask": "Follow each text that a person, a model, a file or another system wrote to each place this change puts it. Does a cut split no character and count as its limit counts? Is the text passed through `storableText` before it is stored unless the request pipe did that, and escaped where it becomes HTML, Markdown or another service's markup?"
+  },
+  {
+    "id": "one-instant-and-the-readers-day",
+    "rule": ".agents/skills/refactor/references/decisions.md#D5",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
+      "packages/shared/src/{plan,time,schemas,automations}/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*([tT]imeZone|calendarDay|date_trunc|::date\\b|toISOString\\(\\)\\.slice|[mM]onth|[wW]eekday|startOf|DateTimeFormat|\\b(day|hour|minute): '|new Date\\(\\)|\\bTime\\.now\\()",
+    "ask": "Name each line that asks what time it is, and each that counts, cuts by or writes out a day, a week or a month. Does one run or request read the clock once and hand it on as `now`, in the command of a job too? Is each day one person's, in the SQL, the rule and the text, and right at 23:30 in Los Angeles and on the day the clocks change?"
+  },
+  {
+    "id": "amount-is-rounded-once",
+    "rule": ".agents/skills/refactor/references/decisions.md#D6",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
+      "packages/shared/src/{pricing,decimal,schemas}/!(*.spec).ts",
+      "packages/frontend/consumer/src/modules/**/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*((Usd|USD)\\b|[cC]osts?\\b|[pP]rice|[cC]urrency|roundHalfUp|sumExact|divideExact|SafeMath|[mM]oney\\b)",
+    "ask": "Follow each amount from where it is stored to where it is read. Is it rounded once, last, by a helper that names the decimals and the rounding, and compared with its limit as the same figure the reader sees? Is an amount nobody knows said to be unknown, and never 0?"
+  },
+  {
+    "id": "outside-data-is-parsed-once",
+    "rule": ".agents/skills/refactor/references/decisions.md#D4",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.repository).ts",
+      "packages/backend/*/src/**/!(*.spec|*.spec-support).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(JSON\\.parse|[sS]afeParse|\\.json\\(\\)|\\w: unknown\\)|\\w: unknown,|Record<string, (unknown|any)>|\\bz\\.unknown\\()",
+    "ask": "Name each value that comes in untyped: a vendor's answer, a webhook, `JSON.parse`, stored JSON, a model's tool call. Is it parsed in one place, by a schema or a mapper, into a type that is written down, with something said for the row or the field that does not fit?"
+  },
+  {
+    "id": "matched-by-id",
+    "rule": ".agents/rules/edge-cases.md#Identity is an id",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
+      "apps/{cli,mcp}/src/**/!(*.spec).ts",
+      "apps/runner/internal/**/!(*_test|*.gen).go",
+      "packages/shared/src/agents/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*((?<!job|error|constructor)\\.(name|title|label|branch) === \\w|\\.[nN]ame == [a-z]\\w*\\b|ByName\\b|ByTitle\\b|ByBranch\\b|--continue)",
+    "ask": "Give two rows the same name, label, branch and text. Does every lookup, match, resume and log line of this change still mean the right one, by its id?"
+  },
+  {
+    "id": "guess-fails-safe",
+    "rule": ".agents/rules/edge-cases.md#Heuristics fail safe, and are tested where they break",
+    "paths": [
+      "apps/api/src/**/*.{policy,factory,resolver,util,adapter,gateway}.ts",
+      "packages/{agents-sdk,backend/llm,backend/agents}/src/**/!(*.spec).ts",
+      "apps/runner/internal/**/!(*_test|*.gen).go"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(= /.*/[gimsuy]*[;,]?$|RegExp\\(|regexp\\.|\\.test\\(|\\.match\\(|_(WORDS|PHRASES|PATTERNS)\\b|[cC]lassif(y|ier)|looksLike)",
+    "ask": "Name each guess this change acts on: a pattern over text, a length, a list of words, a model's verdict. Is there a spec with an input that fools it, and does an answer that is wrong, missing or unreadable end in the harmless outcome?"
+  },
+  {
+    "id": "largest-input-is-tried",
+    "rule": ".agents/rules/edge-cases.md#Limits you do not own",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
+      "packages/shared/src/{schemas,protocol}/!(*.spec).ts",
+      "apps/{cli,mcp}/src/**/!(*.spec).ts",
+      "apps/runner/internal/**/!(*_test|*.gen).go"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*([uU]pload|[aA]ttachments?\\b.*[\\[(]|multipart|base64|ReadableStream|createReadStream|[mM]ax(Body|Bytes)|MAX_BYTES|LimitReader|ReadAll\\(|SetReadLimit)",
+    "ask": "Send the largest input this path takes, and one just past it. Is every limit on the way looked up (the proxy's body, the API's batch, the vendor's size, a frame on the link), and does the second get a clear refusal, and not a cut, a hang or a closed connection?"
+  },
+  {
+    "id": "outward-tool-asks",
+    "rule": "product/design/bots/bots.md#5. Permissions",
+    "paths": ["apps/api/src/bots-chat/application/**/*tool*.factory.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(defineBotTool|\\basks\\b|readOnly|\\brun\\b)",
+    "ask": "Does each new or changed bot tool that sends, posts, starts or changes something outside Oppenheimer declare `asks`, with a card that says what the call will do and to whom? Is each one declared `readOnly` really without effect?"
+  },
+  {
+    "id": "stopped-call-gets-one-result",
+    "rule": "packages/agents-sdk/AGENTS.md#Conventions",
+    "paths": ["packages/agents-sdk/src/**/!(*.spec).ts"],
+    "ask": "On each path this change adds between `tool.started` and the tool's run, is the signal read again after the last `await`? However the turn ends, does each tool call get exactly one result and the turn one `done` with a named reason? Is each new behaviour a host can see played in `conformance/scenarios.mjs`?"
+  },
+  {
+    "id": "opened-is-closed",
+    "rule": ".agents/rules/backend-packages.md#A driver's lifecycle",
+    "paths": [
+      "packages/backend/*/src/**/!(*.spec|*.spec-support).ts",
+      "apps/api/src/**/*.{adapter,config,gateway,processor,registry,util}.ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(setInterval\\(|setTimeout\\(|new (Redis|Pool|Worker|WebSocket(Server)?|Queue)\\b|createConnection|createReadStream|addEventListener|\\.on\\('|onModuleDestroy|new AbortController)",
+    "ask": "For each connection, timer, listener and file this change opens: is it opened on first use or in a hook, and never in a constructor? Is there a line that closes it when the app stops, when the caller gives up and when the call fails half way?"
+  },
+  {
+    "id": "go-work-ends-with-its-context",
+    "rule": ".agents/rules/go.md#HTTP and WebSocket",
+    "paths": ["apps/runner/internal/**/!(*_test|*.gen).go", "packages/go/**/!(*_test|*.gen).go"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bgo (func\\b|\\w+[.(])|time\\.(NewTicker|NewTimer|After|AfterFunc)\\(|make\\(chan|\\.Lock\\(\\)|lifecycle\\.)",
+    "ask": "Does each goroutine and timer this change starts end when the context that shutdown cancels is cancelled, as a `lifecycle.Part` if it lives as long as the daemon? Does one goroutine alone write to each socket, and does nobody wait for a slow reader while holding a lock?"
+  },
+  {
+    "id": "go-beat-never-waits",
+    "rule": ".agents/rules/go.md#HTTP and WebSocket",
+    "paths": [
+      "apps/runner/internal/host/**/!(*_test|*.gen|bot_*).go",
+      "apps/runner/internal/link/client.go",
+      "apps/runner/internal/cli/{link,load}.go"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bos\\.(ReadFile|ReadDir|Open|Stat|Lstat)\\(|execx\\.|[sS]tatfs|LookPath\\(|json:\"|\\bCollect\\(|Heartbeat|Hello)",
+    "ask": "Name each thing a hello or a heartbeat collects that this change adds or reads in another way: a command, a file, `statfs`, what a lock guards. Does each stop at a time limit, a local file included? When one fails or is late, is only that one left out, and does the beat still go?"
+  },
+  {
+    "id": "go-path-is-resolved-then-checked",
+    "rule": ".agents/rules/go.md#Layout and boundaries",
+    "paths": ["apps/runner/internal/**/!(*_test|*.gen).go"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(filepath\\.(Join|Abs|Clean|Rel)|os\\.(Open|ReadFile|WriteFile|Remove|RemoveAll|Rename|Mkdir|MkdirAll|Create|Symlink)\\()",
+    "ask": "Is each path that comes from a message, a session or a repository resolved with `filepath.EvalSymlinks`, or opened through `os.OpenRoot`, before it is compared with its root and before it is read, written or run?"
+  },
+  {
+    "id": "go-secret-and-download-are-guarded",
+    "rule": ".agents/rules/go.md#Authentication and scopes",
+    "paths": ["apps/runner/internal/**/!(*_test|*.gen).go", "packages/go/**/!(*_test|*.gen).go"],
+    "adds": "^(?!\\s*(//|/?\\*)).*([tT]oken\\b|[sS]ecret|[pP]assword|0o?600|[dD]ownload|[cC]hecksum|sha256|[sS]ignature|host\\.key)",
+    "ask": "Is each secret in a 0600 file written through `core/atomicfile` or only in memory, compared with `subtle.ConstantTimeCompare`, and out of logs, errors and command lines? Is each download checked against a signature or a pinned digest before it is opened or run, and deleted when the check fails?"
+  },
+  {
+    "id": "go-error-reaches-the-caller",
+    "rule": ".agents/rules/go.md#Errors",
+    "paths": ["apps/runner/internal/**/!(*_test|*.gen).go"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(errors\\.New|problem\\.New|fmt\\.Errorf|\\b_ = \\w|, _ :?= |return nil, nil)",
+    "ask": "Does each new failure of the domain come out as a sentinel or a typed error that the use case turns into a problem from `domain/errors.go`? Is no error dropped with `_`, or answered as an empty value, without a comment that says why that is right?"
+  }
+]

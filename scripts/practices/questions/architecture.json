@@ -1,0 +1,356 @@
+[
+  {
+    "id": "owner-answers-about-its-rows",
+    "rule": "apps/api/CONTRIBUTING.md#2. Dependencies between modules",
+    "paths": ["apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts"],
+    "adds": "from '(\\.\\./)+(?!(application|commands|queries|database|domain|dtos|infrastructure|guards|decorators|interceptors|probes|config|auth|authz|__tests__)/)[a-z-]+/|\\bJOIN \"",
+    "ask": "List each fact of another module that this change reads, works out or writes: from its imports, and from the tables its SQL names, the SQL it imports included. Does it ask the owner where the owner answers already (a port, a query, a rule in its `domain/`), decide nothing a second time from the owner's columns, and leave each write of the owner's rows to the owner?"
+  },
+  {
+    "id": "module-knows-what-it-needs",
+    "rule": "apps/api/CONTRIBUTING.md#2. Dependencies between modules",
+    "paths": ["apps/api/module-graph.json"],
+    "ask": "For each module added to another's line: does the importer need it for work of its own, and has no general module come to know one of its users? Where a module has to ask whoever uses it, is the arrow turned round, with a port and a registry of its own that the user contributes to, as `ProjectUsagePort` has?"
+  },
+  {
+    "id": "empty-registry-refuses",
+    "rule": "apps/api/CONTRIBUTING.md#2. Dependencies between modules",
+    "paths": ["apps/api/src/**/*.registry.ts"],
+    "ask": "Call each new or changed method of the registry with nobody registered, and with one contributor that fails. Does it refuse, or say that it does not know, and never answer as if there were nothing (no session open, nothing spent)?"
+  },
+  {
+    "id": "answer-is-asked-fact-is-told",
+    "rule": ".agents/skills/refactor/references/decisions.md#D1",
+    "paths": [
+      "apps/api/src/**/*.{command-handler,domain-event-handler,resolver,adapter,entity,repository}.ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*([cC]ommandBus\\.|[qQ]ueryBus\\.|addEvent\\(|@OnEvent|stageJobs?\\(|[qQ]ueue\\w*\\.add\\()",
+    "ask": "Name each thing this change has another module, a queue or a listener do. Is it called and awaited only where the caller cannot go on without the answer? Is every other one an event of the owner or a job staged on the outbox, so that its failure does not fail the caller, and the caller does not know who listens?"
+  },
+  {
+    "id": "half-done-work-is-finished",
+    "rule": ".agents/rules/nestjs-architecture.md#A limit, a side effect or a loop is part of the write",
+    "paths": [
+      "apps/api/src/**/*.{command-handler,domain-event-handler,processor,resolver,policy,repository,adapter}.ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\.transaction\\(|INSERT INTO|DELETE FROM|UPDATE \"|await [\\w.]+\\.(insert|save|update|delete|remove|claim|release|mark|stage|send|publish|create|edit|write|store|upload|dispatch)\\w*\\()",
+    "ask": "Write down, in order, each write and each call out of the process that one request, one job or one sweep of this change makes. If the process dies after any one of them, does something finish or undo the rest: the same transaction, an outbox row, a claim that runs out, or a later run that finds the work again?"
+  },
+  {
+    "id": "rule-is-in-the-domain-once",
+    "rule": ".agents/rules/nestjs-architecture.md#Domain layer",
+    "job": "two-answers",
+    "paths": [
+      "apps/api/src/**/*.{command-handler,query-handler,domain-event-handler,processor,resolver,factory,repository,adapter,gateway,mapper,util,http.controller}.ts",
+      "apps/api/src/*/application/**/*.policy.ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bif \\(|\\bcase \\w|WHERE|HAVING|ORDER BY|\\bAND \\w|\\.where\\(|\\.andWhere\\(|[oO]rderBy\\(|\\.filter\\(|\\? )",
+    "ask": "Name each branch outside `domain/` that settles something the product could want otherwise: what counts, who may, which state it is, how soon, how much is enough, what comes first. A table keyed by a state is a branch, and so are the `WHERE`, `HAVING`, `CASE` and `ORDER BY` of the SQL. Does an entity or a `*.policy.ts` give each answer, once, and does the SQL take its dates and limits from there?"
+  },
+  {
+    "id": "file-does-what-its-suffix-says",
+    "rule": ".agents/skills/refactor/references/decisions.md#D2",
+    "paths": [
+      "apps/api/src/*/{application,infrastructure}/**/*.{policy,resolver,factory,registry,adapter,gateway,util}.ts",
+      "apps/api/src/*/*.mapper.ts"
+    ],
+    "adds": "^export (abstract )?(class|function|async function) ",
+    "ask": "Say what each new file here does, in one sentence. Is it one job, and the one its suffix names: a policy takes one step for several handlers, and may be handed a port (one that decides from the domain alone is in `domain/`), a resolver loads, a factory builds, a mapper copies, a gateway or an adapter only speaks to the other system, a registry only holds?"
+  },
+  {
+    "id": "port-holds-one-job",
+    "rule": ".agents/skills/refactor/references/decisions.md#D3",
+    "paths": ["apps/api/src/**/*.port.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\w\\(|\\): |\\binterface )",
+    "ask": "Read the whole port that each new method joins. Do its callers want it for the same reason as the methods beside it? Is a statistic, a history, a queue's claim or a question that one other module asks a port of its own, so that nobody implements or fakes what they never use?"
+  },
+  {
+    "id": "new-module-owns-something",
+    "rule": ".agents/skills/refactor/references/decisions.md#D1",
+    "paths": ["apps/api/src/*/*.module.ts"],
+    "adds": "^export class \\w+Module\\b",
+    "ask": "Does this new module own something no other did: rows, a vendor, a capability the product has a word for? One that only reads or changes what another module owns is a slice, or a capability folder, of that module."
+  },
+  {
+    "id": "new-table-has-an-owner",
+    "rule": ".agents/rules/database-design.md#Foreign keys",
+    "paths": ["apps/api/src/**/migrations/*.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(CREATE TABLE|REFERENCES|FOREIGN KEY)",
+    "ask": "Name the one module that writes each new table. Then delete the workspace, person or parent that each new reference names: do the rows go too, stay with the link emptied, or stop the delete, and is that what the product means? Does a row about money, or a record of what was done, outlive the project, bot or person it names?"
+  },
+  {
+    "id": "old-data-and-jobs-still-load",
+    "rule": ".agents/rules/edge-cases.md#Removing, renaming and migrating",
+    "paths": [
+      "apps/api/src/**/*.{domain-event,processor,orm-entity}.ts",
+      "apps/api/src/**/*job*.ts",
+      "packages/shared/src/{agents,automations,schemas,types,plan}/**/!(*.spec|*.gen).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(jsonb|^\\s+(public )?readonly \\w+\\??: |\\bjob\\.data|JobData|JobPayload|\\bas const\\b|z\\.enum\\(|z\\.literal\\()",
+    "ask": "Take what the release before this one wrote: a row, JSON in a column, a queued job, an event on the outbox, a cache entry. Does this change still read each one, with a value that has left its list, a key that was renamed, a new field that is missing? And if this release is rolled back after an hour, does the one before it run on what this one wrote?"
+  },
+  {
+    "id": "older-runner-is-sent-only-what-it-knows",
+    "rule": "packages/shared/AGENTS.md#What lives here",
+    "paths": [
+      "packages/shared/src/protocol/!(*.spec|samples|json-schema|compatibility).ts",
+      "apps/api/src/{relay,links}/**/!(*.spec|*.spec-support|*.gen).ts",
+      "apps/api/src/**/relay-*.adapter.ts",
+      "apps/runner/internal/{link,direct}/!(*_test|*.gen).go",
+      "apps/runner/internal/**/linkhandler/**/!(*_test).go"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bz\\.|[cC]apabilit|\\btype: '|\\.send\\(|\\.Send\\(|json:\"|Type:)",
+    "ask": "Take a runner of the last release. For each message, field or value the control plane newly sends it: is a capability of its `hello` checked first, or does ignoring it do no harm? For each one a runner newly sends: does the API still work with a runner that never sends it?"
+  },
+  {
+    "id": "command-to-a-host-can-come-twice",
+    "rule": "product/design/foundations/protocol.md#What rides the link",
+    "paths": [
+      "packages/shared/src/protocol/!(*.spec|samples|json-schema|compatibility).ts",
+      "apps/api/src/{relay,links}/**/!(*.spec|*.spec-support|*.gen).ts",
+      "apps/api/src/**/relay-*.adapter.ts",
+      "apps/runner/internal/{link,direct}/!(*_test|*.gen).go",
+      "apps/runner/internal/**/linkhandler/**/!(*_test).go"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(commandId|CommandID|\\btype: '|\\bcase |[dD]ispatch|\\.[sS]end\\()",
+    "ask": "Deliver each new command to a host twice, again after its runner restarts, and once with the link dropped before the answer. Does the second delivery do nothing new and answer as the first did, and does the row hold what was asked as owed until the host itself says it is done?"
+  },
+  {
+    "id": "terminal-bytes-stay-whole",
+    "rule": "product/design/foundations/protocol.md#Flow control and reconnect",
+    "paths": [
+      "apps/api/src/{relay,links}/**/!(*.spec|*.spec-support|*.gen).ts",
+      "apps/runner/internal/{link,direct}/!(*_test|*.gen).go",
+      "packages/go/ws/!(*_test).go"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*([cC]redit|[eE]poch|[bB]inary|bufferedAmount|make\\(chan|[oO]utbox|[qQ]ueue|[wW]riteFrame|conn\\.Write\\(|[sS]endBuffer|[bB]uffer(High|Low))",
+    "ask": "Follow one pane's bytes through this change with a slow browser, a link that drops half way and a runner that comes back. Is no byte lost, doubled or out of order, does a slow pane stop only itself, do control frames still go first, and is what an older epoch sends ignored?"
+  },
+  {
+    "id": "host-stays-the-record",
+    "rule": "product/design/foundations/protocol.md#What rides the link",
+    "paths": [
+      "apps/api/src/{relay,links,hosts,sessions}/**/!(*.spec|*.spec-support|*.gen).ts",
+      "apps/api/src/**/relay-*.adapter.ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(INSERT INTO|CREATE TABLE|ADD (COLUMN\\b|\")|cache\\.(set|getOrSet)\\(|cacheKey<)",
+    "ask": "Does what only the host knows (its windows, its changes, its files, a transcript) go from the host's answer to whoever asked, and into no table and no cache, unless a design note names that copy?"
+  },
+  {
+    "id": "browser-reaches-a-host-by-ticket",
+    "rule": "product/design/foundations/control-plane.md#The relay, as built",
+    "paths": [
+      "apps/api/src/relay/**/!(*.spec|*.spec-support).ts",
+      "apps/runner/internal/direct/!(*_test).go"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*([tT]icket|[aA]ttach|[uU]pgrade|WebSocket|DataChannel)",
+    "ask": "Does each new way from a browser to a host begin with a single-use ticket that the relay redeems, get judged again on a timer while it is open (the session, the membership, the account, the host), and end when the relay closes the attachment, on the direct path too?"
+  },
+  {
+    "id": "installed-client-still-works",
+    "rule": "packages/shared/AGENTS.md#When modifying",
+    "paths": [
+      "packages/shared/src/schemas/!(*.spec).ts",
+      "apps/api/src/**/*.{response.dto,request.dto,http.controller}.ts",
+      "apps/api/src/**/*-cursor.policy.ts"
+    ],
+    "ask": "Take the phone app, `opp`, the MCP server and the runner as people have them installed today. For each field, enum value, status code, scope and route this change alters, removes or newly requires: is what they send still accepted, and is what they read still there in the shape they read it? In a list they read, are the order and the default the same, and does a cursor they hold still mean the same place?"
+  },
+  {
+    "id": "tool-runs-the-use-case-of-its-route",
+    "rule": "apps/mcp/AGENTS.md#Conventions",
+    "paths": [
+      "apps/mcp/src/tools/!(*.spec).ts",
+      "apps/cli/src/commands/!(*.spec).ts",
+      "apps/api/src/bots-chat/application/**/*tool*.factory.ts"
+    ],
+    "ask": "For each new or changed MCP tool, bot tool and `opp` command: does it run the same command or query as the route behind the console's button, need that route's scope, and hold no rule, limit or default of its own?"
+  },
+  {
+    "id": "scope-names-all-it-gives",
+    "rule": ".agents/rules/scopes-and-credentials.md#A scope grants no more than its name",
+    "paths": [
+      "apps/api/src/**/*.http.controller.ts",
+      "apps/api/src/bots-chat/application/**/*tool*.factory.ts",
+      "apps/mcp/src/tools/!(*.spec).ts",
+      "packages/shared/src/scopes/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(@RequireScopes|@AllowAnyScope|[sS]copes?:|\\bid: )",
+    "ask": "Open the `description` of each scope that a new or changed route or tool asks for, in `packages/shared/src/scopes/catalog.ts`, and read it as the person who grants it: `hosts:write` is \"edit my hosts\". Does it still say all that the scope lets someone read and change, other modules' rows included? Does a route that hands over control, binds an identity or issues a credential have a scope of its own?"
+  },
+  {
+    "id": "guest-gets-only-their-own",
+    "rule": ".agents/rules/scopes-and-credentials.md#A scope grants no more than its name",
+    "paths": [
+      "apps/api/src/bots-chat/application/{turns,channels,messages,memory,tools}/**/!(*.spec|*.spec-support).ts",
+      "apps/api/src/{slack,telegram,whatsapp,artifacts}/**/!(*.spec|*.spec-support|*.gen).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*([cC]ontact|[gG]uest|[sS]ender|[mM]emor(y|ies)|[tT]ranscript|[hH]istory|[tT]oolbox|shareSlug)",
+    "ask": "When the one who speaks or reads is not the owner (a contact, a guest of a channel, a shared link), is every message, memory, file and tool that reaches that turn or page theirs, or granted to them? Can you name the line that leaves out the owner's?"
+  },
+  {
+    "id": "next-vendor-is-one-class",
+    "rule": ".agents/rules/provider-integrations.md#The shape",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
+      "packages/shared/src/schemas/*-catalog.schema.ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(implements \\w*(Provider|Source)(Port)?\\b|\\bclass \\w*(Provider|Source)\\w*Registry|[pP]rovider(Id)?\\)? === '|\\bcase '(openai|anthropic|google|zai|groq|elevenlabs|slack|telegram|whatsapp)|[A-Z]_(PROVIDERS|SOURCES|VENDORS) = \\[)",
+    "ask": "Add one more vendor to this capability in your head. Is it a provider, a gateway with its port, an id in the shared list and a line in the module, with no branch on a vendor's name in the walk, a route, the errors or the console? Does `availableFor` read only a row or a setting?"
+  },
+  {
+    "id": "provider-falls-back-by-the-rule",
+    "rule": ".agents/rules/provider-integrations.md#The fallback rule, written once",
+    "paths": ["apps/api/src/**/*.{policy,registry,resolver}.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bfirstProviderAnswer\\(|\\.availableFor\\(|\\.grantFor\\()",
+    "ask": "Play the walk with two providers: the first fails, the first refuses for rate, asking whether the first is available throws, both fail, none is set up. Is the answer the one the five points of the rule give each time, decided in one place, and does a spec play each?"
+  },
+  {
+    "id": "missing-setting-takes-one-feature-away",
+    "rule": ".agents/rules/api-config.md#Optional capabilities: a missing key removes a feature, it never throws",
+    "paths": [
+      "apps/api/src/config/*.config.ts",
+      ".env.example",
+      "packages/backend/*/src/**/*config*.ts",
+      "apps/runner/internal/config/!(*_test).go"
+    ],
+    "ask": "Leave each new setting out. Does the app either stop at boot with a message that names it, or run with only that feature gone, its routes answering their own catalogued error and its clients told, with no empty or made-up value sent to a service?"
+  },
+  {
+    "id": "flag-is-only-a-rollout",
+    "rule": ".agents/rules/feature-flags.md#What is not a flag",
+    "paths": ["packages/shared/src/feature-flags/catalog.ts"],
+    "ask": "Is each new flag there to roll something out or to turn it off, and not to say who may use it (a role), what is set up (a capability) or how much (config)?"
+  },
+  {
+    "id": "flag-closes-the-route-too",
+    "rule": ".agents/rules/feature-flags.md#Reading a flag",
+    "paths": [
+      "packages/shared/src/feature-flags/catalog.ts",
+      "apps/{api,web,mobile}/**/!(*.spec|*.test).{ts,tsx}",
+      "packages/frontend/**/!(*.spec|*.test).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\buseFeatureFlag\\w*\\(|@RequireFlag\\(|\\.isEnabled\\('|type: 'boolean')",
+    "ask": "Turn each flag this change adds or reads off. Name every way into what it gates: the routes, a tool of a bot or of the MCP server, a job, a listener. Does each refuse or stand still, and not only the screen hide its button?"
+  },
+  {
+    "id": "value-lives-with-its-owner",
+    "rule": ".agents/rules/readable-code.md#Values",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
+      "packages/shared/src/!(guide)/**/!(*.spec|*.gen).ts",
+      "packages/backend/*/src/**/!(*.spec|*.spec-support).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\b(const|readonly) [A-Z][A-Z0-9_]{2,}\\b[^=]*= .*(\\d|Duration)|^\\s*[A-Z][A-Z0-9_]{2,}: .*\\d|/[^/]*\\{\\d+(,\\d*)?\\})",
+    "ask": "For each new limit, lifetime, lead or threshold, the ones inside a regular expression or SQL included: who would change it? Is it named, in config if a deployment tunes it, in `packages/shared` if a client has to know it, in a domain policy if it is a rule of the product, and beside its reader only if it has one? Is one that follows from another worked out from it?"
+  },
+  {
+    "id": "shared-is-read-on-both-sides",
+    "rule": "packages/shared/AGENTS.md#What does not live here",
+    "paths": ["packages/shared/src/!(guide|protocol)/**/!(*.spec|*.gen).ts"],
+    "adds": "^export (const|function|type|interface|class) ",
+    "ask": "For each new export of `packages/shared`, name the file of the API or the runner and the file of a client that read it, tests left out. Does each export have both?"
+  },
+  {
+    "id": "every-client-gets-the-same-answer",
+    "rule": "packages/shared/AGENTS.md#What does not live here",
+    "paths": ["packages/frontend/{consumer,core}/src/modules/**/!(*.spec).ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(Math\\.|\\.reduce\\(|\\bif \\(|\\bswitch \\(|\\w (<|>|<=|>=) \\w)",
+    "ask": "For each state, sum, limit or verdict this change shows a person: does the API answer it as a field, so that the phone app, `opp`, the MCP server and a bot say the same without working it out again?"
+  },
+  {
+    "id": "open-screens-hear-of-it",
+    "rule": "product/design/foundations/control-plane.md#The workspace event stream",
+    "paths": ["apps/api/src/**/*.{entity,repository,command-handler}.ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(UPDATE \"|INSERT INTO|DELETE FROM|\\.(insert|save|update|delete|edit)\\w*\\(|addEvent\\(|stageEvents\\()",
+    "ask": "Keep the same screen open on a second device while each new write happens, a job's and a host's included. Does an event that the owner stages in the write's own transaction reach that screen through `workspace-events/`, or is the value one that a poll of that screen reads again?"
+  },
+  {
+    "id": "replicas-agree",
+    "rule": "apps/api/CONTRIBUTING.md#11. Cache and shared state",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.registry|*.entity).ts",
+      "packages/backend/*/src/**/!(*.spec|*.spec-support).ts"
+    ],
+    "adds": "\\b(private|protected|static)( static)?( readonly)? \\w+(: [^=]+)? = (new (Map|Set|WeakMap|LRU\\w*)\\b|\\[\\]|\\{\\}|\\d|false|null|undefined)|^(export )?const [a-z]\\w*(: [^=]+)? = new (Map|Set|WeakMap)\\b|^let \\w+",
+    "ask": "Name what each new class or module remembers from one request to the next: a field, a `Map`, a `let`. With three replicas, one of them just restarted, does every request still get the same answer, with what they must agree on in Postgres or Redis?"
+  },
+  {
+    "id": "turn-is-decided-in-the-engine",
+    "rule": "apps/api/CONTRIBUTING.md#13. The bot engine and SDK",
+    "paths": [
+      "packages/agents-sdk/src/**/!(*.spec).ts",
+      "packages/backend/agents/src/**/!(*.spec).ts",
+      "apps/api/src/bots-chat/application/turns/**/!(*.spec|*.spec-support).ts",
+      "apps/api/src/bots-chat/infrastructure/*engine*.ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bif \\(|^export (class|function|async function) |\\bcase )",
+    "ask": "Sort what this change decides. Is what a turn does (call, go on, stop, compact, retry) in `packages/agents-sdk`, where a plain Node script could run it; who the bot is and what it may do in `bots/`; its conversation, storage, tools and delivery in `bots-chat/`; the words a model reads in `domain/prompts/`?"
+  },
+  {
+    "id": "bot-is-kept-in-the-database",
+    "rule": "product/design/bots/bot-homes.md#1. What a bot is now",
+    "paths": [
+      "apps/api/src/{bots,bots-chat}/**/!(*.spec|*.spec-support|*.gen).ts",
+      "apps/runner/internal/host/**/!(*_test).go"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(MEMORY\\.md|SOUL\\.md|INSTRUCTIONS\\.md|USER\\.md|[hH]omeFile|skills/)",
+    "ask": "Is everything this change stores about who a bot is, what it remembers and what it can do written to Oppenheimer's database, with nothing new of it kept as a file in the bot's home?"
+  },
+  {
+    "id": "trigger-records-and-sessions-run",
+    "rule": "product/design/automations/automations-architecture.md#Q4. Execution belongs to sessions; the automation only records why",
+    "paths": ["apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(implements ExternalEventSourcePort|contributeSources|new CreateSessionCommand|ExternalTriggerSource|AutomationRunEntity\\.\\w+\\(|new ExternalEvent)",
+    "ask": "Does each new trigger only record why it fired and have `sessions/` run the work, with nothing of the run copied back? Does each new kind of outside event come in through a source of `inbound-events/`, which refuses the same signed body twice and says who caused it?"
+  },
+  {
+    "id": "agent-is-described-in-one-place",
+    "rule": "packages/shared/AGENTS.md#What lives here",
+    "paths": [
+      "apps/api/src/**/!(*.spec|*.spec-support|*.gen).ts",
+      "apps/{web,mobile,cli,mcp}/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "packages/{shared,frontend}/**/!(*.spec|*.gen).{ts,tsx}",
+      "apps/runner/internal/**/!(*_test|*.gen).go"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(['\"](claude-code|codex|opencode|grok|omp|antigravity|zcode|hermes|qwen|muse)['\"])",
+    "ask": "Is each line that names one coding agent in that agent's catalog entry (`packages/shared/src/agents/`) or its folder in the runner, so that the next agent needs no edit where this change has one?"
+  },
+  {
+    "id": "membership-and-role-are-one-write",
+    "rule": ".agents/rules/rbac-roles.md#Organizations, workspaces & super-admin (Better Auth plugins)",
+    "paths": ["apps/api/src/{organizations,roles,auth,users}/**/!(*.spec|*.spec-support|*.gen).ts"],
+    "adds": "^(?!\\s*(//|/?\\*)).*([mM]ember(ship)?\\b|user_role|[iI]nvitation|[rR]oleVersion)",
+    "ask": "Does each path that makes, changes or ends a membership write the application role with it, through `MembershipAccessPolicy`, and raise the counter that the cached permissions are read by in the same transaction?"
+  },
+  {
+    "id": "account-sees-only-its-own",
+    "rule": "apps/runner/ARCHITECTURE.md#Accounts: what is the machine's and what is an account's",
+    "paths": [
+      "apps/runner/internal/{cli,link,pairing,sessions,telegram,whatsapp,host}/**/!(*_test|*.gen).go"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(AccountSessions|[oO]wner\\b|[iI]dentit(y|ies)|[aA]ccount(ID)?\\b|[rR]eporter|[sS]tateDir|\\.Sessions\\(|\\.List\\()",
+    "ask": "Name what this change sends, lists, stores or accepts on a link. Is each the machine's, or read and written through its account's `AccountSessions` or identity, so that a second account paired on the same machine can neither see it nor name it?"
+  },
+  {
+    "id": "link-message-is-handled-in-its-context",
+    "rule": ".agents/rules/go.md#Layout and boundaries",
+    "paths": ["apps/runner/internal/cli/!(*_test).go"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bfunc |\\bcase )",
+    "ask": "Is what a new link message or subcommand does in its context (`<ctx>/app`, and `<ctx>/adapters/linkhandler` for a message), with `internal/cli` only building it, registering it and calling it?"
+  },
+  {
+    "id": "shared-go-knows-no-product",
+    "rule": ".agents/rules/go.md#Modules and the workspace",
+    "paths": ["packages/go/**/!(*_test).go"],
+    "adds": "^(func|type|const|var) ",
+    "ask": "Would each new name and behaviour in `packages/go` make sense to a service that has no hosts, sessions, keys or scopes of ours, with what is ours handed in through an interface or a callback?"
+  },
+  {
+    "id": "dependency-does-what-ours-cannot",
+    "rule": ".agents/rules/readable-code.md#Reuse",
+    "paths": ["{apps,packages}/**/package.json", "{apps,packages}/**/go.mod"],
+    "adds": "\"[@a-z][\\w@/.-]*\": \"[\\^~]?\\d|^\\s*(require )?[\\w.-]+\\.[a-z]+/\\S+ v\\d",
+    "ask": "Does each new dependency do something that the platform, a package installed already and our own packages cannot? Is it imported by the one file that needs it, and kept out of `packages/shared`, the runner's `domain/` and the types a package exports?"
+  }
+]

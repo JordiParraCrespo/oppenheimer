@@ -25,6 +25,7 @@ describe('publishes', () => {
     'gh pr create --title x --body y',
     'gh pr edit 12 --body-file pr.md',
     'gh -R owner/repo pr create',
+    "git commit -q -F - <<'EOF'\nIt isn't done.\nEOF\ngit push origin feature",
   ])
     it(`gates ${command}`, () => assert.notEqual(bash(command), null));
 
@@ -35,6 +36,7 @@ describe('publishes', () => {
     'gh pr view 12',
     'gh pr list',
     'pnpm screens /sessions',
+    `node a.mjs --task="$(cat <<'TASK'\nIt says "run \`git push\` first".\nTASK\n)"`,
   ])
     it(`lets ${command} run`, () => assert.equal(bash(command), null));
 
@@ -171,15 +173,12 @@ describe('the hook', () => {
   const push = () => call()?.decision ?? null;
 
   git('init', '-q', '-b', 'main');
-  write('README.md');
-  git('add', 'README.md');
-  git('commit', '-q', '-m', 'init');
-  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-  git('checkout', '-q', '-b', 'feature');
   // The camera's presence is what turns the guard on.
   write('scripts/stack/screens.mjs', '');
   git('add', 'scripts/stack/screens.mjs');
   git('commit', '-q', '-m', 'camera');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git('checkout', '-q', '-b', 'feature');
 
   it('lets a branch with no visual change push', () => {
     write('apps/api/src/x.ts');
@@ -190,9 +189,12 @@ describe('the hook', () => {
 
   it('refuses to push an uncommitted visual change', () => {
     write('apps/web/src/features/hosts/sections/list.tsx');
-    const refused = call();
-    assert.equal(refused?.decision, 'deny');
-    assert.match(refused.reason, /apps\/web\/src\/features\/hosts\/sections\/list\.tsx/);
+    const { decision, reason } = call();
+    assert.equal(decision, 'deny');
+    assert.match(
+      reason,
+      /^This call .*\n\nThe branch .* no screenshots .*\n.*pnpm screens.*\nChanged files: .*\/list\.tsx\.$/,
+    );
   });
 
   it('refuses to open its pull request, by gh or by the GitHub MCP tool', () => {
@@ -294,19 +296,28 @@ describe('the hook', () => {
     git('checkout', '-q', '--', 'scripts/stack/screens.mjs');
   });
 
-  it('compares against main when origin/main is older than it', () => {
+  // Regression: such a branch changed nothing, and no check asked for anything.
+  it('counts what was committed on the local main before the branch was cut', () => {
     git('checkout', '-q', '-f', 'main');
     git('clean', '-fdq');
     write('apps/web/src/on-main.tsx', 'main');
     git('add', 'apps/web/src/on-main.tsx');
-    git('commit', '-q', '-m', 'main moved on');
+    git('commit', '-q', '-m', 'on main by mistake');
     git('checkout', '-q', '-b', 'fresh');
     rmSync(join(root, '.screenshots'), { recursive: true, force: true });
+    assert.equal(push(), 'deny');
+    git('update-ref', 'refs/remotes/origin/main', 'main');
     assert.equal(push(), null);
   });
 
-  it('stays out of a repository with no main', () => {
+  it('goes by the local main where there is no other', () => {
     git('update-ref', '-d', 'refs/remotes/origin/main');
+    assert.equal(push(), null);
+    write('apps/web/src/on-the-branch.tsx');
+    assert.equal(push(), 'deny');
+  });
+
+  it('stays out of a repository with no main', () => {
     git('branch', '-q', '-m', 'main', 'trunk');
     assert.equal(push(), null);
   });

@@ -1,0 +1,408 @@
+[
+  {
+    "id": "each-piece-is-in-its-layer",
+    "rule": ".agents/rules/frontend-architecture.md#Placement: four questions, in order",
+    "paths": [
+      "apps/web/src/features/**/!(*.spec).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/design-system/{web,mobile}/src/**/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bfunction \\w+|\\bconst \\w+ = (async )?\\([^)]*\\)[^=]*=>|\\bclass \\w+)",
+    "ask": "Put the table's questions, in their order, to each new function, hook and component. Is each that decides something about a record of ours (which ones count, who may act, what a state means) in `core` or `consumer`, and not in a feature's `lib/` or `hooks/`, the kit or the design system? Is none a copy of what another feature has, which now belongs in the kit?"
+  },
+  {
+    "id": "file-is-in-its-records-feature",
+    "rule": ".agents/rules/frontend-architecture.md#A feature is named after a module",
+    "paths": [
+      "apps/web/src/features/*/{screens,sections,dialogs,forms,components}/!(*.spec).tsx",
+      "apps/mobile/features/*/{screens,sections,dialogs,forms,components}/!(*.spec).tsx"
+    ],
+    "adds": "^export (default )?function [A-Z]",
+    "ask": "Name the record that each new screen, section, dialog, form and row mainly shows or changes. Is its file in the feature of that record's module, and not in that of the page it appears on or of the screen it was copied from?"
+  },
+  {
+    "id": "kit-piece-has-two-features",
+    "rule": "packages/frontend/ARCHITECTURE.md#Promotion paths",
+    "paths": [
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/design-system/{web,mobile}/src/**/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^export (?!\\*|type |interface )|^function [A-Z]|^\\s+(readonly )?\\w+\\??: .*;$",
+    "ask": "Name the features that use each new export of the kit: are there two at least, and has a new component its row in `.agents/reference/frontend-ui-catalog.md`? Does each new part or prop of the design system take words, figures and states as they are to be drawn, and know no record, route or read of ours?"
+  },
+  {
+    "id": "module-has-the-recipes-pieces",
+    "rule": "packages/frontend/ARCHITECTURE.md#Add a module to a product package",
+    "paths": [
+      "packages/frontend/{core,consumer}/src/modules/**/!(*.spec).ts",
+      "packages/frontend/{core,consumer}/src/di/**/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bclass \\w+|callApi\\(|heyApiSdk|ResponseDto|_CLIENT_\\d|\\breadonly \\w+!?\\??: |\\bbind\\()",
+    "ask": "Put each new method, entity and error beside the same piece of `projects`. Does the method answer an entity or plain values of ours, never a type of the generated client, through one `callApi` with an error of its own module? Is each field of the answer mapped there, once, so that no hook or screen reads the API's own shape?"
+  },
+  {
+    "id": "surface-is-the-one-the-design-names",
+    "rule": "apps/web/AGENTS.md#Patterns agents get wrong",
+    "paths": [
+      "apps/web/src/routes/_authenticated/**/!(*.spec).tsx",
+      "apps/web/src/features/*/{screens,dialogs}/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(createFileRoute\\(|^export function [A-Z]|<Dialog\\b|useConsoleDialog)",
+    "ask": "Open the note in `product/design/` for this area. Is each new surface the kind it names: a page, a pane, a dialog, a menu, or a dialog with an address of its own (`?task=`)? Is it the only one that does this job, with no second way beside the first?"
+  },
+  {
+    "id": "address-and-guard-still-hold",
+    "rule": ".agents/rules/frontend-architecture.md#Routing is its own skill",
+    "paths": ["apps/web/src/routes/**/!(*.spec).tsx"],
+    "ask": "Open each address that worked before and each new one: signed in, signed out, and with no workspace. Does each land on its screen, and none on a 404 or in a loop? Is each file under the layout whose guard and frame it needs, and does every child of that layout want both?"
+  },
+  {
+    "id": "nav-row-asks-what-its-endpoint-asks",
+    "rule": ".agents/rules/frontend-ui.md#A gated nav row's permissions are the endpoint's own",
+    "paths": ["apps/web/src/lib/nav.ts"],
+    "ask": "Find the endpoint that each new row's screen reads. Does the row take its `policies` from that endpoint's entry in `ENDPOINT_POLICIES`, so that nobody is shown a link to a refusal?"
+  },
+  {
+    "id": "shell-draws-the-frame",
+    "rule": ".agents/rules/frontend-architecture.md#The page frame is the shell's",
+    "paths": [
+      "apps/web/src/routes/_authenticated/**/!(*.spec).tsx",
+      "apps/web/src/features/*/screens/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(staticData|<(PageBar|PageFrame)\\b|className=.*\\b(max-w-|p[xytb]?-\\d|overflow-|h-full|min-h-|bg-))",
+    "ask": "Find the outermost element of each new or changed screen, in every state it draws. Does it leave width, padding, ground and scroll to the shell, with the measure named once in `staticData.pane` on the layout route? Where the route says `bar: 'own'`, are the bar and its `SidebarToggle` there at 390 pixels as at 1280, while it loads, when it fails and when nothing is found?"
+  },
+  {
+    "id": "state-has-one-home",
+    "rule": ".agents/rules/frontend-ui.md#A list's query lives in the URL",
+    "paths": ["apps/web/src/{features,routes,providers}/**/!(*.spec).{ts,tsx}"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\buseState\\b(?!.*\\(\\(\\) =>)|\\buseReducer\\b|validateSearch|useSearch\\b|createContext|useStored|[sS]torage\\b)",
+    "ask": "Set each new control, then reload, press Back, and send the link to someone. Is what should still be there (the open record, the tab, the search, the filters, the sort, the page of a numbered list) in the route's search, declared by every route that shows it, with page one again when the list narrows? Is nothing the API answers copied into `useState`, a context or storage?"
+  },
+  {
+    "id": "read-and-state-sit-where-they-are-drawn",
+    "rule": ".agents/rules/frontend-architecture.md#Render rules",
+    "paths": [
+      "apps/web/src/{features,providers}/**/!(*.spec).{ts,tsx}",
+      "apps/mobile/features/*/*/!(*.spec).{ts,tsx}",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(= use(?!Ref|Id|Translation|Locale|Theme)[A-Z]\\w*[(<]|\\bformState\\b|createContext|setInterval|onScroll|onPointerMove|^\\s+\\w+\\??: (\\w+Entity|\\w+\\[\\]|readonly ))",
+    "ask": "For each new read, piece of state and clock, name the component that shows it and the one that holds it. Is it the same one, or the nearest above two that share it, with nothing in between that is handed it only to pass it on? Type a character and let a second pass: is the highest component that renders again below every list, editor, chart and terminal that did not change?"
+  },
+  {
+    "id": "effect-joins-something-outside-react",
+    "rule": ".agents/rules/frontend-architecture.md#Render rules",
+    "paths": [
+      "apps/{web/src,mobile,extension/src}/**/hooks/!(*.spec).{ts,tsx}",
+      "packages/frontend/**/src/**/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\buse(Layout|Insertion)?Effect\\(|useSyncExternalStore\\()",
+    "ask": "Name what each new effect joins outside React (a listener, a timer, a socket, a library, the address) and the line that lets go of it. Does its comment name the same thing? Is there nothing in it that render could work out, a `key` could reset or the handler that caused it could do?"
+  },
+  {
+    "id": "change-reaches-every-open-screen",
+    "rule": ".agents/rules/client-state.md#Data other people change arrives without a reload",
+    "paths": ["packages/frontend/{core,consumer}/src/react/**/!(*.spec).{ts,tsx}"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(queryKey|[pP]ollWhile|LIVE_POLL|inBackground|REFRESHES|useSuspense\\w*\\(|use(Infinite)?Query\\(|useMutation\\(|withCacheOnSuccess|invalidate|setQuer(y|ies)Data)",
+    "ask": "For each new read, name what can change its answer: a write of this console, a second device, an agent, a job. For each new write, search every `*.keys.ts` for the reads that show what it alters, those of other modules too. Is each read written or invalidated by the write, or brought up to date by an event in `workspace-events.ts` or a poll that stops once nothing can move?"
+  },
+  {
+    "id": "screen-is-true-in-every-state",
+    "rule": ".agents/rules/client-state.md#A failure never looks like an answer",
+    "paths": [
+      "apps/web/src/features/**/!(*.spec).{ts,tsx}",
+      "apps/mobile/{app,features}/**/!(*.spec).{ts,tsx}",
+      "apps/extension/src/popup/**/!(*.spec).tsx",
+      "packages/frontend/{core,consumer}/src/modules/**/!(*.spec).ts",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\?\\? |<QueryState|RecordState|\\bisPending\\b|\\bisError\\b|\\bstat(e|us)\\b|\\bdefault:|<EmptyState|[!=]==? (null|undefined)\\b)",
+    "ask": "Play each read this change draws from, those for a name, a count or a picker's options too, and each new value: not answered yet, failed, failed later with older data or an empty answer on screen, empty, and a value this build does not know. Is what the screen then says true each time? Is a missing or unknown one never mapped or drawn as none, `0`, \"not run yet\" or \"not found\"?"
+  },
+  {
+    "id": "placeholder-is-the-shape-that-lands",
+    "rule": ".agents/rules/frontend-ui.md#A placeholder has the shape of what replaces it",
+    "paths": [
+      "apps/web/src/features/*/{screens,sections,components}/!(*.spec).tsx",
+      "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
+      "packages/frontend/web/src/**/!(*.spec).tsx"
+    ],
+    "adds": "^\\s*(\\{.*(\\?|&&) )?\\(?<[A-Za-z]",
+    "ask": "Put each placeholder beside the view it stands for, and do it too where this change only gave the view one more line, column or control. Has it the same container and parts, the headings and labels in words, and a bar for each line, so that nothing moves when the data lands?"
+  },
+  {
+    "id": "layout-holds-long-many-and-narrow",
+    "rule": ".agents/rules/interface-design.md#Design every state, not the screenshot",
+    "paths": [
+      "apps/web/src/{features,routes}/**/!(*.spec).tsx",
+      "apps/mobile/{app,features}/**/!(*.spec).tsx",
+      "apps/extension/src/popup/**/!(*.spec).tsx",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
+      "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx"
+    ],
+    "adds": "className=",
+    "ask": "Draw each new or changed part with the longest name, branch and Spanish label it can get, with one row and with ten times the usual, at 390, 500 and 900 pixels. Does each text wrap or truncate, with a branch or a path cut in the middle and the full value on focus as well as hover? Does nothing overlap, or sit behind the bottom rail?"
+  },
+  {
+    "id": "nothing-matched-has-a-way-out",
+    "rule": ".agents/rules/interface-design.md#Search and filters show what they are doing",
+    "paths": [
+      "apps/web/src/features/*/{screens,sections,dialogs,components}/!(*.spec).tsx",
+      "apps/mobile/features/*/{screens,sections,dialogs,components}/!(*.spec).tsx",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(<EmptyState\\b|\\b[sS]earch|[nN]o(ne)?Match|\\b[fF]ilters\\b|[fF]acet)",
+    "ask": "Open each new list before its first record, after everything in it is done, and with a search that matches nothing. Are these three different texts, and does the last keep what was typed beside a control that clears it? Are the filters that apply in sight without opening a menu, and the letters that matched marked?"
+  },
+  {
+    "id": "refusal-says-why-and-what-next",
+    "rule": "apps/web/AGENTS.md#Before you change what a person sees",
+    "paths": [
+      "apps/web/src/features/*/*/!(*.spec).tsx",
+      "apps/mobile/features/*/*/!(*.spec).tsx",
+      "apps/extension/src/popup/**/!(*.spec).tsx",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\b(disabled|readOnly|hidden)=\\{(?!(is)?[pP]ending\\})|aria-disabled|\\bcan[A-Z]\\w+|[oO]ffline)",
+    "ask": "For each control this change can disable, hide or refuse: which text on the screen, and not in a tooltip or a `title`, says why, and what to do about it? Can the submit of a form still be pressed, and does it then say what is missing?"
+  },
+  {
+    "id": "press-is-answered-and-can-be-undone",
+    "rule": ".agents/rules/interface-design.md#Every action answers at once",
+    "paths": [
+      "apps/web/src/features/*/*/!(*.spec).{ts,tsx}",
+      "apps/mobile/features/*/*/!(*.spec).{ts,tsx}",
+      "apps/extension/src/popup/**/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\.mutate(Async)?\\(|\\bmutate(Async)?\\(|onSubmit=|<ConfirmDialog\\b|notifySuccess|pendingLabel)",
+    "ask": "Press each new control with an API that takes fifteen seconds. Does the control itself change at once, with progress shown past a second? Does an act that cannot be undone first ask in a `ConfirmDialog` that names the thing, the loss and the act, and does one that can be undone run at once, with a way back that does not time out? Is a success toasted only when its result is out of sight?"
+  },
+  {
+    "id": "failed-send-keeps-the-text",
+    "rule": ".agents/rules/client-state.md#A failure never looks like an answer",
+    "paths": [
+      "apps/web/src/features/*/*/!(*.spec).{ts,tsx}",
+      "apps/mobile/features/*/*/!(*.spec).{ts,tsx}",
+      "apps/extension/src/popup/**/!(*.spec).tsx",
+      "packages/frontend/{core,consumer}/src/react/**/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\.mutate(Async)?\\(|\\bset\\w*Draft\\(|\\bonError\\b|allSettled|settleEach|<(Textarea|Composer\\w*)\\b)",
+    "ask": "Let each new write be refused, then let the connection drop in the middle of it, while the person types something new. Are their words still there, with the reason beside them and a way to send again? When one of several sends fails, does the screen say which one?"
+  },
+  {
+    "id": "older-answer-changes-nothing",
+    "rule": ".agents/rules/client-state.md#A late answer never wins",
+    "paths": [
+      "packages/frontend/{core,consumer}/src/react/**/!(*.spec).{ts,tsx}",
+      "apps/web/src/features/*/{hooks,dialogs,sections}/!(*.spec).{ts,tsx}",
+      "apps/mobile/features/*/{hooks,dialogs,sections}/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bonMutate\\b|setQuer(y|ies)Data|\\.then\\(|\\bonSettled\\b|<ConfirmDialog\\b|[oO]ptimistic|\\bset(Picked|Select|Target|Editing|Deleting|Removing|Renaming)\\w*\\()",
+    "ask": "Save twice and let the first answer come last; then let the list reload under an open menu, a confirmation or a pick. Does the last save stand, does the act go by id to the record it was opened on, and does the pick stay? Is only a toggle, a rename or a reorder shown before the API answers, and put back in sight when it fails?"
+  },
+  {
+    "id": "edit-sends-only-what-was-changed",
+    "rule": ".agents/rules/client-state.md#A late answer never wins",
+    "paths": [
+      "apps/web/src/features/*/*/!(*.spec).{ts,tsx}",
+      "apps/mobile/features/*/*/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\buseForm\\b|\\bdefaultValues\\b|\\bvalues: |\\breset\\(|dirtyFields|[dD]raft\\w*\\(|useState(<.*>)?\\(\\(\\) =>)",
+    "ask": "Open each new or changed edit form on a cached copy, change the record from a second device, then type in one field and save. Does the request carry only what the person changed, compared with the copy the form opened on? Do the fields left alone follow the newer version, and does what was typed stay?"
+  },
+  {
+    "id": "bulk-action-takes-what-is-seen",
+    "rule": ".agents/rules/client-state.md#Selection and visibility agree",
+    "paths": [
+      "apps/web/src/features/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*([sS]elect(ed\\w*Ids|ion|All)\\b|[mM]arquee|toggleSelect)",
+    "ask": "Select rows, then narrow the list, scroll and let it reload. Does the next bulk act touch only rows the person can see marked, and does the count beside it say the same number?"
+  },
+  {
+    "id": "caller-composes-the-parts",
+    "rule": ".agents/rules/frontend-ui.md#Compose, don't configure",
+    "paths": [
+      "apps/web/src/features/*/{sections,components}/!(*.spec).tsx",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
+      "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(^\\s+\\w+\\??: (boolean|React\\.ReactNode|ReactNode|\\(.*=>|'[\\w-]+'( \\| '[\\w-]+')*;)|=== '[\\w-]+' \\? )",
+    "ask": "For each new boolean, node and function prop, write what the caller would to leave that part out, move it or draw it another way. Is a boolean only ever a state of the same thing, and never markup turned on or off? Where one state is drawn in two places, does one component or one table decide its words and its look for both?"
+  },
+  {
+    "id": "catalog-has-no-row-for-it",
+    "rule": ".agents/rules/frontend-ui.md#Reach for the design system before writing markup",
+    "paths": [
+      "apps/web/src/features/*/*/!(*.spec).tsx",
+      "packages/frontend/web/src/**/!(*.spec).tsx",
+      "apps/extension/src/popup/**/!(*.spec).tsx"
+    ],
+    "adds": "className=.*\\b(border|rounded-\\w+|shadow-\\w+|divide-\\w+|text-\\d?xl)\\b|<(table|dl|hr|svg)\\b|\\brole=\"(status|alert|note|progressbar|tablist|separator)\"",
+    "ask": "Say what each new styled block is for (a card, a figure, a row, a notice, a tab, a chip), then read the Need and Not columns of `frontend-ui.md` and of `.agents/reference/frontend-ui-catalog.md`. Is there no row for it, and no part of the design system that already draws it?"
+  },
+  {
+    "id": "state-is-told-in-words",
+    "rule": ".agents/rules/interface-design.md#Keyboard and assistive technology are a way in, not an add-on",
+    "paths": [
+      "apps/web/src/features/*/*/!(*.spec).{ts,tsx}",
+      "apps/mobile/features/*/*/!(*.spec).{ts,tsx}",
+      "apps/extension/src/popup/**/!(*.spec).tsx",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
+      "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(Dot\\b|<Badge\\b|\\b[tT]one\\b|(\\b(text|bg|border|fill|stroke)|-)-(danger|success|warning|primary|destructive|accent)|\\banimate-)",
+    "ask": "Look at each new dot, badge, tint, icon and movement in grey, without hovering. Does a word or a shape on the screen, not only a `title` or an `aria-label`, still tell its states apart? Name the field that sets it and what clears it. Is blue left to the primary action and the selection?"
+  },
+  {
+    "id": "keyboard-does-what-the-pointer-does",
+    "rule": ".agents/rules/interface-design.md#Keyboard and assistive technology are a way in, not an add-on",
+    "paths": [
+      "apps/web/src/features/*/*/!(*.spec).{ts,tsx}",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
+      "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
+      "apps/extension/src/popup/**/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(onKeyDown|onPointer|<(Dialog|Popover|DropdownMenu|IconButton|Sheet)\\b|[hH]otkey|initialFocus|[sS]ortable|[dD]raggable)",
+    "ask": "Do each new act with the keyboard alone, in reading order. Does focus go to the first field, or to the safe button of a confirmation, and afterwards to what opened it, or to the next row when that is gone? Does a shortcut of one key do nothing while a field has focus or a dialog is open?"
+  },
+  {
+    "id": "looks-like-its-nearest-neighbour",
+    "rule": ".agents/rules/interface-design.md#Start from the task, not the layout",
+    "paths": [
+      "apps/web/src/features/*/{screens,sections,dialogs}/!(*.spec).tsx",
+      "apps/mobile/features/*/{screens,sections,dialogs}/!(*.spec).tsx",
+      "apps/mobile/app/**/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(^export (default )?function [A-Z]|<(Button|Card|Panel|StatCard|SettingsGroup)\\b)",
+    "ask": "Name the screen of ours most like each new one and open both. Are the head, the rows, the save row and the empty state the same parts in the same places? Is there at most one primary `Button` in each state (one with no `variant` is primary), beside what it acts on, and no card inside a card?"
+  },
+  {
+    "id": "each-text-earns-its-place",
+    "rule": ".agents/rules/interface-design.md#Copy and decoration that read as generated",
+    "paths": ["packages/translations/en/!(index|browser|errors|validation).json"],
+    "ask": "Cover each new text on the screen it is for, one at a time. Would the person miss it? A line that says its heading again, introduces the page, tells how to use a control, or repeats a label as its placeholder or hint is not missed. Is each thing called what the rest of the console calls it?"
+  },
+  {
+    "id": "last-record-is-found-by-typing",
+    "rule": ".agents/rules/frontend-ui.md#A picker over a list the workspace grows is an autocomplete",
+    "paths": [
+      "apps/web/src/features/**/!(*.spec).{ts,tsx}",
+      "apps/mobile/features/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(<\\w*(Select|Picker|Combobox)\\b|onQueryChange|\\.(filter|find|sort|toSorted|slice)\\(|\\blimit:|\\btotal\\b)",
+    "ask": "Put a thousand records behind each new list, picker and count. Does typing reach the last one, with what was typed sent to the API? Is a record that is picked, linked or grouped by, but on no page loaded yet, read by its id and not taken for gone? Is each total, order and filter the API's answer, and none worked out over what happened to be loaded?"
+  },
+  {
+    "id": "form-refuses-as-the-api-does",
+    "rule": ".agents/rules/forms.md#Schemas must not carry their own messages",
+    "paths": [
+      "apps/web/src/features/*/{forms,dialogs,lib,hooks,components}/!(*.spec).{ts,tsx}",
+      "apps/mobile/features/*/{forms,dialogs,lib,hooks,components}/!(*.spec).{ts,tsx}",
+      "packages/frontend/core/src/validation/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\buseForm\\b|useZodResolver|<Controller\\b|refine\\(|i18nKey|\\bz\\.\\w+\\(|'validation\\.)",
+    "ask": "Break each rule of each new field once. Is it the API's own schema from `packages/shared` that refuses, with the text under that field, in words that name what is wrong with this value, and with every number in that text handed in from the constant?"
+  },
+  {
+    "id": "dates-and-money-follow-the-reader",
+    "rule": ".agents/rules/frontend-ui.md#Where code goes",
+    "paths": [
+      "apps/{web,extension}/src/**/!(*.spec).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(toLocale\\w*\\(|new Intl\\.|i18n\\.(language|resolvedLanguage)|toFixed\\(|new Date\\(\\)|Date\\.now\\(|[tT]imeZone|\\b(set|get)(UTC)?(Date|Day|Month|Hours)\\(|startOf|endOf)",
+    "ask": "Read each new date, age and amount with the console in Spanish, at 23:30 on the last day of a month. Does it go through the kit's formatters with the locale of `useLocale()`? Is the day cut in the zone the screen means, and the present taken from `useNow`, so that an age moves? Is what a field shows in one language read back from it the same?"
+  },
+  {
+    "id": "no-text-outside-the-catalogs",
+    "rule": ".agents/rules/frontend-ui.md#Translate everything the user can read, including downloads",
+    "paths": [
+      "apps/{web,extension}/src/**/!(*.spec).{ts,tsx}",
+      "apps/mobile/{app,features}/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\b(aria-label|title|placeholder|alt|label|description)=[\"'][A-Za-z]|>\\s*[A-Z][a-z]+( [a-z]+)*\\s*<|new Blob\\(|text/csv)",
+    "ask": "Read all a person can meet of this change in Spanish: names for a screen reader, the page's title, a file it downloads, a sentence put together from parts. Does each come whole from `packages/translations`?"
+  },
+  {
+    "id": "browser-keeps-only-what-is-safe",
+    "rule": "packages/frontend/ARCHITECTURE.md#Kernel contracts",
+    "paths": [
+      "apps/web/src/**/!(*.spec).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/{core,consumer}/src/**/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(PERSIST|[pP]ersisted|accountStorage|localStorage|sessionStorage|useStored|indexedDB|\\bmmkv\\b|SecureStore)",
+    "ask": "Read what each new thing kept on the device holds as the next person who signs in there. Is it plain data that is safe to leave, listed by name or kept per account, and gone at sign-out? Does the next release still read it, and does a second open tab hear of it?"
+  },
+  {
+    "id": "nothing-crosses-to-the-next-account",
+    "rule": "product/design/foundations/accounts.md#4.2 Switching",
+    "paths": [
+      "apps/web/src/**/!(*.spec).{ts,tsx}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/{core,consumer}/src/react/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/{core,consumer}/src/modules/**/!(*.spec).ts"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(new (WebSocket|EventSource|BroadcastChannel)\\(|setTimeout\\(|setInterval\\(|unsavedInput|useUnsaved|<Textarea\\b|<\\w*Editor\\b)|^(let|const) \\w+ = new (Map|Set|WeakMap)(?!.*Intl)",
+    "ask": "Switch account with each new editor half filled, and with each new timer, socket and module-level store alive. Does every way out ask before text that is saved nowhere is lost? Is the rest stopped, or kept under the account it began with, so that nothing of one is drawn, sent or read as the next?"
+  },
+  {
+    "id": "design-notes-still-hold",
+    "rule": "packages/frontend/design-system/AGENTS.md#The system",
+    "paths": [
+      "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
+      "packages/frontend/design-system/web/src/styles/globals.css",
+      "apps/web/src/features/*/*/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(^function [A-Z]|cva\\(|^\\s*--[\\w-]+:|<(Switch|Checkbox|Callout|Disclosure|PillGroup|PillTabs|SegmentedControl|Composer\\w*|Rail\\w*|SessionItem|Chat\\w+|Terminal\\w*|HostLink\\w*|Task\\w*|\\w*Calendar|\\w*Chart)\\b)",
+    "ask": "Find the lines of the design system's `AGENTS.md` that name each part this change edits or newly draws. Does the change keep to all of them? Where it breaks one, did the task ask for that, and does the line now say the new thing?"
+  },
+  {
+    "id": "new-origin-is-let-through",
+    "rule": "apps/web/AGENTS.md#Serving",
+    "paths": [
+      "apps/web/{index.html,nginx.conf,Dockerfile}",
+      "apps/web/public/**/*.{js,mjs}",
+      "apps/web/src/**/!(*.spec).{ts,tsx}",
+      "packages/frontend/{web,core,consumer}/src/**/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(\\bfetch\\(|new (WebSocket|EventSource|Worker)\\(|<(script|iframe|img|video)\\b|import\\('https?:|Content-Security-Policy|\\bCSP_[A-Z]|'unsafe-)",
+    "ask": "Name each new address the browser itself connects to, frames, draws from or runs, and each thing that the policy in `apps/web/nginx.conf` newly allows. Does that policy let through what is needed and no more: an address by `CSP_CONNECT_ORIGINS`, by `CSP_SCRIPT_ORIGINS` only when it serves script, and no script inline?"
+  },
+  {
+    "id": "screen-has-a-spec-that-uses-it",
+    "rule": ".agents/rules/frontend-ui.md#Every product surface gets an end-to-end spec",
+    "paths": [
+      "apps/web/src/routes/**/!(*.spec).tsx",
+      "apps/web/src/features/*/{screens,sections,dialogs}/!(*.spec).tsx"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(createFileRoute\\(|^export (default )?function [A-Z])",
+    "ask": "Say what a person comes to do on each new route, and in each new part of a screen that was there: a dialog, a section with an action. Open the spec in `e2e/tests/web/` that does it, against the real API. Is there one for each, and would it fail if that stopped working?"
+  },
+  {
+    "id": "phone-starts-and-signs-in",
+    "rule": "apps/mobile/AGENTS.md#Patterns agents get wrong",
+    "paths": [
+      "apps/mobile/{index.ts,app.config.ts}",
+      "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}"
+    ],
+    "adds": "^(?!\\s*(//|/?\\*)).*(<Controller\\b|polyfills|\\bscheme\\b|MOBILE_SCHEME)",
+    "ask": "Does each new `Controller` hand `field.onBlur` to its input? Is the polyfill still the first import of `index.ts`, and is the scheme the same in `app.config.ts`, `lib/auth-client.ts` and the API's `MOBILE_SCHEME`?"
+  },
+  {
+    "id": "extension-takes-no-more-than-it-says",
+    "rule": "apps/extension/AGENTS.md#apps/extension — agent rules",
+    "paths": ["apps/extension/manifest.config.ts", "apps/extension/src/**/!(*.spec).{ts,tsx}"],
+    "adds": "^(?!\\s*(//|/?\\*)).*(permissions|matches|chrome\\.|\\bfetch\\(|postMessage|[cC]ookie|[aA]uthorization)",
+    "ask": "List what each new line reads from claude.ai, stores and sends away. Is there no cookie, token or `Authorization` header in it, and nothing the README does not already say leaves the machine? Is each new permission or host in the manifest's comment, its spec and the README? Does only the worker write storage?"
+  }
+]

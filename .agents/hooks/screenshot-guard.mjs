@@ -11,6 +11,7 @@
 // publishes from, which is not always the session's (`cd ../other && git
 // push`, `git -C`, a pull request whose head another worktree has). A turn
 // that ends, asks the user something or is still mid-change is never held.
+// `pnpm ci:local` asks for the same verdict first (`push-ready.mjs`).
 //
 // What is visual, and the fingerprint of the branch's visual change, are
 // `visual-change.mjs`. Two files answer it, when they carry the current
@@ -28,8 +29,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { NoMainError } from './branch.mjs';
 import { ghInvocation, gitInvocation, located, moveTo } from './git-guard.mjs';
+import { isMain } from './is-main.mjs';
+import { listed } from './verification.mjs';
 import { visualChange } from './visual-change.mjs';
 
 const FINGERPRINT = /fingerprint[":\s]+([0-9a-f]{16})/;
@@ -90,7 +93,11 @@ function worktreeOf(cwd, branch) {
  * (`directory`); empty when it publishes nothing this guard covers.
  *
  * - Bash: every `git push` and `gh pr create`/`edit` in the line, in the
- *   directory `cd` and `-C` take it to (`located` in `git-guard.mjs`).
+ *   directory `cd` and `-C` take it to (`located` in `git-guard.mjs`). A
+ *   branch it names (`git push origin feature`) is taken for the one checked
+ *   out there: the layers of a stack are pushed by name from the top one,
+ *   which has the changes of them all. The lower ones are not asked about on
+ *   their own, so they go out unread after a review of the top one alone.
  * - The GitHub MCP tools: the worktree that has the pull request's `head`
  *   checked out; `update_pull_request` names no branch, so the session's.
  *
@@ -123,13 +130,11 @@ export function verdict(root, options) {
     recorded(join(root, '.screenshots', name)),
   );
   if (answers.includes(change.fingerprint)) return null;
-  const listed = change.files.slice(0, 8).join(', ');
-  const more = change.files.length > 8 ? ` and ${change.files.length - 8} more` : '';
   return [
-    `This branch changes what the console looks like (${listed}${more}) and has no screenshots of it as it is now.`,
-    'Before you push it or open or update its pull request: follow the `local-stack` skill\'s "Show a visual change" step (`node scripts/stack/stack.mjs up --web`, then `pnpm screens <route>...`), look at every picture, show them to the user, and give the pull request its `## Screenshots` section.',
-    'If the change is not visual after all, run `pnpm screens --not-visual "<why>"` and say the same in the pull request.',
-  ].join(' ');
+    'The branch changes what the console looks like, and has no screenshots of it as it is now.',
+    'Follow "Show a visual change" in the `local-stack` skill: `node scripts/stack/stack.mjs up --web`, then `pnpm screens <route>...`. Look at every picture, show them to the user, and give the pull request its `## Screenshots` section. If the change is not visual after all, run `pnpm screens --not-visual "<why>"`, and say the same in the pull request.',
+    `Changed files: ${listed(root, change.files)}.`,
+  ].join('\n');
 }
 
 /**
@@ -137,9 +142,9 @@ export function verdict(root, options) {
  * for each checkout the call publishes from (`publishes`) asks
  * `verdict(root)` why it may not be published; the first answer refuses the
  * call. `off` names the variable that stands the guard down. A checkout with
- * no main to compare against (a shallow clone), or none at all, passes.
- * This guard and the verification guard (`verify-guard.mjs`) are each a
- * verdict on it.
+ * no main to compare against (a shallow clone), or none at all, passes; one
+ * that cannot be read is refused, and told why. This guard and the
+ * verification guard (`verify-guard.mjs`) are each a verdict on it.
  */
 export function runGuard(verdict, off) {
   let input = {};
@@ -152,16 +157,13 @@ export function runGuard(verdict, off) {
   for (const { action, directory } of targets) {
     const root = checkoutRoot(directory);
     if (!root) continue;
-    let text = null;
-    try {
-      text = verdict(root);
-    } catch {}
+    const text = reasonFrom(verdict, root);
     if (!text) continue;
     const output = {
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
         permissionDecision: 'deny',
-        permissionDecisionReason: `This call ${action} from ${root}. ${text}`,
+        permissionDecisionReason: `This call ${action} from ${root}.\n\n${text}`,
       },
     };
     process.stdout.write(`${JSON.stringify(output)}\n`);
@@ -169,8 +171,18 @@ export function runGuard(verdict, off) {
   }
 }
 
+/** Why `verdict` refuses the checkout at `root`, or null. */
+export function reasonFrom(verdict, root) {
+  try {
+    return verdict(root);
+  } catch (error) {
+    if (error instanceof NoMainError) return null;
+    return `What it changes cannot be read, so nothing tells whether it was checked: ${error.message.trim()}. Mend that (the guards are in \`.agents/hooks/\`), then publish it.`;
+  }
+}
+
 /** The top of the checkout at `directory`, or null when it is none (the command itself will fail). */
-function checkoutRoot(directory) {
+export function checkoutRoot(directory) {
   try {
     return execFileSync('git', ['rev-parse', '--show-toplevel'], {
       cwd: directory,
@@ -182,5 +194,5 @@ function checkoutRoot(directory) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url))
+if (isMain(import.meta.url))
   runGuard((root) => verdict(root), 'OPPENHEIMER_SCREENSHOT_GUARD');

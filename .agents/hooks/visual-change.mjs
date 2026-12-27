@@ -12,11 +12,10 @@
 // reformat leave it alone; an edit to the code or the copy, or a merge that
 // brings one, does not. A file that does not parse is hashed as it is.
 
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { branchBase, git, parentsOfNext, refreshMain, textOf } from './branch.mjs';
 
 /** Paths whose change shows on screen: the console, the platform kit, the design system, the copy. */
 export const VISUAL = [
@@ -35,81 +34,70 @@ export function isVisual(path) {
   return VISUAL.some((re) => re.test(path)) && !NOT_VISUAL.some((re) => re.test(path));
 }
 
-function git(root, ...args) {
-  return execFileSync('git', args, {
-    cwd: root,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
-}
-
-/**
- * A checkout's `origin/main` can be older than the `main` the branch was cut
- * from, and diffing against it counts main's own commits as the branch's. So
- * it is fetched first, briefly, at most every ten minutes; offline, the refs
- * already here are used. The guard asks only when the branch is about to be
- * published, so the fetch is never in the way of a turn.
- */
-export function refreshMain(root) {
-  const stamp = join(git(root, 'rev-parse', '--absolute-git-dir').trim(), 'visual-change-fetch');
-  if (existsSync(stamp) && Date.now() - statSync(stamp).mtimeMs < 600_000) return;
-  try {
-    execFileSync('git', ['fetch', '--quiet', '--no-tags', 'origin', 'main'], {
-      cwd: root,
-      stdio: 'ignore',
-      timeout: 8_000,
-    });
-  } catch {}
-  try {
-    writeFileSync(stamp, '');
-  } catch {}
-}
-
-/** Where the branch left main: the nearer merge-base of `origin/main` and `main`. */
-export function branchBase(root) {
-  const bases = [];
-  for (const ref of ['origin/main', 'main']) {
-    try {
-      const base = git(root, 'merge-base', ref, 'HEAD').trim();
-      bases.push({ base, ahead: Number(git(root, 'rev-list', '--count', `${base}..HEAD`)) });
-    } catch {}
-  }
-  if (bases.length === 0) throw new Error('no main to compare against');
-  return bases.sort((a, b) => a.ahead - b.ahead)[0].base;
-}
-
 /**
  * The visual files the branch changes, committed or not, and their
  * fingerprint; null when there are none. Throws when there is no main.
  */
 export function visualChange(root, options) {
-  return changeOf(root, isVisual, options);
+  const { base, paths, fingerprintOf } = branchChange(root, options);
+  const files = paths.filter(isVisual);
+  return files.length > 0 ? { base, files, fingerprint: fingerprintOf(files) } : null;
 }
 
 /**
- * The files matching `matches` that the branch changes, committed or not,
- * and their fingerprint; null when there are none. Throws when there is no
- * main. `visualChange` is this over `isVisual`; the verification guard
- * (`verify-guard.mjs`) asks it for its own sets of paths.
+ * What the branch changes as it is now: the `base` where it left main, the
+ * `paths`, committed or not, the ones among them that are `untracked`, and
+ * `fingerprintOf(files)` for any of them, which the verification guard
+ * (`verify-guard.mjs`) asks for its own sets of paths. Parsing is nearly all
+ * the time this takes, so each file is parsed once however many sets it is in,
+ * and only when a set with it is asked for. Throws when there is no main.
  */
-export function changeOf(root, matches, { fetch = true } = {}) {
+export function branchChange(root, { fetch = true } = {}) {
   if (fetch) refreshMain(root);
   const base = branchBase(root);
-  const committed = git(root, 'diff', '--name-only', `${base}..HEAD`).split('\n');
-  const pending = git(root, 'status', '--porcelain', '--untracked-files=all')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => line.slice(3).split(' -> ').at(-1));
-  const files = [...new Set([...committed, ...pending])].filter(matches).sort();
-  if (files.length === 0) return null;
-  const hash = createHash('sha256');
-  for (const file of files) {
-    const path = join(root, file);
-    const said = existsSync(path) ? substance(file, readFileSync(path, 'utf8')) : null;
-    const digest = said === null ? 'deleted' : createHash('sha256').update(said).digest('hex');
-    hash.update(`${file}\0${digest}\n`);
+  const changed = (compared) => git(root, 'diff', '--name-only', '-z', compared).split('\0');
+  const { pending, untracked } = pendingIn(root);
+  // Git calls all that a merge brings in pending until its commit, and only some of it is the branch's.
+  const isMerging = parentsOfNext(root).length > 1;
+  const known = isMerging ? changed(base) : [...changed(`${base}..HEAD`), ...pending];
+  const paths = [...new Set([...known, ...untracked])].filter(Boolean).sort();
+  const digests = new Map();
+  const digestOf = (path) => {
+    if (!digests.has(path)) digests.set(path, digestIn(root, path));
+    return digests.get(path);
+  };
+  const fingerprintOf = (files) => {
+    const hash = createHash('sha256');
+    for (const file of files) hash.update(`${file}\0${digestOf(file)}\n`);
+    return hash.digest('hex').slice(0, 16);
+  };
+  return { base, paths, untracked, fingerprintOf };
+}
+
+/**
+ * The paths with a change that is not committed, and the ones among them that
+ * git does not know yet; of a file that was moved, the one it has now.
+ */
+function pendingIn(root) {
+  const answers = git(root, 'status', '--porcelain', '-z', '--untracked-files=all').split('\0');
+  const pending = [];
+  const untracked = [];
+  for (let at = 0; at < answers.length; at += 1) {
+    const status = answers[at].slice(0, 2);
+    const path = answers[at].slice(3);
+    pending.push(path);
+    if (status === '??') untracked.push(path);
+    // The path it had is the next answer, with no status of its own.
+    if (/[RC]/.test(status)) at += 1;
   }
-  return { base, files, fingerprint: hash.digest('hex').slice(0, 16) };
+  return { pending, untracked };
+}
+
+/** What the file at `path` says, as a hash. */
+function digestIn(root, path) {
+  const text = textOf(join(root, path));
+  if (text === null) return 'deleted';
+  return createHash('sha256').update(substance(path, text)).digest('hex');
 }
 
 let typescript;
