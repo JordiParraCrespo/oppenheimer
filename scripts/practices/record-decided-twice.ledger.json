@@ -1,0 +1,10 @@
+{
+  "apps/mobile/features/bots/sections/employees-list.tsx": 1,
+  "apps/mobile/features/sessions/lib/session-filters.ts": 1,
+  "apps/web/src/features/automations/lib/automation-view.ts": 1,
+  "apps/web/src/features/automations/sections/editor-where-step.tsx": 1,
+  "apps/web/src/features/bots/hooks/use-bot-row-item.tsx": 1,
+  "apps/web/src/features/bots/sections/bot-activity-panel.tsx": 1,
+  "apps/web/src/features/sessions/lib/session-run-state.ts": 1,
+  "apps/web/src/features/tasks/sections/start-session-draft.tsx": 1
+}

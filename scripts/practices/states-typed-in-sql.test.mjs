@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import practice from './states-typed-in-sql.mjs';
+import { linesIn } from './support/harness.mjs';
+
+const REPOSITORY = 'apps/api/src/tasks/database/task.repository.ts';
+const at = (text, path = REPOSITORY) => linesIn(practice, path, text);
+
+test('a query that spells out which states count is a hit, once for each group', () => {
+  for (const group of [
+    `status <> 'done'`,
+    `"outcome" != 'pending'`,
+    `s."state" NOT IN ('resolved')`,
+    `"status" IN ('queued', 'running')`,
+    `turn.state in ('in_progress',\n  'requires_action')`,
+    `kind <> 'console'`,
+  ])
+    assert.deepEqual(at(`const sql = \`SELECT 1 FROM task WHERE ${group}\`;`), [1], group);
+  const twice = `query.andWhere("task.status <> 'done' AND blocker.state <> 'resolved'");`;
+  assert.deepEqual(at(twice), [1, 1]);
+});
+
+test('a hole in the text does not hide it', () => {
+  const text = `query(\`\${ROWS} WHERE t.status <> 'done' AND "id" = \${id}\`);
+query(\`\${ROWS} ORDER BY \${KEY}, "status" IN ('queued', 'running')\`);`;
+  assert.deepEqual(at(text), [1, 2]);
+});
+
+test('a name for the group in the repository is still a second home for it', () => {
+  assert.deepEqual(at(`const LIVE = \`('queued', 'in_progress')\`;`), [1]);
+  assert.deepEqual(at(`const LIVE = "('queued', 'in_progress')";`), [1]);
+  assert.deepEqual(at(`const NAMES = ['queued', 'in_progress'];`), []);
+});
+
+test('a group that the domain names and the query is handed is none', () => {
+  const text = `query.andWhere('turn.status IN (:...ended)', { ended: ENDED_TURN_STATUSES });
+query('SELECT 1 FROM task WHERE status = ANY($2)', [id, [...OPEN_TASK_STATUSES]]);
+query(\`SELECT 1 FROM task WHERE status <> \${place}\`);
+query.andWhere('turn.status NOT IN (:...ended)', { ended: ENDED_TURN_STATUSES });
+query('SELECT 1 FROM task WHERE status NOT IN ($2, $3) AND outcome <> ALL($4)', values);`;
+  assert.deepEqual(at(text), []);
+});
+
+test('one state by its name is what a claim or an answer is about', () => {
+  const text = `query("UPDATE bot_turn SET status = 'running' WHERE id = $1 AND status = 'queued'");
+query("SELECT count(*) FILTER (WHERE status = 'done') FROM task WHERE status IN ('done')");`;
+  assert.deepEqual(at(text), []);
+});
+
+test('other columns, an index and code outside the API are left alone', () => {
+  assert.deepEqual(at(`const sql = "WHERE locale <> 'en' AND statusText <> 'x'";`), []);
+  const index = `@Index('IDX_open', ['id'], { where: "status <> 'done'" }) class TaskOrmEntity {}`;
+  assert.deepEqual(at(index, 'apps/api/src/tasks/database/task.orm-entity.ts'), []);
+  assert.deepEqual(at(`const sql = "status <> 'done'";`, 'packages/shared/src/task.ts'), []);
+});

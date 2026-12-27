@@ -1,0 +1,8 @@
+{
+  "apps/web/src/features/automations/components/editor-step-tabs.tsx": 1,
+  "apps/web/src/features/automations/components/filter-clear.tsx": 1,
+  "apps/web/src/features/automations/components/filter-token.tsx": 1,
+  "apps/web/src/features/bots/sections/bot-tool-permissions.tsx": 1,
+  "apps/web/src/features/sessions/sections/new-session-name.tsx": 1,
+  "apps/web/src/features/sessions/sections/session-share-button.tsx": 1
+}

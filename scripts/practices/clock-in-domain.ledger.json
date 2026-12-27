@@ -1,0 +1,12 @@
+{
+  "apps/api/src/api-tokens/domain/api-token.entity.ts": 3,
+  "apps/api/src/bots-chat/application/hosts/bot-host-tools.factory.ts": 2,
+  "apps/api/src/sessions/application/session-lookup.resolver.ts": 1,
+  "apps/api/src/sessions/application/session-prompt-typer.resolver.ts": 2,
+  "apps/api/src/sessions/application/session-share-access.resolver.ts": 1,
+  "apps/api/src/sessions/domain/session-group.policy.ts": 1,
+  "apps/api/src/sessions/domain/session-prompt.policy.ts": 2,
+  "apps/api/src/sessions/domain/session-share.entity.ts": 3,
+  "apps/api/src/sessions/domain/session-unattended.policy.ts": 1,
+  "apps/api/src/sessions/domain/work-session.entity.ts": 2
+}

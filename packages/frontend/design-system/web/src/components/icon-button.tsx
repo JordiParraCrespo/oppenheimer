@@ -52,7 +52,7 @@ type IconButtonProps = ButtonPrimitive.Props &
 /**
  * IconButton — a square footprint with a pill silhouette, on the same
  * 28 / 34 / 42 ramp as Button. Icon-only, so every instance needs an
- * `aria-label`, and normally a Tooltip.
+ * `aria-label`, and a Tooltip or a `title` with the same words.
  *
  * - `ghost` (default) — muted glyph, hover wash. The attach and mic buttons in
  *   the composer, the dialog close.

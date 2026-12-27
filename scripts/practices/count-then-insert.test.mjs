@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import practice from './count-then-insert.mjs';
+import { hitsIn } from './support/harness.mjs';
+
+const POLICIES = {
+  'apps/api/src/notes/domain/notes.policy.ts': `
+    export function hasRoom(held: number): boolean {
+      return held < NOTES_MAX;
+    }
+    export const refusalOf = (held: number, adding: number) =>
+      held + adding > NOTES_MAX ? { kind: 'limit' } : null;`,
+};
+const HANDLER = 'apps/api/src/notes/commands/add-note/add-note.command-handler.ts';
+
+/** The lines hit in a command handler with these statements, the first of them on line 1. */
+const linesOf = (statements, path = HANDLER) => {
+  const text = `class AddNote { async execute(scope, note, limits) { ${statements.join('\n')} } }`;
+  return hitsIn(practice, { ...POLICIES, [path]: text }).map((hit) => Number(hit.split(':')[1]));
+};
+
+test('rows counted and refused at the cap, then one more written', () => {
+  const byCount = [
+    'if ((await this.notes.countOwn(scope)) >= NOTES_MAX) throw new NotesFullError();',
+    'await this.notes.insert(note);',
+  ];
+  const byLength = [
+    'const held = await this.notes.findAllOwn(scope);',
+    'if (held.length + 1 > limits.maxNotes) {',
+    '  throw new NotesFullError();',
+    '}',
+    'await this.notes.save(note);',
+  ];
+  assert.deepEqual(linesOf(byCount), [1]);
+  assert.deepEqual(linesOf(byLength), [2]);
+});
+
+test('a policy asked with the count leaves the same race, and is one hit however often its answer is read', () => {
+  const byName = [
+    'const held = await this.notes.findAllOwn(scope);',
+    'if (!hasRoom(held.length)) throw new NotesFullError();',
+    'await this.notes.insert(note);',
+  ];
+  const byAnswer = [
+    'const held = await this.notes.countOwn(scope);',
+    'const refusal = refusalOf(held, 1);',
+    `if (refusal?.kind === 'limit') throw new NotesFullError();`,
+    'if (refusal) throw new NotesRefusedError();',
+    'await this.notes.insert(note);',
+  ];
+  const capHandedIn = [
+    'const sent = await this.sends.countSince(scope, dayAgo);',
+    'const refusal = sendRefusal(sent, SENDS_PER_DAY);',
+    'if (refusal) throw new SendLimitError();',
+    'await this.sends.record(note);',
+  ];
+  assert.deepEqual(linesOf(byName), [2]);
+  assert.deepEqual(linesOf(byAnswer), [2]);
+  assert.deepEqual(linesOf(capHandedIn), [2]);
+});
+
+test('a write that is handed the cap counts for itself, so an early answer may stay', () => {
+  const early = 'if ((await this.notes.countOwn(scope)) >= NOTES_MAX) throw new NotesFullError();';
+  const write = `if ((await this.notes.insert(note, NOTES_MAX)) === 'full') throw new NotesFullError();`;
+  assert.deepEqual(linesOf([write]), []);
+  assert.deepEqual(linesOf([early, write]), []);
+});
+
+test('a refusal before a step that writes no such row is no race', () => {
+  const statements = [
+    'const held = await this.notes.findAllOwn(scope);',
+    'if (!hasRoom(held.length)) throw new NotesFullError();',
+    'await this.states.mint(scope);',
+  ];
+  assert.deepEqual(linesOf(statements), []);
+});
+
+test('the size of a batch, of a text or of what the request holds is no count of rows', () => {
+  const statements = [
+    'const due = await this.notes.findDue(BATCH_MAX);',
+    'if (due.length >= BATCH_MAX) this.logger.log(more);',
+    'if (due.length === 0) throw new NothingDueError();',
+    'if (note.text.length > TEXT_MAX) throw new TextTooLongError();',
+    'await this.notes.markSent(due);',
+  ];
+  assert.deepEqual(linesOf(statements), []);
+});
+
+test('the repository counts under a lock', () => {
+  const lock = 'await manager.query(`SELECT 1 FROM "user" WHERE id = $1 FOR UPDATE`, [userId]);';
+  const count = `if ((await notes.count({ where })) >= max) return 'full';`;
+  const insert = 'await notes.insert(note);';
+  const page = 'if (rows.length > limit) rows.pop();';
+  const inRepository = (statements) =>
+    linesOf(statements, 'apps/api/src/notes/database/note.repository.ts');
+  assert.deepEqual(inRepository([lock, count, insert]), []);
+  assert.deepEqual(inRepository([count, insert]), [1]);
+  assert.deepEqual(inRepository([page]), []);
+});

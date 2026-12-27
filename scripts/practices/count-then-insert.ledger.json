@@ -1,0 +1,13 @@
+{
+  "apps/api/src/bots-chat/application/github/bot-pull-request-watch.resolver.ts": 1,
+  "apps/api/src/bots-chat/application/projects/bot-plan-watch.resolver.ts": 1,
+  "apps/api/src/bots-chat/application/sessions/bot-session-watch.resolver.ts": 1,
+  "apps/api/src/calendar/commands/connect-google-calendar/connect-google-calendar.command-handler.ts": 1,
+  "apps/api/src/mail/commands/connect-gmail/connect-gmail.command-handler.ts": 1,
+  "apps/api/src/telegram/application/telegram-host-account.resolver.ts": 1,
+  "apps/api/src/telegram/commands/send-telegram-message/send-telegram-message.command-handler.ts": 1,
+  "apps/api/src/whatsapp/commands/allow-whatsapp-chat/allow-whatsapp-chat.command-handler.ts": 1,
+  "apps/api/src/whatsapp/commands/link-whatsapp/link-whatsapp.command-handler.ts": 1,
+  "apps/api/src/whatsapp/commands/route-whatsapp-chats/route-whatsapp-chats.command-handler.ts": 1,
+  "apps/api/src/whatsapp/commands/send-whatsapp-message/send-whatsapp-message.command-handler.ts": 1
+}
