@@ -13,6 +13,7 @@ import { RemoveHostDialog } from '../dialogs/remove-host';
 import { UpdateRunnerDialog } from '../dialogs/update-runner';
 import { RenameHostForm } from '../forms/rename-host';
 import { cardStatusOf, type MetaPart, metaPartsOf } from '../lib/host-card';
+import { HostProblems } from './host-problems';
 
 /**
  * One host on Settings: its dot, name and meta line, its state and when it
@@ -107,6 +108,7 @@ export function HostRow({ host }: { host: HostEntity }) {
             </RelativeTime>
           ) : null
         }
+        problems={host.online ? <HostProblems hostId={host.id} /> : null}
         action={
           <span className="flex items-center gap-2">
             {host.online ? (

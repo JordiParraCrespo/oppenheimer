@@ -36,6 +36,9 @@ type Host struct {
 	Service    *svcapp.Service
 	Identities *pairapp.Identities
 	Updates    *updapp.Service
+	// Account is whose report this is: with one, the other accounts paired
+	// with the machine stay out of it. Empty is a person on the machine.
+	Account string
 }
 
 // Checks are the ones that need no running runner, in the order a person
@@ -136,6 +139,11 @@ func (h Host) pairing(context.Context) []Finding {
 		return []Finding{NotPaired.finding("pairing", "no account is paired with this machine")}
 	}
 	identities, err := h.Identities.All()
+	if h.Account != "" {
+		// What cannot be read is another's: this account's link is up.
+		err = nil
+		identities = slices.DeleteFunc(identities, func(i pairdomain.Identity) bool { return i.Account() != h.Account })
+	}
 	unpaired := Unpaired
 	if slices.ContainsFunc(identities, func(i pairdomain.Identity) bool { return !i.Revoked() }) {
 		// The host is of use to another account.

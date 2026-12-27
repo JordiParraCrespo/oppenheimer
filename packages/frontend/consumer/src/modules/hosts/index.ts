@@ -8,6 +8,7 @@ export type {
 export {
   type HostDetails,
   HostEntity,
+  type HostFinding,
   type HostFolderEntry,
   type HostFolderSearch,
   type HostFolders,

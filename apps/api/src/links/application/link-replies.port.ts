@@ -8,6 +8,7 @@ import type {
   ComputerScreenMessage,
   FsFoundMessage,
   FsListingMessage,
+  HostDiagnosisMessage,
   HostExecResultMessage,
   HostSettingsMessage,
   PortListingMessage,
@@ -26,7 +27,7 @@ import type {
  * frame itself, or its refusal: `fs.listing`, `fs.found`, `port.listing`,
  * `session.windows`, `session.changes`,
  * `cloud.replied`, `whatsapp.sent`, `whatsapp.media`, `telegram.sent`, `shared.preview`,
- * `transcript.page`, `host.exec.result`, `host.settings`, `terminal.screen`,
+ * `transcript.page`, `host.diagnosis`, `host.exec.result`, `host.settings`, `terminal.screen`,
  * `bot.computer.view` or `bot.computer.file`.
  */
 export type LinkReply =
@@ -41,6 +42,7 @@ export type LinkReply =
   | TelegramSentMessage
   | SharedPreviewMessage
   | TranscriptPageMessage
+  | HostDiagnosisMessage
   | HostExecResultMessage
   | HostSettingsMessage
   | ComputerScreenMessage

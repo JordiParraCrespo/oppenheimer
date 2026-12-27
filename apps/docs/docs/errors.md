@@ -241,6 +241,8 @@ would confirm the id.
 | `HOSTS_008` <a id="hosts_008" /> | The host is not connected                    | 409  |
 | `HOSTS_009` <a id="hosts_009" /> | The host changed while this was being saved  | 409  |
 | `HOSTS_010` <a id="hosts_010" /> | A desktop ticket could not be issued         | 503  |
+| `HOSTS_011` <a id="hosts_011" /> | The runner on the host is too old to check it | 409  |
+| `HOSTS_012` <a id="hosts_012" /> | The host did not answer the check            | 504  |
 
 Two of these are deliberately opaque, and both would otherwise be an oracle for
 guessing a credential:
@@ -270,6 +272,12 @@ unaffected.
 `HOSTS_008` answers Update runner (`POST /v1/hosts/{id}/update`) for a host
 with no live link: the request goes down the link, so there is nothing to send
 it on. A runner that is offline checks for updates itself when it comes back.
+
+It answers `GET /v1/hosts/{id}/diagnosis` too, which asks the runner for the
+[checks of `runner doctor`](#what-runner-doctor-finds). `HOSTS_011` is a runner
+from before it could be asked; Update runner brings it up to date. `HOSTS_012`
+is one that took the question and gave no answer within fifteen seconds, or
+failed to make the checks: the `detail` says which.
 
 `HOSTS_009` is optimistic concurrency on the host row. Renaming, unpairing and
 the runner's own uninstall each write the host only at the version they read;

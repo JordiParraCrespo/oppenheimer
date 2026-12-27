@@ -70,6 +70,9 @@ func (h *linkHandler) takes() []link.Take {
 
 		// The host's own run each on a lane of theirs: a preflight must not
 		// queue behind a download that can take minutes.
+		link.On(func(m link.HostDiagnose) {
+			h.run(laneHostDiagnose, m, func() { h.diagnose(h.life, m.CommandID) })
+		}),
 		link.On(func(m link.HostPreflight) {
 			h.run(laneHostPreflight, m, func() { h.preflight(h.life, m.CommandID) })
 		}),

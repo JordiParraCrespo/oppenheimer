@@ -291,6 +291,31 @@ func (h *linkHandler) preflight(ctx context.Context, commandID string) {
 	_ = h.client.Send(beat)
 }
 
+// diagnose answers with what the doctor finds on this host, for this link's
+// account.
+func (h *linkHandler) diagnose(ctx context.Context, commandID string) {
+	found := h.daemon.health(ctx, h.account()).Findings
+	found = found[:min(len(found), link.HostDiagnosisMaxFindings)]
+	out := link.HostDiagnosis{Type: link.TypeHostDiagnosis, CommandID: commandID, Findings: make([]link.HostFinding, 0, len(found))}
+	for _, finding := range found {
+		out.Findings = append(out.Findings, link.HostFinding{
+			Check: finding.Check, Status: string(finding.Status), Code: finding.Code,
+			Says: sentence(finding.Says), Fix: sentence(finding.Fix), Since: finding.Since,
+		})
+	}
+	_ = h.client.Send(out)
+}
+
+// sentence is text as long as a finding may be. The limit counts UTF-16
+// units, of which a character is two at most.
+func sentence(text string) string {
+	if len(text) <= link.HostFindingMaxText {
+		return text
+	}
+	characters := []rune(text)
+	return string(characters[:min(len(characters), link.HostFindingMaxText/2)])
+}
+
 // prepareRepository gets a repository ready for the create a person is about to
 // send: its store in the workspace's `repos/` made or fetched and a spare
 // worktree checked out. Its git runs as `prepare:<command id>`, an identity the
