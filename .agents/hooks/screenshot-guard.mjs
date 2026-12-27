@@ -14,13 +14,14 @@
 // `pnpm ci:local` asks for the same verdict first (`push-ready.mjs`).
 //
 // What is visual, and the fingerprint of the branch's visual change, are
-// `visual-change.mjs`. Two files answer it, when they carry the current
-// fingerprint:
+// `visual-change.mjs`. Two files answer it:
 //
-// - `.screenshots/manifest.json`, which `pnpm screens` writes after each run;
-// - `.screenshots/not-visual.md`, which `pnpm screens --not-visual "<why>"`
-//   writes for a change that matches and does not show (a renamed prop, a
-//   hook's internals). The same line belongs in the PR.
+// - `.screenshots/manifest.json`, which `pnpm screens` writes after each run,
+//   when it carries the current fingerprint;
+// - the note named for that fingerprint (`noteOf`), which
+//   `pnpm screens --not-visual "<why>"` writes for a change that matches and
+//   does not show (a renamed prop, a hook's internals). The same line belongs
+//   in the PR.
 //
 // A run that photographs nothing by design sets
 // `OPPENHEIMER_SCREENSHOT_GUARD=off` (the audit eval's agent, whose cases
@@ -33,15 +34,17 @@ import { NoMainError } from './branch.mjs';
 import { ghInvocation, gitInvocation, located, moveTo } from './git-guard.mjs';
 import { isMain } from './is-main.mjs';
 import { listed } from './verification.mjs';
-import { visualChange } from './visual-change.mjs';
+import { noteOf, visualChange } from './visual-change.mjs';
 
 const FINGERPRINT = /fingerprint[":\s]+([0-9a-f]{16})/;
 /** The MCP tools that open or change a pull request, on any GitHub server. */
 const PULL_REQUEST_TOOL = /^mcp__.*github.*__(create|update)_pull_request$/;
 
-function recorded(path) {
+/** The fingerprint that the last run of the camera wrote beside its pictures, or null. */
+function photographed(root) {
   try {
-    return readFileSync(path, 'utf8').match(FINGERPRINT)?.[1] ?? null;
+    const manifest = readFileSync(join(root, '.screenshots/manifest.json'), 'utf8');
+    return manifest.match(FINGERPRINT)?.[1] ?? null;
   } catch {
     return null;
   }
@@ -126,10 +129,8 @@ export function verdict(root, options) {
   if (!existsSync(join(root, 'scripts/stack/screens.mjs'))) return null;
   const change = visualChange(root, options);
   if (!change) return null;
-  const answers = ['manifest.json', 'not-visual.md'].map((name) =>
-    recorded(join(root, '.screenshots', name)),
-  );
-  if (answers.includes(change.fingerprint)) return null;
+  const isExplained = existsSync(join(root, noteOf(change.fingerprint)));
+  if (isExplained || photographed(root) === change.fingerprint) return null;
   return [
     'The branch changes what the console looks like, and has no screenshots of it as it is now.',
     'Follow "Show a visual change" in the `local-stack` skill: `node scripts/stack/stack.mjs up --web`, then `pnpm screens <route>...`. Look at every picture, show them to the user, and give the pull request its `## Screenshots` section. If the change is not visual after all, run `pnpm screens --not-visual "<why>"`, and say the same in the pull request.',

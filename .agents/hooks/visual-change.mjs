@@ -45,6 +45,12 @@ export function visualChange(root, options) {
 }
 
 /**
+ * Where it is written why the change with this fingerprint does not show. Each has
+ * a file of its own: the note of another branch, or a run of the camera, leaves it.
+ */
+export const noteOf = (fingerprint) => `.screenshots/not-visual-${fingerprint}.md`;
+
+/**
  * What the branch changes as it is now: the `base` where it left main, the
  * `paths`, committed or not, the ones among them that are `untracked`, and
  * `fingerprintOf(files)` for any of them, which the verification guard

@@ -4,15 +4,32 @@
 // does, on a throwaway repository with an `origin/main`.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { after, describe, it } from 'node:test';
+import { basename, dirname, join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { publishes } from './screenshot-guard.mjs';
-import { isVisual, substance, visualChange } from './visual-change.mjs';
+import { isVisual, noteOf, substance, visualChange } from './visual-change.mjs';
 
 const HOOK = fileURLToPath(new URL('./screenshot-guard.mjs', import.meta.url));
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+/** `pnpm screens`, with what it loads. */
+const CAMERA = [
+  'scripts/stack/screens.mjs',
+  'scripts/chromium.mjs',
+  '.agents/hooks/visual-change.mjs',
+  '.agents/hooks/branch.mjs',
+];
 
 describe('publishes', () => {
   const bash = (command) => publishes('Bash', { command }, '/work/a')[0] ?? null;
@@ -152,9 +169,9 @@ describe('the hook', () => {
       cwd: root,
       encoding: 'utf8',
     });
-  const write = (path, body = 'x') => {
+  const write = (path, body = 'x', options = {}) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), body);
+    writeFileSync(join(root, path), body, options);
   };
   /** The hook's answer to a tool call: `{ decision, reason }`, or null when it may run. */
   const call = (input = { tool_name: 'Bash', tool_input: { command: 'git push' } }, env = {}) => {
@@ -174,8 +191,8 @@ describe('the hook', () => {
 
   git('init', '-q', '-b', 'main');
   // The camera's presence is what turns the guard on.
-  write('scripts/stack/screens.mjs', '');
-  git('add', 'scripts/stack/screens.mjs');
+  for (const path of CAMERA) write(path, readFileSync(join(ROOT, path)));
+  git('add', ...CAMERA);
   git('commit', '-q', '-m', 'camera');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   git('checkout', '-q', '-b', 'feature');
@@ -276,9 +293,61 @@ describe('the hook', () => {
     assert.equal(push(), 'deny');
   });
 
-  it('is answered by a not-visual note for the code as it is', () => {
-    write('.screenshots/not-visual.md', `renamed a prop\n\nfingerprint: ${current()}\n`);
+  // Regression: there was one note for all branches, so the next branch's took the place of this one's.
+  it('is answered by a note for the code as it is, whatever was noted for other code since', () => {
+    write(noteOf('0123456789abcdef'), 'renamed a hook');
+    assert.equal(push(), 'deny');
+    write(noteOf(current()), 'renamed a prop');
+    write(noteOf('fedcba9876543210'), 'renamed a type');
     assert.equal(push(), null);
+  });
+
+  describe('the camera', () => {
+    const webApp = createServer();
+    before(() => new Promise((listening) => webApp.listen(0, '127.0.0.1', listening)));
+    after(() => webApp.close());
+
+    /** Runs `pnpm screens` here, with a line of shell in the place of Playwright. */
+    const screens = (playwright, ...args) => {
+      write('bin/pnpm', `#!/bin/sh\n${playwright}\n`, { mode: 0o755 });
+      const env = {
+        ...process.env,
+        PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+        WEB_URL: `http://127.0.0.1:${webApp.address().port}`,
+        // It reads a visual file with the compiler, as the hook does.
+        NODE_PATH: join(ROOT, 'node_modules'),
+      };
+      return spawnSync('node', ['scripts/stack/screens.mjs', ...args], { cwd: root, env }).status;
+    };
+    const TAKES_ONE = "cd .screenshots && echo '{}' > manifest.json && touch sessions.png";
+    const kept = () => readdirSync(join(root, '.screenshots')).sort();
+
+    it('answers in a checkout that has taken none before', () => {
+      rmSync(join(root, '.screenshots'), { recursive: true });
+      assert.equal(screens(TAKES_ONE, '/sessions'), 0);
+      assert.equal(push(), null);
+    });
+
+    // Regression: it emptied the folder, and another branch had to say again why its change does not show.
+    it('takes out the pictures of the last run, and no note', () => {
+      const note = noteOf('fedcba9876543210');
+      write(note, 'renamed a type');
+      write('.screenshots/dialog.png');
+      write('.screenshots/local/menu.png');
+      assert.equal(screens(TAKES_ONE, '/sessions'), 0);
+      assert.deepEqual(kept(), ['manifest.json', basename(note), 'sessions.png']);
+    });
+
+    it('leaves no answer where it fails, not that of the last run either', () => {
+      assert.equal(push(), null);
+      assert.equal(screens('exit 1', '/sessions'), 1);
+      assert.equal(push(), 'deny');
+    });
+
+    it('answers with why the change does not show', () => {
+      assert.equal(screens('exit 1', '--not-visual', 'renames a prop'), 0);
+      assert.equal(push(), null);
+    });
   });
 
   it('refuses an uncommitted deletion of a visual file', () => {
