@@ -48,7 +48,8 @@ func (c *Client) endLeftover(ctx context.Context, path string) {
 }
 
 // markedGroups reads from ps the process groups led by a git that carries
-// mark: an agent asked about one carries the words too. The runner starts each git as the leader of its own (KillGroup).
+// mark: an agent asked about one carries the words too. The runner starts each
+// git as the leader of its own (KillGroup).
 func markedGroups(table, mark string) []int {
 	var groups []int
 	for _, line := range strings.Split(table, "\n") {

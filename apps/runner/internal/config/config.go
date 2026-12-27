@@ -114,6 +114,3 @@ func Parse(lookup config.Lookup) (*Config, error) {
 
 // Addr is the listen address.
 func (c *Config) Addr() string { return ":" + strconv.Itoa(c.Port) }
-
-// IsProduction reports the production mode.
-func (c *Config) IsProduction() bool { return c.Env == config.Production }

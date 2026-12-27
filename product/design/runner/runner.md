@@ -303,15 +303,15 @@ Then, in order:
    outside it, at most four at a time on the host. They share a fetch: one that
    began after a create was asked for is as fresh as that create's own. A
    session over several repositories clones and checks them out side by side.
-   Each store keeps one **spare** worktree beside the sessions'
-   (`worktrees/.spare`), detached at the base the last create used and
+   Each store keeps one **spare** worktree
+   (`repos/.spares/<owner>--<repo>`), detached at the base the last create used and
    fully checked out. A create for a new branch moves it to the
    session's path and checks out the session's branch there, which
    writes only what changed on the base since; the runner then makes
    the next spare in the background. A spare still being made is waited
    for by one create, since it is already writing the files a plain add
    would write again beside it; other creates make their own. A finished
-   one on disk is taken after a restart, and something at `.spare` the store never registered is left alone.
+   one on disk is taken after a restart, and something at its path the store never registered is left alone.
    `repository.prepare` (`../foundations/protocol.md`) builds the store and the spare **before** a
    create is asked for: New session sends it as soon as a host and a
    repository are picked, so the create that follows only moves the spare
