@@ -19,15 +19,11 @@ func doctor() *Command {
 			fs.StringVar(&opts.Report, "report", "", "also write everything a bug report needs to this file")
 		},
 		Run: func(ctx context.Context, env Env, _ []string) (int, error) {
-			healthy := false
-			code, err := withApp(ctx, env, func(ctx context.Context, app *cli.App) (err error) {
-				healthy, err = app.Doctor(ctx, env.Out, opts)
-				return err
-			})
+			healthy, err := cli.Doctor(ctx, env.Version, env.Out, opts)
 			if err == nil && !healthy {
-				code = 1
+				return cli.ExitFailure, nil
 			}
-			return code, err
+			return outcome(err)
 		},
 	}
 }

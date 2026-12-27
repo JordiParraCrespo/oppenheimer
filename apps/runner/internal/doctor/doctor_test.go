@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -14,6 +15,7 @@ import (
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	svcdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/domain"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 // What breaks this: a check that hangs on the very thing that is wrong (a dead
@@ -52,7 +54,7 @@ func codes(findings []Finding) string {
 
 func ready() hostdomain.Facts {
 	return hostdomain.Facts{
-		Platform: hostdomain.PlatformDebian, DiskFreeBytes: 50 << 30,
+		Platform: hostdomain.PlatformDebian, DiskFreeBytes: 50 << 30, DiskTotalBytes: 100 << 30,
 		Tools: []hostdomain.Tool{
 			{Name: hostdomain.ToolGit, Version: "2.43", Path: "/usr/bin/git", Required: true},
 			{Name: hostdomain.ToolTmux, Version: "3.4", Path: "/usr/bin/tmux", Required: true},
@@ -73,7 +75,8 @@ func TestWhatIsWrongWithAMachineIsNamed(t *testing.T) {
 		"no tmux":       {func(f *hostdomain.Facts) { f.Tools[1].Path, f.Tools[1].Version = "", "" }, ToolMissing.Code},
 		"no agent":      {func(f *hostdomain.Facts) { f.Tools = f.Tools[:2] }, NoAgent.Code},
 		"a full disk":   {func(f *hostdomain.Facts) { f.DiskFreeBytes = 1 << 30 }, DiskLow.Code},
-		"a disk unread": {func(f *hostdomain.Facts) { f.DiskFreeBytes = 0 }, ""},
+		"no byte left":  {func(f *hostdomain.Facts) { f.DiskFreeBytes = 0 }, DiskLow.Code},
+		"a disk unread": {func(f *hostdomain.Facts) { f.DiskFreeBytes, f.DiskTotalBytes = 0, 0 }, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			facts := ready()
@@ -121,6 +124,10 @@ func TestWhatHappenedToTheLastUpdateIsNamed(t *testing.T) {
 			t.Errorf("%s: found %q, want %q", phase, got, want)
 		}
 	}
+	byHand := upddomain.State{Phase: upddomain.PhaseRolled, From: "1.0.0", To: "1.1.0", Error: upddomain.RolledBackByHand}
+	if got := update(byHand); got.Status != OK {
+		t.Errorf("a version put back by hand is a fault: %+v", got)
+	}
 }
 
 func TestSavesThatFailAreNamedSinceTheyBegan(t *testing.T) {
@@ -136,8 +143,8 @@ func TestWhatHappenedOnceIsToldForAWeek(t *testing.T) {
 	log, state := t.TempDir(), t.TempDir()
 	now := time.Now()
 	for path, body := range map[string]string{
-		filepath.Join(log, "crash-"+now.UTC().Format("20060102T150405Z")+".txt"):        "panic: bug\n",
-		filepath.Join(state, "sessions", "s-1.json.damaged-20261227T000000.000000000Z"): "{",
+		filepath.Join(log, "crash-"+now.UTC().Format("20060102T150405Z")+".txt"): "panic: bug\n",
+		filepath.Join(state, "sessions", "s-1.json"):                             "{",
 	} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
@@ -145,6 +152,14 @@ func TestWhatHappenedOnceIsToldForAWeek(t *testing.T) {
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// A session nobody touched for a month, found damaged today.
+	session, old := filepath.Join(state, "sessions", "s-1.json"), now.Add(-30*24*time.Hour)
+	if err := os.Chtimes(session, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := atomicfile.SetAside(session); err != nil {
+		t.Fatal(err)
 	}
 	if a, b := crashes(log, now), damagedSessions(state, now); a.Code != Crashed.Code || b.Code != SessionsDamaged.Code {
 		t.Fatalf("found %+v and %+v", a, b)
@@ -169,6 +184,18 @@ func TestAWorkFolderIsTriedAndLeftAsItWas(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := workFolder(file); got.Code != WorkFolderShut.Code {
+		t.Fatalf("found %+v", got)
+	}
+}
+
+// What breaks this: a full disk explained as a folder of someone else's, and a
+// person changing its owner.
+func TestAFullDiskIsNamedWhicheverFolderMeetsIt(t *testing.T) {
+	full := &os.PathError{Op: "write", Path: "/x", Err: syscall.ENOSPC}
+	if got := WorkFolderShut.shut("work folder", "it", full); got.Code != DiskLow.Code || got.Check != "work folder" {
+		t.Fatalf("found %+v", got)
+	}
+	if got := WorkFolderShut.shut("work folder", "it", os.ErrPermission); got.Code != WorkFolderShut.Code {
 		t.Fatalf("found %+v", got)
 	}
 }

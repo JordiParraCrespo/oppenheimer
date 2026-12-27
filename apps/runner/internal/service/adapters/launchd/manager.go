@@ -131,7 +131,7 @@ func (m *Manager) Status(ctx context.Context) (domain.Status, error) {
 		case strings.HasPrefix(field, "state = "):
 			state := strings.TrimPrefix(field, "state = ")
 			status.Detail = state
-			status.Running = strings.Contains(state, "running")
+			status.Running = state == "running"
 		case strings.HasPrefix(field, "pid = "):
 			status.Running = true
 		}

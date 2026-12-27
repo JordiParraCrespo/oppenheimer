@@ -28,7 +28,11 @@ type DoctorOptions struct {
 
 // Doctor says what is wrong with this host and what to do about it, and
 // reports whether anything keeps it from being used.
-func (a *App) Doctor(ctx context.Context, out io.Writer, opts DoctorOptions) (healthy bool, err error) {
+func Doctor(ctx context.Context, version string, out io.Writer, opts DoctorOptions) (healthy bool, err error) {
+	a, err := newForDoctor(version)
+	if err != nil {
+		return false, err
+	}
 	report := a.examine(ctx)
 	healthy = report.Worst() != doctor.Fail
 	if opts.JSON {
@@ -135,6 +139,10 @@ func (a *App) writeReport(ctx context.Context, path string, report doctor.Report
 	}
 	section("runner doctor "+a.Version+", "+time.Now().UTC().Format(time.RFC3339), string(found))
 	section("update.json", tail(filepath.Join(a.Paths.State(), "update.json")))
+	// The night a bug happened in may be in the one before.
+	if before := a.Paths.RunnerLog() + ".1"; exists(before) {
+		section("runner.log.1", tail(before))
+	}
 	section("runner.log", tail(a.Paths.RunnerLog()))
 	section("runner.err.log", tail(a.Paths.RunnerErrLog()))
 	crashes, err := crash.Kept(a.Paths.Log())
@@ -174,4 +182,9 @@ func tail(path string) string {
 		return err.Error()
 	}
 	return string(end)
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

@@ -6,17 +6,21 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
+	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	svcapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/app"
 	svcdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/domain"
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
@@ -41,6 +45,7 @@ func (h Host) Checks() []Check {
 		{"machine", h.machine},
 		{"service", h.service},
 		{"pairing", h.pairing},
+		{"runner folder", func(context.Context) []Finding { return []Finding{runnerFolder(h.Paths.State())} }},
 		{"work folder", func(context.Context) []Finding { return []Finding{workFolder(h.Paths.Workspaces)} }},
 		{"sessions on disk", func(context.Context) []Finding { return []Finding{damagedSessions(h.Paths.State(), time.Now())} }},
 		{"last update", h.update},
@@ -89,13 +94,14 @@ func machine(facts hostdomain.Facts) []Finding {
 		found = append(found, fine("agents", "%s", strings.Join(agents, ", ")))
 	}
 
-	// Zero is a disk that could not be read, which the work folder's own
-	// check says.
+	// A size of zero is a disk that could not be read, which the work folder's
+	// own check says.
 	switch free := facts.DiskFreeBytes; {
-	case free > 0 && free < hostdomain.DiskFloor:
+	case facts.DiskTotalBytes == 0:
+	case free < hostdomain.DiskFloor:
 		found = append(found, DiskLow.finding("disk", "%s free where sessions live, under the %s a new one needs",
 			hostdomain.HumanBytes(free), hostdomain.HumanBytes(hostdomain.DiskFloor)))
-	case free > 0:
+	default:
 		found = append(found, fine("disk", "%s free", hostdomain.HumanBytes(free)))
 	}
 	return found
@@ -130,10 +136,15 @@ func (h Host) pairing(context.Context) []Finding {
 		return []Finding{NotPaired.finding("pairing", "no account is paired with this machine")}
 	}
 	identities, err := h.Identities.All()
+	unpaired := Unpaired
+	if slices.ContainsFunc(identities, func(i pairdomain.Identity) bool { return !i.Revoked() }) {
+		// The host is of use to another account.
+		unpaired.Status = Warn
+	}
 	var found []Finding
 	for _, identity := range identities {
 		if identity.Revoked() {
-			found = append(found, Unpaired.finding("pairing", "account %s was unpaired from the console", identity.Account()).at(*identity.RevokedAt))
+			found = append(found, unpaired.finding("pairing", "account %s was unpaired from the console", identity.Account()).at(*identity.RevokedAt))
 			continue
 		}
 		found = append(found, fine("pairing", "account %s, with %s", identity.Account(), identity.ControlPlaneURL))
@@ -144,20 +155,43 @@ func (h Host) pairing(context.Context) []Finding {
 	return found
 }
 
-// workFolder tries a write, since a folder's mode does not say what a mount or
-// a full quota does.
+// tryWrite writes a file in dir and takes it away: a folder's mode does not
+// say what a mount or a full quota does.
+func tryWrite(dir string) error {
+	probe, err := os.CreateTemp(dir, ".oppenheimer-probe-*")
+	if err != nil {
+		return err
+	}
+	_, err = probe.WriteString("probe")
+	return errors.Join(err, probe.Close(), os.Remove(probe.Name()))
+}
+
+// shut is the problem of a folder that could not be written because of err: a
+// full disk, whichever folder met it, or else p.
+func (p Problem) shut(check, what string, err error) Finding {
+	if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) {
+		return DiskLow.finding(check, "%s cannot be written, the disk or this user's share of it is full: %v", what, err)
+	}
+	return p.finding(check, "%s cannot be written: %v", what, err)
+}
+
+// runnerFolder is the one everything the runner remembers is in.
+func runnerFolder(state string) Finding {
+	if _, err := os.ReadDir(filepath.Join(state, "sessions")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return HomeShut.finding("runner folder", "the sessions kept on disk cannot be read: %v", err)
+	}
+	if err := tryWrite(state); err != nil {
+		return HomeShut.shut("runner folder", "the runner's own folder", err)
+	}
+	return fine("runner folder", "%s", filepath.Dir(state))
+}
+
 func workFolder(dir string) Finding {
 	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
 		return fine("work folder", "%s, made with the first session", dir)
 	}
-	probe, err := os.CreateTemp(dir, ".oppenheimer-probe-*")
-	if err != nil {
-		return WorkFolderShut.finding("work folder", "sessions' folder cannot be written: %v", err)
-	}
-	_, err = probe.WriteString("probe")
-	err = errors.Join(err, probe.Close(), os.Remove(probe.Name()))
-	if err != nil {
-		return WorkFolderShut.finding("work folder", "sessions' folder cannot be written: %v", err)
+	if err := tryWrite(dir); err != nil {
+		return WorkFolderShut.shut("work folder", "sessions' folder", err)
 	}
 	return fine("work folder", "%s", dir)
 }
@@ -173,13 +207,13 @@ func damagedSessions(state string, now time.Time) Finding {
 			continue
 		}
 		for _, entry := range entries {
-			info, err := entry.Info()
-			if err != nil || !strings.Contains(entry.Name(), ".damaged-") || now.Sub(info.ModTime()) > recent {
+			at, ok := atomicfile.SetAsideAt(entry.Name())
+			if !ok || now.Sub(at) > recent {
 				continue
 			}
 			damaged = append(damaged, entry.Name())
-			if info.ModTime().After(last) {
-				last = info.ModTime()
+			if at.After(last) {
+				last = at
 			}
 		}
 	}
@@ -202,6 +236,9 @@ func update(state upddomain.State) Finding {
 	case upddomain.PhaseFailed:
 		return UpdateFailed.finding("last update", "the update to %s failed: %s", state.To, state.Error).at(state.ChangedAt)
 	case upddomain.PhaseRolled:
+		if state.Error == upddomain.RolledBackByHand {
+			return fine("last update", "%s, put back by hand from %s", state.From, state.To).at(state.ChangedAt)
+		}
 		return UpdateRolledBack.finding("last update", "%s did not start here and %s is back: %s", state.To, state.From, state.Error).at(state.ChangedAt)
 	case upddomain.PhasePending:
 		return fine("last update", "%s is starting for the first time", state.To)

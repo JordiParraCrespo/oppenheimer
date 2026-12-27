@@ -16,14 +16,14 @@ type Problem struct {
 // The problems. A code is never given to another problem: a script, or a
 // person with last month's report, knows it by that.
 var (
-	CheckBroken = Problem{"DOCTOR_001", Warn, "Run it again; if it stays, send the report file (`runner doctor --report <file>`)"}
+	CheckBroken = Problem{"DOCTOR_001", Warn, "Run it again; if it stays, send the report file (`oppenheimer-runner doctor --report <file>`)"}
 
 	RunnerDown     = Problem{"DOCTOR_010", Fail, "Start it with `oppenheimer-runner install`, or read the end of runner.err.log in the log folder"}
 	RunnerOutdated = Problem{"DOCTOR_011", Warn, "Restart its service, or run `oppenheimer-runner install`, for the installed version to take over"}
 	NoService      = Problem{"DOCTOR_012", Fail, "Run `oppenheimer-runner install`"}
 	ServiceStopped = Problem{"DOCTOR_013", Fail, "Run `oppenheimer-runner install`, which starts it again"}
 	StopsAtLogout  = Problem{"DOCTOR_014", Warn, "Run `sudo loginctl enable-linger $USER`"}
-	RunnerStuck    = Problem{"DOCTOR_016", Fail, "Write a report first (`--report <file>`), then restart its service"}
+	RunnerStuck    = Problem{"DOCTOR_016", Fail, "Write a report first (`oppenheimer-runner doctor --report <file>`), then restart its service"}
 	Crashed        = Problem{"DOCTOR_015", Warn, "Nothing to do now; send the report file so the bug can be fixed"}
 
 	NotPaired    = Problem{"DOCTOR_020", Fail, "Pair it from the console: Settings → Hosts → Add host"}
@@ -33,12 +33,13 @@ var (
 	LinkUnsteady = Problem{"DOCTOR_024", Warn, "Nothing to do if it comes back within a minute; the runner is connecting again"}
 
 	HostUnfit      = Problem{"DOCTOR_030", Fail, "Run the runner as an ordinary user on macOS, Debian or Ubuntu"}
-	ToolMissing    = Problem{"DOCTOR_031", Fail, "Run `oppenheimer-runner tools install`"}
-	NoAgent        = Problem{"DOCTOR_032", Warn, "Install one with `oppenheimer-runner agents install`"}
+	ToolMissing    = Problem{"DOCTOR_031", Fail, "Install it with this system's package manager"}
+	NoAgent        = Problem{"DOCTOR_032", Warn, "Install one, for example with `oppenheimer-runner agents install claude`"}
 	DiskLow        = Problem{"DOCTOR_033", Fail, "Free some space: close sessions you are done with, whose checkouts go with them"}
-	WorkFolderShut = Problem{"DOCTOR_034", Fail, "Give this user the right to write there, or choose another with `oppenheimer-runner workspaces`"}
+	WorkFolderShut = Problem{"DOCTOR_034", Fail, "Give this user the right to write there, or choose another with `oppenheimer-runner workspaces --set <folder>`"}
 
 	SavesFail       = Problem{"DOCTOR_040", Fail, "Free some space, and check that this user may write there; until it saves, a restart forgets what changed"}
+	HomeShut        = Problem{"DOCTOR_042", Fail, "Give this user the right to read and write there; a disk that was mounted read-only has to be mounted again"}
 	SessionsDamaged = Problem{"DOCTOR_041", Warn, "Look for a session that is missing from the console; the damaged file is kept beside the others"}
 
 	UpdateFailed     = Problem{"DOCTOR_050", Warn, "Nothing to do if a later one lands; `oppenheimer-runner update` tries again now"}

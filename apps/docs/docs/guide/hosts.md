@@ -114,7 +114,7 @@ When a terminal says the host is offline, **How to fix** gives the commands to r
 
 ## When something is wrong
 
-`oppenheimer-runner doctor` on the host checks what sessions depend on (the service, the pairing, the connection, `git` and `tmux`, the disk, the work folder, whether sessions are being saved, the last update, recent crashes) and says, for each thing that is wrong, since when and what to do. It works with the runner stopped too. It exits 1 when something keeps the host from being used, so a script can ask it, and `--json` prints the same for a program.
+`oppenheimer-runner doctor` on the host checks what sessions depend on (the service, the pairing, the connection, `git` and `tmux`, the disk, the work folder, whether sessions are being saved, the last update, recent crashes) and says, for each thing that is wrong, since when and what to do. It works with the runner stopped too, and when the runner's own folder is what broke. It exits 1 when something keeps the host from being used, so a script can ask it, and `--json` prints the same for a program.
 
 `oppenheimer-runner doctor --report FILE` also writes a file to send with a bug report: what the checks found, the end of the runner's logs, its last crashes and what it is doing now. It names the machine's folders, accounts and sessions, so read it before you send it.
 

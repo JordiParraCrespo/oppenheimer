@@ -102,18 +102,22 @@ type App struct {
 	BotTools *host.ToolBridge
 }
 
-// New wires the host agent. It reads the identity when there is one, which is
-// what decides whether the update context exists at all.
-func New(version string) (*App, error) {
+// newForDoctor is the part of the host agent the doctor looks through. It
+// leaves the sessions out and goes on when the runner's own folder cannot be
+// written or read: those are what the doctor is there to tell.
+func newForDoctor(version string) (*App, error) {
 	paths, err := layout.ResolvePaths()
 	if err != nil {
 		return nil, err
 	}
-	if err := paths.Ensure(); err != nil {
-		return nil, err
-	}
-	linkRunner(paths)
+	_ = paths.Ensure()
+	return newGround(paths, version)
+}
 
+// newGround is what the rest of App stands on: who the runner is, the machine,
+// its service and its updates. It writes nothing. It reads the identity when
+// there is one, which is what decides whether the update context exists at all.
+func newGround(paths layout.Paths, version string) (*App, error) {
 	identities := pairing.New(pairing.Deps{Home: paths.Home, UserAgent: "oppenheimer-runner/" + version}).Identities
 	pairingSvc := identities.Primary()
 	// The directory the user chose at install lives in the first identity's
@@ -162,20 +166,51 @@ func New(version string) (*App, error) {
 			return withAgentLock(ctx, paths, tool, change)
 		},
 	})
-	hostSvc := machineHost.Service
-
 	serviceSvc := service.New(service.Deps{OS: runtime.GOOS, Home: paths.UserHome, UID: os.Getuid(), Unit: unit(paths)}).Service
 
 	app := &App{
 		Paths: paths, Version: version,
-		Host: hostSvc, Identities: identities, Pairing: pairingSvc, Service: serviceSvc,
+		Host: machineHost.Service, Identities: identities, Pairing: pairingSvc, Service: serviceSvc,
 		BotTools: machineHost.Tools,
 	}
 	if machineErr == nil {
 		app.Preferences = machine.Preferences
 	}
 
-	app.Homes = newAgentHomes(paths, identities)
+	updateDeps := updates.Deps{BinDir: paths.Bin(), Bundle: "", StateDir: paths.State(), Version: version, Restarter: serviceSvc, Follows: nil}
+	if runtime.GOOS == "darwin" {
+		updateDeps.Bundle = layout.AppBundle
+	}
+	if machineErr == nil {
+		updateDeps.Follows = &updates.ReleaseLine{
+			BaseURL: releaseBaseURL(machine), Channel: string(machine.Channel), Pinned: machine.PinnedVersion,
+		}
+	}
+	updating, err := updates.New(updateDeps)
+	if err != nil {
+		return nil, err
+	}
+	app.Updates, app.Recovery, app.Binaries = updating.Service, updating.Recovery, updating.Binaries
+	return app, nil
+}
+
+// New wires the host agent.
+func New(version string) (*App, error) {
+	paths, err := layout.ResolvePaths()
+	if err != nil {
+		return nil, err
+	}
+	if err := paths.Ensure(); err != nil {
+		return nil, err
+	}
+	linkRunner(paths)
+	app, err := newGround(paths, version)
+	if err != nil {
+		return nil, err
+	}
+	paths = app.Paths
+
+	app.Homes = newAgentHomes(paths, app.Identities)
 	if app.Devices, err = hostDevices(false, app.setting(layout.EnvDeviceScreenWidth)); err != nil {
 		return nil, err
 	}
@@ -210,7 +245,7 @@ func New(version string) (*App, error) {
 		Tools: func(session string) []string { return sessionTools(paths, session) },
 		// A setting that cannot be read is off, never a failed launch.
 		RemoteControl: func() bool {
-			policy, err := hostSvc.RemoteControlPolicy()
+			policy, err := app.Host.RemoteControlPolicy()
 			return err == nil && policy.Enabled
 		},
 		FreePort: freeLoopbackPort,
@@ -221,21 +256,6 @@ func New(version string) (*App, error) {
 	app.Sessions, app.Conversations, app.Children = work.Service, work.Conversations, work.Children
 	app.Worktrees, app.WorkFolder, app.Clients = work.Worktrees, work.WorkFolder, work.Clients
 	app.ClaudeCloud = work.ClaudeCloud
-
-	updateDeps := updates.Deps{BinDir: paths.Bin(), Bundle: "", StateDir: paths.State(), Version: version, Restarter: serviceSvc, Follows: nil}
-	if runtime.GOOS == "darwin" {
-		updateDeps.Bundle = layout.AppBundle
-	}
-	if identity, err := pairingSvc.Identity(); err == nil {
-		updateDeps.Follows = &updates.ReleaseLine{
-			BaseURL: releaseBaseURL(identity), Channel: string(identity.Channel), Pinned: identity.PinnedVersion,
-		}
-	}
-	updating, err := updates.New(updateDeps)
-	if err != nil {
-		return nil, err
-	}
-	app.Updates, app.Recovery, app.Binaries = updating.Service, updating.Recovery, updating.Binaries
 	return app, nil
 }
 

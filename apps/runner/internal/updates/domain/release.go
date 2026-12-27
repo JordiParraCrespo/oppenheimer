@@ -221,6 +221,10 @@ const (
 	PhaseRolled  Phase = "rolled-back"
 )
 
+// RolledBackByHand is State.Error for a version a person put back
+// (`runner update --rollback`), which nothing was wrong with.
+const RolledBackByHand = "asked for"
+
 // State is update.json: what the last update did, and how many times the new
 // binary has tried to boot. It is the only thing standing between a bad
 // release and a host that flaps forever.
