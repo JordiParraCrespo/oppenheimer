@@ -1,0 +1,40 @@
+Claude Code's fullscreen renderer didn't finish starting last time on this machine, so this launch is using th
+e classic renderer. It will try fullscreen again next launch; /tui classic keeps the classic renderer.
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /tmp/vcc/rig/work/app
+
+
+❯ AskThree
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Currency ✔   Second ✔   Third ✔   Submit
+
+  Currency:  Euro
+  Second:    Euro
+  Third:     Euro
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

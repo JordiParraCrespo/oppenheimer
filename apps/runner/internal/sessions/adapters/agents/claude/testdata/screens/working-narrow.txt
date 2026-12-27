@@ -1,0 +1,40 @@
+
+
+● Agent(Find the total)
+  ⎿  Backgrounded agent (↓ to manage ·…
+
+● It is in the wallet.
+
+✻ Waiting for 1 background agent to finish
+
+● Agent "Find the total" finished · 0s
+
+● It is in the wallet.
+
+✻ Churned for 0s · done 5:12 PM
+
+❯ Watch
+
+● Watching it.
+
+  Read 1 file
+  ⎿  Interrupted · What should Claude do in…
+
+❯ Explain
+
+● Sentence 0 says a distinct thing about
+  reduce. Sentence 1 says a distinct thing
+  about reduce. Sentence 2 says a distinct
+  thing about reduce. Sentence 3 says a
+  distinct thing about reduce. Sentence 4
+  says a distinct thing about reduce.
+  Sentence 5 says a distinct thing about
+
+✽ Elucidating… (5s · ↓ 50 tokens)
+  ⎿  Tip: Use /statusline to add your own
+     status line below the prompt
+
+────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────
+  ⏸ manual mode on · /tasks to see subage…

@@ -18,10 +18,7 @@ import (
 // The follower's test kit, by the names these tests know it by.
 type batches = chattest.Recorder
 
-var (
-	eventually = chattest.Eventually
-	blockOf    = chattest.Block
-)
+var eventually = chattest.Eventually
 
 // followSession follows a session's chat with the reader opts make, until
 // the test ends.

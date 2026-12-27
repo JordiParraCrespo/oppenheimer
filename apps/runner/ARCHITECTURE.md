@@ -50,7 +50,7 @@ and `product/design/runner/runner-install-and-update.md`. Six of them exist:
 | `pairing` | the registration token, the Ed25519 host key, `config.json`, the boot JWT every dial is signed with |
 | `service` | the launchd agent and the systemd user unit, rendered and controlled |
 | `updates` | the policy: channel, safe window, staging, health gate, rollback — on `packages/go/selfupdate`, which holds the mechanics |
-| `whatsapp` | the host's one WhatsApp linked device, on whatsmeow (`adapters/whatsmeow`, the only package that may import it, and with the transcript adapter the only one that may import the SQLite driver): pairing by QR, the reconnects, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends inside the host's own budget (`product/design/channels/whatsapp.md`) |
+| `whatsapp` | the host's one WhatsApp linked device, on whatsmeow (`adapters/whatsmeow`, the only package that may import it, and with three agents' folders the only one that may import the SQLite driver): pairing by QR, the reconnects, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends inside the host's own budget (`product/design/channels/whatsapp.md`) |
 | `telegram` | the host's one Telegram bot on the Bot API (`adapters/botapi`, four HTTPS calls on `net/http`, no library): its token checked and kept in the state directory, `getUpdates` long-polled with backoff, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends paced to Telegram's own limits (`product/design/channels/telegram.md`) |
 | `sessions` | the lifecycle: the work folder (bare stores, session folders and their markers, `product/design/sessions/session-places.md` §2), worktree or folder sessions, the tmux session and its windows, the screen classifier, adoption after a restart, close |
 
@@ -160,8 +160,8 @@ test is held to its package's row, except that it may import anything in its
 own context (the fakes, the adapters it drives) and any shared module. Its
 `confined` table also keeps a third-party module in the one adapter that owns
 what it speaks to: whatsmeow in `whatsapp/adapters/whatsmeow`, and
-`modernc.org/sqlite` there and in `sessions/adapters/transcript`, which reads
-ZCode's and Hermes' conversations out of their databases. An
+`modernc.org/sqlite` there and in the folders of the agents that keep their
+conversations in a database (Antigravity, Hermes, ZCode). An
 agent's folder imports the contract and never another agent, and only the
 shared adapters that ask the agents import one. It is the
 Go equivalent of `apps/api/.dependency-cruiser.cjs` and runs under `pnpm test`.
