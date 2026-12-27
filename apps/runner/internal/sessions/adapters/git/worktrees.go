@@ -30,63 +30,132 @@ func (c *Client) Add(ctx context.Context, repo domain.Repository, path, branch, 
 		start = from
 	}
 	store := c.storeOf(repo)
+	want := wanted{path: path, branch: branch, start: start, newBranch: newBranch}
 	if newBranch {
 		c.awaitSpare(ctx, store)
-	}
-	release, err := c.lock(ctx, store)
-	if err != nil {
-		return err
-	}
-	defer release()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return domain.ErrWorktree.WithDetail("create %s: %v", filepath.Dir(path), err).WithCause(err)
-	}
-	found, err := c.inspect(ctx, store, path, branch)
-	if err != nil {
-		return err
-	}
-	switch found.kind {
-	case refuse:
-		return domain.ErrSessionExists.WithDetail("%s", found.reason)
-	case adopt:
-		return nil
-	case claimed:
-		if !newBranch {
-			return domain.ErrSessionExists.WithDetail("%s already exists, on a detached HEAD", path)
-		}
-		if err := c.checkoutSession(ctx, store, path, branch, start); err != nil {
+		if spare, err := c.fromSpare(ctx, store, want); err != nil || spare {
+			if err == nil {
+				c.warm(ctx, store, base)
+			}
 			return err
 		}
-		c.warm(ctx, store, base)
-		return nil
-	case recreate:
-		if err := c.clear(ctx, store, path, found); err != nil {
-			return err
-		}
-	case vacant:
 	}
-	if newBranch && c.claim(ctx, store, path, branch, start) {
-		c.warm(ctx, store, base)
-		return nil
+	checkout, err := c.register(ctx, store, want)
+	if err != nil || checkout == nil {
+		return err
 	}
-
-	args := []string{"worktree", "add"}
-	switch {
-	case !newBranch:
-		args = append(args, path, branch)
-	// --no-track: a session's branch is pushed to a branch of its own
-	// (push --set-upstream), never pulled from its base, and git's guess at
-	// tracking the base fails outright when two refspecs map onto it.
-	case c.leftoverBranch(ctx, store, branch, start):
-		args = append(args, "--no-track", "-B", branch, path, start)
-	default:
-		args = append(args, "--no-track", "-b", branch, path, start)
-	}
-	if _, err = c.run(ctx, command{timeout: fetchTimeout, dir: store}, args...); err != nil {
+	if err := c.fill(ctx, store, path, checkout); err != nil {
 		return err
 	}
 	c.warm(ctx, store, base)
 	return nil
+}
+
+// wanted is the worktree an Add is asked for.
+type wanted struct {
+	path, branch, start string
+	newBranch           bool
+}
+
+// register makes git's record of the worktree, on its branch, and answers the
+// checkout that writes its files (fill), nil when they are already there. Only
+// this needs the store's lock: sessions on one repository are registered one
+// after another and write their files side by side.
+//
+// It is locked until its files are written, which is how one cut short is
+// known (unmade).
+func (c *Client) register(ctx context.Context, store string, want wanted) ([]string, error) {
+	release, err := c.lock(ctx, store)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	path, branch := want.path, want.branch
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, domain.ErrWorktree.WithDetail("create %s: %v", filepath.Dir(path), err).WithCause(err)
+	}
+	found, err := c.inspect(ctx, store, path, branch)
+	if err != nil {
+		return nil, err
+	}
+	switch found.kind {
+	case refuse:
+		return nil, domain.ErrSessionExists.WithDetail("%s", found.reason)
+	case adopt:
+		return nil, nil
+	case claimed:
+		if !want.newBranch {
+			return nil, domain.ErrSessionExists.WithDetail("%s already exists, on a detached HEAD", path)
+		}
+		if _, err := c.run(ctx, command{timeout: quickTimeout, dir: store},
+			"worktree", "lock", "--reason", lockClaiming, path); err != nil {
+			return nil, err
+		}
+		return c.cutBranch(ctx, store, want), nil
+	case recreate:
+		if err := c.clear(ctx, store, path, found); err != nil {
+			return nil, err
+		}
+	case vacant:
+	}
+
+	args := []string{"worktree", "add", "--lock", "--no-checkout"}
+	switch {
+	case !want.newBranch:
+		args = append(args, path, branch)
+	// --no-track: a session's branch is pushed to a branch of its own
+	// (push --set-upstream), never pulled from its base, and git's guess at
+	// tracking the base fails outright when two refspecs map onto it.
+	case c.leftoverBranch(ctx, store, branch, want.start):
+		args = append(args, "--no-track", "-B", branch, path, want.start)
+	default:
+		args = append(args, "--no-track", "-b", branch, path, want.start)
+	}
+	if _, err := c.run(ctx, command{timeout: quickTimeout, dir: store}, args...); err != nil {
+		return nil, err
+	}
+	return checkoutHead, nil
+}
+
+// checkoutHead writes the files of what a new worktree is on. As the checkout
+// of a `git worktree add`, it leaves submodules alone whatever the person's
+// git is set to.
+var checkoutHead = []string{"checkout", "--quiet", "--no-recurse-submodules", "HEAD", "--"}
+
+// fill runs checkout in the registered worktree at path and unlocks it. The
+// store's lock is not held: a checkout writes only its own worktree's index and
+// files. One that failed is removed, as git removes its own; one that was
+// cancelled stays as it is, for the next attempt or a close to find.
+func (c *Client) fill(ctx context.Context, store, path string, checkout []string) error {
+	done, err := c.turn(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = c.run(ctx, command{timeout: fetchTimeout, dir: path, mark: checkoutMark(path)}, checkout...)
+	done()
+	if err == nil {
+		// One left locked would be taken for half made, with an agent in it.
+		_, err = c.run(context.WithoutCancel(ctx), command{timeout: quickTimeout, dir: store}, "worktree", "unlock", path)
+	}
+	if err == nil || ctx.Err() != nil {
+		return err
+	}
+	if release, lockErr := c.lock(ctx, store); lockErr == nil {
+		defer release()
+		c.discard(ctx, store, path)
+	}
+	return err
+}
+
+// turn waits until fewer than maxCheckouts are writing files and answers what
+// ends this one. Nobody waits for a store's lock while holding a turn.
+func (c *Client) turn(ctx context.Context) (func(), error) {
+	select {
+	case c.checkouts <- struct{}{}:
+		return func() { <-c.checkouts }, nil
+	case <-ctx.Done():
+		return nil, domain.ErrWorktree.WithDetail("wait for other checkouts: %v", ctx.Err()).WithCause(ctx.Err())
+	}
 }
 
 // AddDetached checks base out at path on a detached HEAD: a scratch
@@ -98,6 +167,13 @@ func (c *Client) AddDetached(ctx context.Context, repo domain.Repository, path, 
 		return domain.ErrWorktree.WithDetail("%v", err).WithCause(err)
 	}
 	store := c.storeOf(repo)
+	if err := c.registerDetached(ctx, store, path, startPoint(base)); err != nil {
+		return err
+	}
+	return c.fill(ctx, store, path, checkoutHead)
+}
+
+func (c *Client) registerDetached(ctx context.Context, store, path, start string) error {
 	release, err := c.lock(ctx, store)
 	if err != nil {
 		return err
@@ -106,7 +182,8 @@ func (c *Client) AddDetached(ctx context.Context, repo domain.Repository, path, 
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return domain.ErrWorktree.WithDetail("create %s: %v", filepath.Dir(path), err).WithCause(err)
 	}
-	_, err = c.run(ctx, command{timeout: fetchTimeout, dir: store}, "worktree", "add", "--detach", path, startPoint(base))
+	_, err = c.run(ctx, command{timeout: quickTimeout, dir: store},
+		"worktree", "add", "--lock", "--no-checkout", "--detach", path, start)
 	return err
 }
 

@@ -19,6 +19,10 @@ import (
 // removes once the add has finished. Still there, the add was killed.
 const lockInitializing = "initializing"
 
+// lockAdding is the reason git gives a worktree added with --lock, which is
+// how register adds one. git 2.34 is the first that takes another reason.
+const lockAdding = "added with --lock"
+
 // lockClaiming is the runner's own, for the same purpose, on a spare it is
 // making into a session's worktree (claim).
 const lockClaiming = "claimed by a session that is being created"
@@ -49,19 +53,22 @@ type found struct {
 	reason string
 }
 
-// unmade reports a worktree git was killed while adding, or a claim was cut
-// short while checking out. What it wrote is some
+// unmade reports a worktree whose making was cut short. What is there is some
 // of the files, perhaps no `.git` among them, and the dead git's lock on the
 // index, so it is made again rather than completed. No agent starts in a
 // worktree before the lock is gone, so there is no work in it.
 func (r *worktreeRecord) unmade() bool {
-	return r != nil && r.locked && (r.lockReason == lockInitializing || r.lockReason == lockClaiming)
+	if r == nil || !r.locked {
+		return false
+	}
+	return r.lockReason == lockInitializing || r.lockReason == lockAdding || r.lockReason == lockClaiming
 }
 
 // worktreeRecord is one entry of `git worktree list --porcelain`.
 type worktreeRecord struct {
-	path       string
-	branch     string
+	path   string
+	branch string
+	// Set by recordAt.
 	locked     bool
 	lockReason string
 }
@@ -116,6 +123,9 @@ func (c *Client) clear(ctx context.Context, store, path string, at found) error 
 // short is still registered, and so still known for what it is. The lock goes
 // next, since prune keeps a locked record.
 func (c *Client) removeRecorded(ctx context.Context, store, path string, record *worktreeRecord) error {
+	if record.unmade() {
+		c.endLeftover(ctx, path)
+	}
 	if err := os.RemoveAll(path); err != nil {
 		return domain.ErrWorktree.WithDetail("remove %s: %v", path, err).WithCause(err)
 	}
@@ -176,8 +186,6 @@ func parseWorktreeList(out string) []worktreeRecord {
 				record.path = value
 			case "branch":
 				record.branch = value
-			case "locked":
-				record.locked, record.lockReason = true, value
 			}
 		}
 		if record.path != "" {
@@ -196,10 +204,34 @@ func (c *Client) recordAt(ctx context.Context, store, path string) (*worktreeRec
 	want := canonical(path)
 	for i := range records {
 		if canonical(records[i].path) == want {
+			records[i].locked, records[i].lockReason = lockAt(store, want)
 			return &records[i], nil
 		}
 	}
 	return nil, nil
+}
+
+// lockAt reads the lock git keeps on the worktree at path, a canonical one, and
+// its reason. git before 2.31 leaves it out of `worktree list`.
+func lockAt(store, path string) (locked bool, reason string) {
+	entries, _ := os.ReadDir(filepath.Join(store, "worktrees"))
+	for _, entry := range entries {
+		admin := filepath.Join(store, "worktrees", entry.Name())
+		at, err := os.ReadFile(filepath.Join(admin, "gitdir")) //nolint:gosec // git's own file, in a store the runner made
+		if err != nil {
+			continue
+		}
+		worktree := filepath.Dir(strings.TrimSpace(string(at)))
+		if !filepath.IsAbs(worktree) {
+			worktree = filepath.Join(admin, worktree)
+		}
+		if canonical(worktree) != path {
+			continue
+		}
+		why, err := os.ReadFile(filepath.Join(admin, "locked")) //nolint:gosec // as above
+		return err == nil, strings.TrimSpace(string(why))
+	}
+	return false, ""
 }
 
 // canonical resolves symlinks in path's directory, which git has already

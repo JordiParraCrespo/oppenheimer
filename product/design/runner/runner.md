@@ -292,19 +292,25 @@ Then, in order:
    The path is derived from the session id, so what an interrupted
    attempt left there is this session's own and the next create takes it
    over rather than refusing it: a worktree registered on the session's
-   branch is adopted (one git left locked `initializing` has its checkout
-   finished), a registration whose directory is gone is pruned, and a
+   branch is adopted (one still locked was cut short with its files half
+   written, and is made again, once the git a killed runner left writing
+   them is ended), a registration whose directory is gone is pruned, and a
    branch the attempt cut is reused only while it holds nothing the base
    does not. Anything else at the path is `SESS_004`.
+   **Sessions started together** on one repository are registered with git one
+   after another, under the store's lock, and write their files side by side
+   outside it, at most four at a time on the host. They share a fetch: one that
+   began after a create was asked for is as fresh as that create's own. A
+   session over several repositories clones and checks them out side by side.
    Each store keeps one **spare** worktree beside the sessions'
    (`worktrees/.spare`), detached at the base the last create used and
    fully checked out. A create for a new branch moves it to the
    session's path and checks out the session's branch there, which
    writes only what changed on the base since; the runner then makes
    the next spare in the background. A spare still being made is waited
-   for — it is already writing the files a plain add would write again
-   beside it — a finished one on disk is taken after a restart, and
-   something at `.spare` the store never registered is left alone.
+   for by one create, since it is already writing the files a plain add
+   would write again beside it; other creates make their own. A finished
+   one on disk is taken after a restart, and something at `.spare` the store never registered is left alone.
    `repository.prepare` (`../foundations/protocol.md`) builds the store and the spare **before** a
    create is asked for: New session sends it as soon as a host and a
    repository are picked, so the create that follows only moves the spare
@@ -691,8 +697,8 @@ follows (`apps/web/src/features/sessions/lib/cursor-frames.ts`).
   half second whether one was written, and looks at the sessions whose agent
   now says something else. Only its state and why it is blocked count: the
   words beside them change many times in a turn. A block is looked at once
-  it has lasted 3 s, and reported a second time a second later, so most
-  questions answered sooner never leave the host. The look every 10 s stays
+  it has lasted 3 s, and reported a second time a second later, so a
+  question answered sooner is never confirmed. The look every 10 s stays
   the truth, for an agent that says nothing and for a report that was missed.
 
 ### 10. Host facts and health
