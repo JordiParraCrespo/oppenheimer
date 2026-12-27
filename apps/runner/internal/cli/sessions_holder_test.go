@@ -139,3 +139,20 @@ func TestACommandSaysTheRunningDaemonIsAnotherVersion(t *testing.T) {
 		t.Error("the session was closed beside the daemon that holds it")
 	}
 }
+
+// An unset `$ID` is not a session, and is not asked of the daemon, whose
+// routes read it as another path.
+func TestACommandRefusesWhatIsNoSessionsID(t *testing.T) {
+	app, _ := hostApp(t, fake.NewTerminals(), fake.NewWorktrees())
+	for _, id := range []string{"", ".", ".."} {
+		for name, err := range map[string]error{
+			"close":   app.CloseSession(t.Context(), io.Discard, id, cli.CloseSessionOptions{}),
+			"restart": app.RestartSession(t.Context(), io.Discard, id),
+			"window":  app.OpenWindow(t.Context(), io.Discard, id),
+		} {
+			if err == nil || !strings.Contains(err.Error(), "is not a session's id") {
+				t.Errorf("%s %q answered %v", name, id, err)
+			}
+		}
+	}
+}

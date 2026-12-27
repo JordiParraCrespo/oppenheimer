@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
 )
 
 // ChildRequest is `POST /v1/sessions/{id}/children`.
@@ -34,12 +35,23 @@ type CreateRequest struct {
 	// Account is the paired account the session is for; empty on a machine
 	// paired with none.
 	Account string `json:"account,omitempty"`
+	Shell   Shell  `json:"shell,omitempty"`
 }
+
+// Shell is what the daemon's git needs of the shell a command was typed in
+// (sessionsdomain.ShellGit).
+type Shell map[string]string
 
 // CloseRequest is `POST /v1/sessions/{id}/close`.
 type CloseRequest struct {
-	Push  bool `json:"push"`
-	Force bool `json:"force"`
+	Push  bool  `json:"push"`
+	Force bool  `json:"force"`
+	Shell Shell `json:"shell,omitempty"`
+}
+
+// RestartRequest is `POST /v1/sessions/{id}/restart`.
+type RestartRequest struct {
+	Shell Shell `json:"shell,omitempty"`
 }
 
 // EndRequest is `POST /v1/sessions/end`: end every terminal the runner has on
@@ -52,7 +64,32 @@ type EndRequest struct {
 type Ended struct {
 	Sessions []string `json:"sessions"`
 	// Failed says why the others could not be ended.
-	Failed string `json:"failed,omitempty"`
+	Failed *Failure `json:"failed,omitempty"`
+}
+
+// Failure is a problem inside an answer that also holds what went well.
+type Failure struct {
+	Code   string `json:"code"`
+	Status int    `json:"status"`
+	Title  string `json:"title"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// FailureOf is err as an answer carries it.
+func FailureOf(err error) *Failure {
+	if err == nil {
+		return nil
+	}
+	p := problem.From(err)
+	return &Failure{Code: p.Code, Status: p.Status, Title: p.Title, Detail: p.Detail}
+}
+
+// Err is the failure as the problem it was.
+func (f *Failure) Err() error {
+	if f == nil {
+		return nil
+	}
+	return problem.New(f.Code, f.Status, f.Title).WithDetail("%s", f.Detail)
 }
 
 // KeepRequest is `POST /v1/sessions/{id}/keep`.

@@ -45,7 +45,13 @@ func TestADaemonWaitsForACommandAndReadsWhatItWrote(t *testing.T) {
 			t.Fatal(err)
 		}
 		held := make(chan func(), 1)
-		go func() { held <- starting.holdSessions(t.Context(), slog.New(slog.DiscardHandler)) }()
+		go func() {
+			release, err := starting.holdSessions(t.Context(), slog.New(slog.DiscardHandler))
+			if err != nil {
+				t.Error(err)
+			}
+			held <- release
+		}()
 		time.Sleep(time.Minute)
 		if len(held) > 0 {
 			t.Fatal("the daemon took the sessions from a command at work")

@@ -340,3 +340,72 @@ func TestTheDaemonHoldsWhatIsTypedOnTheHost(t *testing.T) {
 	// It asks its question again.
 	m.reads(child, "blocked")
 }
+
+// The daemon's git reaches a remote with the ssh of the shell a command was
+// typed in, which the service does not have.
+// Breaks if a create or a close asked of the daemon loses the person's
+// ssh-agent, and a private repository with it.
+func TestTheDaemonsGitUsesTheShellsSSH(t *testing.T) {
+	m := newMachine(t)
+	m.pair()
+	m.daemon()
+	ssh := filepath.Join(m.home, "ssh.sh")
+	// Runs what git asked of the other end here: the last argument.
+	if err := os.WriteFile(ssh, []byte("#!/bin/sh\nfor ask; do :; done\nexec sh -c \"$ask\"\n"), 0o700); err != nil { //nolint:gosec // a program has to be executable
+		t.Fatal(err)
+	}
+	service := m.env
+	m.env = append(slices.Clone(service), "GIT_SSH_COMMAND="+ssh)
+	m.remote = "ssh://git@example.test" + m.remote
+	id := m.create()
+	if closed := m.sessions("", "close", id); !strings.Contains(closed, "pushed") {
+		t.Errorf("close printed %q", closed)
+	}
+}
+
+// A daemon that stops while it pushes a closing session's branch ends the push
+// and says so to whoever asked, naming the worktree it kept; the close asked
+// again finishes.
+// Breaks if the daemon leaves the command halfway: its git goes on with nobody
+// holding the session, and the person reads that no runner is running.
+func TestADaemonThatStopsEndsACloseUnderWay(t *testing.T) {
+	m := newMachine(t)
+	m.pair()
+	stop := m.daemon()
+	id := m.create()
+	hook, pushing := filepath.Join(m.remote, "hooks", "pre-receive"), filepath.Join(m.home, "pushing")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\ntouch "+pushing+"\nsleep 30\n"), 0o700); err != nil { //nolint:gosec // a hook has to be executable
+		t.Fatal(err)
+	}
+	closing := m.command(m.runner, "sessions", "close", id)
+	var out bytes.Buffer
+	closing.Stdout, closing.Stderr = &out, &out
+	if err := closing.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(pushing); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the close never pushed:\n%s", &out)
+		}
+	}
+	stop()
+	if err := closing.Wait(); err == nil {
+		t.Error("a close cut short says it worked")
+	}
+	for _, want := range []string{"worktree kept at", "The runner was stopping"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the close does not say %q:\n%s", want, &out)
+		}
+	}
+
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	m.daemon()
+	if closed := m.sessions("", "close", id); !strings.Contains(closed, "pushed") {
+		t.Errorf("the second close printed %q", closed)
+	}
+}

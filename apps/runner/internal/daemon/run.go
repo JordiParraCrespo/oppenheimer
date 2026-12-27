@@ -85,18 +85,22 @@ func (d *Daemon) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 			return nil
 		}
 	}
-	releaseSessions := func() {}
+	var releaseSessions func()
 	parts := []lifecycle.Part{
 		{Name: "work folder", Start: func(context.Context) error {
 			d.prepareWorkFolder(logger)
 			return nil
 		}},
 		{Name: "sessions", Start: func(ctx context.Context) error {
-			releaseSessions = d.holdSessions(ctx, logger)
+			var err error
+			if releaseSessions, err = d.holdSessions(ctx, logger); err != nil {
+				return err
+			}
 			d.adoptSessions(ctx, logger)
 			return nil
 		}, Run: loop(d.sessionLoop), Stop: func(context.Context) error {
 			// The children being ended because their parent did.
+			d.commands.wait()
 			d.Children.Settle()
 			releaseSessions()
 			return nil
@@ -121,7 +125,7 @@ func (d *Daemon) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 		logger.Info("agent updates are off", slog.String("by", layout.EnvAgentUpdates))
 	}
 	if d.Updates != nil {
-		d.Updates.WaitFor(hostActivity{sessions: d.Sessions, clients: d.Clients})
+		d.Updates.WaitFor(hostActivity{sessions: d.Sessions, clients: d.Clients, commands: d.commands.underWay})
 		parts = append(parts, lifecycle.Part{Name: "updates", Run: loop(d.updateLoop)})
 	}
 	var listener net.Listener
@@ -143,6 +147,9 @@ func (d *Daemon) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 				return err
 			},
 			Run: func(ctx context.Context) error {
+				// At once, so each still answers within the drain what became
+				// of it.
+				defer context.AfterFunc(ctx, d.commands.stop)()
 				return httpx.Serve(ctx, logger, httpx.ServerOptions{
 					Listener:          listener,
 					ShutdownTimeout:   socketDrain,
@@ -180,12 +187,18 @@ func (d *Daemon) prepareWorkFolder(logger *slog.Logger) {
 // holdSessions makes this process the one that changes the host's sessions
 // (layout.SessionsLock): `runner sessions …` comes to it over the local socket
 // from here on. It waits for a command that is changing them now, then reads
-// what that command wrote.
-func (d *Daemon) holdSessions(ctx context.Context, logger *slog.Logger) (release func()) {
+// what that command wrote. It fails only when ctx ends while it waits.
+func (d *Daemon) holdSessions(ctx context.Context, logger *slog.Logger) (release func(), err error) {
 	release, free, err := filelock.TryAcquire(d.Paths.SessionsLock())
 	if err == nil && !free {
 		logger.Info("waiting for a command that is changing this host's sessions")
 		release, err = filelock.Acquire(ctx, d.Paths.SessionsLock())
+	}
+	if ctx.Err() != nil {
+		if err == nil && release != nil {
+			release()
+		}
+		return nil, ctx.Err()
 	}
 	if err != nil {
 		// Without the lock a command may change them beside this process, which
@@ -196,7 +209,7 @@ func (d *Daemon) holdSessions(ctx context.Context, logger *slog.Logger) (release
 	if err := d.Sessions.Reload(); err != nil {
 		logger.Warn("could not read the sessions again", slog.Any("error", err))
 	}
-	return release
+	return release, nil
 }
 
 // adoptSessions takes back over the sessions that outlived the last process

@@ -14,6 +14,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/config"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/localapi"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
@@ -47,7 +48,7 @@ func (a *App) CreateSession(ctx context.Context, out io.Writer, opts CreateSessi
 		var session sessionsdomain.Session
 		if err := daemon.call(ctx, http.MethodPost, "/v1/sessions", localapi.CreateRequest{
 			Repo: opts.Repo, Remote: opts.Remote, Base: opts.Base, Branch: opts.Branch,
-			Existing: opts.Existing, Name: opts.Name, Agent: opts.Agent, Account: account,
+			Existing: opts.Existing, Name: opts.Name, Agent: opts.Agent, Account: account, Shell: shellGit(),
 		}, &session); err != nil {
 			return err
 		}
@@ -195,9 +196,12 @@ func (a *App) AttachSession(id string, window int) error {
 
 // RestartSession recreates window 0 where the session ran.
 func (a *App) RestartSession(ctx context.Context, out io.Writer, id string) error {
+	if err := namesSession(id); err != nil {
+		return err
+	}
 	var session sessionsdomain.Session
 	if err := a.changeSessions(ctx, func(daemon Delegation) error {
-		return daemon.call(ctx, http.MethodPost, sessionPath(id, "restart"), nil, &session)
+		return daemon.call(ctx, http.MethodPost, sessionPath(id, "restart"), localapi.RestartRequest{Shell: shellGit()}, &session)
 	}, func() (err error) {
 		session, err = a.Sessions.Restart(ctx, id)
 		return err
@@ -217,12 +221,20 @@ type CloseSessionOptions struct {
 
 // CloseSession ends a session: push the branch, remove the worktree.
 func (a *App) CloseSession(ctx context.Context, out io.Writer, id string, opts CloseSessionOptions) error {
+	if err := namesSession(id); err != nil {
+		return err
+	}
 	var session sessionsdomain.Session
 	err := a.changeSessions(ctx, func(daemon Delegation) error {
-		err := daemon.call(ctx, http.MethodPost, sessionPath(id, "close"), localapi.CloseRequest{Push: !opts.NoPush, Force: opts.Force}, &session)
+		err := daemon.call(ctx, http.MethodPost, sessionPath(id, "close"), localapi.CloseRequest{
+			Push: !opts.NoPush, Force: opts.Force, Shell: shellGit(),
+		}, &session)
 		if err != nil {
-			// What is left of it, for the worktree to name below.
-			_ = daemon.call(ctx, http.MethodGet, sessionPath(id, ""), nil, &session)
+			// What is left of it, for the worktree to name below: read from
+			// disk, since the daemon may be the one that stopped.
+			if reloaded := a.Sessions.Reload(); reloaded == nil {
+				session, _ = a.Sessions.Get(id)
+			}
 		}
 		return err
 	}, func() (err error) {
@@ -258,6 +270,9 @@ func (a *App) CloseSession(ctx context.Context, out io.Writer, id string, opts C
 
 // OpenWindow adds a tab to a session: a plain shell in its worktree.
 func (a *App) OpenWindow(ctx context.Context, out io.Writer, id string) error {
+	if err := namesSession(id); err != nil {
+		return err
+	}
 	var window sessionsdomain.Window
 	if err := a.changeSessions(ctx, func(daemon Delegation) error {
 		return daemon.call(ctx, http.MethodPost, sessionPath(id, "windows"), nil, &window)
@@ -282,10 +297,7 @@ func (a *App) endSessions(ctx context.Context, account string) (ended []string, 
 			return err
 		}
 		ended = out.Sessions
-		if out.Failed != "" {
-			return sessionsdomain.ErrTmux.WithDetail("%s", out.Failed)
-		}
-		return nil
+		return out.Failed.Err()
 	}, func() (err error) {
 		if account == "" {
 			ended, err = a.Sessions.EndAll(ctx)
@@ -297,14 +309,23 @@ func (a *App) endSessions(ctx context.Context, account string) (ended []string, 
 	return ended, err
 }
 
-// sessionPath is a session's route on the daemon's socket, or one under it.
-func sessionPath(id, under string) string {
-	path := "/v1/sessions/" + url.PathEscape(id)
-	if under != "" {
-		path += "/" + under
+// namesSession refuses what cannot be a session's id and would be another
+// route in a path: an unset `$ID`, `.` and `..`.
+func namesSession(id string) error {
+	if id == "" || id == "." || id == ".." {
+		return sessionsdomain.ErrInvalidInput.WithDetail("%q is not a session's id; `%s sessions ls` lists them", id, binaryName())
 	}
-	return path
+	return nil
 }
+
+// sessionPath is what is done to a session, as a route of the daemon's socket.
+func sessionPath(id, action string) string {
+	return "/v1/sessions/" + url.PathEscape(id) + "/" + action
+}
+
+// shellGit is what git needs of the shell this command was typed in, for the
+// daemon to run it as this process would have.
+func shellGit() localapi.Shell { return config.Shell(sessionsdomain.ShellGit) }
 
 func (a *App) tmuxConfigPath() string { return a.Paths.Home + "/tmux.conf" }
 

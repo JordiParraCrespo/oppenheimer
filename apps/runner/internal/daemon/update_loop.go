@@ -55,6 +55,9 @@ type hostActivity struct {
 		List() []sessionsdomain.Session
 	}
 	clients sessionsapp.TerminalClients
+	// commands counts what shells on this host asked for and is not done yet:
+	// a close that is pushing a branch, say.
+	commands func() int
 }
 
 var _ updapp.Activities = hostActivity{}
@@ -67,6 +70,7 @@ func (h hostActivity) Snapshot(ctx context.Context) upddomain.Activity {
 			activity.WorkingSessions++
 		}
 	}
+	activity.WorkingSessions += h.commands()
 	attached, err := h.clients.Clients(ctx)
 	if err != nil {
 		activity.Unknown = true

@@ -783,7 +783,9 @@ One tree, named here and pointed at from `runner-install-and-update.md`:
 **One process changes the sessions** (2026-12-27). It is the daemon for as
 long as it runs, holding `run/sessions.lock`: `runner sessions
 create|restart|close|window|ls`, `unpair` and `uninstall` ask it over the
-local socket. With no daemon, the command takes the lock and does the work
+local socket. The daemon's git takes that shell's ssh-agent and git's own ssh
+settings, and the agent it starts is the one on its own `PATH`, as from the
+console. With no daemon, the command takes the lock and does the work
 itself, and a daemon that starts meanwhile waits for it, then reads the
 sessions again. Before, each command worked in its own process, and the
 daemon neither knew a session made that way nor noticed one closed.

@@ -233,6 +233,9 @@ func (d Delegation) call(ctx context.Context, method, path string, body, out any
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
+		if ctx.Err() != nil {
+			return fmt.Errorf("stopped waiting for the runner: %w", ctx.Err())
+		}
 		return hostdomain.ErrRunnerDown.WithDetail("start it with `runner run` (or its service): %v", err).WithCause(err)
 	}
 	defer resp.Body.Close() //nolint:errcheck // read-only body

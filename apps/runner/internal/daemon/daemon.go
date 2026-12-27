@@ -127,6 +127,8 @@ type Daemon struct {
 	// updates from running at once: two downloads on one link, and a
 	// self-update restart landing in the middle of an agent's install.
 	downloads turn
+	// commands are what shells on this host asked for and is not done yet.
+	commands hostCommands
 }
 
 // New is the daemon over deps. Nothing runs until Run.
