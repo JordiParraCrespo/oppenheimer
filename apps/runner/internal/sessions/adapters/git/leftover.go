@@ -47,8 +47,8 @@ func (c *Client) endLeftover(ctx context.Context, path string) {
 	}
 }
 
-// markedGroups reads from ps the process groups led by a command that carries
-// mark. The runner starts each git as the leader of its own (KillGroup).
+// markedGroups reads from ps the process groups led by a git that carries
+// mark: an agent asked about one carries the words too. The runner starts each git as the leader of its own (KillGroup).
 func markedGroups(table, mark string) []int {
 	var groups []int
 	for _, line := range strings.Split(table, "\n") {
@@ -57,7 +57,7 @@ func markedGroups(table, mark string) []int {
 		}
 		fields := strings.Fields(line)
 		pid, err := strconv.Atoi(fields[0])
-		if err == nil && pid > 1 && len(fields) > 2 && fields[1] == fields[0] {
+		if err == nil && pid > 1 && len(fields) > 2 && fields[1] == fields[0] && filepath.Base(fields[2]) == "git" {
 			groups = append(groups, pid)
 		}
 	}

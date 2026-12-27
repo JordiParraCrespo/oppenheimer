@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -150,6 +151,10 @@ func (c *Client) ensure(ctx context.Context, repo domain.Repository, remote, ref
 			if err := c.awaitDeepen(ctx, store); err != nil {
 				return err
 			}
+			// Whatever was fetched is the other remote's from here on.
+			c.mu.Lock()
+			maps.DeleteFunc(c.fetched, func(key storeRef, _ time.Time) bool { return key.store == store })
+			c.mu.Unlock()
 			if _, err := c.run(ctx, command{timeout: quickTimeout, dir: store}, "remote", "set-url", "origin", remote); err != nil {
 				return err
 			}
@@ -167,18 +172,18 @@ func (c *Client) ensure(ctx context.Context, repo domain.Repository, remote, ref
 		}
 		// Sessions started together each wait here for the one before. A fetch
 		// that began after this one was asked for brought all it would.
-		key, this := storeRef{store: store, ref: ref}, fetched{remote: c.originOf(store), began: time.Now()}
+		key, began := storeRef{store: store, ref: ref}, time.Now()
 		c.mu.Lock()
 		last := c.fetched[key]
 		c.mu.Unlock()
-		if last.remote == this.remote && !last.began.Before(asked) {
+		if !last.Before(asked) {
 			return nil
 		}
 		if err := c.fetch(ctx, repo.FullName, store, ref); err != nil {
 			return err
 		}
 		c.mu.Lock()
-		c.fetched[key] = this
+		c.fetched[key] = began
 		c.mu.Unlock()
 		// A shallow store whose deepen was cut short (a runner restart)
 		// gets its history now.

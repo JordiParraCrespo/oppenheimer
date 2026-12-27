@@ -64,8 +64,8 @@ func TestSessionsStartedTogetherShareAFetch(t *testing.T) {
 }
 
 // Sessions queued on one store that name different remotes each get their own.
-// Regresses if a fetch is shared by its ref alone, or by a remote whose refs
-// another remote's have replaced since.
+// Regresses if a fetch is shared after the store went over to another remote,
+// whose branches took its place.
 func TestASharedFetchIsOfTheSameRemote(t *testing.T) {
 	one, two := origin(t), origin(t)
 	commitFiles(t, two, map[string]string{"two.txt": "two\n"})
@@ -79,9 +79,9 @@ func TestASharedFetchIsOfTheSameRemote(t *testing.T) {
 		t.Fatal(err)
 	}
 	var starting sync.WaitGroup
-	for _, remote := range []string{one, two, one} {
+	for _, ask := range []struct{ remote, ref string }{{one, "main"}, {two, ""}, {one, "main"}} {
 		starting.Go(func() {
-			if err := c.Ensure(t.Context(), repo, remote, "main"); err != nil {
+			if err := c.Ensure(t.Context(), repo, ask.remote, ask.ref); err != nil {
 				t.Error(err)
 			}
 		})
