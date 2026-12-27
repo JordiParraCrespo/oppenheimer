@@ -19,6 +19,10 @@ import (
 // removes once the add has finished. Still there, the add was killed.
 const lockInitializing = "initializing"
 
+// lockClaiming is the runner's own, for the same purpose, on a spare it is
+// making into a session's worktree (claim).
+const lockClaiming = "claimed by a session that is being created"
+
 type pathKind int
 
 const (
@@ -33,7 +37,8 @@ const (
 	// refuse: something that is not this session's to take over.
 	refuse
 	// claimed: a spare worktree moved to this session's path by a claim
-	// that was cut short before it checked out the session's branch.
+	// that was cut short before it checked out the session's branch, by a
+	// runner from before lockClaiming.
 	claimed
 )
 
@@ -44,12 +49,13 @@ type found struct {
 	reason string
 }
 
-// unmade reports a worktree git was killed while adding. What it wrote is some
+// unmade reports a worktree git was killed while adding, or a claim was cut
+// short while checking out. What it wrote is some
 // of the files, perhaps no `.git` among them, and the dead git's lock on the
 // index, so it is made again rather than completed. No agent starts in a
-// worktree before its add has returned, so there is no work in it.
+// worktree before the lock is gone, so there is no work in it.
 func (r *worktreeRecord) unmade() bool {
-	return r != nil && r.locked && r.lockReason == lockInitializing
+	return r != nil && r.locked && (r.lockReason == lockInitializing || r.lockReason == lockClaiming)
 }
 
 // worktreeRecord is one entry of `git worktree list --porcelain`.
@@ -73,7 +79,11 @@ func (c *Client) inspect(ctx context.Context, store, path, branch string) (found
 		return found{kind: recreate, record: record}, nil
 	case record != nil && record.branch == "" && onDisk:
 		// Detached at a path derived from a session id: only a claim makes
-		// that (spares.go), and the claim's next step is what is missing.
+		// that (spares.go), and the claim's next step is what is missing. Or
+		// somebody did, and what they left on it no branch would name again.
+		if work, err := c.hasWork(ctx, store, path, branch, ""); err != nil || work {
+			return found{kind: refuse, reason: path + " has work in it, on a detached HEAD"}, err
+		}
 		return found{kind: claimed, record: record}, nil
 	case record != nil && record.branch != "refs/heads/"+branch:
 		return found{kind: refuse, reason: path + " already exists, on " + describeBranch(record.branch)}, nil

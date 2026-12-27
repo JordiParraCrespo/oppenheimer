@@ -178,6 +178,12 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Session, e
 		return domain.Session{}, err
 	}
 	defer release()
+	if left, ok := s.leftUnfinished(id); ok && left.Unfinished.Stopped && left.Owner == session.Owner {
+		// Sent before the control plane heard of the stop, which it hears again.
+		left.State = domain.StateStopped
+		s.announce(left)
+		return domain.Session{}, stoppedWhileCreated(id)
+	}
 	work, cut := context.WithCancelCause(ctx)
 	defer cut(nil)
 	c, existing := s.begin(session, cut)
@@ -222,6 +228,10 @@ func cutShort(work context.Context, id string, err error) error {
 	if err == nil || !errors.Is(context.Cause(work), errCut) {
 		return err
 	}
+	return stoppedWhileCreated(id)
+}
+
+func stoppedWhileCreated(id string) error {
 	return domain.ErrNotRunning.WithDetail("session %s was stopped or closed while it was being created", id).WithCause(ErrCutShort)
 }
 
@@ -229,6 +239,10 @@ func cutShort(work context.Context, id string, err error) error {
 // finish, from what that create left recorded: the same session, on the
 // same first task. One that cannot be finished now is kept for the next try.
 func (s *Service) finish(ctx context.Context, left domain.Session) (domain.Session, error) {
+	if left.Unfinished.Stopped {
+		left = stoppedCreate(left, false)
+		s.leave(left)
+	}
 	work, cut := context.WithCancelCause(ctx)
 	defer cut(nil)
 	c, existing := s.begin(left, cut)

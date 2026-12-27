@@ -86,7 +86,8 @@ func cutShort(t *testing.T, claim, kill bool) (*gitadapter.Client, domain.Layout
 		smudge(t, store, "kill -KILL 0")
 		args, dir := []string{"worktree", "add", "--no-track", "-b", cutBranch, path, "origin/main"}, store
 		if claim {
-			git(t, store, "worktree", "move", spareOf(layout), path)
+			git(t, store, "worktree", "lock", "--reason", gitadapter.LockClaiming, spareOf(layout))
+			git(t, store, "worktree", "move", "--force", "--force", spareOf(layout), path)
 			args, dir = []string{"checkout", "--no-track", "-b", cutBranch, "origin/main"}, path
 		}
 		cmd := exec.Command("git", args...)
@@ -193,6 +194,15 @@ func TestAFinishedWorktreeWithWorkInItIsKept(t *testing.T) {
 			git(t, path, "checkout", "-q", "--detach")
 			commit(t, path)
 		}, func(*testing.T, string) string { return "refs/heads/" + cutBranch }, true},
+		"a commit on its branch, no longer checked out": {func(t *testing.T, path string) {
+			commit(t, path)
+			git(t, path, "checkout", "-q", "--detach", "origin/main")
+		}, origins, true},
+		"a change, with its branch gone": {func(t *testing.T, path string) {
+			git(t, path, "checkout", "-q", "--detach")
+			git(t, path, "branch", "-D", cutBranch)
+			commit(t, path)
+		}, origins, true},
 		"the commit it was cut from": {commit, func(t *testing.T, path string) string { return head(t, path, "HEAD") }, false},
 		"a new file": {func(t *testing.T, path string) {
 			if err := os.WriteFile(filepath.Join(path, "mine.txt"), nil, 0o600); err != nil {
@@ -248,5 +258,30 @@ func TestAWaitForAnotherSessionsCloneEndsWithItsContext(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("still waiting")
+	}
+}
+
+// The next create of the session refuses a worktree somebody left on a commit no
+// branch names, rather than checking the session's branch out over it. Regresses
+// if any detached worktree is taken for a claim to finish: Restart, which the
+// console offers once a close was refused for that commit, lost it.
+func TestTheNextAddKeepsACommitOnNoBranch(t *testing.T) {
+	c, layout := client(t)
+	if err := c.Ensure(t.Context(), repo, origin(t), "main"); err != nil {
+		t.Fatal(err)
+	}
+	path := checkout(layout, "whole")
+	if err := c.Add(t.Context(), repo, path, cutBranch, "main", "", true); err != nil {
+		t.Fatal(err)
+	}
+	git(t, path, "checkout", "-q", "--detach")
+	git(t, path, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "--allow-empty", "-m", "mine")
+	mine := head(t, path, "HEAD")
+
+	if err := c.Add(t.Context(), repo, path, cutBranch, "main", "", true); err == nil {
+		t.Fatal("the worktree was taken over")
+	}
+	if got := head(t, path, "HEAD"); got != mine {
+		t.Fatalf("HEAD moved to %s from the commit made there, %s", got, mine)
 	}
 }

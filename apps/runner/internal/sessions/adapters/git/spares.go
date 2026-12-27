@@ -15,7 +15,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -77,14 +76,24 @@ func (c *Client) claim(ctx context.Context, store, path, branch, start string) b
 		return false
 	}
 
-	quick := command{timeout: quickTimeout, dir: store}
-	// Not cut short: between git's rename and its record of it, the worktree is
-	// one nobody can find again.
-	if _, err := c.run(context.WithoutCancel(ctx), quick, "worktree", "move", s.path, path); err != nil {
+	// Locked from before it moves until it is whole, so that a claim cut short
+	// anywhere is known for one (unmade). The short steps are not cut: between
+	// git's rename and its record of it, nobody can find the worktree again.
+	quick, whole := command{timeout: quickTimeout, dir: store}, context.WithoutCancel(ctx)
+	if _, err := c.run(whole, quick, "worktree", "lock", "--reason", lockClaiming, s.path); err != nil {
 		c.discard(ctx, store, s.path)
 		return false
 	}
-	if err := c.checkoutSession(ctx, store, path, branch, start); err != nil {
+	if _, err := c.run(whole, quick, "worktree", "move", "--force", "--force", s.path, path); err != nil {
+		c.discard(ctx, store, s.path)
+		return false
+	}
+	err := c.checkoutSession(ctx, store, path, branch, start)
+	if err == nil {
+		// One left locked would be taken for half made, with an agent in it.
+		_, err = c.run(whole, quick, "worktree", "unlock", path)
+	}
+	if err != nil {
 		c.discard(ctx, store, path)
 		return false
 	}
@@ -94,31 +103,14 @@ func (c *Client) claim(ctx context.Context, store, path, branch, start string) b
 // checkoutSession puts a worktree that is detached somewhere — a spare just
 // moved into place, or one a claim cut short left there — on the session's
 // new branch, cut from start. Only the files that differ are written.
-//
-// The branch is the last thing git makes, so without one the files may be half
-// written by a checkout that was cut short: it is forced past them, and past
-// the lock on the index a killed one left. Nobody has worked there yet.
 func (c *Client) checkoutSession(ctx context.Context, store, path, branch, start string) error {
-	flags := []string{"--force", "-b"}
-	switch {
-	case c.leftoverBranch(ctx, store, branch, start):
-		flags = []string{"-B"}
-	case !c.hasBranch(ctx, store, branch):
-		c.unlockIndex(ctx, path)
+	flag := "-b"
+	if c.leftoverBranch(ctx, store, branch, start) {
+		flag = "-B"
 	}
 	// --no-track for the reason Add gives.
-	args := append([]string{"checkout", "--quiet", "--no-track"}, flags...)
-	_, err := c.run(ctx, command{timeout: fetchTimeout, dir: path}, append(args, branch, start)...)
+	_, err := c.run(ctx, command{timeout: fetchTimeout, dir: path}, "checkout", "--quiet", "--no-track", flag, branch, start)
 	return err
-}
-
-// unlockIndex removes the index lock a killed git left in the worktree at path.
-func (c *Client) unlockIndex(ctx context.Context, path string) {
-	lock, err := c.run(ctx, command{timeout: quickTimeout, dir: path, stdout: true},
-		"rev-parse", "--path-format=absolute", "--git-path", "index.lock")
-	if err == nil {
-		_ = os.Remove(strings.TrimSpace(lock))
-	}
 }
 
 // discard removes a worktree the runner made and no session holds.

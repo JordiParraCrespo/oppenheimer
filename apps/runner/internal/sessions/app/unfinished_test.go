@@ -487,6 +487,32 @@ func TestACreateIsCutShortByItsAccountAlone(t *testing.T) {
 	}
 }
 
+// A create sent again after the stop makes nothing, on this runner or the next,
+// and the stop is reported again: the control plane sends one at a hello, before
+// it reads the stop that is still on its way. Regresses if the record says only
+// that the create is unfinished, which starts the agent somebody stopped.
+func TestACreateSentAgainAfterAStopStartsNothing(t *testing.T) {
+	h, svc, created := cutMidClone(t)
+	if _, err := svc.Stop(t.Context(), creatingID); err != nil {
+		t.Fatal(err)
+	}
+	<-created
+
+	next := h.boot(t, h.worktrees)
+	if _, err := next.Create(t.Context(), taskInput()); !errors.Is(err, app.ErrCutShort) {
+		t.Fatalf("the create sent again answered %v, want ErrCutShort", err)
+	}
+	if up, _ := h.terminals.List(t.Context()); len(up) != 0 {
+		t.Fatalf("started: %v", up)
+	}
+	if !slices.Equal(h.events.states, []domain.State{domain.StateStopped}) {
+		t.Fatalf("published %q, want [stopped]", h.events.states)
+	}
+	if _, err := next.Restart(t.Context(), creatingID); err != nil || !strings.Contains(h.launched(t), firstTask) {
+		t.Fatalf("restart: %v", err)
+	}
+}
+
 // madeTwo is a session over two repositories whose create an earlier runner did
 // not finish, with both worktrees made, on a runner started since.
 func madeTwo(t *testing.T, git func(*fake.Worktrees) app.Worktrees) (*host, *app.Service, []domain.Checkout) {

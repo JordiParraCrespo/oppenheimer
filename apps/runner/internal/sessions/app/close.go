@@ -41,11 +41,20 @@ func (s *Service) Stop(ctx context.Context, id string) (domain.Session, error) {
 }
 
 // stoppedUnfinished announces a session whose create was cut short as stopped.
-// Its record stays as it is, for Restart to finish.
+// Its record stays, for Restart to finish and nothing else.
 func (s *Service) stoppedUnfinished(left domain.Session) domain.Session {
+	s.leave(stoppedCreate(left, true))
 	left.State = domain.StateStopped
 	s.announce(left)
 	s.announced(left, true)
+	return left
+}
+
+// stoppedCreate is left with Unfinished.Stopped set to stopped.
+func stoppedCreate(left domain.Session, stopped bool) domain.Session {
+	unfinished := *left.Unfinished
+	unfinished.Stopped = stopped
+	left.Unfinished = &unfinished
 	return left
 }
 

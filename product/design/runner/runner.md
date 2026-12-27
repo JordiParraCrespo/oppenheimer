@@ -163,7 +163,9 @@ What belongs here is what the runner does with it:
   whichever runner cut it, and pushes or refuses like any other close when
   somebody left work there. A stopped one is reported started and
   then stopped, whoever stopped it: its row may still be `starting`, and a
-  hello sends the create of such a row again. The files of a first task are
+  hello sends the create of such a row again. That one makes nothing, here or
+  on the next runner, and is answered with the stop: only a restart finishes
+  a stopped create. The files of a first task are
   the one thing a stop waits for (at most a minute), because the control
   plane hands each over only once. A git that is cut short is asked to end
   before it is killed, so it takes its locks and its half-written checkout

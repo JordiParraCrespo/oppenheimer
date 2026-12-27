@@ -23,10 +23,10 @@ runs; each caller keeps its own error catalog and wording.
   `CombinedOutput`) or `Stdout` (stdout only, as `Output`; stderr still feeds
   the error's lines).
 - `Spec.KillGroup` — a process group of its own, killed as a whole on cancel
-  (`proc_unix.go`); a no-op where there are no process groups. `Spec.Grace`
-  asks the group to end first, and kills what is left once it is over
+  (`proc_unix.go`); a no-op where there are no process groups
   (`proc_other.go`), so the module builds everywhere. Leave it off for a
-  command that starts a daemon meant to outlive it (tmux).
+  command that starts a daemon meant to outlive it (tmux). `Spec.Grace` asks
+  the group to end first, and kills what is left once it is over.
 - `Spec.WaitDelay` — how long output is waited on after exit or kill; zero is
   `DefaultWaitDelay` (5 s).
 - `Error` — `Name`, `Err` (what `os/exec` returned; `Unwrap` gives it, so
