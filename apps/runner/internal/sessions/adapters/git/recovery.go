@@ -66,8 +66,9 @@ func (r *worktreeRecord) unmade() bool {
 
 // worktreeRecord is one entry of `git worktree list --porcelain`.
 type worktreeRecord struct {
-	path       string
-	branch     string
+	path   string
+	branch string
+	// Set by recordAt.
 	locked     bool
 	lockReason string
 }
@@ -182,8 +183,6 @@ func parseWorktreeList(out string) []worktreeRecord {
 				record.path = value
 			case "branch":
 				record.branch = value
-			case "locked":
-				record.locked, record.lockReason = true, value
 			}
 		}
 		if record.path != "" {
@@ -202,10 +201,33 @@ func (c *Client) recordAt(ctx context.Context, store, path string) (*worktreeRec
 	want := canonical(path)
 	for i := range records {
 		if canonical(records[i].path) == want {
+			records[i].locked, records[i].lockReason = lockAt(store, want)
 			return &records[i], nil
 		}
 	}
 	return nil, nil
+}
+
+// lockAt reads the lock git keeps on the worktree at path, a canonical one, and
+// its reason. git before 2.31 leaves it out of `worktree list`.
+func lockAt(store, path string) (locked bool, reason string) {
+	named, _ := filepath.Glob(filepath.Join(store, "worktrees", "*", "gitdir"))
+	for _, file := range named {
+		at, err := os.ReadFile(file) //nolint:gosec // git's own file, in a store the runner made
+		if err != nil {
+			continue
+		}
+		admin, worktree := filepath.Dir(file), filepath.Dir(strings.TrimSpace(string(at)))
+		if !filepath.IsAbs(worktree) {
+			worktree = filepath.Join(admin, worktree)
+		}
+		if canonical(worktree) != path {
+			continue
+		}
+		why, err := os.ReadFile(filepath.Join(admin, "locked")) //nolint:gosec // as above
+		return err == nil, strings.TrimSpace(string(why))
+	}
+	return false, ""
 }
 
 // canonical resolves symlinks in path's directory, which git has already

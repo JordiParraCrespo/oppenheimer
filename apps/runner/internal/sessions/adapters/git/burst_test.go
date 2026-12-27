@@ -63,6 +63,38 @@ func TestSessionsStartedTogetherShareAFetch(t *testing.T) {
 	}
 }
 
+// Sessions queued on one store that name different remotes each get their own.
+// Regresses if a fetch is shared by its ref alone, or by a remote whose refs
+// another remote's have replaced since.
+func TestASharedFetchIsOfTheSameRemote(t *testing.T) {
+	one, two := origin(t), origin(t)
+	commitFiles(t, two, map[string]string{"two.txt": "two\n"})
+	c, layout := client(t)
+	if err := c.Ensure(t.Context(), repo, one, "main"); err != nil {
+		t.Fatal(err)
+	}
+	c.Wait()
+	release, err := gitadapter.Lock(c, t.Context(), layout.Store(repo))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var starting sync.WaitGroup
+	for _, remote := range []string{one, two, one} {
+		starting.Go(func() {
+			if err := c.Ensure(t.Context(), repo, remote, "main"); err != nil {
+				t.Error(err)
+			}
+		})
+		time.Sleep(50 * time.Millisecond) // the store is given in the order asked
+	}
+	release()
+	starting.Wait()
+
+	if got, want := head(t, layout.Store(repo), "origin/main"), head(t, one, "main"); got != want {
+		t.Fatalf("origin/main is %s, want %s, the last remote's", got, want)
+	}
+}
+
 // A session is ready while another's files are still being written. Regresses
 // if a checkout holds the store: sessions started together on a large
 // repository then get ready one after another.
@@ -127,6 +159,7 @@ func TestACheckoutThatFailsLeavesNoWorktree(t *testing.T) {
 	c.Wait()
 	store, path := layout.Store(repo), checkout(layout, "one")
 	git(t, store, "config", "filter.slow.required", "true")
+	git(t, store, "config", "filter.slow.clean", "cat")
 	smudge(t, store, "exit 1")
 
 	if err := c.Add(t.Context(), repo, path, cutBranch, "main", "", true); err == nil {

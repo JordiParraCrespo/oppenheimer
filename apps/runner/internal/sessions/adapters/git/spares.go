@@ -127,12 +127,13 @@ func (c *Client) claim(ctx context.Context, store string, want wanted) ([]string
 // moved into place, or one a claim cut short left there) on the session's new
 // branch. Only the files that differ are written.
 func (c *Client) cutBranch(ctx context.Context, store string, want wanted) []string {
-	flag := "-b"
+	// A leftover goes now, under the store's lock: -B later would take the
+	// branch from another session's worktree that cut it meanwhile.
 	if c.leftoverBranch(ctx, store, want.branch, want.start) {
-		flag = "-B"
+		_, _ = c.run(ctx, command{timeout: quickTimeout, dir: store}, "update-ref", "-d", "refs/heads/"+want.branch)
 	}
 	// --no-track for the reason register gives.
-	return []string{"checkout", "--quiet", "--no-track", flag, want.branch, want.start}
+	return []string{"checkout", "--quiet", "--no-track", "-b", want.branch, want.start}
 }
 
 // discard removes a worktree the runner made and no session holds.

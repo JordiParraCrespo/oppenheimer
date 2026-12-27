@@ -290,3 +290,22 @@ func TestTheNextAddKeepsACommitOnNoBranch(t *testing.T) {
 		t.Fatalf("HEAD moved to %s from the commit made there, %s", got, mine)
 	}
 }
+
+// Git before 2.31 does not list a worktree's lock, and one cut short is made
+// again there too. Regresses if the lock is read from git's list: the agent
+// starts among missing files.
+func TestAWorktreeCutShortIsKnownWhateverGitLists(t *testing.T) {
+	_, layout, path := cutShort(t, false, true, false)
+	older := filepath.Join(t.TempDir(), "git")
+	if err := os.WriteFile(older, []byte("#!/bin/bash\nset -o pipefail\ngit \"$@\" | sed '/^locked/d'\n"), 0o700); err != nil { //nolint:gosec // a script the test runs
+		t.Fatal(err)
+	}
+	c := gitadapter.New(gitadapter.Options{Layout: layout, Binary: older})
+
+	if err := c.Add(t.Context(), repo, path, cutBranch, "main", "", true); err != nil {
+		t.Fatalf("add again: %v", err)
+	}
+	if out := git(t, path, "status", "--porcelain"); out != "" {
+		t.Fatalf("the worktree is not whole:\n%s", out)
+	}
+}

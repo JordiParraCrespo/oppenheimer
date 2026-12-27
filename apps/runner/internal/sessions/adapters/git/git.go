@@ -92,15 +92,20 @@ type Client struct {
 	// still being fetched (deepen), by path; the channel closes when it lands.
 	deepening map[string]chan struct{}
 
-	// fetched is, under mu, when the last fetch of a ref that worked began.
-	fetched map[fetchKey]time.Time
+	// fetched is, under mu, the last fetch of each ref that worked.
+	fetched map[storeRef]fetched
 
 	// checkouts holds a token for each checkout writing files (turn).
 	checkouts chan struct{}
 }
 
-// fetchKey is one ref of a store, as fetched from one remote.
-type fetchKey struct{ store, remote, ref string }
+type storeRef struct{ store, ref string }
+
+// fetched is where a ref was fetched from, and when that fetch began.
+type fetched struct {
+	remote string
+	began  time.Time
+}
 
 // Options configure the client.
 type Options struct {
@@ -121,7 +126,7 @@ func New(opts Options) *Client {
 	return &Client{
 		layout: opts.Layout, binary: binary, credentialHelper: opts.CredentialHelper,
 		stores: map[string]chan struct{}{}, prewarm: opts.Spares, spares: map[string]*spare{},
-		deepening: map[string]chan struct{}{}, fetched: map[fetchKey]time.Time{},
+		deepening: map[string]chan struct{}{}, fetched: map[storeRef]fetched{},
 		checkouts: make(chan struct{}, maxCheckouts),
 	}
 }

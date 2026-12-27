@@ -167,16 +167,18 @@ func (c *Client) ensure(ctx context.Context, repo domain.Repository, remote, ref
 		}
 		// Sessions started together each wait here for the one before. A fetch
 		// that began after this one was asked for brought all it would.
-		key := fetchKey{store: store, remote: c.originOf(store), ref: ref}
-		if c.fetchedSince(key, asked) {
+		key, this := storeRef{store: store, ref: ref}, fetched{remote: c.originOf(store), began: time.Now()}
+		c.mu.Lock()
+		last := c.fetched[key]
+		c.mu.Unlock()
+		if last.remote == this.remote && !last.began.Before(asked) {
 			return nil
 		}
-		began := time.Now()
 		if err := c.fetch(ctx, repo.FullName, store, ref); err != nil {
 			return err
 		}
 		c.mu.Lock()
-		c.fetched[key] = began
+		c.fetched[key] = this
 		c.mu.Unlock()
 		// A shallow store whose deepen was cut short (a runner restart)
 		// gets its history now.
@@ -213,14 +215,6 @@ func (c *Client) ensure(ctx context.Context, repo domain.Repository, remote, ref
 	}
 	c.deepen(ctx, repo.FullName, store)
 	return nil
-}
-
-// fetchedSince reports a fetch of key that began at asked or later and worked.
-func (c *Client) fetchedSince(key fetchKey, asked time.Time) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	began, ok := c.fetched[key]
-	return ok && !began.Before(asked)
 }
 
 // makeStore makes a bare store at dir and fetches ref into it. Bare, so that
