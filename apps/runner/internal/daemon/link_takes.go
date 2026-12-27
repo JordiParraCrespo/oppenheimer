@@ -53,13 +53,13 @@ func (h *linkHandler) takes() []link.Take {
 			h.lanes.run(m.SessionID, func() { h.windows(h.life, m.CommandID, m.SessionID, 0) })
 		}),
 		link.On(func(m link.SessionStop) {
-			h.command(m.SessionID, m.CommandID, func() error { return h.stop(h.life, m) })
+			h.ending(m.SessionID, m.CommandID, func() error { return h.stop(h.life, m) })
 		}),
 		link.On(func(m link.SessionRestart) {
 			h.command(m.SessionID, m.CommandID, func() error { return h.restart(h.life, m) })
 		}),
 		link.On(func(m link.SessionClose) {
-			h.command(m.SessionID, m.CommandID, func() error { return h.close(h.life, m) })
+			h.ending(m.SessionID, m.CommandID, func() error { return h.close(h.life, m) })
 		}),
 		link.On(func(m link.SessionWindowOpen) {
 			h.command(m.SessionID, m.CommandID, func() error { return h.openWindow(h.life, m) })
@@ -94,5 +94,16 @@ func (h *linkHandler) command(lane, commandID string, do func() error) {
 		if err := do(); err != nil {
 			h.fail(commandID, err)
 		}
+	})
+}
+
+// ending is command for one that ends its session. It keeps its place in the
+// lane, but the commands ahead of it hear of it now: a create stuck in a clone
+// would otherwise have to finish a session nobody wants anymore.
+func (h *linkHandler) ending(sessionID, commandID string, do func() error) {
+	done := h.view().Ending(sessionID)
+	h.command(sessionID, commandID, func() error {
+		defer done()
+		return do()
 	})
 }

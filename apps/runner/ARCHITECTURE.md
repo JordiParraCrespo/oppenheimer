@@ -65,7 +65,10 @@ the record as it stands then (`decide`, `changeWindows`), never the copy it read
 when it began. No command takes a second session's turn while it holds one.
 Reading, attaching and typing take none, and neither do adopting the sessions
 at start and ending every terminal of a host (`EndAll`), which must not wait on
-a stuck command.
+a stuck command. A command that ends a session says so before it waits
+(`Ending`): a create at work is cut short and left to be finished by a restart,
+and an agent's update is not sat out. The link says it as the frame arrives,
+ahead of the lane.
 
 **One process changes them.** That is the daemon, which holds
 `run/sessions.lock` for as long as it runs. A command typed on the host

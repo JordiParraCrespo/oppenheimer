@@ -344,12 +344,13 @@ func (s *Service) placeGone(ctx context.Context, session domain.Session) (_ doma
 
 // removeUnfinished removes what a create cut short had made of session's
 // place. A checkout it never got to is nothing to remove, whatever git says.
-func (s *Service) removeUnfinished(ctx context.Context, session domain.Session) error {
+// Without force, one with changes in it stays, and the session's folder with it.
+func (s *Service) removeUnfinished(ctx context.Context, session domain.Session, force bool) error {
 	if session.Place != domain.PlaceWorktree {
 		return nil
 	}
 	for _, checkout := range session.Checkouts() {
-		err := s.worktrees.Remove(ctx, session.RepositoryOf(checkout), checkout.Worktree, true)
+		err := s.worktrees.Remove(ctx, session.RepositoryOf(checkout), checkout.Worktree, force)
 		if err != nil && s.worktrees.Exists(checkout.Worktree) {
 			return err
 		}

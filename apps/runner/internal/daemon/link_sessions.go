@@ -8,6 +8,7 @@ package daemon
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"slices"
 	"time"
 
@@ -56,7 +57,12 @@ func (h *linkHandler) create(ctx context.Context, m link.SessionCreate) {
 		return
 	}
 	in.Progress = steps.stage
-	if _, err = h.view().Create(ctx, in); err != nil {
+	_, err = h.view().Create(ctx, in)
+	if errors.Is(err, sessionsapp.ErrCutShort) {
+		// Not a failure: the stop or the close that cut it short answers.
+		return
+	}
+	if err != nil {
 		h.fail(m.CommandID, err)
 		h.reporter.Append(m.SessionID, "session.failed", failurePayload(err))
 	}
@@ -165,12 +171,14 @@ func (h *linkHandler) stop(ctx context.Context, m link.SessionStop) error {
 	h.mu.Lock()
 	h.decided[m.SessionID] = true
 	h.mu.Unlock()
-	_, err := h.view().Stop(ctx, m.SessionID)
-	if err != nil {
+	// Taken back however it ends: one that found the session stopped already
+	// announced nothing, and the mark would silence the host's next stop.
+	defer func() {
 		h.mu.Lock()
 		delete(h.decided, m.SessionID)
 		h.mu.Unlock()
-	}
+	}()
+	_, err := h.view().Stop(ctx, m.SessionID)
 	return err
 }
 

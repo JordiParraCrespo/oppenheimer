@@ -365,3 +365,151 @@ func TestRemovingTheHostEndsACreateCutShort(t *testing.T) {
 		}
 	}
 }
+
+// cutMidClone is a runner whose create for creatingID is stuck in its clone,
+// and what the create answers once it ends.
+func cutMidClone(t *testing.T) (*host, *app.Service, <-chan error) {
+	t.Helper()
+	h := newHost(t)
+	git := &cancelledGit{Worktrees: h.worktrees, cloning: make(chan struct{})}
+	svc := h.boot(t, git)
+	done := make(chan error, 1)
+	go func() {
+		_, err := svc.Create(context.Background(), taskInput())
+		done <- err
+	}()
+	<-git.cloning
+	return h, svc, done
+}
+
+// A close does not wait for the clone of a session nobody wants anymore: the
+// create ends there, as no failure, and leaves nothing behind. Regresses if
+// the close queues behind the create: the console's Delete then does nothing
+// for as long as a stuck clone lasts.
+func TestACloseCutsShortACreate(t *testing.T) {
+	h, svc, created := cutMidClone(t)
+
+	closed, err := svc.Close(t.Context(), creatingID, app.CloseInput{Push: true})
+	if err != nil || closed.State != domain.StateClosed {
+		t.Fatalf("closed = %s, err = %v", closed.State, err)
+	}
+	if err := <-created; !errors.Is(err, app.ErrCutShort) {
+		t.Fatalf("the create answered %v, want ErrCutShort", err)
+	}
+	if up, _ := h.terminals.List(t.Context()); len(up) != 0 {
+		t.Fatalf("terminals still up: %v", up)
+	}
+	if !slices.Equal(h.events.states, []domain.State{domain.StateClosed}) {
+		t.Fatalf("published %q, want [closed]", h.events.states)
+	}
+}
+
+// A stop ends the create the same way and keeps what it takes to finish it:
+// Restart starts the session on its first task. The control plane hears the
+// session stopped, whoever stopped it.
+func TestAStoppedCreateIsFinishedByRestart(t *testing.T) {
+	h, svc, created := cutMidClone(t)
+
+	stopped, err := svc.ForAccount("acct_a", nil).Stop(t.Context(), creatingID)
+	if err != nil || stopped.State != domain.StateStopped {
+		t.Fatalf("stopped = %s, err = %v", stopped.State, err)
+	}
+	if err := <-created; !errors.Is(err, app.ErrCutShort) {
+		t.Fatalf("the create answered %v, want ErrCutShort", err)
+	}
+	if !slices.Equal(h.events.states, []domain.State{domain.StateStopped}) {
+		t.Fatalf("published %q, want [stopped]", h.events.states)
+	}
+
+	next := h.boot(t, h.worktrees)
+	if _, err := next.Restart(t.Context(), creatingID); err != nil {
+		t.Fatalf("restart: %v", err)
+	}
+	if !strings.Contains(h.launched(t), firstTask) {
+		t.Fatalf("launched %q without the first task", h.launched(t))
+	}
+}
+
+// A create that begins while a command to end its session is on its way is cut
+// short too, but not before it is recorded: a restart after the stop has a
+// session to finish. Once that command is done, a create runs as ever.
+func TestACreateBehindTheCommandThatEndsIt(t *testing.T) {
+	h := newHost(t)
+	svc := h.boot(t, h.worktrees)
+	done := svc.Ending(creatingID)
+	if _, err := svc.Create(t.Context(), taskInput()); !errors.Is(err, app.ErrCutShort) {
+		t.Fatalf("the create answered %v, want ErrCutShort", err)
+	}
+	done()
+	if _, err := svc.Restart(t.Context(), creatingID); err != nil {
+		t.Fatalf("restart: %v", err)
+	}
+	if !strings.Contains(h.launched(t), firstTask) {
+		t.Fatalf("launched %q without the first task", h.launched(t))
+	}
+}
+
+// Another account can neither stop nor hurry a create that is not its own.
+func TestACreateIsCutShortByItsAccountAlone(t *testing.T) {
+	_, svc, created := cutMidClone(t)
+	other := svc.ForAccount("acct_b", nil)
+	other.Ending(creatingID)()
+	if _, err := other.Stop(t.Context(), creatingID); err == nil || problem.From(err).Code != domain.ErrNotFound.Code {
+		t.Fatalf("stop = %v, want %s", err, domain.ErrNotFound.Code)
+	}
+	select {
+	case err := <-created:
+		t.Fatalf("the create ended: %v", err)
+	default:
+	}
+	if _, err := svc.Close(t.Context(), creatingID, app.CloseInput{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A close of a create cut short here removes the worktree it had made, since
+// no agent worked in it, and keeps one somebody changed.
+func TestACloseRemovesWhatACutCreateMade(t *testing.T) {
+	for _, changed := range []bool{false, true} {
+		h := newHost(t)
+		gate := &updateGate{updating: true}
+		git := &madeWorktree{Worktrees: h.worktrees, changed: changed}
+		svc, err := app.New(app.Options{
+			Terminals: h.terminals, Worktrees: git, Classifier: manifest.New(manifest.Options{}),
+			Places: fake.NewPlaces(), Files: h.files, Gate: gate, Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		added := make(chan struct{})
+		in := taskInput()
+		in.Progress = func(e domain.StageEvent) {
+			if e.Stage == domain.StageAgent && !e.Done {
+				close(added)
+			}
+		}
+		go func() { _, _ = svc.Create(context.Background(), in) }()
+		<-added
+		closed, err := svc.Close(t.Context(), creatingID, app.CloseInput{Push: true})
+		if err != nil || closed.State != domain.StateClosed {
+			t.Fatalf("changed %v: closed = %s, err = %v", changed, closed.State, err)
+		}
+		if kept := git.Exists(closed.Worktree); kept != changed {
+			t.Fatalf("changed %v: the worktree was kept: %v", changed, kept)
+		}
+	}
+}
+
+// madeWorktree is git that refuses, as git does, to remove a worktree with
+// changes in it unless forced.
+type madeWorktree struct {
+	*fake.Worktrees
+	changed bool
+}
+
+func (g *madeWorktree) Remove(ctx context.Context, repo domain.Repository, path string, force bool) error {
+	if g.changed && !force {
+		return domain.ErrGitCommand.WithDetail("contains modified or untracked files")
+	}
+	return g.Worktrees.Remove(ctx, repo, path, force)
+}
