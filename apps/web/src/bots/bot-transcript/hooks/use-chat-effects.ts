@@ -1,5 +1,6 @@
 import type { BotMessageEntity } from '@oppenheimer/frontend-consumer';
-import { useEffect, useRef } from 'react';
+import { useOncePer, useOnUnmount } from '@oppenheimer/frontend-core/react';
+import { useMemo, useRef } from 'react';
 import {
   createEffectQueue,
   type EffectQueue,
@@ -30,8 +31,9 @@ export function useChatEffects(
   const queue = useRef<EffectQueue | null>(null);
   const { at, fetching } = read;
 
-  // Draws on a canvas outside React, laid over the page for the effects' few seconds each.
-  useEffect(() => {
+  // By identity, not by the read's time: two reads can land in the same millisecond.
+  const shown = useMemo(() => ({ botId, messages, at, fetching }), [botId, messages, at, fetching]);
+  useOncePer(shown, () => {
     if (watch.current?.botId !== botId) {
       queue.current?.cancel();
       watch.current = { botId, seen: new Set(), openedAt: Date.now(), settled: false };
@@ -47,14 +49,11 @@ export function useChatEffects(
       });
     }
     queue.current.add(fresh);
-  }, [botId, messages, at, fetching]);
+  });
 
   // The canvases go with the chat: leaving it mid-sequence leaves nothing behind or scheduled.
-  useEffect(
-    () => () => {
-      queue.current?.cancel();
-      queue.current = null;
-    },
-    [],
-  );
+  useOnUnmount(() => {
+    queue.current?.cancel();
+    queue.current = null;
+  });
 }

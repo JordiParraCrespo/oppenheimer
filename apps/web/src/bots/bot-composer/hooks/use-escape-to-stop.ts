@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useEffectEvent } from 'react';
+import { useGlobalEvent } from '@oppenheimer/design-system-web';
+import type { RefObject } from 'react';
 
 /** A popup the Escape belongs to: a dialog, a menu or a list open over the chat. */
 const POPUP = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
@@ -30,7 +31,7 @@ export function useEscapeToStop(
   within: RefObject<HTMLElement | null> | null,
   onStop: (() => void) | null,
 ): void {
-  const press = useEffectEvent((event: KeyboardEvent) => {
+  const press = (event: KeyboardEvent) => {
     if (!onStop || event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
     // An Escape that dismisses an input method's candidates is the composition's, not the turn's.
     if (event.isComposing) return;
@@ -42,14 +43,6 @@ export function useEscapeToStop(
     if (document.querySelector(POPUP)) return;
     event.preventDefault();
     onStop();
-  });
-
-  const enabled = onStop !== null;
-  // Listens to the window's key presses, a DOM event outside React, while a turn is under way.
-  useEffect(() => {
-    if (!enabled) return;
-    const onKeyDown = (event: KeyboardEvent) => press(event);
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabled]);
+  };
+  useGlobalEvent('window', 'keydown', onStop ? press : null);
 }

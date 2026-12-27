@@ -4,7 +4,9 @@ import {
   type SearchListOption,
 } from '@oppenheimer/design-system-web';
 import type { ProjectEntity } from '@oppenheimer/frontend-consumer';
+import { Navigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { narrowed } from '../../lib/analytics-page';
 import { useAnalyticsProjectChoice } from './hooks/use-analytics-project-choice';
 
 /** The picker's first option: every project. */
@@ -16,12 +18,13 @@ const ALL = 'all';
  * API searches them as the reader types and says how many it left out; a
  * picked project is named from its own read, so it reads as picked whatever
  * page it is on, never as All projects. A project that is gone reads as All
- * projects (the hook drops it). A read that failed, the list's or the picked
- * project's own, says so, with Try again.
+ * projects and leaves the address, replaced so Back does not return to it. A
+ * read that failed, the list's or the picked project's own, says so, with Try
+ * again.
  */
 export function AnalyticsProjectPicker() {
   const { t } = useTranslation();
-  const { picker, picked, pickedFailed, retryPicked, projectId, setProject } =
+  const { picker, picked, pickedFailed, retryPicked, projectId, gone, setProject } =
     useAnalyticsProjectChoice();
   // The project in the address, past the first page, whose own read failed: the
   // trigger names it as not loaded, so the list says why and reads it again.
@@ -49,36 +52,46 @@ export function AnalyticsProjectPicker() {
   }
 
   return (
-    <SearchableFacetSelect
-      label={t('analytics.project.label')}
-      options={options}
-      value={projectId ?? ALL}
-      onValueChange={(value) => setProject(value === ALL ? undefined : value)}
-      searchPlaceholder={t('common.search.projects')}
-      emptyText={(query) => t('common.search.noMatch', { query })}
-      search={{
-        onQueryChange: picker.search,
-        loading: picker.loading,
-        loadingText: t('analytics.project.loading'),
-        more: picker.more > 0 ? t('common.projectPicker.more', { count: picker.more }) : undefined,
-      }}
-      failed={
-        picker.failed || unread ? (
-          <>
-            {t('analytics.project.loadFailed')}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                if (picker.failed) picker.retry();
-                if (unread) retryPicked();
-              }}
-            >
-              {t('common.retry')}
-            </Button>
-          </>
-        ) : undefined
-      }
-    />
+    <>
+      {gone ? (
+        <Navigate
+          to="."
+          search={(previous: Record<string, unknown>) => narrowed(previous, { project: undefined })}
+          replace
+        />
+      ) : null}
+      <SearchableFacetSelect
+        label={t('analytics.project.label')}
+        options={options}
+        value={projectId ?? ALL}
+        onValueChange={(value) => setProject(value === ALL ? undefined : value)}
+        searchPlaceholder={t('common.search.projects')}
+        emptyText={(query) => t('common.search.noMatch', { query })}
+        search={{
+          onQueryChange: picker.search,
+          loading: picker.loading,
+          loadingText: t('analytics.project.loading'),
+          more:
+            picker.more > 0 ? t('common.projectPicker.more', { count: picker.more }) : undefined,
+        }}
+        failed={
+          picker.failed || unread ? (
+            <>
+              {t('analytics.project.loadFailed')}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  if (picker.failed) picker.retry();
+                  if (unread) retryPicked();
+                }}
+              >
+                {t('common.retry')}
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
+    </>
   );
 }

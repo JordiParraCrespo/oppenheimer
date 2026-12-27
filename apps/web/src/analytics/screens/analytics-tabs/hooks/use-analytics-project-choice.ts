@@ -4,7 +4,6 @@ import {
   useProjects,
   useProjectsStoppedShort,
 } from '@oppenheimer/frontend-consumer/react';
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAnalyticsProject } from '../../../hooks/use-analytics-project';
 
@@ -15,10 +14,10 @@ import { useAnalyticsProject } from '../../../hooks/use-analytics-project';
  * is on, and whether the workspace still has it.
  *
  * A project the workspace's list does not hold (archived, deleted, a link
- * from another workspace) is dropped from the address once the whole list
- * has answered, so the tab counts every project rather than failing on one
- * nobody can pick. While the list loads, when it failed, or when it stopped
- * short of the last page, the address is left alone.
+ * from another workspace) is `gone` once the whole list has answered: the
+ * picker drops it from the address, so the tab counts every project rather
+ * than failing on one nobody can pick. While the list loads, when it failed,
+ * or when it stopped short of the last page, it is not gone.
  */
 export function useAnalyticsProjectChoice() {
   const { projectId, setProject } = useAnalyticsProject();
@@ -33,12 +32,6 @@ export function useAnalyticsProjectChoice() {
     whole &&
     !projects.some((row) => row.id === projectId);
 
-  // Synchronises the router's address with the project list: Back should not
-  // return to a project that is gone, hence `replace`.
-  useEffect(() => {
-    if (gone) void setProject(undefined, { replace: true });
-  }, [gone, setProject]);
-
   return {
     picker,
     /** The project in the address, once read. */
@@ -48,6 +41,8 @@ export function useAnalyticsProjectChoice() {
     /** Reads the project in the address again, after it failed. */
     retryPicked: () => void picked.refetch(),
     projectId: gone ? undefined : projectId,
+    /** The project in the address is not one of the workspace's. */
+    gone,
     setProject: (next: string | undefined) => void setProject(next),
   };
 }

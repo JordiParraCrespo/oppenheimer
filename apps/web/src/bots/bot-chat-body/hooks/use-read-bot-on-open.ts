@@ -1,6 +1,8 @@
+import { useGlobalEvent } from '@oppenheimer/design-system-web';
 import type { BotEntity } from '@oppenheimer/frontend-consumer';
 import { useAcknowledgeBot, useBotWaitingOnYou } from '@oppenheimer/frontend-consumer/react';
-import { useEffect, useRef } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useRef } from 'react';
 
 /**
  * The open chat is read, as an open session's report is: while it is drawn
@@ -18,18 +20,13 @@ export function useReadBotOnOpen(bot: Pick<BotEntity, 'id' | 'unread' | 'lastAct
   const key =
     bot.unread || waiting ? `${id}:${bot.lastActivityAt.getTime()}:${String(waiting)}` : null;
 
-  useEffect(() => {
-    if (!key) return;
-    // Syncs the API's read mark with the chat on screen, and the tab's visibility.
-    const read = () => {
-      if (document.visibilityState !== 'visible') tried.current = null;
-      else if (tried.current !== key) {
-        tried.current = key;
-        mutate(id);
-      }
-    };
-    read();
-    document.addEventListener('visibilitychange', read);
-    return () => document.removeEventListener('visibilitychange', read);
-  }, [id, key, mutate]);
+  const read = () => {
+    if (document.visibilityState !== 'visible') tried.current = null;
+    else if (tried.current !== key) {
+      tried.current = key;
+      mutate(id);
+    }
+  };
+  useOncePer(key, read);
+  useGlobalEvent('document', 'visibilitychange', key ? read : null);
 }

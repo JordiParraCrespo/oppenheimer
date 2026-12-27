@@ -1,5 +1,6 @@
 import { useLoadOlderBotMessages } from '@oppenheimer/frontend-consumer/react';
-import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { useContext, useMemo, useRef } from 'react';
 import { ChatScroll } from '../../hooks/use-sent-glide';
 
 /** How far above the top of the pane the next page starts loading, so it is in before the reader gets there. */
@@ -71,14 +72,17 @@ export function useOlderOnScrollUp(botId: string, hasOlder: boolean, firstId: st
   // The last read failed: the next waits until the top leaves the view and comes back.
   const refused = useRef(false);
 
-  // Watches the top of the transcript come into view, DOM state outside React;
-  // again for each page, and once each load ends, whose first observation says
-  // whether the top still shows (the line kept for the load is let go first,
-  // in the layout effect below, so a page that drew short reads the next).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: firstId and isPending are the re-run keys, a page landed or a load ended
-  useEffect(() => {
+  // Watches the top of the transcript come into view; again for each page, and
+  // once each load ends, whose first observation says whether the top still
+  // shows (the line kept for the load is let go first, before paint, below, so
+  // a page that drew short reads the next).
+  const watched = useMemo(
+    () => (hasOlder ? { firstId, isPending, pane } : null),
+    [hasOlder, firstId, isPending, pane],
+  );
+  useSubscription(watched, () => {
     const sentinel = top.current;
-    if (!hasOlder || !sentinel || typeof IntersectionObserver === 'undefined') return;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
     const box = pane?.scroller.current ?? null;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -95,10 +99,10 @@ export function useOlderOnScrollUp(botId: string, hasOlder: boolean, firstId: st
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasOlder, firstId, isPending, loadOlder, pane]);
+  });
 
-  // Follows the reader's own scrolling while a page is out, a DOM listener.
-  useEffect(() => {
+  // Follows the reader's own scrolling while a page is out.
+  useSubscription(pane, () => {
     const box = pane?.scroller.current;
     if (!box) return;
     const onScroll = () => {
@@ -107,18 +111,24 @@ export function useOlderOnScrollUp(botId: string, hasOlder: boolean, firstId: st
     };
     box.addEventListener('scroll', onScroll, { passive: true });
     return () => box.removeEventListener('scroll', onScroll);
-  }, [pane]);
+  });
 
-  // Puts the reader's line back before paint as the loading line and the page land above it: the pane's scroll, DOM state.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: firstId is the re-run key, a page landed
-  useLayoutEffect(() => {
+  // Puts the reader's line back before paint as the loading line and the page
+  // land above it. The error counts by identity: a refusal that follows
+  // another can come without a render that saw the load on its way.
+  const landed = useMemo(
+    () => ({ firstId, isPending, error, pane }),
+    [firstId, isPending, error, pane],
+  );
+  const settle = () => {
     const box = pane?.scroller.current;
     const held = reading.current;
     if (box && held?.line.isConnected) keepLine(box, held);
     if (isPending) return;
     reading.current = null;
     refused.current = error !== null;
-  }, [firstId, isPending, error, pane]);
+  };
+  useSubscription(landed, settle, { beforePaint: true });
 
   return { top, loading: isPending, error };
 }
