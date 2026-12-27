@@ -268,8 +268,9 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 			}
 		}
 	}
+	sayDirty := func(cur *domain.Session) { cur.Dirty = session.Dirty }
 	if session.Dirty && !in.Force {
-		session = s.decide(session, domain.StateStopped, "")
+		session = s.decide(session, domain.StateStopped, "", sayDirty)
 		return session, domain.ErrPushRejected.WithDetail("%s", keptDetail(len(checkouts), pushErr != nil, reasons, kept)).
 			WithCause(pushErr)
 	}
@@ -279,7 +280,7 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 		}
 	}
 	s.removeDir(session)
-	return s.decide(session, domain.StateClosed, ""), nil
+	return s.decide(session, domain.StateClosed, "", sayDirty), nil
 }
 
 // keptDetail says why a close kept a session's worktrees and where they are.

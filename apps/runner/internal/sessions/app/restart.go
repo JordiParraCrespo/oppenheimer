@@ -15,7 +15,11 @@ import (
 // instead: its agent never started, so there is no conversation to reopen and
 // its first task is still to be given.
 func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error) {
-	defer s.hold(id)()
+	release, err := s.hold(ctx, id)
+	if err != nil {
+		return domain.Session{}, err
+	}
+	defer release()
 	if left, ok := s.leftUnfinished(id); ok {
 		return s.finish(ctx, left)
 	}
@@ -69,10 +73,10 @@ func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error
 		launch.Saved = reader.SavedConversation(session)
 	}
 	s.decorate(&launch, session.Agent, session, true)
-	release := s.holdLaunch(ctx, session.Agent)
+	letLaunch := s.holdLaunch(ctx, session.ID, session.Agent)
 	line, missing := s.commandLine(launch, session.Agent, session.ID, 0)
 	err = s.terminals.Create(ctx, session.TmuxName(), session.Cwd(), line, s.sessionEnv(session))
-	release()
+	letLaunch()
 	if err != nil {
 		return domain.Session{}, err
 	}
@@ -80,7 +84,10 @@ func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error
 	if missing {
 		s.openInstallTab(ctx, &session)
 	}
-	if session = s.decide(session, domain.StateStarting, ""); session.State == domain.StateClosed {
+	launched, windows := session.Launch, session.Windows
+	if session = s.decide(session, domain.StateStarting, "", func(cur *domain.Session) {
+		cur.Launch, cur.Windows = launched, windows
+	}); session.State == domain.StateClosed {
 		return domain.Session{}, errors.Join(
 			domain.ErrNotRunning.WithDetail("session %s was closed while it restarted", id), s.endTerminal(ctx, session))
 	}
@@ -114,10 +121,12 @@ func (s *Service) Adopt(ctx context.Context) ([]domain.Session, error) {
 			s.decide(session, domain.StateStopped, "")
 			continue
 		}
-		if windows, err := s.terminals.Windows(ctx, session.TmuxName()); err == nil && len(windows) > 0 {
-			session.Windows = domain.KeepWaiting(session.Windows, windows)
-		}
-		adopted = append(adopted, s.decide(session, domain.StateUnknown, session.LoginURL))
+		windows, err := s.terminals.Windows(ctx, session.TmuxName())
+		adopted = append(adopted, s.decide(session, domain.StateUnknown, session.LoginURL, func(cur *domain.Session) {
+			if err == nil && len(windows) > 0 {
+				cur.Windows = domain.KeepWaiting(cur.Windows, windows)
+			}
+		}))
 	}
 	return adopted, nil
 }

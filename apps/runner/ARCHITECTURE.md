@@ -57,6 +57,16 @@ and `product/design/runner/runner-install-and-update.md`. Six of them exist:
 | `telegram` | the host's one Telegram bot on the Bot API (`adapters/botapi`, four HTTPS calls on `net/http`, no library): its token checked and kept in the state directory, `getUpdates` long-polled with backoff, the messages that arrive kept in an on-disk outbox until the control plane acks them, sends paced to Telegram's own limits (`product/design/channels/telegram.md`) |
 | `sessions` | the lifecycle: the work folder (bare stores, session folders and their markers, `product/design/sessions/session-places.md` §2), worktree or folder sessions, the tmux session and its windows, the screen classifier, adoption after a restart, close |
 
+**One owner per session.** `sessions/app` keeps one `entry` per session, and a
+command that changes a session (stop, close, restart, a window) first takes its
+turn with `hold`: one command at a time, whether it came from a link, the local
+socket, the idle stop or a parent session. What the command writes are edits to
+the record as it stands then (`decide`, `changeWindows`), never the copy it read
+when it began. No command takes a second session's turn while it holds one.
+Reading, attaching and typing take none, and neither do adopting the sessions
+at start and ending every terminal of a host (`EndAll`), which must not wait on
+a stuck command.
+
 `sessions/adapters/manifest` is the one adapter whose behaviour is **data**:
 one JSON manifest per agent (bundled with `go:embed`, overridable from
 `~/.oppenheimer/manifests/`) describing what that agent's terminal looks like

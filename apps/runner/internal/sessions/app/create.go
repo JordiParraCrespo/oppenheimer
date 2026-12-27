@@ -164,17 +164,25 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Session, e
 	session.State, session.Created, session.Updated = domain.StateCreating, now, now
 	session.Windows = []domain.Window{{Index: 0, Name: string(agent), Agent: true}}
 	session.Unfinished = in.unfinished()
-	// Idempotent by session id: a create redelivered after a reconnect finds
-	// the session it already made, or joins the create still making it.
-	c, first, existing := s.begin(session)
+	// Idempotent by session id: a create redelivered after a reconnect joins
+	// the create still making the session, or finds the session it made.
+	if running, owner := s.creationOf(id); running != nil {
+		if owner != session.Owner {
+			return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", id)
+		}
+		return running.wait(ctx)
+	}
+	release, err := s.takeTurn(ctx, id)
+	if err != nil {
+		return domain.Session{}, err
+	}
+	defer release()
+	c, existing := s.begin(session)
 	if existing != nil {
 		return *existing, nil
 	}
-	if !first && (c == nil || c.session.Owner != session.Owner) {
+	if c == nil {
 		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", id)
-	}
-	if !first {
-		return c.wait(ctx)
 	}
 	// The files go to disk, then the record that names them, then the work: a
 	// runner that dies anywhere past here leaves a create that can be
@@ -202,14 +210,12 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Session, e
 // finish, from what that create left recorded: the same session, on the
 // same first task. One that cannot be finished now is kept for the next try.
 func (s *Service) finish(ctx context.Context, left domain.Session) (domain.Session, error) {
-	c, first, existing := s.begin(left)
+	c, existing := s.begin(left)
 	switch {
 	case existing != nil:
 		return *existing, nil
-	case !first && c == nil:
+	case c == nil:
 		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", left.ID)
-	case !first:
-		return c.wait(ctx)
 	}
 	created, err := s.create(domain.WithSession(ctx, left.ID), unfinishedInput(left), left)
 	s.end(c, created, err)
@@ -334,7 +340,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, session domain.Ses
 		}
 		launch.Server = session.Launch.Server
 		s.decorate(&launch, session.Agent, session, true)
-		defer s.holdLaunch(ctx, session.Agent)()
+		defer s.holdLaunch(ctx, session.ID, session.Agent)()
 		line, missing := s.commandLine(launch, session.Agent, session.ID, 0)
 		if err := s.terminals.Launch(ctx, session.Target(0), session.Cwd(), line); err != nil {
 			return err
@@ -416,32 +422,42 @@ type creation struct {
 	left *domain.Session
 }
 
-// begin registers a create, or finds what is already there for its id: a
-// recorded session (existing), or a create still running (first is false).
-func (s *Service) begin(session domain.Session) (c *creation, first bool, existing *domain.Session) {
+// creationOf is the create running for id and the account it is for; nil for
+// none.
+func (s *Service) creationOf(id string) (*creation, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if recorded, ok := s.sessions[session.ID]; ok {
-		// An id another account holds is not this create's to find: it is
-		// refused as unknown rather than handed over.
-		if recorded.Owner != session.Owner {
-			return nil, false, nil
-		}
-		clone := recorded.Clone()
-		return nil, false, &clone
+	c := s.creationLocked(id)
+	if c == nil {
+		return nil, ""
 	}
-	if running, ok := s.creating[session.ID]; ok {
-		return running, false, nil
+	return c, c.session.Owner
+}
+
+// begin registers a create, or answers the session already recorded under its
+// id (existing). Neither is an id another account holds, which is refused as
+// unknown rather than handed over. The caller holds the session's turn, so no
+// other create for it is running.
+func (s *Service) begin(session domain.Session) (c *creation, existing *domain.Session) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e := s.entryLocked(session.ID)
+	if e.known {
+		if e.session.Owner != session.Owner {
+			return nil, nil
+		}
+		clone := e.session.Clone()
+		return nil, &clone
 	}
 	c = &creation{session: session, done: make(chan struct{}), pane: make(chan struct{})}
-	if left, ok := s.unfinished[session.ID]; ok {
-		if left.Owner != session.Owner {
-			return nil, false, nil
+	if e.unfinished != nil {
+		if e.unfinished.Owner != session.Owner {
+			return nil, nil
 		}
-		c.left = &left
+		c.left = e.unfinished
 	}
-	s.creating[session.ID] = c
-	return c, true, nil
+	e.creation = c
+	return c, nil
 }
 
 // paneReady releases the attaches waiting on this session's terminal: its tmux
@@ -451,8 +467,8 @@ func (s *Service) begin(session domain.Session) (c *creation, first bool, existi
 func (s *Service) paneReady(session domain.Session) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c, creating := s.creating[session.ID]
-	if !creating {
+	c := s.creationLocked(session.ID)
+	if c == nil {
 		return
 	}
 	c.session = session
@@ -478,7 +494,7 @@ func (s *Service) paneReady(session domain.Session) {
 // session, so a create that has not landed is still not a session to act on.
 func (s *Service) awaitAttachable(ctx context.Context, id string) (domain.Session, error) {
 	s.mu.Lock()
-	if recorded, ok := s.sessions[id]; ok {
+	if recorded, ok := s.recordLocked(id); ok {
 		session := recorded.Clone()
 		s.mu.Unlock()
 		if !session.State.Live() {
@@ -487,9 +503,9 @@ func (s *Service) awaitAttachable(ctx context.Context, id string) (domain.Sessio
 		}
 		return session, nil
 	}
-	c, creating := s.creating[id]
+	c := s.creationLocked(id)
 	s.mu.Unlock()
-	if !creating {
+	if c == nil {
 		return domain.Session{}, domain.ErrNotFound.WithDetail("no session %q on this host", id)
 	}
 
@@ -506,7 +522,7 @@ func (s *Service) awaitAttachable(ctx context.Context, id string) (domain.Sessio
 	// making a pane leaves neither, and that is a refusal.
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if recorded, ok := s.sessions[id]; ok {
+	if recorded, ok := s.recordLocked(id); ok {
 		session := recorded.Clone()
 		if !session.State.Live() {
 			return domain.Session{}, domain.ErrNotRunning.WithDetail(
@@ -531,7 +547,8 @@ func (s *Service) end(c *creation, session domain.Session, err error) {
 		s.record(session)
 	}
 	s.mu.Lock()
-	delete(s.creating, c.session.ID)
+	s.entryLocked(c.session.ID).creation = nil
+	s.tidyLocked(c.session.ID)
 	c.result, c.err = session, err
 	s.mu.Unlock()
 	close(c.done)

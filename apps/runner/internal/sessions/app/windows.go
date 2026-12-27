@@ -36,7 +36,11 @@ func (s *Service) OpenWindow(ctx context.Context, id string, in WindowInput) (do
 	if agent != "" && agent.Command() == "" {
 		return domain.Window{}, domain.ErrInvalidInput.WithDetail("%q is not an agent a window can start", agent)
 	}
-	defer s.hold(id)()
+	release, err := s.hold(ctx, id)
+	if err != nil {
+		return domain.Window{}, err
+	}
+	defer release()
 	session, err := s.recorded(id)
 	if err != nil {
 		return domain.Window{}, err
@@ -62,12 +66,13 @@ func (s *Service) OpenWindow(ctx context.Context, id string, in WindowInput) (do
 		window.Name = agent.CatalogID()
 	}
 	window.Waiting = missing
+	before := len(session.Windows)
 	session.Windows = append(session.Windows, window)
 	if missing {
 		s.openInstallTab(ctx, &session)
 	}
-	session.Updated = s.now().UTC()
-	s.record(session)
+	opened := session.Windows[before:]
+	s.changeWindows(id, func(cur []domain.Window) []domain.Window { return append(cur, opened...) })
 	return window, nil
 }
 
@@ -78,7 +83,7 @@ func (s *Service) launchInWindow(ctx context.Context, session domain.Session, in
 	agent := in.Agent
 	launch := windowLaunch(session, in)
 	s.decorate(&launch, agent, session, false)
-	defer s.holdLaunch(ctx, agent)()
+	defer s.holdLaunch(ctx, session.ID, agent)()
 	line, missing := s.commandLine(launch, agent, session.ID, index)
 	return missing, s.terminals.Launch(ctx, session.Target(index), session.Cwd(), line)
 }
@@ -116,7 +121,11 @@ func windowLaunch(session domain.Session, in WindowInput) domain.Launch {
 // the record in step: a shell whose user typed `exit` is gone from tmux
 // without a word to the runner.
 func (s *Service) Windows(ctx context.Context, id string) ([]domain.Window, error) {
-	defer s.hold(id)()
+	release, err := s.hold(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	session, err := s.recorded(id)
 	if err != nil {
 		return nil, err
@@ -146,9 +155,7 @@ func (s *Service) Windows(ctx context.Context, id string) ([]domain.Window, erro
 		installs[w.Index] = install
 	}
 	if !slices.Equal(windows, session.Windows) {
-		session.Windows = slices.Clone(windows)
-		session.Updated = s.now().UTC()
-		s.record(session)
+		s.changeWindows(id, func([]domain.Window) []domain.Window { return slices.Clone(windows) })
 	}
 	for i, w := range windows {
 		windows[i].Install = installs[w.Index]
@@ -159,7 +166,11 @@ func (s *Service) Windows(ctx context.Context, id string) ([]domain.Window, erro
 // CloseWindow closes a tab. Window 0 is the agent and is closed by closing
 // the session, not by closing a tab.
 func (s *Service) CloseWindow(ctx context.Context, id string, index int) error {
-	defer s.hold(id)()
+	release, err := s.hold(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer release()
 	session, err := s.recorded(id)
 	if err != nil {
 		return err
@@ -182,9 +193,9 @@ func (s *Service) CloseWindow(ctx context.Context, id string, index int) error {
 			return err
 		}
 	}
-	session.Windows = slices.DeleteFunc(domain.KeepWaiting(session.Windows, live), func(w domain.Window) bool { return w.Index == index })
-	session.Updated = s.now().UTC()
-	s.record(session)
+	s.changeWindows(id, func(cur []domain.Window) []domain.Window {
+		return slices.DeleteFunc(domain.KeepWaiting(cur, live), func(w domain.Window) bool { return w.Index == index })
+	})
 	return nil
 }
 

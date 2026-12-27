@@ -7,33 +7,16 @@ import (
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
-// hold marks a command as working on a session until the returned release
-// runs. Observations are dropped while one is, and taking the hold moves the
-// revision on, so a refresh that read the session before the command started
-// cannot write after it either, even when the command ends up writing
-// nothing.
-func (s *Service) hold(id string) (release func()) {
-	s.mu.Lock()
-	s.busy[id]++
-	s.revs[id]++
-	s.mu.Unlock()
-	return func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if s.busy[id]--; s.busy[id] <= 0 {
-			delete(s.busy, id)
-			if _, known := s.sessions[id]; !known {
-				delete(s.revs, id)
-			}
-		}
-	}
-}
-
-// decide applies a command's outcome: Stop, Close, Restart, Adopt, EndAll. A
-// command is authoritative, so its copy is what is stored. It is announced
-// when the state or the login URL differs from what was stored before it, so
-// a stop that a refresh already saw is not announced twice.
-func (s *Service) decide(session domain.Session, state domain.State, loginURL string) domain.Session {
+// decide applies a command's outcome: Stop, Close, Restart, Adopt, EndAll. The
+// state is the command's to say. Everything else is the record's as it stands
+// now, with the command's own edits made to it, so what was written while the
+// command worked (a choice to keep the session, the conversation its agent
+// moved to) stays. session is what the command read when it began; it is the
+// record itself only for a session that has none.
+//
+// It is announced when the state or the login URL differs from what was stored
+// before it, so a stop that a refresh already saw is not announced twice.
+func (s *Service) decide(session domain.Session, state domain.State, loginURL string, edits ...func(*domain.Session)) domain.Session {
 	var announce, ended bool
 	next, written, publisher := s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
 		before := session
@@ -42,7 +25,10 @@ func (s *Service) decide(session domain.Session, state domain.State, loginURL st
 		}
 		announce = before.State != state || (loginURL != "" && before.LoginURL != loginURL)
 		ended = before.State.Live() && !state.Live()
-		next := session.Clone()
+		next := before.Clone()
+		for _, edit := range edits {
+			edit(&next)
+		}
 		next.State = state
 		if loginURL != "" {
 			next.LoginURL = loginURL
@@ -110,16 +96,12 @@ func (s *Service) reportDecision(session domain.Session, body string) {
 		id = decision.ID
 	}
 	s.mu.Lock()
-	last, had := s.decisions[session.ID]
-	if last == id && (had || id == "") {
+	e, held := s.entries[session.ID]
+	if !held || e.decision == id {
 		s.mu.Unlock()
 		return
 	}
-	if id == "" {
-		delete(s.decisions, session.ID)
-	} else {
-		s.decisions[session.ID] = id
-	}
+	e.decision = id
 	publisher := s.publisher
 	s.mu.Unlock()
 	publisher.DecisionChanged(session, decision)
@@ -156,11 +138,23 @@ func (s *Service) discardFiles(id string) {
 	}
 }
 
-// record stores what a command built (a new session, a changed list of
-// windows) without announcing it.
+// record stores a session a create made.
 func (s *Service) record(session domain.Session) {
 	s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
 		return session, !known || !reflect.DeepEqual(session, cur)
+	})
+}
+
+// changeWindows edits the list of windows as it stands now, without
+// announcing it.
+func (s *Service) changeWindows(id string, change func([]domain.Window) []domain.Window) {
+	s.commit(id, func(cur domain.Session, known bool) (domain.Session, bool) {
+		if !known {
+			return cur, false
+		}
+		cur.Windows = change(cur.Windows)
+		cur.Updated = s.now().UTC()
+		return cur, true
 	})
 }
 
@@ -183,20 +177,20 @@ func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (
 		defer s.save.Unlock()
 	}
 	s.mu.Lock()
-	cur, known := s.sessions[id]
-	next, write := apply(cur.Clone(), known)
-	if write && known && cur.State == domain.StateClosed && next.State != domain.StateClosed {
-		next, write = cur, false
+	e := s.entryLocked(id)
+	next, write := apply(e.session.Clone(), e.known)
+	if write && e.known && e.session.State == domain.StateClosed && next.State != domain.StateClosed {
+		next, write = e.session, false
 	}
 	next = next.Clone()
 	publisher := s.publisher
 	if !write {
+		s.tidyLocked(id)
 		s.mu.Unlock()
 		return next, false, publisher
 	}
-	s.sessions[id] = next.Clone()
-	delete(s.unfinished, id)
-	s.revs[id]++
+	e.session, e.known, e.unfinished = next.Clone(), true, nil
+	e.rev++
 	var snapshot []domain.Session
 	if s.store != nil {
 		snapshot = s.snapshotLocked()
@@ -211,12 +205,14 @@ func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (
 
 // snapshotLocked is everything the store keeps. Callers hold mu.
 func (s *Service) snapshotLocked() []domain.Session {
-	snapshot := make([]domain.Session, 0, len(s.sessions)+len(s.unfinished))
-	for _, item := range s.sessions {
-		snapshot = append(snapshot, item.Clone())
-	}
-	for _, item := range s.unfinished {
-		snapshot = append(snapshot, item.Clone())
+	snapshot := make([]domain.Session, 0, len(s.entries))
+	for _, e := range s.entries {
+		if e.known {
+			snapshot = append(snapshot, e.session.Clone())
+		}
+		if e.unfinished != nil {
+			snapshot = append(snapshot, e.unfinished.Clone())
+		}
 	}
 	return snapshot
 }

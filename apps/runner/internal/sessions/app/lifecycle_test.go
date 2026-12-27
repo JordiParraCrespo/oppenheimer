@@ -1018,7 +1018,8 @@ func (s *slowTerminals) Create(ctx context.Context, name, dir, command string, e
 	return s.Terminals.Create(ctx, name, dir, command, env)
 }
 
-// A session closed while another command was still at work on it stays closed.
+// A session closed while another command was still at work on it ends closed,
+// and stays so: the close waits for that command, then has the last word.
 // The regression this guards: the late command stored its own copy, so a
 // closed child came back as stopped, and a restart left an agent running in a
 // worktree that is gone.
@@ -1054,11 +1055,16 @@ func TestALateCommandDoesNotReopenAClosedSession(t *testing.T) {
 				done <- session
 			}()
 			<-slow.arrived
-			if _, err := svc.Close(ctx, creatingID, app.CloseInput{Force: true}); err != nil {
-				t.Fatal(err)
-			}
+			closed := make(chan error)
+			go func() {
+				_, err := svc.Close(ctx, creatingID, app.CloseInput{Force: true})
+				closed <- err
+			}()
 			close(slow.release)
 			<-done
+			if err := <-closed; err != nil {
+				t.Fatal(err)
+			}
 
 			if got, _ := svc.Get(creatingID); got.State != domain.StateClosed {
 				t.Fatalf("the closed session is %s", got.State)

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
@@ -15,7 +16,11 @@ import (
 // which is what Restart needs afterwards. It is not Close: nothing is pushed
 // and nothing is removed.
 func (s *Service) Stop(ctx context.Context, id string) (domain.Session, error) {
-	defer s.hold(id)()
+	release, err := s.holdToEnd(ctx, id)
+	if err != nil {
+		return domain.Session{}, err
+	}
+	defer release()
 	session, err := s.recorded(id)
 	if err != nil {
 		return domain.Session{}, err
@@ -54,7 +59,16 @@ func (s *Service) Close(ctx context.Context, id string, in CloseInput) (domain.S
 // closeFor is Close asked by account, or by the host itself with "": who
 // hears of a session nobody has a record of (gone).
 func (s *Service) closeFor(ctx context.Context, id, account string, in CloseInput) (domain.Session, error) {
-	defer s.hold(id)()
+	release, err := s.holdToEnd(ctx, id)
+	if err != nil {
+		return domain.Session{}, err
+	}
+	defer release()
+	return s.closeHeld(ctx, id, account, in)
+}
+
+// closeHeld is closeFor for a caller that holds the session's turn.
+func (s *Service) closeHeld(ctx context.Context, id, account string, in CloseInput) (domain.Session, error) {
 	ctx = domain.WithSession(ctx, id)
 	if left, ok := s.leftUnfinished(id); ok {
 		if err := s.endTerminal(ctx, left); err != nil {
@@ -136,11 +150,11 @@ func (s *Service) terminalUp(ctx context.Context, session domain.Session) (bool,
 func (s *Service) leftUnfinished(id string) (domain.Session, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, running := s.creating[id]; running {
+	e, ok := s.entries[id]
+	if !ok || e.creation != nil || e.unfinished == nil {
 		return domain.Session{}, false
 	}
-	left, ok := s.unfinished[id]
-	return left.Clone(), ok
+	return e.unfinished.Clone(), true
 }
 
 // held is every session here to be ended: the recorded ones, and the ones
@@ -149,9 +163,9 @@ func (s *Service) held() []domain.Session {
 	held := s.List()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for id, left := range s.unfinished {
-		if _, running := s.creating[id]; !running {
-			held = append(held, left.Clone())
+	for _, e := range s.entries {
+		if e.unfinished != nil && e.creation == nil {
+			held = append(held, e.unfinished.Clone())
 		}
 	}
 	return held
@@ -173,20 +187,22 @@ func (s *Service) terminalEnded(session domain.Session) {
 // ends this runner, the next one can finish it. A save that fails is not
 // worth failing the create for (commit).
 func (s *Service) leave(session domain.Session) {
-	s.editUnfinished(func() { s.unfinished[session.ID] = session.Clone() })
+	left := session.Clone()
+	s.editUnfinished(session.ID, &left)
 }
 
 // forget drops what leave saved, and the files that went with it.
 func (s *Service) forget(id string) {
-	s.editUnfinished(func() { delete(s.unfinished, id) })
+	s.editUnfinished(id, nil)
 	s.discardFiles(id)
 }
 
-func (s *Service) editUnfinished(edit func()) {
+func (s *Service) editUnfinished(id string, left *domain.Session) {
 	s.save.Lock()
 	defer s.save.Unlock()
 	s.mu.Lock()
-	edit()
+	s.entryLocked(id).unfinished = left
+	s.tidyLocked(id)
 	snapshot := s.snapshotLocked()
 	s.mu.Unlock()
 	if s.store != nil {
@@ -214,8 +230,10 @@ func (s *Service) Orphans(ctx context.Context) ([]string, error) {
 		known[session.TmuxName()] = true
 	}
 	s.mu.Lock()
-	for _, session := range s.unfinished {
-		known[session.TmuxName()] = true
+	for _, e := range s.entries {
+		if e.unfinished != nil {
+			known[e.unfinished.TmuxName()] = true
+		}
 	}
 	s.mu.Unlock()
 	var orphans []string
@@ -340,6 +358,23 @@ func (s *Service) WipeWhere(ctx context.Context, match func(domain.Session) bool
 	return s.closeWhere(ctx, match)
 }
 
+// wipeWait is how long a wipe waits for the command at work on one session. It
+// goes on to the others then, and answers that this one is left: its caller
+// tries again.
+const wipeWait = 30 * time.Second
+
+func (s *Service) closeSoon(ctx context.Context, id string) error {
+	waiting, cancel := context.WithTimeout(ctx, wipeWait)
+	defer cancel()
+	release, err := s.holdToEnd(waiting, id)
+	if err != nil {
+		return err
+	}
+	defer release()
+	_, err = s.closeHeld(ctx, id, "", CloseInput{Force: true})
+	return err
+}
+
 func (s *Service) closeWhere(ctx context.Context, match func(domain.Session) bool) ([]string, error) {
 	var closed []string
 	var errs []error
@@ -347,7 +382,7 @@ func (s *Service) closeWhere(ctx context.Context, match func(domain.Session) boo
 		if session.State == domain.StateClosed || !match(session) {
 			continue
 		}
-		if _, err := s.Close(ctx, session.ID, CloseInput{Force: true}); err != nil {
+		if err := s.closeSoon(ctx, session.ID); err != nil {
 			errs = append(errs, err)
 			continue
 		}
