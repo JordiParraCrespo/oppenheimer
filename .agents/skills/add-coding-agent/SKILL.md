@@ -86,7 +86,7 @@ into `CODING_AGENTS`. The doc comments on `CodingAgentDefinition` and
   catalog spec's install test names the agent and why.
 - A field the catalog lacks is three edits: `catalog.ts`, its line in
   `scripts/emit-agent-catalog.cjs` (emitted only for agents that set it), and
-  the Go that reads it (`internal/sessions/domain/input.go` or `launch.go`),
+  the Go that reads it (`internal/sessions/domain/input.go` or `launch_args.go`),
   with a runner test.
 - `pnpm --filter @oppenheimer/shared generate` writes `launch_catalog.gen.go`,
   `host_tools.gen.go`, `agent_update.gen.go` and the protocol schema. The new
