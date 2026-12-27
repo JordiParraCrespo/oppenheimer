@@ -376,8 +376,16 @@ func (s *Service) removeUnfinished(ctx context.Context, session domain.Session, 
 	if err := s.saveWork(ctx, session, work, in.Push); err != nil {
 		return err
 	}
+	// The branch is on origin now, so what still counts is what it lacks: a
+	// commit made on another branch, or on none.
 	for _, checkout := range work {
-		if err := s.worktrees.Remove(ctx, session.RepositoryOf(checkout), checkout.Worktree, false); err != nil {
+		err := s.worktrees.RemoveUnfinished(ctx, session.RepositoryOf(checkout), checkout.Worktree,
+			session.Branch, "refs/heads/"+session.Branch)
+		if errors.Is(err, domain.ErrHasWork) {
+			return domain.ErrPushRejected.WithDetail(
+				"%s has commits that are not on %s, so it was kept", checkout.Worktree, session.Branch)
+		}
+		if err != nil {
 			return err
 		}
 	}

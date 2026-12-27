@@ -556,16 +556,38 @@ func TestACloseOfACutCreateWithWorkInItIsRefused(t *testing.T) {
 	}
 }
 
-// committedWorktrees is git whose worktrees each hold a commit nobody pushed.
-type committedWorktrees struct{ *fake.Worktrees }
+// committedWorktrees is git whose worktrees each hold a commit nobody pushed, on
+// the session's branch or elsewhere.
+type committedWorktrees struct {
+	*fake.Worktrees
+	elsewhere bool
+}
 
-func (committedWorktrees) RemoveUnfinished(context.Context, domain.Repository, string, string, string) error {
-	return domain.ErrHasWork
+func (g committedWorktrees) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, branch, from string) error {
+	if g.elsewhere || from != "refs/heads/"+branch {
+		return domain.ErrHasWork
+	}
+	return g.Remove(ctx, repo, path, false)
+}
+
+// A push of the session's branch does not save a commit made off it, so that
+// one refuses the close. Regresses if the worktree goes once the push is
+// through: nothing on the host names a commit made on no branch.
+func TestACloseOfACutCreateKeepsACommitOffItsBranch(t *testing.T) {
+	h, svc, checkouts := madeTwo(t, func(git *fake.Worktrees) app.Worktrees { return committedWorktrees{git, true} })
+
+	_, err := svc.Close(t.Context(), creatingID, app.CloseInput{Push: true})
+	if err == nil || problem.From(err).Code != domain.ErrPushRejected.Code {
+		t.Fatalf("close = %v, want %s", err, domain.ErrPushRejected.Code)
+	}
+	if len(h.worktrees.Paths) != len(checkouts) {
+		t.Fatalf("worktrees left: %v", h.worktrees.Paths)
+	}
 }
 
 // Commits somebody made there are pushed, and then nothing keeps the worktrees.
 func TestACloseOfACutCreatePushesItsCommits(t *testing.T) {
-	h, svc, checkouts := madeTwo(t, func(git *fake.Worktrees) app.Worktrees { return committedWorktrees{git} })
+	h, svc, checkouts := madeTwo(t, func(git *fake.Worktrees) app.Worktrees { return committedWorktrees{git, false} })
 
 	if _, err := svc.Close(t.Context(), creatingID, app.CloseInput{}); err == nil {
 		t.Fatal("a close that pushes nothing threw the commits away")

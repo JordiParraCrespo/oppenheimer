@@ -127,9 +127,9 @@ type Worktrees interface {
 	// from disk is only pruned.
 	Remove(ctx context.Context, repo domain.Repository, path string, force bool) error
 	// RemoveUnfinished is Remove for the worktree of a create that was cut
-	// short, made for branch from the commit from ("" for a branch of
-	// origin's): half written or whole it goes, but for one with work in it,
-	// which is domain.ErrHasWork.
+	// short, made for branch: half written or whole it goes, but for one with
+	// work in it, which is domain.ErrHasWork: a change, or a commit that is
+	// neither on origin nor in from ("" for nothing more).
 	RemoveUnfinished(ctx context.Context, repo domain.Repository, path, branch, from string) error
 	// Exists reports whether a worktree is still on disk. Someone on the host
 	// may have deleted it by hand, and then the session cannot be pushed,

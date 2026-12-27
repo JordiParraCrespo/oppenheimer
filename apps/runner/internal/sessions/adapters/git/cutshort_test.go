@@ -188,6 +188,11 @@ func TestAFinishedWorktreeWithWorkInItIsKept(t *testing.T) {
 		"nothing":  {func(*testing.T, string) {}, origins, false},
 		"a commit": {commit, origins, true},
 		// A child's branch starts at its parent's HEAD, pushed or not.
+		"a commit on its branch, pushed since": {commit, func(*testing.T, string) string { return "refs/heads/" + cutBranch }, false},
+		"a commit off its branch": {func(t *testing.T, path string) {
+			git(t, path, "checkout", "-q", "--detach")
+			commit(t, path)
+		}, func(*testing.T, string) string { return "refs/heads/" + cutBranch }, true},
 		"the commit it was cut from": {commit, func(t *testing.T, path string) string { return head(t, path, "HEAD") }, false},
 		"a new file": {func(t *testing.T, path string) {
 			if err := os.WriteFile(filepath.Join(path, "mine.txt"), nil, 0o600); err != nil {

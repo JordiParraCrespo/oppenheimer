@@ -151,11 +151,11 @@ func (c *Client) Remove(ctx context.Context, repo domain.Repository, path string
 }
 
 // RemoveUnfinished is Remove for the worktree of a create that was cut short,
-// on what was to be branch, cut from the commit from ("" for a branch of
-// origin's). One left half written goes, by an add (unmade) or by the claim of a
+// on what was to be branch. One left half written goes, by an add (unmade) or by the claim of a
 // spare, which makes the branch last: to git both are full of changes, and
 // nobody made them. One that was finished goes unless there is work in it,
-// which is domain.ErrHasWork: a change, or a commit origin does not have.
+// which is domain.ErrHasWork: a change, or a commit neither origin nor from has.
+// from is a commit or a ref: what the branch was cut from, "" for origin's.
 func (c *Client) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, branch, from string) error {
 	store := c.storeOf(repo)
 	record, err := c.recordAt(ctx, store, path)
