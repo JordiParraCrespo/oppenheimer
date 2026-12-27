@@ -176,7 +176,9 @@ describe(RULE, () => {
     expect(onDisk.length).toBeGreaterThanOrEqual(29);
     expect([...new Set(files.map((file) => file.split('/')[1]))].sort()).toEqual(onDisk);
     expect(refused).toEqual([]);
-  });
+    // It reads every domain there is. Beside the other jobs of `pnpm ci:local`
+    // that has taken longer than the five seconds a case gets.
+  }, 60_000);
 
   it('excuses no file by name', () => {
     expect(rule?.from).toEqual({ path: '^src/[^/]+/domain/' });
