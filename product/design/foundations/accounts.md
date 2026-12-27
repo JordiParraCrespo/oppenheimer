@@ -364,7 +364,7 @@ tab, as Gmail does. No badge for another account on the switcher.
   A host removed in account B closes B's link and leaves A's.
 - **What goes out on a link is that account's only.** Today every link
   write reads the whole runner: `linkHandler.snapshots()`
-  (`apps/runner/internal/cli/link.go`) puts every live session in hello
+  (`apps/runner/internal/daemon/link_hello.go`) puts every live session in hello
   and heartbeat, and the control plane refuses a whole hello that names a
   session it does not know, so a second identity would break both links.
   The fix is one view, owned by the identity, not a filter per writer:
@@ -373,7 +373,7 @@ tab, as Gmail does. No badge for another account on the switcher.
   own (a session records its account when it is created). Every writer
   on that identity's link takes the view in place of the whole service:
   snapshots, the event reporter (`internal/link/reporter.go`), the
-  credential broker (`internal/cli/credentials_broker.go`), the cloud
+  credential broker (`internal/daemon/credentials_broker.go`), the cloud
   ledger and the child-session path (`runner sessions run` over the local
   socket, `sessions/app/children.go`). A writer never sees another
   account's sessions, so it has no filter to forget; a new writer gets

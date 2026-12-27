@@ -10,6 +10,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/daemon"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
 
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
@@ -140,9 +141,9 @@ func (a *App) Unpair(ctx context.Context, in io.Reader, out io.Writer, account s
 }
 
 // channelOwnedBy reports whether a channel folder an older runner kept is
-// account's (App.legacyChannelOwner).
+// account's (LegacyChannelOwner).
 func (a *App) channelOwnedBy(shared, account string) bool {
-	owner, _, ok := a.legacyChannelOwner(shared)
+	owner, _, ok := daemon.LegacyChannelOwner(a.Identities, shared)
 	return ok && owner == account
 }
 

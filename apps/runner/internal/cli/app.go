@@ -1,7 +1,12 @@
+// Package cli is the composition root for everything the runner does outside
+// the HTTP server: the subcommands a person types and the installer runs. It
+// is the CLI's counterpart to internal/server, and the only other place that
+// wires the contexts. What `runner run` keeps going is internal/daemon.
 package cli
 
 import (
 	"context"
+	"log/slog"
 	"maps"
 	"net"
 	"net/http"
@@ -11,33 +16,43 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"sync"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/daemon"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+
+	devdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host"
+
 	hostapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/app"
+
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing"
+
 	pairapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/app"
+
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/ports"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service"
+
 	svcapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/app"
+
 	svcdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/domain"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions"
+
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/telegram"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates"
+
 	updapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
-	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/whatsapp"
 )
 
 // App is the assembled host agent: the contexts a subcommand needs, wired to
 // real adapters. Nothing below this file knows which adapter it got.
 type App struct {
-	Paths   Paths
+	Paths   layout.Paths
 	Version string
 
 	Host *hostapp.Service
@@ -74,22 +89,11 @@ type App struct {
 	// ClaudeCloud starts a task in Claude Code's cloud with an account's own
 	// `claude` (link_cloud.go).
 	ClaudeCloud func(account string, env []string) sessions.ClaudeCloud
-	// CodexCloud and AntigravityCloud are ones a test hands in; without one,
-	// each start uses the host's own sign-in (link_cloud_codex.go,
-	// link_cloud_antigravity.go).
-	CodexCloud       sessions.CodexCloud
-	AntigravityCloud sessions.AntigravityCloud
 	// WorkFolder is the work folder's own bookkeeping: its layout file and
 	// the markers of the folders the runner makes there.
 	WorkFolder *sessions.WorkFolder
-	// links are the daemon's control-plane links, one per account, and the
-	// sessions' publisher; each answers the credential helper for its own
-	// account's sessions.
-	links *accountLinks
 	// Homes is where each account's agents keep their homes and logins.
 	Homes *agentHomes
-	// legacyDropped removes an older runner's identity once a link served.
-	legacyDropped sync.Once
 	// Devices is the simulators and emulators this host offers its sessions,
 	// one each.
 	Devices devices.Module
@@ -99,26 +103,15 @@ type App struct {
 	// Desktop is the host's own screen, through the screen-sharing server
 	// on its loopback, when its owner shares it (`runner desktop`).
 	Desktop desktop.Module
-	// WhatsApp is a linked device a test hands in; without one, each account's
-	// link builds its own (startWhatsApp).
-	WhatsApp whatsapp.Module
-	// Telegram is a bot a test hands in; without one, each account's link
-	// builds its own (startTelegram).
-	Telegram telegram.Module
 	// BotTools carries a bot turn's calls to Oppenheimer's tools, from
 	// `runner mcp` on the socket to the control plane on the link.
 	BotTools *host.ToolBridge
-
-	// downloads keeps the runner's own update check and a round of agent
-	// updates from running at once: two downloads on one link, and a
-	// self-update restart landing in the middle of an agent's install.
-	downloads turn
 }
 
 // New wires the host agent. It reads the identity when there is one, which is
 // what decides whether the update context exists at all.
 func New(version string) (*App, error) {
-	paths, err := ResolvePaths()
+	paths, err := layout.ResolvePaths()
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +182,7 @@ func New(version string) (*App, error) {
 	}
 
 	app.Homes = newAgentHomes(paths, identities)
-	if app.Devices, err = hostDevices(false, app.setting(EnvDeviceScreenWidth)); err != nil {
+	if app.Devices, err = hostDevices(false, app.setting(layout.EnvDeviceScreenWidth)); err != nil {
 		return nil, err
 	}
 	app.Ports = ports.New(ports.Deps{OS: runtime.GOOS})
@@ -233,11 +226,10 @@ func New(version string) (*App, error) {
 	app.Sessions, app.Conversations, app.Children = work.Service, work.Conversations, work.Children
 	app.Worktrees, app.WorkFolder, app.Clients = work.Worktrees, work.WorkFolder, work.Clients
 	app.ClaudeCloud = work.ClaudeCloud
-	app.links = newAccountLinks(app.Sessions)
 
 	updateDeps := updates.Deps{BinDir: paths.Bin(), Bundle: "", StateDir: paths.State(), Version: version, Restarter: serviceSvc, Follows: nil}
 	if runtime.GOOS == "darwin" {
-		updateDeps.Bundle = AppBundle
+		updateDeps.Bundle = layout.AppBundle
 	}
 	if identity, err := pairingSvc.Identity(); err == nil {
 		updateDeps.Follows = &updates.ReleaseLine{
@@ -272,7 +264,7 @@ func (a *App) sessionEnviron(session sessionsdomain.Session) map[string]string {
 // the runner's credential helper for the session's own token; a folder
 // session's folder is the person's, so its git keeps the person's own
 // credentials and is told nothing.
-func sessionEnv(paths Paths, session sessionsdomain.Session) map[string]string {
+func sessionEnv(paths layout.Paths, session sessionsdomain.Session) map[string]string {
 	env := map[string]string{
 		"OPPENHEIMER_SESSION": session.ID,
 		"OPPENHEIMER_SOCKET":  paths.Socket(),
@@ -307,30 +299,30 @@ func releaseBaseURL(identity pairdomain.Identity) string {
 // unit is the service unit this host would install. It executes the `current`
 // symlink, never a versioned path, so an update is a symlink swap plus a
 // restart.
-func unit(paths Paths) svcdomain.Unit {
+func unit(paths layout.Paths) svcdomain.Unit {
 	env := map[string]string{}
-	if home := os.Getenv(EnvHome); home != "" {
-		env[EnvHome] = home
+	if home := os.Getenv(layout.EnvHome); home != "" {
+		env[layout.EnvHome] = home
 	}
-	if workspaces := os.Getenv(EnvWorkspaces); workspaces != "" {
-		env[EnvWorkspaces] = workspaces
+	if workspaces := os.Getenv(layout.EnvWorkspaces); workspaces != "" {
+		env[layout.EnvWorkspaces] = workspaces
 	}
 	// An install that opted out of agent updates stays opted out under the
 	// service, which would not otherwise see the installer's environment.
-	if updates := os.Getenv(EnvAgentUpdates); updates != "" {
-		env[EnvAgentUpdates] = updates
+	if updates := os.Getenv(layout.EnvAgentUpdates); updates != "" {
+		env[layout.EnvAgentUpdates] = updates
 	}
-	if whatsApp := os.Getenv(EnvWhatsApp); whatsApp != "" {
-		env[EnvWhatsApp] = whatsApp
+	if whatsApp := os.Getenv(layout.EnvWhatsApp); whatsApp != "" {
+		env[layout.EnvWhatsApp] = whatsApp
 	}
-	if telegram := os.Getenv(EnvTelegram); telegram != "" {
-		env[EnvTelegram] = telegram
+	if telegram := os.Getenv(layout.EnvTelegram); telegram != "" {
+		env[layout.EnvTelegram] = telegram
 	}
-	if idle := os.Getenv(EnvIdleStop); idle != "" {
-		env[EnvIdleStop] = idle
+	if idle := os.Getenv(layout.EnvIdleStop); idle != "" {
+		env[layout.EnvIdleStop] = idle
 	}
 	// The devices and the Argent the installer was told about.
-	for _, key := range []string{EnvDevices, EnvArgentSimulatorServer, EnvArgentToolsURL, EnvArgentToken, EnvDeviceScreenWidth, "ANDROID_HOME"} {
+	for _, key := range []string{layout.EnvDevices, layout.EnvArgentSimulatorServer, layout.EnvArgentToolsURL, layout.EnvArgentToken, layout.EnvDeviceScreenWidth, "ANDROID_HOME"} {
 		if value := os.Getenv(key); value != "" {
 			env[key] = value
 		}
@@ -442,7 +434,7 @@ func utf8Locale(current string) string {
 // path (`credential.useHttpPath`), which is how the helper tells whose token
 // a fetch wants. A session of one does not: its helper needs no path, and the
 // setting would reach the person's own helpers for GitHub too.
-func shellCredentialHelper(paths Paths, byPath bool) map[string]string {
+func shellCredentialHelper(paths layout.Paths, byPath bool) map[string]string {
 	helper := credentialHelper()
 	if _, err := os.Stat(paths.Current()); err == nil {
 		helper = paths.Current() + " credential-helper"
@@ -493,7 +485,7 @@ var RequiredTools = hostdomain.RequiredTools
 
 // systemAgentFiles are the agents' files in the person's own homes, wherever
 // the agents' own variables put them.
-func systemAgentFiles(paths Paths) sessions.AgentFiles {
+func systemAgentFiles(paths layout.Paths) sessions.AgentFiles {
 	return sessions.AgentFiles{
 		ClaudeConfig: claudeConfigPath(paths), ClaudeProjects: claudeProjectsPath(paths),
 		CodexConfig:     agentHomeFile(paths, "CODEX_HOME", ".codex", "config.toml"),
@@ -511,7 +503,7 @@ func systemAgentFiles(paths Paths) sessions.AgentFiles {
 // `$CLAUDE_CONFIG_DIR` when that is set, the account's home otherwise. The
 // agent runs in a tmux server started by this process, so it sees the same
 // variable.
-func claudeConfigPath(paths Paths) string {
+func claudeConfigPath(paths layout.Paths) string {
 	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
 		return filepath.Join(dir, ".claude.json")
 	}
@@ -525,7 +517,7 @@ func claudeConfigPath(paths Paths) string {
 // per working directory: `projects/` under `$CLAUDE_CONFIG_DIR` when that is
 // set, under `~/.claude` otherwise. Unlike its global state, which sits
 // beside that folder in the home, the transcripts are inside it.
-func claudeProjectsPath(paths Paths) string {
+func claudeProjectsPath(paths layout.Paths) string {
 	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
 		return filepath.Join(dir, "projects")
 	}
@@ -537,7 +529,7 @@ func claudeProjectsPath(paths Paths) string {
 
 // zcodeDatabase is where ZCode keeps its conversations, under the person's
 // home; "" when there is no home to look in.
-func zcodeDatabase(paths Paths) string {
+func zcodeDatabase(paths layout.Paths) string {
 	if paths.UserHome == "" {
 		return ""
 	}
@@ -546,7 +538,7 @@ func zcodeDatabase(paths Paths) string {
 
 // antigravityHome is where Antigravity (`agy`) keeps its conversations and
 // workspace map, under the person's home; "" when there is no home to look in.
-func antigravityHome(paths Paths) string {
+func antigravityHome(paths layout.Paths) string {
 	if paths.UserHome == "" {
 		return ""
 	}
@@ -555,7 +547,7 @@ func antigravityHome(paths Paths) string {
 
 // antigravitySettings is agy's settings.json, where it keeps the folders it
 // was told to trust; "" when there is no home to find it in.
-func antigravitySettings(paths Paths) string {
+func antigravitySettings(paths layout.Paths) string {
 	if home := antigravityHome(paths); home != "" {
 		return filepath.Join(home, "settings.json")
 	}
@@ -564,7 +556,7 @@ func antigravitySettings(paths Paths) string {
 
 // agentHomeFile is name inside an agent CLI's home: `$<homeEnv>` when that is
 // set, `~/<folder>` otherwise; "" when there is no home to look in.
-func agentHomeFile(paths Paths, homeEnv, folder, name string) string {
+func agentHomeFile(paths layout.Paths, homeEnv, folder, name string) string {
 	if dir := os.Getenv(homeEnv); dir != "" {
 		return filepath.Join(dir, name)
 	}
@@ -578,7 +570,7 @@ func agentHomeFile(paths Paths, homeEnv, folder, name string) string {
 // `defaultModelSelection` a new ZCode starts from: under the folder
 // `ZCODE_DATA_BASE_DIR` names, else the home (`provider-runtime-env.ts`,
 // ZCode 4.0.0). "" when there is no home to find it in.
-func zcodeProvidersPath(paths Paths) string {
+func zcodeProvidersPath(paths layout.Paths) string {
 	base := os.Getenv("ZCODE_DATA_BASE_DIR")
 	if base == "" {
 		base = paths.UserHome
@@ -601,4 +593,35 @@ func freeLoopbackPort() (int, error) {
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
 	return port, listener.Close()
+}
+
+// Run is the host agent, the process the service unit starts: the daemon over
+// the contexts New wired.
+func (a *App) Run(ctx context.Context, logger *slog.Logger, opts daemon.RunOptions) error {
+	// The daemon is the one process that looks for the host's running
+	// devices: New offered only those RUNNER_DEVICES names (hostDevices).
+	if a.Devices.Service == nil {
+		found, err := hostDevices(true, a.setting(layout.EnvDeviceScreenWidth))
+		if err != nil {
+			return err
+		}
+		a.Devices = found
+	}
+	return daemon.New(daemon.Deps{
+		Paths: a.Paths, Version: a.Version,
+		Identities: a.Identities, Pairing: a.Pairing, Preferences: a.Preferences,
+		Host: a.Host, Service: a.Service, Updates: a.Updates, Recovery: a.Recovery,
+		Sessions: a.Sessions, Conversations: a.Conversations, Children: a.Children, Clients: a.Clients,
+		Worktrees: a.Worktrees, WorkFolder: a.WorkFolder, ClaudeCloud: a.ClaudeCloud, Homes: a.Homes,
+		Devices: a.Devices, Ports: a.Ports, Desktop: a.Desktop, BotTools: a.BotTools,
+		WriteNote: func(session sessionsdomain.Session, device *devdomain.Device) {
+			writeSessionNote(session, a.Ports.Service != nil, device)
+		},
+	}).Run(ctx, logger, opts)
+}
+
+// setting is the value a host preference is in effect at: the runner's
+// environment, else the host's saved choice, else empty, the default.
+func (a *App) setting(env string) string {
+	return layout.Setting(env, a.Preferences)
 }

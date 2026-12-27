@@ -59,11 +59,15 @@ linters:
     rules:
       - path: _test\.go
         linters: [gosec, noctx, bodyclose, errcheck, sloglint]
+      # A daemon test names only the contexts it drives.
+      - path: apps/runner/internal/(cli|daemon)/.*_test\.go
+        text: daemon\.Deps
+        linters: [exhaustruct_v5]
       # The two log lines older than sloglint. This list only gets shorter.
-      - path: apps/runner/internal/cli/link\.go
+      - path: apps/runner/internal/daemon/link_unpaired\.go
         source: sessions of this unpaired host
         linters: [sloglint]
-      - path: apps/runner/internal/cli/run\.go
+      - path: apps/runner/internal/daemon/session_loops\.go
         source: '"idle_after"'
         linters: [sloglint]
 

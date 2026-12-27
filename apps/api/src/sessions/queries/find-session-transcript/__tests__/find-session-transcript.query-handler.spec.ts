@@ -20,7 +20,7 @@ import { FindSessionTranscriptQueryHandler } from '../find-session-transcript.qu
  * what comes back has its secrets taken out, its cursor continues where the
  * host said, and every way of not reading says so instead of an empty page.
  * The wire is the relay adapter's spec; the runner's half is
- * `apps/runner/internal/cli/link_transcript_test.go`.
+ * `apps/runner/internal/daemon/link_transcript_test.go`.
  */
 
 const SCOPE = {

@@ -7,8 +7,12 @@ import (
 	"strings"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
+
 	devapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/app"
+
 	devdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices/domain"
+
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -22,15 +26,15 @@ import (
 // own App, and a pool of its own there would hand out a device the daemon
 // already gave another session.
 func hostDevices(discover bool, screenWidthSpec string) (devices.Module, error) {
-	spec := strings.TrimSpace(os.Getenv(EnvDevices))
+	spec := strings.TrimSpace(os.Getenv(layout.EnvDevices))
 	if strings.EqualFold(spec, "off") {
 		return devices.Module{}, nil
 	}
 	offered, err := devdomain.ParseDevices(spec)
 	if err != nil {
-		return devices.Module{}, fmt.Errorf("%s: %w", EnvDevices, err)
+		return devices.Module{}, fmt.Errorf("%s: %w", layout.EnvDevices, err)
 	}
-	screenWidth, err := deviceScreenWidth(screenWidthSpec)
+	screenWidth, err := layout.DeviceScreenWidth(screenWidthSpec)
 	if err != nil {
 		return devices.Module{}, err
 	}
@@ -41,9 +45,9 @@ func hostDevices(discover bool, screenWidthSpec string) (devices.Module, error) 
 	return devices.New(devices.Deps{
 		Devices:         offered,
 		Discover:        discover && spec == "",
-		SimulatorServer: os.Getenv(EnvArgentSimulatorServer),
-		ToolsURL:        os.Getenv(EnvArgentToolsURL),
-		ToolsToken:      os.Getenv(EnvArgentToken),
+		SimulatorServer: os.Getenv(layout.EnvArgentSimulatorServer),
+		ToolsURL:        os.Getenv(layout.EnvArgentToolsURL),
+		ToolsToken:      os.Getenv(layout.EnvArgentToken),
 		ArgentHome:      argentHome,
 		AndroidHome:     os.Getenv("ANDROID_HOME"),
 		ScreenWidth:     screenWidth,

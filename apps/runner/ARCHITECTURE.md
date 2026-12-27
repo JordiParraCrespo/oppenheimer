@@ -26,6 +26,9 @@ cmd/runner/main.go            signals and the build stamp, then command.Main
 internal/
   command/                    the command line: one file per command, with its flags, help and action
   cli/                        composition root of the host agent's subcommands
+  daemon/                     `runner run`: the loops, the links, the local socket
+  layout/                     where the runner keeps things on a host, and its settings
+  localapi/                   what the commands and the daemon say on the local socket
   server/                     composition root of `runner serve`
   host/ pairing/ service/ sessions/ telegram/ updates/ whatsapp/   the host-agent contexts
   link/ direct/               the wire: the control-plane link and the direct path
@@ -91,16 +94,16 @@ messages through a `link.Route` in `<ctx>/adapters/linkhandler`, holding the
 link only as a `link.Port` (send, fail a command, run on a lane, the daemon's
 lifetime). A route is a list of typed takes, `link.On(func(m link.PortOpen)
 {…})`: the struct names its own message type, so the two cannot disagree. All
-of them, `internal/cli`'s own (`cli/link_takes.go`) included, sit in one
+of them, `internal/daemon`'s own (`daemon/link_takes.go`) included, sit in one
 `link.Router`, which refuses to start with two takers for one type and answers
 a message nobody takes, or one that does not read, with `command.failed`. `host`, the session reads and a bot's `terminal.drive`
 (`sessions/adapters/linkhandler`, which takes the host's exec policy as an
 injected function, since `host` is another context), the sessions' terminals
 (`sessions/adapters/terminal`: the attachments, their direct path, and the
 capabilities they name in the hello), `devices`, `ports`, `desktop`,
-`telegram` and `whatsapp` are there; the other `cli/link_<feature>.go`
+`telegram` and `whatsapp` are there; the other `daemon/link_<feature>.go`
 files move the same way, one context at a time. The desktop app's local
-terminal (`cli/local_attach.go`) stays in `cli`: it is a WebSocket on the
+terminal (`daemon/local_attach.go`) stays in `daemon`: it is a WebSocket on the
 agent's own Unix socket that pipes one `Sessions.Attach` PTY, with no link,
 lane or credit, so it is wiring of that socket rather than a route.
 
@@ -108,7 +111,7 @@ The attachments the relay opens (terminals, port tunnels, device screens)
 live in one `link.Streams` table, with the link's epoch, the dials still
 running and what arrived before an open, all under one lock; each byte
 stream is paced by a `link.FlowWindow` against the protocol's credit window.
-The relay's frames and credit belong to no one context: `cli`'s dispatcher
+The relay's frames and credit belong to no one context: `daemon`'s dispatcher
 hands them to whichever stream is open under the id (`link.FrameSink`,
 `Streams.Credit`), so no route claims `attachment.credit`.
 Whether a terminal's bytes go over the link or its direct channel, and in
@@ -133,8 +136,18 @@ There are **two composition roots**, because the binary has two jobs:
 - `internal/server` builds the HTTP service `runner serve` runs (REST,
   WebSocket, api keys) — the template, unchanged.
 - `internal/cli` builds the host agent: it resolves `~/.oppenheimer`, picks
-  launchd or systemd by GOOS, wires the four contexts, and implements every
+  launchd or systemd by GOOS, wires the contexts, and implements every
   subcommand. `internal/command` parses the flags and calls it.
+
+What `runner run` keeps going is `internal/daemon`, which is not a root: `cli`
+hands it the contexts it wired (`daemon.Deps`) and it never imports `cli`. It
+has two scopes. The machine's is `Daemon`, one for the process. An account's is
+`linkHandler`, one per paired account, with that account's link, channels and
+commands under way. The commands an agent runs inside a session
+(`cli/delegate.go`) reach it over the local socket, and both sides take the
+bodies from `internal/localapi`. `internal/layout` holds the paths under
+`~/.oppenheimer`, the single-instance lock and the settings, which `cli` and
+`daemon` both read.
 
 On a paired host the agent's router is bound to a 0600 Unix socket
 (`~/.oppenheimer/run/runner.sock`) rather than a TCP port, because the host
@@ -151,7 +164,9 @@ on a different `net.Listener`.
 | `module.go`   | its own context, the wire, any `packages/go` module              | other contexts                   |
 | wire (`link`, `direct`) | each other, a context's `domain`, any `packages/go` module | a context's `app` or adapters |
 | `server`, `cli` | everything                                                     | `command`                        |
-| `command`     | `cli`, `server`, `config`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
+| `daemon`      | a context's module, `app` and `domain`, the wire, `layout`, `localapi`   | `cli`, `server`, `config`        |
+| `layout`, `localapi` | a context's `domain` and `app` constants                          | `cli`, `daemon`, any adapter     |
+| `command`     | `cli`, `daemon`, `server`, `config`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
 | `packages/go` | other `packages/go` modules                                      | any app                          |
 
 `internal/arch/arch_test.go` enforces the table. It walks every file, tests
@@ -245,9 +260,9 @@ socket with `1001 Going Away` before the HTTP drain.
 
 Everything `runner run` keeps going is a `lifecycle.Part`, started in order
 and stopped in reverse; nothing long-lived starts with a bare `go`. There are
-two groups. `App.parts` (`cli/run.go`) is the machine's: the work folder, the
+two groups. `Daemon.parts` (`daemon/run.go`) is the machine's: the work folder, the
 sessions and their loops, the updates, the links, the local socket.
-`App.linkLoop` (`cli/link.go`) is one account's, and runs inside the first:
+`Daemon.linkLoop` (`daemon/link.go`) is one account's, and runs inside the first:
 its WhatsApp device, its Telegram bot, the commands under way, the resends,
 the link. The local socket and the link are critical: the daemon ends without
 its socket, and an account's group ends when the console unpairs it. The
@@ -264,7 +279,7 @@ own. What an identity's link sends and accepts is its account's only: every
 writer on it reads the account's sessions through one
 `sessions/app.AccountSessions` view, and every command that names a session
 another account holds is refused before any route sees it
-(`cli.linkHandler.Message`).
+(`daemon.linkHandler.Message`).
 
 Each account's agents keep homes of their own, logins included, except the
 one account the machine was first paired with, which keeps the person's own
@@ -293,16 +308,16 @@ Each module, as the code stands, and whose it is:
 | Module | Today | Becomes | Why |
 | --- | --- | --- | --- |
 | `pairing` | one `config.json` and `host.key` in the runner home | per identity, `identities/<account>/`; the first identity also carries the machine's settings (channel, pin, work folder, preferences) | the key and the boot assertion are what a link authenticates as, one host per account; the settings are the machine's and are handed to the next identity when the first is unpaired |
-| `link`, and the link handlers in `cli` (`link*.go`) | one socket, one `linkHandler` | one each per identity, reconnecting independently | a host removed in one account ends that account's link only |
+| `link`, and the link handlers in `daemon` (`link*.go`) | one socket, one `linkHandler` | one each per identity, reconnecting independently | a host removed in one account ends that account's link only |
 | `sessions` (and the work folder's layout) | one service; the tenant (`<account>/<workspace>`) already in each worktree session's path | one service for the machine, each session recording the account that created it (`Session.Owner`); each link reads it through its own `AccountSessions` view | tmux, the state file and the refresh loop are the machine's; who a session reports to is the account's |
-| `link.Reporter`, `cli.credentialBroker`, the cloud ledger, `sessions/app.Children` | read the whole runner | the reporter and the broker are per link and refuse a session outside their view; the ledger records each start's account; a child takes its parent's account | an event, a token ask or a cloud status for another account's session would reach the wrong control-plane tenant |
+| `link.Reporter`, `daemon.credentialBroker`, the cloud ledger, `sessions/app.Children` | read the whole runner | the reporter and the broker are per link and refuse a session outside their view; the ledger records each start's account; a child takes its parent's account | an event, a token ask or a cloud status for another account's session would reach the wrong control-plane tenant |
 | `telegram`, `whatsapp` | one bot and one device, state under `state/` | per identity: the first identity keeps `state/telegram` and `state/whatsapp`, each other one gets its own under its identity folder | a channel is an account's: its messages belong to that account's bots |
 | `ports` (previews) | one reader of the session's listening sockets | shared; a listing or a tunnel names a session, so it is reachable only through that session's account's link (the inbound gate) | the sockets are the machine's, the session is the account's |
 | `devices` | one set of simulators and emulators, each held by one session | shared; a device's screen and input name a session, gated the same way | a device is held by one session at a time, which is one account's |
 | `desktop`, `direct` | the host's own screen; the browser's direct path | host-level; the direct path proves the identity's own key | the screen and its sharing switch are the machine's, shared by the one person who owns it; a direct path answers for the link it was offered on |
 | `host` (inventory, policies for exec, computer, browser and remote control) | gathered and kept once | host-level, reported on every link | the switches are files of the machine, set by its one owner (answers.md, 2026-11-24) whichever account's console turns them |
 | `updates`, `service`, `config`, `arch` | one | host-level, one for the machine | one binary, one service unit, one update channel |
-| `cli`'s local socket and single-instance lock | one | one for the machine; each request is keyed by the account of the session that calls it (`OPPENHEIMER_SESSION`) | a session's own commands act for its account; `runner sessions new --account` names one for a session the host's CLI makes |
+| `daemon`'s local socket and single-instance lock | one | one for the machine; each request is keyed by the account of the session that calls it (`OPPENHEIMER_SESSION`) | a session's own commands act for its account; `runner sessions new --account` names one for a session the host's CLI makes |
 | `scopes`, `apikeys`, `server` | `runner serve`'s template surface, not used by the host agent | unchanged | the host agent opens no TCP port and mints no keys |
 
 ## Adding a bounded context
