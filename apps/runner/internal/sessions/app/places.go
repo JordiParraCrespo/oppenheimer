@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -193,8 +195,8 @@ func (s *Service) makeRoom(in CreateInput, session domain.Session) (string, erro
 
 // checkout runs the stages only a worktree session has: its stores cloned
 // or fetched, then its worktrees added. A folder session has neither. A
-// session over several repositories still walks each stage once, every
-// repository in turn inside it, so the console's stepper reads the same
+// session over several repositories still walks each stage once, its
+// repositories side by side inside it, so the console's stepper reads the same
 // `clone, worktree` whatever the count.
 func (s *Service) checkout(ctx context.Context, in CreateInput, session domain.Session, run stageRunner) error {
 	if session.Place != domain.PlaceWorktree {
@@ -208,24 +210,29 @@ func (s *Service) checkout(ctx context.Context, in CreateInput, session domain.S
 		download = download || !s.worktrees.Has(session.RepositoryOf(checkout))
 	}
 	if err := run(domain.StageEvent{Stage: domain.StageClone, Download: download}, func() error {
-		for i, checkout := range checkouts {
-			if err := s.worktrees.Ensure(ctx, session.RepositoryOf(checkout), inputs[i].Remote, in.fetchRef(inputs[i])); err != nil {
-				return err
-			}
-		}
-		return nil
+		return each(ctx, checkouts, func(ctx context.Context, i int, checkout domain.Checkout) error {
+			return s.worktrees.Ensure(ctx, session.RepositoryOf(checkout), inputs[i].Remote, in.fetchRef(inputs[i]))
+		})
 	}); err != nil {
 		return err
 	}
 	return run(domain.StageEvent{Stage: domain.StageWorktree}, func() error {
-		for i, checkout := range checkouts {
-			if err := s.worktrees.Add(ctx, session.RepositoryOf(checkout), checkout.Worktree,
-				session.Branch, checkout.BaseBranch, inputs[i].StartCommit, !in.Existing); err != nil {
-				return err
-			}
-		}
-		return nil
+		return each(ctx, checkouts, func(ctx context.Context, i int, checkout domain.Checkout) error {
+			return s.worktrees.Add(ctx, session.RepositoryOf(checkout), checkout.Worktree,
+				session.Branch, checkout.BaseBranch, inputs[i].StartCommit, !in.Existing)
+		})
 	})
+}
+
+// each runs do for every checkout side by side: a session over several
+// repositories waits for the slowest, not for their sum. The first that fails
+// ends the others and is the error answered.
+func each(ctx context.Context, checkouts []domain.Checkout, do func(context.Context, int, domain.Checkout) error) error {
+	group, ctx := errgroup.WithContext(ctx)
+	for i, checkout := range checkouts {
+		group.Go(func() error { return do(ctx, i, checkout) })
+	}
+	return group.Wait()
 }
 
 // closePlace is the rest of a Close once the terminal is gone. A folder

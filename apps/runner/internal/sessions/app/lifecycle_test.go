@@ -6,8 +6,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/fake"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/manifest"
@@ -42,7 +44,16 @@ func (m *memoryStore) Save(sessions []domain.Session) error {
 
 func newFakeHarness(t *testing.T) *fakeHarness {
 	t.Helper()
-	terminals, worktrees := fake.NewTerminals(), fake.NewWorktrees()
+	worktrees := fake.NewWorktrees()
+	h := newFakeHarnessWith(t, worktrees)
+	h.worktrees = worktrees
+	return h
+}
+
+// newFakeHarnessWith is newFakeHarness over a git of the test's own.
+func newFakeHarnessWith(t *testing.T, worktrees app.Worktrees) *fakeHarness {
+	t.Helper()
+	terminals := fake.NewTerminals()
 	events, store, files, places := &recorder{}, &memoryStore{}, fake.NewFiles(), fake.NewPlaces()
 	svc, err := app.New(app.Options{
 		Terminals: terminals, Worktrees: worktrees, Classifier: manifest.New(manifest.Options{}),
@@ -55,7 +66,7 @@ func newFakeHarness(t *testing.T) *fakeHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fakeHarness{svc: svc, terminals: terminals, worktrees: worktrees, events: events, store: store, files: files, places: places}
+	return &fakeHarness{svc: svc, terminals: terminals, events: events, store: store, files: files, places: places}
 }
 
 func (h *fakeHarness) open(t *testing.T) domain.Session {
@@ -850,7 +861,9 @@ func TestCreateOverTwoRepositoriesChecksOutEachAndStartsAboveThem(t *testing.T) 
 			t.Fatalf("%s is on %q, want %q", checkout.Repo, branch, session.Branch)
 		}
 	}
-	if got := h.worktrees.FetchedRefs(); !slices.Equal(got, []string{"main", "develop"}) {
+	got := h.worktrees.FetchedRefs()
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"develop", "main"}) {
 		t.Fatalf("fetched %v, want each checkout's own base", got)
 	}
 	if launched := h.terminals.Launches[session.Target(0)]; launched.Dir != session.Dir || session.Cwd() != session.Dir {
@@ -1077,4 +1090,49 @@ func TestALateCommandDoesNotReopenAClosedSession(t *testing.T) {
 			}
 		})
 	}
+}
+
+// meetingWorktrees is a git whose clones, and then whose checkouts, each wait
+// for the other repository's to have begun.
+type meetingWorktrees struct {
+	*fake.Worktrees
+	clones, checkouts sync.WaitGroup
+}
+
+func meet(at *sync.WaitGroup) error {
+	at.Done()
+	met := make(chan struct{})
+	go func() { at.Wait(); close(met) }()
+	select {
+	case <-met:
+		return nil
+	case <-time.After(5 * time.Second):
+		return errors.New("the other repository's had not begun")
+	}
+}
+
+func (w *meetingWorktrees) Ensure(ctx context.Context, repo domain.Repository, remote, ref string) error {
+	if err := meet(&w.clones); err != nil {
+		return err
+	}
+	return w.Worktrees.Ensure(ctx, repo, remote, ref)
+}
+
+func (w *meetingWorktrees) Add(ctx context.Context, repo domain.Repository, path, branch, base, from string, newBranch bool) error {
+	if err := meet(&w.checkouts); err != nil {
+		return err
+	}
+	return w.Worktrees.Add(ctx, repo, path, branch, base, from, newBranch)
+}
+
+// A session over two repositories clones both at once and checks both out at
+// once. Regresses if one waits for the other: a person waits for the sum of the
+// downloads.
+func TestCreateGetsTwoRepositoriesReadyTogether(t *testing.T) {
+	git := &meetingWorktrees{Worktrees: fake.NewWorktrees()}
+	git.clones.Add(2)
+	git.checkouts.Add(2)
+	h := newFakeHarnessWith(t, git)
+
+	h.openTwo(t)
 }

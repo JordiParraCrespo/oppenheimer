@@ -19,6 +19,10 @@ import (
 // removes once the add has finished. Still there, the add was killed.
 const lockInitializing = "initializing"
 
+// lockAdding is the reason git gives a worktree added with --lock, which is
+// how register adds one. git 2.34 is the first that takes another reason.
+const lockAdding = "added with --lock"
+
 // lockClaiming is the runner's own, for the same purpose, on a spare it is
 // making into a session's worktree (claim).
 const lockClaiming = "claimed by a session that is being created"
@@ -49,13 +53,15 @@ type found struct {
 	reason string
 }
 
-// unmade reports a worktree git was killed while adding, or a claim was cut
-// short while checking out. What it wrote is some
+// unmade reports a worktree whose making was cut short. What is there is some
 // of the files, perhaps no `.git` among them, and the dead git's lock on the
 // index, so it is made again rather than completed. No agent starts in a
 // worktree before the lock is gone, so there is no work in it.
 func (r *worktreeRecord) unmade() bool {
-	return r != nil && r.locked && (r.lockReason == lockInitializing || r.lockReason == lockClaiming)
+	if r == nil || !r.locked {
+		return false
+	}
+	return r.lockReason == lockInitializing || r.lockReason == lockAdding || r.lockReason == lockClaiming
 }
 
 // worktreeRecord is one entry of `git worktree list --porcelain`.

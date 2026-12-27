@@ -27,6 +27,9 @@ type spare struct {
 	// done closes when the making ends, ready or not. A spare found on disk
 	// rather than made here has none.
 	done chan struct{}
+	// wanted is set by the create that waits for it: one spare serves one
+	// create, and the others are sooner done with a worktree of their own.
+	wanted bool
 }
 
 // awaitSpare waits, before a create takes the store's lock, for a spare that
@@ -36,8 +39,12 @@ type spare struct {
 func (c *Client) awaitSpare(ctx context.Context, store string) {
 	c.mu.Lock()
 	s := c.spares[store]
+	wait := s != nil && s.done != nil && !s.wanted
+	if wait {
+		s.wanted = true
+	}
 	c.mu.Unlock()
-	if s == nil || s.done == nil {
+	if !wait {
 		return
 	}
 	select {
@@ -50,11 +57,33 @@ func (c *Client) sparePath(store string) string {
 	return c.layout.Spare(store)
 }
 
-// claim moves store's spare to path and checks out branch there, cut from
-// start. It reports false, having left nothing at path, when there is no
-// spare ready or taking it failed: the caller then adds a worktree the
-// ordinary way. The store's lock is held.
-func (c *Client) claim(ctx context.Context, store, path, branch, start string) bool {
+// fromSpare makes the worktree out of store's spare, and reports false, with
+// nothing left at its path, when there is no spare ready or it could not be
+// used: the worktree is then made the ordinary way.
+func (c *Client) fromSpare(ctx context.Context, store string, want wanted) (bool, error) {
+	checkout, err := c.claim(ctx, store, want)
+	if err != nil || checkout == nil {
+		return false, err
+	}
+	err = c.fill(ctx, store, want.path, checkout)
+	if err != nil && ctx.Err() != nil {
+		return false, err
+	}
+	return err == nil, nil
+}
+
+// claim moves store's spare to where the worktree is wanted and answers the
+// checkout that puts it on its branch, nil when no spare was taken. Something
+// already at the path is register's to judge.
+func (c *Client) claim(ctx context.Context, store string, want wanted) ([]string, error) {
+	release, err := c.lock(ctx, store)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	if at, err := c.inspect(ctx, store, want.path, want.branch); err != nil || at.kind != vacant {
+		return nil, err
+	}
 	c.mu.Lock()
 	s := c.spares[store]
 	switch {
@@ -64,7 +93,7 @@ func (c *Client) claim(ctx context.Context, store, path, branch, start string) b
 		s = &spare{path: c.sparePath(store)}
 	case !s.ready:
 		c.mu.Unlock()
-		return false
+		return nil, nil
 	default:
 		delete(c.spares, store)
 	}
@@ -73,44 +102,37 @@ func (c *Client) claim(ctx context.Context, store, path, branch, start string) b
 	// checking a new one out at the same path right now, outside the store's
 	// lock: what is on disk decides, not what this process remembers.
 	if !c.finished(ctx, store, s.path) {
-		return false
+		return nil, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(want.path), 0o700); err != nil {
+		return nil, domain.ErrWorktree.WithDetail("create %s: %v", filepath.Dir(want.path), err).WithCause(err)
 	}
 
-	// Locked from before it moves until it is whole, so that a claim cut short
-	// anywhere is known for one (unmade). The short steps are not cut: between
+	// Locked from before it moves until it is whole (fill), so that a claim cut
+	// short anywhere is known for one (unmade). These steps are not cut: between
 	// git's rename and its record of it, nobody can find the worktree again.
 	quick, whole := command{timeout: quickTimeout, dir: store}, context.WithoutCancel(ctx)
 	if _, err := c.run(whole, quick, "worktree", "lock", "--reason", lockClaiming, s.path); err != nil {
 		c.discard(ctx, store, s.path)
-		return false
+		return nil, nil
 	}
-	if _, err := c.run(whole, quick, "worktree", "move", "--force", "--force", s.path, path); err != nil {
+	if _, err := c.run(whole, quick, "worktree", "move", "--force", "--force", s.path, want.path); err != nil {
 		c.discard(ctx, store, s.path)
-		return false
+		return nil, nil
 	}
-	err := c.checkoutSession(ctx, store, path, branch, start)
-	if err == nil {
-		// One left locked would be taken for half made, with an agent in it.
-		_, err = c.run(whole, quick, "worktree", "unlock", path)
-	}
-	if err != nil {
-		c.discard(ctx, store, path)
-		return false
-	}
-	return true
+	return c.cutBranch(ctx, store, want), nil
 }
 
-// checkoutSession puts a worktree that is detached somewhere — a spare just
-// moved into place, or one a claim cut short left there — on the session's
-// new branch, cut from start. Only the files that differ are written.
-func (c *Client) checkoutSession(ctx context.Context, store, path, branch, start string) error {
+// cutBranch is the checkout that puts a worktree detached somewhere (a spare
+// moved into place, or one a claim cut short left there) on the session's new
+// branch. Only the files that differ are written.
+func (c *Client) cutBranch(ctx context.Context, store string, want wanted) []string {
 	flag := "-b"
-	if c.leftoverBranch(ctx, store, branch, start) {
+	if c.leftoverBranch(ctx, store, want.branch, want.start) {
 		flag = "-B"
 	}
-	// --no-track for the reason Add gives.
-	_, err := c.run(ctx, command{timeout: fetchTimeout, dir: path}, "checkout", "--quiet", "--no-track", flag, branch, start)
-	return err
+	// --no-track for the reason register gives.
+	return []string{"checkout", "--quiet", "--no-track", flag, want.branch, want.start}
 }
 
 // discard removes a worktree the runner made and no session holds.
@@ -187,7 +209,13 @@ func (c *Client) prepare(ctx context.Context, store, base, path string) error {
 	// The checkout runs without the store's lock: it writes only the
 	// spare's own index and files, and a create for another session must not
 	// wait behind it.
-	if _, err := c.run(ctx, command{timeout: fetchTimeout, dir: path}, "reset", "--hard", "--quiet"); err != nil {
+	done, err := c.turn(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = c.run(ctx, command{timeout: fetchTimeout, dir: path}, "reset", "--hard", "--quiet")
+	done()
+	if err != nil {
 		c.discard(ctx, store, path)
 		return err
 	}

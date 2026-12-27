@@ -49,8 +49,8 @@ func smudge(t *testing.T, store, script string) {
 // cutShort leaves what a create leaves at the session's path when it ends
 // half-way through writing the files: of a worktree being added, or of a spare
 // being claimed; by a cancel, or with git killed outright, as a runner that
-// dies takes it.
-func cutShort(t *testing.T, claim, kill bool) (*gitadapter.Client, domain.Layout, string) {
+// dies takes it. An older runner had git write the files as it added.
+func cutShort(t *testing.T, claim, kill, olderRunner bool) (*gitadapter.Client, domain.Layout, string) {
 	t.Helper()
 	ctx := t.Context()
 	remote := origin(t)
@@ -85,7 +85,11 @@ func cutShort(t *testing.T, claim, kill bool) (*gitadapter.Client, domain.Layout
 	if kill {
 		smudge(t, store, "kill -KILL 0")
 		args, dir := []string{"worktree", "add", "--no-track", "-b", cutBranch, path, "origin/main"}, store
-		if claim {
+		switch {
+		case !olderRunner && !claim:
+			git(t, store, "worktree", "add", "--lock", "--no-checkout", "--no-track", "-b", cutBranch, path, "origin/main")
+			args, dir = []string{"checkout", "HEAD", "--"}, path
+		case claim:
 			git(t, store, "worktree", "lock", "--reason", gitadapter.LockClaiming, spareOf(layout))
 			git(t, store, "worktree", "move", "--force", "--force", spareOf(layout), path)
 			args, dir = []string{"checkout", "--no-track", "-b", cutBranch, "origin/main"}, path
@@ -117,12 +121,13 @@ func cutShort(t *testing.T, claim, kill bool) (*gitadapter.Client, domain.Layout
 	return c, layout, path
 }
 
-func eachCut(t *testing.T, run func(t *testing.T, claim, kill bool)) {
-	for name, cut := range map[string]struct{ claim, kill bool }{
+func eachCut(t *testing.T, run func(t *testing.T, claim, kill, olderRunner bool)) {
+	for name, cut := range map[string]struct{ claim, kill, olderRunner bool }{
 		"an add, cancelled": {}, "an add, killed": {kill: true},
-		"a claim, cancelled": {claim: true}, "a claim, killed": {claim: true, kill: true},
+		"an add of an older runner, killed": {kill: true, olderRunner: true},
+		"a claim, cancelled":                {claim: true}, "a claim, killed": {claim: true, kill: true},
 	} {
-		t.Run(name, func(t *testing.T) { run(t, cut.claim, cut.kill) })
+		t.Run(name, func(t *testing.T) { run(t, cut.claim, cut.kill, cut.olderRunner) })
 	}
 }
 
@@ -131,8 +136,8 @@ func eachCut(t *testing.T, run func(t *testing.T, claim, kill bool)) {
 // index failed the first restart, and the second started the agent among
 // missing files.
 func TestTheNextAddMakesAWorktreeCutShortWhole(t *testing.T) {
-	eachCut(t, func(t *testing.T, claim, kill bool) {
-		c, layout, path := cutShort(t, claim, kill)
+	eachCut(t, func(t *testing.T, claim, kill, olderRunner bool) {
+		c, layout, path := cutShort(t, claim, kill, olderRunner)
 
 		if err := c.Add(t.Context(), repo, path, cutBranch, "main", "", true); err != nil {
 			t.Fatalf("add again: %v", err)
@@ -157,8 +162,8 @@ func TestTheNextAddMakesAWorktreeCutShortWhole(t *testing.T) {
 // asked, which reads the files half written as somebody's changes and refuses:
 // the session is gone from the console and its checkout stays for good.
 func TestAWorktreeCutShortIsRemoved(t *testing.T) {
-	eachCut(t, func(t *testing.T, claim, kill bool) {
-		c, layout, path := cutShort(t, claim, kill)
+	eachCut(t, func(t *testing.T, claim, kill, olderRunner bool) {
+		c, layout, path := cutShort(t, claim, kill, olderRunner)
 
 		if err := c.RemoveUnfinished(t.Context(), repo, path, cutBranch, ""); err != nil {
 			t.Fatalf("remove: %v", err)

@@ -1,0 +1,146 @@
+//go:build unix
+
+package git_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	gitadapter "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/git"
+)
+
+// Sessions started together on one repository share a fetch, and one started
+// later fetches again. Regresses if each fetches in turn, which had the tenth
+// wait for ten round trips to GitHub; or if a fetch from before a session was
+// asked for is taken for it, which cuts it from a base that has moved.
+func TestSessionsStartedTogetherShareAFetch(t *testing.T) {
+	remote := origin(t)
+	c, layout := client(t)
+	if err := c.Ensure(t.Context(), repo, remote, "main"); err != nil {
+		t.Fatal(err)
+	}
+	c.Wait()
+	store := layout.Store(repo)
+	asked := filepath.Join(t.TempDir(), "asked")
+	pack := filepath.Join(t.TempDir(), "pack")
+	if err := os.WriteFile(pack, []byte("#!/bin/sh\necho >> '"+asked+"'\nexec git-upload-pack \"$@\"\n"), 0o700); err != nil { //nolint:gosec // a script git runs
+		t.Fatal(err)
+	}
+	git(t, store, "config", "remote.origin.uploadpack", pack)
+	fetches := func() int {
+		out, _ := os.ReadFile(asked)
+		return strings.Count(string(out), "\n")
+	}
+
+	release, err := gitadapter.Lock(c, t.Context(), store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var starting sync.WaitGroup
+	for range 5 {
+		starting.Go(func() {
+			if err := c.Ensure(t.Context(), repo, remote, "main"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	time.Sleep(200 * time.Millisecond) // each has asked, and waits for the store
+	release()
+	starting.Wait()
+	if got := fetches(); got != 1 {
+		t.Fatalf("five sessions started together fetched %d times, want once", got)
+	}
+
+	if err := c.Ensure(t.Context(), repo, remote, "main"); err != nil {
+		t.Fatal(err)
+	}
+	if got := fetches(); got != 2 {
+		t.Fatalf("a session started later fetched %d times, want once", got-1)
+	}
+}
+
+// A session is ready while another's files are still being written. Regresses
+// if a checkout holds the store: sessions started together on a large
+// repository then get ready one after another.
+func TestACheckoutHoldsUpNoOtherSession(t *testing.T) {
+	remote := origin(t)
+	commitFiles(t, remote, map[string]string{".gitattributes": "slow.txt filter=slow\n", "slow.txt": "one\n"})
+	c, layout := client(t)
+	if err := c.Ensure(t.Context(), repo, remote, "main"); err != nil {
+		t.Fatal(err)
+	}
+	c.Wait()
+	first, finish := filepath.Join(t.TempDir(), "first"), filepath.Join(t.TempDir(), "finish")
+	smudge(t, layout.Store(repo),
+		"if mkdir '"+first+"' 2>/dev/null; then while [ ! -e '"+finish+"' ]; do sleep 0.01; done; fi; cat")
+
+	slow := make(chan error, 1)
+	go func() {
+		slow <- c.Add(t.Context(), repo, checkout(layout, "slow"), "oppenheimer/slow", "main", "", true)
+	}()
+	for deadline := time.Now().Add(10 * time.Second); !c.Exists(first); {
+		if time.Now().After(deadline) {
+			t.Fatal("the first checkout never began")
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	quick := make(chan error, 1)
+	go func() {
+		quick <- c.Add(t.Context(), repo, checkout(layout, "quick"), "oppenheimer/quick", "main", "", true)
+	}()
+	select {
+	case err := <-quick:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the second session waited for the first one's files")
+	}
+	if err := os.WriteFile(finish, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-slow; err != nil {
+		t.Fatal(err)
+	}
+	for _, slug := range []string{"slow", "quick"} {
+		if out := git(t, checkout(layout, slug), "status", "--porcelain"); out != "" {
+			t.Errorf("%s is not whole:\n%s", slug, out)
+		}
+	}
+}
+
+// A checkout that fails leaves nothing behind, and the session's next create
+// starts clean. Regresses if the worktree stays, registered, on its branch and
+// without its files.
+func TestACheckoutThatFailsLeavesNoWorktree(t *testing.T) {
+	remote := origin(t)
+	commitFiles(t, remote, map[string]string{".gitattributes": "slow.txt filter=slow\n", "slow.txt": "one\n"})
+	c, layout := client(t)
+	if err := c.Ensure(t.Context(), repo, remote, "main"); err != nil {
+		t.Fatal(err)
+	}
+	c.Wait()
+	store, path := layout.Store(repo), checkout(layout, "one")
+	git(t, store, "config", "filter.slow.required", "true")
+	smudge(t, store, "exit 1")
+
+	if err := c.Add(t.Context(), repo, path, cutBranch, "main", "", true); err == nil {
+		t.Fatal("a checkout that could not write its files passed")
+	}
+	if list := git(t, store, "worktree", "list", "--porcelain"); c.Exists(path) || strings.Contains(list, path) {
+		t.Fatalf("the worktree is still there:\n%s", list)
+	}
+
+	smudge(t, store, "cat")
+	if err := c.Add(t.Context(), repo, path, cutBranch, "main", "", true); err != nil {
+		t.Fatalf("add again: %v", err)
+	}
+	if out := git(t, path, "status", "--porcelain"); out != "" {
+		t.Fatalf("not whole:\n%s", out)
+	}
+}

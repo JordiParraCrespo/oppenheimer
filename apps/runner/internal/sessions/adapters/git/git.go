@@ -45,6 +45,11 @@ const (
 	endGrace = 3 * time.Second
 )
 
+// maxCheckouts is how many worktrees' files are written at once: each checkout
+// already has a worker per core. A clone or a fetch is not counted, or a few
+// slow ones would hold up a session on a repository that is already here.
+const maxCheckouts = 4
+
 // SessionEnv is the variable the credential helper reads to say which
 // session it is asking for. A tmux session carries it in its environment; a
 // git command this package runs on a session's behalf carries it here.
@@ -86,7 +91,16 @@ type Client struct {
 	// deepening holds, under mu, the stores fetched shallow whose history is
 	// still being fetched (deepen), by path; the channel closes when it lands.
 	deepening map[string]chan struct{}
+
+	// fetched is, under mu, when the last fetch of a ref that worked began.
+	fetched map[fetchKey]time.Time
+
+	// checkouts holds a token for each checkout writing files (turn).
+	checkouts chan struct{}
 }
+
+// fetchKey is one ref of a store, as fetched from one remote.
+type fetchKey struct{ store, remote, ref string }
 
 // Options configure the client.
 type Options struct {
@@ -107,7 +121,8 @@ func New(opts Options) *Client {
 	return &Client{
 		layout: opts.Layout, binary: binary, credentialHelper: opts.CredentialHelper,
 		stores: map[string]chan struct{}{}, prewarm: opts.Spares, spares: map[string]*spare{},
-		deepening: map[string]chan struct{}{},
+		deepening: map[string]chan struct{}{}, fetched: map[fetchKey]time.Time{},
+		checkouts: make(chan struct{}, maxCheckouts),
 	}
 }
 
