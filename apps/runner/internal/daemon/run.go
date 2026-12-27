@@ -43,6 +43,10 @@ func (d *Daemon) Run(ctx context.Context, logger *slog.Logger, opts RunOptions) 
 	}
 	defer stopped()
 
+	if d.devices, err = d.FindDevices(); err != nil {
+		return err
+	}
+
 	// A layout a newer runner wrote is refused whole; an older runner's one
 	// identity moves into the registry before anything reads it.
 	if _, err := d.Identities.Version(); err != nil {

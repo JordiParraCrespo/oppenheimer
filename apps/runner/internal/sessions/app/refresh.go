@@ -1,0 +1,271 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+)
+
+// Refresh re-reads window 0 of one session and updates the state and the
+// login URL. It is what a single-session read calls; the poll loop uses
+// RefreshAll, which lists the tmux server once for every session.
+//
+// What it sees is an observation, not a decision: it is dropped if a command
+// wrote the session meanwhile, and it never moves a session out of
+// `stopped` or `closed`.
+func (s *Service) Refresh(ctx context.Context, id string) (domain.Session, error) {
+	session, rev, err := s.recordedAt(id)
+	if err != nil {
+		return domain.Session{}, err
+	}
+	if !session.State.Live() {
+		return session, nil
+	}
+	alive, err := s.terminals.Has(ctx, session.TmuxName())
+	if err != nil {
+		return session, err
+	}
+	if !alive {
+		// The tmux session is gone — a host reboot, or someone killed it.
+		// The worktree is intact, so this is `stopped`, not `closed`.
+		next := s.observe(session, rev, observation{state: domain.StateStopped})
+		s.reportDecision(next, "")
+		return next, nil
+	}
+	screen, err := s.terminals.Capture(ctx, session.Target(0))
+	if err != nil {
+		return session, err
+	}
+	s.scanWatches(session.ID, screen.Body)
+	next := s.observe(session, rev, s.observer.observe(session, screen))
+	s.reportDecision(next, screen.Body)
+	return next, nil
+}
+
+// RefreshAll refreshes every live session and returns the whole list, newest
+// first. It is the poll loop's pass: one `list-panes` for the host, which
+// says which tmux sessions are still there and what title each agent set,
+// then one `capture-pane` per session that is. A session missing from the
+// listing is `stopped`. When the listing itself fails nothing is marked
+// stopped: not being able to ask is not an answer.
+func (s *Service) RefreshAll(ctx context.Context) ([]domain.Session, error) {
+	type seen struct {
+		session domain.Session
+		rev     uint64
+	}
+	s.mu.Lock()
+	var live []seen
+	for id, session := range s.sessions {
+		if session.State.Live() {
+			live = append(live, seen{session: session.Clone(), rev: s.revs[id]})
+		}
+	}
+	s.mu.Unlock()
+	// A session that stopped, closed or went since the last pass takes its
+	// watches with it.
+	s.pruneWatches()
+	if len(live) == 0 {
+		return s.List(), nil
+	}
+
+	panes, err := s.terminals.Panes(ctx)
+	if err != nil {
+		return s.List(), err
+	}
+	present := map[string]bool{}
+	titles := map[string]string{}
+	for _, pane := range panes {
+		present[pane.Session] = true
+		// `<name>:0` addresses window 0's active pane.
+		if pane.Window == 0 && (pane.Active || titles[pane.Session] == "") {
+			titles[pane.Session] = pane.Title
+		}
+	}
+
+	var errs []error
+	for _, item := range live {
+		session := item.session
+		name := session.TmuxName()
+		if !present[name] {
+			s.reportDecision(s.observe(session, item.rev, observation{state: domain.StateStopped}), "")
+			continue
+		}
+		body, err := s.terminals.CaptureBody(ctx, session.Target(0))
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		s.scanWatches(session.ID, body)
+		obs := s.observer.observe(session, Screen{Body: body, Title: titles[name]})
+		s.reportDecision(s.observe(session, item.rev, obs), body)
+	}
+	return s.List(), errors.Join(errs...)
+}
+
+// ReportFirstPrompts is the poll loop's other job: for each session launched
+// with no task, the first message the person typed into the agent, read off
+// the agent's own transcript (never the PTY) and reported once as
+// `prompt.first`, which is what the control plane names the session from.
+//
+// The session is marked reported only when the control plane acknowledges the
+// message. Until then it is in flight, and not offered again by this process;
+// a runner that ends first (an update, a reboot) offers it again, which the
+// control plane absorbs (a named session is not renamed), where marking it
+// earlier could lose it. One pass at a time, so two never both offer it.
+func (s *Service) ReportFirstPrompts() {
+	if s.transcripts == nil {
+		return
+	}
+	s.prompting.Lock()
+	defer s.prompting.Unlock()
+	s.mu.Lock()
+	publisher := s.publisher
+	var waiting []domain.Session
+	for id, session := range s.sessions {
+		if session.AwaitsFirstPrompt() && !s.inFlight[id] {
+			waiting = append(waiting, session.Clone())
+		}
+	}
+	s.mu.Unlock()
+	for _, session := range waiting {
+		reader := s.readersOf(session).Transcripts
+		if reader == nil {
+			continue
+		}
+		text := domain.FirstPromptText(reader.FirstPrompt(session.Agent, session.Launch.Conversation))
+		if text == "" {
+			continue
+		}
+		s.mu.Lock()
+		s.inFlight[session.ID] = true
+		s.mu.Unlock()
+		if !publisher.FirstPrompt(session, text, func() { s.promptReported(session.ID) }) {
+			s.mu.Lock()
+			delete(s.inFlight, session.ID)
+			s.mu.Unlock()
+		}
+	}
+}
+
+// promptReported records that the control plane has a session's first
+// message, so no pass offers it again, in this process or the next.
+func (s *Service) promptReported(id string) {
+	s.commit(id, func(cur domain.Session, known bool) (domain.Session, bool) {
+		delete(s.inFlight, id)
+		if !known || cur.PromptReported {
+			return cur, false
+		}
+		cur.PromptReported = true
+		return cur, true
+	})
+}
+
+// BlockedConfirmAfter is how long an agent stays blocked before observe
+// announces it once more. A state is announced when it changes, but the
+// control plane takes a block as waiting on the person only from its second
+// report (`session-group.policy.ts`), so that one screen cannot claim it: a
+// blocked agent announced once would never come to wait on anyone. It is
+// short because that second report is when the person is told; the session
+// loop looks again this soon after it sees an agent block.
+const BlockedConfirmAfter = 3 * time.Second
+
+// confirmDueLocked reports whether a session seen in the same state again is
+// a block to announce a second time now, and records it as confirmed. A
+// block first seen in this process with no start recorded (one the runner
+// restarted under) starts its clock here. Callers hold mu.
+func (s *Service) confirmDueLocked(id string, state domain.State) bool {
+	if state != domain.StateBlocked || s.confirmed[id] {
+		return false
+	}
+	since, ok := s.blockedSince[id]
+	if !ok {
+		s.blockedSince[id] = s.now()
+		return false
+	}
+	if s.now().Sub(since) < BlockedConfirmAfter {
+		return false
+	}
+	s.confirmed[id] = true
+	delete(s.blockedSince, id)
+	return true
+}
+
+// NextConfirmation is how long until the earliest block still waiting to be
+// announced a second time is due, and false when none is: when a loop that
+// refreshes sessions should look again so a block is confirmed on time.
+func (s *Service) NextConfirmation() (time.Duration, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var next time.Duration
+	found := false
+	for id, since := range s.blockedSince {
+		// A session closed or stopped by a command while blocked is never
+		// looked at again, so its entry ends here.
+		if cur, ok := s.sessions[id]; !ok || cur.State != domain.StateBlocked {
+			delete(s.blockedSince, id)
+			continue
+		}
+		due := max(BlockedConfirmAfter-s.now().Sub(since), 0)
+		if !found || due < next {
+			next, found = due, true
+		}
+	}
+	return next, found
+}
+
+// observe applies what a refresh saw, as a compare-and-set against the record
+// it read at revision seen. It writes nothing (no store, no revision, no
+// `Updated`) when the session was written since, when a command is working
+// on it, when it is already stopped or closed, or when what was seen is what
+// is stored. Otherwise the change is applied to the current record, not to
+// the refresh's copy, so a window opened meanwhile is kept, and announced.
+func (s *Service) observe(session domain.Session, seen uint64, obs observation) domain.Session {
+	state, loginURL := obs.state, obs.loginURL
+	var confirm, stateChanged bool
+	next, changed, publisher := s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
+		switch {
+		case !known:
+			return session, false
+		case !cur.State.Live(), s.revs[session.ID] != seen, s.busy[session.ID] > 0:
+			return cur, false
+		case cur.State == state && (loginURL == "" || cur.LoginURL == loginURL) && sameWord(cur.Program, obs.program):
+			confirm = s.confirmDueLocked(session.ID, state)
+			return cur, false
+		}
+		delete(s.confirmed, session.ID)
+		delete(s.blockedSince, session.ID)
+		if state == domain.StateBlocked {
+			s.blockedSince[session.ID] = s.now()
+		}
+		stateChanged = cur.State != state
+		cur.State = state
+		if loginURL != "" {
+			cur.LoginURL = loginURL
+		}
+		cur.Program = obs.program
+		if stateChanged {
+			// How long a session has been blocked is what moves it to
+			// waiting-on-you; the agent rewording its message is not a new
+			// state, so it does not restart that clock.
+			cur.Updated = s.now().UTC()
+		}
+		return cur, true
+	})
+	if confirm {
+		publisher.SessionChanged(next)
+	}
+	if !changed {
+		return next
+	}
+	// Only a live session is ever observed, so a non-live state here is
+	// the moment it ended.
+	if !state.Live() {
+		s.discardFiles(next.ID)
+		s.watches.drop(next.ID)
+	}
+	publisher.SessionChanged(next)
+	s.announced(next, stateChanged)
+	return next
+}

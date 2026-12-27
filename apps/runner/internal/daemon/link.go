@@ -144,7 +144,7 @@ func (d *Daemon) linkLoop(ctx context.Context, logger *slog.Logger, identity pai
 		daemon: d, identity: identity, logger: logger, pairing: pairing, primary: primary,
 		decided:   map[string]bool{},
 		bootToken: pairing.BootToken, life: life, endLife: endLife, lanes: newLanes(),
-		devices: d.Devices,
+		devices: d.devices,
 		ports:   d.Ports,
 		desktop: d.Desktop,
 		served:  d.linkServed,
