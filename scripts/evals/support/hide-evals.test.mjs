@@ -1,0 +1,74 @@
+/**
+ * An agent under test works in a checkout without the evals, and the practices run there at the end
+ * of its task. Here the real command runs in a small repository whose ledgers count eval files.
+ */
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { devNull } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { checkout, ROOT } from '../../practice-review/review-harness.mjs';
+import { hideEvals } from './hide-evals.mjs';
+
+/** As on a machine where git has no name for whoever commits. */
+process.env.GIT_CONFIG_GLOBAL = devNull;
+
+const ANSWERS = 'scripts/evals/one/run.mjs';
+/** `pnpm check:practices` runs it too, and the questions name the evals among other files. */
+const QUESTIONS_TEST = 'scripts/practices/questions.test.mjs';
+
+/** A practice against `debugger` in the files whose path matches. */
+const noDebuggerIn = (paths) => `export default {
+  rule: 'README.md#Rules', fix: 'Take it out.', reads: (path) => ${paths}.test(path),
+  on: { DebuggerStatement: (node, file) => file.hit(node, 'a debugger statement') },
+};`;
+
+// Regression: the agent was stopped at the end of its task for files that it had never seen.
+test('the practices hold in a checkout without the evals, and nothing of the evals is in its diff', () => {
+  const { root, git, write } = checkout({
+    [ANSWERS]: 'debugger;\n',
+    '.claude/settings.json': '{}',
+    'src/a.mjs': 'debugger;\n',
+    'scripts/practices/everywhere.mjs': noDebuggerIn(/^(src|scripts\/evals)\//),
+    'scripts/practices/everywhere.ledger.json': JSON.stringify({ [ANSWERS]: 1, 'src/a.mjs': 1 }),
+    'scripts/practices/in-evals.mjs': noDebuggerIn(/^scripts\/evals\//),
+    'scripts/practices/in-evals.ledger.json': JSON.stringify({ [ANSWERS]: 1 }),
+    'scripts/practices/questions/code.json': JSON.stringify([
+      { id: 'why', rule: 'README.md#Rules', paths: ['{src,scripts/evals/*}/*.mjs'], ask: 'Why?' },
+    ]),
+    [QUESTIONS_TEST]: readFileSync(join(ROOT, QUESTIONS_TEST), 'utf8'),
+  });
+  const assertPasses = (...command) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, command, {
+      cwd: root,
+      encoding: 'utf8',
+      // With it, a test file answers in a format that only the runner reads.
+      env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+    });
+    assert.equal(status, 0, stdout + stderr);
+  };
+
+  // As on a machine that signs every commit and has a hook check it.
+  git('config', 'commit.gpgsign', 'true');
+  git('config', 'gpg.program', 'false');
+  writeFileSync(join(root, '.git/hooks/pre-commit'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+
+  // An eval may turn hooks off in the checkout first, which is no change of the agent's either.
+  write('.claude/settings.json', '{ "hooks": {} }');
+
+  hideEvals(root);
+  assert.equal(existsSync(join(root, ANSWERS)), false);
+  assertPasses('scripts/check-practices.mjs', '--changed');
+  // It reads the whole tree, and writes what it finds too high in a ledger.
+  assertPasses('scripts/check-practices.mjs', '--shrink');
+  assertPasses(QUESTIONS_TEST);
+  assert.equal(git('status', '--porcelain'), '');
+});
+
+test('the evals are hidden in a commit from before the practices too', () => {
+  const { root } = checkout({ [ANSWERS]: '' });
+  rmSync(join(root, 'scripts/practices'), { recursive: true });
+  hideEvals(root);
+  assert.equal(existsSync(join(root, ANSWERS)), false);
+});

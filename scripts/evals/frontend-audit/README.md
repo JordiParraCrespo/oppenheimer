@@ -8,24 +8,26 @@ A case in `cases.json` is a small change to `apps/web`: the files under
 `cases/<id>/`, laid over the repo at their own paths and committed on top of
 HEAD in a throwaway worktree. The auditor then runs exactly what the routine
 runs, in diff mode against the commit before the case, with `scripts/evals`
-removed so the expectations are out of its reach. Thirteen cases plant one break
-each. Five decoys are the same kind of code done right: a tick kept in the
-leaf that shows it, a debounced search, an effect that names its system, a
-component composed from slots rather than configured by props, and a loading
-placeholder drawn in the shape of what replaces it.
+removed so the expectations are out of its reach. A case plants the breaks that
+its `expect` names. One that names none is a decoy, the same kind of code done
+right: a tick kept in the leaf that shows it, a debounced search, an effect
+that names its system, a component composed from slots rather than configured
+by props, or a loading placeholder drawn in the shape of what replaces it.
 
 ```bash
-node scripts/evals/frontend-audit/run.mjs --validate        # the fixtures, no agent: must be 18/18
+node scripts/evals/frontend-audit/run.mjs --validate        # the fixtures, no agent: each must be valid
+node --test scripts/evals/frontend-audit/practices.test.mjs # the practices' part of --validate, in seconds
 node scripts/evals/frontend-audit/run.mjs [--case <id>]     # the agent (default claude-sonnet-5-5)
 node scripts/evals/frontend-audit/run.mjs --trials 3        # each case three times
 node scripts/evals/frontend-audit/run.mjs --grade <report>  # re-grade a saved report
 ```
 
 `--validate` proves each fixture tests the prompt rather than a script: every
-case typechecks, and the mechanical checks (`check:structure`, `arch`, Biome,
-`lint:design`, `check:compiler`) fail only where the case's `mechanical` field
-says they should. `cross-feature-import` is there to fail `pnpm arch`, and
-the audit has to report the check's failure rather than re-derive it.
+case typechecks, and the mechanical checks (`check:structure`,
+`check:practices`, `arch`, Biome, `lint:design`, `check:compiler`) fail only
+where the case's `mechanical` field says they should. `cross-feature-import` is
+there to fail `pnpm arch`, and the audit has to report the check's failure
+rather than re-derive it.
 
 Grading:
 
@@ -41,7 +43,8 @@ Grading:
   filter (`R5`); `form-watch-at-top` is a second rename form by construction
   (`P3`); `clean-debounced-search` hand-builds its list (`U1`). An `accept`
   is a rule that names the planted problem itself (`R6` for a mixed-rate
-  context, `P1` for a cross-feature import), so it counts as finding it.
+  context, `P1` for a cross-feature import, `M-practices` for a callout made
+  by hand), so it counts as finding it.
   The `why` says only what is planted.
   Findings on files outside the change are counted, not scored: they are
   the codebase's.

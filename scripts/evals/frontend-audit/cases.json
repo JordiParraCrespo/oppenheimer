@@ -86,6 +86,7 @@
       "expect": [
         {
           "rule": "U1",
+          "accept": ["M-practices"],
           "file": "apps/web/src/features/hosts/components/host-offline-notice.tsx"
         },
         {
@@ -93,7 +94,8 @@
           "file": "apps/web/src/features/hosts/components/host-offline-notice.tsx"
         }
       ],
-      "why": "A hand-built callout where Alert exists, and two English sentences outside t(). Every class is a token, so lint:design is silent."
+      "mechanical": ["M-practices"],
+      "why": "A hand-built callout where Alert exists, and two English sentences outside t(). Every class is a token, so lint:design is silent, but the practice raw-control fails on the bare role=\"alert\"."
     },
     {
       "id": "map-to-every-row",

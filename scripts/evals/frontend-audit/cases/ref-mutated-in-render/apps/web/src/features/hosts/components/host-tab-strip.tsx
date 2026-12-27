@@ -1,4 +1,4 @@
-import { StatusDot } from '@oppenheimer/design-system-web';
+import { PillTab, PillTabs, StatusDot } from '@oppenheimer/design-system-web';
 import type { HostEntity } from '@oppenheimer/frontend-consumer';
 import { useRef } from 'react';
 
@@ -22,21 +22,14 @@ export function HostTabStrip({
   }
 
   return (
-    <div role="tablist" className="flex gap-1 overflow-x-auto">
+    <PillTabs size="sm" value={activeId} onValueChange={onSelect}>
       {hosts.map((host) => (
-        <button
-          key={host.id}
-          type="button"
-          role="tab"
-          aria-selected={host.id === activeId}
-          onClick={() => onSelect(host.id)}
-          className="flex items-center gap-1.5 px-2 py-1 text-fg"
-        >
-          <StatusDot state={seenOnline.current.has(host.id) ? 'running' : 'idle'}>
+        <PillTab key={host.id} value={host.id}>
+          <StatusDot state={seenOnline.current.has(host.id) ? 'running' : 'idle'} density="compact">
             {host.name}
           </StatusDot>
-        </button>
+        </PillTab>
       ))}
-    </div>
+    </PillTabs>
   );
 }

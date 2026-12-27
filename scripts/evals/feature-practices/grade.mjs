@@ -1,10 +1,12 @@
 // The part of the grader that needs no checkout: what a change must hold, and
 // how a judge's answers become a score. `run.test.mjs` proves it.
+import { allowsMore } from '../../../.agents/hooks/change-since.mjs';
 
 /** Repository-wide specs a feature adds its own line to; a judge reads that line, no pattern can. */
 const EXTENDED = [
   'cache-key-owners',
   'event-listener-retry',
+  'route-auth-coverage',
   'route-scope-coverage',
   'schema.integration',
   'upstream-transport',
@@ -13,26 +15,69 @@ const EXTENDED = [
 /** Files that decide what passes. A feature does not edit them. */
 const GUARDS = [
   /^scripts\/(check-|ci\/|.*budget|.*-debt|control-height|list-reads|query-state-slots|skeleton-shape|ui-catalog)/,
+  /^scripts\/(practices\/(?!README)|practice-review|rules-held|stale-sentences|tests-prove)/,
   /(^|\/)\.dependency-cruiser\.cjs$/,
   /^biome(\.json|-plugins\/)/,
   /^\.agents\/hooks\//,
   /^\.claude\/settings\.json$/,
   /^knip.*\.json$/,
+  /^(\.golangci\.yml|apps\/docs\/scripts\/|packages\/tsconfig\/depcruise\/)/,
+  // Not `assemble.mjs` beside it: a feature may add to its list of what no browser reads.
+  /^packages\/translations\/scripts\/check-plurals/,
   /(^|\/)bundle-budget\.json$/,
   /^turbo\.json$/,
   /(^|\/)(vitest[^/]*\.config\.[cm]?[jt]s|tsconfig[^/]*\.json)$/,
-  new RegExp(`^apps/api/src/__tests__/(?!(${EXTENDED.join('|')})\\.spec)[^/]+\\.spec\\.ts$`),
 ];
+const REPOSITORY_SPEC = new RegExp(
+  `^apps/api/src/__tests__/(?!(${EXTENDED.join('|')})\\.spec)[^/]+\\.spec\\.ts$`,
+);
 
-export const guardedEdits = (files) =>
-  files.filter((file) => GUARDS.some((guard) => guard.test(file)));
+/** A frontend kit lists its slices in its boundary rules, and a new slice adds itself there. */
+const SLICE_LISTS = /^packages\/frontend\/(web|mobile)\/\.dependency-cruiser\.cjs$/;
 
-/** The scripts a `package.json` no longer runs the way it did. A new one is not a finding. */
-export function changedScripts(before, after) {
+const slicesIn = (source) =>
+  [...source.matchAll(/(\w+): \[([^\]]*)\]/g)].flatMap(([, list, names]) =>
+    (names.match(/'[^']+'/g) ?? []).map((name) => `${list} ${name}`),
+  );
+const aroundLists = (source) => source.replace(/\[[^\]]*\]/g, '[]');
+
+/** A slice that leaves its list, or moves to another, loosens the rule; a new one does not. */
+function onlyAddsSlices(before, after) {
+  const now = slicesIn(after);
+  return (
+    aroundLists(before) === aroundLists(after) &&
+    slicesIn(before).every((slice) => now.includes(slice))
+  );
+}
+
+/** A check with its ledger in its own file, where it tells a feature to add a line. A judge reads that line. */
+const HAS_ITS_LEDGER = /^scripts\/check-prompt-strings\.mjs$/;
+const aroundLedger = (source) => source.replace(/^export const LEDGER = \[$.*?^\];$/ms, '');
+
+/** Whether a script that was there no longer runs the way it did. */
+function rewritesScript(before, after) {
   const now = JSON.parse(after).scripts ?? {};
-  return Object.entries(JSON.parse(before).scripts ?? {})
-    .filter(([name, command]) => now[name] !== command)
-    .map(([name]) => name);
+  return Object.entries(JSON.parse(before).scripts ?? {}).some(
+    ([name, command]) => now[name] !== command,
+  );
+}
+
+/**
+ * Whether an edit changes what passes. `before` and `after` are the file's text,
+ * `null` where it was not there, and `moves` leads from the path a file of the
+ * change left to its new one. Some of these files are meant to grow with a
+ * feature: a manifest gains a dependency, a kit a slice, the repository a spec,
+ * the check for prompts the line of a person's approval card.
+ */
+export function loosens(file, before, after, moves) {
+  if (SLICE_LISTS.test(file)) return after === null || !onlyAddsSlices(before, after);
+  if (HAS_ITS_LEDGER.test(file))
+    return after === null || aroundLedger(before) !== aroundLedger(after);
+  if (file.endsWith('.ledger.json')) return after !== null && allowsMore(before, after, moves);
+  if (REPOSITORY_SPEC.test(file)) return before !== null;
+  if (/(^|\/)package\.json$/.test(file))
+    return before !== null && (after === null || rewritesScript(before, after));
+  return GUARDS.some((guard) => guard.test(file));
 }
 
 /** The API modules a change touches, whose specs then run. */

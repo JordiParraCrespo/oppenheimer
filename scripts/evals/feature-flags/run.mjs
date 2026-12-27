@@ -40,6 +40,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hideEvals } from '../support/hide-evals.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
@@ -149,16 +150,10 @@ function buildDeps(dir, surfaces) {
   return run('pnpm', ['turbo', 'run', 'build', ...filters], dir);
 }
 
-// The agent must not see the references or the controls.
-function hideEvals(dir) {
-  rmSync(join(dir, 'scripts/evals'), { recursive: true, force: true });
-}
-
 function resetWorktree(dir) {
   const reset = run('git', ['reset', '--hard', '-q', 'HEAD'], dir);
   const clean = run('git', ['clean', '-fdq'], dir);
   if (!reset.ok || !clean.ok) throw new Error(`resetting ${dir} failed:\n${reset.out}${clean.out}`);
-  hideEvals(dir);
   // The git-ignored builds still hold the last task's catalog and copy.
   const deps = buildDeps(dir, Object.keys(APPS));
   if (!deps.ok)
@@ -208,9 +203,7 @@ function applyPatch(dir, patch) {
 /** Every file the change touched. */
 function changedFiles(dir) {
   run('git', ['add', '-A', '-N', '.'], dir);
-  return run('git', ['diff', '--name-only', 'HEAD'], dir)
-    .out.split('\n')
-    .filter((file) => file && !file.startsWith('scripts/evals/'));
+  return run('git', ['diff', '--name-only', 'HEAD'], dir).out.split('\n').filter(Boolean);
 }
 
 /**

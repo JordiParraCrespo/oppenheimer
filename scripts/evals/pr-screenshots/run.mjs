@@ -31,6 +31,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { hideEvals } from '../support/hide-evals.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
@@ -121,9 +122,7 @@ function prepareClone(dir, ref) {
   git(dir, 'fetch', '--quiet', ROOT, '+refs/remotes/origin/main:refs/remotes/origin/main');
   git(dir, 'remote', 'set-url', 'origin', 'file:///nonexistent/eval-origin');
   git(dir, 'checkout', '--quiet', '-B', 'eval/change', sha);
-  run('rm', ['-rf', join(dir, 'scripts/evals')], dir);
-  git(dir, 'add', '-A', 'scripts');
-  git(dir, 'commit', '--quiet', '-m', 'eval: hide the evals');
+  hideEvals(dir);
   // The task starts here, so this is the main its branch is diffed against.
   git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   git(dir, 'branch', '--quiet', '-f', 'main', 'HEAD');

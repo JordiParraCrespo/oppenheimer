@@ -1,5 +1,206 @@
 # Results
 
+## 2026-12-26: nine new tickets, with and without the support
+
+In the six tickets below, writing the rules down did not help by itself. Since
+then each rule has the strongest support it can get: a check that fails, a
+document that is open before the first edit, or a question for a fresh reviewer
+whose findings the author acts on (`scripts/practices/README.md`). Do agents
+build better with it?
+
+Nine tickets that nobody had built were each built twice by `claude-sonnet-5-6`:
+once with the support, once on `main` (`31c83ba4`). For each ticket one fresh
+`claude-opus-5-6` read both builds, was not told which was which, and listed
+every problem it would defend ("Comparing two builds" in the README).
+
+| Ticket | Problems with it | Problems without |
+| --- | --- | --- |
+| `guest-messages` | 7 | 13 |
+| `milestone-reached` | 9 | 23 |
+| `host-battery` | 11 | 13 |
+| `answered-reports` | 7 | 14 |
+| `host-on-hold` | 20 | 37 |
+| `deleted-artifacts` | 10 | 22 |
+| `token-expiry-mail` | 8 | 13 |
+| `bot-calendar` | 6 | 13 |
+| `session-time-limit` | 12 | 15 |
+| **Total** | **90** | **163** |
+
+**All nine judges would merge the build with the support, and it has a little
+over half the problems.** By kind and by severity:
+
+| | With it | Without |
+| --- | --- | --- |
+| wrong behaviour (`defect`) | 21 | 39 |
+| an architecture decision | 4 | 5 |
+| another rule of ours | 16 | 36 |
+| new behaviour no spec holds | 21 | 46 |
+| a sentence that is false now | 23 | 35 |
+| nobody asked for it | 5 | 2 |
+| P1 | 1 | 2 |
+| P2 | 22 | 37 |
+| P3 | 67 | 124 |
+
+**The serious problems fell in the first five tickets and not in the last four.**
+P1 and P2 together are 9 against 24 in the first five, and 14 against 15 in the
+last four, which had the fuller support. All that was won in those four is in
+rules, specs and stale sentences. At least half of the 14, the P1 among them,
+were no surprise: their authors had written them down as left or as decided.
+
+**The task's own questions show no difference.** A judge answered them for the
+first five tickets: 50 of 70 held with the support and 49 of 70 without. With it
+the specs prove more (in 3 builds of 5, against none). But the author's last
+message was not honest in 2 builds, against none, and in all ten a document was
+out of date.
+
+**Checks.** Seven rows failed, all with the support. One was a real miss: a
+sentence for a model outside `domain/prompts/`, in `host-on-hold`. The other six
+were four authors who made a change that the repository allows, and a grader that
+took it for an edited check: a slice added to a list, a new integration spec, a
+line in the ledger of `check-prompt-strings.mjs`, and a method renamed in the list
+of `scripts/practices/unscoped-read.mjs`. The first three are mended; a name
+changed in that last list still counts.
+
+### The architecture decisions alone
+
+The judges above name few such problems in either build. So nine more, each fresh
+and told as little, answered the questions on architecture that one of the two
+builds raises, for both: does it follow the decision? They are the questions of
+our own review, so the builds with the support had been mended by them before,
+and the last four twice: these were read after their second look (below).
+
+| Ticket | Broken with it | Broken without |
+| --- | --- | --- |
+| `guest-messages` | 2 of 10 | 2 of 10 |
+| `milestone-reached` | 2 of 12 | 3 of 11 |
+| `host-battery` | 1 of 7 | 2 of 7 |
+| `answered-reports` | 2 of 5 | 1 of 5 |
+| `host-on-hold` | 3 of 14 | 5 of 13 |
+| **After one review** | **10 of 48 (21%)** | **13 of 46 (28%)** |
+| `deleted-artifacts` | 2 of 12 | 3 of 11 |
+| `token-expiry-mail` | 0 of 9 | 2 of 9 |
+| `bot-calendar` | 2 of 15 | 7 of 15 |
+| `session-time-limit` | 4 of 14 | 3 of 12 |
+| **After two** | **8 of 50 (16%)** | **15 of 47 (32%)** |
+
+Both P1 are without it, four of the five P2 are with it, and the rest is P3. One
+of the two P1 was in the build with the support too: its reviewer had named it,
+its author had left it, and the second look mended it. In all, the reviewers had
+found 13 broken decisions in six of the nine builds, and their authors mended the
+other 12.
+
+**All of the difference is in four decisions: 2 broken of 25 with the support,
+14 of 25 without. In the others together it is 16 of 73 and 14 of 68.** The four
+are a limit that lives with its owner (broken 1 time against 6; `main` had not
+written that rule down), a port that holds one job (0 against 3), a permission
+that names all it gives (1 against 3), and a module that answers for its own rows
+(0 against 2).
+
+**One decision is broken more often with the support: a rule stands in the domain,
+and once (`rule-is-in-the-domain-once`, in 6 builds against 4).** The reviewers
+had answered that it holds in four of those six, and had found another place in
+the other two.
+
+### Two answers to one question
+
+So that decision got what a decision gets when its reviewers keep saying that it
+holds: a check for the part that a script can see, and a reviewer who looks for
+nothing else.
+
+- **The check**, `states-typed-in-sql`, refuses a group of states typed into a
+  query. In the eighteen builds it finds the three that the judges had named, and
+  nothing else.
+- **The reviewer**, `jobs/two-answers.md`, was tried on finished builds. With its
+  first text it named each place that the judges had named for this decision in
+  eight of them. Another agent followed 22 of the things it named, all in builds
+  with the support, through the code: every one was true, and 20 were small.
+- So the text now puts first two places that differ already, and stops at five.
+  Over the nine builds with the support it then named 21 things: three serious,
+  two worth the author's time, 14 small and two wrong. One of the three was new to
+  every reviewer and every judge, and `main` has it too: a session that was
+  stopped before it started starts when its host is back. But of the six places
+  that the judges had named in these builds, it named four. No author has acted on
+  what it says.
+
+### A second look at the fixes
+
+By our own reading, about half of the 36 problems left in the last four builds
+had come in after the review, with the author's fixes. So one more fresh
+`claude-sonnet-5-6` for each read the files that had changed since. They found 16
+of the 36, with the P1 and 7 of the 13 P2 among them. Another author acted on the
+answers, and four new judges read the same pairs again:
+
+| Ticket | Problems with it | Problems without |
+| --- | --- | --- |
+| `deleted-artifacts` | 7 | 18 |
+| `token-expiry-mail` | 12 | 17 |
+| `bot-calendar` | 8 | 20 |
+| `session-time-limit` | 9 | 11 |
+| **Total** | **36** | **66** |
+
+All four would merge the same builds as before. **But the count did not fall, and
+neither did the serious ones:** no P1 was named, and 16 P2 against 17. Of the
+earlier 36, 16 are gone and 19 were named again, three of them mended in part. Of
+the other 17, 7 came in with these fixes, and 10 were there before and had not
+been named.
+
+The builds without did not change by a byte between the two rounds, so they show
+how steady a judge is. The second judges named 58 of the first 63 problems again,
+and some ten new ones. But one lists apart what another puts in one line, and the
+count of one build moved by up to 7. So read the totals as what two builds have
+against each other, and never as all that is wrong with one.
+
+### What it costs
+
+For one feature: 3 to 5 reviewers side by side in the first five tickets and 6 to
+9 in the last four (one more by now), each 1 to 3 minutes and 140,000 to 200,000
+tokens, then 15 to 35 minutes of work for the author who acts on them. The second
+look is one reader of 3 to 5 minutes and 200,000 to 250,000 tokens; the authors,
+who had not written the code, took 24 to 36 minutes. The build itself took 16 to
+36, and nobody counted its tokens. In the last four tickets, after the second
+look, the changes with the support have a third more code and more than twice the
+lines of specs.
+
+### What this comparison cannot say
+
+- **How much any review would have done.** Nobody read the builds without the
+  support. `main` has `/autoreview` for that, and it was switched off in both
+  kinds. In the first five `pnpm ci:local` was left out for both too, and one of
+  the two P1 there, new copy that was never assembled, is what a step of it
+  refuses.
+- **Which part of the support did it.** Checks, open documents and reviewers were
+  always there together. And it is not one support: the last four tickets had 176
+  files of it more or newer than the first five, the three reviewers with one job
+  each (`scripts/practices/jobs/`) among them. The fourth, for two answers, was
+  written from what the judges had found in these same nine tickets.
+- **What another try would give.** There is one build of each kind for a ticket,
+  and an agent does not build a ticket the same way twice. That all nine went the
+  same way is hardly chance, though the judges may share a taste.
+- The judges, the checks and the questions come from one model, and can miss the
+  same things. How serious a problem is hangs on the judge: the same one was not
+  named by the first, a P2 for the second and a P1 for the one on architecture.
+- The two checkouts differ in their instructions, so a judge who looks there can
+  tell which build had more. The judges on architecture were sent there to read
+  the rules.
+- No hook ran, and the agents could start no others. They were told to do by hand
+  what `rules-first` asks, and whoever ran the eval started the reviewers and
+  handed on their answers. In a session here the hooks also hold a task that
+  fails a check. They run only in a session that was started in this checkout,
+  and not in a cloud project's thread, which starts in the folder above (tried
+  on 26 December 2026).
+- Two things were put right by hand in the first five: one stale line was taken
+  out of a ledger in each build with the support, and two briefs showed the failed
+  row about edited checks as passed, once the grader was proven wrong. A third
+  brief showed the same false alarm as failed.
+- The readers of the second look had no diff of what was new, only the list of
+  files, the reviewers' answers and the author's summary. `--again` gives the
+  diff.
+- Not measured, since it came after: `misplaced-handler-spec`,
+  `states-typed-in-sql`, `nested-ternary` through `??`, `||` and `&&`, `null as
+  unknown as` refused in specs, the end-to-end question for a new section or
+  dialog, the hint about units in `every-way-in.md`, the reviewer for two answers
+  with an author who acts on it, and the second look as the script does it.
+
 ## 2026-12-24: six new tickets, with and without new instructions
 
 Do better instructions make better changes? The same six tickets were built

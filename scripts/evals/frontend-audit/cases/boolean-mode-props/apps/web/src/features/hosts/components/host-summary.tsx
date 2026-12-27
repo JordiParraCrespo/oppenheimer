@@ -22,6 +22,7 @@ export function HostSummary({
 }) {
   const { t } = useTranslation();
   const name = compact ? host.name : host.summary;
+  const runnerVersion = showRunner ? host.runnerVersion : null;
 
   return (
     <div className={compact ? 'flex items-center gap-1.5' : 'flex items-center gap-3 py-2'}>
@@ -39,9 +40,9 @@ export function HostSummary({
           {name}
         </span>
       )}
-      {!compact && showRunner && host.runnerVersion ? (
+      {!compact && runnerVersion ? (
         <span className="text-sm text-fg-muted">
-          {t('hosts.settings.meta.runner', { version: host.runnerVersion })}
+          {t('hosts.settings.meta.runner', { version: runnerVersion })}
         </span>
       ) : null}
       {!compact && showSessions ? (

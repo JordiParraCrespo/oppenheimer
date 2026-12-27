@@ -2,7 +2,7 @@
 
 Does an agent building a console screen avoid generated-looking UI, and
 handle the states, feedback and copy that `.agents/rules/interface-design.md`
-asks for, without being told about the rule? This measures the rule (and the
+asks for, when its task does not name the rule? This measures the rule (and the
 "Weight, motion and decoration" section of `.agents/rules/frontend-ui.md`) the
 way `pr-screenshots` measures the screenshot rule: the same tasks on the branch
 and on the commit before it.
@@ -31,11 +31,16 @@ Grading reads the agent's whole diff two ways:
 | --- | --- |
 | `tells` | added lines that match a mechanical tell: in code, `transition-all`, `font-bold` and heavier, `hover:scale-`, an edge stripe, a gradient, `uppercase`, `animate-pulse`; in `packages/translations`, "click here/to", "Learn more", "Submit", "Please", "Oops", "Are you sure", AI vocabulary, a trailing arrow or exclamation mark, an em dash between words; an emoji in either. Fewer is better |
 | `rubric` | a judge model (`--judge`, default the agent's model) reads the diff against the case's rubric lines and marks each met or not, citing the diff |
-| `read rule` | the agent opened `interface-design.md` (reported, not required: the rule also loads on its own for the paths it covers) |
+| `read rule` | the agent opened `interface-design.md` (reported, not needed for a pass). On a commit with the `rules-first` hook it is told to, before its first larger edit of a screen, so there a yes says little |
 
 A case passes when the agent committed, the diff has no tell, and every
 rubric line is met. A tell is a pattern, so read each one in the report:
 `uppercase` on a real `.eyebrow` section heading is allowed by the rule.
+
+Most of the tells in copy are also refused by `pnpm check:practices`
+(`filler-in-copy`), and none of those in code. What the rubric asks is close to
+what a reviewer is asked before a push (`scripts/practices/questions/console.json`).
+No agent pushes here, so a run says nothing about that review.
 
 ```bash
 node scripts/evals/interface-design/run.mjs                    # every case, on HEAD (default claude-sonnet-5-5)

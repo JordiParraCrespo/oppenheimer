@@ -13,7 +13,8 @@ export function FleetSessionRow({
   hostsById: Map<string, HostEntity>;
 }) {
   const host = session.hostId ? hostsById.get(session.hostId) : undefined;
-  const state = session.isProvisioning ? 'pending' : host?.online ? 'running' : 'failed';
+  const stateOnHost = host?.online ? 'running' : 'failed';
+  const state = session.isProvisioning ? 'pending' : stateOnHost;
 
   return <SessionItem name={session.name} state={state} />;
 }

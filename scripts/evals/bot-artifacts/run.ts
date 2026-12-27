@@ -273,6 +273,8 @@ async function runOnce(via: Transport, data: Cases, item: Case, without: boolean
     message: withTurnContext(context, `${history}${item.message}`),
     tools,
     maxTurns: 5,
+    // A page is written in one call.
+    maxTokens: 8192,
   });
   const publishes = turn.calls
     .filter((call) => call.tool === 'publish_artifact')

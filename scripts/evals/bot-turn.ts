@@ -84,6 +84,7 @@ export interface TurnRequest {
   tools: readonly EvalTool[];
   /** The most model calls (the Messages API) or turns (the Agent SDK's `maxTurns`). */
   maxTurns: number;
+  /** The most tokens of one answer on the Messages API path, which cuts off a longer one. */
   maxTokens?: number;
   /** Sent on the Messages API path; the Agent SDK takes none, so it samples at its default. */
   temperature?: number;
@@ -145,19 +146,53 @@ async function runCall(
 
 const answerOf = (blocks: Turn['blocks']) => blocks.map((block) => block.text).join('\n');
 
+/** Ends the eval: what the engine says of its own failure, or its silence, would be graded as the bot's answer. */
+function stopWithoutModel(why: string): never {
+  console.error(`The eval stops here: no model answered. ${why}`);
+  process.exit(2);
+}
+
+/**
+ * The ends of a turn that are the bot's own, by each engine's names for them: an answer that is cut
+ * off, a context that is full and, on Claude Code, the turn's cap. What it did until then is graded,
+ * and any other failure ends the eval. On our own loop, an error that nobody could name is `other`
+ * too.
+ */
+const BOTS_OWN: Record<Transport['engine'], readonly string[]> = {
+  'messages-api': ['max_tokens', 'model_context_window_exceeded'],
+  own: ['other', 'context'],
+  'claude-code': [
+    'max_output_tokens',
+    'prompt_too_long',
+    'blocking_limit',
+    'rapid_refill_breaker',
+    'error_max_turns',
+  ],
+};
+
+/** A cap up to here keeps a verdict or a name short on purpose: what came until then is the answer. */
+const A_FEW_TOKENS = 200;
+
 function messagesApi(apiKey: string, model: string): Transport['turn'] {
   const AnthropicClient = (fromAgents('@anthropic-ai/sdk') as typeof import('@anthropic-ai/sdk'))
     .default;
   const client = new AnthropicClient({ apiKey });
+  /** The answer, or null where the prompt is past the model's context. */
+  const ask = (params: Anthropic.MessageCreateParamsNonStreaming) =>
+    client.messages.create(params).catch((error: unknown) => {
+      const why = String(error);
+      return why.includes('prompt is too long') ? null : stopWithoutModel(why);
+    });
   return async (request) => {
+    const cap = request.maxTokens ?? 2048;
     const messages: Anthropic.MessageParam[] = [{ role: 'user', content: request.message }];
     const calls: TurnCall[] = [];
     const said: Turn['blocks'] = [];
     const usage = { input: 0, output: 0 };
     for (let turn = 1; turn <= request.maxTurns; turn++) {
-      const response = await client.messages.create({
+      const response = await ask({
         model,
-        max_tokens: request.maxTokens ?? 2048,
+        max_tokens: cap,
         ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
         system: request.system,
         tools: request.tools.map(
@@ -170,6 +205,8 @@ function messagesApi(apiKey: string, model: string): Transport['turn'] {
         ),
         messages,
       });
+      if (!response)
+        return { calls, answer: answerOf(said), blocks: said, stopped: 'prompt_too_long', usage };
       usage.input +=
         response.usage.input_tokens +
         (response.usage.cache_read_input_tokens ?? 0) +
@@ -177,6 +214,10 @@ function messagesApi(apiKey: string, model: string): Transport['turn'] {
       usage.output += response.usage.output_tokens;
       for (const block of response.content)
         if (block.type === 'text') said.push({ text: block.text, after: calls.length });
+      const end = String(response.stop_reason);
+      if (end === 'refusal') stopWithoutModel('The model declined to answer.');
+      if (cap > A_FEW_TOKENS && BOTS_OWN['messages-api'].includes(end))
+        return { calls, answer: answerOf(said), blocks: said, stopped: end, usage };
       const uses = response.content.filter(
         (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
       );
@@ -244,6 +285,9 @@ function ownLoop(model: string): Transport['turn'] {
         usage.output = event.outputTokens;
       }
       if (event.type === 'done' && event.reason !== 'completed') {
+        if (event.failure && !BOTS_OWN.own.includes(event.failure)) {
+          stopWithoutModel(event.error ?? event.failure);
+        }
         stopped = event.reason === 'max_steps' ? 'max_turns' : (event.error ?? event.reason);
       }
     }
@@ -338,6 +382,8 @@ function claudeCode(model: string): Transport['turn'] {
     const advisor = request.grading ? undefined : EVAL_ADVISOR;
     const effort = request.grading ? undefined : EVAL_EFFORT;
     const cwd = mkdtempSync(join(tmpdir(), 'bot-eval-'));
+    let failure: string | undefined;
+    let result: { subtype: string; terminal_reason?: string } | undefined;
     let stopped: string | undefined;
     let searches = 0;
     const unprefixed: string[] = [];
@@ -377,6 +423,7 @@ function claudeCode(model: string): Transport['turn'] {
         },
       })) {
         if (message.type === 'assistant') {
+          const before = said.length;
           for (const block of message.message.content) {
             if (block.type === 'text') said.push({ text: block.text, after: calls.length });
             if (block.type === 'tool_use' && block.name === 'ToolSearch') searches++;
@@ -390,7 +437,13 @@ function claudeCode(model: string): Transport['turn'] {
               unprefixed.push(block.name);
             }
           }
+          // Claude Code says why the call failed as if the bot had written it.
+          if (message.error) {
+            failure = message.error;
+            stopped = answerOf(said.splice(before)) || failure;
+          }
         } else if (message.type === 'result') {
+          result = message;
           tally(message.modelUsage);
           for (const counts of Object.values(message.modelUsage ?? {})) {
             usage.input +=
@@ -401,10 +454,16 @@ function claudeCode(model: string): Transport['turn'] {
         }
       }
     } catch (error) {
+      // The SDK also throws after a result, as at the turn's cap.
       stopped = String(error);
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
+    // A full context has the code of a request that was refused. Only the result tells the two apart.
+    const ends = [failure, result?.subtype, result?.terminal_reason];
+    const isBotsOwn = BOTS_OWN['claude-code'].some((end) => ends.includes(end));
+    if (!result || (stopped && !isBotsOwn))
+      stopWithoutModel(stopped ?? 'Claude Code gave no result.');
     return {
       calls,
       answer: answerOf(said),
