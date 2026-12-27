@@ -229,6 +229,10 @@ func (a *App) CloseSession(ctx context.Context, out io.Writer, id string, opts C
 		err := daemon.call(ctx, http.MethodPost, sessionPath(id, "close"), localapi.CloseRequest{
 			Push: !opts.NoPush, Force: opts.Force, Shell: shellGit(),
 		}, &session)
+		if ctx.Err() != nil {
+			return fmt.Errorf("the runner goes on closing session %s; `%s sessions ls` shows when it is closed: %w",
+				id, binaryName(), ctx.Err())
+		}
 		if err != nil {
 			// What is left of it, for the worktree to name below: read from
 			// disk, since the daemon may be the one that stopped.

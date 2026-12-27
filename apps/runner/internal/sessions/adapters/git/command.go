@@ -56,7 +56,7 @@ func (c *Client) run(ctx context.Context, how command, args ...string) (string, 
 	}
 	full = append(full, args...)
 
-	env := append(append(os.Environ(), domain.ShellOf(ctx)...),
+	env := append(domain.GitEnviron(ctx, os.Environ()),
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_ASKPASS=",
 		"GCM_INTERACTIVE=never",
