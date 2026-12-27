@@ -34,6 +34,9 @@ func (h *heldReports) Read(id string) (domain.ProgramReport, bool) {
 	return r, ok
 }
 
+// Moved says yes every time: what was said decides, not how it was noticed.
+func (h *heldReports) Moved() bool { return true }
+
 func (h *heldReports) Forget(id string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -157,6 +160,39 @@ func TestARewordedReportKeepsTheStatesClock(t *testing.T) {
 	}
 	if !second.Updated.Equal(first.Updated) {
 		t.Fatalf("the blocked clock restarted: %s → %s", first.Updated, second.Updated)
+	}
+}
+
+// A session is looked at when its agent says it does something else, and not
+// when it only words it anew, which it does many times in a turn: each look is
+// a few tmux calls and may be an event.
+func TestOnlyANewStateIsLookedAtBetweenPolls(t *testing.T) {
+	ctx := t.Context()
+	svc, _, reports, events := newReportingService(t, nil)
+	session, err := svc.Create(ctx, app.CreateInput{Repo: "jordi/oppenheimer", BaseBranch: "main", Agent: domain.AgentClaude})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		says   string
+		looked bool
+	}{
+		{"state=working:msg=YQ==", true},
+		{"state=working:progress=50:msg=Yg==", false},
+		{"state=blocked:kind=permission:msg=Yg==", true},
+		{"state=blocked:kind=permission:msg=YQ==", false},
+		{"state=blocked:kind=question:msg=YQ==", true},
+		{"state=done", true},
+	} {
+		reports.say(session.ID, step.says)
+		before := events.count()
+		looked, err := svc.RefreshReported(ctx)
+		if err != nil || looked != step.looked || (events.count() > before) != step.looked {
+			t.Fatalf("%s: looked = %v, %d events, err = %v; want looked %v", step.says, looked, events.count()-before, err, step.looked)
+		}
+	}
+	if got := events.last(); got.State != domain.StateDone {
+		t.Fatalf("last told %s, want done", got.State)
 	}
 }
 

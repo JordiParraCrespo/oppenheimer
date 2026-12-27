@@ -104,6 +104,55 @@ func (s *Service) RefreshAll(ctx context.Context) ([]domain.Session, error) {
 	return s.List(), errors.Join(errs...)
 }
 
+// RefreshReported refreshes the sessions whose agent says it is doing something
+// else than when this last looked, and reports whether there were any. It costs
+// next to nothing while no agent speaks, so a loop can ask it far more often
+// than RefreshAll, which stays the truth: a word missed here is read there.
+//
+// Only the agent's state counts, and why it is blocked. The words beside them
+// change many times in a turn, and each would be an event of its own.
+func (s *Service) RefreshReported(ctx context.Context) (bool, error) {
+	if s.observer.program == nil || !s.observer.program.Moved() {
+		return false, nil
+	}
+	s.mu.Lock()
+	var live []string
+	for id, session := range s.recordsLocked() {
+		if session.State.Live() {
+			live = append(live, id)
+		}
+	}
+	s.mu.Unlock()
+	var looked bool
+	var errs []error
+	for _, id := range live {
+		if !s.heardAnew(id) {
+			continue
+		}
+		looked = true
+		if _, err := s.Refresh(ctx, id); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return looked, errors.Join(errs...)
+}
+
+// heardAnew reads what id's agent says it is doing, and reports whether that is
+// new.
+func (s *Service) heardAnew(id string) bool {
+	report, _ := s.observer.program.Read(id)
+	root, _ := report.Root()
+	word := root.State + " " + root.Kind
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.entries[id]
+	if !ok || e.heard == word {
+		return false
+	}
+	e.heard = word
+	return true
+}
+
 // ReportFirstPrompts is the poll loop's other job: for each session launched
 // with no task, the first message the person typed into the agent, read off
 // the agent's own transcript (never the PTY) and reported once as

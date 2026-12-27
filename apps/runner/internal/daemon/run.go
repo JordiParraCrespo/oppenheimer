@@ -105,6 +105,7 @@ func (d *Daemon) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 			releaseSessions()
 			return nil
 		}},
+		{Name: "session upkeep", Run: loop(d.sessionUpkeepLoop)},
 		{Name: "stray agents", Run: loop(d.strayWrapperLoop)},
 	}
 	idleAfter, idleProblem := layout.IdleStop(d.setting(layout.EnvIdleStop))

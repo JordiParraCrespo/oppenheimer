@@ -9,14 +9,14 @@ import (
 	pairdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/pairing/domain"
 )
 
-// sessionLoop keeps every live session's state fresh. It polls slowly: with
-// no client attached nobody is watching a dot change, and `capture-pane` on a
-// busy host is not free. Each tick is one `list-panes` for the whole host plus
-// one `capture-pane` per live session, and writes the session map only when a
-// state changed.
+// sessionLoop keeps every live session's state fresh. It looks at them all
+// slowly: `capture-pane` on a busy host is not free, and each look is one
+// `list-panes` for the whole host plus one `capture-pane` per live session. It
+// writes the session map only when a state changed.
 //
-// An agent seen to block is looked at again when its confirmation is due
-// rather than a whole interval on: that second look is what tells the person.
+// A session whose agent just said it does something else is looked at within
+// reportedEvery instead, and an agent seen to block again when its confirmation
+// is due: that second look is what tells the person.
 //
 // The first look is taken as soon as the links are made (awaitLinks), not an
 // interval later: the sessions just adopted read unknown until then.
@@ -28,16 +28,45 @@ func (d *Daemon) sessionLoop(ctx context.Context, logger *slog.Logger) {
 	}
 	d.awaitLinks(ctx)
 	refresh()
-	timer := time.NewTimer(nextSessionLook(d.Sessions.NextConfirmation()))
-	defer timer.Stop()
+	next := time.Now().Add(nextSessionLook(d.Sessions.NextConfirmation()))
+	reported := time.NewTicker(reportedEvery)
+	defer reported.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-timer.C:
+		case <-reported.C:
 		}
-		refresh()
-		timer.Reset(nextSessionLook(d.Sessions.NextConfirmation()))
+		if !time.Now().Before(next) {
+			refresh()
+			next = time.Now().Add(nextSessionLook(d.Sessions.NextConfirmation()))
+			continue
+		}
+		looked, err := d.Sessions.RefreshReported(ctx)
+		if err != nil {
+			logger.Warn("could not refresh a session whose agent reported", slog.Any("error", err))
+		}
+		if !looked {
+			continue
+		}
+		if due := time.Now().Add(nextSessionLook(d.Sessions.NextConfirmation())); due.Before(next) {
+			next = due
+		}
+	}
+}
+
+// sessionUpkeepLoop does, every sessionLoopInterval, what else the sessions
+// need of a runner that runs for days. It is a loop of its own because a step
+// may wait: on an agent's own server, or on a terminal that starts.
+func (d *Daemon) sessionUpkeepLoop(ctx context.Context, logger *slog.Logger) {
+	ticker := time.NewTicker(sessionLoopInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
 		// A kept session the host's reboot stopped is brought back.
 		for _, session := range d.Sessions.RecoverKept(ctx) {
 			logger.Info("kept session restarted after a reboot", slog.String("session", session.ID))
@@ -88,6 +117,9 @@ func (d *Daemon) awaitLinks(ctx context.Context) {
 
 // sessionLoopInterval is how often every live session is looked at.
 const sessionLoopInterval = 10 * time.Second
+
+// reportedEvery is how often the loop asks whether an agent reported.
+const reportedEvery = 500 * time.Millisecond
 
 // nextSessionLook is when the loop looks again: when the earliest block still
 // to be confirmed is due, if that is sooner than the usual interval. Never

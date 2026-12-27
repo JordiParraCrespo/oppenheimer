@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -70,4 +71,99 @@ func TestTheLoopLooksAgainWhenABlockIsDueToBeConfirmed(t *testing.T) {
 			t.Errorf("%s: next look in %s, want %s", tc.name, got, tc.want)
 		}
 	}
+}
+
+// said is an agent's word, as its wrapper would keep it.
+type said struct {
+	mu    sync.Mutex
+	state string
+	moved bool
+}
+
+func (s *said) say(state string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.state, s.moved = state, true
+}
+
+func (s *said) Moved() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	moved := s.moved
+	s.moved = false
+	return moved
+}
+
+func (s *said) Read(string) (sessionsdomain.ProgramReport, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return sessionsdomain.ProgramReport{
+		Records: map[string]sessionsdomain.ProgramStatus{"": {State: s.state}}, Reported: true,
+	}, s.state != ""
+}
+
+func (*said) Wrap(string) []string { return nil }
+func (*said) Forget(string)        {}
+
+// told counts how often a session was announced blocked.
+type told struct {
+	sessionsapp.NopPublisher
+	mu      sync.Mutex
+	blocked int
+}
+
+func (p *told) SessionChanged(session sessionsdomain.Session) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if session.State == sessionsdomain.StateBlocked {
+		p.blocked++
+	}
+}
+
+func (p *told) times() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.blocked
+}
+
+// An agent that says it waits on the person is heard at once, whenever in the
+// interval it says so, and the second report that tells the person follows when
+// it is due. Regresses if the loop only looks every interval: "needs you" then
+// came up to thirteen seconds late.
+func TestABlockedAgentReachesThePersonWithinFourSeconds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, stop := context.WithCancel(context.Background())
+		agent, person := &said{}, &told{}
+		svc, err := sessionsapp.New(sessionsapp.Options{
+			Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+			Places: fake.NewPlaces(), Layout: sessionsdomain.Layout{Root: "/home/jordi/oppenheimer"},
+			ProgramStatus: agent, Publisher: person,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.Create(ctx, sessionsapp.CreateInput{Repo: "jordi/oppenheimer", BaseBranch: "main", Agent: sessionsdomain.AgentClaude}); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			(&Daemon{Deps: Deps{Homes: personsHomes{}, Sessions: svc}}).sessionLoop(ctx, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		}()
+		time.Sleep(1200 * time.Millisecond)
+
+		agent.say("blocked")
+		time.Sleep(reportedEvery)
+		synctest.Wait()
+		if got := person.times(); got != 1 {
+			t.Errorf("announced %d times %s after the block, want 1", got, reportedEvery)
+		}
+		time.Sleep(4*time.Second - reportedEvery)
+		synctest.Wait()
+		if got := person.times(); got != 2 {
+			t.Errorf("announced %d times 4 s after the block, want 2", got)
+		}
+		stop()
+		<-done
+	})
 }
