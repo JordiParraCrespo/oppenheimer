@@ -201,6 +201,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
       'src/mail/infrastructure/gmail.gateway.ts': {
         type: 'src/mail/queries/find-mail/find-mail.http.controller.ts',
       },
+      'src/mail/mail.mapper.ts': 'src/mail/commands/send-mail/send-mail.request.dto.ts',
     },
     allowed: {
       'src/mail/application/mail.policy.ts': [
@@ -329,6 +330,50 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
     },
   },
   {
+    rule: 'only-adapters-do-io',
+    refused: {
+      ...inEach(LAYERS, ['node:fs/promises', 'ioredis']),
+      'src/mail/commands/send-mail/send-mail.command-handler.ts': [
+        'child_process',
+        'node:net',
+        'node:os',
+        'better-auth',
+      ],
+      'src/mail/queries/find-mail/find-mail.http.controller.ts': 'node:http',
+      'src/slack/slack.mapper.ts': 'node:fs',
+      'src/slack/slack.di-tokens.ts': 'ioredis',
+      'src/slack/slack.resource.ts': 'pg',
+    },
+    allowed: {
+      'src/mail/commands/send-mail/send-mail.http.controller.ts': [
+        '@nestjs/common',
+        'multer',
+        'nestjs-zod',
+        'oxide.ts',
+        'rxjs',
+        'zod',
+        'node:buffer',
+        'node:crypto',
+        'node:path',
+        'node:stream',
+        'node:util/types',
+        // A type loads nothing.
+        { type: 'express' },
+        { type: 'node:http' },
+        '@oppenheimer/backend-cache',
+        'src/mail/commands/send-mail/send-mail.command.ts',
+      ],
+      'src/bots-chat/application/turns/bot-completion.resolver.ts': 'node:fs/promises',
+      'src/bots-chat/application/turns/bot-subagent-runner.factory.ts': 'node:fs/promises',
+      'src/bots-chat/commands/run-bot-turn/run-bot-turn.command-handler.ts': 'node:fs/promises',
+      'src/mail/infrastructure/mail-files.adapter.ts': ['node:fs', 'ioredis'],
+      'src/mail/database/mail.repository.ts': 'pg',
+      'src/mail/mail.module.ts': 'ioredis',
+      'src/mail/probes/mail.indicator.ts': 'node:net',
+      ...inTestsOf('mail', 'node:fs'),
+    },
+  },
+  {
     rule: 'member-tables-have-one-writer',
     refused: {
       'src/sessions/database/session-mute.repository.ts': [
@@ -363,6 +408,7 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         '@thallesp/nestjs-better-auth',
         '@oppenheimer/auth',
       ],
+      'src/users/users.module.ts': 'src/auth/infrastructure/better-auth.config.ts',
     },
     allowed: {
       'src/users/infrastructure/account-sessions.gateway.ts': [

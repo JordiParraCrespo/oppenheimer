@@ -26,6 +26,7 @@ const ROUTER = ['node_modules/@tanstack/react-router/', 'node_modules/expo-route
  * @param {string} options.features the feature directory, `src/features` or `features`
  * @param {'web' | 'mobile'} options.platform which kit the app builds on
  * @param {string} [options.providers] the app's provider directory, `src/providers` by default
+ * @param {string[]} [options.libThatReads] files of a feature's `lib/` that `lib-stays-pure` lets be, as patterns
  */
 module.exports = function frontendApp({
   product,
@@ -33,6 +34,7 @@ module.exports = function frontendApp({
   features,
   platform,
   providers = 'src/providers',
+  libThatReads = [],
 }) {
   const other = product === 'consumer' ? 'admin' : 'consumer';
   const kit = `packages/frontend/${platform}/src/`;
@@ -61,6 +63,14 @@ module.exports = function frontendApp({
         to: { path: `^${features}/`, pathNot: `^${features}/$1/` },
       },
       {
+        name: 'features-below-routes',
+        comment:
+          'A route mounts a feature and a provider wraps it, so a feature imports neither, not even a type. It reads its route by the path (`getRouteApi`, as apps/web/src/features/tasks/hooks/use-board-filter.ts does); what it shares with them lives in its own lib/ or in the kit.',
+        severity: 'error',
+        from: { path: `^${features}/` },
+        to: { path: [`^${routes}/`, `^${providers}/`] },
+      },
+      {
         name: 'routes-compose',
         comment:
           'A route file mounts a screen or composes sections and dialogs, and may read a feature’s lib/ for a search schema. It never reaches into forms, components or hooks.',
@@ -71,10 +81,21 @@ module.exports = function frontendApp({
       {
         name: 'forms-and-components-stay-pure',
         comment:
-          'forms/ and components/ take props and render. They never call the query port or the router; the section, dialog or screen above them does and passes the result down.',
+          'forms/ and components/ take props and render. They never call the query port or the router, and import no section or screen, which do: a type that both need goes in lib/. The section, dialog or screen above them reads and passes the result down, or a section as `children`.',
         severity: 'error',
         from: { path: `^${features}/[^/]+/(forms|components)/` },
-        to: { path: [...QUERY_PORT, ...ROUTER] },
+        to: { path: [...QUERY_PORT, ...ROUTER, `^${features}/[^/]+/(sections|screens)/`] },
+      },
+      {
+        name: 'lib-stays-pure',
+        comment:
+          'lib/ holds types, mappers and constants: a function there is handed what it works on, as apps/web/src/features/sessions/lib/session-groups.ts is, and calls neither the query port nor the router. What reads is a hook in hooks/; a redirect is the route’s.',
+        severity: 'error',
+        from: {
+          path: `^${features}/[^/]+/lib/`,
+          ...(libThatReads.length > 0 ? { pathNot: libThatReads } : {}),
+        },
+        to: { path: [...QUERY_PORT, ...ROUTER], dependencyTypesNot: ['type-only'] },
       },
       {
         name: 'lib-has-no-jsx',
@@ -95,10 +116,10 @@ module.exports = function frontendApp({
       {
         name: 'features-query-through-the-product',
         comment:
-          'A feature reads and writes through the product package’s hooks, never React Query directly: the query keys, the cache updates and the entity sharing live there. Tests may reach it to build a client.',
+          'A feature reads and writes through the product package’s hooks, never through React Query or the API client itself: the repositories, the query keys, the cache updates and the entity sharing live there. Tests may reach them to build a client.',
         severity: 'error',
         from: { path: `^${features}/`, pathNot: `^${features}/[^/]+/__tests__/` },
-        to: { path: 'node_modules/@tanstack/(react-query|query-core)/' },
+        to: { path: ['node_modules/@tanstack/(react-query|query-core)/', '(^|/)api-client(/|$)'] },
       },
       {
         name: 'one-product-per-app',

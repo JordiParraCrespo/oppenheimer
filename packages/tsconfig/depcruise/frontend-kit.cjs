@@ -24,6 +24,17 @@ module.exports = function frontendKit({ leaves, leavesImportNoLeaf = false, midd
         to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
       },
       {
+        name: 'concern-has-a-layer',
+        comment:
+          'A concern is in one of `leaves`, `middle` and `top` of the kit’s .dependency-cruiser.cjs, or no rule says what it may import. Put this one in the lowest that its imports allow.',
+        severity: 'error',
+        from: {
+          path: '^src/[^/]+/',
+          pathNot: [group([...leaves, ...middle, ...top]), '\\.d\\.ts$'],
+        },
+        to: {},
+      },
+      {
         name: 'leaves-stay-leaves',
         comment: `${leaves.join(', ')} never import a concern above them.`,
         severity: 'error',
@@ -43,18 +54,21 @@ module.exports = function frontendKit({ leaves, leavesImportNoLeaf = false, midd
         : []),
       {
         name: 'middle-below-top',
-        comment: `${middle.join(', ')} build on the leaves and never on ${top.join(', ')}.`,
+        comment: `${middle.join(', ')} build on the leaves, never on ${top.join(', ')} and never on each other. What two of them need is a leaf.`,
         severity: 'error',
         from: { path: group(middle) },
-        to: { path: group(top) },
+        to: { path: [group(middle), group(top)], pathNot: '^src/$1/' },
       },
       {
         name: 'concerns-meet-at-their-index',
         comment:
-          'A concern imports another concern through that concern’s index.ts, so the dependency is visible in one place and nothing internal leaks.',
+          'A concern imports another concern through that concern’s index.ts, so the dependency is visible in one place and nothing internal leaks. The kit’s own src/index.ts is every concern at once: name the one you need (`../../i18n`).',
         severity: 'error',
         from: { path: '^src/([^/]+)/' },
-        to: { path: '^src/[^/]+/', pathNot: ['^src/$1/', '^src/[^/]+/index\\.ts$'] },
+        to: {
+          path: ['^src/[^/]+/', '^src/index\\.ts$'],
+          pathNot: ['^src/$1/', '^src/[^/]+/index\\.ts$'],
+        },
       },
       {
         name: 'lib-has-no-jsx',
@@ -66,10 +80,10 @@ module.exports = function frontendKit({ leaves, leavesImportNoLeaf = false, midd
       {
         name: 'kit-knows-no-product',
         comment:
-          'The kit sits below the apps of its platform and imports only the kernel, never a product package. A component that needs a product hook is a feature, not kit.',
+          'The kit sits below the apps of its platform and imports only the kernel, never a product package nor the API client. A component that needs a product hook is a feature, not kit.',
         severity: 'error',
         from: {},
-        to: { path: frontendPackagePath('consumer|admin') },
+        to: { path: [frontendPackagePath('consumer|admin'), '(^|/)api-client(/|$)'] },
       },
       {
         name: 'kit-knows-no-app',

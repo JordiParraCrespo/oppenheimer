@@ -24,11 +24,32 @@ module.exports = function frontendDomain({ role }) {
       {
         name: 'domain-knows-no-react',
         comment:
-          'modules/ is entities, repositories and services. React lives in react/, which imports modules/ and never the other way round.',
+          'modules/ is entities, repositories and services. React lives in react/, which imports modules/ and never the other way round; the package’s own src/index.ts is both, so a module imports the file it needs, for a type too.',
         severity: 'error',
         from: { path: '^src/modules/' },
-        to: { path: ['^src/react/', 'node_modules/react/', 'node_modules/@tanstack/react-query/'] },
+        to: {
+          path: [
+            '^src/react/',
+            '^src/index\\.ts$',
+            'node_modules/react/',
+            'node_modules/@tanstack/react-query/',
+          ],
+        },
       },
+      ...(role === 'core'
+        ? []
+        : [
+            {
+              name: 'kernel-without-react',
+              comment:
+                'modules/ and di/ import the kernel as `@oppenheimer/frontend-core/kernel`, as modules/hosts/hosts.repository.ts does, for a type too. The root is that entry with the React hooks, so a module that takes it no longer loads without React.',
+              severity: 'error',
+              from: { path: '^src/(modules|di)/' },
+              to: {
+                path: '^(\\.\\./core/(dist|src)/(index\\.|react/)|@oppenheimer/frontend-core(/react)?$)',
+              },
+            },
+          ]),
       {
         name: 'one-api-client',
         comment:
@@ -39,6 +60,14 @@ module.exports = function frontendDomain({ role }) {
           path: '(^|/)api-client/src/',
           pathNot: '(^|/)api-client/src/index\\.ts$',
         },
+      },
+      {
+        name: 'repositories-call-the-api',
+        comment:
+          'The API is called from a repository in modules/, where an answer becomes an entity and an error gets its name. A hook in react/ asks the module’s service through the container, as react/hosts.queries.ts does.',
+        severity: 'error',
+        from: { path: '^src/react/', pathNot: '\\.(spec|test)\\.tsx?$|/__tests__/' },
+        to: { path: '(^|/)api-client(/|$)' },
       },
       {
         name: role === 'core' ? 'kernel-knows-no-product' : 'products-never-meet',

@@ -21,6 +21,7 @@ import frontendApp from './frontend-app.cjs';
 import frontendDomain from './frontend-domain.cjs';
 import frontendKit from './frontend-kit.cjs';
 import portablePackage from './portable-package.cjs';
+import sharedPackage from './shared-package.cjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPOSITORY = join(HERE, '../../..');
@@ -52,6 +53,7 @@ const HOISTED = [
   'react-dom',
   'react-native',
   'vitest',
+  'zod',
 ];
 /** No manifest exports these, and a relative path reaches them all the same. */
 const REACHED_BY_PATH = ['apps/web/src/main.tsx', 'packages/frontend/web/src/shell/index.ts'];
@@ -146,13 +148,47 @@ const DOMAIN_BREACHES = {
     'react-dom',
     'react-native',
   ],
-  'domain-knows-no-react': ['@tanstack/react-query', 'react', 'src/react/index.ts'],
+  'domain-knows-no-react': ['@tanstack/react-query', 'react', 'src/index.ts', 'src/react/index.ts'],
   'no-circular': ['src/react/index.ts'],
   'one-api-client': ['@oppenheimer/api-client/src/generated/sdk.gen'],
+  'repositories-call-the-api': ['../api-client/src/index.ts'],
 };
+
+/** What a form, a component and a file of `lib/` may not read. */
+const PORT_AND_ROUTER = [
+  '../../packages/frontend/consumer/dist/react/index.d.ts',
+  '../../packages/frontend/core/dist/react/index.d.ts',
+  '@oppenheimer/frontend-admin/react',
+  '@tanstack/react-query',
+  '@tanstack/react-router',
+  'expo-router',
+];
 
 const PACKAGES = [
   BACKEND,
+  {
+    rules: 'shared-package',
+    at: 'packages/shared',
+    config: sharedPackage(),
+    breaches: {
+      'catalogs-stay-off-the-root': [
+        'src/agents/index.ts',
+        'src/automations/index.ts',
+        'src/decimal/index.ts',
+        'src/feature-flags/index.ts',
+        'src/protocol/index.ts',
+      ],
+      'no-circular': ['src/schemas/host.ts'],
+      'sessions-have-no-schema': [
+        'src/feature-flags/index.ts',
+        'src/feature-flags/schema.ts',
+        'src/protocol/index.ts',
+        'src/schemas/host.ts',
+        'zod',
+      ],
+      'time-has-no-dependency': ['crypto', 'src/protocol/index.ts', 'zod'],
+    },
+  },
   {
     rules: 'portable-package',
     at: 'packages/agents-sdk',
@@ -170,17 +206,22 @@ const PACKAGES = [
     config: frontendKit({
       leaves: ['platform', 'theme'],
       leavesImportNoLeaf: true,
-      middle: ['layout'],
+      middle: ['layout', 'pairing'],
       top: ['shell'],
     }),
     breaches: {
-      'concerns-meet-at-their-index': ['src/platform/lib/storage.ts'],
+      'concern-has-a-layer': ['src/theme/index.ts'],
+      'concerns-meet-at-their-index': ['src/index.ts', 'src/platform/lib/storage.ts'],
       'kit-knows-no-app': ['../../../apps/web/src/main.tsx'],
-      'kit-knows-no-product': ['../consumer/dist/index.d.ts', '@oppenheimer/frontend-admin'],
+      'kit-knows-no-product': [
+        '../api-client/src/index.ts',
+        '../consumer/dist/index.d.ts',
+        '@oppenheimer/frontend-admin',
+      ],
       'leaves-import-no-leaf': ['src/platform/index.ts'],
       'leaves-stay-leaves': ['src/layout/index.ts'],
       'lib-has-no-jsx': ['react'],
-      'middle-below-top': ['src/shell/index.ts'],
+      'middle-below-top': ['src/layout/index.ts', 'src/shell/index.ts'],
       'no-circular': ['src/shell/index.ts'],
     },
   },
@@ -197,7 +238,11 @@ const PACKAGES = [
     rules: 'frontend-domain',
     at: 'packages/frontend/consumer',
     config: frontendDomain({ role: 'consumer' }),
-    breaches: { ...DOMAIN_BREACHES, 'products-never-meet': ['@oppenheimer/frontend-admin'] },
+    breaches: {
+      ...DOMAIN_BREACHES,
+      'kernel-without-react': ['../core/dist/index.d.ts', '../core/dist/react/index.d.ts'],
+      'products-never-meet': ['@oppenheimer/frontend-admin'],
+    },
   },
   {
     rules: 'frontend-app',
@@ -207,20 +252,24 @@ const PACKAGES = [
       platform: 'web',
       routes: 'src/routes',
       features: 'src/features',
+      // The clean fixture's `lib/` has one file that routes, and this lets it be.
+      libThatReads: ['^src/features/hosts/lib/host-memory\\.ts$'],
     }),
     breaches: {
       'features-are-islands': ['src/features/sessions/lib/session.ts'],
-      'features-query-through-the-product': ['@tanstack/react-query'],
-      'forms-and-components-stay-pure': [
-        '../../packages/frontend/consumer/dist/react/index.d.ts',
-        '../../packages/frontend/core/dist/react/index.d.ts',
-        '@oppenheimer/frontend-admin/react',
+      'features-below-routes': ['src/providers/dialogs.ts', 'src/routes/hosts.ts'],
+      'features-query-through-the-product': [
+        '../../packages/frontend/api-client/src/index.ts',
         '@tanstack/react-query',
-        '@tanstack/react-router',
-        'expo-router',
+      ],
+      'forms-and-components-stay-pure': [
+        ...PORT_AND_ROUTER,
+        'src/features/hosts/screens/hosts.ts',
+        'src/features/hosts/sections/host-list.ts',
       ],
       'kit-through-its-entry': ['../../packages/frontend/web/src/shell/index.ts'],
       'lib-has-no-jsx': ['react'],
+      'lib-stays-pure': PORT_AND_ROUTER,
       'no-circular': ['src/features/hosts/lib/host.ts'],
       'one-product-per-app': ['@oppenheimer/frontend-admin/react'],
       'providers-mount-dialogs': ['src/features/hosts/screens/hosts.ts'],
@@ -270,6 +319,25 @@ for (const subject of PACKAGES) {
     });
   });
 }
+
+// The fixtures reach the built kernel; its sources and one that is not built go by other names.
+describe('kernel-without-react', () => {
+  it('refuses the kernel with its hooks and passes the entry without them, built or not', () => {
+    const rule = frontendDomain({ role: 'consumer' }).forbidden.find(
+      ({ name }) => name === 'kernel-without-react',
+    );
+    const refused = new RegExp(rule.to.path);
+    for (const [entry, isRefused] of [
+      ['../core/src/index.ts', true],
+      ['../core/src/react/index.ts', true],
+      ['@oppenheimer/frontend-core', true],
+      ['@oppenheimer/frontend-core/react', true],
+      ['../core/src/kernel.ts', false],
+      ['@oppenheimer/frontend-core/kernel', false],
+    ])
+      assert.equal(refused.test(entry), isRefused, entry);
+  });
+});
 
 describe('no-test-code-at-runtime', () => {
   it('fails production that reaches a spec or __tests__, directly or through another file', () => {

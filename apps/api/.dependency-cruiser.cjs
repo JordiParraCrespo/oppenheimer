@@ -22,6 +22,9 @@ const TESTS = ['\\.spec\\.ts$', '^src/[^/]+/__tests__/', '^src/__tests__/'];
 /** What speaks to a table or to another system, behind a port. */
 const ADAPTERS = '\\.(repository|adapter|gateway)\\.ts$';
 
+/** Node modules that read no file, open no connection and start no process. */
+const NODE_WITHOUT_IO = '^(buffer|crypto|events|path|url|util)(/|$)';
+
 /**
  * What one module may reach for in another. Anything else — a handler, a
  * controller, a concrete adapter, a mapper — is that module's own business.
@@ -125,7 +128,7 @@ module.exports = {
       to: {
         dependencyTypes: ['core'],
         dependencyTypesNot: ['type-only'],
-        pathNot: '^(buffer|crypto|events|path|url|util)(/|$)',
+        pathNot: NODE_WITHOUT_IO,
       },
     },
     {
@@ -169,9 +172,12 @@ module.exports = {
     {
       name: 'request-dto-stays-in-its-use-case',
       comment:
-        'A request DTO is the shape of one route, and the controller of that route turns it into a message. So application/, database/ and infrastructure/ name no request DTO and no controller, not even with `import type`. They declare for themselves what they take, as FindUsersParams in user.repository.port.ts.',
+        'A request DTO is the shape of one route, and the controller of that route turns it into a message. So application/, database/, infrastructure/ and a mapper name no request DTO and no controller, not even with `import type`. They declare for themselves what they take, as FindUsersParams in user.repository.port.ts.',
       severity: 'error',
-      from: { path: '^src/([^/]+)/(application|database|infrastructure)/', pathNot: TESTS },
+      from: {
+        path: '^src/([^/]+)/((application|database|infrastructure)/|[^/]+\\.mapper\\.ts$)',
+        pathNot: TESTS,
+      },
       to: {
         path: '^src/$1/(commands|queries)/',
         pathNot: '\\.(command|query)(-handler)?\\.ts$',
@@ -263,6 +269,37 @@ module.exports = {
       to: { path: 'node_modules/(typeorm|@nestjs/typeorm)/' },
     },
     {
+      name: 'only-adapters-do-io',
+      comment:
+        'A handler, a controller, a guard, a mapper and what is in application/ read no file, open no connection, start no process and load no vendor’s SDK. An adapter or a gateway in infrastructure/ does, and they ask its port: `hosts/infrastructure/dbip-geolocation.adapter.ts` reads its files behind `ip-geolocation.port.ts`. So from outside they load Nest, our own packages and what does none of that. When one needs another such package or node module, add it to this rule. A type loads nothing and is allowed.',
+      severity: 'error',
+      from: {
+        path: [
+          '^src/[^/]+/(commands|queries|application|dtos|guards|decorators|interceptors)/',
+          '^src/[^/]+/[^/]+\\.(mapper|di-tokens|resource)\\.ts$',
+        ],
+        pathNot: [
+          ...TESTS,
+          // These three make an empty folder for one call of the bots’ engine and remove it.
+          // They wait for B-10 in QUALITY-BACKLOG.md: with none given, the engine makes its own.
+          '^src/bots-chat/application/turns/bot-completion\\.resolver\\.ts$',
+          '^src/bots-chat/application/turns/bot-subagent-runner\\.factory\\.ts$',
+          '^src/bots-chat/commands/run-bot-turn/run-bot-turn\\.command-handler\\.ts$',
+        ],
+      },
+      to: {
+        dependencyTypesNot: ['type-only'],
+        pathNot: [
+          '^src/',
+          'packages/',
+          NODE_WITHOUT_IO,
+          '^stream(/|$)',
+          // `multer` reads an upload into memory, for the interceptors.
+          'node_modules/(@nestjs/[^/]+|multer|nestjs-zod|oxide\\.ts|rxjs|zod)/',
+        ],
+      },
+    },
+    {
       name: 'member-tables-have-one-writer',
       comment:
         'A session is one aggregate over several tables. WorkSessionRepository writes them all in the transaction it opens, and constructs the repositories of the member tables for that. Another class that uses one writes part of a session on its own.',
@@ -284,8 +321,7 @@ module.exports = {
         path: '^src/',
         pathNot: [
           '^src/[^/]+/infrastructure/',
-          '^src/[^/]+/[^/]+\\.module\\.ts$',
-          '^src/app\\.module\\.ts$', // the composition root wires the provider
+          '^src/(app|auth/auth)\\.module\\.ts$', // what wires the provider
           // A guard is an inbound adapter, and these are the auth module's
           // own: authenticating a request is the integration this module
           // exists for. No other module's guards are admitted here.

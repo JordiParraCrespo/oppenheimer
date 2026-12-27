@@ -34,4 +34,5 @@ the same way.
   without one.
 
 The dependency-cruiser factories in `depcruise/` are described in [`.agents/rules/frontend-architecture.md`](../../.agents/rules/frontend-architecture.md),
-except `backend-package.cjs`, which is [`.agents/rules/backend-packages.md`](../../.agents/rules/backend-packages.md) ("Imports").
+except `backend-package.cjs`, which is [`.agents/rules/backend-packages.md`](../../.agents/rules/backend-packages.md) ("Imports"),
+and `shared-package.cjs`, which is [`packages/shared/AGENTS.md`](../shared/AGENTS.md) ("Layout").
