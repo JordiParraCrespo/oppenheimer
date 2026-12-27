@@ -32,11 +32,16 @@ type fakeHarness struct {
 type memoryStore struct {
 	sessions []domain.Session
 	saves    int
+	// refuses is what Save answers instead of keeping anything.
+	refuses error
 }
 
 func (m *memoryStore) Load() ([]app.StoredSession, error) { return stored(m.sessions, false), nil }
 
 func (m *memoryStore) Save(sessions []domain.Session) error {
+	if m.refuses != nil {
+		return m.refuses
+	}
 	m.sessions = sessions
 	m.saves++
 	return nil
@@ -414,6 +419,32 @@ func TestAttachRefusesAStoppedSession(t *testing.T) {
 	}
 }
 
+// What breaks this: a full disk that drops every change to the sessions, and
+// nobody told until a restart brings back what they were.
+func TestSavesThatFailAreToldUntilOneLands(t *testing.T) {
+	h := newFakeHarness(t)
+	session := h.open(t)
+	h.store.refuses = errors.New("no space left on device")
+	if _, err := h.svc.OpenWindow(t.Context(), session.ID, app.WindowInput{}); err != nil {
+		t.Fatalf("a change was refused for a save that failed: %v", err)
+	}
+	since, err := h.svc.SavesFailing()
+	if !errors.Is(err, h.store.refuses) || since.IsZero() {
+		t.Fatalf("saves failing since %v: %v", since, err)
+	}
+
+	h.store.refuses = nil
+	if _, err := h.svc.OpenWindow(t.Context(), session.ID, app.WindowInput{}); err != nil {
+		t.Fatal(err)
+	}
+	if since, err := h.svc.SavesFailing(); err != nil || !since.IsZero() {
+		t.Fatalf("still failing since %v: %v", since, err)
+	}
+	if len(h.store.sessions) != 1 || len(h.store.sessions[0].Windows) != 3 {
+		t.Fatalf("stored = %+v", h.store.sessions)
+	}
+}
+
 func TestTheSessionMapIsPersistedOnEveryChange(t *testing.T) {
 	h := newFakeHarness(t)
 	session := h.open(t)
@@ -487,6 +518,9 @@ func TestACreateThatPanickedCanBeSentAgainAndClosed(t *testing.T) {
 		_, _ = h.svc.Create(ctx, in)
 	}()
 
+	if up, err := h.terminals.Has(ctx, "opp-s-1"); err != nil || up {
+		t.Fatalf("the terminal of a create that panicked: up %v, err %v; want it gone", up, err)
+	}
 	in.Progress = nil
 	if _, err := h.svc.Create(ctx, in); err != nil {
 		t.Fatalf("the create sent again: %v", err)

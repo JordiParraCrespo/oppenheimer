@@ -180,13 +180,19 @@ func violatesInternal(from, to string) string {
 	case from == "daemon" && slices.Contains([]string{"cli", "server", "config"}, to):
 		return "the daemon is handed what it runs on, and never imports a composition root"
 
+	case from == "doctor":
+		if to == "layout" || (toCtx != "" && (toLayer == "domain" || toLayer == "app")) {
+			return ""
+		}
+		return "the doctor reads the contexts through their use cases, and is run by whoever wires it"
+
 	case from == "layout" || from == "localapi":
 		if toCtx != "" && (toLayer == "domain" || toLayer == "app") {
 			return ""
 		}
 		return "layout and localapi sit under the composition roots and the daemon, and import neither"
 
-	case fromCtx != "" && slices.Contains([]string{"cli", "daemon", "layout", "localapi"}, to):
+	case fromCtx != "" && slices.Contains([]string{"cli", "daemon", "doctor", "layout", "localapi"}, to):
 		return "a context is handed what it needs by whoever wires it"
 
 	case isWire(from):

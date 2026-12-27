@@ -45,6 +45,10 @@ func TestTheNextStartIsToldOfACrashOnce(t *testing.T) {
 		t.Fatalf("a first start was told of %+v, %v", last, err)
 	}
 	crashOnce(t, dir)
+	// Whoever looks before the next start, which may never come, sees it too.
+	if kept, err := Kept(dir); err != nil || len(kept) != 1 || kept[0].Reason != "panic: no session to read" {
+		t.Fatalf("before the next start kept %+v, %v", kept, err)
+	}
 
 	last, err := Record(dir)
 	if err != nil {

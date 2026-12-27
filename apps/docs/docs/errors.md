@@ -1724,6 +1724,39 @@ the host then waits Telegram's `retry_after`), or a send the host's pacing
 would hold more than five seconds (one a second to a chat, twenty a minute
 to a group); the detail says which.
 
+### What `runner doctor` finds {#what-runner-doctor-finds}
+
+These are not errors of a request: they are what `oppenheimer-runner doctor`
+says about a host, each with what to do about it. They have no HTTP status, and a
+code keeps its meaning whatever the words beside it.
+
+| Code | Finding | What it means |
+| ---- | ------- | ------------- |
+| `DOCTOR_001` <a id="doctor_001" /> | A check could not be made | It hung for ten seconds or met a bug. The finding says which. |
+| `DOCTOR_010` <a id="doctor_010" /> | No runner is running | Nothing serves the local socket: not started, or crashing at start. The other checks are then made by the command itself, and the ones on links and saving are missing. |
+| `DOCTOR_011` <a id="doctor_011" /> | The runner running is not the one installed | An update linked a new version and the old process is still there, or the runner is older than this command. |
+| `DOCTOR_012` <a id="doctor_012" /> | Not installed as a service | Nothing starts the runner after a reboot or a crash. |
+| `DOCTOR_013` <a id="doctor_013" /> | The service is stopped | Installed, and launchd or systemd is not running it. |
+| `DOCTOR_014` <a id="doctor_014" /> | The runner stops at logout | systemd ends a user's services with their last login unless lingering is on. |
+| `DOCTOR_015` <a id="doctor_015" /> | The runner crashed in the last week | The service manager starts it again. The report names the file with every goroutine. |
+| `DOCTOR_016` <a id="doctor_016" /> | The runner does not answer | The process is there and is stuck. |
+| `DOCTOR_017` <a id="doctor_017" /> | A runner cannot start here | None is running, and what a start does first failed: a file or folder of `~/.oppenheimer` that this user cannot read or write. The finding names it. |
+| `DOCTOR_020` <a id="doctor_020" /> | Not paired | No account on this machine. |
+| `DOCTOR_021` <a id="doctor_021" /> | Unpaired from the console | Someone removed the host; the runner does not call again until it is paired. A warning while another account is still paired. |
+| `DOCTOR_022` <a id="doctor_022" /> | An identity cannot be read | The account's files under `~/.oppenheimer/identities` are damaged, or written by a newer runner. |
+| `DOCTOR_023` <a id="doctor_023" /> | Cannot connect | The link to the control plane has been down for over a minute. The finding holds the last error. |
+| `DOCTOR_024` <a id="doctor_024" /> | Connecting | The link dropped less than a minute ago. |
+| `DOCTOR_030` <a id="doctor_030" /> | This machine cannot run the runner | Running as root, or a system that is not macOS, Debian or Ubuntu. |
+| `DOCTOR_031` <a id="doctor_031" /> | A required tool is missing | `git` or `tmux`. |
+| `DOCTOR_032` <a id="doctor_032" /> | No coding agent is installed | Sessions open, with a shell and nobody to work. |
+| `DOCTOR_033` <a id="doctor_033" /> | The disk is full or nearly | Under 2 GiB where sessions live, so no new session is made; or a write was refused for want of space. |
+| `DOCTOR_034` <a id="doctor_034" /> | The work folder cannot be written | A read-only mount or another owner. |
+| `DOCTOR_040` <a id="doctor_040" /> | Sessions are not being saved | Writing `~/.oppenheimer/state` fails. Sessions go on, and a restart would forget what changed since. |
+| `DOCTOR_041` <a id="doctor_041" /> | A session's file was damaged | Set aside in the last week; the session was restored from its copy where there was one. |
+| `DOCTOR_042` <a id="doctor_042" /> | The runner's own folder cannot be used | `~/.oppenheimer` cannot be read or written: a disk mounted read-only, or files of another owner. |
+| `DOCTOR_050` <a id="doctor_050" /> | The last update failed | The version before it never stopped running. |
+| `DOCTOR_051` <a id="doctor_051" /> | The last update was rolled back | The new version did not stay up on this machine. |
+
 ## Domain invariants
 
 Exceptions raised by the DDD building blocks in `@oppenheimer/backend-ddd` surface

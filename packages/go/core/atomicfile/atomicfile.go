@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -33,8 +34,24 @@ func WriteUnflushed(path string, data []byte, mode fs.FileMode) error {
 // returns where it is kept: `<path>.damaged-<time>`. What is written at path
 // next then replaces nothing.
 func SetAside(path string) (kept string, err error) {
-	kept = path + ".damaged-" + time.Now().UTC().Format("20060102T150405.000000000Z")
+	kept = path + asideMark + time.Now().UTC().Format(asideStamp)
 	return kept, os.Rename(path, kept)
+}
+
+const (
+	asideMark  = ".damaged-"
+	asideStamp = "20060102T150405.000000000Z"
+)
+
+// SetAsideAt is when SetAside moved the file now called name, and whether it
+// did. The file's own time is of its last write, which may be long before.
+func SetAsideAt(name string) (time.Time, bool) {
+	_, stamp, found := strings.Cut(filepath.Base(name), asideMark)
+	if !found {
+		return time.Time{}, false
+	}
+	at, err := time.Parse(asideStamp, stamp)
+	return at, err == nil
 }
 
 func write(path string, data []byte, mode fs.FileMode, flush bool) (err error) {

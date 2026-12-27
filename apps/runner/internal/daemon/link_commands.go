@@ -48,6 +48,8 @@ type commandRun struct {
 	started time.Time
 	// failure is set by the first failure answered for it.
 	failure *problem.Error
+	// cut is set when a later command ended it before it was done.
+	cut bool
 }
 
 // begin starts the clock of a command that arrived at arrived.
@@ -77,6 +79,16 @@ func (c *commandLog) failed(commandID string, failure *problem.Error) bool {
 	return ok
 }
 
+// cutShort notes that a stop or a close ended the command before it was done:
+// it did not fail, and its line must not say that it finished either.
+func (c *commandLog) cutShort(commandID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if run, ok := c.running[commandID]; ok {
+		run.cut = true
+	}
+}
+
 // end writes run's line.
 func (c *commandLog) end(logger *slog.Logger, run *commandRun) {
 	c.mu.Lock()
@@ -84,7 +96,7 @@ func (c *commandLog) end(logger *slog.Logger, run *commandRun) {
 	if c.running[run.subject.CommandID] == run {
 		delete(c.running, run.subject.CommandID)
 	}
-	failure := run.failure
+	failure, cut := run.failure, run.cut
 	c.mu.Unlock()
 
 	waited, took := run.started.Sub(run.arrived), time.Since(run.started)
@@ -95,6 +107,8 @@ func (c *commandLog) end(logger *slog.Logger, run *commandRun) {
 	switch {
 	case failure != nil:
 		logger.Warn("command failed", append(attrs, slog.String("code", failure.Code), slog.String("detail", failure.Detail))...)
+	case cut:
+		logger.Info("command cut short", attrs...)
 	case quietCommands[run.subject.Type] && waited+took < slowCommand:
 		logger.Debug("command done", attrs...)
 	default:

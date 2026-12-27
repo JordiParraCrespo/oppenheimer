@@ -307,7 +307,7 @@ func (s *Service) Rollback(ctx context.Context) error {
 	if state.From == "" {
 		return domain.ErrBlocked.WithDetail("there is no previous version on this host to roll back to")
 	}
-	return s.rollBack(ctx, state, "asked for")
+	return s.rollBack(ctx, state, domain.RolledBackByHand)
 }
 
 // lock takes the apply slot, or gives up when ctx ends first.

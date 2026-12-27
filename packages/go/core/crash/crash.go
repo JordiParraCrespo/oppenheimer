@@ -64,7 +64,8 @@ func Record(dir string) (last *Crash, err error) {
 	return last, errors.Join(err, debug.SetCrashOutput(file, debug.CrashOptions{}))
 }
 
-// Kept is the crashes in dir, the newest first.
+// Kept is the crashes in dir, the newest first, one that no start has named
+// yet included.
 func Kept(dir string) ([]Crash, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -75,6 +76,13 @@ func Kept(dir string) ([]Crash, error) {
 	}
 	var kept []Crash
 	for _, entry := range entries {
+		if entry.Name() == current {
+			if info, err := entry.Info(); err == nil && info.Size() > 0 {
+				path := filepath.Join(dir, current)
+				kept = append(kept, Crash{Path: path, At: info.ModTime().UTC(), Reason: reason(path)})
+			}
+			continue
+		}
 		name, ok := strings.CutPrefix(entry.Name(), prefix)
 		if !ok {
 			continue

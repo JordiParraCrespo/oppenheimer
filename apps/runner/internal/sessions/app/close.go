@@ -233,7 +233,7 @@ func (s *Service) editUnfinished(id string, left *domain.Session) {
 	snapshot := s.snapshotLocked()
 	s.mu.Unlock()
 	if s.store != nil {
-		_ = s.store.Save(snapshot)
+		s.persist(snapshot)
 	}
 }
 

@@ -153,4 +153,18 @@ test('a runner that crashes keeps the crash, and its log says how each command e
     .poll(() => line('command done', 'session.stop', id).length, { timeout: 60_000 })
     .toBe(1);
   expect(line('a secret plan')).toEqual([]);
+
+  // The doctor tells the crash, from the runner that came back, and its report
+  // holds what a bug needs. A fleet host has no service, which is a fault.
+  const doctor = JSON.parse(
+    box.host.exec(`runner doctor --json --report "$HOME/report.txt" || true`),
+  ) as { running: boolean; findings: { check: string; status: string; code?: string }[] };
+  expect(doctor.running).toBe(true);
+  const found = doctor.findings.map(({ check, status, code }) => `${check}: ${code ?? status}`);
+  expect(found).toEqual(
+    expect.arrayContaining(['link: ok', 'saving sessions: ok', 'crashes: DOCTOR_015']),
+  );
+  const report = box.host.exec(`cat "$HOME/report.txt"`);
+  for (const part of ['SIGABRT', 'goroutine profile']) expect(report).toContain(part);
+  expect(report).not.toContain('a secret plan');
 });

@@ -100,6 +100,10 @@ type Service struct {
 	// snapshot could otherwise write them in the opposite order and leave
 	// the older one on disk.
 	save sync.Mutex
+	// saveErr, under mu, is why the last write to the store failed, and
+	// savesFailing since when they have (persist).
+	saveErr      error
+	savesFailing time.Time
 	// prompting runs one ReportFirstPrompts pass at a time.
 	prompting sync.Mutex
 	// entries, under mu, is each session this host knows or is creating.

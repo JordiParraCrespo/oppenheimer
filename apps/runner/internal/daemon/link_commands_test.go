@@ -67,6 +67,26 @@ func TestACommandHasOneLineSayingHowItEnded(t *testing.T) {
 	}
 }
 
+// What breaks this: a session stopped as it was being made, and a log that says
+// its create was done.
+func TestACreateThatAStopCutShortIsNotLoggedAsDone(t *testing.T) {
+	h, _, git, _ := newCreateHarness(t)
+	log := &linktest.Log{}
+	h.logger = slog.New(slog.NewTextHandler(log, nil))
+	h.Message(t.Context(), createMessage(t, "c-1"))
+	h.Message(t.Context(), message(t, link.TypeSessionStop, map[string]any{"commandId": "c-2", "sessionId": sessionUnderTest}))
+	defer close(git.release)
+
+	for deadline := time.Now().Add(5 * time.Second); len(lines(log, "command.id=c-2")) == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the stop has no line:\n%s", log)
+		}
+	}
+	if got := lines(log, "command.id=c-1"); len(got) != 1 || !strings.Contains(got[0], `msg="command cut short"`) {
+		t.Fatalf("the create's line does not say it was cut short:\n%s", log)
+	}
+}
+
 // What breaks this: what every command carries, a prompt or a folder, copied
 // into a log that is sent along with a bug report.
 func TestTheLineOfACommandThatWorkedNamesOnlyIDs(t *testing.T) {

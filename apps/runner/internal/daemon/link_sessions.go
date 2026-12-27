@@ -50,6 +50,7 @@ func (h *linkHandler) create(ctx context.Context, m link.SessionCreate) {
 	_, err = h.view().Create(ctx, in)
 	if errors.Is(err, sessionsapp.ErrCutShort) {
 		// Not a failure: the stop or the close that cut it short answers.
+		h.commands.cutShort(m.CommandID)
 		return
 	}
 	if err != nil {
@@ -189,6 +190,7 @@ func (h *linkHandler) restart(ctx context.Context, m link.SessionRestart) error 
 	session, err := h.view().Restart(ctx, m.SessionID)
 	if errors.Is(err, sessionsapp.ErrCutShort) {
 		// Not a failure: the stop or the close that cut it short answers.
+		h.commands.cutShort(m.CommandID)
 		return nil
 	}
 	if err != nil {

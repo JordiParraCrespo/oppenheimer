@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
@@ -96,6 +97,12 @@ func TestSetAsideKeepsTheFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		kept[at] = content
+		if when, ok := atomicfile.SetAsideAt(at); !ok || time.Since(when) > time.Minute {
+			t.Fatalf("%s was set aside at %v, %v", at, when, ok)
+		}
+	}
+	if _, ok := atomicfile.SetAsideAt(path); ok {
+		t.Fatal("a file in its place was set aside")
 	}
 	if len(kept) != 2 || len(names(t, dir)) != 2 {
 		t.Fatalf("kept %v, in a folder with %v", kept, names(t, dir))
