@@ -49,6 +49,21 @@ two.where(WHERE, { live: [...LIVE] });`;
   assert.deepEqual(at(text), [1]);
 });
 
+// Regression: the finder's words were read only where the list stood inside them.
+test("a list with a name in the file is one in a finder's words too", () => {
+  const text = `const OPEN: TaskStatus[] = ['todo', 'doing'];
+const ENDED = ['done'];
+class TaskRepository {
+  private static readonly LIVE = ['queued', 'running'] as const;
+  open = () => this.rows.countBy({ projectId, status: In(OPEN) });
+  again = () => this.rows.find({ where: { status: In([...OPEN]) } });
+  live = () => this.rows.find({ where: { state: In(TaskRepository.LIVE) } });
+  going = () => this.rows.find({ where: { status: Not(In(ENDED)) } });
+  ended = () => this.rows.find({ where: { status: In(ENDED) } });
+}`;
+  assert.deepEqual(at(text), [1, 2, 4]);
+});
+
 test("a group in a finder's words is a hit", () => {
   for (const finder of [`In(['queued', 'running'])`, `Not('done')`, `Not(In(['done']))`])
     assert.deepEqual(at(`rows.count({ where: { id, status: ${finder} } });`), [1], finder);

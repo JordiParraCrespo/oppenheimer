@@ -4,7 +4,7 @@
  * together both find room, and both write.
  */
 import ts from 'typescript';
-import { comparesSize } from './support/comparisons.mjs';
+import { comparesSameness, comparesSize } from './support/comparisons.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
 import {
   calledName,
@@ -21,6 +21,8 @@ const CAP = /(^|_)(MAX|LIMIT|CAP|PER)(_|$)|^(max|cap)([A-Z]|$)|(^l|L)imit$/;
 const READS = /^(find|count|exists|list|get|read|is|has)/;
 const INSERTS = /INSERT\s+INTO|\.(insert|save)\(/;
 
+/** `held >= NOTES_MAX`, and `held === NOTES_MAX`. What has no cap in it is dropped by `capIn`. */
+const compares = (node) => comparesSize(node) || comparesSameness(node);
 const asksFunction = (node) => ts.isCallExpression(node) && ts.isIdentifier(node.expression);
 const capIn = (node) =>
   nodesUnder(node, (at) => ts.isIdentifier(at) && CAP.test(at.text)).at(0)?.text;
@@ -32,7 +34,7 @@ function capsOfPolicies(tree, { parse }) {
   const caps = new Map();
   for (const path of tree.list('apps/api/src')) {
     if (!path.endsWith('.policy.ts')) continue;
-    for (const comparison of nodesUnder(parse(path, tree.read(path)), comparesSize)) {
+    for (const comparison of nodesUnder(parse(path, tree.read(path)), compares)) {
       const policy = ts.findAncestor(comparison, ts.isFunctionLike);
       const name = policy?.name ?? policy?.parent.name;
       const cap = capIn(comparison);
@@ -44,7 +46,7 @@ function capsOfPolicies(tree, { parse }) {
 
 /** What an expression holds to a cap, by comparing or by asking a policy that does: `[node, cap]`. */
 function capsAsked(expression, policies) {
-  const compared = nodesUnder(expression, comparesSize).map((node) => [node, capIn(node)]);
+  const compared = nodesUnder(expression, compares).map((node) => [node, capIn(node)]);
   const asked = nodesUnder(expression, asksFunction).map((call) => [
     call,
     policies.get(calledName(call)) ?? capIn(call),
@@ -91,7 +93,7 @@ function countsBeforeTheWrite({ source, facts }) {
 function countsWithoutLock({ source }) {
   return nodesUnder(source, isFunction)
     .filter((method) => INSERTS.test(method.getText()) && !takesLock(method))
-    .flatMap((method) => nodesUnder(method, comparesSize))
+    .flatMap((method) => nodesUnder(method, compares))
     .filter((node) => ts.isIfStatement(node.parent) && capIn(node))
     .map((node) => [node, capIn(node)]);
 }

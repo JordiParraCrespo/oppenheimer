@@ -7,6 +7,8 @@ import ts from 'typescript';
 
 const ADDS = /^(push|where|andWhere)$/;
 const CLASS_NAME = /^[A-Z]\w*[a-z]\w*$/;
+/** What is asked with a table's name in quotes: `manager.delete('bot', …)`, `createQueryBuilder().update('bot')`. */
+const TAKES_TABLE = /\b(manager|dataSource|createQueryBuilder\(\))$/;
 const SQL_WRITES =
   /\b(?:(?:INSERT|MERGE)\s+INTO\s+"?(\w*)|DELETE\s+FROM\s+"?(\w*)|TRUNCATE\s+(?:TABLE\s+)?"?(\w*)|UPDATE\s+"?(\w+)"?(?:\s+AS)?(?:\s+"?\w+"?)?\s+SET\b)/gi;
 
@@ -149,19 +151,22 @@ function entityHeld({ type, initializer }) {
     .find(Boolean);
 }
 
-/** The entity a repository's, a manager's or a query builder's call is about. */
+/** The entity a repository's, a manager's or a query builder's call is about, or its table where that is named. */
 export function entityOf(call, names) {
-  const argument = call.arguments[0]?.getText() ?? '';
+  const [target] = call.arguments;
+  const argument = target?.getText() ?? '';
   if (CLASS_NAME.test(argument)) return argument;
   const { expression: receiver } = call.expression;
   if (!receiver) return undefined;
+  const isTable = /^'\w+'$/.test(argument) && TAKES_TABLE.test(receiver.getText());
+  if (isTable) return target.text;
   if (ts.isCallExpression(receiver)) return entityOf(receiver, names);
   // `this.unscopedQuery(…)` is the base class's, over the `repository` it was given.
   const isUnscoped = calledName(call) === 'unscopedQuery';
   const name = isUnscoped ? 'repository' : (receiver.name ?? receiver).text;
   const held = meaningsOf(name, call, names).map(entityHeld).find(Boolean);
   const chained = wholeChain(call).getText();
-  return held ?? chained.match(/\.(?:from|into)\((\w+)/)?.[1];
+  return held ?? chained.match(/\.(?:from|into)\('?(\w+)/)?.[1];
 }
 
 /** The tables a method call writes, or their entities. */

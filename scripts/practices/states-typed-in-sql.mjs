@@ -39,36 +39,41 @@ const isGroup = (node, wantsTheOthers) =>
   node.elements.length > (wantsTheOthers ? 0 : 1) &&
   node.elements.every(ts.isStringLiteralLike);
 
+const holdsValue = (node) => ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node);
+
 /** What a query is handed under a name, `{ open: … }`, or in a place, `[id, …]`. */
 const valueHanded = (values, name, place) =>
   place ? values?.elements?.[place - 1] : propertyOf(values, name);
 
-/** `.where('status IN (:...open)', { open: ['todo', 'doing'] })`, also where the list has a name in the file. */
+/** The groups in a value, and in what the file declares under its names: `OPEN`, `TaskRepository.OPEN`. */
+function groupsIn(value, names, wantsTheOthers) {
+  const named = nodesUnder(value, ts.isIdentifier).flatMap((each) =>
+    meaningsOf(each.text, each, names).filter(holdsValue),
+  );
+  return [value, ...named].flatMap((node) =>
+    nodesUnder(node, (inside) => isGroup(inside, wantsTheOthers)),
+  );
+}
+
+/** `.where('status IN (:...open)', { open: ['todo', 'doing'] })`. */
 function groupsHandedTo(call, names) {
   const [text, values] = call.arguments;
   if (!values) return [];
   return [...wordsOf(text, names).matchAll(HANDED)].flatMap(([, compared, name, place]) => {
     const value = valueHanded(values, name, place);
-    if (!value) return [];
-    const named = nodesUnder(value, ts.isIdentifier).flatMap((each) =>
-      meaningsOf(each.text, each, names).filter(ts.isVariableDeclaration),
-    );
-    const wantsTheOthers = /NOT|<>|!=/i.test(compared);
-    return [value, ...named].flatMap((node) =>
-      nodesUnder(node, (inside) => isGroup(inside, wantsTheOthers)),
-    );
+    return value ? groupsIn(value, names, /NOT|<>|!=/i.test(compared)) : [];
   });
 }
 
 /** `status: In(['queued', 'running'])`, `state: Not('done')`: a group in a finder's words. */
-function groupsInFinder({ name, initializer }) {
+function groupsInFinder({ name, initializer }, names) {
   if (!IS_COLUMN.test(name.getText())) return [];
   const calls = nodesUnder(initializer, ts.isCallExpression);
   const wantsTheOthers = calls.some((call) => calledName(call) === 'Not');
-  return calls.filter((call) => {
+  return calls.flatMap((call) => {
     const [group] = call.arguments;
-    if (calledName(call) === 'Not') return ts.isStringLiteralLike(group);
-    return /^(In|Any)$/.test(calledName(call)) && isGroup(group, wantsTheOthers);
+    if (calledName(call) === 'Not') return ts.isStringLiteralLike(group) ? [call] : [];
+    return /^(In|Any)$/.test(calledName(call)) ? groupsIn(group, names, wantsTheOthers) : [];
   });
 }
 
@@ -77,7 +82,7 @@ function groupsAt(node, names) {
   if (isText(node)) return [...node.getText().matchAll(GROUP)].map(([group]) => ({ node, group }));
   const written = [
     ...(ts.isCallExpression(node) ? groupsHandedTo(node, names) : []),
-    ...(ts.isPropertyAssignment(node) ? groupsInFinder(node) : []),
+    ...(ts.isPropertyAssignment(node) ? groupsInFinder(node, names) : []),
   ];
   return written.map((group) => ({ node: group, group: group.getText() }));
 }

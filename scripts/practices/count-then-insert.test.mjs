@@ -41,6 +41,7 @@ test('rows counted and refused at the cap, then one more written', () => {
     [`const held = ${page}`, 'if (held.count >= NOTES_MAX) throw new NotesFullError();'],
     [`const { count: held } = ${page}`, 'if (held >= NOTES_MAX) throw new NotesFullError();'],
     [`const { length: held } = ${page}`, 'if (held >= NOTES_MAX) throw new NotesFullError();'],
+    [`const held = ${page}`, 'if (held.length === NOTES_MAX) throw new NotesFullError();'],
   ]) {
     assert.deepEqual(linesOf([...byTotal, 'await this.notes.insert(note);']), [2], byTotal[0]);
   }
@@ -117,5 +118,6 @@ test('the repository counts under a lock', () => {
     linesOf(statements, 'apps/api/src/notes/database/note.repository.ts');
   assert.deepEqual(inRepository([lock, count, insert]), []);
   assert.deepEqual(inRepository([count, insert]), [1]);
+  assert.deepEqual(inRepository([count.replace('>=', '==='), insert]), [1]);
   assert.deepEqual(inRepository([page]), []);
 });

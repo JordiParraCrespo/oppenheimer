@@ -51,6 +51,26 @@ test('TypeORM that writes the entity of another module, by whichever way it is r
   }
 });
 
+// Regression: only the class of an entity was known, and TypeORM takes a table's name as well.
+test('TypeORM that writes the table of another module by its name', () => {
+  for (const write of [
+    `manager.createQueryBuilder().update('bot').set({ at }).where({ id }).execute()`,
+    `manager.createQueryBuilder().insert().into('bot').values(rows).execute()`,
+    `this.dataSource.createQueryBuilder().delete().from('bot').where({ id }).execute()`,
+    `manager.delete('bot', { id })`,
+    `this.rows.manager.update('bot', { id }, { at })`,
+    `this.dataSource.getRepository('bot').softDelete({ id })`,
+  ])
+    assert.deepEqual(linesOf(`await ${write};`), [1], write);
+  for (const own of [
+    `manager.createQueryBuilder().update('line').set({ at }).execute()`,
+    `manager.delete('line', { id })`,
+    `this.live.delete('bot')`,
+    `url.searchParams.delete('session')`,
+  ])
+    assert.deepEqual(linesOf(`await ${own};`), [], own);
+});
+
 test('its own tables, and a read of another’s, are the module’s to run', () => {
   const text = [
     'await manager.query(`INSERT INTO line (id) SELECT id FROM bot ON CONFLICT DO UPDATE SET n = 1`);',
