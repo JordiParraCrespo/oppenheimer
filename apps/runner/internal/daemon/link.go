@@ -29,7 +29,6 @@ import (
 const (
 	laneHostUpdate    = "host:update"
 	laneHostPreflight = "host:preflight"
-	laneHostDiagnose  = "host:diagnose"
 	laneRepoPrepare   = "repo:"
 )
 

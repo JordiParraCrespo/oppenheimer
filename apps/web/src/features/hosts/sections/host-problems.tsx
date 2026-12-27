@@ -10,8 +10,8 @@ import { asSentence, problemsOf } from '../lib/host-problems';
  * What an online host's runner finds wrong with it, on its card: the checks of
  * `runner doctor`, asked when the card comes up and again with Check again.
  *
- * Nothing for a host that is well, one still being asked, or one whose runner
- * is too old to say. A check that failed says so, so that silence always means
+ * Nothing for a host that is well or one asked for the first time. A check that
+ * failed, and a runner too old to be asked, say so, so that silence means
  * nothing was found. A problem this release knows is worded by its code; a
  * newer runner's is shown in the runner's own words, as is what it saw.
  *
@@ -20,10 +20,19 @@ import { asSentence, problemsOf } from '../lib/host-problems';
 export function HostProblems({ hostId }: { hostId: string }) {
   const { t, i18n } = useTranslation();
   const resolveError = useErrorMessage();
-  const { data, error, isFetching, refetch } = useHostDiagnosis(hostId);
+  const { data, error, isFetched, isFetching, refetch } = useHostDiagnosis(hostId);
 
   const problems = problemsOf(data ?? []);
-  if (!error && problems.length === 0) return null;
+  // Asking again forgets the error of a check that never had an answer.
+  const failed = error !== null || (data === undefined && isFetched);
+  const note = failed
+    ? error
+      ? resolveError(error, t('hosts.problems.failed')).message
+      : t('hosts.problems.failed')
+    : data === null
+      ? t('errors.byCode.HOSTS_011')
+      : undefined;
+  if (!note && problems.length === 0) return null;
 
   const worded = (part: 'title' | 'fix', code: string | null) => {
     const key = `hosts.problems.${part}.${code}`;
@@ -34,14 +43,14 @@ export function HostProblems({ hostId }: { hostId: string }) {
     <HostCardProblems
       problems={problems.map((finding, index) => {
         const title = worded('title', finding.code);
-        const fix = worded('fix', finding.code) ?? finding.fix;
+        const fix = worded('fix', finding.code);
         const severity = finding.status === 'fail' ? 'fail' : 'warn';
         const { since } = finding;
         return {
           key: `${finding.code}-${index}`,
           severity,
           severityLabel: t(`hosts.problems.severity.${severity}`),
-          title: title ?? asSentence(finding.says),
+          title: title ?? <span lang="en">{asSentence(finding.says)}</span>,
           detail: (
             <>
               {title ? <span lang="en">{asSentence(finding.says)}</span> : null}
@@ -52,10 +61,16 @@ export function HostProblems({ hostId }: { hostId: string }) {
               ) : null}
             </>
           ),
-          fix: fix ? <HostProblemFix fix={fix} /> : null,
+          fix: fix ? (
+            <HostProblemFix fix={fix} />
+          ) : finding.fix ? (
+            <span lang="en">
+              <HostProblemFix fix={finding.fix} />
+            </span>
+          ) : null,
         };
       })}
-      note={error ? resolveError(error, t('hosts.problems.failed')).message : undefined}
+      note={note}
       action={
         <Button
           variant="secondary"

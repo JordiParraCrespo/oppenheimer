@@ -11,6 +11,7 @@ import (
 	"errors"
 	"slices"
 	"time"
+	"unicode/utf16"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
@@ -294,7 +295,7 @@ func (h *linkHandler) preflight(ctx context.Context, commandID string) {
 // diagnose answers with what the doctor finds on this host, for this link's
 // account.
 func (h *linkHandler) diagnose(ctx context.Context, commandID string) {
-	found := h.daemon.health(ctx, h.account()).Findings
+	found := h.daemon.health(ctx, h.sessions).Findings
 	found = found[:min(len(found), link.HostDiagnosisMaxFindings)]
 	out := link.HostDiagnosis{Type: link.TypeHostDiagnosis, CommandID: commandID, Findings: make([]link.HostFinding, 0, len(found))}
 	for _, finding := range found {
@@ -307,13 +308,15 @@ func (h *linkHandler) diagnose(ctx context.Context, commandID string) {
 }
 
 // sentence is text as long as a finding may be. The limit counts UTF-16
-// units, of which a character is two at most.
+// units.
 func sentence(text string) string {
-	if len(text) <= link.HostFindingMaxText {
-		return text
+	units := 0
+	for i, character := range text {
+		if units += utf16.RuneLen(character); units > link.HostFindingMaxText {
+			return text[:i]
+		}
 	}
-	characters := []rune(text)
-	return string(characters[:min(len(characters), link.HostFindingMaxText/2)])
+	return text
 }
 
 // prepareRepository gets a repository ready for the create a person is about to

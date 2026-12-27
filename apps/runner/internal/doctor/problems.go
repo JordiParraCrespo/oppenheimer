@@ -40,7 +40,7 @@ var (
 	WorkFolderShut = Problem{"DOCTOR_034", Fail, "Give this user the right to write there, or choose another with `oppenheimer-runner workspaces --set <folder>`"}
 
 	SavesFail       = Problem{"DOCTOR_040", Fail, "Free some space, and check that this user may write there; until it saves, a restart forgets what changed"}
-	HomeShut        = Problem{"DOCTOR_042", Fail, "Give this user the right to read and write there; a disk that was mounted read-only has to be mounted again"}
+	HomeShut        = Problem{"DOCTOR_042", Fail, "Give this user the right to read and write there; a disk that is gone, or mounted read-only, has to be mounted again"}
 	SessionsDamaged = Problem{"DOCTOR_041", Warn, "Look for a session that is missing from the console; the damaged file is kept beside the others"}
 
 	UpdateFailed     = Problem{"DOCTOR_050", Warn, "Nothing to do if a later one lands; `oppenheimer-runner update` tries again now"}

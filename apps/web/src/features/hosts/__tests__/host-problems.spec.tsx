@@ -7,7 +7,12 @@ import { HostProblems } from '../sections/host-problems';
 const read = vi.hoisted(() => ({ current: {} as object }));
 
 vi.mock('@oppenheimer/frontend-consumer/react', () => ({
-  useHostDiagnosis: () => ({ isFetching: false, refetch: vi.fn(), ...read.current }),
+  useHostDiagnosis: () => ({
+    isFetched: false,
+    isFetching: false,
+    refetch: vi.fn(),
+    ...read.current,
+  }),
 }));
 
 const KNOWN = ['hosts.problems.title.DOCTOR_033', 'hosts.problems.fix.DOCTOR_033'];
@@ -43,8 +48,8 @@ afterEach(cleanup);
 
 describe('HostProblems', () => {
   // A well host with a list of what is fine buries the one that is not.
-  it('draws nothing for a host that is well, unasked or too old to be asked', () => {
-    for (const data of [[finding({})], undefined, null])
+  it('draws nothing for a host that is well, or asked for the first time', () => {
+    for (const data of [[finding({})], undefined])
       expect(shown({ data, error: null }).textContent).toBe('');
   });
 
@@ -82,5 +87,16 @@ describe('HostProblems', () => {
   it('says that a host could not be checked', () => {
     const error = new AppError({ code: 'HOSTS_012', message: 'no answer' });
     expect(shown({ data: undefined, error }).textContent).toContain('hosts.problems.checkAgain');
+  });
+
+  // Asking again drops the error of a query that never had data, and the card
+  // of a sick host looked well until the answer came.
+  it('keeps saying so while it asks again', () => {
+    const again = shown({ data: undefined, error: null, isFetched: true, isFetching: true });
+    expect(again.textContent).toContain('hosts.problems.failed');
+  });
+
+  it('says that a runner is too old to be asked', () => {
+    expect(shown({ data: null, error: null }).textContent).toContain('errors.byCode.HOSTS_011');
   });
 });

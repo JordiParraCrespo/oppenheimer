@@ -14,6 +14,7 @@ import (
 	"time"
 
 	hostdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/layout"
 	svcdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/service/domain"
 	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
@@ -141,7 +142,9 @@ func TestSavesThatFailAreNamedSinceTheyBegan(t *testing.T) {
 
 // What breaks this: a crash or a damaged file from months ago reported for ever.
 func TestWhatHappenedOnceIsToldForAWeek(t *testing.T) {
-	log, state := t.TempDir(), t.TempDir()
+	log, home := t.TempDir(), t.TempDir()
+	host := Host{Paths: layout.Paths{Home: home}}
+	state := host.Paths.State()
 	now := time.Now()
 	for path, body := range map[string]string{
 		filepath.Join(log, "crash-"+now.UTC().Format("20060102T150405Z")+".txt"): "panic: bug\n",
@@ -162,11 +165,21 @@ func TestWhatHappenedOnceIsToldForAWeek(t *testing.T) {
 	if _, err := atomicfile.SetAside(session); err != nil {
 		t.Fatal(err)
 	}
-	if a, b := crashes(log, now), damagedSessions(state, now); a.Code != Crashed.Code || b.Code != SessionsDamaged.Code {
+	if a, b := crashes(log, now), host.damagedSessions(now); a.Code != Crashed.Code || b.Code != SessionsDamaged.Code {
 		t.Fatalf("found %+v and %+v", a, b)
 	}
+	// Another account on the machine is told neither its name nor that it is.
+	asked := host
+	asked.Account, asked.Elsewhere = "acct_b", func(id string) bool { return id == "s-1" }
+	if got := asked.damagedSessions(now); got.Status != OK {
+		t.Fatalf("another account's session was told: %+v", got)
+	}
+	asked.Elsewhere = func(string) bool { return false }
+	if got := asked.damagedSessions(now); got.Code != SessionsDamaged.Code || strings.Contains(got.Says, "s-1") {
+		t.Fatalf("a session of nobody known was told as %+v", got)
+	}
 	later := now.Add(8 * 24 * time.Hour)
-	if a, b := crashes(log, later), damagedSessions(state, later); a.Status != OK || b.Status != OK {
+	if a, b := crashes(log, later), host.damagedSessions(later); a.Status != OK || b.Status != OK {
 		t.Fatalf("a week later found %+v and %+v", a, b)
 	}
 }

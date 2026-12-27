@@ -108,7 +108,7 @@ export function HostRow({ host }: { host: HostEntity }) {
             </RelativeTime>
           ) : null
         }
-        problems={host.online ? <HostProblems hostId={host.id} /> : null}
+        problems={host.online ? <HostProblems key={host.runnerVersion} hostId={host.id} /> : null}
         action={
           <span className="flex items-center gap-2">
             {host.online ? (

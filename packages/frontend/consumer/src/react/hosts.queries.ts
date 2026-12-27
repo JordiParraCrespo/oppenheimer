@@ -296,6 +296,9 @@ export function useHostDiagnosis(id: string) {
     queryKey: hostsKeys.diagnosis(id),
     queryFn: () => app.hosts.diagnosis(id),
     staleTime: 60_000,
+    // A host that came back, or was updated, is mounted again: what it said
+    // before is shown and asked anew.
+    refetchOnMount: 'always',
     retry: false,
   });
 }

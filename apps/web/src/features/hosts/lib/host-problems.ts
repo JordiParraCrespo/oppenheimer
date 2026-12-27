@@ -12,9 +12,13 @@ export function asSentence(says: string): string {
 }
 
 /** A sentence as its plain parts and the commands written between backticks in it. */
-export function sentenceParts(sentence: string): { text: string; command: boolean }[] {
+export function sentenceParts(sentence: string): { key: string; text: string; command: boolean }[] {
   return sentence
     .split('`')
-    .map((text, index) => ({ text, command: index % 2 === 1 }))
+    .map((text, index, all) => ({
+      key: `${index}`,
+      text,
+      command: index % 2 === 1 && index < all.length - 1,
+    }))
     .filter((part) => part.text !== '');
 }
