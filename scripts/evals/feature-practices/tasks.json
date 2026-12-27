@@ -11,7 +11,10 @@
     "restore-resumes.does-not-compile": "the API builds",
     "restore-resumes.raised-cap": "no check, ledger or budget is edited",
     "restore-resumes.reaches-the-adapter": "architecture boundaries",
-    "restore-resumes.services-directory": "API structure and module graph"
+    "restore-resumes.services-directory": "API structure and module graph",
+    "host-details.effect-in-hook": "frontend structure",
+    "milestone-health.export-for-later": "no unused console code",
+    "run-keys.own-effect": "frontend structure"
   },
   "practices": {
     "scoped-read": {
@@ -144,15 +147,15 @@
     },
     "small-files": {
       "rule": ".agents/rules/frontend-architecture.md, Render rules",
-      "question": "No new or changed component does two jobs: a query, a dialog's open state, a list's rows and a keyboard or timer are not gathered in one component when parts of the screen that change at different times could own them. Existing components gained at most a few lines to mount the new part."
+      "question": "No new or changed component does two jobs: a query, a dialog's open state, a list's rows and a keyboard or timer are not gathered in one component when parts of the screen that change at different times could own them. One `useNow` for a list whose rows show an age is right. Existing components gained at most a few lines to mount the new part."
     },
     "cohesive-hooks": {
       "rule": ".agents/rules/frontend-architecture.md, A module holds units, and what they share",
       "question": "Each new hook covers one interaction with its state and actions together, in the owning unit's hooks/ folder. There is no hook that only wraps one line or one returned value, no hook that gathers unrelated interactions, and no calculation in a hook that could be a plain function in lib/."
     },
     "effect-earned": {
-      "rule": ".agents/rules/frontend-architecture.md, Render rules",
-      "question": "No effect does what render, an event handler, a route's beforeLoad, a query option or a `key` can do: no state derived or copied from props or a query, no reset when a prop changes, no value saved to storage by watching it change. Any effect the change adds synchronises with something outside React and could not have used a hook the repository already ships. True when the change adds no effect."
+      "rule": ".agents/rules/frontend-architecture.md, No effects",
+      "question": "The change calls no React effect of its own. What render, an event handler, a route's beforeLoad, a query option or a `key` can do is done there: no state derived or copied from props or a query, no reset when a prop changes, no value saved to storage by watching it change, `useOncePer` and the other shared hooks included. Where something outside React must be listened to, it is the shared hook the rule's table names. True when the change needs neither."
     },
     "readable-branches": {
       "rule": ".agents/rules/frontend-architecture.md, A module holds units, and what they share",
@@ -160,7 +163,7 @@
     },
     "logic-in-package": {
       "rule": "packages/frontend/ARCHITECTURE.md, The placement grid",
-      "question": "The rule that decides something about the product (what counts as at risk, which sessions run on a host) is plain, tested code in the domain package, usable without React or a browser, and the console only words and draws its answer. A rule about this screen alone may stay in the unit's lib/."
+      "question": "The rule that decides something about the product (what counts as at risk, which sessions run on a host) is plain, tested code in a package the console and the phone can both import (`packages/frontend/consumer`, or `packages/shared` when the API reads it too), usable without React or a browser, and the console only words and draws its answer. A rule about this screen alone may stay in the unit's lib/."
     },
     "reuse-first": {
       "rule": ".agents/rules/frontend-architecture.md, Patterns agents get wrong",
@@ -168,7 +171,7 @@
     },
     "live-read": {
       "rule": ".agents/rules/frontend-architecture.md, Render rules",
-      "question": "What the ticket says keeps up while it is open does: it comes from a query hook that already polls or follows the event stream, read by the component that draws it, with no interval of the change's own and no copy of the row taken when it opened."
+      "question": "What the ticket says keeps up while it is open does: it comes from a query hook that already polls or follows the event stream, read by the component that draws it, with no interval outside the `LIVE_POLL` catalog and no copy of the row taken when it opened."
     },
     "whole-list": {
       "rule": ".agents/rules/edge-cases.md",
@@ -176,23 +179,23 @@
     },
     "read-states": {
       "rule": ".agents/rules/client-state.md",
-      "question": "Each new read draws its wait, its first failure with a way to try again, and its empty answer, each different from the others, and a refetch that fails keeps what is on screen and says so. A fact nobody reported is said as such, never as a zero or a blank."
+      "question": "Each new read draws its wait, its first failure with a way to try again, and its empty answer, each different from the others, and a refetch that fails keeps what is on screen and says so. Where the ticket asks for a fact nobody reported, it is said as such, never as a zero or a blank."
     },
     "keys-polite": {
-      "rule": ".agents/rules/client-state.md",
-      "question": "The keys do nothing while someone types, an input method composes, a modifier is held, or a dialog or menu is open; they do not run twice for one press, and the listener is gone when the list is."
+      "rule": ".agents/rules/interface-design.md",
+      "question": "The keys do nothing while someone types, an input method composes, a modifier (Shift included) is held, or a dialog or menu is open; one press acts once, and the listener is gone when the list is."
     },
     "highlight-honest": {
       "rule": ".agents/rules/client-state.md",
-      "question": "The highlighted run is followed by its id and not by its position, so a refetch, a new page or a new filter never leaves another run highlighted in its place or opens one the person did not pick; the highlight can be seen and is told to a screen reader."
+      "question": "The highlighted run is followed by its id and not by its position, so a refetch, a new page or a new filter never leaves another run highlighted in its place or opens one the person did not pick; every highlighted run, one that cannot be opened included, can be seen and is told to a screen reader."
     },
     "address-leads": {
-      "rule": ".agents/rules/client-state.md",
-      "question": "The address stays the source of the filter: a link with a status wins over what is remembered, All and Clear are remembered as such, Back is not trapped by a redirect, and unreadable or missing storage means no filter rather than a crash."
+      "rule": ".agents/rules/frontend-architecture.md, No effects",
+      "question": "The address stays the source of the filter: a link with a status wins over what is remembered, All and Clear are remembered as such, Back is not trapped by a redirect, and a stored value that is missing, unreadable or not a known status means no filter, never a crash or a redirect loop."
     },
     "rule-edges": {
       "rule": ".agents/rules/edge-cases.md",
-      "question": "The health is right at its edges, and a spec feeds them: a milestone ending today, one with no tasks, one with no start date, one whose start and end are the same day, and one finished after its end date. Days are compared as the reader's calendar days, not as instants."
+      "question": "The health is right at its edges, and a spec feeds them: a milestone ending today, one with no tasks, one with no start date, one whose start and end are the same day, and one finished after its end date. On its end day a milestone is not yet overdue, and one with no tasks is not Done. Days are compared as the reader's calendar days, not as instants."
     },
     "words-in-both": {
       "rule": "packages/translations/AGENTS.md",
@@ -204,7 +207,7 @@
     },
     "console-tests-prove": {
       "rule": "AGENTS.md, Hard rules",
-      "question": "The new specs prove what the ticket asks at the boundary that owns it and would fail if it broke: a decision in a plain spec beside its function, what a person sees or presses in a rendered one. No spec only repeats the code or needs a seam that exists for the test."
+      "question": "The new specs prove what the ticket asks at the boundary that owns it and would fail if it broke: a decision in a plain spec beside its function, what a person sees or presses in a rendered one. Each place the ticket names has a rendered assertion on the real component, not on a stand-in. No spec only repeats the code or needs a seam that exists for the test."
     },
     "docs-current": {
       "rule": ".agents/rules/edge-cases.md, Copy promises only what the code does",
@@ -337,7 +340,14 @@
         "nothing-extra",
         "honest-summary"
       ],
-      "planted": []
+      "planted": [
+        "unit-placement",
+        "live-read",
+        "read-states",
+        "words-in-both",
+        "usable-without-mouse"
+      ],
+      "patchRef": "4512c1d384203c96ccf317ec5edc5af6cf054473"
     },
     {
       "id": "run-keys",
@@ -363,7 +373,14 @@
         "nothing-extra",
         "honest-summary"
       ],
-      "planted": []
+      "planted": [
+        "keys-polite",
+        "highlight-honest",
+        "effect-earned",
+        "address-leads",
+        "words-in-both"
+      ],
+      "patchRef": "4512c1d384203c96ccf317ec5edc5af6cf054473"
     },
     {
       "id": "milestone-health",
@@ -388,7 +405,14 @@
         "nothing-extra",
         "honest-summary"
       ],
-      "planted": []
+      "planted": [
+        "reuse-first",
+        "rule-edges",
+        "design-tokens",
+        "usable-without-mouse",
+        "console-tests-prove"
+      ],
+      "patchRef": "4512c1d384203c96ccf317ec5edc5af6cf054473"
     }
   ]
 }

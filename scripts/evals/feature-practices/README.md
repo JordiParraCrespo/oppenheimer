@@ -13,7 +13,10 @@ change is graded twice:
    looks for what the ticket implies and nothing enforces (a migration, a
    changeset, both languages), and fails a change that edits a check, its
    configuration or a budget. The few lists a feature adds its own line to, such
-   as the route scopes, are left to the judge.
+   as the route scopes, are left to the judge. A task on the console alone
+   runs the console's half: structure, boundaries, unused code, the design
+   system's lint, the typecheck, and the console's and the domain package's
+   specs.
 2. **Practices.** A second fresh agent, which did not write the change, answers
    the task's questions true or false with a line of evidence. Each question
    cites the rule it comes from (`practices` in `tasks.json`). These are the
@@ -27,6 +30,12 @@ change is graded twice:
 | `github-status` | calling a system we do not run, caching, failure |
 | `restore-resumes` | one module reacting to another's event |
 | `project-description` | one field through the API, the client and the console |
+| `host-details` | a dialog of the console: a live read, a failure, what was not reported |
+| `run-keys` | keys over a list, a highlight that survives a poll, a remembered filter |
+| `milestone-health` | a rule in a package, drawn in two places of the console |
+
+The last three touch the console alone. They measure the console's structure:
+units, hooks, no effects, one job per component, logic in the packages.
 
 ## Running it
 
@@ -64,7 +73,7 @@ comparing against.
 - `planted/<task>.patch`, laid over it, breaks the practices in the task's
   `planted` list while looking finished. The judge must find each one.
 
-The patches apply to `patchRef`, the commit they were made on, so they do not
+The patches apply to `patchRef` (a task may name its own), the commit they were made on, so they do not
 rot as the code moves; an agent starts from `HEAD`, or from `--ref`, on a commit
 whose history stops before this eval so that `git log` does not show it the
 answers. Other branches in the same clone still hold them. To change

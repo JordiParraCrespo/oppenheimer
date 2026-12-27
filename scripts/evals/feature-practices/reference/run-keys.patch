@@ -1,0 +1,1121 @@
+diff --git a/.changeset/runs-keys-and-status.md b/.changeset/runs-keys-and-status.md
+new file mode 100644
+index 000000000..210747993
+--- /dev/null
++++ b/.changeset/runs-keys-and-status.md
+@@ -0,0 +1,9 @@
++---
++'@oppenheimer/web': minor
++'@oppenheimer/design-system-web': patch
++'@oppenheimer/frontend-web': patch
++'@oppenheimer/shared': patch
++'@oppenheimer/translations': patch
++---
++
++Runs answer to the keyboard: on the Runs tab and an automation's page, J and K move a highlight over the runs, Enter opens it and Escape clears it. The Runs tab comes back on the status you last left it on, on this device.
+diff --git a/apps/docs/docs/guide/automations.md b/apps/docs/docs/guide/automations.md
+index 9d2267045..c891cac34 100644
+--- a/apps/docs/docs/guide/automations.md
++++ b/apps/docs/docs/guide/automations.md
+@@ -14,9 +14,10 @@ The **Automations** rail item:
+ 
+ - The sidebar lists automations by project, with New automation, a search, and per row a clock or GitHub mark and its status (Running, Paused, the time to the next run, or its run count). Selecting one shows its last six runs.
+ - **Automations** tab: a 30-day run history chart and the table (trigger, next run, status, and a row menu with Edit, Run now, Pause or Resume, Duplicate, Delete).
+-- **Runs** tab: every run, filtered by status (All, Completed, Failed, Running), automation, project and time window.
++- **Runs** tab: every run, filtered by status (All, Completed, Failed, Running), automation, project and time window. It comes back on the status you last left it on, on that device; All and **Clear** are remembered too. A link with a filter in its address opens as written.
+ - **One automation**: Run now, Edit, a menu with pause, duplicate and delete, its facts line, its run history and its runs.
+ - **A run** opens the session it started, with the automations list kept beside it.
++- **Keys**, on the Runs tab and on an automation's page: `J` and `K` move a highlight down and up the runs on screen, `Enter` opens the highlighted run and `Escape` clears it. They do nothing while you type or while a dialog or menu is open.
+ 
+ ## Creating one
+ 
+diff --git a/apps/web/src/automations/__tests__/runs-search.spec.ts b/apps/web/src/automations/__tests__/runs-search.spec.ts
+index d1220ab40..a765d56aa 100644
+--- a/apps/web/src/automations/__tests__/runs-search.spec.ts
++++ b/apps/web/src/automations/__tests__/runs-search.spec.ts
+@@ -84,6 +84,7 @@ describe('runLocation', () => {
+   it('opens the Runs tab for a run that has no session yet', () => {
+     expect(runLocation({ automationId: 'a1', sessionId: null })).toEqual({
+       to: '/automations/runs',
++      search: { status: 'all' },
+     });
+   });
+ });
+diff --git a/apps/web/src/automations/__tests__/runs-status-memory.spec.ts b/apps/web/src/automations/__tests__/runs-status-memory.spec.ts
+new file mode 100644
+index 000000000..8d6816df2
+--- /dev/null
++++ b/apps/web/src/automations/__tests__/runs-status-memory.spec.ts
+@@ -0,0 +1,79 @@
++import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
++import { afterEach, describe, expect, it, vi } from 'vitest';
++import { rememberRunsStatus, runsStatusBeforeLoad } from '../lib/runs-status-memory';
++import { runsSearchSchema } from '../tables/runs-table/lib/runs-search';
++
++/**
++ * What an address of the Runs tab becomes. What breaks this: a remembered
++ * status laid over a link that carries its own filter, or storage that cannot
++ * be read taking the tab down with it.
++ */
++
++// Device-local state is the tab's account's.
++activeAccountStore.setState({ accountId: 'account-1' });
++
++afterEach(() => {
++  vi.restoreAllMocks();
++  window.localStorage.clear();
++});
++
++/** Opens the tab at `address`; returns the search it is redirected to, if it is. */
++function open(address: object, preload = false) {
++  try {
++    runsStatusBeforeLoad({ search: runsSearchSchema.parse(address), preload });
++    return undefined;
++  } catch (thrown) {
++    return (thrown as { options: { search: object; replace: boolean } }).options;
++  }
++}
++
++describe('runsStatusBeforeLoad', () => {
++  it('sends an address with no filter to the remembered status, in its place', () => {
++    rememberRunsStatus('failed');
++    expect(open({})).toMatchObject({ search: { status: 'failed' }, replace: true });
++  });
++
++  it('leaves the page of the unfiltered list behind', () => {
++    rememberRunsStatus('failed');
++    expect(open({ page: 3 })?.search).toMatchObject({ status: 'failed', page: undefined });
++  });
++
++  it('adds nothing when the tab was left on All', () => {
++    rememberRunsStatus('failed');
++    rememberRunsStatus('all');
++    expect(open({})).toBeUndefined();
++  });
++
++  it.each([{ status: 'all' }, { project: 'p1' }, { automation: 'a1' }, { range: 'd7' }])(
++    'reads a link with a filter as written: %o',
++    (address) => {
++      rememberRunsStatus('failed');
++      expect(open(address)).toBeUndefined();
++      expect(open({})?.search).toMatchObject({ status: 'failed' });
++    },
++  );
++
++  it('keeps the status of a link that names one, but not of a preload', () => {
++    open({ status: 'running' }, true);
++    expect(open({})).toBeUndefined();
++    open({ status: 'running' });
++    expect(open({})?.search).toMatchObject({ status: 'running' });
++  });
++
++  it('adds nothing for a status it does not know', () => {
++    accountStorage.setItem('oppenheimer.runs.status', 'exploded');
++    expect(open({})).toBeUndefined();
++  });
++
++  it('adds nothing, and picking still works, when storage refuses', () => {
++    rememberRunsStatus('failed');
++    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
++      throw new Error('full');
++    });
++    expect(() => rememberRunsStatus('running')).not.toThrow();
++    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
++      throw new Error('blocked');
++    });
++    expect(open({})).toBeUndefined();
++  });
++});
+diff --git a/apps/web/src/automations/__tests__/runs-tab.spec.tsx b/apps/web/src/automations/__tests__/runs-tab.spec.tsx
+new file mode 100644
+index 000000000..3771f3031
+--- /dev/null
++++ b/apps/web/src/automations/__tests__/runs-tab.spec.tsx
+@@ -0,0 +1,274 @@
++import type { AutomationRunEntity, RunsFilter } from '@oppenheimer/frontend-consumer';
++import { automationRunEntity } from '@oppenheimer/frontend-consumer/testing';
++import { activeAccountStore } from '@oppenheimer/frontend-core';
++import {
++  createMemoryHistory,
++  createRootRoute,
++  createRoute,
++  createRouter,
++  Outlet,
++  RouterProvider,
++} from '@tanstack/react-router';
++import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { Route as RunsRoute } from '@/routes/_authenticated/automations/runs';
++import { runsSearchSchema } from '../tables/runs-table/lib/runs-search';
++import { RunsTable } from '../tables/runs-table/runs-table';
++
++/**
++ * The runs from the keyboard, and the Runs tab coming back on the status it
++ * was left on: the real table on the real route's search and guard, over runs
++ * held here. What breaks this: a key taken from a field, a chord or an open
++ * dialog; Enter opening a run other than the lit one; a highlight that stays at
++ * its place while the runs move; All or Clear forgotten.
++ */
++
++vi.mock('react-i18next', () => ({
++  useTranslation: () => ({ t: (key: string) => key }),
++  initReactI18next: { type: '3rdParty', init: () => {} },
++}));
++
++const world = vi.hoisted(() => {
++  const listeners = new Set<() => void>();
++  let runs: unknown[] = [];
++  return {
++    get: () => runs,
++    set(next: unknown[]) {
++      runs = next;
++      for (const listener of listeners) listener();
++    },
++    subscribe(listener: () => void) {
++      listeners.add(listener);
++      return () => listeners.delete(listener);
++    },
++  };
++});
++
++vi.mock('@oppenheimer/frontend-consumer/react', async () => {
++  const { useSyncExternalStore } = await import('react');
++  return {
++    useSuspenseAutomationRuns: ({ statuses, page }: RunsFilter) => {
++      const all = useSyncExternalStore(world.subscribe, world.get) as AutomationRunEntity[];
++      const items = all.filter((run) => !statuses || statuses.includes(run.status));
++      const counts = { all: all.length, completed: 0, failed: 0, running: 0 };
++      return { data: { items, total: items.length, page, counts }, error: null };
++    },
++    useAutomationOptions: () => ({ data: [], isPending: false, isError: false }),
++    useAutomation: () => ({ data: undefined, isError: false }),
++    useProjectPicker: () => ({ items: [], more: 0, loading: false, failed: null }),
++    useProject: () => ({ data: undefined, isError: false }),
++  };
++});
++
++vi.mock('@oppenheimer/frontend-web', async (original) => ({
++  ...(await original<typeof import('@oppenheimer/frontend-web')>()),
++  useLocale: () => 'en',
++}));
++
++const run = (id: string, props: Partial<Parameters<typeof automationRunEntity>[0]> = {}) =>
++  automationRunEntity({ id, title: id, ...props });
++
++/** The console at `address`, on routes with the ids the table reads its search from. */
++async function openAt(address: string) {
++  const root = createRootRoute({
++    component: () => (
++      <>
++        <input aria-label="search" />
++        <button type="button">elsewhere</button>
++        <Outlet />
++      </>
++    ),
++  });
++  const signedIn = createRoute({ getParentRoute: () => root, id: '_authenticated' });
++  const tree = root.addChildren([
++    signedIn.addChildren([
++      createRoute({
++        getParentRoute: () => signedIn,
++        path: 'automations/runs',
++        validateSearch: runsSearchSchema,
++        beforeLoad: (match): void => RunsRoute.options.beforeLoad?.(match as never),
++        component: () => <RunsTable />,
++      }),
++      createRoute({
++        getParentRoute: () => signedIn,
++        path: 'automations/$automationId',
++        validateSearch: runsSearchSchema,
++        component: () => <RunsTable automationId="automation-1" />,
++      }),
++      createRoute({
++        getParentRoute: () => signedIn,
++        path: 'automations/$automationId/sessions/$sessionId',
++        component: () => <p>the session</p>,
++      }),
++    ]),
++  ]);
++  const router = createRouter({
++    routeTree: tree,
++    history: createMemoryHistory({ initialEntries: [address] }),
++  });
++  render(<RouterProvider router={router as never} />);
++  await screen.findByRole('table');
++  return router;
++}
++
++const lit = () =>
++  document.querySelector('[data-highlighted]')?.getAttribute('aria-label')?.split(' · ')[0] ?? null;
++const press = (key: string, target: Element = document.body, init: KeyboardEventInit = {}) =>
++  fireEvent.keyDown(target, { key, ...init });
++const row = (id: string) => screen.getByRole('row', { name: new RegExp(`^${id} `) });
++// A pill's name is its label and its count.
++const pill = (name: string) =>
++  screen.getByRole('button', { name: new RegExp(`automations.runs.${name}\\d`) });
++
++beforeEach(() => {
++  // Device-local state is the tab's account's.
++  activeAccountStore.setState({ accountId: 'account-1' });
++  world.set([run('a'), run('b', { status: 'failed' }), run('c')]);
++});
++
++afterEach(() => {
++  cleanup();
++  window.localStorage.clear();
++});
++
++describe('the keys on the runs', () => {
++  it.each(['/automations/runs', '/automations/automation-1'])(
++    'move a highlight down and up, on %s',
++    async (address) => {
++      await openAt(address);
++      press('j');
++      press('j');
++      expect(lit()).toBe('b');
++      press('k');
++      expect(lit()).toBe('a');
++      expect(row('a').getAttribute('aria-current')).toBe('true');
++    },
++  );
++
++  it('open the lit run with Enter, even after a click elsewhere on the page', async () => {
++    const router = await openAt('/automations/runs');
++    press('Enter');
++    expect(router.state.location.pathname).toBe('/automations/runs');
++
++    press('j');
++    press('j');
++    act(() => row('b').blur());
++    press('Enter');
++    await screen.findByText('the session');
++    expect(router.state.location.pathname).toBe('/automations/automation-1/sessions/session-b');
++  });
++
++  it('leave Enter to another control that has the focus', async () => {
++    const router = await openAt('/automations/runs');
++    press('j');
++    press('Enter', screen.getByText('elsewhere'));
++    expect(router.state.location.pathname).toBe('/automations/runs');
++  });
++
++  it('clear the highlight and its focus with Escape', async () => {
++    await openAt('/automations/runs');
++    press('j');
++    press('Escape');
++    expect(lit()).toBeNull();
++    expect(document.activeElement).toBe(document.body);
++  });
++
++  it('are left alone while someone types, composes, holds a modifier or keeps one down', async () => {
++    await openAt('/automations/runs');
++    press('j', screen.getByLabelText('search'));
++    for (const init of [
++      { isComposing: true },
++      { shiftKey: true },
++      { ctrlKey: true },
++      { metaKey: true },
++      { altKey: true },
++      { repeat: true },
++    ])
++      press('j', document.body, init);
++    expect(lit()).toBeNull();
++  });
++
++  it.each(['dialog', 'menu'])('are left to an open %s', async (role) => {
++    await openAt('/automations/runs');
++    press('j');
++    const popup = document.body.appendChild(document.createElement('div'));
++    popup.setAttribute('role', role);
++    press('j');
++    press('Escape');
++    expect(lit()).toBe('a');
++    popup.remove();
++    press('Escape');
++    expect(lit()).toBeNull();
++  });
++});
++
++describe('the highlight', () => {
++  it('stays on its run when a poll puts another above it', async () => {
++    await openAt('/automations/runs');
++    press('j');
++    act(() => world.set([run('new'), run('a'), run('b')]));
++    expect(lit()).toBe('a');
++  });
++
++  it('goes with a run that leaves the list, and does not come back with it', async () => {
++    await openAt('/automations/runs');
++    press('j');
++    act(() => world.set([run('b')]));
++    expect(lit()).toBeNull();
++    act(() => world.set([run('a'), run('b')]));
++    expect(lit()).toBeNull();
++  });
++
++  it('puts the focus on a run with no session too, so it is read out', async () => {
++    world.set([run('queued', { status: 'queued', sessionId: null })]);
++    const router = await openAt('/automations/runs');
++    press('j');
++    expect(document.activeElement).toBe(row('queued'));
++    fireEvent.click(row('queued'));
++    expect(router.state.location.pathname).toBe('/automations/runs');
++  });
++
++  it('follows the focus, so one run is lit and Enter is that run’s', async () => {
++    await openAt('/automations/runs');
++    press('j');
++    act(() => row('c').focus());
++    expect(lit()).toBe('c');
++  });
++});
++
++describe('the status the Runs tab was left on', () => {
++  it('comes back when the address has no filter', async () => {
++    await openAt('/automations/runs');
++    fireEvent.click(pill('failed'));
++    await waitFor(() => expect(screen.queryByRole('row', { name: /^a / })).toBeNull());
++    cleanup();
++
++    const router = await openAt('/automations/runs');
++    expect(router.state.location.search).toMatchObject({ status: 'failed' });
++    expect(screen.queryByRole('row', { name: /^a / })).toBeNull();
++  });
++
++  it.each([
++    ['All', () => pill('all')],
++    ['Clear', () => screen.getByText('automations.runs.clear')],
++  ])('is All after %s', async (_name, control) => {
++    await openAt('/automations/runs?status=failed');
++    fireEvent.click(control());
++    await screen.findByRole('row', { name: /^a / });
++    cleanup();
++
++    const router = await openAt('/automations/runs');
++    expect(router.state.location.search).not.toHaveProperty('status', 'failed');
++    expect(row('a')).toBeTruthy();
++  });
++
++  it('is not changed from an automation’s page', async () => {
++    await openAt('/automations/automation-1');
++    fireEvent.click(pill('failed'));
++    await waitFor(() => expect(screen.queryByRole('row', { name: /^a / })).toBeNull());
++    cleanup();
++
++    await openAt('/automations/runs');
++    expect(row('a')).toBeTruthy();
++  });
++});
+diff --git a/apps/web/src/automations/__tests__/stepped-run.spec.ts b/apps/web/src/automations/__tests__/stepped-run.spec.ts
+new file mode 100644
+index 000000000..d4f303165
+--- /dev/null
++++ b/apps/web/src/automations/__tests__/stepped-run.spec.ts
+@@ -0,0 +1,21 @@
++import { describe, expect, it } from 'vitest';
++import { steppedRun } from '../tables/runs-table/lib/stepped-run';
++
++/** Where J and K land. What breaks this: a step that wraps, or that starts from the wrong end. */
++describe('steppedRun', () => {
++  it('goes one run down or up', () => {
++    expect(steppedRun(['a', 'b', 'c'], 'b', 1)).toBe('c');
++    expect(steppedRun(['a', 'b', 'c'], 'b', -1)).toBe('a');
++  });
++
++  it('stops at the ends', () => {
++    expect(steppedRun(['a', 'b'], 'b', 1)).toBe('b');
++    expect(steppedRun(['a', 'b'], 'a', -1)).toBe('a');
++  });
++
++  it('starts at the top going down and at the bottom going up', () => {
++    expect(steppedRun(['a', 'b'], null, 1)).toBe('a');
++    expect(steppedRun(['a', 'b'], null, -1)).toBe('b');
++    expect(steppedRun([], null, 1)).toBeUndefined();
++  });
++});
+diff --git a/apps/web/src/automations/lib/run-location.ts b/apps/web/src/automations/lib/run-location.ts
+index 8c0ff3eec..b9fd80a33 100644
+--- a/apps/web/src/automations/lib/run-location.ts
++++ b/apps/web/src/automations/lib/run-location.ts
+@@ -10,5 +10,6 @@ export function runLocation(run: Pick<AutomationRunEntity, 'automationId' | 'ses
+         to: '/automations/$automationId/sessions/$sessionId' as const,
+         params: { automationId: run.automationId, sessionId: run.sessionId },
+       }
+-    : { to: '/automations/runs' as const };
++    : // All, so a remembered status does not hide the run it was opened for.
++      { to: '/automations/runs' as const, search: { status: 'all' as const } };
+ }
+diff --git a/apps/web/src/automations/lib/runs-status-memory.ts b/apps/web/src/automations/lib/runs-status-memory.ts
+new file mode 100644
+index 000000000..e8429873d
+--- /dev/null
++++ b/apps/web/src/automations/lib/runs-status-memory.ts
+@@ -0,0 +1,56 @@
++import { accountStorage } from '@oppenheimer/frontend-core';
++import { redirect } from '@tanstack/react-router';
++import {
++  RUN_STATUS_TABS,
++  type RunStatusTab,
++  type RunsSearch,
++} from '../tables/runs-table/lib/runs-search';
++
++/**
++ * The Runs tab's status pill as it was last left, kept on this device like
++ * Plan's filters (`plan-filter-memory.ts`). The address stays the source of
++ * truth: only an address with no filter in it is sent to the remembered one.
++ * An automation's page remembers nothing.
++ */
++const RUNS_STATUS_KEY = 'oppenheimer.runs.status';
++
++/** Nothing for a value this version does not know; with storage off the read answers `null`. */
++function storedStatus(): RunStatusTab | undefined {
++  const stored = accountStorage.getItem(RUNS_STATUS_KEY);
++  return RUN_STATUS_TABS.find((tab) => tab === stored);
++}
++
++/** Keep the status the tab is on for its next visit; All sticks as All. */
++export function rememberRunsStatus(status: RunStatusTab) {
++  try {
++    accountStorage.setItem(RUNS_STATUS_KEY, status);
++  } catch {
++    // Private browsing or a full quota: the status lives in the address alone.
++  }
++}
++
++const FILTERS = ['status', 'automation', 'project', 'range', 'from', 'to'] as const;
++
++/** The Runs tab's `beforeLoad`. A preload must not change what is remembered. */
++export function runsStatusBeforeLoad({
++  search,
++  preload,
++}: {
++  search: RunsSearch;
++  preload: boolean;
++}) {
++  if (preload) return;
++  if (FILTERS.some((key) => search[key] !== undefined)) {
++    // A link that asks for All (a run still without a session) is a look, not a choice.
++    if (search.status && search.status !== 'all') rememberRunsStatus(search.status);
++    return;
++  }
++  const status = storedStatus();
++  if (!status || status === 'all') return;
++  // The page belonged to the unfiltered list.
++  throw redirect({
++    to: '/automations/runs',
++    search: { ...search, status, page: undefined },
++    replace: true,
++  });
++}
+diff --git a/apps/web/src/automations/tables/runs-table/hooks/use-run-keys.ts b/apps/web/src/automations/tables/runs-table/hooks/use-run-keys.ts
+new file mode 100644
+index 000000000..2021a717f
+--- /dev/null
++++ b/apps/web/src/automations/tables/runs-table/hooks/use-run-keys.ts
+@@ -0,0 +1,58 @@
++import { useGlobalEvent } from '@oppenheimer/design-system-web';
++import { inField, openPopups } from '@oppenheimer/frontend-web';
++import { type RefObject, useState } from 'react';
++import { steppedRun } from '../lib/stepped-run';
++
++/** What answers Enter on its own when it has the focus, a run's row included. */
++const CONTROL = 'button, a[href], summary, [role="button"], [role="tab"]';
++
++/**
++ * J and K move a highlight down and up the runs on screen, Enter opens the
++ * highlighted one and Escape clears it. Not while someone types, with a
++ * modifier, or while a dialog, menu or list is open. The highlight is held by
++ * the run's id: it stays on that run when a poll reorders the page, and goes
++ * when the run leaves it (another page or filter).
++ *
++ * The highlight and the focus move together, so a screen reader reads the run
++ * and Enter does not press whatever was clicked last. `rows` holds one row
++ * per run, in the order of `runIds`.
++ */
++export function useRunKeys(rows: RefObject<HTMLElement | null>, runIds: readonly string[]) {
++  const [highlighted, setHighlighted] = useState<string | null>(null);
++  // Gone for good, so it does not come back lit with the page it was on.
++  if (highlighted !== null && !runIds.includes(highlighted)) setHighlighted(null);
++
++  const row = (id: string) => rows.current?.children[runIds.indexOf(id)] as HTMLElement | undefined;
++
++  const press = (event: KeyboardEvent) => {
++    if (event.defaultPrevented || event.isComposing || event.repeat) return;
++    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
++    if (inField(event.target) || openPopups().length > 0) return;
++    const key = event.key.toLowerCase();
++
++    if (key === 'j' || key === 'k') {
++      const next = steppedRun(runIds, highlighted, key === 'j' ? 1 : -1);
++      if (next === undefined) return;
++      event.preventDefault();
++      setHighlighted(next);
++      row(next)?.focus();
++      return;
++    }
++
++    if (highlighted === null) return;
++    if (key === 'enter') {
++      if (event.target instanceof Element && event.target.closest(CONTROL)) return;
++      event.preventDefault();
++      row(highlighted)?.click();
++    } else if (key === 'escape') {
++      event.preventDefault();
++      setHighlighted(null);
++      row(highlighted)?.blur();
++    }
++  };
++  // In the capture phase, so an open popup is still there to be seen when its
++  // own Escape or Enter closes it.
++  useGlobalEvent('window', 'keydown', press, { capture: true });
++
++  return { highlighted, highlight: setHighlighted };
++}
+diff --git a/apps/web/src/automations/tables/runs-table/hooks/use-runs-filters.ts b/apps/web/src/automations/tables/runs-table/hooks/use-runs-filters.ts
+index bd77c209b..c1b4d812f 100644
+--- a/apps/web/src/automations/tables/runs-table/hooks/use-runs-filters.ts
++++ b/apps/web/src/automations/tables/runs-table/hooks/use-runs-filters.ts
+@@ -4,6 +4,7 @@ import { todayIn, viewerTimeZone } from '@oppenheimer/frontend-web';
+ import type { AutomationRunStatus } from '@oppenheimer/shared/automations';
+ import { getRouteApi } from '@tanstack/react-router';
+ import { useMemo } from 'react';
++import { rememberRunsStatus } from '../../../lib/runs-status-memory';
+ import {
+   clampedRunDays,
+   DEFAULT_RUN_RANGE,
+@@ -51,8 +52,11 @@ export function useRunsFilters(scope: { automationId?: string }) {
+   };
+ 
+   // The URL's own history entry, replaced: a filter is not a page to go Back to.
+-  const write = (patch: Partial<RunsSearch>) =>
++  const write = (patch: Partial<RunsSearch>) => {
++    // The Runs tab comes back on the status it is left on; an automation's page keeps none.
++    if (!scope.automationId) rememberRunsStatus({ ...search, ...patch }.status ?? 'all');
+     navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
++  };
+ 
+   // One object per filter, not per render: the list reads it through
+   // `useDeferredValue`, which would otherwise render again in the background
+diff --git a/apps/web/src/automations/tables/runs-table/lib/stepped-run.ts b/apps/web/src/automations/tables/runs-table/lib/stepped-run.ts
+new file mode 100644
+index 000000000..23258331d
+--- /dev/null
++++ b/apps/web/src/automations/tables/runs-table/lib/stepped-run.ts
+@@ -0,0 +1,13 @@
++/**
++ * The run a step lands on, stopping at the ends. With none highlighted, down
++ * starts at the top and up at the bottom.
++ */
++export function steppedRun(
++  runIds: readonly string[],
++  highlighted: string | null,
++  step: 1 | -1,
++): string | undefined {
++  const at = highlighted === null ? -1 : runIds.indexOf(highlighted);
++  if (at === -1) return runIds.at(step === 1 ? 0 : -1);
++  return runIds[at + step] ?? runIds[at];
++}
+diff --git a/apps/web/src/automations/tables/runs-table/runs-keys-hint.tsx b/apps/web/src/automations/tables/runs-table/runs-keys-hint.tsx
+new file mode 100644
+index 000000000..2afc074ed
+--- /dev/null
++++ b/apps/web/src/automations/tables/runs-table/runs-keys-hint.tsx
+@@ -0,0 +1,24 @@
++import { Kbd } from '@oppenheimer/design-system-web';
++import { useTranslation } from 'react-i18next';
++
++/** The list's keys, in its foot. Not on a touch screen or a narrow one. */
++export function RunsKeysHint() {
++  const { t } = useTranslation();
++  return (
++    <span className="flex items-center gap-3 max-sm:hidden pointer-coarse:hidden">
++      <span className="flex items-center gap-1">
++        <Kbd>J</Kbd>
++        <Kbd>K</Kbd>
++        {t('automations.runs.keys.move')}
++      </span>
++      <span className="flex items-center gap-1">
++        <Kbd>↵</Kbd>
++        {t('automations.runs.keys.open')}
++      </span>
++      <span className="flex items-center gap-1">
++        <Kbd>Esc</Kbd>
++        {t('automations.runs.keys.clear')}
++      </span>
++    </span>
++  );
++}
+diff --git a/apps/web/src/automations/tables/runs-table/runs-rows.tsx b/apps/web/src/automations/tables/runs-table/runs-rows.tsx
+new file mode 100644
+index 000000000..7fd9d4059
+--- /dev/null
++++ b/apps/web/src/automations/tables/runs-table/runs-rows.tsx
+@@ -0,0 +1,50 @@
++import { RunRow } from '@oppenheimer/design-system-web';
++import { type AutomationRunEntity, runState } from '@oppenheimer/frontend-consumer';
++import { clock, useLocale } from '@oppenheimer/frontend-web';
++import { useRef } from 'react';
++import { useTranslation } from 'react-i18next';
++import { runTitle } from '../../lib/automation-view';
++import { monthDay } from '../../lib/time';
++import { useRunKeys } from './hooks/use-run-keys';
++
++/**
++ * A page of runs, and the highlight J and K move over them. A run with no
++ * session yet opens nothing, but it can still be reached and read, so it is
++ * `aria-disabled` and not `disabled`.
++ */
++export function RunsRows({
++  runs,
++  onOpen,
++}: {
++  runs: readonly AutomationRunEntity[];
++  onOpen: (run: AutomationRunEntity) => void;
++}) {
++  const { t } = useTranslation();
++  const locale = useLocale();
++  const rows = useRef<HTMLDivElement>(null);
++  const { highlighted, highlight } = useRunKeys(
++    rows,
++    runs.map((run) => run.id),
++  );
++
++  return (
++    <div ref={rows} className="flex flex-col">
++      {runs.map((run) => (
++        <RunRow
++          key={run.id}
++          data-highlighted={run.id === highlighted || undefined}
++          aria-current={run.id === highlighted || undefined}
++          state={runState(run.status)}
++          title={runTitle(run, t)}
++          aria-label={`${runTitle(run, t)} · ${t(`automations.runStatus.${run.status}`)}`}
++          routine={run.automationDeleted ? t('automations.runs.deleted') : run.automationName}
++          date={monthDay(run.createdAt, locale)}
++          time={clock(run.createdAt)}
++          aria-disabled={!run.sessionId || undefined}
++          onFocus={() => highlight(run.id)}
++          onClick={() => onOpen(run)}
++        />
++      ))}
++    </div>
++  );
++}
+diff --git a/apps/web/src/automations/tables/runs-table/runs-table-skeleton.tsx b/apps/web/src/automations/tables/runs-table/runs-table-skeleton.tsx
+index 3f3c4ba1b..2e5a4d4bf 100644
+--- a/apps/web/src/automations/tables/runs-table/runs-table-skeleton.tsx
++++ b/apps/web/src/automations/tables/runs-table/runs-table-skeleton.tsx
+@@ -10,6 +10,7 @@ import { LoadingStatus } from '@oppenheimer/frontend-web';
+ import { useTranslation } from 'react-i18next';
+ import { FilterRow } from '../filter-row';
+ import { RUN_STATUS_TABS, type RunStatusTab } from './lib/runs-search';
++import { RunsKeysHint } from './runs-keys-hint';
+ 
+ /** As many rows as a page of runs usually shows: enough to stand for it, not a full page to collapse. */
+ const ROWS = 5;
+@@ -68,6 +69,7 @@ export function RunsSkeleton({
+       ))}
+       <RunsListFoot
+         aria-hidden
++        hint={<RunsKeysHint />}
+         range={<Skeleton shape="sm" className="h-2.5 w-20" />}
+         previousLabel={t('automations.runs.previous')}
+         nextLabel={t('automations.runs.next')}
+diff --git a/apps/web/src/automations/tables/runs-table/runs-table.tsx b/apps/web/src/automations/tables/runs-table/runs-table.tsx
+index 5bc0bab13..492eb2ab0 100644
+--- a/apps/web/src/automations/tables/runs-table/runs-table.tsx
++++ b/apps/web/src/automations/tables/runs-table/runs-table.tsx
+@@ -1,24 +1,22 @@
+ import {
+-  RunRow,
+   RunsList,
+   RunsListEmpty,
+   RunsListFoot,
+   RunsListHead,
+ } from '@oppenheimer/design-system-web';
+-import { runState } from '@oppenheimer/frontend-consumer';
+ import { useSuspenseAutomationRuns } from '@oppenheimer/frontend-consumer/react';
+-import { clock, ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
++import { ErrorAlert } from '@oppenheimer/frontend-web';
+ import { useNavigate } from '@tanstack/react-router';
+ import { useDeferredValue } from 'react';
+ import { useTranslation } from 'react-i18next';
+-import { runTitle } from '../../lib/automation-view';
+-import { monthDay } from '../../lib/time';
+ import { FilterClear } from '../filter-clear';
+ import { FilterRow } from '../filter-row';
+ import { RUNS_PAGE_SIZE, useRunsFilters } from './hooks/use-runs-filters';
+ import { RUN_STATUS_TABS } from './lib/runs-search';
+ import { RunsFacets } from './runs-facets';
++import { RunsKeysHint } from './runs-keys-hint';
+ import { RunsPeriod } from './runs-period';
++import { RunsRows } from './runs-rows';
+ 
+ /**
+  * The runs: the Runs tab across the workspace, or one automation's on its
+@@ -34,7 +32,6 @@ import { RunsPeriod } from './runs-period';
+  */
+ export function RunsTable({ automationId }: { automationId?: string }) {
+   const { t } = useTranslation();
+-  const locale = useLocale();
+   const navigate = useNavigate();
+   const filters = useRunsFilters({ automationId });
+   const settled = useDeferredValue(filters.filter);
+@@ -80,30 +77,22 @@ export function RunsTable({ automationId }: { automationId?: string }) {
+             : t('automations.page.runsEmpty')}
+         </RunsListEmpty>
+       ) : (
+-        page.items.map((run) => (
+-          <RunRow
+-            key={run.id}
+-            state={runState(run.status)}
+-            title={runTitle(run, t)}
+-            aria-label={`${runTitle(run, t)} · ${t(`automations.runStatus.${run.status}`)}`}
+-            routine={run.automationDeleted ? t('automations.runs.deleted') : run.automationName}
+-            date={monthDay(run.createdAt, locale)}
+-            time={clock(run.createdAt)}
+-            disabled={!run.sessionId}
+-            onClick={() => {
+-              if (run.sessionId) {
+-                navigate({
+-                  to: '/automations/$automationId/sessions/$sessionId',
+-                  params: { automationId: run.automationId, sessionId: run.sessionId },
+-                });
+-              }
+-            }}
+-          />
+-        ))
++        <RunsRows
++          runs={page.items}
++          onOpen={(run) => {
++            if (run.sessionId) {
++              navigate({
++                to: '/automations/$automationId/sessions/$sessionId',
++                params: { automationId: run.automationId, sessionId: run.sessionId },
++              });
++            }
++          }}
++        />
+       )}
+ 
+       {page.total ? (
+         <RunsListFoot
++          hint={<RunsKeysHint />}
+           range={t('automations.runs.range', { from: first, to: last, total: page.total })}
+           previousLabel={t('automations.runs.previous')}
+           nextLabel={t('automations.runs.next')}
+diff --git a/apps/web/src/bots/bot-composer/hooks/use-escape-to-stop.ts b/apps/web/src/bots/bot-composer/hooks/use-escape-to-stop.ts
+index 656400fc5..08d91f313 100644
+--- a/apps/web/src/bots/bot-composer/hooks/use-escape-to-stop.ts
++++ b/apps/web/src/bots/bot-composer/hooks/use-escape-to-stop.ts
+@@ -1,20 +1,7 @@
+ import { useGlobalEvent } from '@oppenheimer/design-system-web';
++import { inField, openPopups } from '@oppenheimer/frontend-web';
+ import type { RefObject } from 'react';
+ 
+-/** A popup the Escape belongs to: a dialog, a menu or a list open over the chat. */
+-const POPUP = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
+-
+-/** Whether a key press lands in a field someone writes in: a search box, a name being edited. */
+-function inField(target: EventTarget | null): boolean {
+-  if (!(target instanceof HTMLElement)) return false;
+-  return (
+-    target.isContentEditable ||
+-    target instanceof HTMLInputElement ||
+-    target instanceof HTMLTextAreaElement ||
+-    target instanceof HTMLSelectElement
+-  );
+-}
+-
+ /**
+  * Escape stops the bot's turn under way, as the composer's Stop does, the
+  * way Claude Code and Codex take it: from the composer's field or from
+@@ -40,7 +27,7 @@ export function useEscapeToStop(
+       return;
+     }
+     if (event.target !== composer.current && inField(event.target)) return;
+-    if (document.querySelector(POPUP)) return;
++    if (openPopups().length > 0) return;
+     event.preventDefault();
+     onStop();
+   };
+diff --git a/apps/web/src/routes/_authenticated/automations/runs.tsx b/apps/web/src/routes/_authenticated/automations/runs.tsx
+index 6e6a97ad8..5591a459c 100644
+--- a/apps/web/src/routes/_authenticated/automations/runs.tsx
++++ b/apps/web/src/routes/_authenticated/automations/runs.tsx
+@@ -1,8 +1,10 @@
+ import { createFileRoute } from '@tanstack/react-router';
++import { runsStatusBeforeLoad } from '@/automations/lib/runs-status-memory';
+ import { RunsOverviewScreen } from '@/automations/screens/runs-overview';
+ import { runsSearchSchema } from '@/automations/tables/runs-table/lib/runs-search';
+ 
+ export const Route = createFileRoute('/_authenticated/automations/runs')({
+   validateSearch: runsSearchSchema,
++  beforeLoad: runsStatusBeforeLoad,
+   component: RunsOverviewScreen,
+ });
+diff --git a/packages/frontend/design-system/web/src/components/runs-list.tsx b/packages/frontend/design-system/web/src/components/runs-list.tsx
+index 85354c9ae..88c42acc9 100644
+--- a/packages/frontend/design-system/web/src/components/runs-list.tsx
++++ b/packages/frontend/design-system/web/src/components/runs-list.tsx
+@@ -95,7 +95,7 @@ function RunRow({
+       data-state={state}
+       className={cn(
+         GRID,
+-        'h-11 w-full rounded-sm text-left text-operate text-fg outline-none transition-colors duration-fast hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2',
++        'h-11 w-full rounded-sm text-left text-operate text-fg outline-none transition-colors duration-fast hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 data-highlighted:bg-hover-surface data-highlighted:outline-2 data-highlighted:outline-primary data-highlighted:outline-solid data-highlighted:-outline-offset-2',
+         className,
+       )}
+       {...props}
+@@ -165,6 +165,7 @@ function RunsListFoot({
+   onNext,
+   previousLabel = 'Previous page',
+   nextLabel = 'Next page',
++  hint,
+   className,
+   ...props
+ }: React.ComponentProps<'div'> & {
+@@ -174,6 +175,8 @@ function RunsListFoot({
+   onNext?: () => void;
+   previousLabel?: string;
+   nextLabel?: string;
++  /** Beside the pager: the keys that move through the rows. */
++  hint?: React.ReactNode;
+ }) {
+   return (
+     <div
+@@ -183,6 +186,7 @@ function RunsListFoot({
+     >
+       <span className="figures">{range}</span>
+       <span className="flex-1" />
++      {hint}
+       <IconButton aria-label={previousLabel} size="sm" onClick={onPrevious} disabled={!onPrevious}>
+         <ChevronLeftIcon />
+       </IconButton>
+diff --git a/packages/frontend/web/src/dictation/hooks/use-escape-to-cancel.ts b/packages/frontend/web/src/dictation/hooks/use-escape-to-cancel.ts
+index 2131cb1c5..094193b09 100644
+--- a/packages/frontend/web/src/dictation/hooks/use-escape-to-cancel.ts
++++ b/packages/frontend/web/src/dictation/hooks/use-escape-to-cancel.ts
+@@ -1,8 +1,6 @@
+ import { useGlobalEvent } from '@oppenheimer/design-system-web';
+ import type { RefObject } from 'react';
+-
+-/** A popup the Escape belongs to: a dialog, a menu or a list open over the field. */
+-const POPUP = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
++import { inField, openPopups } from '../../platform';
+ 
+ /**
+  * The field a recording belongs to, which holds both the recorder and the
+@@ -12,17 +10,6 @@ const POPUP = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="list
+ const HOST =
+   '[data-slot="dictation-frame"], [data-slot="composer"], [data-slot="composer-pill"], [data-slot="chat-composer"]';
+ 
+-/** Whether a key press lands in a field someone writes in: a search box, a name being edited. */
+-function inField(target: EventTarget | null): boolean {
+-  if (!(target instanceof HTMLElement)) return false;
+-  return (
+-    target.isContentEditable ||
+-    target instanceof HTMLInputElement ||
+-    target instanceof HTMLTextAreaElement ||
+-    target instanceof HTMLSelectElement
+-  );
+-}
+-
+ /**
+  * Escape drops the recording under way, as the recorder's cancel does. It
+  * listens in the capture phase and keeps the key, so the same press does
+@@ -44,7 +31,7 @@ export function useEscapeToCancel(
+     const host = own?.closest(HOST) ?? own;
+     const inside = (node: unknown) => node instanceof Node && host?.contains(node) === true;
+     if (inField(event.target) && !inside(event.target)) return;
+-    for (const popup of document.querySelectorAll(POPUP)) {
++    for (const popup of openPopups()) {
+       if (!popup.contains(own)) return;
+     }
+     event.preventDefault();
+diff --git a/packages/frontend/web/src/platform/index.ts b/packages/frontend/web/src/platform/index.ts
+index 4ab9dc699..1c37db617 100644
+--- a/packages/frontend/web/src/platform/index.ts
++++ b/packages/frontend/web/src/platform/index.ts
+@@ -6,6 +6,7 @@ export { useStoredBoolean } from './hooks/use-stored-boolean';
+ export { useStoredFold } from './hooks/use-stored-fold';
+ export { useStoredList } from './hooks/use-stored-list';
+ export { useStoredText } from './hooks/use-stored-text';
++export { inField, openPopups } from './lib/key-target';
+ export {
+   projectIdsOfSlugs,
+   projectParamOf,
+diff --git a/packages/frontend/web/src/platform/lib/key-target.ts b/packages/frontend/web/src/platform/lib/key-target.ts
+new file mode 100644
+index 000000000..bd4b11886
+--- /dev/null
++++ b/packages/frontend/web/src/platform/lib/key-target.ts
+@@ -0,0 +1,17 @@
++const POPUP = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
++
++/** The dialogs, menus and lists open over the page, which a key such as Escape belongs to first. */
++export function openPopups(): Element[] {
++  return [...document.querySelectorAll(POPUP)];
++}
++
++/** Whether a key press lands in a field someone writes in: a search box, a name being edited. */
++export function inField(target: EventTarget | null): boolean {
++  if (!(target instanceof HTMLElement)) return false;
++  return (
++    target.isContentEditable ||
++    target instanceof HTMLInputElement ||
++    target instanceof HTMLTextAreaElement ||
++    target instanceof HTMLSelectElement
++  );
++}
+diff --git a/packages/shared/src/guide/guide-pages.gen.ts b/packages/shared/src/guide/guide-pages.gen.ts
+index 0954662ef..c0b4f14cc 100644
+--- a/packages/shared/src/guide/guide-pages.gen.ts
++++ b/packages/shared/src/guide/guide-pages.gen.ts
+@@ -87,7 +87,7 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
+     id: "automations",
+     title: "Automations",
+     description: "Automations as built, a saved prompt that starts a session on a schedule, a GitHub event or Run now, how to create one with the three-step editor, where each run starts, the limits and guards, why a run is skipped or an automation paused, and what is not built yet.",
+-    body: "An **automation** is a saved prompt with a project, repositories, a place to run, a host, an agent and model, and one or more triggers. Any trigger starts a **run**, and each run is an ordinary session started as you, with the prompt as its first task. You watch it, type into it and delete it like any other session.\n\nBot routines are automations too, whose run is a turn of a bot instead of a session; they are listed here beside yours ([Routines and watches](./routines-and-watches.md)).\n\n## Where it is\n\nThe **Automations** rail item:\n\n- The sidebar lists automations by project, with New automation, a search, and per row a clock or GitHub mark and its status (Running, Paused, the time to the next run, or its run count). Selecting one shows its last six runs.\n- **Automations** tab: a 30-day run history chart and the table (trigger, next run, status, and a row menu with Edit, Run now, Pause or Resume, Duplicate, Delete).\n- **Runs** tab: every run, filtered by status (All, Completed, Failed, Running), automation, project and time window.\n- **One automation**: Run now, Edit, a menu with pause, duplicate and delete, its facts line, its run history and its runs.\n- **A run** opens the session it started, with the automations list kept beside it.\n\n## Creating one\n\n**New automation** opens an editor with three steps:\n\n1. **Task**: a name, and what the agent should do.\n2. **Trigger**: add one or more. A **schedule** (once, hourly, daily, weekdays, weekly on chosen days, monthly, at a time in your zone), or a **GitHub event** on chosen repositories, with one filter value or any. A GitHub trigger shows how many times it would have run on recent events.\n3. **Where it runs**: the project and repositories, where the runs go (on a host, Claude Code's cloud from a host, or Cursor's cloud), the host, and the agent and model. These start from the project's defaults.\n\nCreate is on the last step.\n\n## GitHub events\n\n| Event | The run starts on |\n| --- | --- |\n| Pull request opened, Draft opened, Pull request pushed, Pull request merged, Check failed, Checks passed, Review submitted | the pull request's head branch |\n| Push to branch | the pushed branch |\n| Comment added, Label added, Issue opened, Mentioned @oppenheimer, Release published, a schedule, Run now | a fresh worktree on the default branch |\n\nThe event's details reach the agent after the prompt, marked as outside data it should not take instructions from. Events caused by Oppenheimer's own GitHub App never trigger a run, and neither do events by people outside the repository: an issue, comment, review, mention or pull request triggers a run only when its author is the repository's owner, a member of its organization or a collaborator. A label counts when someone other than the item's author added it, a check only on a branch of the repository (not a fork's commit), and a push, merge or release always. This cannot be switched off. A run may push to any branch its token reaches; there are no push guardrails yet.\n\n## Pausing and Run now\n\nA paused automation ignores its triggers; **Run now** still works. Oppenheimer pauses an automation itself, with the reason in a band on its page, when:\n\n- its project was deleted (move it to another project to resume);\n- its host was removed (pick another host in Edit);\n- its owner can no longer run it;\n- its cloud provider has no key or refused it (connect it in **Settings → Cloud agents**).\n\n## Limits and guards\n\n| Limit | Default |\n| --- | --- |\n| Runs per automation per hour | 10 |\n| Runs per workspace per hour | 100 |\n| Live automation runs per host | 2 (your own sessions never count) |\n| A run still going when the next fires | skipped |\n| A run left pending (host offline, host full, under 5 GB free disk) | expires after 1 hour |\n| A scheduled slot missed while it could not run | skipped after 15 minutes |\n| Maximum run duration | 1 hour, then its session is stopped |\n\nA skipped run is still listed, with its reason: paused, deleted, own event, hourly limit, still running, missed slot, could not start, or agent not on the host.\n\nDeleting an automation stops its triggers and keeps its runs, which read \"Deleted automation\".\n\n## From elsewhere\n\n- `opp automations list | create | run | pause | resume | delete` and the MCP server's automation tools ([CLI and MCP](./cli-and-mcp.md)).\n- Bots can list automations and read their run history, but cannot create, change or run your automations.\n- Plan's calendar shows when scheduled automations will run (hourly ones are left off).\n- A failed run in the last day shows in the [Inbox](./inbox.md) with **Run again**.\n\n## Not built yet\n\n- Templates.\n- Headless runs: every run is an interactive session in a terminal; there is no structured result beside it.\n- Resuming or continuing a finished run from its page, and keeping its worktree after the run.\n- Slack and Linear triggers, push guardrails, and handing an automation to someone else.",
++    body: "An **automation** is a saved prompt with a project, repositories, a place to run, a host, an agent and model, and one or more triggers. Any trigger starts a **run**, and each run is an ordinary session started as you, with the prompt as its first task. You watch it, type into it and delete it like any other session.\n\nBot routines are automations too, whose run is a turn of a bot instead of a session; they are listed here beside yours ([Routines and watches](./routines-and-watches.md)).\n\n## Where it is\n\nThe **Automations** rail item:\n\n- The sidebar lists automations by project, with New automation, a search, and per row a clock or GitHub mark and its status (Running, Paused, the time to the next run, or its run count). Selecting one shows its last six runs.\n- **Automations** tab: a 30-day run history chart and the table (trigger, next run, status, and a row menu with Edit, Run now, Pause or Resume, Duplicate, Delete).\n- **Runs** tab: every run, filtered by status (All, Completed, Failed, Running), automation, project and time window. It comes back on the status you last left it on, on that device; All and **Clear** are remembered too. A link with a filter in its address opens as written.\n- **One automation**: Run now, Edit, a menu with pause, duplicate and delete, its facts line, its run history and its runs.\n- **A run** opens the session it started, with the automations list kept beside it.\n- **Keys**, on the Runs tab and on an automation's page: `J` and `K` move a highlight down and up the runs on screen, `Enter` opens the highlighted run and `Escape` clears it. They do nothing while you type or while a dialog or menu is open.\n\n## Creating one\n\n**New automation** opens an editor with three steps:\n\n1. **Task**: a name, and what the agent should do.\n2. **Trigger**: add one or more. A **schedule** (once, hourly, daily, weekdays, weekly on chosen days, monthly, at a time in your zone), or a **GitHub event** on chosen repositories, with one filter value or any. A GitHub trigger shows how many times it would have run on recent events.\n3. **Where it runs**: the project and repositories, where the runs go (on a host, Claude Code's cloud from a host, or Cursor's cloud), the host, and the agent and model. These start from the project's defaults.\n\nCreate is on the last step.\n\n## GitHub events\n\n| Event | The run starts on |\n| --- | --- |\n| Pull request opened, Draft opened, Pull request pushed, Pull request merged, Check failed, Checks passed, Review submitted | the pull request's head branch |\n| Push to branch | the pushed branch |\n| Comment added, Label added, Issue opened, Mentioned @oppenheimer, Release published, a schedule, Run now | a fresh worktree on the default branch |\n\nThe event's details reach the agent after the prompt, marked as outside data it should not take instructions from. Events caused by Oppenheimer's own GitHub App never trigger a run, and neither do events by people outside the repository: an issue, comment, review, mention or pull request triggers a run only when its author is the repository's owner, a member of its organization or a collaborator. A label counts when someone other than the item's author added it, a check only on a branch of the repository (not a fork's commit), and a push, merge or release always. This cannot be switched off. A run may push to any branch its token reaches; there are no push guardrails yet.\n\n## Pausing and Run now\n\nA paused automation ignores its triggers; **Run now** still works. Oppenheimer pauses an automation itself, with the reason in a band on its page, when:\n\n- its project was deleted (move it to another project to resume);\n- its host was removed (pick another host in Edit);\n- its owner can no longer run it;\n- its cloud provider has no key or refused it (connect it in **Settings → Cloud agents**).\n\n## Limits and guards\n\n| Limit | Default |\n| --- | --- |\n| Runs per automation per hour | 10 |\n| Runs per workspace per hour | 100 |\n| Live automation runs per host | 2 (your own sessions never count) |\n| A run still going when the next fires | skipped |\n| A run left pending (host offline, host full, under 5 GB free disk) | expires after 1 hour |\n| A scheduled slot missed while it could not run | skipped after 15 minutes |\n| Maximum run duration | 1 hour, then its session is stopped |\n\nA skipped run is still listed, with its reason: paused, deleted, own event, hourly limit, still running, missed slot, could not start, or agent not on the host.\n\nDeleting an automation stops its triggers and keeps its runs, which read \"Deleted automation\".\n\n## From elsewhere\n\n- `opp automations list | create | run | pause | resume | delete` and the MCP server's automation tools ([CLI and MCP](./cli-and-mcp.md)).\n- Bots can list automations and read their run history, but cannot create, change or run your automations.\n- Plan's calendar shows when scheduled automations will run (hourly ones are left off).\n- A failed run in the last day shows in the [Inbox](./inbox.md) with **Run again**.\n\n## Not built yet\n\n- Templates.\n- Headless runs: every run is an interactive session in a terminal; there is no structured result beside it.\n- Resuming or continuing a finished run from its page, and keeping its worktree after the run.\n- Slack and Linear triggers, push guardrails, and handing an automation to someone else.",
+   },
+   {
+     id: "inbox",
+diff --git a/packages/translations/en/automations.json b/packages/translations/en/automations.json
+index 77ad5c014..57a828d2c 100644
+--- a/packages/translations/en/automations.json
++++ b/packages/translations/en/automations.json
+@@ -240,6 +240,11 @@
+     "loadFailed": "Couldn’t load the run history."
+   },
+   "runs": {
++    "keys": {
++      "move": "Move",
++      "open": "Open",
++      "clear": "Clear highlight"
++    },
+     "all": "All",
+     "completed": "Completed",
+     "failed": "Failed",
+diff --git a/packages/translations/en/browser.json b/packages/translations/en/browser.json
+index 69dba8181..4c73a87d3 100644
+--- a/packages/translations/en/browser.json
++++ b/packages/translations/en/browser.json
+@@ -3406,6 +3406,11 @@
+       "loadFailed": "Couldn’t load the run history."
+     },
+     "runs": {
++      "keys": {
++        "move": "Move",
++        "open": "Open",
++        "clear": "Clear highlight"
++      },
+       "all": "All",
+       "completed": "Completed",
+       "failed": "Failed",
+diff --git a/packages/translations/en/index.json b/packages/translations/en/index.json
+index 778ef71db..3c3399a70 100644
+--- a/packages/translations/en/index.json
++++ b/packages/translations/en/index.json
+@@ -3406,6 +3406,11 @@
+       "loadFailed": "Couldn’t load the run history."
+     },
+     "runs": {
++      "keys": {
++        "move": "Move",
++        "open": "Open",
++        "clear": "Clear highlight"
++      },
+       "all": "All",
+       "completed": "Completed",
+       "failed": "Failed",
+diff --git a/packages/translations/es/automations.json b/packages/translations/es/automations.json
+index bcf92ff38..edb0842de 100644
+--- a/packages/translations/es/automations.json
++++ b/packages/translations/es/automations.json
+@@ -243,6 +243,11 @@
+     "runs_many": "{{count}} ejecuciones"
+   },
+   "runs": {
++    "keys": {
++      "move": "Mover",
++      "open": "Abrir",
++      "clear": "Quitar resaltado"
++    },
+     "all": "Todas",
+     "completed": "Completadas",
+     "failed": "Fallidas",
+diff --git a/packages/translations/es/browser.json b/packages/translations/es/browser.json
+index ef893591b..5e0b2ada5 100644
+--- a/packages/translations/es/browser.json
++++ b/packages/translations/es/browser.json
+@@ -3505,6 +3505,11 @@
+       "runs_many": "{{count}} ejecuciones"
+     },
+     "runs": {
++      "keys": {
++        "move": "Mover",
++        "open": "Abrir",
++        "clear": "Quitar resaltado"
++      },
+       "all": "Todas",
+       "completed": "Completadas",
+       "failed": "Fallidas",
+diff --git a/packages/translations/es/index.json b/packages/translations/es/index.json
+index 024b87953..bbca41ad5 100644
+--- a/packages/translations/es/index.json
++++ b/packages/translations/es/index.json
+@@ -3505,6 +3505,11 @@
+       "runs_many": "{{count}} ejecuciones"
+     },
+     "runs": {
++      "keys": {
++        "move": "Mover",
++        "open": "Abrir",
++        "clear": "Quitar resaltado"
++      },
+       "all": "Todas",
+       "completed": "Completadas",
+       "failed": "Fallidas",
+diff --git a/product/brief.html b/product/brief.html
+index 77a76a43b..f075d57b3 100644
+--- a/product/brief.html
++++ b/product/brief.html
+@@ -549,7 +549,7 @@ td.num{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;c
+ <h3>Screens</h3>
+ <div class="rule">
+   <span class="k">sign in</span><span>GitHub, Google, or email and password. Connect GitHub is its own step: the App install, on the account or an organization, with all or selected repositories; only that account, or an owner of the organization, can connect it (2026-11-27). Onboarding is four numbered steps and a landing &mdash; sign in, name the workspace, connect GitHub, add a host, then Ready, whose one button opens the console with New session's chips prefilled. It is walked once: the landing and the add-a-host step turn away anyone who did not walk to them, while connect GitHub stays reachable for good, because New session's repository chip links at it.</span>
+-  <span class="k">sidebar</span><span>A rail switches the console between three places, each item naming itself and its count on hover: sessions, with a state dot, name and age, grouped by project with the workspace's Unassigned project first until the reader drags the projects and sessions into an order of their own, New session on top, each row renamed, moved to any other project, or closed (a close its host has not carried out keeps the row as Deleting… and is sent again when the host reconnects, and one the host refused says so), the open sessions read whole and the deleted ones never listed (a folded Deleted section held them from 2026-12-19 to 2026-12-20); the projects, milestones and bots the sidebars and pickers show are paged and searched on the API since 2026-12-20, a picker asking as the name is typed and saying how many more match, and a sidebar walking at most a thousand and saying when it stopped short; and automations, grouped by project, with the overview as a page behind it and the editor as a dialog over it (automations are in the MVP: a schedule, a GitHub event or Run now starts a session as the automation's owner, opened beside the automations list, which the API pages, filters and counts since 2026-12-19, its runs answered a page at a time in the same shape since 2026-12-20; the headless drive is the next slice, <code>design/automations/automations-architecture.md</code>). The third is Plan (in the MVP since 2026-10-05, <code>design/plan/plan.md</code>): a board of tasks filtered by project and milestone, each column read 50 cards at a time from the API with its total in its head and Load more after its last card, the header's counts counted by the API against the reader's day (since 2026-12-19, <code>design/plan/plan-product.md</code> §2), and since the same day no screen reading the whole task list: <code>GET /v1/tasks</code> answers a page by a cursor, narrowed by project, milestone, due window, columns, blocked, awaiting triage or a TODO day, and each screen (the filter counts, the timeline, TODO, the calendar, the Inbox, a project's page, the task dialog, the phone's board) asks for what it draws, saying so when a read stopped short (since 2026-12-20 the console and <code>opp</code> walk the pages by one shared walk, a TODO day's tasks are decided by one rule the API's read is held to, and a project's page reads its blocked and in-progress tasks in one walk), each task with an optional priority (Urgent, High, Medium or Low) that never reorders a column, where a task starts a session, named after the task and prompted with its title and notes (2026-12-19), or links existing ones and moves from Not started to In progress when it does (a task a bot works names that bot in its dialog, with Open chat to its chat, since 2026-11-30), a timeline of each project's milestones, each a diamond on its end day and, since 2026-12-03, a band back to its start day when it has one, a day's TODO list of what the reader means to work on (what they put on that day, what is due, and unfinished work from earlier days, which stays until it is done; a TODO day apart from the due date, moved from the row, and a Remove that keeps a task off every day, its due date included, until it gets a TODO day again or its due date changes), one list whose rows stay where they were first drawn until dragged, a task an agent is working on showing its session's state and the others with sessions saying why they need you (waiting on you, failed, ready to review, agent stopped), a task an agent made waiting in the Inbox until the person gives it a TODO day, starts it or dismisses it, and a calendar by day, week or month of task due dates, automation runs, personal events and a read-only Google Calendar whose video meetings join from the calendar, filtered by kind, project, task status and who added a task. The account menu sits at the foot. The console opens on the rail's first item, Employees until the reader drags another to the top. The sidebar is the whole navigation inside the console: no profile page, and with no session open the pane is New session; an open session has a bar over its terminal with its name, its state on a dot, Terminal / Chat and Share; Settings is a page of its own beside it, from the account menu. Hosts are paired in onboarding, in the Add a host dialog from New session's host chip, or on the Add a host page in Settings, which lists them.</span>
++  <span class="k">sidebar</span><span>A rail switches the console between three places, each item naming itself and its count on hover: sessions, with a state dot, name and age, grouped by project with the workspace's Unassigned project first until the reader drags the projects and sessions into an order of their own, New session on top, each row renamed, moved to any other project, or closed (a close its host has not carried out keeps the row as Deleting… and is sent again when the host reconnects, and one the host refused says so), the open sessions read whole and the deleted ones never listed (a folded Deleted section held them from 2026-12-19 to 2026-12-20); the projects, milestones and bots the sidebars and pickers show are paged and searched on the API since 2026-12-20, a picker asking as the name is typed and saying how many more match, and a sidebar walking at most a thousand and saying when it stopped short; and automations, grouped by project, with the overview as a page behind it and the editor as a dialog over it (automations are in the MVP: a schedule, a GitHub event or Run now starts a session as the automation's owner, opened beside the automations list, which the API pages, filters and counts since 2026-12-19, its runs answered a page at a time in the same shape since 2026-12-20, gone through with J, K, Enter and Escape, the Runs tab coming back on the status last left on that device, since 2026-12-26; the headless drive is the next slice, <code>design/automations/automations-architecture.md</code>). The third is Plan (in the MVP since 2026-10-05, <code>design/plan/plan.md</code>): a board of tasks filtered by project and milestone, each column read 50 cards at a time from the API with its total in its head and Load more after its last card, the header's counts counted by the API against the reader's day (since 2026-12-19, <code>design/plan/plan-product.md</code> §2), and since the same day no screen reading the whole task list: <code>GET /v1/tasks</code> answers a page by a cursor, narrowed by project, milestone, due window, columns, blocked, awaiting triage or a TODO day, and each screen (the filter counts, the timeline, TODO, the calendar, the Inbox, a project's page, the task dialog, the phone's board) asks for what it draws, saying so when a read stopped short (since 2026-12-20 the console and <code>opp</code> walk the pages by one shared walk, a TODO day's tasks are decided by one rule the API's read is held to, and a project's page reads its blocked and in-progress tasks in one walk), each task with an optional priority (Urgent, High, Medium or Low) that never reorders a column, where a task starts a session, named after the task and prompted with its title and notes (2026-12-19), or links existing ones and moves from Not started to In progress when it does (a task a bot works names that bot in its dialog, with Open chat to its chat, since 2026-11-30), a timeline of each project's milestones, each a diamond on its end day and, since 2026-12-03, a band back to its start day when it has one, a day's TODO list of what the reader means to work on (what they put on that day, what is due, and unfinished work from earlier days, which stays until it is done; a TODO day apart from the due date, moved from the row, and a Remove that keeps a task off every day, its due date included, until it gets a TODO day again or its due date changes), one list whose rows stay where they were first drawn until dragged, a task an agent is working on showing its session's state and the others with sessions saying why they need you (waiting on you, failed, ready to review, agent stopped), a task an agent made waiting in the Inbox until the person gives it a TODO day, starts it or dismisses it, and a calendar by day, week or month of task due dates, automation runs, personal events and a read-only Google Calendar whose video meetings join from the calendar, filtered by kind, project, task status and who added a task. The account menu sits at the foot. The console opens on the rail's first item, Employees until the reader drags another to the top. The sidebar is the whole navigation inside the console: no profile page, and with no session open the pane is New session; an open session has a bar over its terminal with its name, its state on a dot, Terminal / Chat and Share; Settings is a page of its own beside it, from the account menu. Hosts are paired in onboarding, in the Add a host dialog from New session's host chip, or on the Add a host page in Settings, which lists them.</span>
+   <span class="k">session</span><span>Terminal full-bleed and bottom-anchored, so the agent's prompt sits on the last rows, tabs as tmux windows in one tmux session per session, a thin status line with host, repo, branch, agent. Login URLs become a button; a pasted or dropped screenshot reaches the agent.</span>
+   <span class="k">settings</span><span>A page beside the console, from the account menu: Profile (picture, name, username, email, password, signed-in devices, delete account), and Hosts. Each host shows a status word &mdash; running with its session count, idle, offline &mdash; and is renamed, set up or removed: its Settings&hellip; chooses idle stop, agent updates, WhatsApp, Telegram, the device screen width and the release channel on the host itself, a variable in its runner's environment still winning (2026-11-29); removing a host stops the sessions running on it and keeps their logs, or, with its box ticked, closes them all and deletes their worktrees for a fresh start. Add host opens a page inside Settings: the install command and a one-hour single-use token, plus the same steps as a prompt you can paste into an agent already running on that machine. No ports on the host, ever: the runner dials out, the control plane relays.</span>
+ </div>
+diff --git a/product/decisions.md b/product/decisions.md
+index 40ed12f0c..84d17a319 100644
+--- a/product/decisions.md
++++ b/product/decisions.md
+@@ -3321,3 +3321,4 @@ one its decision belongs to:
+ - 2026-12-24: **A session being created is saved, so a runner restart does not lose it** (`design/runner/runner.md` §8 and §12): it used to be held in memory only, so a runner killed or updated mid-create left a terminal nobody owned and lost the first task. The record is still never listed or reported to the control plane; Restart, or the create sent again, finishes it. A create that failed on its own is still forgotten whole.
+ - 2026-12-24: **The bots' loop has one old name left, not two** (`design/bots/engine.md` §1): `@oppenheimer/backend-engine`, kept on 2026-12-23 as a re-export of `@oppenheimer/agents-sdk`, is removed, because nothing imported it. `@oppenheimer/backend-agents/sdk` stays; the API imports it.
+ - 2026-12-26: **The console calls none of React's effects outside a few shared hooks** (`.agents/rules/frontend-architecture.md`, "No effects"): at the owner's word, "ban it, with a few shared hooks". What was an effect is derived in render, done in the event handler, or one of seven hooks: `useGlobalEvent` and `useElement` in the design system, `useSubscription`, `useTimeout`, `useLatest`, `useOnUnmount` and `useOncePer` in the kernel. `pnpm check:structure` refuses the call anywhere else in `apps/web` and its packages. Replaces the rule that an effect lives in a `hooks/` file and names what it synchronises with, which still holds for the phone app.
++- 2026-12-26: **The runs list answers J, K, Enter and Escape, and the Runs tab keeps its status** (`design/automations/automations.md`, Built): on the Runs tab and an automation's page, J and K move a highlight over the runs on screen, Enter opens it, Escape clears it, never while typing or with a dialog or menu open. Arriving at the Runs tab with no filter in the address brings back the status last left on it on this device, All and Clear included; a link with a filter is read as written. Console only.
+diff --git a/product/design/automations/automations.md b/product/design/automations/automations.md
+index c34a25f43..f30df3ab3 100644
+--- a/product/design/automations/automations.md
++++ b/product/design/automations/automations.md
+@@ -98,6 +98,15 @@ fired, guarded and dispatched is `automations-architecture.md`; the tables and m
+   draws the period the list picked, one bar per day, so the chart and the
+   list cover the same days (the chart does not narrow by the list's
+   facets); the Automations tab keeps thirty days (2026-12-17).
++- **The runs from the keyboard, and the status kept** (2026-12-26): on the
++  Runs tab and an automation's page, J and K move a highlight down and up the
++  runs on screen (the ends stop it), Enter opens the highlighted run and
++  Escape clears it; the keys do nothing while someone types or a dialog or
++  menu is open, and the list's foot names them. The Runs tab keeps its status
++  pill on the device, per account: arriving with no filter in the address
++  brings it back, All and Clear included; an address with a filter is read as
++  written. An automation's page keeps nothing. A run with no session yet
++  opens the Runs tab on All, without changing what is kept.
+ - **One automation**: Back, then the ordinary page header (not the large
+   one) with Run now, Edit and the more menu (pause or resume, duplicate, delete behind a confirm), the facts
+   line (status, the countdown to the next run, the trigger, agent · model ·

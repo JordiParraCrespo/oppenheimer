@@ -333,12 +333,17 @@ async function consoleChecks(dir, checks) {
       r,
     ]),
     pnpm('console boundaries', ['turbo', 'run', 'arch', '--filter=@oppenheimer/web...']),
-    pnpm('domain package specs', ['--filter', '@oppenheimer/frontend-consumer', 'test']),
   ];
   for (const [name, result] of await Promise.all(tests)) checks.push(row('tests', name, result));
-  // Alone: its render specs time out beside a typecheck on a small machine.
-  const [name, result] = await pnpm('console specs', ['--filter', '@oppenheimer/web', 'test']);
-  checks.push(row('tests', name, result));
+  // One at a time, beside nothing: specs that wait on a clock fail next to a
+  // typecheck on a small machine.
+  for (const [name, app] of [
+    ['domain package specs', '@oppenheimer/frontend-consumer'],
+    ['console specs', '@oppenheimer/web'],
+  ]) {
+    const [, result] = await pnpm(name, ['--filter', app, 'test']);
+    checks.push(row('tests', name, result));
+  }
 }
 
 async function apiChecks(dir, change, checks) {
