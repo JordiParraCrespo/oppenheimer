@@ -26,6 +26,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   changedScripts,
+  consoleSuites,
   controlsOf,
   failures,
   guardedEdits,
@@ -320,12 +321,12 @@ async function runChecks(dir, change, task, checks) {
 
   const packages = await run('pnpm', buildArgs(task.surfaces, true), dir);
   checks.push(row('build', 'the packages build', packages));
-  if (web) await consoleChecks(dir, checks);
+  if (web) await consoleChecks(dir, change, checks);
   if (server) await apiChecks(dir, change, checks);
 }
 
 /** After the build: the console and its kits are read against the packages' built types. */
-async function consoleChecks(dir, checks) {
+async function consoleChecks(dir, change, checks) {
   const pnpm = (name, args) => run('pnpm', args, dir).then((r) => [name, r]);
   const tests = [
     run('pnpm', ['exec', 'tsc', '-b'], join(dir, 'apps/web')).then((r) => [
@@ -337,11 +338,8 @@ async function consoleChecks(dir, checks) {
   for (const [name, result] of await Promise.all(tests)) checks.push(row('tests', name, result));
   // One at a time, beside nothing: specs that wait on a clock fail next to a
   // typecheck on a small machine.
-  for (const [name, app] of [
-    ['domain package specs', '@oppenheimer/frontend-consumer'],
-    ['console specs', '@oppenheimer/web'],
-  ]) {
-    const [, result] = await pnpm(name, ['--filter', app, 'test']);
+  for (const suite of consoleSuites(change.files)) {
+    const [name, result] = await pnpm(`specs of ${suite}`, ['--filter', suite, 'test']);
     checks.push(row('tests', name, result));
   }
 }

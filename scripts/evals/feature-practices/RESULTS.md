@@ -51,6 +51,13 @@ every check, and each control fails the one it names.
   practice missed in six builds of six is not.
 - Ten questions were reworded between the runs, mostly to be stricter or to
   name the new rule, so a task's two scores are not on the same scale.
+- The examples in the new rules come from what the first run missed, so the
+  second run was told about its own mistakes, and still made them.
+- The specs that `milestone-health` agents wrote in `packages/shared` were not
+  part of the graded checks yet. Run afterwards, all of them pass in both
+  runs.
+- The planted `host-details` copy had one fake in a spec corrected after its
+  judge read it; the five mistakes in it are the same.
 - The judges read the diff and the code and were not shown the checks' results.
 - In the second run the agents were told to run suites with two workers and to
   leave `pnpm ci:local` alone, because the machine was shared.

@@ -43,6 +43,24 @@ export function touchedModules(files) {
   return [...new Set(names)].sort();
 }
 
+/** Where a rule or a hook of the console may live besides its own two suites, which always run. */
+const SHARED_SUITES = [
+  ['packages/shared/', '@oppenheimer/shared'],
+  ['packages/frontend/core/', '@oppenheimer/frontend-core'],
+  ['packages/frontend/web/', '@oppenheimer/frontend-web'],
+];
+
+/** The suites a console change needs: the packages below the console that it edits, then the console's. */
+export function consoleSuites(files) {
+  return [
+    ...SHARED_SUITES.filter(([dir]) => files.some((file) => file.startsWith(dir))).map(
+      ([, name]) => name,
+    ),
+    '@oppenheimer/frontend-consumer',
+    '@oppenheimer/web',
+  ];
+}
+
 /** What a task of this kind cannot be done without, as files the change adds or edits. */
 const PRESENCE = {
   migration: {

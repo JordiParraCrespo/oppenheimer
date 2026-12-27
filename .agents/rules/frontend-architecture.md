@@ -425,9 +425,10 @@ product and kit packages, and fails on an unused file, dependency or export.
   it does before writing one, not by the name you would give it: `git grep` the
   selector, the constant or the formula (`86_400_000`, `isContentEditable`,
   `[role="dialog"]`) across `apps/web`, `packages/frontend` and
-  `packages/shared`. Days are `calendar-day.ts` in the kernel. A second copy in
-  another module moves to the kernel, the kit or the product package in the
-  same change.
+  `packages/shared`. Days are `calendar-day.ts` in the kernel, which
+  `packages/shared` cannot import: a rule on days that only the clients read
+  goes in the product package. A second copy in another module moves to the
+  kernel, the kit or the product package in the same change.
 - Putting `useWatch` or a query in the page and threading the value down. The
   page is where an agent lands first, and `/scaffold-feature` hands it a
   screen *and* the panel it composes for exactly that reason.

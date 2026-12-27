@@ -15,8 +15,8 @@ change is graded twice:
    configuration or a budget. The few lists a feature adds its own line to, such
    as the route scopes, are left to the judge. A task on the console alone
    runs the console's half: structure, boundaries, unused code, the design
-   system's lint, the typecheck, and the console's and the domain package's
-   specs.
+   system's lint, the typecheck, and the specs of the console, of the domain
+   package and of each package below them that the change edits.
 2. **Practices.** A second fresh agent, which did not write the change, answers
    the task's questions true or false with a line of evidence. Each question
    cites the rule it comes from (`practices` in `tasks.json`). These are the
@@ -67,7 +67,10 @@ comparing against.
 
 ## What keeps the grader honest
 
-- `reference/<task>.patch` is a solution that passes every check.
+- `reference/<task>.patch` is a solution that passes every check. It is not a
+  model answer to every practice: the specs of `run-keys` and
+  `milestone-health` replace the query hooks, which `testing-frontend.md`
+  advises against.
 - `controls/<task>.<mistake>.patch`, laid over it, must fail the check that
   `controls` in `tasks.json` names for it.
 - `planted/<task>.patch`, laid over it, breaks the practices in the task's
