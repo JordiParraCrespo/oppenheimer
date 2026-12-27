@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -50,6 +51,40 @@ func TestJWTRejectsExpiredAndWrongSecret(t *testing.T) {
 	}
 	if _, err := NewJWT(JWTOptions{Secret: []byte("short")}); err == nil {
 		t.Fatal("short secret accepted")
+	}
+}
+
+// Two services that share a secret sign tokens the other can read: only `iss`
+// and `aud` say whose door a token opens.
+func TestJWTRejectsATokenForAnotherService(t *testing.T) {
+	own := JWTOptions{Secret: secret, Issuer: "runner", Audience: "runner"}
+	j, err := NewJWT(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		minted  JWTOptions
+		refused bool
+	}{
+		"its own":          {own, false},
+		"another issuer":   {JWTOptions{Secret: secret, Issuer: "relay", Audience: "runner"}, true},
+		"another audience": {JWTOptions{Secret: secret, Issuer: "runner", Audience: "relay"}, true},
+		"no issuer":        {JWTOptions{Secret: secret, Audience: "runner"}, true},
+		"no audience":      {JWTOptions{Secret: secret, Issuer: "runner"}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			minter, err := NewJWT(c.minted)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tok, err := minter.Issue("agent-1", "", scope.NewSet(), time.Minute, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := j.Verify(context.Background(), tok); errors.Is(err, ErrInvalidCredential) != c.refused {
+				t.Fatalf("Verify = %v, want refused %t", err, c.refused)
+			}
+		})
 	}
 }
 

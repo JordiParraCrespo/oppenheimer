@@ -176,6 +176,60 @@ func TestABadSubscribeCarriesTheValidationCode(t *testing.T) {
 	}
 }
 
+// A client that does not keep up is closed, and nobody waits for it. One that
+// only lost the frames would go on with a gap it knows nothing of.
+func TestASlowClientIsClosedAndHoldsNobodyUp(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	opts := DefaultOptions()
+	opts.SendBuffer = 2
+	opts.WriteTimeout = 30 * time.Second // of the frame that is stuck, not of the client
+	hub := NewHub(logger, opts)
+	principal := &auth.Principal{ID: "k1", Kind: auth.KindAPIKey, Scopes: scope.NewSet("events:read")}
+	handler := Handler(hub, &problem.Writer{}, logger, nil)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), principal)))
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	c, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.CloseNow()
+	var hello, ack Envelope
+	_ = wsjson.Read(ctx, c, &hello)
+	_ = wsjson.Write(ctx, c, Envelope{Type: TypeSubscribe, ID: "1", Topics: []string{"jobs"}})
+	if err := wsjson.Read(ctx, c, &ack); err != nil || ack.Type != TypeSubscribed {
+		t.Fatalf("subscribe: %+v %v", ack, err)
+	}
+
+	// The client reads nothing meanwhile, and this is more than its queue and
+	// the buffers of both sockets hold.
+	const frames, frameBytes = 256, 64 << 10
+	published := make(chan struct{})
+	go func() {
+		defer close(published)
+		for range frames {
+			hub.Publish("jobs", "job.output", strings.Repeat("x", frameBytes))
+		}
+	}()
+	select {
+	case <-published:
+	case <-ctx.Done():
+		t.Fatal("a client that reads nothing held the publisher up")
+	}
+
+	c.SetReadLimit(2 * frameBytes)
+	for err == nil {
+		_, _, err = c.Read(ctx)
+	}
+	if websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+		t.Fatalf("a client that missed frames was not closed for it: %v", err)
+	}
+}
+
 func TestUnauthenticatedUpgradeIsRefused(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	handler := Handler(NewHub(logger, DefaultOptions()), &problem.Writer{}, logger, nil)

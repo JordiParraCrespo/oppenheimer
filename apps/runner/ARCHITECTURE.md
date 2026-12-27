@@ -38,7 +38,7 @@ internal/
     adapters/memory           in-process Repository
     adapters/postgres         pgx Repository + migrations
     module.go                 wires the context's default adapters
-  arch/                       import-boundary, exception-list and error-catalog tests
+  arch/                       import-boundary, module, exception-list and error-catalog tests
 ```
 
 The product contexts are designed in `product/design/runner/runner.md` §3
@@ -146,15 +146,26 @@ on a different `net.Listener`.
 | `app`         | its own `domain`, `auth`, `core/*`, `scopes`                     | adapters, other contexts         |
 | `adapters`    | its own `app` and `domain`, the wire, any `packages/go` module, `scopes` | other contexts, `server`   |
 | `module.go`   | its own context, any `packages/go` module                        | other contexts                   |
+| `scopes`, its tests left out | `auth/scope`                                      | anything else: a `domain` that imports it gets that too |
 | wire (`link`, `direct`) | each other, a context's `domain`, any `packages/go` module | a context's `app` or adapters |
 | `server`, `cli` | everything                                                     | `command`                        |
 | `command`     | `cli`, `server`, `config`, a context's `domain`, any `packages/go` module | a context's `app` or adapters; only `cmd/runner` imports it |
 | `packages/go` | other `packages/go` modules                                      | any app                          |
 
-`internal/arch/arch_test.go` enforces the table. It walks every file, tests
-included, parses imports only, and fails with the offending file and rule. A
+`internal/arch/arch_test.go` enforces the table. It reads what every
+file imports, tests included, and what a `domain` uses of `net/http` and
+`path/filepath`, and fails with the offending file and rule. A
 test is held to its package's row, except that it may import anything in its
-own context (the fakes, the adapters it drives) and any shared module. Its
+own context (the fakes, the adapters it drives) and any shared module. From
+outside the repository a `domain` and an `app` get no module of somebody
+else's, and a `domain` gets no package of the standard library that is there to
+reach a disk, a process, the network or a database: of `net/http` it has the
+statuses, of `path/filepath` what works on the text of a path. An `app` may use
+the disk, as `host/app` does, and `net`: `ports/app` and `desktop/app` dial the
+host's own loopback with a `net.Dialer`, unless they are handed another. It
+imports nothing that starts a process, speaks HTTP, mail or TLS, or opens a
+database (`leftToAdapters`): an adapter does that, behind a port. A package that no
+row is about fails too, such as a context that is missing from `contexts`. The
 `confined` table also keeps a third-party module in the one adapter that owns
 what it speaks to: whatsmeow in `whatsapp/adapters/whatsmeow`, and
 `modernc.org/sqlite` there and in `sessions/adapters/transcript`, which reads
@@ -168,11 +179,16 @@ reading the environment outside `config`, writing a file by hand instead of
 through `core/atomicfile`, and logging through the default logger. Each has a
 list of the files that still do it, with how many times. The counts are exact:
 a new use fails, and so does an entry the code has outgrown, so a list only
-gets shorter. A file that moves takes its line along.
+gets shorter. A file that moves takes its line along. A fourth habit, logging
+through the package `log`, has no list, because no file does it.
+
+`internal/arch/siblings_test.go` reads what each Go module imports of
+`packages/go`, and fails on a sibling that its `go.mod` (`require` and
+`replace`) or its `package.json` does not name.
 
 `internal/arch/catalog_test.go` holds the other public contract: it walks the
-same files for `problem.New("CODE"` and fails when a code is registered twice
-or has no row in `apps/docs/docs/errors.md`. cosmos-sdk keeps a registry that
+same files for `problem.New("CODE"` and fails when a code is registered twice,
+is made outside a `domain` or has no row in `apps/docs/docs/errors.md`. cosmos-sdk keeps a registry that
 complains when a `(codespace, code)` pair is reused; our catalog is
 package-level values with nothing to hook into, so the source is what gets
 walked — same guarantee, and it fails before the push rather than in

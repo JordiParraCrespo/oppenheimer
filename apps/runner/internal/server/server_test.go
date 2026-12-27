@@ -16,15 +16,18 @@ import (
 	"github.com/coder/websocket/wsjson"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/config"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/scopes"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/auth"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/auth/scope"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/core/problem"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/httpx"
 	"github.com/jordiparracrespo/oppenheimer/packages/go/ws"
 )
 
 const bootstrap = "test-bootstrap-key-0123456789abcdef0123456789"
 
-// newTestServer starts the composition root over httptest; the *Server is
-// returned for the one test that publishes on its hub.
-func newTestServer(t *testing.T, extra map[string]string) (*httptest.Server, *Server) {
+// build assembles the composition root, which writes its log to log.
+func build(t *testing.T, extra map[string]string, log io.Writer) *Server {
 	t.Helper()
 	env := map[string]string{"RUNNER_BOOTSTRAP_API_KEY": bootstrap, "RUNNER_ENV": "test"}
 	for k, v := range extra {
@@ -34,11 +37,18 @@ func newTestServer(t *testing.T, extra map[string]string) (*httptest.Server, *Se
 	if err != nil {
 		t.Fatal(err)
 	}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv, err := New(context.Background(), cfg, logger)
+	srv, err := New(context.Background(), cfg, slog.New(slog.NewTextHandler(log, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
+	return srv
+}
+
+// newTestServer starts the composition root over httptest; the *Server is
+// returned for the one test that publishes on its hub.
+func newTestServer(t *testing.T, extra map[string]string) (*httptest.Server, *Server) {
+	t.Helper()
+	srv := build(t, extra, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
 	srv.Start(ctx)
 	ts := httptest.NewServer(srv.Handler)
@@ -81,6 +91,49 @@ func TestHealthIsPublic(t *testing.T) {
 	res, body = call(t, ts, http.MethodGet, "/health/capabilities", "", nil)
 	if res.StatusCode != 200 || strings.Contains(string(body), "service_tokens") {
 		t.Fatalf("tokens should be off without a secret: %d %s", res.StatusCode, body)
+	}
+}
+
+// What a request goes through is put together in New alone: a middleware that is
+// left out there fails no test of the package it comes from.
+func TestEveryRequestGoesThroughTheWholeChain(t *testing.T) {
+	var log bytes.Buffer
+	srv := build(t, map[string]string{"RUNNER_TRUST_PROXY": "1", "RUNNER_MAX_BODY_BYTES": "64"}, &log)
+	// No route of the service panics, so the chain gets one that does.
+	srv.Handler.(*httpx.Router).HandleFunc("GET /panic", func(http.ResponseWriter, *http.Request) error { panic("a bug") })
+	serve := func(method, path, body string) (*httptest.ResponseRecorder, string) {
+		log.Reset()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+bootstrap)
+		req.Header.Set("X-Forwarded-For", "203.0.113.7")
+		req.Header.Set(httpx.RequestIDHeader, "req-1")
+		rec := httptest.NewRecorder()
+		srv.Handler.ServeHTTP(rec, req)
+		return rec, log.String()
+	}
+
+	rec, logged := serve(http.MethodGet, "/healthz", "")
+	for header, want := range map[string]string{
+		"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+	} {
+		if got := rec.Header().Get(header); got != want {
+			t.Errorf("%s = %q, want %q", header, got, want)
+		}
+	}
+	for _, want := range []string{"path=/healthz", "status=200", "ip=203.0.113.7", "correlationId=req-1"} {
+		if !strings.Contains(logged, want) {
+			t.Errorf("the log of a request has no %s: %s", want, logged)
+		}
+	}
+
+	key := `{"name":"` + strings.Repeat("x", 64) + `","scopes":["events:read"]}`
+	if rec, _ = serve(http.MethodPost, "/v1/api-keys", key); rec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("a body over the limit: %d %s", rec.Code, rec.Body)
+	}
+
+	rec, logged = serve(http.MethodGet, "/panic", "")
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "req-1") || !strings.Contains(logged, "correlationId=req-1") {
+		t.Errorf("a panic: %d %s, logged %s", rec.Code, rec.Body, logged)
 	}
 }
 
@@ -174,6 +227,36 @@ func TestServiceTokens(t *testing.T) {
 	}
 	if res, _ = call(t, ts, http.MethodGet, "/v1/api-keys", tok.Token, nil); res.StatusCode != 403 {
 		t.Fatalf("service token over-scoped: %d", res.StatusCode)
+	}
+}
+
+// The issuer and the audience of the settings have to reach the verifier. It
+// asks for neither where it is given none, and then opens to every token that
+// was signed with the same secret.
+func TestATokenForAnotherServiceIsRefused(t *testing.T) {
+	const secret = "0123456789abcdef0123456789abcdef"
+	ts, _ := newTestServer(t, map[string]string{
+		"RUNNER_JWT_SECRET": secret, "RUNNER_JWT_ISSUER": "runner", "RUNNER_JWT_AUDIENCE": "runners",
+	})
+	for name, c := range map[string]struct {
+		issuer, audience string
+		status           int
+	}{
+		"its own":          {"runner", "runners", http.StatusOK},
+		"another issuer":   {"relay", "runners", http.StatusUnauthorized},
+		"another audience": {"runner", "relays", http.StatusUnauthorized},
+	} {
+		minter, err := auth.NewJWT(auth.JWTOptions{Secret: []byte(secret), Issuer: c.issuer, Audience: c.audience})
+		if err != nil {
+			t.Fatal(err)
+		}
+		token, err := minter.Issue("agent-7", "", scope.NewSet(scopes.EventsRead), time.Minute, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res, body := call(t, ts, http.MethodGet, "/v1/me", token, nil); res.StatusCode != c.status {
+			t.Errorf("%s: %d %s, want %d", name, res.StatusCode, body, c.status)
+		}
 	}
 }
 
