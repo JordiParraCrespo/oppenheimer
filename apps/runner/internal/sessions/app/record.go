@@ -3,6 +3,7 @@ package app
 import (
 	"reflect"
 	"slices"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -72,6 +73,10 @@ func (s *Service) announced(next domain.Session, stateChanged bool) {
 		s.presence.forget(next.ID)
 	}
 	s.mu.Lock()
+	if e, ok := s.entries[next.ID]; ok && !next.State.Live() {
+		// Its next agent is heard afresh, whatever it says first.
+		e.heard, e.lookAt, e.blockHeard = "", time.Time{}, time.Time{}
+	}
 	listeners := slices.Clone(s.listeners)
 	s.mu.Unlock()
 	for _, l := range listeners {

@@ -300,6 +300,9 @@ type ProgramStatus interface {
 	// Read returns what the session's agent last reported, while its
 	// wrapper runs.
 	Read(sessionID string) (domain.ProgramReport, bool)
+	// Moved reports whether any agent may have reported since it was last
+	// asked. It is asked often, so it reads no report.
+	Moved() bool
 	// Forget drops what a session that ended left behind.
 	Forget(sessionID string)
 }

@@ -618,8 +618,8 @@ follows (`apps/web/src/features/sessions/lib/cursor-frames.ts`).
 
 ### 9. Screen manifests and state
 
-- The classifier reads `capture-pane` on window 0 — every 1 s while a
-  client is attached, every 10 s when none is — and maps the screen to
+- The classifier reads `capture-pane` on window 0 every 10 s and maps the
+  screen to
   working, blocked, done, idle or unknown (`../../archive/machines-and-vm-provisioning.md` §1), plus the login
   URL. There is a manifest per agent: Claude Code's is the one watched
   on real hosts; Codex's is provisional; OpenCode's is one title rule
@@ -686,6 +686,14 @@ follows (`apps/web/src/features/sessions/lib/cursor-frames.ts`).
   that soon after it sees an agent block, and the second report is now
   what tells the person (`../console/inbox.md`, "A question reaches you in
   seconds").
+- **An agent that reports is heard at once** (2026-12-27). Its wrapper
+  writes each report to a file beside the session; the runner asks every
+  half second whether one was written, and looks at the sessions whose agent
+  now says something else. Only its state and why it is blocked count: the
+  words beside them change many times in a turn. A block is looked at once
+  it has lasted 3 s, and reported a second time a second later, so most
+  questions answered sooner never leave the host. The look every 10 s stays
+  the truth, for an agent that says nothing and for a report that was missed.
 
 ### 10. Host facts and health
 
