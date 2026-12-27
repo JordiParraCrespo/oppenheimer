@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useRef } from 'react';
 
 /**
  * Apply an id named in the address once the list can answer it: the sidebar's
@@ -15,12 +16,13 @@ export function useSearchPick<T extends { id: string }>(
   ready: boolean,
   pick: (item: T) => void,
 ) {
+  const item = id && ready ? items?.find((candidate) => candidate.id === id) : undefined;
+  // `useOncePer` forgets while the list does not hold the id; the pick must not
+  // run again over a change by hand when the id is back.
   const applied = useRef<string | null>(null);
-  useEffect(() => {
-    if (!id || !items || !ready || applied.current === id) return;
-    const item = items.find((candidate) => candidate.id === id);
-    if (!item) return;
-    applied.current = id;
+  useOncePer(item?.id, () => {
+    if (!item || applied.current === item.id) return;
+    applied.current = item.id;
     pick(item);
-  }, [id, items, ready, pick]);
+  });
 }

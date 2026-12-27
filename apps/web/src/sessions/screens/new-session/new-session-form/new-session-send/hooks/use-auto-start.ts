@@ -1,5 +1,6 @@
+import { useOncePer } from '@oppenheimer/frontend-core/react';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 /**
  * Start the session as soon as the draft can be sent, once, when the address
@@ -9,11 +10,13 @@ import { useEffect, useRef } from 'react';
  */
 export function useAutoStart(requested: boolean, ready: boolean, start: () => void) {
   const navigate = useNavigate();
+  // `useOncePer` forgets while the address asks for nothing or the draft cannot
+  // be sent; a second session must not start when either is back.
   const started = useRef(false);
 
-  // The address is the outside system: its `start` is spent the moment it acts.
-  useEffect(() => {
-    if (!requested || !ready || started.current) return;
+  // The address's `start` is spent the moment it acts.
+  useOncePer(requested && ready ? 'start' : null, () => {
+    if (started.current) return;
     started.current = true;
     navigate({
       to: '/sessions/new',
@@ -21,5 +24,5 @@ export function useAutoStart(requested: boolean, ready: boolean, start: () => vo
       replace: true,
     });
     start();
-  }, [requested, ready, start, navigate]);
+  });
 }

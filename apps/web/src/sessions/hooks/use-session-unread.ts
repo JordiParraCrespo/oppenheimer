@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useSyncExternalStore } from 'react';
 import { sessionUnread } from '../lib/session-unread';
 
 /** One row's unread mark, and the mark; re-renders when it changes, whoever wrote it. */
@@ -14,9 +15,7 @@ export function useSessionUnread(id: string) {
  */
 export function useClearUnreadOnOpen(sessionId: string, enabled = true): void {
   // Syncs the device's unread marks (localStorage) with the session on screen.
-  useEffect(() => {
-    if (enabled) sessionUnread.set(sessionId, false);
-  }, [sessionId, enabled]);
+  useOncePer(enabled ? sessionId : null, () => sessionUnread.set(sessionId, false));
 }
 
 /** Whether every one of `ids` carries the unread mark: what the selection's Mark as read/unread reads. */

@@ -11,7 +11,8 @@ import {
   type SessionEntity,
 } from '@oppenheimer/frontend-consumer';
 import { useMoveSession } from '@oppenheimer/frontend-consumer/react';
-import { useEffect, useState } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useState } from 'react';
 import type { SessionPins } from '../../hooks/use-session-pins';
 import {
   mergeOrder,
@@ -93,7 +94,7 @@ export function useSidebarOrder({
   const move = useMoveSession();
 
   // localStorage: the order outlives the page on this device.
-  useEffect(() => rememberSidebarOrder(stored), [stored]);
+  useOncePer(stored, () => rememberSidebarOrder(stored));
 
   const byItemId = new Map(projects.map((project) => [sortableProjectId(project.id), project.id]));
   const projectIdsOf = (groups: SortableGroups) =>

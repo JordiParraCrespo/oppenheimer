@@ -1,5 +1,5 @@
 import { usePrepareSession } from '@oppenheimer/frontend-consumer/react';
-import { useEffect } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
 import type { NewSessionDraft } from '../../../../lib/new-session-draft';
 import { toCheckouts } from '../../../../lib/session-options';
 import type { NewSessionDraftForm } from './use-new-session-form';
@@ -19,7 +19,7 @@ export function usePrepareDraft(form: NewSessionDraftForm): void {
   const { mutate } = usePrepareSession();
   const { subscribe, getValues } = form;
 
-  useEffect(() => {
+  useSubscription(subscribe, () => {
     const asked = new Set<string>();
     const prepare = (values: Partial<NewSessionDraft>) => {
       // A folder session clones nothing, so there is nothing to get ready.
@@ -42,5 +42,5 @@ export function usePrepareDraft(form: NewSessionDraftForm): void {
       formState: { values: true },
       callback: ({ values }) => prepare(values),
     });
-  }, [subscribe, getValues, mutate]);
+  });
 }

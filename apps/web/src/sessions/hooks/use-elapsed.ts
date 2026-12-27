@@ -1,6 +1,7 @@
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
 import { formatElapsed } from '@oppenheimer/frontend-web';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 /**
  * How long something has been going on, as a clock that ticks.
@@ -10,6 +11,10 @@ import { useEffect, useState } from 'react';
  * on" is the one nobody has to refresh to see move. It stops when `ticking`
  * goes false — a failed start has a duration, not a clock. `format` writes it;
  * a stopwatch (`formatElapsed`) unless the caller's frame says otherwise.
+ *
+ * The interval is this reader's own, not `useNow`'s: that clock is shared and
+ * can be most of a second behind when a reader joins it, which would open a
+ * start that has just begun on a time before it.
  */
 export function useElapsed(
   since: Date,
@@ -18,14 +23,12 @@ export function useElapsed(
 ): string {
   const [now, setNow] = useState(() => Date.now());
 
-  useEffect(() => {
-    if (!ticking) return;
-
+  useSubscription(ticking ? 'ticking' : null, () => {
     // A second is the resolution the pane shows; anything finer is a render
     // per frame for a number that did not change.
     const id = setInterval(() => setNow(Date.now()), CORE_CONFIG.clock.everySecondMs);
     return () => clearInterval(id);
-  }, [ticking]);
+  });
 
   return format(now - since.getTime());
 }
