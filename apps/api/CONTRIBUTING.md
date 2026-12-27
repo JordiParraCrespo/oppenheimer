@@ -17,7 +17,9 @@ reasoning behind each section; each section links its own.
 it stands. *Shipped* means the code does this today and a check or a spec
 holds it. *Partial* means the pattern exists and some of the code uses it:
 copy it in new code, and do not assume the module you are reading has it.
-*Pending* means it is not done yet. The
+*Pending* means it is not done yet. *A practice* is one file of
+`pnpm check:practices`, named here by its id: it refuses new code that breaks the
+rule, and lists the old in a ledger ([section 18](#18-what-is-enforced-and-what-is-not)). The
 [scorecard](./SCORECARD.md#shipped-and-pending) lists what each refactor
 assignment, a `REF-` id, left behind.
 
@@ -68,7 +70,7 @@ through a `Symbol` token.
 2. It is what a route does → a slice.
    Example: [`archive-project/`](./src/projects/commands/archive-project/).
 3. It needs a port but no route reaches it → `application/`.
-   Example: [`host-write-retry.policy.ts`](./src/hosts/application/host-write-retry.policy.ts).
+   Example: [`require-active-project.policy.ts`](./src/sessions/application/require-active-project.policy.ts).
 4. It leaves the process → a port and an adapter or gateway in
    `infrastructure/`.
    Example: [`gmail.gateway.ts`](./src/mail/infrastructure/gmail.gateway.ts).
@@ -78,7 +80,7 @@ through a `Symbol` token.
 **Start from a real module.** [`projects/`](./src/projects/) is the smallest
 one that shows most of this guide: a tenant repository, a cursor policy, a
 mapper, named errors, a contribution registry and a typed test double. Its
-create, update and archive commands answer the entity: the one part not to copy
+create, update, archive and restore commands answer the entity: the one part not to copy
 ([section 7](#7-dtos-and-mappers)). Start a new one with the
 `/scaffold-module` skill.
 
@@ -107,7 +109,9 @@ Decisions worth knowing before you argue with them:
   row.
 
 > **Enforced by** `pnpm check:api-structure` (where a file lives, its name, the
-> caps) and `pnpm --filter @oppenheimer/api arch` (what it may import).
+> caps), `pnpm --filter @oppenheimer/api arch` (what it may import) and the
+> practices `decision-outside-domain`, `clock-in-domain`, `unregistered-class` and
+> `unknown-setting` (a config no module loads, a key it does not have).
 > **Status:** shipped. No domain file loads the ddd root, and
 > `domain-loads-ddd-domain` in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs)
 > excuses none.
@@ -126,6 +130,17 @@ What another module may import is its public surface: `domain/`, `dtos/`, its
 ports, DI tokens, `*.command.ts` and `*.query.ts`, guards, decorators,
 resources and ORM entities. Handlers, controllers, repositories and mappers
 are private.
+
+**A module's tables are written by its own repositories only.** Another module
+asks the owner: a port that takes its transaction's `manager`, as
+`UserRoleRepositoryPort.setRolesForUser` does, a command or an event.
+
+**What a list shows of another module beside each row is read in a join**, as
+[`member.repository.ts`](./src/organizations/database/member.repository.ts) reads each
+member's name: a port would be asked once a row. **One fact that code acts on** (whom
+to write to, whether an account exists) comes through a narrow port of its owner, as
+`USER_LOOKUP` is for an account. Only a module that also writes the aggregate, as
+`profile` does an account, takes its whole repository port.
 
 **When the arrow would point the wrong way, contribute instead.** `projects`
 must ask "is any session still open here?" without importing `sessions`:
@@ -157,22 +172,22 @@ account erasure, host usage, inbound event sources, the subjects routines watch
 bot copies.
 
 **An adapter lives with the port it implements**, not with the transport it
-uses. The 17 adapters that reach a host over its link are in their owners'
-`infrastructure/` (`relay-*.adapter.ts`), so `links/` imports no module. To
-read one fact of another module, take a narrow port of its own, as `USER_LOOKUP`
-is for an account, and not its whole repository.
+uses. The adapters that reach a host over its link are in their owners'
+`infrastructure/` (`relay-*.adapter.ts`), so `links/` imports no module.
 
 `auth` is a kernel: its production code imports only itself and `src/config`,
 apart from the one sign-up handler that dispatches two commands. What it needs
 from a feature it declares as a token that the feature binds, as `roles` binds
 `ABILITY`.
 
-> **Enforced by** `pnpm check:api-structure` (the graph, and cycles) and `arch`
+> **Enforced by** `pnpm check:api-structure` (the graph, and cycles), `arch`
 > (`no-cross-module-internals`, `only-wiring-imports-a-module`,
-> `auth-is-a-kernel`, `no-circular`).
-> **Status:** shipped: 125 edges and no cycle between modules. Imports
-> of the kernel (`auth`, `authz`) are not in the graph, so its cycles with some
-> features are not caught, and some modules still take another's whole repository port.
+> `auth-is-a-kernel`, `no-circular`) and the practices `foreign-table-write` and
+> `whole-repository-for-a-fact`.
+> **Status:** shipped: no cycle between modules. Imports of the kernel (`auth`,
+> `authz`) are not in the graph, so its cycles with some features are not caught.
+> The modules that already write another's table or take its whole repository
+> port are in the two ledgers.
 
 ## 3. Query boundaries
 
@@ -182,7 +197,11 @@ the SQL, the scope and the page.
 **A tenant read takes an `AccessScope`.** The repository extends
 `ScopedRepositoryBase` and starts from `scopedQuery(scope)`, which adds the
 organization and grant predicates and throws when it is handed no scope.
-`unscopedQuery(reason)` exists for sweeps and refuses a blank reason.
+`unscopedQuery(reason)` exists for sweeps and refuses a blank reason. A
+hand-written statement holds `"organizationId"` to the caller's. A read that has to
+cross workspaces says who asks and why above it:
+`// allow(unscoped-read): <why>`. Another workspace's id answers "not found", never
+an empty list, null or zero.
 
 **A filter only narrows.**
 [`task-list.repository.ts`](./src/tasks/database/task-list.repository.ts) is
@@ -197,14 +216,27 @@ and its summary cannot disagree about what a filter means.
 | You have | Use | Copy |
 | --- | --- | --- |
 | rows ordered by time that keep arriving | a keyset page: `keysetAfter` and `keysetPage` on a unique `(key, id)` | [`project.repository.ts`](./src/projects/database/project.repository.ts) with [`project-list-cursor.policy.ts`](./src/projects/domain/project-list-cursor.policy.ts) |
-| a plain list that only needs to stop growing without a page | the shared list page: `ApiListPageQuery()`, `listPageRequestOf`, `readListPage` | [`find-inbox-marks-page/`](./src/inbox/queries/find-inbox-marks-page/) with [`inbox-mark-cursor.policy.ts`](./src/inbox/application/inbox-mark-cursor.policy.ts) |
-| a stable order and a total the reader shows | an offset page: `paginationSchema`, `Paginated<T>`, `toPageMeta` | [`find-users/`](./src/users/queries/find-users/) |
-| a list something keeps small on write | a bare array with a `// Bounded: <why>` line among the route's decorators | [`find-bot-skills.http.controller.ts`](./src/bots/queries/find-bot-skills/find-bot-skills.http.controller.ts) |
+| a plain list that only needs to stop growing without a page | the shared list page: `ApiListPageQuery()`, `listPageRequestOf`, `readListPage` | [`find-user-roles-page/`](./src/roles/queries/find-user-roles-page/) with [`user-role-cursor.policy.ts`](./src/roles/application/user-role-cursor.policy.ts) |
+| a stable order and a total the reader shows | an offset page: `paginationSchema`, the rows and their `total` from the port, and `toPageMeta` in the mapper | [`find-whatsapp-chat-routes/`](./src/whatsapp/queries/find-whatsapp-chat-routes/) |
+| a list something keeps small on write | the whole list, its bound stated | [`find-bot-skills.http.controller.ts`](./src/bots/queries/find-bot-skills/find-bot-skills.http.controller.ts) |
 
-**An array that older readers hold is not changed in place.** It gains
+**A whole list says what bounds it.**
+
+- A `GET` that answers a bare array: on a `// Bounded: <why>` line among its
+  decorators (a cap enforced on write, a catalog in code, a vendor's own page). It is
+  the only shape the check reads.
+- A list inside an object: in the `description` of its field, how many at most and
+  where the rest is, as `grown` in
+  [`tool-analytics.response.dto.ts`](./src/analytics/dtos/tool-analytics.response.dto.ts).
+- A `POST` that answers a row for each id it was sent: in its description, the
+  `.max()` of its request, as [`lookup-inbox-marks/`](./src/inbox/queries/lookup-inbox-marks/).
+
+**A list that older readers hold is not changed in place.** An array gains
 `GET <list>/page` beside it with the same scopes and policies, every reader of
 ours moves to the page, and the array keeps its ledger entry until no reader is
-left. The 22 in the ledger are these.
+left. Its order is part of what they rely on, and so is what a cursor means: another
+order is a new parameter whose default is the old one, as `order` in
+`listBotRoutinesQuerySchema` (`packages/shared/src/schemas/automation.schema.ts`).
 
 Three details that break quietly:
 
@@ -218,13 +250,14 @@ Three details that break quietly:
   first; see [`typeorm.md`](../../.agents/rules/typeorm.md).
 
 > **Enforced by** `check:api-structure` (`list-route-unbounded`), `arch`
-> (`typeorm-stays-in-the-adapters`, `handlers-depend-on-port-not-adapter`) and
-> each module's integration specs. Nothing checks that a repository started
-> from `scopedQuery`; a reviewer does.
-> **Status:** shipped: every list has a page or a stated bound. 22 of them also
-> keep an unbounded array for older readers
-> ([inventory](./ARCHITECTURE.md#arrays-kept-beside-their-page)). Four cursors
-> (the host timeline, a bot's revisions, a Plan column, the session transcript)
+> (`typeorm-stays-in-the-adapters`, `handlers-depend-on-port-not-adapter`),
+> each module's integration specs and the practices `unscoped-read` (a read names
+> a workspace) and `read-per-row`. That the workspace is the caller's own is a
+> reviewer's question.
+> **Status:** shipped: every list has a page or a stated bound. The check's
+> `LEDGER` holds the unbounded arrays kept for older readers
+> ([inventory](./ARCHITECTURE.md#arrays-kept-beside-their-page)). The cursors of
+> the host timeline, a bot's revisions, a Plan column and the session transcript
 > are still encoded by hand.
 
 ## 4. Insert and update boundaries
@@ -260,7 +293,7 @@ The batched insert, in the order that matters. This is
 
 1. Drop duplicate business keys in memory, keeping the first.
 2. Insert at most 500 rows a statement. Postgres accepts 65,535 parameters in
-   one statement, and a row here binds 14.
+   one, and every column of every row is a parameter.
 3. `RETURNING` the business key as well as the id, and match rows back **by
    key**. A conflicting row does not come back, so positions do not line up.
 4. Stage events only for the rows that landed.
@@ -270,8 +303,9 @@ The batched insert, in the order that matters. This is
 events to stage. A write of several statements that may carry none uses
 `outbox.transaction`.
 
-> **Enforced by** integration specs against a real Postgres, module by module.
-> No check looks for a bare `save` on an existing row.
+> **Enforced by** integration specs against a real Postgres, module by module, and
+> the practices `unlocked-save` (TypeORM's `save` only on a row the same method
+> locked) and `count-then-insert`. That two edits both hold takes a spec.
 > **Status:** shipped. Repositories no longer save an existing row from a stale copy:
 > users, roles and settings save under a row lock, feature flags and their
 > segments under one lock for all flag writes, and the rest use one of the
@@ -306,7 +340,10 @@ pnpm --filter @oppenheimer/api migration:revert
   new schema, because a rollback restores images and never the schema
   ([section 17](#17-rollback)). Adding a nullable column and reading it is one
   release; dropping the old column is a later one. A deploy also runs the old
-  and the new API side by side for a few seconds on the migrated schema.
+  and the new API side by side for a few seconds on the migrated schema. A
+  migration that drops, renames, retypes or tightens something, or rewrites rows,
+  says above the statement why the previous release still works:
+  `// allow(breaking-migration): <why>`.
 - **Never rename a migration that may have run.** The database remembers it
   by class name.
 - A migration that edits a role's permissions bumps the counter that caches
@@ -319,10 +356,13 @@ runs up, down and up again on a scratch database.
 
 > **Enforced by**
 > [`migration-timestamps.spec.ts`](./src/__tests__/migration-timestamps.spec.ts)
-> (names, folders, shared or future timestamps) and
+> (names, folders, shared or future timestamps),
 > [`schema.integration.spec.ts`](./src/__tests__/schema.integration.spec.ts)
-> (column types, foreign-key indexes, every `down()` and up again). Whether a
-> change is safe for the previous release is a reviewer's question.
+> (the design rules in [`schema-rules.ts`](./src/__tests__/schema-rules.ts), entities
+> that say what the migrations built, every `down()`) and the practices
+> `hand-picked-migration` (a new one's timestamp and folder) and `breaking-migration`,
+> which asks a new one for the reason. Whether the reason is true, and whether a new
+> constraint refuses what the previous release writes, is a reviewer's question.
 > **Status:** shipped.
 > Rules: [`database-design.md`](../../.agents/rules/database-design.md),
 > [`typeorm.md`](../../.agents/rules/typeorm.md).
@@ -349,17 +389,17 @@ sequenceDiagram
   Y->>DB: lease due rows (FOR UPDATE SKIP LOCKED)
   Y->>L: emitAsync(event) or queue.add(job)
   alt delivered
-    Y->>DB: mark processed (purged after 7 days)
+    Y->>DB: mark processed (purged later)
   else threw
-    Y->>DB: back off, retry, park as failed after 8 attempts
+    Y->>DB: back off, retry, park as failed after the last attempt
   end
 ```
 
 | You owe | Stage with | Retries belong to |
 | --- | --- | --- |
-| a reaction other modules may add to | the aggregate's event, `stageEvents` | the outbox: 8 attempts, from 5 s up to about 5 min apart, about 10 min in all |
+| a reaction other modules may add to | the aggregate's event, `stageEvents` | the outbox, for minutes and not hours: `DEFAULT_MAX_ATTEMPTS` in [`outbox.service.ts`](../../packages/backend/ddd/src/outbox/outbox.service.ts) |
 | one piece of work on a queue | `stageJob` | the queue's own options once it is added |
-| a job for each row a sweep claimed | `stageJobs`, one insert per 500, all in the sweep's transaction | the same |
+| a job for each row a sweep claimed | `stageJobs`, all in the sweep's transaction | the same |
 
 Rules that are easy to miss:
 
@@ -375,14 +415,17 @@ Rules that are easy to miss:
   again. Key the effect on a stable id, as
   [`github-pull-wakes.domain-event-handler.ts`](./src/sessions/application/event-handlers/github-pull-wakes.domain-event-handler.ts)
   does.
-- **One failed row does not hold back the rest.** A listener that works through
-  several rows tries them all, then throws the first failure, so the next
-  delivery repeats only what is still owed.
+- **One failed row does not hold back the rest.** A listener, a processor or a
+  sweep that works through several rows tries them all, then throws the first
+  failure, so the next delivery repeats only what is still owed.
 - **A late delivery reads the current state before it acts.** An event can
   arrive minutes after it was raised, when a person has already undone what it
   reports.
   [`slack-access-lost.domain-event-handler.ts`](./src/automations/application/event-handlers/slack-access-lost.domain-event-handler.ts)
-  does both.
+  does both. A listener that only records what did happen writes it as told,
+  keyed by the event's id and dated by the event's own time: that stays true
+  whatever came after. Copy
+  [`bot-routine-activity.domain-event-handler.ts`](./src/bots-chat/application/event-handlers/bot-routine-activity.domain-event-handler.ts).
 - **A listener gets a plain object**, the event's fields, not the class. Rely
   on no order between rows: a batch is published concurrently.
 - **Every event and job carries a `reason`**, a sentence that explains the row
@@ -391,6 +434,9 @@ Rules that are easy to miss:
   [`queue.module.ts`](./src/queue/queue.module.ts), with its name in
   `QUEUE_NAMES`. One the outbox feeds is marked `stagedOnOutbox: true`; without
   it a staged row fails, retries and parks.
+- **A job's name is one constant**, read by what stages the job and by the
+  processor that takes it. A name the processor does not know is logged, and the
+  work is dropped.
 - **Recurring work** is `queue.upsertJobScheduler` in a processor's
   `onApplicationBootstrap`, which is one entry in Redis however many replicas
   run. Copy
@@ -399,11 +445,14 @@ Rules that are easy to miss:
 
 > **Enforced by**
 > [`outbox.integration.spec.ts`](./src/outbox/__tests__/outbox.integration.spec.ts),
-> [`queue-registration.spec.ts`](./src/queue/__tests__/queue-registration.spec.ts)
-> and [`event-listener-retry.spec.ts`](./src/__tests__/event-listener-retry.spec.ts).
-> Nothing checks that a listener is safe to repeat; a reviewer does.
-> **Status:** shipped. Of the 58 `@OnEvent` listeners, 54 are retried and 4
-> accept the loss, each with its reason in the spec.
+> [`queue-registration.spec.ts`](./src/queue/__tests__/queue-registration.spec.ts),
+> [`event-listener-retry.spec.ts`](./src/__tests__/event-listener-retry.spec.ts) and
+> the practices `row-stops-the-rest`, `processor-does-the-work`, `recurring-work`,
+> `event-skips-outbox`, `listener-of-another-event`, `job-nobody-takes` and
+> `rate-limit-without-limiter` (a worker that holds its queue). That a listener is safe
+> to repeat is a reviewer's question.
+> **Status:** shipped: every `@OnEvent` listener is retried, or is in the spec's
+> `NOT_RETRIED` with its reason.
 
 ## 7. DTOs and mappers
 
@@ -425,8 +474,10 @@ refuses (NUL, lone surrogates) from everything but passwords, and then validate.
 Markup arrives as typed, so escape it wherever text is written into HTML.
 
 **Responses.** A hand-written class with Swagger decorators in
-`dtos/*.response.dto.ts`. **Only a mapper builds one**: `new XResponseDto()`,
-`as XResponseDto` or `satisfies XResponseDto` anywhere else fails the check.
+`dtos/*.response.dto.ts`. **Only a mapper builds one**, a page's `meta` included:
+`new XResponseDto()`, `as XResponseDto` or `satisfies XResponseDto` anywhere else
+fails the check. An object literal of two or more fields under a response's type
+counts as building one; a probe's answer does not.
 A request class name ends in `Request` and a response class name in `Dto`, or
 the generated client does not export it.
 
@@ -460,14 +511,14 @@ generated client would otherwise leave out of its type.
 
 > **Enforced by** `check:api-structure` (`response-dto-outside-mapper`,
 > `mapper-over-cap`, `mapper-imports-domain-event`),
-> [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts) and the
-> CI step "API document and client are current".
-> **Status:** shipped with no exceptions: no mapper is over the cap and no
-> controller builds a response. The rule is that a command answers an id or
-> nothing, and what no query can read back. About two thirds of the handlers
-> answer an id or nothing, about a quarter a result object, and four an entity
-> (create, update and archive a project, react to a bot message): do not copy
-> the four. The repository is on one Zod, version 4. Nothing refuses
+> [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts), the
+> CI step "API document and client are current" and the practices
+> `hand-built-response`, `mapper-decides` and `command-returns-entity`.
+> **Status:** partial. No mapper is over the cap, but older controllers and handlers
+> write a response out as a literal, and older mappers still pick a default or a
+> state: both are in ledgers, so do not copy them. A command answers an id or
+> nothing, and what no query can read back; the older ones that answer an entity are
+> in a ledger too. The repository is on one Zod, version 4. Nothing refuses
 > `z.string().uuid()` in a DTO; a reviewer does.
 
 ## 8. Errors
@@ -494,28 +545,29 @@ flowchart LR
   `requireFound(found, ProjectNotFoundError, { detail })`.
 - A bare `NotFoundException` or `ForbiddenException` reaches the client with
   no code. Throw the catalog's class.
-- An error raised in a `catch` passes the one it caught as `cause`.
+- An error raised in a `catch` passes the one it caught as `cause`, unless the
+  `catch` has just logged it (`loggedError`, `loggedStack`). When it must not travel,
+  because it quotes a secret or a callee has logged it, say so on the line above:
+  `// allow(lost-cause): <why>`.
 - An upstream error is folded onto the catalog in the gateway, with the
   original kept as `upstreamCode`:
   [`admin-error.util.ts`](./src/admin/infrastructure/admin-error.util.ts).
 - Write the `detail` yourself; the vendor's own words belong in the log and in
-  `cause`. Three places still pass them on
-  ([backlog](./QUALITY-BACKLOG.md#open-findings), B-01).
+  `cause`. The places that still pass them on are B-01 of the
+  [backlog](./QUALITY-BACKLOG.md#open-findings).
 
 **What a route documents.** Each failure its own code can raise, with
 `@ApiProblemResponse`:
 
 - A route that writes and then reads the row back documents the not-found of
   that read, because the row can be removed in between. Copy
-  [`link-whatsapp.http.controller.ts`](./src/whatsapp/commands/link-whatsapp/link-whatsapp.http.controller.ts);
-  some older create routes do not yet.
-- A list with a cursor documents the 400 `GENERIC.ARGUMENT_INVALID` of a
-  malformed one. Copy
-  [`find-task-column.http.controller.ts`](./src/tasks/queries/find-task-column/find-task-column.http.controller.ts);
-  most older lists do not yet.
-- A route with a `@Throttle` of its own documents 429 `RATE_001`;
-  thirteen older ones do not yet. The global limit is not repeated on every
-  route: [`errors.md`](../docs/docs/errors.md) says any route can answer it.
+  [`link-whatsapp.http.controller.ts`](./src/whatsapp/commands/link-whatsapp/link-whatsapp.http.controller.ts).
+- A list with a cursor documents the 400 `GENERIC.ARGUMENT_INVALID` of one it did
+  not issue. Copy
+  [`find-user-roles-page.http.controller.ts`](./src/roles/queries/find-user-roles-page/find-user-roles-page.http.controller.ts).
+- A route with a `@Throttle` of its own documents 429 `RATE_001`. The global limit
+  is not repeated on every route: [`errors.md`](../docs/docs/errors.md) says any
+  route can answer it.
 
 **A module raises its own entries as named classes.**
 `application/<module>-errors.factory.ts` builds one for every entry of the
@@ -544,14 +596,16 @@ the route; a row in [`errors.md`](../docs/docs/errors.md); a message under
 
 > **Enforced by**
 > [`error-catalog-coverage.spec.ts`](./src/__tests__/error-catalog-coverage.spec.ts):
-> unique codes, the docs row, the translations. The `@ApiProblemResponse` is a
-> reviewer's.
+> unique codes, the docs row, the translations.
 > [`named-errors.spec.ts`](./src/__tests__/named-errors.spec.ts): a class for
-> every entry of every catalog, and no module raising its own entry plainly.
-> **Status:** shipped in all 28 modules with a catalog. Two bare
-> `NotFoundException`s remain, both on the metrics probe. Nothing checks for a
-> missing `cause`, an undocumented `extensions` field, or a failure the route
-> does not document ([gaps](./SCORECARD.md#gaps)).
+> every entry of every catalog, and no module raising its own entry plainly. The
+> practices `codeless-failure`, `plain-error`, `lost-cause` and `undocumented-failure`,
+> which compares a route with what it and its handlers raise by name; what an entity, a
+> port or an injected class refuses is a reviewer's question.
+> **Status:** shipped in every module with a catalog; the metrics probe still raises a
+> bare `NotFoundException`. The older routes that leave a failure out, and the older
+> plain errors, are in the ledgers. Nothing checks for an undocumented `extensions`
+> field ([gaps](./SCORECARD.md#gaps)).
 
 ## 9. Logs and metrics
 
@@ -566,12 +620,19 @@ this.logger.error({ message: 'Subscription sync failed', subscriptionId }, logge
 ```
 
 Never log headers, query strings, bodies, emails or names;
-`userId` and the correlation id are already on the line.
+`userId` and the correlation id are already on the line. A row that was skipped, a
+run that was cut short and a job that failed its last attempt are logged, with the
+id and the reason: Bull Board forgets the job, and not every deployment has an error
+tracker. Copy `logIfFinal` in
+[`email.processor.ts`](./src/queue/infrastructure/email.processor.ts).
 
 **An event worth searching for gets a typed builder** in
 `application/<subject>-log.factory.ts` (or `infrastructure/<subject>-log.util.ts`
 when an adapter logs it): a pure function that returns an
-interface with a literal `message`.
+interface with a literal `message`. An event is worth it when somebody will ask
+what became of one thing, by its id: a run refused, a mail or a reply not sent, a
+job given up, a token revoked, an account deleted. A line that is only read beside
+its neighbours (a link that opened, what a sweep counted) is built in place.
 
 ```ts
 this.logger.warn(runRefusedAtDispatchLog({ runId, target, code }));
@@ -587,11 +648,12 @@ A metric is a `ModuleMetrics` constant, registered with
 `createMetricsProvider`, whose labels are closed sets: never an id. Copy
 [`cache-metrics.adapter.ts`](./src/redis/infrastructure/cache-metrics.adapter.ts).
 
-> **Enforced by** the type of each builder and its spec; no check requires a
-> builder, or `loggedError`.
-> **Status:** shipped: 30 builders in 15 modules. Most of the 245 logger calls
-> build their record in place, which is fine for a line nobody searches for.
-> Two calls are still prose, each because something matches its text.
+> **Enforced by** the type of each builder and its spec, and the practice
+> `log-shape`: a fixed message, an error through `loggedError` or `loggedStack`, no
+> field named for a person's words, address or credential. No check requires a builder.
+> **Status:** shipped; the few older calls that break the shape are in the ledger. Of
+> the jobs that fail for good only a refused email is logged:
+> `job-failure-reporting.adapter.ts` tells the error tracker, where there is one.
 > Rules: [`api-config.md`](../../.agents/rules/api-config.md) ("Logging").
 
 ## 10. Time and money
@@ -606,7 +668,8 @@ Time.now().subtract(Duration.days(retentionDays)).toDate()
 ```
 
 ([`outbox-retention.processor.ts`](./src/outbox/infrastructure/outbox-retention.processor.ts)).
-A `Duration` is elapsed milliseconds, so `Duration.days(1)` is 24 hours and
+A length of time is a `Duration` too: `Duration.hours(1).toSeconds()`, never
+`3_600`. A `Duration` is elapsed milliseconds, so `Duration.days(1)` is 24 hours and
 not "tomorrow at the same time"; a calendar day needs the reader's time zone.
 Ports and persistence keep taking `Date`: convert at the edge.
 
@@ -615,8 +678,9 @@ also what makes it testable. Time that passes inside one process (a timeout, a
 round trip) is measured on the monotonic clock, not with `Date.now()`, which
 jumps when the machine's clock is set: subtract two `performance.now()` readings.
 
-**Money and exact numbers.** Never add, subtract, divide or round a cost as a
-float: what is left of an amount is `sumExact([budget, -spent])`.
+**Money and exact numbers.** Never add, subtract, multiply, divide or round an
+amount of money with JavaScript's operators, in dollars or in cents: what is left of
+one is `sumExact([budget, -spent])`.
 
 | You hold | Use | Copy |
 | --- | --- | --- |
@@ -630,16 +694,14 @@ bridge lives in `shared`. An exact sum is several times slower than a float:
 price a tally once, not every row. Where a number still crosses, and the plan
 to end it, is in the [package README](../../packages/math/README.md).
 
-> **Enforced by** the packages' own specs. Nothing rejects `Date.now()`
-> arithmetic or float money.
-> **Status:** time is shipped: 127 production files use `Time` or `Duration`.
-> 20 still call `Date.now()`, each to read one instant or for bookkeeping in
-> memory ([why they stay](./QUALITY-BACKLOG.md#open-findings), A-25), and `Clock`
-> is not bound in the API. Money is shipped: 10 production files import
-> the shared helpers.
+> **Enforced by** the packages' own specs and the practices `raw-time`,
+> `clock-in-domain` and `float-money`.
+> **Status:** time is partial: the older places that work an instant or a length out
+> by hand are in the ledger of `raw-time`, and specs have more. `Clock` is not bound in
+> the API: pass the instant. Money is shipped but for the ledger of `float-money`.
 > Costs are still JavaScript numbers on the wire. That is temporary, for
-> compatibility: moving them to decimal strings takes
-> [six stages](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings),
+> compatibility: moving them to decimal strings goes
+> [in stages](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings),
 > and the first is done.
 
 ## 11. Cache and shared state
@@ -647,7 +709,8 @@ to end it, is in the [package README](../../packages/math/README.md).
 Inject the abstract `CacheService` from `@oppenheimer/backend-cache`. Every
 write takes a lifetime in **seconds**; zero, a negative or a non-number throws.
 Build the key with `cacheKey<T>(namespace, …parts)`, in one file that owns the
-namespace.
+namespace. A key names everything its value depends on: the workspace, the person,
+the language, the parameters.
 
 | You need | Use | Not |
 | --- | --- | --- |
@@ -681,9 +744,10 @@ for a limit.
 > **Enforced by** the cache package's specs,
 > [`cache-consistency.integration.spec.ts`](./src/redis/__tests__/cache-consistency.integration.spec.ts)
 > (two replicas on a real Redis) and
-> [`cache-key-owners.spec.ts`](./src/__tests__/cache-key-owners.spec.ts): one
-> owner per namespace, no key written in place. Choosing the right primitive is
-> a reviewer's.
+> [`cache-key-owners.spec.ts`](./src/__tests__/cache-key-owners.spec.ts) (one
+> owner per namespace, no key written in place), and the practice
+> `account-skips-session-cache`. Choosing the right primitive, and what the key
+> names, is a reviewer's question.
 > **Status:** shipped.
 
 ## 12. Outbound transport
@@ -740,8 +804,9 @@ providers; [`src/voice/`](./src/voice/) is the worked example and
 > **Enforced by**
 > [`upstream-transport.spec.ts`](./src/__tests__/upstream-transport.spec.ts) and
 > the voice module's `speech-transport.spec.ts`: a stalled, cut or oversized
-> answer from each vendor. Nothing refuses a bare `fetch` in a new gateway, or
-> notices one with no case in the spec.
+> answer from each vendor. The practice `unguarded-vendor-call`, which has no ledger,
+> refuses a bare `fetch`, a `fetchUpstream` outside an `exchange`, a `signal` given to
+> only one of the two, and a gateway neither spec runs.
 > **Status:** shipped for every vendor called over HTTP by our own code. No
 > production file calls `fetch` itself. `web_fetch` keeps its own guarded
 > client, and Resend, S3 and SMTP use their SDKs, with no deadline of ours.
@@ -801,13 +866,16 @@ Where a change goes:
 | retry on the same key | the engine's `FailoverPolicy`, which a host can replace with `failover` |
 | moving to the next key | the API, `bot-turn-key-failover.resolver.ts` |
 
+Bot tools, MCP tools and `opp` run the use case the route runs, and have no rule of
+their own.
+
 > **Enforced by** `arch` (`agent-sdks-live-in-agents`), `pnpm check:public-api`,
 > `pnpm check:prompt-strings`,
 > [`prompt-files.spec.ts`](./src/__tests__/prompt-files.spec.ts) and the
 > contract specs `CONTRACT.md` lists. `sdk-reaches-no-vendor`, in the `agents`
 > package's `arch`, fails if the SDK reaches an agent SDK.
 > [`own-loop-bot-engine.adapter.spec.ts`](./src/bots-chat/infrastructure/__tests__/own-loop-bot-engine.adapter.spec.ts)
-> plays the same nine turns in the API and in a standalone process, and expects
+> plays the same turns in the API and in a standalone process, and expects
 > the same events. `check:public-api` reads every entry the SDK exports.
 > **Status:** partial. The SDK is shipped, and the own loop runs for a workspace
 > whose `bot_engine` flag is `own`; the default is `sdk`. Not built on the own
@@ -828,11 +896,12 @@ Put the proof at the boundary that owns the behaviour:
 | SQL, a lock, a constraint, a scope | `*.integration.spec.ts` on real Postgres | [`inbound-events.integration.spec.ts`](./src/inbound-events/__tests__/inbound-events.integration.spec.ts) |
 | who may do what | `expectAbility` from `@oppenheimer/backend-authz/testing` | [`host-scoping.spec.ts`](./src/hosts/__tests__/host-scoping.spec.ts) |
 | what a gateway does with a slow, cut or huge answer | a case in the shared transport spec, over a real local server | [`upstream-transport.spec.ts`](./src/__tests__/upstream-transport.spec.ts) |
+| a check written by hand in a shared schema | a spec that parses a value on each side of it | [`voice-settings.schema.spec.ts`](../../packages/shared/src/schemas/__tests__/voice-settings.schema.spec.ts) |
 
-**Fake a port with its owner's typed factory, which fails loudly.** Each port
-has one, in its module's `__tests__/*-ports.spec-support.ts` (a class of the
-module: `*-collaborators.spec-support.ts`). It takes the answers a test expects;
-any other method throws
+**Fake a port with its owner's typed factory, which fails loudly.** It is in the
+module's `__tests__/*-ports.spec-support.ts` (a class of the module:
+`*-collaborators.spec-support.ts`). An older port may have none yet: write it when
+your spec needs one. It takes the answers a test expects; any other method throws
 `<Port>.<method> was called, and this test did not expect it`. The bus, the
 cache, the queue and TypeORM are in [`src/__tests__/`](./src/__tests__/).
 
@@ -860,10 +929,13 @@ pnpm --filter @oppenheimer/api test:relay-e2e      # by hand: no CI step runs it
 ```
 
 > **Enforced by** `check:api-structure` (placement), `arch`
-> (`production-imports-no-tests`), the `Typecheck` step and `port-fakes.spec.ts`.
-> **Status:** shipped: one port is still faked through `as unknown as …Port`, in
-> `tasks.integration.spec.ts`, down from 372 lines. A few specs list a small port
-> by hand.
+> (`production-imports-no-tests`), the `Typecheck` step, `port-fakes.spec.ts` and the
+> practices `port-without-a-fake`, `faked-by-cast`, `misplaced-handler-spec`,
+> `rule-without-a-spec`, `refusal-by-class` and `member-read-by-specs-alone`. Whether a
+> spec fails when a line is wrong: `node scripts/tests-prove.mjs`, by hand.
+> **Status:** partial. A new port has a typed fake and a new spec uses it. Older ports
+> with none, and older specs that cast or write a port out by hand or sit outside their
+> handler's slice, are in the ledgers.
 > Rules: [`testing-backend.md`](../../.agents/rules/testing-backend.md); the
 > value bar is the `/test-audit` skill.
 
@@ -891,8 +963,9 @@ passed: [the run and what it covers](./SCORECARD.md#required-before-main).
 - Specs and Markdown outside a `prompts/` folder owe nothing.
 
 > **Enforced by** [`verify-guard.mjs`](../../.agents/hooks/verify-guard.mjs),
-> which refuses a coding agent's push while an eval is owed. A push made by
-> hand is on its author.
+> which refuses a coding agent's push while an eval is owed, and by the first job of
+> `pnpm ci:local`, `push-ready`, which fails for the same. A push made by hand without
+> that run is on its author.
 > **Status:** shipped. Commands and cases:
 > [`scripts/evals/README.md`](../../scripts/evals/README.md).
 
@@ -910,13 +983,15 @@ pnpm ci:local --all                            # everything
 
 ```mermaid
 flowchart LR
-  lint["lint<br/>Biome, structure, arch, types, budgets"]
+  push["push-ready<br/>the review, the evals, the screenshots, the run on the stack"]
+  lint["lint<br/>Biome, practices, structure, arch, types, budgets"]
   go["go"]
   evals["evals<br/>fixtures only, no model call"]
   test["test<br/>build, unit, public API, API client"]
   services["services<br/>Postgres, Redis, stubs"]
   integration["integration"]
   e2e["e2e<br/>API only"]
+  push --> lint & go & evals & test & services
   test -.->|"build, before arch and types"| lint
   services --> integration
   services --> e2e
@@ -925,14 +1000,24 @@ flowchart LR
 - The jobs run side by side and the first failure stops the run. Each step's
   output is in `.ci-local/logs/`.
 - The run refuses uncommitted files, because the report names a commit.
+- Its first job, [`push-ready`](../../.agents/hooks/push-ready.mjs), fails while the
+  branch owes what a push waits for: the review by fresh agents, an eval, screenshots,
+  and in a cloud session a run on the local stack. It says which, and how to record it.
+  Every other job waits for it. While you mend another job,
+  `pnpm ci:local --skip push-ready` runs the others without asking. A report made like
+  that is not one for a pull request.
 - Any change under `apps/api/`, this file included, selects the integration
   and e2e suites. Have Docker running and your own dev API stopped.
 - [`ci.yml`](../../.github/workflows/ci.yml) runs everything on `main` every
   four hours, and a red run opens a `main-red` issue.
-- A new check is a step in [`plan.mjs`](../../scripts/ci/plan.mjs), nowhere
-  else. Never raise a budget or a cap to get green.
+- A new rule that a script can see is a practice, and the `Practices` step finds
+  it by itself: [how to write one](../../scripts/practices/README.md). A check that
+  no step runs yet gets one in [`plan.mjs`](../../scripts/ci/plan.mjs), nowhere
+  else. Never raise a budget, a cap or a ledger to get green.
 
-> **Status:** shipped. What it does not run: the relay e2e and the model evals.
+> **Status:** shipped. What it does not run: the relay e2e, the model evals,
+> `node scripts/tests-prove.mjs` on the lines you changed, and the review by fresh
+> agents ([`/practice-review`](../../.agents/skills/practice-review/SKILL.md)).
 > The order of a pull request's steps is the
 > [`/steward` skill](../../.agents/skills/steward/SKILL.md).
 
@@ -963,8 +1048,10 @@ So plan it before you merge: say in the pull request how to undo the change,
 and keep the schema readable by the release before. A change that rewrites
 stored data has no rollback but the dump; put it in a pull request of its own.
 
-> **Enforced by** nothing before the deploy. A reviewer asks "what happens if
-> we roll back an hour after this?"
+> **Enforced by** the practice `breaking-migration`: a new migration that takes
+> something away says why the previous release still works. Whether that release also
+> runs on the rows, jobs and events this one has written is a reviewer's question.
+> Nothing checks that the pull request says how to undo the change.
 
 ## 18. What is enforced, and what is not
 
@@ -974,7 +1061,9 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | response DTOs built in mappers, bounded lists | `pnpm check:api-structure` | the same |
 | which module may import which | `pnpm check:api-structure` | [`module-graph.json`](./module-graph.json) |
 | no cycle between modules, kernel aside | `pnpm check:api-structure` | none |
-| layers, ports, purity, kernel, no tests in production | `pnpm --filter @oppenheimer/api arch` | entries commented "Ledger" in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs) |
+| layers, ports, purity, kernel, no tests in production, the error reporter loads no Nest | `pnpm --filter @oppenheimer/api arch` | `pathNot` entries that name a file in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs), each with its reason |
+| each of those rules is an error and refuses what it should, and a new one needs a case | `module-boundary-rules.spec.ts` | two rules with a test of their own, named in the spec |
+| `main.ts` loads the error reporter first | `module-boundary-rules.spec.ts` | none |
 | what a backend package's types expose | `pnpm check:public-api` | `ALLOWED` in [`check-backend-public-api.mjs`](../../scripts/check-backend-public-api.mjs) |
 | no agent SDK behind the bot turn SDK | `pnpm --filter @oppenheimer/backend-agents arch` | none |
 | the agents SDK imports nothing but itself, in code and in types | its `build` (no Node types), `arch`, `smoke` and `pnpm check:public-api` | none |
@@ -988,31 +1077,37 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | a module's own errors raised as named classes | `named-errors.spec.ts` | lists in the spec |
 | one owner per cache namespace | `cache-key-owners.spec.ts` | the list in the spec |
 | every method of a port on its fake | `port-fakes.spec.ts` | none |
-| migrations: names, `down()`, `timestamptz`, indexes | `migration-timestamps.spec.ts`, `schema.integration.spec.ts` | a list in the spec |
+| migrations: names, timestamps, folders, `down()`, the previous release still works | `migration-timestamps.spec.ts`, `schema.integration.spec.ts`, the practices `hand-picked-migration` and `breaking-migration` | `// allow(breaking-migration): <why>` above the statement |
+| the schema they build: types, keys, indexes, names, entities that say the same | `schema.integration.spec.ts` | [`schema-rules.ts`](./src/__tests__/schema-rules.ts) and a list in the spec |
 | prompts current, used and out of strings | `prompt-files.spec.ts`, `pnpm check:prompt-strings` | `LEDGER` in [`check-prompt-strings.mjs`](../../scripts/check-prompt-strings.mjs) |
+| the practices the sections above name | `pnpm check:practices`, one file each in [`scripts/practices/`](../../scripts/practices/) | `<id>.ledger.json` beside it, or a reason in the code |
 
 An entry in a ledger names a known breach and its reason. Adding one deserves
 the scrutiny of deleting the rule. An entry that no longer matches fails in
-the structure check, the module graph and the prompt-strings check, so those
-only shrink. The dependency-cruiser entries and the public-API `ALLOWED` list
-have no such check: remove a dead one yourself.
+the structure check, the module graph and the prompt-strings check, so those only
+shrink. The dependency-cruiser entries and the public-API `ALLOWED` list have no
+such check: remove a dead one yourself.
 
-**Nothing catches these. Look for them in review:**
+**A practice's ledger counts what each file had before the check, with no reason,
+and takes nothing new**: a file with one breach more fails. So does one with fewer,
+in the branch that mended the breach, also where the fix is in another file, until
+`node scripts/check-practices.mjs --shrink` writes the lower number. A line that is
+right to break the rule says why above it, `// allow(<id>): <why>`, where the
+practice accepts that: its message says so. The reason is read in review, and one
+that is not true is a finding.
 
-- [ ] A tenant read starts from `scopedQuery(scope)`.
-- [ ] An existing row is not written whole from an earlier read when two writers
-      can reach it.
-- [ ] A cap is counted under a lock in the insert's transaction.
-- [ ] A retried listener is safe to repeat, tries every row before it throws,
-      and reads the current state first.
-- [ ] An outbound call goes through `fetchUpstream`, and a write whose answer
-      can be lost is safe to send again.
-- [ ] An error raised in a `catch` carries its `cause`.
-- [ ] Each failure the route can raise has its `@ApiProblemResponse`, and it
-      is a catalog entry and not a bare Nest exception.
-- [ ] A log line carries no prompt, recipient, email or upstream detail, and a
-      caught error goes through `loggedError` or `loggedStack`.
-- [ ] A cost is not rounded as a float, and a day is not 24 hours when a
-      person means tomorrow.
-- [ ] The release before this one can read the schema this one leaves.
+**No CI step catches these. Look for them in review:**
+
+- [ ] The workspace a read names is the caller's own, and another's id answers "not
+      found".
+- [ ] Two edits of one row made at once both hold.
+- [ ] A retried listener is safe to repeat and reads the current state before it acts.
+- [ ] A write whose answer can be lost is safe to send again.
+- [ ] A refusal by an entity, a port or an injected class is on the route too.
+- [ ] A log line carries no prompt, recipient or upstream detail under a harmless name.
+- [ ] A day is not 24 hours when a person means tomorrow.
+- [ ] A new constraint accepts all that the release before this one still writes.
+- [ ] Each `// allow(…)` gives a reason that is true.
 - [ ] The spec fails when the behaviour it names is broken.
+      `node scripts/tests-prove.mjs` breaks each line you changed and lists the
+      breaks that no spec noticed.

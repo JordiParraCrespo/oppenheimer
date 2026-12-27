@@ -224,8 +224,9 @@ The kit's own `ARCHITECTURE.md` (`web/ARCHITECTURE.md`) has the full
 cookbook. In short: create
 `src/<concern>/` with only the kind directories it needs (`components/`,
 `dialogs/`, `hooks/`, `lib/`), give it an `index.ts` that names what is
-public, add `export * from './<concern>'` to `src/index.ts`, and place the concern in one of the
-`leaves`, `middle` or `top` lists of the kit's `.dependency-cruiser.cjs`.
+public, add `export * from './<concern>'` to `src/index.ts`, place the concern in one of the
+`leaves`, `middle` or `top` lists of the kit's `.dependency-cruiser.cjs`, and add its row,
+what it holds and its layer, to the table in the kit's `ARCHITECTURE.md`.
 
 ## What the checkers enforce
 
@@ -240,8 +241,8 @@ in `packages/tsconfig/depcruise/`.
 - `kernel-knows-no-product` (core) — the kernel never imports a product.
 - `products-never-meet` (consumer) — a product never imports another product
   package; a meeting point is a kernel contract.
-- `domain-knows-no-platform` — nothing imports a kit, `react-dom` or
-  `@tanstack/react-router`.
+- `domain-knows-no-platform` — nothing imports a kit, `react-dom`,
+  `@tanstack/react-router`, `react-native` or an `expo-*` package.
 - `one-api-client` — the API is called through `@oppenheimer/api-client`'s
   root, which exports `heyApiSdk` and nothing else that calls it; never a
   path into its `src/`. The SDK's function names come from the API's
@@ -253,6 +254,7 @@ in `packages/tsconfig/depcruise/`.
 
 - `no-circular`.
 - `leaves-stay-leaves` — a leaf concern never imports a middle or top one.
+- `leaves-import-no-leaf` (`mobile`) — a leaf concern never imports another leaf.
 - `middle-below-top` — a middle concern never imports a top one.
 - `concerns-meet-at-their-index` — a concern imports another only through
   that concern's `index.ts`.
@@ -260,7 +262,7 @@ in `packages/tsconfig/depcruise/`.
 - `kit-knows-no-product` — nothing imports a product package.
 - `kit-knows-no-app` — nothing imports `apps/`.
 
-`frontend-app.cjs` (`apps/web`): `no-circular`, `features-are-islands`,
+`frontend-app.cjs` (`apps/web`, `apps/mobile`): `no-circular`, `features-are-islands`,
 `routes-compose`, `forms-and-components-stay-pure`, `lib-has-no-jsx`,
 `providers-mount-dialogs`, `features-query-through-the-product`,
 `one-product-per-app`, `kit-through-its-entry`. Their meaning is in
@@ -280,3 +282,7 @@ export in `apps/web` and the `core`, `consumer` and `web` packages, checked thro
 package exports what the app imports. A documented kernel contract with no
 caller yet carries `/** @public <why> */` on its barrel line. The rule is "Nothing is kept for later" in
 `.agents/rules/frontend-architecture.md`.
+
+`pnpm check:practices` (`scripts/practices/`) fails the breaks of `.agents/rules/`
+that a script can see: markup that decides, a late answer that wins, a lost focus
+ring.

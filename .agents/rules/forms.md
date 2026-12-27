@@ -67,6 +67,14 @@ const {
   there is no ref to register: `value` and `onValueChange` go to the field's
   `value` and `onChange`.
 
+## A form over a stored record
+
+A form that stays open over a record takes it as `values`, and always with
+`resetOptions: KEEP_TYPED`: without it, a refetch that brings a change puts the
+stored text back over what the person is typing. Where one field limits another,
+`useLiveValues` does the same and holds the fields that have to stay together. A
+form that opens once on a copy takes `defaultValues`.
+
 ## Schemas must not carry their own messages
 
 Zod short-circuits any error map when a check states its own message, so
@@ -106,9 +114,10 @@ a `validation.*` translation key. To cover a new issue code:
 3. Add the message to **every** locale in `packages/translations/*/validation.json`,
    then run `pnpm --filter @oppenheimer/translations assemble`.
 
-`TranslateFn` is narrow on purpose — the app hands it a `t` typed over the
-whole catalog, so a key you forget to add is a compile error rather than a raw
-key rendered to a user. Skipping step 3 breaks the build; that is the point.
+`TranslateFn` is narrow on purpose: the app hands it a `t` typed over the
+English catalog, so a key missing there is a compile error rather than a raw key
+rendered to a user. One missing from another locale compiles, and fails
+`pnpm check:practices`.
 
 Interpolate with named params (`{{min}}`, `{{max}}`), not `count` — i18next
 treats `count` as a pluralisation trigger and will look for `_one` / `_other`

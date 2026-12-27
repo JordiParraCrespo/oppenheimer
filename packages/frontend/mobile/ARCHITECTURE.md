@@ -37,10 +37,11 @@ which passes them to `packages/tsconfig/depcruise/frontend-kit.cjs`.
 
 ## The layering, and why
 
-A leaf imports only `@oppenheimer/design-system-mobile` and
-`@oppenheimer/frontend-core` — no other concern, not even another leaf
-(`leaves-import-no-leaf`). A middle concern may import a leaf, and `auth` on
-top may import anything below it. Nothing imports upwards.
+A leaf may import the packages below the kit, such as
+`@oppenheimer/design-system-mobile` and `@oppenheimer/frontend-core`, and no
+other concern, not even another leaf (`leaves-import-no-leaf`). A middle
+concern may import a leaf, and `auth` on top may import anything below it.
+Nothing imports upwards.
 
 The rule exists for the reason it exists on web: the concern everyone reaches
 for — here `platform`, with storage and the query client in it — must stay at
@@ -111,14 +112,17 @@ errors for an app, so neither Expo app inherits a reporter from this package.
    `exports`.
 4. Put the concern in `leaves`, `middle` or `top` in
    [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs).
-5. If a file runs code at import, add it to `sideEffects`.
-6. `pnpm --filter @oppenheimer/frontend-mobile arch lint test`.
+5. Add its row to the table above, what it holds and its layer, and its line to
+   `README.md`, "What it exports".
+6. If a file runs code at import, add it to `sideEffects`.
+7. `pnpm --filter @oppenheimer/frontend-mobile arch lint test`.
 
 ## What `pnpm arch` enforces
 
 - `no-circular` — no import cycles, counting value imports only.
 - `leaves-stay-leaves` — `platform`, `theme`, `analytics`, `forms` never
   import `i18n`, `layout` or `auth`.
+- `leaves-import-no-leaf` — a leaf never imports another leaf.
 - `middle-below-top` — `i18n` and `layout` never import `auth`.
 - `concerns-meet-at-their-index` — a concern reaches another only through
   that concern's `index.ts`.

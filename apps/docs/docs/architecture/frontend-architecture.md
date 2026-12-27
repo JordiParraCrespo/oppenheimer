@@ -134,6 +134,9 @@ persistence policy.
   ships.
 - Biome — `useEffect` outside `hooks/`, nested component definitions, and the
   manual memo imports the React Compiler makes unnecessary.
+- `pnpm check:practices` — the written rules that a script can see in the code: a
+  bare control, markup that decides, a late answer that wins. `scripts/practices/`
+  is the list.
 
 The full rules are `.agents/rules/frontend-architecture.md` and
 `packages/frontend/ARCHITECTURE.md`.

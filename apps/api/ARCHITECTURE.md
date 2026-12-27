@@ -32,17 +32,23 @@ what is described here. When they disagree, fix the code or update both together
 
 - **Domain** depends on nothing but `@oppenheimer/backend-ddd/domain`,
   `@oppenheimer/backend-authz`, `@oppenheimer/shared`, another module's
-  `domain/` and node core. No NestJS, no TypeORM, no `oxide.ts`, no `express`.
+  `domain/` and the part of node core that does no input or output, which the
+  import rule `domain-does-no-io` lists (`node:crypto`, `node:util` and a few
+  more). No NestJS, no TypeORM, no `oxide.ts`, no `express`.
   (`backend-authz` is in that list because the resource declaration a module's
   domain owns is written against it. The ddd package's root also loads its
   TypeORM half, so a domain imports the `/domain` entrypoint, and a cursor
-  policy `/paging`; a type-only import of the root is allowed. `domain-stays-pure` and
-  `domain-loads-ddd-domain` in `.dependency-cruiser.cjs` are the enforced
-  statement of this.)
+  policy `/paging`; a type-only import of the root is allowed.)
 - **Application** (handlers) depends on the domain and on **repository ports**,
-  never on the concrete repository.
+  never on the concrete repository. What handlers share in `application/` names
+  no response DTO, guard, decorator or interceptor.
 - **Infrastructure** (`database/`) implements the ports and maps domain ↔ ORM.
+  Like `application/`, it imports no handler, and names no controller or
+  request DTO, not even with `import type`.
 - **Interface adapters** (controllers) only translate HTTP ↔ command/query bus.
+  They call no handler and inject no port.
+
+`.dependency-cruiser.cjs` is the enforced statement of this.
 
 ## The module contract
 
@@ -274,6 +280,7 @@ export class UpdateUserCommandHandler implements ICommandHandler<
 > {
   constructor(
     @Inject(USER_REPOSITORY) private readonly repo: UserRepositoryPort,
+    @Inject(SESSION_CACHE) private readonly sessionCache: SessionCachePort,
   ) {}
   async execute(command: UpdateUserCommand): Promise<AggregateID> {
     // The change is made on the row as it is now, held until it is committed.
@@ -281,7 +288,10 @@ export class UpdateUserCommandHandler implements ICommandHandler<
       user.updateProfile({ firstName: command.firstName, lastName: command.lastName }),
     );
     // requireFound (@oppenheimer/backend-core): the value, or the module's named error.
-    return requireFound(found, UserNotFoundError).id; // commands return only the id
+    const user = requireFound(found, UserNotFoundError);
+    // Better Auth judges each request by the copy of the account in the cached session.
+    await this.sessionCache.refreshUser(user.id);
+    return user.id; // commands return only the id
   }
 }
 ```
@@ -349,14 +359,15 @@ that answers a bare array either names what keeps it small on a
 `// Bounded: <why>` line or fails `pnpm check:api-structure` as
 `list-route-unbounded`; the arrays older readers still hold are in that
 check's `LEDGER`, inventoried below, each served a page at a time beside it.
+How any other whole list states its bound is `CONTRIBUTING.md`, section 3.
 
 ### The paging primitives
 
 | Shape | In | Out | Built from | Model |
 | --- | --- | --- | --- | --- |
-| Offset page | `paginationSchema` (`page` up to `PAGINATION.MAX_PAGE`, `limit` up to `PAGINATION.MAX_LIMIT`, 100) | `{ data, meta: { total, page, limit, totalPages } }` | a port answering `Paginated<T>` (`@oppenheimer/backend-ddd`), `toPageMeta` and `PaginatedResponseDto(Item, Meta)` (`@oppenheimer/backend-core`) | `users/queries/find-users` |
+| Offset page | `paginationSchema` (`page` up to `PAGINATION.MAX_PAGE`, `limit` up to `PAGINATION.MAX_LIMIT`, 100) | `{ data, meta: { total, page, limit, totalPages } }` | a port answering the rows and their `total` (`Paginated<T>`, `@oppenheimer/backend-ddd`), `toPageMeta` in the mapper and `PaginatedResponseDto(Item, Meta)` (`@oppenheimer/backend-core`) | `whatsapp/queries/find-whatsapp-chat-routes` |
 | Keyset page | `limit`, `cursor` | `{ data, meta: { limit, nextCursor, total? } }` | `keysetAfter` and `keysetPage` on a unique `(key, id)` order (`@oppenheimer/backend-ddd`, `paging/keyset.ts`), the cursor text from `listCursorOf(name)` or `keysetCursorOf(scopes, label)` (`@oppenheimer/backend-ddd/paging`) in a `*-cursor.policy.ts`, with `isPrintedTimestamptz` for a key that is an instant | `inbox/queries/find-inbox-reports` with `inbox/domain/inbox-report-cursor.policy.ts` |
-| Keyset page of one query | `ApiListPageQuery()` and a DTO over `listPageSchema` (`limit`, `cursor`) | `{ data, meta: { limit, nextCursor, total } }` | `readListPage(query, order, page, toItem)`, `listPageRequestOf` and `byInstant` (`src/config/list-page.ts`), `ListPageResponseDto` and `toListPageResponse` (`src/config/list-page.dto.ts`) | `inbox/queries/find-inbox-marks-page` with `inbox/application/inbox-mark-cursor.policy.ts` |
+| Keyset page of one query | `ApiListPageQuery()` and a DTO over `listPageSchema` (`limit`, `cursor`) | `{ data, meta: { limit, nextCursor, total } }` | `readListPage(query, order, page, toItem)`, `listPageRequestOf` and `byInstant` (`src/config/list-page.ts`), `ListPageResponseDto` and `toListPageResponse` (`src/config/list-page.dto.ts`) | `roles/queries/find-user-roles-page` with `roles/application/user-role-cursor.policy.ts` |
 | A vendor's list, paged by us | `page`, `limit` | an offset page | our cached copy of the vendor's whole answer, cut by the API | `github/queries/list-installation-repositories` |
 
 A keyset page fits a history ordered by time, where rows arrive at the top
@@ -366,23 +377,28 @@ in and whose total the reader shows. The client side is one walk,
 `stoppedShort`; a row is read by its id (`GET /things/:id`, `?ids=`), never
 found in a walk.
 
+`find-inbox-reports` leaves out one thing a new page must have: the documented 400
+of a cursor the list did not issue. Copy that from `find-user-roles-page`.
+
 ### Moving a bare array to a page
 
 1. **Make the order total first.** A keyset needs a unique `(key, id)`, and
    so does an offset page, or a tie on the key repeats or skips a row at a
    page edge. Adding `id` as the last sort key changes no contract: a tie has
-   no promised order today.
-2. **The wire changes in place**, as the pagination campaign changed it
-   (`product/decisions.md`, 2026-12-19 and 2026-12-20): the route answers
-   the page, `pnpm generate:api-client` regenerates the client, and every
-   consumer listed below moves in the same change. A reader of the whole
-   list walks; a reader that looks a row up by id or name reads it by id or
-   counts the name on the server. `opp` and the MCP server are consumers
-   like the console.
-3. **A history cut becomes a page with no cap.** The constant it was cut at
-   is removed with it; a reader that needs an old row asks for it by key, as
+   no promised order today. Any other order is a new parameter.
+2. **The array is not changed in place: it gains a page beside it**,
+   `GET <list>/page`, declared right after the array's controller, with the array's
+   own scopes and policies. The array answers older readers as it did, cut
+   included, and keeps its ledger entry until none is left. The routes below
+   went this way.
+3. **Every reader of ours moves to the page in the same change**, `opp` and the
+   MCP server like the console, after `pnpm generate:api-client`. A reader of the
+   whole list walks; a reader that looks a row up by id or name reads it by id or
+   counts the name on the server.
+4. **A history cut becomes a page with no cap.** The constant it was cut at goes
+   when the array does; a reader that needs an old row asks for it by key, as
    the Inbox does with `POST /v1/inbox/marks/lookup`.
-4. **A Better Auth list is not paged through `auth.api.*`.** Better Auth
+5. **A Better Auth list is not paged through `auth.api.*`.** Better Auth
    1.6 reads at most `advanced.database.defaultFindManyLimit` rows, 100 when
    unset as here, with no `ORDER BY` (`@better-auth/core`'s adapter factory),
    so its organization lists are cut at 100 rows in no defined order, before
@@ -390,12 +406,6 @@ found in a walk.
    Auth's tables directly, as `profile`'s `SessionRepository` does; the
    admin gateway's `listSessions` stays off `auth.api.*` too, through Better
    Auth's adapter with its own limit, order and offset.
-5. **An array older readers hold gains a page beside it** instead of rule 2
-   when it cannot change in place: `GET <list>/page`, declared right after the
-   array's controller, with the array's own scopes and policies. The array
-   answers as it did, cut included, and keeps its ledger entry until no reader
-   is left; every reader of ours moves to the page. The 22 routes below went
-   this way.
 6. **A bound proven on write keeps the array.** When a cap enforced in the
    insert's transaction bounds the whole list (a count under an advisory
    lock, a unique index), the route says so on a `// Bounded:` line and
@@ -406,7 +416,7 @@ found in a walk.
 Each of these answers a bare array and, at the same path with `/page`, the
 page in the last column, its total counted by the same predicate. Every page
 is walked whole over HTTP, past the array's old cut, with ties and a row
-written mid-walk, by `config/__tests__/list-pages.integration.spec.ts` (the two
+written mid-walk, by `config/__tests__/list-pages.integration.spec.ts` (the
 offset pages by their mapper's spec). A row whose key changes during a walk
 (`updatedAt` on a mark or a notice) moves to the top, where a walk already
 past it does not see it: the reader's next read does.
@@ -488,7 +498,8 @@ the domain. Manual checklist:
    register handlers, bind `{ provide: X_REPOSITORY, useClass: XRepository }`.
 6. Reuse Zod schemas from `@oppenheimer/shared` for request DTOs.
 7. After endpoint changes: `pnpm generate:api-client`. Add a changeset.
-8. `pnpm check:api-structure` and `pnpm --filter @oppenheimer/api arch` must pass.
+8. `pnpm check:api-structure`, `pnpm --filter @oppenheimer/api arch` and
+   `pnpm check:practices` must pass.
 
 A module whose records live in an external system skips steps 1 and 2: there is
 no aggregate to write and no table to map. It still gets a port
@@ -544,11 +555,12 @@ rule is `.agents/rules/integrations.md`.
 
 ## Enforcement
 
-Two checks, and they answer different questions. The structure check says
+Three checks, and they answer different questions. The structure check says
 **where a file may live and what it may be called**; the dependency check says
-**what it is then allowed to know about**. Neither subsumes the other: a file
-in the right directory can still import the wrong thing, and a correct import
-graph can still be unnavigable.
+**what it is then allowed to know about**; the practices say **how the code in it
+is written**, as far as a script can see. None subsumes another: a file in the
+right directory can still import the wrong thing, and a correct import graph can
+still be unnavigable.
 
 - **`scripts/check-api-structure.mjs`** is the module contract above, executable
   — the closed directory set, the file names each admits, use-case slice
@@ -564,18 +576,24 @@ graph can still be unnavigable.
   shrinks on its own. A cycle between modules fails too, listed or not. Run
   `pnpm check:api-structure`.
 - **`.dependency-cruiser.cjs`** encodes the boundaries (domain purity, no
-  outward domain imports, handlers use ports not adapters, controllers go
-  through the bus, TypeORM and Better Auth stay behind adapters, no cross-slice
-  and no cross-module internals). Run `pnpm --filter @oppenheimer/api arch`.
-- **Ledger entries.** Where a dependency rule carries a `pathNot` naming
-  specific files under a "Ledger" comment, those are known violations awaiting
-  a refactor, not exemptions, and the comment says what each is waiting for.
-  The accepted exceptions are few and say so: the sign-up handler in the auth
-  kernel, `app.module.ts` and `database/seed.ts` as composition roots. Adding a
-  name to one of those lists deserves the same scrutiny as deleting the rule.
-- **`pnpm ci:local`** runs both in its lint job, before a push. Pull requests
+  import of an outer layer, handlers and guards use ports not adapters,
+  controllers go through the bus, TypeORM and Better Auth stay behind adapters,
+  no cross-slice and no cross-module internals). Run
+  `pnpm --filter @oppenheimer/api arch`. `module-boundary-rules.spec.ts` shows
+  each rule what it has to refuse, and fails for a rule with no case.
+- **Ledger entries.** Where a dependency rule carries a `pathNot` naming a
+  specific file, the comment says why the file is accepted, or which change it
+  waits for. Adding a name to one of those lists deserves the same scrutiny as
+  deleting the rule.
+- **`pnpm check:practices`** holds the rules of `CONTRIBUTING.md` and
+  `.agents/rules/` that a script can see. Each practice is a file in
+  `scripts/practices/`, its old breaches counted in a ledger beside it
+  (`CONTRIBUTING.md`, section 18).
+- **`pnpm ci:local`** runs them in its lint job, before a push. Pull requests
   get no GitHub CI: the report they carry is the proof, and the scheduled run
   on `main` repeats it.
-- **Claude Code Stop hook** (`.agents/hooks/arch-check.sh`) runs the same check
-  when a task touches `apps/api/src`, so violations are caught in-loop.
+- **Claude Code Stop hook** (`.agents/hooks/arch-check.sh`) runs the same checks
+  at the end of a turn that leaves uncommitted changes in `apps/api/src`, so
+  violations are caught in-loop, and runs one that failed until it passes. What
+  else the turn has committed, it does not look at, and `pnpm ci:local` does.
 - **`.agents/rules/`** surface the conventions to the agent while editing.

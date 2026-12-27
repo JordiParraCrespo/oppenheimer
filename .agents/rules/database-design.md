@@ -16,6 +16,9 @@ their own, `src/config/boot-migrations.ts`). These rules are the standard a
 new table is held to. `typeorm.md` covers the decorator mechanics; this file
 covers the design. Designing a table from scratch is the `/design-database`
 skill, which walks the process and ends on the checklist at the bottom here.
+How rows are written, what a release does to the schema and what a rollback leaves
+is [`apps/api/CONTRIBUTING.md`](../../apps/api/CONTRIBUTING.md), sections 4, 5 and
+17. No tool loads that file: open it.
 
 The schema as it stood before the first deployment is one migration,
 `1790900000000-InitialSchema`, with its SQL split by owning module under
@@ -108,13 +111,11 @@ before writing a new one.
   never point into another tenant. When every parent reference is composite
   like this, the table needs no separate foreign key to `organization`: the
   composite keys already guarantee and cascade it.
-- Once a deployment holds data, adding that unique to a parent that already
-  has rows is a lock on a hot table. `ALTER TABLE ... ADD CONSTRAINT ...
-  UNIQUE` builds the index under an `ACCESS EXCLUSIVE` lock (no reads or
-  writes) until the boot transaction ends; `CREATE UNIQUE INDEX IF NOT
-  EXISTS` takes a `SHARE` lock (reads continue), and a foreign key can
-  reference it directly. See "While nothing is deployed" under Migrations for
-  why this does not apply yet.
+- Adding that unique to a parent that already has rows is a lock on a hot
+  table. `ALTER TABLE ... ADD CONSTRAINT ... UNIQUE` builds the index under an
+  `ACCESS EXCLUSIVE` lock (no reads or writes) until the boot transaction ends;
+  `CREATE UNIQUE INDEX IF NOT EXISTS` takes a `SHARE` lock (reads continue), and
+  a foreign key can reference it directly.
 
 ## Columns and types
 
@@ -184,8 +185,8 @@ before writing a new one.
   data leaks come from.
 - Rows edited concurrently by people or processes (documents, settings shared
   by a team, a balance) get `"version" integer NOT NULL DEFAULT 1`
-  (`@VersionColumn`) for optimistic locking, or are updated with a guarded
-  `UPDATE ... WHERE "version" = $n`.
+  (`@VersionColumn`) for optimistic locking, or one of the two writes that need
+  none (`nestjs-architecture.md`, "Writing an existing aggregate").
 
 ## Indexes
 
@@ -219,7 +220,8 @@ query it serves, as the outbox migration does.
   IS NULL`. Prove the order with `EXPLAIN` (no `Sort` above the index scan).
 - Case-insensitive lookups need an expression index (`lower("email")`), and
   text search needs `pg_trgm` GIN or `tsvector`, not `LIKE '%x%'` on a
-  B-tree.
+  B-tree. The query repeats the expression word for word: said another way it
+  answers the same, from a scan of the table.
 - Low-cardinality columns (`boolean`, a three-value status) are almost never
   worth an index on their own. They belong inside a composite or as a partial
   predicate.
@@ -318,18 +320,13 @@ Design for the table at a hundred times today's size.
   backfill moved.
 - Statements that can run twice without harm when practical: `IF NOT EXISTS`,
   `ON CONFLICT DO NOTHING`, `WHERE NOT EXISTS` in seeds and backfills.
-- **While nothing is deployed, a migration simply does the change.** No
-  database holds data anyone needs, so there is no `CREATE INDEX
-  CONCURRENTLY`, no hand-run ops script, and no "refuse at boot on a large
-  table" path: add the index, the foreign key or the `CHECK` in the
-  migration, in the boot transaction, and a local database that no longer
-  migrates cleanly is dropped and recreated. Still write the migration as
-  though the table had rows where it costs nothing (a `DEFAULT` on a new
-  `NOT NULL` column, an idempotent seed).
-- **Once a deployment holds data, changes to a table with rows are
-  lock-aware.** Migrations run at boot, all in one transaction
-  (`migrationsTransactionMode: 'all'`), so every lock a migration takes is
-  held until the last one finishes. Then:
+- **A change to a table with rows is lock-aware.** The dev deployment holds data
+  and takes every push to `main` (`deploy/dev/README.md`), and the release before
+  this one must still run on the new schema. Migrations run at boot, all in one
+  transaction (`migrationsTransactionMode: 'all'`), so every lock a migration
+  takes is held until the last one finishes. A small table takes its index,
+  foreign key or `CHECK` in the migration itself; the steps that say "large" are
+  for the others:
   - Adding a column: nullable, or `NOT NULL` with a constant `DEFAULT` (instant
     since Postgres 11). Never add `NOT NULL` without a default to a populated
     table.
@@ -400,9 +397,9 @@ Before a migration is done, each of these holds:
 7. Uniqueness is enforced by the database, including the nullable and
    soft-deleted cases.
 8. Unbounded tables have a retention plan.
-9. `down()` reverses the migration. Once a deployment holds data, it is also
-   safe on a table with rows (no long lock held on a hot table, no unbatched
-   backfill).
+9. `down()` reverses the migration, and `up()` is safe on a table with rows: no
+   long lock held on a hot table, no unbatched backfill, nothing the previous
+   release still needs taken away.
 10. The ORM entity mirrors the SQL (columns, uniques, checks, index names and
     partial predicates), and lives in `<module>/database/*.orm-entity.ts`.
 11. Every rule of the form "may not be deleted while..." is a `NO ACTION`

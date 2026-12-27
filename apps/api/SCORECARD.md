@@ -14,6 +14,12 @@ The numbers below come from the commands at [the end of this
 page](#how-to-measure). This is a snapshot, not a page kept current. A table with
 no "Now" column has not changed since "After".
 
+Since then `pnpm check:practices` reads more than these commands count: a response
+written out as a literal, a double cast or written by hand in any spec, a length of
+time spelled out in digits. What it found is in its ledgers
+([what they are](./CONTRIBUTING.md#18-what-is-enforced-and-what-is-not)), so a zero
+below is a zero of what was counted here.
+
 The bot-memory evaluation, which has to pass on a live model before `main`,
 passed on the final candidate. A later change to the bots needs it again:
 [the run and what it covers](#required-before-main).
@@ -164,15 +170,15 @@ What each one left behind:
 
 | Assignment | Pull request | Left behind |
 | --- | --- | --- |
-| REF-061 response DTOs | #1462 | nothing in the ledger |
+| REF-061 response DTOs | #1462 | nothing in the structure check's ledger; 28 responses written out as literals, in the ledger of `hand-built-response` |
 | REF-062 list pages, nullable enums in the client | #1472 | the 22 arrays; the page of a token's repositories bounds its answer, not its read |
 | REF-063 bot SDK | #1463 | [the live eval](#required-before-main) passed; no product outside the API uses the SDK yet. It is `packages/agents-sdk` now, and its specs, its browser suite and a packed consumer do |
 | REF-064 this guide | #1467 | what this page lists |
-| REF-065 time | #1469 | `Clock` is bound nowhere in the API, and nothing rejects new raw time arithmetic. #1512 moved the last hand-written expiries and elapsed times |
+| REF-065 time | #1469 | `Clock` is bound nowhere in the API. #1512 moved the last hand-written expiries and elapsed times; the practice `raw-time` refuses new ones |
 | REF-066 money | #1470 | costs are numbers on the wire, a temporary compatibility measure. The [six-stage move to decimal strings](../../packages/math/README.md#moving-the-cost-bridges-to-decimal-strings) has its first stage done, with the whole-response parity specs (#1510); the other five are planned |
 | REF-067 one Zod | #1476 | text limits now count code points, so an emoji counts as one |
-| REF-068 test doubles | #1482 | some small ports still listed by hand |
-| REF-069 named errors | #1466 | typed error arguments, and raises without a `cause`, gap 9 |
+| REF-068 test doubles | #1482 | ports with no typed fake, and specs that cast or write a port out by hand, in the ledgers of `port-without-a-fake` and `faked-by-cast` |
+| REF-069 named errors | #1466 | typed error arguments, gap 9 |
 | REF-070 logs | #1464 | two prose lines |
 | REF-071 cache | #1465 | a caller that joined a load before an invalidation still gets its answer, once |
 | REF-072 transport | #1475 | Resend, S3 and SMTP have no deadline of ours |
@@ -194,12 +200,13 @@ that event again, so each of them has to be safe to repeat.
 
 ## Gaps
 
-The first guide listed 13 gaps that no assignment covered. Eleven are closed:
+The first guide listed 13 gaps that no assignment covered. Twelve are closed:
 
 | Gap | Closed by |
 | --- | --- |
 | 1. CI did not type-check the API's specs | #1491: the `Typecheck` step compiles them |
 | 2. CI did not check `openapi.json` and the client | #1493: "API document and client are current" |
+| 3. `@ApiProblemResponse` was not compared with what a route can raise | the practice `undocumented-failure`: what the route and its handlers raise by name. The older routes that leave one out are in its ledger |
 | 4, 13. Engine purity, and the SDK's public API | #1490 |
 | 5. Bull Board left out ten queues | #1531: it shows whatever is registered |
 | 6. The evals' README named the wrong recorder | fixed with this table |
@@ -209,11 +216,11 @@ The first guide listed 13 gaps that no assignment covered. Eleven are closed:
 | 11. Two outside calls that could go wrong after a crash | #1487 and #1488 |
 | 12. A stall warning that could not fire | #1486 |
 
-Two are open:
+One is open:
 
-- **3. `@ApiProblemResponse` is not compared** with what a route can raise.
 - **9. Errors.** Typed error arguments and a check for undocumented `extensions`
-  do not exist. A few raises in a `catch` still pass no `cause`, most on purpose.
+  do not exist. A raise in a `catch` that drops its `cause` is refused now
+  (`lost-cause`); the few older ones are in its ledger.
 
 What is left to do in the code is in the [backlog](./QUALITY-BACKLOG.md).
 

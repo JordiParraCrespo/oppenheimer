@@ -69,8 +69,7 @@ components/secret-panel.tsx      a one-time value shown after success (if any)
   it**. When only the form needs the options, the card reads them to pass
   down; that is fine, because a form can't fetch. What is wrong is a screen
   fetching for the card.
-- The form resets itself after success through a `key` bump or the `values`
-  option. No effect.
+- The form empties itself after success with a new `key`. No effect.
 - Success: `toast.success(t('toasts.thingCreated'))`, or a panel for a
   one-time secret (an API token, a pairing command). Not both. A secret's
   module never joins `CONSUMER_PERSISTED_FEATURES`.
@@ -92,11 +91,12 @@ In a dialog, for more than one field:
 
 ```
 dialogs/edit-thing.tsx    useUpdateThing({ onSuccess: onClose }); renders the form
-forms/thing.tsx           useForm({ values: toFormValues(thing), resolver: useZodResolver(updateThingSchema) })
+forms/thing.tsx           useForm({ values: toFormValues(thing), resetOptions: KEEP_TYPED, resolver: useZodResolver(updateThingSchema) })
 ```
 
-- `values` (or a `key` on the record), not `defaultValues` plus an effect, so
-  the form follows the record it is given.
+- `values` with `resetOptions: KEEP_TYPED`, not `defaultValues` plus an effect:
+  the form follows the record, and a refetch leaves what was typed. A dialog
+  that can move on to another record gives the form its id as `key`.
 - The hook writes the updated row into the cache
   (`setQueryData(thingsKeys.detail(id), updated)`) or invalidates
   `thingsKeys.lists()` when the list derives facts the row alone cannot

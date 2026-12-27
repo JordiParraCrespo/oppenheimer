@@ -2,12 +2,14 @@
 
 Code shapes to copy, using a `things` module in the consumer product. Each one
 is lifted from the reference file named in its heading. When in doubt, open
-that file: the templates follow it, not the other way round.
+that file: the templates follow it, not the other way round. A block opens
+with the path it goes to, where `scripts/practices/samples.test.mjs` puts it to
+run the practices over it.
 
 ## Contents
 
 1. Entity and errors (`consumer/src/modules/hosts/`)
-2. Repository, service, module, tokens, `ConsumerApp`
+2. Repository, module, tokens, `ConsumerApp`
 3. Query hooks and the key ladder (`consumer/src/react/hosts.queries.ts`, `installations.queries.ts`)
 4. Route file (`apps/web/src/routes/_authenticated/settings/hosts/index.tsx`)
 5. Screen and section (`features/hosts/screens/hosts-settings.tsx`, `sections/host-list.tsx`)
@@ -41,7 +43,7 @@ export class ThingEntity {
 ```
 
 ```ts
-// things.errors.ts: client fallbacks only; the server's problem document wins
+// packages/frontend/consumer/src/modules/things/things.errors.ts: client fallbacks only; the server's problem document wins
 import type { ErrorDefinition } from '@oppenheimer/frontend-core';
 
 export const ThingsErrors = {
@@ -50,10 +52,10 @@ export const ThingsErrors = {
 } as const satisfies Record<string, ErrorDefinition>;
 ```
 
-## 2. Repository, service, module, tokens
+## 2. Repository, module, tokens
 
 ```ts
-// things.repository.ts
+// packages/frontend/consumer/src/modules/things/things.repository.ts
 import { heyApiSdk, type ThingResponseDto } from '@oppenheimer/api-client';
 import { callApi } from '@oppenheimer/frontend-core';
 import { injectable } from 'inversify';
@@ -83,27 +85,23 @@ export class ThingsRepository {
 ```
 
 ```ts
-// things.service.ts: the use cases; inject the repository by token
-@injectable()
-export class ThingsService {
-  constructor(@inject(TOKENS.ThingsRepository) private readonly repository: ThingsRepository) {}
-  findAll() { return this.repository.findAll(); }
-}
-
-// things.module.ts
+// packages/frontend/consumer/src/modules/things/things.module.ts
 export const ThingsModule = new ContainerModule(({ bind }) => {
   bind(TOKENS.ThingsRepository).to(ThingsRepository).inSingletonScope();
-  bind(TOKENS.ThingsService).to(ThingsService).inSingletonScope();
 });
 ```
 
 Then:
 
-- `src/di/tokens.ts`: `ThingsRepository` and `ThingsService` symbols.
+- `src/di/tokens.ts`: the `ThingsRepository` symbol.
 - `src/di/consumer-app.ts`: push `ThingsModule` into `consumerModules`, and
-  add `get things(): ThingsService`.
+  add `get things(): ThingsRepository`.
 - `src/modules/things/index.ts`, plus `export * from './things'` in
   `src/modules/index.ts`.
+
+A `things.service.ts` comes with the first use case that does more than call
+the repository, and `get things()` answers it from then on
+(`packages/frontend/ARCHITECTURE.md`, step 4).
 
 ## 3. Query hooks and the key ladder
 
@@ -219,7 +217,7 @@ export const Route = createFileRoute('/_authenticated/settings/things')({
 ## 5. Screen and section
 
 ```tsx
-// features/things/screens/things-settings.tsx: the read's three rungs, around the section that reads
+// apps/web/src/features/things/screens/things-settings.tsx: the read's three rungs, around the section that reads
 export function ThingsSettingsScreen() {
   const { t } = useTranslation();
   return (
@@ -241,7 +239,7 @@ export function ThingsSettingsScreen() {
 ```
 
 ```tsx
-// features/things/sections/thing-list.tsx: reads under Suspense, so `data` is never undefined
+// apps/web/src/features/things/sections/thing-list.tsx: reads under Suspense, so `data` is never undefined
 export function ThingList() {
   const { t } = useTranslation();
   const { data: things, error } = useSuspenseThings();
@@ -270,7 +268,7 @@ export function ThingList() {
 ```
 
 ```tsx
-// features/things/components/thing-list-skeleton.tsx: the list's shape before its first answer
+// apps/web/src/features/things/components/thing-list-skeleton.tsx: the list's shape before its first answer
 /**
  * The list as it will land: its container and gap, rows in the row's own
  * frame at the row's height, a bar per line of the row at that line's height.
@@ -318,7 +316,7 @@ no description: a page opens on its title alone.
 ## 6. A row that owns its menu's dialog, and the confirm dialog
 
 ```tsx
-// features/things/sections/thing-row.tsx
+// apps/web/src/features/things/sections/thing-row.tsx
 export function ThingRow({ thing }: { thing: ThingEntity }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -346,7 +344,7 @@ export function ThingRow({ thing }: { thing: ThingEntity }) {
 ```
 
 ```tsx
-// features/things/dialogs/archive-thing.tsx: owns its mutation; the failure stays in it
+// apps/web/src/features/things/dialogs/archive-thing.tsx: owns its mutation; the failure stays in it
 export function ArchiveThingDialog({ thing, onClose }: { thing: ThingEntity; onClose: () => void }) {
   const { t } = useTranslation();
   const archive = useArchiveThing({
@@ -378,7 +376,7 @@ differently (no hero, a count in the description), write it like
 ## 7. Form
 
 ```tsx
-// features/things/forms/thing.tsx: props in, onSubmit out, never fetches
+// apps/web/src/features/things/forms/thing.tsx: props in, onSubmit out, never fetches
 export function ThingForm({
   thing,
   pending,
@@ -397,8 +395,10 @@ export function ThingForm({
     formState: { errors },
   } = useForm<UpdateThingDto>({
     resolver: useZodResolver(updateThingSchema),
-    // `values`, not defaultValues plus an effect: the form follows the record.
+    // `values`, not defaultValues plus an effect: the form follows the record,
+    // and a refetch leaves what the person has typed.
     values: { name: thing?.name ?? '' },
+    resetOptions: KEEP_TYPED,
   });
 
   return (
@@ -424,10 +424,11 @@ export function ThingForm({
 }
 ```
 
-- `useZodResolver` comes from `@oppenheimer/frontend-web`; the schema from
-  `@oppenheimer/shared/schemas/<area>`, a subpath rather than the root, so the
-  import names what it depends on. A new `src/schemas/<area>.schema.ts` is
-  that subpath with no `exports` or Vite config.
+- `useZodResolver` and `KEEP_TYPED` come from `@oppenheimer/frontend-web`; the
+  schema from `@oppenheimer/shared/schemas/<area>`, a subpath rather than the
+  root, so the import names what it depends on. A new
+  `src/schemas/<area>.schema.ts` is that subpath with no `exports` or Vite
+  config.
 - The section or dialog above resolves the failure:
   `error={mutation.error ? resolveError(mutation.error, t('common.error')).message : undefined}`,
   with `resolveError = useErrorMessage()`.
@@ -438,7 +439,7 @@ export function ThingForm({
 ## 8. Leaf subscription
 
 ```tsx
-// components/thing-preview.tsx: re-renders on its own field, not the form's
+// apps/web/src/features/things/components/thing-preview.tsx: re-renders on its own field, not the form's
 export function ThingPreview({ control }: { control: Control<UpdateThingDto> }) {
   const name = useWatch({ control, name: 'name' });
   return <span className="text-fg">{name}</span>;
@@ -452,7 +453,7 @@ The form renders `<ThingPreview control={control} />` and never calls
 ## 9. E2E spec
 
 ```ts
-// the web suite: tests/web/things.spec.ts
+// e2e/tests/web/things.spec.ts
 import { expect, test } from '@playwright/test';
 import { provisionedUser, reloadFromServer, signInAs } from '../../support/web';
 
@@ -492,7 +493,7 @@ For a component whose cost is the point. The name ends in
 Compiler **off**:
 
 ```tsx
-// features/things/__tests__/thing-list-render.spec.tsx
+// apps/web/src/features/things/__tests__/thing-list-render.spec.tsx
 it('a poll that changed one thing re-renders only that row', () => {
   world.set({ things: [first, renamedSecond] });
   expect(renders.get('first')).toBe(1);

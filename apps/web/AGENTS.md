@@ -84,6 +84,7 @@ pnpm --filter @oppenheimer/web lint
 pnpm --filter @oppenheimer/web test
 pnpm --filter @oppenheimer/web arch
 pnpm check:structure
+pnpm check:practices              # the written rules a script can see
 pnpm check:bundle                 # after pnpm --filter @oppenheimer/web build
 pnpm --filter @oppenheimer/e2e e2e:web  # a screen wired to the API gets a spec in e2e/tests/web/
 ```
@@ -127,7 +128,8 @@ recovery path for an account that ended up with no workspace. Only
   for a form value, `src/features/sessions/screens/session.tsx` for a query:
   the route composes, and the screen that branches on a session's state is the
   one that asked for it. `pnpm check:structure` fails a query a screen holds
-  for one sibling, and a prop that is only forwarded.
+  for one sibling; no check sees a prop that is only forwarded
+  (`/frontend-audit`'s `R2`).
 - A grey slab of a guessed height in `QueryState.Pending`, or a `?? 0` count
   while the read is pending: the page jumps, or says "none", before the data
   lands.

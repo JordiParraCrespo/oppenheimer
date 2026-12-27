@@ -12,7 +12,9 @@ outside world does so through a port.
 `apps/api/ARCHITECTURE.md` is the source of truth for how a module is cut —
 the closed set of layer directories, what each may hold, and what a file in it
 may be called. It is executable as `pnpm check:api-structure`, with the import
-rules in `apps/api/.dependency-cruiser.cjs` (`pnpm arch`) beside it.
+rules in `apps/api/.dependency-cruiser.cjs` (`pnpm arch`) beside it. How the code
+in a file is written is held by `pnpm check:practices`, as far as a script can
+tell.
 
 This page describes what the API *does*. It deliberately does not restate that
 table: a second copy would drift from the one CI enforces.

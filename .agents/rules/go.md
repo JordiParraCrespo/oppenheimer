@@ -81,19 +81,25 @@ idioms.
   error bodies. The router renders `*problem.Error` as `application/problem+json`
   and everything else as an opaque 500 logged with the correlation id.
 - Catalog entries are package-level `problem.New("<CTX>_00n", status, title)`
-  values in `<ctx>/domain/errors.go`. `title` is stable; per-request text goes
-  through `WithDetail`. Every code gets a row under "Runner service" in
+  values in `<ctx>/domain`, in `errors.go` or beside the type they are about.
+  `title` is stable; per-request text goes through `WithDetail`. Every code gets a
+  row under "Runner service" in
   `apps/docs/docs/errors.md` — `internal/arch/catalog_test.go` fails the build
   when a code is reused or undocumented, so neither is a review-time catch.
 - Domain methods return sentinel `errors.New` values or typed errors; the
-  **use case** maps them to problems. The domain never imports HTTP.
+  **use case** maps them to problems. The domain takes `net/http` for the status of
+  a catalog entry and for nothing else.
 - Wrap with `%w`, compare with `errors.Is`/`errors.As`. `golangci-lint`'s
   `errorlint` enforces it.
 
 ## Authentication and scopes
 
-- Every route under `/v1` sits behind `auth.Authenticate`; scope checks are
-  `auth.RequireScopes` on a router group, never inline `if` checks.
+- Every `/v1` route of `runner serve` sits behind `auth.Authenticate`. A scope is
+  checked by `auth.RequireScopes` on a router group, or by the WebSocket's
+  `Authorizer` for a topic (`authorizeEvents`), never by an `if` in a handler.
+- The host agent serves its own `/v1` routes on a local socket and nowhere else
+  (`localRouter` in `internal/cli`). They ask for no key: the socket is 0600 in a
+  0700 directory, so what a route there does, any process of that user can do.
 - New resources get scopes in the app's `internal/scopes` catalog
   (`resource:read|write`; `write` implies `read`); the grammar and `Set`
   live in `packages/go/auth/scope` and are never redefined per service. Keys and tokens can only carry scopes their minter
@@ -119,6 +125,13 @@ idioms.
   on a slow consumer.
 - Long-lived work takes a `context.Context` and stops when it is cancelled;
   stopping a session is a context cancellation, not a flag the loop polls.
+- **Everything a hello or a heartbeat collects has a time limit**, a file it reads
+  included. The beat is built in line, so one slow reading holds it and the host
+  looks gone. A command takes `probeTimeout`, as in
+  `internal/host/adapters/system/machine_darwin.go`. A call that takes no context
+  (a sysfs read, `statfs`) runs in a goroutine, one at a time, that the beat stops
+  waiting for. A reading that fails or is late is left out, and only that one.
+  `machine_linux.go` and `disk.go` still read without a limit: do not copy them.
 
 ## Config and environment
 
@@ -135,13 +148,15 @@ idioms.
   `.golangci.yml`) and `make -C packages/go test` are what CI runs across
   the workspace; `make test-race` is local only (the runners have no C
   compiler). All three must be clean before a push that touches goroutines.
+- A doc comment begins with the name of what it sits on.
 - Add a dependency only when the standard library cannot do the job, and pin
   it in `go.mod` with `go mod tidy`.
-- Agent detection rules are **data**, in
-  `internal/sessions/adapters/manifest/manifests/*.json`, not Go. A new agent
-  is a file; a changed spinner is an edit to one, with the `version` bumped.
-  Every rule carries a `note` saying why it exists — the test suite fails
-  without one, because a regex with no reason is unmaintainable. Anything a
+- Agent detection rules are **data**, not Go. A new agent's are `screen.json` in
+  its folder, `internal/sessions/adapters/agents/<agent>/`, listed in
+  `manifest/agents.go`; an agent that has not moved there yet has
+  `manifest/manifests/<agent>.json`. A changed spinner is an edit to that file,
+  with the `version` bumped. Every rule carries a `note` saying why it exists: the
+  test suite fails without one, because a regex with no reason is unmaintainable. Anything a
   manifest could be used to attack (the vendor-login allowlist) stays in code:
   manifests are content that will one day arrive over the network.
 - Tests use `httptest` end to end (`internal/server/server_test.go`) and the

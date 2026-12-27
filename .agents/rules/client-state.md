@@ -21,6 +21,11 @@ makes the request fail, arrive late or arrive from elsewhere.
   `apps/web` that is `QueryState`; the phone app draws the same three states
   (pending, error with retry, data) through its kit's `RecordState`, and a
   screen with a `status === 'error'` it never draws is the bug.
+- **A refresh that fails keeps the data on screen and says so beside it.**
+  `QueryState` catches a first failure only; a later one is the section's to draw
+  (`frontend-ui.md`, the `QueryState` row).
+- **A value this build does not know is said to be unknown**, never drawn as
+  none, off or fine: the API can be newer than an open tab or an installed app.
 - **A write that fails keeps what the person typed.** A composer clears its
   draft optimistically only if `onError` puts it back, unless the person has
   typed something new since. The error shows beside the composer with
@@ -45,7 +50,8 @@ makes the request fail, arrive late or arrive from elsewhere.
   thing (a drag, then another drag) can answer out of order; keep a sequence
   or compare with the snapshot the save started from, and drop the stale
   answer. An edit dialog compares the person's edits with the
-  snapshot it opened on, not with what has loaded since.
+  snapshot it opened on, not with what has loaded since, and sends only what the
+  person changed: a field they did not touch may be newer than the form.
 - **A refetch never changes what the person is acting on.** The target of a
   pending approve, merge or delete is held by id from the moment it was
   shown, not re-read from the list position.
@@ -55,8 +61,15 @@ makes the request fail, arrive late or arrive from elsewhere.
 ## Data other people change arrives without a reload
 
 - **A list another device or the agent can change subscribes to the
-  workspace event feed**, and says which event refreshes it. A screen that
-  reads once and never subscribes is stale for as long as it is open. In the phone app the feed is mounted once at the workspace gate.
+  workspace event feed**: a row in `workspace-events.ts` says which event
+  refreshes it. A screen that reads once and never subscribes is stale for as long
+  as it is open. In the phone app the feed is mounted once at the workspace gate.
+- **A read that the feed covers has no poll**: it refetches on its event, and once
+  each time the stream comes back. Two kinds also poll while the stream is down: a
+  thing someone waits to see finish, and a dot that says something needs them
+  (`usePollWhile`, with a `LIVE_POLL` kind that has `streamCanCover`).
+- **A write refreshes every read that shows what it changed**: the list, the
+  count, the detail, in other modules too.
 - **State kept per device in `localStorage` listens to the `storage` event**,
   so every open tab agrees.
 - **An indicator built from the stream says when the stream is down.** An
@@ -79,7 +92,9 @@ makes the request fail, arrive late or arrive from elsewhere.
   desktop width (`pnpm screens --widths 1440,900,500,390`): long text truncates or wraps instead of overlapping the
   next column, and nothing sits behind the mobile bottom rail.
 - **A component that removes the outline draws its own `focus-visible`
-  ring**, and so does every button built on it.
+  ring**, and so does every button built on it. `outline-none` also silences
+  `focus-visible:outline-2`: leave it out, or draw the ring with
+  `focus-visible:ring-2`.
 - **A press inside a draggable row does not start the drag** when it lands
   on a control of its own.
 - **A list of options exposes the active one to screen readers**

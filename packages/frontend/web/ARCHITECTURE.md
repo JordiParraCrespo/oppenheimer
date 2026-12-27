@@ -8,8 +8,10 @@ chrome, the forms — and everything that subject needs sits in one directory.
 
 The package is source-exported: `main` and `exports` point at
 `src/index.ts`, so each app's Vite build compiles it and tree-shakes it.
-`package.json` `sideEffects` lists one file, `src/i18n/lib/i18n.ts`, because
-importing it configures i18next; everything else is pure and may be dropped.
+`package.json` `sideEffects` lists the two files that do something when they
+are imported: `src/i18n/lib/i18n.ts` configures i18next, and
+`src/markdown/lib/math.ts` loads KaTeX's stylesheet. Everything else is pure
+and may be dropped.
 
 ## The concerns
 
@@ -25,6 +27,9 @@ importing it configures i18next; everything else is pure and may be dropped.
 | `dictation` | `useDictation` (one field's recording, transcription and last problem), `dictationSlots` (it, as the design system's `DictationSlot` every host takes), `DictationField` (the two around a plain `Textarea`), `dictateInto` / `dictateIntoField` (what is heard, onto the end of a state draft or a form field). It takes a `VoiceInput` (`useVoiceDictation` in the product package) and knows nothing of the API | leaf |
 | `launch` | The pickers a session is launched with, shared by New session and a task's Start session: `AgentSelect` (agent, model and effort on one button), `PermissionSelect`, `BranchSelect`, `effortChoiceFor` (the slider's levels and whether a pick is sent), `toBranchOptions`, `useModelFavourites` (the starred models, on this device). Takes its data as props | leaf |
 | `chat` | What an agent's chat composer carries for both kinds of chat, a session's and a bot's: `ChatUsage` (the context meter beside the model, opening to the context in tokens, with Compact when the agent can be asked to, and a subscription's 5-hour and weekly windows with their resets), `ChatQueuedRow` (a message waiting for its turn on the composer's stack: send now, edit, remove). Props in, nothing fetched | leaf |
+| `desktop` | `DesktopView`: a host's own desktop, live, with a bar that names it, Take control and Full screen. It opens watching. `connect`, the product package's factory for one dial, hands it a `DesktopChannel`, so it never names a host | leaf |
+| `visual` | What an agent shows: `Visual` (a chart, figures, a table, a list or sandboxed HTML in a chat; a spec that is wrong becomes a quiet note), `VisualCard` (the same for a spec already checked) and `VisualPage` (a whole page of an agent's HTML, an artifact) | leaf |
+| `stats` | What the statistics pages share: `StatChange` (a figure's change against the period before), `ListPager` with `listPageOf` (a long list's page and the way to the next), the bars, lines, ticks and labels of a chart (`dayOrWeekBars`, `weeklyPoints`, `modelSeriesOf`, `niceTicks`, `peakOf`, `calendarAxis`) and `formatUsd`, `formatPoints` | leaf |
 | `pairing` | `PairingChrome`, the agent-first column that pairs a machine with a pairing it is handed (onboarding and the Add a host dialog): the agent prompt's card, the token line with the manual install behind it, and the Connection list. Settings composes `PairingToken` (the token and its countdown), `PairingInstruction` (the command and the agent prompt as one tabbed panel) and `PairingStatus` (waiting, then the machine that registered); a refused mint shows through `ErrorAlert` | middle |
 | `layout` | `RouteError`/`RouteNotFound`, `AppPending`, `ConfirmDialog`, `QueryState` | middle |
 | `shell` | `AppShell` (the sidebar, top bar, user menu and command palette are its parts), `SettingsSidebar`, `createDialogSlot` (one dialog up at a time, its actions and its request on two contexts; the app names the requests), the nav types | top |
@@ -35,7 +40,9 @@ passes them to `packages/tsconfig/depcruise/frontend-kit.cjs`.
 
 ## The layering, and why
 
-A leaf imports only `@oppenheimer/design-system-web` and `@oppenheimer/frontend-core`.
+A leaf may import the packages below the kit, such as
+`@oppenheimer/design-system-web` and `@oppenheimer/frontend-core`, and another
+leaf, as `chat` does with `markdown`.
 A middle concern may import a leaf. A top concern may import anything below.
 Nothing imports upwards.
 
@@ -146,17 +153,20 @@ page. An app with only the sign-in half would call `redirectSignedIn` from its
 2. Write `src/<concern>/index.ts` naming each public export.
 3. Add `export * from './<concern>'` to `src/index.ts`.
 4. Put the concern in `leaves`, `middle` or `top` in
-   [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs) — a concern that
-   imports nothing but the design system and the kernel is a leaf.
-5. If a file runs code when imported, add it to `sideEffects` in
+   [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs). It can be a leaf when
+   it imports no concern, or only leaves.
+5. Add its row to the table above, what it holds and its layer, and its line to
+   `README.md`, "What it exports".
+6. If a file runs code when imported, add it to `sideEffects` in
    `package.json`, as `src/i18n/lib/i18n.ts` is.
-6. `pnpm --filter @oppenheimer/frontend-web arch lint typecheck test`.
+7. `pnpm --filter @oppenheimer/frontend-web arch lint typecheck test`.
 
 ## What `pnpm arch` enforces
 
 - `no-circular` — no import cycles, counting value imports only.
 - `leaves-stay-leaves` — `platform`, `theme`, `i18n`, `analytics`, `error-reporting`, `forms`,
-  `markdown`, `dictation`, `chat`, `launch` never import a middle or top concern.
+  `markdown`, `dictation`, `chat`, `desktop`, `visual`, `launch`, `stats` never import a
+  middle or top concern.
 - `middle-below-top` — `layout`, `pairing` never import `shell` or
   `auth`.
 - `concerns-meet-at-their-index` — a concern reaches another only through

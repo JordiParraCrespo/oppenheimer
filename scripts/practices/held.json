@@ -1,0 +1,1596 @@
+{
+  "AGENTS.md": {
+    "Project overview": {
+      "background": true
+    },
+    "Product notes": {
+      "check": ["scripts/check-product-sync.mjs"],
+      "in part": "a line of `product/decisions.md` rewritten instead of followed by a new one"
+    },
+    "Monorepo map": {
+      "check": [
+        "scripts/check-dependency-map.mjs",
+        "package.json#check:structure",
+        "scripts/practices/slice-without-a-row.mjs"
+      ],
+      "in part": "who uses whom, as drawn here, against `scripts/dependency-map.json`, and a `CLAUDE.md` that is no link"
+    },
+    "Hard rules": {
+      "check": [
+        ".agents/hooks/rules-first.mjs",
+        ".agents/hooks/git-guard.mjs",
+        ".agents/hooks/screenshot-guard.mjs",
+        ".agents/hooks/verify-guard.mjs",
+        ".agents/hooks/push-ready.mjs",
+        "apps/api/src/__tests__/environment-coverage.spec.ts",
+        "scripts/check-api-client.mjs",
+        "package.json#check:singletons",
+        "scripts/practices/member-read-by-specs-alone.mjs"
+      ],
+      "review": ["no-text-outside-the-catalogs"],
+      "in part": "the lane, `/recap`, asking once, a green `pnpm ci:local` before a push, a changeset, commit messages, which commitlint is set up for and nothing runs, and, where no hook runs, the rules read first and the files staged by path"
+    },
+    "Where to read more": {
+      "check": [".agents/hooks/rules-first.mjs"],
+      "in part": "an agent in whose session no hook runs"
+    },
+    "Review guidelines": {
+      "background": true
+    },
+    "Commands": {
+      "background": true
+    },
+    "Before you call it done": {
+      "check": [
+        "scripts/practices/decision-outside-domain.mjs",
+        "scripts/practices/nested-ternary.mjs",
+        "scripts/practices/repeated-limit.mjs",
+        "scripts/practices/repeated-set.mjs",
+        "scripts/practices/faked-by-cast.mjs",
+        ".agents/hooks/verify-guard.mjs",
+        ".agents/hooks/push-ready.mjs",
+        "scripts/practice-review/unread.mjs#LEAST_CODE_FOR_A_SECOND_LOOK"
+      ],
+      "review": [
+        "nothing-still-says-the-old-thing",
+        "way-to-the-rule-is-proved",
+        "two-edits-both-hold"
+      ]
+    }
+  },
+  ".agents/rules/api-config.md": {
+    "One `.env`, at the root of the repo": {
+      "check": [
+        "apps/api/src/__tests__/environment-coverage.spec.ts",
+        "apps/api/.dependency-cruiser.cjs#reporter-starts-before-nest",
+        "apps/api/src/__tests__/module-boundary-rules.spec.ts#has main.ts load the error reporter before anything else"
+      ],
+      "in part": "a second `.env` file, and a variable with no note"
+    },
+    "Optional capabilities: a missing key removes a feature, it never throws": {
+      "check": ["apps/api/src/capabilities/__tests__/capabilities.module.spec.ts"]
+    },
+    "Required vs optional — keep the boundary explicit": {
+      "review": ["missing-setting-takes-one-feature-away"]
+    },
+    "Reading config in services — private getters, not inline lookups": {
+      "in part": "`configService.get` outside a getter, which gives the same value"
+    },
+    "Settings are an input to the domain, never a lookup inside it": {
+      "check": ["apps/api/.dependency-cruiser.cjs#domain-stays-pure"],
+      "in part": "`process.env` in `domain/`, and a setting looked up in the middle of `execute()`"
+    },
+    "Controllers": {
+      "check": [
+        "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
+        "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
+        "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
+        "scripts/check-api-structure.mjs#controller-over-cap"
+      ],
+      "review": ["rule-is-in-the-domain-once"],
+      "in part": "a static route registered after `:id`, and a controller that asks what a package provides (the cache, the storage, a queue, `SCOPE_RESOLVER`) or a class of `application/` that holds the port, instead of the bus"
+    },
+    "Validation": {
+      "check": ["scripts/check-api-structure.mjs#list-route-unbounded"],
+      "review": ["text-is-safe-where-it-lands", "row-past-the-last-is-reached"],
+      "in part": "a request read by a schema of its own instead of the one in `packages/shared`"
+    },
+    "Rate limiting": {
+      "check": [
+        "apps/api/src/__tests__/route-auth-coverage.spec.ts",
+        "scripts/practices/undocumented-failure.mjs"
+      ]
+    },
+    "Versioning": {
+      "check": ["apps/api/src/__tests__/route-scope-coverage.spec.ts"],
+      "in part": "a route opened under another version, which the inventory shows and nothing refuses"
+    },
+    "Logging": {
+      "check": [
+        "scripts/practices/log-shape.mjs",
+        "apps/api/src/__tests__/access-log-redaction.spec.ts"
+      ],
+      "review": ["secret-stays-inside"],
+      "in part": "an event worth searching for that is logged with no typed builder"
+    }
+  },
+  ".agents/rules/backend-packages.md": {
+    "CJS exports required": {
+      "check": ["scripts/check-api-client.mjs"],
+      "in part": "an entry the API does not import yet"
+    },
+    "Package structure": {
+      "text": "A new package is copied from one of its kind. Not built: a script could compare their folders."
+    },
+    "Imports": {
+      "check": [
+        "packages/tsconfig/depcruise/backend-package.cjs#stays-in-its-package",
+        "packages/tsconfig/depcruise/backend-package.cjs#declares-what-it-imports",
+        "packages/tsconfig/depcruise/backend-package.cjs#knows-no-app-or-client",
+        "packages/tsconfig/depcruise/backend-package.cjs#no-test-code-at-runtime",
+        "packages/tsconfig/depcruise/backend-package.cjs#ddd-depends-on-nothing",
+        "packages/tsconfig/depcruise/backend-package.cjs#agent-sdks-live-in-agents"
+      ]
+    },
+    "No driver library in the public API": {
+      "check": ["package.json#check:public-api"]
+    },
+    "Email package specifics": {
+      "check": ["packages/tsconfig/depcruise/backend-package.cjs#no-dev-dependency-at-runtime"],
+      "in part": "a product notice written as a template of the package"
+    },
+    "Shared config dependency": {
+      "text": "Every one extends it, and a new one is copied from them. Not built: a script could compare their `tsconfig.json`."
+    },
+    "Deliberate exception: `@oppenheimer/auth` ships TypeScript sources": {
+      "background": true
+    }
+  },
+  ".agents/rules/client-state.md": {
+    "A failure never looks like an answer": {
+      "check": ["package.json#check:structure", "scripts/practices/hand-drawn-states.mjs"]
+    },
+    "Layout holds at every width, and every control has focus": {
+      "review": ["layout-holds-long-many-and-narrow"],
+      "in part": "a picker with a keyboard of its own"
+    }
+  },
+  ".agents/rules/database-design.md": {
+    "Two kinds of table": {
+      "check": ["apps/api/src/auth/__tests__/auth.integration.spec.ts"],
+      "in part": "a column added to one of Better Auth’s tables and not declared to it as an `additionalField`"
+    },
+    "Naming": {
+      "check": [
+        "apps/api/src/__tests__/schema-rules.ts#names every table, column, constraint and index the one way"
+      ],
+      "in part": "a state kept as a boolean where it has a time (`isRevoked`)"
+    },
+    "Foreign keys": {
+      "check": [
+        "apps/api/src/__tests__/schema-rules.ts#gives a foreign key to every uuid that names a row of another table",
+        "apps/api/src/__tests__/schema-rules.ts#keeps a reference between two tables of a workspace inside it",
+        "apps/api/src/__tests__/schema.integration.spec.ts#backs every foreign key with an index"
+      ]
+    },
+    "Columns and types": {
+      "check": [
+        "apps/api/src/__tests__/schema-rules.ts#limits every varchar, and has no float, json or enum type",
+        "apps/api/src/__tests__/schema.integration.spec.ts#stores every point in time as timestamptz"
+      ],
+      "review": ["secret-stays-inside"],
+      "in part": "a vendor’s row kept without the vendor’s own id and time"
+    },
+    "Timestamps and lifecycle": {
+      "check": ["apps/api/src/__tests__/schema-rules.ts#dates every row with createdAt"],
+      "in part": "a table whose rows change and that has no `updatedAt`"
+    },
+    "Indexes": {
+      "check": [
+        "apps/api/src/__tests__/schema-rules.ts#keeps no index that a longer one already serves"
+      ]
+    },
+    "Multi-tenancy": {
+      "check": [
+        "apps/api/src/__tests__/schema-rules.ts#puts the workspace on every table that holds its data",
+        "apps/api/src/__tests__/schema-rules.ts#keeps a reference between two tables of a workspace inside it"
+      ],
+      "in part": "an index or a unique that does not begin with the workspace"
+    },
+    "Migrations": {
+      "check": [
+        "apps/api/src/__tests__/migration-timestamps.spec.ts",
+        "apps/api/src/__tests__/schema.integration.spec.ts#has a down() that puts back what its up() found",
+        "apps/api/src/__tests__/schema.integration.spec.ts#has entities that define each check, unique and index as the migrations did",
+        "scripts/practices/breaking-migration.mjs"
+      ],
+      "review": ["last-release-can-still-write"],
+      "in part": "a migration on `main` that is edited"
+    },
+    "Review checklist": {
+      "background": true
+    },
+    "Scale": {
+      "review": ["growing-table-is-emptied", "sweep-leaves-what-is-in-use"]
+    }
+  },
+  ".agents/rules/edge-cases.md": {
+    "Keyboard input": {
+      "review": ["keyboard-does-what-the-pointer-does"],
+      "in part": "Enter pressed while an input method is still composing"
+    },
+    "A list is read past its cap": {
+      "check": ["scripts/check-api-structure.mjs#list-route-unbounded", "scripts/list-reads.mjs"]
+    },
+    "Text is code points, and storage has rules": {
+      "in part": "a change to a text that also alters its code blocks or what was pasted into it"
+    },
+    "Removing, renaming and migrating": {
+      "review": ["nothing-still-says-the-old-thing"],
+      "in part": "a screen that needs a provider its app’s root does not mount"
+    },
+    "Time and schedules": {
+      "review": ["opened-is-closed"],
+      "in part": "the words that tell a schedule against the runs it has"
+    }
+  },
+  ".agents/rules/feature-flags.md": {
+    "Adding a flag": {
+      "check": [
+        "package.json#check:flags",
+        "packages/shared/src/feature-flags/__tests__/catalog.spec.ts"
+      ],
+      "review": ["flag-is-only-a-rollout"],
+      "in part": "`client: true` on a flag that no client needs"
+    },
+    "Semantics that are easy to get wrong": {
+      "check": ["packages/shared/src/feature-flags/__tests__/catalog.spec.ts"],
+      "in part": "a client that imports the entry with Zod in it instead of `/catalog`"
+    },
+    "Changing targeting": {
+      "background": true
+    }
+  },
+  ".agents/rules/forms.md": {
+    "Wiring a field": {
+      "review": ["form-refuses-as-the-api-does"]
+    },
+    "Adding a message": {
+      "check": [
+        "scripts/practices/locales-in-step.mjs",
+        "packages/frontend/core/src/validation/zod-error-map.ts#VALIDATION_MESSAGE_KEYS"
+      ],
+      "in part": "a parameter named `count`, which makes i18next look for plural forms"
+    },
+    "Schemas that would bloat the web bundle": {
+      "check": ["package.json#check:bundle"],
+      "in part": "a heavy import that still fits the budget"
+    },
+    "Schemas must not carry their own messages": {
+      "in part": "a message written into a schema that no new form shows"
+    }
+  },
+  ".agents/rules/frontend-architecture.md": {
+    "A feature holds kind directories, and nothing else": {
+      "check": [
+        "package.json#check:structure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#lib-has-no-jsx",
+        "biome.json#noNestedComponentDefinitions"
+      ],
+      "review": ["form-refuses-as-the-api-does"],
+      "in part": "what a file is called"
+    },
+    "Imports flow one way": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-app.cjs#features-are-islands",
+        "packages/tsconfig/depcruise/frontend-app.cjs#routes-compose",
+        "packages/tsconfig/depcruise/frontend-app.cjs#forms-and-components-stay-pure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#features-query-through-the-product",
+        "packages/tsconfig/depcruise/frontend-app.cjs#providers-mount-dialogs",
+        "packages/tsconfig/depcruise/frontend-app.cjs#kit-through-its-entry",
+        "packages/tsconfig/depcruise/frontend-domain.cjs#one-api-client",
+        "packages/tsconfig/depcruise/frontend-domain.cjs#kernel-knows-no-product",
+        "packages/tsconfig/depcruise/frontend-domain.cjs#domain-knows-no-platform",
+        "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product",
+        "package.json#check:structure"
+      ],
+      "review": ["module-has-the-recipes-pieces"],
+      "in part": "a `fetch()` in a feature, a feature that imports a route, a phone feature that calls `heyApiSdk`, and a component that reads through a hook of its feature, or through one from `@oppenheimer/frontend-core`, the kernel’s root entry"
+    },
+    "The kit is concerns, not kinds, at its top level": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-kit.cjs#concerns-meet-at-their-index",
+        "packages/tsconfig/depcruise/frontend-kit.cjs#leaves-stay-leaves",
+        "packages/tsconfig/depcruise/frontend-kit.cjs#middle-below-top",
+        "scripts/practices/slice-without-a-row.mjs"
+      ]
+    },
+    "Render rules": {
+      "check": [
+        "biome.json#noRestrictedImports",
+        "package.json#check:compiler",
+        "package.json#check:structure"
+      ],
+      "in part": "a stale time, a debounce or a retry count typed where it is used"
+    },
+    "Nothing is kept for later": {
+      "check": ["package.json#check:unused"],
+      "review": ["change-does-what-was-asked"]
+    },
+    "Patterns agents get wrong": {
+      "check": ["package.json#check:structure"],
+      "review": [
+        "read-and-state-sit-where-they-are-drawn",
+        "effect-joins-something-outside-react",
+        "address-and-guard-still-hold",
+        "helper-was-searched-for"
+      ],
+      "in part": "a whole collection handed to a cell that needs one entry of it"
+    },
+    "A feature is named after a module": {
+      "check": ["package.json#check:structure"]
+    },
+    "The page frame is the shell's": {
+      "check": ["package.json#check:structure"]
+    }
+  },
+  ".agents/rules/frontend-ui.md": {
+    "A success toasts when the reader could miss it": {
+      "review": ["press-is-answered-and-can-be-undone"]
+    },
+    "A tall modal scrolls in its body, never in its card": {
+      "text": "Not built: a script could see `overflow-y` and `max-h` on a `DialogContent`. No question asks."
+    },
+    "One colour vocabulary: the brand primitives": {
+      "text": "`pnpm lint:design` finds a raw colour and only warns. Raising `no-raw-colors` to `error` would hold it."
+    },
+    "Weight, motion and decoration": {
+      "in part": "`font-bold`, `transition-all`, `bg-clip-text`, an accent stripe, and a size the scale has no name for"
+    },
+    "The design-system linter enforces the two rules above": {
+      "text": "It does not: no rule in `oxlint.design.json` is an error, and the step in the plan never fails."
+    },
+    "The design system is its folder": {
+      "check": [
+        "packages/frontend/design-system/web/scripts/check-exports.mjs",
+        "package.json#check:ui-catalog"
+      ],
+      "in part": "a component that only the showcase still draws"
+    },
+    "Never ship a placeholder number": {
+      "review": ["screen-is-true-in-every-state"]
+    },
+    "Every visual change is photographed": {
+      "check": [".agents/hooks/screenshot-guard.mjs"],
+      "review": ["layout-holds-long-many-and-narrow"]
+    },
+    "Dead code": {
+      "check": [
+        "package.json#check:unused",
+        "packages/frontend/design-system/web/scripts/check-exports.mjs"
+      ],
+      "review": ["change-does-what-was-asked"]
+    },
+    "Translate everything the user can read, including downloads": {
+      "check": ["scripts/practices/locales-in-step.mjs"]
+    },
+    "A placeholder has the shape of what replaces it": {
+      "check": ["scripts/skeleton-shape.mjs"]
+    },
+    "A list's query lives in the URL": {
+      "check": ["scripts/list-reads.mjs"]
+    },
+    "Reach for the design system before writing markup": {
+      "in part": "a library that is wrapped already (dnd-kit, Base UI, sonner) imported in a feature"
+    },
+    "A picker over a list the workspace grows is an autocomplete": {
+      "in part": "a picker with a keyboard of its own"
+    },
+    "Where code goes": {
+      "check": ["scripts/practices/float-money.mjs"]
+    }
+  },
+  ".agents/rules/go.md": {
+    "Modules and the workspace": {
+      "check": [
+        "apps/runner/internal/arch/toolchain_test.go",
+        "apps/runner/internal/arch/arch_test.go"
+      ]
+    },
+    "Layout and boundaries": {
+      "check": ["apps/runner/internal/arch/arch_test.go"]
+    },
+    "Dependency injection": {
+      "check": ["apps/runner/internal/arch/exceptions_test.go"],
+      "in part": "where a port is declared, whether its adapter asserts it, and a typed nil in an interface"
+    },
+    "Errors": {
+      "check": ["apps/runner/internal/arch/catalog_test.go", ".golangci.yml#errorlint"]
+    },
+    "Authentication and scopes": {
+      "check": [
+        "apps/runner/internal/server/server_test.go",
+        "packages/go/selfupdate/selfupdate_test.go"
+      ],
+      "in part": "a new route mounted outside the group that asks who is calling"
+    },
+    "Config and environment": {
+      "check": [
+        "apps/runner/internal/arch/exceptions_test.go",
+        "apps/api/src/__tests__/environment-coverage.spec.ts"
+      ],
+      "review": ["missing-setting-takes-one-feature-away"],
+      "in part": "a variable the runner reads that `.env.example` does not list"
+    },
+    "Tooling": {
+      "check": [
+        "scripts/ci/plan.mjs#golangci-lint",
+        "apps/runner/internal/sessions/adapters/manifest/manifest_test.go"
+      ],
+      "review": ["dependency-does-what-ours-cannot"],
+      "in part": "a detection rule edited under the same `version`"
+    },
+    "HTTP and WebSocket": {
+      "check": ["packages/go/ws/pump_test.go"],
+      "in part": "a write timeout set for the whole server, which would close every socket"
+    }
+  },
+  ".agents/rules/integrations.md": {
+    "One exchange per system, in the API": {
+      "check": [
+        "scripts/practices/unguarded-vendor-call.mjs",
+        "apps/api/src/__tests__/upstream-transport.spec.ts"
+      ]
+    },
+    "Outside the API": {
+      "review": ["rate-limit-is-waited-out"]
+    },
+    "Spend less before you limit more": {
+      "review": ["vendor-budget-is-written-down"],
+      "in part": "a read that could be cached, and a poll where the vendor has a webhook"
+    },
+    "Tests": {
+      "check": [
+        "apps/api/src/__tests__/upstream-transport.spec.ts",
+        "apps/api/src/voice/infrastructure/__tests__/speech-transport.spec.ts",
+        "scripts/practices/unguarded-vendor-call.mjs"
+      ],
+      "review": ["vendor-fault-becomes-ours"],
+      "in part": "a paused bucket and a shared one, which each adapter’s own spec has to play"
+    }
+  },
+  ".agents/rules/interface-design.md": {
+    "Hierarchy comes from position, size and weight, in that order": {
+      "check": ["package.json#check:control-heights"],
+      "review": ["looks-like-its-nearest-neighbour", "state-is-told-in-words"]
+    },
+    "Motion explains a change, or it is not there": {
+      "text": "What a movement explains is seen on a running screen, not in a diff. The classes it forbids could be a script’s (`frontend-ui.md`, \"Weight, motion and decoration\")."
+    },
+    "Before you hand it over": {
+      "check": [".agents/hooks/screenshot-guard.mjs"],
+      "review": ["layout-holds-long-many-and-narrow", "each-text-earns-its-place"]
+    },
+    "Design every state, not the screenshot": {
+      "review": [
+        "screen-is-true-in-every-state",
+        "nothing-matched-has-a-way-out",
+        "refusal-says-why-and-what-next"
+      ]
+    },
+    "Every action answers at once": {
+      "review": ["failed-send-keeps-the-text", "refusal-says-why-and-what-next"]
+    },
+    "Search and filters show what they are doing": {
+      "in part": "a search that does not say where it looks"
+    },
+    "Keyboard and assistive technology are a way in, not an add-on": {
+      "in part": "a tooltip in other words than the `aria-label`, a pointer target under 24 pixels, a shortcut shown nowhere, and motion that does not respect `prefers-reduced-motion`"
+    },
+    "Copy and decoration that read as generated": {
+      "review": ["state-is-told-in-words"],
+      "in part": "the classes it names under \"Decoration\", and what a chart is called"
+    }
+  },
+  ".agents/rules/nestjs-architecture.md": {
+    "Module layout: one shape, enforced": {
+      "check": ["package.json#check:api-structure"]
+    },
+    "There is no `services/`": {
+      "check": ["scripts/check-api-structure.mjs#dissolved-directory"],
+      "review": ["file-does-what-its-suffix-says"]
+    },
+    "What a handler may import": {
+      "check": [
+        "apps/api/.dependency-cruiser.cjs#domain-stays-pure",
+        "apps/api/.dependency-cruiser.cjs#domain-loads-ddd-domain",
+        "apps/api/.dependency-cruiser.cjs#only-a-cursor-policy-pages",
+        "apps/api/.dependency-cruiser.cjs#domain-does-no-io",
+        "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
+        "apps/api/.dependency-cruiser.cjs#guards-depend-on-port-not-adapter",
+        "apps/api/.dependency-cruiser.cjs#application-knows-no-interface",
+        "apps/api/.dependency-cruiser.cjs#use-cases-are-the-outer-layer",
+        "apps/api/.dependency-cruiser.cjs#request-dto-stays-in-its-use-case",
+        "apps/api/.dependency-cruiser.cjs#typeorm-stays-in-the-adapters",
+        "apps/api/.dependency-cruiser.cjs#better-auth-stays-behind-an-adapter",
+        "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
+        "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
+        "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
+        "scripts/check-api-structure.mjs#controller-over-cap",
+        "scripts/check-api-structure.mjs#handler-over-cap",
+        "apps/api/.dependency-cruiser.cjs#no-cross-slice-imports",
+        "apps/api/.dependency-cruiser.cjs#no-cross-module-internals",
+        "apps/api/.dependency-cruiser.cjs#only-wiring-imports-a-module"
+      ],
+      "in part": "a controller that asks what a package provides (the cache, the storage, a queue, `SCOPE_RESOLVER`) or a class of `application/` that holds the port, instead of the bus"
+    },
+    "CQRS command/query handlers": {
+      "check": [
+        "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
+        "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
+        "scripts/practices/unregistered-class.mjs"
+      ],
+      "review": ["rule-is-in-the-domain-once"],
+      "in part": "what a command answers beside the id, when a query could read it back"
+    },
+    "Domain layer": {
+      "check": [
+        "apps/api/.dependency-cruiser.cjs#domain-stays-pure",
+        "apps/api/.dependency-cruiser.cjs#domain-does-no-io",
+        "apps/api/.dependency-cruiser.cjs#domain-no-outward-imports",
+        "scripts/practices/raw-time.mjs",
+        "scripts/practices/float-money.mjs"
+      ],
+      "in part": "a list or an object inside `getProps()` that is changed from outside, and `process.env` in `domain/`"
+    },
+    "Repository ports & adapters": {
+      "check": [
+        "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
+        "apps/api/.dependency-cruiser.cjs#guards-depend-on-port-not-adapter",
+        "scripts/practices/event-skips-outbox.mjs"
+      ],
+      "review": ["port-holds-one-job", "row-past-the-last-is-reached"],
+      "in part": "a statement inside a transaction that does not use its `manager`"
+    },
+    "A transition two writers can race is a conditional write": {
+      "review": ["two-edits-both-hold"]
+    },
+    "Mapper": {
+      "check": [
+        "scripts/check-api-structure.mjs#mapper-over-cap",
+        "scripts/practices/hand-built-response.mjs",
+        "scripts/check-api-structure.mjs#mapper-imports-domain-event"
+      ],
+      "review": ["secret-stays-inside"]
+    },
+    "Pluggable service pattern (backend packages)": {
+      "text": "The kinds of email, storage and cache are settled, and a new one is a decision somebody asks for. Not built: a rule against importing a concrete class of a package from `apps/api`."
+    },
+    "Structured errors (RFC 7807)": {
+      "check": [
+        "apps/api/src/__tests__/named-errors.spec.ts",
+        "apps/api/src/__tests__/error-catalog-coverage.spec.ts",
+        "scripts/practices/codeless-failure.mjs",
+        "scripts/practices/plain-error.mjs"
+      ],
+      "review": ["every-refusal-is-on-the-route", "vendor-fault-becomes-ours"]
+    },
+    "Wrapping a third-party service": {
+      "review": ["vendor-fault-becomes-ours"],
+      "in part": "an `auth.api` call that goes round the module’s invoker"
+    },
+    "Documenting failures": {
+      "check": ["scripts/practices/undocumented-failure.mjs"]
+    },
+    "A new code needs four things": {
+      "check": [
+        "apps/api/src/__tests__/error-catalog-coverage.spec.ts",
+        "scripts/practices/undocumented-failure.mjs"
+      ]
+    },
+    "Event-driven async processing (transactional outbox)": {
+      "check": [
+        "apps/api/src/__tests__/event-listener-retry.spec.ts",
+        "scripts/practices/row-stops-the-rest.mjs"
+      ],
+      "review": ["listener-runs-twice-and-late", "answer-is-asked-fact-is-told"],
+      "in part": "an event raised with no `reason`, or with a `Date` or an object of ours in it"
+    },
+    "Cross-cutting concerns": {
+      "check": [
+        "scripts/practices/repeated-set.mjs",
+        "scripts/practices/repeated-limit.mjs",
+        "scripts/practices/repeated-pattern.mjs"
+      ],
+      "review": ["helper-was-searched-for"],
+      "in part": "a filter, a pipe or a base class written in `apps/api` instead of its package"
+    }
+  },
+  ".agents/rules/nestjs-di.md": {
+    "NEVER use `import type` for DI-injected classes": {
+      "check": ["scripts/check-api-client.mjs"]
+    },
+    "When `import type` IS safe": {
+      "background": true
+    },
+    "Inject repository ports through a DI token": {
+      "check": [
+        "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
+        "apps/api/.dependency-cruiser.cjs#guards-depend-on-port-not-adapter"
+      ]
+    },
+    "Biome `useImportType` rule": {
+      "background": true
+    }
+  },
+  ".agents/rules/provider-integrations.md": {
+    "Credentials stay where they live": {
+      "check": ["scripts/practices/foreign-table-write.mjs"],
+      "review": ["owner-answers-about-its-rows", "missing-setting-takes-one-feature-away"],
+      "in part": "a provider that gives itself out as another product’s client"
+    },
+    "The status the client reads": {
+      "review": ["change-reaches-every-open-screen", "browser-keeps-only-what-is-safe"],
+      "in part": "a screen that decides from the deployment’s capabilities instead of the status route"
+    },
+    "Adding a provider to an existing capability": {
+      "review": ["next-vendor-is-one-class"]
+    },
+    "Tests the shape owes": {
+      "check": [
+        "apps/api/src/__tests__/upstream-transport.spec.ts",
+        "apps/api/src/voice/infrastructure/__tests__/speech-transport.spec.ts"
+      ],
+      "review": ["provider-falls-back-by-the-rule"],
+      "in part": "the end-to-end spec through a stub of one provider"
+    },
+    "What this is not": {
+      "review": ["next-vendor-is-one-class", "vendor-fault-becomes-ours"],
+      "in part": "an error’s title that names one of several providers"
+    }
+  },
+  ".agents/rules/rbac-roles.md": {
+    "Where things live": {
+      "background": true
+    },
+    "Data model": {
+      "background": true
+    },
+    "Permission shape": {
+      "background": true
+    },
+    "Protecting an endpoint": {
+      "check": [
+        "apps/api/src/__tests__/route-auth-coverage.spec.ts",
+        "apps/api/src/__tests__/route-policy-coverage.spec.ts",
+        "apps/api/src/__tests__/route-scope-coverage.spec.ts"
+      ]
+    },
+    "An endpoint a client gates a destination on declares its rules once": {
+      "check": ["apps/api/src/auth/__tests__/endpoint-policies.spec.ts"],
+      "review": ["nav-row-asks-what-its-endpoint-asks"]
+    },
+    "Resource scoping (own-resource checks)": {
+      "check": ["packages/shared/src/permissions/conditions.spec.ts"],
+      "in part": "a handler that does not ask the ability about the row it loaded"
+    },
+    "Adding a new protected resource": {
+      "check": ["apps/api/src/__tests__/route-policy-coverage.spec.ts"]
+    },
+    "Managing roles & assignments (admin-only API)": {
+      "background": true
+    },
+    "Caching and the version counters": {
+      "check": [
+        "apps/api/src/roles/__tests__/role-writes.integration.spec.ts",
+        "apps/api/src/roles/__tests__/user-role-writes.integration.spec.ts",
+        "apps/api/src/authz/__tests__/authz-cache.integration.spec.ts"
+      ],
+      "review": ["membership-and-role-are-one-write"],
+      "in part": "a migration that edits a role’s permissions and leaves its counter"
+    },
+    "Wiring notes": {
+      "check": ["scripts/check-api-client.mjs"],
+      "in part": "a changed endpoint with no changeset"
+    },
+    "Nobody grants what they do not hold": {
+      "check": ["apps/api/src/roles/application/__tests__/role-grant.policy.spec.ts"]
+    }
+  },
+  ".agents/rules/readable-code.md": {
+    "Files and functions": {
+      "check": ["scripts/check-api-structure.mjs#handler-over-cap", "package.json#check:structure"]
+    },
+    "Comments": {
+      "check": ["package.json#check:comments"],
+      "review": ["nothing-still-says-the-old-thing"],
+      "in part": "a comment that restates its line, narrates the change or sends the reader elsewhere, which the `deslop` pass takes out"
+    },
+    "Reuse": {
+      "check": ["package.json#check:duplication"]
+    },
+    "Types": {
+      "check": ["scripts/practices/faked-by-cast.mjs"],
+      "review": ["outside-data-is-parsed-once"]
+    }
+  },
+  ".agents/rules/scopes-and-credentials.md": {
+    "The catalog is the single source of truth": {
+      "check": ["apps/api/src/__tests__/route-scope-coverage.spec.ts"]
+    },
+    "Protecting an endpoint": {
+      "check": [
+        "apps/api/src/__tests__/route-scope-coverage.spec.ts",
+        "apps/api/src/__tests__/route-policy-coverage.spec.ts"
+      ]
+    },
+    "Adding a credential kind": {
+      "check": [
+        "apps/api/.dependency-cruiser.cjs#auth-is-a-kernel",
+        "apps/api/src/auth/__tests__/credential-contribution.spec.ts"
+      ],
+      "in part": "a second place that resolves the session or asks whether the account is banned"
+    },
+    "Delegated sessions": {
+      "check": ["apps/api/src/auth/__tests__/delegated-session-coverage.spec.ts"],
+      "in part": "a new controller over a gateway that is already in the spec’s list"
+    },
+    "Credential handling": {
+      "review": ["foreign-id-is-not-found"],
+      "in part": "a refusal that says which part of the credential was wrong"
+    }
+  },
+  ".agents/rules/testing-backend.md": {
+    "Where a spec lives": {
+      "check": ["package.json#check:api-structure"],
+      "review": ["test-names-what-it-protects"],
+      "in part": "the place of a spec that is no handler’s, and a spec with no comment that says what it proves"
+    },
+    "Tiers": {
+      "check": ["scripts/practices/port-without-a-fake.mjs"],
+      "review": ["test-names-what-it-protects"],
+      "in part": "a spec that uses more than its tier may, such as a clock or a container in a domain spec"
+    },
+    "Assertions": {
+      "check": ["scripts/practices/member-read-by-specs-alone.mjs"],
+      "review": ["each-line-has-a-spec-that-needs-it"]
+    }
+  },
+  ".agents/rules/typeorm.md": {
+    "Union-typed columns need explicit `type`": {
+      "check": [
+        "apps/api/src/__tests__/schema.integration.spec.ts#has entities that say what the migrations built"
+      ]
+    },
+    "Points in time are `timestamptz`": {
+      "check": [
+        "apps/api/src/__tests__/schema.integration.spec.ts#stores every point in time as timestamptz"
+      ]
+    },
+    "Entity conventions": {
+      "check": [
+        "apps/api/src/__tests__/schema.integration.spec.ts#has entities that say what the migrations built",
+        "apps/api/src/__tests__/schema.integration.spec.ts#has entities that define each check, unique and index as the migrations did",
+        "apps/api/.dependency-cruiser.cjs#orm-entity-stays-in-database"
+      ],
+      "review": ["secret-stays-inside"],
+      "in part": "`save()` over a row of Better Auth’s with a column that is not ours filled in"
+    },
+    "An existing row is written at the version it was loaded at": {
+      "check": ["scripts/practices/unlocked-save.mjs"],
+      "review": ["two-edits-both-hold"]
+    },
+    "A racing state transition is a conditional `UPDATE`, not a `save`": {
+      "check": ["scripts/practices/unlocked-save.mjs"],
+      "review": ["two-edits-both-hold"]
+    },
+    "`manager.query` does not answer an `UPDATE` the way it answers a `SELECT`": {
+      "review": ["sql-answer-is-read-by-key"]
+    }
+  },
+  ".agents/skills/refactor/references/decisions.md": {
+    "Decisions for implementation and review": {
+      "background": true
+    },
+    "D1": {
+      "check": [
+        "scripts/check-api-structure.mjs#multiple-module-files",
+        "scripts/check-api-module-graph.mjs",
+        "scripts/practices/event-skips-outbox.mjs"
+      ]
+    },
+    "D2": {
+      "check": [
+        "scripts/practices/mapper-decides.mjs",
+        "scripts/practices/hand-built-response.mjs"
+      ],
+      "in part": "a page’s envelope or its cursor written by hand"
+    },
+    "D3": {
+      "check": ["scripts/practices/unscoped-read.mjs"],
+      "review": ["foreign-id-is-not-found", "row-past-the-last-is-reached"],
+      "in part": "a change made for speed with no numbers from before and after"
+    },
+    "D4": {
+      "check": [
+        "scripts/practices/cast.mjs",
+        "scripts/practices/repeated-set.mjs",
+        "scripts/check-api-client.mjs"
+      ],
+      "review": ["change-does-what-was-asked"]
+    },
+    "D5": {
+      "check": ["scripts/practices/raw-time.mjs", "scripts/practices/clock-in-domain.mjs"]
+    },
+    "D6": {
+      "check": ["scripts/practices/float-money.mjs"],
+      "in part": "an amount sent as a number where the wire should carry a string"
+    },
+    "D7": {
+      "check": [
+        "packages/agents-sdk/.dependency-cruiser.cjs",
+        "packages/agents-sdk/src/__tests__/public-api.spec.ts",
+        "package.json#check:public-api"
+      ],
+      "review": ["turn-is-decided-in-the-engine"]
+    },
+    "D8": {
+      "check": [
+        "scripts/practices/codeless-failure.mjs",
+        "scripts/practices/log-shape.mjs",
+        "scripts/practices/unscoped-read.mjs",
+        "scripts/practices/unguarded-vendor-call.mjs",
+        "apps/api/src/__tests__/cache-key-owners.spec.ts"
+      ],
+      "review": ["vendor-fault-becomes-ours", "cached-answer-is-the-askers", "secret-stays-inside"],
+      "in part": "a failure logged where it is caught and again where it is answered"
+    },
+    "D9": {
+      "check": [
+        "scripts/practices/port-without-a-fake.mjs",
+        "scripts/practices/faked-by-cast.mjs",
+        "apps/api/.dependency-cruiser.cjs#production-imports-no-tests",
+        "apps/api/src/__tests__/module-boundary-rules.spec.ts#has a case for every rule, here or in a test of its own",
+        "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
+        "package.json#check:comments"
+      ],
+      "review": ["test-names-what-it-protects", "nothing-still-says-the-old-thing"],
+      "in part": "a boundary rule that a package writes for itself, with no example of what it refuses: `sdk-reaches-no-vendor` in `packages/backend/agents` and `no-circular` in `packages/shared`"
+    }
+  },
+  "apps/api/AGENTS.md": {
+    "Mappers own all data-shape transformations": {
+      "check": [
+        "scripts/practices/mapper-decides.mjs",
+        "scripts/practices/hand-built-response.mjs",
+        "scripts/check-api-structure.mjs#mapper-imports-domain-event",
+        "scripts/check-api-structure.mjs#mapper-over-cap"
+      ],
+      "in part": "props for the domain put together in a handler or a gateway"
+    },
+    "No `as`-cast soup — narrow once, in the mapper": {
+      "check": ["scripts/check-api-structure.mjs#plural-mappers-file"],
+      "review": ["outside-data-is-parsed-once"]
+    },
+    "What a model is told is prose, in `domain/prompts/`": {
+      "check": ["apps/api/src/__tests__/prompt-files.spec.ts", "package.json#check:prompt-strings"],
+      "review": ["turn-is-decided-in-the-engine"],
+      "in part": "a module that starts to ask a model and has no `domain/prompts/` yet"
+    },
+    "Delegating façades (organizations, admin)": {
+      "check": [
+        "apps/api/.dependency-cruiser.cjs#auth-is-a-kernel",
+        "scripts/practices/command-returns-entity.mjs"
+      ],
+      "review": ["membership-and-role-are-one-write"],
+      "in part": "a product rule written in a Better Auth hook, and an `auth.api` call that goes round the module’s invoker"
+    },
+    "Raise a catalog entry as its named class": {
+      "check": ["apps/api/src/__tests__/named-errors.spec.ts"]
+    },
+    "Third-party services are providers": {
+      "review": ["next-vendor-is-one-class"]
+    },
+    "Config": {
+      "check": [
+        "apps/api/src/capabilities/__tests__/capabilities.module.spec.ts",
+        "apps/api/src/__tests__/environment-coverage.spec.ts"
+      ],
+      "review": ["missing-setting-takes-one-feature-away"],
+      "in part": "`process.env` read outside `config/`, and a setting looked up in the middle of `execute()`"
+    },
+    "Commands": {
+      "background": true
+    }
+  },
+  "apps/api/ARCHITECTURE.md": {
+    "The one rule that matters": {
+      "check": [
+        "apps/api/.dependency-cruiser.cjs#domain-stays-pure",
+        "apps/api/.dependency-cruiser.cjs#domain-loads-ddd-domain",
+        "apps/api/.dependency-cruiser.cjs#only-a-cursor-policy-pages",
+        "apps/api/.dependency-cruiser.cjs#domain-does-no-io",
+        "apps/api/.dependency-cruiser.cjs#domain-no-outward-imports",
+        "apps/api/.dependency-cruiser.cjs#handlers-depend-on-port-not-adapter",
+        "apps/api/.dependency-cruiser.cjs#application-knows-no-interface",
+        "apps/api/.dependency-cruiser.cjs#use-cases-are-the-outer-layer",
+        "apps/api/.dependency-cruiser.cjs#request-dto-stays-in-its-use-case",
+        "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
+        "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
+        "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port"
+      ],
+      "in part": "a handler that imports a response DTO, and a controller that asks what a package provides (the cache, the storage, a queue, `SCOPE_RESOLVER`) or a class of `application/` that holds the port, instead of the bus"
+    },
+    "The module contract": {
+      "check": ["package.json#check:api-structure"],
+      "review": ["file-does-what-its-suffix-says"]
+    },
+    "Module anatomy": {
+      "check": ["package.json#check:api-structure"]
+    },
+    "Building blocks": {
+      "background": true
+    },
+    "Domain entity / aggregate (`domain/*.entity.ts`)": {
+      "check": ["apps/api/.dependency-cruiser.cjs#domain-stays-pure"],
+      "review": ["row-refuses-what-the-product-refuses"],
+      "in part": "a list or an object inside `getProps()`, which is not frozen and can be changed from outside"
+    },
+    "Value object (`domain/value-objects/*.value-object.ts`)": {
+      "review": ["row-refuses-what-the-product-refuses"]
+    },
+    "Domain event (`domain/events/*.domain-event.ts`)": {
+      "check": ["scripts/practices/event-skips-outbox.mjs"],
+      "in part": "an event raised with no `reason`, which gets a stock sentence"
+    },
+    "Repository port + adapter (`database/`)": {
+      "check": [
+        "scripts/practices/port-lookup-null.mjs",
+        "scripts/practices/unscoped-read.mjs",
+        "scripts/practices/unlocked-save.mjs",
+        "scripts/practices/event-skips-outbox.mjs"
+      ],
+      "review": ["port-holds-one-job", "row-past-the-last-is-reached"]
+    },
+    "Command + handler (`commands/<use-case>/`)": {
+      "check": [
+        "scripts/practices/command-returns-entity.mjs",
+        "scripts/practices/decision-outside-domain.mjs",
+        "scripts/check-api-structure.mjs#handler-over-cap"
+      ]
+    },
+    "Query + handler (`queries/<use-case>/`)": {
+      "check": ["scripts/practices/query-writes.mjs"]
+    },
+    "Controller (`*.http.controller.ts`)": {
+      "check": [
+        "apps/api/.dependency-cruiser.cjs#controllers-go-through-the-bus",
+        "apps/api/.dependency-cruiser.cjs#controllers-call-no-handler",
+        "apps/api/.dependency-cruiser.cjs#controllers-inject-no-port",
+        "scripts/check-api-structure.mjs#controller-over-cap",
+        "scripts/practices/undescribed-operation.mjs",
+        "apps/api/src/__tests__/route-auth-coverage.spec.ts",
+        "apps/api/src/__tests__/route-policy-coverage.spec.ts",
+        "apps/api/src/__tests__/route-scope-coverage.spec.ts"
+      ],
+      "review": ["rule-is-in-the-domain-once"],
+      "in part": "a static route registered after `:id`, and a controller that asks what a package provides (the cache, the storage, a queue, `SCOPE_RESOLVER`) or a class of `application/` that holds the port, instead of the bus"
+    },
+    "Mapper (`*.mapper.ts`)": {
+      "check": [
+        "scripts/practices/mapper-decides.mjs",
+        "scripts/practices/hand-built-response.mjs",
+        "apps/api/.dependency-cruiser.cjs#member-tables-have-one-writer"
+      ],
+      "review": ["secret-stays-inside"],
+      "in part": "a member table that another repository writes itself, through the entity manager or in SQL"
+    },
+    "Request flow": {
+      "background": true
+    },
+    "Lists": {
+      "check": ["scripts/check-api-structure.mjs#list-route-unbounded"],
+      "review": ["row-past-the-last-is-reached"]
+    },
+    "The paging primitives": {
+      "review": ["row-past-the-last-is-reached"],
+      "in part": "a page’s envelope or its cursor written by hand instead of from the shared parts"
+    },
+    "Moving a bare array to a page": {
+      "check": ["apps/api/src/config/__tests__/list-pages.integration.spec.ts"],
+      "review": ["installed-client-still-works", "row-past-the-last-is-reached"],
+      "in part": "a numbered page whose order can tie"
+    },
+    "Arrays kept beside their page": {
+      "check": ["apps/api/src/config/__tests__/list-pages.integration.spec.ts"],
+      "review": ["reads-of-the-same-rows-agree"]
+    },
+    "Naming conventions": {
+      "check": [
+        "scripts/check-api-structure.mjs#file-name-not-admitted",
+        "scripts/check-api-structure.mjs#file-not-named-after-slice"
+      ]
+    },
+    "Adding a new module": {
+      "check": [
+        "package.json#check:api-structure",
+        "scripts/check-api-module-graph.mjs",
+        "scripts/check-api-client.mjs"
+      ],
+      "in part": "a new endpoint with no changeset"
+    },
+    "Authorization (roles & permissions)": {
+      "check": [
+        "apps/api/src/__tests__/route-auth-coverage.spec.ts",
+        "apps/api/src/__tests__/route-policy-coverage.spec.ts",
+        "apps/api/src/__tests__/route-scope-coverage.spec.ts"
+      ]
+    },
+    "Modules that own no aggregate": {
+      "check": ["package.json#check:api-structure", "scripts/practices/unguarded-vendor-call.mjs"],
+      "review": ["file-does-what-its-suffix-says"],
+      "in part": "a gateway with no port"
+    },
+    "Enforcement": {
+      "check": [
+        "package.json#check:api-structure",
+        "scripts/check-api-module-graph.mjs",
+        "apps/api/package.json#arch",
+        "apps/api/src/__tests__/module-boundary-rules.spec.ts#has a case for every rule, here or in a test of its own",
+        "scripts/check-practices.mjs"
+      ],
+      "review": ["excuse-is-true", "exception-in-a-check-is-true", "linter-asks-as-much-as-before"]
+    }
+  },
+  "apps/api/CONTRIBUTING.md": {
+    "1. Module structure": {
+      "check": [
+        "package.json#check:api-structure",
+        "apps/api/.dependency-cruiser.cjs#domain-stays-pure",
+        "apps/api/.dependency-cruiser.cjs#domain-loads-ddd-domain",
+        "apps/api/.dependency-cruiser.cjs#domain-does-no-io",
+        "apps/api/.dependency-cruiser.cjs#member-tables-have-one-writer",
+        "scripts/practices/decision-outside-domain.mjs",
+        "scripts/practices/unknown-setting.mjs"
+      ],
+      "review": ["rule-is-in-the-domain-once", "file-does-what-its-suffix-says"],
+      "in part": "`process.env` in `domain/`"
+    },
+    "2. Dependencies between modules": {
+      "check": [
+        "scripts/check-api-module-graph.mjs",
+        "apps/api/.dependency-cruiser.cjs#no-cross-module-internals"
+      ]
+    },
+    "3. Query boundaries": {
+      "check": ["scripts/check-api-structure.mjs#list-route-unbounded"],
+      "review": ["row-past-the-last-is-reached"],
+      "in part": "a cursor or a page’s envelope written by hand, and a numbered page whose order can tie"
+    },
+    "4. Insert and update boundaries": {
+      "check": [
+        "scripts/practices/count-then-insert.mjs",
+        "scripts/practices/unlocked-save.mjs",
+        "scripts/practices/read-per-row.mjs"
+      ],
+      "review": ["two-edits-both-hold", "foreign-id-is-not-found"],
+      "in part": "a statement inside a transaction that does not use its `manager`"
+    },
+    "5. Migrations": {
+      "check": [
+        "apps/api/src/__tests__/migration-timestamps.spec.ts",
+        "apps/api/src/__tests__/schema.integration.spec.ts#has a down() that puts back what its up() found",
+        "scripts/practices/hand-picked-migration.mjs"
+      ],
+      "in part": "a migration on `main` that is edited, and one that edits a role and leaves its counter"
+    },
+    "6. Events and jobs": {
+      "check": [
+        "scripts/practices/event-skips-outbox.mjs",
+        "scripts/practices/recurring-work.mjs",
+        "scripts/practices/unregistered-class.mjs",
+        "apps/api/src/__tests__/event-listener-retry.spec.ts",
+        "apps/api/src/queue/__tests__/queue-registration.spec.ts",
+        "scripts/practices/processor-does-the-work.mjs",
+        "scripts/practices/listener-of-another-event.mjs",
+        "scripts/practices/rate-limit-without-limiter.mjs"
+      ],
+      "review": ["answer-is-asked-fact-is-told"],
+      "in part": "an event raised with no `reason`, or with a `Date` or an object of ours in it"
+    },
+    "7. DTOs and mappers": {
+      "check": [
+        "scripts/check-api-structure.mjs#response-dto-outside-mapper",
+        "scripts/practices/mapper-decides.mjs",
+        "scripts/check-api-client.mjs",
+        "scripts/practices/command-returns-entity.mjs",
+        "apps/api/src/__tests__/openapi-document.spec.ts"
+      ],
+      "review": ["description-is-true", "outside-data-is-parsed-once"],
+      "in part": "a field of a request written out in the API instead of taken from `packages/shared`"
+    },
+    "8. Errors": {
+      "check": [
+        "apps/api/src/__tests__/named-errors.spec.ts",
+        "apps/api/src/__tests__/error-catalog-coverage.spec.ts",
+        "scripts/practices/codeless-failure.mjs",
+        "scripts/practices/plain-error.mjs"
+      ],
+      "review": ["every-refusal-is-on-the-route"],
+      "in part": "an `extensions` field that no document names"
+    },
+    "9. Logs and metrics": {
+      "in part": "a metric’s label with an id or another open value in it, and a line worth searching for that has no typed builder"
+    },
+    "10. Time and money": {
+      "check": ["scripts/practices/clock-in-domain.mjs"],
+      "review": ["one-instant-and-the-readers-day", "amount-is-rounded-once"],
+      "in part": "an amount sent as a number where the wire should carry a string"
+    },
+    "11. Cache and shared state": {
+      "check": [
+        "apps/api/src/__tests__/cache-key-owners.spec.ts",
+        "scripts/practices/account-skips-session-cache.mjs",
+        "apps/api/src/roles/__tests__/role-writes.integration.spec.ts",
+        "apps/api/src/roles/__tests__/user-role-writes.integration.spec.ts"
+      ],
+      "in part": "a migration that edits a role’s permissions and leaves its counter"
+    },
+    "12. Outbound transport": {
+      "check": [
+        "apps/api/src/__tests__/upstream-transport.spec.ts",
+        "apps/api/src/voice/infrastructure/__tests__/speech-transport.spec.ts"
+      ],
+      "review": ["next-vendor-is-one-class"]
+    },
+    "13. The bot engine and SDK": {
+      "check": [
+        "packages/tsconfig/depcruise/backend-package.cjs#agent-sdks-live-in-agents",
+        "apps/api/src/__tests__/prompt-files.spec.ts",
+        ".agents/hooks/verify-guard.mjs"
+      ],
+      "review": ["model-had-a-case-that-failed"]
+    },
+    "14. Tests": {
+      "check": [
+        "scripts/practices/faked-by-cast.mjs",
+        "scripts/practices/misplaced-handler-spec.mjs",
+        "scripts/practices/rule-without-a-spec.mjs",
+        "apps/api/src/__tests__/port-fakes.spec.ts",
+        "apps/api/.dependency-cruiser.cjs#production-imports-no-tests"
+      ],
+      "review": [
+        "test-names-what-it-protects",
+        "refusal-is-tested-as-it-is-answered",
+        "each-line-has-a-spec-that-needs-it",
+        "way-to-the-rule-is-proved"
+      ]
+    },
+    "15. Evals": {
+      "check": [".agents/hooks/verify-guard.mjs"],
+      "review": ["model-had-a-case-that-failed"]
+    },
+    "16. CI": {
+      "check": ["package.json#check:ci"],
+      "review": ["nothing-still-says-the-old-thing", "excuse-is-true"],
+      "in part": "a pull request opened without a green report"
+    },
+    "17. Rollback": {
+      "check": ["scripts/practices/breaking-migration.mjs"],
+      "review": ["last-release-can-still-write", "old-data-and-jobs-still-load"]
+    },
+    "18. What is enforced, and what is not": {
+      "check": [
+        "package.json#check:api-structure",
+        "scripts/check-api-module-graph.mjs",
+        "apps/api/src/__tests__/module-boundary-rules.spec.ts#has a case for every rule, here or in a test of its own",
+        "apps/api/src/__tests__/module-boundary-rules.spec.ts#has every rule fail the check",
+        "scripts/check-practices.mjs"
+      ],
+      "in part": "an exception in dependency-cruiser or in the public API’s `ALLOWED` that nothing needs any more"
+    }
+  },
+  "apps/web/ARCHITECTURE.md": {
+    "The layers": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-app.cjs#features-are-islands",
+        "packages/tsconfig/depcruise/frontend-app.cjs#features-query-through-the-product"
+      ]
+    },
+    "The anatomy of a feature": {
+      "check": [
+        "package.json#check:structure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#forms-and-components-stay-pure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#lib-has-no-jsx"
+      ],
+      "in part": "a component that calls a feature’s hook which reads"
+    },
+    "A route file composes": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-app.cjs#routes-compose",
+        "package.json#check:structure"
+      ],
+      "review": ["state-has-one-home", "address-and-guard-still-hold"],
+      "in part": "a read or a `useState` in a route file"
+    },
+    "The first walk is one layout": {
+      "review": ["address-and-guard-still-hold", "shell-draws-the-frame"]
+    },
+    "Render rules": {
+      "check": [
+        "biome.json#noRestrictedImports",
+        "package.json#check:compiler",
+        "biome.json#noNestedComponentDefinitions"
+      ],
+      "review": ["read-and-state-sit-where-they-are-drawn", "effect-joins-something-outside-react"]
+    },
+    "Add a feature": {
+      "check": ["package.json#check:structure"],
+      "review": ["file-is-in-its-records-feature", "screen-has-a-spec-that-uses-it"]
+    },
+    "What the checkers enforce": {
+      "check": [
+        "apps/web/package.json#arch",
+        "package.json#check:structure",
+        "scripts/check-practices.mjs"
+      ]
+    },
+    "What is deliberately per-app": {
+      "check": ["package.json#check:structure"],
+      "review": ["nav-row-asks-what-its-endpoint-asks"]
+    }
+  },
+  "apps/web/AGENTS.md": {
+    "Stack": {
+      "check": ["package.json#check:bundle"],
+      "review": ["form-refuses-as-the-api-does"],
+      "in part": "the translations imported from the package’s root in a browser, while the bundle still fits its budget"
+    },
+    "Where code goes": {
+      "check": [
+        "package.json#check:structure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#routes-compose",
+        "packages/tsconfig/depcruise/frontend-app.cjs#forms-and-components-stay-pure"
+      ],
+      "review": ["each-piece-is-in-its-layer", "surface-is-the-one-the-design-names"]
+    },
+    "Telling the user something worked, or didn't": {
+      "review": ["press-is-answered-and-can-be-undone", "refusal-says-why-and-what-next"],
+      "in part": "a failure told in a toast, and a toast drawn with `sonner` itself"
+    },
+    "While a read loads": {
+      "check": ["scripts/skeleton-shape.mjs"],
+      "review": ["placeholder-is-the-shape-that-lands"]
+    },
+    "Before pushing": {
+      "check": [
+        "package.json#check:bundle",
+        "package.json#check:structure",
+        ".agents/hooks/verify-guard.mjs"
+      ],
+      "review": ["screen-has-a-spec-that-uses-it"]
+    },
+    "Sign-up": {
+      "review": ["address-and-guard-still-hold"],
+      "in part": "the `sign-up` intent passed from another page than `/register`"
+    },
+    "Patterns agents get wrong": {
+      "check": ["scripts/practices/raw-control.mjs", "scripts/skeleton-shape.mjs"],
+      "review": [
+        "read-and-state-sit-where-they-are-drawn",
+        "file-is-in-its-records-feature",
+        "placeholder-is-the-shape-that-lands"
+      ]
+    }
+  },
+  "apps/mobile/ARCHITECTURE.md": {
+    "The layers": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-app.cjs#features-are-islands",
+        "packages/tsconfig/depcruise/frontend-app.cjs#features-query-through-the-product",
+        "packages/tsconfig/depcruise/frontend-app.cjs#kit-through-its-entry"
+      ],
+      "in part": "a feature that imports a route"
+    },
+    "The anatomy of a feature": {
+      "check": [
+        "package.json#check:structure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#forms-and-components-stay-pure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#lib-has-no-jsx",
+        "biome.json#noRestrictedImports"
+      ],
+      "review": ["form-refuses-as-the-api-does"],
+      "in part": "a component that calls a feature’s hook which reads"
+    },
+    "A route file composes": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-app.cjs#routes-compose",
+        "package.json#check:structure"
+      ],
+      "in part": "a read or a `useState` in a route file"
+    },
+    "Render rules": {
+      "check": ["biome.json#noRestrictedImports", "biome.json#noNestedComponentDefinitions"],
+      "review": ["read-and-state-sit-where-they-are-drawn", "effect-joins-something-outside-react"],
+      "in part": "a second component beside the first in a file, and a function that the compiler leaves as it is: the scripts that see these two read the console alone"
+    },
+    "Add a feature": {
+      "check": ["package.json#check:structure"],
+      "review": ["file-is-in-its-records-feature"]
+    },
+    "What the checkers enforce": {
+      "check": [
+        "apps/mobile/package.json#arch",
+        "package.json#check:structure",
+        "scripts/check-practices.mjs",
+        "biome.json#noRestrictedImports"
+      ]
+    },
+    "What is deliberately per-app": {
+      "check": [
+        "package.json#check:structure",
+        "apps/mobile/__tests__/auth-client.spec.ts",
+        "packages/frontend/core/src/react/__tests__/persistence.spec.ts"
+      ],
+      "review": ["browser-keeps-only-what-is-safe"],
+      "in part": "that only Create account makes an account, the scheme, which `MOBILE_SCHEME` on the API repeats, and `WorkspaceGate`, which no spec draws"
+    }
+  },
+  "packages/frontend/ARCHITECTURE.md": {
+    "The two splits": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-app.cjs#one-product-per-app",
+        "packages/tsconfig/depcruise/frontend-domain.cjs#kernel-knows-no-product",
+        "packages/tsconfig/depcruise/frontend-domain.cjs#domain-knows-no-platform",
+        "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product"
+      ],
+      "review": ["each-piece-is-in-its-layer"]
+    },
+    "The placement grid": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-domain.cjs#domain-knows-no-platform",
+        "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product"
+      ],
+      "review": ["each-piece-is-in-its-layer"]
+    },
+    "Dependency direction": {
+      "check": [
+        "scripts/check-dependency-map.mjs",
+        "packages/tsconfig/depcruise/frontend-domain.cjs#domain-knows-no-react",
+        "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-app",
+        "packages/frontend/consumer/src/__tests__/without-react.spec.mjs"
+      ]
+    },
+    "How an app assembles itself": {
+      "background": true
+    },
+    "Kernel contracts": {
+      "check": [
+        "packages/frontend/core/src/react/__tests__/persistence.spec.ts",
+        "biome-plugins/storage-through-the-account.grit"
+      ]
+    },
+    "Add a module to a product package": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-domain.cjs#one-api-client",
+        "biome-plugins/query-key-factory.grit"
+      ],
+      "review": ["change-reaches-every-open-screen"]
+    },
+    "Add a concern to a kit": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-kit.cjs#concerns-meet-at-their-index",
+        "scripts/practices/slice-without-a-row.mjs"
+      ],
+      "review": ["kit-piece-has-two-features"]
+    },
+    "What the checkers enforce": {
+      "check": [
+        "packages/frontend/consumer/package.json#arch",
+        "packages/frontend/web/package.json#arch",
+        "package.json#check:structure",
+        "scripts/check-practices.mjs"
+      ]
+    }
+  },
+  "packages/frontend/web/ARCHITECTURE.md": {
+    "The concerns": {
+      "check": ["scripts/practices/slice-without-a-row.mjs"],
+      "review": ["nothing-still-says-the-old-thing"]
+    },
+    "The layering, and why": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-kit.cjs#leaves-stay-leaves",
+        "packages/tsconfig/depcruise/frontend-kit.cjs#middle-below-top"
+      ],
+      "in part": "a middle concern that imports another middle one"
+    },
+    "Concerns meet at their index": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-kit.cjs#concerns-meet-at-their-index",
+        "packages/tsconfig/depcruise/frontend-app.cjs#kit-through-its-entry"
+      ],
+      "in part": "an index that passes on a whole file with `export *`"
+    },
+    "How an app configures the shell": {
+      "check": ["package.json#check:structure"],
+      "review": ["shell-draws-the-frame", "nav-row-asks-what-its-endpoint-asks"],
+      "in part": "a list of routes in the kit"
+    },
+    "How an app configures the auth layout": {
+      "review": ["address-and-guard-still-hold"]
+    },
+    "Add a concern": {
+      "check": [
+        "scripts/practices/slice-without-a-row.mjs",
+        "packages/tsconfig/depcruise/frontend-kit.cjs#concerns-meet-at-their-index"
+      ],
+      "review": ["kit-piece-has-two-features"],
+      "in part": "a folder in a concern that is no kind directory, and a file that runs when it is imported and is not in `sideEffects`"
+    },
+    "What `pnpm arch` enforces": {
+      "check": ["packages/frontend/web/package.json#arch", "scripts/check-dependency-map.mjs"]
+    }
+  },
+  "packages/frontend/mobile/ARCHITECTURE.md": {
+    "The concerns": {
+      "check": ["scripts/practices/slice-without-a-row.mjs"],
+      "review": ["nothing-still-says-the-old-thing"]
+    },
+    "The layering, and why": {
+      "check": [
+        "packages/tsconfig/depcruise/frontend-kit.cjs#leaves-stay-leaves",
+        "packages/tsconfig/depcruise/frontend-kit.cjs#leaves-import-no-leaf",
+        "packages/tsconfig/depcruise/frontend-kit.cjs#middle-below-top"
+      ],
+      "in part": "a middle concern that imports another middle one"
+    },
+    "Concerns meet at their index": {
+      "check": ["packages/tsconfig/depcruise/frontend-kit.cjs#concerns-meet-at-their-index"]
+    },
+    "The query cache": {
+      "check": ["packages/frontend/core/src/react/__tests__/persistence.spec.ts"],
+      "review": ["browser-keeps-only-what-is-safe"],
+      "in part": "the version that empties the cache, which no spec of the kit reads"
+    },
+    "Imports that run code": {
+      "text": "it is about a few lines that hardly ever change, `sideEffects` and the first import of two entry files. A practice could read them"
+    },
+    "Where caught errors go": {
+      "text": "a vendor is a new dependency, which `dependency-does-what-ours-cannot` asks about, but nobody asks whether this kit may have it"
+    },
+    "Add a concern": {
+      "check": [
+        "scripts/practices/slice-without-a-row.mjs",
+        "packages/tsconfig/depcruise/frontend-kit.cjs#concerns-meet-at-their-index"
+      ],
+      "review": ["kit-piece-has-two-features"],
+      "in part": "a folder in a concern that is no kind directory, a concern without its subpath in `exports`, and a file that runs when it is imported and is not in `sideEffects`"
+    },
+    "What `pnpm arch` enforces": {
+      "check": ["packages/frontend/mobile/package.json#arch", "scripts/check-dependency-map.mjs"]
+    }
+  },
+  "packages/frontend/design-system/AGENTS.md": {
+    "The system": {
+      "check": ["package.json#check:control-heights"],
+      "in part": "a colour, a size or a radius written by hand: the linter only warns, and no script runs it here"
+    },
+    "Conventions": {
+      "check": ["packages/frontend/design-system/web/scripts/check-exports.mjs"],
+      "review": ["design-notes-still-hold"],
+      "in part": "a colour or a size written by hand: the linter only warns, and no script runs it here"
+    }
+  },
+  "packages/frontend/design-system/web/AGENTS.md": {
+    "Layout": {
+      "background": true
+    },
+    "Conventions": {
+      "check": ["packages/frontend/design-system/web/scripts/check-exports.mjs"],
+      "review": ["placeholder-is-the-shape-that-lands"],
+      "in part": "a colour or a size written by hand: the linter only warns, and no script runs it here"
+    },
+    "Commands": {
+      "background": true
+    }
+  },
+  "packages/shared/AGENTS.md": {
+    "Layout": {
+      "check": ["scripts/practices/slice-without-a-row.mjs"]
+    },
+    "What lives here": {
+      "check": [
+        "packages/shared/src/protocol/__tests__/released-protocol.spec.ts",
+        "packages/shared/src/__tests__/wire-primitives.spec.ts",
+        "packages/shared/package.json#check:generated",
+        "apps/runner/internal/arch/agents_test.go"
+      ],
+      "review": ["command-to-a-host-can-come-twice"],
+      "in part": "a field of a message with no bound of its own, and an update’s schema with a default in it"
+    },
+    "Schemas carry no message strings": {
+      "review": ["form-refuses-as-the-api-does"],
+      "in part": "a message written into a schema that no new form shows"
+    },
+    "When modifying": {
+      "check": [
+        "packages/shared/scripts/check-esm-imports.mjs",
+        "packages/shared/src/__tests__/exports.spec.ts"
+      ]
+    },
+    "Commands": {
+      "background": true
+    }
+  },
+  "packages/translations/AGENTS.md": {
+    "Layout": {
+      "check": [
+        "packages/translations/scripts/assemble.mjs",
+        "scripts/practices/locales-in-step.mjs",
+        "package.json#check:bundle"
+      ],
+      "in part": "the translations imported from the package’s root in a browser, while the bundle still fits its budget"
+    },
+    "Conventions": {
+      "check": [
+        "packages/translations/scripts/check-plurals.mjs",
+        "scripts/practices/filler-in-copy.mjs"
+      ],
+      "review": ["no-text-outside-the-catalogs"]
+    },
+    "Commands": {
+      "background": true
+    }
+  },
+  "apps/runner/ARCHITECTURE.md": {
+    "Layers and the rule between them": {
+      "check": ["apps/runner/internal/arch/arch_test.go"],
+      "review": ["link-message-is-handled-in-its-context"],
+      "in part": "a context left out of the test’s own list, and `os/exec` in a `domain`"
+    },
+    "Conventions that replace NestJS machinery": {
+      "check": ["apps/runner/internal/arch/exceptions_test.go"],
+      "in part": "an adapter that does not assert its port, and the runner’s OpenAPI document, which is not written yet"
+    },
+    "Request lifecycle": {
+      "check": ["apps/runner/internal/server/server_test.go"],
+      "review": ["go-error-reaches-the-caller"],
+      "in part": "a new route mounted outside the group that asks who is calling"
+    },
+    "Authentication": {
+      "check": ["apps/runner/internal/server/server_test.go", "packages/go/auth/auth_test.go"],
+      "review": ["go-secret-and-download-are-guarded"]
+    },
+    "WebSocket": {
+      "check": ["packages/go/ws/ws_test.go"],
+      "review": ["go-work-ends-with-its-context"]
+    },
+    "What the daemon runs": {
+      "review": ["go-work-ends-with-its-context"]
+    },
+    "Accounts: what is the machine's and what is an account's": {
+      "check": ["apps/runner/internal/cli/link_accounts_test.go"]
+    },
+    "Adding a bounded context": {
+      "check": [
+        "apps/runner/internal/arch/catalog_test.go",
+        "apps/runner/internal/arch/arch_test.go"
+      ],
+      "review": ["go-error-reaches-the-caller"],
+      "in part": "a context left out of the list in `arch_test.go`"
+    },
+    "Next steps this template leaves open": {
+      "background": true
+    }
+  },
+  "apps/runner/AGENTS.md": {
+    "Stack": {
+      "check": ["apps/runner/internal/arch/toolchain_test.go"],
+      "review": ["dependency-does-what-ours-cannot"]
+    },
+    "Commands": {
+      "background": true
+    }
+  }
+}

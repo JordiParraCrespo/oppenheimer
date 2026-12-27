@@ -23,14 +23,16 @@ violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 
 ### From the audit
 
-**A-19 · Contract documentation has holes.** P3. *Measured.* Of 408 operations, 53
-have no description, down from 81: most in `admin`, `organizations`, `users` and
-`profile`. Nothing compares `@ApiProblemResponse` with what a route raises. Four
-routes with an id in the path document no 4xx but 401 and 403
-(`releaseCloudReply`, `confirmCloudReply` and the two Google connection removals);
-each says in its description or its answer that an unknown id does nothing.
-*Accept:* a check with a passing and a failing fixture holds what a route
-documents. Describe a property only when its name does not say enough.
+**A-19 · Contract documentation has holes.** P3. *Measured.* New code is held by the
+practices `undocumented-failure`, `undescribed-operation` and `undescribed-null`;
+what is left is in their ledgers. Of 408 operations, 53 have no description, down
+from 81: most in `admin`, `organizations`, `users` and `profile`. Of these, 34 write,
+and the ledger lists the 26 that say nowhere on the route what they refuse. Four
+routes with an id in the path document no 4xx but 401 and 403 (`releaseCloudReply`,
+`confirmCloudReply` and the two Google connection removals); each says in its
+description or its answer that an unknown id does nothing.
+*Accept:* the three ledgers are empty. Describe a property only when its name does not
+say enough.
 
 **A-20 · Large files.** P3, open by choice. *Measured.*
 `sessions/database/work-session.repository.ts` (1,112 lines),
@@ -50,21 +52,21 @@ graph and OpenAPI document. Line count is a reason to look, not a target.
 spec; most only forward, and need none.
 *Accept:* each of the three has a test that names the behavior it protects.
 
-**A-25 · Nothing holds the clock convention.** P3. *Measured.* The six files that
-worked out a lifetime or an elapsed time by hand are changed (#1512, #1545). The 20
-files that still call `Date.now()` may keep it: they read one instant at the edge
-and hand it on, compare an expiry, keep a time in memory, or need the seconds a
-protocol asks for. No check rejects new arithmetic on it, and `Clock` is bound
-nowhere in the API: passing `now` as an argument is the way today.
-*Accept:* a check, with a passing and a failing fixture, rejects new arithmetic on
-`Date.now()` and lists the legitimate uses with their reason.
+**A-25 · Old time arithmetic, and rules that read the clock.** P3. *Measured.* New
+code is held: `raw-time` refuses an instant or a length worked out by hand,
+`clock-in-domain` a rule that asks what time it is. Their ledgers hold about fifty
+places in production, many more in specs, and the 18 rules or calls that leave the
+instant to the clock. A file that calls `Date.now()` to read one instant and hand it on
+may keep it. `Clock` is bound nowhere in the API: passing `now` as an argument is the
+way.
+*Accept:* the production entries of the two ledgers are gone, or say why above the line.
 
 ### Found since
 
 | Id | What is wrong | Where | Priority, how sure |
 | --- | --- | --- | --- |
 | B-01 | A vendor's own error text reaches the public `detail` of a 4xx | `packages/backend/core/src/upstream/upstream-limiter.ts`, `github/infrastructure/github-http.adapter.ts`, `auth/infrastructure/better-auth.util.ts` | P3, read |
-| B-02 | The daily send limit counts first and records after, so parallel sends can pass it | `whatsapp/commands/send-whatsapp-message`, `telegram/commands/send-telegram-message` | P2, read |
+| B-02 | The daily send limit counts first and records after, so parallel sends can pass it. Both are in the ledger of `count-then-insert`, with nine other caps counted outside the write | `whatsapp/commands/send-whatsapp-message`, `telegram/commands/send-telegram-message` | P2, read |
 | B-03 | A name made only of spaces is accepted at sign-up and on the user and admin routes | `packages/shared/src/schemas/{auth,user,admin}.schema.ts` | P3, read |
 | B-04 | Two saves at once of the automation limits, the voice settings or the utility model can lose one: each writes the whole row. The automation limits are the worse case, because a request that names one limit also writes back the others as it read them | `automations/commands/update-automation-settings`, `voice/database/voice-settings.repository.ts`, `bots/database/utility-model-settings.repository.ts` | P2 for the automation limits, P3 for the others; read |
 | B-05 | Filing a task into a milestone while it is moved or deleted answers a 500 | `tasks` | P3, reported |
@@ -91,7 +93,7 @@ nowhere in the API: passing `now` as an argument is the way today.
 | A-14 · The email queue was built at import | #1505 |
 | A-15 · WhatsApp names were looked up one at a time | #1513 |
 | A-16 · Internal reads that load every row | #1542 reads sessions in batches; the reads left whole say in their ports what bounds them |
-| A-17 · Failures that lost their cause | #1545, #1555; the few raises left without one are mostly deliberate |
+| A-17 · Failures that lost their cause | #1545, #1555; the practice `lost-cause` refuses a new one and lists the few left, mostly deliberate |
 | A-18 · Small rules written many times | `uniqueViolationOf` and `foreignKeyViolationOf` in `backend-ddd`, `escapeLike` in `backend-core` |
 | A-22 · Two listeners had no retry decision | #1547 |
 | A-23 · Leftover casts and names | #1531, #1535, #1545 |
@@ -157,7 +159,8 @@ From the repository root:
 node scripts/check-api-structure.mjs                 # modules, and the 22 holds
 pnpm --filter @oppenheimer/api arch                  # boundaries
 node scripts/check-duplication.mjs --list            # copied code, largest first
-grep -rn "Date\.now()" apps/api/src --include='*.ts' | grep -vE '__tests__|/migrations/|\.spec\.ts'   # A-25
+node scripts/check-practices.mjs --only raw-time --list                # A-25, and --only clock-in-domain
+node scripts/check-practices.mjs --only undocumented-failure --list    # A-19, and the other two
 # A-19: operations with no description
 node -p "Object.values(require('./apps/api/openapi.json').paths).flatMap(Object.values).filter((o) => o.responses && !o.description).length"
 ```

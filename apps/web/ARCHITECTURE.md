@@ -144,7 +144,7 @@ innermost match.
 node scripts/scaffold-feature.mjs --app web --module sessions [--screen session]
 ```
 
-It creates the eight kind directories with a note in each and a first screen.
+It creates the kind directories with a note in each and a first screen.
 Then: write the screen, add a route in `src/routes/` that mounts it, add a nav
 row in `src/lib/nav.ts` if the screen is a destination (a gated row's
 `policies` come from `ENDPOINT_POLICIES` in `@oppenheimer/shared/permissions`, keyed
@@ -183,6 +183,10 @@ makes a new feature name legal. Anything else has to become a module of
 that a cruiser cannot see: feature names and kinds, the route cap, what may sit
 in `src/lib/`, and where a query is subscribed. `scripts/check-frontend-structure.mjs`
 is the list.
+
+`pnpm check:practices`: the rules of `.agents/rules/` that a script can see (a bare
+control, markup that decides, a late answer that wins). `scripts/practices/` is the
+list.
 
 `pnpm check:unused` (knip) — no unused file, dependency or export here or in
 the frontend packages.

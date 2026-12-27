@@ -11,8 +11,11 @@ cut down to the one pass that cannot change behavior: comments.
 `pnpm check:comments` (`scripts/check-comments.mjs`, in CI's lint job) holds
 the part of this standard a pattern gets right: no divider lines, no two doc
 blocks back to back, no section numbers into our notes, no bare decision
-dates, no review-finding codes. Everything else here needs judgement, and is
-this pass.
+dates, no review-finding codes. Three practices of `pnpm check:practices` see
+more: a comment that new code parted from what it describes
+(`stranded-comment`), one that names a symbol or a file that is not there
+(`stale-name-in-comment`), and a Go doc comment on another declaration
+(`misplaced-go-doc`). Everything else here needs judgement, and is this pass.
 
 ## Scope
 
@@ -53,11 +56,11 @@ TODOs and license headers.
 ## Report, never edit
 
 Whatever else looks like slop is left in the diff and listed in the pull
-request body, one line each: casts that launder types (`as any`,
-`as unknown as T`), defensive checks and `try`/`catch` for states that cannot
-happen, one-use helpers, compatibility shims, retries and fallbacks with no
-named contract. Removing any of them changes behavior, so it is a code change
-with its own review, not cleanup.
+request body, one line each: defensive checks and `try`/`catch` for states
+that cannot happen, one-use helpers, compatibility shims, retries and
+fallbacks with no named contract. Removing any of them changes behavior, so it
+is a code change with its own review, not cleanup. A cast that launders a type
+needs no line: the practices `cast` and `faked-by-cast` refuse a new one.
 
 ## Finish
 

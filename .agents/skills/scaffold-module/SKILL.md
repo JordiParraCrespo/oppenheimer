@@ -1,21 +1,22 @@
 ---
 name: scaffold-module
-description: Scaffold a new Domain-Driven Hexagon module in the Oppenheimer NestJS API (apps/api). Use when the user asks to create a new API module, feature, resource, or endpoint group in apps/api, or mentions adding a domain/aggregate to the backend. Generates a skeleton that satisfies the module contract (`pnpm check:api-structure`) and the dependency-cruiser boundary rules.
+description: Scaffold a new Domain-Driven Hexagon module in the Oppenheimer NestJS API (apps/api). Use when the user asks to create a new API module, feature, resource, or endpoint group in apps/api, or mentions adding a domain/aggregate to the backend. Generates a skeleton that satisfies the module contract (`pnpm check:api-structure`), the dependency-cruiser boundary rules and the practices (`pnpm check:practices`).
 ---
 
 # Scaffold an API module (Domain-Driven Hexagon)
 
 Generate a module under `apps/api/src/<module>/` that satisfies the **module
-contract** in `apps/api/ARCHITECTURE.md`. Two checks hold it, and a scaffold
-that does not pass both is not done:
+contract** in `apps/api/ARCHITECTURE.md`. Three checks hold it, and a scaffold
+that does not pass them all is not done:
 
 ```bash
 pnpm check:api-structure                # where a file may live, what it may be called
 pnpm --filter @oppenheimer/api arch     # what it is then allowed to import
+pnpm check:practices                    # how the code in it is written, as far as a script can see
 ```
 
 `references/templates.md` is a whole module, `bookmarks`, written file by file
-and run through both checks and the compiler: a paginated read the module
+and run through all three and the compiler: a paginated read the module
 owns, a tenant-scoped repository port and its adapter, a command, and a mapper
 that only translates. Start from it. In the codebase, `users/` is the
 reference for a non-tenant aggregate, `projects/` and `hosts/` for tenant-scoped
@@ -45,7 +46,7 @@ Ask for / infer:
 **Do not work from a copy of it.** The closed set of layer directories and the
 file names each admits live in `apps/api/ARCHITECTURE.md`, and
 `pnpm check:api-structure` (`scripts/check-api-structure.mjs`, its `LAYERS`
-table) is that table executable. Read the page, generate, then run both
+table) is that table executable. Read the page, generate, then run the three
 checks — they will name anything the skeleton got wrong, in the words the
 contract uses.
 
@@ -107,21 +108,26 @@ there; do not lean on the check to catch it.
 - `domain/` imports **only** `@oppenheimer/backend-ddd/domain` (a cursor policy also
   `@oppenheimer/backend-ddd/paging`; the package root for types alone, because it
   loads TypeORM), `@oppenheimer/backend-authz` and `@oppenheimer/shared`, plus
-  another module's `domain/` and node core. No `@nestjs/*`, no `typeorm`, no `oxide.ts`,
-  no `express`.
-- Handlers inject the **port** via its DI token — never a `*.repository.ts`,
+  another module's `domain/` and the part of node core that does no input or output,
+  which the import rule `domain-does-no-io` lists (`node:crypto`, `node:util` and a
+  few more). No `@nestjs/*`, no `typeorm`, no `oxide.ts`, no `express`.
+- Handlers and guards inject the **port** via its DI token — never a `*.repository.ts`,
   `*.adapter.ts` or `*.gateway.ts`. Every adapter you generate gets a
   `*.port.ts` and a token beside it; a class registered directly in the module
   is the mistake this contract exists to stop.
 - Only `database/` references the `*.orm-entity.ts`, and only `database/` and
   `infrastructure/` name TypeORM.
-- A controller dispatches on the bus and maps; it never touches `database/`.
+- `application/` names no response DTO, guard, decorator or interceptor. Like
+  `database/` and `infrastructure/`, it imports no handler, and names no controller
+  or request DTO, not even with `import type`.
+- A controller dispatches on the bus and maps; it calls no handler, injects no port and
+  never touches `database/`.
 - No imports between sibling slices — coordinate via the bus or events.
   Dispatching another slice's `*.command.ts` / `*.query.ts` is fine.
 - Another module's internals are off limits: what it publishes is its
-  `domain/`, `dtos/`, ports, DI tokens, bus messages and inbound adapters. An
-  import from another module (other than the `auth` and `authz` kernels) is an
-  edge in `apps/api/module-graph.json`.
+  `domain/`, `dtos/`, ports, DI tokens, bus messages, inbound adapters, resources
+  and ORM entities. An import from another module (other than the `auth` and
+  `authz` kernels) is an edge in `apps/api/module-graph.json`.
 - **Caps:** a controller is 110 lines, a handler 120, a mapper 300.
 
 ## The four pieces, as the checks hold them
@@ -263,4 +269,5 @@ TypeORM CLI and the seed find it by its path, `database/*.orm-entity.ts`.
 4. If endpoints changed: `pnpm generate:api-client`.
 5. Add a changeset: `pnpm changeset`.
 6. Verify: `pnpm check:api-structure`, `pnpm --filter @oppenheimer/api arch`,
-   `pnpm --filter @oppenheimer/api lint`, `pnpm --filter @oppenheimer/api test`.
+   `pnpm check:practices`, `pnpm --filter @oppenheimer/api lint`,
+   `pnpm --filter @oppenheimer/api test`.

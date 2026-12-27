@@ -9,7 +9,8 @@ paths:
 # Frontend UI Rules
 
 Each rule below was written after finding the thing it forbids in this repo.
-The linter is the check; this file is the list.
+`pnpm check:structure` and `pnpm check:practices` fail some breaks, the design
+linter only warns, and the rest is yours to hold.
 What a screen should show and say, before any markup, is
 [`interface-design.md`](./interface-design.md).
 
@@ -17,7 +18,9 @@ What a screen should show and say, before any markup, is
 
 Before styling a `div`, check whether `@oppenheimer/design-system-web` already ships
 it. Read `packages/frontend/design-system/web/src/index.ts` in full; its exports are
-multi-line, so a grep for `export` misses most of them.
+multi-line, so a grep for `export` misses most of them. A bare `<button>`, `<input>`,
+`<select>`, `<textarea>`, `<table>` or `<dialog>` is the design system's to draw:
+only a file input and the element handed to `render` are written by hand.
 
 The table below holds the primitives every surface reaches for. The rest of
 the catalog, one row per product surface (the composer, routines, Plan, pull
@@ -64,7 +67,9 @@ look, is the shape this rule forbids.
 - **A part the caller draws is a child or a compound part.** A header, an
   empty state, a placeholder, a row of actions: `<QueryState.Pending>…</…>`,
   never `empty={{ when, show }}`, `header={{ title, action }}` or a
-  `renderFooter={() => …}` that receives nothing.
+  `renderFooter={() => …}` that receives nothing. A prop that says how another
+  prop's part looks (`statusNoteTone` beside `statusNote`) is that shape too: the
+  caller passes the part, drawn.
 - **A boolean that changes what a component is, is a second component or a
   part left out.** `compact`, `isEditing`, `showActions`, `withFooter`,
   `variant="readonly"` that hides half the markup: the caller composes the
@@ -88,9 +93,11 @@ look, is the shape this rule forbids.
   component per file, so a compound a feature needs is the kit's, and a
   feature that grows one promotes it.
 - **Markup reads as what it draws.** What it needs is worked out above the
-  `return`, in the feature's `lib/` or in the domain package, and has a name. A
-  choice among three or more looks is a small component with early returns, not
-  a ternary in the JSX.
+  `return`, in the feature's `lib/` or in the domain package, and has a name: a
+  condition of three parts, two conditions that pick between two values, a list
+  filtered or searched, a line joined from chosen parts. A choice among three or
+  more looks is a small component with early returns, not a ternary in the JSX. A
+  state drawn in two places has one owner for its words and its look.
 
 Why: `QueryState` took its rungs as `pending`, `errorFallback`,
 `errorClassName`, `renderError` and `empty={{ when, show }}`, and each new
@@ -128,8 +135,10 @@ answer. Give `ChipSelect` `onQueryChange`, point it at the query that fetches
 the options (debounced there) and pass `loading` while it is in flight; it then
 shows what it is given and filters nothing itself. Without `onQueryChange` it
 filters the options in the browser, which is right for a list that always
-arrives whole (the agents, the efforts, the permission levels). Why: two pickers
-fed `{ limit: 100 }` could not reach any record past the hundredth.
+arrives whole (the agents, the efforts, the permission levels). A record that is
+picked already, or that a link names, is read by its id: it may be on no page the
+list has loaded. Why: two pickers fed `{ limit: 100 }` could not reach any record
+past the hundredth.
 
 In a form, every one of these is wired through a `Controller`
 ([`forms.md`](./forms.md)).
@@ -151,6 +160,9 @@ The runs list is the worked example (`features/automations/lib/runs-search.ts`,
 - Search, filters, sort and page live in the URL, as the route's search schema
   (the `/tanstack-routing` skill), never in `useState`; the list resets to page
   one when it narrows, and a default is no key.
+- **A list with Load more keeps its place out of the URL.** Its search, filters and
+  sort go there; the cursor and how many pages were read stay in the query, and a
+  reload starts at the top. Copy `features/projects/sections/projects-list.tsx`.
 - **Search and facets are the server's job.** Send the query and the facet
   ids in the request; never filter one page in the browser to answer a
   search box. A search matches everything the row shows: widen the endpoint
@@ -159,10 +171,11 @@ The runs list is the worked example (`features/automations/lib/runs-search.ts`,
   and hands the list the settled value; nothing else debounces, and a live
   value never reaches the rows (the render rules in
   [`frontend-architecture.md`](./frontend-architecture.md)).
+- **What the API answered is never copied into state**: read it from the query.
 - Every route that shows the list declares its schema; a key a route does
   not name is dropped, so a filter lives on the routes that draw it.
-- **The page is the server's too.** The request sends `page` and `limit`
-  and the API answers that page and the total; never a list sent whole and
+- **The page is the server's too.** The request sends `limit` and a `page` or a
+  `cursor`, and the API answers that page and the total; never a list sent whole and
   sliced in the browser, a cap that hides the rest, or a fixed `limit` that
   drops it. The Analytics tables are the example: the breakdown asks for
   one page of sessions, tasks or projects and the foot prints the API's
@@ -246,10 +259,11 @@ format by hand and rely on the typecheck.
   a role colour from the database) get a line-level disable, not a rewrite.
 - `require-static-classes` is off: shared class constants are the convention.
 
-Rules sit at `warn` while inherited findings are worked off. Promote a rule to
-`error` in `oxlint.design.json` once its count reaches zero; never lower one
-back to `warn` to land a change. Known false positive before promoting
-`no-raw-colors`: `shadow-panel` is read as a colour. The linter's grammar reads every font
+Every rule sits at `warn` while inherited findings are worked off, so
+`pnpm ci:local` prints a finding and does not fail on it: read what it says of your
+own lines. Promote a rule to `error` in `oxlint.design.json` once its count reaches
+zero; never lower one back to `warn` to land a change. Known false positive before
+promoting `no-raw-colors`: `shadow-panel` is read as a colour. The linter's grammar reads every font
 size the theme adds (`text-operate`, `text-h2`, `text-micro`…) as a colour
 too; those are an `allow` list on `no-raw-colors` in `oxlint.design.json`,
 kept in step with `FONT_SIZES` in the design system's `cn()`.
@@ -276,6 +290,9 @@ looks like once it is in the right place.
   `i18n.language` or a bare `i18n.resolvedLanguage`.
 - **`Intl` formatters** are expensive and pure; `dateFormatter()` caches them.
   Never construct one in render.
+- **Money.** Never add, subtract, multiply, divide or round an amount with
+  JavaScript's operators, in dollars or in cents: `@oppenheimer/shared/decimal`
+  does it exactly (`apps/api/CONTRIBUTING.md`, section 10).
 
 ## Never ship a placeholder number
 
@@ -296,7 +313,8 @@ is the reference.
   so corners, borders, widths and container breakpoints come for free. A
   row's placeholder is the design system's `<Row>Skeleton` beside the row,
   on the row's own grid (`FigureTableRowSkeleton`), or the row itself with
-  its data left out: one owner for the shape.
+  its data left out: one owner for the shape, and a line the row gains is one its
+  placeholder gains.
 - **Write what is static.** Column heads, section and panel titles, a page
   title that reads only the URL, a tab's label: real text, not bars. Only
   what the read answers is a placeholder. A header that needs no data sits
@@ -332,13 +350,11 @@ that fills its frame with no height of its own, wherever it is drawn (a
 real container or not; `scripts/skeleton-shape.mjs`). A placeholder that
 really is one block (a terminal before its first frame, a field or a chart at
 its own height) says so on one of the three lines above it, or inside its
-`QueryState.Pending`: `{/* A block stands in here: <why> */}`. The check
-first read only a `Pending` made of nothing but `Skeleton`s, and a wrapper
-let sixteen slabs through (a 256px block in the share dialog among them);
-`SLAB_DEBT` in `scripts/skeleton-slab-debt.mjs` is empty and nothing is added
-to it. Whether a named placeholder has the right shape is
-`/frontend-audit`'s `U7`. Before a pull request, photograph each placeholder
-held beside its loaded page (`/local-stack`, "Show a visual change").
+`QueryState.Pending`: `{/* A block stands in here: <why> */}`. `SLAB_DEBT` in
+`scripts/skeleton-slab-debt.mjs` is empty and nothing is added to it. Whether a
+named placeholder has the right shape is `/frontend-audit`'s `U7`. Before a pull
+request, photograph each placeholder held beside its loaded page (`/local-stack`,
+"Show a visual change").
 
 Why: every placeholder in Pull requests was one slab of a guessed height (a
 320px block for a 650px queue, 384px for a 1,300px page, no rail beside the
@@ -354,7 +370,8 @@ in the same change.
 
 ## Every product surface gets an end-to-end spec
 
-A screen wired to the API needs a spec in `e2e/tests/web/`. Conventions are in
+A screen wired to the API needs a spec in `e2e/tests/web/`. An action or a dialog
+that a later change adds to it needs its steps there too. Conventions are in
 [`apps/web/AGENTS.md`](../../apps/web/AGENTS.md) and
 [`e2e/README.md`](../../e2e/README.md).
 

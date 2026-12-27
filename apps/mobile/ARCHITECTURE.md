@@ -104,7 +104,7 @@ vars, the error boundaries, the `AuthGate`.
 node scripts/scaffold-feature.mjs --app mobile --module organizations [--screen organizations]
 ```
 
-It creates the eight kind directories with a note in each and a first screen.
+It creates the kind directories with a note in each and a first screen.
 Then: write the screen, add a route under `app/` that mounts it, add it to the
 `Tabs` in `app/(app)/_layout.tsx` if it is a destination, and add the
 translation keys.
@@ -127,6 +127,9 @@ Anything else has to become a module of `@oppenheimer/frontend-consumer` first.
 - `forms-and-components-stay-pure` — neither touches the query port or
   `expo-router`.
 - `lib-has-no-jsx` — a feature's `lib/` imports `react` for types only.
+- `features-query-through-the-product` — a feature never imports
+  `@tanstack/react-query` outside its tests; it reads and writes through the
+  product package's hooks.
 - `one-product-per-app` — this app is the consumer product and never loads
   `@oppenheimer/frontend-admin`.
 - `kit-through-its-entry` — `@oppenheimer/frontend-mobile` by its package name or one
@@ -138,13 +141,18 @@ cap, the `lib/` allowlist, no app file whose basename the kit already ships,
 and that this app carries a README, an AGENTS.md linking a rule file, and this
 document.
 
+`pnpm check:practices` — the rules of `.agents/rules/` that a script can see: a
+form that loses what was typed, a limit written a second time, a condition on a
+record that two screens decide. Each is a file in `scripts/practices/`.
+
 Biome (`overrides` in `biome.json`) — no `useEffect` outside `hooks/`, no
 `useMemo`/`useCallback`/`memo` outside `hooks/`, no nested components.
 
 ## What is deliberately per-app
 
 `lib/` holds configuration, never helpers: `oppenheimer.ts`, `auth-client.ts`,
-`query.ts`. A fourth file fails `check:structure`.
+`query.ts`. Any other file fails `check:structure`, but for `nav.ts` and
+`console.ts`, which the console has.
 
 - **`oppenheimer.ts`** — `OppenheimerApp.create({ modules: consumerModules })` with the
   kit's `ExpoSecureStoreService`, and the platform (`ios` or `android`) and

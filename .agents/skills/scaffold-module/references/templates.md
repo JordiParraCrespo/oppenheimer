@@ -6,7 +6,8 @@ problems), then dropped into `apps/api/src/` for `pnpm check:api-structure`,
 `pnpm --filter @oppenheimer/api arch` and `tsc --noEmit`. The only compile
 error was the one a real module fixes in `packages/shared`: `bookmarks:read`
 and `bookmarks:write` are not in the scope catalog, and `renameBookmarkSchema`
-has to be written there. Replace the names; keep the shape.
+has to be written there. `scripts/practices/samples.test.mjs` runs the
+practices over them all. Replace the names; keep the shape.
 
 It shows the four pieces the generator most often gets wrong:
 
@@ -39,6 +40,7 @@ bookmarks/
 │   ├── bookmark.repository.port.ts
 │   └── bookmark.repository.ts
 ├── commands/rename-bookmark/
+│   ├── __tests__/rename-bookmark.command-handler.spec.ts
 │   ├── rename-bookmark.command.ts
 │   ├── rename-bookmark.command-handler.ts
 │   ├── rename-bookmark.http.controller.ts
@@ -51,7 +53,10 @@ bookmarks/
 ├── queries/find-bookmark/            # no controller: the rename's read-back
 │   ├── find-bookmark.query.ts
 │   └── find-bookmark.query-handler.ts
-└── dtos/bookmark.response.dto.ts
+├── dtos/bookmark.response.dto.ts
+└── __tests__/
+    ├── bookmark.entity.spec.ts
+    └── bookmarks-ports.spec-support.ts   # the port's fake, for every handler's spec
 ```
 
 Not shown, because they are not the module's code: the migration
@@ -676,7 +681,7 @@ export class RenameBookmarkCommandHandler
       });
     } catch (error) {
       if (error instanceof VersionConflictException) {
-        throw new BookmarkChangedMeanwhileError();
+        throw new BookmarkChangedMeanwhileError({ cause: error });
       }
       throw error;
     }
@@ -805,4 +810,114 @@ const queryHandlers: Provider[] = [FindBookmarksQueryHandler, FindBookmarkQueryH
   ],
 })
 export class BookmarksModule {}
+```
+
+## The port's fake: `__tests__/bookmarks-ports.spec-support.ts`
+
+One for each port, listing every method. A spec gives the answers it expects, and any other call throws, where a port cast from `{}` answers `undefined` (`testing-backend.md`, "Tiers").
+
+```typescript
+import { vi } from 'vitest';
+import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
+import type { BookmarkRepositoryPort } from '../database/bookmark.repository.port';
+
+export function bookmarkRepositoryFake(
+  answers: Partial<BookmarkRepositoryPort> = {},
+): PortFake<BookmarkRepositoryPort> {
+  const fake = fakeOf<BookmarkRepositoryPort>('BookmarkRepositoryPort');
+  return fake.track({
+    findOneById: vi.fn(answers.findOneById ?? fake.unexpected('findOneById')),
+    findPage: vi.fn(answers.findPage ?? fake.unexpected('findPage')),
+    save: vi.fn(answers.save ?? fake.unexpected('save')),
+  });
+}
+```
+
+## The aggregate's spec: `__tests__/bookmark.entity.spec.ts`
+
+A rule in `domain/` has a spec of its own: the entity, no container and no fake.
+
+```typescript
+import { describe, expect, it } from 'vitest';
+import { BookmarkEntity } from '../domain/bookmark.entity';
+
+function bookmark(): BookmarkEntity {
+  return BookmarkEntity.create({
+    id: 'bookmark-1',
+    props: { organizationId: 'org-1', title: 'Runbook', url: 'https://example.com' },
+  });
+}
+
+/** What a rename changes, what it tells the rest of the product, and what it refuses. */
+describe('BookmarkEntity', () => {
+  it('tells of a new title once, and of the one it has not at all', () => {
+    const renamed = bookmark();
+    renamed.rename('Runbook');
+    expect(renamed.domainEvents).toEqual([]);
+
+    renamed.rename('Deploys');
+    expect(renamed.title).toBe('Deploys');
+    expect(renamed.domainEvents).toEqual([expect.objectContaining({ title: 'Deploys' })]);
+  });
+
+  it('refuses a title of nothing but spaces', () => {
+    const refused = { code: 'GENERIC.ARGUMENT_INVALID' };
+    expect(() => bookmark().rename('  ')).toThrow(expect.objectContaining(refused));
+  });
+});
+```
+
+## The handler's spec: `commands/rename-bookmark/__tests__/rename-bookmark.command-handler.spec.ts`
+
+The handler made with `new` over the fake: what it does when the port says no.
+
+```typescript
+import type { AccessScope } from '@oppenheimer/backend-authz';
+import { VersionConflictException } from '@oppenheimer/backend-ddd';
+import { None, Some } from 'oxide.ts';
+import { describe, expect, it } from 'vitest';
+import { bookmarkRepositoryFake } from '../../../__tests__/bookmarks-ports.spec-support';
+import { BookmarkEntity } from '../../../domain/bookmark.entity';
+import { RenameBookmarkCommand } from '../rename-bookmark.command';
+import { RenameBookmarkCommandHandler } from '../rename-bookmark.command-handler';
+
+const scope: AccessScope = {
+  userId: 'user-1',
+  organizationId: 'org-1',
+  teamIds: [],
+  grants: new Map(),
+  bypass: false,
+};
+const rename = new RenameBookmarkCommand({ scope, bookmarkId: 'bookmark-1', title: 'Deploys' });
+
+const stored = () =>
+  BookmarkEntity.create({
+    id: 'bookmark-1',
+    props: { organizationId: 'org-1', title: 'Runbook', url: 'https://example.com' },
+  });
+
+/** What the caller is told when the bookmark is not theirs, or someone else keeps writing it. */
+describe('RenameBookmarkCommandHandler', () => {
+  it('reports a bookmark outside the scope as missing', async () => {
+    const bookmarks = bookmarkRepositoryFake({ findOneById: async () => None });
+
+    await expect(new RenameBookmarkCommandHandler(bookmarks).execute(rename)).rejects.toMatchObject({
+      code: 'BOOKMARK_001',
+    });
+  });
+
+  it('says the bookmark changed when it loses on the retry too, and keeps why for the log', async () => {
+    const conflict = new VersionConflictException('stale');
+    const bookmarks = bookmarkRepositoryFake({
+      findOneById: async () => Some(stored()),
+      save: () => Promise.reject(conflict),
+    });
+
+    await expect(new RenameBookmarkCommandHandler(bookmarks).execute(rename)).rejects.toMatchObject({
+      code: 'BOOKMARK_002',
+      cause: conflict,
+    });
+    expect(bookmarks.save).toHaveBeenCalledTimes(2);
+  });
+});
 ```

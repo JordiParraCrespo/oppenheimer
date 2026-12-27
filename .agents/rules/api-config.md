@@ -5,6 +5,10 @@ paths:
 
 # API Configuration Rules
 
+What a list answers, what a response holds, and how errors and logs are written is
+[`apps/api/CONTRIBUTING.md`](../../apps/api/CONTRIBUTING.md), sections 3, 7, 8 and 9.
+No tool loads that file: open it.
+
 ## One `.env`, at the root of the repo
 
 There is **one `.env`, at the workspace root**, and the root `.env.example` is
@@ -25,6 +29,10 @@ its documentation. Never add a per-package `.env` or `.env.example`.
   `openapi-env.ts` (for `generate-openapi.ts`), `auth/infrastructure/better-auth.config.ts`). Do not import `dotenv/config` —
   it resolves `.env` against `process.cwd()`, which is exactly the fragility
   `@oppenheimer/env` replaces.
+- `config/instrument.ts` starts the error reporter, which patches Nest, Express
+  and the drivers as they load. Nothing it imports may load one of them, a config
+  made with `registerAs` included: what it shares with one is a plain function,
+  as `errorReportingConfig()` is.
 - `apps/web` does not use the loader: `vite.config.ts` points `envDir` at the
   workspace root.
 
@@ -95,6 +103,11 @@ through a handler's `execute()`. Wrap each config-derived value in a named
 `private get` accessor and let `execute()` read the intent, not the plumbing.
 This keeps the method readable and the fallbacks in one place.
 
+**The compiler does not compare the name of a setting with the settings there
+are**; only the practice `unknown-setting` does. A new `registerAs` config goes in
+`load` in `app.module.ts`, and a key is read as its `config/*.config.ts` spells it.
+A wrong name answers `undefined`, which reads as a feature nobody switched on.
+
 ```typescript
 // WRONG — inline lookups + nested ternaries in the use case
 async execute(command: SendInvitationCommand): Promise<void> {
@@ -144,9 +157,8 @@ key and default live once, in the reader. The domain cannot import
 `@nestjs/config` anyway (`nestjs-architecture.md`); this is the shape that
 keeps the rule there instead of moving it into the reader.
 
-Config files (`config/*.config.ts`) still own env parsing/validation via Zod;
-normalize blank env vars (`FOO=`) to `undefined` before validation so
-`.url().optional()` and friends still boot (e.g. an `orUndefined` helper).
+Config files (`config/*.config.ts`) still parse and validate the environment with
+Zod.
 
 ## Controllers
 
@@ -170,9 +182,11 @@ fails `generate:openapi` and lists the collisions, so a new controller class
 needs a name no other module uses (`FindThingsHttpController`, never
 `ListHttpController`), and a façade method a name unique in the API.
 
-Say what a name does not: the operation's summary says what it does and what it
-refuses, and a response property has a description when its unit, its meaning or
-when it is `null` is not plain from the name. One that repeats the name is noise.
+Say what a name does not: the operation's summary says what it does, and it or the
+`description` what it refuses and what it leaves as it was. A response property has a
+description when its unit or its meaning is not plain from the name. One that repeats
+the name is noise. **A nullable response field says when it is null**: "Null until
+the runner has reported", not "The note, or null".
 
 ## Validation
 
@@ -183,13 +197,12 @@ when it is `null` is not plain from the name. One that repeats the name is noise
   Postgres refuses. It keeps `<`, `>` and markup as typed and leaves a field named
   `…password` untouched, so whoever writes user text into HTML escapes it there
 - Paginated list queries extend `paginationSchema` from `@oppenheimer/shared` (its bounds are
-  `PAGINATION`); the controller builds the response `meta` with `toPageMeta` from
-  `@oppenheimer/backend-core`
-- A list the workspace grows is paged: a `GET` that answers a bare array
-  (`type: [FooResponseDto]`) names what keeps it small on a
-  `// Bounded: <why>` line among its decorators (a cap enforced on write, a
-  catalog in code, a vendor's own page). `pnpm check:api-structure` fails one
-  that does not; its `LEDGER` holds the arrays kept beside their page
+  `PAGINATION`); the mapper builds the page and its `meta`, with `toPageMeta` from
+  `@oppenheimer/backend-core`, and the controller answers it
+- A list the workspace grows is paged. One that something keeps small says so: a
+  `GET` that answers a bare array on a `// Bounded: <why>` line, or
+  `pnpm check:api-structure` fails it, and any other whole list as
+  `apps/api/CONTRIBUTING.md`, section 3, says
 
 ## Rate limiting
 
@@ -257,22 +270,22 @@ Request logging comes from `LoggingModule` in `@oppenheimer/backend-core`
   drop them (and redact credential headers as a backstop) — log only the
   specific fields a handler knows are safe.
 - **Structured fields, one object per line.** Nest prints one line per
-  argument, so `logger.log('Saved', { userId })` emits two lines. Hoist fields
+  argument, so `logger.log('Saved', { taskId })` emits two lines. Hoist fields
   to the top level of a single object instead:
 
   ```typescript
   // WRONG — two log lines; fields never attach to the message
-  this.logger.log("Saved user", { userId });
+  this.logger.log("Saved task", { taskId });
 
   // CORRECT — one JSON line with searchable top-level fields
-  this.logger.log({ message: "Saved user", userId });
+  this.logger.log({ message: "Saved task", taskId });
   ```
 
 - **An event worth searching for has a typed builder** in
   `application/<subject>-log.factory.ts`, with a literal `message` and a
   parameter for each field that may be logged. Copy
-  `automations/application/automation-run-log.factory.ts`. A line nobody
-  searches for is built in place.
+  `automations/application/automation-run-log.factory.ts`. Which events those
+  are: `apps/api/CONTRIBUTING.md`, section 9.
 
 - **Errors pass the stack as the second argument, through `loggedStack`.**
   Passing the error object itself loses the trace, and a raw stack or message

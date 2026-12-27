@@ -299,10 +299,12 @@ pieces from your plan, following `references/templates.md`:
   the package root; a new `<area>.schema.ts` is a subpath with no config),
   `noValidate`, `Field` with `FieldLabel`,
   `FieldDescription` and `FieldError`, `data-invalid` and `aria-invalid`
-  both set. A picker is a `Controller`. An edit form takes `values` (or a
-  `key` on the record) so it resets on new data, with no effect. The form
-  never applies its own side effects (theme, language, navigation); whatever
-  owns the mutation does that on success.
+  both set. A picker is a `Controller`. An edit form takes `values` with
+  `resetOptions: KEEP_TYPED`: it follows the record, and a refetch leaves what
+  was typed. A form that has created something, or is given another record,
+  starts afresh with a new `key`. Neither takes an effect. The form never
+  applies its own side effects (theme, language, navigation); whatever owns
+  the mutation does that on success.
 - **Feedback:**
   - Success is a `toast.success()` with its copy under `toasts.*`, or the row
     visibly changing; never an inline "saved" row, and never both.
@@ -378,6 +380,7 @@ failure:
 - dependency-cruiser for `apps/web` and every frontend package you changed
 - Biome over the app, the changed packages and the e2e suite (the
   query-key, `skipToken` and `withCacheOnSuccess` plugins included)
+- the practices (`pnpm check:practices`), on the files the branch changed
 - the typecheck, after building the workspace packages the app reads
 - the unit tests of the feature (or the app) and of the changed packages
 - the design-system lint and the React Compiler bailouts, as reports

@@ -29,6 +29,9 @@ the same way.
   and type-checks.
 - Match the preset to the runtime target (library vs NestJS vs Next.js) rather
   than adding per-app overrides upstream.
+- A new rule in `depcruise/` needs a breach in the `leaky` fixture of its
+  configuration and a line in `depcruise/package-rules.test.mjs`, which fails
+  without one.
 
 The dependency-cruiser factories in `depcruise/` are described in [`.agents/rules/frontend-architecture.md`](../../.agents/rules/frontend-architecture.md),
 except `backend-package.cjs`, which is [`.agents/rules/backend-packages.md`](../../.agents/rules/backend-packages.md) ("Imports").

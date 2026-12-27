@@ -36,6 +36,7 @@ re-diagnose a check's failure by hand: quote its output.
 | --- | --- |
 | `M-structure` | `pnpm check:structure` |
 | `M-arch` | `pnpm arch` (needs the workspace built; turbo builds it) |
+| `M-practices` | `node scripts/check-practices.mjs` (`pnpm check:practices` without the tests that read the documents and the questions) |
 | `M-biome` | `pnpm exec biome lint --error-on-warnings apps/web packages/frontend` |
 | `M-design` | `pnpm lint:design` (rules at `warn` are counts to watch, not failures; report a count that went up) |
 | `M-compiler` | `pnpm check:compiler` (lists what the React Compiler leaves uncompiled; report a file that is new to the list, and judge each one under `R10`) |
@@ -55,9 +56,11 @@ colours, a route file over 120 lines, two components in one app file, a query
 a screen holds for one child, TanStack's own `useQuery` in a package's React
 layer, a `refetchInterval` anywhere but the product package's
 `live-poll.ts`, React Query imported by a feature, a
-path into the API client, and `providers/` importing more than a feature's
-`dialogs/`. **Do not report those again**. Report them only when the script
-missed a case, and say which script missed it.
+path into the API client, `providers/` importing more than a feature's
+`dialogs/`, and what each file in `scripts/practices/` names. **Do not report
+those again**. Report them only when the script missed a case, and say which
+script missed it. A hit that a practice's ledger counts was not missed: it is
+known, and no new finding.
 
 For each component in scope, answer these questions before you look for rules
 to cite:
@@ -191,18 +194,19 @@ reported:
 
 - `confidence` is `high` and `severity` is not `info`.
 - The rule is one whose fix is local: `M-biome`, `M-structure` (a misnamed
-  kind directory or a route over the cap), `R2`, `R3`, `R4`, `R5`, `R8`,
-  `R9`, `R10`, `R12`, `R13`, `U1`, `U2`, `U3`, or `R11` when the fix is a
-  new `*-render.spec.tsx` modelled on an existing one. Everything else
+  kind directory or a route over the cap), `M-practices` (a hit whose `fix`
+  stays in the file), `R2`, `R3`, `R4`, `R5`, `R8`, `R9`, `R10`, `R12`, `R13`,
+  `U1`, `U2`, `U3`, or `R11` when the fix is a new `*-render.spec.tsx`
+  modelled on an existing one. Everything else
   (`P*`, `R1`, `R6`, `R7`, `R14`, `U4`, `U5`, `U6`, `U7`, `M-arch`, `M-design`,
   `M-compiler`, `M-render`, `M-bundle`) moves code between packages, reshapes
   a component's props, splits a component, changes a budget or needs a new
   e2e spec or a placeholder redrawn and photographed: a person decides those.
-- The fix stays inside `apps/web`, `packages/frontend/*` and
-  `packages/translations`, changes no URL, no public export of a package, no
-  API call, and no render budget's number. A `U3` fix adds the key to every
-  locale; a locale you cannot translate with confidence keeps the finding
-  open instead.
+- The fix stays inside `apps/web`, `packages/frontend/*`,
+  `packages/translations` and the practices' ledgers, changes no URL, no
+  public export of a package, no API call, and no render budget's number. A
+  `U3` fix adds the key to every locale; a locale you cannot translate with
+  confidence keeps the finding open instead.
 - The finding is not in a file an open pull request already changes (a
   person is working there), and no earlier fix pull request for the same
   fingerprint was closed without merging (a person said no; say so in the
@@ -217,17 +221,21 @@ How:
    `pnpm --filter @oppenheimer/web exec tsc -b` (and `typecheck` in each
    frontend package you touched). A fix that makes any check fail that passed before,
    or that you cannot get green, is reverted and its finding stays open with
-   the reason. Never loosen a check, a budget or a rule to get green.
+   the reason. Never loosen a check, a budget or a rule to get green. A fix
+   that took out a hit which a practice's ledger counts fails `M-practices`
+   until `node scripts/check-practices.mjs --shrink` has lowered the ledger:
+   commit it with the fix.
 3. Re-run Step 2 on the files you changed. A fix that brings in a new finding
    is reverted.
-4. When at least one fix survives, commit on a branch
-   `frontend-audit/fix-<YYYY-MM-DD>` from the audited `HEAD`, one conventional
-   commit per rule (`fix(web): <rule> — <what>`, scope the package touched),
-   push it, and open one pull request, ready for review, titled
-   "Frontend audit fixes <YYYY-MM-DD>". Its body lists each fix by
-   fingerprint with the finding's summary, the checks you ran and their
-   results, and the findings you left for a person and why. If an earlier
-   `frontend-audit/fix-*` pull request is still open, push to its branch
+4. When at least one fix survives, have the fixes reviewed (`/practice-review`),
+   then go by "The order" in `/steward`, which ends in a push on a green
+   `pnpm ci:local`. Commit on a branch `frontend-audit/fix-<YYYY-MM-DD>` from
+   the audited `HEAD`, one conventional commit per rule
+   (`fix(web): <rule> — <what>`, scope the package touched), and open one pull
+   request, ready for review, titled "Frontend audit fixes <YYYY-MM-DD>". Its
+   body lists each fix by fingerprint with the finding's summary, the checks you
+   ran and their results, and the findings you left for a person and why. If an
+   earlier `frontend-audit/fix-*` pull request is still open, push to its branch
    instead (merging the default branch into it first) and update its body,
    so there is only ever one.
 5. With nothing left to fix, push nothing and open nothing.

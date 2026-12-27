@@ -133,6 +133,10 @@ find out why.
 - **Not a plugin system.** Providers are compiled in and listed in code; a
   workspace's choice is data (which credentials it has), never code loaded
   at run time.
-- **Not a reason to hide the vendor.** The response names the provider that
-  answered, and the product notes say which vendors exist and what each one
-  keeps, so privacy statements stay true.
+- **Not a reason to hide the vendor.** Its name may stand outside the gateway: in
+  the response, which names the provider that answered, in a field of a log line, in
+  the `detail` we write. An error's title names the capability when several providers
+  serve it (`voice.errors.ts`) and the vendor when one does (`calendar.errors.ts`).
+  What stays inside is what code would decide from: the vendor's addresses, headers
+  and statuses. The product notes say which vendors exist and what each one keeps, so
+  privacy statements stay true.

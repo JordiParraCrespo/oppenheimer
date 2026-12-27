@@ -9,7 +9,8 @@ compiles it and tree-shakes what it does not use.
 The kit is organised by concern, not by kind: `src/<concern>/<kind>/`, with
 the same kind directories a feature has. A concern imports another only
 through that concern's `index.ts`, and the concerns are layered — `platform`,
-`theme`, `i18n`, `analytics`, `error-reporting`, `forms`, `markdown`, `dictation`, `chat` and `launch` are leaves, `layout` and
+`theme`, `i18n`, `analytics`, `error-reporting`, `forms`, `markdown`, `dictation`, `chat`, `desktop`, `visual`,
+`stats` and `launch` are leaves, `layout` and
 `pairing` build on them, `shell` and `auth` sit on top. The kit imports the
 design system and `@oppenheimer/frontend-core`, never a product package: a
 component that needs a product hook is a feature in an app, not kit.
@@ -41,6 +42,12 @@ names the concern and what to reach for first.
 - **chat** — what both chat composers carry: `ChatUsage` (the context meter
   and its popover: the context, a subscription's 5-hour and weekly windows)
   and `ChatQueuedRow` (a message waiting for its turn on the composer).
+- **desktop** — `DesktopView`, a host's own desktop, live; its `connect` comes
+  from the product package.
+- **visual** — `Visual`, what an agent shows in a chat (a chart, figures, a
+  table, HTML), and `VisualPage`, a whole page of its HTML.
+- **stats** — `StatChange`, `ListPager` and the bars, ticks and labels the
+  statistics pages draw their charts from.
 - **pairing** — `PairingChrome`, the column that pairs a machine.
 - **theme** — `ThemeProvider`.
 - **i18n** — `useLocale` and the formatters; `RelativeTime` for a "2 hours
@@ -50,8 +57,8 @@ names the concern and what to reach for first.
 - **error-reporting** — `createWebErrorReportingClient`, Sentry for `OppenheimerApp.create({ errorReporting })`.
 - **platform** — `LocalStorageService`, `sanitizeRedirect`.
 
-`package.json` `sideEffects` names one file, `src/i18n/lib/i18n.ts`: it
-configures i18next at import.
+`package.json` `sideEffects` names two files: `src/i18n/lib/i18n.ts` configures
+i18next at import, and `src/markdown/lib/math.ts` loads KaTeX's stylesheet.
 
 ## How to use it
 

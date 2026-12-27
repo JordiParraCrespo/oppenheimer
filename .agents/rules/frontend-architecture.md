@@ -6,15 +6,22 @@ paths:
 
 # Frontend Architecture Rules
 
-Where a thing goes on the frontend, and what it may import. Every rule here is
+Where a thing goes on the frontend, and what it may import. Most rules here are
 checked: dependency-cruiser (`pnpm arch`) for imports, `pnpm check:structure`
 for names, shapes and where a query is subscribed to, Biome for effects and
 memo, Biome plugins in `biome-plugins/` for query keys, `skipToken` and
 mutation cache updates (the rules are
 [`apps/docs/docs/architecture/query-keys.md`](../../apps/docs/docs/architecture/query-keys.md)),
-`pnpm check:unused` (knip) for code nothing reaches, and a `*-render.spec.tsx`
-for what a component costs. The agent hook `.agents/hooks/arch-check.sh` runs
-dependency-cruiser and `pnpm check:structure`; CI runs every check. The layer model and the cookbooks are in
+`pnpm check:practices` for a record's rule that two places decide and a class
+member that only specs read, `pnpm check:unused` (knip) for code nothing
+reaches, and a `*-render.spec.tsx` for what a component costs. A fresh reviewer
+is asked about the rest: `node scripts/rules-held.mjs
+.agents/rules/frontend-architecture.md` says what holds each. The hook at the
+end of a turn, `.agents/hooks/arch-check.sh`, runs dependency-cruiser,
+`pnpm check:structure` and the practices while something they read is not
+committed yet, and runs one that failed until it passes. What a turn has
+committed is left to CI, which runs every check. The layer model and the
+cookbooks are in
 [`packages/frontend/ARCHITECTURE.md`](../../packages/frontend/ARCHITECTURE.md)
 and `apps/web/ARCHITECTURE.md`; `/scaffold-feature` produces the shape.
 
@@ -30,6 +37,9 @@ built from this starter.
 | Is it UI or platform glue below the routes that needs no product hook? | | `packages/frontend/web` |
 | Is it a design-system primitive? | | `packages/frontend/design-system/web` |
 | Everything else | | `apps/web/src/features/<module>/<kind>/` |
+
+Deciding something about a record (is it low, is it over, may it be sent) is logic,
+however short: one line of it in a feature is the copy the next screen writes again.
 
 Two cells are never filled: logic in the platform kit (it would be tied to one
 platform) and UI in a product package (it would need `react-dom`).
@@ -141,8 +151,8 @@ name the jobs and split *those*.
   every branch below it renders that one result, and `SessionsSidebar`
   subscribes to the list because it draws the rows. Two siblings genuinely
   sharing one result passes; a query a screen holds for one sibling does not,
-  and `pnpm check:structure` flags it, along with a prop a component only
-  forwards.
+  and `pnpm check:structure` fails it. No check sees a prop a component only
+  forwards: that is `/frontend-audit`'s `R2`.
 
 - **A live input value is never a prop of a component that renders a list.**
   What a reader is typing is the field's state until it settles. Hand the list
@@ -276,7 +286,7 @@ name the jobs and split *those*.
   meets the workspace event stream: while the stream is live, a poll whose
   key its coverage table (`workspace-events.ts`) says it carries stands
   down, and polls again the moment it drops. A new event goes in that
-  table, never in the hook.
+  table, never in the hook. Which reads have a poll: `client-state.md`.
 
 ## The page frame is the shell's
 
@@ -347,9 +357,10 @@ product and kit packages, and fails on an unused file, dependency or export.
   reason; never a package or a file.
 - Exported types are not checked: they cost nothing at run time and are the
   vocabulary a caller annotates with.
-- Knip does not see class members. When you delete the last caller of a hook,
-  delete the service and repository methods only it reached, and the error
-  codes only they raised.
+- Knip does not see class members; the practice `member-read-by-specs-alone`
+  does. An entity's getter that only a spec reads has no caller. When you delete the
+  last caller of a hook, delete the service and repository methods only it reached,
+  and the error codes only they raised.
 
 ## Patterns agents get wrong
 
@@ -371,7 +382,7 @@ product and kit packages, and fails on an unused file, dependency or export.
   rebuilt each render invalidates the column factory that closes over it, and
   every cell with it.
 - Reaching for `useEffect` to reset a form when a prop changes: React Hook
-  Form's `values` option does it.
+  Form's `values` option does it, with `resetOptions: KEEP_TYPED` (`forms.md`).
 - Renaming a route file without checking the URL it produces. In file-based
   routing a rename is a URL change; `/tanstack-routing` has the diff that
   catches it.
