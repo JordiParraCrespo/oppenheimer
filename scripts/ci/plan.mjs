@@ -56,9 +56,9 @@ const STACK_UP = 'services/stack up';
  *   no full run), apiSuites (false when nothing that the API's suites check has
  *   changed)
  * @param {object} options  dirty: lint only, on uncommitted work; skip: jobs
- *   left out; env: the environment (`CI_EXTENSION_IN_DOCKER`, and
- *   `GITHUB_ACTIONS`, which caps the unit tests' concurrency and leaves out
- *   what a push waits for)
+ *   left out; env: the environment (`CI_EXTENSION_IN_DOCKER`,
+ *   `CLAUDE_CODE_REMOTE`, which caps the unit tests' concurrency, and
+ *   `GITHUB_ACTIONS`, which does too and leaves out what a push waits for)
  */
 export function plan(
   { scope, packages, filters, lintOnly = [], apiSuites = true },
@@ -331,12 +331,14 @@ export function plan(
     }
     // The go job runs every Go module's tests once; Turborepo would run them again.
     const notGo = goTouched ? ['--filter=!@oppenheimer/go-*', '--filter=!@oppenheimer/runner'] : [];
-    // On GitHub's VM, two packages' tests at a time rather than Turborepo's
-    // ten: each runs its own pool of workers, and ten at once starved the VM
-    // until a test on the real clock ran past its timeout and the runner was
-    // lost (main-red #1066, as #595 was for every job at once). A
-    // contributor's machine keeps the default.
-    const testConcurrency = env.GITHUB_ACTIONS ? ['--concurrency=2'] : [];
+    // On GitHub's VM and in a cloud session, two packages' tests at a time
+    // rather than the fifteen of `turbo.json`: each runs its own pool of
+    // workers, and all at once starved the four cores until a test on the real
+    // clock ran past its timeout and the VM's runner was lost (main-red #1066,
+    // as #595 was for every job at once). A contributor's machine keeps the
+    // default.
+    const hasFourCores = env.GITHUB_ACTIONS || env.CLAUDE_CODE_REMOTE === 'true';
+    const testConcurrency = hasFourCores ? ['--concurrency=2'] : [];
     add('test', 'turbo test', 'pnpm', [
       'turbo',
       'run',
