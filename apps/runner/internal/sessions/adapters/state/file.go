@@ -2,8 +2,9 @@
 // session belongs to which worktree, branch and repository.
 //
 // Each session is a file of its own, `sessions/<id>.json`, so a change writes
-// one small file and a damaged file costs one session at most. It is moved
-// aside, whole, before anything takes its place.
+// one small file and a damaged file costs one session at most. A runner that
+// starts on one moves it aside, whole; one that holds the session already
+// writes it again.
 //
 // One process changes the sessions at a time (layout.SessionsLock), so a save
 // writes what that process holds and merges with nobody. Others read, and the
@@ -87,11 +88,15 @@ type Store struct {
 	// a save writes only what differs from it, and tries again what an
 	// earlier one could not write.
 	seen map[string][]byte
+	// creating are the sessions whose file holds an unfinished create, as far
+	// as this process knows. It is kept apart from seen, which a save that
+	// failed after writing the file does not move.
+	creating map[string]bool
 }
 
 // New builds a store.
 func New(opts Options) *Store {
-	return &Store{opts: opts, seen: map[string][]byte{}}
+	return &Store{opts: opts, seen: map[string][]byte{}, creating: map[string]bool{}}
 }
 
 func (s *Store) folder() string { return filepath.Join(s.opts.Dir, folderName) }
@@ -120,6 +125,7 @@ func (s *Store) Load() ([]app.StoredSession, error) {
 	for _, id := range slices.Sorted(maps.Keys(found.records)) {
 		r := found.records[id]
 		s.seen[id] = encode(r.Session)
+		s.noteCreating(r.Session)
 		stored = append(stored, app.StoredSession{Session: r.Session, Rebooted: s.rebootedSince(r)})
 	}
 	return stored, nil
@@ -166,11 +172,12 @@ func (s *Store) Save(sessions []domain.Session) error {
 		if err := s.write(record{Boot: s.opts.BootID, Session: session}); err != nil {
 			return err
 		}
+		s.noteCreating(session)
 		changed[session.ID] = encoded
 	}
 	var givenUp []string
-	for id, encoded := range s.seen {
-		if !held[id] && creating(encoded) {
+	for id := range s.creating {
+		if !held[id] {
 			if err := s.remove(id); err != nil {
 				return err
 			}
@@ -186,8 +193,17 @@ func (s *Store) Save(sessions []domain.Session) error {
 	maps.Copy(s.seen, changed)
 	for _, id := range givenUp {
 		delete(s.seen, id)
+		delete(s.creating, id)
 	}
 	return nil
+}
+
+func (s *Store) noteCreating(session domain.Session) {
+	if session.State == domain.StateCreating {
+		s.creating[session.ID] = true
+	} else {
+		delete(s.creating, session.ID)
+	}
 }
 
 // found is what is on disk.
@@ -416,11 +432,4 @@ func warn(problem, path string, err error) {
 func encode(session domain.Session) []byte {
 	raw, _ := json.Marshal(session)
 	return raw
-}
-
-func creating(encoded []byte) bool {
-	var session struct {
-		State domain.State `json:"state"`
-	}
-	return json.Unmarshal(encoded, &session) == nil && session.State == domain.StateCreating
 }

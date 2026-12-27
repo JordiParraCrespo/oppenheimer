@@ -336,6 +336,35 @@ func TestAFailedSaveIsMadeGoodByTheNext(t *testing.T) {
 	}
 }
 
+// A create given up after a save that got as far as its file leaves nothing.
+// Regresses if only a save that went through counts: the failed create is then
+// on disk for good, and the next runner offers to finish it.
+func TestACreateIsRemovedAfterAHalfDoneSave(t *testing.T) {
+	dir := t.TempDir()
+	s := open(dir)
+	save(t, s, idle)
+	// A folder where another session's file goes: the create's own is written
+	// first, and the save fails after it.
+	if err := os.MkdirAll(filepath.Join(file(dir, "a"), "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	creating := domain.Session{ID: "c", State: domain.StateCreating, Unfinished: &domain.Unfinished{}}
+	if err := s.Save([]domain.Session{creating, idle, working}); err == nil {
+		t.Fatal("the save went through")
+	}
+	if _, err := os.Stat(file(dir, "c")); err != nil {
+		t.Fatalf("the create's file did not land, so this shows nothing: %v", err)
+	}
+	if err := os.RemoveAll(file(dir, "a")); err != nil {
+		t.Fatal(err)
+	}
+
+	save(t, s, idle)
+	if got := states(t, dir); got != "b=idle" {
+		t.Fatalf("on disk: %s", got)
+	}
+}
+
 // A file a newer runner wrote is neither read, moved nor written over by a
 // change to another session.
 func TestAFileOfANewerRunnerIsLeftAlone(t *testing.T) {
