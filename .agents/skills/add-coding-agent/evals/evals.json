@@ -15,7 +15,7 @@
         "Install through host-setup.ts / install-scripts.ts; `update` only if the updater was seen working on that install",
         "pnpm --filter @oppenheimer/shared generate writes the Go tables, and check:generated holds them",
         "Runner: Agent constant and agentCatalogIDs, Tool and ProbedTools, and the count in internal/arch's agentNamesLeft",
-        "Manifest named by the runner's Agent value, every rule with a note, working rule anchored to the status line, an idle rule, strings seen in tmux",
+        "Manifest is screen.json in the folder named by the runner's Agent value, with saved screens, every rule with a note, working rule anchored to the status line, an idle rule, strings seen in tmux",
         "Runner tests by name: TestBundledManifestsLoad, launch_test.go, TestInstallScriptsByKindAndPlatform, TestOnlyUnattendedAgentUpdatersAreRun",
         "install.sh KNOWN_AGENTS, runner-release.config.ts and the runner README, with an alias when the id is not the binary",
         "Whether Up recalls a prompt into an empty input, input.clear if so, and the three senders (SessionChat.send, promptTyping, Children.Tell)",

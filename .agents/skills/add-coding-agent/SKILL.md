@@ -115,12 +115,13 @@ them.
   `agentCatalogIDs` row, the comment listing agents.
 - `internal/host/domain/facts.go`: the `Tool` constant and `ProbedTools`.
   `internal/arch` counts the agents named outside their folders
-  (`agentNamesLeft` in `agents_test.go`): this constant, and the line in
-  `agentHomes.Files` below, each raise their file's count by one. No other
-  count goes up.
+  (`agentNamesLeft` in `agents_test.go`): this constant, when the binary's
+  name is the runner's `Agent` value, and the line in `agentHomes.Files` below
+  each raise their file's count by one. No other count goes up.
 - The runner's help lists the agents from the catalog; nothing to write there.
 - **The agent's folder**, `internal/sessions/adapters/agents/<agent>/`, named
-  by the runner's `Agent` value (`claude` for `claude-code`); the package's `doc.go` lists what goes in one. No other code in the adapters
+  by the runner's `Agent` value (`claude` for `claude-code`); the package's
+  `doc.go` lists what goes in one. No other code in the adapters
   names the agent, except a line in the `agents.go` of each adapter it uses.
 - **The manifest**, the folder's `screen.json`, with a line in
   `manifest/agents.go`. Save a screen captured from the real CLI for each state
@@ -142,7 +143,8 @@ them.
   such question says so in the manifest's `notes`.
 - **The model**, when the command line takes none: a `setting.Setter` in the
   agent's folder, with a line in `agentmodel/agents.go` (`agents/zcode/model.go`)
-  and its path in `agentmodel.Options`, set in `internal/sessions/module.go`.
+  and its path wired as in section 5, into the `agentmodel.Options` of
+  `internal/sessions/module.go`.
 - Tests: `TestBundledManifestsLoad`'s list; for folder trust, a test in the
   agent's folder that the folder is trusted and the file kept; a
   `launch_test.go` case for argv
