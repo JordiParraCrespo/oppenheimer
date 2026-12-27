@@ -27,7 +27,10 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('../hooks/use-calendar-view', () => ({
   useCalendarView: () => ({ today: '2026-12-24' }),
 }));
-vi.mock('@oppenheimer/frontend-core/react', () => ({ useErrorMessage: () => () => null }));
+vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
+  ...(await original<typeof import('@oppenheimer/frontend-core/react')>()),
+  useErrorMessage: () => () => null,
+}));
 vi.mock('@oppenheimer/frontend-consumer/react', () => {
   const writer = () => ({ mutate, isPending: false, error: null });
   return {

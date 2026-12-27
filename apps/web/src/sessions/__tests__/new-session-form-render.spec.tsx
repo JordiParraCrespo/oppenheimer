@@ -272,7 +272,8 @@ vi.mock('@oppenheimer/frontend-consumer/react', () => ({
   }),
 }));
 
-vi.mock('@oppenheimer/frontend-core/react', () => ({
+vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
+  ...(await original<typeof import('@oppenheimer/frontend-core/react')>()),
   useDeploymentCapabilities: () => ({ data: null, isPending: false }),
   useFeatureFlag: () => false,
   useErrorMessage: () => (_error: unknown, fallback: string) => ({ message: fallback }),

@@ -1,5 +1,4 @@
-import type { ResolvedErrorMessage } from '@oppenheimer/frontend-core/react';
-import { useEffect } from 'react';
+import { type ResolvedErrorMessage, useOncePer } from '@oppenheimer/frontend-core/react';
 import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -51,18 +50,15 @@ export function useServerFieldErrors<TValues extends FieldValues>(
   const values = form.getValues();
   const placed = names.filter((name) => hasPath(values, name));
   const message = t('validation.invalid');
-  // What the effect is keyed on: the names, not the object carrying them. A
+  // What a marking is keyed on: the names, not the object carrying them. A
   // resolved message is a new object on every render, and re-marking a field
   // each render would undo the reader's fix before they could make it.
   const key = placed.join('\n');
 
-  // Synchronises React Hook Form's error store with the last refusal: it runs
-  // when a different set of fields is refused (a retry clears the failure
-  // first, so the same refusal twice runs it twice), and an edit clears the
+  // Once for each different set of fields refused (a retry clears the failure
+  // first, so the same refusal twice marks them twice); an edit clears the
   // field as usual.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the refused names; the form and the translated line do not change while a failure is shown
-  useEffect(() => {
-    if (!key) return;
+  useOncePer(key || null, () => {
     for (const name of key.split('\n')) {
       form.setError(
         name as FieldPath<TValues>,
@@ -70,7 +66,7 @@ export function useServerFieldErrors<TValues extends FieldValues>(
         { shouldFocus: false },
       );
     }
-  }, [key]);
+  });
 
   const unplaced = names.filter((name) => !placed.includes(name));
   return { unplaced, showAlert: Boolean(source) && (names.length === 0 || unplaced.length > 0) };
