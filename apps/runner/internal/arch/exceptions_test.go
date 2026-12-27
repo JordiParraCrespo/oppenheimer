@@ -59,7 +59,7 @@ var rules = map[string]rule{
 		instead:   "take a *slog.Logger in Options, so a line carries what its caller bound to it",
 		uses: map[string]int{
 			"host/app/bot_home_vault.go":      3,
-			"sessions/adapters/state/file.go": 3,
+			"sessions/adapters/state/file.go": 1,
 		},
 	},
 	"files written by hand": {
@@ -79,7 +79,6 @@ var rules = map[string]rule{
 			"service/adapters/systemd/manager.go":        1,
 			"sessions/adapters/files/files.go":           1,
 			"sessions/adapters/git/stores.go":            1,
-			"sessions/adapters/state/file.go":            1,
 			"sessions/adapters/tmux/tmux.go":             1,
 			"sessions/adapters/workfolder/workfolder.go": 1,
 			"updates/adapters/binaries/bundle.go":        3,

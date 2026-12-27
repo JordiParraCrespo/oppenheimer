@@ -32,7 +32,7 @@ type memoryStore struct {
 	saves    int
 }
 
-func (m *memoryStore) Load() ([]domain.Session, error) { return m.sessions, nil }
+func (m *memoryStore) Load() ([]app.StoredSession, error) { return stored(m.sessions, false), nil }
 
 func (m *memoryStore) Save(sessions []domain.Session) error {
 	m.sessions = sessions

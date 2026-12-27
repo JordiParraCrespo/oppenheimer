@@ -417,7 +417,14 @@ func TestClaimNeverHandsAnotherAccountsSessionToTheOnePairedNow(t *testing.T) {
 
 type memorySessions struct{ sessions []sessionsdomain.Session }
 
-func (m *memorySessions) Load() ([]sessionsdomain.Session, error) { return m.sessions, nil }
+func (m *memorySessions) Load() ([]sessionsapp.StoredSession, error) {
+	var out []sessionsapp.StoredSession
+	for _, session := range m.sessions {
+		out = append(out, sessionsapp.StoredSession{Session: session})
+	}
+	return out, nil
+}
+
 func (m *memorySessions) Save(sessions []sessionsdomain.Session) error {
 	m.sessions = sessions
 	return nil

@@ -90,11 +90,7 @@ type Options struct {
 	// AgentStarted is where a missing agent's window says it has handed off
 	// to the agent. Nil takes the agent on the host as started.
 	AgentStarted AgentHandoffs
-	// Rebooted says the host started after the session map was last
-	// saved: every session it holds as live was lost to that reboot, and a
-	// kept one is brought back (RecoverKept).
-	Rebooted bool
-	Now      func() time.Time
+	Now          func() time.Time
 }
 
 // Service is the session lifecycle.
@@ -144,8 +140,6 @@ type Service struct {
 	agentStarted  AgentHandoffs
 	readers       func(account string) (AccountReaders, bool)
 	now           func() time.Time
-	// rebooted is Options.Rebooted.
-	rebooted bool
 	// usage is what ReportUsage last sent of each session (usage.go).
 	usage usageReports
 }
@@ -174,7 +168,6 @@ func New(opts Options) (*Service, error) {
 		modelSettings: opts.ModelSettings,
 		transcripts:   opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, agentOnHost: opts.AgentOnHost, agentReady: opts.AgentReady, agentStarted: opts.AgentStarted, readers: opts.Readers, now: now,
 	}
-	s.rebooted = opts.Rebooted
 	if err := s.load(); err != nil {
 		return nil, err
 	}
@@ -193,7 +186,8 @@ func (s *Service) load() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	clear(s.entries)
-	for _, session := range loaded {
+	for _, stored := range loaded {
+		session := stored.Session
 		// A record with no place was made on the work folder's first
 		// layout, which this runner does not read (there is no migration).
 		if session.Place == "" {
@@ -208,7 +202,7 @@ func (s *Service) load() error {
 		}
 		e := s.entryLocked(session.ID)
 		e.session, e.known = session.Clone(), true
-		if s.rebooted && session.Keep && session.State.Live() {
+		if stored.Rebooted && session.Keep && session.State.Live() {
 			s.keeper.lose(session.ID)
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/direct"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
@@ -40,9 +41,11 @@ type Deps struct {
 	// AccountAgents an account's own, false for one on the system homes.
 	SystemAgents  AgentFiles
 	AccountAgents func(account string) (AgentFiles, bool)
-	// Rebooted reports whether the machine started after the session map at
-	// path was last saved: a kept session lost to that comes back on its own.
-	Rebooted func(path string) bool
+	// BootID names the machine's current boot, "" where it does not say, and
+	// BootTime is when it began: a kept session lost to a reboot comes back
+	// on its own.
+	BootID   string
+	BootTime func() (at time.Time, ok bool)
 	// Env is each session's environment.
 	Env func(session domain.Session) map[string]string
 	// Gate keeps a session from starting an agent CLI its updater is
@@ -72,7 +75,7 @@ type Dirs struct {
 	TmuxConfig string
 	// Manifests holds the person's own screen manifests.
 	Manifests string
-	// State holds the session map.
+	// State holds what is recorded of each session.
 	State string
 	// Files holds what was pasted into a session and what its agent shared.
 	Files string
@@ -120,7 +123,7 @@ func New(d Deps) (Module, error) {
 		agents: newAgentReaders(d.Dirs, d.SystemAgents, d.AccountAgents,
 			agentmodel.New(agentmodel.Options{ZCodeProviders: d.SystemAgents.ZCodeProviders})),
 	}
-	store := state.New(d.Dirs.State)
+	store := state.New(state.Options{Dir: d.Dirs.State, BootID: d.BootID, BootTime: d.BootTime})
 	programs := statuspty.New(statuspty.Options{Executable: d.Executable, Dir: d.Dirs.ProgramStatus})
 	system := m.agents.system
 	m.Service, err = app.New(app.Options{
@@ -128,7 +131,6 @@ func New(d Deps) (Module, error) {
 		Worktrees:    m.Worktrees,
 		Classifier:   manifest.New(manifest.Options{Dir: d.Dirs.Manifests}),
 		Store:        store,
-		Rebooted:     d.Rebooted(store.Path()),
 		Files:        files.New(d.Dirs.Files),
 		Places:       m.WorkFolder,
 		Layout:       layout,

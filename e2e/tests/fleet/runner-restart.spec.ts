@@ -62,13 +62,15 @@ test('deleting a session its runner forgot ends the agent', async () => {
   const id = await createSession(api, box.id, installationId);
   await waitForLifecycle(api, id, 'open');
 
-  // The list is damaged while no runner holds it, as a crash mid-write would.
+  // Its file and the list are both damaged while no runner holds them, so the
+  // next one has nothing to know the session by.
   const list = box.host.exec(`find "$HOME" -name sessions.json -path '*state*' 2>/dev/null`).trim();
   expect(list).not.toBe('');
+  const file = list.replace(/\.json$/, `/${id}.json`);
   box.host.killRunner();
-  box.host.exec(`printf '{' > '${list}'`);
+  box.host.exec(`test -f '${file}' && printf '{' > '${file}' && printf '{' > '${list}'`);
   await expect
-    .poll(() => box.host.exec(`ls '${list}'.damaged-* 2>/dev/null || true`), { timeout: 30_000 })
+    .poll(() => box.host.exec(`ls '${file}'.damaged-* 2>/dev/null || true`), { timeout: 30_000 })
     .not.toBe('');
   expect(terminals(box.host)).toContain(`opp-${id}`);
 

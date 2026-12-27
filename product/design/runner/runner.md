@@ -770,7 +770,8 @@ One tree, named here and pointed at from `runner-install-and-update.md`:
   config.json          0600  control plane URL, host id, key fingerprint, channel, pin,
                              where sessions live, and when the host was unpaired
   host.key             0600  the ed25519 private key (F8; rotation arrives with the link, `runner-install-and-update.md` §3)
-  state/sessions.json  0600  session id → checkouts (path, branch, repo, mode), cwd, agent
+  state/sessions/<id>.json  0600  one session: checkouts (path, branch, repo, mode), cwd, agent, the boot it was saved in
+  state/sessions.json  0600  all of them in one list, as earlier versions kept them, for a rollback
   state/update.json    0600  what the last update did, and how often it has booted
   manifests/                 agent manifests newer than the bundled ones (§9)
   images/<session>/    0700  files pasted into or attached to a session's prompt (images, PDF, text), 0600 each, named by command id; dropped when the tmux session ends (stop, close, a reboot)
@@ -790,9 +791,17 @@ itself, and a daemon that starts meanwhile waits for it, then reads the
 sessions again. Before, each command worked in its own process, and the
 daemon neither knew a session made that way nor noticed one closed.
 
+**Each session is a file of its own** (2026-12-27). One list held them all,
+so one bad write cost every session, each change wrote the whole list, and a
+reboot was guessed from the list's modification time, which a changed clock or
+one save after the reboot made wrong. Now a change writes one small file, with
+the id of the machine's boot in it. The list stays, written as a copy, until no
+rollback can reach a version that reads only it. A closed session keeps its
+file: its chat and transcript are found through it.
+
 **The boot path trusts tmux.** It is the only one of the three that
 cannot be stale: a tmux session either exists on our socket or it does
-not. `state/sessions.json` is a cache that says which of those sessions
+not. `state/sessions/` is a cache that says which of those sessions
 is which, and the control plane is the source of truth for what *should*
 exist — which is a different question, and one the runner cannot ask
 while the link is down.
@@ -814,7 +823,9 @@ offline. Logs never contain PTY bytes or tokens.
 | Runner killed or updated while a session is being created | The create is on disk with its first task and files. Sent again, it takes over the terminal and checkout left behind; when the console already shows the session, it shows stopped, and Restart finishes the create |
 | Host rebooted | Sessions stopped, worktrees intact, Restart recreates window 0; a kept session is restarted on its own (§5) |
 | A session left finished and unwatched | Stopped after `RUNNER_IDLE_STOP` (2 h), never closed; opening it restarts it (§5) |
-| `state/sessions.json` damaged | Set aside as `sessions.json.damaged-<time>`, logged, never written over. A running runner writes back every session it holds; one that starts on a damaged list starts empty, and what tmux still runs shows as unclaimed. Closing such a session from the console ends its terminal; Restart of one is refused, and leaves its row as it is |
+| A session's file in `state/sessions/` damaged | Set aside as `<id>.json.damaged-<time>`, logged, by a runner that starts on it; the session is restored from its copy in `state/sessions.json`, and every other session is untouched. A running runner holds the session, and writes it again at its next change. With both damaged, what tmux still runs of that one session shows as unclaimed. Closing it from the console ends its terminal; Restart of it is refused, and leaves its row as it is |
+| `state/sessions.json` damaged | Set aside the same way and written again from the sessions' files |
+| Rolled back to a version that knows only `state/sessions.json` | It finds every session there. What it changes is taken into the sessions' files when a later version starts |
 | `tmux` missing | Sessions refuse to start with `TMUX_001`; the UI shows the fix |
 | `claude` missing | Session starts; the terminal shows the install hint |
 | Disk nearly full | Status event and a banner before the failure, refuse new sessions under the floor |

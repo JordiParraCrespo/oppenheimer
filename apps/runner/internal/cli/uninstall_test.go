@@ -110,7 +110,14 @@ func (stubbornTerminals) Kill(context.Context, string) error {
 
 type sessionStore struct{ sessions []sessionsdomain.Session }
 
-func (m *sessionStore) Load() ([]sessionsdomain.Session, error) { return m.sessions, nil }
+func (m *sessionStore) Load() ([]sessionsapp.StoredSession, error) {
+	var out []sessionsapp.StoredSession
+	for _, session := range m.sessions {
+		out = append(out, sessionsapp.StoredSession{Session: session})
+	}
+	return out, nil
+}
+
 func (m *sessionStore) Save(sessions []sessionsdomain.Session) error {
 	m.sessions = sessions
 	return nil

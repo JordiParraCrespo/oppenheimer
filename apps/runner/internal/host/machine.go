@@ -19,6 +19,10 @@ func Platform(ctx context.Context) (domain.Platform, string, error) {
 // BootTime is when the machine last started; ok is false when it does not say.
 func BootTime(ctx context.Context) (at time.Time, ok bool) { return system.BootTime(ctx) }
 
+// BootID names the machine's current boot: another boot has another, whatever
+// the clock did. "" when the machine does not say.
+func BootID(ctx context.Context) string { return system.BootID(ctx) }
+
 // AvailableMemory is the memory a new process could take, in bytes; 0 where
 // the platform does not say.
 func AvailableMemory() uint64 { return system.AvailableMemory() }

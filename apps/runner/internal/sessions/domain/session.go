@@ -285,6 +285,8 @@ type Session struct {
 	// Dirty records that the worktree had uncommitted changes when it was
 	// closed, so the console can say so instead of silently dropping work.
 	Dirty bool `json:"dirty,omitempty"`
+	// Unpushed records that closing the session could not push its branch.
+	Unpushed bool `json:"unpushed,omitempty"`
 	// PromptReported records that the first message was read off the
 	// agent's transcript and handed to the link as `prompt.first`, so a
 	// runner that restarts never reports it a second time.

@@ -12,6 +12,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/desktop"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/devices"
@@ -189,7 +190,8 @@ func New(version string) (*App, error) {
 		},
 		Executable: stableRunner(paths), CredentialHelper: credentialHelper(),
 		SystemAgents: systemAgentFiles(paths), AccountAgents: app.Homes.Files,
-		Rebooted: rebootedSinceSaved,
+		BootID:   host.BootID(context.Background()),
+		BootTime: func() (time.Time, bool) { return host.BootTime(context.Background()) },
 		Env:      app.sessionEnviron,
 		Gate:     agentGate{paths: paths},
 		AgentOnHost: func(command string) (bool, string) {
@@ -302,19 +304,6 @@ func unit(paths layout.Paths) svcdomain.Unit {
 		Env:        env,
 		User:       accountName(),
 	}
-}
-
-// rebootedSinceSaved reports whether the host booted after the session map
-// at path was last written. The runner writes it whenever a session ends,
-// so a map older than the boot holds as live exactly the sessions that were
-// running when the host went down.
-func rebootedSinceSaved(path string) bool {
-	info, err := os.Stat(path)
-	if err != nil {
-		return false
-	}
-	booted, ok := host.BootTime(context.Background())
-	return ok && booted.After(info.ModTime())
 }
 
 // accountName is the account the runner runs as. os/user is the source of

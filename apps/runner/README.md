@@ -213,7 +213,8 @@ host: remove it under Settings → Hosts).
   bin/                runner-<version> binaries and the `current` symlink; on
                       macOS runner-<version>.app bundles, the live
                       OppenheimerRunner.app, and `current` pointing into it
-  state/              update.json, sessions.json
+  state/              update.json; sessions.json, the copy a rolled back runner reads
+  state/sessions/     one file per session
   state/program-status/ each wrapped agent's OSC 7501 report, while its `runner pty` runs
   bin/path/runner     a link to this binary, on every session's PATH
   state/whatsapp/ 0700  whatsapp.db (0600): the WhatsApp linked device's keys and its outbox

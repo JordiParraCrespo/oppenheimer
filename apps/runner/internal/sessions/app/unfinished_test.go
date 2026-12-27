@@ -39,7 +39,7 @@ func (h *host) boot(t *testing.T, git app.Worktrees) *app.Service {
 	h.events = &recorder{}
 	svc, err := app.New(app.Options{
 		Terminals: h.terminals, Worktrees: git, Classifier: manifest.New(manifest.Options{}),
-		Store: state.New(h.dir), Places: fake.NewPlaces(), Files: h.files, Publisher: h.events,
+		Store: state.New(state.Options{Dir: h.dir}), Places: fake.NewPlaces(), Files: h.files, Publisher: h.events,
 		Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
 	})
 	if err != nil {
@@ -278,7 +278,7 @@ func TestAFailedCreateIsForgottenOnDisk(t *testing.T) {
 		t.Fatal("the refused clone made a session")
 	}
 
-	held, err := state.New(h.dir).Load()
+	held, err := state.New(state.Options{Dir: h.dir}).Load()
 	if err != nil || len(held) != 0 {
 		t.Fatalf("the map holds %+v (err %v), want nothing", held, err)
 	}
@@ -359,7 +359,7 @@ func TestRemovingTheHostEndsACreateCutShort(t *testing.T) {
 		if len(h.files.Discarded) == 0 {
 			t.Fatalf("wipe %v: its first task's files were kept", wipe)
 		}
-		held, err := state.New(h.dir).Load()
+		held, err := state.New(state.Options{Dir: h.dir}).Load()
 		if err != nil || len(held) != 1 || (held[0].State == domain.StateClosed) != wipe {
 			t.Fatalf("wipe %v: the map holds %+v (err %v)", wipe, held, err)
 		}
