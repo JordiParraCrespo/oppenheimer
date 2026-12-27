@@ -94,6 +94,9 @@ type listedSessions []sessionsdomain.Session
 
 func (l listedSessions) List() []sessionsdomain.Session { return l }
 
+// commands is n commands from shells on the host under way.
+func commands(n int) func() int { return func() int { return n } }
+
 type attachedClients struct {
 	counts map[string]int
 	err    error
@@ -113,12 +116,13 @@ func TestAHostIsQuietOnlyWithNoAgentWorkingAndNobodyAttached(t *testing.T) {
 		activity hostActivity
 		quiet    bool
 	}{
-		"nothing running":        {hostActivity{in(), attachedClients{}}, true},
-		"agents at their prompt": {hostActivity{in(sessionsdomain.StateIdle, sessionsdomain.StateDone, sessionsdomain.StateBlocked, sessionsdomain.StateStopped), attachedClients{}}, true},
-		"an agent working":       {hostActivity{in(sessionsdomain.StateIdle, sessionsdomain.StateWorking), attachedClients{}}, false},
-		"a session starting":     {hostActivity{in(sessionsdomain.StateStarting), attachedClients{}}, false},
-		"a terminal attached":    {hostActivity{in(sessionsdomain.StateIdle), attachedClients{counts: map[string]int{"opp-1": 1}}}, false},
-		"tmux does not answer":   {hostActivity{in(), attachedClients{err: errors.New("no answer")}}, false},
+		"nothing running":        {hostActivity{in(), attachedClients{}, commands(0)}, true},
+		"a close from a shell":   {hostActivity{in(), attachedClients{}, commands(1)}, false},
+		"agents at their prompt": {hostActivity{in(sessionsdomain.StateIdle, sessionsdomain.StateDone, sessionsdomain.StateBlocked, sessionsdomain.StateStopped), attachedClients{}, commands(0)}, true},
+		"an agent working":       {hostActivity{in(sessionsdomain.StateIdle, sessionsdomain.StateWorking), attachedClients{}, commands(0)}, false},
+		"a session starting":     {hostActivity{in(sessionsdomain.StateStarting), attachedClients{}, commands(0)}, false},
+		"a terminal attached":    {hostActivity{in(sessionsdomain.StateIdle), attachedClients{counts: map[string]int{"opp-1": 1}}, commands(0)}, false},
+		"tmux does not answer":   {hostActivity{in(), attachedClients{err: errors.New("no answer")}, commands(0)}, false},
 	} {
 		if got := tc.activity.Snapshot(context.Background()).Quiet(); got != tc.quiet {
 			t.Errorf("%s: quiet = %v, want %v", name, got, tc.quiet)

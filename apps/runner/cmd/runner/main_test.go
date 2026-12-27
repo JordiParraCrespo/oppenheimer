@@ -305,3 +305,132 @@ func TestAChildIsAnsweredAcrossADaemonRestart(t *testing.T) {
 		t.Errorf("%d agents were started, want the parent's and the child's: replacing the daemon leaves them running", starts)
 	}
 }
+
+// Sessions made and ended from a shell while the daemon runs are the daemon's
+// own: it keeps one it was not told of over the link, runs a child under it,
+// ends that child with it, and still has it right after a restart.
+// Breaks if a command changes the sessions in its own process beside a daemon
+// that holds them, which then does not know the new one and writes back an old
+// copy of a changed one.
+func TestTheDaemonHoldsWhatIsTypedOnTheHost(t *testing.T) {
+	m := newMachine(t)
+	m.pair()
+	stop := m.daemon()
+
+	id := m.create()
+	m.reads(id, "idle")
+	if kept := m.sessions("", "keep", id); !strings.Contains(kept, "comes back on its own") {
+		t.Errorf("keep printed %q", kept)
+	}
+	child := strings.TrimSpace(m.sessions(id, "run", "--name", "helper", "ask delete it"))
+	m.reads(child, "blocked")
+	if opened := m.sessions("", "window", id); !strings.Contains(opened, "window 1 opened") {
+		t.Errorf("window printed %q", opened)
+	}
+
+	if closed := m.sessions("", "close", id); !strings.Contains(closed, "pushed") {
+		t.Errorf("close printed %q", closed)
+	}
+	m.reads(id, "closed")
+	m.reads(child, "stopped")
+	stop()
+	m.daemon()
+	m.reads(id, "closed")
+	m.sessions("", "restart", child)
+	// It asks its question again.
+	m.reads(child, "blocked")
+}
+
+// The daemon's git reaches a remote with the ssh of the shell a command was
+// typed in, which the service does not have.
+// Breaks if a create or a close asked of the daemon loses the person's
+// ssh-agent, and a private repository with it.
+func TestTheDaemonsGitUsesTheShellsSSH(t *testing.T) {
+	m := newMachine(t)
+	m.pair()
+	m.daemon()
+	ssh := filepath.Join(m.home, "ssh.sh")
+	// Runs what git asked of the other end here: the last argument.
+	if err := os.WriteFile(ssh, []byte("#!/bin/sh\nfor ask; do :; done\nexec sh -c \"$ask\"\n"), 0o700); err != nil { //nolint:gosec // a program has to be executable
+		t.Fatal(err)
+	}
+	m.env = append(slices.Clone(m.env), "GIT_SSH_COMMAND="+ssh)
+	m.remote = "ssh://git@example.test" + m.remote
+	id := m.create()
+	if closed := m.sessions("", "close", id); !strings.Contains(closed, "pushed") {
+		t.Errorf("close printed %q", closed)
+	}
+}
+
+// Ctrl-C on a close leaves the daemon closing, and the command says that
+// rather than name a worktree that is about to go.
+func TestCtrlCOnACloseSaysTheRunnerGoesOn(t *testing.T) {
+	m := newMachine(t)
+	m.pair()
+	m.daemon()
+	id := m.create()
+	closing, out := m.closeWhilePushing(id, "sleep 2")
+	if err := closing.Process.Signal(syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	if err := closing.Wait(); err == nil {
+		t.Error("an interrupted close says it worked")
+	}
+	if !strings.Contains(out.String(), "goes on closing") || strings.Contains(out.String(), "worktree kept") {
+		t.Errorf("the interrupted close printed:\n%s", out)
+	}
+	m.reads(id, "closed")
+}
+
+// A daemon that stops while it pushes a closing session's branch ends the push
+// and says so to whoever asked, naming the worktree it kept; the close asked
+// again finishes.
+// Breaks if the daemon leaves the command halfway: its git goes on with nobody
+// holding the session, and the person reads that no runner is running.
+func TestADaemonThatStopsEndsACloseUnderWay(t *testing.T) {
+	m := newMachine(t)
+	m.pair()
+	stop := m.daemon()
+	id := m.create()
+	closing, out := m.closeWhilePushing(id, "sleep 30")
+	stop()
+	if err := closing.Wait(); err == nil {
+		t.Error("a close cut short says it worked")
+	}
+	for _, want := range []string{"worktree kept at", "The runner was stopping"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the close does not say %q:\n%s", want, out)
+		}
+	}
+
+	if err := os.Remove(filepath.Join(m.remote, "hooks", "pre-receive")); err != nil {
+		t.Fatal(err)
+	}
+	m.daemon()
+	if closed := m.sessions("", "close", id); !strings.Contains(closed, "pushed") {
+		t.Errorf("the second close printed %q", closed)
+	}
+}
+
+// closeWhilePushing starts `sessions close` and returns once its push is at the
+// remote, which does what the shell command says before it takes it.
+func (m *machine) closeWhilePushing(id, remoteDoes string) (closing *exec.Cmd, out *bytes.Buffer) {
+	m.t.Helper()
+	hook, pushing := filepath.Join(m.remote, "hooks", "pre-receive"), filepath.Join(m.home, "pushing")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\ntouch "+pushing+"\n"+remoteDoes+"\n"), 0o700); err != nil { //nolint:gosec // a hook has to be executable
+		m.t.Fatal(err)
+	}
+	closing, out = m.command(m.runner, "sessions", "close", id), &bytes.Buffer{}
+	closing.Stdout, closing.Stderr = out, out
+	if err := closing.Start(); err != nil {
+		m.t.Fatal(err)
+	}
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(pushing); err == nil {
+			return closing, out
+		}
+		if time.Now().After(deadline) {
+			m.t.Fatal("the close never pushed")
+		}
+	}
+}

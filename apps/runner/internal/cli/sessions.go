@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"strconv"
@@ -12,8 +14,11 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/config"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/localapi"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/filelock"
 )
 
 // CreateSessionOptions are `runner sessions create`'s flags.
@@ -39,14 +44,35 @@ func (a *App) CreateSession(ctx context.Context, out io.Writer, opts CreateSessi
 	if err != nil {
 		return err
 	}
-	session, err := a.Sessions.Create(ctx, sessionsapp.CreateInput{
-		Repo: opts.Repo, Remote: opts.Remote, BaseBranch: opts.Base, Branch: opts.Branch,
-		Existing: opts.Existing, Name: opts.Name, Agent: sessionsdomain.Agent(opts.Agent),
-		Owner: account,
-	})
-	if err != nil {
+	return a.changeSessions(ctx, func(daemon Delegation) error {
+		var session sessionsdomain.Session
+		if err := daemon.call(ctx, http.MethodPost, "/v1/sessions", localapi.CreateRequest{
+			Repo: opts.Repo, Remote: opts.Remote, Base: opts.Base, Branch: opts.Branch,
+			Existing: opts.Existing, Name: opts.Name, Agent: opts.Agent, Account: account, Shell: shellGit(),
+		}, &session); err != nil {
+			return err
+		}
+		return printCreated(out, session)
+	}, func() error {
+		session, err := a.Sessions.Create(ctx, sessionsapp.CreateInput{
+			Repo: opts.Repo, Remote: opts.Remote, BaseBranch: opts.Base, Branch: opts.Branch,
+			Existing: opts.Existing, Name: opts.Name, Agent: sessionsdomain.Agent(opts.Agent),
+			Owner: account,
+		})
+		if err != nil {
+			return err
+		}
+		err = printCreated(out, session)
+		// The next create's worktree is being checked out now; a process that
+		// exits under it leaves half a spare for the next one to throw away.
+		if a.Worktrees != nil {
+			a.Worktrees.Wait()
+		}
 		return err
-	}
+	})
+}
+
+func printCreated(out io.Writer, session sessionsdomain.Session) error {
 	p := newPrinter(out)
 	p.printf("session %s (%s)\n", session.ID, session.Name)
 	p.printf("branch   %s from %s\n", session.Branch, session.BaseBranch)
@@ -55,11 +81,6 @@ func (a *App) CreateSession(ctx context.Context, out io.Writer, opts CreateSessi
 	}
 	p.printf("folder   %s\n", session.Dir)
 	p.printf("attach   %s sessions attach %s\n", binaryName(), session.ID)
-	// The next create's worktree is being checked out now; a process that
-	// exits under it leaves half a spare for the next one to throw away.
-	if a.Worktrees != nil {
-		a.Worktrees.Wait()
-	}
 	return p.err
 }
 
@@ -85,11 +106,7 @@ func (a *App) sessionAccount(named string) (string, error) {
 
 // ListSessions prints what this host is running.
 func (a *App) ListSessions(ctx context.Context, out io.Writer) error {
-	// Refresh live sessions so the state is what the screen says now, not
-	// what it said when the runner last looked. A failed pass still returns
-	// the recorded list, and a listing that could not ask tmux is better than
-	// none.
-	sessions, _ := a.Sessions.RefreshAll(ctx)
+	sessions := a.listed(ctx)
 	if len(sessions) == 0 {
 		p := newPrinter(out)
 		p.println("no sessions on this host")
@@ -124,6 +141,34 @@ func (a *App) ListSessions(ctx context.Context, out io.Writer) error {
 	return nil
 }
 
+// listed is every session, its state read off its screen now rather than when
+// the runner last looked. A pass that fails still answers what is recorded: a
+// listing that could not ask tmux, or that finds another command at work, is
+// better than none.
+func (a *App) listed(ctx context.Context) []sessionsdomain.Session {
+	if daemon := a.daemonSocket(); daemon.answers(ctx) {
+		var out struct {
+			Sessions []sessionsdomain.Session `json:"sessions"`
+		}
+		if err := daemon.call(ctx, http.MethodGet, "/v1/sessions", nil, &out); err == nil {
+			return out.Sessions
+		}
+	}
+	release, free, err := filelock.TryAcquire(a.Paths.SessionsLock())
+	if err != nil || !free {
+		return a.Sessions.List()
+	}
+	defer release()
+	var sessions []sessionsdomain.Session
+	if err := a.changeHere(func() error {
+		sessions, _ = a.Sessions.RefreshAll(ctx)
+		return nil
+	}); err != nil {
+		return a.Sessions.List()
+	}
+	return sessions
+}
+
 // AttachSession hands this terminal to tmux. The runner's own PTY streaming
 // is for the browser; from a shell on the host, the right answer is to become
 // `tmux attach` rather than to proxy bytes through a second process.
@@ -151,8 +196,16 @@ func (a *App) AttachSession(id string, window int) error {
 
 // RestartSession recreates window 0 where the session ran.
 func (a *App) RestartSession(ctx context.Context, out io.Writer, id string) error {
-	session, err := a.Sessions.Restart(ctx, id)
-	if err != nil {
+	if err := namesSession(id); err != nil {
+		return err
+	}
+	var session sessionsdomain.Session
+	if err := a.changeSessions(ctx, func(daemon Delegation) error {
+		return daemon.call(ctx, http.MethodPost, sessionPath(id, "restart"), localapi.RestartRequest{Shell: shellGit()}, &session)
+	}, func() (err error) {
+		session, err = a.Sessions.Restart(ctx, id)
+		return err
+	}); err != nil {
 		return err
 	}
 	p := newPrinter(out)
@@ -168,7 +221,30 @@ type CloseSessionOptions struct {
 
 // CloseSession ends a session: push the branch, remove the worktree.
 func (a *App) CloseSession(ctx context.Context, out io.Writer, id string, opts CloseSessionOptions) error {
-	session, err := a.Sessions.Close(ctx, id, sessionsapp.CloseInput{Push: !opts.NoPush, Force: opts.Force})
+	if err := namesSession(id); err != nil {
+		return err
+	}
+	var session sessionsdomain.Session
+	err := a.changeSessions(ctx, func(daemon Delegation) error {
+		err := daemon.call(ctx, http.MethodPost, sessionPath(id, "close"), localapi.CloseRequest{
+			Push: !opts.NoPush, Force: opts.Force, Shell: shellGit(),
+		}, &session)
+		if ctx.Err() != nil {
+			return fmt.Errorf("the runner goes on closing session %s; `%s sessions ls` shows when it is closed: %w",
+				id, binaryName(), ctx.Err())
+		}
+		if err != nil {
+			// What is left of it, for the worktree to name below: read from
+			// disk, since the daemon may be the one that stopped.
+			if reloaded := a.Sessions.Reload(); reloaded == nil {
+				session, _ = a.Sessions.Get(id)
+			}
+		}
+		return err
+	}, func() (err error) {
+		session, err = a.Sessions.Close(ctx, id, sessionsapp.CloseInput{Push: !opts.NoPush, Force: opts.Force})
+		return err
+	})
 	p := newPrinter(out)
 	if err != nil {
 		// A kept worktree is worth printing even though the close failed:
@@ -198,8 +274,16 @@ func (a *App) CloseSession(ctx context.Context, out io.Writer, id string, opts C
 
 // OpenWindow adds a tab to a session: a plain shell in its worktree.
 func (a *App) OpenWindow(ctx context.Context, out io.Writer, id string) error {
-	window, err := a.Sessions.OpenWindow(ctx, id, sessionsapp.WindowInput{})
-	if err != nil {
+	if err := namesSession(id); err != nil {
+		return err
+	}
+	var window sessionsdomain.Window
+	if err := a.changeSessions(ctx, func(daemon Delegation) error {
+		return daemon.call(ctx, http.MethodPost, sessionPath(id, "windows"), nil, &window)
+	}, func() (err error) {
+		window, err = a.Sessions.OpenWindow(ctx, id, sessionsapp.WindowInput{})
+		return err
+	}); err != nil {
 		return err
 	}
 	p := newPrinter(out)
@@ -207,6 +291,45 @@ func (a *App) OpenWindow(ctx context.Context, out io.Writer, id string) error {
 		window.Index, binaryName(), id, window.Index)
 	return p.err
 }
+
+// endSessions ends every terminal the runner has on this host, or account's
+// when it names one, and answers the ones it ended beside what went wrong.
+func (a *App) endSessions(ctx context.Context, account string) (ended []string, err error) {
+	err = a.changeSessions(ctx, func(daemon Delegation) error {
+		var out localapi.Ended
+		if err := daemon.call(ctx, http.MethodPost, "/v1/sessions/end", localapi.EndRequest{Account: account}, &out); err != nil {
+			return err
+		}
+		ended = out.Sessions
+		return out.Failed.Err()
+	}, func() (err error) {
+		if account == "" {
+			ended, err = a.Sessions.EndAll(ctx)
+		} else {
+			ended, err = a.Sessions.ForAccount(account, nil).EndAll(ctx)
+		}
+		return err
+	})
+	return ended, err
+}
+
+// namesSession refuses what cannot be a session's id and would be another
+// route in a path: an unset `$ID`, `.` and `..`.
+func namesSession(id string) error {
+	if id == "" || id == "." || id == ".." {
+		return sessionsdomain.ErrInvalidInput.WithDetail("%q is not a session's id; `%s sessions ls` lists them", id, binaryName())
+	}
+	return nil
+}
+
+// sessionPath is what is done to a session, as a route of the daemon's socket.
+func sessionPath(id, action string) string {
+	return "/v1/sessions/" + url.PathEscape(id) + "/" + action
+}
+
+// shellGit is what git needs of the shell this command was typed in, for the
+// daemon to run it as this process would have.
+func shellGit() localapi.Shell { return config.Shell(sessionsdomain.ShellGit) }
 
 func (a *App) tmuxConfigPath() string { return a.Paths.Home + "/tmux.conf" }
 

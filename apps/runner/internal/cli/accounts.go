@@ -114,7 +114,7 @@ func (a *App) Unpair(ctx context.Context, in io.Reader, out io.Writer, account s
 	var errs []error
 	// Asked with none running too: a create cut short leaves a terminal, and
 	// is not one of the sessions listed.
-	ended, err := view.EndAll(ctx)
+	ended, err := a.endSessions(ctx, account)
 	if len(ended) > 0 {
 		p.printf("ended %d session(s)\n", len(ended))
 	}

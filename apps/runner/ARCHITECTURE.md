@@ -67,6 +67,16 @@ Reading, attaching and typing take none, and neither do adopting the sessions
 at start and ending every terminal of a host (`EndAll`), which must not wait on
 a stuck command.
 
+**One process changes them.** That is the daemon, which holds
+`run/sessions.lock` for as long as it runs. A command typed on the host
+(`cli/sessions_holder.go`) asks it over the local socket
+(`daemon/socket_lifecycle.go`); with no daemon, it takes the lock, reads the
+sessions again (`Reload`) and does the work itself. A command that changes a
+session goes through `changeSessions`, never straight to `a.Sessions`. The
+daemon's work for such a command is a `hostCommands` one: it outlives the
+client, holds an update back, and is cancelled and waited for when the daemon
+stops.
+
 `sessions/adapters/manifest` is the one adapter whose behaviour is **data**:
 one JSON manifest per agent (bundled with `go:embed`, overridable from
 `~/.oppenheimer/manifests/`) describing what that agent's terminal looks like

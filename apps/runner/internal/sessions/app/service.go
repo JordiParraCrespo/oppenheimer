@@ -144,6 +144,8 @@ type Service struct {
 	agentStarted  AgentHandoffs
 	readers       func(account string) (AccountReaders, bool)
 	now           func() time.Time
+	// rebooted is Options.Rebooted.
+	rebooted bool
 	// usage is what ReportUsage last sent of each session (usage.go).
 	usage usageReports
 }
@@ -172,33 +174,51 @@ func New(opts Options) (*Service, error) {
 		modelSettings: opts.ModelSettings,
 		transcripts:   opts.Transcripts, statusLines: opts.StatusLine, remoteControl: opts.RemoteControl, tools: opts.Tools, own: opts.OwnInstructions, freePort: opts.FreePort, wrappers: opts.Wrappers, clients: opts.Clients, agentOnHost: opts.AgentOnHost, agentReady: opts.AgentReady, agentStarted: opts.AgentStarted, readers: opts.Readers, now: now,
 	}
-	if opts.Store != nil {
-		loaded, err := opts.Store.Load()
-		if err != nil {
-			return nil, domain.ErrNotFound.WithDetail("read the session map: %v", err).WithCause(err)
-		}
-		for _, session := range loaded {
-			// A record with no place was made on the work folder's first
-			// layout, which this runner does not read (there is no migration).
-			if session.Place == "" {
-				continue
-			}
-			if session.State == domain.StateCreating {
-				if session.Unfinished != nil {
-					left := session.Clone()
-					s.entryLocked(session.ID).unfinished = &left
-				}
-				continue
-			}
-			e := s.entryLocked(session.ID)
-			e.session, e.known = session.Clone(), true
-			if opts.Rebooted && session.Keep && session.State.Live() {
-				s.keeper.lose(session.ID)
-			}
-		}
+	s.rebooted = opts.Rebooted
+	if err := s.load(); err != nil {
+		return nil, err
 	}
 	return s, nil
 }
+
+// load reads the session map from disk, in place of what the service holds.
+func (s *Service) load() error {
+	if s.store == nil {
+		return nil
+	}
+	loaded, err := s.store.Load()
+	if err != nil {
+		return domain.ErrNotFound.WithDetail("read the session map: %v", err).WithCause(err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clear(s.entries)
+	for _, session := range loaded {
+		// A record with no place was made on the work folder's first
+		// layout, which this runner does not read (there is no migration).
+		if session.Place == "" {
+			continue
+		}
+		if session.State == domain.StateCreating {
+			if session.Unfinished != nil {
+				left := session.Clone()
+				s.entryLocked(session.ID).unfinished = &left
+			}
+			continue
+		}
+		e := s.entryLocked(session.ID)
+		e.session, e.known = session.Clone(), true
+		if s.rebooted && session.Keep && session.State.Live() {
+			s.keeper.lose(session.ID)
+		}
+	}
+	return nil
+}
+
+// Reload reads the session map again, for a process that has just become the
+// one that changes this host's sessions: another may have changed them since
+// this one started. Nothing may be at work on a session yet.
+func (s *Service) Reload() error { return s.load() }
 
 // SetPublisher swaps the publisher after construction: the link that
 // forwards state changes is built after the service, by the composition
