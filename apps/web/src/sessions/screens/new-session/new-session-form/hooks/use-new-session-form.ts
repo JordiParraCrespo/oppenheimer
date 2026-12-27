@@ -1,5 +1,6 @@
+import { useSubscription } from '@oppenheimer/frontend-core/react';
 import { rememberedFolder } from '@oppenheimer/frontend-web';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { type UseFormReturn, useForm } from 'react-hook-form';
 import {
   type DraftSeed,
@@ -46,20 +47,18 @@ export function useNewSessionForm(seed?: DraftSeed): {
   // `subscribe` rather than `useWatch`, so remembering a pick does not
   // re-render the section that owns the form.
   const { subscribe, getValues, setValue } = form;
-  useEffect(
-    () =>
-      subscribe({
-        name: [...REMEMBERED_FIELDS],
-        formState: { values: true },
-        callback: ({ values }) => rememberDraft(values),
-      }),
-    [subscribe],
+  useSubscription(subscribe, () =>
+    subscribe({
+      name: [...REMEMBERED_FIELDS],
+      formState: { values: true },
+      callback: ({ values }) => rememberDraft(values),
+    }),
   );
 
   // The form store: a folder is a path on one machine, so a host pick takes
   // that host's last folder, or none. Only a change of host does: the host
   // chip writes the same id again when an address names it.
-  useEffect(() => {
+  useSubscription(subscribe, () => {
     let host = getValues('hostId');
     return subscribe({
       name: ['hostId'],
@@ -70,7 +69,7 @@ export function useNewSessionForm(seed?: DraftSeed): {
         setValue('folder', host ? (rememberedFolder(host)?.path ?? null) : null);
       },
     });
-  }, [subscribe, getValues, setValue]);
+  });
 
   return { form, fillable };
 }

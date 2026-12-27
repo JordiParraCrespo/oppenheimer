@@ -1,5 +1,5 @@
+import { useOncePer } from '@oppenheimer/frontend-core/react';
 import { useStoredList } from '@oppenheimer/frontend-web';
-import { useEffect } from 'react';
 import { OPEN_TABS_KEY, openTabOf, withTabOpen, withTabsOrdered } from '../lib/open-tabs';
 
 /**
@@ -14,9 +14,9 @@ import { OPEN_TABS_KEY, openTabOf, withTabOpen, withTabsOrdered } from '../lib/o
 export function useOpenTabs(shownKey: string | null) {
   const [stored, setStored] = useStoredList(OPEN_TABS_KEY);
   // Syncs the device's open tabs (localStorage) with the page on screen.
-  useEffect(() => {
+  useOncePer(shownKey, () => {
     if (shownKey !== null) setStored((keys) => withTabOpen(keys, shownKey));
-  }, [shownKey, setStored]);
+  });
   const keys = stored.filter((key) => openTabOf(key) !== null);
   return {
     keys: shownKey === null ? keys : withTabOpen(keys, shownKey),

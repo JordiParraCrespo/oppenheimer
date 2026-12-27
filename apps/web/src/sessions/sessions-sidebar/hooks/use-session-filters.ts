@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
+import { useState } from 'react';
 import {
   rememberSessionFilters,
   storedSessionFilters,
@@ -26,7 +27,7 @@ export function useSessionFilters(options: Record<SessionFacet, FilterOption[]>)
   if (kept !== JSON.stringify(stored)) setStored(filters);
 
   // localStorage: the filters as drawn, for the next visit on this device.
-  useEffect(() => rememberSessionFilters(kept), [kept]);
+  useOncePer(kept, () => rememberSessionFilters(kept));
 
   const update = (next: (current: SessionFilters) => SessionFilters) =>
     setStored((current) => next(withinOptions(current, options)));

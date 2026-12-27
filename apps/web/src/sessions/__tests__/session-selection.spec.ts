@@ -77,4 +77,20 @@ describe('useSessionSelectionStore', () => {
     });
     expect(store.ids()).toEqual([]);
   });
+
+  it('keeps the selection when a menu or a dialog took Escape, and stops listening once gone', () => {
+    const { result, unmount } = renderHook(() => useSessionSelectionStore(ORDER));
+    const store = result.current;
+    act(() => store.pick('a', 'toggle'));
+    const taken = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    taken.preventDefault();
+    act(() => {
+      window.dispatchEvent(taken);
+    });
+    expect(store.ids()).toEqual(['a']);
+
+    unmount();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(store.ids()).toEqual(['a']);
+  });
 });

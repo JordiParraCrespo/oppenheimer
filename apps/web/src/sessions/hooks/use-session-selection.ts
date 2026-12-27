@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { useGlobalEvent } from '@oppenheimer/design-system-web';
+import { useLatest } from '@oppenheimer/frontend-core/react';
+import { createContext, useContext, useState, useSyncExternalStore } from 'react';
 import {
   NO_SELECTION,
   pickSession,
@@ -13,8 +15,6 @@ export type SessionSelectionStore = {
   subscribe: (listener: () => void) => () => void;
   ids: () => readonly string[];
   pick: (id: string, how: SelectionPick) => void;
-  /** The rows as drawn, top to bottom: what a Shift-click spans. */
-  setOrder: (order: readonly string[]) => void;
   /**
    * Leaves exactly `ids` picked: what a bulk write left to try again. The
    * anchor goes with the rest, so the next Shift-click spans from a row the
@@ -32,9 +32,9 @@ export type SessionSelectionStore = {
   closeMenu: () => void;
 };
 
-function createSelectionStore(): SessionSelectionStore {
+/** `order` answers the rows as drawn, top to bottom: what a Shift-click spans. */
+function createSelectionStore(order: () => readonly string[]): SessionSelectionStore {
   let selection: SessionSelection = NO_SELECTION;
-  let order: readonly string[] = [];
   let menu: MenuPoint | null = null;
   const listeners = new Set<() => void>();
   const notify = () => {
@@ -52,10 +52,7 @@ function createSelectionStore(): SessionSelectionStore {
       return () => listeners.delete(listener);
     },
     ids: () => selection.ids,
-    pick: (id, how) => set(pickSession(selection, id, how, order)),
-    setOrder: (next) => {
-      order = next;
-    },
+    pick: (id, how) => set(pickSession(selection, id, how, order())),
     keep: (ids) => set(ids.length === 0 ? NO_SELECTION : { ids: [...ids], anchor: null }),
     clear: () => set(NO_SELECTION),
     menuAt: () => menu,
@@ -86,21 +83,16 @@ export const SessionSelectionContext = createContext<SessionSelectionStore | nul
  * new order never redraws a row.
  */
 export function useSessionSelectionStore(order: readonly string[]): SessionSelectionStore {
-  const [store] = useState(createSelectionStore);
-  // The store outside React learns the order React last drew; no row reads it until a click.
-  useEffect(() => store.setOrder(order));
+  const drawn = useLatest(order);
+  const [store] = useState(() => createSelectionStore(() => drawn.current));
 
-  // A window key listener: Escape leaves selection, unless something
+  // Escape leaves selection, unless something
   // opened over the list (a menu, a dialog) took the key first.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented && store.ids().length > 0) {
-        store.clear();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [store]);
+  useGlobalEvent('window', 'keydown', (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented && store.ids().length > 0) {
+      store.clear();
+    }
+  });
 
   return store;
 }
