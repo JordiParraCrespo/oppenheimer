@@ -53,7 +53,8 @@ out by the reader's offset (#61). A tombstone such as `deletedAt` is a plain
 `@Column` like any other date; TypeORM soft-delete is not used. A migration
 that adds a date column writes `timestamptz`. What holds the rule is
 `apps/api/src/__tests__/schema.integration.spec.ts`: it fails if any table the
-migrations build has a `timestamp without time zone` column.
+migrations build has a `timestamp without time zone` column. The practice
+`misdeclared-column` refuses a type typed by hand and `@DeleteDateColumn`.
 
 ## Entity conventions
 

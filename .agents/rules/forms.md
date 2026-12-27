@@ -102,7 +102,8 @@ The map translates the key, interpolating any other params; a `refine` that
 names no key reads as `validation.invalid`. Every issue code has a case, so
 nothing reaches a form in Zod's English. The one remaining exception is a
 check that states its own message (the IP-or-CIDR refine on API tokens): Zod
-never asks the map about it.
+never asks the map about it. A new one, in any schema of `packages/shared`, fails
+`pnpm check:practices` (`scripts/practices/message-in-schema.mjs`).
 
 ## Adding a message
 

@@ -168,11 +168,15 @@ page. An app with only the sign-in half would call `redirectSignedIn` from its
   `markdown`, `dictation`, `chat`, `desktop`, `visual`, `launch`, `stats` never import a
   middle or top concern.
 - `middle-below-top` — `layout`, `pairing` never import `shell` or
-  `auth`.
+  `auth`, nor each other.
+- `concern-has-a-layer` — a concern is a leaf, in the middle or on top.
 - `concerns-meet-at-their-index` — a concern reaches another only through
-  that concern's `index.ts`.
+  that concern's `index.ts`, never through `src/index.ts`.
 - `lib-has-no-jsx` — a concern's `lib/` may name React types but not import
   React for values.
-- `kit-knows-no-product` — nothing here imports `@oppenheimer/frontend-consumer`
-  or any other product package.
+- `kit-knows-no-product` — nothing here imports `@oppenheimer/frontend-consumer`,
+  any other product package or `@oppenheimer/api-client`.
 - `kit-knows-no-app` — nothing here imports `apps/`.
+
+`pnpm check:structure` holds the rest of a concern's shape: its kind
+directories, its `index.ts`, a `use-*` name in `hooks/` and no `.tsx` in `lib/`.

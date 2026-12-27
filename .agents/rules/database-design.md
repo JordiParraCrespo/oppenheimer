@@ -315,7 +315,11 @@ Design for the table at a hundred times today's size.
   timestamp, one in the future, a file named apart from its class, and a
   skeleton still marked `TODO(migration:new)`. Never rename a migration that
   may have run: TypeORM records it by class name, and a renamed one runs
-  again.
+  again. Nor change what one on `main` runs, or a table in `initial-schema/`,
+  since a database that ran it never gets the change. The exception is one that
+  fails on a deployment's rows: it never ran there, and a new one would wait
+  behind it, so mend it in place, to the same schema, with what stopped it above
+  its class (`// allow(rewritten-migration): <why>`).
 - `down()` reverses `up()` exactly: drop in reverse order, and restore data a
   backfill moved.
 - Statements that can run twice without harm when practical: `IF NOT EXISTS`,
@@ -362,7 +366,7 @@ Design for the table at a hundred times today's size.
   5000))`. The plan is a `Tid Scan` under an index-driven `InitPlan`. The
   tempting `WHERE "id" IN (SELECT "id" ... LIMIT 5000)` plans as a hash semi
   join over a sequential scan of the whole table, on every batch (checked on
-  Postgres 16).
+  Postgres 16), and the practice `batch-scans-table` refuses it.
 - **The migration is the source of truth**, and the ORM entity mirrors it:
   every column's type, length, nullability and default; every unique
   (`@Unique('UQ_...', [...])`); every `CHECK` (`@Check('CHK_...', ...)`);

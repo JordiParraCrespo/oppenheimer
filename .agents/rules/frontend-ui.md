@@ -259,6 +259,13 @@ format by hand and rely on the typecheck.
   a role colour from the database) get a line-level disable, not a rewrite.
 - `require-static-classes` is off: shared class constants are the convention.
 
+What the two rules refuse by name fails `pnpm check:practices`
+(`scripts/practices/forbidden-class.mjs`): a weight above `font-semibold`, a
+colour of Tailwind's own, gradient text, `transition-all`, and an animation or a
+duration that reduced motion does not stop. In the console it also refuses `dark:`,
+a colour by its number, and shadcn's `text-foreground`, `text-muted-foreground`
+and `bg-muted`. The rest of them needs an eye.
+
 Every rule sits at `warn` while inherited findings are worked off, so
 `pnpm ci:local` prints a finding and does not fail on it: read what it says of your
 own lines. Promote a rule to `error` in `oxlint.design.json` once its count reaches

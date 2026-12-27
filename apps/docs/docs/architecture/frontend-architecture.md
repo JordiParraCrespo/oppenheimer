@@ -130,8 +130,8 @@ persistence policy.
   `domain-knows-no-platform`, `kit-knows-no-product`, `features-are-islands`,
   `routes-compose`, `forms-and-components-stay-pure`, `one-product-per-app`.
 - `pnpm check:structure` — feature names against the module lists, the kind
-  directories, the route line cap, and app files whose basename the kit already
-  ships.
+  directories and what a file of each is, the route line cap, and app files whose
+  basename the kit already ships.
 - Biome — `useEffect` outside `hooks/`, nested component definitions, and the
   manual memo imports the React Compiler makes unnecessary.
 - `pnpm check:practices` — the written rules that a script can see in the code: a

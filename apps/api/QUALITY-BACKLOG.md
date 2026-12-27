@@ -24,14 +24,16 @@ violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 ### From the audit
 
 **A-19 · Contract documentation has holes.** P3. *Measured.* New code is held by the
-practices `undocumented-failure`, `undescribed-operation` and `undescribed-null`;
-what is left is in their ledgers. Of 408 operations, 53 have no description, down
-from 81: most in `admin`, `organizations`, `users` and `profile`. Of these, 34 write,
-and the ledger lists the 26 that say nowhere on the route what they refuse. Four
-routes with an id in the path document no 4xx but 401 and 403 (`releaseCloudReply`,
-`confirmCloudReply` and the two Google connection removals); each says in its
-description or its answer that an unknown id does nothing.
-*Accept:* the three ledgers are empty. Describe a property only when its name does not
+practices `undocumented-failure`, `undescribed-operation`, `misdescribed-answer` and
+`undescribed-null`; what is left is in their ledgers. Of 408 operations, 53 have no
+description, down from 81: most in `admin`, `organizations`, `users` and `profile`. Of
+these, 34 write, and 26 of them say nowhere on the route what they refuse: they are the
+ledger of `undescribed-operation`. That of `misdescribed-answer` is 15 routes that send
+a 201 and describe a 200. Four routes with an id in the path document
+no 4xx but 401 and 403 (`releaseCloudReply`, `confirmCloudReply` and the two Google
+connection removals); each says in its description or its answer that an unknown id
+does nothing.
+*Accept:* the four ledgers are empty. Describe a property only when its name does not
 say enough.
 
 **A-20 · Large files.** P3, open by choice. *Measured.*
@@ -74,6 +76,7 @@ way.
 | B-07 | Changing only a task's time, or an event's hours, can undo a move made seconds earlier | `tasks`, `calendar`, the console's forms | P3, reported |
 | B-08 | A bot is not told when a pull request's files, comments or activity were cut short, and the note for a cut-short repository list does not name the 10,000 limit, so some replies blame permissions | `bots-chat/application/github` | P3, reported |
 | B-09 | A GitHub token's scope stops at 1,000 repositories and cannot say so without a new column | `github` | P3, reported |
+| B-10 | Three classes make a folder for each call of the bots' engine and remove it, though the engine makes its own when it is given no `scratchDir`. Leave it out of the calls and of `BotTurnRunIo`, then delete their three entries under `only-adapters-do-io` in `.dependency-cruiser.cjs` and in `module-boundary-rules.spec.ts` | `bot-completion.resolver.ts`, `bot-subagent-runner.factory.ts` and `bot-turn-key-failover.resolver.ts` in `bots-chat/application/turns`, `bots-chat/commands/run-bot-turn` | P3, read |
 
 ## Closed
 
@@ -160,7 +163,7 @@ node scripts/check-api-structure.mjs                 # modules, and the 22 holds
 pnpm --filter @oppenheimer/api arch                  # boundaries
 node scripts/check-duplication.mjs --list            # copied code, largest first
 node scripts/check-practices.mjs --only raw-time --list                # A-25, and --only clock-in-domain
-node scripts/check-practices.mjs --only undocumented-failure --list    # A-19, and the other two
+node scripts/check-practices.mjs --only undocumented-failure --list    # A-19, and the other three
 # A-19: operations with no description
 node -p "Object.values(require('./apps/api/openapi.json').paths).flatMap(Object.values).filter((o) => o.responses && !o.description).length"
 ```

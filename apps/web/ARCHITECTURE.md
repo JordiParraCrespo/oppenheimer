@@ -57,9 +57,10 @@ the kernel or the kit imports it back.
 | `lib/` | types, mappers, constants; no JSX | no | no | `sessions/lib/session-groups.ts` |
 | `__tests__/` | Vitest + Testing Library specs | — | — | — |
 
-`forms-and-components-stay-pure` is the cruiser rule behind the two "no"
-columns: the section, dialog or screen above them fetches and passes the
-result down.
+`forms-and-components-stay-pure` and `lib-stays-pure` are the cruiser rules
+behind the two "no" columns: the section, dialog or screen above them fetches
+and passes the result down. `pnpm check:structure` fails a form or a component
+that calls a hook which reads.
 
 ## A route file composes
 
@@ -166,21 +167,26 @@ makes a new feature name legal. Anything else has to become a module of
 
 - `no-circular` — no import cycles, type-only edges excepted.
 - `features-are-islands` — a feature never imports another feature.
+- `features-below-routes` — a feature never imports a route or a provider.
 - `routes-compose` — a route never imports a feature's `forms/`, `components/`
   or `hooks/`.
-- `forms-and-components-stay-pure` — neither touches the query port or the router.
+- `forms-and-components-stay-pure` — neither touches the query port or the router,
+  nor imports a section or a screen.
+- `lib-stays-pure` — neither does a feature's `lib/`, types excepted. The three
+  files from before are in `.dependency-cruiser.cjs`, each with its reason.
 - `lib-has-no-jsx` — a feature's `lib/` imports `react` for types only.
 - `providers-mount-dialogs` — `src/providers/` imports a feature's `dialogs/`
   and nothing else of a feature.
 - `features-query-through-the-product` — a feature never imports
-  `@tanstack/react-query` outside its tests; it reads and writes through the
-  product package's hooks.
+  `@tanstack/react-query` or `@oppenheimer/api-client` outside its tests; it
+  reads and writes through the product package's hooks.
 - `one-product-per-app` — this app is the consumer product and loads no other
   product package.
 - `kit-through-its-entry` — `@oppenheimer/frontend-web` by its package name only.
 
 `pnpm check:structure` — the layout and the render rules this document states
-that a cruiser cannot see: feature names and kinds, the route cap, what may sit
+that a cruiser cannot see: feature names and kinds, what a file of each kind is,
+the route cap, what may sit
 in `src/lib/`, and where a query is subscribed. `scripts/check-frontend-structure.mjs`
 is the list.
 

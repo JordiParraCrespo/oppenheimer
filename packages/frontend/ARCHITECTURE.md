@@ -237,7 +237,11 @@ in `packages/tsconfig/depcruise/`.
 
 - `no-circular` — no import cycles.
 - `domain-knows-no-react` — `src/modules/` never imports `src/react/`,
-  `react` or `@tanstack/react-query`.
+  `react`, `@tanstack/react-query` or the package's own root, which is both.
+- `kernel-without-react` (consumer) — `modules/` and `di/` import the kernel
+  as `@oppenheimer/frontend-core/kernel`, never its root or `/react`.
+- `repositories-call-the-api` — `src/react/` never imports the API client; a
+  repository in `modules/` calls it.
 - `kernel-knows-no-product` (core) — the kernel never imports a product.
 - `products-never-meet` (consumer) — a product never imports another product
   package; a meeting point is a kernel contract.
@@ -255,23 +259,31 @@ in `packages/tsconfig/depcruise/`.
 - `no-circular`.
 - `leaves-stay-leaves` — a leaf concern never imports a middle or top one.
 - `leaves-import-no-leaf` (`mobile`) — a leaf concern never imports another leaf.
-- `middle-below-top` — a middle concern never imports a top one.
+- `middle-below-top` — a middle concern never imports a top one, nor another
+  middle one.
+- `concern-has-a-layer` — a concern is in one of the kit's three lists.
 - `concerns-meet-at-their-index` — a concern imports another only through
-  that concern's `index.ts`.
+  that concern's `index.ts`, never through the kit's own root.
 - `lib-has-no-jsx` — a concern's `lib/` imports `react` for types only.
-- `kit-knows-no-product` — nothing imports a product package.
+- `kit-knows-no-product` — nothing imports a product package or the API client.
 - `kit-knows-no-app` — nothing imports `apps/`.
 
 `frontend-app.cjs` (`apps/web`, `apps/mobile`): `no-circular`, `features-are-islands`,
-`routes-compose`, `forms-and-components-stay-pure`, `lib-has-no-jsx`,
+`features-below-routes`, `routes-compose`, `forms-and-components-stay-pure`,
+`lib-stays-pure`, `lib-has-no-jsx`,
 `providers-mount-dialogs`, `features-query-through-the-product`,
-`one-product-per-app`, `kit-through-its-entry`. Their meaning is in
-`.agents/rules/frontend-architecture.md`.
+`one-product-per-app`, `kit-through-its-entry`. Their meanings are in
+[`apps/web/ARCHITECTURE.md`](../../apps/web/ARCHITECTURE.md), "What the checkers enforce".
 
 `pnpm check:structure` (`scripts/check-frontend-structure.mjs`) checks the
-shapes the cruiser cannot: feature names against the module lists, kind
-directories, the route line cap, app files the kit already ships, a query a
-screen holds for one child, two components in one app file, TanStack's own
+shapes the cruiser cannot: feature names against the module lists, the kind
+directories of a feature and of a kit's concern, what a file of a kind is (a
+`use-*` name in `hooks/`, no markup in `lib/`, a feature's specs in
+`__tests__/` and its dialogs in `dialogs/`), the `index.ts` of a concern, the
+route line cap, app files the kit already ships, a query a
+screen holds for one child, a form or a component that calls a hook which
+reads, two components in one app file, a section that
+never says its Suspense read failed later, TanStack's own
 `useQuery` in a package's React layer (the core's shares entities), a
 `refetchInterval` anywhere but the product package's `live-poll.ts`, and that
 every package here carries a `README.md`, an `AGENTS.md` linking a rule file,

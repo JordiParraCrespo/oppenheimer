@@ -49,17 +49,17 @@ no sub-directory inside a kind.
 | Kind | What goes there | Fetch? | Router? | Example in this app |
 | --- | --- | --- | --- | --- |
 | `screens/` | the page body a route mounts | yes | yes | `auth/screens/login.tsx` |
-| `sections/` | a pane, a card group, a list | yes | yes | — none yet in this app |
+| `sections/` | a pane, a card group, a list | yes | yes | `automations/sections/automations-list.tsx` |
 | `dialogs/` | one sheet or modal per file, owning its mutation | yes | yes | — none yet in this app |
 | `forms/` | React Hook Form over a shared Zod schema; props in, `onSubmit` out | no | no | `auth/forms/login-form.tsx` |
-| `components/` | entity UI: a row, a header, a pill | no | no | — none yet in this app |
-| `hooks/` | `use-*.ts` over queries and UI state; the only home of an effect | yes | yes | — none yet in this app |
-| `lib/` | types, mappers, constants; no JSX | no | no | `profile/lib/initials.ts` |
+| `components/` | entity UI: a row, a header, a pill | no | no | `sessions/components/session-row.tsx` |
+| `hooks/` | `use-*.ts` over queries and UI state; the only home of an effect | yes | yes | `automations/hooks/use-run-now.ts` |
+| `lib/` | types, mappers, constants; no JSX | no | no | `sessions/lib/session-filters.ts` |
 | `__tests__/` | Vitest specs | — | — | — |
 
-`forms-and-components-stay-pure` is the cruiser rule behind the two "no"
-columns: the screen above them fetches and passes the result down. On mobile
-that matters twice over — `register()` has no DOM ref to take, so a form is
+`forms-and-components-stay-pure` and `lib-stays-pure` are the cruiser rules
+behind the two "no" columns: the screen or section above them fetches and passes
+the result down. On mobile that matters twice over — `register()` has no DOM ref to take, so a form is
 `Controller` per field and nothing else.
 
 ## A route file composes
@@ -122,22 +122,28 @@ Anything else has to become a module of `@oppenheimer/frontend-consumer` first.
 
 - `no-circular` — no import cycles, type-only edges excepted.
 - `features-are-islands` — a feature never imports another feature.
+- `features-below-routes` — a feature never imports a route.
 - `routes-compose` — a route never imports a feature's `forms/`, `components/`
   or `hooks/`.
 - `forms-and-components-stay-pure` — neither touches the query port or
-  `expo-router`.
+  `expo-router`, nor imports a section or a screen.
+- `lib-stays-pure` — neither does a feature's `lib/`, types excepted.
 - `lib-has-no-jsx` — a feature's `lib/` imports `react` for types only.
 - `features-query-through-the-product` — a feature never imports
-  `@tanstack/react-query` outside its tests; it reads and writes through the
-  product package's hooks.
+  `@tanstack/react-query` or `@oppenheimer/api-client` outside its tests; it
+  reads and writes through the product package's hooks.
 - `one-product-per-app` — this app is the consumer product and never loads
   `@oppenheimer/frontend-admin`.
 - `kit-through-its-entry` — `@oppenheimer/frontend-mobile` by its package name or one
   of its published subpaths, never by a path into `src/`.
 
 `pnpm check:structure` — feature names against the module lists above, the kind
-directories, no barrel and no sub-directory inside a kind, the 120-line route
+directories, no barrel and no sub-directory inside a kind, what a file of each
+kind is (a `use-*` name in `hooks/`, no markup in `lib/`, a sheet in `dialogs/`,
+a spec in `__tests__/`, a form or a component that calls no hook which reads),
+one component per file, the 120-line route
 cap, the `lib/` allowlist, no app file whose basename the kit already ships,
+no `refetchInterval`, a section that says when its Suspense read fails later,
 and that this app carries a README, an AGENTS.md linking a rule file, and this
 document.
 

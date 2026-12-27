@@ -631,7 +631,7 @@ The observable subscribes to user and optional workspace audiences, then announc
 
 ### Cross-cutting code outside the 38 modules
 
-**Config.** [app.module.ts](../../../../apps/api/src/app.module.ts) gathers configuration sections. [hosts.config.ts](../../../../apps/api/src/config/hosts.config.ts) illustrates configuration parsing and readiness helpers. Keep one validated owner per setting. Document defaults, units and restart requirements in the root example. Build table-driven tests for omitted, empty, zero, invalid and conflicting values. Extend the environment-coverage fixture to model package removal on a long-lived checkout.
+**Config.** [app.module.ts](../../../../apps/api/src/app.module.ts) gathers configuration sections. [hosts.config.ts](../../../../apps/api/src/config/hosts.config.ts) illustrates configuration parsing and readiness helpers. Keep one validated owner per setting. Document defaults, units and restart requirements in the root example. Build table-driven tests for omitted, empty, zero, invalid and conflicting values.
 
 **Bootstrap and OpenAPI.** Compare [main.ts](../../../../apps/api/src/main.ts), [openapi-document.ts](../../../../apps/api/src/openapi-document.ts) and [generate-openapi.ts](../../../../apps/api/src/generate-openapi.ts) whenever the root module changes. Generating docs should not start workers, open provider connections or need live databases. Compare the configured route set and public schemas in a controlled fixture. Build generated clients from the same commit, then run representative consumers.
 
@@ -817,6 +817,6 @@ Derived from the current structure checker. The descriptions summarize the exist
 
 ## Appendix C · Source of truth
 
-Start with [the module graph](../../../../apps/api/module-graph.json), [structure checker](../../../../scripts/check-api-structure.mjs), [architecture checks](../../../../apps/api/.dependency-cruiser.cjs), [unit configuration](../../../../apps/api/vitest.config.ts), [environment scan](../../../../apps/api/src/__tests__/environment-coverage.spec.ts), [CI plan](../../../../scripts/ci/plan.mjs) and [eval instructions](../../../../scripts/evals/README.md). Consult the original local feedback for motivation. Current code, reproducible tests and public contracts take precedence over a historical example.
+Start with [the module graph](../../../../apps/api/module-graph.json), [structure checker](../../../../scripts/check-api-structure.mjs), [architecture checks](../../../../apps/api/.dependency-cruiser.cjs), [unit configuration](../../../../apps/api/vitest.config.ts), [environment scan](../../../../scripts/environment-coverage.test.mjs), [CI plan](../../../../scripts/ci/plan.mjs) and [eval instructions](../../../../scripts/evals/README.md). Consult the original local feedback for motivation. Current code, reproducible tests and public contracts take precedence over a historical example.
 
 This specification leaves the application unchanged. The first implementation milestone is complete only after the relevant failure is pinned by a test, the change passes its owner checks and the regression can no longer be reproduced.

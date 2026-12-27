@@ -110,8 +110,11 @@ Decisions worth knowing before you argue with them:
 
 > **Enforced by** `pnpm check:api-structure` (where a file lives, its name, the
 > caps), `pnpm --filter @oppenheimer/api arch` (what it may import) and the
-> practices `decision-outside-domain`, `clock-in-domain`, `unregistered-class` and
-> `unknown-setting` (a config no module loads, a key it does not have).
+> practices `controller-skips-the-bus` (what a controller is handed),
+> `decision-outside-domain`, `clock-in-domain`, `block-without-its-base`,
+> `unregistered-class` and `unknown-setting` (a config no module loads, a key it does
+> not have, `getOrThrow` on one that may be missing, `process.env` in a module, a lookup
+> in a handler's method).
 > **Status:** shipped. No domain file loads the ddd root, and
 > `domain-loads-ddd-domain` in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs)
 > excuses none.
@@ -304,8 +307,10 @@ events to stage. A write of several statements that may carry none uses
 `outbox.transaction`.
 
 > **Enforced by** integration specs against a real Postgres, module by module, and
-> the practices `unlocked-save` (TypeORM's `save` only on a row the same method
-> locked) and `count-then-insert`. That two edits both hold takes a spec.
+> the practices `unlocked-save` (TypeORM's `save`, and an `update`, `set` or `upsert` of
+> the whole record, only on a row the same method locked),
+> `statement-skips-transaction` (every statement on the `manager`) and
+> `count-then-insert`. That two edits both hold takes a spec.
 > **Status:** shipped. Repositories no longer save an existing row from a stale copy:
 > users, roles and settings save under a row lock, feature flags and their
 > segments under one lock for all flag writes, and the rest use one of the
@@ -344,8 +349,8 @@ pnpm --filter @oppenheimer/api migration:revert
   migration that drops, renames, retypes or tightens something, or rewrites rows,
   says above the statement why the previous release still works:
   `// allow(breaking-migration): <why>`.
-- **Never rename a migration that may have run.** The database remembers it
-  by class name.
+- **Never rename a migration that may have run, nor change what it runs.** The
+  database remembers it by class name, and runs it once.
 - A migration that edits a role's permissions bumps the counter that caches
   them ([`rbac-roles.md`](../../.agents/rules/rbac-roles.md)).
 - Points in time are `timestamptz`; every foreign key has an index behind it.
@@ -360,9 +365,12 @@ runs up, down and up again on a scratch database.
 > [`schema.integration.spec.ts`](./src/__tests__/schema.integration.spec.ts)
 > (the design rules in [`schema-rules.ts`](./src/__tests__/schema-rules.ts), entities
 > that say what the migrations built, every `down()`) and the practices
-> `hand-picked-migration` (a new one's timestamp and folder) and `breaking-migration`,
-> which asks a new one for the reason. Whether the reason is true, and whether a new
-> constraint refuses what the previous release writes, is a reviewer's question.
+> `hand-picked-migration` (a new one's timestamp, folder and header),
+> `rewritten-migration` (any change of what one on `main` runs or is called),
+> `misdeclared-column` (what an entity says of a date and of a column's name) and
+> `breaking-migration`, which asks a new one for the reason. Whether the reason is
+> true, and whether a new constraint refuses what the previous release writes, is a
+> reviewer's question.
 > **Status:** shipped.
 > Rules: [`database-design.md`](../../.agents/rules/database-design.md),
 > [`typeorm.md`](../../.agents/rules/typeorm.md).
@@ -513,13 +521,15 @@ generated client would otherwise leave out of its type.
 > `mapper-over-cap`, `mapper-imports-domain-event`),
 > [`openapi-document.spec.ts`](./src/__tests__/openapi-document.spec.ts), the
 > CI step "API document and client are current" and the practices
-> `hand-built-response`, `mapper-decides` and `command-returns-entity`.
+> `undecorated-field`, `unparsed-body`, `hand-built-response`, `hand-built-entity`,
+> `mapper-decides` and `command-returns-entity`.
 > **Status:** partial. No mapper is over the cap, but older controllers and handlers
 > write a response out as a literal, and older mappers still pick a default or a
 > state: both are in ledgers, so do not copy them. A command answers an id or
 > nothing, and what no query can read back; the older ones that answer an entity are
-> in a ledger too. The repository is on one Zod, version 4. Nothing refuses
-> `z.string().uuid()` in a DTO; a reviewer does.
+> in a ledger too. The repository is on one Zod, version 4, and the practice
+> `zod-own-format` refuses its `uuid()`, `datetime()` and `url()` in a schema of
+> `@oppenheimer/shared` or a request DTO.
 
 ## 8. Errors
 
@@ -650,7 +660,8 @@ A metric is a `ModuleMetrics` constant, registered with
 
 > **Enforced by** the type of each builder and its spec, and the practice
 > `log-shape`: a fixed message, an error through `loggedError` or `loggedStack`, no
-> field named for a person's words, address or credential. No check requires a builder.
+> field named for a person's words, address or credential, no `url` or `query` of a
+> request, and no `console.*`. No check requires a builder.
 > **Status:** shipped; the few older calls that break the shape are in the ledger. Of
 > the jobs that fail for good only a refused email is logged:
 > `job-failure-reporting.adapter.ts` tells the error tracker, where there is one.
@@ -1057,11 +1068,11 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 
 | Rule | Held by | Exceptions live in |
 | --- | --- | --- |
-| directories, file names, slices, caps | `pnpm check:api-structure` | `LEDGER` in [`check-api-structure.mjs`](../../scripts/check-api-structure.mjs) |
+| directories, the names of files and of controllers, slices, caps | `pnpm check:api-structure` | `LEDGER` in [`check-api-structure.mjs`](../../scripts/check-api-structure.mjs) |
 | response DTOs built in mappers, bounded lists | `pnpm check:api-structure` | the same |
 | which module may import which | `pnpm check:api-structure` | [`module-graph.json`](./module-graph.json) |
 | no cycle between modules, kernel aside | `pnpm check:api-structure` | none |
-| layers, ports, purity, kernel, no tests in production, the error reporter loads no Nest | `pnpm --filter @oppenheimer/api arch` | `pathNot` entries that name a file in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs), each with its reason |
+| layers, ports, purity, input and output behind adapters (but for what a `*.util.ts` or a `*.config.ts` of `infrastructure/` does), kernel, no tests in production, the error reporter loads no Nest | `pnpm --filter @oppenheimer/api arch` | `pathNot` entries that name a file in [`.dependency-cruiser.cjs`](./.dependency-cruiser.cjs), each with its reason |
 | each of those rules is an error and refuses what it should, and a new one needs a case | `module-boundary-rules.spec.ts` | two rules with a test of their own, named in the spec |
 | `main.ts` loads the error reporter first | `module-boundary-rules.spec.ts` | none |
 | what a backend package's types expose | `pnpm check:public-api` | `ALLOWED` in [`check-backend-public-api.mjs`](../../scripts/check-backend-public-api.mjs) |
@@ -1077,7 +1088,7 @@ stored data has no rollback but the dump; put it in a pull request of its own.
 | a module's own errors raised as named classes | `named-errors.spec.ts` | lists in the spec |
 | one owner per cache namespace | `cache-key-owners.spec.ts` | the list in the spec |
 | every method of a port on its fake | `port-fakes.spec.ts` | none |
-| migrations: names, timestamps, folders, `down()`, the previous release still works | `migration-timestamps.spec.ts`, `schema.integration.spec.ts`, the practices `hand-picked-migration` and `breaking-migration` | `// allow(breaking-migration): <why>` above the statement |
+| migrations: names, timestamps, folders, headers, `down()`, the previous release still works | `migration-timestamps.spec.ts`, `schema.integration.spec.ts`, the practices `hand-picked-migration`, `rewritten-migration` and `breaking-migration` | `// allow(<id>): <why>` above the statement that takes something away (`breaking-migration`), or above the class of one on `main` that fails on a deployment's rows (`rewritten-migration`) |
 | the schema they build: types, keys, indexes, names, entities that say the same | `schema.integration.spec.ts` | [`schema-rules.ts`](./src/__tests__/schema-rules.ts) and a list in the spec |
 | prompts current, used and out of strings | `prompt-files.spec.ts`, `pnpm check:prompt-strings` | `LEDGER` in [`check-prompt-strings.mjs`](../../scripts/check-prompt-strings.mjs) |
 | the practices the sections above name | `pnpm check:practices`, one file each in [`scripts/practices/`](../../scripts/practices/) | `<id>.ledger.json` beside it, or a reason in the code |

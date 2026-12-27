@@ -77,6 +77,9 @@ features/<module>/
   a chunk.
 - Filenames are kebab-case with no kind suffix; the directory is the kind.
 
+`pnpm check:structure` fails a file that is not what its directory says, in the
+console and in the phone app.
+
 ## Imports flow one way
 
 ```
@@ -88,14 +91,15 @@ shared ─► core ─► consumer ─► apps/web
   one project before anyone noticed. What two features need moves to the
   kit when the second consumer appears, never before.
 - `forms/` and `components/` never import `@oppenheimer/frontend-*/react`,
-  `@tanstack/react-query` or `@tanstack/react-router`. The
+  `@tanstack/react-query`, `@tanstack/react-router`, a section or a screen, nor
+  call a hook of the feature or the kit that reads (`pnpm check:structure`). The
   section, dialog or screen above them fetches and passes the result down.
 - A route file composes: it imports `screens/`, `sections/` and `dialogs/`,
   reads `lib/` for a search schema, and stays under 120 lines. A 680-line route was a page that had moved
   in.
 - The kernel never imports the product package, and the kit imports only the
   kernel. `pnpm arch` fails either way.
-- A feature never imports React Query outside its tests
+- A feature never imports React Query or the API client outside its tests
   (`features-query-through-the-product`); it reads and writes through the
   product package's hooks.
 - `src/providers/` imports a feature's `dialogs/` and nothing else of a
@@ -117,7 +121,8 @@ shared ─► core ─► consumer ─► apps/web
 `pairing`. A concern is named after what it does, never after a product
 module. Each
 concern has an `index.ts`; a concern imports another only through it. The
-concerns are layered (leaves → middle → top) and `pnpm arch` holds the order.
+concerns are layered (leaves → middle → top) and `pnpm arch` holds the order;
+`pnpm check:structure` holds their kinds and that `index.ts`.
 A concern that needs a product hook is a feature, not kit.
 
 ## Render rules
@@ -195,7 +200,8 @@ name the jobs and split *those*.
   system. Biome forbids `useEffect` anywhere else.
 - **The React Compiler is on** in the app. No manual `useMemo`,
   `useCallback` or `memo` outside `hooks/` (where a library may need a stable
-  identity). Biome forbids the import.
+  identity). Biome forbids the import, and `React.useMemo` or `React.useEffect`
+  through the namespace too (`biome-plugins/react-through-its-namespace.grit`).
 
   It is an optimisation, not the structure. It memoises a badly-shaped
   component into a clean profile — measured, it took the permission picker

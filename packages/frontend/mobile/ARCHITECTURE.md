@@ -123,11 +123,16 @@ errors for an app, so neither Expo app inherits a reporter from this package.
 - `leaves-stay-leaves` — `platform`, `theme`, `analytics`, `forms` never
   import `i18n`, `layout` or `auth`.
 - `leaves-import-no-leaf` — a leaf never imports another leaf.
-- `middle-below-top` — `i18n` and `layout` never import `auth`.
+- `middle-below-top` — `i18n` and `layout` never import `auth`, nor each
+  other.
+- `concern-has-a-layer` — a concern is a leaf, in the middle or on top.
 - `concerns-meet-at-their-index` — a concern reaches another only through
-  that concern's `index.ts`.
+  that concern's `index.ts`, never through `src/index.ts`.
 - `lib-has-no-jsx` — a concern's `lib/` may name React types but not import
   React for values.
-- `kit-knows-no-product` — nothing here imports `@oppenheimer/frontend-consumer`
-  or `@oppenheimer/frontend-admin`.
+- `kit-knows-no-product` — nothing here imports `@oppenheimer/frontend-consumer`,
+  `@oppenheimer/frontend-admin` or `@oppenheimer/api-client`.
 - `kit-knows-no-app` — nothing here imports `apps/`.
+
+`pnpm check:structure` holds the rest of a concern's shape: its kind
+directories, its `index.ts`, a `use-*` name in `hooks/` and no `.tsx` in `lib/`.

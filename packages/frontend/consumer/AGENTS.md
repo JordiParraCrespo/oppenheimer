@@ -65,9 +65,10 @@ pnpm --filter @oppenheimer/frontend-consumer build   # the apps import dist/
   platform code; `domain-knows-no-platform` fails.
 - Importing the kernel's root (`@oppenheimer/frontend-core`) in `src/modules/`
   or `src/di/`. The root loads React and React Query, which are optional here;
-  import `@oppenheimer/frontend-core/kernel`, for types too. A getter on
-  `ConsumerApp` names its return type, or `tsc` writes the root into the
-  declaration. `src/__tests__/without-react.spec.mjs` fails on a value import.
+  import `@oppenheimer/frontend-core/kernel`, for types too: `pnpm arch` fails on
+  either (`kernel-without-react`), and `src/__tests__/without-react.spec.mjs` on a
+  value import. A getter on `ConsumerApp` names its return type, or `tsc` writes
+  the root into the declaration.
 - Importing `src/react/` from `src/modules/`. Services know nothing of React;
   the bindings sit on top.
 

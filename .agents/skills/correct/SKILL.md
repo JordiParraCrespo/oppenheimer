@@ -47,7 +47,7 @@ One incident is a bug fix, not a class.
    tier's), `apps/runner/internal/arch/arch_test.go`, a `noRestrictedImports`
    in `biome.json`. Replace a hand-synced list with one source of truth or a
    coverage spec that holds the two sides together, the way
-   `apps/api/src/__tests__/environment-coverage.spec.ts` holds `.env.example`.
+   `scripts/environment-coverage.test.mjs` holds `.env.example`.
    Delete old ways and dead code an agent would copy.
 2. **Make the bad state unwritable with types**: a Zod schema in
    `packages/shared`, a union instead of a string, a branded id. If bad code
@@ -100,12 +100,14 @@ the pull request who approved it.
 `scripts/practices/held.json` says what holds each heading of the rule
 documents: a check, a question, or its text alone. `node
 scripts/rules-held.mjs <file>` prints it together with the practices and
-questions that name the heading themselves, and `pnpm check:practices` fails
-for a heading that nothing holds. The README says what a line is ("A line in
-the map"). Each correction updates it:
+questions that name the heading themselves. `pnpm check:practices` fails for a
+heading that nothing holds, and for one that a check or a question holds while its
+line does not say how much of it. The README says what a line is ("A line in the
+map"). Each correction updates it:
 
-- a practice or a question whose `rule` is that heading needs no line, and any
-  other check gets one;
+- a practice or a question whose `rule` is that heading is not repeated in the
+  line, any other check or question is named there, and either way the line says
+  `"in part"`, with the rule that is still free, or `"whole": true`;
 - if the rule was already there and its line says `text`, or `in part` names
   it, the correction is a repeat: fix it at the highest level in the same
   change and update the line;

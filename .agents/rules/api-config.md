@@ -190,12 +190,18 @@ the runner has reported", not "The note, or null".
 
 ## Validation
 
-- Request DTOs use Zod schemas from `packages/shared`
-- All user input goes through `SanitizePipe` and then `nestjs-zod`'s
-  `ZodValidationPipe`, both registered globally in `apps/api/src/main.ts`. The first
-  only makes text storable: it drops NUL and replaces a lone surrogate half, which
-  Postgres refuses. It keeps `<`, `>` and markup as typed and leaves a field named
-  `…password` untouched, so whoever writes user text into HTML escapes it there
+- Request DTOs use Zod schemas from `packages/shared`: a class that extends
+  `createZodDto(schema)`, imported as a value where the route takes it. The pipe
+  below asks that class for its schema. An interface or a type gives it none, so a
+  body of any shape goes through, up to the 512 KB that the app takes, and
+  `pnpm check:practices` refuses it (`unparsed-body`). No pipe runs on a header:
+  take each by its name, never `@Headers()` whole
+- A body, a query and a route parameter go through `SanitizePipe` and then
+  `nestjs-zod`'s `ZodValidationPipe`, both registered globally in
+  `apps/api/src/main.ts`. The first only makes text storable: it drops NUL and
+  replaces a lone surrogate half, which Postgres refuses. It keeps `<`, `>` and
+  markup as typed and leaves a field named `…password` untouched, so whoever writes
+  user text into HTML escapes it there
 - Paginated list queries extend `paginationSchema` from `@oppenheimer/shared` (its bounds are
   `PAGINATION`); the mapper builds the page and its `meta`, with `toPageMeta` from
   `@oppenheimer/backend-core`, and the controller answers it

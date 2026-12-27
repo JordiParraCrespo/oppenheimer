@@ -28,6 +28,7 @@ idioms.
   modules it imports as `workspace:*` devDependencies. That declaration is
   the Turborepo graph: without it `--affected` and `^build` do not see the
   edge. New module ⇒ `go.work`, `package.json`, `pnpm install`.
+  `internal/arch/siblings_test.go` fails on a sibling that either file leaves out.
 - The repo root is not a module: use
   `go test github.com/jordiparracrespo/oppenheimer/...` or
   `make -C packages/go <target>`, never `./...` from the root.

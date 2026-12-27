@@ -564,8 +564,8 @@ still be unnavigable.
 
 - **`scripts/check-api-structure.mjs`** is the module contract above, executable
   — the closed directory set, the file names each admits, use-case slice
-  completeness, the dissolved buckets, the route rule, the line caps and the
-  mapper rule. Its `LEDGER` lists the known breaches, each with a reason, and
+  completeness, the name of a controller, the dissolved buckets, the route rule,
+  the line caps and the mapper rule. Its `LEDGER` lists the known breaches, each with a reason, and
   fails on an entry with none or one that no longer matches. Beside it,
   **`scripts/check-api-module-graph.mjs`** holds the module graph on
   dependency-cruiser's own edges: `apps/api/module-graph.json` lists which
@@ -577,10 +577,12 @@ still be unnavigable.
   `pnpm check:api-structure`.
 - **`.dependency-cruiser.cjs`** encodes the boundaries (domain purity, no
   import of an outer layer, handlers and guards use ports not adapters,
-  controllers go through the bus, TypeORM and Better Auth stay behind adapters,
-  no cross-slice and no cross-module internals). Run
-  `pnpm --filter @oppenheimer/api arch`. `module-boundary-rules.spec.ts` shows
-  each rule what it has to refuse, and fails for a rule with no case.
+  controllers go through the bus, TypeORM, Better Auth and all other input and
+  output stay behind adapters, no cross-slice and no cross-module internals).
+  It does not refuse a handler that calls a `*.util.ts` or a `*.config.ts` of
+  `infrastructure/` which reads a file or calls out itself, with no port between them.
+  Run `pnpm --filter @oppenheimer/api arch`. `module-boundary-rules.spec.ts`
+  shows each rule what it has to refuse, and fails for a rule with no case.
 - **Ledger entries.** Where a dependency rule carries a `pathNot` naming a
   specific file, the comment says why the file is accepted, or which change it
   waits for. Adding a name to one of those lists deserves the same scrutiny as

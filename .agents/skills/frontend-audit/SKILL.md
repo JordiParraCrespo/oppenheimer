@@ -53,7 +53,8 @@ the reason), never a silent skip.
 A script already rejects wrong directories, forbidden imports, `useEffect`
 outside `hooks/`, manual memo imports, nested component definitions, raw
 colours, a route file over 120 lines, two components in one app file, a query
-a screen holds for one child, TanStack's own `useQuery` in a package's React
+a screen holds for one child, a form or a component that calls a hook which
+reads, TanStack's own `useQuery` in a package's React
 layer, a `refetchInterval` anywhere but the product package's
 `live-poll.ts`, React Query imported by a feature, a
 path into the API client, `providers/` importing more than a feature's
@@ -270,7 +271,7 @@ tracking issue and the evals key on them.
 | `R13` | A render that reads the clock or randomness, which the compiler then caches | same |
 | `R14` | A `LIVE_POLL` entry whose hidden-tab behaviour disagrees with what it watches: a poll that never settles kept running on a hidden tab, or one that watches something finish paused there (the script sees where an interval is set, not what it watches) | frontend-architecture.md "Polling is one policy" |
 | `U1` | Hand-built markup where the design system ships the component | frontend-ui.md "Reach for the design system" |
-| `U2` | A colour outside the token vocabulary that the linter did not catch (an inline `style`, a `dark:` override, a shadcn alias) | "One colour vocabulary" |
+| `U2` | A colour outside the token vocabulary that the linter did not catch (an inline `style`, a shadcn alias that `forbidden-class` does not name) | "One colour vocabulary" |
 | `U3` | A user-visible string not going through `t()` | "Translate everything the user can read" |
 | `U4` | A form not built as React Hook Form over a shared Zod schema, or a form that fetches | forms.md, frontend-architecture.md "A feature holds kind directories" |
 | `U5` | A screen wired to the API with no spec in `e2e/tests/web/` | "Every product surface gets an end-to-end spec" |
