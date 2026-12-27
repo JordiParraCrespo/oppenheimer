@@ -140,6 +140,12 @@ func (s *Service) hold(ctx context.Context, id string) (release func(), err erro
 // waiting for its agent's update, and lands at once.
 func (s *Service) holdToEnd(ctx context.Context, id string) (release func(), err error) {
 	s.mu.Lock()
+	// Refused by hold too, but only after cutting short the wait of a create
+	// that goes on.
+	if s.creationLocked(id) != nil {
+		s.mu.Unlock()
+		return nil, stillCreating(id)
+	}
 	e := s.entryLocked(id)
 	e.ending++
 	if e.letLaunch != nil {
