@@ -63,7 +63,7 @@ func (s *Service) ReportUsage() {
 	reporter, reports := s.publisher.(UsageReporter)
 	var live []domain.Session
 	keep := map[string]bool{}
-	for id, session := range s.sessions {
+	for id, session := range s.recordsLocked() {
 		if session.State != domain.StateClosed || now.Sub(session.Updated) < usageAfterClose {
 			live = append(live, session.Clone())
 			keep[id] = true

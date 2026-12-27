@@ -142,7 +142,7 @@ func (s *Service) EndStrayWrappers(ctx context.Context) ([]Wrapper, error) {
 // one's map still says stopped. Closing or stopping kills the tmux
 // session, so a session that is over has none. s.mu is held.
 func (s *Service) strayLocked(w Wrapper, live map[string]bool) bool {
-	if _, creating := s.creating[w.SessionID]; creating || s.busy[w.SessionID] > 0 {
+	if s.creationLocked(w.SessionID) != nil || s.workingLocked(w.SessionID) {
 		return false
 	}
 	return !live[w.SessionID]

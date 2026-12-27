@@ -57,9 +57,9 @@ func (s *Service) RefreshAll(ctx context.Context) ([]domain.Session, error) {
 	}
 	s.mu.Lock()
 	var live []seen
-	for id, session := range s.sessions {
+	for id, session := range s.recordsLocked() {
 		if session.State.Live() {
-			live = append(live, seen{session: session.Clone(), rev: s.revs[id]})
+			live = append(live, seen{session: session.Clone(), rev: s.entries[id].rev})
 		}
 	}
 	s.mu.Unlock()
@@ -123,8 +123,8 @@ func (s *Service) ReportFirstPrompts() {
 	s.mu.Lock()
 	publisher := s.publisher
 	var waiting []domain.Session
-	for id, session := range s.sessions {
-		if session.AwaitsFirstPrompt() && !s.inFlight[id] {
+	for id, session := range s.recordsLocked() {
+		if session.AwaitsFirstPrompt() && !s.entries[id].prompting {
 			waiting = append(waiting, session.Clone())
 		}
 	}
@@ -138,14 +138,18 @@ func (s *Service) ReportFirstPrompts() {
 		if text == "" {
 			continue
 		}
-		s.mu.Lock()
-		s.inFlight[session.ID] = true
-		s.mu.Unlock()
+		s.setPrompting(session.ID, true)
 		if !publisher.FirstPrompt(session, text, func() { s.promptReported(session.ID) }) {
-			s.mu.Lock()
-			delete(s.inFlight, session.ID)
-			s.mu.Unlock()
+			s.setPrompting(session.ID, false)
 		}
+	}
+}
+
+func (s *Service) setPrompting(id string, prompting bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if e, ok := s.entries[id]; ok {
+		e.prompting = prompting
 	}
 }
 
@@ -153,7 +157,7 @@ func (s *Service) ReportFirstPrompts() {
 // message, so no pass offers it again, in this process or the next.
 func (s *Service) promptReported(id string) {
 	s.commit(id, func(cur domain.Session, known bool) (domain.Session, bool) {
-		delete(s.inFlight, id)
+		s.entries[id].prompting = false
 		if !known || cur.PromptReported {
 			return cur, false
 		}
@@ -175,20 +179,18 @@ const BlockedConfirmAfter = 3 * time.Second
 // a block to announce a second time now, and records it as confirmed. A
 // block first seen in this process with no start recorded (one the runner
 // restarted under) starts its clock here. Callers hold mu.
-func (s *Service) confirmDueLocked(id string, state domain.State) bool {
-	if state != domain.StateBlocked || s.confirmed[id] {
+func (s *Service) confirmDueLocked(e *entry, state domain.State) bool {
+	if state != domain.StateBlocked || e.confirmed {
 		return false
 	}
-	since, ok := s.blockedSince[id]
-	if !ok {
-		s.blockedSince[id] = s.now()
+	if e.blockedSince.IsZero() {
+		e.blockedSince = s.now()
 		return false
 	}
-	if s.now().Sub(since) < BlockedConfirmAfter {
+	if s.now().Sub(e.blockedSince) < BlockedConfirmAfter {
 		return false
 	}
-	s.confirmed[id] = true
-	delete(s.blockedSince, id)
+	e.confirmed, e.blockedSince = true, time.Time{}
 	return true
 }
 
@@ -200,14 +202,17 @@ func (s *Service) NextConfirmation() (time.Duration, bool) {
 	defer s.mu.Unlock()
 	var next time.Duration
 	found := false
-	for id, since := range s.blockedSince {
-		// A session closed or stopped by a command while blocked is never
-		// looked at again, so its entry ends here.
-		if cur, ok := s.sessions[id]; !ok || cur.State != domain.StateBlocked {
-			delete(s.blockedSince, id)
+	for _, e := range s.entries {
+		if e.blockedSince.IsZero() {
 			continue
 		}
-		due := max(BlockedConfirmAfter-s.now().Sub(since), 0)
+		// A session closed or stopped by a command while blocked is never
+		// looked at again, so its entry ends here.
+		if !e.known || e.session.State != domain.StateBlocked {
+			e.blockedSince = time.Time{}
+			continue
+		}
+		due := max(BlockedConfirmAfter-s.now().Sub(e.blockedSince), 0)
 		if !found || due < next {
 			next, found = due, true
 		}
@@ -225,19 +230,19 @@ func (s *Service) observe(session domain.Session, seen uint64, obs observation) 
 	state, loginURL := obs.state, obs.loginURL
 	var confirm, stateChanged bool
 	next, changed, publisher := s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
+		e := s.entries[session.ID]
 		switch {
 		case !known:
 			return session, false
-		case !cur.State.Live(), s.revs[session.ID] != seen, s.busy[session.ID] > 0:
+		case !cur.State.Live(), e.rev != seen, e.working > 0:
 			return cur, false
 		case cur.State == state && (loginURL == "" || cur.LoginURL == loginURL) && sameWord(cur.Program, obs.program):
-			confirm = s.confirmDueLocked(session.ID, state)
+			confirm = s.confirmDueLocked(e, state)
 			return cur, false
 		}
-		delete(s.confirmed, session.ID)
-		delete(s.blockedSince, session.ID)
+		e.confirmed, e.blockedSince = false, time.Time{}
 		if state == domain.StateBlocked {
-			s.blockedSince[session.ID] = s.now()
+			e.blockedSince = s.now()
 		}
 		stateChanged = cur.State != state
 		cur.State = state
