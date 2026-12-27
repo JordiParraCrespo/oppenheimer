@@ -211,13 +211,14 @@ func (c *Client) recordAt(ctx context.Context, store, path string) (*worktreeRec
 // lockAt reads the lock git keeps on the worktree at path, a canonical one, and
 // its reason. git before 2.31 leaves it out of `worktree list`.
 func lockAt(store, path string) (locked bool, reason string) {
-	named, _ := filepath.Glob(filepath.Join(store, "worktrees", "*", "gitdir"))
-	for _, file := range named {
-		at, err := os.ReadFile(file) //nolint:gosec // git's own file, in a store the runner made
+	entries, _ := os.ReadDir(filepath.Join(store, "worktrees"))
+	for _, entry := range entries {
+		admin := filepath.Join(store, "worktrees", entry.Name())
+		at, err := os.ReadFile(filepath.Join(admin, "gitdir")) //nolint:gosec // git's own file, in a store the runner made
 		if err != nil {
 			continue
 		}
-		admin, worktree := filepath.Dir(file), filepath.Dir(strings.TrimSpace(string(at)))
+		worktree := filepath.Dir(strings.TrimSpace(string(at)))
 		if !filepath.IsAbs(worktree) {
 			worktree = filepath.Join(admin, worktree)
 		}
