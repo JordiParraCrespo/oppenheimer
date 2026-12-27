@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/doctor"
 )
@@ -125,4 +126,16 @@ func TestTheDoctorAnswersWithoutARunnerThatCan(t *testing.T) {
 			}
 		})
 	}
+}
+
+// What breaks this: a doctor that hangs on the lock or the dead mount it is
+// asked about.
+func TestWhatHangsIsGivenUpOn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		hung := make(chan struct{})
+		defer close(hung)
+		if err := within(t.Context(), startPatience, func() error { <-hung; return nil }); err == nil {
+			t.Fatal("what never ended ended well")
+		}
+	})
 }

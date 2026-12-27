@@ -75,8 +75,10 @@ func (a *App) examine(ctx context.Context) doctor.Report {
 		// What a start does first, for what would stop it. Before the other
 		// checks: like any start, it sets aside a session's file that does not
 		// read, which one of them tells.
-		_, err := New(a.Version)
-		down = doctor.NotRunning(err)
+		down = doctor.NotRunning(within(ctx, startPatience, func() error {
+			_, err := New(a.Version)
+			return err
+		}))
 	}
 	return doctor.Examine(ctx, a.Version, false, append([]doctor.Check{down}, host.Checks()...))
 }
@@ -85,6 +87,25 @@ func (a *App) examine(ctx context.Context) doctor.Report {
 // than each of its checks may take, and not for ever, since one that is stuck
 // is what the doctor may be asked about.
 const askPatience = 15 * time.Second
+
+// startPatience is how long the doctor tries what a start does first, which
+// waits for a folder's lock and for its disk with no limit of its own.
+const startPatience = 10 * time.Second
+
+// within is do's error, or that it did not end in time. do goes on by itself
+// then, to the end of the process.
+func within(ctx context.Context, limit time.Duration, do func() error) error {
+	done := make(chan error, 1)
+	go func() { done <- do() }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(limit):
+		return fmt.Errorf("getting ready did not end within %s, waiting for a lock or for the disk", limit)
+	}
+}
 
 func (a *App) askRunning(ctx context.Context, path string, out any) error {
 	ctx, cancel := context.WithTimeout(ctx, askPatience)
