@@ -141,9 +141,11 @@ idioms.
   `internal/sessions/adapters/agents/<agent>/`; its `doc.go` says what goes in
   one. It imports the contracts (`transcript/chat`, `transcript/parts`,
   `agenttrust/trust`, `agentmodel/setting`) and never another agent. A shared
-  adapter names agents only in its `agents.go`; `internal/arch` fails on a
-  name anywhere else in it, and on a folder with no saved examples.
-- Agent detection rules are **data**, in that folder's `screen.json`, not Go.
+  adapter names agents only in its `agents.go`. `internal/arch` fails on a new
+  name anywhere else, and the test beside the folders on one with no saved
+  examples.
+- Agent detection rules are **data**, in that folder's `screen.json` (the
+  shell's in `manifest/manifests/shell.json`), not Go.
   A changed spinner is an edit to one, with the `version` bumped.
   Every rule carries a `note` saying why it exists — the test suite fails
   without one, because a regex with no reason is unmaintainable. Anything a

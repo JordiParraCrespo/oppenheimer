@@ -114,11 +114,13 @@ them.
 - `internal/sessions/domain/session.go`: the `Agent` constant, its
   `agentCatalogIDs` row, the comment listing agents.
 - `internal/host/domain/facts.go`: the `Tool` constant and `ProbedTools`.
-- `cmd/runner/main.go` help: `sessions new --agent`; `sessions run --agent`
-  only if it takes a task; `agents install <name>` only if the runner installs
-  it.
-- **The agent's folder**, `internal/sessions/adapters/agents/<agent>/`; the
-  package's `doc.go` lists what goes in one. No other code in the adapters
+  `internal/arch` counts the agents named outside their folders
+  (`agentNamesLeft` in `agents_test.go`): this constant, and the line in
+  `agentHomes.Files` below, each raise their file's count by one. No other
+  count goes up.
+- The runner's help lists the agents from the catalog; nothing to write there.
+- **The agent's folder**, `internal/sessions/adapters/agents/<agent>/`, named
+  by the runner's `Agent` value (`claude` for `claude-code`); the package's `doc.go` lists what goes in one. No other code in the adapters
   names the agent, except a line in the `agents.go` of each adapter it uses.
 - **The manifest**, the folder's `screen.json`, with a line in
   `manifest/agents.go`. Save a screen captured from the real CLI for each state
@@ -139,7 +141,8 @@ them.
   over a per-launch flag, which a resume or a restart can lose. One with no
   such question says so in the manifest's `notes`.
 - **The model**, when the command line takes none: a `setting.Setter` in the
-  agent's folder, with a line in `agentmodel/agents.go` (`agents/zcode/model.go`).
+  agent's folder, with a line in `agentmodel/agents.go` (`agents/zcode/model.go`)
+  and its path in `agentmodel.Options`, set in `internal/sessions/module.go`.
 - Tests: `TestBundledManifestsLoad`'s list; for folder trust, a test in the
   agent's folder that the folder is trusted and the file kept; a
   `launch_test.go` case for argv
@@ -168,9 +171,12 @@ implements the interfaces of `transcript/chat` the agent supports.
 | a database of its own | a `chat.Follower`, and `chat.Pager` when it can page | `hermes` |
 
 - **Wire it in**: an `Options` field and a line in `transcript/agents.go`; a
-  field for the path in `AgentFiles` (`internal/sessions/agents.go`), which
-  hands it to the adapters; its value from `internal/cli/app.go`
-  (`agentHomeFile`, honouring the agent's home variable).
+  field for the path in `AgentFiles` (`internal/sessions/agents.go`), copied
+  into the adapter's `Options` in `agentReaders.over` there; its value in
+  `systemAgentFiles` (`internal/cli/app.go`, with `agentHomeFile`, honouring
+  the agent's home variable). An agent with a home variable also gets a line in
+  `agentHomes.Files` (`internal/cli/agent_homes.go`), or an account with its
+  own homes reads the system's.
 - **Only this session's conversation**: in its directory, since it launched,
   never a neighbour's or an internal thread the CLI writes beside it.
 - **Hidden rows out, before any window or limit.**
@@ -183,7 +189,7 @@ implements the interfaces of `transcript/chat` the agent supports.
 - **Secrets off argv**: in the session's tmux environment.
 - **Tested on a conversation a real session wrote**, with a tool call, saved in
   `testdata` beside the chat it reads as (`chat.jsonl`, checked by
-  `chattest.Saved`, rewritten with `go test <package> -run Saved -update`).
+  `chattest.Saved`, rewritten with `go test <package> -update`).
   Take tokens and personal paths out before saving. Say in the
   reader when the store's shape is undocumented.
 - The guide's Sessions page and the runner README name the agents with a chat.
