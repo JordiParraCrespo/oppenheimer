@@ -58,7 +58,7 @@ describe('HostProblems', () => {
     });
     const items = screen.getAllByRole('listitem').map((item) => item.textContent);
     expect(items[0]).toContain('1 GiB free');
-    expect(items[1]).toContain('crashed once');
+    expect(items[1]).toContain('Crashed once');
   });
 
   // A runner newer than this console finds things it has no words for.
@@ -74,7 +74,7 @@ describe('HostProblems', () => {
       ],
       error: null,
     });
-    expect(screen.getByRole('listitem').textContent).toContain('the moon is full');
+    expect(screen.getByRole('listitem').textContent).toContain('The moon is full');
     expect(screen.getByText('wait').tagName).toBe('CODE');
   });
 

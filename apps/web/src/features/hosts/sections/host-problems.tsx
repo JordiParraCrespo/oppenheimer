@@ -4,7 +4,7 @@ import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { RelativeTime } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { HostProblemFix } from '../components/host-problem-fix';
-import { problemsOf } from '../lib/host-problems';
+import { asSentence, problemsOf } from '../lib/host-problems';
 
 /**
  * What an online host's runner finds wrong with it, on its card: the checks of
@@ -41,12 +41,15 @@ export function HostProblems({ hostId }: { hostId: string }) {
           key: `${finding.code}-${index}`,
           severity,
           severityLabel: t(`hosts.problems.severity.${severity}`),
-          title: title ?? finding.says,
+          title: title ?? asSentence(finding.says),
           detail: (
             <>
-              {title ? <span lang="en">{finding.says}</span> : null}
-              {title && since ? ' · ' : null}
-              {since ? <RelativeTime date={since} /> : null}
+              {title ? <span lang="en">{asSentence(finding.says)}</span> : null}
+              {since ? (
+                <RelativeTime date={since}>
+                  {(when) => (when && title ? ` · ${when}` : when)}
+                </RelativeTime>
+              ) : null}
             </>
           ),
           fix: fix ? <HostProblemFix fix={fix} /> : null,

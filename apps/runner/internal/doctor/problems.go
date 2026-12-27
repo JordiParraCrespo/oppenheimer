@@ -19,16 +19,16 @@ var (
 	CheckBroken = Problem{"DOCTOR_001", Warn, "Run it again; if it stays, send the report file (`oppenheimer-runner doctor --report <file>`)"}
 
 	RunnerDown     = Problem{"DOCTOR_010", Fail, "Start it with `oppenheimer-runner install`, or read the end of runner.err.log in the log folder"}
-	RunnerOutdated = Problem{"DOCTOR_011", Warn, "Restart its service, or run `oppenheimer-runner install`, for the installed version to take over"}
+	RunnerOutdated = Problem{"DOCTOR_011", Warn, "Run `oppenheimer-runner install`, which restarts it on the installed version"}
 	NoService      = Problem{"DOCTOR_012", Fail, "Run `oppenheimer-runner install`"}
 	ServiceStopped = Problem{"DOCTOR_013", Fail, "Run `oppenheimer-runner install`, which starts it again"}
 	StopsAtLogout  = Problem{"DOCTOR_014", Warn, "Run `sudo loginctl enable-linger $USER`"}
-	RunnerStuck    = Problem{"DOCTOR_016", Fail, "Write a report first (`oppenheimer-runner doctor --report <file>`), then restart its service"}
+	RunnerStuck    = Problem{"DOCTOR_016", Fail, "Write a report first (`oppenheimer-runner doctor --report <file>`), then restart it with `oppenheimer-runner install`"}
 	CannotStart    = Problem{"DOCTOR_017", Fail, "Put right what it says, then start it with `oppenheimer-runner install`"}
 	Crashed        = Problem{"DOCTOR_015", Warn, "Nothing to do now; send the report file so the bug can be fixed"}
 
 	NotPaired    = Problem{"DOCTOR_020", Fail, "Pair it from the console: Settings → Hosts → Add host"}
-	Unpaired     = Problem{"DOCTOR_021", Fail, "Pair it again from the console (Add host), or forget the account with `oppenheimer-runner unpair <account>`"}
+	Unpaired     = Problem{"DOCTOR_021", Fail, "Pair it again from the console (Add host), or forget the account with `oppenheimer-runner unpair <account>`, which also deletes its checkouts"}
 	BadIdentity  = Problem{"DOCTOR_022", Fail, "Pair this account again from the console (Add host)"}
 	LinkDown     = Problem{"DOCTOR_023", Fail, "Check this host's network, and that the address answers from here; the runner keeps trying on its own"}
 	LinkUnsteady = Problem{"DOCTOR_024", Warn, "Nothing to do if it comes back within a minute; the runner is connecting again"}
