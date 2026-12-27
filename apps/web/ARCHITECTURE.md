@@ -66,7 +66,7 @@ src/<module>/
 | `<unit>/` | a pane or a control a route or several units mount | its entry | `tasks/plan-sidebar/plan-sidebar.tsx` |
 | `forms/` | a form several units use: React Hook Form over a shared Zod schema; props in, `onSubmit` out | no | `bots/forms/connect-slack-form.tsx` |
 | `components/` | entity UI several units use: a glyph, a badge, a row | no | `automations/components/trigger-glyph.tsx` |
-| `hooks/` | `use-*.ts` over queries and UI state; the only home of an effect | yes | `automations/hooks/use-automation-actions.ts` |
+| `hooks/` | `use-*.ts` over queries and UI state; no effect of its own | yes | `automations/hooks/use-automation-actions.ts` |
 | `lib/` | types, mappers, constants, search schemas; no JSX | no | `tasks/lib/todo.ts` |
 
 - A folder unit is entered through the file with its name:
@@ -169,9 +169,11 @@ innermost match.
   is the reference: it takes `control` and calls `useWatch` itself, so a
   keystroke in the project name re-renders the Save button it gates, not the
   dialog around it. A dialog-level `useWatch` is the thing this replaced.
-- **An effect synchronises with something outside React, and says what.** It
-  lives in a `hooks/` file with a comment naming the system; Biome forbids
-  `useEffect` anywhere else in the app.
+- **No effects.** Nothing here calls `useEffect`; `pnpm check:structure` refuses
+  it. A few shared hooks (`useGlobalEvent`, `useElement`, `useSubscription`,
+  `useTimeout`, `useOncePer`…) cover what React cannot. Which need takes which,
+  and what needs none, is the table under "No effects" in
+  `.agents/rules/frontend-architecture.md`.
 - **The React Compiler is on** (`compiler: true` in `vite.config.ts`). No
   `useMemo`, `useCallback` or `memo` outside `hooks/`; Biome forbids the import.
 - **One component per file.** Biome's `noNestedComponentDefinitions` is on.
@@ -225,14 +227,14 @@ module makes a new name legal under `src/`. Anything else has to become a module
 
 `pnpm check:structure` — the layout and the render rules this document states
 that a cruiser cannot see: module names, where a unit's entry, hooks and
-helpers sit, what `units.cjs` declares, the route cap, what may sit
+helpers sit, what `units.cjs` declares, that nothing calls an effect, the route cap, what may sit
 in `src/lib/`, and where a query is subscribed. `scripts/check-frontend-structure.mjs`
 is the list.
 
 `pnpm check:unused` (knip) — no unused file, dependency or export here or in
 the frontend packages.
 
-Biome (`overrides` in `biome.json`) — no `useEffect` outside `hooks/`, no
+Biome (`overrides` in `biome.json`) — no
 `useMemo`/`useCallback`/`memo` outside `hooks/`, no nested components.
 
 ## What is deliberately per-app

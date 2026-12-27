@@ -8,9 +8,16 @@ import type {
   StreamStatus,
 } from '@oppenheimer/frontend-consumer';
 import { useHostPresence } from '@oppenheimer/frontend-consumer/react';
-import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  useFeatureFlag,
+  useLatest,
+  useOncePer,
+  useSubscription,
+  useTimeout,
+} from '@oppenheimer/frontend-core/react';
+import { useRef, useState } from 'react';
 import { DIAL_GRACE_MS, RECONNECTED_FOR_MS } from '../../lib/host-link-phase';
+import { identityKey } from '../../lib/identity-key';
 import { onTerminalRequest, takeTerminalInput } from '../../lib/terminal-requests';
 import { mountSessionTerminal } from '../lib/terminal-runtime';
 import { keepTerminalSnapshot, readTerminalSnapshot } from '../lib/terminal-snapshots';
@@ -24,9 +31,9 @@ import type { WatcherHistoryState } from '../lib/watcher-history';
  * frame during a resize, and state there re-rendered the pane sixty times a
  * second; the runtime hands the size straight to the PTY.
  *
- * The stream is *created* here so one effect owns one lifetime: a stream held
- * in state and closed by a second effect does not survive StrictMode's
- * remount, and the next terminal renders blank in development.
+ * The stream is *created* here so one subscription owns one lifetime: a
+ * stream held in state and closed by a second one does not survive
+ * StrictMode's remount, and the next terminal renders blank in development.
  * `createStream` must be a stable reference.
  *
  * `retryNow` dials at once between reconnects and opens a new stream after an
@@ -102,17 +109,13 @@ export function useTerminal(
   // Bumped to open a new stream after an end.
   const [generation, setGeneration] = useState(0);
   const streamRef = useRef<SessionStream | null>(null);
-  // Read through a ref so a new callback identity never rebuilds the terminal.
-  const onEndRef = useRef(options.onEnd);
-  const onFilesRef = useRef(options.onFiles);
-  // Read through a ref too: the flags arrive after the first mount, and a
-  // flag is no reason to rebuild a live terminal.
-  const typeahead = useFeatureFlag('terminal_typeahead');
-  const typeaheadRef = useRef(typeahead);
-  useEffect(() => {
-    onEndRef.current = options.onEnd;
-    onFilesRef.current = options.onFiles;
-    typeaheadRef.current = typeahead;
+  // Read as they are when called, so a new callback identity never rebuilds
+  // the terminal. The flag too: flags arrive after the first mount, and one is
+  // no reason to rebuild a live terminal.
+  const latest = useLatest({
+    onEnd: options.onEnd,
+    onFiles: options.onFiles,
+    typeahead: useFeatureFlag('terminal_typeahead'),
   });
   const agentWindow = options.agentWindow ?? false;
   const readOnly = options.readOnly ?? false;
@@ -126,9 +129,10 @@ export function useTerminal(
 
   // Input asked of this terminal from outside it (`requestTerminal`), run
   // once its host has written to it, and again whenever one is asked after.
-  useEffect(() => {
+  const hearing =
+    requestSession !== undefined && requestWindow !== undefined && status === 'live' && hostWrote;
+  useSubscription(hearing ? identityKey(requestSession, requestWindow) : null, () => {
     if (requestSession === undefined || requestWindow === undefined) return;
-    if (status !== 'live' || !hostWrote) return;
     const run = () => {
       const input = takeTerminalInput(requestSession, requestWindow);
       if (input) streamRef.current?.send(input);
@@ -137,10 +141,21 @@ export function useTerminal(
     return onTerminalRequest((asked) => {
       if (asked === requestSession) run();
     });
-  }, [requestSession, requestWindow, status, hostWrote]);
+  });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: generation is the re-run key
-  useEffect(() => {
+  // Everything the terminal is built from: a change to any of it is a new one.
+  const builtFrom = identityKey(
+    createStream,
+    agentWindow,
+    readOnly,
+    snapshotKey,
+    generation,
+    chat,
+    chatClear,
+    chatBracketed,
+    chatPermission,
+  );
+  useSubscription(builtFrom, () => {
     const container = containerRef.current;
     if (!container) return;
 
@@ -161,8 +176,8 @@ export function useTerminal(
       keepSnapshot: snapshotKey
         ? (picture) => keepTerminalSnapshot(snapshotKey, picture)
         : undefined,
-      onFiles: (files) => onFilesRef.current?.(files),
-      typeahead: () => typeaheadRef.current,
+      onFiles: (files) => latest.current.onFiles?.(files),
+      typeahead: () => latest.current.typeahead,
       // A reconnect replays the scrollback, so a session that has already run
       // answers this on its first frame and the waiting state never shows.
       onFirstOutput: () => {
@@ -204,7 +219,7 @@ export function useTerminal(
     );
     const offEnd = stream.onEnd((reason) => {
       setEnded(reason);
-      onEndRef.current?.(reason);
+      latest.current.onEnd?.(reason);
     });
     const wake = () => {
       if (document.visibilityState === 'visible') stream.reconnectNow();
@@ -224,17 +239,7 @@ export function useTerminal(
       stream.dispose();
       if (streamRef.current === stream) streamRef.current = null;
     };
-  }, [
-    createStream,
-    agentWindow,
-    readOnly,
-    snapshotKey,
-    generation,
-    chat,
-    chatClear,
-    chatBracketed,
-    chatPermission,
-  ]);
+  });
 
   const hostId = options.hostId;
   // No host, no list to watch: a shared pane's holder may not be signed in,
@@ -248,28 +253,21 @@ export function useTerminal(
   const answeredAt = presence.dataUpdatedAt;
   const hostBack =
     status === 'offline' && hostOnline && awaySince !== null && answeredAt > awaySince;
-  useEffect(() => {
-    if (hostBack) streamRef.current?.reconnectNow();
-  }, [hostBack]);
+  useOncePer(hostBack ? true : null, () => streamRef.current?.reconnectNow());
 
-  useEffect(() => {
-    if (!reconnected) return;
-    const timer = setTimeout(() => setReconnected(false), RECONNECTED_FOR_MS);
-    return () => clearTimeout(timer);
-  }, [reconnected]);
+  useTimeout(reconnected ? true : null, RECONNECTED_FOR_MS, () => setReconnected(false));
 
   // A dial says so only once it is slow; the one a pane opens with lands first.
   // The clock lives here because something has to re-render when the grace
   // runs out; what the grace means is `hostLinkPhaseOf`'s.
   const [slowDial, setSlowDial] = useState(false);
-  useEffect(() => {
-    if (status !== 'connecting') {
-      setSlowDial(false);
-      return;
-    }
+  useSubscription(status === 'connecting' ? true : null, () => {
     const timer = setTimeout(() => setSlowDial(true), DIAL_GRACE_MS);
-    return () => clearTimeout(timer);
-  }, [status]);
+    return () => {
+      clearTimeout(timer);
+      setSlowDial(false);
+    };
+  });
 
   const retryNow = () => {
     if (ended) {

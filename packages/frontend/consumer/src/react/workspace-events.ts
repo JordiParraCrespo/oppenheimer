@@ -1,9 +1,8 @@
 'use client';
 
-import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
+import { useFeatureFlag, useSubscription } from '@oppenheimer/frontend-core/react';
 import type { WorkspaceEvent } from '@oppenheimer/shared/workspace-events';
 import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { CONSUMER_CONFIG } from '../config';
 import { artifactsKeys } from './artifacts.keys';
 import { automationsKeys } from './automations.keys';
@@ -234,8 +233,7 @@ export function useWorkspaceEvents(workspaceId: string | undefined): void {
   const enabled = useFeatureFlag('workspace_event_stream');
 
   // Subscribes to the API's event stream, an outside system, while the flag and a workspace hold.
-  useEffect(() => {
-    if (!enabled || !workspaceId) return;
+  useSubscription(enabled && workspaceId ? workspaceId : null, () => {
     const stream = app.organizations.openEvents();
     let live = false;
     const offStatus = stream.onStatus((status) => {
@@ -253,5 +251,5 @@ export function useWorkspaceEvents(workspaceId: string | undefined): void {
       stream.dispose();
       setWorkspaceStream(queryClient, false, covers);
     };
-  }, [app, queryClient, enabled, workspaceId]);
+  });
 }

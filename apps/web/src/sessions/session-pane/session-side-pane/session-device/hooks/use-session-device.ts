@@ -6,7 +6,8 @@ import type {
   DeviceStream,
 } from '@oppenheimer/frontend-consumer';
 import { useSessionDeviceStream } from '@oppenheimer/frontend-consumer/react';
-import { useEffect, useRef, useState } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { useRef, useState } from 'react';
 
 /** A screen frame on display: an object URL, and the credit owed once it is drawn. */
 interface ShownFrame {
@@ -21,7 +22,7 @@ const TYPING_BURST_MS = 250;
  * The session's device, live, for the preview pane: its status, which device
  * it is and which others the host offers, the frame on screen, the reader's
  * input, a pick of another device, and a refresh. The stream is built and
- * disposed by this hook's effect, which syncs with the device's socket.
+ * disposed here.
  */
 export function useSessionDevice(sessionId: string) {
   const open = useSessionDeviceStream(sessionId);
@@ -32,7 +33,7 @@ export function useSessionDevice(sessionId: string) {
   const typed = useRef('');
 
   // The device's socket: opened with the pane, closed with it.
-  useEffect(() => {
+  useSubscription(open, () => {
     let stream: DeviceStream | null = null;
     let closed = false;
     // The frame on screen and the one waiting to be drawn. A frame replaced
@@ -84,7 +85,7 @@ export function useSessionDevice(sessionId: string) {
       if (shown) URL.revokeObjectURL(shown);
       if (waiting) URL.revokeObjectURL(waiting.url);
     };
-  }, [open]);
+  });
 
   const flushTyping = useDebouncedCallback(() => {
     const text = typed.current;

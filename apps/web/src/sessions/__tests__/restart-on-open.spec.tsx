@@ -27,7 +27,8 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
-vi.mock('@oppenheimer/frontend-core/react', () => ({
+vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
+  ...(await original<typeof import('@oppenheimer/frontend-core/react')>()),
   useFeatureFlag: () => false,
   useDeploymentCapabilities: () => ({ data: undefined }),
   useErrorMessage: () => (error: unknown, fallback: string) => ({

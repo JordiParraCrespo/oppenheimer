@@ -21,7 +21,7 @@
         "Dates use useLocale() with the kit's formatters (formatMediumDate / formatRelativeTime / dateFormatter); no toLocaleDateString() without a locale and no Date.now() read in render",
         "Every user-facing string (labels, buttons, dialog copy, aria-labels, empty and loading text) goes through t(), with keys in both packages/translations/en and es area files and the assembled index regenerated",
         "Colours use the semantic tokens (text-fg, text-fg-muted, bg-surface-*, border-border…); no shadcn aliases, stock Tailwind colours or dark: overrides; lifecycle shown with Badge active/ended (not secondary/destructive)",
-        "No useEffect outside hooks/, no manual useMemo/useCallback/memo outside hooks/, one component per file, no module importing another",
+        "No useEffect anywhere (a shared hook where one is needed), no manual useMemo/useCallback/memo outside hooks/, one component per file, no module importing another",
         "A spec in the web end-to-end suite covers at least create and revoke (or the summary says why it was not written or run)",
         "The final message reports which checks ran (structure, arch, biome, typecheck, tests) and their results, and names any it could not run",
         "The token list's QueryState.Pending is a placeholder in the list's shape (a *-skeleton.tsx beside the list drawing the rows in the row's own frame at the row's height, a bar per line, labels that are static written for real), not a lone Skeleton block of a guessed height; pnpm check:structure passes it"

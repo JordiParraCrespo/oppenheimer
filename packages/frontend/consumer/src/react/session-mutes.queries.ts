@@ -2,14 +2,13 @@ import { accountStorage, deviceStorage } from '@oppenheimer/frontend-core';
 
 ('use client');
 
-import { withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
+import { useOncePer, withCacheOnSuccess } from '@oppenheimer/frontend-core/react';
 import {
   type QueryClient,
   type UseMutationOptions,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import type { SessionEntity } from '../modules/sessions/session.entity';
 import { settleEach } from '../modules/sessions/settle-each';
 import { useConsumerApp } from './context';
@@ -274,7 +273,7 @@ export function useAdoptDeviceMutes(organizationId: string | undefined): void {
   const app = useConsumerApp();
   const queryClient = useQueryClient();
   // Synchronises localStorage, a store outside React, with the API.
-  useEffect(() => {
+  useOncePer(organizationId, () => {
     // The key as stored, fixed now: the write lands after the API answers,
     // by when the tab may be on another account.
     const at = accountStorage.keyOf(DEVICE_MUTES_KEY);
@@ -308,7 +307,7 @@ export function useAdoptDeviceMutes(organizationId: string | undefined): void {
       writeDeviceMutes(at, kept);
       if (!switched()) return rereadMuted(queryClient, ids);
     });
-  }, [app, queryClient, organizationId]);
+  });
 }
 
 function readDeviceMutes(at: string): string[] | null {

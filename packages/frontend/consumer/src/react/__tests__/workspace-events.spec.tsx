@@ -331,6 +331,24 @@ describe('useWorkspaceEvents', () => {
     expect(result.current.other.refetchInterval).toBe(LIVE_POLL.sessionStarting.interval);
   });
 
+  it('follows the workspace: another closes the stream and opens its own, none only closes it', () => {
+    const { stream, openEvents, wrapper } = setup();
+    const { rerender } = renderHook(({ id }) => useWorkspaceEvents(id), {
+      wrapper,
+      initialProps: { id: 'org-1' as string | undefined },
+    });
+    rerender({ id: 'org-1' });
+    expect(openEvents).toHaveBeenCalledTimes(1);
+
+    rerender({ id: 'org-2' });
+    expect(stream.dispose).toHaveBeenCalledTimes(1);
+    expect(openEvents).toHaveBeenCalledTimes(2);
+
+    rerender({ id: undefined });
+    expect(stream.dispose).toHaveBeenCalledTimes(2);
+    expect(openEvents).toHaveBeenCalledTimes(2);
+  });
+
   it('closes the stream on unmount', () => {
     const { stream, wrapper } = setup();
     const { unmount } = renderHook(() => useWorkspaceEvents('org-1'), { wrapper });

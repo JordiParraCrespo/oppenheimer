@@ -4,12 +4,13 @@ import {
   type HookMutationOptions,
   useQueries,
   useQuery,
+  useSubscription,
   useSuspenseQuery,
   withCacheOnSuccess,
 } from '@oppenheimer/frontend-core/react';
 import type { BotAttachment } from '@oppenheimer/shared/schemas/bot';
 import { type QueryClient, skipToken, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ConsumerApp } from '../di/consumer-app';
 import type {
   BotApprovalEntity,
@@ -565,7 +566,7 @@ export function useBotLive(id: string): BotLive {
   });
 
   // Subscribes to the bot's stream, an outside system, while the chat is open.
-  useEffect(() => {
+  useSubscription(id, () => {
     const stream = app.bots.openStream(id);
     const key = botsKeys.conversation(id);
     const change = (
@@ -678,7 +679,7 @@ export function useBotLive(id: string): BotLive {
       approvals.dispose();
       stream.dispose();
     };
-  }, [app, queryClient, id]);
+  });
 
   const mine = streamed.id === id;
   return {

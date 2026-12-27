@@ -1,7 +1,8 @@
 import { useModelProviders } from '@oppenheimer/frontend-consumer/react';
+import { useOncePer } from '@oppenheimer/frontend-core/react';
 import type { BotProvider } from '@oppenheimer/shared/schemas/bot';
 import { botProvidersOf } from '@oppenheimer/shared/schemas/model-provider';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useRef } from 'react';
 import { keyedProviderFor } from '../../lib/bot-engine';
 
 /**
@@ -24,16 +25,16 @@ export function useKeyedProvider(
       ),
   });
   const tried = useRef<string | null>(null);
-  const move = useEffectEvent((to: BotProvider) => onMove({ provider: to, model: null }));
 
   // Saves the bot on the server, on keys read since the chat opened (a cached
   // list may predate a key added or removed elsewhere). Each move is asked
-  // once, so a refused save that snaps the bot back is said above the box.
-  useEffect(() => {
-    if (!target || !isFetchedAfterMount) return;
-    const step = `${provider}>${target}`;
-    if (tried.current === step) return;
+  // once, so a refused save that snaps the bot back is said above the box:
+  // `tried` remembers it while the bot sits on the provider it moved to, when
+  // no move is due and `useOncePer` forgets.
+  const step = target && isFetchedAfterMount ? `${provider}>${target}` : null;
+  useOncePer(step, () => {
+    if (!target || tried.current === step) return;
     tried.current = step;
-    move(target);
-  }, [provider, target, isFetchedAfterMount]);
+    onMove({ provider: target, model: null });
+  });
 }

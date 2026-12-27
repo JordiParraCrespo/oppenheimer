@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useGlobalEvent } from '@oppenheimer/design-system-web';
+import { useRef, useState } from 'react';
 
 /**
  * Full screen for one element: the browser's own where it has it, and
@@ -12,22 +13,15 @@ export function useFullscreen<T extends HTMLElement>() {
 
   // The document's full-screen element, which Escape and the browser's own
   // controls change behind this hook's back.
-  useEffect(() => {
-    const sync = () =>
-      setNative(ref.current !== null && document.fullscreenElement === ref.current);
-    document.addEventListener('fullscreenchange', sync);
-    return () => document.removeEventListener('fullscreenchange', sync);
-  }, []);
+  useGlobalEvent('document', 'fullscreenchange', () =>
+    setNative(ref.current !== null && document.fullscreenElement === ref.current),
+  );
 
   // Escape for the pinned form, which the browser knows nothing of.
-  useEffect(() => {
-    if (!pinned) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setPinned(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [pinned]);
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') setPinned(false);
+  };
+  useGlobalEvent('window', 'keydown', pinned ? onKey : null);
 
   const toggle = () => {
     const element = ref.current;

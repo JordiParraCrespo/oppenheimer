@@ -3,7 +3,8 @@ import {
   type ChatTurn,
   pendingPermission,
 } from '@oppenheimer/frontend-consumer';
-import { useEffect, useState } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { useState } from 'react';
 
 /**
  * How long an answered card stays after its dialog has left the screen,
@@ -34,12 +35,12 @@ export function usePermissionAnswer(
   const [expired, setExpired] = useState<Answered | null>(null);
   const gone = live === null && answered !== null && expired !== answered;
 
-  // A timer: the card lets go of an answer whose dialog has left the screen.
-  useEffect(() => {
-    if (!gone || !answered) return;
+  // The card lets go of an answer whose dialog has left the screen: of the one
+  // this timer was set for, not of the latest, so not a `useTimeout`.
+  useSubscription(gone ? answered : null, () => {
     const timer = setTimeout(() => setExpired(answered), ANSWER_HOLD_MS);
     return () => clearTimeout(timer);
-  }, [gone, answered]);
+  });
 
   let permission = live;
   if (!permission && answered && expired !== answered) {

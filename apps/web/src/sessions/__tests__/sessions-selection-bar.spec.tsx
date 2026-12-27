@@ -69,7 +69,6 @@ function renderBar(picked: { id: string; projectId: string }[]) {
     subscribe: () => () => {},
     ids: () => ids,
     pick: () => {},
-    setOrder: () => {},
     keep: () => {},
     clear: () => {},
     menuAt: () => null,

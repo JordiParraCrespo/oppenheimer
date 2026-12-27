@@ -27,7 +27,8 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 
-vi.mock('@oppenheimer/frontend-core/react', () => ({
+vi.mock('@oppenheimer/frontend-core/react', async (original) => ({
+  ...(await original<typeof import('@oppenheimer/frontend-core/react')>()),
   useErrorMessage: () => (_error: unknown, fallback: string) => ({ message: fallback }),
 }));
 

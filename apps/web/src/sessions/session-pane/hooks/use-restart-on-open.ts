@@ -4,7 +4,8 @@ import {
   useHostPresence,
   useRestartSession,
 } from '@oppenheimer/frontend-consumer/react';
-import { useEffect, useRef, useState } from 'react';
+import { useOncePer, useTimeout } from '@oppenheimer/frontend-core/react';
+import { useRef, useState } from 'react';
 import {
   asksOnOpen,
   type RestartFacts,
@@ -79,22 +80,19 @@ export function useRestartOnOpen(session: RestartOnOpenSession, auto: boolean): 
   };
 
   // The host is the outside system: an open asks it once to bring the
-  // terminal back, the moment it is known to be online.
+  // terminal back, the moment it is known to be online. Once for the pane, not
+  // for each time it falls due.
   const asked = useRef(false);
   const due = asksOnOpen(facts);
-  useEffect(() => {
-    if (!due || asked.current) return;
+  useOncePer(due ? true : null, () => {
+    if (asked.current) return;
     asked.current = true;
     ask();
   });
 
   // A timer on the host's answer: one that never comes is a failure.
   const waiting = request.state === 'sent' && status.kind === 'restarting';
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setTimeout(() => setTimedOut(true), RESTART_WATCH_MS);
-    return () => clearTimeout(timer);
-  }, [waiting]);
+  useTimeout(waiting ? true : null, RESTART_WATCH_MS, () => setTimedOut(true));
 
   return { status, restart: ask };
 }

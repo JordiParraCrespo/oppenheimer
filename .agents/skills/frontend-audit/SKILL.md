@@ -49,8 +49,8 @@ the reason), never a silent skip.
 
 ## Step 2: the review
 
-A script already rejects wrong directories, forbidden imports, `useEffect`
-outside `hooks/`, manual memo imports, nested component definitions, raw
+A script already rejects wrong directories, forbidden imports, any call to
+`useEffect`, manual memo imports, nested component definitions, raw
 colours, a route file over 120 lines, two components in one app file, a query
 a screen holds for one child, TanStack's own `useQuery` in a package's React
 layer, a `refetchInterval` anywhere but the product package's
@@ -256,7 +256,7 @@ tracking issue and the evals key on them.
 | `R6` | One component owning jobs on different clocks, so each clock redraws the others | "A component owns one job" |
 | `R7` | A context whose value mixes change rates, or changes identity on every render | "Contexts split by change rate" |
 | `R8` | A collection or `Map` rebuilt each render and passed to many children or a column factory | "Patterns agents get wrong" |
-| `R9` | An effect that derives state, resets on a prop change, chains updates or fetches, or does not name the system it synchronises with | "An effect synchronises with something outside React" |
+| `R9` | A shared effect hook (`useOncePer`, `useSubscription`…) that derives state, resets on a prop change, chains updates, fetches or stores what a setter could | "No effects" |
 | `R10` | Code the React Compiler bails out of or never compiles, on a clock that matters | this skill, "What the React Compiler does not fix" |
 | `R11` | A component with a fast clock (typing, a stream, a timer, a list of more than a few rows) and no `*-render.spec.tsx`, or a budget that misses one of its clocks | "A component whose cost is the point gets a render budget" |
 | `R12` | Query data that loses its identity on every refetch or poll (class instances without a `structuralSharing` function, a getter or `select` that builds a new object), under a component that renders a list or sits on a poll | this skill, "What the React Compiler does not fix" |
