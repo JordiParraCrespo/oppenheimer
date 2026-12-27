@@ -203,10 +203,23 @@ type found struct {
 	listErr error
 }
 
-// settled reports whether the files can be taken as they are. A session only
-// the list has is one another process may be putting back this moment.
+// settled reports whether the disk can be left as it is: every file reads, and
+// the list says what they do. One that differs is a save cut short, whose list
+// a rolled back runner would believe, or one another process is at this moment.
 func (f found) settled() bool {
-	return len(f.damaged) == 0 && f.listErr == nil && !f.list.older() && len(f.missing()) == 0
+	if len(f.damaged) > 0 || f.listErr != nil || f.list.older() || len(f.missing()) > 0 {
+		return false
+	}
+	listed := map[string][]byte{}
+	for _, session := range f.list {
+		listed[session.ID] = encode(session.Session)
+	}
+	for id, r := range f.records {
+		if !bytes.Equal(listed[id], encode(r.Session)) {
+			return false
+		}
+	}
+	return true
 }
 
 // missing are the list's sessions that no file holds.
@@ -340,10 +353,14 @@ func (s *Store) settle(f found) (found, repairs) {
 	for _, r := range records {
 		all = append(all, r.Session)
 	}
-	left := slices.DeleteFunc(slices.Clone(f.list), func(session listed) bool {
-		return !slices.Contains(f.left, fileName(session.ID))
-	})
-	return found{records: records, left: f.left, list: left.with(all, nil)}, todo
+	// What the list has of a file that was left alone is kept, as this
+	// runner's: a list with any older entry is taken in again at every save.
+	for _, session := range f.list {
+		if slices.Contains(f.left, fileName(session.ID)) {
+			all = append(all, session.Session)
+		}
+	}
+	return found{records: records, left: f.left, list: list(nil).with(all, nil)}, todo
 }
 
 // repair writes what settle decided. The caller holds the lock.

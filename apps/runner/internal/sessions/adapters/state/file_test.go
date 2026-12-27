@@ -271,7 +271,8 @@ func TestWhatARolledBackRunnerDidIsTakenIn(t *testing.T) {
 }
 
 // A runner that died between writing a session's file and the list loses
-// neither: the file is what counts, and the next save brings the list along.
+// neither: the file is what counts, and the next start brings the list along,
+// so a rollback right after it does not bring the older copy back.
 func TestASaveCutShortBeforeTheList(t *testing.T) {
 	dir := t.TempDir()
 	save(t, open(dir), working, idle)
@@ -285,9 +286,6 @@ func TestASaveCutShortBeforeTheList(t *testing.T) {
 	if got := states(t, dir); got != "a=closed b=idle d=starting" {
 		t.Fatalf("loaded: %s", got)
 	}
-	s := open(dir)
-	load(t, s)
-	save(t, s, closed, domain.Session{ID: "b", State: domain.StateDone}, domain.Session{ID: "d", State: domain.StateStarting})
 	raw, _ := os.ReadFile(list(dir))
 	var listed []domain.Session
 	if err := json.Unmarshal(raw, &listed); err != nil || len(listed) != 3 || listed[0].State != domain.StateClosed {
@@ -352,6 +350,29 @@ func TestAFileOfANewerRunnerIsLeftAlone(t *testing.T) {
 	if raw, _ := os.ReadFile(file(dir, "a")); !bytes.Equal(raw, newer) {
 		t.Fatalf("the file now holds %q", raw)
 	}
+}
+
+// An earlier version's list is taken in once, also beside a file that has to
+// be left alone. Regresses if that session keeps the list looking older: each
+// save then writes every session again, as one of this boot.
+func TestAnEarlierListIsTakenInOnceBesideAFileLeftAlone(t *testing.T) {
+	dir := t.TempDir()
+	write(t, file(dir, "a"), []byte(`{"version":2,"session":{"identity":"a"}}`))
+	earlierVersion(t, dir, func([]domain.Session) []domain.Session { return []domain.Session{working, idle} })
+	load(t, open(dir))
+
+	second := state.New(state.Options{Dir: dir, BootID: "after-a-reboot"})
+	load(t, second)
+	save(t, second, idle, domain.Session{ID: "c", State: domain.StateStarting})
+	if got := load(t, second); !got["b"].Rebooted {
+		t.Fatal("b, saved before the reboot, reads as saved since")
+	}
+	earlierVersion(t, dir, func(sessions []domain.Session) []domain.Session {
+		if len(sessions) != 3 {
+			t.Errorf("the list has %d sessions, want 3: the one left alone too", len(sessions))
+		}
+		return sessions
+	})
 }
 
 // A session is lost to a reboot by the boot it was saved in, each on its own.
