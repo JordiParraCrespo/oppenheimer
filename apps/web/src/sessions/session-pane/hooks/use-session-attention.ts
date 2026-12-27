@@ -1,9 +1,8 @@
 import { AttentionClock, type AttentionState } from '@oppenheimer/frontend-consumer';
 import { useRecordSessionAttention } from '@oppenheimer/frontend-consumer/react';
-import { useUserSettings } from '@oppenheimer/frontend-core/react';
+import { useLatest, useSubscription, useUserSettings } from '@oppenheimer/frontend-core/react';
 import { ATTENTION_IDLE_SECONDS } from '@oppenheimer/shared/schemas/profile';
 import { Duration } from '@oppenheimer/shared/time';
-import { useEffect, useRef } from 'react';
 
 /** How often the clock counts while nothing changes. */
 const TICK_MS = 5_000;
@@ -40,13 +39,9 @@ export function useSessionAttention(sessionId: string, enabled = true): void {
     settings?.attentionIdleSeconds ?? ATTENTION_IDLE_SECONDS.default,
   ).toMilliseconds();
   // Read by the clock at each tick: a new threshold applies without a new span.
-  const idle = useRef(idleMs);
-  useEffect(() => {
-    idle.current = idleMs;
-  }, [idleMs]);
+  const idle = useLatest(idleMs);
 
-  useEffect(() => {
-    if (!enabled) return;
+  useSubscription(enabled ? sessionId : null, () => {
     const spanId = crypto.randomUUID();
     let lastInputAt = Date.now();
     const state = (): AttentionState => ({
@@ -94,5 +89,5 @@ export function useSessionAttention(sessionId: string, enabled = true): void {
       document.removeEventListener('visibilitychange', onVisibility);
       send(true);
     };
-  }, [sessionId, enabled, record]);
+  });
 }

@@ -1,6 +1,6 @@
 import type { ChatState, ChatTurn, SessionChat } from '@oppenheimer/frontend-consumer';
-import { shareEntities, useFeatureFlag } from '@oppenheimer/frontend-core/react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { shareEntities, useFeatureFlag, useOnUnmount } from '@oppenheimer/frontend-core/react';
+import { useState, useSyncExternalStore } from 'react';
 import type { PaneReading } from '../lib/chat-blocks';
 import { sessionChatFor } from '../lib/session-chats';
 
@@ -13,11 +13,11 @@ import { sessionChatFor } from '../lib/session-chats';
  */
 export function useSessionChat(key: string): SessionChat {
   const [chat] = useState(() => sessionChatFor(key));
-  // Effect: the kept chat outlives this pane, so the pane hands it back on
+  // The kept chat outlives this pane, so the pane hands it back on
   // unmount (`SessionChat.detach`). React runs this cleanup just before its
   // terminal's, in the same commit; the stream feeds the chat only from its
   // socket's messages, so nothing reaches it between the two.
-  useEffect(() => () => chat.detach(), [chat]);
+  useOnUnmount(() => chat.detach());
   return chat;
 }
 

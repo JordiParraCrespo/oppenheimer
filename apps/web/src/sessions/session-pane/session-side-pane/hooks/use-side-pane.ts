@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useSubscription } from '@oppenheimer/frontend-core/react';
+import { useState } from 'react';
 import {
   closeTab,
   type KeptSideItem,
@@ -23,12 +24,10 @@ export function useSidePane(sessionId: string) {
   const [kept, setKept] = useState(() => storedSidePane(sessionId));
   // A terminal asked for from outside the pane (`requestTerminal`), which
   // wrote the tab it shows to this device's store: read it back.
-  useEffect(
-    () =>
-      onTerminalRequest((asked) => {
-        if (asked === sessionId) setKept(storedSidePane(sessionId));
-      }),
-    [sessionId],
+  useSubscription(sessionId, () =>
+    onTerminalRequest((asked) => {
+      if (asked === sessionId) setKept(storedSidePane(sessionId));
+    }),
   );
   const update = (change: (pane: KeptSidePane) => KeptSidePane) =>
     setKept((pane) => {

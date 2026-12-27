@@ -1,4 +1,6 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useElement } from '@oppenheimer/design-system-web';
+import { useLatest, useOnUnmount } from '@oppenheimer/frontend-core/react';
+import { type RefCallback, useRef } from 'react';
 
 /**
  * How long the spinner at the top of a chat shows before the earlier turns
@@ -13,42 +15,34 @@ const EARLIER_AFTER_MS = 200;
  * comes into view, once however often it is seen meanwhile; at once when
  * `now`, for turns the reader already waited for (a page asked of the host).
  *
- * Effects: an `IntersectionObserver` on that element, and the timer. An
- * element still in view after the turns were added is not seen again by the
+ * An element still in view after the turns were added is not seen again by the
  * observer, so the caller keys it by how many turns are left above it, and
- * the new one is observed afresh.
+ * the new one is observed afresh. A wait already running goes on across the
+ * two, so the timer is the component's and not the element's.
  */
-export function useEarlierOnReach(
-  showEarlier: () => void,
-  now = false,
-): (element: HTMLElement | null) => void {
-  const [element, setElement] = useState<HTMLElement | null>(null);
+export function useEarlierOnReach(showEarlier: () => void, now = false): RefCallback<HTMLElement> {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const show = useEffectEvent(showEarlier);
-  const reached = useEffectEvent(() => {
-    if (now) {
-      show();
+  const latest = useLatest({ showEarlier, now });
+  const reached = () => {
+    if (latest.current.now) {
+      latest.current.showEarlier();
       return;
     }
     if (timer.current !== null) return;
     timer.current = setTimeout(() => {
       timer.current = null;
-      show();
+      latest.current.showEarlier();
     }, EARLIER_AFTER_MS);
+  };
+  useOnUnmount(() => {
+    if (timer.current !== null) clearTimeout(timer.current);
   });
-  useEffect(() => {
-    if (!element || typeof IntersectionObserver === 'undefined') return;
+  return useElement<HTMLElement>((element) => {
+    if (typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) reached();
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [element]);
-  useEffect(
-    () => () => {
-      if (timer.current !== null) clearTimeout(timer.current);
-    },
-    [],
-  );
-  return setElement;
+  }, []);
 }
