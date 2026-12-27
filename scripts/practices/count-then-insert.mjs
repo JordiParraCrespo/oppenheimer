@@ -21,8 +21,9 @@ const CAP = /(^|_)(MAX|LIMIT|CAP|PER)(_|$)|^(max|cap)([A-Z]|$)|(^l|L)imit$/;
 const READS = /^(find|count|exists|list|get|read|is|has)/;
 const INSERTS = /INSERT\s+INTO|\.(insert|save)\(/;
 
-/** `held >= NOTES_MAX`, and `held === NOTES_MAX`. What has no cap in it is dropped by `capIn`. */
-const compares = (node) => comparesSize(node) || comparesSameness(node);
+const isNothing = (node) => /^(null|undefined)$/.test(node.getText());
+/** `held >= NOTES_MAX`, `held === NOTES_MAX`, not `max === null`. `capIn` drops what has no cap in it. */
+const compares = (node) => comparesSize(node) || (comparesSameness(node) && !isNothing(node.right));
 const asksFunction = (node) => ts.isCallExpression(node) && ts.isIdentifier(node.expression);
 const capIn = (node) =>
   nodesUnder(node, (at) => ts.isIdentifier(at) && CAP.test(at.text)).at(0)?.text;

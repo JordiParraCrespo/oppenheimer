@@ -462,6 +462,14 @@ describe('the repository’s questions', () => {
       assert.ok(isAsked('rule-is-in-the-domain-once', line), line);
       assert.ok(isAsked('index-and-query-fit', line), line);
     }
+    // Regression: a list of the open states had a name above the query, and nobody was asked about it.
+    for (const line of [
+      '        status: In(OPEN_STATUSES),',
+      '        status: Raw(OPEN_WORDS),',
+      '    return this.projects.countBy([{ ownerId }, { isShared: true }]);',
+    ]) {
+      assert.ok(isAsked('rule-is-in-the-domain-once', line), line);
+    }
     for (const line of [
       "      order: { createdAt: 'DESC' },",
       '    return this.projects.findBy({ organizationId });',
@@ -478,8 +486,50 @@ describe('the repository’s questions', () => {
   // Regression: no check sees that a page kept first and taken apart later was counted, and nobody was asked.
   it('ask what two requests at once make of a row that a handler saves', () => {
     const path = 'apps/api/src/projects/commands/add-note/add-note.command-handler.ts';
-    for (const line of ['    await this.notes.save(note);', '    await this.notes.insert(note);']) {
+    for (const line of [
+      '    await this.notes.save(note);',
+      '    await this.notes.insert(note);',
+      '    if (await this.notes.existsByName(scope, name)) throw new NoteNameTakenError();',
+    ]) {
       assert.ok(raised(path, [line]).includes('two-creates-make-one'), line);
+    }
+  });
+
+  // Regression: `status: 'scheduled'` went from the statement that cancels a mail. One that was being sent
+  // was reported as cancelled then, every spec stayed green, and no question on the API was raised.
+  it('ask what each line of code that goes was there for, whatever it says', () => {
+    const isAsked = (path, line) =>
+      raised(path, [], [line]).includes('line-that-went-is-not-missed');
+    const lost = {
+      'apps/api/src/mail/database/mail-send.repository.ts': "        status: 'scheduled',",
+      'apps/api/src/projects/database/project.repository.ts': '      .addOrderBy(ORDER.id, "ASC")',
+      'apps/runner/internal/host/adapters/system/prober.go': '\tdefer cancel()',
+      'apps/web/src/features/hosts/sections/host-list.tsx': '        disabled={isSaving}',
+      'packages/shared/src/schemas/project.schema.ts': '  .max(PROJECT_NAME_MAX)',
+      'deploy/dev/compose.yml': '    mem_limit: 512m',
+    };
+    for (const [path, line] of Object.entries(lost)) assert.ok(isAsked(path, line), path);
+    const [[path, line]] = Object.entries(lost);
+    assert.ok(!raised(path, [line]).includes('line-that-went-is-not-missed'), 'a line that is new');
+    for (const without of ['      },', '  // Only while it waits.', ''])
+      assert.ok(!isAsked(path, without), without);
+  });
+
+  // Regression: these said the same as a spelling that a question knew, and raised none.
+  it('ask whether a thing is told by its id, and in whose zone a day is counted, in the console too', () => {
+    const handler = 'apps/api/src/projects/commands/add-note/add-note.command-handler.ts';
+    for (const line of [
+      "    if (error.name !== 'ProjectGoneError') throw error;",
+      '    if (project.name !== given) return;',
+    ]) {
+      assert.ok(raised(handler, [line]).includes('matched-by-id'), line);
+    }
+    for (const path of [
+      'packages/frontend/consumer/src/modules/automations/trigger-words.ts',
+      'apps/web/src/features/automations/components/schedule-preview.tsx',
+    ]) {
+      const asked = raised(path, ['  const next = new Date();']);
+      assert.ok(asked.includes('one-instant-and-the-readers-day'), path);
     }
   });
 

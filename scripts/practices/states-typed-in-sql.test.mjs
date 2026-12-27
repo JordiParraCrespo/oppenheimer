@@ -53,15 +53,17 @@ two.where(WHERE, { live: [...LIVE] });`;
 test("a list with a name in the file is one in a finder's words too", () => {
   const text = `const OPEN: TaskStatus[] = ['todo', 'doing'];
 const ENDED = ['done'];
+const RESOLVED = ['resolved'];
 class TaskRepository {
   private static readonly LIVE = ['queued', 'running'] as const;
   open = () => this.rows.countBy({ projectId, status: In(OPEN) });
   again = () => this.rows.find({ where: { status: In([...OPEN]) } });
   live = () => this.rows.find({ where: { state: In(TaskRepository.LIVE) } });
   going = () => this.rows.find({ where: { status: Not(In(ENDED)) } });
-  ended = () => this.rows.find({ where: { status: In(ENDED) } });
+  resolved = () => this.rows.find({ where: { status: In(RESOLVED) } });
+  count = (statuses = ['starting', 'open']) => this.rows.countBy({ status: In(statuses) });
 }`;
-  assert.deepEqual(at(text), [1, 2, 4]);
+  assert.deepEqual(at(text), [1, 2, 5, 11]);
 });
 
 test("a group in a finder's words is a hit", () => {

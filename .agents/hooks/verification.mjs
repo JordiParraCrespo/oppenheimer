@@ -195,6 +195,7 @@ function questionsOf(root, file) {
 function flawOf({ paths, adds, takesOut }) {
   const isList = Array.isArray(paths) && paths.every((path) => typeof path === 'string');
   if (!isList) return 'has no `paths`, the list of globs it is about';
+  if (takesOut === true && !adds) return 'has `takesOut: true`, and no `adds` that a line can match';
   try {
     patternsOf(adds);
     patternsOf(takesOut);

@@ -8,6 +8,7 @@ const POLICIES = {
     export function hasRoom(held: number): boolean {
       return held < NOTES_MAX;
     }
+    export const isFull = (held: number) => held === NOTES_MAX;
     export const refusalOf = (held: number, adding: number) =>
       held + adding > NOTES_MAX ? { kind: 'limit' } : null;`,
 };
@@ -53,6 +54,7 @@ test('a policy asked with the count leaves the same race, and is one hit however
     'if (!hasRoom(held.length)) throw new NotesFullError();',
     'await this.notes.insert(note);',
   ];
+  const bySameness = byName.map((line) => line.replace('!hasRoom', 'isFull'));
   const byAnswer = [
     'const held = await this.notes.countOwn(scope);',
     'const refusal = refusalOf(held, 1);',
@@ -67,6 +69,7 @@ test('a policy asked with the count leaves the same race, and is one hit however
     'await this.sends.record(note);',
   ];
   assert.deepEqual(linesOf(byName), [2]);
+  assert.deepEqual(linesOf(bySameness), [2]);
   assert.deepEqual(linesOf(byAnswer), [2]);
   assert.deepEqual(linesOf(capHandedIn), [2]);
 });
@@ -120,4 +123,6 @@ test('the repository counts under a lock', () => {
   assert.deepEqual(inRepository([count, insert]), [1]);
   assert.deepEqual(inRepository([count.replace('>=', '==='), insert]), [1]);
   assert.deepEqual(inRepository([page]), []);
+  for (const without of ['max === undefined', 'limit !== null'])
+    assert.deepEqual(inRepository([`if (${without}) return 'no cap';`, insert]), [], without);
 });

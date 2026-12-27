@@ -618,6 +618,11 @@ describe('the hook in a checkout out of the ordinary', () => {
       '[{ "id": "names", "paths": ["**"], "takesOut": "(" }]',
       /names in `.*api\.json` has a pattern that does not compile/,
     ],
+    [
+      'holds the lines that go against nothing',
+      '[{ "id": "names", "paths": ["**"], "takesOut": true }]',
+      /names in `.*api\.json` has `takesOut: true`, and no `adds` that a line can match/,
+    ],
   ])
     it(`refuses when a file of questions ${broken}, and still asks what the other checks ask`, () => {
       write(QUESTIONS, questions);

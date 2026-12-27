@@ -7,10 +7,10 @@ import ts from 'typescript';
 import { isApi, isProduction } from './support/paths.mjs';
 import {
   calledName,
-  meaningsOf,
   namesIn,
   nodesUnder,
   propertyOf,
+  spelledOut,
   wordsOf,
 } from './support/statements.mjs';
 
@@ -39,21 +39,15 @@ const isGroup = (node, wantsTheOthers) =>
   node.elements.length > (wantsTheOthers ? 0 : 1) &&
   node.elements.every(ts.isStringLiteralLike);
 
-const holdsValue = (node) => ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node);
-
 /** What a query is handed under a name, `{ open: … }`, or in a place, `[id, …]`. */
 const valueHanded = (values, name, place) =>
   place ? values?.elements?.[place - 1] : propertyOf(values, name);
 
 /** The groups in a value, and in what the file declares under its names: `OPEN`, `TaskRepository.OPEN`. */
-function groupsIn(value, names, wantsTheOthers) {
-  const named = nodesUnder(value, ts.isIdentifier).flatMap((each) =>
-    meaningsOf(each.text, each, names).filter(holdsValue),
-  );
-  return [value, ...named].flatMap((node) =>
+const groupsIn = (value, names, wantsTheOthers) =>
+  spelledOut(value, names).flatMap((node) =>
     nodesUnder(node, (inside) => isGroup(inside, wantsTheOthers)),
   );
-}
 
 /** `.where('status IN (:...open)', { open: ['todo', 'doing'] })`. */
 function groupsHandedTo(call, names) {
