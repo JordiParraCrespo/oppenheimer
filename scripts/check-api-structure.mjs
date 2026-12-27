@@ -13,7 +13,7 @@
  *  - every other file lives in one of the layer directories below, and its
  *    name says which layer it is in
  *  - a use case is a directory under commands/ or queries/, and every file in
- *    it is named after it
+ *    it is named after it, and so is its controller's class
  *  - there is no services/ bucket: a thing is domain logic, a port, an
  *    adapter, or a use case
  *  - an HTTP route is declared in a use-case controller, never anywhere else
@@ -28,7 +28,7 @@
  * Run: pnpm check:api-structure
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // `fileURLToPath`, not `new URL(...).pathname`: a pathname is URL-encoded, so a
@@ -215,6 +215,15 @@ const DISSOLVED_DIRS = {
 };
 
 const HTTP_METHOD = /^\s*@(Get|Post|Put|Patch|Delete|All|Head|Options)\s*\(/m;
+
+const CONTROLLER_CLASS = /^@Controller\([\s\S]*?^export class (\w+)/m;
+
+/**
+ * Whether a controller has the words of its slice in their order. Where another module took that
+ * name, it has its own module's in it: `FindAuthzCatalogHttpController` in `find-catalog`.
+ */
+const isNamedAfterSlice = (name, slice) =>
+  new RegExp(`^${slice.replaceAll('-', '.*')}.*HttpController$`, 'i').test(name);
 
 /** A response declared as a bare array: `type: [FooResponseDto]`. */
 const RESPONSE_DECORATOR = /@Api(?:Ok)?Response\s*\(/g;
@@ -728,6 +737,14 @@ function checkModule(name) {
     }
     const inSlice = /\/(commands|queries)\/[^/]+\/[^/]+\.http\.controller\.ts$/.test(file);
     if (inSlice) {
+      const name = source.match(CONTROLLER_CLASS)?.[1];
+      if (name && !isNamedAfterSlice(name, basename(file, '.http.controller.ts'))) {
+        fail(
+          rel(file),
+          'controller-not-named-after-slice',
+          `${rel(file)}: its class is called ${name}. The generated client names the operation after the class, so it has the words of its slice: FindHostsHttpController in find-hosts`,
+        );
+      }
       for (const route of unboundedListRoutes(source)) {
         fail(
           rel(file),

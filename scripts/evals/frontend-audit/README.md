@@ -44,7 +44,7 @@ Grading:
   (`P3`); `clean-debounced-search` hand-builds its list (`U1`). An `accept`
   is a rule that names the planted problem itself (`R6` for a mixed-rate
   context, `P1` for a cross-feature import, `M-practices` for a callout made
-  by hand), so it counts as finding it.
+  by hand and for a zero that a failed read leaves), so it counts as finding it.
   The `why` says only what is planted.
   Findings on files outside the change are counted, not scored: they are
   the codebase's.

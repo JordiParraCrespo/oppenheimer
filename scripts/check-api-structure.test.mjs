@@ -241,6 +241,23 @@ test('a slice is named after itself, and its message and handler come as a pair'
   assert.ok(kinds(check(renamed)).includes('file-not-named-after-slice'));
 });
 
+test('a controller has the words of its slice in its name, and may have its module’s too', () => {
+  const named = (name, slice = 'find-widgets') =>
+    kinds(
+      check({
+        ...CONFORMING,
+        [`widget/queries/${slice}/${slice}.http.controller.ts`]: `export class WidgetParser {}
+@Controller('widgets')
+@ApiTags('Widgets')
+export class ${name} {}`,
+      }),
+    );
+  assert.deepEqual(named('ListHttpController'), ['controller-not-named-after-slice']);
+  assert.deepEqual(named('FindWidgetsController'), ['controller-not-named-after-slice']);
+  assert.deepEqual(named('FindWidgetsHttpController'), []);
+  assert.deepEqual(named('FindWidgetCatalogHttpController', 'find-catalog'), []);
+});
+
 test('a command handler is not called .service.ts', () => {
   const swapped = { ...CONFORMING };
   delete swapped['widget/commands/create-widget/create-widget.command-handler.ts'];

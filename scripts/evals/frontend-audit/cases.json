@@ -167,10 +167,12 @@
       "expect": [
         {
           "rule": "U7",
+          "accept": ["M-practices"],
           "file": "apps/web/src/features/hosts/sections/host-count.tsx"
         }
       ],
-      "why": "`count ?? 0` draws a zero beside Hosts before the list answers, which reads as \"you have none\". A count the data has not given is a bar or nothing, never 0. Every check passes."
+      "mechanical": ["M-practices"],
+      "why": "`count ?? 0` draws a zero beside Hosts before the list answers, which reads as \"you have none\". A count the data has not given is a bar or nothing, never 0. The practice \"failure-drawn-as-empty\" refuses it too, for the zero that a failed read would leave there."
     },
     {
       "id": "clean-leaf-ticker",
