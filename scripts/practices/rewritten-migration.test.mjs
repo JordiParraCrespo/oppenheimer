@@ -79,6 +79,9 @@ test('the first schema is part of one that ran', () => {
   const hits = hitsIn(practice, { [FIRST_SCHEMA]: wider }, { [FIRST_SCHEMA]: table });
   assert.deepEqual(hits, [`${FIRST_SCHEMA}:1`]);
   assert.deepEqual(said(`/** The hosts. */\n${table}`, table, FIRST_SCHEMA), []);
+  const seeded = "import { ROLES, TABLES } from './seed';\nexport const seed = [ROLES, TABLES];";
+  const split = seeded.replace('ROLES, TABLES }', "ROLES } from './roles';\nimport { TABLES }");
+  assert.deepEqual(said(split, seeded, FIRST_SCHEMA), []);
   // It ran on an empty database, so it never stopped at a row.
   assert.match(said(`${GONE}\n${wider}`, table, FIRST_SCHEMA)[0] ?? '', NEVER_RUN);
 });
@@ -102,6 +105,21 @@ test('its comments, its layout, its imports, its types and its `down()` may chan
   ]) {
     assert.deepEqual(said(edit), [], edit);
   }
+});
+
+// Regression: how many there were counted, so a `down()` that needed one import more was a hit.
+test('and so may the number of its imports, whether it has a `down()`, and a text with a value in it', () => {
+  const another = RAN.replace('import', "import { GONE } from './gone';\nimport");
+  assert.deepEqual(said(another.replace('HELD);', 'HELD, GONE);')), []);
+  const exported = RAN.replace('class', 'export class');
+  assert.deepEqual(said(exported, exported.replace(/\n {2}async down.*/, '')), []);
+  const filled = RAN.replace(/'(ALTER TABLE "host" ADD) [^']+'/, `\`$1 "\${HELD}" timestamptz\``);
+  const onLines = filled
+    .replace('`ALTER', '`\n      ALTER')
+    .replace('timestamptz`', 'timestamptz\n    `');
+  assert.deepEqual(said(onLines, filled), []);
+  assert.match(said(filled.replace('timestamptz`', 'date`'), filled)[0] ?? '', NEVER_RUN);
+  assert.match(said(filled.replace('ALTER TABLE', 'ALTER TABLE ONLY'), filled)[0] ?? '', NEVER_RUN);
 });
 
 // Regression: its author was told to write a new one, which never runs while this one still fails before it.

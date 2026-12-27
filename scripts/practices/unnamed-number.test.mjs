@@ -61,6 +61,7 @@ test('how many rows are asked for is a hit, and how often a route may be called 
       `const limit = ${chosen};`,
       `this.limit = ${chosen};`,
       `limit ??= ${chosen};`,
+      `limit ||= ${chosen};`,
     ])
       assert.deepEqual(at(asked), [1], asked);
   }

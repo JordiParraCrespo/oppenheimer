@@ -24,11 +24,14 @@ function reasonsIn(source) {
 function runUnder(node) {
   if (ts.isImportDeclaration(node) || isUndoing(node)) return '';
   const text = node.text?.replace(/\s+/g, ' ');
+  // SQL says the same on lines of its own, which puts a space at the ends of its text.
   if (ts.isStringLiteralLike(node)) return JSON.stringify(text.trim());
+  if (ts.isTemplateHead(node)) return JSON.stringify(text.trimStart());
+  if (ts.isTemplateTail(node)) return JSON.stringify(text.trimEnd());
   const parts = [];
   ts.forEachChild(node, (child) => void parts.push(runUnder(child)));
   // `!`, `-` and `++` are no node of their own.
-  return `${node.kind} ${node.operator}(${parts.join(' ') || text})`;
+  return `${node.kind} ${node.operator}(${parts.filter(Boolean).join(' ') || text})`;
 }
 
 /** What a migration runs, once the compiler took out what only it reads. */

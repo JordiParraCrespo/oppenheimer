@@ -28,7 +28,11 @@ const CHOSEN_MIN = 20;
 const CHOSEN_STEP = 5;
 /** Anything shorter waits for a frame or a turn of the event loop. */
 const WAIT_MIN_MS = 100;
-const ASSIGNS = [ts.SyntaxKind.EqualsToken, ts.SyntaxKind.QuestionQuestionEqualsToken];
+const ASSIGNS = [
+  ts.SyntaxKind.EqualsToken,
+  ts.SyntaxKind.QuestionQuestionEqualsToken,
+  ts.SyntaxKind.BarBarEqualsToken,
+];
 
 /** `take` of `rows.take`. */
 const lastOf = (path) => (path.name ?? path).getText();

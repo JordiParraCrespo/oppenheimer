@@ -331,7 +331,7 @@
         "scripts/practices/breaking-migration.mjs"
       ],
       "review": ["last-release-can-still-write", "excuse-is-true"],
-      "in part": "a migration taken out of `main`, an `INSERT` that cannot run twice, a `down()` that does not put back the rows its `up()` moved, a `lock_timeout` that is not reset, `migrationsTransactionMode: 'each'`, and a change to all of somebody’s rows with no bound"
+      "in part": "a migration taken out of `main`, a constant of another file that one on `main` was built from (`USERNAME_PATTERN` in a `CHECK`), an `INSERT` that cannot run twice, a `down()` that does not put back the rows its `up()` moved, a `lock_timeout` that is not reset, `migrationsTransactionMode: 'each'`, and a change to all of somebody’s rows with no bound"
     },
     "Review checklist": {
       "background": true
@@ -1665,7 +1665,7 @@
         "scripts/practices/rewritten-migration.mjs"
       ],
       "review": ["excuse-is-true"],
-      "in part": "a migration taken out of `main`, and a `down()` that does not put back the rows its `up()` moved"
+      "in part": "a migration taken out of `main`, a constant of another file that one on `main` was built from (`USERNAME_PATTERN` in a `CHECK`), and a `down()` that does not put back the rows its `up()` moved"
     },
     "6. Events and jobs": {
       "check": [

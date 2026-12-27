@@ -366,7 +366,8 @@ runs up, down and up again on a scratch database.
 > (the design rules in [`schema-rules.ts`](./src/__tests__/schema-rules.ts), entities
 > that say what the migrations built, every `down()`) and the practices
 > `hand-picked-migration` (a new one's timestamp, folder and header),
-> `rewritten-migration` (any change of what one on `main` runs or is called),
+> `rewritten-migration` (any change in the file of one on `main` to what it runs or
+> is called),
 > `misdeclared-column` (what an entity says of a date and of a column's name) and
 > `breaking-migration`, which asks a new one for the reason. Whether the reason is
 > true, and whether a new constraint refuses what the previous release writes, is a
