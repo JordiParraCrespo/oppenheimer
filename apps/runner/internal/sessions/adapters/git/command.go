@@ -86,9 +86,12 @@ func (c *Client) run(ctx context.Context, how command, args ...string) (string, 
 		Env:     env,
 		Timeout: how.timeout,
 		// git hands the network to helpers (`git-remote-https`, `ssh`) that
-		// inherit its output: a cancel kills them with it, and whatever is
-		// still holding that output is not waited for past waitDelay.
+		// inherit its output: a cancel ends them with it, and whatever is
+		// still holding that output is not waited for past waitDelay. git is
+		// asked before it is killed: it takes its lock files with it, and the
+		// clone or the worktree it had only half written.
 		KillGroup: true,
+		Grace:     endGrace,
 		WaitDelay: waitDelay,
 		Output:    output,
 		Limit:     how.limit,

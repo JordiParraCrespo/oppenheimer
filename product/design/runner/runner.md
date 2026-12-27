@@ -146,15 +146,30 @@ What belongs here is what the runner does with it:
   read loop hands each one to a lane per session and goes back to
   reading, so a slow create never holds up the pongs that keep the link
   up, or the `credentials.grant` its own clone is waiting on. A lane runs
-  its session's commands one at a time, in arrival order: an input or a
-  stop sent right after a create waits for the session, and a
+  its session's commands one at a time, in arrival order: an input sent
+  right after a create waits for the session, and a
   redelivered create runs once the first has ended. **An attach is the
   one command that does not use the lane.** It needs the session's tmux
   name and nothing else, and that exists long before the create lands, so
   it waits on the session's own terminal instead; queued, it would sit
   out the clone and the agent launch for work it does not depend on,
   which is what building the terminal first exists to avoid. Nothing else
-  is let past: a stop sent during a create is still answered after it. The context those
+  is let past, but **a stop or a close is heard on arrival** (2026-12-27):
+  it keeps its place in the lane, and the create at work, or queued ahead
+  of it, is cut short instead of finishing a clone for a session nobody
+  wants anymore. That is not a failure of the create, so none is reported.
+  It is saved like one a runner's death cut short: after a stop, Restart
+  finishes it, first task included; a close removes what it had made,
+  whichever runner cut it, and pushes or refuses like any other close when
+  somebody left work there. A stopped one is reported started and
+  then stopped, whoever stopped it: its row may still be `starting`, and a
+  hello sends the create of such a row again. That one makes nothing, here or
+  on the next runner, and is answered with the stop: only a restart finishes
+  a stopped create. The files of a first task are
+  the one thing a stop waits for (at most a minute), because the control
+  plane hands each over only once. A git that is cut short is asked to end
+  before it is killed, so it takes its locks and its half-written checkout
+  with it; what a killed one leaves is made again, never adopted. The context those
   commands run on is the daemon's, so a link that drops mid-clone does
   not take the clone with it; their outcomes reach the control plane
   through the event log, which is resent on the next link. The one
@@ -821,6 +836,7 @@ offline. Logs never contain PTY bytes or tokens.
 | Control plane says the runner is too old | Update within the urgent delay, ignoring the safe window (`runner-install-and-update.md` §5) |
 | Runner killed or updated | tmux untouched; adopt on boot, rehydrate buffers, resume streams |
 | Runner killed or updated while a session is being created | The create is on disk with its first task and files. Sent again, it takes over the terminal and checkout left behind; when the console already shows the session, it shows stopped, and Restart finishes the create |
+| A session stopped or closed while it is being created | The create ends at once, whatever its clone was waiting for. Stopped, Restart finishes it; closed, what it made is removed |
 | Host rebooted | Sessions stopped, worktrees intact, Restart recreates window 0; a kept session is restarted on its own (§5) |
 | A session left finished and unwatched | Stopped after `RUNNER_IDLE_STOP` (2 h), never closed; opening it restarts it (§5) |
 | A session's file in `state/sessions/` damaged | Set aside as `<id>.json.damaged-<time>`, logged, by a runner that starts on it; the session is restored from its copy in `state/sessions.json`, and every other session is untouched. A running runner holds the session, and writes it again at its next change. With both damaged, what tmux still runs of that one session shows as unclaimed. Closing it from the console ends its terminal; Restart of it is refused, and leaves its row as it is |

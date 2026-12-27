@@ -21,6 +21,12 @@ func (s *Service) Stop(ctx context.Context, id string) (domain.Session, error) {
 		return domain.Session{}, err
 	}
 	defer release()
+	if left, ok := s.leftUnfinished(id); ok {
+		if err := s.endTerminal(ctx, left); err != nil {
+			return domain.Session{}, err
+		}
+		return s.stoppedUnfinished(left), nil
+	}
 	session, err := s.recorded(id)
 	if err != nil {
 		return domain.Session{}, err
@@ -32,6 +38,24 @@ func (s *Service) Stop(ctx context.Context, id string) (domain.Session, error) {
 		return domain.Session{}, err
 	}
 	return s.decide(session, domain.StateStopped, ""), nil
+}
+
+// stoppedUnfinished announces a session whose create was cut short as stopped.
+// Its record stays, for Restart to finish and nothing else.
+func (s *Service) stoppedUnfinished(left domain.Session) domain.Session {
+	s.leave(stoppedCreate(left, true))
+	left.State = domain.StateStopped
+	s.announce(left)
+	s.announced(left, true)
+	return left
+}
+
+// stoppedCreate is left with Unfinished.Stopped set to stopped.
+func stoppedCreate(left domain.Session, stopped bool) domain.Session {
+	unfinished := *left.Unfinished
+	unfinished.Stopped = stopped
+	left.Unfinished = &unfinished
+	return left
 }
 
 // CloseInput tunes what closing does.
@@ -49,9 +73,10 @@ type CloseInput struct {
 // says otherwise. A folder session only loses its terminal: its folder is the
 // person's, and nothing in it is pushed, checked or removed.
 //
-// A session with no record here only loses its terminal, and so does one
-// whose create was never finished unless Force: what is on disk is left
-// there, since nothing says it is not work.
+// A session with no record here only loses its terminal. One whose create was
+// cut short, by this close, a stop before it or the end of an earlier runner,
+// loses what the create had made, and is refused like any other when there is
+// work in it.
 func (s *Service) Close(ctx context.Context, id string, in CloseInput) (domain.Session, error) {
 	return s.closeFor(ctx, id, "", in)
 }
@@ -74,14 +99,16 @@ func (s *Service) closeHeld(ctx context.Context, id, account string, in CloseInp
 		if err := s.endTerminal(ctx, left); err != nil {
 			return domain.Session{}, err
 		}
-		if in.Force {
-			if err := s.removeUnfinished(ctx, left); err != nil {
-				return domain.Session{}, err
-			}
+		if err := s.removeUnfinished(ctx, left, in); err != nil {
+			// It stays as a stop leaves it, for a restart or another close.
+			s.stoppedUnfinished(left)
+			return domain.Session{}, err
 		}
 		s.discardFiles(id)
 		left.Unfinished = nil
-		return s.decide(left, domain.StateClosed, ""), nil
+		closed := s.decide(left, domain.StateClosed, "")
+		s.announced(closed, true)
+		return closed, nil
 	}
 	if up, err := s.forgottenUp(ctx, id); err != nil {
 		return domain.Session{}, err

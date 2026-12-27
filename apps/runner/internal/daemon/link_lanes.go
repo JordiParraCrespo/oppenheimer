@@ -31,16 +31,26 @@ type lanes struct {
 	running sync.WaitGroup
 	// queues holds the waiting work of each busy lane. A key is present
 	// exactly while its lane has a goroutine draining it.
-	queues map[string][]func()
+	queues map[string][]laneJob
 }
 
-func newLanes() *lanes { return &lanes{queues: map[string][]func(){}} }
+// laneJob is one piece of work, and what to do instead when it is dropped
+// (nil for nothing).
+type laneJob struct{ run, dropped func() }
+
+func newLanes() *lanes { return &lanes{queues: map[string][]laneJob{}} }
 
 // run queues job on key's lane, starting the lane if it is idle.
-func (l *lanes) run(key string, job func()) {
+func (l *lanes) run(key string, job func()) { l.runOr(key, job, nil) }
+
+// runOr is run for work that leaves something to undo when it never runs:
+// dropped is called then, in its place.
+func (l *lanes) runOr(key string, run, dropped func()) {
+	job := laneJob{run: run, dropped: dropped}
 	l.mu.Lock()
 	if l.closed {
 		l.mu.Unlock()
+		job.drop()
 		return
 	}
 	if queue, busy := l.queues[key]; busy {
@@ -54,16 +64,27 @@ func (l *lanes) run(key string, job func()) {
 	go l.drain(key, job)
 }
 
+func (j laneJob) drop() {
+	if j.dropped != nil {
+		j.dropped()
+	}
+}
+
 // close drops everything queued and anything that arrives later, then waits
 // up to timeout for the jobs already running to return. It reports whether
 // they all did.
 func (l *lanes) close(timeout time.Duration) bool {
 	l.mu.Lock()
 	l.closed = true
-	for key := range l.queues {
+	var left []laneJob
+	for key, queue := range l.queues {
+		left = append(left, queue...)
 		l.queues[key] = nil
 	}
 	l.mu.Unlock()
+	for _, job := range left {
+		job.drop()
+	}
 	done := make(chan struct{})
 	go func() {
 		l.running.Wait()
@@ -81,10 +102,10 @@ func (l *lanes) close(timeout time.Duration) bool {
 // under the lock and only once the queue is empty, so work arriving while the
 // lane winds down queues behind the rest rather than overtaking it. A job
 // that fails is still just a job that returned: the lane goes on.
-func (l *lanes) drain(key string, job func()) {
+func (l *lanes) drain(key string, job laneJob) {
 	defer l.running.Done()
 	for {
-		job()
+		job.run()
 		l.mu.Lock()
 		queue := l.queues[key]
 		if len(queue) == 0 {

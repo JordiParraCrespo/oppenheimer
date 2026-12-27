@@ -40,6 +40,9 @@ const (
 	removeTimeout = 10 * time.Minute
 	// waitDelay bounds how long a killed git's output is waited on.
 	waitDelay = 5 * time.Second
+	// endGrace is how long a cancelled git has to clean up after itself: less
+	// than a daemon that is stopping waits for its commands.
+	endGrace = 3 * time.Second
 )
 
 // SessionEnv is the variable the credential helper reads to say which
@@ -68,8 +71,10 @@ type Client struct {
 	// side by side, and two sessions on a repository this host has never
 	// seen would otherwise both download it, or cut worktrees while the
 	// other is fetching.
-	mu     sync.Mutex
-	stores map[string]*sync.Mutex
+	mu sync.Mutex
+	// Each is a mutex whose holder has put the token in, so that a wait for it
+	// ends with its context.
+	stores map[string]chan struct{}
 
 	// prewarm keeps a spare worktree per store (spares.go), held in spares
 	// under mu and keyed by the store's path; warming counts the ones being
@@ -101,7 +106,7 @@ func New(opts Options) *Client {
 	}
 	return &Client{
 		layout: opts.Layout, binary: binary, credentialHelper: opts.CredentialHelper,
-		stores: map[string]*sync.Mutex{}, prewarm: opts.Spares, spares: map[string]*spare{},
+		stores: map[string]chan struct{}{}, prewarm: opts.Spares, spares: map[string]*spare{},
 		deepening: map[string]chan struct{}{},
 	}
 }
@@ -113,18 +118,25 @@ func (c *Client) lock(ctx context.Context, store string) (func(), error) {
 	c.mu.Lock()
 	m, ok := c.stores[store]
 	if !ok {
-		m = &sync.Mutex{}
+		m = make(chan struct{}, 1)
 		c.stores[store] = m
 	}
 	c.mu.Unlock()
-	m.Lock()
+	waited := func(err error) error {
+		return domain.ErrWorktree.WithDetail("wait for %s: %v", store, err).WithCause(err)
+	}
+	select {
+	case m <- struct{}{}:
+	case <-ctx.Done():
+		return nil, waited(ctx.Err())
+	}
 	held, err := filelock.Acquire(ctx, lockPath(store, "store"))
 	if err != nil {
-		m.Unlock()
-		return nil, domain.ErrWorktree.WithDetail("wait for %s: %v", store, err).WithCause(err)
+		<-m
+		return nil, waited(err)
 	}
 	return func() {
 		held()
-		m.Unlock()
+		<-m
 	}, nil
 }

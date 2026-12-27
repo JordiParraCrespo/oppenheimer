@@ -344,18 +344,76 @@ func (s *Service) placeGone(ctx context.Context, session domain.Session) (_ doma
 
 // removeUnfinished removes what a create cut short had made of session's
 // place. A checkout it never got to is nothing to remove, whatever git says.
-func (s *Service) removeUnfinished(ctx context.Context, session domain.Session) error {
+// Unless forced, one with work in it is treated as closePlace would: pushed if
+// asked, and kept, with the session's folder, when that does not save it all.
+func (s *Service) removeUnfinished(ctx context.Context, session domain.Session, in CloseInput) error {
 	if session.Place != domain.PlaceWorktree {
 		return nil
 	}
-	for _, checkout := range session.Checkouts() {
-		err := s.worktrees.Remove(ctx, session.RepositoryOf(checkout), checkout.Worktree, true)
-		if err != nil && s.worktrees.Exists(checkout.Worktree) {
+	var work []domain.Checkout
+	var errs []error
+	for i, checkout := range session.Checkouts() {
+		repo, from := session.RepositoryOf(checkout), ""
+		if i < len(session.Unfinished.Sources) {
+			from = session.Unfinished.Sources[i].StartCommit
+		}
+		var err error
+		if in.Force {
+			err = s.worktrees.Remove(ctx, repo, checkout.Worktree, true)
+		} else {
+			err = s.worktrees.RemoveUnfinished(ctx, repo, checkout.Worktree, session.Branch, from)
+		}
+		switch {
+		case errors.Is(err, domain.ErrHasWork):
+			work = append(work, checkout)
+		case err != nil && s.worktrees.Exists(checkout.Worktree):
+			errs = append(errs, err)
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+	if err := s.saveWork(ctx, session, work, in.Push); err != nil {
+		return err
+	}
+	// The branch is on origin now, so what still counts is what it lacks: a
+	// commit made on another branch, or on none.
+	for _, checkout := range work {
+		err := s.worktrees.RemoveUnfinished(ctx, session.RepositoryOf(checkout), checkout.Worktree,
+			session.Branch, "refs/heads/"+session.Branch)
+		if errors.Is(err, domain.ErrHasWork) {
+			return domain.ErrPushRejected.WithDetail(
+				"%s has commits that are not on %s, so it was kept", checkout.Worktree, session.Branch)
+		}
+		if err != nil {
 			return err
 		}
 	}
 	s.removeDir(session)
 	return nil
+}
+
+// saveWork pushes the checkouts with work in them, or refuses, naming them,
+// when a push would not save it all or was not asked for.
+func (s *Service) saveWork(ctx context.Context, session domain.Session, work []domain.Checkout, push bool) error {
+	var reasons, kept []string
+	var pushErr error
+	for _, checkout := range work {
+		kept = append(kept, checkout.Worktree)
+		if dirty, err := s.worktrees.Dirty(ctx, checkout.Worktree); err != nil || dirty {
+			reasons = append(reasons, checkout.Worktree+" has uncommitted changes")
+		} else if !push {
+			reasons = append(reasons, checkout.Worktree+" has commits that were not pushed")
+		} else if _, err := s.worktrees.Push(ctx, checkout.Worktree, session.Branch); err != nil {
+			pushErr = errors.Join(pushErr, err)
+			reasons = append(reasons, "the branch could not be pushed from "+checkout.Worktree)
+		}
+	}
+	if len(reasons) == 0 {
+		return nil
+	}
+	return domain.ErrPushRejected.WithDetail("%s, so it was kept: %s", strings.Join(reasons, "; "), strings.Join(kept, ", ")).
+		WithCause(pushErr)
 }
 
 // folderGone reports a folder session's folder no longer there to run in.

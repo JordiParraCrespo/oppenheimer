@@ -7,7 +7,8 @@ import { connectInstallation, createSession, waitForLifecycle } from '../../supp
  * A runner that dies at a bad moment, on a real host: while a session is
  * being created, and with its session list damaged. The session must come
  * back with its first task, and a session it forgot must end when it is
- * deleted, not only read as deleted.
+ * deleted, not only read as deleted. A create cut short by a person's stop or
+ * delete is the same create, without the runner dying.
  */
 test.describe.configure({ timeout: 180_000 });
 
@@ -53,6 +54,46 @@ test('a session whose runner is killed mid-create starts on its first task', asy
     box.host.exec(`grep -c '${FIRST_TASK}' "$HOME/claude-argv.log" 2>/dev/null || true`).trim();
   await expect.poll(starts, { timeout: 60_000 }).toBe('1');
   expect((await waitForLifecycle(api, id, 'open')).stoppedAt).toBeNull();
+});
+
+test('a session stuck in its clone stops and closes at once', async () => {
+  const { api } = await signedUpContext('fleetstuck');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'stuck');
+
+  // Every clone waits two minutes, well past the time each step gets here.
+  const release = stallClones(box.host);
+  const ends = { timeout: 15_000 };
+  const kept = await createSession(api, box.id, installationId, { prompt: FIRST_TASK });
+  await expect.poll(() => terminals(box.host), { timeout: 60_000 }).toContain(`opp-${kept}`);
+  expect((await api.post(`/api/v1/sessions/${kept}/stop`)).status()).toBeLessThan(300);
+  await expect.poll(() => terminals(box.host), ends).not.toContain(`opp-${kept}`);
+
+  // Stopped before its runner has said anything of it, it is stopped too, not
+  // left starting for the next hello to launch.
+  const early = await createSession(api, box.id, installationId, { prompt: 'too soon' });
+  expect((await api.post(`/api/v1/sessions/${early}/stop`)).status()).toBeLessThan(300);
+  await expect
+    .poll(async () => (await waitForLifecycle(api, early, 'open', ends.timeout)).stoppedAt, ends)
+    .not.toBeNull();
+
+  const dropped = await createSession(api, box.id, installationId, { prompt: 'never mind' });
+  await expect.poll(() => terminals(box.host), ends).toContain(`opp-${dropped}`);
+  expect((await api.delete(`/api/v1/sessions/${dropped}`)).status()).toBeLessThan(300);
+  await waitForLifecycle(api, dropped, 'resolved', ends.timeout);
+  expect(terminals(box.host)).not.toContain(`opp-${dropped}`);
+
+  // The stopped one is stopped, not failed, and starts on its task.
+  release();
+  const stopped = await waitForLifecycle(api, kept, 'open');
+  expect(stopped.stoppedAt).not.toBeNull();
+  expect((await api.post(`/api/v1/sessions/${kept}/restart`)).status()).toBeLessThan(300);
+  const starts = () =>
+    box.host.exec(`grep -c '${FIRST_TASK}' "$HOME/claude-argv.log" 2>/dev/null || true`).trim();
+  await expect.poll(starts, { timeout: 60_000 }).toBe('1');
+  expect(
+    box.host.exec(`grep -cE 'never mind|too soon' "$HOME/claude-argv.log" || true`).trim(),
+  ).toBe('0');
 });
 
 test('deleting a session its runner forgot ends the agent', async () => {

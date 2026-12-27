@@ -76,12 +76,24 @@ func (c *Client) claim(ctx context.Context, store, path, branch, start string) b
 		return false
 	}
 
-	quick := command{timeout: quickTimeout, dir: store}
-	if _, err := c.run(ctx, quick, "worktree", "move", s.path, path); err != nil {
+	// Locked from before it moves until it is whole, so that a claim cut short
+	// anywhere is known for one (unmade). The short steps are not cut: between
+	// git's rename and its record of it, nobody can find the worktree again.
+	quick, whole := command{timeout: quickTimeout, dir: store}, context.WithoutCancel(ctx)
+	if _, err := c.run(whole, quick, "worktree", "lock", "--reason", lockClaiming, s.path); err != nil {
 		c.discard(ctx, store, s.path)
 		return false
 	}
-	if err := c.checkoutSession(ctx, store, path, branch, start); err != nil {
+	if _, err := c.run(whole, quick, "worktree", "move", "--force", "--force", s.path, path); err != nil {
+		c.discard(ctx, store, s.path)
+		return false
+	}
+	err := c.checkoutSession(ctx, store, path, branch, start)
+	if err == nil {
+		// One left locked would be taken for half made, with an agent in it.
+		_, err = c.run(whole, quick, "worktree", "unlock", path)
+	}
+	if err != nil {
 		c.discard(ctx, store, path)
 		return false
 	}

@@ -31,10 +31,10 @@ type entry struct {
 	// token in. working counts that command and those waiting for it.
 	turn    chan struct{}
 	working int
-	// ending counts the commands waiting for the turn to end the session, and
-	// letLaunch, set while the one at work waits for its agent's update
-	// (holdLaunch), ends that wait: nobody sits out an update for an agent
-	// about to be killed.
+	// ending counts the commands that came to end the session and have not yet
+	// (Ending), and letLaunch, set while the one at work waits for its agent's
+	// update (holdLaunch), ends that wait: nobody sits out an update for an
+	// agent about to be killed.
 	ending    int
 	letLaunch context.CancelFunc
 	// rev counts the writes to the session and the commands that worked on
@@ -136,32 +136,38 @@ func (s *Service) hold(ctx context.Context, id string) (release func(), err erro
 	return s.takeTurn(ctx, id)
 }
 
-// holdToEnd is hold for a command that ends the session: the one at work stops
-// waiting for its agent's update, and lands at once.
-func (s *Service) holdToEnd(ctx context.Context, id string) (release func(), err error) {
+// Ending says a command that ends the session has come, so that whatever is at
+// work on it does not take the time it no longer needs: a create is cut short
+// and left to be finished (Restart) or closed, and one that waits for its
+// agent's update starts it at once. It holds for a create that begins later
+// too, until done, which the caller runs once its command has.
+func (s *Service) Ending(id string) (done func()) {
 	s.mu.Lock()
-	// Refused by hold too, but only after cutting short the wait of a create
-	// that goes on.
-	if s.creationLocked(id) != nil {
-		s.mu.Unlock()
-		return nil, stillCreating(id)
-	}
+	defer s.mu.Unlock()
 	e := s.entryLocked(id)
 	e.ending++
 	if e.letLaunch != nil {
 		e.letLaunch()
 	}
-	s.mu.Unlock()
-	defer func() {
+	if e.creation != nil {
+		e.creation.cut(errCut)
+	}
+	return func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		e.ending--
 		s.tidyLocked(id)
-	}()
-	return s.hold(ctx, id)
+	}
 }
 
-// takeTurn is hold for a create, which may find another running.
+// holdToEnd is hold for a command that ends the session. It waits for a
+// create as for any other command, having cut it short.
+func (s *Service) holdToEnd(ctx context.Context, id string) (release func(), err error) {
+	defer s.Ending(id)()
+	return s.takeTurn(ctx, id)
+}
+
+// takeTurn is hold for a command that may find a create running.
 func (s *Service) takeTurn(ctx context.Context, id string) (release func(), err error) {
 	s.mu.Lock()
 	e := s.entryLocked(id)

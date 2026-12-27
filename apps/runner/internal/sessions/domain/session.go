@@ -317,6 +317,9 @@ type Unfinished struct {
 	// Files are the paths of the first task's files, already on this host:
 	// the control plane hands each over once.
 	Files []string `json:"files,omitempty"`
+	// Stopped is set by a stop: the create sent again, by a control plane that
+	// has not heard of it yet, makes nothing. Only a restart does.
+	Stopped bool `json:"stopped,omitempty"`
 }
 
 // Source is what one checkout is fetched from and cut from.

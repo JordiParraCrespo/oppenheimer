@@ -8,6 +8,7 @@ package daemon
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"slices"
 	"time"
 
@@ -29,18 +30,8 @@ func (h *linkHandler) create(ctx context.Context, m link.SessionCreate) {
 	}
 	steps := newStartSteps(
 		func(p link.SessionStepPayload) { h.reporter.Append(m.SessionID, link.SessionStepKind, p) },
-		// The terminal exists, so the session can be attached to: the
-		// checkouts' paths are known from the start, so the checkouts this
-		// reports are true before they are on disk. A folder session has none.
-		func(session sessionsdomain.Session) {
-			checkouts := []map[string]any{}
-			for _, checkout := range session.Checkouts() {
-				checkouts = append(checkouts, map[string]any{
-					"checkoutId": checkout.CheckoutID, "branch": session.Branch, "path": checkout.Worktree, "mode": "worktree",
-				})
-			}
-			h.reporter.Append(session.ID, "session.started", map[string]any{"checkouts": checkouts})
-		},
+		// The terminal exists, so the session can be attached to.
+		h.started,
 		time.Now,
 	)
 	// A create sent again for a session this host already holds (a redelivery,
@@ -56,10 +47,28 @@ func (h *linkHandler) create(ctx context.Context, m link.SessionCreate) {
 		return
 	}
 	in.Progress = steps.stage
-	if _, err = h.view().Create(ctx, in); err != nil {
+	_, err = h.view().Create(ctx, in)
+	if errors.Is(err, sessionsapp.ErrCutShort) {
+		// Not a failure: the stop or the close that cut it short answers.
+		return
+	}
+	if err != nil {
 		h.fail(m.CommandID, err)
 		h.reporter.Append(m.SessionID, "session.failed", failurePayload(err))
 	}
+}
+
+// started reports a session begun. The checkouts' paths are known from the
+// start, so the checkouts this reports are true before they are on disk. A
+// folder session has none.
+func (h *linkHandler) started(session sessionsdomain.Session) {
+	checkouts := []map[string]any{}
+	for _, checkout := range session.Checkouts() {
+		checkouts = append(checkouts, map[string]any{
+			"checkoutId": checkout.CheckoutID, "branch": session.Branch, "path": checkout.Worktree, "mode": "worktree",
+		})
+	}
+	h.reporter.Append(session.ID, "session.started", map[string]any{"checkouts": checkouts})
 }
 
 // createInput reads a `session.create` into what the sessions service takes:
@@ -165,17 +174,23 @@ func (h *linkHandler) stop(ctx context.Context, m link.SessionStop) error {
 	h.mu.Lock()
 	h.decided[m.SessionID] = true
 	h.mu.Unlock()
-	_, err := h.view().Stop(ctx, m.SessionID)
-	if err != nil {
+	// Taken back however it ends: one that found the session stopped already
+	// announced nothing, and the mark would silence the host's next stop.
+	defer func() {
 		h.mu.Lock()
 		delete(h.decided, m.SessionID)
 		h.mu.Unlock()
-	}
+	}()
+	_, err := h.view().Stop(ctx, m.SessionID)
 	return err
 }
 
 func (h *linkHandler) restart(ctx context.Context, m link.SessionRestart) error {
 	session, err := h.view().Restart(ctx, m.SessionID)
+	if errors.Is(err, sessionsapp.ErrCutShort) {
+		// Not a failure: the stop or the close that cut it short answers.
+		return nil
+	}
 	if err != nil {
 		return err
 	}

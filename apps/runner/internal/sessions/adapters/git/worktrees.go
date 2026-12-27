@@ -49,7 +49,7 @@ func (c *Client) Add(ctx context.Context, repo domain.Repository, path, branch, 
 	case refuse:
 		return domain.ErrSessionExists.WithDetail("%s", found.reason)
 	case adopt:
-		return c.adopt(ctx, store, path, found)
+		return nil
 	case claimed:
 		if !newBranch {
 			return domain.ErrSessionExists.WithDetail("%s already exists, on a detached HEAD", path)
@@ -120,9 +120,14 @@ func (c *Client) AddDetached(ctx context.Context, repo domain.Repository, path, 
 // empty"), and every later attempt is then "not a working tree", so the
 // session could never close. The leftover's `.git` may name a record git
 // has since given to another worktree, so nothing runs git inside it.
+//
+// One git was killed while adding goes without force too (unmade).
 func (c *Client) Remove(ctx context.Context, repo domain.Repository, path string, force bool) error {
 	store := c.storeOf(repo)
 	quick := command{timeout: quickTimeout, dir: store}
+	if record, err := c.recordAt(ctx, store, path); err == nil && record.unmade() {
+		return c.removeRecorded(ctx, store, path, record)
+	}
 	if !c.Exists(path) {
 		_, err := c.run(ctx, quick, "worktree", "prune")
 		return err
@@ -143,6 +148,48 @@ func (c *Client) Remove(ctx context.Context, repo domain.Repository, path string
 	}
 	_, err := c.run(ctx, quick, "worktree", "prune")
 	return err
+}
+
+// RemoveUnfinished is Remove for the worktree of a create that was cut short,
+// on what was to be branch. One left half written goes (unmade): to git it is
+// full of changes, and nobody made them. One that was finished goes unless there
+// is work in it, which is domain.ErrHasWork: a change, or a commit neither
+// origin nor from has. from is a commit or a ref: what the branch was cut from,
+// "" for origin's.
+func (c *Client) RemoveUnfinished(ctx context.Context, repo domain.Repository, path, branch, from string) error {
+	store := c.storeOf(repo)
+	record, err := c.recordAt(ctx, store, path)
+	if err != nil {
+		return err
+	}
+	if record != nil && !record.unmade() && c.Exists(path) {
+		work, err := c.hasWork(ctx, store, path, branch, from)
+		if err != nil {
+			return err
+		}
+		if work {
+			return domain.ErrHasWork
+		}
+	}
+	return c.Remove(ctx, repo, path, false)
+}
+
+// hasWork reports a change in the worktree at path, or a commit that neither
+// origin nor from has, checked out there or on branch.
+func (c *Client) hasWork(ctx context.Context, store, path, branch, from string) (bool, error) {
+	if dirty, err := c.Dirty(ctx, path); err != nil || dirty {
+		return dirty, err
+	}
+	args := []string{"rev-list", "--max-count=1", "HEAD"}
+	if c.hasBranch(ctx, store, branch) {
+		args = append(args, "refs/heads/"+branch)
+	}
+	args = append(args, "--not", "--remotes=origin")
+	if from != "" {
+		args = append(args, from)
+	}
+	out, err := c.run(ctx, command{timeout: quickTimeout, dir: path, stdout: true}, args...)
+	return strings.TrimSpace(out) != "", err
 }
 
 // unregistered reports a path git has no worktree record of. A listing that

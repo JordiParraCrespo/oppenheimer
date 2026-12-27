@@ -247,36 +247,36 @@ func TestEndingASessionDoesNotWaitForAnAgentsUpdate(t *testing.T) {
 	}
 }
 
-// A stop refused because the session is still being created leaves that create
-// as it was, waiting for the update.
-func TestARefusedStopDoesNotRushACreate(t *testing.T) {
+// A stop does not sit out the update a create waits for: the create is cut
+// short with no agent started.
+func TestAStopCutsShortACreateThatWaitsForAnUpdate(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		gate := &updateGate{updating: true}
-		began := time.Now()
+		terminals := fake.NewTerminals()
 		svc, err := app.New(app.Options{
-			Terminals: fake.NewTerminals(), Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
+			Terminals: terminals, Worktrees: fake.NewWorktrees(), Classifier: manifest.New(manifest.Options{}),
 			Store: &memoryStore{}, Files: fake.NewFiles(), Places: fake.NewPlaces(), Gate: gate,
 			Layout: domain.Layout{Root: "/home/jordi/oppenheimer"},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		created := make(chan time.Duration, 1)
+		created := make(chan error, 1)
 		go func() {
-			if _, err := svc.Create(t.Context(), app.CreateInput{
-				ID: creatingID, Repo: "jordi/oppenheimer", Remote: "https://github.test/jordi/oppenheimer.git",
-				BaseBranch: "main", Agent: domain.AgentClaude,
-			}); err != nil {
-				t.Error(err)
-			}
-			created <- time.Since(began)
+			_, err := svc.Create(t.Context(), createInput())
+			created <- err
 		}()
 		synctest.Wait()
-		if _, err := svc.Stop(t.Context(), creatingID); err == nil {
-			t.Fatal("a session being created was stopped")
+		asked := time.Now()
+		if _, err := svc.Stop(t.Context(), creatingID); err != nil {
+			t.Fatal(err)
 		}
-		if took := <-created; took < 5*time.Minute {
-			t.Fatalf("the create started its agent after %s, in the middle of the update", took)
+		if took := time.Since(asked); took > time.Second {
+			t.Fatalf("the stop waited %s", took)
+		}
+		<-created
+		if up, _ := terminals.List(t.Context()); len(up) != 0 {
+			t.Fatalf("still running: %v", up)
 		}
 	})
 }

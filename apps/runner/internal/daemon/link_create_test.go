@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -34,7 +35,10 @@ func (h *heldClone) Ensure(ctx context.Context, repo sessionsdomain.Repository, 
 	h.forID = append(h.forID, sessionsdomain.SessionOf(ctx))
 	h.refs = append(h.refs, ref)
 	h.mu.Unlock()
-	<-h.release
+	select {
+	case <-h.release:
+	case <-ctx.Done():
+	}
 	if err := ctx.Err(); err != nil {
 		return sessionsdomain.ErrGitAbandoned.WithCause(err)
 	}
@@ -109,9 +113,9 @@ func waitForState(t *testing.T, svc *sessionsapp.Service, want sessionsdomain.St
 }
 
 // The #79 path: the link drops while a create is cloning, the control plane
-// redelivers the create, and the user's stop was already on its way. The
-// clone is not killed with the link, the redelivery does not clone again,
-// and the stop runs — on the daemon's context — once the session exists.
+// redelivers the create, and the user asks for a stop. The clone is not killed
+// with the link, the redelivery does not clone again, and the stop runs, on
+// the daemon's context, on the session they made.
 func TestACreateOutlivesItsLinkAndWhatWaitedOnItRunsAfter(t *testing.T) {
 	h, svc, git, terminals := newCreateHarness(t)
 	linkCtx, dropLink := context.WithCancel(context.Background())
@@ -125,10 +129,11 @@ func TestACreateOutlivesItsLinkAndWhatWaitedOnItRunsAfter(t *testing.T) {
 	}
 	dropLink()
 	h.Message(linkCtx, createMessage(t, "22222222-2222-4222-8222-222222222222"))
+	close(git.release)
+	waitForState(t, svc, sessionsdomain.StateStarting)
 	h.Message(linkCtx, message(t, "session.stop", map[string]any{
 		"commandId": "33333333-3333-4333-8333-333333333333", "sessionId": sessionUnderTest,
 	}))
-	close(git.release)
 
 	waitForState(t, svc, sessionsdomain.StateStopped)
 	git.mu.Lock()
@@ -145,6 +150,57 @@ func TestACreateOutlivesItsLinkAndWhatWaitedOnItRunsAfter(t *testing.T) {
 	}
 	if names, _ := terminals.List(context.Background()); len(names) != 0 {
 		t.Fatalf("the stop did not end the tmux session: %v", names)
+	}
+}
+
+// A stop or a close of a session whose clone is stuck ends the create at once,
+// with the redelivered create queued behind it, and the control plane hears no
+// failure. It hears a stopped one started and then stopped: its row is still
+// starting when the stop beats the terminal, and a create is sent again for one
+// of those at every hello, which would start the agent somebody stopped.
+// Regresses if the command only waits its turn in the lane, or if the create
+// it ended is reported failed, which turns the console's row red.
+func TestAStuckCreateIsEndedByTheStopOrTheCloseOfItsSession(t *testing.T) {
+	for _, kind := range []string{"session.stop", "session.close"} {
+		t.Run(kind, func(t *testing.T) {
+			h, svc, _, terminals := newCreateHarness(t)
+			sent := &sentEvents{}
+			h.reporter = link.NewReporter("run-test", sent, h.logger)
+			h.credentials = newCredentialBroker(h.client, nil, svc.Get)
+			svc.SetPublisher(h)
+
+			h.Message(t.Context(), createMessage(t, "11111111-1111-4111-8111-111111111111"))
+			waitForState(t, svc, sessionsdomain.StateCreating)
+			h.Message(t.Context(), createMessage(t, "22222222-2222-4222-8222-222222222222"))
+			h.Message(t.Context(), message(t, kind, map[string]any{
+				"commandId": "33333333-3333-4333-8333-333333333333", "sessionId": sessionUnderTest,
+				"acceptUnpushedWork": false,
+			}))
+
+			ended := make(chan struct{})
+			go func() { h.lanes.running.Wait(); close(ended) }()
+			select {
+			case <-ended:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the create is still stuck in its clone")
+			}
+			if up, _ := terminals.List(t.Context()); len(up) != 0 {
+				t.Fatalf("still running: %v", up)
+			}
+			got := kinds(sent.take())
+			if slices.Contains(got, "session.failed:") {
+				t.Fatalf("reported %q", got)
+			}
+			if stopped := len(got) > 1 && slices.Equal(got[len(got)-2:], []string{"session.started:", "session.stopped:"}); stopped != (kind == "session.stop") {
+				t.Fatalf("reported %q", got)
+			}
+			if closed := slices.Contains(got, "session.closed:"); closed != (kind == "session.close") {
+				t.Fatalf("reported %q", got)
+			}
+			if len(h.decided) != 0 {
+				t.Fatal("the host's next stop of the session would go unreported")
+			}
+		})
 	}
 }
 
