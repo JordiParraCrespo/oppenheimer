@@ -23,12 +23,14 @@ const FILES = {
 };
 
 const HELD = {
+  Checked: { whole: true },
+  Asked: { 'in part': 'the half that it does not ask' },
   Older: { check: ['package.json#check:old', '.linter.cjs'], 'in part': 'the other half' },
   Written: { text: 'nobody can see it from outside' },
   Map: { background: true },
 };
 
-/** Two rules that are held by reading, three that have a line, all as they should be. */
+/** Two rules that a practice and a question name, three that only have a line, all as they should be. */
 const world = ({ lines = {}, ...changed } = {}) => ({
   documents: ['rules.md'],
   practices: [{ id: 'no-x', rule: 'rules.md#Checked' }],
@@ -61,13 +63,13 @@ test('each heading under the title is counted by what holds it, with what is lef
     headings.map((heading) => [heading.title, holderOf(heading), heading.left]),
     [
       ['Checked', 'check', undefined],
-      ['Asked', 'review', undefined],
+      ['Asked', 'review', 'the half that it does not ask'],
       ['Older', 'check', 'the other half'],
       ['Written', 'text', undefined],
       ['Map', 'background', undefined],
     ],
   );
-  const [checked] = mapOf(world({ lines: { Checked: { review: ['is-y'] } } }));
+  const [checked] = mapOf(world({ lines: { Checked: { review: ['is-y'], whole: true } } }));
   assert.equal(holderOf(checked), 'both');
 });
 
@@ -76,6 +78,34 @@ test('a heading that nothing holds fails, also when its line only says what is l
   const read = (path) => (path === 'rules.md' ? text : (FILES[path] ?? null));
   assert.match(problemOf({ read }), /rules\.md#New is held by nothing.*README/);
   assert.match(problemOf({ read, lines: { New: { 'in part': 'all of it' } } }), /held by nothing/);
+  assert.match(problemOf({ read, lines: { New: { whole: true } } }), /held by nothing/);
+});
+
+test('a heading that a check or a question holds says how much of it, once', () => {
+  const { Checked, ...others } = world().held['rules.md'];
+  const nobodySays =
+    /#Checked is held by no-x, and nobody says how much of it.* or write "whole": true/;
+  assert.match(problemOf({ held: { 'rules.md': others } }), nobodySays);
+  const saying = (line) => problemOf({ lines: { Checked: line } });
+  assert.match(saying({ 'in part': '' }), nobodySays);
+  assert.match(saying({ 'in part': ' ' }), nobodySays);
+  assert.match(saying({ whole: false }), nobodySays);
+  const both = /#Checked says "whole" and "in part", and only one of the two can be so/;
+  assert.match(saying({ ...Checked, 'in part': 'the other half' }), both);
+  assert.match(saying({ ...Checked, 'in part': '' }), both);
+  const { Older } = HELD;
+  assert.match(
+    problemOf({ lines: { Older: { check: Older.check } } }),
+    /#Older is held by a check, and nobody says/,
+  );
+});
+
+test('a heading that nothing better than its text holds says nothing of how much', () => {
+  const { Written, Map: map } = HELD;
+  const nothing = /says .*, and no check and no question holds it: delete that/;
+  assert.match(problemOf({ lines: { Written: { ...Written, whole: true } } }), nothing);
+  assert.match(problemOf({ lines: { Written: { ...Written, 'in part': 'half' } } }), nothing);
+  assert.match(problemOf({ lines: { Map: { ...map, whole: true } } }), /#Map says "whole", and no/);
 });
 
 test('a practice, a question or a line that names a heading that is gone fails', () => {
@@ -89,23 +119,25 @@ test('a practice, a question or a line that names a heading that is gone fails',
 });
 
 test('a check that is not there fails: its file, its name, or its step in the plan', () => {
-  const checkedBy = (check) => problemOf({ lines: { Written: { check: [check] } } });
+  const checkedBy = (check) => problemOf({ lines: { Written: { check: [check], whole: true } } });
   assert.match(checkedBy('gone.spec.ts'), /gone\.spec\.ts holds .*no such check/);
   assert.match(checkedBy('.linter.cjs#no-loops'), /no such check/);
   assert.match(checkedBy('package.json#check:left'), /no such check/);
 });
 
 test('a line that names a question nobody asks fails', () => {
-  assert.match(problemOf({ lines: { Written: { review: ['is-z'] } } }), /no question has that id/);
+  const line = { review: ['is-z'], whole: true };
+  assert.match(problemOf({ lines: { Written: line } }), /no question has that id/);
 });
 
 test('a line that repeats what names the heading by itself fails', () => {
   const files = { ...FILES, 'scripts/practices/no-x.mjs': 'export default {}' };
   const read = (path) => files[path] ?? null;
-  const check = ['scripts/practices/no-x.mjs'];
-  assert.match(problemOf({ read, lines: { Checked: { check } } }), /no-x\.mjs holds .*delete it/);
-  assert.match(problemOf({ lines: { Asked: { review: ['is-y'] } } }), /is-y holds .*delete it/);
-  assert.deepEqual(problemsIn(world({ read, lines: { Asked: { check } } })), []);
+  const byPractice = { check: ['scripts/practices/no-x.mjs'], whole: true };
+  const byQuestion = { review: ['is-y'], whole: true };
+  assert.match(problemOf({ read, lines: { Checked: byPractice } }), /no-x\.mjs holds .*delete it/);
+  assert.match(problemOf({ lines: { Asked: byQuestion } }), /is-y holds .*delete it/);
+  assert.deepEqual(problemsIn(world({ read, lines: { Asked: byPractice } })), []);
 });
 
 test('"text" and "background" go once something holds the heading', () => {

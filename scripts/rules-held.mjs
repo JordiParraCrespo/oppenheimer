@@ -12,8 +12,12 @@
  *                                      practice whose `rule` is another heading
  *   "review": ["<question's id>"]      a question whose `rule` is another heading
  *   "in part": "<what is left>"        a rule under it that nothing named sees
+ *   "whole": true                      somebody broke each rule under it, and each was seen
  *   "text": "<why nothing better>"     only written down
  *   "background": true                 no rule under it: a map, an example
+ *
+ * A heading that a check or a question holds says one of the two: with one check
+ * under it, it looked held, and nobody asked what that check lets through.
  *
  * `--help` lists the commands.
  */
@@ -112,6 +116,7 @@ export function mapOf({ documents, practices, questions, held, read }) {
           questions: [...naming(questions, `${file}#${title}`), ...(line.review ?? [])],
           checks: line.check ?? [],
           left: line['in part'],
+          isWhole: line.whole === true,
           text: line.text,
           isBackground: line.background === true,
         };
@@ -176,20 +181,37 @@ function problemsOfLine(rule, { check = [], review = [] }, world) {
   return [...unknown, ...unasked, ...repeated];
 }
 
-/** That nothing holds a heading, or that its line still says so when something does. */
+/** That nothing holds a heading, that its line is out of date, or that it does not say, once, how much is held. */
 function problemsOfHeading(heading) {
-  const { file, title, practices, questions, text, isBackground } = heading;
+  const { practices, questions, text, isBackground, left, isWhole } = heading;
+  const rule = `${heading.file}#${heading.title}`;
   const holder = holderOf(heading);
   if (holder === 'nothing') {
     return [
-      `${file}#${title} is held by nothing. Write a practice or a question that names it, or a line in ${HELD}: scripts/practices/README.md says how to choose.`,
+      `${rule} is held by nothing. Write a practice or a question that names it, or a line in ${HELD}: scripts/practices/README.md says how to choose.`,
     ];
   }
-  const isHeld = !['text', 'background'].includes(holder);
-  if (!isHeld || !(text || isBackground)) return [];
+  const amounts = [isWhole && '"whole"', left !== undefined && '"in part"'].filter(Boolean);
+  if (['text', 'background'].includes(holder)) {
+    if (amounts.length === 0) return [];
+    return [
+      `${rule} says ${amounts.join(' and ')}, and no check and no question holds it: delete that from its line in ${HELD}, or name what holds it.`,
+    ];
+  }
   const holders = [...practices, ...questions].join(', ') || 'a check';
+  if (text || isBackground) {
+    return [
+      `${rule} is held by ${holders} now: delete "text" or "background" from its line in ${HELD}.`,
+    ];
+  }
+  if (amounts.length === 2) {
+    return [
+      `${rule} says "whole" and "in part", and only one of the two can be so: delete the other from its line in ${HELD}.`,
+    ];
+  }
+  if (isWhole || left?.trim()) return [];
   return [
-    `${file}#${title} is held by ${holders} now: delete "text" or "background" from its line in ${HELD}.`,
+    `${rule} is held by ${holders}, and nobody says how much of it. Break each rule under it: name what they let through in "in part" on its line in ${HELD}, or write "whole": true.`,
   ];
 }
 
@@ -251,12 +273,12 @@ function printTable(headings) {
 
 function printDocument(headings) {
   for (const heading of headings) {
-    const { title, practices, questions, checks, left, text, isBackground } = heading;
+    const { title, practices, questions, checks, left, isWhole, text, isBackground } = heading;
     console.log(`\n${title}`);
     const print = (label, value) => value && console.log(`  ${label.padEnd(8)} ${value}`);
     print('check', [...practices.map((id) => `practice ${id}`), ...checks].join(', '));
     print('review', questions.join(', '));
-    print('left', left);
+    print('left', left ?? (isWhole ? 'nothing' : undefined));
     print('text', text);
     print('-', isBackground && 'no rule');
     print('NOTHING', holderOf(heading) === 'nothing' && 'holds it');

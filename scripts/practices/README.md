@@ -1,6 +1,6 @@
 # What holds each rule
 
-A rule of this repository is held by a **check** that fails when it is broken, by a **question** that a fresh reviewer answers about each change it touches, or by its **text** alone. A check is worth most, because nobody has to remember it; the text alone is what agents forget. `held.json` says which of them holds each heading of the rule documents, and `scripts/rules-held.test.mjs` fails when a heading has none.
+A rule of this repository is held by a **check** that fails when it is broken, by a **question** that a fresh reviewer answers about each change it touches, or by its **text** alone. A check is worth most, because nobody has to remember it; the text alone is what agents forget. `held.json` says which of them holds each heading of the rule documents, and `scripts/rules-held.test.mjs` fails when a heading has none, or when nobody said how much of it is held.
 
 ```bash
 node scripts/rules-held.mjs          # how each document is held
@@ -36,12 +36,20 @@ An entry in `questions/<area>.json`:
   "id": "<what is true when the rule holds>",
   "rule": "<file>#<Heading>",
   "paths": ["apps/api/src/**/!(*.spec).ts"],
-  "adds": "\\bclaim\\w*\\(",
+  "adds": ["\\b(claim|release)\\w*\\(|acquireLock", "\\b[lL]ease(d|Until)?\\b"],
   "ask": "For each claim, list how the work behind it can end. Is it given back at each end where the work was not done?"
 }
 ```
 
-It is asked when a changed file matches `paths` and, where there is an `adds`, gains a line that matches it. With `"orTakesOut": true` a line that it loses counts as well, and after a review also one that has another place or indent by now, since in such a file those can change what it says. Each choice in a glob's braces has to match a file that is there, and each `adds` a line that is there, in a file of its `paths` (`questions.test.mjs`), or the question is quietly never asked. A word in it that nothing says yet may stay, for the change that says it first. A ledger or a budget (`-budget.json`) counts as gaining one when it lets more through than it did: a lower number, or an entry that moved with its file, raises nothing. Any other file that a tool wrote raises no question, since no reviewer is shown it. `ask` names what to find and what to compare it with, so that nobody can say yes without looking. Do not ask what a check answers. A reviewer with fifteen questions looks and one with forty ticks, so join two that lead to the same lines.
+It is asked when a changed file matches `paths` and, where there is an `adds`, gains a line that matches it. `adds` is one pattern or a list of them, and a line has to match one. Each has one theme and at most 100 characters, not counting what it leaves out (`(?!…)`): in one long string no diff shows what somebody added. Each choice in a glob's braces has to match a file that is there, and each pattern of `adds` a line in a file of its `paths`, or the question is quietly never asked (`questions.test.mjs`). For a pattern that no line matches yet, write one that it is for into `MADE_UP` there. A word in a pattern that nothing says yet may stay, for the change that says it first.
+
+Which lines count:
+
+- One with nothing but a comment on it counts only with `"inComments": true`, for a question about comments, such as the one on excuses.
+- One that the file loses counts only with `"orTakesOut": true`, for a rule that is broken by deleting, as with a test or an import rule. After a review so does one that has another place or indent by now, since in such a file those can change what it says.
+- A ledger or a budget (`-budget.json`) counts as gaining one when it lets more through than it did: a lower number, or an entry that moved with its file, raises nothing. Any other file that a tool wrote raises no question, since no reviewer is shown it.
+
+`ask` names what to find and what to compare it with, so that nobody can say yes without looking. It has at most a hundred words, because a sentence for each hole that was ever found makes a list that nobody works through. Do not ask what a check answers. A reviewer with fifteen questions looks and one with forty ticks, so join two that lead to the same lines.
 
 `node scripts/practice-review.mjs` writes the briefs, each named after what is in it. Small areas share one (`api+console.md`), and a large area has two (`api-1.md`). The command that shows a reviewer the change leaves out what a tool wrote, by the list in `.agents/hooks/file-kinds.mjs` (`isGenerated`), and the brief says how to see it. A ledger that lets more through stays in.
 
@@ -81,12 +89,22 @@ A review with a `--base` reads only what came after that. `--record` says so as 
 `held.json` has a line for what no practice and no question says by itself. The comment at the top of `scripts/rules-held.mjs` lists its keys.
 
 - `check` names a file, or a file and a name in it. Open it and see that it fails for this rule before you write it down. A hook counts, and holds only an agent whose tool runs hooks.
-- `"in part"` says which rule under the heading is still free. Leave it out only when none is.
+- `"in part"` or `"whole": true`, one of the two, on a heading that a check or a question holds. `"in part"` names the rule under it that is still free, and `"whole"` says that none is.
 - `text` says why nothing better holds it, or what could.
+
+Which of the two it is shows only when the rules are broken: a heading with one check under it looks held. Write the breach of each rule in three spellings, as an agent would, and in each kind of file that the rule is about. Put them in a folder, each file at the path that it would have here:
+
+```bash
+node scripts/practices/try.mjs <folder>   # each practice that refuses it, and each question that it raises
+```
+
+A rule is held where a practice refuses each spelling, or where a question is raised whose `ask` leads to it. One that is asked of every file seldom does. A practice may refuse another file than the one with the breach, as it does the controller of a handler that raises a new error, and that shows only when the other file is in the folder too. What an import rule, a linter, the types or a spec refuses does not show there, so run that check on the breach. What nothing notices goes into `"in part"`, and so does what you are in doubt about: of the first eight headings that said `"whole"`, three let something through when they were broken once more.
 
 ## An excuse
 
 Where a practice says `excusable: true`, a line that is right to break it says why, on that line or the one above: `// allow(<id>): <why>`. The reason says what is different about this line. A reviewer reads each new one.
+
+A hit that no reason can excuse, in a practice where the others can be, is reported with `{ excusable: false }`. `rewritten-migration` does that where the reason above a migration was given for an earlier change of it, and for the first schema, which ran on an empty database.
 
 ## The tests
 

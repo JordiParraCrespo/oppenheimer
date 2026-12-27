@@ -101,8 +101,8 @@ a symlink to the `AGENTS.md` beside it: edit the `AGENTS.md`, never the link.
   (`push-ready`), for a branch that a push guard would refuse.
 - **A rule is held by the strongest thing that can hold it**: a check that
   fails, a question a fresh reviewer answers, or, where neither works, its text
-  alone (`scripts/practices/README.md`). Whoever writes a rule says which: a
-  heading nothing holds fails `pnpm check:practices`.
+  alone (`scripts/practices/README.md`). Whoever writes a rule says what holds it
+  and how much of it, or `pnpm check:practices` fails.
 - **CI is local.** No git hooks and no CI on pull requests. The pipeline is
   `scripts/ci/plan.mjs`, run by `pnpm ci:local` (`scripts/ci/local.mjs`), its
   jobs side by side and stopping at the first failure; what it selects is
