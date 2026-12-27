@@ -111,7 +111,7 @@ func (s *Service) RefreshAll(ctx context.Context) ([]domain.Session, error) {
 //
 // An agent that says it is blocked is looked at once it has said so for
 // BlockedConfirmAfter. What a person answers sooner, or an agent settles by
-// itself, is no news to anyone else.
+// itself, is then no news to anyone else, unless RefreshAll came by meanwhile.
 func (s *Service) RefreshReported(ctx context.Context) (bool, error) {
 	if s.observer.program == nil {
 		return false, nil
@@ -313,7 +313,7 @@ func (s *Service) observe(session domain.Session, seen uint64, obs observation) 
 		e.confirmed, e.blockedSince = false, time.Time{}
 		if state == domain.StateBlocked {
 			e.blockedSince = s.now()
-			if !e.blockHeard.IsZero() {
+			if cur.State != state && !e.blockHeard.IsZero() {
 				e.blockedSince = e.blockHeard
 			}
 		}

@@ -691,8 +691,8 @@ follows (`apps/web/src/features/sessions/lib/cursor-frames.ts`).
   half second whether one was written, and looks at the sessions whose agent
   now says something else. Only its state and why it is blocked count: the
   words beside them change many times in a turn. A block is looked at once
-  it has lasted 3 s and reported twice then, so a question answered sooner
-  alerts nobody and wakes no bot. The look every 10 s stays
+  it has lasted 3 s, and reported a second time a second later, so most
+  questions answered sooner never leave the host. The look every 10 s stays
   the truth, for an agent that says nothing and for a report that was missed.
 
 ### 10. Host facts and health

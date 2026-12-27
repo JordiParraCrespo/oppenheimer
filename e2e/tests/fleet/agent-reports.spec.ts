@@ -36,6 +36,6 @@ test('an agent that waits on the person shows it within seconds', async () => {
     took.push(Date.now() - from);
   }
   console.log(`needs you, after: ${took.join(', ')} ms`);
-  // 3 s of that is the runner making sure the agent still waits.
-  expect(Math.max(...took)).toBeLessThan(6_000);
+  // About 5 s: 3 of them are the runner making sure the agent still waits.
+  expect(Math.max(...took)).toBeLessThan(8_000);
 });
