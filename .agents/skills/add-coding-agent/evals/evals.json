@@ -19,7 +19,7 @@
         "Runner tests by name: TestBundledManifestsLoad, launch_test.go, TestInstallScriptsByKindAndPlatform, TestOnlyUnattendedAgentUpdatersAreRun",
         "install.sh KNOWN_AGENTS, runner-release.config.ts and the runner README, with an alias when the id is not the binary",
         "Whether Up recalls a prompt into an empty input, input.clear if so, and the three senders (SessionChat.send, promptTyping, Children.Tell)",
-        "Chat reader wired in transcript.go and internal/cli/app.go, only this session's conversation, hidden rows dropped before any window, tested on real samples",
+        "Chat reader in the agent's folder, wired in transcript/agents.go and internal/sessions/agents.go, only this session's conversation, hidden rows dropped before any window, tested on real samples",
         "agent-mark.tsx, agent-choices.ts OFFERED_BY_DEFAULT, generate:api-client, guide pages and generate:guide, a changeset, light and dark screenshots",
         "Live proof with the real CLI on the local fleet, the key through request_credential, reading what the agent stored, plus a committed fleet stand-in listed in SHIMS and a fleet spec",
         "Pickers, bots and automations that need a first task considered, and whether quit applies"

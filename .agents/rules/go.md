@@ -137,9 +137,14 @@ idioms.
   compiler). All three must be clean before a push that touches goroutines.
 - Add a dependency only when the standard library cannot do the job, and pin
   it in `go.mod` with `go mod tidy`.
-- Agent detection rules are **data**, in
-  `internal/sessions/adapters/manifest/manifests/*.json`, not Go. A new agent
-  is a file; a changed spinner is an edit to one, with the `version` bumped.
+- What the runner knows of one agent is a folder,
+  `internal/sessions/adapters/agents/<agent>/`; its `doc.go` says what goes in
+  one. It imports the contracts (`transcript/chat`, `transcript/parts`,
+  `agenttrust/trust`, `agentmodel/setting`) and never another agent. A shared
+  adapter names agents only in its `agents.go`; `internal/arch` fails on a
+  name anywhere else in it, and on a folder with no saved examples.
+- Agent detection rules are **data**, in that folder's `screen.json`, not Go.
+  A changed spinner is an edit to one, with the `version` bumped.
   Every rule carries a `note` saying why it exists — the test suite fails
   without one, because a regex with no reason is unmaintainable. Anything a
   manifest could be used to attack (the vendor-login allowlist) stays in code:
