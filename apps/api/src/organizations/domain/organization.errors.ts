@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * The distinctions a client branches on. Better Auth's ~60 organization codes

@@ -28,12 +28,12 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import {
   arg,
   type EvalTool,

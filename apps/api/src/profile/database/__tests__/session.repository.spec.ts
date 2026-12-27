@@ -1,7 +1,7 @@
-import type { Repository } from 'typeorm';
 import { FindOperator } from 'typeorm';
 import { describe, expect, it } from 'vitest';
-import type { Session } from '../../../auth/database/session.orm-entity';
+import { ormRepositoryFake } from '../../../__tests__/store-fakes.spec-support';
+import { Session } from '../../../auth/database/session.orm-entity';
 import { SessionRepository } from '../session.repository';
 
 /**
@@ -39,24 +39,26 @@ function sessionRow(overrides: Partial<Session> & Pick<Session, 'id'>): Session 
  * than about a fake that was told the answer.
  */
 function fakeRepository(stored: readonly Session[]) {
-  const matches = (record: Session, where: Record<string, unknown>): boolean =>
-    Object.entries(where).every(([field, expected]) => {
-      const actual = (record as unknown as Record<string, unknown>)[field];
+  const matches = (record: Session, where: Record<string, unknown>): boolean => {
+    const columns = new Map<string, unknown>(Object.entries(record));
+    return Object.entries(where).every(([field, expected]) => {
+      const actual = columns.get(field);
       if (expected instanceof FindOperator) {
         if (expected.type !== 'moreThan') throw new Error(`Unsupported operator ${expected.type}`);
         return (actual as Date) > (expected.value as Date);
       }
       return actual === expected;
     });
+  };
 
-  return {
+  return ormRepositoryFake(Session, {
     async find(options: { where: Record<string, unknown> }) {
       return stored.filter((record) => matches(record, options.where));
     },
     async findOneBy(where: Record<string, unknown>) {
       return stored.find((record) => matches(record, where)) ?? null;
     },
-  } as unknown as Repository<Session>;
+  });
 }
 
 describe('SessionRepository', () => {

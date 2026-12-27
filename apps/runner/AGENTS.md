@@ -16,8 +16,10 @@ Go service template. Read the root [`CLAUDE.md`](../../CLAUDE.md) first, then
   do the job
 - `golangci-lint` (config in the root `.golangci.yml`); `pnpm test` runs the suite
   and the import-boundary test in `internal/arch`. `make test-race` runs it
-  under the race detector, which CI cannot (no C compiler on the runners),
-  so run it locally before pushing concurrent code
+  under the race detector, as `pnpm ci:local` does where there is a C compiler
+- The Go version is `go.work`'s `toolchain` line, repeated in this `go.mod`
+  for the Docker build and nowhere else (`internal/arch/toolchain_test.go`).
+  `scripts/runner/release.sh` builds with it, whatever Go is installed
 
 ## Commands
 
@@ -25,6 +27,6 @@ Go service template. Read the root [`CLAUDE.md`](../../CLAUDE.md) first, then
 make dev                     # run with the root .env
 make test                    # this module; CI runs the whole workspace
 make -C ../../packages/go test   # every Go module in go.work
-make test-race               # run locally for anything concurrent
+make test-race               # the same under the race detector
 make -C ../../packages/go lint   # golangci-lint across the workspace
 ```

@@ -3,8 +3,8 @@ import {
   telegramMessageIdOf,
   telegramSourceKey,
   telegramTurn,
-} from '../domain/bot-telegram-turn.policy';
-import { BotTurnEntity } from '../domain/bot-turn.entity';
+} from '../domain/channels/bot-telegram-turn.policy';
+import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
 /**
  * A message of the owner's on Telegram is a turn of its own conversation,

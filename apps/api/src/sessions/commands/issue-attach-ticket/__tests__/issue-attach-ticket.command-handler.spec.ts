@@ -1,12 +1,15 @@
-import type { CacheService } from '@oppenheimer/backend-cache';
 import { AppError } from '@oppenheimer/backend-core';
 import { Some } from 'oxide.ts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
+import {
+  type HostAccessFake,
+  hostAccessFake,
+} from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import { HostErrors } from '../../../../hosts/domain/hosts.errors';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import { AttachTicketFactory } from '../../../application/attach-ticket.factory';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { IssueAttachTicketCommand } from '../issue-attach-ticket.command';
 import { IssueAttachTicketCommandHandler } from '../issue-attach-ticket.command-handler';
@@ -37,22 +40,20 @@ function session() {
 }
 
 describe('IssueAttachTicketCommandHandler', () => {
-  let hosts: { assertUsable: ReturnType<typeof vi.fn> };
-  let cache: { setIfAbsent: ReturnType<typeof vi.fn> };
+  let hosts: HostAccessFake;
+  let cache: ReturnType<typeof memoryCacheFake>;
   let handler: IssueAttachTicketCommandHandler;
   let work: WorkSessionEntity;
 
   beforeEach(() => {
     work = session();
-    const sessions = {
-      findOneById: vi.fn().mockResolvedValue(Some(work)),
-    } as unknown as WorkSessionRepositoryPort;
-    hosts = { assertUsable: vi.fn().mockResolvedValue({ probedTools: null }) };
-    cache = { setIfAbsent: vi.fn().mockResolvedValue(true) };
+    const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
+    hosts = hostAccessFake({ assertUsable: async () => ({ probedTools: null }) });
+    cache = memoryCacheFake();
     handler = new IssueAttachTicketCommandHandler(
       new SessionLoaderResolver(sessions),
-      hosts as unknown as HostAccessPort,
-      new AttachTicketFactory(cache as unknown as CacheService),
+      hosts,
+      new AttachTicketFactory(cache),
     );
   });
 

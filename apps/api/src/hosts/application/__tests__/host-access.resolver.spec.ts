@@ -1,9 +1,9 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hostRepositoryFake } from '../../__tests__/hosts-ports.spec-support';
 import type { HostRepositoryPort } from '../../database/host.repository.port';
 import { HostEntity } from '../../domain/host.entity';
-import { HostMapper } from '../../host.mapper';
 import { HostAccessResolver } from '../host-access.resolver';
 
 const FINGERPRINT = 'f'.repeat(64);
@@ -48,7 +48,7 @@ describe('HostAccessResolver', () => {
 
   beforeEach(() => {
     hosts = { findOneById: vi.fn().mockResolvedValue(Some(host())) };
-    resolver = new HostAccessResolver(hosts as HostRepositoryPort, new HostMapper());
+    resolver = new HostAccessResolver(hostRepositoryFake(hosts));
   });
 
   it('reports the tool names the runner probed, which say what it can start', async () => {

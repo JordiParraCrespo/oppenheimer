@@ -1,5 +1,5 @@
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { LookState } from '../../domain/bot-session-look.policy';
+import type { LookState } from '../../domain/sessions/bot-session-look.policy';
 
 /**
  * Check, a few minutes after a bot handed a session a task, that the task got

@@ -1,12 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import {
+  botMessageRepositoryFake,
+  botStreamFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
+import {
   type BotMessageRepositoryPort,
   UnstorableStepsError,
 } from '../../database/bot-message.repository.port';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
-import { type TranscriptWrite, TurnTranscript, thrownFailure } from '../turn-transcript.policy';
-import { TurnWriteFactory } from '../turn-write.factory';
+import {
+  type TranscriptWrite,
+  TurnTranscript,
+  thrownFailure,
+} from '../turns/turn-transcript.policy';
+import { TurnWriteFactory } from '../turns/turn-write.factory';
 
 /**
  * What a running turn does when Postgres refuses one of its writes (issue
@@ -42,8 +50,8 @@ function setup(saveSteps: BotMessageRepositoryPort['saveSteps']) {
     publish: vi.fn().mockResolvedValue(undefined),
   };
   const write = new TurnWriteFactory(
-    messages as BotMessageRepositoryPort,
-    stream as unknown as BotStreamPort,
+    botMessageRepositoryFake(messages),
+    botStreamFake(stream),
   ).writer(turn);
   const transcript = new TurnTranscript(turn);
   const started = transcript.apply({

@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
+import { pairingTokenCursor } from './application/host-list-cursor.policy';
 import { HostPairingTokenOrmEntity } from './database/host-pairing-token.orm-entity';
 import { HostPairingTokenEntity } from './domain/host-pairing-token.entity';
+import type { PairingTokenPageResponseDto } from './dtos/pairing-token.response.dto';
 import { PairingTokenResponseDto } from './dtos/pairing-token.response.dto';
 
 @Injectable()
@@ -60,5 +64,14 @@ export class HostPairingTokenMapper
     dto.redeemedHostId = entity.redeemedHostId;
     dto.createdAt = entity.createdAt;
     return dto;
+  }
+
+  toPageResponse(
+    page: ListPage<HostPairingTokenEntity>,
+    limit: number,
+  ): PairingTokenPageResponseDto {
+    return toListPageResponse(page, limit, pairingTokenCursor.encode, (row) =>
+      this.toResponse(row),
+    );
   }
 }

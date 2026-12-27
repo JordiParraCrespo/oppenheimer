@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * `CLOUD_AGENTS_001`, `008` and `009` are retired: an agent that is not found,

@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * Every code here also needs a row in `apps/docs/docs/errors.md` and a message

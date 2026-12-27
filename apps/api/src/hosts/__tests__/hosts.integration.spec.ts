@@ -4,23 +4,30 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CapabilitiesService } from '@oppenheimer/backend-core';
 import { EmailService } from '@oppenheimer/backend-email';
-import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { type HostFactsDto, QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
+import { z } from 'zod';
 import { useTestDatabase, useTestRedis } from '../../__tests__/integration-services';
+import { emailServiceFake } from '../../__tests__/platform-fakes.spec-support';
 import type { SessionCachePort } from '../../auth/application/session-cache.port';
 import { SESSION_CACHE } from '../../auth/auth.di-tokens';
 import type { HostClaudeAccountsPort } from '../application/host-claude-accounts.port';
 import type { HostPresencePort } from '../application/host-presence.port';
 import type { HostRepositoryPort } from '../database/host.repository.port';
 import type { HostMetadataRepositoryPort } from '../database/host-metadata.repository.port';
+import type { HostPairingTokenRepositoryPort } from '../database/host-pairing-token.repository.port';
 import {
   HOST_CLAUDE_ACCOUNTS,
   HOST_METADATA_REPOSITORY,
+  HOST_PAIRING_TOKEN_REPOSITORY,
   HOST_PRESENCE,
   HOST_REPOSITORY,
 } from '../hosts.di-tokens';
+
+/** A listing's body, as far as these tests read it. */
+const rowsWithId = z.array(z.object({ id: z.string() }));
 
 /**
  * Pairing, against a real Postgres and Redis, for two properties only the database
@@ -100,8 +107,6 @@ describe('Hosts & pairing (integration)', () => {
 
   afterAll(async () => {
     await app?.close();
-    const { emailQueue } = await import('../../auth/infrastructure/email-queue.util');
-    await emailQueue.close().catch(() => {});
   });
 
   interface CallOptions {
@@ -198,7 +203,7 @@ describe('Hosts & pairing (integration)', () => {
    * schema takes that struct verbatim, so this is the payload a real
    * `runner register` sends, not an API-shaped approximation of it.
    */
-  const FACTS = {
+  const FACTS: HostFactsDto = {
     platform: 'macos',
     osVersion: '15.2',
     arch: 'arm64',
@@ -998,6 +1003,74 @@ describe('Hosts & pairing (integration)', () => {
     });
   });
 
+  /**
+   * What breaks these: a revocation that writes the whole row it loaded. The token
+   * then reads as never spent, and a machine retrying its registration is refused
+   * the host it already created.
+   */
+  describe('revoking a pairing token while a machine redeems it', () => {
+    /** Has a machine redeem the token right after the next command loaded it. */
+    function redeemOnceLoaded(secret: string, key: ReturnType<typeof hostKey>) {
+      const tokens = app.get<HostPairingTokenRepositoryPort>(HOST_PAIRING_TOKEN_REPOSITORY);
+      const load = tokens.findOneById.bind(tokens);
+      vi.spyOn(tokens, 'findOneById').mockImplementationOnce(async (scope, id) => {
+        const loaded = await load(scope, id);
+        expect((await register(secret, key)).status).toBe(201);
+        return loaded;
+      });
+    }
+
+    async function expectSpentAndRevoked(
+      id: string,
+      secret: string,
+      key: ReturnType<typeof hostKey>,
+    ) {
+      const [row] = await dataSource.query(
+        `SELECT "redeemedAt", "redeemedHostId", "redeemedFromIp", "revokedAt"
+           FROM "host_pairing_token" WHERE "id" = $1`,
+        [id],
+      );
+      expect(row).toEqual({
+        redeemedAt: expect.any(Date),
+        redeemedHostId: expect.any(String),
+        redeemedFromIp: expect.any(String),
+        revokedAt: expect.any(Date),
+      });
+      const retried = await register(secret, key);
+      expect(retried.status).toBe(201);
+      expect(retried.body?.hostId).toBe(row.redeemedHostId);
+    }
+
+    it('keeps the host it paired when the owner revokes it', async () => {
+      const minted = await mintPairingToken();
+      const key = hostKey();
+      redeemOnceLoaded(minted.secret, key);
+
+      const revoked = await call(`/api/v1/hosts/pairing/${minted.id}`, {
+        method: 'DELETE',
+        token: user.sessionToken,
+      });
+
+      expect(revoked.status).toBe(204);
+      await expectSpentAndRevoked(minted.id, minted.secret, key);
+    });
+
+    it('keeps the host it paired when a new token replaces it', async () => {
+      const minted = await mintPairingToken();
+      const key = hostKey();
+      redeemOnceLoaded(minted.secret, key);
+
+      const replaced = await call('/api/v1/hosts/pairing', {
+        method: 'POST',
+        token: user.sessionToken,
+        body: { name: 'Dev box', replaces: minted.id },
+      });
+
+      expect(replaced.status).toBe(201);
+      await expectSpentAndRevoked(minted.id, minted.secret, key);
+    });
+  });
+
   // Pre-account squatting where the deployment delivered no email when the
   // host was paired: the gate let the squatter through (no address could be
   // verified), and the operator configured SMTP afterwards, so the real owner
@@ -1142,7 +1215,7 @@ describe('Hosts & pairing (integration)', () => {
       const stranger = await signUp('host-stranger@example.com');
 
       const listed = await call('/api/v1/hosts', { token: stranger.sessionToken });
-      const hosts = listed.body as unknown as { id: string }[];
+      const hosts = rowsWithId.parse(listed.body);
       expect(hosts.some((host) => host.id === registered.body?.hostId)).toBe(false);
 
       // And the detail route agrees with the list, because both read through the
@@ -1159,7 +1232,7 @@ describe('Hosts & pairing (integration)', () => {
       const stranger = await signUp('token-stranger@example.com');
 
       const listed = await call('/api/v1/hosts/pairing', { token: stranger.sessionToken });
-      const tokens = listed.body as unknown as { id: string }[];
+      const tokens = rowsWithId.parse(listed.body);
       expect(tokens.some((token) => token.id === minted.id)).toBe(false);
     });
   });
@@ -1167,7 +1240,7 @@ describe('Hosts & pairing (integration)', () => {
 
 /** An `EmailService` whose every send succeeds and goes nowhere. */
 function deliveredNowhere(): EmailService {
-  return new Proxy({} as EmailService, {
+  return new Proxy(emailServiceFake(), {
     get: (_target, key) =>
       typeof key === 'string' && key.startsWith('send') ? async () => undefined : undefined,
   });

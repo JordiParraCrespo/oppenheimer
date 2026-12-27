@@ -1,14 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { CreateSessionDto } from '@oppenheimer/shared';
 import { SESSION_IMAGE_MEDIA_TYPES } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { ParkedFilePort } from '../../links/application/parked-file.port';
 import { LINK_REGISTRY, PARKED_FILES } from '../../links/links.di-tokens';
 import type { SessionLaunchFile } from '../domain/session-launch-file.types';
-import { SessionErrors } from '../domain/sessions.errors';
 import { requireFileCapableHost } from './require-file-capable-host.policy';
+import { SessionAttachmentNotFoundError } from './session-errors.factory';
 
 /**
  * Turns a create's `attachmentIds` into the files its host will pull, or refuses
@@ -41,7 +40,7 @@ export class SessionAttachmentsResolver {
     const owner = { organizationId: scope.organizationId, userId };
     const claimed = await this.files.claim(ids, owner, { hostId, sessionId });
     if (!claimed) {
-      throw new AppError(SessionErrors.ATTACHMENT_NOT_FOUND, {
+      throw new SessionAttachmentNotFoundError({
         detail: 'An attached file expired or was never uploaded here; attach it again.',
       });
     }

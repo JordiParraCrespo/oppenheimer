@@ -3,7 +3,7 @@ import { AppError } from '@oppenheimer/backend-core';
 import type { ProjectLookupPort } from '../../projects/application/project-lookup.port';
 import type { ProjectEntity } from '../../projects/domain/project.entity';
 import { ProjectErrors } from '../../projects/domain/projects.errors';
-import { SessionErrors } from '../domain/sessions.errors';
+import { SessionProjectArchivedError } from './session-errors.factory';
 
 /**
  * The project a session may be put in, or the reason it may not.
@@ -25,7 +25,7 @@ export async function requireActiveProject(
   }
   const project = found.unwrap();
   if (project.isArchived) {
-    throw new AppError(SessionErrors.PROJECT_ARCHIVED, {
+    throw new SessionProjectArchivedError({
       detail: `Project ${project.slug} is archived`,
     });
   }

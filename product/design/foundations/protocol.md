@@ -669,7 +669,7 @@ grounds can still fetch, verify and install the version that fixes it
    messages above live as Zod schemas in `packages/shared/src/protocol/`,
    which is what this repo already uses for DTOs, so the wire is not a
    second schema language to learn. JSON Schema is emitted from that
-   union at build into
+   union by `pnpm --filter @oppenheimer/shared generate` into
    `packages/shared/protocol-schema/protocol.schema.json` and committed,
    and the Go structs are generated from the artifact — one source, two
    languages, no hand-written twin. Protobuf was the alternative and buys

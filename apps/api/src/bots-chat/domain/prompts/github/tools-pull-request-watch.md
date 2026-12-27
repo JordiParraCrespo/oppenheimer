@@ -56,6 +56,11 @@ GitHub is not connected to this workspace, or its installations are suspended, s
 
 ({{unlisted}} installation{{suffix}} could not be listed just now; try again later)
 
+<!-- fragment: repository-past-listing -->
+<!-- Named by owner/name, and a listing stopped before its last repository. By id it would have been asked for directly. -->
+
+Repository {{handle}} was not among the repositories that could be read{{why}}, but the workspace's GitHub installations cover more than that, so it may still be there. Call again with its github_repo_id, which list_pull_requests shows for a repository the person watches. Do not say the repository does not exist.
+
 <!-- fragment: repository-not-readable -->
 
 Repository {{handle}} is not one the workspace's GitHub installations let its owner read{{why}}. list_repositories shows the ones you can follow; use one of those.

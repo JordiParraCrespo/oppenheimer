@@ -1,4 +1,5 @@
 import { SessionEntity, TaskEntity, taskSessionsOf } from '@oppenheimer/frontend-consumer';
+import { taskEntity } from '@oppenheimer/frontend-consumer/testing';
 import type { TaskPriority, TaskStatus } from '@oppenheimer/shared/schemas/task';
 import { describe, expect, it } from 'vitest';
 import {
@@ -31,32 +32,27 @@ function task(
     offTodo: boolean;
   }> = {},
 ) {
-  return new TaskEntity(
+  return taskEntity({
     id,
-    overrides.projectId ?? 'p-1',
-    null,
-    overrides.status ?? 'todo',
-    id,
-    `Task ${id}`,
-    '',
-    overrides.dueDate ?? null,
-    overrides.dueTime ?? null,
-    overrides.status === 'done' ? new Date(overrides.completedAt ?? '2026-11-01T12:00:00') : null,
-    (overrides.sessionIds ?? []).map((sessionId) => ({
+    projectId: overrides.projectId ?? 'p-1',
+    status: overrides.status ?? 'todo',
+    rank: id,
+    title: `Task ${id}`,
+    dueDate: overrides.dueDate ?? null,
+    dueTime: overrides.dueTime ?? null,
+    completedAt:
+      overrides.status === 'done' ? new Date(overrides.completedAt ?? '2026-11-01T12:00:00') : null,
+    sessions: (overrides.sessionIds ?? []).map((sessionId) => ({
       sessionId,
       origin: 'started' as const,
       linkedAt: new Date('2026-11-01T00:00:00Z'),
     })),
-    new Date('2026-11-01T00:00:00Z'),
-    new Date('2026-11-01T00:00:00Z'),
-    null,
-    1,
-    overrides.focusDate ?? null,
-    'person',
-    null,
-    overrides.priority ?? null,
-    overrides.offTodo ?? false,
-  );
+    createdAt: new Date('2026-11-01T00:00:00Z'),
+    updatedAt: new Date('2026-11-01T00:00:00Z'),
+    focusDate: overrides.focusDate ?? null,
+    priority: overrides.priority ?? null,
+    offTodo: overrides.offTodo ?? false,
+  });
 }
 
 const DAY = '2026-11-08';

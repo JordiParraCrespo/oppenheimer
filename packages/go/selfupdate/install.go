@@ -77,7 +77,18 @@ func (l Layout) Promote(stagedPath, version string) (string, error) {
 	if err := os.Rename(stagedPath, target); err != nil {
 		return "", err
 	}
-	return target, nil
+	return target, SyncDir(l.Dir)
+}
+
+// SyncDir makes the renames done in dir survive a power cut. A version whose
+// name was written and whose directory was not is one `current` may point at
+// and nothing can start.
+func SyncDir(dir string) error {
+	d, err := os.Open(dir) //nolint:gosec // the caller's own layout
+	if err != nil {
+		return err
+	}
+	return errors.Join(d.Sync(), d.Close())
 }
 
 // Activate points `current` at an installed version by renaming a fresh
@@ -99,7 +110,7 @@ func (l Layout) Activate(version string) error {
 		_ = os.Remove(tmp)
 		return err
 	}
-	return nil
+	return SyncDir(l.Dir)
 }
 
 // Current reports the version `current` points at.

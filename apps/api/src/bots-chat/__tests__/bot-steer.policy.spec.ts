@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Scope } from '@oppenheimer/shared';
-import { maySteer, takesSteer } from '../domain/bot-steer.policy';
-import { BotTurnEntity, type BotTurnProps } from '../domain/bot-turn.entity';
+import { maySteer, takesSteer } from '../domain/turns/bot-steer.policy';
+import { BotTurnEntity, type BotTurnProps } from '../domain/turns/bot-turn.entity';
 
 /**
  * Which waiting steers a running turn takes: its own sender's, sent with the

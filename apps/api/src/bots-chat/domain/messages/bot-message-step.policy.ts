@@ -1,0 +1,22 @@
+import { toMailDraft } from '../mail/bot-mail-draft.policy';
+import { rateLimitOfRecord } from '../turns/bot-rate-limit.policy';
+import { toSubagentRuns } from '../turns/bot-subagent.policy';
+import type { BotToolStep } from './bot-message.entity';
+import { toVisual } from './bot-visual.policy';
+
+/** A stored step, narrowed once: what the column holds is what the mapper wrote. */
+export function toToolStep(raw: Record<string, unknown>): BotToolStep {
+  return {
+    callId: String(raw.callId ?? ''),
+    name: String(raw.name ?? ''),
+    input: raw.input ?? null,
+    output: typeof raw.output === 'string' ? raw.output : null,
+    isError: raw.isError === true,
+    sessionId: typeof raw.sessionId === 'string' ? raw.sessionId : null,
+    subagents: toSubagentRuns(raw.subagents),
+    allowedBy: typeof raw.allowedBy === 'string' ? raw.allowedBy : null,
+    mailDraft: toMailDraft(raw.mailDraft),
+    visual: toVisual(raw.visual),
+    rateLimit: rateLimitOfRecord(raw.rateLimit),
+  };
+}

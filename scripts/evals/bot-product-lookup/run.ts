@@ -27,16 +27,16 @@ import {
   TEXT_ONLY_PAGE,
   WHITE_OFFERS_PAGE,
 } from '../../../apps/api/src/bots-chat/__tests__/product-pages.spec-support';
-import { BotProductToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-product-tools.factory';
-import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/bot-tool.factory';
+import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
+import { BotProductToolsFactory } from '../../../apps/api/src/bots-chat/application/web/bot-product-tools.factory';
 import { BotProductOfferMapper } from '../../../apps/api/src/bots-chat/bot-product-offer.mapper';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import type { WebPageResult } from '../../../apps/api/src/bots-chat/infrastructure/web-page.port';
 import {
   arg,

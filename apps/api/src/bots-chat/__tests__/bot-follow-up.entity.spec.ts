@@ -2,7 +2,7 @@
  * A follow-up's transitions: a look claimed, what a check found, and its
  * three ends. Which job does what is `bot-follow-up.policy.spec.ts`.
  */
-import { BotFollowUpEntity } from '../domain/bot-follow-up.entity';
+import { BotFollowUpEntity } from '../domain/follow-ups/bot-follow-up.entity';
 
 const NOW = new Date('2026-11-29T15:00:00Z');
 const later = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);

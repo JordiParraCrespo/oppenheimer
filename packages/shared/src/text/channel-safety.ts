@@ -1,3 +1,5 @@
+import { Duration, Time } from '../time/index.js';
+
 /**
  * A message sent this long before the control plane received it is late: the
  * host was offline, its runner restarted, or the channel retried. It is kept
@@ -7,7 +9,11 @@ export const CHANNEL_LATE_AFTER_MINUTES = 15;
 
 /** Whether a message sent at `sentAt` and received at `receivedAt` is late. */
 export function isLateChannelMessage(sentAt: Date, receivedAt: Date): boolean {
-  return receivedAt.getTime() - sentAt.getTime() > CHANNEL_LATE_AFTER_MINUTES * 60_000;
+  return (
+    Time.fromDate(receivedAt)
+      .since(Time.fromDate(sentAt))
+      .compareTo(Duration.minutes(CHANNEL_LATE_AFTER_MINUTES)) > 0
+  );
 }
 
 /**

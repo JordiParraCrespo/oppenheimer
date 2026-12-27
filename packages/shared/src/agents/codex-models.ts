@@ -1,4 +1,4 @@
-import type { CodingAgentModel } from './catalog.js';
+import type { CodingAgentModel } from './definition.js';
 import { CODEX_LEVELS, levels } from './effort-levels.js';
 
 const CODEX_ULTRA_LEVELS = [...CODEX_LEVELS, 'ultra'] as const;

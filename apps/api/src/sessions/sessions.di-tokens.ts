@@ -1,7 +1,7 @@
 /**
- * `SESSION_DISPATCH` is what `links/` binds to send a session's work to a host;
- * this module imports that binding rather than providing one. The other direction
- * is the published surface `relay/` calls: `RECORD_SESSION_EVENTS` with a runner's
+ * `SESSION_DISPATCH` sends a session's work to a host: a relay adapter of this
+ * module's own, over the runner link `links/` holds. The other direction is the
+ * published surface `relay/` calls: `RECORD_SESSION_EVENTS` with a runner's
  * batch, `SESSION_LOOKUP` to redeem an attach ticket or a credential ask,
  * `SESSION_RECONCILIATION` with a runner's hello, and `SESSION_SPAWN` with its
  * ask for a child. `SESSION_USAGE_READER` is the weekly turn usage other modules read (Plan's Stats), bound to a
@@ -9,27 +9,25 @@
  */
 export const WORK_SESSION_REPOSITORY = Symbol('WORK_SESSION_REPOSITORY');
 export const SESSION_DISPATCH = Symbol('SESSION_DISPATCH');
-/** The folder picker's listing of a host's directories; bound by `links/` like `SESSION_DISPATCH`. */
+/** The folder picker's listing of a host's directories, asked over the runner link. */
 export const HOST_FOLDERS = Symbol('HOST_FOLDERS');
-/** The Browser tab's listing of a session's ports; bound by `links/` like `HOST_FOLDERS`. */
+/** The Browser tab's listing of a session's ports, asked over the runner link. */
 export const SESSION_PORTS = Symbol('SESSION_PORTS');
-/** The Terminal tab's listing, opening and closing of a session's shells; bound by `links/` like `SESSION_PORTS`. */
+/** The Terminal tab's listing, opening and closing of a session's shells, asked over the runner link. */
 export const SESSION_WINDOWS = Symbol('SESSION_WINDOWS');
-/** What a session's checkouts changed, read off its host for the Review; bound by `links/` like `SESSION_WINDOWS`. */
+/** What a session's checkouts changed, read off its host over the runner link for the Review. */
 export const SESSION_CHANGES = Symbol('SESSION_CHANGES');
-/** A shared file's preview, asked of the session's host; bound by `links/` like `SESSION_PORTS`. */
+/** A shared file's preview, asked of the session's host over the runner link. */
 export const SESSION_SHARED_FILES = Symbol('SESSION_SHARED_FILES');
-/** A page of a session's conversation, asked of the session's host; bound by `links/` like `SESSION_SHARED_FILES`. */
+/** A page of a session's conversation, asked of the session's host over the runner link. */
 export const SESSION_TRANSCRIPT = Symbol('SESSION_TRANSCRIPT');
-/** A reply sent to a Claude Code cloud session from a host (`cloud.reply`); bound by `links/` like `HOST_FOLDERS`. */
+/** A reply sent to a Claude Code cloud session from a host (`cloud.reply`), over the runner link. */
 export const CLOUD_SESSION_REPLY = Symbol('CLOUD_SESSION_REPLY');
-/** A bot's command run on a host by its runner (`host.exec`); bound by `links/` like `HOST_FOLDERS`. */
+/** A bot's command run on a host by its runner (`host.exec`), over the runner link. */
 export const HOST_EXEC = Symbol('HOST_EXEC');
 export const HOST_COMPUTER = Symbol('HOST_COMPUTER');
 export const HOST_BROWSER = Symbol('HOST_BROWSER');
-/** A bot changing what a host lets bots do (`host.settings.set`); bound by `links/`. */
-export const HOST_SETTINGS = Symbol('HOST_SETTINGS');
-/** A bot typing into a blank terminal and reading it back (`terminal.drive`); bound by `links/`. */
+/** A bot typing into a blank terminal and reading it back (`terminal.drive`), over the runner link. */
 export const SESSION_TERMINAL = Symbol('SESSION_TERMINAL');
 export const RECORD_SESSION_EVENTS = Symbol('RECORD_SESSION_EVENTS');
 export const SESSION_LOOKUP = Symbol('SESSION_LOOKUP');

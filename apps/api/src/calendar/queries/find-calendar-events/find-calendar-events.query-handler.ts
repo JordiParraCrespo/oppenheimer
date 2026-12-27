@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { CalendarRangeTooWideError } from '../../application/calendar-errors.factory';
 import { CALENDAR_EVENT_REPOSITORY } from '../../calendar.di-tokens';
 import type { CalendarEventRepositoryPort } from '../../database/calendar-event.repository.port';
-import { CalendarErrors } from '../../domain/calendar.errors';
 import type { CalendarEventEntity } from '../../domain/calendar-event.entity';
 import { isReadableRange } from '../../domain/calendar-range.policy';
 import { FindCalendarEventsQuery } from './find-calendar-events.query';
@@ -19,7 +18,7 @@ export class FindCalendarEventsQueryHandler
 
   async execute({ scope, from, to }: FindCalendarEventsQuery): Promise<CalendarEventEntity[]> {
     if (!isReadableRange(from, to)) {
-      throw new AppError(CalendarErrors.RANGE_TOO_WIDE, { detail: `${from} to ${to}` });
+      throw new CalendarRangeTooWideError({ detail: `${from} to ${to}` });
     }
     return this.events.findInRange(scope, { from, to });
   }

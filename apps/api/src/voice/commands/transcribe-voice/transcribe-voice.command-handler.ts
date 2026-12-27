@@ -1,13 +1,15 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import { type VoiceTranscriptionDto, vocabularyTerms } from '@oppenheimer/shared';
 import { PolishModelResolver } from '../../application/polish-model.resolver';
+import {
+  VoiceAudioMissingError,
+  VoiceUnsupportedAudioError,
+} from '../../application/voice-errors.factory';
 import { VoicePolishResolver } from '../../application/voice-polish.resolver';
 import { VoiceTranscriptionResolver } from '../../application/voice-transcription.resolver';
 import type { VoiceSettingsRepositoryPort } from '../../database/voice-settings.repository.port';
-import { VoiceErrors } from '../../domain/voice.errors';
 import { isPcmWav } from '../../domain/voice-audio.policy';
 import { speechPrompt } from '../../domain/voice-speech.policy';
 import { VOICE_SETTINGS_REPOSITORY } from '../../voice.di-tokens';
@@ -38,9 +40,9 @@ export class TranscribeVoiceCommandHandler
 
   async execute(command: TranscribeVoiceCommand): Promise<VoiceTranscriptionDto> {
     requireOrganization(command.organizationId);
-    if (!command.audio?.length) throw new AppError(VoiceErrors.AUDIO_MISSING);
+    if (!command.audio?.length) throw new VoiceAudioMissingError();
     if (!isPcmWav(command.audio)) {
-      throw new AppError(VoiceErrors.UNSUPPORTED_AUDIO, {
+      throw new VoiceUnsupportedAudioError({
         detail: 'Send the recording as a WAV file of 16-bit PCM, mono or stereo.',
       });
     }

@@ -4,8 +4,8 @@ import {
   BOT_ATTACHMENT_SEND_WINDOW_MS,
   BOT_ATTACHMENT_UNSENT_TTL_MS,
   BotAttachmentEntity,
-} from '../domain/bot-attachment.entity';
-import { BotMessageEntity } from '../domain/bot-message.entity';
+} from '../domain/messages/bot-attachment.entity';
+import { BotMessageEntity } from '../domain/messages/bot-message.entity';
 
 /**
  * A chat image and the message that carries it: who may send an upload, what

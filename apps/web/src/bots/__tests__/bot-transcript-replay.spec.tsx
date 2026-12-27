@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
 import { words } from '@/__tests__/support/words';
 import { replayBotChat } from './replay/bot-chat-replay';
 import { incidentLive } from './replay/incident-live.recording';
@@ -34,12 +35,8 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children?: ReactNode }) => <a href="/">{children}</a>,
 }));
 
-beforeAll(() => {
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    disconnect() {}
-    unobserve() {}
-  } as unknown as typeof ResizeObserver;
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   // jsdom lays nothing out, so it has no element scrolling to stub around.
   Element.prototype.scrollTo ??= () => {};
 });
@@ -250,7 +247,7 @@ it('draws no line where a turn compacted, and keeps the calls around it', async 
       },
       { type: 'ready' },
     ],
-  } as never);
+  });
   await chat.playAll?.();
   const lines = outline(chat.container);
   expect(lines.filter((line) => line.startsWith('you:'))).toEqual(['you: Tag the invoices']);

@@ -37,14 +37,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ConfigService } from '@nestjs/config';
 import type { CommandBus } from '@nestjs/cqrs';
-import { BotChannelAsItGoesFactory } from '../../../apps/api/src/bots-chat/application/bot-channel-as-it-goes.factory';
-import { BotChannelReplyResolver } from '../../../apps/api/src/bots-chat/application/bot-channel-reply.resolver';
-import { BotHeldReplyResolver } from '../../../apps/api/src/bots-chat/application/bot-held-reply.resolver';
-import type { BotVoiceReplyResolver } from '../../../apps/api/src/bots-chat/application/bot-voice-reply.resolver';
+import { BotChannelAsItGoesFactory } from '../../../apps/api/src/bots-chat/application/channels/bot-channel-as-it-goes.factory';
+import { BotChannelReplyResolver } from '../../../apps/api/src/bots-chat/application/channels/bot-channel-reply.resolver';
+import { BotHeldReplyResolver } from '../../../apps/api/src/bots-chat/application/channels/bot-held-reply.resolver';
+import type { BotVoiceReplyResolver } from '../../../apps/api/src/bots-chat/application/channels/bot-voice-reply.resolver';
 import {
   type TranscriptWrite,
   TurnTranscript,
-} from '../../../apps/api/src/bots-chat/application/turn-transcript.policy';
+} from '../../../apps/api/src/bots-chat/application/turns/turn-transcript.policy';
 import { DeliverChannelReplyCommand } from '../../../apps/api/src/bots-chat/commands/deliver-channel-reply/deliver-channel-reply.command';
 import { DeliverChannelReplyCommandHandler } from '../../../apps/api/src/bots-chat/commands/deliver-channel-reply/deliver-channel-reply.command-handler';
 import type { BotApprovalRepositoryPort } from '../../../apps/api/src/bots-chat/database/bot-approval.repository.port';
@@ -59,16 +59,16 @@ import type { BotTurnRepositoryPort } from '../../../apps/api/src/bots-chat/data
 import {
   type ChannelTurnLine,
   sendsAsItGoes,
-} from '../../../apps/api/src/bots-chat/domain/bot-channel-turn.policy';
-import type { BotMessageEntity } from '../../../apps/api/src/bots-chat/domain/bot-message.entity';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { telegramTurn } from '../../../apps/api/src/bots-chat/domain/bot-telegram-turn.policy';
-import type { BotTurnEntity } from '../../../apps/api/src/bots-chat/domain/bot-turn.entity';
+} from '../../../apps/api/src/bots-chat/domain/channels/bot-channel-turn.policy';
+import { telegramTurn } from '../../../apps/api/src/bots-chat/domain/channels/bot-telegram-turn.policy';
+import { whatsappTurn } from '../../../apps/api/src/bots-chat/domain/channels/bot-whatsapp-turn.policy';
+import type { BotMessageEntity } from '../../../apps/api/src/bots-chat/domain/messages/bot-message.entity';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import type { BotTurnEntity } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn.entity';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
-import { whatsappTurn } from '../../../apps/api/src/bots-chat/domain/bot-whatsapp-turn.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import { ReplyOnTelegramCommand } from '../../../apps/api/src/telegram/commands/reply-on-telegram/reply-on-telegram.command';
 import { ReplyOnWhatsappCommand } from '../../../apps/api/src/whatsapp/commands/reply-on-whatsapp/reply-on-whatsapp.command';
 import type { BotEngineEvent } from '../../../packages/backend/agents/src';

@@ -21,6 +21,12 @@ export class GoogleCalendarAccountReadResponseDto {
       '`revoked`: Google dropped the grant, reconnect it. `error`: Google did not answer for it this time.',
   })
   status!: 'ok' | 'revoked' | 'error';
+
+  @ApiProperty({
+    description:
+      'The account has more events in the range than one read takes: the latest ones are missing. Ask for fewer days.',
+  })
+  stoppedShort!: boolean;
 }
 
 /** Every connected account's events for the range, each meeting once. */

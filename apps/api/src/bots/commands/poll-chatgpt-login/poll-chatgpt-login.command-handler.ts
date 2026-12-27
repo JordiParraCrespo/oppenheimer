@@ -2,13 +2,12 @@ import { createHash } from 'node:crypto';
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
-import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError } from '@oppenheimer/backend-core';
+import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import { BotChatgptLoginExpiredError } from '../../application/bot-errors.factory';
 import { ChatgptCredentialResolver } from '../../application/chatgpt-credential.resolver';
 import { ModelProviderResolver } from '../../application/model-provider.resolver';
 import { CHATGPT_AUTH, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
 import { ChatgptSignInMapper } from '../../chatgpt-sign-in.mapper';
-import { BotErrors } from '../../domain/bots.errors';
 import { type ChatgptLoginFlow, isChatgptLoginOpen } from '../../domain/chatgpt-login.policy';
 import {
   type ChatgptAuthPort,
@@ -47,7 +46,7 @@ export class PollChatgptLoginCommandHandler
     this.providers.assertConfigured();
     const flow = this.open(flowId);
     if (!flow || !isChatgptLoginOpen(flow, organizationId, new Date())) {
-      throw new AppError(BotErrors.CHATGPT_LOGIN_EXPIRED);
+      throw new BotChatgptLoginExpiredError();
     }
     if (!(await this.cache.setIfAbsent(this.paceKey(flow), 1, flow.intervalSeconds))) {
       return false;
@@ -57,8 +56,9 @@ export class PollChatgptLoginCommandHandler
       poll = await this.auth.pollDeviceCode(flow);
     } catch (error) {
       if (error instanceof ChatgptAuthRefusedError) {
-        throw new AppError(BotErrors.CHATGPT_LOGIN_EXPIRED, {
+        throw new BotChatgptLoginExpiredError({
           detail: 'ChatGPT refused the sign-in',
+          cause: error,
         });
       }
       throw error;
@@ -69,9 +69,9 @@ export class PollChatgptLoginCommandHandler
   }
 
   /** One key per device code, by digest: the code's id is a live credential while it lasts. */
-  private paceKey(flow: ChatgptLoginFlow): string {
+  private paceKey(flow: ChatgptLoginFlow): CacheKey<number> {
     const digest = createHash('sha256').update(flow.deviceAuthId).digest('hex').slice(0, 32);
-    return `bots:chatgpt:poll:${digest}`;
+    return cacheKey('bots:chatgpt:poll', digest);
   }
 
   /** The sign-in a `flowId` seals; null for one this server did not seal. */

@@ -21,8 +21,8 @@ vet:
 test:
 	$(GO) test -count=1 ./...
 
-# The race detector needs cgo and a C compiler, which the CI runners lack;
-# run it locally before pushing anything concurrent.
+# What `pnpm ci:local` runs where there is a C compiler, which the race
+# detector needs.
 test-race:
 	CGO_ENABLED=1 $(GO) test -race -count=1 ./...
 

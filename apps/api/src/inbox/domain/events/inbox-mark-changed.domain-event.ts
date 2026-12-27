@@ -1,4 +1,4 @@
-import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
+import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * Raised when a person's mark on an Inbox item is set or removed. Their other

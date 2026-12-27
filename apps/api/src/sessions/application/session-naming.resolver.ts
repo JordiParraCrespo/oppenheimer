@@ -21,6 +21,7 @@ import type { WorkSessionEntity } from '../domain/work-session.entity';
 import type { WorkSessionEventEntity } from '../domain/work-session-event.entity';
 import { WORK_SESSION_REPOSITORY } from '../sessions.di-tokens';
 import { SessionConversationResolver } from './session-conversation.resolver';
+import { sessionNamingLog } from './session-naming-log.factory';
 
 export interface SessionNameProposal {
   name: string;
@@ -114,16 +115,22 @@ export class SessionNamingResolver {
 
     // The create path waits for this name, so its deadline covers finding the
     // model too: a ChatGPT sign-in may refresh its token first.
-    const started = Date.now();
+    const started = performance.now();
     const deadline = this.namerTimeoutMs;
     const utility = await this.utilityWithin(session.organizationId, deadline);
-    const left = deadline === undefined ? undefined : deadline - (Date.now() - started);
+    // Whole milliseconds, down: a timeout takes no fraction, and the deadline is not passed.
+    const left =
+      deadline === undefined ? undefined : Math.floor(deadline - (performance.now() - started));
     const name =
       left !== undefined && left <= 0
         ? null
         : await this.askModel(utility, sessionTitleRequest(text), left, (error) =>
             this.logger.warn(
-              `No model title; naming the session from its prompt: ${error.message}`,
+              sessionNamingLog(
+                'No model title; naming the session from its prompt',
+                session.id,
+                error,
+              ),
             ),
           );
     if (name) return { name, source: 'model' };
@@ -155,7 +162,7 @@ export class SessionNamingResolver {
         },
       ]);
     } catch (error) {
-      this.logger.warn(`Naming session ${session.slug} failed: ${(error as Error).message}`);
+      this.logger.warn(sessionNamingLog('Naming a session failed', session.id, error));
     }
   }
 
@@ -204,7 +211,10 @@ export class SessionNamingResolver {
           current: session.name,
         }),
         CONVERSATION_TIMEOUT_MS,
-        (error) => this.logger.warn(`No conversation title for ${session.slug}: ${error.message}`),
+        (error) =>
+          this.logger.warn(
+            sessionNamingLog('No conversation title for a session', session.id, error),
+          ),
       );
       if (!name) return;
       await this.sessions.appendConversationName(
@@ -223,7 +233,7 @@ export class SessionNamingResolver {
         read.mark,
       );
     } catch (error) {
-      this.logger.warn(`Renaming session ${session.slug} failed: ${(error as Error).message}`);
+      this.logger.warn(sessionNamingLog('Renaming a session failed', session.id, error));
     } finally {
       this.renaming.delete(session.id);
     }

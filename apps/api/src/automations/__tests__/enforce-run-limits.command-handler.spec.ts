@@ -1,17 +1,25 @@
-import type { ConfigService } from '@nestjs/config';
-import type { CommandBus } from '@nestjs/cqrs';
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { emptyScope } from '@oppenheimer/backend-authz';
+import { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
-import type { OwnerScopeResolver } from '../application/owner-scope.resolver';
 import { EnforceRunLimitsCommand } from '../commands/enforce-run-limits/enforce-run-limits.command';
 import { EnforceRunLimitsCommandHandler } from '../commands/enforce-run-limits/enforce-run-limits.command-handler';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import type {
   AutomationRunRepositoryPort,
   LiveRun,
 } from '../database/automation-run.repository.port';
 import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
+import { sessionAutomation } from './automation-rows.spec-support';
+import { ownerScopeResolverFake } from './automations-collaborators.spec-support';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+} from './automations-ports.spec-support';
 
 const now = new Date('2026-09-27T10:00:00Z');
 const HOUR = 60 * 60 * 1000;
@@ -27,21 +35,26 @@ function live(runId: string, automationId: string, hoursAgo: number): LiveRun {
 }
 
 function setup(candidates: LiveRun[]) {
-  const findLiveDispatchedBefore = vi.fn(async () => candidates);
-  const runs = { findLiveDispatchedBefore } as unknown as AutomationRunRepositoryPort;
-  const findOneByIdForSystem = vi.fn(async (id: string) =>
-    id === 'gone' ? None : Some({ id, ownerUserId: 'user-1' }),
+  const findLiveDispatchedBefore = vi.fn<AutomationRunRepositoryPort['findLiveDispatchedBefore']>(
+    async () => candidates,
   );
-  const automations = { findOneByIdForSystem } as unknown as AutomationRepositoryPort;
+  const runs = automationRunRepositoryFake({ findLiveDispatchedBefore });
+  const findOneByIdForSystem = vi.fn(async (id: string) =>
+    id === 'gone' ? None : Some(sessionAutomation({}, id)),
+  );
+  const automations = automationRepositoryFake({ findOneByIdForSystem });
   const settings: AutomationSettingsRepositoryPort = {
     find: vi.fn(async () => ({ maxRunSeconds: 60 * 60 })),
+    findMany: vi.fn(
+      async (ids: readonly string[]) => new Map(ids.map((id) => [id, { maxRunSeconds: 60 * 60 }])),
+    ),
     upsert: vi.fn(),
   };
-  const config = { get: () => undefined } as unknown as ConfigService;
-  const resolve = vi.fn(async () => ({ userId: 'user-1' }));
-  const owners = { resolve } as unknown as OwnerScopeResolver;
+  const config = new ConfigService({});
+  const resolve = vi.fn(async () => emptyScope('user-1', 'org-1'));
+  const owners = ownerScopeResolverFake({ resolve });
   const execute = vi.fn(async () => undefined);
-  const commandBus = { execute } as unknown as CommandBus;
+  const commandBus = commandBusFake(execute);
   const handler = new EnforceRunLimitsCommandHandler(
     runs,
     automations,
@@ -49,18 +62,14 @@ function setup(candidates: LiveRun[]) {
     owners,
     commandBus,
   );
-  return { handler, findLiveDispatchedBefore, findOneByIdForSystem, resolve, execute };
+  return { handler, settings, findLiveDispatchedBefore, findOneByIdForSystem, resolve, execute };
 }
 
 describe('EnforceRunLimitsCommandHandler', () => {
   it('weighs only runs dispatched since the platform ceiling plus an hour', async () => {
     const { handler, findLiveDispatchedBefore } = setup([]);
     await handler.execute(new EnforceRunLimitsCommand({ now }));
-    const [before, notBefore, batch] = findLiveDispatchedBefore.mock.calls[0] as unknown as [
-      Date,
-      Date,
-      number,
-    ];
+    const [before, notBefore, batch] = findLiveDispatchedBefore.mock.calls[0];
     expect(before.toISOString()).toBe('2026-09-27T09:59:00.000Z');
     // The platform's ceiling is six hours; the grace one more.
     expect(notBefore.toISOString()).toBe('2026-09-27T03:00:00.000Z');
@@ -79,5 +88,81 @@ describe('EnforceRunLimitsCommandHandler', () => {
     expect(findOneByIdForSystem).toHaveBeenCalledTimes(2);
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the limits a sweep reads', () => {
+  // What breaks this: a read per workspace on every sweep, or one workspace's
+  // runs weighed against another's limit.
+  it('reads every workspace’s limit at once and weighs each run against its own', async () => {
+    const runs = ['org-1', 'org-2', 'org-3'].map((organizationId, n) => ({
+      ...live(`run-${n + 1}`, `automation-${n + 1}`, 2),
+      organizationId,
+    }));
+    const { handler, settings, execute } = setup(runs);
+    vi.mocked(settings.findMany).mockResolvedValue(
+      new Map([
+        ['org-1', { maxRunSeconds: 60 * 60 }],
+        ['org-2', { maxRunSeconds: 3 * 60 * 60 }],
+        ['org-3', { maxRunSeconds: 60 * 60 }],
+      ]),
+    );
+
+    expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(2);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(settings.findMany).toHaveBeenCalledTimes(1);
+    expect(settings.findMany).toHaveBeenCalledWith(['org-1', 'org-2', 'org-3']);
+    expect(settings.find).not.toHaveBeenCalled();
+  });
+});
+
+describe('what enforcing run limits logs', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function spyOnLogs() {
+    return {
+      log: vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined),
+      warn: vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
+      error: vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined),
+    };
+  }
+
+  it('warns once per run the stop refused, with only the run and the code', async () => {
+    const logs = spyOnLogs();
+    const { handler, execute } = setup([
+      live('run-1', 'automation-1', 2),
+      live('run-2', 'automation-1', 3),
+    ]);
+    execute
+      .mockRejectedValueOnce(new AppError(SessionErrors.NOT_FOUND, { detail: 'secret detail' }))
+      .mockResolvedValueOnce(undefined);
+
+    expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(1);
+
+    expect(logs.warn).toHaveBeenCalledTimes(1);
+    expect(logs.warn.mock.calls[0]).toStrictEqual([
+      {
+        message: 'A run past its limit could not be stopped',
+        runId: 'run-1',
+        code: SessionErrors.NOT_FOUND.code,
+      },
+    ]);
+    expect(logs.log).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
+  });
+
+  it('logs nothing for runs it stopped or did not weigh', async () => {
+    const logs = spyOnLogs();
+    const { handler } = setup([
+      live('run-1', 'automation-1', 2),
+      live('run-2', 'gone', 2),
+      live('run-3', 'automation-1', 0.5),
+    ]);
+
+    expect(await handler.execute(new EnforceRunLimitsCommand({ now }))).toBe(1);
+
+    expect(logs.log).not.toHaveBeenCalled();
+    expect(logs.warn).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
   });
 });

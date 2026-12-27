@@ -24,4 +24,4 @@ export const searchFlag = z
   .catch(undefined);
 
 /** A positive whole number (a page), from the URL's text. */
-export const searchPage = z.coerce.number().int().min(1).optional().catch(undefined);
+export const searchPage = z.coerce.number<number>().int().min(1).optional().catch(undefined);

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import type { SlackAccountEntity } from '../domain/slack-account.entity';
 import type { SlackSealerPort } from '../infrastructure/slack-sealer.port';
 import type { SlackAppAccess, SlackWebApiPort } from '../infrastructure/slack-web-api.port';
@@ -56,7 +57,7 @@ export class SlackLineResolver {
       this.logger.warn({
         message: 'Could not send a fixed line on Slack',
         accountId: account.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: loggedError(error),
       }),
     );
   }
@@ -107,7 +108,7 @@ export class SlackLineResolver {
         this.logger.debug({
           message: 'Could not change the working reaction on Slack',
           accountId: account.id,
-          error: error instanceof Error ? error.message : String(error),
+          error: loggedError(error),
         }),
       );
   }

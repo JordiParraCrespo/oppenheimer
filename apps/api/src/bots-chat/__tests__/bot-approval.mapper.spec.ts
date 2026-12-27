@@ -1,5 +1,5 @@
 import { BotApprovalMapper } from '../bot-approval.mapper';
-import { BotApprovalEntity } from '../domain/bot-approval.entity';
+import { BotApprovalEntity } from '../domain/approvals/bot-approval.entity';
 
 /**
  * The workspace read's card is the per-bot card plus whose it is: the Inbox

@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, loggedError } from '@oppenheimer/backend-core';
 import { SlackBotAppResolver } from '../../application/slack-bot-app.resolver';
 import { SLACK_WORKING_REACTION, SlackLineResolver } from '../../application/slack-line.resolver';
 import type { SlackAccountRepositoryPort } from '../../database/slack-account.repository.port';
@@ -83,7 +83,7 @@ export class ReactOnSlackCommandHandler
     this.logger.warn({
       message: 'A Slack reaction was not sent',
       accountId: account.id,
-      error: error instanceof Error ? error.message : String(error),
+      error: loggedError(error),
     });
   }
 }

@@ -1,11 +1,10 @@
 import {
-  Button,
   FigureTable,
   FigureTableCell,
   FigureTableLabel,
   FigureTableRow,
 } from '@oppenheimer/design-system-web';
-import { useProjects, useSuspenseAnalyticsBreakdown } from '@oppenheimer/frontend-consumer/react';
+import { useSuspenseAnalyticsBreakdown } from '@oppenheimer/frontend-consumer/react';
 import {
   ErrorAlert,
   formatPoints,
@@ -16,9 +15,11 @@ import {
   listPageOf,
   useSearchPage,
 } from '@oppenheimer/frontend-web';
-import { Link } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BreakdownRowName } from '../../breakdown-row-name/breakdown-row-name';
+import { ProjectNamesFailure } from '../../components/project-names-failure';
+import { useProjectNames } from '../../hooks/use-project-names';
 import { AnalyticsBreakdownHead } from './analytics-breakdown-head';
 import { useAnalyticsBreakdownQuery } from './hooks/use-analytics-breakdown-query';
 
@@ -34,40 +35,14 @@ export function AnalyticsBreakdownTable({ locale }: { locale: string }) {
   const query = useDeferredValue(useAnalyticsBreakdownQuery());
   const { data, error } = useSuspenseAnalyticsBreakdown(query);
   const { setPage } = useSearchPage();
-  // Names in rows: blank until the list answers, unnamed if it never names one.
-  const projects = useProjects({
-    select: (list) => new Map(list.map((project) => [project.id, project.name])),
-  });
-  const names = projects.data;
+  const projects = useProjectNames();
   const none = t('analytics.table.none');
   const { group } = query;
-
-  function nameOf(row: { id: string; name: string | null }) {
-    if (group === 'sessions') {
-      return (
-        <Link to="/sessions/$sessionId" params={{ sessionId: row.id }} className="hover:underline">
-          {row.name || t('analytics.breakdown.unnamedSession')}
-        </Link>
-      );
-    }
-    if (group === 'tasks') return row.name;
-    return names && (names.get(row.id) ?? t('analytics.breakdown.unnamedProject'));
-  }
 
   const failure = (
     <>
       <ErrorAlert error={error} fallback={t('analytics.breakdown.loadFailed')} />
-      {group === 'projects' ? (
-        <ErrorAlert
-          error={projects.error}
-          fallback={t('analytics.breakdown.namesFailed')}
-          action={
-            <Button variant="ghost" size="sm" onClick={() => void projects.refetch()}>
-              {t('common.retry')}
-            </Button>
-          }
-        />
-      ) : null}
+      <ProjectNamesFailure group={group} error={projects.error} onRetry={projects.retry} />
     </>
   );
   if (!data.rows.length) {
@@ -85,7 +60,15 @@ export function AnalyticsBreakdownTable({ locale }: { locale: string }) {
         <AnalyticsBreakdownHead group={group} />
         {data.rows.map((row) => (
           <FigureTableRow key={row.id}>
-            <FigureTableLabel>{nameOf(row)}</FigureTableLabel>
+            <FigureTableLabel>
+              <BreakdownRowName
+                group={group}
+                row={row}
+                projectNames={projects.names}
+                unnamedSession={t('analytics.breakdown.unnamedSession')}
+                unnamedProject={t('analytics.breakdown.unnamedProject')}
+              />
+            </FigureTableLabel>
             {group === 'sessions' ? null : (
               <FigureTableCell from="lg">{formatPoints(row.sessions, locale, 0)}</FigureTableCell>
             )}

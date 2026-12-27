@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agenttrust"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agenttrust/trust/trusttest"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -28,7 +29,7 @@ func antigravitySettings(t *testing.T, path string) map[string]any {
 // The file is the person's own: their other keys and folders survive.
 func TestTrustMarksTheFolderForAntigravityAndKeepsTheFile(t *testing.T) {
 	settings := filepath.Join(t.TempDir(), "settings.json")
-	work := workDir(t)
+	work := trusttest.WorkDir(t)
 	before := `{"model":"gemini-4-neon","trustedWorkspaces":["/elsewhere"]}`
 	if err := os.WriteFile(settings, []byte(before), 0o640); err != nil {
 		t.Fatal(err)
@@ -57,7 +58,7 @@ func TestTrustMarksTheFolderForAntigravityAndKeepsTheFile(t *testing.T) {
 // A first run on a host where agy has never saved a setting.
 func TestTrustWritesAntigravitySettingsWhenThereAreNone(t *testing.T) {
 	settings := filepath.Join(t.TempDir(), "antigravity-cli", "settings.json")
-	work := workDir(t)
+	work := trusttest.WorkDir(t)
 
 	if err := agenttrust.New(agenttrust.Options{AntigravitySettings: settings}).Trust(domain.AgentAntigravity, work); err != nil {
 		t.Fatal(err)
@@ -78,7 +79,7 @@ func TestTrustLeavesAnUnreadableAntigravitySettingsFileAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := agenttrust.New(agenttrust.Options{AntigravitySettings: settings}).Trust(domain.AgentAntigravity, workDir(t)); err == nil {
+	if err := agenttrust.New(agenttrust.Options{AntigravitySettings: settings}).Trust(domain.AgentAntigravity, trusttest.WorkDir(t)); err == nil {
 		t.Fatal("trusted through a file that does not parse")
 	}
 	if after, _ := os.ReadFile(settings); string(after) != before {

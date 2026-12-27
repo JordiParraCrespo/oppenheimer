@@ -1,4 +1,4 @@
-import type { PageRead } from '../domain/web-page-text.policy';
+import type { PageRead } from '../domain/web/web-page-text.policy';
 
 /** A page `web_fetch` read, as text: how it was read, its title, text and headings, and where it came from. */
 export interface WebPage extends PageRead {

@@ -6,7 +6,7 @@ sidebar_position: 1
 
 ## Prerequisites
 
-- Node.js 22+
+- Node.js 22.22.2 or later
 - pnpm 9+
 - Docker and Docker Compose
 
@@ -37,7 +37,8 @@ pnpm dev
 | Web                | http://localhost:3000          |
 | API                | http://localhost:3001          |
 | API Docs (Swagger) | http://localhost:3001/api/docs |
-| Docs               | http://localhost:3002          |
+| Design system      | http://localhost:3002          |
+| Docs               | http://localhost:3003          |
 
 ## Optional features
 

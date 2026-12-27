@@ -34,7 +34,7 @@ The runner already reads all of it. The API keeps almost none of it.
 
 | Fact | Where the runner has it | Kept by the API today |
 |------|-------------------------|-----------------------|
-| Tokens per assistant message: input, output, cache read, cache write, and the model | Claude Code's transcript, one JSON line per message (`transcript/claude_chat.go`); Codex's rollout, `token_count` events with `last_token_usage` (`transcript/codex.go`) | Only for headless turns (`session_turn`, `turn.ended`). Interactive sessions in tmux report nothing |
+| Tokens per assistant message: input, output, cache read, cache write, and the model | Claude Code's transcript, one JSON line per message (`transcript/claude_chat.go`); Codex's rollout, `token_count` events with `last_token_usage` (`agents/codex/usage.go`) | Only for headless turns (`session_turn`, `turn.ended`). Interactive sessions in tmux report nothing |
 | Tool calls: name, input, result, error | The same transcript lines (`tool_use` and `tool_result` blocks) | Nothing |
 | Plan limits: the 5-hour and weekly windows, % used, when each resets | Claude Code's status line payload, saved per conversation by `runner statusline` (`transcript/status.go`), attached or not; Codex's `rate_limits` | Nothing |
 | The session's project | — | `work_session.projectId` |

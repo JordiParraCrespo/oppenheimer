@@ -4,18 +4,17 @@
  * for it, stay traceable to the delivery that raised the event. The outbox
  * hands the handler the deserialized payload, metadata included.
  */
-import type { CommandBus } from '@nestjs/cqrs';
+
 import { describe, expect, it, vi } from 'vitest';
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
 import { ExternalEventReceivedDomainEvent } from '../../inbound-events/domain/events/external-event-received.domain-event';
 import { ExternalEventReceivedDomainEventHandler } from '../application/event-handlers/external-event-received.domain-event-handler';
 import type { FireEventTriggersCommand } from '../commands/fire-event-triggers/fire-event-triggers.command';
 
 describe('ExternalEventReceivedDomainEventHandler', () => {
   it("fires the triggers under the event's correlation id, not a fresh one", async () => {
-    const execute = vi.fn(async () => 0);
-    const handler = new ExternalEventReceivedDomainEventHandler({
-      execute,
-    } as unknown as CommandBus);
+    const execute = vi.fn(async (_command: FireEventTriggersCommand) => 0);
+    const handler = new ExternalEventReceivedDomainEventHandler(commandBusFake(execute));
     const event = new ExternalEventReceivedDomainEvent({
       aggregateId: 'event-1',
       organizationId: 'org-1',
@@ -35,7 +34,7 @@ describe('ExternalEventReceivedDomainEventHandler', () => {
     // What the relay delivers: the event as JSON, not the instance.
     await handler.handle(JSON.parse(JSON.stringify(event)));
 
-    const [command] = execute.mock.calls[0] as unknown as [FireEventTriggersCommand];
+    const [command] = execute.mock.calls[0];
     expect(command.metadata.correlationId).toBe('webhook-corr');
     expect(command.inboundEventId).toBe('event-1');
   });

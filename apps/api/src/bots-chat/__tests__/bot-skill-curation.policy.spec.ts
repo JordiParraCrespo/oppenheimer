@@ -17,7 +17,7 @@ import {
   mergedUsedAt,
   readCuration,
   unusedSkills,
-} from '../domain/bot-skill-curation.policy';
+} from '../domain/skills/bot-skill-curation.policy';
 
 const now = new Date('2026-12-19T10:00:00Z');
 const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60_000);

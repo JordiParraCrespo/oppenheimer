@@ -1,33 +1,23 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import type { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
-import {
-  type ActionEmailParams,
-  EmailService,
-  type EmailVerificationEmailParams,
-  type InvitationEmailParams,
-  type PasswordResetEmailParams,
-  type WelcomeEmailParams,
-} from './email.service';
-import {
-  renderActionEmail,
-  renderEmailVerificationEmail,
-  renderInvitationEmail,
-  renderPasswordResetEmail,
-  renderWelcomeEmail,
-} from './render';
+import { EmailDriver } from './email-driver';
+import type { EmailMessage } from './email-message';
+import { renderEmail } from './render';
 
 @Injectable()
-export class NodemailerEmailService extends EmailService {
-  private transporter: nodemailer.Transporter;
+export class NodemailerEmailService extends EmailDriver {
+  private readonly transporter: nodemailer.Transporter;
+  private readonly from: string;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(configService: ConfigService) {
     super();
-    const port = this.configService.get<number>('email.smtpPort');
-    const user = this.configService.get<string>('email.smtpUser');
-    const pass = this.configService.get<string>('email.smtpPass');
+    this.from = configService.getOrThrow<string>('email.from');
+    const port = configService.get<number>('email.smtpPort');
+    const user = configService.get<string>('email.smtpUser');
+    const pass = configService.get<string>('email.smtpPass');
     this.transporter = nodemailer.createTransport({
-      host: this.configService.get('email.smtpHost'),
+      host: configService.get('email.smtpHost'),
       port,
       // 465 speaks TLS from the first byte; other ports upgrade with STARTTLS
       // when the server offers it.
@@ -38,53 +28,12 @@ export class NodemailerEmailService extends EmailService {
     });
   }
 
-  async sendPasswordReset(to: string, params: PasswordResetEmailParams): Promise<void> {
-    const html = await renderPasswordResetEmail(params);
+  protected async deliver(to: string, message: EmailMessage): Promise<void> {
     await this.transporter.sendMail({
-      from: this.configService.get('email.from'),
+      from: this.from,
       to,
-      subject: params.subject,
-      html,
-    });
-  }
-
-  async sendEmailVerification(to: string, params: EmailVerificationEmailParams): Promise<void> {
-    const html = await renderEmailVerificationEmail(params);
-    await this.transporter.sendMail({
-      from: this.configService.get('email.from'),
-      to,
-      subject: params.subject,
-      html,
-    });
-  }
-
-  async sendWelcome(to: string, params: WelcomeEmailParams): Promise<void> {
-    const html = await renderWelcomeEmail(params);
-    await this.transporter.sendMail({
-      from: this.configService.get('email.from'),
-      to,
-      subject: params.subject,
-      html,
-    });
-  }
-
-  async sendInvitation(to: string, params: InvitationEmailParams): Promise<void> {
-    const html = await renderInvitationEmail(params);
-    await this.transporter.sendMail({
-      from: this.configService.get('email.from'),
-      to,
-      subject: params.subject,
-      html,
-    });
-  }
-
-  async sendAction(to: string, params: ActionEmailParams): Promise<void> {
-    const html = await renderActionEmail(params);
-    await this.transporter.sendMail({
-      from: this.configService.get('email.from'),
-      to,
-      subject: params.subject,
-      html,
+      subject: message.params.subject,
+      html: await renderEmail(message),
     });
   }
 }

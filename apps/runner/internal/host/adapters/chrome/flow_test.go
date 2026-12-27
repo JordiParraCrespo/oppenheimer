@@ -1,6 +1,7 @@
 package chrome
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -279,14 +281,26 @@ func startXvfb(t *testing.T) string {
 	if _, err := exec.LookPath("Xvfb"); err != nil {
 		t.Skip("no Xvfb for the handed-off window")
 	}
-	display := fmt.Sprintf(":%d", 90+os.Getpid()%400)
-	cmd := exec.Command("Xvfb", display, "-screen", "0", "1280x800x24", "-nolisten", "tcp") //nolint:gosec,noctx // a test's own display
-	if err := cmd.Start(); err != nil {
+	// Xvfb picks a free display and writes its number once it takes clients.
+	ready, number, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ready.Close() }()
+	cmd := exec.Command("Xvfb", "-displayfd", "3", "-screen", "0", "1280x800x24", "-nolisten", "tcp") //nolint:gosec,noctx // a test's own display
+	cmd.ExtraFiles = []*os.File{number}
+	err = cmd.Start()
+	_ = number.Close()
+	if err != nil {
 		t.Skipf("Xvfb: %v", err)
 	}
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	time.Sleep(500 * time.Millisecond)
-	return display
+	t.Cleanup(func() { _ = cmd.Process.Signal(syscall.SIGTERM); _ = cmd.Wait() })
+	_ = ready.SetReadDeadline(time.Now().Add(20 * time.Second))
+	said, err := bufio.NewReader(ready).ReadString('\n')
+	if err != nil {
+		t.Fatalf("Xvfb never took clients: %v", err)
+	}
+	return ":" + strings.TrimSpace(said)
 }
 
 // The person signs in where the bot cannot see: the bot hands its browser

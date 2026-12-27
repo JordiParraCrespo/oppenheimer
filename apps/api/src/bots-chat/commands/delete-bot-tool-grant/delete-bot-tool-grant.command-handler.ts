@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotErrors } from '../../../bots/domain/bots.errors';
+import { BotsChatToolGrantNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_TOOL_PERMISSION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotToolPermissionRepositoryPort } from '../../database/bot-tool-permission.repository.port';
 import { DeleteBotToolGrantCommand } from './delete-bot-tool-grant.command';
@@ -21,7 +20,7 @@ export class DeleteBotToolGrantCommandHandler
   async execute({ scope, botId, grantId }: DeleteBotToolGrantCommand): Promise<string> {
     const bot = await this.lookup.bot(scope, botId);
     if (!(await this.store.deleteGrant(scope, bot.id, grantId))) {
-      throw new AppError(BotErrors.TOOL_GRANT_NOT_FOUND);
+      throw new BotsChatToolGrantNotFoundError();
     }
     return grantId;
   }

@@ -3,13 +3,13 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { AppError } from '@oppenheimer/backend-core';
 import { botDefaultModel } from '@oppenheimer/shared';
 import type { BotEntity } from '../../../bots/domain/bot.entity';
-import { BotModelAccessResolver } from '../../application/bot-model-access.resolver';
+import { BotModelAccessResolver } from '../../application/turns/bot-model-access.resolver';
 import { BOT_MESSAGE_REPOSITORY, BOT_STREAM, BOT_TURN_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotMessageRepositoryPort } from '../../database/bot-message.repository.port';
 import type { BotTurnRepositoryPort } from '../../database/bot-turn.repository.port';
-import { BotMessageEntity } from '../../domain/bot-message.entity';
-import { peerAnswerOf } from '../../domain/bot-peer-message.policy';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { BotMessageEntity } from '../../domain/messages/bot-message.entity';
+import { peerAnswerOf } from '../../domain/peers/bot-peer-message.policy';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { DeliverBotAnswerCommand } from './deliver-bot-answer.command';
 

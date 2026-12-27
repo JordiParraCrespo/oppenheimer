@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Duration } from '@oppenheimer/backend-core';
 import type { WorkspaceEvent } from '@oppenheimer/shared/workspace-events';
 import { Observable } from 'rxjs';
 import type {
@@ -21,7 +22,7 @@ export const STREAM_KEEPALIVE_MS = 25_000;
  * again: a session that expired or was revoked stops receiving. It is not how
  * a missed change is recovered; the console's own reads are.
  */
-export const STREAM_MAX_LIFETIME_MS = 15 * 60_000;
+export const STREAM_MAX_LIFETIME_MS = Duration.minutes(15).toMilliseconds();
 
 /** What the stream sends, before the controller spells it as Server-Sent Events. */
 export type WorkspaceStreamFrame =

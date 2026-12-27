@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { TelegramStateMessage } from '@oppenheimer/shared/protocol';
+import type { OpenedTelegramOwnerLink } from './commands/open-telegram-owner-link/open-telegram-owner-link.command';
 import { TelegramAccountOrmEntity } from './database/telegram-account.orm-entity';
 import { TelegramAccountEntity, type TelegramBotReport } from './domain/telegram-account.entity';
 import { TelegramAccountResponseDto } from './dtos/telegram-account.response.dto';
+import { TelegramOwnerLinkResponseDto } from './dtos/telegram-owner-link.response.dto';
 import type { TelegramAccountView } from './queries/find-telegram-accounts/find-telegram-accounts.query';
 
 @Injectable()
@@ -73,6 +75,14 @@ export class TelegramAccountMapper
   /** A Telegram bot as its reads answer it: with whether its host can be reached now. */
   toView(account: TelegramAccountEntity, hostOnline: boolean): TelegramAccountView {
     return { account, hostOnline };
+  }
+
+  /** The open link as its owner gets it, the only answer that carries the code. */
+  toOwnerLinkResponse(link: OpenedTelegramOwnerLink): TelegramOwnerLinkResponseDto {
+    const dto = new TelegramOwnerLinkResponseDto();
+    dto.url = link.url;
+    dto.expiresAt = link.expiresAt.toISOString();
+    return dto;
   }
 
   /** The host's `telegram.state`, as the aggregate takes it. */

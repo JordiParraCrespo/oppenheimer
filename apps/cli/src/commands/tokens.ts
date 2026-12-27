@@ -13,6 +13,7 @@ import type {
 } from '../lib/api-types';
 import { contextFor } from '../lib/context';
 import { CliError, ExitCode } from '../lib/errors';
+import { everyToken } from '../lib/every-page';
 import { formatDate, formatList, render, style, success, table } from '../lib/output';
 import { confirm } from '../lib/prompt';
 
@@ -35,12 +36,11 @@ function listCommand(): Command {
     .action(async function (this: Command) {
       const { all } = this.opts<{ all?: boolean }>();
       const context = contextFor(this);
-      const tokens = await context.client.get<ApiToken[]>('/tokens');
-      const visible = all ? tokens : tokens.filter((token) => isUsable(token));
+      const tokens = await everyToken(context.client, { spent: Boolean(all) });
 
-      render(context.json, visible, () =>
+      render(context.json, tokens, () =>
         table(
-          visible,
+          tokens,
           [
             { header: 'ID', value: (token) => token.id },
             { header: 'NAME', value: (token) => token.name },
@@ -198,11 +198,6 @@ function permissionsCommand(): Command {
     });
 }
 
-function isUsable(token: ApiToken): boolean {
-  if (token.revokedAt) return false;
-  return !token.expiresAt || new Date(token.expiresAt).getTime() > Date.now();
-}
-
 function statusOf(token: ApiToken): string {
   if (token.revokedAt) return style.red('revoked');
   if (token.expiresAt && new Date(token.expiresAt).getTime() <= Date.now()) {
@@ -220,4 +215,4 @@ function splitList(value: string | undefined): string[] | undefined {
   return items.length > 0 ? items : undefined;
 }
 
-export const __testing = { isUsable, splitList };
+export const __testing = { splitList };

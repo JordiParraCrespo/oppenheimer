@@ -51,7 +51,7 @@ export const BOT_OPENING_MEDIA_READERS = Symbol('BOT_OPENING_MEDIA_READERS');
 
 /**
  * The way to a bot's home host (`HostTurnTransport`): runs a turn there as
- * Claude Code over the runner link. Bound by `LinksModule`.
+ * Claude Code over the runner link.
  */
 export const BOT_HOST_TURNS = Symbol('BOT_HOST_TURNS');
 

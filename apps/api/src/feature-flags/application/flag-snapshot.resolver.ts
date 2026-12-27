@@ -5,6 +5,7 @@ import {
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
+import { loggedError } from '@oppenheimer/backend-core';
 import {
   type BooleanFeatureFlagKey,
   CLIENT_FEATURE_FLAG_KEYS,
@@ -26,6 +27,7 @@ import type { FeatureFlagRepositoryPort } from '../database/feature-flag.reposit
 import type { FlagSegmentRepositoryPort } from '../database/flag-segment.repository.port';
 import { FEATURE_FLAG_REPOSITORY, FLAG_SEGMENT_REPOSITORY } from '../feature-flags.di-tokens';
 import type { FlagEvaluatorPort, FlagSnapshotPort } from './flag-evaluator.port';
+import { flagSnapshotRecoveredLog, flagSnapshotStaleLog } from './flag-snapshot-log.factory';
 
 /**
  * How often a replica checks whether its snapshot is stale. A change made on
@@ -195,7 +197,7 @@ export class FlagSnapshotResolver
   }
 
   private recovered(): void {
-    if (this.failing) this.logger.log('Feature flag snapshot recovered');
+    if (this.failing) this.logger.log(flagSnapshotRecoveredLog());
     this.failing = false;
   }
 
@@ -203,10 +205,6 @@ export class FlagSnapshotResolver
   private reportFailure(error: unknown): void {
     if (this.failing) return;
     this.failing = true;
-    this.logger.warn(
-      `Feature flag snapshot could not be refreshed; serving the last good one: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
+    this.logger.warn(flagSnapshotStaleLog({ error: loggedError(error) }));
   }
 }

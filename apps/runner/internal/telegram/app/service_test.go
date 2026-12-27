@@ -402,3 +402,22 @@ func TestRestartResumesAndAckForgets(t *testing.T) {
 		t.Fatal("an acked message still waits")
 	}
 }
+
+// The bot is started on its account's life and run on its part's, which ends
+// first when the link does. What breaks this: a poller that waits for the
+// longer one, so the link never finishes stopping.
+func TestRunEndsWhatStartBegan(t *testing.T) {
+	svc, _ := newService(t, newFakeAPI(), &memStore{held: Held{Token: token, Bot: domain.Bot{Username: "shop_bot"}}})
+	ctx, stop := context.WithCancel(context.Background())
+	stop()
+	ended := make(chan error, 1)
+	go func() { ended <- svc.Run(ctx) }()
+	select {
+	case err := <-ended:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the bot went on after its part was told to stop")
+	}
+}

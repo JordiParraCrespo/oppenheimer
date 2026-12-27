@@ -2,7 +2,8 @@ package domain
 
 import (
 	"strings"
-	"unicode/utf8"
+
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // FirstPromptMaxBytes is what a `prompt.first` carries of the first message:
@@ -33,13 +34,5 @@ func (s Session) AwaitsFirstPrompt() bool {
 // and cut to FirstPromptMaxBytes without splitting a character. Empty is
 // nothing to report.
 func FirstPromptText(text string) string {
-	text = strings.TrimSpace(text)
-	if len(text) <= FirstPromptMaxBytes {
-		return text
-	}
-	n := FirstPromptMaxBytes
-	for n > 0 && !utf8.RuneStart(text[n]) {
-		n--
-	}
-	return strings.TrimSpace(text[:n])
+	return strings.TrimSpace(wiretext.FitBytes(strings.TrimSpace(text), FirstPromptMaxBytes))
 }

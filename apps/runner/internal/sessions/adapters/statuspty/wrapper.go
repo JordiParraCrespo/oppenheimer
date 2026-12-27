@@ -15,6 +15,7 @@ import (
 	"github.com/creack/pty"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 // DefaultGrace is how long a hung-up program is given to save its
@@ -271,23 +272,10 @@ func (k *reportKeeper) remove() {
 }
 
 // writeWhole writes a file as one rename, so a reader never sees half of it.
+// It is not flushed: the report is the running program's, and ends with it.
 func writeWhole(path string, body []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".report-*")
-	if err != nil {
-		return err
-	}
-	_, werr := tmp.Write(body)
-	cerr := tmp.Close()
-	if werr != nil || cerr != nil {
-		_ = os.Remove(tmp.Name())
-		return errors.Join(werr, cerr)
-	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	return nil
+	return atomicfile.WriteUnflushed(path, body, 0o600)
 }

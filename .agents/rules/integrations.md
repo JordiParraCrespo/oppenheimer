@@ -45,7 +45,7 @@ when it has one. A reviewer should not have to look them up.
 
 Every call to the system goes through **one `UpstreamLimiter`**
 (`@oppenheimer/backend-core`, `src/upstream/`), built once in the adapter that
-owns the system's HTTP. `exchange(buckets, send, readRefusal, cost)` does every step,
+owns the system's HTTP. `exchange(buckets, send, readRefusal, cost, signal)` does every step,
 in order, so no call site can skip one:
 
 1. it waits for a slot under the in-flight cap, or refuses at once when too
@@ -64,6 +64,14 @@ in order, so no call site can skip one:
    another replica holds) and throws the system's own rate-limit code, a `429`
    with `Retry-After`; on a success that spent the last call, it pauses the
    bucket and returns.
+
+`send` is `fetchUpstream(url, init, { timeoutMs, maxBytes, signal })`, from the
+same directory: one deadline over the whole call, body included, a cap on what
+is read, and the caller's cancellation. The slot of step 1 is held until the
+last byte. It never retries. A new gateway adds its case to `GATEWAYS` in
+`apps/api/src/__tests__/upstream-transport.spec.ts`, which proves the
+deadline, the cap, the held slot and the single send against a real local server. The calls that do not go through it, and why, are
+in `packages/backend/core/README.md`.
 
 The adapter maps everything else as before. The worked examples are
 `github/infrastructure/github-http.adapter.ts` (the one client both GitHub
@@ -96,7 +104,7 @@ and tells the person to reinstall something that works.
 `upstreamRateLimitOf(error)` reads any integration's limit back as
 `{ system, resetAt }`, whichever module raised it. A bot's tool answers it
 as a wait with its time and never as the provider's text
-(`bots-chat/domain/bot-rate-limit.policy.ts`); a loop over many items keeps
+(`bots-chat/domain/turns/bot-rate-limit.policy.ts`); a loop over many items keeps
 what it did and returns the rest as not reached (Gmail's `eachThread`);
 and work queued after it waits for `resetAt` (a goal's next turn) instead
 of running into the limit again.
@@ -109,7 +117,7 @@ of running into the limit again.
   provider again before then. Its README says what it does. The two model
   stacks share one such type, `LlmRateLimitError` (`backend-llm`, which
   `backend-agents` also throws), so a caller handles a model's rate limit
-  once whichever stack refused. `backend-engine`, the bots' own loop,
+  once whichever stack refused. `agents-sdk`, the bots' own loop,
   reports one as a `ModelError` of kind `rate_limited` with `resetAt`, one
   of its six kinds, since its `FailoverPolicy` decides on all of them. What
   plugs it in behind the `BotEngine` port throws that as

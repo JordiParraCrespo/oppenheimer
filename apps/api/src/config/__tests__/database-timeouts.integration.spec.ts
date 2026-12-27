@@ -57,8 +57,6 @@ describe('database pool timeouts (integration)', () => {
 
   afterAll(async () => {
     await app?.close();
-    const { emailQueue } = await import('../../auth/infrastructure/email-queue.util');
-    await emailQueue.close().catch(() => {});
   });
 
   it('tags the app pool and gives it the configured timeouts', async () => {

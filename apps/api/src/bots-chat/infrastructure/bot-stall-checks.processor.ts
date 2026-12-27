@@ -4,7 +4,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import { QUEUE_NAMES } from '@oppenheimer/shared';
 import type { Job } from 'bullmq';
 import { CheckStalledSessionCommand } from '../commands/check-stalled-session/check-stalled-session.command';
-import { lookStateOf } from '../domain/bot-session-look.policy';
+import { lookStateOf } from '../domain/sessions/bot-session-look.policy';
 import { CHECK_STALLED_SESSION_JOB } from './outbox-bot-stall-checks.adapter';
 
 /**

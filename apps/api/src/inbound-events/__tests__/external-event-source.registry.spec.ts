@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { ExternalEventSourcePort } from '../application/external-event-source.port';
 import { ExternalEventSourceRegistry } from '../application/external-event-source.registry';
 
-function source(id: string): ExternalEventSourcePort {
+function source(id: ExternalEventSourcePort['id']): ExternalEventSourcePort {
   return {
     id,
     accepts: () => true,
     resolveTenants: async () => [],
     normalize: () => [],
-  } as unknown as ExternalEventSourcePort;
+  };
 }
 
 describe('ExternalEventSourceRegistry', () => {

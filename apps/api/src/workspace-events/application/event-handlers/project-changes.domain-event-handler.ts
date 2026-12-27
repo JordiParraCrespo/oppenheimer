@@ -17,12 +17,12 @@ export class ProjectChangesDomainEventHandler {
     private readonly bus: WorkspaceEventBusPort,
   ) {}
 
-  @OnEvent(ProjectChangedDomainEvent.name)
+  @OnEvent(ProjectChangedDomainEvent.name, { suppressErrors: false })
   async changed(event: Pick<ProjectChangedDomainEvent, 'aggregateId' | 'organizationId'>) {
     await this.announce(event);
   }
 
-  @OnEvent(ProjectArchivedDomainEvent.name)
+  @OnEvent(ProjectArchivedDomainEvent.name, { suppressErrors: false })
   async archived(event: Pick<ProjectArchivedDomainEvent, 'aggregateId' | 'organizationId'>) {
     await this.announce(event);
   }

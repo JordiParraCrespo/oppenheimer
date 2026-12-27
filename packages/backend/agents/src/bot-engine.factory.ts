@@ -73,15 +73,16 @@ export function runsOnOwnLoop(
  * The engine for every provider: `anthropic`, `glm` and `deepseek` on Claude,
  * `openai`, `chatgpt`, `xai` and `gemini` on OpenAI. With a way to the bots' hosts, a
  * turn that names its host runs there as Claude Code; without one, such a
- * turn fails saying so.
+ * turn fails saying so. `own` runs the turns meant for Oppenheimer's own
+ * loop (`runsOnOwnLoop`): a host that has its own adapter on the bot turn
+ * SDK (`./sdk`) passes it.
  */
-export function createBotEngine(hosts?: HostTurnTransport): BotEngine {
+export function createBotEngine(
+  hosts?: HostTurnTransport,
+  own: BotEngine = new OwnBotEngine(),
+): BotEngine {
   const providers = providerEngine();
-  return new RuntimeBotEngine(
-    providers,
-    hosts ? new ClaudeHostBotEngine(hosts) : noHosts,
-    new OwnBotEngine(),
-  );
+  return new RuntimeBotEngine(providers, hosts ? new ClaudeHostBotEngine(hosts) : noHosts, own);
 }
 
 /** Refuses every turn: this deployment has no way to its hosts. */

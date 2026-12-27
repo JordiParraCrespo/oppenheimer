@@ -4,7 +4,7 @@ import { type BotConversationChatRecord, BotConversationMapper } from '../bot-co
 import {
   type ChannelConversationStart,
   channelConversationFor,
-} from '../domain/bot-channel-turn.policy';
+} from '../domain/channels/bot-channel-turn.policy';
 import type {
   BotChannelChat,
   BotConversationRepositoryPort,

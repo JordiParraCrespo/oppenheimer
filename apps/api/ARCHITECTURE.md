@@ -3,6 +3,10 @@
 `apps/api` follows **Domain-Driven Design + Hexagonal (Ports & Adapters)**,
 adapted from [Sairyss/domain-driven-hexagon](https://github.com/Sairyss/domain-driven-hexagon).
 
+This is the contract. How to work inside it, with a real file to copy for each
+kind of change, is [`CONTRIBUTING.md`](./CONTRIBUTING.md); how far the code is
+from it, measured, is [`SCORECARD.md`](./SCORECARD.md).
+
 This document is the source of truth. The machine-checked rules in
 `.dependency-cruiser.cjs` and the scoped agent rules in `.agents/rules/` enforce
 what is described here. When they disagree, fix the code or update both together.
@@ -26,12 +30,15 @@ what is described here. When they disagree, fix the code or update both together
         depends on ──►  @oppenheimer/backend-ddd, -authz, @oppenheimer/shared only (domain)
 ```
 
-- **Domain** depends on nothing but `@oppenheimer/backend-ddd`,
-  `@oppenheimer/backend-authz`, `@oppenheimer/shared` and node core. No NestJS, no
-  TypeORM, no `oxide.ts`, no `express`. (`backend-authz` is in that list
-  because the resource declaration a module's domain owns is written against
-  it; `domain-stays-pure` in `.dependency-cruiser.cjs` is the enforced
-  statement of this sentence.)
+- **Domain** depends on nothing but `@oppenheimer/backend-ddd/domain`,
+  `@oppenheimer/backend-authz`, `@oppenheimer/shared`, another module's
+  `domain/` and node core. No NestJS, no TypeORM, no `oxide.ts`, no `express`.
+  (`backend-authz` is in that list because the resource declaration a module's
+  domain owns is written against it. The ddd package's root also loads its
+  TypeORM half, so a domain imports the `/domain` entrypoint, and a cursor
+  policy `/paging`; a type-only import of the root is allowed. `domain-stays-pure` and
+  `domain-loads-ddd-domain` in `.dependency-cruiser.cjs` are the enforced
+  statement of this.)
 - **Application** (handlers) depends on the domain and on **repository ports**,
   never on the concrete repository.
 - **Infrastructure** (`database/`) implements the ports and maps domain ↔ ORM.
@@ -42,8 +49,9 @@ what is described here. When they disagree, fix the code or update both together
 Every directory under `src/` is a module, and every module is cut the same way.
 There is **one shape**, and nothing in it is optional in the sense of "you may
 put this elsewhere" — only in the sense that **a directory appears when it has
-something to hold**. There are no placeholder directories: a module with no
-aggregate has no `domain/`, and that is a statement about the module, not a gap.
+something to hold**. There are no placeholder directories: a module with
+nothing to put in `domain/` has none, and that is a statement about the module,
+not a gap.
 
 What a module's root may carry, and nothing else:
 
@@ -59,8 +67,8 @@ holding only the file names that layer admits:
 
 | Directory                     | Holds                                                                                    |
 | ----------------------------- | ---------------------------------------------------------------------------------------- |
-| `domain/`                     | `*.entity.ts`, `*.errors.ts`, `*.policy.ts`, `*.factory.ts`, `*.types.ts`, and `value-objects/*.value-object.ts`, `events/*.domain-event.ts`, `prompts/*.md` with its `prompts.gen.ts`, in folders one level deep (`prompts/core/*.md`) |
-| `database/`                   | `*.orm-entity.ts`, `*.repository.port.ts`, `*.repository.ts`                               |
+| `domain/`                     | `*.entity.ts`, `*.errors.ts`, `*.policy.ts`, `*.factory.ts`, `*.types.ts`, `*.data.ts` (a table of facts, no rule in it), and `value-objects/*.value-object.ts`, `events/*.domain-event.ts`, `prompts/*.md` with its `prompts.gen.ts`, in folders one level deep (`prompts/core/*.md`) |
+| `database/`                   | `*.orm-entity.ts`, `*.repository.port.ts`, `*.repository.ts`, and `migrations/<13-digit timestamp>-<Name>.ts` |
 | `infrastructure/`             | `*.port.ts`, `*.adapter.ts`, `*.gateway.ts`, `*.processor.ts`, `*.config.ts`, `*.util.ts`, `*.types.ts` |
 | `commands/<use-case>/`        | `<use-case>.command.ts`, `.command-handler.ts`, `.http.controller.ts`, `.request.dto.ts`   |
 | `queries/<use-case>/`         | `<use-case>.query.ts`, `.query-handler.ts`, `.http.controller.ts`, `.request.dto.ts`       |
@@ -72,7 +80,14 @@ holding only the file names that layer admits:
 | `probes/`                     | `*.probe.controller.ts`, `*.indicator.ts`                                                  |
 | `__tests__/`                  | `*.spec.ts` (`*.integration.spec.ts` needs Docker), `*.spec-support.ts` for helpers its specs share — and each layer may have its own `*.spec.ts` |
 
-Four rules follow from the table and are worth stating on their own, because
+`domain/` and `application/` may sort their files into folders named for a
+capability, in kebab-case and one level deep (`bots-chat/domain/approvals/`,
+`bots-chat/application/approvals/`), once a flat list no longer says what is in
+it. The folder holds what the layer holds, the same name means the same
+capability in both layers, and `domain/events/`, `application/event-handlers/`
+and the specs stay where they are.
+
+Six rules follow from the table and are worth stating on their own, because
 they are the ones that decay first:
 
 1. **There is no `services/`.** A "service" is not a layer, and a directory
@@ -195,7 +210,7 @@ outbox by the repository inside the same transaction as the write**, then
 cleared after commit. The outbox relay delivers the row to `EventEmitter2`
 (keyed by class name) after commit — immediately via a post-commit wake, with a
 background poll reclaiming rows whose process died first. See
-`.claude/rules/nestjs-architecture.md` ("Event-driven async processing").
+`.agents/rules/nestjs-architecture.md` ("Event-driven async processing").
 
 ### Repository port + adapter (`database/`)
 
@@ -206,7 +221,9 @@ declares it, with the arguments that bound it.
 
 ```typescript
 // user.repository.port.ts
-export interface UserRepositoryPort extends RepositoryPort<UserEntity> {
+// No `save`: other writers reach this row, so a copy read earlier is never written back.
+export interface UserRepositoryPort extends Omit<RepositoryPort<UserEntity>, 'save'> {
+  edit(id: string, change: (user: UserEntity) => void): Promise<Option<UserEntity>>;
   findOneByEmail(email: string): Promise<Option<UserEntity>>;
   findUsers(params: FindUsersParams): Promise<Paginated<UserEntity>>;
 }
@@ -220,11 +237,14 @@ it extends depends on the aggregate:
 - **Non-tenant** (users, feature flags, user settings): extend
   `TypeOrmRepositoryBase<Aggregate, Orm>` from `@oppenheimer/backend-ddd`. It
   owns `insert`, `save`, `findOneById` and `delete` (map, write through
-  `OutboxService.writeWithEvents`, map back); the adapter injects the ORM
+  `OutboxService`, map back); the adapter injects the ORM
   repository, the mapper and `OutboxService` as `protected readonly`
   constructor parameters, keeps its own queries, and overrides what differs
-  (`UserRepository.save` turns the username constraint into
-  `USERNAME_TAKEN`; `UserSettingsRepository` sets `idColumn = 'userId'`).
+  (`UserRepository.edit` changes the row under a lock and turns the username
+  constraint into `USERNAME_TAKEN`; `UserSettingsRepository` sets
+  `idColumn = 'userId'`). The inherited `save` writes every column of the copy
+  it is handed: which write to use instead is
+  [`CONTRIBUTING.md`, section 4](./CONTRIBUTING.md#4-insert-and-update-boundaries).
 - **Tenant-scoped** (projects, sessions, hosts, automations): extend
   `ScopedRepositoryBase` from `@oppenheimer/backend-authz`, whose reads all
   take an `AccessScope`. The port does not extend `RepositoryPort`.
@@ -256,15 +276,12 @@ export class UpdateUserCommandHandler implements ICommandHandler<
     @Inject(USER_REPOSITORY) private readonly repo: UserRepositoryPort,
   ) {}
   async execute(command: UpdateUserCommand): Promise<AggregateID> {
-    // requireFound (@oppenheimer/backend-core): the value, or the catalog error.
-    const user = requireFound(
-      await this.repo.findOneById(command.userId),
-      UserErrors.NOT_FOUND,
-      { detail: `No user with id ${command.userId}` },
+    // The change is made on the row as it is now, held until it is committed.
+    const found = await this.repo.edit(command.userId, (user) =>
+      user.updateProfile({ firstName: command.firstName, lastName: command.lastName }),
     );
-    user.updateProfile({ ...command });
-    await this.repo.save(user);
-    return user.id; // commands return only the id
+    // requireFound (@oppenheimer/backend-core): the value, or the module's named error.
+    return requireFound(found, UserNotFoundError).id; // commands return only the id
   }
 }
 ```
@@ -287,18 +304,16 @@ to return the full DTO. Needs `@ApiTags`/`@ApiOperation`/`@ApiResponse`,
 Implements `Mapper<DomainEntity, OrmEntity, ResponseDto>`:
 `toPersistence` (write only app-owned columns), `toDomain`, `toResponse` (never
 leak sensitive fields). Field-by-field translation between representations lives
-here, not in handlers — including mapping an adapter's normalized shape into
-domain input props (e.g. a gateway's `NormalizedSubscription` →
-`SyncSubscriptionProps` via `toSyncProps`). A mapper may add methods beyond the
-three interface ones for these cross-boundary shapes.
+here, not in handlers — including turning a vendor's answer into our own shape,
+as `OrganizationMapper` does with Better Auth's. A mapper may add methods
+beyond the three interface ones for these cross-boundary shapes.
 
 A mapper does not build what the domain decides. The entries a create request
 owes a session's log are `domain/session-log-entry.factory.ts`, not a
 `toRequestEvents` on the mapper, and the session list's cursor codec is
 `domain/session-list-cursor.policy.ts`. The structure check holds a mapper to
-300 lines and to importing no domain event; the mappers past either are
-ledgered in `scripts/check-api-structure.mjs`, each with the reason it is
-still owed.
+300 lines and to importing no domain event, and no mapper is past either
+today.
 
 An aggregate stored across several tables keeps **one repository port**, and
 its adapter may keep each member table in a file of its own: `sessions`'
@@ -317,7 +332,7 @@ aggregate from the members' mappers.
 
 ```
 Write:  HTTP → Controller → new Command → CommandBus → Handler
-        → load aggregate (port) → domain method → repo.save → returns id
+        → load aggregate (port) → domain method → repository write → returns id
         → Controller dispatches Query → maps → ResponseDto
         (repo stages domain events on the outbox in the same transaction
          → relay delivers after commit → @OnEvent handler → side effects)
@@ -325,6 +340,107 @@ Write:  HTTP → Controller → new Command → CommandBus → Handler
 Read:   HTTP → Controller → new Query → QueryBus → QueryHandler
         → port read → mapper.toResponse → ResponseDto
 ```
+
+## Lists
+
+A list the workspace grows is paged (`.agents/rules/api-config.md`,
+`.agents/rules/edge-cases.md`, "A list is read past its cap"). A `GET`
+that answers a bare array either names what keeps it small on a
+`// Bounded: <why>` line or fails `pnpm check:api-structure` as
+`list-route-unbounded`; the arrays older readers still hold are in that
+check's `LEDGER`, inventoried below, each served a page at a time beside it.
+
+### The paging primitives
+
+| Shape | In | Out | Built from | Model |
+| --- | --- | --- | --- | --- |
+| Offset page | `paginationSchema` (`page` up to `PAGINATION.MAX_PAGE`, `limit` up to `PAGINATION.MAX_LIMIT`, 100) | `{ data, meta: { total, page, limit, totalPages } }` | a port answering `Paginated<T>` (`@oppenheimer/backend-ddd`), `toPageMeta` and `PaginatedResponseDto(Item, Meta)` (`@oppenheimer/backend-core`) | `users/queries/find-users` |
+| Keyset page | `limit`, `cursor` | `{ data, meta: { limit, nextCursor, total? } }` | `keysetAfter` and `keysetPage` on a unique `(key, id)` order (`@oppenheimer/backend-ddd`, `paging/keyset.ts`), the cursor text from `listCursorOf(name)` or `keysetCursorOf(scopes, label)` (`@oppenheimer/backend-ddd/paging`) in a `*-cursor.policy.ts`, with `isPrintedTimestamptz` for a key that is an instant | `inbox/queries/find-inbox-reports` with `inbox/domain/inbox-report-cursor.policy.ts` |
+| Keyset page of one query | `ApiListPageQuery()` and a DTO over `listPageSchema` (`limit`, `cursor`) | `{ data, meta: { limit, nextCursor, total } }` | `readListPage(query, order, page, toItem)`, `listPageRequestOf` and `byInstant` (`src/config/list-page.ts`), `ListPageResponseDto` and `toListPageResponse` (`src/config/list-page.dto.ts`) | `inbox/queries/find-inbox-marks-page` with `inbox/application/inbox-mark-cursor.policy.ts` |
+| A vendor's list, paged by us | `page`, `limit` | an offset page | our cached copy of the vendor's whole answer, cut by the API | `github/queries/list-installation-repositories` |
+
+A keyset page fits a history ordered by time, where rows arrive at the top
+while someone pages; an offset page fits a list whose order rows rarely move
+in and whose total the reader shows. The client side is one walk,
+`walkPages` (`@oppenheimer/shared/paging`), bounded and answering
+`stoppedShort`; a row is read by its id (`GET /things/:id`, `?ids=`), never
+found in a walk.
+
+### Moving a bare array to a page
+
+1. **Make the order total first.** A keyset needs a unique `(key, id)`, and
+   so does an offset page, or a tie on the key repeats or skips a row at a
+   page edge. Adding `id` as the last sort key changes no contract: a tie has
+   no promised order today.
+2. **The wire changes in place**, as the pagination campaign changed it
+   (`product/decisions.md`, 2026-12-19 and 2026-12-20): the route answers
+   the page, `pnpm generate:api-client` regenerates the client, and every
+   consumer listed below moves in the same change. A reader of the whole
+   list walks; a reader that looks a row up by id or name reads it by id or
+   counts the name on the server. `opp` and the MCP server are consumers
+   like the console.
+3. **A history cut becomes a page with no cap.** The constant it was cut at
+   is removed with it; a reader that needs an old row asks for it by key, as
+   the Inbox does with `POST /v1/inbox/marks/lookup`.
+4. **A Better Auth list is not paged through `auth.api.*`.** Better Auth
+   1.6 reads at most `advanced.database.defaultFindManyLimit` rows, 100 when
+   unset as here, with no `ORDER BY` (`@better-auth/core`'s adapter factory),
+   so its organization lists are cut at 100 rows in no defined order, before
+   any filter of ours. Page them with a repository port that reads Better
+   Auth's tables directly, as `profile`'s `SessionRepository` does; the
+   admin gateway's `listSessions` stays off `auth.api.*` too, through Better
+   Auth's adapter with its own limit, order and offset.
+5. **An array older readers hold gains a page beside it** instead of rule 2
+   when it cannot change in place: `GET <list>/page`, declared right after the
+   array's controller, with the array's own scopes and policies. The array
+   answers as it did, cut included, and keeps its ledger entry until no reader
+   is left; every reader of ours moves to the page. The 22 routes below went
+   this way.
+6. **A bound proven on write keeps the array.** When a cap enforced in the
+   insert's transaction bounds the whole list (a count under an advisory
+   lock, a unique index), the route says so on a `// Bounded:` line and
+   leaves the ledger instead of being paged.
+
+### Arrays kept beside their page
+
+Each of these answers a bare array and, at the same path with `/page`, the
+page in the last column, its total counted by the same predicate. Every page
+is walked whole over HTTP, past the array's old cut, with ties and a row
+written mid-walk, by `config/__tests__/list-pages.integration.spec.ts` (the two
+offset pages by their mapper's spec). A row whose key changes during a walk
+(`updatedAt` on a mark or a notice) moves to the top, where a walk already
+past it does not see it: the reader's next read does.
+
+Each row says what the array reads. **Bound** separates a bound that
+is proven (enforced on write, a window checked in the handler) from an
+arbitrary cut (a constant, older rows unreachable) and from none.
+"Characterized" names the spec that pins today's answer, so a migration
+shows what it changed.
+
+| Route (operation) | The array reads: filter · order · cut · cost | Bound | Consumers | `…/page` |
+| --- | --- | --- | --- | --- |
+| `GET /v1/bot-approvals` (`findWorkspaceBotApprovals`) | workspace and `status` (default `pending`) · `createdAt, id` desc · `WORKSPACE_BOT_APPROVALS_MAX` (100) unless pending · two statements, plus every bot of the workspace read to drop orphans | pending: one per bot (`UQ_bot_approval_pending`), bots uncapped. Other statuses: arbitrary cut at 100 | console Inbox and rail (pending only, whole list), e2e `fleet/inbox-stress` | keyset on `(createdAt, id)` desc in every status, the cursor bound to `status`; no cut. Console reads it |
+| `GET /v1/bot-notices` (`findWorkspaceBotNotices`) | workspace · `updatedAt, id` desc · none · one statement joined to `bot` | one per bot (upsert on `UQ_bot_notice_bot`), bots uncapped | console Inbox, whole list | keyset on `(updatedAt, id)` desc. Console reads it |
+| `GET /v1/inbox/marks` (`findInboxMarks`) | the caller in the workspace, ended snoozes dropped before the cut · `updatedAt, id` desc · `INBOX_MARKS_MAX` (1,000) · one statement, sorts the caller's rows (no index on `updatedAt`) | arbitrary cut; older marks found only by key. Characterized: `inbox/__tests__/inbox-mark-list-contract.integration.spec.ts` | e2e only (`api/inbox-marks`, `web/inbox`, `fleet/inbox-stress`); the console uses the lookup | keyset on `(updatedAt, id)` desc; no cut. Sorts the caller’s rows, as the array does: an index waits for a reader that needs one |
+| `GET /v1/bots/:id/memory` (`findBotMemory`) | the bot's facts and the person facts of every bot its owner made · `createdAt, id` desc · none · two statements, nested subqueries on `bot` | a bot's own facts: 500 (`BOT_MEMORY_FACTS_MAX`, counted under the bot's row lock). The shared person facts: none, bots uncapped | console bot Memory and keepsakes (whole list, count, by id), e2e `api/bots` | keyset on `(createdAt, id)` desc over both kinds of fact in one statement. Console reads it |
+| `GET /v1/slack/accounts` (`findSlackAccounts`) | the caller in the workspace · `createdAt, id` asc · none · one statement | one per bot (`UQ_slack_account_bot`), bots uncapped | console bot Slack, looked up by `botId` | keyset on `(createdAt, id)` asc, narrowed by `?botId=`. Console reads it |
+| `GET /v1/calendar/events` (`findCalendarEvents`) | workspace and a `from`–`to` window · `date, startTime` asc, no tie-breaker · none · one statement | the window: 62 days (`CALENDAR_RANGE_MAX_DAYS`, `CALENDAR_003`). The events in it: none | console Calendar, view counts, today's count, the saved event (by id) | keyset on `(date and startTime, id)` asc, all-day events first in their day, the same window. Console reads it |
+| `GET /v1/admin/users/:id/sessions` (`listUserSessions`) | the user's unexpired sessions, delegated ones included · `createdAt` desc, no tie-breaker · none · Better Auth's adapter read by offset, 500 a read, until a short read | sessions expire after 7 days; nothing caps sign-ins | generated client only | keyset on `(createdAt, id)` desc, from `admin`’s `AccountSessionRepository`; the caller’s right to list is still Better Auth’s |
+| `GET /v1/profile/sessions` (`findProfileSessions`) | the caller's unexpired, not delegated sessions · `updatedAt` desc, no tie-breaker · none · one statement | expiry only | console Profile devices (whole list) | keyset on `(createdAt, id)` desc: `updatedAt` moves while a session is used, and would move it past a walk. Console walks it whole and sorts by last seen, so the devices stay whole (2026-12-20) |
+| `GET /v1/invitations` (`listMyInvitations`) | Better Auth: the caller's email, every status, then pending kept · no order · Better Auth's 100 before the pending filter | arbitrary cut at 100, in no order | generated client only | keyset on `(createdAt, id)` desc over the pending ones; no cut. An unverified address is refused with `ORG_011`, as Better Auth refuses it |
+| `GET /v1/workspaces/mine` (`listMyWorkspaces`) | Better Auth: the caller's team memberships, then the credential's scope · no order · 100 before our filter, one query per row for the team | arbitrary cut at 100 | generated client only | keyset on `(createdAt, id)` asc, the credential’s scope in the predicate; no cut. A team in an organization the caller has left is not theirs |
+| `GET /v1/organizations/:orgId/invitations` (`listOrganizationInvitations`) | Better Auth: the organization's invitations, every status, then pending kept · no order · 100 | arbitrary: `invitationLimit` (100) counts live pending ones, while the read's 100 also counts accepted, canceled and expired rows | generated client only | keyset on `(createdAt, id)` desc over the pending ones; no cut. Members alone, a 403 as from the array (`ORG_003` here, `ORG_004` there for a platform administrator) |
+| `GET /v1/organizations` (`listOrganizations`) | Better Auth: the caller's memberships, then the credential's scope, the active one moved first · no order · 100, one query per row | arbitrary cut at 100; no `organizationLimit` | console and phone workspace gate and onboarding (`[0]`, by slug, by id), e2e `web/accounts` | keyset on `(createdAt, id)` asc, the credential’s scope in the predicate; no cut. `meta.activeOrganizationId` says which is active, on any page. Console and phone walk it whole and put that one first |
+| `GET /v1/workspaces` (`listWorkspaces`) | Better Auth: the organization's teams · no order · 100 | arbitrary cut at 100; no `maximumTeams` | generated client only | keyset on `(createdAt, id)` asc; no cut. Members alone, a 403 as from the array (`ORG_003` here, `ORG_004` there for a platform administrator) |
+| `GET /v1/tokens` (`findApiTokens`) | the caller · usable ones unordered, spent ones `createdAt, id` desc, merged on `createdAt` alone · spent cut at `INACTIVE_TOKENS_LISTED` (50) · two statements | usable: 50 (`MAX_ACTIVE_TOKENS_PER_USER`, counted under an advisory lock). Spent: arbitrary cut at 50. Characterized: `api-tokens/__tests__/api-tokens.integration.spec.ts`, "the token list, before it is paged" | `opp tokens list` (filters usable unless `--all`), e2e `api/api-tokens` | keyset on `(createdAt, id)` desc, `?state=usable` or `spent`, both unless asked; no cut. `opp tokens list` reads it |
+| `GET /v1/cloud-agents/providers/:provider/repositories` (`findCloudAgentRepositories`) | one `GET /v1/repositories` to Cursor, cached ten minutes a bucket · Cursor's order · none, no vendor page followed · one vendor call | none of ours; the vendor's one answer. Characterized: `cloud-agents/__tests__/cursor-repositories-list-contract.spec.ts` | e2e `api/cloud-agents` only | offset page of the cached answer, by URL, each once |
+| `GET /v1/feature-flags/segments` (`findFlagSegments`) | global · `key` asc (unique) · none · two statements, `usedBy` in memory over every flag | none; operators write segments | generated client only | keyset on `(key, id)` asc; `usedBy` still read from the flags the code declares, a fixed list |
+| `GET /v1/github/tokens/repositories` (`findGithubTokenReads`) | the caller's tokens' stored repositories, deduplicated, sorted by name in memory · none · two statements | each token's list cut at `MAX_TOKEN_REPOSITORIES` (1,000) when it was read from GitHub (least recently pushed dropped); tokens uncapped | generated client only | offset page by `(fullName, githubRepoId)` of what the tokens store; the tokens are read whole to deduplicate it, so the answer is bounded and the read is not until a per-token table holds them |
+| `GET /v1/github/tokens` (`findGithubTokens`) | the caller · `createdAt` asc, no tie-breaker · none, each row embeds up to 1,000 repositories · one statement | none on tokens | generated client; `POST /v1/github/tokens` reads it back | keyset on `(createdAt, id)` asc |
+| `GET /v1/installations` (`findInstallations`) | workspace, not deleted · `createdAt` desc, no tie-breaker · none · one statement | none: no cap on a workspace's installations. `UQ_github_installation_live_github_id` only keeps one GitHub installation from serving two workspaces | console pickers (every id), onboarding (by id, `[0]`), `opp` repository resolve | keyset on `(createdAt, id)` desc. Console and `opp` read it |
+| `GET /v1/hosts` (`findHosts`) | own or granted by id, in every workspace; unpaired unless `include=unpaired` · `createdAt` desc, no tie-breaker · none · four or five statements, each over every host id | none: hosts uncapped, an unpaired row is never deleted. Characterized: `hosts/__tests__/host-list-contract.integration.spec.ts` | console (whole list, many lookups by id), phone (by id), `opp hosts list` and resolve by name or id, `opp sessions list` and `opp projects list` (an id-to-name map), MCP `list_hosts`, e2e | keyset on `(createdAt, id)` desc, `include=unpaired` as before; the other statements over the page’s host ids alone. Console, phone and `opp` walk it whole, so the hosts stay whole (2026-12-20); MCP `list_hosts` pages when asked |
+| `GET /v1/hosts/pairing` (`findPairingTokens`) | own (the grant clause matches Host ids, not token ids) · `createdAt` desc, no tie-breaker · none · one statement | unspent: 5 (`HOSTS_MAX_UNSPENT_PAIRING_TOKENS`, under an advisory lock). Spent, revoked, expired: none, never purged. Characterized: as `GET /v1/hosts` | console pairing flow, which finds its own token by id (`GET /v1/hosts/pairing/:id` exists) | keyset on `(createdAt, id)` desc. Console reads it |
+| `GET /v1/users/:userId/roles` (`findUserRoles`) | the user's global assignments and the tenant's · `name` asc (a global and an org role may share one) · none · two statements | none enforced; small in practice | generated client only | keyset on `(name, id)` asc |
 
 ## Naming conventions
 
@@ -387,26 +503,27 @@ for the working guide. Key points relevant to the architecture:
 - The **`roles/` module** is a normal DDD-Hexagon slice (`RoleEntity` aggregate
   owning `Permission` value objects stored as `jsonb`, plus a `user_role` join
   for multiple-roles-per-user). It is the reference for a module that also owns a
-  link table and a domain service.
-- It is declared `@Global` so its **`AbilityFactory`** (consumed by the `auth`
-  `PoliciesGuard` from every feature module) and repository ports are available
-  app-wide without circular module imports.
+  link table and factories and policies in `application/`.
+- It is declared `@Global` so its **`AbilityFactory`**, which it binds to the
+  `auth` kernel's `ABILITY` port for `PoliciesGuard` to read, and its
+  repository ports are available app-wide without circular module imports.
 - Permissions live in `@oppenheimer/shared` (`defineAbilitiesFromPermissions`,
-  `PermissionDefinition`). Controllers stay thin: `@UseGuards(AuthGuard,
+  `PermissionDefinition`). Controllers stay thin: `@UseGuards(ApiAuthGuard,
 PoliciesGuard)` + `@CheckPolicies({ action, subject })`. Instance-level
   (resource-scoped) checks use the ability the guard attaches to
   `request.ability`.
 
 ## Modules that own no aggregate
 
-Some modules have no domain of their own. `auth/` is Better Auth's; `health/`,
+Some modules own no aggregate. `auth/`'s records are Better Auth's; `health/`,
 `queue/`, `outbox/`, `throttling/` and `capabilities/` are infrastructure.
 
 This does **not** buy them a different shape. They are held to the same
 contract, and the contract accommodates them by the same means it accommodates
 everything: a directory appears when it has something to hold. A module with no
-aggregate has no `domain/` — not an empty one, and not a `UserOrmEntity`
-dressed up as an aggregate to satisfy a checker. What it *does* have still has
+aggregate has a `domain/` only when it owns errors, policies, types or events,
+as `auth`, `throttling` and `analytics` do — never an empty one, and never a
+`UserOrmEntity` dressed up as an aggregate to satisfy a checker. What it *does* have still has
 to be named for the layer it is in: Better Auth's configured instance is
 `auth/infrastructure/better-auth.config.ts`, the BullMQ worker is
 `queue/infrastructure/email.processor.ts`, the throttler's Redis store is
@@ -444,16 +561,21 @@ graph can still be unnavigable.
   module that starts importing from one it is not listed against fails, so a
   new coupling between features is a reviewed edit to that file; a listed
   edge nothing uses any more fails until it is deleted, so the graph only
-  shrinks on its own. Run `pnpm check:api-structure`.
+  shrinks on its own. A cycle between modules fails too, listed or not. Run
+  `pnpm check:api-structure`.
 - **`.dependency-cruiser.cjs`** encodes the boundaries (domain purity, no
   outward domain imports, handlers use ports not adapters, controllers go
   through the bus, TypeORM and Better Auth stay behind adapters, no cross-slice
   and no cross-module internals). Run `pnpm --filter @oppenheimer/api arch`.
 - **Ledger entries.** Where a dependency rule carries a `pathNot` naming
-  specific files, those are known violations awaiting a refactor, not
-  exemptions. The comment beside each says what it is waiting for. Adding a
+  specific files under a "Ledger" comment, those are known violations awaiting
+  a refactor, not exemptions, and the comment says what each is waiting for.
+  The accepted exceptions are few and say so: the sign-up handler in the auth
+  kernel, `app.module.ts` and `database/seed.ts` as composition roots. Adding a
   name to one of those lists deserves the same scrutiny as deleting the rule.
-- **CI** runs both in the lint job — a violating PR fails.
+- **`pnpm ci:local`** runs both in its lint job, before a push. Pull requests
+  get no GitHub CI: the report they carry is the proof, and the scheduled run
+  on `main` repeats it.
 - **Claude Code Stop hook** (`.agents/hooks/arch-check.sh`) runs the same check
   when a task touches `apps/api/src`, so violations are caught in-loop.
 - **`.agents/rules/`** surface the conventions to the agent while editing.

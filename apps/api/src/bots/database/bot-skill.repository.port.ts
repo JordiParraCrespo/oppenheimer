@@ -16,7 +16,10 @@ export interface BotSkillRepositoryPort {
    * of that name. `missing` when the bot is gone.
    */
   insert(skill: BotSkillEntity, max: number): Promise<'inserted' | 'full' | 'taken' | 'missing'>;
-  /** `taken` when a rename meets another skill's name. */
+  /**
+   * Write what the skill's edits changed; the rest keeps what a concurrent edit
+   * wrote. `taken` when a rename meets another skill's name.
+   */
   save(
     skill: BotSkillEntity,
     /**

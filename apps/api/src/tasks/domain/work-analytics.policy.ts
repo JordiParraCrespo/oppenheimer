@@ -1,5 +1,7 @@
 import { TASK_STATUSES, type TaskStatus, WORK_STAGES, type WorkStage } from '@oppenheimer/shared';
-import { costOf } from '@oppenheimer/shared/pricing';
+import { CostTally } from '@oppenheimer/shared/pricing';
+import { Duration } from '@oppenheimer/shared/time';
+import { shareCost, sumCosts } from '../../sessions/domain/session-cost.policy';
 
 /**
  * Analytics' Work tab, from Plan's event log: what was completed and how long
@@ -8,8 +10,7 @@ import { costOf } from '@oppenheimer/shared/pricing';
  * handler reads the rows and hands them here.
  */
 
-const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
+const HOUR_MS = Duration.hours(1).toMilliseconds();
 /** How far back a milestone's pace is read: the last four weeks. */
 export const PACE_DAYS = 28;
 
@@ -56,8 +57,8 @@ export interface WorkSessionMeasure {
   projectId: string;
   attendedSeconds: number;
   tokens: number;
-  /** What the priced tokens cost; tokens of a model with no price add nothing. */
-  costUsd: number;
+  /** What the priced tokens cost, in exact dollars; tokens of a model with no price add nothing. */
+  costUsd: string;
   unpricedTokens: number;
 }
 
@@ -125,7 +126,7 @@ export function weekOf(day: string): string {
 }
 
 export function addDays(day: string, days: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 function statusOf(value: unknown): TaskStatus | null {
@@ -353,11 +354,6 @@ export function projectMilestone(
   };
 }
 
-/** The first day pace is read from, for a range ending `today`. */
-export function paceFrom(today: string): string {
-  return addDays(today, -(PACE_DAYS - 1));
-}
-
 export interface WorkTodoDay {
   day: string;
   /** Null before the log of TODO days began: not measured, not none. */
@@ -447,10 +443,18 @@ export function sessionMeasures(
   }[],
 ): Map<string, WorkSessionMeasure> {
   const out = new Map<string, WorkSessionMeasure>();
+  const costs = new Map<string, CostTally>();
   const of = (sessionId: string, projectId: string) => {
     let row = out.get(sessionId);
     if (!row) {
-      row = { sessionId, projectId, attendedSeconds: 0, tokens: 0, costUsd: 0, unpricedTokens: 0 };
+      row = {
+        sessionId,
+        projectId,
+        attendedSeconds: 0,
+        tokens: 0,
+        costUsd: '0',
+        unpricedTokens: 0,
+      };
       out.set(sessionId, row);
     }
     return row;
@@ -460,17 +464,19 @@ export function sessionMeasures(
   for (const row of tokens) {
     const measure = of(row.sessionId, row.projectId);
     const count = row.inputTokens + row.outputTokens + row.cacheReadTokens + row.cacheWriteTokens;
-    const cost = costOf({ model: row.model, tokens: row });
     measure.tokens += count;
-    if (cost === null) measure.unpricedTokens += count;
-    else measure.costUsd += cost;
+    const cost = costs.get(row.sessionId) ?? new CostTally();
+    costs.set(row.sessionId, cost);
+    if (!cost.add(row.model, row)) measure.unpricedTokens += count;
   }
+  for (const [sessionId, measure] of out)
+    measure.costUsd = costs.get(sessionId)?.usdDecimal() ?? '0';
   return out;
 }
 
-/** What a set of sessions cost: null when nothing was measured or none of it had a price. */
+/** What a set of sessions cost, in exact dollars: null when nothing was measured or none of it had a price. */
 export interface WorkCost {
-  costUsd: number | null;
+  costUsd: string | null;
   tokens: number;
   attendedSeconds: number;
 }
@@ -478,16 +484,17 @@ export interface WorkCost {
 function costOfSessions(measures: Iterable<WorkSessionMeasure | undefined>): WorkCost {
   let tokens = 0;
   let unpriced = 0;
-  let cost = 0;
+  const costs: string[] = [];
   let attendedSeconds = 0;
   for (const measure of measures) {
     if (!measure) continue;
     tokens += measure.tokens;
     unpriced += measure.unpricedTokens;
-    cost += measure.costUsd;
+    costs.push(measure.costUsd);
     attendedSeconds += measure.attendedSeconds;
   }
-  return { costUsd: tokens > 0 && unpriced < tokens ? cost : null, tokens, attendedSeconds };
+  const costUsd = tokens > 0 && unpriced < tokens ? sumCosts(costs) : null;
+  return { costUsd, tokens, attendedSeconds };
 }
 
 export interface WorkRow extends WorkCost {
@@ -497,7 +504,7 @@ export interface WorkRow extends WorkCost {
   cycleTime: DurationSummary;
   reopened: number;
   slipped: number;
-  costPerCompletedUsd: number | null;
+  costPerCompletedUsd: string | null;
 }
 
 export interface WorkSources {
@@ -537,7 +544,7 @@ export interface WorkReport {
   doneByAgents: number;
   /** The range's cost of the sessions on the tasks it completed, per task completed. */
   costPerCompleted: {
-    costUsd: number | null;
+    costUsd: string | null;
     reason: 'none_completed' | 'not_measured' | 'no_price' | null;
   };
   createdByDay: number[];
@@ -670,7 +677,7 @@ function perCompleted(completed: number, cost: WorkCost): WorkReport['costPerCom
   if (completed === 0) return { costUsd: null, reason: 'none_completed' };
   if (cost.tokens === 0) return { costUsd: null, reason: 'not_measured' };
   if (cost.costUsd === null) return { costUsd: null, reason: 'no_price' };
-  return { costUsd: cost.costUsd / completed, reason: null };
+  return { costUsd: shareCost(cost.costUsd, completed), reason: null };
 }
 
 function cycleHoursOf(completions: readonly WorkCompletion[]): number[] {
@@ -721,7 +728,9 @@ function rows(
         slipped: slipped.get(id)?.length ?? 0,
         ...cost,
         costPerCompletedUsd:
-          completed.length > 0 && cost.costUsd !== null ? cost.costUsd / completed.length : null,
+          completed.length > 0 && cost.costUsd !== null
+            ? shareCost(cost.costUsd, completed.length)
+            : null,
       };
     })
     .sort((a, b) => b.completed - a.completed || b.attendedSeconds - a.attendedSeconds);

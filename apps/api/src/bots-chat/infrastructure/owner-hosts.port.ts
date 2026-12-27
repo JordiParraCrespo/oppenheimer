@@ -1,5 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import type { BotPromptHost } from '../domain/bot-turn-context.policy';
+import type { BotPromptHost } from '../domain/turns/bot-turn-context.policy';
 
 /** A host as a turn's prompt names it. */
 export interface OwnerHost extends BotPromptHost {

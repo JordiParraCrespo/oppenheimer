@@ -5,28 +5,35 @@
  * subscribed; a session subscription woken by a task. The text the bot reads is
  * `bot-task-wake.policy.spec.ts`.
  */
-import type { QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { BOT_TASK_WAKE_DEFAULT } from '@oppenheimer/shared';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import { ProjectErrors } from '../../../../projects/domain/projects.errors';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
-import { BotPlanWatchResolver } from '../../../application/bot-plan-watch.resolver';
-import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
-import type { BotSessionWatchResolver } from '../../../application/bot-session-watch.resolver';
-import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
+import {
+  botStreamFake,
+  botSubscriptionRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+  botSessionWatchResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { BotPlanWatchResolver } from '../../../application/projects/bot-plan-watch.resolver';
+import { BotSessionWakeResolver } from '../../../application/sessions/bot-session-wake.resolver';
+import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
-import type { BotSubscriptionRepositoryPort } from '../../../database/bot-subscription.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import { BotSubscriptionEntity } from '../../../domain/bot-subscription.entity';
-import type { TaskActivityFields } from '../../../domain/bot-task-wake.policy';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+import { BotSubscriptionEntity } from '../../../domain/subscriptions/bot-subscription.entity';
+import type { TaskActivityFields } from '../../../domain/subscriptions/bot-task-wake.policy';
 import { WakeOnTaskActivityCommand } from '../wake-on-task-activity.command';
 import { WakeOnTaskActivityCommandHandler } from '../wake-on-task-activity.command-handler';
 
 const owner = emptyScope('owner-1', 'org-1');
+const watched = watchUnexpectedCalls();
 
 function following(): BotSubscriptionEntity {
   return BotSubscriptionEntity.subscribeToPlan({
@@ -65,24 +72,18 @@ function setup(
   } = {},
 ) {
   const stored = options.stored === undefined ? following() : options.stored;
-  const subscriptions = {
-    findForWake: vi.fn<BotSubscriptionRepositoryPort['findForWake']>(async () => stored),
-    countWake: vi.fn<BotSubscriptionRepositoryPort['countWake']>(async () => undefined),
-    end: vi.fn<BotSubscriptionRepositoryPort['end']>(async () => true),
-  } satisfies Partial<BotSubscriptionRepositoryPort>;
-  const turns = {
-    enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn) => ({
-      outcome: options.outcome ?? 'staged',
-      turnId: turn.id,
-    })),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const bot = {
-    id: 'bot-1',
-    createdByUserId: 'owner-1',
-    provider: 'anthropic',
-    model: 'm',
-    effort: null,
-  };
+  const subscriptions = watched(
+    botSubscriptionRepositoryFake({
+      findForWake: async () => stored,
+      countWake: async () => undefined,
+      end: async () => true,
+    }),
+  );
+  const turns = watched(
+    botTurnRepositoryFake({
+      enqueueOnce: async (turn) => ({ outcome: options.outcome ?? 'staged', turnId: turn.id }),
+    }),
+  );
   const queries = {
     execute: vi.fn(async () => {
       if (options.projectGone) throw new AppError(ProjectErrors.NOT_FOUND);
@@ -90,24 +91,21 @@ function setup(
     }),
   };
   const subjects = new BotSubscriptionSubjectResolver(
-    { findBot: async () => bot as unknown as BotEntity } as unknown as BotModelAccessResolver,
-    { resolve: async () => owner } as unknown as BotOwnerScopeResolver,
-    queries as unknown as QueryBus,
+    botModelAccessResolverFake({ findBot: async () => storedBot() }),
+    botOwnerScopeResolverFake({ resolve: async () => owner }),
+    queryBusFake(queries.execute),
   );
   const handler = new WakeOnTaskActivityCommandHandler(
-    subscriptions as unknown as BotSubscriptionRepositoryPort,
+    subscriptions,
     subjects,
-    new BotPlanWatchResolver(
-      subscriptions as unknown as BotSubscriptionRepositoryPort,
-      queries as unknown as QueryBus,
-    ),
+    new BotPlanWatchResolver(subscriptions, queryBusFake(queries.execute)),
     new BotSubscriptionMapper(),
     new BotSessionWakeResolver(
-      subscriptions as unknown as BotSubscriptionRepositoryPort,
-      turns as unknown as BotTurnRepositoryPort,
-      { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) },
+      subscriptions,
+      turns,
+      watched(botStreamFake({ publish: async () => undefined })),
       new BotSubscriptionMapper(),
-      { release: vi.fn(async () => undefined) } as unknown as BotSessionWatchResolver,
+      botSessionWatchResolverFake({ release: vi.fn(async () => undefined) }),
     ),
   );
   const run = (fields: Partial<TaskActivityFields> = {}) =>

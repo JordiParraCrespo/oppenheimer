@@ -4,11 +4,11 @@ import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { notifySuccess } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TaskFormOutput } from '../../../lib/task-form';
+import { type TaskFormOutput, taskChangesOf, taskInputOf } from '../../../lib/task-form';
 
 /**
- * Saving the form: a new task is added, one that exists updated, and either
- * closes the dialog. `offTodo` is Remove from TODO, which waits for the save
+ * Saving the form: a new task is added, one that exists sent only the fields
+ * that changed, and either closes the dialog. `offTodo` is Remove from TODO, which waits for the save
  * too; a done task has none.
  */
 export function useTaskSave(task: TaskEntity | null | undefined, onClose: () => void) {
@@ -30,13 +30,15 @@ export function useTaskSave(task: TaskEntity | null | undefined, onClose: () => 
 
   return {
     submit: (next: TaskFormOutput) => {
-      const input = { ...next, notes: next.notes?.trim() ?? '' };
-      if (task)
-        update.mutate({
-          id: task.id,
-          input: removed ? { ...input, offTodo: true } : input,
-        });
-      else create.mutate(input);
+      if (!task) {
+        create.mutate(taskInputOf(next));
+        return;
+      }
+      const changes = taskChangesOf(task, next);
+      // Remove from TODO takes the day off too, one somebody gave it meanwhile included.
+      const input = removed ? { ...changes, focusDate: null, offTodo: true } : changes;
+      if (Object.keys(input).length === 0) onClose();
+      else update.mutate({ id: task.id, input });
     },
     pending: create.isPending || update.isPending,
     error: failure ? resolveError(failure, t('tasks.dialog.saveFailed')) : null,

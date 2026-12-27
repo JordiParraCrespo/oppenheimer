@@ -1,8 +1,6 @@
 import type { DeviceAccount } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { OppenheimerApp } from '../../../di/oppenheimer-app';
-import type { IAuthClient } from '../../auth/auth.client';
-import type { IStorageService } from '../../core/storage.service';
+import { testKernel } from '../../../__tests__/test-kernel';
 import type { DeviceAccountsSource } from '../active-account.repository';
 
 /**
@@ -24,21 +22,6 @@ const account = (userId: string, isDefault: boolean): DeviceAccount => ({
   sessionExpired: false,
 });
 
-function appWith(source: DeviceAccountsSource) {
-  const storage: IStorageService = {
-    get: async () => null,
-    set: async () => {},
-    remove: async () => {},
-    clear: async () => {},
-  };
-  return OppenheimerApp.create({
-    apiBaseUrl: 'http://api.test',
-    storage,
-    authClient: {} as IAuthClient,
-    deviceAccounts: source,
-  });
-}
-
 describe('a device accounts source the platform hands in', () => {
   it('is what the kernel lists, switches through and signs out with', async () => {
     const accounts = [account('a', false), account('b', true)];
@@ -47,7 +30,7 @@ describe('a device accounts source the platform hands in', () => {
       signOut: vi.fn(async () => [account('a', true)]),
       signOutAll: vi.fn(async () => {}),
     };
-    const app = appWith(source);
+    const app = testKernel({ deviceAccounts: source });
 
     expect((await app.activeAccount.resolve())?.userId).toBe('b');
     app.activeAccount.switchTo('a');

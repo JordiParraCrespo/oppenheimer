@@ -1,4 +1,4 @@
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OpenAiCompatibleSpeechSynthesisGateway } from '../openai-compatible-speech-synthesis.gateway';
 
@@ -11,10 +11,13 @@ import { OpenAiCompatibleSpeechSynthesisGateway } from '../openai-compatible-spe
  */
 
 function config(values: Record<string, string>): ConfigService {
-  return { get: (key: string) => values[key] } as ConfigService;
+  return new ConfigService(values);
 }
 
-function audio(status = 200, body: BodyInit = new Uint8Array([0x4f, 0x67, 0x67, 0x53])): Response {
+function audio(
+  status = 200,
+  body: ConstructorParameters<typeof Response>[0] = new Uint8Array([0x4f, 0x67, 0x67, 0x53]),
+): Response {
   return new Response(body, { status, headers: { 'content-type': 'audio/ogg' } });
 }
 

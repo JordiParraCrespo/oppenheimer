@@ -5,7 +5,7 @@
  * bundle (`chunks/*.js`, minified, so cited by identifier or string), and the
  * TUI itself watched in tmux against a scripted OpenAI-compatible server.
  */
-import type { CodingAgentDefinition } from './catalog.js';
+import type { CodingAgentDefinition } from './definition.js';
 import { TYPED_INPUT } from './typed-input.js';
 
 export const QWEN_AGENT: CodingAgentDefinition = Object.freeze({

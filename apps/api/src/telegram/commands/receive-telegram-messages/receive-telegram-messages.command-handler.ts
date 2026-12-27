@@ -1,7 +1,9 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { Duration, loggedStack, Time } from '@oppenheimer/backend-core';
 import { TELEGRAM_MESSAGES_KEPT_MAX, TELEGRAM_RETENTION_DAYS } from '@oppenheimer/shared';
 import { TelegramAnswerResolver } from '../../application/telegram-answer.resolver';
+import { telegramAnsweringFailedLog } from '../../application/telegram-delivery-log.factory';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
 import type { TelegramMessageRepositoryPort } from '../../database/telegram-message.repository.port';
 import { TelegramOwnerWroteDomainEvent } from '../../domain/events/telegram-owner-wrote.domain-event';
@@ -14,8 +16,6 @@ import { ReceiveTelegramMessagesCommand } from './receive-telegram-messages.comm
 
 /** Old messages one intake deletes at most, so a batch never waits on a long purge. */
 export const TELEGRAM_PRUNE_BATCH = 500;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Keeps what a host's Telegram bot received, and answers the outbox keys the
@@ -64,7 +64,7 @@ export class ReceiveTelegramMessagesCommandHandler
     const ref = { organizationId: account.organizationId, accountId: account.id };
     await this.messages.pruneBefore(
       ref,
-      new Date(Date.now() - TELEGRAM_RETENTION_DAYS * DAY_MS),
+      Time.now().subtract(Duration.days(TELEGRAM_RETENTION_DAYS)).toDate(),
       TELEGRAM_PRUNE_BATCH,
     );
     await this.messages.pruneBeyond(ref, TELEGRAM_MESSAGES_KEPT_MAX, TELEGRAM_PRUNE_BATCH);
@@ -73,8 +73,8 @@ export class ReceiveTelegramMessagesCommandHandler
         .answer(account, inserted, actionOf)
         .catch((error: unknown) =>
           this.logger.error(
-            { message: 'Answering Telegram messages failed', accountId: account.id },
-            error instanceof Error ? error.stack : String(error),
+            telegramAnsweringFailedLog({ accountId: account.id }),
+            loggedStack(error),
           ),
         );
     }

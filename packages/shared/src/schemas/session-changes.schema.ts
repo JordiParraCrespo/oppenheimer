@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SESSION_CHANGE_STATUSES, SESSION_CHANGES_SCOPES } from '../protocol/session-changes.js';
+import { uuidSchema } from './scalars.js';
 
 /**
  * A session's changes as the console reads them (`GET /sessions/{id}/changes`):
@@ -40,7 +41,7 @@ export type SessionChangedFileResponse = z.infer<typeof sessionChangedFileRespon
 export const sessionCheckoutChangesResponseSchema = z.object({
   /** `owner/name`. */
   repository: z.string(),
-  checkoutId: z.string().uuid().nullable(),
+  checkoutId: uuidSchema.nullable(),
   baseBranch: z.string().nullable(),
   /** The commit compared with; null when the branch has no commit yet. */
   base: z.string().nullable(),

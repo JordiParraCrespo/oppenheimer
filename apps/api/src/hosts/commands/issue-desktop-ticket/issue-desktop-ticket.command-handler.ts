@@ -1,12 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import {
   DesktopTicketFactory,
   type IssuedDesktopTicket,
 } from '../../application/desktop-ticket.factory';
 import type { HostAccessPort } from '../../application/host-access.port';
-import { HostErrors } from '../../domain/hosts.errors';
+import { HostNotFoundError } from '../../application/host-errors.factory';
 import { HOST_ACCESS } from '../../hosts.di-tokens';
 import { IssueDesktopTicketCommand } from './issue-desktop-ticket.command';
 
@@ -35,7 +34,7 @@ export class IssueDesktopTicketCommandHandler
     const { scope, hostId } = command;
     // A desktop is judged in a workspace, as a terminal is; a caller acting
     // with none has nowhere to be a member of.
-    if (!scope.organizationId) throw new AppError(HostErrors.NOT_FOUND);
+    if (!scope.organizationId) throw new HostNotFoundError();
     await this.hosts.assertUsable(scope, hostId);
     return this.tickets.issue({
       hostId,

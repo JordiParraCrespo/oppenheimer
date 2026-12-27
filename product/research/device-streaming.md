@@ -3,8 +3,10 @@
 Asked on 2026-10-16: when a host runs a simulator, can the console stream
 it, with the agent and the device on the same host and one device per
 session? This note reads the tools that do it today, sketches the shape it
-would take here, and records a proof of concept run on 2026-10-17
-(`poc/device-stream/` at the repository root). It decides nothing.
+would take here, and records a proof of concept run on 2026-10-17. It
+decides nothing. The proof of concept's code was removed on 2026-12-24, once
+the runner had its own; read it in git history at `bb8766c8`, under
+`poc/device-stream/`.
 
 What was decided from it is in the notes that own it: on 2026-10-26 the
 console's preview pane got its Simulator, a session's device streamed over
@@ -54,7 +56,7 @@ before we ship anything that leans on it.
 
 ## The proof of concept
 
-`poc/device-stream/` is a Go server standing in for the runner's device
+It was a Go server standing in for the runner's device
 module: sessions with a device each, the agent pin, Argent's MJPEG stream
 relayed to a page, and the page's taps, swipes, keys and buttons sent to
 Argent's tool-server with the session's serial. Run in a cloud container
@@ -71,7 +73,8 @@ with 4 cores and no KVM, on an Android 10 emulator in software:
   not only `sys.boot_completed`; keep the screen on (a sleeping display
   sends no frames); start the emulator with `-feature MultiDisplay`, which
   Argent's stream server requires; keep the streamer's stdin open; and
-  expect frames only when the screen changes.
+  expect frames only when the screen changes, each flushed whole only when
+  the next one arrives, so a still screen can hold back its last frame.
 - The stripped ATD image drew nothing with host-side SwiftShader; the
   standard image did. Without hardware acceleration the emulator takes 5–7
   minutes to boot and raises "isn't responding" dialogs, so a host needs
@@ -177,7 +180,8 @@ pointer; nothing arbitrates between them yet.
 5. The device module owns the whole lifecycle in one place: whatever a
    start created (AVD, emulator, streamer) is torn down when any later step
    fails, as well as when the session ends, and removing a session first
-   cancels and waits for a start still under way. The POC does both.
+   cancels and waits for a start still under way. The POC was written to do
+   both, but creating its own AVD was never run.
 
 Until 1, 3 and 4 are answered, nothing here (Argent's `simulator-server`,
 MJPEG, the `CLAUDE.local.md` pin) is a design to build on.

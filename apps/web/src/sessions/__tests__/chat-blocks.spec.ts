@@ -1,6 +1,6 @@
 import { SessionChat } from '@oppenheimer/frontend-consumer';
-import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import {
   answerTextOf,
   blocksOf,
@@ -51,8 +51,7 @@ function turnOf(content: unknown[]) {
   return turn;
 }
 
-const t = ((key: string, options?: { count?: number }) =>
-  `${key.split('.').at(-1)}×${options?.count}`) as unknown as TFunction;
+const t = echoTranslator((key, values) => `${key.split('.').at(-1)}×${values?.count}`);
 
 describe('blocksOf', () => {
   it('puts the images a run of calls read after the run, which they do not split, and leaves out one the host only named', () => {

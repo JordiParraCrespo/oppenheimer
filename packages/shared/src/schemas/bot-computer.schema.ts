@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { BOT_COMPUTER_JOB_STATES } from '../protocol/bot-turn.js';
+import { offsetInstantSchema, uuidSchema } from './scalars.js';
 
 /**
  * A bot's Computer tab (`GET /bots/{id}/computer`): what the bot keeps in its
@@ -11,7 +12,7 @@ import { BOT_COMPUTER_JOB_STATES } from '../protocol/bot-turn.js';
 export const botComputerEntryResponseSchema = z.object({
   path: z.string(),
   bytes: z.number().int().min(0),
-  modifiedAt: z.string().datetime({ offset: true }),
+  modifiedAt: offsetInstantSchema,
 });
 
 export type BotComputerEntryResponse = z.infer<typeof botComputerEntryResponseSchema>;
@@ -26,8 +27,8 @@ export const botComputerJobResponseSchema = z.object({
   name: z.string(),
   command: z.string(),
   state: botComputerJobStateSchema,
-  startedAt: z.string().datetime({ offset: true }),
-  endedAt: z.string().datetime({ offset: true }).nullable(),
+  startedAt: offsetInstantSchema,
+  endedAt: offsetInstantSchema.nullable(),
   exitCode: z.number().int().nullable(),
   /** Why it ended the way it did, when the host said. */
   reason: z.string(),
@@ -55,7 +56,7 @@ export type BotComputerState = z.infer<typeof botComputerStateSchema>;
 export const botComputerResponseSchema = z.object({
   state: botComputerStateSchema,
   /** The home host's id, when the bot has one. */
-  hostId: z.string().uuid().nullable(),
+  hostId: uuidSchema.nullable(),
   entries: z.array(botComputerEntryResponseSchema),
   /** More entries than the list carries were left out. */
   truncated: z.boolean(),

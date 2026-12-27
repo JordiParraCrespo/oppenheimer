@@ -1,5 +1,5 @@
 import { Injectable, type NestMiddleware } from '@nestjs/common';
-import { RequestContextService } from '@oppenheimer/backend-ddd';
+import { RequestContextService } from '@oppenheimer/backend-ddd/domain';
 import { CORRELATION_HEADER, resolveCorrelationId } from '../logging/correlation-id';
 
 interface CorrelatedRequest {

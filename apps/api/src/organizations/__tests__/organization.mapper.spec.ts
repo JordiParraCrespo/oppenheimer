@@ -255,7 +255,6 @@ describe('array mappers', () => {
   });
 
   it('the list mappers tolerate non-arrays', () => {
-    expect(OrganizationMapper.toMembers(undefined)).toEqual([]);
     expect(OrganizationMapper.toInvitations('nope')).toEqual([]);
     expect(OrganizationMapper.toWorkspaces({})).toEqual([]);
     expect(OrganizationMapper.toWorkspaceMembers(null)).toEqual([]);

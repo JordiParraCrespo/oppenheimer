@@ -1,8 +1,8 @@
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SESSION_EVENT_KINDS } from '../../../domain/session-state.policy';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { PasteSessionImageCommand } from '../paste-session-image.command';
@@ -39,12 +39,10 @@ function harness(
   session: WorkSessionEntity,
   outcome: { delivered: boolean; hints: string[] } = { delivered: true, hints: [] },
 ) {
-  const sessions = {
-    findOneById: vi.fn().mockResolvedValue(Some(session)),
-  } as unknown as WorkSessionRepositoryPort;
-  const dispatch = {
+  const sessions = workSessionRepositoryFake({ findOneById: async () => Some(session) });
+  const dispatch = sessionDispatchFake({
     pasteFile: vi.fn().mockResolvedValue(outcome),
-  } as unknown as SessionDispatchPort;
+  });
   return {
     dispatch,
     handler: new PasteSessionImageCommandHandler(new SessionLoaderResolver(sessions), dispatch),

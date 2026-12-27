@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideLane } from '../domain/pull-request-lane.policy';
+import { decideLane, laneReasonOf } from '../domain/pull-request-lane.policy';
 
 describe('the lane policy', () => {
   it('sends any change under a risky directory to the deep lane, however small', () => {
@@ -52,5 +52,30 @@ describe('the lane policy', () => {
       reason: { code: 'files_unread', lines: 4 },
     });
     expect(decideLane(null, 900, 200).lane).toBe('deep');
+  });
+});
+
+/** A stored reason is JSON a newer or older release may have written. */
+describe('a stored lane reason', () => {
+  it.each([
+    { code: 'risky_path', path: 'auth/' },
+    { code: 'large_change', lines: 1100 },
+    { code: 'docs_tests_config', files: 2 },
+    { code: 'small_change', lines: 12, files: 2 },
+    { code: 'medium_change', lines: 300, files: 9 },
+    { code: 'files_unread', lines: 4 },
+  ])('reads $code back as it was decided', (reason) => {
+    expect(laneReasonOf(reason)).toBe(reason);
+  });
+
+  it.each([
+    ['a code unknown here', { code: 'touches_billing' }],
+    ['a member every object inherits', { code: 'toString' }],
+    ['a reason without its field', { code: 'risky_path' }],
+    ['a field of another kind', { code: 'large_change', lines: '1100' }],
+    ['an empty object', {}],
+    ['null', null],
+  ])('is none for %s', (_case, stored) => {
+    expect(laneReasonOf(stored)).toBeNull();
   });
 });

@@ -1,6 +1,10 @@
 import { ResourceRegistry } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
-import { TeamOrmEntity } from '../../../organizations/database/team.orm-entity';
+import { userRoleRepositoryFake } from '../../../roles/__tests__/roles-ports.spec-support';
+import {
+  accessGrantRepositoryFake,
+  principalRepositoryFake,
+} from '../../__tests__/authz-ports.spec-support';
 import { ScopeResolver } from '../scope.resolver';
 
 function grant(resourceType: string, resourceId: string | null) {
@@ -9,18 +13,10 @@ function grant(resourceType: string, resourceId: string | null) {
 
 /**
  * A resolver over stubbed ports: the caller is in one team and holds one role
- * in the organization, and a single grant is addressed to that role. Team
- * membership is one query builder chain, recorded.
+ * in the organization, and a single grant is addressed to that role.
  */
 function resolverWith() {
-  const teamQuery = {
-    innerJoin: vi.fn(() => teamQuery),
-    where: vi.fn(() => teamQuery),
-    andWhere: vi.fn(() => teamQuery),
-    select: vi.fn(() => teamQuery),
-    getRawMany: vi.fn().mockResolvedValue([{ teamId: 'team-1' }]),
-  };
-  const teamMembers = { createQueryBuilder: vi.fn(() => teamQuery) };
+  const principals = principalRepositoryFake({ findTeamIdsForUser: async () => ['team-1'] });
   const grants = {
     findActiveForPrincipals: vi.fn().mockResolvedValue([grant('Project', 'project-1')]),
   };
@@ -28,22 +24,28 @@ function resolverWith() {
   const registry = new ResourceRegistry();
   registry.register({
     subject: 'Project',
+    label: 'Projects',
+    group: 'control-plane',
+    actions: [{ name: 'read' }],
     keys: { organization: 'organizationId', owner: 'ownerUserId' },
     scopes: ['own', 'grant'],
-  } as never);
+  });
   // A person's own rows: no organization key, like a host.
   registry.register({
     subject: 'Host',
+    label: 'Hosts',
+    group: 'control-plane',
+    actions: [{ name: 'read' }],
     keys: { owner: 'ownerUserId' },
     scopes: ['own', 'grant'],
-  } as never);
+  });
   const resolver = new ScopeResolver(
-    teamMembers as never,
-    grants as never,
-    userRoles as never,
+    principals,
+    accessGrantRepositoryFake(grants),
+    userRoleRepositoryFake(userRoles),
     registry,
   );
-  return { resolver, teamMembers, teamQuery, grants, userRoles };
+  return { resolver, principals, grants, userRoles };
 }
 
 const input = {
@@ -65,23 +67,14 @@ describe('ScopeResolver', () => {
   });
 
   it('resolves teams, roles and grants all in the organization it is given', async () => {
-    const { resolver, teamMembers, teamQuery, grants, userRoles } = resolverWith();
+    const { resolver, principals, grants, userRoles } = resolverWith();
 
     await resolver.resolve(input);
 
     // Roles: the caller's global ones plus those scoped to *this* organization.
     expect(userRoles.findRoleIdsForUser).toHaveBeenCalledWith('user-1', 'org-1');
-    // Teams: the caller's own, narrowed to this organization, never another
-    // tenant's — one query, joined onto the team so the tenant is the team's.
-    expect(teamMembers.createQueryBuilder).toHaveBeenCalledTimes(1);
-    expect(teamQuery.innerJoin).toHaveBeenCalledWith(TeamOrmEntity, 't', expect.any(String));
-    expect(teamQuery.where).toHaveBeenCalledWith(expect.stringContaining('userId'), {
-      userId: 'user-1',
-    });
-    expect(teamQuery.andWhere).toHaveBeenCalledWith(expect.stringContaining('organizationId'), {
-      organizationId: 'org-1',
-    });
-    expect(teamQuery.getRawMany).toHaveBeenCalledTimes(1);
+    // Teams: the caller's own in this organization, never another tenant's, in one read.
+    expect(principals.findTeamIdsForUser).toHaveBeenCalledExactlyOnceWith('user-1', 'org-1');
     expect(grants.findActiveForPrincipals).toHaveBeenCalledWith('org-1', [
       { principalType: 'user', principalId: 'user-1' },
       { principalType: 'team', principalId: 'team-1' },

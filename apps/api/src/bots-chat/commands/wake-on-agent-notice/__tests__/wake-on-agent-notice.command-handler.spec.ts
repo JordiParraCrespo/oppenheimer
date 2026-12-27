@@ -7,32 +7,40 @@
  * workspaces, by a bot whose owner left; the agent's words reaching the
  * model unfenced, as if they were Oppenheimer's or the person's.
  */
-import type { QueryBus } from '@nestjs/cqrs';
+
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import type { BotEntity } from '../../../../bots/domain/bot.entity';
+import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
+import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
 import { SESSION_EVENT_KINDS } from '../../../../sessions/domain/session-state.policy';
 import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
 import { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
-import type { BotModelAccessResolver } from '../../../application/bot-model-access.resolver';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
-import { BotSessionWakeResolver } from '../../../application/bot-session-wake.resolver';
-import type { BotSessionWatchResolver } from '../../../application/bot-session-watch.resolver';
-import { BotSubscriptionSubjectResolver } from '../../../application/bot-subscription-subject.resolver';
+import {
+  botStreamFake,
+  botSubscriptionRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import {
+  botModelAccessResolverFake,
+  botOwnerScopeResolverFake,
+  botSessionWatchResolverFake,
+} from '../../../__tests__/bots-chat-collaborators.spec-support';
+import { BotSessionWakeResolver } from '../../../application/sessions/bot-session-wake.resolver';
+import { BotSubscriptionSubjectResolver } from '../../../application/subscriptions/bot-subscription-subject.resolver';
 import { BotSubscriptionMapper } from '../../../bot-subscription.mapper';
-import type { BotSubscriptionRepositoryPort } from '../../../database/bot-subscription.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import type { BotMessageEntity } from '../../../domain/bot-message.entity';
+import type { BotMessageEntity } from '../../../domain/messages/bot-message.entity';
 import {
   BotSubscriptionEntity,
   type BotSubscriptionProps,
-} from '../../../domain/bot-subscription.entity';
-import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/bot-subscription.policy';
-import type { BotStreamPort } from '../../../infrastructure/bot-stream.port';
+} from '../../../domain/subscriptions/bot-subscription.entity';
+import { BOT_SUBSCRIPTION_WAKE_LIMIT } from '../../../domain/subscriptions/bot-subscription.policy';
+import type { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { WakeOnAgentNoticeCommand } from '../wake-on-agent-notice.command';
 import { WakeOnAgentNoticeCommandHandler } from '../wake-on-agent-notice.command-handler';
 
 const owner = emptyScope('owner-1', 'org-1');
+const watched = watchUnexpectedCalls();
 
 function session(noticeId: string | null): WorkSessionEntity {
   const work = WorkSessionEntity.request({
@@ -97,29 +105,24 @@ function setup(
   } = {},
 ) {
   const stored = options.stored ?? subscription();
-  const subscriptions = {
-    findForWake: vi.fn<BotSubscriptionRepositoryPort['findForWake']>(async () => stored),
-    claimWake: vi.fn<BotSubscriptionRepositoryPort['claimWake']>(async (_id, limit) =>
-      stored.wakes < limit ? stored.wakes + 1 : null,
-    ),
-    releaseWake: vi.fn<BotSubscriptionRepositoryPort['releaseWake']>(async () => undefined),
-    end: vi.fn<BotSubscriptionRepositoryPort['end']>(async () => true),
-  } satisfies Partial<BotSubscriptionRepositoryPort>;
-  const queued: { turn: { sourceKey: string | null }; opening: BotMessageEntity }[] = [];
-  const turns = {
-    enqueueOnce: vi.fn<BotTurnRepositoryPort['enqueueOnce']>(async (turn, opening) => {
-      queued.push({ turn: turn as never, opening });
-      return { outcome: options.outcome ?? 'staged', turnId: turn.id };
+  const subscriptions = watched(
+    botSubscriptionRepositoryFake({
+      findForWake: async () => stored,
+      claimWake: async (_id, limit) => (stored.wakes < limit ? stored.wakes + 1 : null),
+      releaseWake: async () => undefined,
+      end: async () => true,
     }),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const stream = { publish: vi.fn<BotStreamPort['publish']>(async () => undefined) };
-  const bot = {
-    id: 'bot-1',
-    createdByUserId: 'owner-1',
-    provider: 'anthropic',
-    model: 'm',
-    effort: null,
-  };
+  );
+  const queued: { turn: BotTurnEntity; opening: BotMessageEntity }[] = [];
+  const turns = watched(
+    botTurnRepositoryFake({
+      enqueueOnce: async (turn, opening) => {
+        queued.push({ turn, opening });
+        return { outcome: options.outcome ?? 'staged', turnId: turn.id };
+      },
+    }),
+  );
+  const stream = watched(botStreamFake({ publish: async () => undefined }));
   const work = options.work === undefined ? session('n-1') : options.work;
   const queries = {
     execute: vi.fn(async () => {
@@ -128,20 +131,22 @@ function setup(
     }),
   };
   const subjects = new BotSubscriptionSubjectResolver(
-    { findBot: async () => bot as unknown as BotEntity } as unknown as BotModelAccessResolver,
-    { resolve: async () => owner } as unknown as BotOwnerScopeResolver,
-    queries as unknown as QueryBus,
+    botModelAccessResolverFake({ findBot: async () => storedBot() }),
+    botOwnerScopeResolverFake({ resolve: async () => owner }),
+    queryBusFake(queries.execute),
   );
   const handler = new WakeOnAgentNoticeCommandHandler(
-    subscriptions as unknown as BotSubscriptionRepositoryPort,
+    subscriptions,
     subjects,
     new BotSubscriptionMapper(),
     new BotSessionWakeResolver(
-      subscriptions as unknown as BotSubscriptionRepositoryPort,
-      turns as unknown as BotTurnRepositoryPort,
+      subscriptions,
+      turns,
       stream,
       new BotSubscriptionMapper(),
-      { release: vi.fn(async () => undefined) } as unknown as BotSessionWatchResolver,
+      botSessionWatchResolverFake({
+        release: vi.fn(async () => undefined),
+      }),
     ),
   );
   const run = (noticeId = 'n-1') =>

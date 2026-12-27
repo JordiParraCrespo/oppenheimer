@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -29,59 +30,42 @@ const (
 // Follow implements app.Transcripts: it sends the conversation's chat
 // entries to emit until ctx ends — the history first, under Reset, then each
 // line as the CLI appends it. Given older, the console can ask for older
-// turns: a transcript that can be cut at a turn's opening (Claude Code's)
+// turns: a transcript that can be cut at a turn's opening (chat.TurnCutter)
 // then sends only its last turns as the history, with Before, and answers
 // each offset on older with the turns before it (`follow_older.go`). Without
-// it, the whole history, so nothing is ever out of the reader's reach. OpenCode's conversation is read through its own API
-// instead (`opencode.go`), ZCode's in its database, in OpenCode's shapes
-// (`zcode.go`), and Hermes' out of its database (`hermes.go`). A batch emit refuses (the link's queue is full)
+// it, the whole history, so nothing is ever out of the reader's reach. An
+// agent whose conversation is not a file of lines follows it itself
+// (chat.Follower). A batch emit refuses (the link's queue is full)
 // is offered again on the next check, so nothing is skipped.
 func (r *Reader) Follow(ctx context.Context, session domain.Session, entryMax, batchMax int, older <-chan int64, emit func(app.ChatBatch) error) error {
-	if session.Agent.ServesConversation() {
-		if session.Launch.Server == nil {
-			return app.ErrNoChat
-		}
-		followOpenCode(ctx, r.openCode, *session.Launch.Server, entryMax, batchMax, emit)
-		return nil
+	agent := r.agents[session.Agent]
+	if own, ok := agent.(chat.Follower); ok {
+		return own.Follow(ctx, session, entryMax, batchMax, emit)
 	}
-	if session.Agent == domain.AgentZCode {
-		if r.zcodeDB == "" {
-			return app.ErrNoChat
-		}
-		followZCode(ctx, r.zcodeDB, session.Created.UnixMilli(), openCodeDirectory(session.Cwd()), entryMax, batchMax, emit)
-		return nil
-	}
-	if session.Agent == domain.AgentHermes {
-		if r.hermes.db == "" {
-			return app.ErrNoChat
-		}
-		followHermes(ctx, r.hermes, session, entryMax, batchMax, emit)
-		return nil
-	}
-	source, ok := r.chats[session.Agent]
+	source, ok := agent.(chat.Source)
 	if !ok {
 		return app.ErrNoChat
 	}
-	find, ok := source.finder(session)
+	find, ok := source.Finder(session)
 	if !ok {
 		return app.ErrNoChat
 	}
 	f := &follower{
-		find: find, fresh: source.transcriber,
+		find: find, fresh: source.Transcriber,
 		entryMax: entryMax, batchMax: batchMax, emit: emit, reset: true, history: historyComing,
 	}
-	if subs, ok := source.(subagentSource); ok {
-		f.subs = newSubagentFollower(subs, source.transcriber)
+	if subs, ok := source.(chat.SubagentSource); ok {
+		f.subs = newSubagentFollower(subs, source.Transcriber)
 	}
-	if cut, ok := source.(turnCutter); ok && older != nil {
-		f.opens = cut.opensTurn
+	if cut, ok := source.(chat.TurnCutter); ok && older != nil {
+		f.opens = cut.OpensTurn
 	}
 	f.t = f.fresh()
-	if claude, ok := source.(claudeReader); ok && r.statusDir != "" {
+	if status, ok := source.(chat.StatusSource); ok && r.statusDir != "" {
 		f.statusDir = r.statusDir
-		f.conversation = func() string { return claude.conversation(session) }
+		f.conversation = func() string { return status.StatusConversation(session) }
 	}
-	if r.filesDir != "" && conversationPattern.MatchString(session.ID) {
+	if r.filesDir != "" && chat.ConversationPattern.MatchString(session.ID) {
 		f.shared, f.sharedSeen = SharedDir(r.filesDir, session.ID), map[string]bool{}
 	}
 	ticker := time.NewTicker(followEvery)
@@ -102,68 +86,18 @@ func (r *Reader) Follow(ctx context.Context, session domain.Session, entryMax, b
 	}
 }
 
-// chatSource is where an agent keeps a session's conversation as a file the
-// chat follows, and how the file's lines read as the chat's entries. Claude
-// Code's (`claude.go`), Codex's (`codex.go`), Grok's (`grok.go`), Qwen
-// Code's (`qwen.go`) and Antigravity's (`antigravity.go`).
-type chatSource interface {
-	// finder is how the session's file is found, asked at each check: its
-	// path, or "" while there is none yet. False when this session can have
-	// none (a conversation with no name to find it by).
-	finder(session domain.Session) (func() string, bool)
-	// transcriber reads one file from its start; a new one is made each time
-	// the history starts over.
-	transcriber() chatTranscriber
-}
-
-// chatTranscriber turns a conversation file's lines into the chat's entries,
-// each the JSON of one line of the transcript the console reads (Claude
-// Code's shape, `claude_chat.go`).
-type chatTranscriber interface {
-	// line is the entries one complete line stands for: none, one or several.
-	line(line []byte, max int) [][]byte
-	// quiet is what the transcriber still holds once the file has not grown
-	// for since: a reply an agent writes in pieces is whole only when the
-	// pieces stop.
-	quiet(since time.Duration, max int) [][]byte
-	// holds is whether it still holds lines read for a later quiet: the
-	// history has not all been sent while it does.
-	holds() bool
-}
-
-// lineByLine is the transcriber of a file whose every line is complete and
-// stands for at most one entry.
-type lineByLine func(line []byte, max int) ([]byte, bool)
-
-func (l lineByLine) line(raw []byte, max int) [][]byte {
-	if entry, ok := l(raw, max); ok {
-		return [][]byte{entry}
-	}
-	return nil
-}
-
-func (lineByLine) quiet(time.Duration, int) [][]byte { return nil }
-
-// fileReader is a transcriber that needs to know the file it reads: one whose
-// agent keeps what the file leaves out somewhere beside it (agy's summaries).
-type fileReader interface {
-	reads(path string)
-}
-
 // readsFile tells t the file it reads, when it asks.
-func readsFile(t chatTranscriber, path string) {
-	if r, ok := t.(fileReader); ok {
-		r.reads(path)
+func readsFile(t chat.Transcriber, path string) {
+	if r, ok := t.(chat.FileReader); ok {
+		r.Reads(path)
 	}
 }
-
-func (lineByLine) holds() bool { return false }
 
 // follower is one conversation's read position.
 type follower struct {
 	find  func() string
-	fresh func() chatTranscriber
-	t     chatTranscriber
+	fresh func() chat.Transcriber
+	t     chat.Transcriber
 	// grew is when the file last grew, for what the transcriber holds back.
 	grew     time.Time
 	entryMax int
@@ -251,7 +185,7 @@ func (f *follower) checkStatus() {
 		return
 	}
 	conversation := f.conversation()
-	if !conversationPattern.MatchString(conversation) {
+	if !chat.ConversationPattern.MatchString(conversation) {
 		return
 	}
 	if conversation != f.statusOf {
@@ -342,13 +276,13 @@ func (f *follower) check() {
 	}
 	if info.Size() == f.offset {
 		if !f.reset {
-			f.queue(f.t.quiet(time.Since(f.grew), f.entryMax))
+			f.queue(f.t.Quiet(time.Since(f.grew), f.entryMax))
 		}
 		f.readTo(true)
 		f.flush()
 		return
 	}
-	file, err := os.Open(path) //nolint:gosec // a conversation file found under Claude Code's own folder, its name checked by conversationPattern
+	file, err := os.Open(path) //nolint:gosec // a conversation file found by the source's finder
 	if err != nil {
 		return
 	}
@@ -376,7 +310,7 @@ func (f *follower) check() {
 	}
 	f.partial = append([]byte(nil), data[end+1:]...)
 	for _, line := range bytes.Split(data[:end], []byte{'\n'}) {
-		f.queue(f.t.line(line, f.entryMax))
+		f.queue(f.t.Line(line, f.entryMax))
 	}
 	f.readTo(atEnd)
 	f.flush()
@@ -386,7 +320,7 @@ func (f *follower) check() {
 // once the transcriber holds nothing back for a later quiet: what it holds
 // is history still to send.
 func (f *follower) readTo(atEnd bool) {
-	if atEnd && f.history != historySent && !f.t.holds() {
+	if atEnd && f.history != historySent && !f.t.Holds() {
 		f.history = historyRead
 	}
 }

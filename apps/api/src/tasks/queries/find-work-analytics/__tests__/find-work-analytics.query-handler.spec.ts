@@ -1,4 +1,5 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
+import { sessionAnalyticsReaderFake } from '../../../../sessions/__tests__/sessions-ports.spec-support';
 import type { SessionAnalyticsReader } from '../../../../sessions/database/session-analytics.repository.port';
 import { WorkTaskLogResolver } from '../../../application/work-task-log.resolver';
 import type { WorkAnalyticsReader } from '../../../database/work-analytics.repository.port';
@@ -66,7 +67,7 @@ describe('the Work tab’s attribution of sessions', () => {
     const reader = work();
     const handler = new FindWorkAnalyticsQueryHandler(
       reader,
-      sessions as SessionAnalyticsReader,
+      sessionAnalyticsReaderFake(sessions),
       new WorkTaskLogResolver(reader),
       new WorkAnalyticsMapper(),
     );

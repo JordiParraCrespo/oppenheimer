@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
 import {
   ConfigKeySealer,
@@ -28,10 +28,7 @@ const OPTIONS: ConfigKeySealerOptions = {
 };
 
 const sealerWith = (key: string | undefined, options = OPTIONS) =>
-  new ConfigKeySealer(
-    { get: (name: string) => (name === options.configKey ? key : undefined) } as ConfigService,
-    options,
-  );
+  new ConfigKeySealer(new ConfigService({ [options.configKey]: key }), options);
 
 describe('ConfigKeySealer', () => {
   const key = randomBytes(32).toString('base64');
@@ -83,7 +80,7 @@ describe('ConfigKeySealer', () => {
   it('binds a module token to a sealer over the ConfigService it is given', () => {
     const TOKEN = Symbol('TOKEN_SEALER');
     const provider = configKeySealer(TOKEN, OPTIONS);
-    const config = { get: () => key } as unknown as ConfigService;
+    const config = new ConfigService({ [OPTIONS.configKey]: key });
     const sealer = provider.useFactory(config) as ConfigKeySealer;
     expect(provider.provide).toBe(TOKEN);
     expect(sealer.open(sealer.seal('secret'))).toBe('secret');

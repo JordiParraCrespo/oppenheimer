@@ -48,7 +48,7 @@ describe('a bot’s chat on the phone', () => {
     new BotTurnEntity(
       't1',
       status,
-      'anthropic' as never,
+      'anthropic',
       'model',
       null,
       0,

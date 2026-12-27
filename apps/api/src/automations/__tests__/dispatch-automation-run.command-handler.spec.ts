@@ -1,27 +1,33 @@
-import type { ConfigService } from '@nestjs/config';
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { emptyScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
+import { VersionConflictException } from '@oppenheimer/backend-ddd';
 import { Some } from 'oxide.ts';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
-import type { InboundEventLookupPort } from '../../inbound-events/application/inbound-event-lookup.port';
+import { inboundEventLookupFake } from '../../inbound-events/__tests__/inbound-events-ports.spec-support';
 import { AutomationLimitsResolver } from '../application/automation-limits.resolver';
 import type {
   AutomationRunTargetPort,
   RunTargetDecision,
 } from '../application/automation-run-target.port';
 import { AutomationRunTargetRegistry } from '../application/automation-run-target.registry';
-import type { OwnerScopeResolver } from '../application/owner-scope.resolver';
 import { RunDispatchResolver } from '../application/run-dispatch.resolver';
-import { AutomationRunMapper } from '../automation-run.mapper';
 import { DispatchAutomationRunCommand } from '../commands/dispatch-automation-run/dispatch-automation-run.command';
 import { DispatchAutomationRunCommandHandler } from '../commands/dispatch-automation-run/dispatch-automation-run.command-handler';
-import type { AutomationRepositoryPort } from '../database/automation.repository.port';
-import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
-import type { AutomationSettingsRepositoryPort } from '../database/automation-settings.repository.port';
 import { AutomationEntity } from '../domain/automation.entity';
 import { AutomationRunEntity } from '../domain/automation-run.entity';
 import { runRefusalOf } from '../domain/run-refusal.policy';
 import { triggerFromInput } from '../domain/trigger-config.policy';
+import { ownerScopeResolverFake } from './automations-collaborators.spec-support';
+import {
+  automationRepositoryFake,
+  automationRunRepositoryFake,
+  automationSettingsRepositoryFake,
+} from './automations-ports.spec-support';
+
+const ownerScope = emptyScope('user-1', 'org-1');
 
 /**
  * The dispatcher's seam with what a run starts: the
@@ -83,7 +89,11 @@ function stubTarget(
   return {
     kind: 'session',
     decide: vi.fn(
-      async (): Promise<RunTargetDecision<string>> => ({ kind: 'launch', input: 'the input' }),
+      async ({ automation }): Promise<RunTargetDecision<string>> => ({
+        kind: 'launch',
+        input: 'the input',
+        revisionId: automation.revision.id,
+      }),
     ),
     launch: vi.fn(async () => ({ kind: 'session' as const, sessionId: 'session-1' })),
     refusalOf: (error: unknown) => runRefusalOf(error instanceof AppError ? error.code : undefined),
@@ -93,23 +103,22 @@ function stubTarget(
 
 function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stubTarget()) {
   const save = vi.fn(async () => undefined);
-  const runs = {
+  const runs = automationRunRepositoryFake({
     findOneForSystem: vi.fn(async () => Some(run)),
     save,
-  } as unknown as AutomationRunRepositoryPort;
+  });
   const saveForSystem = vi.fn(async () => undefined);
-  const automations = {
+  const automations = automationRepositoryFake({
     findOneByIdForSystem: vi.fn(async () => Some(entity)),
     saveForSystem,
-  } as unknown as AutomationRepositoryPort;
-  const settings: AutomationSettingsRepositoryPort = {
+  });
+  const settings = automationSettingsRepositoryFake({
     find: vi.fn(async () => ({})),
-    upsert: vi.fn(),
-  };
-  const config = { get: () => undefined } as unknown as ConfigService;
-  const owners = {
-    resolve: vi.fn(async () => ({ userId: 'user-1' })),
-  } as unknown as OwnerScopeResolver;
+  });
+  const config = new ConfigService({});
+  const owners = ownerScopeResolverFake({
+    resolve: vi.fn(async () => ownerScope),
+  });
   const registry = new AutomationRunTargetRegistry();
   registry.registerAll([target]);
   const handler = new DispatchAutomationRunCommandHandler(
@@ -120,8 +129,7 @@ function setup(entity: AutomationEntity, run: AutomationRunEntity, target = stub
       owners,
       registry,
       // These runs fire on a schedule, so no event is ever looked up.
-      { findOne: vi.fn() } as unknown as InboundEventLookupPort,
-      new AutomationRunMapper(),
+      inboundEventLookupFake(),
     ),
   );
   const dispatch = () => handler.execute(new DispatchAutomationRunCommand({ runId: run.id }));
@@ -137,10 +145,14 @@ describe('dispatching a run through its target', () => {
     await expect(dispatch()).resolves.toBe('dispatched');
 
     expect(target.launch).toHaveBeenCalledWith(
-      expect.objectContaining({ run, automation: entity, scope: { userId: 'user-1' } }),
+      expect.objectContaining({ run, automation: entity, scope: ownerScope }),
       'the input',
     );
-    expect(run).toMatchObject({ outcome: 'dispatched', sessionId: 'session-1' });
+    expect(run).toMatchObject({
+      outcome: 'dispatched',
+      sessionId: 'session-1',
+      revisionId: entity.revision.id,
+    });
   });
 
   it('never asks the target about a run the shared guards turned away', async () => {
@@ -152,6 +164,66 @@ describe('dispatching a run through its target', () => {
 
     expect(target.decide).not.toHaveBeenCalled();
     expect(run).toMatchObject({ outcome: 'skipped', skipReason: 'paused' });
+  });
+
+  // What breaks this: a guard weighed before what an earlier attempt launched.
+  it('records what an earlier attempt launched before any guard, at the revision it launched', async () => {
+    const entity = automation(false);
+    const run = pendingRun(entity.id);
+    const { dispatch, target, save } = setup(
+      entity,
+      run,
+      stubTarget({
+        findLaunched: vi.fn(async () => ({
+          ref: { kind: 'session' as const, sessionId: 'session-earlier' },
+          revisionId: 'r-earlier',
+        })),
+      }),
+    );
+
+    await expect(dispatch()).resolves.toBe('dispatched');
+
+    expect(target.decide).not.toHaveBeenCalled();
+    expect(target.launch).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(run).toMatchObject({
+      outcome: 'dispatched',
+      sessionId: 'session-earlier',
+      revisionId: 'r-earlier',
+    });
+  });
+
+  // What breaks this: a paused automation's run reaching the target's launch, whatever recovery says.
+  it.each([
+    [
+      'records what it finds',
+      {
+        kind: 'launched' as const,
+        ref: { kind: 'session' as const, sessionId: 'session-earlier' },
+        revisionId: 'r-earlier',
+      },
+      { outcome: 'dispatched', sessionId: 'session-earlier', revisionId: 'r-earlier' },
+    ],
+    [
+      'waits when it is too early to say',
+      { kind: 'defer' as const, until: new Date('2028-03-01T00:00:00.000Z') },
+      { outcome: 'pending', availableAt: new Date('2028-03-01T00:00:00.000Z') },
+    ],
+    ['settles when there is nothing', null, { outcome: 'skipped', skipReason: 'paused' }],
+  ])('only recovers a paused automation’s run, and %s', async (_, recovered, settled) => {
+    const entity = automation(false);
+    const run = pendingRun(entity.id);
+    const { dispatch, target } = setup(
+      entity,
+      run,
+      stubTarget({ recover: vi.fn(async () => recovered) }),
+    );
+
+    await dispatch();
+
+    expect(target.decide).not.toHaveBeenCalled();
+    expect(target.launch).not.toHaveBeenCalled();
+    expect(run).toMatchObject(settled);
   });
 
   it('keeps a deferral the target asks for, and launches nothing', async () => {
@@ -187,6 +259,55 @@ describe('dispatching a run through its target', () => {
     expect(saveForSystem).toHaveBeenCalledWith(entity);
   });
 
+  // Regression: a pause that lost to an edit failed the job after its run was already settled.
+  it('settles the run, and leaves the automation to its next one, when an edit beat the pause', async () => {
+    const entity = automation();
+    const run = pendingRun(entity.id);
+    const { dispatch, saveForSystem } = setup(
+      entity,
+      run,
+      stubTarget({
+        launch: vi.fn(async () => Promise.reject(new AppError(HostErrors.NOT_FOUND))),
+      }),
+    );
+    saveForSystem.mockRejectedValueOnce(new VersionConflictException('edited'));
+    await expect(dispatch()).resolves.toBe('not_launchable');
+
+    const other = setup(
+      automation(),
+      pendingRun(entity.id),
+      stubTarget({
+        launch: vi.fn(async () => Promise.reject(new AppError(HostErrors.NOT_FOUND))),
+      }),
+    );
+    other.saveForSystem.mockRejectedValueOnce(new Error('the database is down'));
+    await expect(other.dispatch()).rejects.toThrow('the database is down');
+  });
+
+  // What breaks this: a retry of what an automation used to run pausing it for a key it no longer needs.
+  it('does not pause an automation edited since the revision that was refused', async () => {
+    const entity = automation();
+    const run = pendingRun(entity.id);
+    const { dispatch, saveForSystem } = setup(
+      entity,
+      run,
+      stubTarget({
+        decide: vi.fn(async () => ({
+          kind: 'launch' as const,
+          input: 'the input',
+          revisionId: 'r-earlier',
+        })),
+        launch: vi.fn(async () => Promise.reject(new AppError(HostErrors.NOT_FOUND))),
+      }),
+    );
+
+    await expect(dispatch()).resolves.toBe('not_launchable');
+
+    expect(run).toMatchObject({ outcome: 'skipped', skipReason: 'not_launchable' });
+    expect(entity.isPaused).toBe(false);
+    expect(saveForSystem).not.toHaveBeenCalled();
+  });
+
   it('leaves the run pending on a fault the target does not recognise, so the queue retries it', async () => {
     const entity = automation();
     const run = pendingRun(entity.id);
@@ -200,6 +321,65 @@ describe('dispatching a run through its target', () => {
 
     expect(run.isPending).toBe(true);
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+function spyOnLogs() {
+  return {
+    log: vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined),
+    warn: vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
+    error: vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined),
+  };
+}
+
+describe('what dispatching a run logs', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('warns once with the run, the target and the refusal code when the target refuses, and nothing more', async () => {
+    const logs = spyOnLogs();
+    const entity = automation();
+    const run = pendingRun(entity.id);
+    const refused = new AppError(HostErrors.NOT_FOUND, { detail: 'secret detail' });
+    const { dispatch } = setup(
+      entity,
+      run,
+      stubTarget({ launch: vi.fn(async () => Promise.reject(refused)) }),
+    );
+
+    await dispatch();
+
+    // The record is exactly these fields: not the error, its detail or the prompt.
+    expect(logs.warn).toHaveBeenCalledTimes(1);
+    expect(logs.warn.mock.calls[0]).toStrictEqual([
+      {
+        message: 'An automation run was refused at dispatch',
+        runId: run.id,
+        target: 'session',
+        code: 'HOSTS_001',
+      },
+    ]);
+    expect(logs.log).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
+  });
+
+  it('logs nothing for a run it launched, skipped or left to the queue to retry', async () => {
+    const logs = spyOnLogs();
+    const launched = automation();
+    await setup(launched, pendingRun(launched.id)).dispatch();
+    const paused = automation(false);
+    await setup(paused, pendingRun(paused.id)).dispatch();
+    const faulted = automation();
+    await expect(
+      setup(
+        faulted,
+        pendingRun(faulted.id),
+        stubTarget({ launch: vi.fn(async () => Promise.reject(new Error('relay down'))) }),
+      ).dispatch(),
+    ).rejects.toThrow('relay down');
+
+    expect(logs.log).not.toHaveBeenCalled();
+    expect(logs.warn).not.toHaveBeenCalled();
+    expect(logs.error).not.toHaveBeenCalled();
   });
 });
 

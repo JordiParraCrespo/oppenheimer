@@ -6,11 +6,15 @@ import {
   bucketOf,
   ciSummaryOf,
   daysOf,
+  type FirstReviewFacts,
+  firstReviewHoursOf,
   median,
   percentile,
   periodOf,
   reviewHoursOf,
   reviewSessionSummaryOf,
+  reviewWaitOf,
+  timeToMergeOf,
 } from '../domain/pull-request-analytics.policy';
 
 const NOW = new Date('2026-10-06T12:00:00.000Z');
@@ -209,5 +213,126 @@ describe('a review session’s time', () => {
       p75Hours: 3.5,
     });
     expect(hours.get('open')).toBeNull();
+  });
+});
+
+describe('the wait for a first review', () => {
+  const window = analyticsWindow('week', NOW);
+  const pull = (overrides: Partial<FirstReviewFacts> = {}): FirstReviewFacts => ({
+    createdAt: '2026-10-04T12:00:00Z',
+    authorLogin: 'bo',
+    headRef: 'tidy',
+    reviews: [],
+    ...overrides,
+  });
+  const review = (login: string, submittedAt: string | null) => ({ login, submittedAt });
+
+  it('runs from opening to the earliest submitted review by someone other than the author', () => {
+    expect(
+      firstReviewHoursOf(
+        pull({
+          reviews: [
+            review('bo', '2026-10-04T13:00:00Z'),
+            review('ana', '2026-10-05T00:00:00Z'),
+            review('cy', '2026-10-04T18:00:00Z'),
+            review('dee', null),
+          ],
+        }),
+      ),
+    ).toBe(6);
+  });
+
+  // GitHub refusing the reviews is not nobody reviewing: neither a wait nor a zero.
+  it('has no wait when the reviews were not read', () => {
+    expect(firstReviewHoursOf(pull({ reviews: null }))).toBeNull();
+  });
+
+  it('has no wait when only the author, a pending draft, or nobody reviewed', () => {
+    expect(firstReviewHoursOf(pull())).toBeNull();
+    expect(
+      firstReviewHoursOf(pull({ reviews: [review('bo', '2026-10-04T13:00:00Z')] })),
+    ).toBeNull();
+    expect(firstReviewHoursOf(pull({ reviews: [review('ana', null)] }))).toBeNull();
+  });
+
+  it('takes the shared moment when two first reviews were submitted at once', () => {
+    expect(
+      firstReviewHoursOf(
+        pull({
+          reviews: [review('ana', '2026-10-04T15:00:00Z'), review('cy', '2026-10-04T15:00:00Z')],
+        }),
+      ),
+    ).toBe(3);
+  });
+
+  // No reviewer is told apart by kind: a bot account's review ends the wait as a person's does.
+  it('counts a review from a bot account as a first review', () => {
+    expect(
+      firstReviewHoursOf(pull({ reviews: [review('review-bot[bot]', '2026-10-04T14:00:00Z')] })),
+    ).toBe(2);
+  });
+
+  it('splits the medians by who opened the pull request: an agent’s branch or a person’s', () => {
+    const pulls = [
+      // People: 2h and 6h in this week, 10h the week before.
+      pull({ reviews: [review('ana', '2026-10-04T14:00:00Z')] }),
+      pull({ reviews: [review('ana', '2026-10-04T18:00:00Z')] }),
+      pull({
+        createdAt: '2026-09-28T00:00:00Z',
+        reviews: [review('ana', '2026-09-28T10:00:00Z')],
+      }),
+      // Agents: 1h, 3h and 8h this week; an unread and an unreviewed one count in no median.
+      pull({ headRef: 'oppenheimer/a', reviews: [review('ana', '2026-10-04T13:00:00Z')] }),
+      pull({
+        headRef: 'oppenheimer/b',
+        reviews: [review('bo', '2026-10-04T13:00:00Z'), review('cy', '2026-10-04T15:00:00Z')],
+      }),
+      pull({ headRef: 'oppenheimer/c', reviews: [review('ana', '2026-10-04T20:00:00Z')] }),
+      pull({ headRef: 'oppenheimer/d', reviews: null }),
+      pull({ headRef: 'oppenheimer/e' }),
+      // Opened outside both periods: in no median.
+      pull({ createdAt: '2026-09-01T00:00:00Z', reviews: [review('ana', '2026-09-01T01:00:00Z')] }),
+    ];
+
+    expect(reviewWaitOf(pulls, window, 'people')).toEqual({ value: 4, previous: 10 });
+    expect(reviewWaitOf(pulls, window, 'agents')).toEqual({ value: 3, previous: null });
+    expect(reviewWaitOf(pulls, window, 'all')).toEqual({ value: 3, previous: 10 });
+  });
+
+  it('has no median over a period with no measured wait, rather than zero', () => {
+    expect(reviewWaitOf([pull({ reviews: null })], window, 'all')).toEqual({
+      value: null,
+      previous: null,
+    });
+  });
+});
+
+describe('the time to merge', () => {
+  const window = analyticsWindow('week', NOW);
+  const pull = (createdAt: string, mergedAt: string | null) => ({ createdAt, mergedAt });
+
+  it('is the median from opening to merge, placed in the period it merged in', () => {
+    expect(
+      timeToMergeOf(
+        [
+          // This week: 2h and 6h, the second opened in the week before.
+          pull('2026-10-04T10:00:00Z', '2026-10-04T12:00:00Z'),
+          pull('2026-09-29T06:00:00Z', '2026-09-29T12:00:00Z'),
+          // The week before: 10h.
+          pull('2026-09-28T00:00:00Z', '2026-09-28T10:00:00Z'),
+          // Not merged, or merged before both periods: in neither median.
+          pull('2026-10-04T00:00:00Z', null),
+          pull('2026-09-01T00:00:00Z', '2026-09-01T05:00:00Z'),
+        ],
+        window,
+      ),
+    ).toEqual({ value: 4, previous: 10 });
+  });
+
+  it('has no median over a period with nothing merged, rather than zero', () => {
+    expect(timeToMergeOf([pull('2026-10-04T00:00:00Z', null)], window)).toEqual({
+      value: null,
+      previous: null,
+    });
   });
 });

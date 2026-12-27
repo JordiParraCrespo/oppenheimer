@@ -1,11 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { UserSettingsRepositoryPort } from '../../profile/database/user-settings.repository.port';
 import { USER_SETTINGS_REPOSITORY } from '../../profile/profile.di-tokens';
-import type { HostSettingsPort } from '../../sessions/application/host-settings.port';
-import { HOST_SETTINGS } from '../../sessions/sessions.di-tokens';
 import type { HostRepositoryPort } from '../database/host.repository.port';
-import { HOST_REPOSITORY } from '../hosts.di-tokens';
+import { HOST_REPOSITORY, HOST_SETTINGS } from '../hosts.di-tokens';
 import type { HostRemoteControlPort } from './host-remote-control.port';
+import type { HostSettingsPort } from './host-settings.port';
 
 /** `HostRemoteControlPort` over the owner's settings and the link's `host.settings.set`. */
 @Injectable()

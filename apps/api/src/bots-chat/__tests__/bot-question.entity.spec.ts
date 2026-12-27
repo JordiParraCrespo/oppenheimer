@@ -1,5 +1,5 @@
 import type { BotQuestion } from '@oppenheimer/shared';
-import { BotQuestionEntity } from '../domain/bot-question.entity';
+import { BotQuestionEntity } from '../domain/questions/bot-question.entity';
 
 /**
  * A card of questions is decided once: answered with one answer per

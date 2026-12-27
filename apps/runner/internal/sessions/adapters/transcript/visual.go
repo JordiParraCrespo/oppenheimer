@@ -9,6 +9,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/atomicfile"
 )
 
 // VisualEntryType names the chat entry for a visual an agent showed the
@@ -88,7 +91,7 @@ func CheckVisual(spec []byte) []string {
 // session's clean-up takes it. The spec is kept as the agent wrote it,
 // compacted; CheckVisual is the caller's.
 func SaveVisual(filesDir, sessionID string, spec []byte, now time.Time) (VisualEntry, error) {
-	if !conversationPattern.MatchString(sessionID) {
+	if !chat.ConversationPattern.MatchString(sessionID) {
 		return VisualEntry{}, fmt.Errorf("session id %q", sessionID)
 	}
 	var compact bytes.Buffer
@@ -114,20 +117,8 @@ func SaveVisual(filesDir, sessionID string, spec []byte, now time.Time) (VisualE
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return VisualEntry{}, err
 	}
-	temp, err := os.CreateTemp(dir, ".visual-*")
-	if err != nil {
-		return VisualEntry{}, err
-	}
-	defer func() { _ = os.Remove(temp.Name()) }()
-	if _, err := temp.Write(encoded); err != nil {
-		_ = temp.Close()
-		return VisualEntry{}, err
-	}
-	if err := temp.Close(); err != nil {
-		return VisualEntry{}, err
-	}
 	name := fmt.Sprintf("%020d-%s.json", now.UnixNano(), id)
-	if err := os.Rename(temp.Name(), filepath.Join(dir, name)); err != nil {
+	if err := atomicfile.Write(filepath.Join(dir, name), encoded, 0o600); err != nil {
 		return VisualEntry{}, err
 	}
 	return entry, nil

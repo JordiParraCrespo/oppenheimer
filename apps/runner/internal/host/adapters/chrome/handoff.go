@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/host/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // onTheDesktop is the screen of a Mac's signed-in desktop: the browser opens
@@ -103,7 +104,7 @@ func (i *instance) handOff(ctx context.Context, b *Browsers) (domain.BrowserPage
 	i.personHas.Store(true)
 	i.listed = nil
 	go watch(i.conn, i.session, held) //nolint:gosec // lives as long as the window, not the call that opened it
-	return domain.BrowserPage{URL: cutUnits(address, urlMax), HandedOff: true}, nil
+	return domain.BrowserPage{URL: wiretext.Fit(address, urlMax), HandedOff: true}, nil
 }
 
 // watch follows the person's window until they close it: the last web
@@ -112,39 +113,30 @@ func watch(conn *cdp, session string, held *handoff) {
 	defer close(held.done)
 	for {
 		ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
-		var targets struct {
-			TargetInfos []struct {
-				Type string `json:"type"`
-				URL  string `json:"url"`
-			} `json:"targetInfos"`
-		}
-		err := conn.call(ctx, "", "Target.getTargets", nil, &targets)
+		address, open, err := openPage(ctx, conn)
 		if err != nil {
 			cancel()
 			return
 		}
-		open := false
-		for _, info := range targets.TargetInfos {
-			if info.Type != "page" {
-				continue
+		if webAddress(address) {
+			// The address and the cookies are kept together, or not at
+			// all: a page kept without the cookies it was reached with
+			// would come back signed out.
+			jar := cookiesOf(ctx, conn)
+			// A browser whose last window is closing still answers, with the
+			// session cookies already dropped: cookies read are the window's
+			// only when it is still open after them.
+			_, still, err := openPage(ctx, conn)
+			if jar != nil && still && err == nil {
+				held.mu.Lock()
+				held.last, held.jar = address, jar
+				held.mu.Unlock()
 			}
-			open = true
-			if webAddress(info.URL) {
-				// The address and the cookies are kept together, or not at
-				// all: a page kept without the cookies it was reached with
-				// would come back signed out.
-				jar := cookiesOf(ctx, conn)
-				tab, read := tabStorageOf(ctx, conn, session)
-				if jar != nil {
-					held.mu.Lock()
-					held.last, held.jar = info.URL, jar
-					held.mu.Unlock()
-				}
-				if read {
-					held.kept.keep(tab)
-				}
+			// Last, because it waits on the page: one showing an alert, or
+			// busy, does not answer.
+			if tab, read := tabStorageOf(ctx, conn, session); read {
+				held.kept.keep(tab)
 			}
-			break
 		}
 		cancel()
 		// A Mac keeps the browser running with no window: no page is closed.
@@ -153,6 +145,25 @@ func watch(conn *cdp, session string, held *handoff) {
 		}
 		time.Sleep(watchEvery)
 	}
+}
+
+// openPage is the address of the window's page, and whether one is open.
+func openPage(ctx context.Context, conn *cdp) (address string, open bool, err error) {
+	var targets struct {
+		TargetInfos []struct {
+			Type string `json:"type"`
+			URL  string `json:"url"`
+		} `json:"targetInfos"`
+	}
+	if err := conn.call(ctx, "", "Target.getTargets", nil, &targets); err != nil {
+		return "", false, err
+	}
+	for _, info := range targets.TargetInfos {
+		if info.Type == "page" {
+			return info.URL, true, nil
+		}
+	}
+	return "", false, nil
 }
 
 // takeBack ends the person's window and starts the bot's browser again at

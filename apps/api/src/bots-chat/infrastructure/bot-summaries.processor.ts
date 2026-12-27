@@ -7,7 +7,7 @@ import { QUEUE_NAMES } from '@oppenheimer/shared';
 import { DelayedError, type Job } from 'bullmq';
 import { SummarizeBotConversationCommand } from '../commands/summarize-bot-conversation/summarize-bot-conversation.command';
 import { SUMMARIZE_BOT_CONVERSATION_JOB } from '../database/bot-conversation-summary.repository';
-import { type SummaryRefusal, summaryOutcome } from '../domain/bot-summary.policy';
+import { type SummaryRefusal, summaryOutcome } from '../domain/memory/bot-summary.policy';
 
 /**
  * The `bot-summaries` worker: one job per fold of a bot's oldest messages

@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import type { CommandBus } from '@nestjs/cqrs';
+import { type AccessScope, emptyScope } from '@oppenheimer/backend-authz';
 import { None, Some } from 'oxide.ts';
+import { commandBusFake } from '../../../../__tests__/nest-fakes.spec-support';
+import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { AddAppIssueCommentCommand } from '../../../../github/commands/add-app-issue-comment/add-app-issue-comment.command';
-import type { BotOwnerScopeResolver } from '../../../application/bot-owner-scope.resolver';
-import type { BotMessageRepositoryPort } from '../../../database/bot-message.repository.port';
-import type { BotTurnRepositoryPort } from '../../../database/bot-turn.repository.port';
-import type { ChannelTurnLine } from '../../../domain/bot-channel-turn.policy';
-import { githubAskTurn } from '../../../domain/bot-github-ask.policy';
-import { BotTurnEntity } from '../../../domain/bot-turn.entity';
+import {
+  botMessageRepositoryFake,
+  botTurnRepositoryFake,
+} from '../../../__tests__/bot-chat-ports.spec-support';
+import { botOwnerScopeResolverFake } from '../../../__tests__/bots-chat-collaborators.spec-support';
+import type { ChannelTurnLine } from '../../../domain/channels/bot-channel-turn.policy';
+import { githubAskTurn } from '../../../domain/github/bot-github-ask.policy';
+import { BotTurnEntity } from '../../../domain/turns/bot-turn.entity';
 import { DeliverGithubAnswerCommand } from '../deliver-github-answer.command';
 import { DeliverGithubAnswerCommandHandler } from '../deliver-github-answer.command-handler';
 
@@ -61,21 +65,31 @@ const LINES: ChannelTurnLine[] = [
   { role: 'assistant', content: 'The lint job fails on a missing import.' },
 ];
 
-function setup(turn: BotTurnEntity, opening = asked().opening, scope: object | null = {}) {
-  const turns = {
-    findForRun: vi.fn(async (id: string) => (id === turn.id ? Some(turn) : None)),
-  } satisfies Partial<BotTurnRepositoryPort>;
-  const messages = {
-    findOpening: vi.fn(async () => opening),
-    findTurnLines: vi.fn(async () => LINES),
-  } satisfies Partial<BotMessageRepositoryPort>;
+const watched = watchUnexpectedCalls();
+
+function setup(
+  turn: BotTurnEntity,
+  opening = asked().opening,
+  scope: AccessScope | null = emptyScope(ownerUserId, organizationId),
+) {
+  const turns = watched(
+    botTurnRepositoryFake({ findForRun: async (id) => (id === turn.id ? Some(turn) : None) }),
+  );
+  const messages = watched(
+    botMessageRepositoryFake({
+      findOpening: async () => opening,
+      findTurnLines: async () => LINES,
+    }),
+  );
   const owners = { resolve: vi.fn(async () => scope) };
-  const bus = { execute: vi.fn(async () => ({ htmlUrl: 'https://github.com/x' })) };
+  const bus = {
+    execute: vi.fn(async (_command: unknown) => ({ htmlUrl: 'https://github.com/x' })),
+  };
   const handler = new DeliverGithubAnswerCommandHandler(
-    turns as unknown as BotTurnRepositoryPort,
-    messages as unknown as BotMessageRepositoryPort,
-    owners as unknown as BotOwnerScopeResolver,
-    bus as unknown as CommandBus,
+    turns,
+    messages,
+    botOwnerScopeResolverFake(owners),
+    commandBusFake(bus.execute),
   );
   const deliver = () => handler.execute(new DeliverGithubAnswerCommand({ turnId: turn.id }));
   return { bus, deliver };
@@ -90,7 +104,7 @@ describe('DeliverGithubAnswerCommandHandler', () => {
     await deliver();
 
     expect(bus.execute).toHaveBeenCalledTimes(1);
-    const [sent] = bus.execute.mock.calls[0] as unknown as [AddAppIssueCommentCommand];
+    const [sent] = bus.execute.mock.calls[0];
     expect(sent).toBeInstanceOf(AddAppIssueCommentCommand);
     expect(sent).toMatchObject({
       address: { kind: 'installation', installationId, githubRepoId: 42, number: 7 },

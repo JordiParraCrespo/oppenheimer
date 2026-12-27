@@ -1,9 +1,9 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
-import type { PullRequestWritePort } from '../../../../github/application/pull-request-write.port';
+import { pullRequestWriteFake } from '../../../../github/__tests__/github-ports.spec-support';
 import { GithubErrors } from '../../../../github/domain/github.errors';
-import type { PullRequestRepositoryPort } from '../../../database/pull-request.repository.port';
+import { pullRequestRepositoryFake } from '../../../__tests__/pull-requests-ports.spec-support';
 import { MergePullRequestCommand } from '../merge-pull-request.command';
 import { MergePullRequestCommandHandler } from '../merge-pull-request.command-handler';
 
@@ -30,8 +30,8 @@ function merge(result: () => Promise<void>) {
   const writes = { merge: vi.fn(result) };
   const pulls = { close: vi.fn().mockResolvedValue(undefined) };
   const handler = new MergePullRequestCommandHandler(
-    writes as unknown as PullRequestWritePort,
-    pulls as unknown as PullRequestRepositoryPort,
+    pullRequestWriteFake(writes),
+    pullRequestRepositoryFake(pulls),
   );
   const run = () =>
     handler.execute(

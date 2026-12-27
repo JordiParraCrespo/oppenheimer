@@ -1,10 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { editOverRivals } from '../../application/edit-over-rivals.policy';
+import { TaskNotFoundError } from '../../application/task-errors.factory';
 import { TaskFilingResolver } from '../../application/task-filing.resolver';
-import type { TaskRepositoryPort } from '../../database/task.repository.port';
-import { TaskErrors } from '../../domain/tasks.errors';
+import type { TaskRepositoryPort, TaskWriteOutcome } from '../../database/task.repository.port';
 import { TASK_REPOSITORY } from '../../tasks.di-tokens';
 import { UpdateTaskCommand } from './update-task.command';
 
@@ -21,14 +22,20 @@ export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskComma
     private readonly filing: TaskFilingResolver,
   ) {}
 
-  async execute({
+  async execute(command: UpdateTaskCommand): Promise<AggregateID> {
+    const { taskId, changes } = command;
+    await editOverRivals(`Task ${taskId}`, changes.expectedVersion, () => this.edit(command));
+    return taskId;
+  }
+
+  private async edit({
     scope,
     actor,
     origin,
     taskId,
     changes,
-  }: UpdateTaskCommand): Promise<AggregateID> {
-    const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskErrors.NOT_FOUND, {
+  }: UpdateTaskCommand): Promise<TaskWriteOutcome> {
+    const task = requireFound(await this.tasks.findOneById(scope, taskId), TaskNotFoundError, {
       detail: `No task with id ${taskId}`,
     });
     task.actingAs(actor).expectVersion(changes.expectedVersion);
@@ -52,12 +59,6 @@ export class UpdateTaskCommandHandler implements ICommandHandler<UpdateTaskComma
       task.file(filed.projectId, filed.milestoneId);
     }
     if (changes.blockedReason !== undefined) task.block(changes.blockedReason);
-    const outcome = await this.tasks.saveFields(task);
-    if (outcome === 'version-conflict') {
-      throw new AppError(TaskErrors.VERSION_CONFLICT, {
-        detail: `Task ${task.id} is no longer at version ${task.expectedVersion}`,
-      });
-    }
-    return task.id;
+    return this.tasks.saveFields(task);
   }
 }

@@ -4,9 +4,10 @@ import {
   type RunCheckoutRule,
   SCHEDULE_FREQUENCY_CATALOG,
 } from '@oppenheimer/shared/automations';
+import type { StoredExternalEvent } from '../../inbound-events/domain/external-event.types';
 import type { AutomationEntity } from './automation.entity';
 import type { AutomationRepository, AutomationTriggerProps } from './automation.types';
-import type { NewRunProps, RunCauseSummary } from './automation-run.entity';
+import type { NewRunProps, RunCauseSummary, RunWebhookPayload } from './automation-run.entity';
 
 /**
  * What a run is launched with, decided from what fired it: the words its
@@ -23,6 +24,39 @@ export interface RunEventView {
   actorLogin: string | null;
   attributes: Record<string, unknown>;
   context: Record<string, unknown>;
+}
+
+/** The hub's stored event, as the launch policies read it. */
+export function eventViewOf(event: StoredExternalEvent): RunEventView {
+  return {
+    type: event.type,
+    source: event.source,
+    subjectRef: event.subject.ref,
+    subjectName: event.subject.name,
+    actorLogin: event.actor.login,
+    attributes: event.attributes,
+    context: event.context,
+  };
+}
+
+/** What was posted to a webhook, as the event its run's prompt carries. */
+export function webhookEventViewOf(
+  automation: AutomationEntity,
+  payload: RunWebhookPayload,
+): RunEventView {
+  return {
+    type: 'webhook_received',
+    source: 'webhook',
+    subjectRef: automation.id,
+    subjectName: automation.name,
+    actorLogin: null,
+    attributes: {},
+    context: {
+      ...(payload.contentType ? { contentType: payload.contentType } : {}),
+      body: payload.body,
+      ...(payload.bodyTruncated ? { bodyTruncated: true } : {}),
+    },
+  };
 }
 
 function text(value: unknown): string | undefined {
@@ -95,6 +129,11 @@ export function manualFiring(
     scheduledFor: null,
     requestedByUserId,
   };
+}
+
+/** The key a run's session is created under: one session per run, and how a run finds its own. */
+export function runSessionKey(runId: string): string {
+  return `automation-run:${runId}`;
 }
 
 export interface RunCheckout {

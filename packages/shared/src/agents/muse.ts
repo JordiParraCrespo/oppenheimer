@@ -6,7 +6,7 @@
  * (`api.meta.ai/muse-launcher.sh`). A launch option those pages do not
  * document is left out rather than guessed.
  */
-import type { CodingAgentDefinition } from './catalog.js';
+import type { CodingAgentDefinition } from './definition.js';
 import { levels } from './effort-levels.js';
 import { TYPED_INPUT } from './typed-input.js';
 

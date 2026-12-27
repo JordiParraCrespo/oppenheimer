@@ -531,7 +531,10 @@ describe('useSessionOpening', () => {
     const create = vi.fn().mockResolvedValue(live);
     const { wrapper } = setup({ startProgress, create });
     const { result: send } = renderHook(() => useCreateSession(), { wrapper });
-    await send.current.mutateAsync({ input: {} as never, idempotencyKey: 'k-1' });
+    await send.current.mutateAsync({
+      input: { hostId: 'h-1', agent: 'claude-code', folder: '/srv/app' },
+      idempotencyKey: 'k-1',
+    });
 
     const { result } = renderHook(() => useSessionOpening(live), { wrapper });
 

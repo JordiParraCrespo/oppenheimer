@@ -1,22 +1,33 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandBus, type ICommand } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
-import { hostHeldBy } from '@oppenheimer/shared/automations';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
+import { hostHeldBy, isVendorPlace } from '@oppenheimer/shared/automations';
 import type { HostVitalsPort } from '../../hosts/application/host-vitals.port';
 import { HOST_VITALS } from '../../hosts/hosts.di-tokens';
+import type { StartCloudSessionCommand } from '../../sessions/commands/start-cloud-session/start-cloud-session.command';
 import type { SessionCommandResult } from '../../sessions/domain/session-command.types';
+import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import type {
   AutomationRunTargetPort,
+  EarlierLaunch,
+  RunRecovery,
   RunTargetContext,
   RunTargetDecision,
 } from '../application/automation-run-target.port';
+import {
+  toLaunchCommand,
+  toRecoveryCommand,
+  toSessionLaunch,
+} from '../application/run-session-launch.factory';
 import { sessionTargetOf } from '../application/session-target.policy';
-import { AutomationRunMapper } from '../automation-run.mapper';
-import { AUTOMATION_RUN_REPOSITORY } from '../automations.di-tokens';
+import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../automations.di-tokens';
+import type { AutomationRepositoryPort } from '../database/automation.repository.port';
 import type { AutomationRunRepositoryPort } from '../database/automation-run.repository.port';
+import type { AutomationEntity } from '../domain/automation.entity';
 import type { RunDispatchRef, RunSessionLaunch } from '../domain/automation.types';
+import type { AutomationRunEntity } from '../domain/automation-run.entity';
 import { capacityGuard, diskGuard, firstRefusal, overlapGuard } from '../domain/fire-guard.policy';
-import { composeRunPrompt, runCheckout } from '../domain/run-launch.policy';
+import { composeRunPrompt, runCheckout, runSessionKey } from '../domain/run-launch.policy';
 import { type RunRefusal, runRefusalOf } from '../domain/run-refusal.policy';
 
 /**
@@ -31,7 +42,14 @@ const CLAIM_LOST_DELAY_MS = 5_000;
  * double-booked, short enough that a process dying between the claim and the
  * session frees the slot without anything having to clean up.
  */
-const CLAIM_TTL_MS = 2 * 60_000;
+const CLAIM_TTL = Duration.minutes(2);
+
+/** The run's key already names a session that is not the run's own, so it can start none. */
+class RunKeyTakenError extends Error {
+  constructor(runId: string) {
+    super(`The session under run ${runId}'s key is not the run's own`);
+  }
+}
 
 /**
  * A run that starts a session where the automation runs: on its host,
@@ -44,6 +62,12 @@ const CLAIM_TTL_MS = 2 * 60_000;
  * run's id, so a job the queue runs twice — or a crash between the create
  * and the run's write — finds the session already made instead of making a
  * second.
+ *
+ * A vendor's agent may be running though its answer never came, so a run that
+ * already asked a vendor is launched again as it was then: an automation
+ * edited or moved to a host in between changes the next run, not this one.
+ * One paused or deleted in between starts nothing more: its run only looks
+ * for the agent it may already have (`recover`).
  */
 @Injectable()
 export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunch> {
@@ -52,18 +76,51 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
   constructor(
     @Inject(AUTOMATION_RUN_REPOSITORY)
     private readonly runs: AutomationRunRepositoryPort,
+    @Inject(AUTOMATION_REPOSITORY)
+    private readonly automations: AutomationRepositoryPort,
     @Inject(HOST_VITALS)
     private readonly vitals: HostVitalsPort,
-    private readonly mapper: AutomationRunMapper,
     private readonly commandBus: CommandBus,
   ) {}
 
+  async findLaunched(run: AutomationRunEntity): Promise<EarlierLaunch | null> {
+    const found = await this.runs.findStartedSessionForSystem(run.id, runSessionKey(run.id));
+    if (found.isNone()) return null;
+    const { sessionId, revisionId } = found.unwrap();
+    return { ref: { kind: 'session', sessionId }, revisionId };
+  }
+
+  /**
+   * A vendor is asked before its session is written, so its agent can be
+   * running with no session to find. A host's session is written first, so
+   * `findLaunched` is the whole answer there. The slot claim says only that
+   * the vendor was about to be asked; whether it was, the vendor says.
+   */
+  async recover(context: RunTargetContext): Promise<RunRecovery> {
+    const asked = await this.askedOfVendor(context.run);
+    const launch = asked && this.sessionOf(asked, context.event);
+    if (launch?.kind !== 'launch') return null;
+    const command = toRecoveryCommand(launch.input, this.commandProps(context));
+    if (!command) return null;
+    try {
+      const ref = await this.ownSession(context.run, command);
+      return { kind: 'launched', ref, revisionId: launch.revisionId };
+    } catch (error) {
+      if (error instanceof AppError && error.code === SessionErrors.NOT_FOUND.code) {
+        return this.untilAnswered(context);
+      }
+      if (this.refusalOf(error)) return null;
+      throw error;
+    }
+  }
+
   async decide(context: RunTargetContext): Promise<RunTargetDecision<RunSessionLaunch>> {
-    const { run, automation, limits, now } = context;
+    const { run, limits, now } = context;
+    const automation = await this.toLaunch(context);
     // The host whose slots and disk the session takes; none in the cloud.
     const hostId = hostHeldBy(sessionTargetOf(automation).revision);
     // A run live past the run limit is being stopped; it holds no place.
-    const liveSince = new Date(now.getTime() - limits.maxRunSeconds * 1000);
+    const liveSince = Time.fromDate(now).subtract(Duration.seconds(limits.maxRunSeconds)).toDate();
     const [otherLive, liveOnHost, freeDisk] = await Promise.all([
       this.runs.countLiveForAutomation(automation.id, run.id, liveSince),
       hostId ? this.runs.countLiveOnHost(hostId, run.id, liveSince) : 0,
@@ -76,7 +133,10 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     );
     if (verdict.kind === 'skip') return { kind: 'skip', reason: verdict.reason, pause: null };
     if (verdict.kind === 'defer') {
-      return { kind: 'defer', until: new Date(now.getTime() + verdict.delayMs) };
+      return {
+        kind: 'defer',
+        until: Time.fromDate(now).add(Duration.milliseconds(verdict.delayMs)).toDate(),
+      };
     }
 
     // The counts above are a moment old, and the queue dispatches four runs at
@@ -88,53 +148,95 @@ export class SessionRunTarget implements AutomationRunTargetPort<RunSessionLaunc
     const claimed = await this.runs.claimSlot({
       runId: run.id,
       automationId: automation.id,
+      revisionId: automation.revision.id,
       hostId,
       liveRunsPerHost: limits.liveRunsPerHost,
       overlap: limits.overlap,
       liveSince,
       // A claim is only honoured while it is fresher than the run limit, so a
       // process that died between claiming and launching frees its slot.
-      claimFloor: new Date(now.getTime() - CLAIM_TTL_MS),
+      claimFloor: Time.fromDate(now).subtract(CLAIM_TTL).toDate(),
       now,
     });
     if (!claimed) {
-      return { kind: 'defer', until: new Date(now.getTime() + CLAIM_LOST_DELAY_MS) };
+      return {
+        kind: 'defer',
+        until: Time.fromDate(now).add(Duration.milliseconds(CLAIM_LOST_DELAY_MS)).toDate(),
+      };
     }
 
-    return this.sessionOf(context);
+    return this.sessionOf(automation, context.event);
   }
 
   async launch(context: RunTargetContext, launch: RunSessionLaunch): Promise<RunDispatchRef> {
-    const { run, automation, scope } = context;
-    const result = await this.commandBus.execute<ICommand, SessionCommandResult>(
-      this.mapper.toLaunchCommand(launch, {
-        scope,
-        userId: automation.ownerUserId,
-        idempotencyKey: `automation-run:${run.id}`,
-        origin: 'automation',
-      }),
-    );
-    return { kind: 'session', sessionId: result.sessionId };
+    return this.ownSession(context.run, toLaunchCommand(launch, this.commandProps(context)));
   }
 
   refusalOf(error: unknown): RunRefusal | null {
+    if (error instanceof RunKeyTakenError) return { reason: 'not_launchable', pause: null };
     return runRefusalOf(error instanceof AppError ? error.code : undefined);
   }
 
+  private commandProps({ run, automation, scope }: RunTargetContext) {
+    return {
+      scope,
+      userId: automation.ownerUserId,
+      idempotencyKey: runSessionKey(run.id),
+      origin: 'automation' as const,
+    };
+  }
+
+  /**
+   * The session a command answered, once it is known to be this run's own: a
+   * create answers whatever session holds its key, a person's included.
+   */
+  private async ownSession(
+    run: AutomationRunEntity,
+    command: ReturnType<typeof toLaunchCommand> | StartCloudSessionCommand,
+  ): Promise<RunDispatchRef> {
+    const { sessionId } = await this.commandBus.execute<ICommand, SessionCommandResult>(command);
+    const own = await this.runs.findStartedSessionForSystem(run.id, runSessionKey(run.id));
+    if (own.isNone() || own.unwrap().sessionId !== sessionId) throw new RunKeyTakenError(run.id);
+    return { kind: 'session', sessionId };
+  }
+
+  /**
+   * The vendor has no agent yet, which is final only once no request can still
+   * be on its way to it: until the claim lapses, the run is looked at again.
+   */
+  private async untilAnswered({ run, now }: RunTargetContext): Promise<RunRecovery> {
+    const claimedAt = await this.runs.findClaimedAtForSystem(run.id);
+    if (claimedAt.isNone()) return null;
+    const until = Time.fromDate(claimedAt.unwrap()).add(CLAIM_TTL);
+    return until.isAfter(Time.fromDate(now)) ? { kind: 'defer', until: until.toDate() } : null;
+  }
+
+  /** The automation as this run launches it: as it is now, unless a vendor was already asked. */
+  private async toLaunch({ run, automation }: RunTargetContext): Promise<AutomationEntity> {
+    return (await this.askedOfVendor(run)) ?? automation;
+  }
+
+  /** The automation as this run claimed it to ask a vendor; null when none may have been asked. */
+  private async askedOfVendor(run: AutomationRunEntity): Promise<AutomationEntity | null> {
+    const claimed = await this.automations.findOneClaimedByRunForSystem(run.id);
+    if (claimed.isNone()) return null;
+    const earlier = claimed.unwrap();
+    return isVendorPlace(sessionTargetOf(earlier).revision.place) ? earlier : null;
+  }
+
   /** The session a run that passed every guard starts, or why it cannot. */
-  private sessionOf(context: RunTargetContext): RunTargetDecision<RunSessionLaunch> {
-    const { automation, event } = context;
+  private sessionOf(
+    automation: AutomationEntity,
+    event: RunTargetContext['event'],
+  ): RunTargetDecision<RunSessionLaunch> {
     const { revision } = sessionTargetOf(automation);
     const prompt = composeRunPrompt(revision.prompt, event);
     if (prompt === null) return { kind: 'skip', reason: 'not_launchable', pause: null };
     try {
       return {
         kind: 'launch',
-        input: this.mapper.toSessionLaunch(
-          automation,
-          runCheckout(revision.repositories, event),
-          prompt,
-        ),
+        revisionId: revision.id,
+        input: toSessionLaunch(automation, runCheckout(revision.repositories, event), prompt),
       };
     } catch (error) {
       const refusal = this.refusalOf(error);

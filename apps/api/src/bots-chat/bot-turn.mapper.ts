@@ -13,13 +13,13 @@ import {
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type { BotEntity } from '../bots/domain/bot.entity';
 import { BotTurnOrmEntity, type BotTurnPlanLimitsRecord } from './database/bot-turn.orm-entity';
-import type { BotFollowUpEntity } from './domain/bot-follow-up.entity';
+import type { BotFollowUpEntity } from './domain/follow-ups/bot-follow-up.entity';
 import {
   BOT_CONTACT_CHATS,
   BotTurnEntity,
   type BotTurnPlanLimits,
   type BotTurnPlanWindow,
-} from './domain/bot-turn.entity';
+} from './domain/turns/bot-turn.entity';
 import { BotActivityResponseDto } from './dtos/bot-activity.response.dto';
 import { type BotTurnPlanLimitsDto, BotTurnResponseDto } from './dtos/bot-turn.response.dto';
 import type { CheckBack } from './infrastructure/bot-check-backs.port';

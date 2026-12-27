@@ -38,7 +38,11 @@ export class FindBotHttpController {
   @Version('1')
   @CheckPolicies({ action: 'read', subject: 'Bot' })
   @RequireScopes('bots:read')
-  @ApiOperation({ summary: 'Read a bot' })
+  @ApiOperation({
+    summary: 'Read a bot',
+    description:
+      'Its settings as they are now, and where it sits in the Employees list. Its soul and instructions, memory and skills are read on their own routes.',
+  })
   @ApiResponse({ status: 200, type: BotResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Bot not found', code: 'BOTS_001' })
   async find(

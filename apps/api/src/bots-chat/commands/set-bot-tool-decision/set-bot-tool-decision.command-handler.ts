@@ -1,13 +1,16 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotErrors } from '../../../bots/domain/bots.errors';
-import { BotToolboxFactory } from '../../application/bot-toolbox.factory';
+import {
+  BotsChatNotFoundError,
+  BotsChatToolPerCallError,
+  BotsChatToolUnknownError,
+} from '../../application/bots-chat-errors.factory';
+import { BotToolboxFactory } from '../../application/tools/bot-toolbox.factory';
 import { BOT_TOOL_PERMISSION_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotToolPermissionRepositoryPort } from '../../database/bot-tool-permission.repository.port';
-import { BotToolPermissionEntity } from '../../domain/bot-tool-permission.entity';
+import { BotToolPermissionEntity } from '../../domain/approvals/bot-tool-permission.entity';
 import { SetBotToolDecisionCommand } from './set-bot-tool-decision.command';
 
 /**
@@ -34,13 +37,13 @@ export class SetBotToolDecisionCommandHandler
       .listed()
       .flatMap(({ definition }) => definition.permissions)
       .find((traits) => traits.name === tool);
-    if (!listed) throw new AppError(BotErrors.TOOL_UNKNOWN, { detail: `No tool named ${tool}` });
+    if (!listed) throw new BotsChatToolUnknownError({ detail: `No tool named ${tool}` });
     if (decision === 'default') {
       await this.settings.clearDecision(bot.organizationId, bot.id, tool);
       return bot.id;
     }
     if (decision === 'allow' && listed.perCallOnly) {
-      throw new AppError(BotErrors.TOOL_PER_CALL, { detail: `${tool} asks on every call` });
+      throw new BotsChatToolPerCallError({ detail: `${tool} asks on every call` });
     }
     const permission = BotToolPermissionEntity.decide({
       organizationId: bot.organizationId,
@@ -50,7 +53,7 @@ export class SetBotToolDecisionCommandHandler
       userId: scope.userId,
     });
     if ((await this.settings.setDecision(permission)) === 'missing') {
-      throw new AppError(BotErrors.NOT_FOUND);
+      throw new BotsChatNotFoundError();
     }
     return bot.id;
   }

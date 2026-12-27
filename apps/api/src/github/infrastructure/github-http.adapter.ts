@@ -1,10 +1,22 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@oppenheimer/backend-cache';
-import { AppError, type RefusalReader, UpstreamLimiter } from '@oppenheimer/backend-core';
+import {
+  AppError,
+  fetchUpstream,
+  loggedStack,
+  type RefusalReader,
+  UpstreamLimiter,
+} from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import {
+  GithubRateLimitedError,
+  GithubUpstreamFailedError,
+  githubErrorOf,
+} from '../application/github-errors.factory';
 import { GithubErrors } from '../domain/github.errors';
 import { GITHUB_FETCH } from '../github.di-tokens';
+import type { GithubListRead } from './github-app.port';
 import type { GithubBucket } from './github-pulls.port';
 
 /** GitHub's REST API version, pinned so a future default cannot move under us. */
@@ -13,6 +25,8 @@ const API_VERSION = '2022-11-28';
 const USER_AGENT = 'oppenheimer-control-plane';
 /** A listing the picker is waiting on is worth failing fast rather than hanging. */
 const REQUEST_TIMEOUT_MS = 10_000;
+/** The largest answer read: a page of a hundred pull requests, each with its bodies and files, is well under it. */
+const MAX_ANSWER_BYTES = 32 * 1024 * 1024;
 const PAGE_SIZE = 100;
 
 /**
@@ -55,6 +69,12 @@ export interface GithubRequest {
   onUnauthorized?: () => Promise<void>;
 }
 
+/** One page of a list GitHub wraps in an object: its items, and how many it says there are in all. */
+export interface GithubListPage<T> {
+  items: T[] | undefined;
+  total: number | undefined;
+}
+
 /**
  * The only thing in this module that sends a request to GitHub. Both adapters
  * call it, so there is one `request()` and every call takes the same path
@@ -82,7 +102,7 @@ export class GithubHttp {
     cache?: CacheService,
   ) {
     this.fetch = fetchImpl ?? globalThis.fetch;
-    this.limiter = new UpstreamLimiter('GitHub', GithubErrors.RATE_LIMITED, cache, LIMITS);
+    this.limiter = new UpstreamLimiter('GitHub', GithubRateLimitedError, cache, LIMITS);
   }
 
   /**
@@ -106,77 +126,83 @@ export class GithubHttp {
     url: string,
     options: GithubRequest,
   ): Promise<{ body: T; link: string | null; headers: Headers }> {
-    let exchanged: Awaited<ReturnType<typeof this.limiter.exchange<Response>>>;
+    let answer: { status: number; headers: Headers; text: string; errorBody: string | null };
     try {
-      exchanged = await this.limiter.exchange(
+      const { response, errorBody } = await this.limiter.exchange(
         options.bucket,
         () =>
-          this.fetch(url, {
-            method: options.method ?? 'GET',
-            headers: {
-              accept: options.accept ?? 'application/vnd.github+json',
-              'x-github-api-version': API_VERSION,
-              'user-agent': USER_AGENT,
-              ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
-              ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+          fetchUpstream(
+            url,
+            {
+              method: options.method ?? 'GET',
+              headers: {
+                accept: options.accept ?? 'application/vnd.github+json',
+                'x-github-api-version': API_VERSION,
+                'user-agent': USER_AGENT,
+                ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+                ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+              },
+              body: options.body === undefined ? undefined : JSON.stringify(options.body),
             },
-            body: options.body === undefined ? undefined : JSON.stringify(options.body),
-            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-          }),
+            {
+              timeoutMs: REQUEST_TIMEOUT_MS,
+              maxBytes: MAX_ANSWER_BYTES,
+              fetch: this.fetch,
+            },
+          ),
         readSecondaryLimit,
       );
+      const { status, headers } = response;
+      answer = { status, headers, text: errorBody ?? (await response.text()), errorBody };
     } catch (error) {
       if (error instanceof AppError) throw error;
-      // A timeout, a DNS failure, a reset: GitHub did not answer at all, which is
-      // never a 4xx no matter what the call site expected.
+      // A timeout, a DNS failure, a reset, a body cut off or over the cap: there is
+      // no whole answer, which is never a 4xx no matter what the call site expected.
       this.logger.warn(
         { message: 'GitHub could not be reached', url: pathOf(url) },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
-      throw new AppError(GithubErrors.UPSTREAM_FAILED, {
+      throw new GithubUpstreamFailedError({
         detail: 'GitHub could not be reached.',
         extensions: { upstreamStatus: null },
+        cause: error,
       });
     }
 
-    const { response, errorBody } = exchanged;
+    const { status, headers, text, errorBody } = answer;
     if (errorBody !== null) {
       this.logger.warn({
         message: 'GitHub rejected a request',
         url: pathOf(url),
-        status: response.status,
+        status,
       });
-      if (response.status === 401 && options.onUnauthorized) {
+      if (status === 401 && options.onUnauthorized) {
         await options
           .onUnauthorized()
           .catch((error: unknown) =>
             this.logger.warn(
               { message: 'A refused GitHub credential could not be marked', url: pathOf(url) },
-              error instanceof Error ? error.stack : String(error),
+              loggedStack(error),
             ),
           );
       }
       const named =
-        options.onStatus?.[response.status] ??
-        (response.status === 401 ? options.unauthorized : GithubErrors.UPSTREAM_FAILED);
-      throw new AppError(named, {
+        options.onStatus?.[status] ??
+        (status === 401 ? options.unauthorized : GithubErrors.UPSTREAM_FAILED);
+      throw githubErrorOf(named, {
         detail: messageOf(errorBody) ?? 'GitHub answered this request with an error.',
-        extensions: { upstreamStatus: response.status },
+        extensions: { upstreamStatus: status },
       });
     }
 
-    const text = await response.text();
-    return {
-      body: (text ? JSON.parse(text) : {}) as T,
-      link: response.headers.get('link'),
-      headers: response.headers,
-    };
+    return { body: parsed(text, status) as T, link: headers.get('link'), headers };
   }
 
   /**
    * Every page GitHub offers, up to `maxPages`. `Link` comes from upstream, so
    * the cap is what stops a malformed or self-referential header from looping.
    * With `enough`, it also stops once what `pick` kept reaches that many.
+   * Either way `stoppedShort` says GitHub had another page.
    */
   async paginate<T>(
     url: string,
@@ -184,7 +210,57 @@ export class GithubHttp {
     pick: (body: unknown) => T[],
     maxPages: number,
     enough = Number.POSITIVE_INFINITY,
+  ): Promise<GithubListRead<T>> {
+    const { items, next } = await this.walk(url, options, pick, maxPages, enough);
+    return { items, stoppedShort: next !== undefined };
+  }
+
+  /**
+   * The whole list or a refusal, for a reader that would take part of it for
+   * all of it. `GITHUB_009` when `maxPages` did not reach its end, when GitHub
+   * counts more than its pages gave, or when a page came without its list. Items
+   * are counted by `id`: one that moved between two pages' reads repeats a
+   * neighbour and is itself missed, with as many items as GitHub counts. A first
+   * page that already counts past `maxPages` is refused there, so a list
+   * that can never be read whole costs one request a try and not all of them.
+   */
+  async paginateWhole<T extends { id?: number }>(
+    url: string,
+    options: GithubRequest,
+    read: (body: unknown) => GithubListPage<T>,
+    maxPages: number,
   ): Promise<T[]> {
+    let total = 0;
+    const { items, next } = await this.walk(
+      url,
+      options,
+      (body) => {
+        const page = read(body);
+        if (!Array.isArray(page.items)) throw this.incomplete(url, 'a page without its list');
+        total = page.total ?? total;
+        if (total > maxPages * PAGE_SIZE) {
+          throw this.incomplete(url, `${total} items, more than are read`);
+        }
+        return page.items;
+      },
+      maxPages,
+    );
+    if (next) throw this.incomplete(url, `more than ${maxPages} pages`);
+    const distinct = [...new Map(items.map((item) => [item.id ?? item, item])).values()];
+    if (distinct.length < total) {
+      throw this.incomplete(url, `${distinct.length} of ${total} items`);
+    }
+    return distinct;
+  }
+
+  /** Follows `Link` for at most `maxPages`; `next` is the page it stopped short of, if any. */
+  private async walk<T>(
+    url: string,
+    options: GithubRequest,
+    pick: (body: unknown) => T[],
+    maxPages: number,
+    enough = Number.POSITIVE_INFINITY,
+  ): Promise<{ items: T[]; next: string | undefined }> {
     const items: T[] = [];
     let next: string | undefined = `${url}${url.includes('?') ? '&' : '?'}per_page=${PAGE_SIZE}`;
     for (let page = 0; page < maxPages && next && items.length < enough; page += 1) {
@@ -192,7 +268,15 @@ export class GithubHttp {
       items.push(...pick(body));
       next = nextPageUrl(link);
     }
-    return items;
+    return { items, next };
+  }
+
+  private incomplete(url: string, what: string): AppError {
+    this.logger.warn({ message: 'GitHub did not give a whole list', url: pathOf(url), what });
+    return new GithubUpstreamFailedError({
+      detail: `GitHub did not give the whole list: ${what}.`,
+      extensions: { upstreamStatus: 200 },
+    });
   }
 }
 
@@ -200,6 +284,20 @@ export class GithubHttp {
 const readSecondaryLimit: RefusalReader = (errorBody) => ({
   limited: SECONDARY_LIMIT.test(messageOf(errorBody) ?? ''),
 });
+
+/** A success's JSON, `{}` for none; one that will not parse is GitHub failing, not this API. */
+function parsed(text: string, status: number): unknown {
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new GithubUpstreamFailedError({
+      detail: 'GitHub answered with a body that is not JSON.',
+      extensions: { upstreamStatus: status },
+      cause: error,
+    });
+  }
+}
 
 /** GitHub's own sentence for a refusal. Never read from a successful response. */
 function messageOf(errorBody: string): string | undefined {

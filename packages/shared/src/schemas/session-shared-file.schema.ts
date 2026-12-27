@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { instantSchema } from './scalars.js';
 
 /**
  * A file an agent shared from its session (`runner sessions send-file`): logged
@@ -40,7 +41,7 @@ export type FileSharedPayload = z.infer<typeof fileSharedPayloadSchema>;
 
 /** What the session keeps: each shared file and when it was logged. */
 export const sessionSharedFileSchema = fileSharedPayloadSchema.extend({
-  at: z.string().datetime(),
+  at: instantSchema,
 });
 
 export type SessionSharedFile = z.infer<typeof sessionSharedFileSchema>;

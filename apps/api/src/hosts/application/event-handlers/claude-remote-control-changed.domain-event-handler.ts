@@ -20,7 +20,7 @@ export class ClaudeRemoteControlChangedDomainEventHandler {
     private readonly remoteControl: HostRemoteControlPort,
   ) {}
 
-  @OnEvent(ClaudeRemoteControlChangedDomainEvent.name)
+  @OnEvent(ClaudeRemoteControlChangedDomainEvent.name, { suppressErrors: false })
   async handle(event: Changed): Promise<void> {
     await this.remoteControl.sendToOwner(event.aggregateId);
   }

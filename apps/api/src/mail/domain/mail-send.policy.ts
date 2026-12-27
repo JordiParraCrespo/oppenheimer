@@ -5,6 +5,7 @@ import {
   MAIL_SENDS_PER_DAY,
   type MailPlanAttachment,
 } from '@oppenheimer/shared';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import type { MailSendStatus } from './mail-send.entity';
 
 /**
@@ -49,7 +50,7 @@ export function priorSendRefusal(status: MailSendStatus): string | null {
 
 /** The window the daily cap counts over. */
 export function dayBefore(now: Date): Date {
-  return new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  return Time.fromDate(now).subtract(Duration.days(1)).toDate();
 }
 
 /** What a bot asks to write: a new message, an answer, or a forward. */
@@ -82,8 +83,8 @@ export type MailLocalFiles = ReadonlyMap<string, Buffer>;
 export function scheduleRefusal(at: Date, now: Date): string | null {
   if (Number.isNaN(at.getTime())) return 'Not a time';
   if (at.getTime() <= now.getTime()) return 'That time has passed';
-  const latest = now.getTime() + MAIL_SCHEDULE_MAX_DAYS * 24 * 60 * 60 * 1000;
-  return at.getTime() > latest
+  const latest = Time.fromDate(now).add(Duration.days(MAIL_SCHEDULE_MAX_DAYS));
+  return Time.fromDate(at).isAfter(latest)
     ? `More than ${MAIL_SCHEDULE_MAX_DAYS} days ahead; a bot schedules at most that far`
     : null;
 }

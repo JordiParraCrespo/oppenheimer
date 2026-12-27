@@ -1,16 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { UserDeactivatedDomainEvent } from '../../domain/events/user-deactivated.domain-event';
+import { UserDeactivatedDomainEvent } from '../../domain/events/user-deactivated.domain-event';
 import type { AccountSessionsPort } from '../account-sessions.port';
 import { UserDeactivatedDomainEventHandler } from '../event-handlers/user-deactivated.domain-event-handler';
+
+/** The event as the outbox relay delivers it: its payload, a plain object, not the class. */
+const delivered = (): UserDeactivatedDomainEvent => ({
+  ...new UserDeactivatedDomainEvent({ aggregateId: 'user-uuid', reason: 'Account deactivated' }),
+});
 
 describe('UserDeactivatedDomainEventHandler', () => {
   it("revokes the deactivated account's sessions once", async () => {
     const sessions: AccountSessionsPort = { revokeAll: vi.fn().mockResolvedValue(undefined) };
     const handler = new UserDeactivatedDomainEventHandler(sessions);
 
-    // The outbox relay delivers the payload, a plain object, not the class.
-    const payload = { aggregateId: 'user-uuid', reason: 'Account deactivated' };
-    await handler.handle(payload as unknown as UserDeactivatedDomainEvent);
+    await handler.handle(delivered());
 
     expect(sessions.revokeAll).toHaveBeenCalledExactlyOnceWith('user-uuid');
   });
@@ -21,8 +24,6 @@ describe('UserDeactivatedDomainEventHandler', () => {
     };
     const handler = new UserDeactivatedDomainEventHandler(sessions);
 
-    await expect(
-      handler.handle({ aggregateId: 'user-uuid' } as unknown as UserDeactivatedDomainEvent),
-    ).rejects.toThrow('database unavailable');
+    await expect(handler.handle(delivered())).rejects.toThrow('database unavailable');
   });
 });

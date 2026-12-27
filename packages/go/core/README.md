@@ -44,6 +44,29 @@ only the standard library.
 - Text measured and cut the way a JavaScript schema on the other end counts
   it, in UTF-16 code units: `Len`, `Fit(s, n)` (never splits a character),
   `Cut(text, max, mark)` (replaces invalid UTF-8, ends a cut text with mark).
+  `FitBytes(s, n)` is `Fit` for a bound counted in bytes.
+
+`atomicfile/atomicfile.go`
+
+- `Write(path, data, mode)` replaces a file whole: a temporary file beside
+  it, flushed to disk, then renamed over it. A power cut leaves the old
+  content or the new one. `WriteUnflushed` skips the flush, only for a live
+  status that is rewritten within seconds and worth nothing after a reboot.
+
+`retry/retry.go`
+
+- `Backoff{Steps, Jitter}`: `Next()` is the wait after one more failure,
+  climbing `Steps` and staying on the last; `Reset()` starts over.
+  `Doubling(first, last)` builds the steps. `Wait(ctx, d)` waits, or returns
+  ctx's error as soon as it ends.
+
+`lifecycle/lifecycle.go`
+
+- `New(logger, budget)` is a group of `Part{Name, Start, Run, Stop,
+  Critical}`. `Run(ctx)` starts them in the order added and, once ctx or a
+  critical part ends, stops them in reverse, each after the one before it has
+  stopped. The whole stop has one budget; a part that outlasts it is named in
+  the error.
 
 `batch/batch.go`
 

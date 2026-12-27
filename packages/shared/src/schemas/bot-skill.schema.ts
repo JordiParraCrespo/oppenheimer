@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Duration } from '../time/index.js';
 
 /**
  * A bot's skills (from OpenClaw's and Grok Bot's): a reusable way of doing one
@@ -264,7 +265,7 @@ export const BOT_LOOP_INTERVAL_MIN_MINUTES = 1;
 export const BOT_LOOP_INTERVAL_MAX_MINUTES = 1_440;
 /** How far ahead a self-paced loop's next run may be. */
 export const BOT_LOOP_SELF_PACED_MAX_MINUTES = 60;
-export const BOT_LOOP_LIFETIME_MS = 3 * 24 * 60 * 60 * 1_000;
+export const BOT_LOOP_LIFETIME_MS = Duration.days(3).toMilliseconds();
 
 /** What `/loop` with no prompt runs, as Claude Code's runs its maintenance prompt. */
 export const BOT_LOOP_CHECK_IN_PROMPT =

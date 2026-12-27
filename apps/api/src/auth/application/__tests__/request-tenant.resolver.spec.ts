@@ -1,7 +1,9 @@
-import type { ExecutionContext } from '@nestjs/common';
+import { SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { toResourceScope } from '@oppenheimer/shared';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { httpContext } from '../../../__tests__/http-context.spec-support';
 import {
   ORGANIZATION_PARAM_KEY,
   type OrganizationScope,
@@ -11,11 +13,6 @@ import { RequestTenantResolver } from '../request-tenant.resolver';
 
 const ORG_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-
-const context = {
-  getHandler: () => () => undefined,
-  getClass: () => class {},
-} as unknown as ExecutionContext;
 
 /** A token restricted to `organizationIds`. */
 const tokenFor = (organizationIds: string[]): ScopeContext => ({
@@ -39,20 +36,16 @@ const tokenFor = (organizationIds: string[]): ScopeContext => ({
 });
 
 describe('RequestTenantResolver', () => {
-  let metadata: Record<string, unknown>;
+  let context: ExecutionContextHost;
   let resolver: RequestTenantResolver;
 
   const scopedBy = (scope: OrganizationScope) => {
-    metadata[ORGANIZATION_PARAM_KEY] = scope;
+    SetMetadata(ORGANIZATION_PARAM_KEY, scope)(context.getHandler());
   };
 
   beforeEach(() => {
-    metadata = {};
-    const reflector = new Reflector();
-    vi.spyOn(reflector, 'getAllAndOverride').mockImplementation(
-      ((key: string) => metadata[key]) as never,
-    );
-    resolver = new RequestTenantResolver(reflector);
+    context = httpContext({}, { handler: () => undefined });
+    resolver = new RequestTenantResolver(new Reflector());
   });
 
   describe('on a route that names its organization in the path', () => {

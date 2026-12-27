@@ -4,8 +4,9 @@ import {
   type GoogleCalendarEventResponseDto,
   heyApiSdk,
 } from '@oppenheimer/api-client';
-import { callApi } from '@oppenheimer/frontend-core';
+import { callApi } from '@oppenheimer/frontend-core/kernel';
 import { injectable } from 'inversify';
+import { readEvery } from '../read-every';
 import { CalendarErrors } from './calendar.errors';
 import {
   CalendarEventEntity,
@@ -48,7 +49,9 @@ function toEvent(
 export class CalendarRepository {
   findEvents(range: CalendarRange): Promise<CalendarEventEntity[]> {
     return callApi(CalendarErrors.FETCH_EVENTS_FAILED, async (api) => {
-      const data = await api.body(heyApiSdk.findCalendarEvents({ query: range }));
+      const data = await readEvery(api, (query) =>
+        heyApiSdk.findCalendarEventsPage({ query: { ...range, ...query } }),
+      );
       return data.map(toEvent);
     });
   }

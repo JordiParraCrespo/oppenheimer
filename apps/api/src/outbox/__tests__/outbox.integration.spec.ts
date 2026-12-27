@@ -1,4 +1,9 @@
-import { type OutboxMessageRecord, OutboxRelay, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type OutboxMessageRecord,
+  OutboxMessageSchema,
+  OutboxRelay,
+  OutboxService,
+} from '@oppenheimer/backend-ddd';
 import { DataSource } from 'typeorm';
 import { createTestDatabase } from '../../__tests__/integration-services';
 
@@ -22,7 +27,11 @@ describe('the outbox table (integration)', () => {
 
   beforeAll(async () => {
     const db = await createTestDatabase();
-    dataSource = new DataSource({ type: 'postgres', url: db.url });
+    dataSource = new DataSource({
+      type: 'postgres',
+      url: db.url,
+      entities: [OutboxMessageSchema],
+    });
     await dataSource.initialize();
     outbox = new OutboxService(dataSource);
   }, 180000);
@@ -124,6 +133,45 @@ describe('the outbox table (integration)', () => {
       const ids = [...a, ...b].map((row) => row.id);
       expect(a.length + b.length).toBe(20);
       expect(new Set(ids).size).toBe(ids.length);
+    });
+  });
+
+  describe('stageJobs', () => {
+    const jobs = (count: number, badAt: number | null = null) =>
+      Array.from({ length: count }, (_, n) => ({
+        queue: 'automation-runs',
+        jobName: 'dispatch-run',
+        // Postgres refuses a NUL inside jsonb: a row the database will not take.
+        payload: { n, text: n === badAt ? 'a\u0000b' : 'fine' },
+        reason: 'a sweep owes it',
+        correlationId: null,
+      }));
+    const stored = async () => {
+      const [{ count }]: { count: number }[] = await dataSource.query(
+        `SELECT count(*)::int AS count FROM "outbox_message" WHERE "topic" = 'automation-runs'`,
+      );
+      return count;
+    };
+
+    beforeEach(() => dataSource.query(`TRUNCATE "outbox_message"`));
+
+    // What breaks this: chunks committed on their own, so a sweep whose middle
+    // chunk fails leaves half its jobs staged and its claim undone, and the next
+    // sweep stages that half twice.
+    it('takes every chunk and the claim beside them back when a middle one fails, and stages all on the retry', async () => {
+      await dataSource.query(`CREATE TABLE IF NOT EXISTS "sweep_claim" ("at" timestamptz)`);
+      const sweep = (batch: ReturnType<typeof jobs>) =>
+        outbox.transaction(async (manager) => {
+          await manager.query(`INSERT INTO "sweep_claim" VALUES (now())`);
+          await outbox.stageJobs(manager, batch);
+        });
+      const claims = async () => (await dataSource.query(`SELECT 1 FROM "sweep_claim"`)).length;
+
+      await expect(sweep(jobs(1200, 700))).rejects.toThrow();
+      expect([await stored(), await claims()]).toEqual([0, 0]);
+
+      await sweep(jobs(1200));
+      expect([await stored(), await claims()]).toEqual([1200, 1]);
     });
   });
 

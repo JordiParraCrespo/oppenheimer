@@ -27,7 +27,7 @@ export interface MilestoneListPage {
 /** A create answered by the milestone an earlier request with the same idempotency key made. */
 export type MilestoneInsertOutcome = 'inserted' | { existingId: string };
 
-/** `version-conflict` when the writer named a version the row no longer holds; nothing changed. */
+/** `version-conflict` when the row no longer holds the version the write needs; nothing changed. */
 export type MilestoneWriteOutcome = 'saved' | 'version-conflict';
 
 /**
@@ -52,8 +52,10 @@ export interface MilestoneRepositoryPort {
   progressOf(milestone: MilestoneEntity): Promise<MilestoneProgress>;
   insert(milestone: MilestoneEntity): Promise<MilestoneInsertOutcome>;
   /**
-   * Write the name, target date and project. A new project carries the milestone's tasks
+   * Write the name, dates and project. A new project carries the milestone's tasks
    * with it in the same statement, through their milestone key's `ON UPDATE CASCADE`.
+   * Always only over the version `milestone` was read at, named or not, as
+   * `TaskRepositoryPort.saveFields` does.
    */
   save(milestone: MilestoneEntity): Promise<MilestoneWriteOutcome>;
   /** Delete the milestone. Its tasks stay, with no milestone. */

@@ -1,10 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
-import { BotErrors } from '../../../bots/domain/bots.errors';
+import { BotsChatApprovalNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_APPROVAL_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
-import type { BotApprovalEntity } from '../../domain/bot-approval.entity';
+import type { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
 import { FindBotApprovalQuery } from './find-bot-approval.query';
 
 /** One approval of a bot in the caller's workspace: what a decision answers with. */
@@ -19,7 +19,7 @@ export class FindBotApprovalQueryHandler
   async execute({ scope, botId, approvalId }: FindBotApprovalQuery): Promise<BotApprovalEntity> {
     return requireFound(
       await this.approvals.findOne(scope, botId, approvalId),
-      BotErrors.APPROVAL_NOT_FOUND,
+      BotsChatApprovalNotFoundError,
     );
   }
 }

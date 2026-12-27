@@ -1,5 +1,6 @@
 import { ATTACH_CLOSE_CODES } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
+import { ScriptedSocket } from '../../../sessions/stream/__tests__/scripted-socket';
 import { AttachDesktopConnection, type DesktopState } from '../desktop-connection';
 
 /**
@@ -10,50 +11,19 @@ import { AttachDesktopConnection, type DesktopState } from '../desktop-connectio
  * of the host rather than assumed.
  */
 
-class FakeSocket {
-  readonly sent: (string | BufferSource)[] = [];
-  readyState = 0;
-  binaryType = 'blob';
-  onmessage: ((event: { data: unknown }) => void) | null = null;
-  onclose: ((event: { code: number; reason: string; wasClean: boolean }) => void) | null = null;
-  constructor(
-    readonly url: string,
-    readonly protocols: string[],
-  ) {}
-  send(data: string | BufferSource) {
-    this.sent.push(data);
-  }
-  close() {
-    this.readyState = 3;
-  }
-  open() {
-    this.readyState = WebSocket.OPEN;
-  }
-  text(message: unknown) {
-    this.onmessage?.({ data: JSON.stringify(message) });
-  }
-  bytes(text: string) {
-    this.onmessage?.({ data: new TextEncoder().encode(text).buffer });
-  }
-  drop(code: number) {
-    this.readyState = 3;
-    this.onclose?.({ code, reason: '', wasClean: false });
-  }
-}
-
 async function connect() {
-  const sockets: FakeSocket[] = [];
+  const sockets: ScriptedSocket[] = [];
   const connection = new AttachDesktopConnection({
     issueTicket: vi.fn().mockResolvedValue({ ticket: 'tk', url: '/api/v1/relay/desktop' }),
     apiBaseUrl: 'https://api.example.com',
     socketFactory: (url, protocols) => {
-      const socket = new FakeSocket(url, protocols);
+      const socket = new ScriptedSocket(url, protocols);
       sockets.push(socket);
-      return socket as unknown as WebSocket;
+      return socket;
     },
   });
   await vi.waitFor(() => expect(sockets).toHaveLength(1));
-  const socket = sockets[0] as FakeSocket;
+  const socket = sockets[0] as ScriptedSocket;
   socket.open();
   const states: DesktopState[] = [];
   connection.onState((state) => states.push(state));

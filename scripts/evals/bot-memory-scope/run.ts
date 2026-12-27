@@ -37,15 +37,15 @@ import {
   type DreamFact,
   factRefs,
   readDream,
-} from '../../../apps/api/src/bots-chat/domain/bot-dream.policy';
+} from '../../../apps/api/src/bots-chat/domain/memory/bot-dream.policy';
 import {
   REMEMBER_DESCRIPTION,
   REMEMBER_MEMORY,
   REMEMBER_MEMORY_HINT,
   REMEMBER_TIER_HINT,
-} from '../../../apps/api/src/bots-chat/domain/bot-memory.policy';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
+} from '../../../apps/api/src/bots-chat/domain/memory/bot-memory.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
 import {
   arg,
   type EvalTool,

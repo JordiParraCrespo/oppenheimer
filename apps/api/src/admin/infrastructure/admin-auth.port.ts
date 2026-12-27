@@ -51,6 +51,9 @@ export interface AdminAuthPort {
     newPassword: string,
   ): Promise<AdminSuccessResponseDto>;
 
+  /** Refuses (`ADMIN_*`) a caller the admin plugin does not let list an account's sessions. */
+  assertMayListSessions(headers: IncomingHttpHeaders): Promise<void>;
+
   /** The account's live sessions, newest first. Never their tokens: those are credentials. */
   listSessions(headers: IncomingHttpHeaders, userId: string): Promise<AdminSessionResponseDto[]>;
   /**

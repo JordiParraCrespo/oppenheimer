@@ -1,3 +1,4 @@
+import { inboxMarkRepositoryFake } from '../../../__tests__/inbox-ports.spec-support';
 import type { InboxMarkRepositoryPort } from '../../../database/inbox-mark.repository.port';
 import type { InboxMarkEntity } from '../../../domain/inbox-mark.entity';
 import { PutInboxMarkCommand } from '../put-inbox-mark.command';
@@ -10,7 +11,7 @@ import { PutInboxMarkCommandHandler } from '../put-inbox-mark.command-handler';
  */
 function setup() {
   const marks: Pick<InboxMarkRepositoryPort, 'upsert'> = { upsert: vi.fn(async () => undefined) };
-  return { marks, handler: new PutInboxMarkCommandHandler(marks as InboxMarkRepositoryPort) };
+  return { marks, handler: new PutInboxMarkCommandHandler(inboxMarkRepositoryFake(marks)) };
 }
 
 function command(overrides: Partial<ConstructorParameters<typeof PutInboxMarkCommand>[0]> = {}) {

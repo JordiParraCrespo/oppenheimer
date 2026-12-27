@@ -1,0 +1,20 @@
+diff --git a/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts b/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts
+index 3dc61c6f..13f4b39f 100644
+--- a/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts
++++ b/apps/api/src/automations/application/event-handlers/project-restored.domain-event-handler.ts
+@@ -6,6 +6,7 @@ import { ProjectRestoredDomainEvent } from '../../../projects/domain/events/proj
+ import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
+ import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
+ import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
++import { AutomationRepository } from '../../database/automation.repository';
+ import { AutomationVersionConflictError } from '../automation-errors.factory';
+ 
+ /**
+@@ -18,6 +19,7 @@ import { AutomationVersionConflictError } from '../automation-errors.factory';
+  */
+ @Injectable()
+ export class ProjectRestoredResumesAutomationsDomainEventHandler {
++  static readonly adapter = AutomationRepository.name;
+   private readonly logger = new Logger(ProjectRestoredResumesAutomationsDomainEventHandler.name);
+ 
+   constructor(

@@ -45,8 +45,9 @@ func (h *linkHandler) create(ctx context.Context, m link.SessionCreate) {
 	)
 	// A create sent again for a session this host already holds (a redelivery,
 	// a reconnect) makes nothing new, so it pulls nothing: its files were
-	// pulled once, and a parked file is handed over only once.
-	if _, notHeld := h.view().Get(m.SessionID); notHeld != nil {
+	// pulled once, and a parked file is handed over only once. The same goes
+	// for a create an earlier runner pulled for and did not finish.
+	if !h.view().HoldsFiles(m.SessionID) {
 		in.Files, err = h.pullCreateFiles(ctx, m.Images)
 	}
 	if err != nil {

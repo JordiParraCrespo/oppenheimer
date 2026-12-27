@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
-import type { HostEntity, HostPairing } from '../../modules/hosts/host.entity';
+import { HostEntity, type HostPairing } from '../../modules/hosts/host.entity';
 import { hostsKeys } from '../hosts.keys';
 import {
   useCurrentPairing,
@@ -28,16 +28,17 @@ import { fakeKernel } from './fake-kernel';
  * the pairing subtree, whose detail mints on every refetch.
  */
 
-class Host {
-  constructor(
-    public readonly id: string,
-    public readonly name: string,
-    public readonly online: boolean,
-  ) {}
-}
+const AT = new Date('2026-10-01T09:00:00Z');
 const host = (id: string, name = id, online = true) =>
-  new Host(id, name, online) as unknown as HostEntity;
-const pairing = (id: string) => ({ id, installCommand: `install ${id}` }) as unknown as HostPairing;
+  new HostEntity(id, name, online, null, null, null, null, null, AT);
+const pairing = (id: string): HostPairing => ({
+  id,
+  installCommand: `install ${id}`,
+  agentPrompt: `Pair this machine with ${id}`,
+  installScriptSha256: null,
+  expiresAt: AT,
+  redeemedHostId: null,
+});
 
 function setup(service: Record<string, unknown>) {
   const app = fakeKernel({ [TOKENS.HostsRepository]: service });
@@ -189,24 +190,32 @@ describe('usePairingTokens', () => {
 });
 
 describe('host writes', () => {
+  /** What a screen passes a write hook: its own step once the write settled. */
+  interface WriteOptions {
+    onSuccess: () => void;
+  }
   const cases = [
     {
       name: 'remove',
       method: 'remove',
-      hook: useRemoveHost,
-      variables: { id: 'h-1', wipe: true },
+      useWrite: (options: WriteOptions) => {
+        const { mutateAsync } = useRemoveHost(options);
+        return () => mutateAsync({ id: 'h-1', wipe: true });
+      },
       called: ['h-1', true],
     },
     {
       name: 'rename',
       method: 'rename',
-      hook: useRenameHost,
-      variables: { id: 'h-1', name: 'Studio' },
+      useWrite: (options: WriteOptions) => {
+        const { mutateAsync } = useRenameHost(options);
+        return () => mutateAsync({ id: 'h-1', name: 'Studio' });
+      },
       called: ['h-1', 'Studio'],
     },
   ] as const;
 
-  for (const { name, method, hook, variables, called } of cases) {
+  for (const { name, method, useWrite, called } of cases) {
     it(`${name} leaves the host list stale, not the pairing tokens, then runs the caller's onSuccess`, async () => {
       const service = { [method]: vi.fn().mockResolvedValue(host('h-1', 'Studio')) };
       const { wrapper, queryClient } = setup(service);
@@ -217,12 +226,11 @@ describe('host writes', () => {
       const onSuccess = vi.fn(() => {
         staleWhenCalled = queryClient.getQueryState(hostsKeys.list())?.isInvalidated;
       });
-      const useHook = hook as unknown as (options: { onSuccess: typeof onSuccess }) => {
-        mutateAsync: (variables: unknown) => Promise<unknown>;
-      };
-      const { result } = renderHook(() => useHook({ onSuccess }), { wrapper });
+      const { result } = renderHook(() => useWrite({ onSuccess }), { wrapper });
 
-      await act(() => result.current.mutateAsync(variables));
+      await act(async () => {
+        await result.current();
+      });
 
       expect(service[method]).toHaveBeenCalledWith(...called);
       expect(onSuccess).toHaveBeenCalledTimes(1);

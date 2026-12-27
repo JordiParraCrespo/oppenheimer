@@ -1,10 +1,13 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { SessionReaderPort } from '../../database/session.repository.port';
-import { ProfileErrors } from '../../domain/profile.errors';
 import type { ProfileAuthPort } from '../../infrastructure/profile-auth.port';
 import { PROFILE_AUTH, SESSION_READER } from '../../profile.di-tokens';
+import {
+  ProfileCannotRevokeCurrentSessionError,
+  ProfileSessionNotFoundError,
+} from '../../profile-error.mapper';
 import { RevokeSessionCommand } from './revoke-session.command';
 
 /**
@@ -23,15 +26,15 @@ export class RevokeSessionCommandHandler implements ICommandHandler<RevokeSessio
 
   async execute(command: RevokeSessionCommand): Promise<void> {
     if (command.currentSessionId && command.sessionId === command.currentSessionId) {
-      throw new AppError(ProfileErrors.CANNOT_REVOKE_CURRENT_SESSION, {
+      throw new ProfileCannotRevokeCurrentSessionError({
         detail: 'Use sign-out to end the session you are currently using.',
       });
     }
 
     const found = await this.sessions.findOneById(command.sessionId);
-    const session = requireFound(found, ProfileErrors.SESSION_NOT_FOUND);
+    const session = requireFound(found, ProfileSessionNotFoundError);
     if (session.userId !== command.userId) {
-      throw new AppError(ProfileErrors.SESSION_NOT_FOUND);
+      throw new ProfileSessionNotFoundError();
     }
 
     await this.profileAuth.revokeSession(command.headers, session.token);

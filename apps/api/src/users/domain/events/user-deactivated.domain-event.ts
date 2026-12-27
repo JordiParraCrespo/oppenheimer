@@ -1,4 +1,4 @@
-import { DomainEvent } from '@oppenheimer/backend-ddd';
+import { DomainEvent } from '@oppenheimer/backend-ddd/domain';
 
 /**
  * Raised when an active account is deactivated. The access rule already

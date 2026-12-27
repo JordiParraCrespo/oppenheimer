@@ -1,15 +1,16 @@
+import { Duration, Time } from '@oppenheimer/backend-core';
 import { zonedWallTimeToInstant } from '@oppenheimer/shared/automations';
-import { promptText } from './domain/bot-prompt-text.policy';
 import type {
   WeatherForecast,
   WeatherInstant,
   WeatherInterval,
   WeatherValue,
   WeatherWarning,
-} from './domain/weather-forecast.policy';
+} from './domain/places/weather-forecast.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
 import { xmlElements, xmlFirstText, xmlTextOf } from './infrastructure/aemet-xml.util';
 
-const HOUR = 3_600_000;
+const HOUR = Duration.hours(1).toMilliseconds();
 
 /** A feed that is not what AEMET publishes: its shape changed, or the body is not the feed. */
 export class AemetFeedUnreadableError extends Error {}
@@ -116,7 +117,7 @@ export class AemetForecastMapper {
       };
       hourly('temperatura', (at, value) => temperature.push({ at, value }));
       const accumulated = (list: WeatherInterval[]) => (start: Date, value: WeatherValue) =>
-        list.push({ start, end: new Date(start.getTime() + HOUR), value });
+        list.push({ start, end: Time.fromDate(start).add(Duration.hours(1)).toDate(), value });
       hourly('precipitacion', accumulated(precipitation));
       hourly('racha_max', accumulated(gust));
       for (const item of xmlElements(element.inner, 'prob_precipitacion')) {

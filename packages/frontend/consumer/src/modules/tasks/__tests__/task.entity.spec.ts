@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { taskEntity } from '../../../testing';
 import { compareRank, MilestoneEntity, TaskEntity } from '../task.entity';
 
 const task = (
@@ -9,21 +10,17 @@ const task = (
     sessions: TaskEntity['sessions'];
   }>,
 ) =>
-  new TaskEntity(
-    't',
-    'p',
-    null,
-    overrides.status ?? 'todo',
-    overrides.rank ?? 'V',
-    'Title',
-    '',
-    overrides.dueDate ?? null,
-    null,
-    null,
-    overrides.sessions ?? [],
-    new Date(),
-    new Date(),
-  );
+  taskEntity({
+    id: 't',
+    projectId: 'p',
+    status: overrides.status ?? 'todo',
+    rank: overrides.rank ?? 'V',
+    title: 'Title',
+    dueDate: overrides.dueDate ?? null,
+    sessions: overrides.sessions ?? [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
 
 /**
  * What the board reads off a task. A regression here shows a Done task as

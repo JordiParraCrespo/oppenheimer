@@ -1,12 +1,15 @@
 import { MAX_SESSION_CHECKOUTS } from '@oppenheimer/shared';
 import { Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { ProjectLookupPort } from '../../../../projects/application/project-lookup.port';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
-import type { SessionLaunchSpecFactory } from '../../../application/session-launch.factory';
+import { projectLookupFake } from '../../../../projects/__tests__/projects-ports.spec-support';
+import { ProjectEntity } from '../../../../projects/domain/project.entity';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
+import {
+  sessionLaunchSpecFactoryFake,
+  sessionPlanFactoryFake,
+} from '../../../__tests__/sessions-collaborators.spec-support';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { SessionLoaderResolver } from '../../../application/session-loader.resolver';
-import type { SessionPlanFactory } from '../../../application/session-plan.factory';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { SessionCheckoutEntity } from '../../../domain/session-checkout.entity';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { AddCheckoutCommand } from '../add-checkout.command';
@@ -26,6 +29,13 @@ const SCOPE = {
   grants: new Map(),
   bypass: false,
 };
+
+const PROJECT = ProjectEntity.createNew({
+  organizationId: 'org-acme',
+  name: 'xrp',
+  slug: 'xrp',
+  repositories: [],
+});
 
 function checkoutOf(work: WorkSessionEntity, index: number) {
   return SessionCheckoutEntity.createNew({
@@ -54,27 +64,26 @@ function sessionWithRepositories(count: number) {
 }
 
 function harness(work: WorkSessionEntity) {
-  const sessions = {
-    findOneById: vi.fn().mockResolvedValue(Some(work)),
-    insertCheckout: vi.fn().mockResolvedValue(undefined),
-  } as unknown as WorkSessionRepositoryPort;
+  // A refused add writes nothing, so `insertCheckout` is left unanswered: reaching
+  // it throws, naming itself.
+  const sessions = workSessionRepositoryFake({ findOneById: async () => Some(work) });
   const added = checkoutOf(work, 99);
-  const plan = {
+  const plan = sessionPlanFactoryFake({
     attachCheckout: vi.fn().mockResolvedValue(added),
-  } as unknown as SessionPlanFactory;
-  const dispatch = {
+  });
+  const dispatch = sessionDispatchFake({
     addCheckout: vi.fn().mockResolvedValue({ delivered: true, hints: [] }),
-  } as unknown as SessionDispatchPort;
-  const projects = {
-    findOneById: vi.fn().mockResolvedValue(Some({ isArchived: false, slug: 'xrp' })),
-  } as unknown as ProjectLookupPort;
+  });
+  const projects = projectLookupFake({
+    findOneById: async () => Some(PROJECT),
+  });
   const handler = new AddCheckoutCommandHandler(
     new SessionLoaderResolver(sessions),
     sessions,
     projects,
     dispatch,
     plan,
-    { build: vi.fn().mockResolvedValue({}) } as unknown as SessionLaunchSpecFactory,
+    sessionLaunchSpecFactoryFake(),
   );
   const add = () =>
     handler.execute(

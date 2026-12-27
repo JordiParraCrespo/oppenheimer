@@ -1,13 +1,12 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { canGrantScope, ResourceRegistry, requireTenant } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import { AccessGrantNotGrantableError } from '../../application/access-grant-errors.factory';
 import { PrincipalResidencyChecker } from '../../application/principal-residency.policy';
 import { ACCESS_GRANT_REPOSITORY } from '../../authz.di-tokens';
 import type { AccessGrantRepositoryPort } from '../../database/access-grant.repository.port';
 import { AccessGrantEntity } from '../../domain/access-grant.entity';
-import { AccessGrantErrors } from '../../domain/access-grant.errors';
 import { CreateAccessGrantCommand } from './create-access-grant.command';
 
 /**
@@ -55,7 +54,7 @@ export class CreateAccessGrantCommandHandler
       resource,
     );
     if (!allowed) {
-      throw new AppError(AccessGrantErrors.NOT_GRANTABLE, {
+      throw new AccessGrantNotGrantableError({
         detail:
           resourceId === null
             ? `Granting every ${command.resourceType} requires holding every ${command.resourceType}`

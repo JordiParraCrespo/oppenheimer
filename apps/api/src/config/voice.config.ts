@@ -1,5 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import { registerAs } from '@nestjs/config';
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv, positiveInt } from './env';
 
@@ -29,10 +30,10 @@ import { parseEnv, positiveInt } from './env';
  * gets the raw transcript rather than a wait.
  */
 const schema = z.object({
-  sttBaseUrl: z.string().url().optional(),
+  sttBaseUrl: absoluteUrlSchema.optional(),
   sttApiKey: z.string().optional(),
   sttModel: z.string().optional(),
-  ttsBaseUrl: z.string().url().optional(),
+  ttsBaseUrl: absoluteUrlSchema.optional(),
   ttsApiKey: z.string().optional(),
   ttsModel: z.string().optional(),
   ttsVoice: z.string().default('alloy'),

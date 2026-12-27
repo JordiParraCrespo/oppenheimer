@@ -19,6 +19,8 @@ import { OrganizationMembershipRepository } from './database/organization-member
 import { FindApiTokenByIdQueryHandler } from './queries/find-api-token-by-id/find-api-token-by-id.query-handler';
 import { FindApiTokensHttpController } from './queries/find-api-tokens/find-api-tokens.http.controller';
 import { FindApiTokensQueryHandler } from './queries/find-api-tokens/find-api-tokens.query-handler';
+import { FindApiTokensPageHttpController } from './queries/find-api-tokens-page/find-api-tokens-page.http.controller';
+import { FindApiTokensPageQueryHandler } from './queries/find-api-tokens-page/find-api-tokens-page.query-handler';
 import { FindCurrentCredentialHttpController } from './queries/find-current-credential/find-current-credential.http.controller';
 import { FindCurrentCredentialQueryHandler } from './queries/find-current-credential/find-current-credential.query-handler';
 import { FindGrantablePermissionsHttpController } from './queries/find-grantable-permissions/find-grantable-permissions.http.controller';
@@ -28,6 +30,7 @@ import { FindGrantablePermissionsQueryHandler } from './queries/find-grantable-p
 const httpControllers = [
   FindCurrentCredentialHttpController,
   FindApiTokensHttpController,
+  FindApiTokensPageHttpController,
   FindGrantablePermissionsHttpController,
   CreateApiTokenHttpController,
   RevokeApiTokenHttpController,
@@ -37,6 +40,7 @@ const commandHandlers: Provider[] = [CreateApiTokenCommandHandler, RevokeApiToke
 
 const queryHandlers: Provider[] = [
   FindApiTokensQueryHandler,
+  FindApiTokensPageQueryHandler,
   FindApiTokenByIdQueryHandler,
   FindGrantablePermissionsQueryHandler,
   FindCurrentCredentialQueryHandler,

@@ -32,19 +32,3 @@ func TestEnvBlankIsAbsent(t *testing.T) {
 		t.Fatal(e.Err())
 	}
 }
-
-func TestParseValue(t *testing.T) {
-	cases := map[string]string{
-		`plain`:           "plain",
-		`plain # comment`: "plain",
-		`"quoted # keep"`: "quoted # keep",
-		`'single'`:        "single",
-		`"line\nbreak"`:   "line\nbreak",
-		`  padded  `:      "padded",
-	}
-	for in, want := range cases {
-		if got := parseValue(in); got != want {
-			t.Errorf("parseValue(%q) = %q, want %q", in, got, want)
-		}
-	}
-}

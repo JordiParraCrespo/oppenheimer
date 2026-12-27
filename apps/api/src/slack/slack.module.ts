@@ -30,6 +30,8 @@ import { CheckSlackChannelsQueryHandler } from './queries/check-slack-channels/c
 import { FindSlackAccountQueryHandler } from './queries/find-slack-account/find-slack-account.query-handler';
 import { FindSlackAccountsHttpController } from './queries/find-slack-accounts/find-slack-accounts.http.controller';
 import { FindSlackAccountsQueryHandler } from './queries/find-slack-accounts/find-slack-accounts.query-handler';
+import { FindSlackAccountsPageHttpController } from './queries/find-slack-accounts-page/find-slack-accounts-page.http.controller';
+import { FindSlackAccountsPageQueryHandler } from './queries/find-slack-accounts-page/find-slack-accounts-page.query-handler';
 import { FindSlackAppSetupHttpController } from './queries/find-slack-app-setup/find-slack-app-setup.http.controller';
 import { FindSlackAppSetupQueryHandler } from './queries/find-slack-app-setup/find-slack-app-setup.query-handler';
 import { FindSlackImagesQueryHandler } from './queries/find-slack-images/find-slack-images.query-handler';
@@ -39,6 +41,7 @@ import { SlackAccountMapper } from './slack-account.mapper';
 
 const httpControllers = [
   FindSlackAccountsHttpController,
+  FindSlackAccountsPageHttpController,
   FindSlackAppSetupHttpController,
   ConnectSlackHttpController,
   OpenSlackOwnerLinkHttpController,
@@ -64,6 +67,7 @@ const commandHandlers: Provider[] = [
 const queryHandlers: Provider[] = [
   CheckSlackChannelsQueryHandler,
   FindSlackAccountsQueryHandler,
+  FindSlackAccountsPageQueryHandler,
   FindSlackAccountQueryHandler,
   FindSlackAppSetupQueryHandler,
   FindSlackImagesQueryHandler,

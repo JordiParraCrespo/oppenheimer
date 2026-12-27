@@ -39,6 +39,8 @@ import { FindFlagChangesHttpController } from './queries/find-flag-changes/find-
 import { FindFlagChangesQueryHandler } from './queries/find-flag-changes/find-flag-changes.query-handler';
 import { FindFlagSegmentsHttpController } from './queries/find-flag-segments/find-flag-segments.http.controller';
 import { FindFlagSegmentsQueryHandler } from './queries/find-flag-segments/find-flag-segments.query-handler';
+import { FindFlagSegmentsPageHttpController } from './queries/find-flag-segments-page/find-flag-segments-page.http.controller';
+import { FindFlagSegmentsPageQueryHandler } from './queries/find-flag-segments-page/find-flag-segments-page.query-handler';
 import { GetClientFeatureFlagsHttpController } from './queries/get-client-feature-flags/get-client-feature-flags.http.controller';
 import { GetClientFeatureFlagsQueryHandler } from './queries/get-client-feature-flags/get-client-feature-flags.query-handler';
 
@@ -48,6 +50,7 @@ const httpControllers = [
   GetClientFeatureFlagsHttpController,
   FindFlagChangesHttpController,
   FindFlagSegmentsHttpController,
+  FindFlagSegmentsPageHttpController,
   CreateFlagSegmentHttpController,
   UpdateFlagSegmentHttpController,
   DeleteFlagSegmentHttpController,
@@ -73,6 +76,7 @@ const queryHandlers: Provider[] = [
   EvaluateFeatureFlagQueryHandler,
   FindFlagChangesQueryHandler,
   FindFlagSegmentsQueryHandler,
+  FindFlagSegmentsPageQueryHandler,
 ];
 
 const eventHandlers: Provider[] = [FlagConfigurationChangedDomainEventHandler];

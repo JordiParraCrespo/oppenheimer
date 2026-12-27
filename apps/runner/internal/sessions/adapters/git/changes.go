@@ -47,12 +47,18 @@ func (c *Client) Changes(ctx context.Context, path, baseBranch string, uncommitt
 	if against == "" {
 		against = emptyTree
 	}
-	statuses, err := c.run(ctx, command{timeout: quickTimeout, dir: path, stdout: true},
+	index, release, err := c.copyIndex(ctx, path)
+	if err != nil {
+		return domain.CheckoutChanges{}, err
+	}
+	defer release()
+	reading := command{timeout: quickTimeout, dir: path, stdout: true, index: index}
+	statuses, err := c.run(ctx, reading,
 		append(append([]string{"diff"}, diffFlags...), "--name-status", "-z", against)...)
 	if err != nil {
 		return domain.CheckoutChanges{}, err
 	}
-	counts, err := c.run(ctx, command{timeout: quickTimeout, dir: path, stdout: true},
+	counts, err := c.run(ctx, reading,
 		append(append([]string{"diff"}, diffFlags...), "--numstat", "-z", against)...)
 	if err != nil {
 		return domain.CheckoutChanges{}, err
@@ -78,6 +84,55 @@ func (c *Client) Changes(ctx context.Context, path, baseBranch string, uncommitt
 		files = append(files, file)
 	}
 	return domain.CheckoutChanges{Base: base, Approximate: approximate, Files: files}, nil
+}
+
+// copyIndex copies the index of the worktree at path for a diff to read, and
+// returns the copy and what removes it. A `git diff` that meets a file only
+// touched saves a refreshed index, and on the worktree's own that takes the
+// lock the agent's `git add` or `git commit` needs. Told not to
+// (`diff.autoRefreshIndex=false`) it lists every touched file as changed, so
+// it refreshes a copy instead.
+func (c *Client) copyIndex(ctx context.Context, path string) (index string, release func(), err error) {
+	out, err := c.run(ctx, command{timeout: quickTimeout, dir: path, stdout: true}, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return "", nil, err
+	}
+	failed := func(err error) (string, func(), error) {
+		return "", nil, domain.ErrWorktree.WithDetail("read the index of %s: %v", path, err).WithCause(err)
+	}
+	dir, err := os.MkdirTemp("", "oppenheimer-index-")
+	if err != nil {
+		return failed(err)
+	}
+	release = func() { _ = os.RemoveAll(dir) }
+	source, err := os.Open(filepath.Join(strings.TrimRight(out, "\r\n"), "index"))
+	if errors.Is(err, os.ErrNotExist) {
+		// Nothing was ever added: no index reads as an empty one.
+		return filepath.Join(dir, "index"), release, nil
+	}
+	if err != nil {
+		release()
+		return failed(err)
+	}
+	defer func() { _ = source.Close() }()
+	saved, err := source.Stat()
+	if err != nil {
+		release()
+		return failed(err)
+	}
+	target, err := os.CreateTemp(dir, "index-")
+	if err != nil {
+		release()
+		return failed(err)
+	}
+	_, err = io.Copy(target, source)
+	// The copy keeps the index's own time. git reads again any file as new as
+	// its index, which is how it finds an edit made in the second of a commit.
+	if err = errors.Join(err, target.Close(), os.Chtimes(target.Name(), saved.ModTime(), saved.ModTime())); err != nil {
+		release()
+		return failed(err)
+	}
+	return target.Name(), release, nil
 }
 
 // compareBase is the commit a read compares with, and whether it only
@@ -124,7 +179,9 @@ func (c *Client) Patch(ctx context.Context, path, base string, file domain.Chang
 	if base == "" {
 		base = emptyTree
 	}
-	args := append(append([]string{literal, "diff"}, diffFlags...), base, "--")
+	// The worktree's own index, read and never written (copyIndex): one file
+	// that Changes already found to differ needs no refresh to tell.
+	args := append(append([]string{literal, "-c", "diff.autoRefreshIndex=false", "diff"}, diffFlags...), base, "--")
 	if file.OldPath != "" {
 		args = append(args, file.OldPath)
 	}

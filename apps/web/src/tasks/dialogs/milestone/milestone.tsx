@@ -11,7 +11,8 @@ import {
   useUpdateMilestone,
 } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
-import { ConfirmDialog, notifySuccess } from '@oppenheimer/frontend-web';
+import { ConfirmDialog, changedFields, notifySuccess } from '@oppenheimer/frontend-web';
+import type { CreateMilestoneDto } from '@oppenheimer/shared/schemas/task';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectFieldSearch } from '../../hooks/use-project-field-search';
@@ -21,9 +22,10 @@ import { MilestoneBody } from './milestone-body';
 import type { MilestoneFormValues } from './milestone-form';
 
 /**
- * New milestone and Edit milestone. Moving a milestone to another project
- * moves its tasks with it; deleting one keeps its tasks and clears their
- * milestone, which the confirmation says.
+ * New milestone and Edit milestone, which sends only the fields it
+ * changed. Moving a milestone to another project moves its tasks with it;
+ * deleting one keeps its tasks and clears their milestone, which the
+ * confirmation says.
  */
 export function MilestoneDialog({
   milestoneId,
@@ -40,7 +42,7 @@ export function MilestoneDialog({
   const { t } = useTranslation();
   const resolveError = useErrorMessage();
   const today = useToday();
-  const { milestone, projects, waiting, failed } = useMilestoneReads(milestoneId, projectId);
+  const { milestone, projects, ...gate } = useMilestoneReads(milestoneId, projectId);
   const projectSearch = useProjectFieldSearch();
   const [deleting, setDeleting] = useState(false);
   const create = useCreateMilestone({
@@ -65,6 +67,15 @@ export function MilestoneDialog({
         startDate: null,
         targetDate: null,
       };
+  const save = (input: CreateMilestoneDto) => {
+    if (!milestone) {
+      create.mutate(input);
+      return;
+    }
+    const changes = changedFields<MilestoneFormValues>(values, input);
+    if (Object.keys(changes).length === 0) onClose();
+    else update.mutate({ id: milestone.id, input: changes });
+  };
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
@@ -75,10 +86,9 @@ export function MilestoneDialog({
           </DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <div className="pb-6">
+          <div className="flex flex-col gap-4 pb-6">
             <MilestoneBody
-              waiting={waiting}
-              failed={failed}
+              {...gate}
               values={values}
               projects={projects ?? []}
               projectSearch={projectSearch}
@@ -86,9 +96,7 @@ export function MilestoneDialog({
               pending={create.isPending || update.isPending}
               error={failure ? resolveError(failure, t('tasks.milestone.saveFailed')) : null}
               submitLabel={t(milestone ? 'tasks.dialog.save' : 'tasks.milestone.add')}
-              onSubmit={(input) =>
-                milestone ? update.mutate({ id: milestone.id, input }) : create.mutate(input)
-              }
+              onSubmit={save}
               onCancel={onClose}
               onDelete={milestone ? () => setDeleting(true) : undefined}
             />

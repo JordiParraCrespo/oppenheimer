@@ -2,13 +2,14 @@ package transcript
 
 import (
 	"encoding/json"
-	"time"
 	"unicode/utf8"
+
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/transcript/chat"
 )
 
 // What a page read on request (`transcript.read`) carries of a Claude Code
 // line that the chat view would cut. The chat view cuts a long text at
-// chatTextMax, which is right for a screen; a reader with no screen (a bot,
+// chat.TextMax, which is right for a screen; a reader with no screen (a bot,
 // the CLI) wants the whole reply, so a page sends a text over that bound
 // whole, split across consecutive entries of the same line. Each piece after
 // the first is the first block of its entry and says, in `continues`, the
@@ -17,27 +18,11 @@ import (
 // the one before it. Every piece but the last is marked truncated, so a
 // reader that does not join them still says the text goes on.
 
-// pageSource is a chatSource whose pages are read with their own
-// transcriber, not the chat view's.
-type pageSource interface {
-	pageTranscriber() chatTranscriber
-}
-
-// lineEntries is the transcriber of a file whose every line is complete and
-// stands for any number of entries.
-type lineEntries func(line []byte, max int) [][]byte
-
-func (l lineEntries) line(raw []byte, max int) [][]byte { return l(raw, max) }
-
-func (lineEntries) quiet(time.Duration, int) [][]byte { return nil }
-
-func (lineEntries) holds() bool { return false }
-
-// pageTranscriber implements pageSource for Claude Code.
-func (c claudeReader) pageTranscriber() chatTranscriber { return lineEntries(c.pageEntries) }
+// PageTranscriber implements chat.PageSource for Claude Code.
+func (c claudeReader) PageTranscriber() chat.Transcriber { return chat.LineEntries(c.pageEntries) }
 
 // pageEntries is a line's entries on a page: the chat view's one entry,
-// unless the line has a text over chatTextMax, which is split instead of cut.
+// unless the line has a text over chat.TextMax, which is split instead of cut.
 func (c claudeReader) pageEntries(line []byte, max int) [][]byte {
 	var in claudeChatLine
 	if json.Unmarshal(line, &in) != nil || in.Message == nil || (in.Type != "user" && in.Type != "assistant") {
@@ -50,10 +35,10 @@ func (c claudeReader) pageEntries(line []byte, max int) [][]byte {
 		}
 		return nil
 	}
-	out := chatEntry{
+	out := chat.Entry{
 		Type: in.Type, UUID: in.UUID, Timestamp: in.Timestamp,
 		IsMeta: in.IsMeta, IsSidechain: in.IsSidechain, IsCompactSummary: in.IsCompactSummary,
-		Message: chatMessage{ID: in.Message.ID, Role: in.Message.Role, Model: in.Message.Model},
+		Message: chat.Message{ID: in.Message.ID, Role: in.Message.Role, Model: in.Message.Model},
 	}
 	if in.Type == "assistant" {
 		out.Message.Usage = in.Message.Usage
@@ -66,7 +51,7 @@ func (c claudeReader) pageEntries(line []byte, max int) [][]byte {
 func pageBlocks(raw json.RawMessage) ([]pageBlock, bool) {
 	var text string
 	if json.Unmarshal(raw, &text) == nil {
-		if len(text) <= chatTextMax {
+		if len(text) <= chat.TextMax {
 			return nil, false
 		}
 		return []pageBlock{longText(text)}, true
@@ -78,13 +63,13 @@ func pageBlocks(raw json.RawMessage) ([]pageBlock, bool) {
 	out := make([]pageBlock, 0, len(blocks))
 	long := false
 	for _, block := range blocks {
-		if block.Type == "text" && len(block.Text) > chatTextMax {
+		if block.Type == "text" && len(block.Text) > chat.TextMax {
 			out = append(out, longText(block.Text))
 			long = true
 			continue
 		}
 		if compact, ok := compactBlock(block); ok {
-			compact.sources = nil
+			compact.Sources = nil
 			out = append(out, pageBlock{compact: &compact})
 		}
 	}
@@ -94,7 +79,7 @@ func pageBlocks(raw json.RawMessage) ([]pageBlock, bool) {
 // pageBlock is a block of a line being split: one already compacted, or a
 // long text still whole.
 type pageBlock struct {
-	compact *chatBlock
+	compact *chat.Block
 	text    string
 	// cut is a text over pageTextMax, kept to that: its last piece is
 	// truncated however it ends.
@@ -116,7 +101,7 @@ func longText(text string) pageBlock {
 // pageTextBlock is a piece of a long text as a block: where in the text it
 // starts, and whether more of the text follows it.
 type pageTextBlock struct {
-	chatBlock
+	chat.Block
 	Continues *int `json:"continues,omitempty"`
 }
 
@@ -127,7 +112,7 @@ type pageTextBlock struct {
 // other than a text that cannot fit even alone is an entry of its own over
 // max, which the page leaves out and counts, as it does an entry of the chat
 // view's; a text that cannot fit a character (never, at 64 KB) is cut there.
-func packBlocks(out chatEntry, blocks []pageBlock, max int) [][]byte {
+func packBlocks(out chat.Entry, blocks []pageBlock, max int) [][]byte {
 	var entries [][]byte
 	var current []any
 	encode := func(content []any) []byte {
@@ -152,7 +137,7 @@ func packBlocks(out chatEntry, blocks []pageBlock, max int) [][]byte {
 	}
 	cut := false
 	piece := func(text string, at, end int) pageTextBlock {
-		block := pageTextBlock{chatBlock: chatBlock{Type: "text", Text: text[at:end], Truncated: end < len(text) || cut}}
+		block := pageTextBlock{Block: chat.Block{Type: "text", Text: text[at:end], Truncated: end < len(text) || cut}}
 		if at > 0 {
 			offset := at
 			block.Continues = &offset

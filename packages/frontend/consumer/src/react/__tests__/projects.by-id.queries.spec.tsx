@@ -5,7 +5,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode, Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
-import type { ProjectEntity } from '../../modules/projects/project.entity';
+import { ProjectEntity } from '../../modules/projects/project.entity';
+import { projectEntity as project } from '../../testing';
 import {
   useProjectGoneSnapshot,
   useProjects,
@@ -25,8 +26,6 @@ import { fakeKernel } from './fake-kernel';
  * not finding a project in it says nothing about one past it. What decides a
  * project is gone is a walk that answered whole, or the API's 404 for it.
  */
-
-const project = (id: string) => ({ id, name: id }) as unknown as ProjectEntity;
 
 /** Set by a case whose workspace walk of the milestones stopped before its last page. */
 let milestonesShort: Error | null = null;
@@ -141,8 +140,9 @@ describe("a project's page", () => {
 });
 
 describe('the projects an address picks by slug', () => {
+  const at = new Date('2026-10-01T09:00:00Z');
   const slugged = (id: string, slug: string) =>
-    ({ id, slug, name: slug, isUnassigned: false }) as unknown as ProjectEntity;
+    new ProjectEntity(id, slug, slug, false, null, null, [], at, at);
 
   it('reads them from the API, the walk answering meanwhile only when it read every page', async () => {
     let answer: (page: unknown) => void = () => {};

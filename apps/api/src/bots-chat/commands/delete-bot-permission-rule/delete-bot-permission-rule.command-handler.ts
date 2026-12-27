@@ -1,9 +1,8 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import { BOT_LOOKUP } from '../../../bots/bots.di-tokens';
-import { BotErrors } from '../../../bots/domain/bots.errors';
+import { BotsChatPermissionRuleNotFoundError } from '../../application/bots-chat-errors.factory';
 import { BOT_PERMISSION_RULE_REPOSITORY } from '../../bots-chat.di-tokens';
 import type { BotPermissionRuleRepositoryPort } from '../../database/bot-permission-rule.repository.port';
 import { DeleteBotPermissionRuleCommand } from './delete-bot-permission-rule.command';
@@ -21,7 +20,7 @@ export class DeleteBotPermissionRuleCommandHandler
   async execute({ scope, botId, ruleId }: DeleteBotPermissionRuleCommand): Promise<string> {
     const bot = await this.lookup.bot(scope, botId);
     if (!(await this.store.delete(scope, bot.id, ruleId))) {
-      throw new AppError(BotErrors.PERMISSION_RULE_NOT_FOUND);
+      throw new BotsChatPermissionRuleNotFoundError();
     }
     return ruleId;
   }

@@ -12,7 +12,7 @@ import {
   memoryInMind,
   memoryScopeOf,
   type RememberedFact,
-} from '../domain/bot-memory.policy';
+} from '../domain/memory/bot-memory.policy';
 
 const fact = (
   content: string,

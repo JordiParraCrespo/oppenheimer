@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { timeZoneSchema } from './automation.schema.js';
+import { uuidSchema } from './scalars.js';
 import { calendarDateSchema } from './task.schema.js';
 
 /**
@@ -24,7 +25,7 @@ export const planStatsQuerySchema = z
     /** Included. */
     to: calendarDateSchema,
     timeZone: timeZoneSchema,
-    projectId: z.string().uuid().optional(),
+    projectId: uuidSchema.optional(),
     /** Also answer the period of the same length just before `from`. */
     compare: z
       .enum(['true', 'false'])

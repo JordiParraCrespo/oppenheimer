@@ -1,7 +1,6 @@
-import { AppError } from '@oppenheimer/backend-core';
 import { missingFileCapability } from '@oppenheimer/shared/protocol';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
-import { SessionErrors } from '../domain/sessions.errors';
+import { SessionHostCannotTakeFileError, SessionHostOfflineError } from './session-errors.factory';
 
 /**
  * A host a first task's files can be put on now, or the reason not.
@@ -22,13 +21,13 @@ export function requireFileCapableHost(
 ): void {
   const link = links.find(hostId);
   if (!link) {
-    throw new AppError(SessionErrors.HOST_OFFLINE, {
+    throw new SessionHostOfflineError({
       detail: 'Nothing was created: attached files are not kept for a host that comes back.',
     });
   }
   const missing = missingFileCapability(link.capabilities, 'create', mediaTypes);
   if (missing) {
-    throw new AppError(SessionErrors.HOST_CANNOT_TAKE_FILE, {
+    throw new SessionHostCannotTakeFileError({
       detail: `Update the runner on this host to start a session with these files attached; it did not announce ${missing}.`,
     });
   }

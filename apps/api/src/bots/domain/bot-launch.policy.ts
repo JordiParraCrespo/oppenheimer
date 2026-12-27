@@ -1,4 +1,4 @@
-import { ArgumentInvalidException } from '@oppenheimer/backend-ddd';
+import { ArgumentInvalidException } from '@oppenheimer/backend-ddd/domain';
 import { type BotProvider, botEffortLevelFor, botModelOf } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 

@@ -24,7 +24,7 @@ import {
   rewritableFacts,
   shouldDream,
   undoLineId,
-} from '../domain/bot-dream.policy';
+} from '../domain/memory/bot-dream.policy';
 
 const now = new Date('2026-11-07T12:00:00Z');
 const BOT = '00000000-0000-4000-8000-0000000000b1';

@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import type { ListPage, ListPageRequest } from '../../config/list-page';
 import type { RoleEntity } from '../domain/role.entity';
 
 /**
@@ -20,6 +21,15 @@ export interface UserRoleRepositoryPort {
    */
   findScopedRoleIds(userId: string, organizationId: string): Promise<string[]>;
   findRolesForUser(userId: string, organizationId?: string | null): Promise<RoleEntity[]>;
+  /**
+   * One page of the roles held globally and, when there is one, in
+   * `organizationId`, by name, and how many there are in all.
+   */
+  findRolesPageForUser(
+    userId: string,
+    organizationId: string | null,
+    page: ListPageRequest,
+  ): Promise<ListPage<RoleEntity>>;
   /**
    * Replace the user's role assignments **within one scope**. With `manager`
    * the write joins that transaction, for a caller whose unit of work spans

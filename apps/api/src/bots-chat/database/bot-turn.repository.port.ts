@@ -1,12 +1,12 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { BotProvider } from '@oppenheimer/shared';
 import type { Option } from 'oxide.ts';
-import type { BotChainState, BotChainVerdict } from '../domain/bot-chain.policy';
-import type { BotGoalEntity } from '../domain/bot-goal.entity';
-import type { HeartbeatView } from '../domain/bot-heartbeat.policy';
-import type { BotLoopEntity } from '../domain/bot-loop.entity';
-import type { BotMessageEntity } from '../domain/bot-message.entity';
-import type { BotTurnContext, BotTurnEntity } from '../domain/bot-turn.entity';
+import type { BotGoalEntity } from '../domain/follow-ups/bot-goal.entity';
+import type { HeartbeatView } from '../domain/follow-ups/bot-heartbeat.policy';
+import type { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
+import type { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import type { BotChainState, BotChainVerdict } from '../domain/turns/bot-chain.policy';
+import type { BotTurnContext, BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
 /** How queuing a turn another bot asked for went. */
 export type BotPeerEnqueueOutcome =

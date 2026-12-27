@@ -4,11 +4,13 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import { type ReactNode, Suspense, useDeferredValue } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../di/tokens';
-import type {
+import {
   AutomationEntity,
-  AutomationPage,
-  RunPage,
+  type AutomationPage,
+  type AutomationRunEntity,
+  type RunPage,
 } from '../../modules/automations/automation.entity';
+import { automationEntity, automationRunEntity } from '../../testing';
 import { automationsKeys } from '../automations.keys';
 import {
   useCreateAutomation,
@@ -36,32 +38,47 @@ import { fakeKernel } from './fake-kernel';
  * `onSuccess` runs.
  */
 
-// Real class instances: shareEntities compares them field by field, and a
-// plain literal would pass on the default sharing alone.
-class Automation {
-  constructor(
-    public readonly id: string,
-    public readonly isRunning: boolean,
-  ) {}
-}
-class Run {
-  constructor(
-    public readonly id: string,
-    public readonly isLive: boolean,
-  ) {}
-}
+const AT = new Date('2026-10-01T09:00:00Z');
 
+// A real entity: shareEntities compares class instances field by field, and a
+// plain literal would pass on the default sharing alone.
 const automation = (id: string, isRunning = false) =>
-  new Automation(id, isRunning) as unknown as AutomationEntity;
-const page = (...runs: Run[]) =>
-  ({
-    items: runs,
-    total: runs.length,
-    page: 1,
-    limit: 20,
-    pages: 1,
-    counts: {},
-  }) as unknown as RunPage;
+  automationEntity({
+    id,
+    projectId: 'p-1',
+    name: 'Nightly',
+    status: isRunning ? 'running' : 'active',
+    revision: {
+      id: `${id}-r1`,
+      number: 1,
+      place: 'host',
+      hostId: 'h-1',
+      agent: 'claude-code',
+      model: null,
+      permission: 'auto',
+      effort: null,
+      prompt: 'Audit the dependencies',
+      repositories: [],
+      createdAt: AT,
+    },
+    createdAt: AT,
+    updatedAt: AT,
+  });
+const run = (id: string, isLive: boolean) =>
+  automationRunEntity({ id, status: isLive ? 'running' : 'completed' });
+const page = (...runs: AutomationRunEntity[]): RunPage => ({
+  items: runs,
+  total: runs.length,
+  page: 1,
+  limit: 20,
+  pages: 1,
+  counts: {
+    all: runs.length,
+    completed: runs.filter((item) => !item.isLive).length,
+    failed: 0,
+    running: runs.filter((item) => item.isLive).length,
+  },
+});
 /** Page `at` of `pages` of the automations list. */
 const listPage = (rows: AutomationEntity[], at = 1, pages = 1) =>
   ({
@@ -115,7 +132,12 @@ describe('automationsKeys', () => {
       automationsKeys.detail('a-1'),
       automationsKeys.runList({ page: 2 }),
       automationsKeys.history({ timezone: 'UTC' }),
-      automationsKeys.preview({ source: 'github' } as never),
+      automationsKeys.preview({
+        source: 'github',
+        event: 'pr_opened',
+        repositories: [7],
+        filter: { op: 'any' },
+      }),
     ];
     const client = new QueryClient();
     for (const key of keys) {
@@ -240,7 +262,7 @@ describe('useSuspenseAutomation', () => {
 
 describe('useSuspenseAutomationRuns', () => {
   it('polls while a run on the page is queued or running', async () => {
-    const findRuns = vi.fn().mockResolvedValue(page(new Run('r-1', false), new Run('r-2', true)));
+    const findRuns = vi.fn().mockResolvedValue(page(run('r-1', false), run('r-2', true)));
     const { wrapper, queryClient } = setup({ findRuns });
     const { result } = renderHook(() => useSuspenseAutomationRuns({ page: 1 }), {
       wrapper: ({ children }) => wrapper({ children: <Suspense>{children}</Suspense> }),
@@ -250,7 +272,7 @@ describe('useSuspenseAutomationRuns', () => {
     const key = automationsKeys.runList({ page: 1 });
     expect(pollInterval(queryClient, key)).toBe(LIVE_POLL.liveRun.interval);
 
-    queryClient.setQueryData(key, page(new Run('r-1', false)));
+    queryClient.setQueryData(key, page(run('r-1', false)));
     expect(pollInterval(queryClient, key)).toBe(false);
   });
 
@@ -258,7 +280,7 @@ describe('useSuspenseAutomationRuns', () => {
     let answerNext: (value: RunPage) => void = () => {};
     const findRuns = vi
       .fn()
-      .mockResolvedValueOnce(page(new Run('r-1', false)))
+      .mockResolvedValueOnce(page(run('r-1', false)))
       .mockImplementationOnce(
         () =>
           new Promise<RunPage>((resolve) => {
@@ -290,7 +312,7 @@ describe('useSuspenseAutomationRuns', () => {
     expect(screen.getByText('r-1')).toBeTruthy();
     expect(screen.queryByText('loading')).toBeNull();
 
-    act(() => answerNext(page(new Run('r-9', false))));
+    act(() => answerNext(page(run('r-9', false))));
     expect(await screen.findByText('r-9')).toBeTruthy();
   });
 });
@@ -346,7 +368,17 @@ describe('automation writes', () => {
     {
       name: 'create',
       service: { create: vi.fn().mockResolvedValue(copy) },
-      write: ({ create }) => create.mutateAsync({ name: 'Nightly' } as never),
+      write: ({ create }) =>
+        create.mutateAsync({
+          projectId: 'p-1',
+          repositories: [],
+          place: 'host',
+          hostId: 'h-1',
+          name: 'Nightly',
+          triggers: [],
+          prompt: 'Audit the dependencies',
+          agent: 'claude-code',
+        }),
       stale: ['list'],
       lands: { detail: 'a-2', listRow: false },
     },
@@ -430,6 +462,20 @@ describe('automation writes', () => {
     await act(() => result.current.mutateAsync({ id: 'a-1', paused: true }));
 
     expect(onSuccess.mock.results[0]?.value).toBe(saved);
+  });
+
+  // What breaks this: a save refused as out of date, whose editor reopens on the same old copy.
+  it('reads the automation again after a refused save, before the caller hears of it', async () => {
+    const { wrapper, queryClient } = setup({ update: vi.fn().mockRejectedValue(new Error('409')) });
+    queryClient.setQueryData(reads.detail, source);
+    const onError = vi.fn(() => queryClient.getQueryState(reads.detail)?.isInvalidated);
+    const { result } = renderHook(() => useUpdateAutomation({ onError }), { wrapper });
+
+    await act(() =>
+      result.current.mutateAsync({ id: 'a-1', input: { version: 1 } }).catch(() => undefined),
+    );
+
+    expect(onError.mock.results[0]?.value).toBe(true);
   });
 
   it('keeps a pause it settled over a detail read that was already on its way', async () => {

@@ -1,3 +1,4 @@
+import type { GithubListRead } from './github-app.port';
 import type { GithubCredential } from './github-pulls.port';
 
 /**
@@ -50,14 +51,14 @@ export interface GithubIssuesPort {
   /**
    * Newest updated first, at most `limit`, pull requests left out (GitHub
    * lists them among the issues, so it reads on until `limit` issues or its
-   * page cap).
+   * page cap, and `stoppedShort` says it was the cap).
    */
   listIssues(
     credential: GithubCredential,
     fullName: string,
     filter: GithubIssueFilter,
     limit: number,
-  ): Promise<GithubIssue[]>;
+  ): Promise<GithubListRead<GithubIssue>>;
   /** A number that is a pull request is `GITHUB_016`, as one that does not exist. */
   readIssue(credential: GithubCredential, fullName: string, number: number): Promise<GithubIssue>;
   /** Its conversation comments, oldest first. */
@@ -65,7 +66,7 @@ export interface GithubIssuesPort {
     credential: GithubCredential,
     fullName: string,
     number: number,
-  ): Promise<GithubIssueComment[]>;
+  ): Promise<GithubListRead<GithubIssueComment>>;
   createIssue(
     credential: GithubCredential,
     fullName: string,

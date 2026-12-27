@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import dotenvCases from '../fixtures/dotenv-cases.json';
 import { findWorkspaceRoot, loadEnv } from './index';
 
 let root: string;
@@ -82,6 +83,16 @@ describe('loadEnv', () => {
     const result = loadEnv({ cwd: root });
     expect(process.env.OPPENHEIMER_ENV_TEST_C).toBe('real-env');
     expect(result.applied).not.toContain('OPPENHEIMER_ENV_TEST_C');
+  });
+
+  // The Go loader (`packages/go/config`) is held to the same file, so a parser
+  // upgrade that reads a value differently fails here before the two disagree.
+  it.each(dotenvCases)('reads as the Go loader does: $name', ({ file, values }) => {
+    write('.env', file, Object.keys(values));
+
+    loadEnv({ cwd: root });
+
+    expect(process.env).toMatchObject(values);
   });
 
   it('is a no-op outside any workspace', () => {

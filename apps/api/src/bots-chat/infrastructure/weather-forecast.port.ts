@@ -1,5 +1,5 @@
-import type { WeatherForecast, WeatherWarnings } from '../domain/weather-forecast.policy';
-import type { AnyWeatherPlace, WorldWeatherPlace } from '../domain/weather-place.policy';
+import type { WeatherForecast, WeatherWarnings } from '../domain/places/weather-forecast.policy';
+import type { AnyWeatherPlace, WorldWeatherPlace } from '../domain/places/weather-place.policy';
 
 /** What reading a place's forecast came to: the forecast, or why there is none, in words for the model. */
 export type WeatherForecastRead =

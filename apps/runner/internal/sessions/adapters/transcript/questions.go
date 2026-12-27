@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"sync"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
@@ -27,26 +28,25 @@ type questionWatch struct {
 	open    []domain.Decision
 }
 
-// OpenQuestion implements app.Transcripts: the latest AskUserQuestion call
-// in the conversation whose result is not in the transcript yet. Each call
-// reads only what the CLI appended since the last one, so asking on every
-// poll costs a stat once the history has been read.
-func (r *Reader) OpenQuestion(agent domain.Agent, conversation string) (domain.Decision, bool) {
-	reader, ok := r.agents[agent]
-	if !ok || agent != domain.AgentClaude || !conversationPattern.MatchString(conversation) {
-		return domain.Decision{}, false
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.questions == nil {
-		r.questions = map[string]*questionWatch{}
-	}
-	watch := r.questions[conversation]
+// claudeQuestions is each conversation's watch, asked from the poll loop.
+type claudeQuestions struct {
+	mu      sync.Mutex
+	watches map[string]*questionWatch
+}
+
+// open is the latest AskUserQuestion call in the conversation, whose file is
+// at path, whose result is not in the transcript yet. Each call reads only
+// what the CLI appended since the last one, so asking on every poll costs a
+// stat once the history has been read.
+func (q *claudeQuestions) open(conversation, path string) (domain.Decision, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	watch := q.watches[conversation]
 	if watch == nil {
 		watch = &questionWatch{}
-		r.questions[conversation] = watch
+		q.watches[conversation] = watch
 	}
-	watch.read(reader.path(conversation))
+	watch.read(path)
 	if len(watch.open) == 0 {
 		return domain.Decision{}, false
 	}
@@ -69,7 +69,7 @@ func (w *questionWatch) read(path string) {
 	if info.Size() == w.offset {
 		return
 	}
-	file, err := os.Open(path) //nolint:gosec // a conversation file found under Claude Code's own folder, its name checked by conversationPattern
+	file, err := os.Open(path) //nolint:gosec // a conversation file found under Claude Code's own folder, its name checked by chat.ConversationPattern
 	if err != nil {
 		return
 	}

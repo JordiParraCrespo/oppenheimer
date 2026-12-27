@@ -1,8 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import {
+  TelegramAccountNotFoundError,
+  TelegramNotConnectedError,
+} from '../../application/telegram-errors.factory';
 import type { TelegramAccountRepositoryPort } from '../../database/telegram-account.repository.port';
-import { TelegramErrors } from '../../domain/telegram.errors';
 import { TELEGRAM_ACCOUNT_REPOSITORY } from '../../telegram.di-tokens';
 import {
   type OpenedTelegramOwnerLink,
@@ -30,11 +32,11 @@ export class OpenTelegramOwnerLinkCommandHandler
   }: OpenTelegramOwnerLinkCommand): Promise<OpenedTelegramOwnerLink> {
     const found = await this.accounts.findOwnById(scope, accountId);
     if (found.isNone()) {
-      throw new AppError(TelegramErrors.ACCOUNT_NOT_FOUND, { extensions: { accountId } });
+      throw new TelegramAccountNotFoundError({ extensions: { accountId } });
     }
     const account = found.unwrap();
     if (!account.username) {
-      throw new AppError(TelegramErrors.NOT_CONNECTED, {
+      throw new TelegramNotConnectedError({
         detail: 'The host has not checked this bot yet, so its Telegram name is not known.',
         extensions: { accountId },
       });

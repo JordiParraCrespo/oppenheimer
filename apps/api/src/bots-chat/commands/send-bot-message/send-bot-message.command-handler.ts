@@ -1,6 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import { botDefaultModel } from '@oppenheimer/shared';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
 import {
@@ -9,16 +9,21 @@ import {
   PROVIDER_KEY_SEALER,
 } from '../../../bots/bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../../../bots/database/model-provider-credential.repository.port';
-import { BotErrors } from '../../../bots/domain/bots.errors';
 import type { ProviderKeySealerPort } from '../../../bots/infrastructure/provider-key-sealer.port';
-import { BotMessageAttachmentsResolver } from '../../application/bot-message-attachments.resolver';
-import { BotSentTurnResolver } from '../../application/bot-sent-turn.resolver';
-import { BotWaitingCardResolver } from '../../application/bot-waiting-card.resolver';
+import { BotWaitingCardResolver } from '../../application/approvals/bot-waiting-card.resolver';
+import {
+  BotsChatAttachmentUnsendableError,
+  BotsChatNotFoundError,
+  BotsChatProviderKeyMissingError,
+  BotsChatProvidersNotConfiguredError,
+} from '../../application/bots-chat-errors.factory';
+import { BotMessageAttachmentsResolver } from '../../application/messages/bot-message-attachments.resolver';
+import { BotSentTurnResolver } from '../../application/turns/bot-sent-turn.resolver';
 import { BOT_STREAM } from '../../bots-chat.di-tokens';
-import { refuseConsoleCommand } from '../../domain/bot-built-in.policy';
-import { BotMessageEntity } from '../../domain/bot-message.entity';
-import { maySteer } from '../../domain/bot-steer.policy';
-import { BotTurnEntity } from '../../domain/bot-turn.entity';
+import { BotMessageEntity } from '../../domain/messages/bot-message.entity';
+import { refuseConsoleCommand } from '../../domain/tools/bot-built-in.policy';
+import { maySteer } from '../../domain/turns/bot-steer.policy';
+import { BotTurnEntity } from '../../domain/turns/bot-turn.entity';
 import type { BotStreamPort } from '../../infrastructure/bot-stream.port';
 import { SendBotMessageCommand } from './send-bot-message.command';
 
@@ -67,10 +72,10 @@ export class SendBotMessageCommandHandler
   }: SendBotMessageCommand): Promise<SentBotMessage> {
     refuseConsoleCommand(content);
     const bot = await this.lookup.bot(scope, botId);
-    if (!this.sealer.isConfigured()) throw new AppError(BotErrors.PROVIDERS_NOT_CONFIGURED);
+    if (!this.sealer.isConfigured()) throw new BotsChatProvidersNotConfiguredError();
     requireFound(
       await this.credentials.findOne(scope, bot.provider),
-      BotErrors.PROVIDER_KEY_MISSING,
+      BotsChatProviderKeyMissingError,
       {
         detail: `The workspace has no ${bot.provider} key`,
         extensions: { provider: bot.provider },
@@ -99,8 +104,8 @@ export class SendBotMessageCommandHandler
       attachments,
     });
     const outcome = await this.sent.queue(turn, message, metadata.correlationId);
-    if (outcome === 'missing') throw new AppError(BotErrors.NOT_FOUND);
-    if (outcome === 'attachments_taken') throw new AppError(BotErrors.ATTACHMENT_UNSENDABLE);
+    if (outcome === 'missing') throw new BotsChatNotFoundError();
+    if (outcome === 'attachments_taken') throw new BotsChatAttachmentUnsendableError();
     await this.stream.publish(bot.id, { type: 'turn', turnId: turn.id, status: 'queued' });
     await this.cards.retire(bot.organizationId, bot.id);
     return { turnId: turn.id, messageId: message.id };

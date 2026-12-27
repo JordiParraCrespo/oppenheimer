@@ -1,17 +1,24 @@
 import { emptyScope } from '@oppenheimer/backend-authz';
 import { BOT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
+import {
+  botAttachmentFilesFake,
+  botAttachmentRepositoryFake,
+} from '../../__tests__/bot-chat-ports.spec-support';
 import type { BotAttachmentRepositoryPort } from '../../database/bot-attachment.repository.port';
-import { SHOWN_IMAGES_DATA_KEY, SHOWN_IMAGES_PER_TURN } from '../../domain/bot-shown-image.policy';
-import { NO_PERMISSIONS } from '../../domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../domain/approvals/bot-tool-permission.policy';
+import {
+  SHOWN_IMAGES_DATA_KEY,
+  SHOWN_IMAGES_PER_TURN,
+} from '../../domain/messages/bot-shown-image.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
 import type { BotAttachmentFilesPort } from '../../infrastructure/bot-attachment-files.port';
 import type {
   WebImageResult,
   WebPagePort,
   WebPageResult,
 } from '../../infrastructure/web-page.port';
-import type { BotToolContext } from '../bot-tool.factory';
-import { BotWebToolsFactory, WEB_FETCHES_PER_TURN } from '../bot-web-tools.factory';
+import type { BotToolContext } from '../tools/bot-tool.factory';
+import { BotWebToolsFactory, WEB_FETCHES_PER_TURN } from '../web/bot-web-tools.factory';
 
 /**
  * `web_fetch` and `show_image` as the model sees them: a page comes back
@@ -24,12 +31,14 @@ const context = (): BotToolContext => ({
   owner: emptyScope('owner-1', 'org-1'),
   organizationId: 'org-1',
   botId: 'bot-1',
+  conversationId: 'bot-1',
   turnId: 'turn-1',
   homeHostId: null,
   timeZone: 'UTC',
   permission: 'auto',
   permissions: NO_PERMISSIONS,
   budget: new BotTurnBudget(),
+  credentialScopes: null,
   approvals: { request: vi.fn() },
 });
 
@@ -47,8 +56,8 @@ function setup(result: WebPageResult, image?: (url: string) => WebImageResult) {
   };
   const [definition, showImage] = new BotWebToolsFactory(
     web,
-    attachments as unknown as BotAttachmentRepositoryPort,
-    files as unknown as BotAttachmentFilesPort,
+    botAttachmentRepositoryFake(attachments),
+    botAttachmentFilesFake(files),
   ).definitions();
   return { web, attachments, files, definition, showImage };
 }

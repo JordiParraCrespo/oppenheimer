@@ -33,7 +33,7 @@ test('removing a host stops its sessions on the machine', async ({ page }) => {
   // This session's worktree, the only one on this host: the branch it is on.
   const worktree = () =>
     box.host.exec(
-      'for d in ~/oppenheimer/*/*/sessions/*/*/; do git -C "$d" branch --show-current; done 2>/dev/null || true',
+      'for d in ~/oppenheimer/*/*/sessions.noindex/*/*/; do git -C "$d" branch --show-current; done 2>/dev/null || true',
     );
   // The row opens with the pane, before the clone: the worktree follows.
   await expect.poll(worktree, { timeout: 60_000 }).toBe(checkouts[0]?.branch);
@@ -46,7 +46,7 @@ test('removing a host stops its sessions on the machine', async ({ page }) => {
     .click();
   await page.getByRole('menuitem', { name: 'Remove host' }).click();
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog).toContainText(`1 session is running on ${box.host.name}. It is stopped`);
+  await expect(dialog).toContainText('1 session is running on it. It is stopped');
   await dialog.getByRole('button', { name: 'Remove host' }).click();
   await expect(page.getByTestId('host-card')).toHaveCount(0);
 

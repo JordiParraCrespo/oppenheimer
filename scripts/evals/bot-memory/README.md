@@ -13,7 +13,7 @@ A bot has two memories (`product/design/bots/bots.md` §4.1):
   they like to work everywhere.
 
 The rule lives once, in `MEMORY_CHOICE_RULE`
-(`apps/api/src/bots-chat/domain/bot-memory.policy.ts`), and reaches the
+(`apps/api/src/bots-chat/domain/memory/bot-memory.policy.ts`), and reaches the
 model through `remember`'s description, its `memory` hint and the prompt's
 *Your memory* / *General memory* sections. A change to any of them is what
 this eval is for.

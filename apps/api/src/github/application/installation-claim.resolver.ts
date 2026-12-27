@@ -1,12 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError } from '@oppenheimer/backend-core';
-import { GithubErrors } from '../domain/github.errors';
 import {
   organizationClaimRefusal,
   personalClaimRefusal,
 } from '../domain/installation-claim.policy';
 import { GITHUB_APP } from '../github.di-tokens';
 import type { GithubAppPort, GithubInstallationClaim } from '../infrastructure/github-app.port';
+import {
+  GithubAppNotConfiguredError,
+  GithubInstallationNotClaimableError,
+  GithubUpstreamFailedError,
+} from './github-errors.factory';
 import { GithubUserGrantResolver } from './github-user-grant.resolver';
 
 /**
@@ -33,13 +37,20 @@ export class InstallationClaimResolver {
     githubInstallationId: number,
   ): Promise<GithubInstallationClaim> {
     if (!this.github.isConfigured()) {
-      throw new AppError(GithubErrors.APP_NOT_CONFIGURED);
+      throw new GithubAppNotConfiguredError();
     }
 
     const authorization = await this.github.listUserInstallations(code);
-    const canSee = authorization.installations.some(
+    const canSee = authorization.installations.items.some(
       (candidate) => candidate.githubInstallationId === githubInstallationId,
     );
+    if (!canSee && authorization.installations.stoppedShort) {
+      throw new GithubUpstreamFailedError({
+        detail:
+          'GitHub lists more installations for this account than are read, so the claim could not be checked.',
+        extensions: { githubInstallationId },
+      });
+    }
     if (!canSee) {
       throw this.refusal(
         githubInstallationId,
@@ -65,7 +76,7 @@ export class InstallationClaimResolver {
   }
 
   private refusal(githubInstallationId: number, detail: string): AppError {
-    return new AppError(GithubErrors.INSTALLATION_NOT_CLAIMABLE, {
+    return new GithubInstallationNotClaimableError({
       detail,
       extensions: { githubInstallationId },
     });

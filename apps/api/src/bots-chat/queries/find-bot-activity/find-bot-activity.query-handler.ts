@@ -36,15 +36,14 @@ export class FindBotActivityQueryHandler
   async execute({ scope }: FindBotActivityQuery): Promise<BotActivity> {
     const [working, approvals, questions, forms, failed] = await Promise.all([
       this.turns.findWorkingBotIds(scope),
-      // One pending card per bot at most (UQ_bot_approval_pending): every one.
-      this.approvals.findInWorkspace(scope, 'pending', null),
+      this.approvals.findPendingBotIds(scope),
       this.questions.findPendingBotIds(scope),
       this.forms.findPendingBotIds(scope),
       this.turns.findBotIdsWithUnreadFailure(scope),
     ]);
     const busy = new Set(working);
     const waiting = new Set([
-      ...approvals.map((approval) => approval.botId),
+      ...approvals,
       ...questions,
       ...forms,
       ...failed.filter((botId) => !busy.has(botId)),

@@ -1,6 +1,7 @@
 import { createHash, createPrivateKey, createPublicKey } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import { registerAs } from '@nestjs/config';
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv, positiveInt } from './env';
 
@@ -42,8 +43,8 @@ function fingerprintOf(base64PrivateKey: string | undefined): string | undefined
  */
 const schema = z
   .object({
-    controlPlaneUrl: z.string().url().optional(),
-    apiPublicUrl: z.string().url().default('http://localhost:3001'),
+    controlPlaneUrl: absoluteUrlSchema.optional(),
+    apiPublicUrl: absoluteUrlSchema.default('http://localhost:3001'),
     /**
      * The control plane's own Ed25519 private key, as the base64 of its PKCS#8
      * DER — one line, no PEM header:
@@ -52,9 +53,9 @@ const schema = z
      * registration and refuses to speak to anything else afterwards.
      */
     signingKey: z.string().optional(),
-    releaseBaseUrl: z.string().url().optional(),
+    releaseBaseUrl: absoluteUrlSchema.optional(),
     releaseChannel: z.enum(['stable', 'beta']).default('stable'),
-    installUrl: z.string().url().optional(),
+    installUrl: absoluteUrlSchema.optional(),
     /**
      * SHA-256 of the installer at `installUrl`, hex, as `scripts/runner/release.sh`
      * prints it. Shown beside the install command so the careful path —

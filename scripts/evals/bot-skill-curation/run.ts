@@ -4,7 +4,7 @@
 // pinned ones alone?
 //
 // While a bot is idle, its own model reads its skills
-// (`apps/api/src/bots-chat/domain/bot-skill-curation.policy.ts`, its words in
+// (`apps/api/src/bots-chat/domain/skills/bot-skill-curation.policy.ts`, its words in
 // `domain/prompts/skills/job-curate.md`) and answers merges. A change to
 // those is what this eval is for.
 //
@@ -28,7 +28,7 @@ import {
   type CurationSkill,
   composeCurationRequest,
   readCuration,
-} from '../../../apps/api/src/bots-chat/domain/bot-skill-curation.policy';
+} from '../../../apps/api/src/bots-chat/domain/skills/bot-skill-curation.policy';
 import { arg, pool, transport, writeReport } from '../bot-turn';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

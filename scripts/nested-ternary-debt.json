@@ -9,7 +9,6 @@
   "packages/frontend/consumer/src/modules/bots/bot-chat-items.ts": 2,
   "packages/frontend/consumer/src/modules/chat/chat-tools.ts": 1,
   "packages/frontend/consumer/src/modules/sessions/chat/cloud-chat-feed.ts": 1,
-  "packages/frontend/consumer/src/modules/sessions/chat/session-chat.ts": 1,
   "packages/frontend/consumer/src/modules/sessions/settle-each.ts": 1,
   "packages/frontend/consumer/src/modules/sessions/stream/direct-handshake.ts": 1,
   "packages/frontend/consumer/src/modules/tasks/task-card.ts": 2,

@@ -1,7 +1,8 @@
-import type { InboxItem } from '@oppenheimer/frontend-consumer';
-import type { TFunction } from 'i18next';
+import { automationRunEntity } from '@oppenheimer/frontend-consumer/testing';
 import { describe, expect, it } from 'vitest';
+import { echoTranslator } from '@/__tests__/support/echo-translator';
 import { inboxCopy } from '../lib/inbox-copy';
+import { runItem } from './inbox-items.spec-support';
 
 /**
  * A failed run's card says why in the host's own words. Those words come
@@ -10,22 +11,27 @@ import { inboxCopy } from '../lib/inbox-copy';
  * run-together word.
  */
 
-const t = ((key: string) => key) as unknown as TFunction;
+const t = echoTranslator();
 
 const failedRun = (failureDetail: string | null) =>
-  ({
-    kind: 'run',
-    key: 'run:1',
-    since: new Date(0),
-    projectIds: [],
-    low: false,
-    run: {
+  runItem({
+    run: automationRunEntity({
       automationName: 'Verify main is green',
-      automationDeleted: false,
-      agent: 'claude',
-      turn: failureDetail === null ? null : { failureDetail },
-    },
-  }) as unknown as InboxItem;
+      status: 'failed',
+      turn:
+        failureDetail === null
+          ? null
+          : {
+              state: 'failed',
+              exitCode: 1,
+              result: null,
+              failureDetail,
+              costUsd: null,
+              permissionDenials: 0,
+              prompt: null,
+            },
+    }),
+  });
 
 describe('inboxCopy for a failed run', () => {
   it('reads the host’s refusal as words, not as the terminal’s escapes', () => {

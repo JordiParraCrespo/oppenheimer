@@ -4,7 +4,7 @@ import {
   ArgumentInvalidException,
   ArgumentNotProvidedException,
   type CreateEntityProps,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import { INBOX_MARKS, type InboxMark } from '@oppenheimer/shared';
 import { InboxMarkChangedDomainEvent } from './events/inbox-mark-changed.domain-event';
 import { inboxMarkProblem } from './inbox-mark.policy';

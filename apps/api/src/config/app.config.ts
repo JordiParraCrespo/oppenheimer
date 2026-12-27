@@ -1,6 +1,7 @@
 import { isAbsolute, resolve } from 'node:path';
 import { registerAs } from '@nestjs/config';
 import { findWorkspaceRoot } from '@oppenheimer/env';
+import { absoluteUrlSchema } from '@oppenheimer/shared';
 import { z } from 'zod';
 import { parseEnv } from './env';
 
@@ -23,11 +24,11 @@ const schema = z
     // keys whose absence removes an optional feature (OAuth, S3, SMTP)
     // get the optional-capability treatment; see `capabilities.module.ts`.
     betterAuthSecret: z.string().min(8),
-    betterAuthUrl: z.string().url().default('http://localhost:3001'),
-    frontendUrl: z.string().url().default('http://localhost:3000'),
+    betterAuthUrl: absoluteUrlSchema.default('http://localhost:3001'),
+    frontendUrl: absoluteUrlSchema.default('http://localhost:3000'),
     // Base of the RFC 7807 `type` URIs in error responses. Point it at wherever
     // this deployment documents its error catalog.
-    errorTypeBaseUrl: z.string().url().default('https://oppenheimer.dev/errors'),
+    errorTypeBaseUrl: absoluteUrlSchema.default('https://oppenheimer.dev/errors'),
     // Number of reverse-proxy hops in front of the API (Express `trust proxy`).
     // 0 = trust none (direct connection). Behind nginx/ingress set it to the
     // hop count so `req.ip` is the real client — the throttler's auth-failure
@@ -56,7 +57,7 @@ const schema = z
     if (config.nodeEnv !== 'production') return;
     if (config.betterAuthSecret.length < 32 || /change-me/i.test(config.betterAuthSecret)) {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['betterAuthSecret'],
         message: 'must be at least 32 random characters in production (openssl rand -base64 32)',
       });

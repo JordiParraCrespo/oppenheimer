@@ -1,12 +1,21 @@
 /**
- * The Bull Board dashboard's mount: each queue resolved by its BullMQ token,
- * the router at the adapter's own base path, and the Basic-auth gate with its
- * per-address failure limit in front of it. A regression here is a board with
- * no queues, a page that 404s on its assets, or a dashboard open to guessing.
+ * The Bull Board dashboard's mount: every registered queue on it, the
+ * router at the adapter's own base path, and the Basic-auth gate with its
+ * per-address failure limit in front of it. A regression here is a board
+ * that leaves queues out, a page that 404s on its assets, or a dashboard open to guessing.
  */
-import { getQueueToken } from '@nestjs/bullmq';
-import type { INestApplication } from '@nestjs/common';
+import { BullModule, getQueueToken } from '@nestjs/bullmq';
+import { Module } from '@nestjs/common';
+import { DiscoveryModule } from '@nestjs/core';
+import { ExpressAdapter } from '@nestjs/platform-express';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { QUEUE_NAMES } from '@oppenheimer/shared';
+import { Queue } from 'bullmq';
+import express from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ProfileModule } from '../../profile/profile.module';
+import { EmailProcessor } from '../infrastructure/email.processor';
+import { QueueModule } from '../queue.module';
 
 const createBullBoard = vi.fn();
 const setBasePath = vi.fn();
@@ -36,24 +45,30 @@ const { BULL_BOARD_MIN_PASSWORD_LENGTH, setupBullBoard } = await import(
   '../infrastructure/bull-board.util'
 );
 
-function app() {
-  const use = vi.fn();
-  const queues = new Map<string, { name: string }>();
-  const get = vi.fn((token: unknown) => {
-    const queue = { name: String(token) };
-    queues.set(String(token), queue);
-    return queue;
-  });
+/** `lazyConnect` keeps a queue off Redis, so there is no connection to close. */
+const connection = { lazyConnect: true };
 
-  return {
-    instance: {
-      get,
-      getHttpAdapter: () => ({ getInstance: () => ({ use }) }),
-    } as unknown as INestApplication,
-    get,
-    use,
-  };
+/** An application with the `webhook` and `email` queues registered, over an Express that mounts nothing. */
+async function app() {
+  const queues = ['webhook', 'email'].map((name) => new Queue(name, { connection }));
+  const moduleRef = await Test.createTestingModule({
+    imports: [DiscoveryModule],
+    providers: queues.map((queue) => ({ provide: getQueueToken(queue.name), useValue: queue })),
+  }).compile();
+  return { ...applicationOf(moduleRef), queues };
 }
+
+function applicationOf(moduleRef: TestingModule) {
+  const server = express();
+  const instance = moduleRef.createNestApplication(new ExpressAdapter(server));
+  const use = vi.fn();
+  Object.assign(server, { use });
+  return { instance, use };
+}
+
+/** `ProfileModule` configures the ORM, which cannot boot here. */
+@Module({})
+class ProfileStubModule {}
 
 describe('setupBullBoard', () => {
   const auth = { username: 'operator', password: 'correct horse battery staple' };
@@ -62,58 +77,65 @@ describe('setupBullBoard', () => {
     vi.clearAllMocks();
   });
 
-  it('resolves each queue by its BullMQ DI token and hands it to the board', () => {
-    // `app.get('email')` returns nothing useful — the queue is registered under
-    // `getQueueToken('email')`. Getting this wrong yields a board with no
-    // queues rather than an error.
-    const { instance, get } = app();
+  it('shows the queues the application registered, by name', async () => {
+    const { instance, queues } = await app();
+    const [webhook, email] = queues;
 
-    setupBullBoard(instance, ['email', 'webhook'], { auth });
+    setupBullBoard(instance, { auth });
 
-    expect(get).toHaveBeenCalledWith(getQueueToken('email'));
-    expect(get).toHaveBeenCalledWith(getQueueToken('webhook'));
-    expect(BullMQAdapterCtor.mock.calls).toEqual([
-      [{ name: getQueueToken('email') }],
-      [{ name: getQueueToken('webhook') }],
-    ]);
-    const resolved = get.mock.results.map((result) => result.value);
+    expect(BullMQAdapterCtor.mock.calls).toEqual([[email], [webhook]]);
     const boarded = createBullBoard.mock.calls[0]?.[0].queues as { queue: unknown }[];
-    expect(boarded).toHaveLength(2);
-    for (const [index, adapter] of boarded.entries()) expect(adapter.queue).toBe(resolved[index]);
+    expect(boarded.map((adapter) => adapter.queue)).toEqual([email, webhook]);
   });
 
-  it('mounts the router at the same base path the adapter was given', () => {
+  // Regression: a list kept by hand in `main.ts` showed 10 of the 20 queues.
+  it('shows every queue of the API', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [BullModule.forRoot({ connection }), QueueModule],
+    })
+      .overrideModule(ProfileModule)
+      .useModule(ProfileStubModule)
+      .overrideProvider(EmailProcessor)
+      .useValue({})
+      .compile();
+
+    setupBullBoard(applicationOf(moduleRef).instance, { auth });
+
+    const shown = BullMQAdapterCtor.mock.calls.map(([queue]) => (queue as Queue).name);
+    expect(shown).toEqual(Object.values(QUEUE_NAMES).sort());
+  });
+
+  it('mounts the router at the same base path the adapter was given', async () => {
     // The adapter builds its own asset and API URLs from the base path. Mounting
     // elsewhere produces a page that loads and then 404s on everything it needs.
-    const { instance, use } = app();
+    const { instance, use } = await app();
 
-    setupBullBoard(instance, ['email'], { basePath: '/ops/queues', auth });
+    setupBullBoard(instance, { basePath: '/ops/queues', auth });
 
     expect(setBasePath).toHaveBeenCalledWith('/ops/queues');
     expect(use).toHaveBeenCalledWith('/ops/queues', expect.any(Function), 'the-router');
   });
 
-  it('defaults the base path to /admin/queues', () => {
-    const { instance, use } = app();
+  it('defaults the base path to /admin/queues', async () => {
+    const { instance, use } = await app();
 
-    setupBullBoard(instance, ['email'], { auth });
+    setupBullBoard(instance, { auth });
 
     expect(setBasePath).toHaveBeenCalledWith('/admin/queues');
     expect(use).toHaveBeenCalledWith('/admin/queues', expect.any(Function), 'the-router');
   });
 
-  it('does not mount the dashboard when credentials are omitted', () => {
-    const { instance, get, use } = app();
+  it('does not mount the dashboard when credentials are omitted', async () => {
+    const { instance, use } = await app();
 
-    expect(setupBullBoard(instance, ['email'])).toBe(false);
-    expect(get).not.toHaveBeenCalled();
+    expect(setupBullBoard(instance)).toBe(false);
     expect(createBullBoard).not.toHaveBeenCalled();
     expect(use).not.toHaveBeenCalled();
   });
 
-  it('guards the dashboard with HTTP Basic authentication', () => {
-    const { instance, use } = app();
-    setupBullBoard(instance, ['email'], { auth });
+  it('guards the dashboard with HTTP Basic authentication', async () => {
+    const { instance, use } = await app();
+    setupBullBoard(instance, { auth });
     const middleware = use.mock.calls[0]?.[1] as (
       request: { headers: { authorization?: string } },
       response: {
@@ -139,9 +161,9 @@ describe('setupBullBoard', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('allows valid HTTP Basic credentials, including colons in the password', () => {
-    const { instance, use } = app();
-    setupBullBoard(instance, ['email'], {
+  it('allows valid HTTP Basic credentials, including colons in the password', async () => {
+    const { instance, use } = await app();
+    setupBullBoard(instance, {
       auth: { username: 'operator', password: 'part-one-long:two' },
     });
     const middleware = use.mock.calls[0]?.[1] as (
@@ -163,17 +185,17 @@ describe('setupBullBoard', () => {
     expect(response.status).not.toHaveBeenCalled();
   });
 
-  it('refuses to mount behind a password short enough to guess', () => {
-    const { instance, use } = app();
+  it('refuses to mount behind a password short enough to guess', async () => {
+    const { instance, use } = await app();
 
     expect(
-      setupBullBoard(instance, ['email'], {
+      setupBullBoard(instance, {
         auth: { username: 'operator', password: 'x'.repeat(BULL_BOARD_MIN_PASSWORD_LENGTH - 1) },
       }),
     ).toBe(false);
     expect(use).not.toHaveBeenCalled();
     expect(
-      setupBullBoard(instance, ['email'], {
+      setupBullBoard(instance, {
         auth: { username: 'operator', password: 'x'.repeat(BULL_BOARD_MIN_PASSWORD_LENGTH) },
       }),
     ).toBe(true);
@@ -207,9 +229,9 @@ describe('setupBullBoard', () => {
       return r;
     }
 
-    function mounted(options: { maxTrackedClients?: number } = {}): Middleware {
-      const { instance, use } = app();
-      setupBullBoard(instance, ['email'], { auth, ...options });
+    async function mounted(options: { maxTrackedClients?: number } = {}): Promise<Middleware> {
+      const { instance, use } = await app();
+      setupBullBoard(instance, { auth, ...options });
       return use.mock.calls[0]?.[1] as Middleware;
     }
 
@@ -227,8 +249,8 @@ describe('setupBullBoard', () => {
       vi.useRealTimers();
     });
 
-    it('answers 429 with Retry-After from the eleventh failure, without checking the credentials', () => {
-      const middleware = mounted();
+    it('answers 429 with Retry-After from the eleventh failure, without checking the credentials', async () => {
+      const middleware = await mounted();
       for (let i = 0; i < 10; i += 1) {
         expect(attempt(middleware, '203.0.113.7').status).toBe(401);
       }
@@ -242,17 +264,17 @@ describe('setupBullBoard', () => {
       expect(right.next).not.toHaveBeenCalled();
     });
 
-    it('limits one address, not everyone', () => {
-      const middleware = mounted();
+    it('limits one address, not everyone', async () => {
+      const middleware = await mounted();
       for (let i = 0; i < 11; i += 1) attempt(middleware, '203.0.113.7');
 
       expect(attempt(middleware, '198.51.100.2').status).toBe(401);
       expect(attempt(middleware, '198.51.100.2', auth.password).next).toHaveBeenCalledOnce();
     });
 
-    it('lets the address in again once the window has passed', () => {
+    it('lets the address in again once the window has passed', async () => {
       vi.useFakeTimers();
-      const middleware = mounted();
+      const middleware = await mounted();
       for (let i = 0; i < 11; i += 1) attempt(middleware, '203.0.113.7');
       expect(attempt(middleware, '203.0.113.7', auth.password).status).toBe(429);
 
@@ -261,8 +283,8 @@ describe('setupBullBoard', () => {
       expect(attempt(middleware, '203.0.113.7', auth.password).next).toHaveBeenCalledOnce();
     });
 
-    it('does not count a request that presents no credential', () => {
-      const middleware = mounted();
+    it('does not count a request that presents no credential', async () => {
+      const middleware = await mounted();
       for (let i = 0; i < 20; i += 1) {
         const response = reply();
         middleware({ ip: '203.0.113.7', headers: {} }, response, vi.fn());
@@ -271,8 +293,8 @@ describe('setupBullBoard', () => {
       expect(attempt(middleware, '203.0.113.7', auth.password).next).toHaveBeenCalledOnce();
     });
 
-    it('forgets the oldest address once it tracks as many as it may', () => {
-      const middleware = mounted({ maxTrackedClients: 2 });
+    it('forgets the oldest address once it tracks as many as it may', async () => {
+      const middleware = await mounted({ maxTrackedClients: 2 });
       for (let i = 0; i < 10; i += 1) attempt(middleware, '203.0.113.1');
       // Two more addresses: the first is dropped to make room, so its count is
       // gone rather than the map growing.

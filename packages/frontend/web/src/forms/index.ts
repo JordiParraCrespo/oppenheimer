@@ -5,6 +5,7 @@ export { ErrorAlert } from './components/error-alert';
 export { LoadMore } from './components/load-more';
 export { SettingsFormSaveRow } from './components/settings-form-save-row';
 export { SidebarSearchField } from './components/sidebar-search-field';
+export { type LiveEdit, useLiveValues } from './hooks/use-live-values';
 export { useSearchDraft } from './hooks/use-search-draft';
 export {
   type ServerFieldErrorSource,
@@ -12,5 +13,7 @@ export {
   useServerFieldErrors,
 } from './hooks/use-server-field-errors';
 export { useZodResolver } from './hooks/use-zod-resolver';
+export { changedFields } from './lib/changed-fields';
+export { DROP_TYPED, KEEP_TYPED } from './lib/keep-typed';
 export { notifyNotice } from './lib/notify-notice';
 export { notifySuccess, type ToastKey } from './lib/notify-success';

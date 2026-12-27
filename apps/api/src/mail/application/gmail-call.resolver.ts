@@ -3,7 +3,6 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
 import type { GmailConnectionRepositoryPort } from '../database/gmail-connection.repository.port';
 import type { GmailConnectionEntity } from '../domain/gmail-connection.entity';
-import { MailErrors } from '../domain/mail.errors';
 import {
   type GmailCallGrant,
   GmailGrantRevokedError,
@@ -12,6 +11,12 @@ import {
 } from '../infrastructure/gmail-provider.port';
 import type { TokenSealerPort } from '../infrastructure/token-sealer.port';
 import { GMAIL_CONNECTION_REPOSITORY, GMAIL_PROVIDER, MAIL_TOKEN_SEALER } from '../mail.di-tokens';
+import {
+  MailGmailItemNotFoundError,
+  MailGmailNotConfiguredError,
+  MailGmailNotConnectedError,
+  MailGmailUnavailableError,
+} from './mail-errors.factory';
 
 /**
  * Every call a query makes to Gmail goes through here: the caller's own
@@ -35,7 +40,7 @@ export class GmailCallResolver {
     this.assertConfigured();
     const found = await this.connections.findOwnById(scope, connectionId);
     if (found.isNone() || !found.unwrap().isActive) {
-      throw new AppError(MailErrors.GMAIL_NOT_CONNECTED, {
+      throw new MailGmailNotConnectedError({
         detail: found.isNone()
           ? 'No Gmail account of yours has that id'
           : `${found.unwrap().accountEmail} needs to be reconnected in Settings → Mail`,
@@ -57,14 +62,15 @@ export class GmailCallResolver {
       if (error instanceof AppError) throw error;
       if (error instanceof GmailGrantRevokedError) {
         await this.connections.markRevoked(connection);
-        throw new AppError(MailErrors.GMAIL_NOT_CONNECTED, {
+        throw new MailGmailNotConnectedError({
           detail: `Google dropped the grant for ${connection.accountEmail}; reconnect it in Settings → Mail`,
+          cause: error,
         });
       }
       if (error instanceof GmailNotFoundError) {
-        throw new AppError(MailErrors.GMAIL_ITEM_NOT_FOUND);
+        throw new MailGmailItemNotFoundError({ cause: error });
       }
-      throw new AppError(MailErrors.GMAIL_UNAVAILABLE);
+      throw new MailGmailUnavailableError({ cause: error });
     }
   }
 
@@ -74,17 +80,18 @@ export class GmailCallResolver {
         connectionId: connection.id,
         refreshToken: this.sealer.open(connection.refreshTokenSealed),
       };
-    } catch {
+    } catch (error) {
       // Sealed under a key since replaced: it can never be opened again.
-      throw new AppError(MailErrors.GMAIL_NOT_CONNECTED, {
+      throw new MailGmailNotConnectedError({
         detail: `${connection.accountEmail} needs to be reconnected in Settings → Mail`,
+        cause: error,
       });
     }
   }
 
   private assertConfigured(): void {
     if (!this.provider.isConfigured() || !this.sealer.isConfigured()) {
-      throw new AppError(MailErrors.GMAIL_NOT_CONFIGURED);
+      throw new MailGmailNotConfiguredError();
     }
   }
 }

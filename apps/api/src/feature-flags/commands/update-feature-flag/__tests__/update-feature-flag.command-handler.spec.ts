@@ -1,31 +1,33 @@
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  FeatureFlagRepositoryPort,
-  FlagTransaction,
-} from '../../../database/feature-flag.repository.port';
-import type { FlagSegmentRepositoryPort } from '../../../database/flag-segment.repository.port';
+import { entityManagerFake } from '../../../../__tests__/store-fakes.spec-support';
+import {
+  type FeatureFlagRepositoryFake,
+  type FlagSegmentRepositoryFake,
+  featureFlagRepositoryFake,
+  flagSegmentRepositoryFake,
+} from '../../../__tests__/feature-flags-ports.spec-support';
 import { FeatureFlagEntity } from '../../../domain/feature-flag.entity';
 import { FeatureFlagErrors } from '../../../domain/feature-flags.errors';
 import { FlagSegmentEntity } from '../../../domain/flag-segment.entity';
 import { UpdateFeatureFlagCommand } from '../update-feature-flag.command';
 import { UpdateFeatureFlagCommandHandler } from '../update-feature-flag.command-handler';
 
-const manager = {} as FlagTransaction;
+const manager = entityManagerFake({});
 
 describe('UpdateFeatureFlagCommandHandler', () => {
-  let flags: Pick<FeatureFlagRepositoryPort, 'findOneByKey' | 'save' | 'serialized'>;
-  let segments: Pick<FlagSegmentRepositoryPort, 'findAll'>;
+  let flags: FeatureFlagRepositoryFake;
+  let segments: FlagSegmentRepositoryFake;
   let handler: UpdateFeatureFlagCommandHandler;
 
   beforeEach(() => {
-    flags = {
-      findOneByKey: vi.fn().mockResolvedValue(None),
-      save: vi.fn().mockImplementation(async (flag) => flag),
-      serialized: vi.fn((work) => work(manager)),
-    };
-    segments = {
-      findAll: vi.fn().mockResolvedValue([
+    flags = featureFlagRepositoryFake({
+      findOneByKey: async () => None,
+      save: async (flag) => flag,
+      serialized: (work) => work(manager),
+    });
+    segments = flagSegmentRepositoryFake({
+      findAll: async () => [
         FlagSegmentEntity.createNew(
           {
             key: 'staff',
@@ -34,12 +36,9 @@ describe('UpdateFeatureFlagCommandHandler', () => {
           },
           { actorId: null },
         ),
-      ]),
-    };
-    handler = new UpdateFeatureFlagCommandHandler(
-      flags as FeatureFlagRepositoryPort,
-      segments as FlagSegmentRepositoryPort,
-    );
+      ],
+    });
+    handler = new UpdateFeatureFlagCommandHandler(flags, segments);
   });
 
   const command = (overrides: Partial<UpdateFeatureFlagCommand> = {}) =>
@@ -60,7 +59,7 @@ describe('UpdateFeatureFlagCommandHandler', () => {
     });
 
   it('checks the segments and saves under the flag write lock', async () => {
-    vi.mocked(flags.serialized).mockImplementation(async () => 'held');
+    vi.spyOn(flags, 'serialized').mockImplementation(async () => 'held');
 
     expect(await handler.execute(command())).toBe('held');
     expect(segments.findAll).not.toHaveBeenCalled();
@@ -70,7 +69,7 @@ describe('UpdateFeatureFlagCommandHandler', () => {
   it('creates the row on first save and audits the change', async () => {
     await handler.execute(command());
 
-    const saved = vi.mocked(flags.save).mock.calls[0]?.[0] as FeatureFlagEntity;
+    const saved = flags.save.mock.calls[0]?.[0];
     expect(saved.key).toBe('api_token_creation');
     expect(saved.rules).toHaveLength(1);
     expect(saved.domainEvents).toHaveLength(1);
@@ -81,11 +80,11 @@ describe('UpdateFeatureFlagCommandHandler', () => {
 
   it('updates the existing row, keeping its salt', async () => {
     const existing = FeatureFlagEntity.createFor('api_token_creation', true);
-    vi.mocked(flags.findOneByKey).mockResolvedValue(Some(existing));
+    flags.findOneByKey.mockResolvedValue(Some(existing));
 
     await handler.execute(command());
 
-    const saved = vi.mocked(flags.save).mock.calls[0]?.[0] as FeatureFlagEntity;
+    const saved = flags.save.mock.calls[0]?.[0];
     expect(saved.id).toBe(existing.id);
     expect(saved.salt).toBe(existing.salt);
   });

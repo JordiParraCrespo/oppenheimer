@@ -25,17 +25,17 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/bot-tool.factory';
-import { BotWebToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-web-tools.factory';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { promptText } from '../../../apps/api/src/bots-chat/domain/bot-prompt-text.policy';
-import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/bot-turn-budget.policy';
+import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
+import { BotWebToolsFactory } from '../../../apps/api/src/bots-chat/application/web/bot-web-tools.factory';
+import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { promptText } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt-text.policy';
+import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
-import { readPage } from '../../../apps/api/src/bots-chat/domain/web-page-text.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
+import { readPage } from '../../../apps/api/src/bots-chat/domain/web/web-page-text.policy';
 import type {
   WebPagePort,
   WebPageResult,

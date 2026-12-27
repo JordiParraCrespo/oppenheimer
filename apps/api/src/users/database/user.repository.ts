@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { AppError, likeContains } from '@oppenheimer/backend-core';
+import { likeContains } from '@oppenheimer/backend-core';
 import { OutboxService, Paginated, TypeOrmRepositoryBase } from '@oppenheimer/backend-ddd';
-import type { Option } from 'oxide.ts';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
+import { None, type Option, Some } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, type Repository } from 'typeorm';
+import { UserUsernameTakenError } from '../application/user-errors.factory';
 import type { UserEntity } from '../domain/user.entity';
-import { UserErrors } from '../domain/user.errors';
 import { UserMapper } from '../user.mapper';
 import { UserOrmEntity } from './user.orm-entity';
 import type { FindUsersParams, UserRepositoryPort } from './user.repository.port';
 
-const UNIQUE_VIOLATION = '23505';
 /** The name `UserOrmEntity` and the migration give the constraint. */
 const USERNAME_CONSTRAINT = 'UQ_user_username';
 
@@ -28,13 +28,30 @@ export class UserRepository
     super();
   }
 
-  override async save(entity: UserEntity): Promise<UserEntity> {
+  async edit(id: string, change: (user: UserEntity) => void): Promise<Option<UserEntity>> {
     try {
-      return await super.save(entity);
+      return await this.outbox.transaction(async (manager) => {
+        const repository = manager.getRepository(UserOrmEntity);
+        // Not `FOR UPDATE`: rows that reference the account may still be inserted.
+        const record = await repository.findOne({
+          where: { id },
+          lock: { mode: 'for_no_key_update' },
+        });
+        if (!record) return None;
+        const user = this.mapper.toDomain(record);
+        change(user);
+        // `save` writes the columns that differ from the locked row, and no others.
+        await repository.save(this.mapper.toPersistence(user));
+        await this.outbox.stageEvents(manager, user.domainEvents);
+        user.clearEvents();
+        return Some(user);
+      });
     } catch (error) {
       // The constraint is the rule; this is where a taken handle becomes the
       // catalog's answer rather than a 500.
-      if (isUsernameTaken(error)) throw new AppError(UserErrors.USERNAME_TAKEN);
+      if (uniqueViolationOf(error) === USERNAME_CONSTRAINT) {
+        throw new UserUsernameTakenError({ cause: error });
+      }
       throw error;
     }
   }
@@ -66,7 +83,9 @@ export class UserRepository
       where,
       skip,
       take: limit,
-      order: { createdAt: 'DESC' },
+      // The id breaks ties on createdAt, so pages walk a total order: without
+      // it, users created in the same instant can repeat or vanish across pages.
+      order: { createdAt: 'DESC', id: 'DESC' },
     });
 
     return new Paginated({
@@ -76,9 +95,4 @@ export class UserRepository
       data: records.map((record) => this.mapper.toDomain(record)),
     });
   }
-}
-
-function isUsernameTaken(error: unknown): boolean {
-  const driver = error as { code?: string; constraint?: string };
-  return driver?.code === UNIQUE_VIOLATION && driver?.constraint === USERNAME_CONSTRAINT;
 }

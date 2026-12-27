@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Mapper } from '@oppenheimer/backend-ddd';
 import type { ScopeContext } from '../auth/domain/scope-context.types';
+import type { ListPage } from '../config/list-page';
+import { toListPageResponse } from '../config/list-page.dto';
+import { apiTokenCursor } from './application/api-token-cursor.policy';
 import { ApiTokenOrmEntity } from './database/api-token.orm-entity';
 import { ApiTokenEntity } from './domain/api-token.entity';
 import type { MintingCredentialReach } from './domain/minting-reach.policy';
+import type { ApiTokenPageResponseDto } from './dtos/api-token.response.dto';
 import { ApiTokenResponseDto } from './dtos/api-token.response.dto';
 
 /**
@@ -80,5 +84,9 @@ export class ApiTokenMapper
     dto.revokedAt = entity.revokedAt;
     dto.createdAt = entity.createdAt;
     return dto;
+  }
+
+  toPageResponse(page: ListPage<ApiTokenEntity>, limit: number): ApiTokenPageResponseDto {
+    return toListPageResponse(page, limit, apiTokenCursor.encode, (row) => this.toResponse(row));
   }
 }

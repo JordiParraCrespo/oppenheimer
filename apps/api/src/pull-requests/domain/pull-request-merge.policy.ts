@@ -1,4 +1,6 @@
 import type { PullRequestScope } from '@oppenheimer/shared';
+import { Time } from '@oppenheimer/shared/time';
+import { type ReviewVerdict, verdictsByReviewer } from './pull-request-reviewer.policy';
 
 /** What GitHub says about a pull request, in the words these rules need. */
 export interface MergeFacts {
@@ -11,7 +13,7 @@ export interface MergeFacts {
   /** `unavailable`: GitHub would not show them, so nothing says the merge would pass. */
   checks: 'passing' | 'failing' | 'running' | 'none' | 'unavailable';
   /** Each reviewer's latest verdict. */
-  verdicts: readonly ('APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED')[];
+  verdicts: readonly ReviewVerdict[];
 }
 
 /** What holds a pull request, first match wins, so the queue names the one thing to do next. */
@@ -25,10 +27,18 @@ export type MergeBlocker =
   | 'behind'
   | 'approval_required';
 
+/**
+ * GitHub says the branch does not merge cleanly. While it is still computing
+ * that (`mergeable` null) there is no conflict to report.
+ */
+export function hasConflicts(facts: Pick<MergeFacts, 'mergeable' | 'mergeableState'>): boolean {
+  return facts.mergeable === false || facts.mergeableState === 'dirty';
+}
+
 export function mergeBlocker(facts: MergeFacts): MergeBlocker | null {
   if (facts.merged || facts.state === 'closed') return null;
   if (facts.draft) return 'draft';
-  if (facts.mergeable === false || facts.mergeableState === 'dirty') return 'conflicts';
+  if (hasConflicts(facts)) return 'conflicts';
   if (facts.checks === 'failing') return 'checks_failing';
   if (facts.checks === 'running') return 'checks_running';
   if (facts.checks === 'unavailable') return 'checks_unavailable';
@@ -53,12 +63,7 @@ export function mergeGates(facts: MergeFacts): Record<'checks' | 'conflicts' | '
         : facts.checks === 'running' || facts.checks === 'unavailable'
           ? 'pending'
           : 'done',
-    conflicts:
-      facts.mergeable === false || facts.mergeableState === 'dirty'
-        ? 'failed'
-        : facts.mergeable === null
-          ? 'pending'
-          : 'done',
+    conflicts: hasConflicts(facts) ? 'failed' : facts.mergeable === null ? 'pending' : 'done',
     merge: facts.merged ? 'done' : 'pending',
   };
 }
@@ -67,16 +72,8 @@ export function mergeGates(facts: MergeFacts): Record<'checks' | 'conflicts' | '
 export function latestVerdicts(
   reviews: readonly { login: string; state: string }[],
   authorLogin: string,
-): ('APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED')[] {
-  const byReviewer = new Map<string, 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENTED'>();
-  for (const review of reviews) {
-    if (review.login === authorLogin) continue;
-    if (review.state === 'APPROVED' || review.state === 'CHANGES_REQUESTED')
-      byReviewer.set(review.login, review.state);
-    else if (review.state === 'COMMENTED' && !byReviewer.has(review.login))
-      byReviewer.set(review.login, 'COMMENTED');
-  }
-  return [...byReviewer.values()];
+): ReviewVerdict[] {
+  return [...verdictsByReviewer(reviews, authorLogin).values()];
 }
 
 /** The branch every session pushes (`oppenheimer/<slug>`): how a pull request is known to be an agent's. */
@@ -84,6 +81,16 @@ export const SESSION_BRANCH_PREFIX = 'oppenheimer/';
 
 export function isSessionBranch(headRef: string): boolean {
   return headRef.startsWith(SESSION_BRANCH_PREFIX);
+}
+
+/** Who a row says wrote it: a session, by its branch, or a person. */
+export function authorKindOf(headRef: string): 'session' | 'person' {
+  return isSessionBranch(headRef) ? 'session' : 'person';
+}
+
+/** Whole seconds a pull request has waited since it was opened, never negative when clocks disagree. */
+export function waitingSecondsOf(openedAt: Date, now: Date): number {
+  return Math.max(0, Math.round(Time.fromDate(now).since(Time.fromDate(openedAt)).toSeconds()));
 }
 
 /**

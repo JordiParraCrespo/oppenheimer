@@ -8,7 +8,7 @@ import {
   type GithubEventType,
   type ScheduleFrequency,
 } from '@oppenheimer/shared/automations';
-import { promptText } from './domain/bot-prompt-text.policy';
+import { promptText } from './domain/tools/bot-prompt-text.policy';
 
 /** How many days of matching mail a tracking trigger reads once when the call names none. */
 export const GMAIL_TRACK_RECONCILE_DAYS_DEFAULT = 3;

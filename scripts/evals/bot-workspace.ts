@@ -10,17 +10,17 @@
 // indexes (`sessionSearchText`).
 import { randomUUID } from 'node:crypto';
 import type { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { BotHostToolsFactory } from '../../apps/api/src/bots-chat/application/bot-host-tools.factory';
-import { BotPlanToolsFactory } from '../../apps/api/src/bots-chat/application/bot-plan-tools.factory';
-import { BotSessionLinkResolver } from '../../apps/api/src/bots-chat/application/bot-session-link.resolver';
-import { BotSessionStartResolver } from '../../apps/api/src/bots-chat/application/bot-session-start.resolver';
-import { BotSessionToolsFactory } from '../../apps/api/src/bots-chat/application/bot-session-tools.factory';
+import { BotHostToolsFactory } from '../../apps/api/src/bots-chat/application/hosts/bot-host-tools.factory';
+import { BotPlanToolsFactory } from '../../apps/api/src/bots-chat/application/projects/bot-plan-tools.factory';
+import { BotSessionLinkResolver } from '../../apps/api/src/bots-chat/application/sessions/bot-session-link.resolver';
+import { BotSessionStartResolver } from '../../apps/api/src/bots-chat/application/sessions/bot-session-start.resolver';
+import { BotSessionToolsFactory } from '../../apps/api/src/bots-chat/application/sessions/bot-session-tools.factory';
 import type {
   BotToolContext,
   BotToolDefinition,
-} from '../../apps/api/src/bots-chat/application/bot-tool.factory';
-import { NO_PERMISSIONS } from '../../apps/api/src/bots-chat/domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../apps/api/src/bots-chat/domain/bot-turn-budget.policy';
+} from '../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
+import { NO_PERMISSIONS } from '../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
+import { BotTurnBudget } from '../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import { FindHostQuery } from '../../apps/api/src/hosts/queries/find-host/find-host.query';
 import { FindHostsQuery } from '../../apps/api/src/hosts/queries/find-hosts/find-hosts.query';
 import { FindProjectsQuery } from '../../apps/api/src/projects/queries/find-projects/find-projects.query';

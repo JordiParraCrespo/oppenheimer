@@ -1,6 +1,5 @@
-import { AppError } from '@oppenheimer/backend-core';
 import { retryOnVersionConflict, VersionConflictException } from '@oppenheimer/backend-ddd';
-import { HostErrors } from '../domain/hosts.errors';
+import { HostChangedConcurrentlyError } from './host-errors.factory';
 
 /**
  * How every host command answers losing a write to another one: `attempt`
@@ -13,7 +12,7 @@ export async function retryHostWrite<T>(hostId: string, attempt: () => Promise<T
     return await retryOnVersionConflict(attempt);
   } catch (error) {
     if (!(error instanceof VersionConflictException)) throw error;
-    throw new AppError(HostErrors.CHANGED_CONCURRENTLY, {
+    throw new HostChangedConcurrentlyError({
       detail: `Host ${hostId} was written by someone else, again on the retry`,
     });
   }

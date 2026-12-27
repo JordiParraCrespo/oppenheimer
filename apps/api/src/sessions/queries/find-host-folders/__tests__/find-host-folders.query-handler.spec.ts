@@ -1,8 +1,8 @@
 import { AppError } from '@oppenheimer/backend-core';
 import { describe, expect, it, vi } from 'vitest';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
+import { workSessionRepositoryFake } from '../../../__tests__/session-repository.spec-support';
 import type { HostFoldersOutcome, HostFoldersPort } from '../../../application/host-folders.port';
-import type { WorkSessionRepositoryPort } from '../../../database/work-session.repository.port';
 import { HostFoldersMapper } from '../../../host-folders.mapper';
 import { FindHostFoldersQuery } from '../find-host-folders.query';
 import {
@@ -40,14 +40,8 @@ function harness(outcome: HostFoldersOutcome) {
     assertUsable: vi.fn().mockResolvedValue({ probedTools: null }),
   };
   const folders: HostFoldersPort = { list: vi.fn().mockResolvedValue(outcome), find: vi.fn() };
-  const sessions: Pick<WorkSessionRepositoryPort, 'findRecentFolders'> = {
-    findRecentFolders: vi.fn().mockResolvedValue(RECENT),
-  };
-  const handler = new FindHostFoldersQueryHandler(
-    hosts,
-    folders,
-    sessions as WorkSessionRepositoryPort,
-  );
+  const sessions = workSessionRepositoryFake({ findRecentFolders: async () => RECENT });
+  const handler = new FindHostFoldersQueryHandler(hosts, folders, sessions);
   return { hosts, folders, sessions, handler };
 }
 

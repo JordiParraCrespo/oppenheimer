@@ -1,0 +1,73 @@
+{
+  "name": "@oppenheimer/agents-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "One turn of an agent, in a browser or in Node: the loop, the model providers, tools, streaming, retries and events, with nothing of a server in it",
+  "main": "./dist/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "CONTRACT.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "node": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./adapter": {
+      "node": {
+        "types": "./dist/adapter.d.ts",
+        "default": "./dist/adapter.js"
+      },
+      "import": {
+        "types": "./dist/esm/adapter.d.ts",
+        "default": "./dist/esm/adapter.js"
+      },
+      "types": "./dist/adapter.d.ts",
+      "default": "./dist/adapter.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "adapter": [
+        "./dist/adapter.d.ts"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.esm.json && node scripts/write-esm-package-json.mjs",
+    "dev": "node scripts/write-esm-package-json.mjs && pnpm run \"/^dev:/\"",
+    "dev:cjs": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "dev:esm": "tsc -p tsconfig.esm.json --watch --preserveWatchOutput",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "arch": "depcruise src --config .dependency-cruiser.cjs",
+    "smoke": "node scripts/smoke-packed.mjs",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@oppenheimer/tsconfig": "workspace:^",
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^22.20.1",
+    "dependency-cruiser": "^18.1.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.0",
+    "vitest": "^5.0.0"
+  }
+}

@@ -22,7 +22,7 @@ import { FindUsersQueryHandler } from './queries/find-users/find-users.query-han
 import { GetMeHttpController } from './queries/get-me/get-me.http.controller';
 import { GetMyPermissionsHttpController } from './queries/get-my-permissions/get-my-permissions.http.controller';
 import { GetMyPermissionsQueryHandler } from './queries/get-my-permissions/get-my-permissions.query-handler';
-import { ACCOUNT_SESSIONS, USER_REPOSITORY } from './user.di-tokens';
+import { ACCOUNT_SESSIONS, USER_LOOKUP, USER_REPOSITORY } from './user.di-tokens';
 import { UserMapper } from './user.mapper';
 
 // Controller registration order matters: `me` must be matched before `:id`.
@@ -51,7 +51,10 @@ const eventHandlers: Provider[] = [
 
 const mappers: Provider[] = [UserMapper];
 
-const repositories: Provider[] = [{ provide: USER_REPOSITORY, useClass: UserRepository }];
+const repositories: Provider[] = [
+  { provide: USER_REPOSITORY, useClass: UserRepository },
+  { provide: USER_LOOKUP, useExisting: USER_REPOSITORY },
+];
 
 const ports: Provider[] = [
   { provide: CREDENTIAL_OWNER, useClass: UserCredentialOwnerAdapter },
@@ -77,7 +80,7 @@ const ports: Provider[] = [
     ...ports,
     AccountErasureRegistry,
   ],
-  exports: [USER_REPOSITORY, CREDENTIAL_OWNER, TypeOrmModule, AccountErasureRegistry],
+  exports: [USER_REPOSITORY, USER_LOOKUP, CREDENTIAL_OWNER, TypeOrmModule, AccountErasureRegistry],
 })
 export class UsersModule {
   /**

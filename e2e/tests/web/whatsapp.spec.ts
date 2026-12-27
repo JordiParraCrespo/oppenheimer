@@ -191,7 +191,9 @@ test('the default bot is saved, and the reader names their number and enters the
   await picker.click();
   await page.getByRole('option', { name: 'Vega' }).click();
   await expect(picker).toContainText('Vega');
-  await expect(answering).toContainText('Answers your own number.');
+  await expect(answering).toContainText(
+    'Answers your own number, and every chat set to “Default bot”.',
+  );
   expect(writes[0]).toEqual({ path: 'PATCH /', body: { answeringBotId: vega.id } });
 
   const ownerRow = page.getByTestId('whatsapp-owner');

@@ -10,7 +10,13 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import type { Options, Query, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import type {
+  Options,
+  Query,
+  SDKAssistantMessageError,
+  SDKMessage,
+  SDKResultSuccess,
+} from '@anthropic-ai/claude-agent-sdk';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -19,6 +25,16 @@ import type { BotEngineEvent, BotEngineTool, BotTurnRequest } from '../../bot-en
 import { steerNote } from '../../turn';
 import { ClaudeBotEngine } from '../claude-bot-engine';
 import { BUILT_IN_TOOLS, DISALLOWED_TOOLS, GLM_BASE_URL } from '../claude-options';
+import {
+  apiRetry,
+  assistant,
+  delta,
+  failedRun,
+  mcpToolResult,
+  rateLimitEvent,
+  success,
+  toolResults,
+} from './sdk-messages.spec-support';
 
 const sdk = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('@anthropic-ai/claude-agent-sdk', () => sdk);
@@ -81,50 +97,11 @@ function scripted(
           seen.closed = true;
           onClose();
         },
-      } as unknown as Query;
+      } satisfies AsyncIterable<SDKMessage> & Pick<Query, 'close'>;
     },
   );
   return { seen };
 }
-
-const delta = (text: string, parent: string | null = null) =>
-  ({
-    type: 'stream_event',
-    parent_tool_use_id: parent,
-    event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
-  }) as unknown as SDKMessage;
-
-const assistant = (content: unknown[], extra: Record<string, unknown> = {}) =>
-  ({
-    type: 'assistant',
-    parent_tool_use_id: null,
-    message: { content },
-    ...extra,
-  }) as unknown as SDKMessage;
-
-const toolResults = (content: unknown[]) =>
-  ({
-    type: 'user',
-    parent_tool_use_id: null,
-    message: { role: 'user', content },
-  }) as unknown as SDKMessage;
-
-const usage = {
-  input_tokens: 10,
-  output_tokens: 5,
-  cache_read_input_tokens: 3,
-  cache_creation_input_tokens: 2,
-};
-
-const success = (overrides: Record<string, unknown> = {}) =>
-  ({
-    type: 'result',
-    subtype: 'success',
-    is_error: false,
-    result: 'ok',
-    usage,
-    ...overrides,
-  }) as unknown as SDKMessage;
 
 describe('ClaudeBotEngine', () => {
   it('streams text, reports each text block, usage and a completed end', async () => {
@@ -175,14 +152,10 @@ describe('ClaudeBotEngine', () => {
 
   it('reports what the last answer was sent, against the window of the model that read the most', async () => {
     const answer = (sent: number, parent: string | null = null) =>
-      ({
-        type: 'assistant',
+      assistant([{ type: 'text', text: 'step' }], {
         parent_tool_use_id: parent,
-        message: {
-          content: [{ type: 'text', text: 'step' }],
-          usage: { input_tokens: 2, cache_read_input_tokens: sent - 2, output_tokens: 40 },
-        },
-      }) as unknown as SDKMessage;
+        usage: { input_tokens: 2, cache_read_input_tokens: sent - 2, output_tokens: 40 },
+      });
     const model = (read: number, contextWindow: number) => ({
       inputTokens: read,
       outputTokens: 0,
@@ -258,15 +231,7 @@ describe('ClaudeBotEngine', () => {
         },
         { type: 'tool_use', id: 'toolu_2', name: 'mcp__oppenheimer__broken', input: {} },
       ]);
-      yield toolResults([
-        { type: 'tool_result', tool_use_id: 'toolu_1', content: ok.content, is_error: ok.isError },
-        {
-          type: 'tool_result',
-          tool_use_id: 'toolu_2',
-          content: bad.content,
-          is_error: bad.isError,
-        },
-      ]);
+      yield toolResults([mcpToolResult('toolu_1', ok), mcpToolResult('toolu_2', bad)]);
       yield success();
     });
 
@@ -345,10 +310,7 @@ describe('ClaudeBotEngine', () => {
           input: { id: 's-2' },
         },
       ]);
-      yield toolResults([
-        { type: 'tool_result', tool_use_id: 'toolu_1', content: second.content },
-        { type: 'tool_result', tool_use_id: 'toolu_2', content: first.content },
-      ]);
+      yield toolResults([mcpToolResult('toolu_1', second), mcpToolResult('toolu_2', first)]);
       yield success();
     });
 
@@ -394,9 +356,7 @@ describe('ClaudeBotEngine', () => {
       yield assistant([
         { type: 'tool_use', id: 'toolu_1', name: 'mcp__oppenheimer__use_computer', input: {} },
       ]);
-      yield toolResults([
-        { type: 'tool_result', tool_use_id: 'toolu_1', content: answered.content },
-      ]);
+      yield toolResults([mcpToolResult('toolu_1', answered)]);
       yield success();
     });
 
@@ -440,7 +400,7 @@ describe('ClaudeBotEngine', () => {
       yield assistant([
         { type: 'tool_use', id: 'toolu_1', name: 'mcp__oppenheimer__get_time', input: {} },
       ]);
-      yield toolResults([{ type: 'tool_result', tool_use_id: 'toolu_1', content: result.content }]);
+      yield toolResults([mcpToolResult('toolu_1', result)]);
       yield success();
     });
     let asks = 0;
@@ -648,15 +608,7 @@ describe('ClaudeBotEngine', () => {
   });
 
   it('ends with max_steps when the turn limit is reached', async () => {
-    scripted(() => [
-      {
-        type: 'result',
-        subtype: 'error_max_turns',
-        is_error: true,
-        errors: [],
-        usage,
-      } as unknown as SDKMessage,
-    ]);
+    scripted(() => [failedRun('error_max_turns')]);
 
     const events = await collect(new ClaudeBotEngine().run(request()));
 
@@ -714,15 +666,7 @@ describe('ClaudeBotEngine', () => {
 
   it('marks a refusal for rate as a rate limit, with the wait Claude Code was given', async () => {
     scripted(() => [
-      {
-        type: 'system',
-        subtype: 'api_retry',
-        attempt: 1,
-        max_retries: 1,
-        retry_delay_ms: 45_000,
-        error_status: 429,
-        error: 'rate_limit',
-      } as unknown as SDKMessage,
+      apiRetry({ retry_delay_ms: 45_000, error_status: 429, error: 'rate_limit' }),
       assistant([{ type: 'text', text: 'API Error: 429 rate limit reached' }], {
         error: 'rate_limit',
       }),
@@ -743,7 +687,7 @@ describe('ClaudeBotEngine', () => {
 
   // The SDK names each failed model call (`SDKAssistantMessageError`); the
   // chat says from it whether a retry can help.
-  it.each([
+  it.each<[SDKAssistantMessageError, string]>([
     ['authentication_failed', 'credential'],
     ['billing_error', 'usage_limit'],
     ['invalid_request', 'refused'],
@@ -764,7 +708,11 @@ describe('ClaudeBotEngine', () => {
   // Claude Code reports a context it could not compact as a synthetic
   // `invalid_request`; read as that, the chat told the person the provider
   // refused the request and to change the message or the model.
-  it.each(['rapid_refill_breaker', 'blocking_limit', 'prompt_too_long'])(
+  it.each<NonNullable<SDKResultSuccess['terminal_reason']>>([
+    'rapid_refill_breaker',
+    'blocking_limit',
+    'prompt_too_long',
+  ])(
     'reads a run Claude Code ended for %s as a full context, not a refusal',
     async (terminalReason) => {
       const thrashing =
@@ -789,13 +737,7 @@ describe('ClaudeBotEngine', () => {
   // rate limit, the chat offered Retry and a loop ran into the same wall.
   it('reads a full context after a recovered rate limit as a full context', async () => {
     scripted(() => [
-      {
-        type: 'system',
-        subtype: 'api_retry',
-        retry_delay_ms: 30_000,
-        error_status: 429,
-        error: 'rate_limit',
-      } as unknown as SDKMessage,
+      apiRetry({ retry_delay_ms: 30_000, error_status: 429, error: 'rate_limit' }),
       assistant([{ type: 'text', text: 'Autocompact is thrashing' }], { error: 'invalid_request' }),
       success({
         is_error: true,
@@ -814,13 +756,8 @@ describe('ClaudeBotEngine', () => {
   // for the minutes a backoff can take.
   it('says it is retrying when Claude Code retries a refused call, and why', async () => {
     scripted(() => [
-      {
-        type: 'system',
-        subtype: 'api_retry',
-        retry_delay_ms: 30_000,
-        error_status: 429,
-        error: 'rate_limit',
-      } as unknown as SDKMessage,
+      apiRetry({ retry_delay_ms: 30_000, error_status: 429, error: 'rate_limit' }),
+      // No delay, which the SDK's type forbids: the engine reads it off a process it does not own.
       {
         type: 'system',
         subtype: 'api_retry',
@@ -851,10 +788,7 @@ describe('ClaudeBotEngine', () => {
 
   it('takes the reset of a rejected limit, and says nothing of one on any other failure', async () => {
     scripted(() => [
-      {
-        type: 'rate_limit_event',
-        rate_limit_info: { status: 'rejected', resetsAt: 1_900_000_000 },
-      } as unknown as SDKMessage,
+      rateLimitEvent({ status: 'rejected', resetsAt: 1_900_000_000 }),
       success({ is_error: true, result: 'API Error' }),
     ]);
     const limited = (await collect(new ClaudeBotEngine().run(request()))).at(-1);

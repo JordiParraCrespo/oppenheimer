@@ -1,20 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CacheService } from '@oppenheimer/backend-cache';
+import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
+import { Duration } from '@oppenheimer/backend-core';
 import { StorageService } from '@oppenheimer/backend-storage';
 import type { SessionFileMediaType } from '@oppenheimer/shared/protocol';
 import type { CloudFile, CloudFileOwner, CloudFilesPort } from '../application/cloud-files.port';
 import type { SessionLaunchFile } from '../domain/session-launch-file.types';
-
-const LINK = 'cloud-file:';
 
 /**
  * A day: the cloud's agent downloads its files when it starts, within
  * minutes, and may fetch one again later in the session. A link that outlived
  * that would be a credential-free copy of the file for as long as it lasts.
  */
-export const CLOUD_FILE_LINK_TTL_SECONDS = 24 * 60 * 60;
+export const CLOUD_FILE_LINK_TTL_SECONDS = Duration.days(1).toSeconds();
 
 /** A token that is never minted: a sample link's, the shape of every other. */
 const SAMPLE_TOKEN = '00000000-0000-0000-0000-000000000000';
@@ -54,8 +53,8 @@ export class StorageCloudFilesAdapter implements CloudFilesPort {
 
   async link(owner: CloudFileOwner, file: SessionLaunchFile): Promise<string> {
     const token = randomUUID();
-    await this.cache.set<Linked>(
-      LINK + token,
+    await this.cache.set(
+      linkKey(token),
       { key: keyOf(owner, file.imageId), mediaType: file.mediaType },
       CLOUD_FILE_LINK_TTL_SECONDS,
     );
@@ -67,7 +66,7 @@ export class StorageCloudFilesAdapter implements CloudFilesPort {
   }
 
   async open(token: string): Promise<CloudFile | undefined> {
-    const linked = await this.cache.get<Linked>(LINK + token);
+    const linked = await this.cache.get(linkKey(token));
     if (!linked) return undefined;
     // A link whose bytes are gone (a bucket's lifecycle rule) names nothing.
     const data = await this.storage.download(linked.key).catch(() => undefined);
@@ -81,6 +80,10 @@ export class StorageCloudFilesAdapter implements CloudFilesPort {
   private get origin(): string {
     return (this.configService.get<string>('hosts.controlPlaneUrl') ?? '').replace(/\/+$/, '');
   }
+}
+
+function linkKey(token: string): CacheKey<Linked> {
+  return cacheKey('cloud-file', token);
 }
 
 /** Under the workspace and the session, so a bucket rule or an erasure can find them. */

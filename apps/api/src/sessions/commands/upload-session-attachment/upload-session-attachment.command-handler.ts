@@ -1,11 +1,15 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { SessionAttachmentDto } from '@oppenheimer/shared';
 import { sniffSessionFile } from '@oppenheimer/shared/protocol';
 import type { ParkedFilePort } from '../../../links/application/parked-file.port';
 import { PARKED_FILES } from '../../../links/links.di-tokens';
-import { SessionErrors } from '../../domain/sessions.errors';
+import {
+  SessionFileMissingError,
+  SessionNoActiveOrganizationError,
+  SessionTooManyAttachmentsError,
+  SessionUnsupportedFileError,
+} from '../../application/session-errors.factory';
 import { SessionAttachmentMapper } from '../../session-attachment.mapper';
 import { UploadSessionAttachmentCommand } from './upload-session-attachment.command';
 
@@ -31,11 +35,11 @@ export class UploadSessionAttachmentCommandHandler
   ) {}
 
   async execute(command: UploadSessionAttachmentCommand): Promise<SessionAttachmentDto> {
-    if (!command.organizationId) throw new AppError(SessionErrors.NO_ACTIVE_ORGANIZATION);
-    if (!command.data?.length) throw new AppError(SessionErrors.FILE_MISSING);
+    if (!command.organizationId) throw new SessionNoActiveOrganizationError();
+    if (!command.data?.length) throw new SessionFileMissingError();
     const mediaType = sniffSessionFile(command.data, command.hint);
     if (!mediaType) {
-      throw new AppError(SessionErrors.UNSUPPORTED_FILE, {
+      throw new SessionUnsupportedFileError({
         detail:
           'Attach an image, a PDF, or a UTF-8 text file; executables, archives, scripts, SVG and HTML are refused.',
       });
@@ -46,7 +50,7 @@ export class UploadSessionAttachmentCommandHandler
       mediaType,
       data: command.data,
     });
-    if (!id) throw new AppError(SessionErrors.TOO_MANY_ATTACHMENTS);
+    if (!id) throw new SessionTooManyAttachmentsError();
     return SessionAttachmentMapper.toResponse(id, mediaType, command.data);
   }
 }

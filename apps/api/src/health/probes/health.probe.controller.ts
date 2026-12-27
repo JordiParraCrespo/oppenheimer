@@ -2,14 +2,11 @@ import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CapabilitiesService } from '@oppenheimer/backend-core';
-import {
-  CLIENT_CAPABILITIES,
-  type DeploymentCapability,
-  visualFrameOrigin,
-} from '@oppenheimer/shared';
+import { CLIENT_CAPABILITIES, type DeploymentCapability } from '@oppenheimer/shared';
 import type { Response } from 'express';
 import { NoPolicy } from '../../auth/decorators/check-policies.decorator';
 import { AllowAnyScope } from '../../auth/decorators/require-scopes.decorator';
+import { CapabilitiesMapper } from '../capabilities.mapper';
 import { CapabilitiesResponseDto } from '../dtos/capabilities.response.dto';
 import { LivenessResponseDto, ReadinessResponseDto } from '../dtos/readiness.response.dto';
 import { ReadinessIndicator } from './readiness.indicator';
@@ -63,24 +60,13 @@ export class HealthProbeController {
       'Which client-relevant optional features (sign-in providers, the GitHub App, host pairing) this deployment has configured. `false` means not configured, not unhealthy. Server-internal capabilities are not exposed here.',
   })
   deploymentCapabilities(): CapabilitiesResponseDto {
-    const flags = this.capabilities.pick(CLIENT_CAPABILITIES);
-    const slug = this.configService.get<string>('githubApp.slug');
-    const previewBase = this.configService.get<string>('relay.previewBaseUrl');
-
-    return {
-      ...flags,
-      // Gated on the capability rather than the slug alone: the App is only
-      // usable when all six settings are present, and a link offered without
-      // them fails after the reader has left for GitHub.
-      github_app_install_url:
-        flags.github_app && slug ? `https://github.com/apps/${slug}/installations/new` : null,
-      visual_frame_url: flags.session_previews
-        ? `${visualFrameOrigin(previewBase as string)}/`
-        : null,
-      session_unattended_after_minutes: this.configService.getOrThrow<number>(
+    return CapabilitiesMapper.toResponse(this.capabilities.pick(CLIENT_CAPABILITIES), {
+      githubAppSlug: this.configService.get<string>('githubApp.slug'),
+      previewBaseUrl: this.configService.get<string>('relay.previewBaseUrl'),
+      unattendedAfterMinutes: this.configService.getOrThrow<number>(
         'sessions.unattendedAfterMinutes',
       ),
-    };
+    });
   }
 
   @Get('ready')

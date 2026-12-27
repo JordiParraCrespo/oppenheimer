@@ -1,5 +1,6 @@
-import { heyApiSdk } from '@oppenheimer/api-client';
+import { heyApiSdk, type TaskResponseDto } from '@oppenheimer/api-client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ok, refused } from '../../../__tests__/sdk-answers';
 import { TasksRepository } from '../tasks.repository';
 
 vi.mock('@oppenheimer/api-client', () => ({
@@ -14,11 +15,7 @@ vi.mock('@oppenheimer/api-client', () => ({
  * project and milestone arrive keyed by id.
  */
 
-const ok = (data: unknown) => ({ data, response: { status: 200 } }) as never;
-const failed = (status: number) =>
-  ({ error: { status, title: 'No' }, response: { status } }) as never;
-
-function row(id: string) {
+function row(id: string): TaskResponseDto {
   return {
     id,
     projectId: 'p-1',
@@ -94,7 +91,7 @@ describe('TasksRepository, the task list', () => {
   it('keeps what it read and says it stopped short when a later page fails', async () => {
     vi.mocked(heyApiSdk.findTasks)
       .mockResolvedValueOnce(page(['a'], 'c-1', 2))
-      .mockResolvedValueOnce(failed(503));
+      .mockResolvedValueOnce(refused(503));
 
     const walk = await repository.findEvery({ awaitingTriage: true });
 
@@ -103,15 +100,15 @@ describe('TasksRepository, the task list', () => {
   });
 
   it('fails the read when the first page fails, rather than answering no tasks', async () => {
-    vi.mocked(heyApiSdk.findTasks).mockResolvedValueOnce(failed(503));
+    vi.mocked(heyApiSdk.findTasks).mockResolvedValueOnce(refused(503));
 
     await expect(repository.findEvery({ awaitingTriage: true })).rejects.toThrow();
   });
 
   it('reads a task that is gone as null, and any other failure as a failure', async () => {
     vi.mocked(heyApiSdk.findTask)
-      .mockResolvedValueOnce(failed(404))
-      .mockResolvedValueOnce(failed(500))
+      .mockResolvedValueOnce(refused(404))
+      .mockResolvedValueOnce(refused(500))
       .mockResolvedValueOnce(ok(row('t-1')));
 
     expect(await repository.findOne('t-1')).toBeNull();

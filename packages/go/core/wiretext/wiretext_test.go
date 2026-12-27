@@ -31,6 +31,19 @@ func TestFitNeverSplitsACharacter(t *testing.T) {
 	}
 }
 
+// A bound in bytes lands inside most characters that are not ASCII: the cut
+// goes back to the start of the one it landed in.
+func TestFitBytesNeverSplitsACharacter(t *testing.T) {
+	for _, c := range []struct {
+		n    int
+		want string
+	}{{-1, ""}, {0, ""}, {1, "a"}, {2, "a"}, {3, "añ"}, {6, "añ"}, {7, "añ😀"}, {8, "añ😀"}} {
+		if got := wiretext.FitBytes("añ😀", c.n); got != c.want {
+			t.Errorf("FitBytes(%d) = %q, want %q", c.n, got, c.want)
+		}
+	}
+}
+
 // A cut text, mark included, fits the bound; a short one comes back as it was;
 // invalid UTF-8 is replaced so the wire never carries it.
 func TestCutFitsTheBoundWithItsMark(t *testing.T) {

@@ -2,7 +2,7 @@ import { SettingsListRow } from '@oppenheimer/design-system-web';
 import type { VoiceSettings } from '@oppenheimer/shared/schemas/voice';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { VoiceRow } from '../lib/voice-settings';
+import type { VoiceRow, VoiceRowId } from '../lib/voice-settings';
 import { providerOptions } from './lib/voice-options';
 import { VoiceSelect } from './voice-select';
 
@@ -21,7 +21,8 @@ export function VoiceSettingsRow({
   row: VoiceRow;
   settings: VoiceSettings;
   disabled: boolean;
-  onSave: (next: VoiceSettings) => void;
+  /** Saves the settings picked, of which only this row's are sent. */
+  onSave: (row: VoiceRowId, next: VoiceSettings) => void;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -38,7 +39,7 @@ export function VoiceSettingsRow({
             value={row.provider}
             options={providerOptions(row, t)}
             disabled={disabled}
-            onValueChange={(value) => onSave(row.withProvider(settings, value))}
+            onValueChange={(value) => onSave(row.id, row.withProvider(settings, value))}
           />
           {row.models.length > 1 ? (
             <VoiceSelect
@@ -46,7 +47,7 @@ export function VoiceSettingsRow({
               value={row.model}
               options={row.models.map((model) => ({ value: model.id, label: model.label }))}
               disabled={disabled}
-              onValueChange={(model) => onSave(row.withModel(settings, model))}
+              onValueChange={(model) => onSave(row.id, row.withModel(settings, model))}
             />
           ) : null}
           {children}

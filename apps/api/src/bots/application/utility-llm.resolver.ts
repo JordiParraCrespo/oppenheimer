@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type BotEngine, engineLlm } from '@oppenheimer/backend-agents';
+import { loggedError } from '@oppenheimer/backend-core';
 import { LlmService } from '@oppenheimer/backend-llm';
 import { BOT_PROVIDER_CATALOG, botDefaultModel, UTILITY_MODEL_OFF } from '@oppenheimer/shared';
 import {
@@ -47,7 +48,7 @@ export class UtilityLlmResolver implements UtilityLlmPort {
       this.logger.warn({
         message: 'No utility model: the workspace’s choice could not be read',
         organizationId,
-        reason: (error as Error).message,
+        reason: loggedError(error),
       });
       return null;
     }
@@ -77,7 +78,7 @@ export class UtilityLlmResolver implements UtilityLlmPort {
           message: 'No utility model: the workspace’s own credential did not open',
           organizationId,
           provider,
-          reason: (error as Error).message,
+          reason: loggedError(error),
         });
         return null;
       }

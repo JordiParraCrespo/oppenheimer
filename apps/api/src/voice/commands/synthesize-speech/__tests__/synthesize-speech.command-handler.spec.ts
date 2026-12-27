@@ -1,9 +1,15 @@
 import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from '@oppenheimer/shared';
 import { oggOpus } from '../../../__tests__/ogg-opus.spec-support';
+import { expectVoiceError, voiceRejectionOf } from '../../../__tests__/voice-errors.spec-support';
 import type { Synthesizer } from '../../../application/synthesis-provider.port';
 import { SynthesisProviderRegistry } from '../../../application/synthesis-provider.registry';
+import {
+  VoiceSynthesisTextInvalidError,
+  VoiceSynthesisUnavailableError,
+} from '../../../application/voice-errors.factory';
 import { VoiceSynthesisResolver } from '../../../application/voice-synthesis.resolver';
 import type { VoiceSettingsRepositoryPort } from '../../../database/voice-settings.repository.port';
+import { VoiceErrors } from '../../../domain/voice.errors';
 import { SynthesizeSpeechCommand } from '../synthesize-speech.command';
 import { SynthesizeSpeechCommandHandler } from '../synthesize-speech.command-handler';
 
@@ -16,9 +22,10 @@ import { SynthesizeSpeechCommandHandler } from '../synthesize-speech.command-han
  */
 function speech(
   answer: Buffer | Error,
-  { configured = true, settings = DEFAULT_VOICE_SETTINGS } = {} as {
+  { configured = true, settings = DEFAULT_VOICE_SETTINGS, peak = 0.5 } = {} as {
     configured?: boolean;
     settings?: VoiceSettings;
+    peak?: number;
   },
 ) {
   const voice: Synthesizer<null> = {
@@ -35,7 +42,7 @@ function speech(
     put: vi.fn(),
   };
   const resolver = new VoiceSynthesisResolver(new SynthesisProviderRegistry([voice]), {
-    peak: async () => 0.5,
+    peak: async () => peak,
   });
   return { voice, handler: new SynthesizeSpeechCommandHandler(resolver, repository) };
 }
@@ -59,10 +66,17 @@ describe('SynthesizeSpeechCommandHandler', () => {
 
   it('refuses an empty or too long text with VOICE_011, spending nothing', async () => {
     const { voice, handler } = speech(oggOpus(96_000));
-    await expect(handler.execute(speak('   '))).rejects.toMatchObject({ code: 'VOICE_011' });
-    await expect(handler.execute(speak('a'.repeat(601)))).rejects.toMatchObject({
-      code: 'VOICE_011',
-    });
+    for (const [text, length] of [
+      ['   ', 0],
+      ['a'.repeat(601), 601],
+    ] as const) {
+      const error = await voiceRejectionOf(handler.execute(speak(text)));
+
+      expect(error).toMatchObject({ code: 'VOICE_011' });
+      expectVoiceError(error, VoiceSynthesisTextInvalidError, VoiceErrors.SYNTHESIS_TEXT_INVALID, {
+        detail: `Speak 1 to 600 characters; this is ${length}.`,
+      });
+    }
     expect(voice.synthesize).not.toHaveBeenCalled();
   });
 
@@ -73,12 +87,28 @@ describe('SynthesizeSpeechCommandHandler', () => {
   });
 
   // What breaks this: an MP3 from a misconfigured server sent as a voice note nobody can play.
-  it('refuses audio that is not Ogg/Opus, or runs past two minutes, with VOICE_009', async () => {
-    await expect(
-      speech(Buffer.from('ID3 mp3')).handler.execute(speak('Hi.')),
-    ).rejects.toMatchObject({ code: 'VOICE_009' });
-    await expect(
-      speech(oggOpus(312 + 48_000 * 121)).handler.execute(speak('Hi.')),
-    ).rejects.toMatchObject({ code: 'VOICE_009' });
+  it.each([
+    [
+      'is not Ogg/Opus',
+      speech(Buffer.from('ID3 mp3')),
+      'The text-to-speech provider (speech_key) did not answer Ogg/Opus audio.',
+    ],
+    [
+      'plays no sound',
+      speech(oggOpus(312 + 48_000 * 9), { peak: 0 }),
+      'The text-to-speech provider (speech_key) answered audio that plays no sound.',
+    ],
+    [
+      'runs past two minutes',
+      speech(oggOpus(312 + 48_000 * 121)),
+      'The speech runs 121 seconds; a voice note runs 120 at most.',
+    ],
+  ])('refuses audio that %s with VOICE_009', async (_case, { handler }, detail) => {
+    const error = await voiceRejectionOf(handler.execute(speak('Hi.')));
+
+    expect(error).toMatchObject({ code: 'VOICE_009' });
+    expectVoiceError(error, VoiceSynthesisUnavailableError, VoiceErrors.SYNTHESIS_UNAVAILABLE, {
+      detail,
+    });
   });
 });

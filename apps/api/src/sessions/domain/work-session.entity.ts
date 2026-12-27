@@ -5,7 +5,7 @@ import {
   ArgumentNotProvidedException,
   type CreateEntityProps,
   type ErrorDefinition,
-} from '@oppenheimer/backend-ddd';
+} from '@oppenheimer/backend-ddd/domain';
 import type {
   SessionAgentReport,
   SessionDecision,
@@ -820,11 +820,6 @@ export class WorkSessionEntity extends AggregateRoot<WorkSessionProps> {
     if (this.props.checkouts.some((existing) => existing.id === checkout.id)) return;
     this.props.checkouts.push(checkout);
     this.setUpdatedAt(new Date());
-  }
-
-  /** A checkout of this session, live or retired. */
-  checkoutById(checkoutId: string): SessionCheckoutEntity | undefined {
-    return this.props.checkouts.find((checkout) => checkout.id === checkoutId);
   }
 
   /** The key the API uses for its own log entries: the command that caused them. */

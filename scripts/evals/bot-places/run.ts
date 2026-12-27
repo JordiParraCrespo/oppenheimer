@@ -30,17 +30,20 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { TurnCredentialsPort } from '../../../apps/api/src/bots/application/turn-credentials.port';
-import { BotPlacesToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-places-tools.factory';
-import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/bot-tool.factory';
+import { BotPlacesToolsFactory } from '../../../apps/api/src/bots-chat/application/places/bot-places-tools.factory';
+import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import type { PlacesUsageRepositoryPort } from '../../../apps/api/src/bots-chat/database/places-usage.repository.port';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
-import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/bot-tool-permission.policy';
-import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/bot-turn-budget.policy';
+import { NO_PERMISSIONS } from '../../../apps/api/src/bots-chat/domain/approvals/bot-tool-permission.policy';
+import {
+  addDays,
+  placeToday,
+} from '../../../apps/api/src/bots-chat/domain/places/place-hours.policy';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
-import { addDays, placeToday } from '../../../apps/api/src/bots-chat/domain/place-hours.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import {
   placeCandidatesOf,
   placeDetailsOf,

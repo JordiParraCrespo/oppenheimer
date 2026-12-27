@@ -22,7 +22,7 @@ export type HostComputerOutcome =
   | { kind: 'failed'; code: string; detail?: string };
 
 /**
- * What the module that owns the runner link implements so a bot can use a
+ * What a relay adapter answers over the runner link so a bot can use a
  * host's screen, mouse and keyboard. It waits for the runner's answer; whether the host
  * lets a bot near its screen at all is the host's own setting, which nothing
  * here sees. The screenshot is never stored.

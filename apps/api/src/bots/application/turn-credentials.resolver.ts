@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AppError } from '@oppenheimer/backend-core';
 import {
   type BotTurnFailure,
   MODEL_PROVIDER_CATALOG,
@@ -7,9 +6,9 @@ import {
 } from '@oppenheimer/shared';
 import { MODEL_PROVIDER_CREDENTIAL_REPOSITORY, PROVIDER_KEY_SEALER } from '../bots.di-tokens';
 import type { ModelProviderCredentialRepositoryPort } from '../database/model-provider-credential.repository.port';
-import { BotErrors } from '../domain/bots.errors';
 import type { ModelProviderCredentialEntity } from '../domain/model-provider-credential.entity';
 import type { ProviderKeySealerPort } from '../infrastructure/provider-key-sealer.port';
+import { BotProviderKeyMissingError } from './bot-errors.factory';
 import { ChatgptCredentialResolver } from './chatgpt-credential.resolver';
 import type { TurnCredential, TurnCredentialsPort } from './turn-credentials.port';
 
@@ -110,7 +109,7 @@ export class TurnCredentialsResolver implements TurnCredentialsPort {
   private async keyFor(organizationId: string, provider: ModelProvider): Promise<TurnCredential> {
     const stored = await this.credentials.findForRun(organizationId, provider);
     if (stored.isNone() || !this.sealer.isConfigured()) {
-      throw new AppError(BotErrors.PROVIDER_KEY_MISSING);
+      throw new BotProviderKeyMissingError();
     }
     return this.opened(stored.unwrap());
   }

@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
+import type { ErrorDefinition } from '@oppenheimer/backend-ddd/domain';
 
 export const FeatureFlagErrors = {
   /** The key is not in the code's catalog — the database cannot invent a flag. */

@@ -1,8 +1,8 @@
+import { commandBusFake } from '../../__tests__/nest-fakes.spec-support';
+import { runnerLinkFake } from '../../links/__tests__/runner-link.spec-support';
 import 'reflect-metadata';
-import type { CommandBus } from '@nestjs/cqrs';
 import type { TelegramInbound, TelegramMessagesMessage } from '@oppenheimer/shared/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import type { RunnerLink } from '../../links/application/link-registry.port';
 import {
   TELEGRAM_INTAKE_PER_MINUTE,
   TELEGRAM_INTAKE_QUEUE_MAX,
@@ -38,8 +38,8 @@ function harness() {
         release.push(() => resolve(command.messages.map((m) => m.key))),
       ),
   );
-  const link = { hostId: 'host-1', send: vi.fn().mockReturnValue(true) } as unknown as RunnerLink;
-  const processor = new TelegramLinkProcessor({ execute } as unknown as CommandBus);
+  const link = runnerLinkFake({ hostId: 'host-1', send: vi.fn().mockReturnValue(true) });
+  const processor = new TelegramLinkProcessor(commandBusFake(execute));
   return { execute, link, processor, release };
 }
 

@@ -13,7 +13,7 @@ export type SessionSharedPreviewOutcome =
   | { kind: 'failed'; code: string; detail?: string };
 
 /**
- * What the module that owns the runner link implements so a bot can show a
+ * What a relay adapter answers over the runner link so a bot can show a
  * file an agent shared. The bytes
  * live on the host; like `SessionPortsPort` it waits for the runner's answer,
  * and nothing is cached.

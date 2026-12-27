@@ -1,13 +1,16 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError, requireFound } from '@oppenheimer/backend-core';
+import { requireFound } from '@oppenheimer/backend-core';
 import type { AggregateID } from '@oppenheimer/backend-ddd';
+import {
+  AutomationNotFoundError,
+  AutomationVersionConflictError,
+} from '../../application/automation-errors.factory';
 import { AutomationPlanFactory } from '../../application/automation-plan.factory';
 import { sessionTargetOf } from '../../application/session-target.policy';
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { RevisionInput } from '../../domain/automation.entity';
-import { AutomationErrors } from '../../domain/automations.errors';
 import { UpdateAutomationCommand } from './update-automation.command';
 
 /**
@@ -29,11 +32,11 @@ export class UpdateAutomationCommandHandler
     const { scope, input } = command;
     const automation = requireFound(
       await this.automations.findOneById(scope, command.automationId),
-      AutomationErrors.NOT_FOUND,
+      AutomationNotFoundError,
     );
     // The editor's routes are a session automation's; a bot routine changes through its bot.
     sessionTargetOf(automation);
-    if (automation.version !== input.version) throw new AppError(AutomationErrors.VERSION_CONFLICT);
+    if (automation.version !== input.version) throw new AutomationVersionConflictError();
     const now = new Date();
 
     const revision: Partial<RevisionInput> = {};
@@ -70,7 +73,7 @@ export class UpdateAutomationCommandHandler
     );
     automation.reviseSession({ projectId: input.projectId, revision }, scope.userId, now);
     const outcome = await this.automations.save(automation, input.version);
-    if (outcome === 'conflict') throw new AppError(AutomationErrors.VERSION_CONFLICT);
+    if (outcome === 'conflict') throw new AutomationVersionConflictError();
     return automation.id;
   }
 }

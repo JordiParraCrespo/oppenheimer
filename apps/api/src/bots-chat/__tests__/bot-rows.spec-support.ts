@@ -13,8 +13,8 @@ import { BotTurnMapper } from '../bot-turn.mapper';
 import { BotConversationRepository } from '../database/bot-conversation.repository';
 import { BotTurnOrmEntity } from '../database/bot-turn.orm-entity';
 import { BotTurnRepository } from '../database/bot-turn.repository';
-import { BotMessageEntity } from '../domain/bot-message.entity';
-import { BotTurnEntity } from '../domain/bot-turn.entity';
+import { BotMessageEntity } from '../domain/messages/bot-message.entity';
+import { BotTurnEntity } from '../domain/turns/bot-turn.entity';
 
 /**
  * The rows a bots-chat integration spec starts from, written the way every

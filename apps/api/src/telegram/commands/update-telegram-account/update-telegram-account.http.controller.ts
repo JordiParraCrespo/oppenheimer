@@ -19,6 +19,7 @@ import { ApiAuthGuard } from '../../../auth/guards/api-auth.guard';
 import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
+import { TelegramAccountNotFoundError } from '../../application/telegram-errors.factory';
 import { TelegramAccountResponseDto } from '../../dtos/telegram-account.response.dto';
 import {
   FindTelegramAccountsQuery,
@@ -69,7 +70,8 @@ export class UpdateTelegramAccountHttpController {
     const [view] = await this.queryBus.execute<FindTelegramAccountsQuery, TelegramAccountView[]>(
       new FindTelegramAccountsQuery({ scope, id: accountId }),
     );
-    if (!view) throw new Error('an updated Telegram bot could not be read back');
+    // Removed since it was written.
+    if (!view) throw new TelegramAccountNotFoundError({ extensions: { accountId } });
     return this.mapper.toResponse(view.account, view.hostOnline);
   }
 }

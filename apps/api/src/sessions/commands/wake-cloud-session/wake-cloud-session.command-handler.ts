@@ -3,6 +3,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { CLOUD_REPLY_PREAMBLE } from '@oppenheimer/shared';
 import type { HostClaudeAccountsPort } from '../../../hosts/application/host-claude-accounts.port';
 import { HOST_CLAUDE_ACCOUNTS } from '../../../hosts/hosts.di-tokens';
+import { cloudReplyRefusedLog } from '../../application/cloud-reply-log.factory';
 import type { CloudSessionReplyPort } from '../../application/cloud-session-reply.port';
 import type { SessionCloudChatRepositoryPort } from '../../database/session-cloud-chat.repository.port';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
@@ -105,13 +106,7 @@ export class WakeCloudSessionCommandHandler
         return 'no_host';
       case 'refused':
         await this.chat.releaseHostClaim(sessionId, replyId);
-        this.logger.warn({
-          message: 'A host could not send a cloud reply; it waits for its hook',
-          ...command.wake,
-          hostId: outcome.hostId,
-          code: outcome.code,
-          detail: outcome.detail,
-        });
+        this.logger.warn(cloudReplyRefusedLog({ sessionId, replyId, outcome }));
         return 'refused';
     }
   }

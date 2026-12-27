@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { AutomationRunEntity } from '../domain/automation-run.entity';
 import { AutomationRunChangedDomainEvent } from '../domain/events/automation-run-changed.domain-event';
 
-const props = {
+const props: Parameters<typeof AutomationRunEntity.fire>[0] = {
   organizationId: 'org-1',
   automationId: 'auto-1',
   revisionId: 'rev-1',
   triggerId: null,
   cause: 'manual',
   causeKey: 'manual:1',
-  causeSummary: { label: 'Run now', detail: 'Started from the automation page' },
+  causeSummary: { label: 'Run now', text: 'Started from the automation page', eventType: 'manual' },
   inboundEventId: null,
   scheduledFor: null,
   requestedByUserId: 'u-1',
-} as unknown as Parameters<typeof AutomationRunEntity.fire>[0];
+};
 
 const changes = (run: AutomationRunEntity) =>
   run.domainEvents.filter((event) => event instanceof AutomationRunChangedDomainEvent);
@@ -26,7 +26,7 @@ describe('AutomationRunEntity raises a change per write', () => {
   it('when it fires, and once when a guard skips it on the way in', () => {
     const now = new Date();
     expect(changes(AutomationRunEntity.fire(props, now))).toHaveLength(1);
-    const skipped = AutomationRunEntity.skipped(props, 'paused' as never, now);
+    const skipped = AutomationRunEntity.skipped(props, 'paused', now);
     expect(changes(skipped)).toHaveLength(1);
     // What breaks this: the one event saying `pending`, so a listener of
     // failed runs (a bot's chat) never hears of a run a guard refused.

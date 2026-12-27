@@ -17,7 +17,7 @@ The gallery reads the design system from source, but the agent catalog it
 renders comes from `@oppenheimer/shared`, which resolves to that package's
 `dist/`. `dev` builds it first, so a fresh clone or a pull that touched
 `packages/shared` needs only `pnpm install` before it. A build or lint after
-such a pull needs `pnpm --filter @oppenheimer/shared build` by hand.
+such a pull needs `pnpm --filter @oppenheimer/shared... build` by hand.
 
 ## Layout
 

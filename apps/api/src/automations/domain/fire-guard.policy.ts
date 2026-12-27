@@ -1,4 +1,5 @@
 import type { AutomationSkipReason } from '@oppenheimer/shared/automations';
+import { Duration, Time } from '@oppenheimer/shared/time';
 import { githubEventByInsider } from '../../github/domain/github-event-actor.policy';
 import type { AutomationTarget, AutomationTriggerProps } from './automation.types';
 import type { AutomationLimits } from './automation-limits.policy';
@@ -116,7 +117,9 @@ export function missedSlotGuard(
   now: Date,
   limits: Pick<AutomationLimits, 'missedGraceSeconds'>,
 ): GuardVerdict {
-  return now.getTime() - scheduledFor.getTime() > limits.missedGraceSeconds * 1000
+  return Time.fromDate(now)
+    .since(Time.fromDate(scheduledFor))
+    .compareTo(Duration.seconds(limits.missedGraceSeconds)) > 0
     ? { kind: 'skip', reason: 'missed' }
     : ALLOW;
 }
@@ -132,7 +135,9 @@ export function staleGuard(
   now: Date,
   limits: Pick<AutomationLimits, 'staleTtlSeconds'>,
 ): GuardVerdict {
-  return now.getTime() - createdAt.getTime() > limits.staleTtlSeconds * 1000
+  return Time.fromDate(now)
+    .since(Time.fromDate(createdAt))
+    .compareTo(Duration.seconds(limits.staleTtlSeconds)) > 0
     ? { kind: 'expire' }
     : ALLOW;
 }

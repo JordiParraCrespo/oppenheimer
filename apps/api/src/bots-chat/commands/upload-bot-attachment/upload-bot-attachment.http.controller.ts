@@ -30,7 +30,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotAttachmentMapper } from '../../bot-attachment.mapper';
-import type { BotAttachmentEntity } from '../../domain/bot-attachment.entity';
+import type { BotAttachmentEntity } from '../../domain/messages/bot-attachment.entity';
 import { BotAttachmentResponseDto } from '../../dtos/bot-attachment.response.dto';
 import { BotAttachmentInterceptor } from '../../interceptors/bot-attachment.interceptor';
 import { FindBotAttachmentQuery } from '../../queries/find-bot-attachment/find-bot-attachment.query';

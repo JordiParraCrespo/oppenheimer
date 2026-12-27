@@ -33,14 +33,18 @@ import { loadLocaleMessages } from "@oppenheimer/translations/lazy";
 import en from "@oppenheimer/translations/en";
 ```
 
-`apps/web` wires these into its own `react-i18next` instance, bundling only
-`defaultLocale` and serving the rest through a small backend module over
-`loadLocaleMessages` (see `apps/web/src/lib/i18n.ts`).
+`@oppenheimer/frontend-web` wires these into the console's `react-i18next`
+instance, bundling only `defaultLocale` and serving the rest through a small
+backend module over `loadLocaleMessages` (see
+`packages/frontend/web/src/i18n/lib/i18n.ts`).
 
 ## Adding a translation
 
 Add the key to **every** locale file under the matching path
-(`packages/translations/{locale}/index.json`). Keys must exist in all locales so
+(`packages/translations/{locale}/{area}.json`), then run
+`pnpm --filter @oppenheimer/translations assemble` to rebuild the merged
+`index.json` and `browser.json`; `lint` fails while they are stale and never
+rewrites them. Keys must exist in all locales so
 `t()` never falls back unexpectedly.
 
 ## Adding a locale

@@ -2,6 +2,7 @@ import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { AppError } from '@oppenheimer/backend-core';
 import { None, Some } from 'oxide.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { accessGrantRepositoryFake } from '../../../__tests__/authz-ports.spec-support';
 import type { AccessGrantRepositoryPort } from '../../../database/access-grant.repository.port';
 import type { AccessGrantEntity } from '../../../domain/access-grant.entity';
 import { FindAccessGrantQuery } from '../find-access-grant.query';
@@ -16,7 +17,7 @@ describe('FindAccessGrantQueryHandler', () => {
 
   beforeEach(() => {
     repo = { findOneInOrganization: vi.fn().mockResolvedValue(Some(GRANT)) };
-    handler = new FindAccessGrantQueryHandler(repo as AccessGrantRepositoryPort);
+    handler = new FindAccessGrantQueryHandler(accessGrantRepositoryFake(repo));
   });
 
   it('reads the grant by id inside the active organization', async () => {
@@ -29,7 +30,7 @@ describe('FindAccessGrantQueryHandler', () => {
   it('reports a missing grant as GRANT_001 rather than returning another one', async () => {
     // The create route used to list every grant and fall back to the first
     // when the new id was not among them, answering with someone else's grant.
-    repo.findOneInOrganization = vi.fn().mockResolvedValue(None);
+    vi.mocked(repo.findOneInOrganization).mockResolvedValue(None);
 
     const error = await handler
       .execute(new FindAccessGrantQuery({ scope: SCOPE, grantId: 'ghost' }))

@@ -1,6 +1,6 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, loggedStack } from '@oppenheimer/backend-core';
 import type { InstallationPullRequestAddress } from '../../../github/application/pull-request-access.port';
 import type { PullRequestWritePort } from '../../../github/application/pull-request-write.port';
 import { GithubErrors } from '../../../github/domain/github.errors';
@@ -78,7 +78,7 @@ export class SubmitPullRequestReviewCommandHandler
     } catch (error) {
       this.logger.warn(
         { message: 'A reviewed pull request was not followed in the queue', number: app.number },
-        error instanceof Error ? error.stack : String(error),
+        loggedStack(error),
       );
     }
   }

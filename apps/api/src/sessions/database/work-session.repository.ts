@@ -2,7 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type AccessScope, ScopedRepositoryBase } from '@oppenheimer/backend-authz';
 import { likeContains } from '@oppenheimer/backend-core';
-import { type KeysetOrder, keysetAfter, keysetPage, OutboxService } from '@oppenheimer/backend-ddd';
+import {
+  type KeysetCursor,
+  type KeysetOrder,
+  type KeysetPage,
+  keysetAfter,
+  keysetPage,
+  OutboxService,
+} from '@oppenheimer/backend-ddd';
 import {
   SESSION_CHILD_MAX_RUNNING,
   SESSION_SEARCH_FIELDS,
@@ -46,6 +53,7 @@ import type {
   NewSessionEvent,
   RecentFolder,
   SessionAppendOutcome,
+  SessionAttachRow,
   SessionCreateOutcome,
   SessionEventPage,
   SessionFilters,
@@ -56,6 +64,9 @@ import type {
   WorkSessionRepositoryPort,
 } from './work-session.repository.port';
 import { WorkSessionEventRepository } from './work-session-event.repository';
+
+/** Sessions the system's own reads load at a time (`inBatches`). */
+const SYSTEM_BATCH = 500;
 
 /**
  * The append's locking and batching rules are the port's (`appendEvents`) and
@@ -101,6 +112,16 @@ export class WorkSessionRepository
     const record = this.mapper.toPersistence(session);
 
     const created = await this.outbox.transaction(async (manager) => {
+      // A cloud session's id comes from its key (`cloudSessionIdOf`), so two
+      // requests under one key also share a primary key, which the insert's
+      // conflict target does not name. The second waits here and then reads the
+      // first as taken, instead of failing on the id.
+      if (record.place === 'cloud' && record.idempotencyKey !== null) {
+        await manager.query(
+          `SELECT pg_advisory_xact_lock(hashtext('work_session.create:' || $1 || ':' || $2))`,
+          [record.organizationId, record.idempotencyKey],
+        );
+      }
       // The project is locked **in this transaction**, before the insert, and the
       // archive command takes `FOR UPDATE` on the same row. That is what makes
       // "an archived project holds no unresolved session" true rather than
@@ -569,6 +590,30 @@ export class WorkSessionRepository
     return this.withCheckouts(record);
   }
 
+  async findAttachTargetForMachine(id: string): Promise<SessionAttachRow | null> {
+    const record = await this.unscopedQuery(
+      'an attachment is checked against the access its opener holds on the host, by the caller; this read only says where the session runs and whether it still does',
+    )
+      .select([
+        'session.id',
+        'session.organizationId',
+        'session.hostId',
+        'session.state',
+        'session.stoppedAt',
+      ])
+      .where('session.id = :id', { id })
+      .getOne();
+    return record
+      ? {
+          id: record.id,
+          organizationId: record.organizationId,
+          hostId: record.hostId,
+          state: record.state,
+          stoppedAt: record.stoppedAt,
+        }
+      : null;
+  }
+
   async findUnresolvedForHostForMachine(hostId: string): Promise<HostSessionRow[]> {
     const records = await this.unscopedQuery(
       "the link reconciles a host's hello against what this host should hold; the host proved who it is with a signature and there is no person on the frame",
@@ -580,9 +625,11 @@ export class WorkSessionRepository
     if (records.length === 0) return [];
 
     const ids = records.map((record) => record.id);
+    // Only a session still starting is launched again, with its first task.
+    const starting = records.filter((record) => record.state === 'starting');
     const [checkouts, firstPrompts] = await Promise.all([
       this.checkouts.findForSessions(ids),
-      this.log.findFirstPrompts(ids),
+      this.log.findFirstPrompts(starting.map((record) => record.id)),
     ]);
     return records.flatMap((record) => {
       const first = firstPrompts.get(record.id);
@@ -596,51 +643,41 @@ export class WorkSessionRepository
     });
   }
 
-  async findRunningOnHostForSystem(hostId: string): Promise<WorkSessionEntity[]> {
-    const records = await this.running(
-      'a removed host stops whatever runs on it, and there is no person on a domain event to scope by',
-    )
-      .andWhere('session.hostId = :hostId', { hostId })
-      .orderBy('session.createdAt', 'ASC')
-      .getMany();
-    if (records.length === 0) return [];
-    const checkouts = await this.checkouts.findForSessions(records.map((record) => record.id));
-    return records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
+  findRunningOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]> {
+    return this.inBatches(
+      this.running(
+        'a removed host stops whatever runs on it, and there is no person on a domain event to scope by',
+      ).andWhere('session.hostId = :hostId', { hostId }),
+    );
   }
 
-  async findUnresolvedOnHostForSystem(hostId: string): Promise<WorkSessionEntity[]> {
-    const records = await this.unscopedQuery(
-      'a host removed with a clean-up closes every session on it, and there is no person on a domain event to scope by',
-    )
-      .where('session.hostId = :hostId', { hostId })
-      .andWhere('session.state <> :resolved', { resolved: 'resolved' })
-      .orderBy('session.createdAt', 'ASC')
-      .getMany();
-    if (records.length === 0) return [];
-    const checkouts = await this.checkouts.findForSessions(records.map((record) => record.id));
-    return records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
+  findUnresolvedOnHostForSystem(hostId: string): AsyncIterable<WorkSessionEntity[]> {
+    return this.inBatches(
+      this.unscopedQuery(
+        'a host removed with a clean-up closes every session on it, and there is no person on a domain event to scope by',
+      )
+        .where('session.hostId = :hostId', { hostId })
+        .andWhere('session.state <> :resolved', { resolved: 'resolved' }),
+    );
   }
 
-  async findWatchingPullForSystem(
+  findWatchingPullForSystem(
     organizationId: string,
     githubRepoId: string,
     number: number,
-  ): Promise<WorkSessionEntity[]> {
-    const records = await this.unscopedQuery(
-      'a GitHub event wakes the sessions that watch its pull request, and a webhook has no person to scope by',
-    )
-      .where('session.organizationId = :organizationId', { organizationId })
-      .andWhere(`session.watchedPulls <> '[]'::jsonb`)
-      .andWhere('session.watchedPulls @> :pull::jsonb', {
-        pull: JSON.stringify([{ githubRepoId, number }]),
-      })
-      .andWhere('session.state = :open', { open: 'open' })
-      .andWhere('session.stoppedAt IS NULL')
-      .orderBy('session.createdAt', 'ASC')
-      .getMany();
-    if (records.length === 0) return [];
-    const checkouts = await this.checkouts.findForSessions(records.map((record) => record.id));
-    return records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
+  ): AsyncIterable<WorkSessionEntity[]> {
+    return this.inBatches(
+      this.unscopedQuery(
+        'a GitHub event wakes the sessions that watch its pull request, and a webhook has no person to scope by',
+      )
+        .where('session.organizationId = :organizationId', { organizationId })
+        .andWhere(`session.watchedPulls <> '[]'::jsonb`)
+        .andWhere('session.watchedPulls @> :pull::jsonb', {
+          pull: JSON.stringify([{ githubRepoId, number }]),
+        })
+        .andWhere('session.state = :open', { open: 'open' })
+        .andWhere('session.stoppedAt IS NULL'),
+    );
   }
 
   async findBotsOnBranchForSystem(
@@ -915,6 +952,36 @@ export class WorkSessionRepository
     }>();
     const keys = new Map(raw.map((row) => [row.session_id, row.sortKey]));
     return entities.map((record) => ({ record, sortKey: keys.get(record.id) ?? '' }));
+  }
+
+  /**
+   * The sessions `query` matches with their checkouts, oldest first, a batch at a
+   * time. Each batch starts after the last row of the one before, so what the
+   * caller writes to a batch it was given neither skips nor repeats a session.
+   */
+  private async *inBatches(
+    query: SelectQueryBuilder<WorkSessionOrmEntity>,
+  ): AsyncGenerator<WorkSessionEntity[]> {
+    applySort(query, 'oldest');
+    query.addSelect(`(${SORT_KEYS.oldest.expression})::text`, 'sortKey').limit(SYSTEM_BATCH + 1);
+    let cursor: KeysetCursor | null = null;
+    do {
+      const next = query.clone();
+      if (cursor) {
+        const after = keysetAfter(keysetOrderOf('oldest'), cursor);
+        next.andWhere(after.sql, after.params);
+      }
+      const page: KeysetPage<{ record: WorkSessionOrmEntity }> = keysetPage(
+        await this.pageOf(next),
+        SYSTEM_BATCH,
+        (row) => ({ key: row.sortKey, id: row.record.id }),
+      );
+      if (page.items.length === 0) return;
+      const records = page.items.map((row) => row.record);
+      const checkouts = await this.checkouts.findForSessions(records.map((record) => record.id));
+      yield records.map((record) => this.mapper.toDomain(record, checkouts.get(record.id) ?? []));
+      cursor = page.next;
+    } while (cursor);
   }
 
   /**

@@ -2,6 +2,7 @@
 paths:
   - "apps/api/src/**/*"
   - "packages/shared/src/schemas/voice.schema.ts"
+  - "packages/shared/src/schemas/voice-catalog.schema.ts"
   - "packages/shared/src/schemas/bot.schema.ts"
   - "packages/shared/src/schemas/cloud-agent.schema.ts"
 ---
@@ -17,7 +18,7 @@ When the product needs something a third party does (hear speech, send a
 message, read a calendar, run a model), the product depends on **the
 capability**, never on a vendor. The capability is one interface; each
 vendor that can do it is a **provider** implementing it; the providers sit in
-**one ordered list** the module builds. Adding a vendor is a class, its id
+**one ordered list**, in the order of the shared catalog. Adding a vendor is a class, its id
 and a place in the list. Nothing else in the product changes.
 
 This rule sits on top of two others and replaces neither:
@@ -42,8 +43,8 @@ This rule sits on top of two others and replaces neither:
 | One provider per vendor: reads its credential, calls its gateway, no HTTP | `<module>/application/<vendor>-<capability>.resolver.ts` |
 | One gateway per vendor, with its port: the HTTP, its own `UpstreamLimiter`, the vendor's answers mapped onto the module's error codes | `<module>/infrastructure/<vendor>-<capability>.gateway.ts` |
 | The ordered list, which refuses two providers with one id, built with `useFactory` in the module | `<module>/application/<capability>-provider.registry.ts` |
-| The walk: the one place that decides fallback | `<module>/application/<capability>.resolver.ts` |
-| The provider ids, `as const`, which the DTOs and the console name | `packages/shared/src/schemas/<capability>.schema.ts` |
+| The walk: the one place that decides fallback | `<module>/application/provider-fallback.policy.ts` (`firstProviderAnswer`), called by each `<capability>.resolver.ts` |
+| The provider ids, `as const` and in the order they are tried, which the DTOs and the console name | `packages/shared/src/schemas/<module>-catalog.schema.ts` |
 | Whether a workspace can: a query slice asking the registry | `GET /v1/<capability>/status` |
 
 - **`availableFor` never spends the vendor's budget.** It is a row or a
@@ -59,7 +60,8 @@ This rule sits on top of two others and replaces neither:
 
 ## The fallback rule, written once
 
-The walk tries the providers available for the workspace, in order:
+The walk tries the provider the workspace chose, if it chose one, and then the
+others available to it, in the catalog's order:
 
 1. The first one that answers is the answer, with its `id`, so the response
    and the logs say who answered.
@@ -97,16 +99,17 @@ by price) writes it in its walk and says why in the doc comment.
   alone, through the product package's query; never from deployment
   capabilities plus a providers list of its own.
 - When the answer says anything about a workspace's credentials, its query
-  prefix is in `CONSUMER_NON_PERSISTED_FEATURES`, and every mutation that
+  prefix stays out of `CONSUMER_PERSISTED_FEATURES` (nothing is stored unless
+  it is listed there), and every mutation that
   changes one of those credentials invalidates it, in the same place it
   invalidates the credential list. A status the credentials screen does not
   re-read shows the answer from before a sign-in until the cache goes stale.
 
 ## Adding a provider to an existing capability
 
-A gateway and its port, a provider class, its id in the shared list, and its
-place in the module's list, where the order is a product decision the
-comment explains. Config and an error row only if it needs them. If adding
+A gateway and its port, a provider class, its id in the shared list, whose
+order is a product decision the comment there explains, and its entry under
+that id in the module's `inCatalogOrder({ … })`. Config and an error row only if it needs them. If adding
 one means editing the walk or the console, the shape did not hold: stop and
 find out why.
 

@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import type { CacheService } from '@oppenheimer/backend-cache';
+import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
+import { chatgptCredentialResolverFake } from '../../../__tests__/bots-collaborators.spec-support';
+import { chatgptAuthFake } from '../../../__tests__/bots-ports.spec-support';
 import type { ChatgptCredentialResolver } from '../../../application/chatgpt-credential.resolver';
 import { ModelProviderResolver } from '../../../application/model-provider.resolver';
 import { ChatgptSignInMapper } from '../../../chatgpt-sign-in.mapper';
@@ -64,22 +67,14 @@ function flowId(overrides: { organizationId?: string; expiresAt?: Date } = {}): 
 function setup(poll: () => Promise<ChatgptDevicePoll>) {
   const auth: Pick<ChatgptAuthPort, 'pollDeviceCode'> = { pollDeviceCode: vi.fn(poll) };
   const chatgpt: Pick<ChatgptCredentialResolver, 'connect'> = { connect: vi.fn() };
-  // A real setIfAbsent's answer: true for the first call per key while it lives.
-  const paced = new Set<string>();
-  const cache: Pick<CacheService, 'setIfAbsent'> = {
-    setIfAbsent: vi.fn(async (key: string) => {
-      if (paced.has(key)) return false;
-      paced.add(key);
-      return true;
-    }),
-  };
+  const cache: CacheService = memoryCacheFake();
   const handler = new PollChatgptLoginCommandHandler(
     new ModelProviderResolver(sealer),
-    auth as ChatgptAuthPort,
+    chatgptAuthFake(auth),
     sealer,
     mapper,
-    chatgpt as ChatgptCredentialResolver,
-    cache as CacheService,
+    chatgptCredentialResolverFake(chatgpt),
+    cache,
   );
   return { handler, auth, chatgpt, cache };
 }

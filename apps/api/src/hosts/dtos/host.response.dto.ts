@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { HOST_STATUSES, type HostStatus } from '@oppenheimer/shared';
+import { ListPageResponseDto } from '../../config/list-page.dto';
 import {
   HostMachineResponseDto,
   HostNetworkResponseDto,
@@ -135,3 +136,6 @@ export class HostResponseDto {
   @ApiProperty()
   updatedAt!: Date;
 }
+
+/** One page of the hosts a person reaches, newest first. */
+export class HostPageResponseDto extends ListPageResponseDto(HostResponseDto) {}

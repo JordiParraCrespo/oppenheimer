@@ -2,13 +2,18 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { likeContains } from '@oppenheimer/backend-core';
 import { type AggregateID, OutboxService, Paginated } from '@oppenheimer/backend-ddd';
+import { uniqueViolationOf } from '@oppenheimer/backend-ddd/persistence';
 import { None, type Option, Some } from 'oxide.ts';
 import { type FindOptionsWhere, ILike, In, IsNull, type Repository } from 'typeorm';
+import { RoleNameTakenError } from '../application/role-errors.factory';
 import type { RoleEntity } from '../domain/role.entity';
 import { RoleMapper } from '../roles.mapper';
 import { bumpForRole } from './authz-version.repository';
 import { RoleOrmEntity } from './role.orm-entity';
 import type { FindRolesParams, RoleRepositoryPort } from './role.repository.port';
+
+/** The names the migration gives the two indexes: a global role's name, and one in an organization. */
+const NAME_CONSTRAINTS: readonly string[] = ['UQ_role_global_name', 'UQ_role_org_name'];
 
 /**
  * Every write also bumps the authorization version that covers the role, in
@@ -28,25 +33,48 @@ export class RoleRepository implements RoleRepositoryPort {
   async insert(entity: RoleEntity | RoleEntity[]): Promise<void> {
     const entities = Array.isArray(entity) ? entity : [entity];
     const records = entities.map((e) => this.mapper.toPersistence(e));
-    await this.outbox.writeWithEvents(entities, async (manager) => {
-      const repository = manager.getRepository(RoleOrmEntity);
-      // Cast around TypeORM's `QueryDeepPartialEntity` recursion, which can't
-      // represent the free-form `permissions` jsonb (Record<string, unknown>).
-      const result = await repository.insert(records as Parameters<typeof repository.insert>[0]);
-      for (const role of entities) await bumpForRole(manager, versioned(role));
-      return result;
-    });
+    // Not `writeWithEvents`, which opens no transaction for an aggregate that
+    // raised no event, and a new role raises none.
+    try {
+      await this.outbox.transaction(async (manager) => {
+        const repository = manager.getRepository(RoleOrmEntity);
+        // Cast around TypeORM's `QueryDeepPartialEntity` recursion, which can't
+        // represent the free-form `permissions` jsonb (Record<string, unknown>).
+        await repository.insert(records as Parameters<typeof repository.insert>[0]);
+        for (const role of entities) {
+          await bumpForRole(manager, versioned(role));
+          await this.outbox.stageEvents(manager, role.domainEvents);
+        }
+      });
+    } catch (error) {
+      // The caller checks the name first; a create racing it is refused here.
+      if (isNameTaken(error)) {
+        throw new RoleNameTakenError({ cause: error });
+      }
+      throw error;
+    }
+    for (const role of entities) role.clearEvents();
   }
 
-  async save(entity: RoleEntity): Promise<RoleEntity> {
-    const record = await this.outbox.writeWithEvents([entity], async (manager) => {
-      const saved = await manager
-        .getRepository(RoleOrmEntity)
-        .save(this.mapper.toPersistence(entity));
-      await bumpForRole(manager, versioned(entity));
-      return saved;
+  async edit(id: string, change: (role: RoleEntity) => void): Promise<Option<RoleEntity>> {
+    // A transaction whether or not the edit raised an event, as in `insert`.
+    return this.outbox.transaction(async (manager) => {
+      const repository = manager.getRepository(RoleOrmEntity);
+      // Not `FOR UPDATE`: the role may still be assigned while it is edited.
+      const record = await repository.findOne({
+        where: { id },
+        lock: { mode: 'for_no_key_update' },
+      });
+      if (!record) return None;
+      const role = this.mapper.toDomain(record);
+      change(role);
+      // `save` writes the columns that differ from the locked row, and no others.
+      await repository.save(this.mapper.toPersistence(role));
+      await bumpForRole(manager, versioned(role));
+      await this.outbox.stageEvents(manager, role.domainEvents);
+      role.clearEvents();
+      return Some(role);
     });
-    return this.mapper.toDomain(record);
   }
 
   async findOneById(id: string, organizationId?: string | null): Promise<Option<RoleEntity>> {
@@ -84,7 +112,10 @@ export class RoleRepository implements RoleRepositoryPort {
       where: searchWhere(search, organizationId),
       skip,
       take: limit,
-      order: { name: 'ASC' },
+      // Names are unique per scope only, so a list holds ties (the global
+      // `owner` beside an organization's); the id keeps pages from repeating
+      // or skipping one.
+      order: { name: 'ASC', id: 'ASC' },
     });
 
     return new Paginated({
@@ -96,16 +127,34 @@ export class RoleRepository implements RoleRepositoryPort {
   }
 
   async delete(entity: RoleEntity): Promise<boolean> {
-    const result = await this.outbox.writeWithEvents([entity], async (manager) => {
+    const id = entity.id as AggregateID;
+    // Not `writeWithEvents`: the lock needs a transaction, events or none, and a
+    // role another deletion took first owes neither an event nor a bump.
+    return this.outbox.transaction(async (manager) => {
+      const repository = manager.getRepository(RoleOrmEntity);
+      // The role before its version, the order `edit` takes them in: the other
+      // way round, a deletion and an edit at once deadlock.
+      const record = await repository.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!record) return false;
       // Before the delete: the bump finds the role's holders through the
       // `user_role` rows the delete cascades away.
       await bumpForRole(manager, versioned(entity));
-      return manager.getRepository(RoleOrmEntity).delete({
-        id: entity.id as AggregateID,
-      });
+      const { affected } = await repository.delete({ id });
+      // The row is locked, so this is a fault; throwing takes the bump back.
+      if (affected !== 1) throw new Error(`Deleting role ${id} removed ${affected} rows, not 1`);
+      await this.outbox.stageEvents(manager, entity.domainEvents);
+      entity.clearEvents();
+      return true;
     });
-    return result.affected ? result.affected > 0 : false;
   }
+}
+
+function isNameTaken(error: unknown): boolean {
+  const constraint = uniqueViolationOf(error);
+  return constraint !== null && NAME_CONSTRAINTS.includes(constraint);
 }
 
 function versioned(role: RoleEntity): { id: string; organizationId: string | null } {

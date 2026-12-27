@@ -1,9 +1,10 @@
 import { Inject, Logger } from '@nestjs/common';
 import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
+import { AppError, Duration, Time } from '@oppenheimer/backend-core';
 import { StopSessionCommand } from '../../../sessions/commands/stop-session/stop-session.command';
 import { AutomationLimitsResolver } from '../../application/automation-limits.resolver';
+import { runLimitStopFailedLog } from '../../application/automation-run-log.factory';
 import { OwnerScopeResolver } from '../../application/owner-scope.resolver';
 import { AUTOMATION_REPOSITORY, AUTOMATION_RUN_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
@@ -15,7 +16,7 @@ import { EnforceRunLimitsCommand } from './enforce-run-limits.command';
 const SHORTEST_RUN_LIMIT_MS = 60_000;
 const BATCH = 200;
 /** How long past the platform's run ceiling a run the stop could not end is still retried. */
-const ZOMBIE_GRACE_MS = 60 * 60 * 1000;
+const ZOMBIE_GRACE = Duration.hours(1);
 
 /**
  * The run limit (`maxRunSeconds`): a run still live past its
@@ -41,23 +42,24 @@ export class EnforceRunLimitsCommandHandler
   ) {}
 
   async execute(command: EnforceRunLimitsCommand): Promise<number> {
-    const now = command.now.getTime();
+    const now = Time.fromDate(command.now);
     const candidates = await this.runs.findLiveDispatchedBefore(
-      new Date(now - SHORTEST_RUN_LIMIT_MS),
-      new Date(now - (this.limits.maxRunCeilingMs + ZOMBIE_GRACE_MS)),
+      now.subtract(Duration.milliseconds(SHORTEST_RUN_LIMIT_MS)).toDate(),
+      now.subtract(Duration.milliseconds(this.limits.maxRunCeilingMs).plus(ZOMBIE_GRACE)).toDate(),
       BATCH,
     );
-    const limitByWorkspace = new Map<string, number>();
+    const limits = await this.limits.resolveMany([
+      ...new Set(candidates.map((run) => run.organizationId)),
+    ]);
     const automationById = new Map<string, AutomationEntity | null>();
     const scopeByOwner = new Map<string, AccessScope | null>();
     let stopped = 0;
     for (const run of candidates) {
-      let limitMs = limitByWorkspace.get(run.organizationId);
-      if (limitMs === undefined) {
-        limitMs = (await this.limits.resolve(run.organizationId)).maxRunSeconds * 1000;
-        limitByWorkspace.set(run.organizationId, limitMs);
-      }
-      if (now - run.dispatchedAt.getTime() <= limitMs) continue;
+      const limit = limits.get(run.organizationId);
+      // Every candidate's workspace was asked for just above.
+      if (!limit) continue;
+      const liveFor = now.since(Time.fromDate(run.dispatchedAt));
+      if (liveFor.compareTo(Duration.seconds(limit.maxRunSeconds)) <= 0) continue;
 
       let automation = automationById.get(run.automationId);
       if (automation === undefined) {
@@ -79,11 +81,7 @@ export class EnforceRunLimitsCommandHandler
       } catch (error) {
         // Already closed, or no longer the owner's: nothing left to stop.
         if (!(error instanceof AppError)) throw error;
-        this.logger.warn({
-          message: 'A run past its limit could not be stopped',
-          runId: run.runId,
-          code: error.code,
-        });
+        this.logger.warn(runLimitStopFailedLog({ runId: run.runId, code: error.code }));
       }
     }
     return stopped;

@@ -1,7 +1,11 @@
+import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
+import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
 import type { RepositoryAccessPort } from '../../../../github/application/repository-access.port';
+import { hostKeyFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
 import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
 import type { HostKeyPort } from '../../../../hosts/application/host-key.port';
+import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
 import { RepositoryTokenFactory } from '../../../application/repository-token.factory';
 import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
 import { PrepareSessionCommand } from '../prepare-session.command';
@@ -42,14 +46,14 @@ function harness() {
   const handler = new PrepareSessionCommandHandler(
     hosts,
     keys,
-    repositories as RepositoryAccessPort,
-    dispatch as SessionDispatchPort,
-    new RepositoryTokenFactory(repositories as RepositoryAccessPort, keys as HostKeyPort),
+    repositoryAccessFake(repositories),
+    sessionDispatchFake(dispatch),
+    new RepositoryTokenFactory(repositoryAccessFake(repositories), hostKeyFake(keys)),
   );
   return { dispatch, handler };
 }
 
-const command = (scope = SCOPE) =>
+const command = (scope: AccessScope = SCOPE) =>
   new PrepareSessionCommand({
     scope,
     input: {
@@ -78,7 +82,7 @@ describe('PrepareSessionCommandHandler', () => {
     const h = harness();
 
     await expect(
-      h.handler.execute(command({ ...SCOPE, organizationId: null as unknown as string })),
+      h.handler.execute(command({ ...SCOPE, organizationId: null })),
     ).rejects.toMatchObject({ code: 'SESSIONS_002' });
     expect(h.dispatch.prepare).not.toHaveBeenCalled();
   });

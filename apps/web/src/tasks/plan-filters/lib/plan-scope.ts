@@ -10,7 +10,6 @@ import { z } from 'zod';
  * it, from the Project filter above each.
  */
 export const planScopeSearchSchema = z.object({ project: searchText });
-export type PlanScopeSearch = z.infer<typeof planScopeSearchSchema>;
 
 /** How many tasks each Plan filter option holds: all of them, and per project and milestone. */
 export interface PlanCounts {

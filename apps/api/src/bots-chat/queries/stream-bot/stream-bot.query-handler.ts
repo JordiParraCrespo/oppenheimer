@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { Duration } from '@oppenheimer/backend-core';
 import type { BotStreamEvent, BotStreamSnapshot } from '@oppenheimer/shared';
 import { Observable, type Subscriber } from 'rxjs';
 import type { BotLookupPort } from '../../../bots/application/bot-lookup.port';
@@ -11,7 +12,7 @@ import { StreamBotQuery } from './stream-bot.query';
 /** A keepalive under proxies' idle timeouts. */
 export const BOT_STREAM_KEEPALIVE_MS = 25_000;
 /** A stream ends after this, so the redial is authenticated again. */
-export const BOT_STREAM_MAX_LIFETIME_MS = 15 * 60_000;
+export const BOT_STREAM_MAX_LIFETIME_MS = Duration.minutes(15).toMilliseconds();
 
 export type BotStreamFrame =
   | { kind: 'ready' }

@@ -35,28 +35,28 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FollowUpStore } from '../../../apps/api/src/bots-chat/__tests__/follow-up-store.spec-support';
-import { BotCheckBackToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-check-back-tools.factory';
-import { BotFollowUpResolver } from '../../../apps/api/src/bots-chat/application/bot-follow-up.resolver';
-import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/bot-notice-tools.factory';
-import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/bot-tool.factory';
+import { BotCheckBackToolsFactory } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-check-back-tools.factory';
+import { BotFollowUpResolver } from '../../../apps/api/src/bots-chat/application/follow-ups/bot-follow-up.resolver';
+import { BotNoticeToolsFactory } from '../../../apps/api/src/bots-chat/application/notices/bot-notice-tools.factory';
+import type { BotToolContext } from '../../../apps/api/src/bots-chat/application/tools/bot-tool.factory';
 import { BotTurnMapper } from '../../../apps/api/src/bots-chat/bot-turn.mapper';
 import {
   checkBackPrompt,
   checkBackTurn,
-} from '../../../apps/api/src/bots-chat/domain/bot-check-back.policy';
-import { BotFollowUpEntity } from '../../../apps/api/src/bots-chat/domain/bot-follow-up.entity';
-import { firstFollowUpJob } from '../../../apps/api/src/bots-chat/domain/bot-follow-up.policy';
-import type { BotMessageEntity } from '../../../apps/api/src/bots-chat/domain/bot-message.entity';
-import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/bot-prompt.policy';
+} from '../../../apps/api/src/bots-chat/domain/follow-ups/bot-check-back.policy';
+import { BotFollowUpEntity } from '../../../apps/api/src/bots-chat/domain/follow-ups/bot-follow-up.entity';
+import { firstFollowUpJob } from '../../../apps/api/src/bots-chat/domain/follow-ups/bot-follow-up.policy';
 import {
   QuietTurn,
   quietTurnAnswer,
-} from '../../../apps/api/src/bots-chat/domain/bot-routine.policy';
-import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/bot-turn-budget.policy';
+} from '../../../apps/api/src/bots-chat/domain/follow-ups/bot-routine.policy';
+import type { BotMessageEntity } from '../../../apps/api/src/bots-chat/domain/messages/bot-message.entity';
+import { composeBotSystemPrompt } from '../../../apps/api/src/bots-chat/domain/tools/bot-prompt.policy';
+import { BotTurnBudget } from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-budget.policy';
 import {
   composeTurnContext,
   withTurnContext,
-} from '../../../apps/api/src/bots-chat/domain/bot-turn-context.policy';
+} from '../../../apps/api/src/bots-chat/domain/turns/bot-turn-context.policy';
 import {
   arg,
   type EvalTool,

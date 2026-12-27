@@ -1,5 +1,5 @@
-import type { EndedTurn } from '../domain/bot-goal.policy';
-import { BotLoopEntity } from '../domain/bot-loop.entity';
+import type { EndedTurn } from '../domain/follow-ups/bot-goal.policy';
+import { BotLoopEntity } from '../domain/follow-ups/bot-loop.entity';
 import {
   loopFromMessage,
   loopRunDecision,
@@ -9,7 +9,7 @@ import {
   nextRunAfter,
   nextRunWhenBusy,
   selfPacedRunAt,
-} from '../domain/bot-loop.policy';
+} from '../domain/follow-ups/bot-loop.policy';
 
 /**
  * A loop's decisions, as pure functions of the
@@ -41,7 +41,14 @@ function loop(intervalMinutes: number | null): BotLoopEntity {
 }
 
 function ended(overrides: Partial<EndedTurn>): EndedTurn {
-  return { id: 'turn-9', sourceKey: null, status: 'completed', failure: null, ...overrides };
+  return {
+    id: 'turn-9',
+    sourceKey: null,
+    status: 'completed',
+    failure: null,
+    error: null,
+    ...overrides,
+  };
 }
 
 describe('loopFromMessage', () => {
@@ -101,6 +108,15 @@ describe('when the next run is due', () => {
   it('keeps a fixed loop on its slots, skipping the ones a late job missed', () => {
     expect(nextRunAfter(loop(5), minutes(5))).toEqual(minutes(10));
     expect(nextRunAfter(loop(5), minutes(17))).toEqual(minutes(20));
+  });
+
+  it('moves to the slot after now, when now is a slot itself or the millisecond before one', () => {
+    const five = loop(5);
+    const due = (ms: number) => nextRunAfter(five, new Date(minutes(10).getTime() + ms));
+
+    expect(due(-1)).toEqual(minutes(10));
+    expect(due(0)).toEqual(minutes(15));
+    expect(due(1)).toEqual(minutes(15));
   });
 
   it('never runs a fixed loop past its expiry: the run due then ends it', () => {

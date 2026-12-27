@@ -1,4 +1,5 @@
 import { ATTENTION_SPAN_MAX_HOURS } from '@oppenheimer/shared/schemas/session';
+import { Duration } from '@oppenheimer/shared/time';
 
 /** One hour of a pane's time, as the API takes it. */
 export interface AttentionBucket {
@@ -19,7 +20,7 @@ export interface AttentionState {
   idleMs: number;
 }
 
-const HOUR_MS = 3_600_000;
+const HOUR_MS = Duration.hours(1).toMilliseconds();
 
 interface Tally {
   open: number;

@@ -2,7 +2,6 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
-import type { GoogleConnectStateResolver } from '../application/google-connect-state.resolver';
 import { CalendarConnectionMapper } from '../calendar-connection.mapper';
 import { CalendarEventMapper } from '../calendar-event.mapper';
 import { ConnectGoogleCalendarCommand } from '../commands/connect-google-calendar/connect-google-calendar.command';
@@ -27,6 +26,8 @@ import { googleEventsToProvider } from '../infrastructure/google-calendar-event.
 import type { TokenSealerPort } from '../infrastructure/token-sealer.port';
 import { FindGoogleCalendarEventsQuery } from '../queries/find-google-calendar-events/find-google-calendar-events.query';
 import { FindGoogleCalendarEventsQueryHandler } from '../queries/find-google-calendar-events/find-google-calendar-events.query-handler';
+import { googleConnectStateResolverFake } from './calendar-collaborators.spec-support';
+import { tokenSealerFake } from './calendar-ports.spec-support';
 
 /**
  * Plan's calendar against a real Postgres: the event times the database holds, the
@@ -138,20 +139,23 @@ describe('calendar (integration)', () => {
   let nextGrant: CalendarGrant;
   let calendars: Map<string, () => Promise<ProviderEventsRead>>;
   const range = { from: '2026-10-01', to: '2026-10-31', timeZone: 'UTC' };
-  const sealer: TokenSealerPort = {
+  const sealer: TokenSealerPort = tokenSealerFake({
     isConfigured: () => true,
     seal: (token: string) => Buffer.from(`sealed:${token}`),
     open: (sealed: Buffer) => sealed.toString().replace(/^sealed:/, ''),
-  } as TokenSealerPort;
+  });
   const provider = {
     isConfigured: () => true,
     authorizationUrl: () => 'https://accounts.example.test',
     exchange: async () => nextGrant,
     listEvents: async (grant: CalendarReadGrant) =>
-      (calendars.get(grant.refreshToken) ?? (async () => ({ events: [], account: null })))(),
+      (
+        calendars.get(grant.refreshToken) ??
+        (async () => ({ events: [], stoppedShort: false, account: null }))
+      )(),
     revoke: async () => undefined,
   } satisfies CalendarProviderPort;
-  const states = { redeem: async () => undefined } as unknown as GoogleConnectStateResolver;
+  const states = googleConnectStateResolverFake({ redeem: async () => undefined });
 
   async function connectAccount(subject: string, email = `${subject}@example.com`, user = userId) {
     nextGrant = {
@@ -159,10 +163,13 @@ describe('calendar (integration)', () => {
       account: { subject, email },
       scopes: ['openid', 'email', GOOGLE_CALENDAR_SCOPE],
     };
-    return new ConnectGoogleCalendarCommandHandler(provider, sealer, connections, states).execute(
+    return finishConnecting(user);
+  }
+
+  const finishConnecting = (user = userId) =>
+    new ConnectGoogleCalendarCommandHandler(provider, sealer, connections, states).execute(
       new ConnectGoogleCalendarCommand({ scope: scopeOf(user), input: { code: 'c', state: 's' } }),
     );
-  }
 
   const readGoogle = () =>
     new FindGoogleCalendarEventsQueryHandler(provider, sealer, connections).execute(
@@ -170,6 +177,7 @@ describe('calendar (integration)', () => {
     );
 
   const weeklySync = (account: string): ProviderEventsRead => ({
+    stoppedShort: false,
     account: null,
     events: googleEventsToProvider(
       {
@@ -219,8 +227,8 @@ describe('calendar (integration)', () => {
 
     const read = await readGoogle();
     expect(read.accounts).toEqual([
-      { id: work, status: 'ok' },
-      { id: home, status: 'ok' },
+      { id: work, status: 'ok', stoppedShort: false },
+      { id: home, status: 'ok', stoppedShort: false },
     ]);
     expect(
       read.events.map(({ connectionId, event }) => [connectionId, event.date, event.title]),
@@ -243,8 +251,8 @@ describe('calendar (integration)', () => {
     const read = await readGoogle();
 
     expect(read.accounts).toEqual([
-      { id: work, status: 'revoked' },
-      { id: home, status: 'ok' },
+      { id: work, status: 'revoked', stoppedShort: false },
+      { id: home, status: 'ok', stoppedShort: false },
     ]);
     expect(new Set(read.events.map(({ connectionId }) => connectionId))).toEqual(new Set([home]));
     const stored = await connections.findAllOwn(scopeOf(userId));
@@ -318,5 +326,75 @@ describe('calendar (integration)', () => {
       [third, 2],
       [fourth, 1],
     ]);
+  });
+
+  describe('two writers on one row', () => {
+    const edit = async (
+      stored: CalendarEventEntity,
+      changes: Parameters<CalendarEventEntity['edit']>[0],
+    ) => {
+      const { allDay, startTime, endTime } = stored;
+      stored.edit(changes);
+      await events.saveEdit(stored, changes, { allDay, startTime, endTime });
+    };
+    const read = async (id: string) => (await events.findOneById(scopeOf(userId), id)).unwrap();
+
+    // What breaks this: a save of the whole event, which put back the title the
+    // slower tab had loaded.
+    it('keeps both of two edits that touched different fields', async () => {
+      const { id } = await inserted();
+      const [title, times] = [await read(id), await read(id)];
+
+      await edit(title, { title: 'Renamed' });
+      await edit(times, { startTime: '09:00' });
+
+      await expect(read(id)).resolves.toMatchObject({
+        title: 'Renamed',
+        startTime: '09:00',
+        endTime: '10:30',
+      });
+    });
+
+    it('refuses an edit of the times judged on ones since replaced, writing nothing', async () => {
+      const { id } = await inserted();
+      const [first, second] = [await read(id), await read(id)];
+      await edit(first, { startTime: '09:00', endTime: '09:30' });
+
+      await expect(edit(second, { title: 'Late', endTime: '11:00' })).rejects.toMatchObject({
+        code: 'GENERIC.VERSION_CONFLICT',
+      });
+      await expect(read(id)).resolves.toMatchObject({ title: 'on 2026-10-05', endTime: '09:30' });
+    });
+
+    it('makes a timed event all day, and an all-day one timed again', async () => {
+      const { id } = await inserted();
+      await edit(await read(id), { allDay: true });
+      await expect(read(id)).resolves.toMatchObject({ allDay: true, startTime: null });
+
+      await edit(await read(id), { allDay: false, startTime: '08:00', endTime: '09:00' });
+      await expect(read(id)).resolves.toMatchObject({ allDay: false, startTime: '08:00' });
+    });
+
+    async function inserted() {
+      const stored = event('2026-10-05');
+      await events.insert(stored);
+      return stored;
+    }
+
+    // What breaks this: marking by id alone, so a month read that failed on the
+    // old grant revoked the one the person had just given.
+    it('leaves a grant given while the old one was being refused active', async () => {
+      const id = await connectAccount('sub-raced');
+      const [stale] = await connections.findAllOwn(scopeOf(userId));
+      await connections.markRevoked(stale);
+      expect((await connections.findAllOwn(scopeOf(userId)))[0].status).toBe('revoked');
+
+      nextGrant = { ...nextGrant, refreshToken: 'sub-raced-again' };
+      await finishConnecting();
+      await connections.markRevoked(stale);
+
+      const [now] = await connections.findAllOwn(scopeOf(userId));
+      expect([now.id, now.status]).toEqual([id, 'active']);
+    });
   });
 });

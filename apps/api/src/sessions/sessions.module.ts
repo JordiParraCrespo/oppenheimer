@@ -154,6 +154,18 @@ import { WorkSessionEventOrmEntity } from './database/work-session-event.orm-ent
 import { CloudReplyWakesProcessor } from './infrastructure/cloud-reply-wakes.processor';
 import { OutboxSessionIdleChecksAdapter } from './infrastructure/outbox-session-idle-checks.adapter';
 import { OutboxSessionWakesAdapter } from './infrastructure/outbox-session-wakes.adapter';
+import { RelayCloudSessionReplyAdapter } from './infrastructure/relay-cloud-session-reply.adapter';
+import { RelayDispatchAdapter } from './infrastructure/relay-dispatch.adapter';
+import { RelayHostBrowserAdapter } from './infrastructure/relay-host-browser.adapter';
+import { RelayHostComputerAdapter } from './infrastructure/relay-host-computer.adapter';
+import { RelayHostExecAdapter } from './infrastructure/relay-host-exec.adapter';
+import { RelayHostFoldersAdapter } from './infrastructure/relay-host-folders.adapter';
+import { RelaySessionChangesAdapter } from './infrastructure/relay-session-changes.adapter';
+import { RelaySessionPortsAdapter } from './infrastructure/relay-session-ports.adapter';
+import { RelaySessionSharedFilesAdapter } from './infrastructure/relay-session-shared-files.adapter';
+import { RelaySessionTerminalAdapter } from './infrastructure/relay-session-terminal.adapter';
+import { RelaySessionTranscriptAdapter } from './infrastructure/relay-session-transcript.adapter';
+import { RelaySessionWindowsAdapter } from './infrastructure/relay-session-windows.adapter';
 import { SessionIdleChecksProcessor } from './infrastructure/session-idle-checks.processor';
 import { SessionWakesProcessor } from './infrastructure/session-wakes.processor';
 import { StorageCloudFilesAdapter } from './infrastructure/storage-cloud-files.adapter';
@@ -193,23 +205,35 @@ import { SessionShareMapper } from './session-share.mapper';
 import { SessionTerminalWatchMapper } from './session-terminal-watch.mapper';
 import {
   CLOUD_FILES,
+  CLOUD_SESSION_REPLY,
+  HOST_BROWSER,
+  HOST_COMPUTER,
+  HOST_EXEC,
+  HOST_FOLDERS,
   RECORD_SESSION_EVENTS,
   SESSION_ANALYTICS_READER,
   SESSION_ATTENTION_REPOSITORY,
+  SESSION_CHANGES,
   SESSION_CLOUD_CHAT_REPOSITORY,
+  SESSION_DISPATCH,
   SESSION_IDLE_CHECKS,
   SESSION_INTERACTION,
   SESSION_LOOKUP,
   SESSION_METER_REPOSITORY,
   SESSION_MUTE_REPOSITORY,
+  SESSION_PORTS,
   SESSION_PULL_ACTIVITY_READER,
   SESSION_RECONCILIATION,
   SESSION_SHARE_REPOSITORY,
+  SESSION_SHARED_FILES,
   SESSION_SPAWN,
+  SESSION_TERMINAL,
   SESSION_TERMINAL_WATCH_REPOSITORY,
+  SESSION_TRANSCRIPT,
   SESSION_UNATTENDED_AFTER_MINUTES,
   SESSION_USAGE_READER,
   SESSION_WAKES,
+  SESSION_WINDOWS,
   WORK_SESSION_REPOSITORY,
 } from './sessions.di-tokens';
 import { SessionResource } from './sessions.resource';
@@ -359,6 +383,22 @@ const adapters: Provider[] = [
   { provide: CLOUD_FILES, useClass: StorageCloudFilesAdapter },
 ];
 
+/** What a session's host is asked over its runner link, each on the ports `links/` publishes. */
+const relayAdapters: Provider[] = [
+  { provide: CLOUD_SESSION_REPLY, useClass: RelayCloudSessionReplyAdapter },
+  { provide: SESSION_DISPATCH, useClass: RelayDispatchAdapter },
+  { provide: HOST_BROWSER, useClass: RelayHostBrowserAdapter },
+  { provide: HOST_COMPUTER, useClass: RelayHostComputerAdapter },
+  { provide: HOST_EXEC, useClass: RelayHostExecAdapter },
+  { provide: HOST_FOLDERS, useClass: RelayHostFoldersAdapter },
+  { provide: SESSION_CHANGES, useClass: RelaySessionChangesAdapter },
+  { provide: SESSION_PORTS, useClass: RelaySessionPortsAdapter },
+  { provide: SESSION_SHARED_FILES, useClass: RelaySessionSharedFilesAdapter },
+  { provide: SESSION_TERMINAL, useClass: RelaySessionTerminalAdapter },
+  { provide: SESSION_TRANSCRIPT, useClass: RelaySessionTranscriptAdapter },
+  { provide: SESSION_WINDOWS, useClass: RelaySessionWindowsAdapter },
+];
+
 /** Sessions: the row, its checkouts, its append-only log and the fold of that log. */
 @Module({
   imports: [
@@ -390,10 +430,8 @@ const adapters: Provider[] = [
     ProjectsModule,
     HostsModule,
     GithubModule,
-    // `SESSION_DISPATCH` and `HOST_FOLDERS` are bound there: the dispatcher and
-    // the folder lister over the runner link.
-    // Importing it is what makes the port's implementation the relay's rather
-    // than this module's, without this module knowing a socket exists.
+    // The runner links this module's relay adapters send on (`LINK_REGISTRY`,
+    // `LINK_REPLIES`), and the files staged and parked for a host.
     LinksModule,
     // The workspace's slug for a launch and the workspaces an account owns for
     // its erasure, and nothing else of organizations'.
@@ -408,6 +446,7 @@ const adapters: Provider[] = [
     ...commandHandlers,
     ...queryHandlers,
     ...adapters,
+    ...relayAdapters,
     WorkSessionMapper,
     SessionResponseFactory,
     SessionShareMapper,

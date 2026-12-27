@@ -121,6 +121,11 @@ type Service struct {
 	// checkout — for the credential helper its own clone calls; and a second
 	// create for the same id joins the first instead of racing it.
 	creating map[string]*creation
+	// unfinished, under mu, holds the session of each create that has not
+	// landed, as it is saved: one running now, and one an earlier runner did
+	// not get to finish. Those are no sessions yet, so only a create, a
+	// restart (which finishes it) and a close look here.
+	unfinished map[string]domain.Session
 	// revs counts the writes to each session, and busy the commands still
 	// working on one, both under mu. A refresh reads a session, spends a few
 	// tmux calls looking at it and only then writes what it saw: it keeps
@@ -195,7 +200,7 @@ func New(opts Options) (*Service, error) {
 		env = func(domain.Session) map[string]string { return nil }
 	}
 	s := &Service{
-		sessions: map[string]domain.Session{}, creating: map[string]*creation{},
+		sessions: map[string]domain.Session{}, creating: map[string]*creation{}, unfinished: map[string]domain.Session{},
 		revs: map[string]uint64{}, busy: map[string]int{}, inFlight: map[string]bool{}, confirmed: map[string]bool{}, blockedSince: map[string]time.Time{}, decisions: map[string]string{},
 		keeper: newKeeper(), observer: observer{classifier: opts.Classifier, program: opts.ProgramStatus},
 		watches: newWatchBook(), presence: newPresence(),
@@ -214,6 +219,12 @@ func New(opts Options) (*Service, error) {
 			// A record with no place was made on the work folder's first
 			// layout, which this runner does not read (there is no migration).
 			if session.Place == "" {
+				continue
+			}
+			if session.State == domain.StateCreating {
+				if session.Unfinished != nil {
+					s.unfinished[session.ID] = session.Clone()
+				}
 				continue
 			}
 			s.sessions[session.ID] = session.Clone()
@@ -807,9 +818,22 @@ func (s *Service) promptReported(id string) {
 // Restart recreates window 0 where the session ran: its checkout, or its
 // folder. It is the Restart button on a session that stopped when the host
 // rebooted.
+//
+// One whose create an earlier runner did not get to finish is finished
+// instead: its agent never started, so there is no conversation to reopen and
+// its first task is still to be given.
 func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error) {
 	defer s.hold(id)()
-	session, over, err := s.gone(ctx, id)
+	if left, ok := s.leftUnfinished(id); ok {
+		return s.finish(ctx, left)
+	}
+	if up, err := s.forgottenUp(ctx, id); err != nil {
+		return domain.Session{}, err
+	} else if up {
+		return domain.Session{}, domain.ErrNotRunning.WithDetail(
+			"this host lost its record of session %s, and its agent is still running in tmux; close the session to end it", id)
+	}
+	session, over, err := s.gone(ctx, id, "")
 	if err != nil {
 		return domain.Session{}, err
 	}
@@ -864,7 +888,11 @@ func (s *Service) Restart(ctx context.Context, id string) (domain.Session, error
 	if missing {
 		s.openInstallTab(ctx, &session)
 	}
-	return s.decide(session, domain.StateStarting, ""), nil
+	if session = s.decide(session, domain.StateStarting, ""); session.State == domain.StateClosed {
+		return domain.Session{}, errors.Join(
+			domain.ErrNotRunning.WithDetail("session %s was closed while it restarted", id), s.endTerminal(ctx, session))
+	}
+	return session, nil
 }
 
 // Stop ends the agent and the tmux session and leaves every checkout on disk,
@@ -899,10 +927,40 @@ type CloseInput struct {
 // reason to refuse — it is reported, and the worktree is kept unless Force
 // says otherwise. A folder session only loses its terminal: its folder is the
 // person's, and nothing in it is pushed, checked or removed.
+//
+// A session with no record here only loses its terminal, and so does one
+// whose create was never finished unless Force: what is on disk is left
+// there, since nothing says it is not work.
 func (s *Service) Close(ctx context.Context, id string, in CloseInput) (domain.Session, error) {
+	return s.closeFor(ctx, id, "", in)
+}
+
+// closeFor is Close asked by account, or by the host itself with "": who
+// hears of a session nobody has a record of (gone).
+func (s *Service) closeFor(ctx context.Context, id, account string, in CloseInput) (domain.Session, error) {
 	defer s.hold(id)()
 	ctx = domain.WithSession(ctx, id)
-	session, over, err := s.gone(ctx, id)
+	if left, ok := s.leftUnfinished(id); ok {
+		if err := s.endTerminal(ctx, left); err != nil {
+			return domain.Session{}, err
+		}
+		if in.Force {
+			if err := s.removeUnfinished(ctx, left); err != nil {
+				return domain.Session{}, err
+			}
+		}
+		s.discardFiles(id)
+		left.Unfinished = nil
+		return s.decide(left, domain.StateClosed, ""), nil
+	}
+	if up, err := s.forgottenUp(ctx, id); err != nil {
+		return domain.Session{}, err
+	} else if up {
+		if err := s.endTerminal(ctx, domain.Session{ID: id}); err != nil {
+			return domain.Session{}, err
+		}
+	}
+	session, over, err := s.gone(ctx, id, account)
 	if err != nil || over {
 		return session, err
 	}
@@ -919,15 +977,16 @@ func (s *Service) Close(ctx context.Context, id string, in CloseInput) (domain.S
 // whose worktree or folder someone deleted. Each is closed, and announced as closed
 // even when it already was, because that answer is what resolves the
 // session's row: refusing would leave one nobody can delete or restart.
-// Anything else is handed back for the caller to go on with.
-func (s *Service) gone(ctx context.Context, id string) (session domain.Session, over bool, err error) {
+// Anything else is handed back for the caller to go on with. A session with
+// no record is announced as account's, the one that asked.
+func (s *Service) gone(ctx context.Context, id, account string) (session domain.Session, over bool, err error) {
 	session, err = s.recorded(id)
 	switch {
 	case err != nil:
 		if problem.From(err).Code != domain.ErrNotFound.Code {
 			return domain.Session{}, false, err
 		}
-		session = domain.Session{ID: id, State: domain.StateClosed}
+		session = domain.Session{ID: id, Owner: account, State: domain.StateClosed}
 		s.announce(session)
 		return session, true, nil
 	case session.State == domain.StateClosed:
@@ -935,6 +994,88 @@ func (s *Service) gone(ctx context.Context, id string) (session domain.Session, 
 		return session, true, nil
 	}
 	return s.placeGone(ctx, session)
+}
+
+// forgottenUp reports a session this host holds no record of (its map was
+// damaged, say) whose terminal is still up.
+func (s *Service) forgottenUp(ctx context.Context, id string) (bool, error) {
+	if _, err := s.recorded(id); err == nil || problem.From(err).Code != domain.ErrNotFound.Code {
+		return false, nil
+	}
+	if err := s.terminals.Available(ctx); err != nil {
+		return false, nil //nolint:nilerr // no tmux means nothing is running
+	}
+	return s.terminalUp(ctx, domain.Session{ID: id})
+}
+
+// terminalUp reports session's own terminal up. It reads the list of names,
+// since tmux takes a name that is not there for the start of another's.
+func (s *Service) terminalUp(ctx context.Context, session domain.Session) (bool, error) {
+	names, err := s.terminals.List(ctx)
+	return slices.Contains(names, session.TmuxName()), err
+}
+
+// leftUnfinished is the session of a create an earlier runner, or this one as
+// it was told to stop, did not finish; none while a create for it runs.
+func (s *Service) leftUnfinished(id string) (domain.Session, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, running := s.creating[id]; running {
+		return domain.Session{}, false
+	}
+	left, ok := s.unfinished[id]
+	return left.Clone(), ok
+}
+
+// held is every session here to be ended: the recorded ones, and the ones
+// left unfinished.
+func (s *Service) held() []domain.Session {
+	held := s.List()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, left := range s.unfinished {
+		if _, running := s.creating[id]; !running {
+			held = append(held, left.Clone())
+		}
+	}
+	return held
+}
+
+// terminalEnded records that a session's terminal was ended with the rest of
+// the host's. One left unfinished stays as it was, without its files.
+func (s *Service) terminalEnded(session domain.Session) {
+	switch session.State {
+	case domain.StateClosed:
+	case domain.StateCreating:
+		s.discardFiles(session.ID)
+	default:
+		s.decide(session, domain.StateStopped, "")
+	}
+}
+
+// leave saves the session of a create that is starting, so that whatever
+// ends this runner, the next one can finish it. A save that fails is not
+// worth failing the create for (commit).
+func (s *Service) leave(session domain.Session) {
+	s.editUnfinished(func() { s.unfinished[session.ID] = session.Clone() })
+}
+
+// forget drops what leave saved, and the files that went with it.
+func (s *Service) forget(id string) {
+	s.editUnfinished(func() { delete(s.unfinished, id) })
+	s.discardFiles(id)
+}
+
+func (s *Service) editUnfinished(edit func()) {
+	s.save.Lock()
+	defer s.save.Unlock()
+	s.mu.Lock()
+	edit()
+	snapshot := s.snapshotLocked()
+	s.mu.Unlock()
+	if s.store != nil {
+		_ = s.store.Save(snapshot)
+	}
 }
 
 // announce publishes a session as it stands, whether or not it changed.
@@ -991,6 +1132,11 @@ func (s *Service) Orphans(ctx context.Context) ([]string, error) {
 	for _, session := range s.List() {
 		known[session.TmuxName()] = true
 	}
+	s.mu.Lock()
+	for _, session := range s.unfinished {
+		known[session.TmuxName()] = true
+	}
+	s.mu.Unlock()
 	var orphans []string
 	for _, name := range live {
 		if len(name) > len(domain.Prefix) && name[:len(domain.Prefix)] == domain.Prefix && !known[name] {
@@ -1032,7 +1178,7 @@ func (s *Service) EndAll(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	byTmux := map[string]domain.Session{}
-	for _, session := range s.List() {
+	for _, session := range s.held() {
 		byTmux[session.TmuxName()] = session
 	}
 	var ended []string
@@ -1043,8 +1189,8 @@ func (s *Service) EndAll(ctx context.Context) ([]string, error) {
 			continue
 		}
 		ended = append(ended, name)
-		if session, ok := byTmux[name]; ok && session.State != domain.StateClosed {
-			s.decide(session, domain.StateStopped, "")
+		if session, ok := byTmux[name]; ok {
+			s.terminalEnded(session)
 		}
 	}
 	// Their agents go with them: an uninstalled runner is not there to
@@ -1089,7 +1235,7 @@ func (s *Service) EndWhere(ctx context.Context, match func(domain.Session) bool)
 	var ended []string
 	var errs []error
 	ids := map[string]bool{}
-	for _, session := range s.List() {
+	for _, session := range s.held() {
 		if !match(session) || !live[session.TmuxName()] {
 			continue
 		}
@@ -1099,9 +1245,7 @@ func (s *Service) EndWhere(ctx context.Context, match func(domain.Session) bool)
 		}
 		ended = append(ended, session.TmuxName())
 		ids[session.ID] = true
-		if session.State != domain.StateClosed {
-			s.decide(session, domain.StateStopped, "")
-		}
+		s.terminalEnded(session)
 	}
 	_ = s.endSessions(ctx, ids)
 	return ended, errors.Join(errs...)
@@ -1118,7 +1262,7 @@ func (s *Service) WipeWhere(ctx context.Context, match func(domain.Session) bool
 func (s *Service) closeWhere(ctx context.Context, match func(domain.Session) bool) ([]string, error) {
 	var closed []string
 	var errs []error
-	for _, session := range s.List() {
+	for _, session := range s.held() {
 		if session.State == domain.StateClosed || !match(session) {
 			continue
 		}
@@ -1159,7 +1303,7 @@ func (s *Service) hold(id string) (release func()) {
 // a stop that a refresh already saw is not announced twice.
 func (s *Service) decide(session domain.Session, state domain.State, loginURL string) domain.Session {
 	var announce, ended bool
-	next, _, publisher := s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
+	next, written, publisher := s.commit(session.ID, func(cur domain.Session, known bool) (domain.Session, bool) {
 		before := session
 		if known {
 			before = cur
@@ -1176,6 +1320,9 @@ func (s *Service) decide(session domain.Session, state domain.State, loginURL st
 		}
 		return next, !known || !reflect.DeepEqual(next, cur)
 	})
+	if !written {
+		return next
+	}
 	if ended {
 		s.discardFiles(next.ID)
 	}
@@ -1399,6 +1546,9 @@ func (s *Service) record(session domain.Session) {
 // neither. It returns the record as it now stands, whether it was written,
 // and the publisher to announce it to once the locks are released.
 //
+// Closed is the end of a session: a command that a close overtook writes a
+// copy from before it, and would bring back a session whose worktree is gone.
+//
 // A failed save is not worth failing a live session for: the map is a cache,
 // and the control plane and tmux both still know the truth.
 func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (domain.Session, bool)) (domain.Session, bool, Publisher) {
@@ -1411,6 +1561,9 @@ func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (
 	s.mu.Lock()
 	cur, known := s.sessions[id]
 	next, write := apply(cur.Clone(), known)
+	if write && known && cur.State == domain.StateClosed && next.State != domain.StateClosed {
+		next, write = cur, false
+	}
 	next = next.Clone()
 	publisher := s.publisher
 	if !write {
@@ -1418,13 +1571,11 @@ func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (
 		return next, false, publisher
 	}
 	s.sessions[id] = next.Clone()
+	delete(s.unfinished, id)
 	s.revs[id]++
 	var snapshot []domain.Session
 	if s.store != nil {
-		snapshot = make([]domain.Session, 0, len(s.sessions))
-		for _, item := range s.sessions {
-			snapshot = append(snapshot, item.Clone())
-		}
+		snapshot = s.snapshotLocked()
 	}
 	s.mu.Unlock()
 
@@ -1432,6 +1583,18 @@ func (s *Service) commit(id string, apply func(cur domain.Session, known bool) (
 		_ = s.store.Save(snapshot)
 	}
 	return next, true, publisher
+}
+
+// snapshotLocked is everything the store keeps. Callers hold mu.
+func (s *Service) snapshotLocked() []domain.Session {
+	snapshot := make([]domain.Session, 0, len(s.sessions)+len(s.unfinished))
+	for _, item := range s.sessions {
+		snapshot = append(snapshot, item.Clone())
+	}
+	for _, item := range s.unfinished {
+		snapshot = append(snapshot, item.Clone())
+	}
+	return snapshot
 }
 
 // commandLine is what a window runs to start agent: launch's own line, or,

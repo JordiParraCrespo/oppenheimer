@@ -1,7 +1,9 @@
+import { AllExceptionsFilter, AppError } from '@oppenheimer/backend-core';
 import type { ErrorDefinition } from '@oppenheimer/backend-ddd';
-import { describe, expect, it } from 'vitest';
+import { APIError } from 'better-auth/api';
+import { describe, expect, it, vi } from 'vitest';
 import { OrganizationErrors } from '../../domain/organization.errors';
-import { mapOrganizationError } from '../organization-error.util';
+import { invokeOrganizationApi, mapOrganizationError } from '../organization-error.util';
 
 const map = (upstreamCode: string | undefined, status: number) =>
   mapOrganizationError({ upstreamCode, status });
@@ -77,5 +79,76 @@ describe('mapOrganizationError', () => {
       expect(catalog.has(map(undefined, status))).toBe(true);
       expect(catalog.has(map('WHATEVER', status))).toBe(true);
     }
+  });
+});
+
+/** The problem document the filter sends, at a fixed time. */
+function problemOf(exception: unknown) {
+  vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z'), toFake: ['Date'] });
+  try {
+    return new AllExceptionsFilter().toProblemDetails(exception, {
+      instance: '/api/v1/organizations',
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+/**
+ * What a client reads, and what the log keeps, when Better Auth refuses: a code this
+ * module knows, one it has never seen, and a failure that never reached Better Auth.
+ */
+describe('invokeOrganizationApi', () => {
+  const raised = (failure: unknown) =>
+    invokeOrganizationApi(() => Promise.reject(failure)).then(
+      () => expect.unreachable('the call was refused'),
+      (error: AppError) => error,
+    );
+
+  it('raises a known code as its entry, keeping the upstream code, message and cause', async () => {
+    const upstream = new APIError('CONFLICT', {
+      code: 'ORGANIZATION_SLUG_ALREADY_TAKEN',
+      message: 'Better Auth says so',
+    });
+
+    const error = await raised(upstream);
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(error.cause).toBe(upstream);
+    expect(problemOf(error)).toEqual({
+      type: 'https://oppenheimer.dev/errors#org_002',
+      title: OrganizationErrors.SLUG_TAKEN.message,
+      status: OrganizationErrors.SLUG_TAKEN.httpStatus,
+      detail: 'Better Auth says so',
+      instance: '/api/v1/organizations',
+      code: 'ORG_002',
+      upstreamCode: 'ORGANIZATION_SLUG_ALREADY_TAKEN',
+      timestamp: '2026-01-01T00:00:00.000Z',
+    });
+  });
+
+  it('raises a code it has never seen by its status, still naming it', async () => {
+    const error = await raised(new APIError('NOT_FOUND', { code: 'SOME_FUTURE_CODE' }));
+
+    expect(error.code).toBe(OrganizationErrors.NOT_FOUND.code);
+    expect(error.getStatus()).toBe(404);
+    expect(error.extensions).toEqual({ upstreamCode: 'SOME_FUTURE_CODE' });
+  });
+
+  it('raises a transport failure as the upstream entry and tells the client no detail', async () => {
+    const transport = new Error('connect ECONNREFUSED 10.0.0.1');
+
+    const error = await raised(transport);
+
+    expect(error.cause).toBe(transport);
+    expect(error.extensions).toEqual({});
+    expect(problemOf(error)).toEqual({
+      type: 'https://oppenheimer.dev/errors#org_016',
+      title: OrganizationErrors.UPSTREAM_FAILED.message,
+      status: 502,
+      instance: '/api/v1/organizations',
+      code: 'ORG_016',
+      timestamp: '2026-01-01T00:00:00.000Z',
+    });
   });
 });

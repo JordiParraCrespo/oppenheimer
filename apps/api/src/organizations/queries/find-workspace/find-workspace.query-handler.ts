@@ -2,8 +2,8 @@ import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireFound } from '@oppenheimer/backend-core';
 import type { OrganizationRepositoryPort } from '../../database/organization.repository.port';
-import { OrganizationErrors } from '../../domain/organization.errors';
 import type { Workspace } from '../../domain/organization.types';
+import { OrganizationTeamNotFoundError } from '../../infrastructure/organization-error.util';
 import { ORGANIZATION_REPOSITORY } from '../../organizations.di-tokens';
 import { FindWorkspaceQuery } from './find-workspace.query';
 
@@ -19,6 +19,6 @@ export class FindWorkspaceQueryHandler implements IQueryHandler<FindWorkspaceQue
 
   async execute(query: FindWorkspaceQuery): Promise<Workspace> {
     const found = await this.organizations.findWorkspace(query.workspaceId);
-    return requireFound(found, OrganizationErrors.TEAM_NOT_FOUND);
+    return requireFound(found, OrganizationTeamNotFoundError);
   }
 }

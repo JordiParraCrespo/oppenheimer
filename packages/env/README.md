@@ -36,6 +36,12 @@ import { loadEnv } from "@oppenheimer/env";
 const { root, loaded, applied } = loadEnv();
 ```
 
+## Reading the same file from Go
+
+`packages/go/config` reads the root `.env` for the Go services and must read it
+as `dotenv` does here. `fixtures/dotenv-cases.json` is what both are tested
+against: a case added there is checked on both sides.
+
 ## Who uses it
 
 - `apps/api` — every entrypoint (`main.ts`, TypeORM CLI `data-source.ts`,

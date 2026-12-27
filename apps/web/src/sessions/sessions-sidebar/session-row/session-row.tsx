@@ -11,20 +11,19 @@ import {
   Folder,
   SquareTerminal,
 } from '@oppenheimer/design-system-web/icons';
-import type { SessionEntity } from '@oppenheimer/frontend-consumer';
-import { useSetSessionHidden, useSetSessionsMuted } from '@oppenheimer/frontend-consumer/react';
-import { compactAge, notifySuccess } from '@oppenheimer/frontend-web';
+import { type SessionEntity } from '@oppenheimer/frontend-consumer';
+import { compactAge } from '@oppenheimer/frontend-web';
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSessionMenuWrites } from '../../hooks/use-session-menu-writes';
 import { useSessionPin } from '../../hooks/use-session-pins';
 import { useSessionSelected } from '../../hooks/use-session-selection';
 import { useSessionUnread } from '../../hooks/use-session-unread';
 import { isWorking, rowAttentionFor, rowGlyphFor } from '../../lib/session-run-state';
 import { MoveProjectPicker } from '../../move-project-picker/move-project-picker';
 import { foldedRowAttention } from '../lib/session-tree';
-import { useRowMove } from './hooks/use-row-move';
 import { useRowPress } from './hooks/use-row-press';
 import { useRowRename } from './hooks/use-row-rename';
 import { type SessionGlyph, sessionGlyph } from './lib/session-glyph';
@@ -64,7 +63,7 @@ function rowStatus(session: SessionEntity, muted: boolean, t: TFunction): ReactN
  * are ours to translate, and `null` ("less than a minute") stays blank as in
  * the artboard.
  *
- * The row owns what only it reads (its menu, renaming it in place, moving it,
+ * The row owns what only it reads (its menu, renaming it in place,
  * what a press on it does), so one row's keystroke redraws no other row. What it cannot
  * own goes up as one call each: the delete and share dialogs, which must outlive the row,
  * and a failed write, which the sidebar shows because a menu closes on its pick
@@ -118,20 +117,9 @@ export function SessionRow({
   const pin = useSessionPin(session.id);
   const unread = useSessionUnread(session.id);
   const muted = session.muted;
-  const mute = useSetSessionsMuted({
-    onSuccess: ({ reason }) => onWrite(reason),
-    onError: onWrite,
-  });
+  const writes = useSessionMenuWrites(onWrite);
   const selection = useSessionSelected(session.id);
   const rename = useRowRename(session, onWrite);
-  const move = useRowMove(session, onWrite);
-  const visibility = useSetSessionHidden({
-    onSuccess: (changed, { hidden }) => {
-      onWrite(null);
-      notifySuccess(hidden ? 'sessionHidden' : 'sessionShown', { name: changed.name });
-    },
-    onError: onWrite,
-  });
   const age = compactAge(session.createdAt, now);
   const attention = foldedRowAttention(rowAttentionFor(session, unread.unread), childNeedsYou);
   const glyph = sessionGlyph(session);
@@ -185,12 +173,12 @@ export function SessionRow({
             unread={unread.unread}
             onUnreadChange={unread.setUnread}
             muted={muted}
-            onMutedChange={(next) => mute.mutate({ ids: [session.id], muted: next })}
+            onMutedChange={(muted) => writes.setMuted(session, muted)}
             hidden={session.hidden}
-            onHiddenChange={(hidden) => visibility.mutate({ id: session.id, hidden })}
+            onHiddenChange={(hidden) => writes.setHidden(session, hidden)}
             onSelect={() => selection.pick('toggle')}
             onRename={rename.start}
-            onMove={move.move}
+            onMove={(projectId) => writes.move(session, projectId)}
             onShare={session.isCloud ? undefined : () => onShare(session)}
             onDelete={() => onDelete(session)}
             moveList={(onPick) => (
@@ -198,7 +186,7 @@ export function SessionRow({
                 size="sm"
                 current={session.projectId}
                 onPick={(project) => {
-                  move.choose(project);
+                  writes.pickProject(project);
                   onPick(project.id);
                 }}
               />

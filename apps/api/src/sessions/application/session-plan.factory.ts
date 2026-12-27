@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AccessScope } from '@oppenheimer/backend-authz';
-import { AppError } from '@oppenheimer/backend-core';
 import type { CreateSessionDto, SessionCheckoutInputDto } from '@oppenheimer/shared';
 import type { RepositoryAccessPort } from '../../github/application/repository-access.port';
 import { REPOSITORY_ACCESS } from '../../github/github.di-tokens';
@@ -10,9 +9,12 @@ import type { ProjectEntity } from '../../projects/domain/project.entity';
 import { PROJECT_LOOKUP } from '../../projects/projects.di-tokens';
 import { SessionCheckoutEntity } from '../domain/session-checkout.entity';
 import { checkoutDirectoryName, sessionBranchName } from '../domain/session-layout.policy';
-import { SessionErrors } from '../domain/sessions.errors';
 import type { WorkSessionEntity } from '../domain/work-session.entity';
 import { requireActiveProject } from './require-active-project.policy';
+import {
+  SessionCheckoutNamesExhaustedError,
+  SessionCheckoutNotFoundError,
+} from './session-errors.factory';
 
 /**
  * Turns "start a session on these repositories" into the rows that describe it. It is
@@ -63,7 +65,7 @@ export class SessionPlanFactory {
       session.usedDirectoryNames,
     );
     if (!directoryName) {
-      throw new AppError(SessionErrors.CHECKOUT_NAMES_EXHAUSTED, {
+      throw new SessionCheckoutNamesExhaustedError({
         detail: `This session has used every directory name ${repository.fullName} can take`,
       });
     }
@@ -117,7 +119,7 @@ export class SessionPlanFactory {
     if (cwdGithubRepoId === undefined) return checkouts[0]?.id ?? null;
     const named = checkouts.find((checkout) => checkout.githubRepoId === String(cwdGithubRepoId));
     if (!named) {
-      throw new AppError(SessionErrors.CHECKOUT_NOT_FOUND, {
+      throw new SessionCheckoutNotFoundError({
         detail: `This session does not check out repository ${cwdGithubRepoId}`,
       });
     }

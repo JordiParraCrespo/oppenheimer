@@ -1,12 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { SessionDispatchPort } from '../../application/session-dispatch.port';
+import { SessionCheckoutNotFoundError } from '../../application/session-errors.factory';
 import { requireOnHost, SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import { SESSION_EVENT_KINDS } from '../../domain/session-state.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SESSION_DISPATCH, WORK_SESSION_REPOSITORY } from '../../sessions.di-tokens';
 import { RemoveCheckoutCommand } from './remove-checkout.command';
@@ -36,7 +35,7 @@ export class RemoveCheckoutCommandHandler
     const session = requireOnHost(await this.loader.find(command.scope, command.sessionId));
     const target = session.liveCheckouts.find((checkout) => checkout.id === command.checkoutId);
     if (!target) {
-      throw new AppError(SessionErrors.CHECKOUT_NOT_FOUND, {
+      throw new SessionCheckoutNotFoundError({
         detail: `No checkout with id ${command.checkoutId} on session ${session.slug}`,
       });
     }

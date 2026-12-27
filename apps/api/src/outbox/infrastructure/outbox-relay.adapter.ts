@@ -1,10 +1,10 @@
 import { hostname } from 'node:os';
 import {
+  type BeforeApplicationShutdown,
   Inject,
   Injectable,
   Logger,
   type OnApplicationBootstrap,
-  type OnApplicationShutdown,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type OutboxMessageRecord, OutboxRelay, OutboxService } from '@oppenheimer/backend-ddd';
@@ -21,7 +21,7 @@ import { OUTBOX_ONE_PENDING_PER_AGGREGATE, OUTBOX_QUEUES } from '../../queue/que
  * rows whose process died between commit and delivery, the case the outbox exists for.
  */
 @Injectable()
-export class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdown {
+export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private readonly logger = new Logger(OutboxRelayService.name);
   private readonly relay: OutboxRelay;
 
@@ -44,7 +44,12 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
     this.relay.start();
   }
 
-  async onApplicationShutdown(): Promise<void> {
+  /**
+   * Before the shutdown phase proper, which closes the queues and takes the
+   * listeners off the bus: a row published after that fails, or reaches
+   * nobody and is marked delivered.
+   */
+  async beforeApplicationShutdown(): Promise<void> {
     await this.relay.stop();
   }
 

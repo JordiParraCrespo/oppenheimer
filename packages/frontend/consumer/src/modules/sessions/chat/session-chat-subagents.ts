@@ -14,7 +14,8 @@
  * subagent's own subagents hang under its calls the same way.
  */
 
-import type { ChatStep, ChatSubagent, ChatSubagentState, ChatTurn } from './session-chat';
+import type { ChatStep, ChatSubagent, ChatSubagentState, ChatTurn } from './session-chat-types';
+import { type Loose, record, text } from './transcript-values';
 
 /** The entry the runner adds for what one subagent is. */
 const SUBAGENT_ENTRY = 'oppenheimer.subagent';
@@ -23,18 +24,6 @@ const SUBAGENT_ENTRY = 'oppenheimer.subagent';
 const DEPTH_MAX = 4;
 
 const STATES: ReadonlySet<string> = new Set(['running', 'completed', 'failed', 'stopped']);
-
-type Loose = Record<string, unknown>;
-
-function record(value: unknown): Loose | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Loose)
-    : null;
-}
-
-function text(value: unknown): string | null {
-  return typeof value === 'string' && value.length > 0 ? value : null;
-}
 
 /** What a subagent's entry says of it. */
 interface SubagentMeta {

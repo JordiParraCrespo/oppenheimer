@@ -1,8 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
+import { ProjectNotFoundError } from '../../application/project-errors.factory';
 import type { ProjectRepositoryPort } from '../../database/project.repository.port';
-import { ProjectErrors } from '../../domain/projects.errors';
 import { PROJECT_REPOSITORY } from '../../projects.di-tokens';
 import { RestoreProjectCommand, type RestoreProjectResult } from './restore-project.command';
 
@@ -25,7 +24,7 @@ export class RestoreProjectCommandHandler
   async execute(command: RestoreProjectCommand): Promise<RestoreProjectResult> {
     const outcome = await this.projects.restoreIfArchived(command.scope, command.projectId);
     if (outcome.result === 'not-found') {
-      throw new AppError(ProjectErrors.NOT_FOUND, {
+      throw new ProjectNotFoundError({
         detail: `No project with id ${command.projectId}`,
       });
     }

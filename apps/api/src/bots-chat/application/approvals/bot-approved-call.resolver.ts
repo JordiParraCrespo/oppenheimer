@@ -1,0 +1,107 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { Scope } from '@oppenheimer/shared';
+import type { BotEntity } from '../../../bots/domain/bot.entity';
+import { BOT_APPROVAL_REPOSITORY } from '../../bots-chat.di-tokens';
+import type { BotApprovalRepositoryPort } from '../../database/bot-approval.repository.port';
+import type { BotApprovalEntity } from '../../domain/approvals/bot-approval.entity';
+import { callSettlesAt } from '../../domain/approvals/bot-approval.policy';
+import { promptText } from '../../domain/tools/bot-prompt-text.policy';
+import { BotTurnBudget } from '../../domain/turns/bot-turn-budget.policy';
+import type { BotToolResult } from '../tools/bot-tool.factory';
+import { BotToolboxFactory } from '../tools/bot-toolbox.factory';
+import { BotOwnerScopeResolver } from '../turns/bot-owner-scope.resolver';
+import { BotOwnerPermissionsResolver } from './bot-owner-permissions.resolver';
+import { BotPermissionsResolver } from './bot-permissions.resolver';
+
+/** How long an approved call may run inside its job. */
+const APPROVED_CALL_TIMEOUT_MS = 60_000;
+
+/**
+ * What an approved call answers: the stored tool, run with
+ * the stored input as the bot's owner, whose scope is resolved now, not when
+ * the card was raised; an owner who left the workspace runs nothing.
+ * `granted` is what both the asking turn's and the deciding credential's
+ * scopes cover (null: a browser session on both sides). The context it runs
+ * with has no requester, so the call cannot raise another card.
+ *
+ * A write that takes no key (a GitHub comment) is claimed on the approval and
+ * committed before it is sent, so it is sent at most once. A later attempt
+ * that finds the claim never sends: while the first may still be waiting on
+ * its answer it says when to come back, and after that the call ends as one
+ * nobody confirmed. This is at most once, not exactly once: a worker that dies
+ * between the claim and the send leaves a comment that was never posted, and
+ * the answer says it may or may not be there.
+ */
+@Injectable()
+export class BotApprovedCallResolver {
+  constructor(
+    private readonly owners: BotOwnerScopeResolver,
+    private readonly toolbox: BotToolboxFactory,
+    private readonly permissions: BotOwnerPermissionsResolver,
+    private readonly settings: BotPermissionsResolver,
+    @Inject(BOT_APPROVAL_REPOSITORY) private readonly approvals: BotApprovalRepositoryPort,
+  ) {}
+
+  async resolve(
+    bot: BotEntity,
+    approval: BotApprovalEntity,
+    granted: readonly Scope[] | null,
+    timeZone: string | null,
+  ): Promise<BotToolResult | { comeBackAt: Date }> {
+    // Before anything that could refuse the call: "not run" would be untrue of one that was sent.
+    if (approval.callStartedAt) {
+      const settlesAt = callSettlesAt(approval.callStartedAt);
+      return settlesAt > new Date()
+        ? { comeBackAt: settlesAt }
+        : { content: promptText('github/tools.comment-unconfirmed'), isError: true };
+    }
+    const owner = await this.owners.resolve(bot.organizationId, bot.createdByUserId);
+    if (!owner) {
+      return {
+        content: promptText('core/tools-toolbox.resolve-content'),
+        isError: true,
+      };
+    }
+    // The tool turns whatever it catches into an answer, so a claim that failed is kept here.
+    const claim: { comeBackAt?: Date; failure?: { error: unknown } } = {};
+    const startWrite = async () => {
+      const at = new Date();
+      const claimed = await this.approvals.startCall(approval, at).catch((error: unknown) => {
+        claim.failure = { error };
+        throw error;
+      });
+      if (claimed) return;
+      claim.comeBackAt = callSettlesAt(at);
+      throw new Error('Another worker began this call');
+    };
+    const answer = await this.toolbox.runApproved(
+      {
+        owner,
+        organizationId: bot.organizationId,
+        botId: bot.id,
+        // Decided in the console, where its result is reported.
+        conversationId: bot.id,
+        turnId: approval.turnId,
+        homeHostId: bot.homeHostId,
+        timeZone: timeZone ?? 'UTC',
+        permission: bot.permission,
+        budget: new BotTurnBudget(),
+        credentialScopes: granted,
+        approvalId: approval.id,
+        startWrite,
+      },
+      granted,
+      () => this.permissions.heldScopes(owner),
+      { tool: approval.tool, input: approval.input },
+      AbortSignal.timeout(APPROVED_CALL_TIMEOUT_MS),
+      {
+        preset: bot.permission,
+        permissions: await this.settings.forBot(bot.organizationId, bot.id),
+      },
+    );
+    if (claim.comeBackAt) return { comeBackAt: claim.comeBackAt };
+    // Nothing was sent: the queue's next attempt claims it again.
+    if (claim.failure) throw claim.failure.error;
+    return answer;
+  }
+}

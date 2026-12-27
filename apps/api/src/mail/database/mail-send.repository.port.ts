@@ -20,13 +20,12 @@ export interface MailSendRepositoryPort {
    * approval already has a claim; `over_cap`: the account is at its cap.
    */
   claimUnderCap(send: MailSendEntity, since: Date, cap: number): Promise<MailSendClaimOutcome>;
-  /** Writes how the send ended: sent with Gmail's ids, or failed. */
-  save(send: MailSendEntity): Promise<void>;
   /**
-   * Sends from one account that went since a moment, by when they went,
-   * counting those still going out; failed, waiting and cancelled ones do not count.
+   * Writes how a send that was going ended: sent with Gmail's ids, or failed.
+   * Only that is written, and only while it is `sending`: its account or bot may
+   * have been removed since the claim, which cleared their ids on the row.
    */
-  countSince(connectionId: string, since: Date): Promise<number>;
+  saveOutcome(send: MailSendEntity): Promise<void>;
   /** Scheduled sends whose time has come, oldest first, at most `limit`; every workspace's. */
   findDue(now: Date, limit: number): Promise<MailSendEntity[]>;
   /**

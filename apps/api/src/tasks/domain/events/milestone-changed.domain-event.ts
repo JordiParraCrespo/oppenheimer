@@ -1,4 +1,4 @@
-import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd';
+import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
 import type { PlanWriteKind } from '../plan-change.types';
 
 /** A milestone's row was written; like `TaskChangedDomainEvent`, it carries its workspace. */

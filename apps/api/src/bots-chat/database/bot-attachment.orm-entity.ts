@@ -13,7 +13,7 @@ import {
 @Entity('bot_attachment')
 @Index('IDX_bot_attachment_message', ['messageId'])
 @Index('IDX_bot_attachment_uploaded_by', ['uploadedByUserId'])
-@Index('IDX_bot_attachment_unclaimed', ['createdAt'], { where: '"messageId" IS NULL' })
+@Index('IDX_bot_attachment_unclaimed', ['createdAt', 'id'], { where: '"messageId" IS NULL' })
 @Check(
   'CHK_bot_attachment_mime_type',
   `"mimeType" IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')`,

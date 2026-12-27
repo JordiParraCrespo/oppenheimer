@@ -1,13 +1,15 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { AppError } from '@oppenheimer/backend-core';
 import type { ClosedSessionWindowResponse } from '@oppenheimer/shared';
 import type { HostAccessPort } from '../../../hosts/application/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
+import {
+  SessionWindowIsAgentError,
+  SessionWindowNotFoundError,
+} from '../../application/session-errors.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { SessionWindowsPort } from '../../application/session-windows.port';
 import { changedOrThrow } from '../../application/session-windows-refusal.policy';
-import { SessionErrors } from '../../domain/sessions.errors';
 import { SESSION_WINDOWS } from '../../sessions.di-tokens';
 import { CloseSessionWindowCommand } from './close-session-window.command';
 
@@ -30,12 +32,12 @@ export class CloseSessionWindowCommandHandler
 
   async execute(command: CloseSessionWindowCommand): Promise<ClosedSessionWindowResponse> {
     if (command.window === 0) {
-      throw new AppError(SessionErrors.WINDOW_IS_AGENT, {
+      throw new SessionWindowIsAgentError({
         detail: 'Window 0 is the agent; close the session instead',
       });
     }
     if (command.window < 0) {
-      throw new AppError(SessionErrors.WINDOW_NOT_FOUND, {
+      throw new SessionWindowNotFoundError({
         detail: `No window ${command.window}`,
       });
     }

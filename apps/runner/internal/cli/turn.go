@@ -1,10 +1,9 @@
 package cli
 
 import (
-	"unicode/utf8"
-
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/wiretext"
 )
 
 // turnResultMaxBytes keeps a turn's answer well inside the 8 KB an event
@@ -49,19 +48,8 @@ func turnEndedPayload(exitCode int, output []byte) link.TurnEndedPayload {
 		payload.Model = r.Model
 	}
 	if r.Result != nil && len(*r.Result) > turnResultMaxBytes {
-		cut := truncateUTF8(*r.Result, turnResultMaxBytes)
+		cut := wiretext.FitBytes(*r.Result, turnResultMaxBytes)
 		payload.Result = &cut
 	}
 	return payload
-}
-
-// truncateUTF8 cuts s to at most n bytes without splitting a character.
-func truncateUTF8(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:n]
 }

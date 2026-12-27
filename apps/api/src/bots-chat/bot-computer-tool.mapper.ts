@@ -1,5 +1,5 @@
 import type { HostComputerRequest } from '../sessions/application/host-computer.port';
-import { type ComputerCall, computerCallFields } from './application/bot-computer.policy';
+import { type ComputerCall, computerCallFields } from './application/hosts/bot-computer.policy';
 
 /** A `use_computer` field as the link's `computer.act` names it. */
 const ON_THE_LINK = {

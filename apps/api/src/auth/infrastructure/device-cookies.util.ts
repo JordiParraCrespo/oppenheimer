@@ -155,8 +155,9 @@ export function signedDeviceCookies(
   return { main: mainPair ? signed(mainPair) : null, multis };
 }
 
-const ORIGINAL_COOKIE = Symbol('oppenheimer.deviceCookieHeader');
-const RAW_SET_HEADER = Symbol('oppenheimer.rawSetHeader');
+/** What account selection set aside of a request and its response, for as long as each lives. */
+const originalCookies = new WeakMap<IncomingMessage, string | undefined>();
+const rawSetHeaders = new WeakMap<ServerResponse, ServerResponse['setHeader']>();
 
 /**
  * Keep the `Cookie` header as the browser sent it, before account selection
@@ -164,14 +165,12 @@ const RAW_SET_HEADER = Symbol('oppenheimer.rawSetHeader');
  * (which account is the default, which have a cookie of their own) read it.
  */
 export function keepDeviceCookieHeader(request: IncomingMessage): void {
-  if (ORIGINAL_COOKIE in request) return;
-  Object.defineProperty(request, ORIGINAL_COOKIE, { value: request.headers.cookie });
+  if (originalCookies.has(request)) return;
+  originalCookies.set(request, request.headers.cookie);
 }
 
 export function deviceCookieHeaderOf(request: IncomingMessage): string | undefined {
-  return ORIGINAL_COOKIE in request
-    ? (request as unknown as Record<symbol, string | undefined>)[ORIGINAL_COOKIE]
-    : request.headers.cookie;
+  return originalCookies.has(request) ? originalCookies.get(request) : request.headers.cookie;
 }
 
 /**
@@ -180,17 +179,14 @@ export function deviceCookieHeaderOf(request: IncomingMessage): string | undefin
  * next account when the default signs out).
  */
 export function keepRawSetHeader(response: ServerResponse): void {
-  if (RAW_SET_HEADER in response) return;
-  Object.defineProperty(response, RAW_SET_HEADER, { value: response.setHeader.bind(response) });
+  if (rawSetHeaders.has(response)) return;
+  rawSetHeaders.set(response, response.setHeader.bind(response));
 }
 
 /** Append `Set-Cookie` values as written, past account selection's rewrite. */
 export function appendDeviceCookies(response: ServerResponse, cookies: readonly string[]): void {
   if (cookies.length === 0) return;
-  const raw =
-    RAW_SET_HEADER in response
-      ? (response as unknown as Record<symbol, ServerResponse['setHeader']>)[RAW_SET_HEADER]
-      : response.setHeader.bind(response);
+  const raw = rawSetHeaders.get(response) ?? response.setHeader.bind(response);
   const existing = response.getHeader('set-cookie');
   const kept =
     existing === undefined ? [] : Array.isArray(existing) ? existing : [String(existing)];
