@@ -4,25 +4,8 @@
  * the table does not find it. Reading one in a join is fine.
  */
 import { isApi, isProduction, SEED } from './support/paths.mjs';
-import {
-  calledName,
-  entityOf,
-  methodCallsIn,
-  namesIn,
-  tablesWritten,
-  wordsOf,
-} from './support/statements.mjs';
+import { methodCallsIn, namesIn, writtenBy } from './support/statements.mjs';
 import { moduleOf, ownersOf } from './support/tables.mjs';
-
-const WRITES = /^(insert|update|upsert|save|delete|remove|increment|decrement)$/;
-
-/** The tables a call writes, or their entities. */
-function writtenBy(call, names) {
-  const name = calledName(call);
-  if (name !== 'query') return WRITES.test(name) ? [entityOf(call, names)] : [];
-  const [sql] = call.arguments;
-  return sql ? tablesWritten(wordsOf(sql, names)) : [];
-}
 
 export default {
   rule: 'apps/api/CONTRIBUTING.md#2. Dependencies between modules',

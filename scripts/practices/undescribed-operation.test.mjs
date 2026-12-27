@@ -5,7 +5,12 @@ import practice from './undescribed-operation.mjs';
 
 const COMMAND = 'apps/api/src/admin/commands/ban-user/ban-user.http.controller.ts';
 const route = (verb, options, more = '') =>
-  `class BanUserHttpController {\n  @${verb}(':id/ban')\n  @ApiOperation(${options})\n  ${more}\n  async ban() {}\n}`;
+  `@ApiTags('admin') class BanUserHttpController {
+  @${verb}(':id/ban') @ApiResponse({ status: 200 })
+  @ApiOperation(${options})
+  ${more}
+  async ban() {}
+}`;
 const at = (...parts) => linesIn(practice, COMMAND, route(...parts));
 
 test('a route that changes something and does not say what it refuses is a hit', () => {
@@ -31,4 +36,30 @@ test('a route that only reads is left alone, a POST among the queries too', () =
   assert.deepEqual(at('Get', "{ summary: 'List users' }"), []);
   const query = 'apps/api/src/organizations/queries/check-slug/check-slug.http.controller.ts';
   assert.deepEqual(linesIn(practice, query, route('Post', "{ summary: 'Check a slug' }")), []);
+});
+
+test('a route with one of the three decorators missing is a hit, whatever its verb', () => {
+  const bare = (own, shared = '') =>
+    linesIn(practice, COMMAND, `${shared}\nclass A {\n${own}\nrun() {}\n}`);
+  const operation = "@ApiOperation({ summary: 'List users' })";
+  assert.deepEqual(bare(`@Get() ${operation} @ApiResponse({ status: 200 })`), [4]);
+  assert.deepEqual(bare(`@Get() ${operation}`, "@ApiTags('admin')"), [4]);
+  assert.deepEqual(bare(`@Sse() @ApiResponse({ status: 200 })`, "@ApiTags('admin')"), [4]);
+  assert.deepEqual(bare('@Get()'), [4, 4, 4]);
+  assert.deepEqual(bare('@All()'), [4, 4, 4]);
+  const problem = '@ApiProblemResponse({ status: 404 })';
+  assert.deepEqual(bare(`@Get() ${operation} ${problem}`, "@ApiTags('admin')"), [4]);
+  assert.deepEqual(bare(`@Get() ${operation} @ApiOkResponse()`, "@ApiTags('admin')"), []);
+});
+
+test('a route left out of the reference needs none, and a method that is no route neither', () => {
+  const of = (own, shared = '') =>
+    linesIn(practice, COMMAND, `${shared} class A { ${own} run() {} }`);
+  assert.deepEqual(of('@Post() @ApiExcludeEndpoint()'), []);
+  assert.deepEqual(of('@Get()', '@ApiExcludeController()'), []);
+  assert.deepEqual(of('@OnEvent(HostPairedDomainEvent.name)'), []);
+});
+
+test('a route that names itself is a hit', () => {
+  assert.deepEqual(at('Get', "{ summary: 'List users', operationId: 'listUsers' }"), [3]);
 });

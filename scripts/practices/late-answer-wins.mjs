@@ -37,6 +37,21 @@ function readKeys(tree) {
 
 const keysIn = (node) => node?.getText().match(KEYS) ?? [];
 const callsIn = (node) => nodesUnder(node, ts.isCallExpression);
+/** `{ queryKey: listKey }` names `listKey`, and `queryKey` only as the option it is for. */
+const isOption = (node) => ts.isPropertyAssignment(node.parent) && node.parent.name === node;
+/** The key a call is given, in place or by the name it has there: `const queryKey = botsKeys.list();`. */
+function keyGiven(call, nodes) {
+  const [argument] = call.arguments;
+  const inPlace = keysIn(argument)[0];
+  if (inPlace || !argument) return inPlace;
+  const names = nodesUnder(argument, ts.isIdentifier)
+    .filter((node) => !isOption(node))
+    .map(({ text }) => text);
+  return nodes
+    .flatMap((node) => nodesUnder(node, ts.isVariableDeclaration))
+    .filter(({ name }) => names.includes(name.getText()))
+    .flatMap(({ initializer }) => keysIn(initializer))[0];
+}
 const isMutation = (node) => callsIn(node).some((c) => DECLARES_A_MUTATION.test(calledName(c)));
 const isQueryClient = (node) => ts.isIdentifier(node) && node.text === 'queryClient';
 
@@ -64,7 +79,7 @@ function keysStopped(nodes, named) {
     .flatMap((node) => nodesUnder(node, ts.isPropertyAssignment))
     .filter(({ name }) => name.getText() === 'invalidates');
   const stops = (call) => {
-    if (STOPS_A_READ.test(calledName(call))) return keysIn(call.arguments[0])[0] ?? SOME_READ;
+    if (STOPS_A_READ.test(calledName(call))) return keyGiven(call, nodes) ?? SOME_READ;
     const isElsewhere = !named.has(calledName(call));
     return isElsewhere && call.arguments.some(isQueryClient) ? SOME_READ : [];
   };
@@ -90,7 +105,7 @@ export default {
       const written = nodes
         .flatMap(callsIn)
         .filter((call) => WRITES.test(calledName(call)))
-        .flatMap((call) => keysIn(call.arguments[0])[0] ?? []);
+        .flatMap((call) => keyGiven(call, nodes) ?? []);
 
       for (const key of new Set(written)) {
         const isStopped = stopped.some((above) => above === SOME_READ || isUnder(key, above));

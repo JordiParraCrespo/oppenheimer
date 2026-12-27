@@ -4,19 +4,13 @@
  * impossible, and the comment beside it says which.
  */
 import ts from 'typescript';
-import { isFallback } from './support/comparisons.mjs';
+import { handsOn } from './support/comparisons.mjs';
 import { isBackend, isProduction } from './support/paths.mjs';
 
 const PLAIN = /^(Aggregate|Eval|Range|Reference|Syntax|Type|URI)?Error$/;
 
 /** The assertions a package hands to specs: they fail a test, never a request. */
 const FOR_SPECS = /\/src\/testing\//;
-
-/** Whether `outer` answers the value of `inner` as it is: parentheses, a cast, an arm of a choice. */
-function handsOn(outer, inner) {
-  if (ts.isConditionalExpression(outer)) return outer.condition !== inner;
-  return isFallback(outer) || ts.isParenthesizedExpression(outer) || ts.isAsExpression(outer);
-}
 
 function isThrownByName({ name, parent }) {
   const scope = ts.findAncestor(parent, (node) => ts.isBlock(node) || ts.isSourceFile(node));

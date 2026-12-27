@@ -28,6 +28,21 @@ test('every other loop that waits is one too', () => {
   }
 });
 
+test('a call on the repository is a use case too, in a loop or on its own', () => {
+  const processor = (body, type = 'TokenRepositoryPort') =>
+    at(`class A {
+  constructor(private readonly tokens: ${type}) {}
+  async process(job) {
+    ${body}
+  }
+}`);
+  assert.deepEqual(processor('return this.tokens.restageStalled(job.data.before);'), [4]);
+  assert.deepEqual(processor('for (const id of ids) await this.tokens.expire(id);'), [4]);
+  const purge = 'purgeInBatches((limit) => this.tokens.deleteBefore(cutoff, limit), retention)';
+  assert.deepEqual(processor(`return ${purge};`), []);
+  assert.deepEqual(processor('return this.tokens.renew(job.data);', 'TokenRenewalPort'), []);
+});
+
 test('dispatching a command and purging by age are what a processor does', () => {
   assert.deepEqual(at('await this.commandBus.execute(new SendRemindersCommand({ now }));'), []);
   assert.deepEqual(

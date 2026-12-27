@@ -1,13 +1,18 @@
 /**
- * A route that changes something refuses something too, and a client learns what
- * from its documentation. This finds the ones that say nothing of it: no
- * `description` beyond the summary's own words, and no problem response.
+ * All that a client learns of a route is what the route says of itself. So it has the decorators
+ * that the generated client is made from, it leaves its name to its class, and one that changes
+ * something says what it refuses: in a `description` that says more than the summary, or in a
+ * problem response.
  */
-import ts from 'typescript';
 import { wordsIn } from './support/constants.mjs';
+import { ANSWER, decoratorsOf, optionOf } from './support/decorators.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
 
 const CHANGES = ['Post', 'Put', 'Patch', 'Delete'];
+const VERBS = ['Get', 'Sse', 'All', ...CHANGES];
+
+/** What keeps a route out of the reference, and so out of the generated client. */
+const LEFT_OUT = /^ApiExclude(Endpoint|Controller)$/;
 
 /** A summary may say it by itself: `Delete a segment no rule targets, refused otherwise`. */
 const REFUSAL = /\b(refus\w*|only|unless|must|cannot|while)\b/i;
@@ -19,19 +24,12 @@ const FILLERS = new Set(
   ),
 );
 
-/** The calls that decorate a method, by the decorator's name. */
-function decoratorsOf(method) {
-  const calls = (ts.getDecorators(method) ?? [])
-    .map(({ expression }) => expression)
-    .filter(ts.isCallExpression);
-  return new Map(calls.map((call) => [call.expression.getText(), call]));
-}
-
-/** What one option of `@ApiOperation({ … })` is set to, as written. */
-function optionOf(operation, name) {
-  const [options] = operation.arguments;
-  const properties = options && ts.isObjectLiteralExpression(options) ? options.properties : [];
-  return properties.find((property) => property.name?.getText() === name)?.initializer?.getText();
+/** The decorators a route lacks, on itself and on its class. */
+function missingFrom(own, shared) {
+  const names = [...own.keys(), ...shared.keys()];
+  if (names.some((name) => LEFT_OUT.test(name))) return [];
+  const missing = ['ApiOperation', 'ApiTags'].filter((name) => !names.includes(name));
+  return names.some((name) => ANSWER.test(name)) ? missing : [...missing, 'ApiResponse'];
 }
 
 function saysWhatItRefuses(operation) {
@@ -45,15 +43,24 @@ export default {
   rule: '.agents/rules/api-config.md#Swagger decorators required',
   fix:
     'Give `@ApiOperation` a `description` of what the route refuses and what it leaves as it was, ' +
-    'as apps/api/src/feature-flags/commands/delete-flag-segment/delete-flag-segment.http.controller.ts does.',
-  // A POST that only reads is a query, and lives with them.
-  reads: (path) => isApi(path) && isProduction(path) && !path.includes('/queries/'),
+    'as apps/api/src/feature-flags/commands/delete-flag-segment/delete-flag-segment.http.controller.ts does. ' +
+    'That route has the three decorators that every route needs too, `@ApiTags` on its class. ' +
+    'Take an `operationId` out: `apps/api/src/openapi-document.ts` names the route after its class.',
+  reads: (path) => isApi(path) && isProduction(path),
   on: {
     MethodDeclaration(node, file) {
       const decorators = decoratorsOf(node);
+      if (!VERBS.some((verb) => decorators.has(verb))) return;
+      for (const name of missingFrom(decorators, decoratorsOf(node.parent))) {
+        file.hit(node.name, `a route with no \`@${name}\``);
+      }
       const operation = decorators.get('ApiOperation');
-      if (!operation || !CHANGES.some((verb) => decorators.has(verb))) return;
-      if (decorators.has('ApiProblemResponse') || saysWhatItRefuses(operation)) return;
+      if (!operation) return;
+      if (optionOf(operation, 'operationId')) file.hit(operation, 'an `operationId` of its own');
+      // A POST that only reads is a query, and lives with them.
+      const isChange =
+        CHANGES.some((verb) => decorators.has(verb)) && !file.path.includes('/queries/');
+      if (!isChange || decorators.has('ApiProblemResponse') || saysWhatItRefuses(operation)) return;
       file.hit(operation, `${optionOf(operation, 'summary')} does not say what it refuses`);
     },
   },

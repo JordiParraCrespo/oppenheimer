@@ -15,7 +15,7 @@ const MODULE = {
     message: 'That task is closed',
     httpStatus: 409,
   },
-  TOO_MANY: { httpStatus: 409, code: 'TASKS_003', message: \`At most \${TASKS_MAX} tasks\` },
+  TOO_MANY: { httpStatus: 409, code: 'TASKS_003', message: \`At most \${TASKS_MAX}\` } as const,
   WRONG_HOST: { code: HOST_CODES.WRONG, message: 'Not there', httpStatus: 409 },
 } satisfies Record<string, ErrorDefinition>;`,
   [`${TASKS}/application/task-errors.factory.ts`]: `const { classes } = namedCatalogErrors('Task', TaskErrors);
@@ -105,6 +105,13 @@ test('a cursor that can be refused and a throttle are failures of the route', ()
   assert.deepEqual(undocumented('decodeTaskCursor(cursor);'), [7]);
   assert.deepEqual(undocumented('decodeTimelineCursor(cursor);'), []);
   assert.deepEqual(undocumented('', { decorator: '@Throttle({ default: { limit: 5 } })' }), [4]);
+});
+
+test('a guard refuses for the route, and one decorator of the class says so', () => {
+  assert.deepEqual(undocumented('', { decorator: '@UseGuards(ApiAuthGuard, ScopesGuard)' }), [4]);
+  const documented = '@ApiAuthProblemResponses() @UseGuards(ApiAuthGuard, ScopesGuard)';
+  assert.deepEqual(undocumented('', { decorator: documented }), []);
+  assert.deepEqual(undocumented('', { decorator: '@UseGuards(OptionalApiAuthGuard)' }), []);
 });
 
 test('a function the handler calls counts for what it raises whatever it is given', () => {

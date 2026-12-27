@@ -1,12 +1,15 @@
 /**
  * A timestamp somebody picks is one another branch picks too, and two migrations
  * that share it run in whatever order the loader finds them. A migration in the
- * wrong folder is not found by whoever looks up a table where its module is.
+ * wrong folder is not found by whoever looks up a table where its module is. And
+ * from one without a header nobody learns later why the table is as it is.
  *
- * Only a migration this branch adds is asked: one that ran keeps its name.
+ * All of it is asked of a migration this branch adds. One that is on main is
+ * `rewritten-migration`.
  */
 import ts from 'typescript';
 import {
+  classOf,
   isMigration,
   isPermissionTable,
   newMigrations,
@@ -44,9 +47,15 @@ function misplaced(folder, changed) {
   return owner && `is in \`${folder}\`, and changes \`${table}\`, a table of \`${owner}\``;
 }
 
+/** Whether a comment stands above the class, or above one of the constants that some have before it. */
+function hasHeader(source) {
+  const above = source.statements.slice(0, source.statements.indexOf(classOf(source)) + 1);
+  return above.some(({ pos }) => ts.getLeadingCommentRanges(source.text, pos));
+}
+
 export default {
   rule: '.agents/rules/database-design.md#Migrations',
-  fix: 'Make it with `pnpm migration:new <module> <PascalName>`, `shared` for one that changes the tables of several modules, and move the body across: it writes the time and the folder itself, as in `apps/api/src/sessions/database/migrations/1797959405715-IndexSessionNames.ts`.',
+  fix: 'Move one whose time or folder was picked by hand out of `apps/api/src` (the command refuses while it is there) and make it with `pnpm migration:new <module> <PascalName>`, `shared` for one that changes the tables of several modules, and put the body in it: it writes the time and the folder itself, as in `apps/api/src/sessions/database/migrations/1797959405715-IndexSessionNames.ts`. Say above the class why it is there, as that one does.',
   reads: isMigration,
   prepare(tree) {
     const added = newMigrations(tree);
@@ -54,9 +63,10 @@ export default {
   },
   file({ path, source, facts, textOf, hit }) {
     if (!facts.added.has(path)) return;
+    const written = classOf(source);
     const [, typed] = path.split('/').at(-1).match(TYPED) ?? [];
-    const written = source.statements.find(ts.isClassDeclaration);
     if (typed) hit(written, `\`${typed}\` was typed, and another branch may type the same`);
+    if (!hasHeader(source)) hit(written, 'has no header that says why it is there');
     const migration = statementsOf(source).map(textOf).join(';').replace(/\s+/g, ' ');
     const why = misplaced(moduleOf(path), changedBy(migration, facts.owners));
     if (why) hit(written, why);

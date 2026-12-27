@@ -39,10 +39,58 @@ test('a catalog typed again as a union, a z.enum or a decorator enum is a hit, i
   assert.deepEqual(at(TASKS, dto), [`${TASKS}:2`]);
 });
 
+test('a long catalog typed again under another name is a hit, unless it is in another order', () => {
+  const columns = (list) => `export const COLUMNS = [${list}] as const;`;
+  assert.deepEqual(at(TASKS, columns("'todo', 'doing', 'review', 'done'")), [`${TASKS}:1`]);
+  assert.deepEqual(at(TASKS, columns("'done', 'review', 'doing', 'todo'")), []);
+  assert.deepEqual(at(TASKS, columns("'todo', 'doing', 'review'")), []);
+});
+
+test('a set of three that two files type is a hit in both, while no catalog holds it', () => {
+  const port = 'apps/api/src/tasks/database/task.repository.port.ts';
+  const adapter = 'apps/api/src/tasks/database/task.repository.ts';
+  const typed = (files) => hitsIn(practice, { ...CATALOGS, ...files });
+  const both = {
+    [port]: "claim(id: string): Promise<'claimed' | 'busy' | 'missing'>;",
+    [adapter]: "type Claim =\n  | 'busy'\n  | 'claimed'\n  | 'missing';",
+  };
+  assert.deepEqual(typed(both), [`${port}:1`, `${adapter}:2`]);
+  const schema = { [adapter]: "const claim = z.enum(['busy', 'claimed', 'missing']);" };
+  assert.deepEqual(typed({ ...both, ...schema }), [`${adapter}:1`]);
+  assert.deepEqual(typed({ [port]: both[port] }), []);
+  assert.deepEqual(
+    typed({ [port]: "type A = 'on' | 'off';", [adapter]: "type B = 'on' | 'off';" }),
+    [],
+  );
+});
+
+test('what only looks like that set in another file is none', () => {
+  const claim = { [TASKS]: "type Claim = 'busy' | 'claimed' | 'missing';" };
+  const beside = (path, text) => hitsIn(practice, { ...CATALOGS, ...claim, [path]: text });
+  const other = 'apps/api/src/tasks/claims.ts';
+  assert.deepEqual(beside(other, "/** `'busy' | 'claimed' | 'missing'` */\nconst a = 1;"), []);
+  assert.deepEqual(beside(other, "type A = Pick<Row, 'busy' | 'claimed' | 'missing'>;"), []);
+  assert.deepEqual(beside(other, "type A = 'busy' | 'claimed' | 'missing' | Other;"), []);
+  // The design system takes words as they are to be drawn, and has nowhere to import ours from.
+  const chip = 'packages/frontend/design-system/web/src/components/chip.tsx';
+  assert.deepEqual(beside(chip, "type Look = 'busy' | 'claimed' | 'missing';"), []);
+});
+
 test('a CHECK that lists the catalog is a hit, and one built from it is not', () => {
   const entity = (list) => `@Check('CHK_task_status', \`"status" IN (${list})\`)\nclass TaskOrm {}`;
   assert.deepEqual(at(TASKS, entity("'todo', 'doing', 'review', 'done'")), [`${TASKS}:1`]);
   assert.deepEqual(at(TASKS, entity(`\${sqlList(TASK_STATUSES)}`)), []);
+});
+
+test('a CHECK that lists a whole catalog and a value beside it is a hit, and only a CHECK', () => {
+  const entity = (list) => `@Check('CHK_task_status', \`"status" IN (${list})\`)\nclass TaskOrm {}`;
+  const more = "'todo', 'doing', 'review', 'done', 'dropped'";
+  assert.deepEqual(at(TASKS, entity(more)), [`${TASKS}:1`]);
+  assert.deepEqual(at(TASKS, `const shown = z.enum([${more}]);`), []);
+  // Three words of a longer list are no sign, nor are four in another order.
+  assert.deepEqual(at(TASKS, entity("'never_run', 'ok', 'failing', 'paused'")), []);
+  assert.deepEqual(at(TASKS, entity("'done', 'todo', 'doing', 'review', 'dropped'")), []);
+  assert.deepEqual(at('packages/agents-sdk/src/task.ts', entity(more)), []);
 });
 
 test('a tagged union is read across its shapes, unless each shape has one tag', () => {
@@ -66,6 +114,10 @@ test('the same words in another vocabulary are not a copy', () => {
   const whatsapp = "interface WhatsappMessage { chatKind: 'direct' | 'group' }";
   const path = 'apps/api/src/whatsapp/message.types.ts';
   assert.deepEqual(at(path, whatsapp), [`${path}:1`]);
+  const parameter = (name) =>
+    `@ApiQuery({ name: '${name}', enum: ['read', 'write'] })\nclass Find {}`;
+  assert.deepEqual(at(TASKS, parameter('scopeAccess')), [`${TASKS}:1`]);
+  assert.deepEqual(at(TASKS, parameter('wanted')), []);
 });
 
 test('a member no other catalog has is enough, whatever the copy is called', () => {

@@ -3,12 +3,9 @@
  * one while somebody types puts the stored text back over theirs.
  */
 import { isClient, isProduction } from './support/paths.mjs';
-import { calledName, namesIn, spelledOut } from './support/statements.mjs';
+import { calledName, namesIn, propertyOf, spelledOut } from './support/statements.mjs';
 
 const KEEPS = /\bKEEP_TYPED\b|\bkeepDirtyValues: true\b/;
-
-const optionOf = (call, name) =>
-  call.arguments[0]?.properties?.find((property) => property.name?.getText() === name);
 
 export default {
   rule: '.agents/rules/forms.md#A form over a stored record',
@@ -17,8 +14,8 @@ export default {
   on: {
     CallExpression(call, { source, hit }) {
       if (calledName(call) !== 'useForm') return;
-      const values = optionOf(call, 'values');
-      const reset = optionOf(call, 'resetOptions');
+      const values = propertyOf(call.arguments[0], 'values');
+      const reset = propertyOf(call.arguments[0], 'resetOptions');
       const says = reset ? spelledOut(reset, namesIn(source)) : [];
       if (values && !says.some((node) => KEEPS.test(node.getText()))) {
         hit(values, '`values` that change put the record back over what was typed');

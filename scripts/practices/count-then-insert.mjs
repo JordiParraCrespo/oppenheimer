@@ -52,13 +52,15 @@ function capsAsked(expression, policies) {
   return [...compared, ...asked].filter(([, cap]) => cap);
 }
 
-/** The port whose rows are counted: by its `count…`, or as the `length` of what it found. */
+/** The port whose rows are counted: by its `count…`, or as the `length`, the `total` or the `count` of what it found. */
 function portCounted(node, names) {
   const said = spelledOut(node, names)
-    .map((part) => part.getText())
+    // `{ total: held } = await …`: under a name of its own, the declaration still says what it is.
+    .map((part) => (ts.isVariableDeclaration(part.parent) ? part.parent : part).getText())
     .join('\n');
   const counted = said.match(/this\.(\w+)\.count\w*\(/);
-  const found = said.includes('.length') ? said.match(/this\.(\w+)\.find\w*\(/) : null;
+  const isCounted = /\b(length|total|count)\b/.test(said);
+  const found = isCounted ? said.match(/this\.(\w+)\.find\w*\(/) : null;
   return (counted ?? found)?.[1];
 }
 

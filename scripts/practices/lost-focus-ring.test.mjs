@@ -15,6 +15,36 @@ test('a control that removes the outline and says nothing of focus is a hit', ()
   assert.equal(hits('"size-4 outline-none data-checked:bg-accent-blue"'), 1);
 });
 
+test('an outline taken away on focus alone is taken away', () => {
+  for (const removes of [
+    'focus:outline-none',
+    'focus-visible:outline-none',
+    'focus:outline-hidden',
+    'outline-0',
+  ]) {
+    assert.equal(hits(`"rounded-sm ${removes} hover:bg-hover-surface"`), 1, removes);
+    assert.equal(hits(`"hover:text-fg ${removes} focus-visible:ring-2"`), 0, removes);
+  }
+  assert.equal(hits(`{cn('hover:text-fg', 'focus:outline-none')}`), 1);
+  assert.equal(hits(`{cn('focus:outline-none hover:text-fg', on && 'focus-visible:ring-2')}`), 0);
+});
+
+test('the ring of a control of ours taken away is lost too', () => {
+  const button = (className) =>
+    linesIn(practice, CONTROL, `export const Save = () => <Button className="${className}" />;`);
+  assert.deepEqual(button('focus-visible:ring-0'), [1]);
+  assert.deepEqual(button('focus:ring-0'), [1]);
+  assert.deepEqual(button('has-focus-visible:ring-0'), []);
+});
+
+test('a link and a trigger are controls whatever they look like', () => {
+  for (const tag of ['a', 'button', 'summary', 'Link', 'SessionLink', 'Menu.Trigger', 'Button']) {
+    const text = `export const Row = () => <${tag} className="block outline-none">{name}</${tag}>;`;
+    assert.deepEqual(linesIn(practice, CONTROL, text), [1], tag);
+  }
+  assert.equal(hits('"outline-none" tabIndex={-1}'), 0);
+});
+
 test('an outline asked for on focus never shows beside outline-none', () => {
   assert.equal(hits('"outline-none focus-visible:outline-2 focus-visible:outline-ring"'), 1);
   assert.equal(hits("{cn('outline-none', 'focus-visible:outline-2')}"), 1);
@@ -42,8 +72,9 @@ test('the variants of a control are its classes too', () => {
 });
 
 test("a field, a popup and a menu's row are not controls that lose their ring", () => {
-  assert.equal(hits('"w-full bg-transparent outline-none placeholder:text-fg-subtle"'), 0);
-  assert.equal(hits('"rounded-md bg-popover shadow-popover outline-none"'), 0);
+  const isLeft = (element) => assert.deepEqual(linesIn(practice, CONTROL, element), []);
+  isLeft('<input className="w-full bg-transparent outline-none placeholder:text-fg-subtle" />;');
+  isLeft('<Popup className="rounded-md bg-popover shadow-popover outline-none" />;');
   assert.equal(hits('"outline-none hover:text-fg data-highlighted:bg-hover-surface"'), 0);
 });
 

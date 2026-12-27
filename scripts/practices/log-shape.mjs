@@ -5,8 +5,8 @@
  */
 import ts from 'typescript';
 import { withoutCasts } from './support/casts.mjs';
-import { isBackend, isProduction } from './support/paths.mjs';
-import { nodesUnder } from './support/statements.mjs';
+import { isApi, isBackend, isProduction } from './support/paths.mjs';
+import { nodesUnder, propertyOf } from './support/statements.mjs';
 
 const LOG_CALL = /logger(\([^)]*\))?\??\.(log|warn|error|debug|verbose|fatal)$/i;
 const ERROR = /^(e|err|error|ex|exception|cause|reason)$/;
@@ -14,9 +14,13 @@ const ERROR_TEXT = /^(message|stack|detail)$/;
 /** What identifies a person, opens an account or is somebody's words. */
 const PRIVATE =
   /^(e?mail|emails|emailAddress|recipients?|phone|phoneNumber|displayName|firstName|lastName|headers?|cookies?|authorization|password|secret|token|apiKey|prompt|body|text|content|html|transcript|answer|raw(Body|Response|Answer)?)$/;
+/** What a request was asked with. Its query string can hold a token, a code or an address. */
+const ASKED_WITH = /\breq(uest)?\.(url|originalUrl|query)$/;
 const CONSTANT = /^[A-Z][A-Z0-9_]+$/;
 /** A file of record builders, whose fields reach the line as they are. */
 const BUILDERS = /-log\.(factory|util)\.ts$/;
+/** What a person runs in a terminal, and reads there. */
+const COMMAND_LINE = /^apps\/api\/src\/(database\/|generate-openapi\.ts$)/;
 
 /** The last name of what is read: `email` in `user.email`, `error` in `error`. */
 function nameOf(node) {
@@ -33,6 +37,12 @@ function isFilledIn(node) {
   const isSum = ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
   return isSum || isCallTo(node, 'join');
 }
+
+/** `console.log(…)` in the API: a line with no fields, no level and no correlation id. */
+const isPrinted = (node, file) =>
+  /^console\.\w+$/.test(file.textOf(node.expression)) &&
+  isApi(file.path) &&
+  !COMMAND_LINE.test(file.path);
 
 /** What the constant a name reads was given in the same function, or the name itself. */
 function given(node, file) {
@@ -95,7 +105,8 @@ function hitFields(record, file) {
     if (name === 'message' && isFilledIn(given(value, file))) {
       file.hit(field, 'a log message with a value in it');
     }
-    if (PRIVATE.test(name) || PRIVATE.test(nameOf(value))) {
+    const isPrivate = PRIVATE.test(name) || PRIVATE.test(nameOf(value));
+    if (isPrivate || ASKED_WITH.test(file.textOf(value))) {
       file.hit(field, `something private in a log: ${file.textOf(value)}`);
     }
   }
@@ -108,6 +119,7 @@ export default {
   reads: (path) => isBackend(path) && isProduction(path),
   on: {
     CallExpression(node, file) {
+      if (isPrinted(node, file)) file.hit(node, 'a line printed past the logger');
       if (!LOG_CALL.test(file.textOf(node.expression)) || node.arguments.length === 0) return;
       const first = given(node.arguments[0], file);
       if (ts.isStringLiteralLike(first) || isFilledIn(first)) file.hit(node, 'a log line in prose');
@@ -115,8 +127,7 @@ export default {
       hitErrors(node, [...node.arguments], file);
     },
     ObjectLiteralExpression(node, file) {
-      const isRecord = node.properties.some((field) => field.name?.getText() === 'message');
-      if (!BUILDERS.test(file.path) || !isRecord) return;
+      if (!BUILDERS.test(file.path) || !propertyOf(node, 'message')) return;
       hitFields(node, file);
       hitErrors(node, [node], file);
     },

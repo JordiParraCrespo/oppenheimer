@@ -23,8 +23,11 @@ test('SQL that writes the table of another module', () => {
     'await this.dataSource.query(`WITH gone AS (DELETE FROM bot b WHERE b.id = $1) SELECT 1`, [id]);',
     'await manager.query(TOUCH, [id]);',
     'const TOUCH = `UPDATE bot AS b SET name = $1`;',
+    'await manager.query(`MERGE INTO bot b USING line ON line."botId" = b.id WHEN MATCHED THEN DELETE`);',
+    `await manager.query('TRUNCATE bot');`,
+    `await manager.query('TRUNCATE TABLE "bot"');`,
   ].join('\n');
-  assert.deepEqual(linesOf(text), [1, 2, 3, 4]);
+  assert.deepEqual(linesOf(text), [1, 2, 3, 4, 6, 7, 8]);
 });
 
 test('TypeORM that writes the entity of another module, by whichever way it is reached', () => {
@@ -43,7 +46,7 @@ test('TypeORM that writes the entity of another module, by whichever way it is r
     '}',
   ].join('\n');
   assert.deepEqual(linesOf(text), [4, 5, 6, 7, 8, 10]);
-  for (const method of ['upsert', 'remove', 'decrement']) {
+  for (const method of ['upsert', 'remove', 'softDelete', 'softRemove', 'restore', 'decrement']) {
     assert.deepEqual(linesOf(`await manager.${method}(BotOrmEntity, given);`), [1], method);
   }
 });
@@ -52,6 +55,7 @@ test('its own tables, and a read of another’s, are the module’s to run', () 
   const text = [
     'await manager.query(`INSERT INTO line (id) SELECT id FROM bot ON CONFLICT DO UPDATE SET n = 1`);',
     'await manager.query(`SELECT 1 FROM line JOIN bot ON bot.id = line."botId" FOR UPDATE OF bot`);',
+    'await manager.query(`MERGE INTO line USING bot ON bot.id = line."botId" WHEN MATCHED THEN DELETE`);',
     'await manager.delete(LineOrmEntity, { id });',
     'await manager.findOne(BotOrmEntity, { where: { id } });',
   ].join('\n');
@@ -61,6 +65,7 @@ test('its own tables, and a read of another’s, are the module’s to run', () 
 test('a port, a map or a hash is no table', () => {
   const text = [
     'await this.bots.update(bot);',
+    'await this.bots.restore(bot);',
     'this.live.delete(id);',
     `createHash('sha256').update(text).digest('hex');`,
   ].join('\n');

@@ -33,6 +33,17 @@ test('rows counted and refused at the cap, then one more written', () => {
   ];
   assert.deepEqual(linesOf(byCount), [1]);
   assert.deepEqual(linesOf(byLength), [2]);
+  const page = 'await this.notes.findPage(scope, { page: 1, limit: 1 });';
+  for (const byTotal of [
+    [`const held = ${page}`, 'if (held.total >= NOTES_MAX) throw new NotesFullError();'],
+    [`const { total } = ${page}`, 'if (total >= NOTES_MAX) throw new NotesFullError();'],
+    [`const { total: held } = ${page}`, 'if (!hasRoom(held)) throw new NotesFullError();'],
+    [`const held = ${page}`, 'if (held.count >= NOTES_MAX) throw new NotesFullError();'],
+    [`const { count: held } = ${page}`, 'if (held >= NOTES_MAX) throw new NotesFullError();'],
+    [`const { length: held } = ${page}`, 'if (held >= NOTES_MAX) throw new NotesFullError();'],
+  ]) {
+    assert.deepEqual(linesOf([...byTotal, 'await this.notes.insert(note);']), [2], byTotal[0]);
+  }
 });
 
 test('a policy asked with the count leaves the same race, and is one hit however often its answer is read', () => {
@@ -84,6 +95,17 @@ test('the size of a batch, of a text or of what the request holds is no count of
     'await this.notes.markSent(due);',
   ];
   assert.deepEqual(linesOf(statements), []);
+});
+
+test('a cap on what one row says of itself is no count of rows', () => {
+  for (const said of ['attempts', 'subtotal', 'countdown']) {
+    const statements = [
+      'const note = await this.notes.findOwn(scope, id);',
+      `if (note.${said} >= ATTEMPTS_MAX) throw new NoteRefusedError();`,
+      'await this.notes.save(note);',
+    ];
+    assert.deepEqual(linesOf(statements), [], said);
+  }
 });
 
 test('the repository counts under a lock', () => {

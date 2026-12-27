@@ -5,7 +5,7 @@
  */
 import ts from 'typescript';
 import { isApi, isProduction, SEED } from './support/paths.mjs';
-import { calledName, nodesUnder } from './support/statements.mjs';
+import { calledName, callsOf, isWholeChain, nodesUnder, ownMethod } from './support/statements.mjs';
 
 /** The array methods that call back once for each row. */
 const EACH = /^(map|flatMap|forEach)$/;
@@ -27,17 +27,6 @@ const PORT_READS =
 const QUERY = /\bnew (Find|Get|Count)\w*Query\(/;
 
 const wordsOf = (node) => node.getText().match(/[A-Za-z_]\w*/g) ?? [];
-
-/** `a.b(…).c(…)` as its calls in the order they run: `a.b(…)`, then the whole. */
-function callsOf(chain) {
-  const { expression: receiver } = chain.expression;
-  return receiver && ts.isCallExpression(receiver) ? [...callsOf(receiver), chain] : [chain];
-}
-
-/** Whether a call is the last of its chain, and so stands for all of it. */
-const isWholeChain = (node) =>
-  ts.isCallExpression(node) &&
-  !(ts.isPropertyAccessExpression(node.parent) && ts.isCallExpression(node.parent.parent));
 
 /** The type of each name a file is given, `sessions` or `this.sessions`, and of the repositories it makes. */
 function typesIn(source) {
@@ -119,14 +108,6 @@ function queryOf(chain, types) {
   const type = types.get(first.expression.expression?.getText()) ?? '';
   if (CONNECTION.test(type)) return statementOf(chain);
   return PORT.test(type) && PORT_READS.test(calledName(first)) ? 'read' : null;
-}
-
-/** The method of the same class a chain starts with: `this.remind(token)`. */
-function ownMethod(chain) {
-  const [first] = callsOf(chain);
-  if (first.expression.expression?.kind !== ts.SyntaxKind.ThisKeyword) return undefined;
-  const owner = ts.findAncestor(chain, ts.isClassLike);
-  return owner?.members.find((m) => m.body && m.name?.getText() === calledName(first));
 }
 
 /** What a call asks the database: itself, or in the method of its class it runs, callbacks left out. */

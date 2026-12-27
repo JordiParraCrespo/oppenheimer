@@ -21,6 +21,74 @@ test('a size, a cut and a wait written as a bare number are hits', () => {
   );
 });
 
+test('how many rows are read is a hit in the query builder, in SQL and in the cap on what was asked', () => {
+  assert.deepEqual(at('rows.take(50);\nrows.limit(50);'), [1, 2]);
+  assert.deepEqual(at('rows.limit(PAGE_ROWS).skip(from);\nrows.limit(1);'), []);
+  const sql = `query('SELECT 1 FROM run LIMIT 50');
+query(\`SELECT 1 FROM run LIMIT 50\`);
+query(\`SELECT 1 FROM run LIMIT 50 OFFSET \${from}\`);
+query(\`\${WHERE} LIMIT 50 OFFSET \${from}\`);
+query(\`\${WHERE} ORDER BY at LIMIT 200\`);
+query('… LIMIT 1');
+query('… LIMIT $2');`;
+  assert.deepEqual(at(sql), [1, 2, 3, 4, 5]);
+  assert.deepEqual(
+    at('Math.min(limit, 100);\nMath.min(100, input.pageSize);\nMath.min(limit, PAGE_ROWS_MAX);'),
+    [1, 2],
+  );
+  for (const asked of ['count', 'page', 'rows', 'attempt', 'attempts']) {
+    assert.deepEqual(at(`Math.min(${asked}, 100);`), [1], asked);
+  }
+  assert.deepEqual(at('Math.min(100, share);\nMath.max(1, attempts);'), []);
+});
+
+test('how many rows are asked for is a hit, and how often a route may be called is not', () => {
+  assert.deepEqual(at('rows.find({ where, take: 50 });\nrows.findPage({ limit: 2 });'), [1, 2]);
+  for (const chosen of [
+    'input.limit ?? 50',
+    'input.limit || 50',
+    'isShort ? 5 : limit',
+    'isShort ? PAGE_ROWS : 50',
+    'Math.min(input.limit ?? 40, ROWS_MAX)',
+    'Math.max(input.limit ?? 40, ROWS_MIN)',
+    '(input.limit ?? 50) + 1',
+    '(input.limit ?? 50) as number',
+  ]) {
+    for (const asked of [
+      `rows.find({ take: ${chosen} });`,
+      `rows.take(${chosen});`,
+      `rows.limit(${chosen});`,
+      `const limit = ${chosen};`,
+      `this.limit = ${chosen};`,
+      `limit ??= ${chosen};`,
+    ])
+      assert.deepEqual(at(asked), [1], asked);
+  }
+  assert.deepEqual(at('const { limit = 50 } = query;\nfind = (limit = 50) => {};'), [1, 2]);
+  assert.deepEqual(at('rows.take(limit + 1);\nconst limit = page.limit ?? PAGE_ROWS;'), []);
+  for (const path of [
+    'packages/backend/ddd/src/base.repository.ts',
+    'apps/mcp/src/tools/hosts.tools.ts',
+  ])
+    assert.deepEqual(at('rows.find({ take: 50 });', path), [1], path);
+  assert.deepEqual(at('rows.find({ take: pages === 2 ? all : PAGE_ROWS });'), []);
+  assert.deepEqual(at('rows.find({ take: (pages ?? 20) ? all : PAGE_ROWS });'), []);
+  assert.deepEqual(at('rows.find({ take: 1 });\nrows.find({ take: PAGE_ROWS, skip: 20 });'), []);
+  assert.deepEqual(
+    at('class A { @Throttle({ default: { limit: 30, ttl: 60_000 } }) send() {} }'),
+    [],
+  );
+  // `scripts/list-reads.mjs` asks why this one stays as small.
+  const inConsole = 'apps/web/src/features/bots/sections/bot-activity-panel.tsx';
+  assert.deepEqual(at("const WATCHED = { status: 'active', limit: 3 };", inConsole), []);
+  assert.deepEqual(at('rows.limit(50);\ntake(rows, 50);', inConsole), [1, 2]);
+});
+
+test('a list cut to a round number is a hit, and a part of an id is not', () => {
+  assert.deepEqual(at('names.slice(0, 20);\nnames.slice(0, 25);\nnames.slice(0, 30);'), [1, 2, 3]);
+  assert.deepEqual(at('hex.slice(17, 20);\nhex.slice(20, 32);\niso.slice(0, 16);'), []);
+});
+
 test('a length of time in the middle of a sum is a hit, and one a name holds is not', () => {
   assert.deepEqual(at('const isSoon = at.isBefore(now.add(Duration.days(7)));'), [1]);
   assert.deepEqual(at('const UP_TO = Duration.days(7).toSeconds() + SLACK_SECONDS;'), [1]);

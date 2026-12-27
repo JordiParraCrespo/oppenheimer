@@ -40,6 +40,14 @@ test('a name its queue’s processor does not look for is a hit', () => {
   assert.deepEqual(lines, [1, 2]);
 });
 
+test('a queue or a name typed where the job is staged is a hit, though the processor has the same', () => {
+  const lines = staging(
+    "{ queue: QUEUE_NAMES.SESSION_WAKES, jobName: 'nap', payload }",
+    "{ queue: 'session-wakes', jobName: DELIVER_WAKE_JOB, payload }",
+  );
+  assert.deepEqual(lines, [1, 2]);
+});
+
 test('a queue the relay does not hold is a hit', () => {
   const lines = staging('{ queue: QUEUE_NAMES.HOST_RETENTION, jobName: PURGE_JOB, payload }');
   assert.deepEqual(lines, [1]);
@@ -50,10 +58,9 @@ test('a job for one of two queues has to be taken from both', () => {
   assert.deepEqual(staging(`{ queue: ${either}, jobName: DELIVER_WAKE_JOB, payload }`), [1]);
 });
 
-test('a name the processor has is not a hit, nor one that a variable holds', () => {
+test('a constant the processor has is not a hit, nor a name that a variable holds', () => {
   const lines = staging(
     '{ queue: QUEUE_NAMES.SESSION_WAKES, jobName: DELIVER_WAKE_JOB, payload }',
-    "{ queue: QUEUE_NAMES.SESSION_WAKES, jobName: 'nap', payload }",
     '{ queue: QUEUE_NAMES.SESSION_CHECKS, jobName: CHECK_SESSION_JOB, payload }',
     '{ queue: QUEUE_NAMES.SESSION_WAKES, jobName: delivery.jobName, payload }',
   );

@@ -5,6 +5,7 @@
 import ts from 'typescript';
 import { isFallback } from './support/comparisons.mjs';
 import { isBackend, isProduction } from './support/paths.mjs';
+import { propertyOf } from './support/statements.mjs';
 
 /** What BullMQ's worker reads as "put this job back": a signal, with no failure in it. */
 const SIGNALS = /^(Delayed|Waiting|WaitingChildren)Error$/;
@@ -19,16 +20,12 @@ function valuesOf(node) {
   return [node];
 }
 
-const hasCause = (argument) =>
-  ts.isObjectLiteralExpression(argument) &&
-  argument.properties.some((property) => property.name?.getText() === 'cause');
-
 /** Whether a raised error is a new one that was not handed what the `catch` caught. */
 function losesWhatWasCaught(raised, caught) {
   if (!ts.isNewExpression(raised) && !ts.isCallExpression(raised)) return false;
   if (SIGNALS.test(raised.expression.getText())) return false;
   const given = (raised.arguments ?? []).flatMap(valuesOf);
-  return !given.some((argument) => argument.getText() === caught || hasCause(argument));
+  return !given.some((argument) => argument.getText() === caught || propertyOf(argument, 'cause'));
 }
 
 /** The `throw`s of a `catch` itself: not those of a function or another `catch` inside it. */

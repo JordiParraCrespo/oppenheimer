@@ -91,8 +91,20 @@ const isPlaceholder = (tag) =>
   /[a-z]Skeleton$|^LoadingStatus$/.test(textOf(tag.tagName)) ||
   tag.attributes.properties.some((attribute) => textOf(attribute) === 'aria-busy');
 
+/** What a branch draws and nothing else: `return <Spinner />`, or `<Spinner />` between two. */
+function onlyThingIn(branch) {
+  const [first, ...others] = ts.isBlock(branch) ? branch.statements : [branch];
+  const answer = first && ts.isReturnStatement(first) ? first.expression : first;
+  return others.length === 0 && answer ? inParentheses(answer) : undefined;
+}
+
+const isSpinner = (node) =>
+  ts.isJsxSelfClosingElement(node) && /<\w*Spinner\b|\banimate-spin\b/.test(textOf(node));
+
 /** Whether a branch holds the place of a section: more than the one bar of a value. */
 function drawsPlaceholder(branch) {
+  const only = onlyThingIn(branch);
+  if (only && isSpinner(only)) return true;
   let bars = 0;
   let found = false;
   walk(branch, (node) => {

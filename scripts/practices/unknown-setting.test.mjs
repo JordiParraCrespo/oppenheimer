@@ -63,12 +63,85 @@ test('a key it has is not, however the namespace says it', () => {
   assert.deepEqual(lines, []);
 });
 
+test('a key that a deployment may leave out is not read as if it were there', () => {
+  const GITHUB = 'apps/api/src/config/github.config.ts';
+  const config = `const schema = z
+  .object({
+    slug: z.string().min(1).optional(),
+    app: z.object({ id: z.string().optional().transform(Number) }),
+    url: z.url().optional(),
+    origin: z.url().optional(),
+    apiUrl: z.url().default('https://api.github.com'),
+  })
+  .transform(({ url, origin = url, ...rest }) => ({ ...rest, url: url ?? API, origin }));
+export const githubConfig = registerAs('github', () =>
+  parseEnv('github', schema, { slug: 'GITHUB_SLUG', 'app.id': 'GITHUB_APP_ID', channel: 'CHANNEL' }),
+);`;
+  const read = (reader, key) =>
+    found({
+      [GITHUB]: config,
+      'apps/api/src/github/github.module.ts':
+        'const module = ConfigModule.forRoot({ load: [githubConfig] });',
+      [HANDLER]: `const value = this.configService.${reader}('github.${key}');`,
+    });
+  assert.deepEqual(read('getOrThrow<string>', 'slug'), [`${HANDLER}:1`]);
+  assert.deepEqual(read('getOrThrow', 'app.id'), [`${HANDLER}:1`]);
+  assert.deepEqual(read('get<string>', 'slug'), []);
+  for (const key of ['app', 'url', 'origin', 'apiUrl', 'channel']) {
+    assert.deepEqual(read('getOrThrow', key), [], key);
+  }
+});
+
 test('a key it works out, and the `get` of something else, are left alone', () => {
   const lines = reading(
     `this.configService.get(\`oauth.\${provider}.clientId\`);`,
     "this.cache.get('voice.model');",
     "this.configService.set('voice.model', model);",
     "get('voice.model');",
+    'this.configService.get();',
   );
   assert.deepEqual(lines, []);
+});
+
+test('a setting looked up in a method of a handler is a hit, and one behind a getter is not', () => {
+  const QUERY = 'apps/api/src/voice/queries/find-voice/find-voice.query-handler.ts';
+  const lookup = "this.configService.get<string>('voice.sttModel')";
+  const hits = (path, line, method = 'async execute({ clips })') =>
+    found({
+      [path]: `class Handler {
+  ${method} {
+    ${line}
+  }
+  private get model() {
+    return ${lookup};
+  }
+}`,
+    });
+  for (const path of [HANDLER, QUERY]) {
+    assert.deepEqual(hits(path, `return this.speech.read(${lookup} ?? 'whisper');`), [`${path}:3`]);
+    assert.deepEqual(hits(path, `return clips.map(() => ${lookup});`), [`${path}:3`]);
+    assert.deepEqual(hits(path, `return ${lookup};`, 'private modelFor()'), [`${path}:3`]);
+    assert.deepEqual(hits(path, 'return this.speech.read(this.model);'), []);
+  }
+  assert.deepEqual(hits('apps/api/src/voice/application/voice.tool.ts', `return ${lookup};`), []);
+});
+
+test('a module that reads the environment itself is a hit, whichever of its folders does', () => {
+  const read = (path) => found({ [path]: 'const url = process.env.VOICE_URL;' });
+  const policy = 'apps/api/src/voice/domain/voice.policy.ts';
+  assert.deepEqual(read(HANDLER), [`${HANDLER}:1`]);
+  assert.deepEqual(read(policy), [`${policy}:1`]);
+  assert.deepEqual(read('apps/api/src/voice/voice.module.ts'), [
+    'apps/api/src/voice/voice.module.ts:1',
+  ]);
+});
+
+test('what runs before Nest has nothing else to read', () => {
+  const first = [
+    'apps/api/src/config/env.ts',
+    'apps/api/src/main.ts',
+    'apps/api/src/database/seed.ts',
+    'apps/api/src/auth/infrastructure/better-auth.config.ts',
+  ];
+  for (const path of first) assert.deepEqual(found({ [path]: 'run(process.env.PORT);' }), [], path);
 });

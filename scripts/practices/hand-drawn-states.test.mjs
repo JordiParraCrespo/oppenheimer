@@ -61,6 +61,22 @@ test('a wait under another name counts: worked out, a prop, a hook of the featur
   );
 });
 
+test('a spinner in the place of the section is its placeholder, and one beside a line is not', () => {
+  const spinner = '<LoaderCircle className="size-4 motion-safe:animate-spin" />';
+  const read = 'const { data, isLoading } = useHost(id);';
+  assert.deepEqual(
+    at(`${read}\n  if (isLoading) return ${spinner};\n  return <Usage host={data} />;`),
+    [2],
+  );
+  assert.deepEqual(
+    at(`${read}\n  if (isLoading) { return <Spinner />; }\n  return <Usage host={data} />;`),
+    [2],
+  );
+  assert.deepEqual(at(`${read}\n  return isLoading ? ${spinner} : <Usage host={data} />;`), [2]);
+  const marker = `loading ? <ChatMarker icon={${spinner}}>{older}</ChatMarker> : null`;
+  assert.deepEqual(at(`return <Transcript>{${marker}}</Transcript>;`), []);
+});
+
 test('a Suspense boundary of its own is a hit, unless it waits for code', () => {
   const boundary = 'return <Suspense fallback={<UsageSkeleton />}><Usage /></Suspense>;';
   assert.deepEqual(at(boundary), [1]);

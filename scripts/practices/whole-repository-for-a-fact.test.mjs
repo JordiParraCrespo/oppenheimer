@@ -29,11 +29,44 @@ test('the owner’s own files take it', () => {
   assert.deepEqual(hitsIn(practice, { ...ENTITY, [own]: READS }), []);
 });
 
-test('a port with no aggregate behind it, or narrowed to its one method, reads one thing already', () => {
+test('a port with no aggregate behind it reads one thing already', () => {
   assert.deepEqual(hitsIn(practice, { [RESOLVER]: READS }), []);
-  const picked = holding(
-    'return this.bots.findForTurn(id);',
+});
+
+test('what a file only hands on is called in another, and that one says what for', () => {
+  const text = holding('return botTools(this.bots);');
+  assert.deepEqual(hitsIn(practice, { ...ENTITY, [RESOLVER]: text }), []);
+});
+
+const picking = (names) =>
+  holding('return this.bots[method](id);', `Pick<BotRepositoryPort, ${names}>`);
+
+test('narrowed by the module that takes it, it is the same port', () => {
+  for (const type of [
     `Pick<BotRepositoryPort, 'findForTurn'>`,
-  );
-  assert.deepEqual(hitsIn(practice, { ...ENTITY, [RESOLVER]: picked }), []);
+    `Pick<\n    BotRepositoryPort,\n    'findForTurn' | 'findName'\n  >`,
+  ]) {
+    const text = holding('return this.bots.findForTurn(id);', type);
+    assert.deepEqual(hitsIn(practice, { ...ENTITY, [RESOLVER]: text }), [`${RESOLVER}:3`], type);
+  }
+  const named = `import type { BotRepositoryPort } from '../../bots/database/bot.repository.port';
+
+export type BotNames = Pick<BotRepositoryPort, 'findName'>;`;
+  assert.deepEqual(hitsIn(practice, { ...ENTITY, [RESOLVER]: named }), [`${RESOLVER}:3`]);
+});
+
+test('a method picked to write is a write, and the owner may pick from its own', () => {
+  const both = { ...ENTITY, [RESOLVER]: READS, [BESIDE_IT]: picking(`'findName' | 'edit'`) };
+  assert.deepEqual(hitsIn(practice, both), []);
+  const own = 'apps/api/src/bots/application/turn.resolver.ts';
+  assert.deepEqual(hitsIn(practice, { ...ENTITY, [own]: picking(`'findName'`) }), []);
+});
+
+test('what the owner names and hands out is its own to change', () => {
+  const text = `import type { BotNameReader } from '../../bots/database/bot.repository.port';
+class C {
+  constructor(@Inject(BOT_NAME_READER) private readonly names: BotNameReader) {}
+  run(id) { return this.names.findName(id); }
+}`;
+  assert.deepEqual(hitsIn(practice, { ...ENTITY, [RESOLVER]: text }), []);
 });

@@ -80,6 +80,19 @@ test('stopping another read is not enough', () => {
   );
 });
 
+test('a key that has a name there is the same key', () => {
+  const named = 'const queryKey = hostsKeys.detail(host.id);';
+  const write = 'queryClient.setQueryData(queryKey, host);';
+  assert.equal(isHit(`${named} ${write}`), true);
+  assert.equal(isHit(`${named} queryClient.setQueriesData({ queryKey }, host);`), true);
+  assert.equal(isHit(`${named} queryClient.cancelQueries({ queryKey }); ${write}`), false);
+  const another = 'const listKey = hostsKeys.lists();';
+  assert.equal(
+    isHit(`${named} ${another} queryClient.cancelQueries({ queryKey: listKey }); ${write}`),
+    true,
+  );
+});
+
 test('a helper of the file is read with the hook, and each hook that leans on it is a hit', () => {
   const helper = (first) => `function settle(queryClient, host) {
   ${first}

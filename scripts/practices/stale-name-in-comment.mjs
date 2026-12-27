@@ -1,5 +1,6 @@
 /** A comment that names a class, a function or a file that is nowhere: renamed since, moved, or never there. */
 import ts from 'typescript';
+import { isCommentLine } from '../../.agents/hooks/file-kinds.mjs';
 import { isGo, isOurs } from './support/paths.mjs';
 import { nodesUnder } from './support/statements.mjs';
 
@@ -12,7 +13,6 @@ const OUR_CLASS =
 /** So is a file with a role in its name, `seal.util.ts` or `relay/infrastructure/seal.util.ts`, and a Go file. */
 const OUR_FILE = /(?<=^|[\s`'"(])[\w@][\w@./-]*\.(go|[a-z-]{2,}\.tsx?)\b/g;
 
-const isCommentLine = (line) => /^\s*(\/\/|\/?\*|\{\/\*)/.test(line);
 const wordsOf = (text) => text.match(/[A-Za-z_$][\w$]*/g) ?? [];
 /** A hump or an underscore inside, which prose has not: `writeConfig`, `bot_turns`. */
 const isName = (word) => /[a-z0-9][A-Z]|\w_\w/.test(word);

@@ -1,6 +1,7 @@
 /** A rule that asks the clock what time it is instead of being told, so no spec can fix the instant. */
 import ts from 'typescript';
 import { readsTheClock } from './support/clock.mjs';
+import { handsOn } from './support/comparisons.mjs';
 import { isBackend, isProduction } from './support/paths.mjs';
 
 const { SyntaxKind } = ts;
@@ -10,12 +11,6 @@ const isDomain = (path) => isProduction(path) && path.includes('/domain/');
 const isMath = (node, operator) =>
   ts.isBinaryExpression(node) && node.operatorToken.kind === operator;
 
-/** `(…)`, and `given ?? …` and `isDone ? … : null`, which only choose what goes on. */
-const isPassedThrough = (node, parent) =>
-  ts.isParenthesizedExpression(parent) ||
-  isMath(parent, SyntaxKind.QuestionQuestionToken) ||
-  (ts.isConditionalExpression(parent) && parent.condition !== node);
-
 /**
  * Whether an answer is worked out from the instant: compared, moved, or given to
  * a call whose answer is used. `revokedAt: now` and `this.setUpdatedAt(now);`
@@ -23,7 +18,7 @@ const isPassedThrough = (node, parent) =>
  */
 function isWeighed(node) {
   const { parent } = node;
-  if (isPassedThrough(node, parent)) return isWeighed(parent);
+  if (handsOn(parent, node)) return isWeighed(parent);
   if (ts.isBinaryExpression(parent)) return !isMath(parent, SyntaxKind.EqualsToken);
   if (ts.isPropertyAccessExpression(parent))
     return !CONVERSIONS.includes(parent.name.text) || isWeighed(parent.parent);
@@ -34,7 +29,7 @@ function isWeighed(node) {
 
 /** Where the instant goes: each use of the variable or the argument it is given to, or right here. */
 function usesOf(node) {
-  if (isPassedThrough(node, node.parent)) return usesOf(node.parent);
+  if (handsOn(node.parent, node)) return usesOf(node.parent);
   const holder = node.parent;
   if (!ts.isVariableDeclaration(holder) && !ts.isParameter(holder) && !ts.isBindingElement(holder))
     return [node];

@@ -23,6 +23,15 @@ test('an alert or a tab built by hand is a hit; the role on a component of ours 
   assert.equal(hits('<ChipSelectEmpty role="alert">{failure}</ChipSelectEmpty>'), 0);
 });
 
+test('so is a switch, a tick, a choice or a picker told by its role alone', () => {
+  assert.equal(hits('<span role="switch" aria-checked={on} onClick={flip} tabIndex={0} />'), 1);
+  assert.equal(hits('<div role="checkbox" aria-checked={picked} />'), 1);
+  assert.equal(hits('<div role="radio" aria-checked={picked} />'), 1);
+  assert.equal(hits('<div role="combobox" aria-expanded={open} />'), 1);
+  assert.equal(hits('<ul role="listbox">{options}</ul>'), 1);
+  assert.equal(hits('<ChipSelectList role="listbox">{options}</ChipSelectList>'), 0);
+});
+
 test('the element a component is made of is not one drawn by hand', () => {
   assert.equal(hits('<Link render={<button type="button" />} onClick={open}>Open</Link>'), 0);
   assert.equal(hits('<Actions primary={{ render: <button type="submit" />, label }} />'), 0);

@@ -5,6 +5,7 @@
  */
 import ts from 'typescript';
 import { isProduction } from './support/paths.mjs';
+import { propertyOf } from './support/statements.mjs';
 
 const CONSOLE = /^apps\/web\/src\/.*\.tsx$/;
 
@@ -18,15 +19,17 @@ const INSTEAD = {
   dialog: 'Dialog',
   tab: 'PillTabs',
   alert: 'ErrorAlert',
+  switch: 'Switch',
+  checkbox: 'Checkbox',
+  radio: 'RadioGroup',
+  combobox: 'ChipSelect',
+  listbox: 'ChipSelect',
 };
 
 /** The one part of the design system that dresses a bare button written inside it. */
 const DRESSES_A_BUTTON = 'SidebarEmptyRow';
 
-function attribute({ attributes }, name) {
-  const found = attributes.properties.find((property) => property.name?.getText() === name);
-  return found?.initializer?.text;
-}
+const attribute = ({ attributes }, name) => propertyOf(attributes, name)?.initializer?.text;
 
 /** `<Link render={<button type="button" />}>` is a Link: the element only says what it is made of. */
 function isMaterial({ parent }) {

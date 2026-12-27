@@ -30,6 +30,18 @@ test('a whole row saved from a copy read before, by whichever way TypeORM is rea
   assert.deepEqual(lines, [3, 4, 6, 7]);
 });
 
+test('an update given the whole record writes every column too, and one given its columns does not', () => {
+  const lines = linesOf(
+    'async a(note) { await this.notes.update({ id: note.id }, this.mapper.toPersistence(note)); }',
+    'async b(note) { await this.notes.upsert(this.mapper.toRecord(note), ["id"]); }',
+    'async c(note) { await query.update(NoteOrmEntity).set({ ...toRecord(note), at }).execute(); }',
+    'async d(note) { await this.notes.update({ id: note.id }, { title: note.title }); }',
+    'async e(note) { await this.notes.insert(this.mapper.toPersistence(note)); }',
+    'async f(note) { await this.lockNote(manager, id); await notes.update(id, toRecord(note)); }',
+  );
+  assert.deepEqual(lines, [3, 4, 5]);
+});
+
 test('a row locked, changed and saved in one method', () => {
   const save = 'await repository.save(toRecord(note));';
   const inTransaction = (read) =>

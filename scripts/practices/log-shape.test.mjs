@@ -61,4 +61,21 @@ test('something private by its name, in the record or in a builder', () => {
   assert.deepEqual(at(`this.logger.log({ message: 'x', tokenId: token.id });`), []);
   const builder = 'apps/api/src/automations/application/run-log.factory.ts';
   assert.deepEqual(at(`return { message: 'x', prompt: fields.prompt };`, builder), [1]);
+  assert.deepEqual(at(`const LEVELS = { email: 'warn' };`, builder), []);
+});
+
+test('what a request was asked with, and not the path alone or the text of a statement', () => {
+  const logged = (field) => at(`this.logger.warn({ message: 'x', ${field} });`);
+  for (const field of ['url: request.originalUrl', 'asked: req.query', 'route: this.request.url'])
+    assert.deepEqual(logged(field), [1], field);
+  for (const field of ['path: request.path', 'query', 'url: found.url'])
+    assert.deepEqual(logged(field), [], field);
+});
+
+test('a line printed to the console is a hit, but in what a person runs in a terminal', () => {
+  assert.deepEqual(at('console.log({ taskId });'), [1]);
+  assert.deepEqual(at("console.error('Failed', error);"), [1]);
+  for (const run of ['database/seed.ts', 'generate-openapi.ts'])
+    assert.deepEqual(at("console.log('Done');", `apps/api/src/${run}`), [], run);
+  assert.deepEqual(at("console.warn('x');", 'packages/backend/i18n/src/translator.ts'), []);
 });

@@ -4,12 +4,12 @@
  */
 import ts from 'typescript';
 import { isProduction } from './support/paths.mjs';
+import { propertyOf } from './support/statements.mjs';
 
 /** What is drawn with the web design system. A phone has no pointer to rest on a button. */
 const WEB = /^(apps\/(web|extension)|packages\/frontend\/(web|design-system\/web))\/src\/.*\.tsx$/;
 
-const attributeOf = ({ attributes }, name) =>
-  attributes.properties.find((property) => property.name?.getText() === name);
+const attributeOf = ({ attributes }, name) => propertyOf(attributes, name);
 
 function isIconOnly(button) {
   const size = attributeOf(button, 'size')?.initializer?.text;
@@ -39,6 +39,15 @@ function hasTooltip(button) {
   return part !== null && hasTooltip(part);
 }
 
+/** Whether a screen reader has a word for the button: its tooltip is only shown. */
+function hasName(button) {
+  const names = ['aria-label', 'aria-labelledby', 'title'];
+  if (names.some((name) => attributeOf(button, name))) return true;
+  const element = ts.isJsxOpeningElement(button) ? button.parent : button;
+  const part = partAround(button);
+  return element.getText().includes('sr-only') || (part !== null && hasName(part));
+}
+
 /** `const button = <IconButton />`, which a `TooltipTrigger` further down is handed. */
 function isHandedToTooltip(button, file) {
   const name = ts.findAncestor(button, ts.isVariableDeclaration)?.name.getText();
@@ -49,8 +58,9 @@ function hitUntold(node, file) {
   if (!isIconOnly(node) || isPlaceholder(node)) return;
   // What the caller passes on may be the title.
   if (node.attributes.properties.some(ts.isJsxSpreadAttribute)) return;
-  if (hasTooltip(node) || isHandedToTooltip(node, file)) return;
-  file.hit(node, 'an icon-only button with no tooltip');
+  if (!hasTooltip(node) && !isHandedToTooltip(node, file))
+    file.hit(node, 'an icon-only button with no tooltip');
+  else if (!hasName(node)) file.hit(node, 'an icon-only button with no `aria-label`');
 }
 
 export default {

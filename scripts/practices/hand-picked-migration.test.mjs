@@ -9,13 +9,18 @@ const TABLES = {
   'apps/api/src/roles/database/role.orm-entity.ts': "@Entity('role') class RoleOrmEntity {}",
 };
 
-/** The hits in a migration of `folder` that runs these, its class on line 1. */
+/** A migration that runs these. */
+function migrationOf(statements) {
+  const calls = statements.map((sql) => `await runner.query(\`${sql}\`);`).join('\n');
+  return `/** A host can be held. */
+class AddHostHold { async up(runner) { ${calls} }
+async down(runner) { await runner.query('ALTER TABLE "task" DROP COLUMN "heldAt"'); } }`;
+}
+
+/** The hits in a migration of `folder` that runs these. */
 function adding(statements, { folder = 'hosts/', at = '1798179403973', before = {} } = {}) {
   const path = `apps/api/src/${folder}database/migrations/${at}-AddHostHold.ts`;
-  const calls = statements.map((sql) => `await runner.query(\`${sql}\`);`).join('\n');
-  const text = `class AddHostHold { async up(runner) { ${calls} }
-async down(runner) { await runner.query('ALTER TABLE "task" DROP COLUMN "heldAt"'); } }`;
-  return hitsIn(practice, { ...TABLES, [path]: text }, before).length;
+  return hitsIn(practice, { ...TABLES, [path]: migrationOf(statements) }, before).length;
 }
 
 const HOST = 'ALTER TABLE "host" ADD COLUMN "heldAt" timestamptz';
@@ -26,6 +31,30 @@ test('a timestamp nobody’s clock wrote is a hit', () => {
   for (const at of typed) assert.equal(adding([HOST], { at }), 1, at);
   const written = ['1798179403973', '1798179403900', '1798179403001', '1798179400012'];
   for (const at of written) assert.equal(adding([HOST], { at }), 0, at);
+});
+
+const WHY = '/** A host can be held. */';
+const IMPORT = "import type { QueryRunner } from 'typeorm';";
+const CLASS = 'export class AddHostHold { async up(runner) {} }';
+
+/** The hits in a new migration with these lines. */
+function writing(...lines) {
+  const path = 'apps/api/src/hosts/database/migrations/1798179403973-AddHostHold.ts';
+  return hitsIn(practice, { [path]: lines.join('\n') }).length;
+}
+
+test('a migration that says nowhere above its class why it is there is a hit', () => {
+  assert.equal(writing(IMPORT, CLASS), 1);
+  assert.equal(writing(IMPORT, "const HELD = 'held';", CLASS), 1);
+  assert.equal(writing(IMPORT, CLASS.replace('async up', `${WHY} async up`)), 1);
+  assert.equal(writing(IMPORT, CLASS, WHY, 'function hold(runner) {}'), 1);
+});
+
+test('its header may be in either kind of comment, and stand above a constant or the imports', () => {
+  assert.equal(writing(IMPORT, WHY, CLASS), 0);
+  assert.equal(writing(IMPORT, '// A host can be held.', CLASS), 0);
+  assert.equal(writing(IMPORT, WHY, "const HELD = 'held';", CLASS), 0);
+  assert.equal(writing(WHY, IMPORT, CLASS), 0);
 });
 
 test('a shared migration that changes the tables of one module is a hit', () => {
@@ -66,8 +95,8 @@ test('what it reads or points at is not changed, nor is the owner’s role or a 
   assert.equal(adding(statements), 0);
 });
 
-test('a migration that is on main already is history', () => {
+test('a migration that main has keeps the time and the folder it has', () => {
   const path = 'apps/api/src/database/migrations/1798100000000-AddHostHold.ts';
-  const before = { [path]: 'class AddHostHold {}' };
+  const before = { [path]: `// Before the pause.\n${migrationOf([HOST])}` };
   assert.equal(adding([HOST], { folder: '', at: '1798100000000', before }), 0);
 });

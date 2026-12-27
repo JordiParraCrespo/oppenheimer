@@ -32,6 +32,38 @@ test('a name for the group in the repository is still a second home for it', () 
   assert.deepEqual(at(`const NAMES = ['queued', 'in_progress'];`), []);
 });
 
+test('a list of states that a query is handed is a hit, found by its name or its place', () => {
+  const text = `query.andWhere('turn.status IN (:...live)', { id, live: ['queued', 'running'] });
+query.where('s.state = ANY(:open)', { open: ['starting', 'open'] as const });
+query(\`\${ROWS} WHERE "outcome" = ANY($2)\`, [id, late ? ['pending', 'expired'] : ['pending']]);
+query.where('turn.status NOT IN (:...ended)', { ended: ['done'] });
+query('SELECT 1 FROM task WHERE status <> ALL($1)', [['done']]);`;
+  assert.deepEqual(at(text), [1, 2, 3, 4, 5]);
+});
+
+test('a list with a name in the file is counted where it is written, and once', () => {
+  const text = `const LIVE = ['queued', 'running'] as const;
+const WHERE = 'status IN (:...live)';
+one.where(WHERE, { live: LIVE });
+two.where(WHERE, { live: [...LIVE] });`;
+  assert.deepEqual(at(text), [1]);
+});
+
+test("a group in a finder's words is a hit", () => {
+  for (const finder of [`In(['queued', 'running'])`, `Not('done')`, `Not(In(['done']))`])
+    assert.deepEqual(at(`rows.count({ where: { id, status: ${finder} } });`), [1], finder);
+  for (const finder of [`In(LIVE)`, `In([...LIVE])`, `In(['done'])`, `Not(IsNull())`, `'done'`])
+    assert.deepEqual(at(`rows.count({ where: { id, status: ${finder} } });`), [], finder);
+  assert.deepEqual(at(`rows.find({ where: { id: Not('me'), role: In(['user', 'event']) } });`), []);
+});
+
+test('a list for another column, or of the one state that is wanted, is no group', () => {
+  const text = `query.where('user.locale IN (:...locales)', { locales: ['en', 'es'] });
+query.where('task.status IN (:...open)', { open: filter.statuses, order: ['a', 'b'] });
+query('SELECT 1 FROM run WHERE outcome = ANY($1) AND name = ANY($2)', [['pending'], ['a', 'b']]);`;
+  assert.deepEqual(at(text), []);
+});
+
 test('a group that the domain names and the query is handed is none', () => {
   const text = `query.andWhere('turn.status IN (:...ended)', { ended: ENDED_TURN_STATUSES });
 query('SELECT 1 FROM task WHERE status = ANY($2)', [id, [...OPEN_TASK_STATUSES]]);

@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findHits } from '../check-practices.mjs';
 import practice from './misplaced-handler-spec.mjs';
-import { hitsIn, memoryTree } from './support/harness.mjs';
+import { hitsIn, saidIn } from './support/harness.mjs';
 
 const OWN = 'apps/api/src/bots/__tests__';
 
@@ -92,10 +91,7 @@ test('only the unit specs of a module are asked', () => {
 });
 
 test('it says which slice, or both', () => {
-  const saysOf = (text) =>
-    findHits([practice], memoryTree({ [`${OWN}/bot.command-handlers.spec.ts`]: text })).map(
-      ({ what }) => what,
-    );
+  const saysOf = (text) => saidIn(practice, { [`${OWN}/bot.command-handlers.spec.ts`]: text });
   assert.deepEqual(saysOf(`${TAKES_ONE}\n${TAKES_ANOTHER}`), [
     "a handler's spec, outside `commands/archive-bot` and `queries/find-bot`",
   ]);

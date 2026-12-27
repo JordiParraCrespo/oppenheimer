@@ -1,7 +1,8 @@
 /**
  * TypeORM's `save` writes every column of the copy it is given, so a copy read
- * before someone else's change puts the old values back. It is for a row this
- * method has locked; a new row says `insert`.
+ * before someone else's change puts the old values back. So does an `update`
+ * that is given the whole record. Both are for a row this method has locked; a
+ * new row says `insert`.
  */
 import { isApi, isProduction } from './support/paths.mjs';
 import {
@@ -17,6 +18,14 @@ import {
 const isTypeOrm = (call, names) =>
   /^super\b|\bmanager\.save\(/.test(call.getText()) || Boolean(entityOf(call, names));
 
+/** The whole record a mapper makes, on its own or with a column beside it: `{ ...toRecord(note), at }`. */
+const WHOLE_RECORD = /^(\{\s*\.\.\.)?(\w+\.)*(toPersistence|toRecord)\(/;
+
+/** `.update({ id }, this.mapper.toPersistence(note))`, `.set(…)` and `.upsert(…)` of the same. */
+const writesWholeRecord = (call) =>
+  /^(update|set|upsert)$/.test(calledName(call)) &&
+  call.arguments.some((given) => WHOLE_RECORD.test(given.getText()));
+
 /** On a manager the method was given, the transaction and its lock are the caller's. */
 function isCallers(call, method) {
   const takesManager = method.parameters.some(({ type }) => type?.getText() === 'EntityManager');
@@ -30,10 +39,12 @@ export default {
   file(file) {
     const names = namesIn(file.source);
     for (const call of methodCallsIn(file.source)) {
-      if (calledName(call) !== 'save' || !isTypeOrm(call, names)) continue;
+      const isSave = calledName(call) === 'save' && isTypeOrm(call, names);
+      if (!isSave && !writesWholeRecord(call)) continue;
       const method = functionAround(call);
       if (!method || takesLock(method) || isCallers(call, method)) continue;
-      file.hit(call, '`save` on a row this method has not locked');
+      const what = isSave ? '`save`' : 'every column written';
+      file.hit(call, `${what} on a row this method has not locked`);
     }
   },
 };

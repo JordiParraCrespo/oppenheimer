@@ -2,8 +2,8 @@
  * Every failure a route can answer with is on its controller: a client learns
  * from the API reference which codes it has to handle, and from nowhere else.
  *
- * What is compared with the controller is what it and the handlers it sends to
- * raise by name, and what a function they call raises whatever it is given.
+ * What is compared with the controller is what it, its guard and the handlers it
+ * sends to raise by name, and what a function they call raises whatever it is given.
  * What an entity, a port or an injected class refuses stays a reviewer's.
  */
 import { basename } from 'node:path';
@@ -11,11 +11,13 @@ import ts from 'typescript';
 import { withoutCasts } from './support/casts.mjs';
 import { handlerOf, importedPaths } from './support/imports.mjs';
 import { isProduction } from './support/paths.mjs';
-import { nodesUnder } from './support/statements.mjs';
+import { nodesUnder, propertyOf } from './support/statements.mjs';
 
 const API = 'apps/api/src';
 /** Where `ApiAuthProblemResponses` is, the one documenting decorator from outside the API. */
 const GUARD_DECORATOR = 'packages/backend/core/src/decorators/api-problem-response.decorator.ts';
+/** The guard that refuses a caller; `OptionalApiAuthGuard` lets one with no credential in. */
+const GUARD = /^@UseGuards\([^)]*\bApiAuthGuard\b/;
 
 const NO_WORKSPACE = { status: 400, code: 'TENANT_001' };
 const MALFORMED_CURSOR = { status: 400, code: 'GENERIC.ARGUMENT_INVALID' };
@@ -37,8 +39,7 @@ function catalogEntries({ statements }) {
 
 /** What an entry answers with. A code that is no plain text is known by what is written there. */
 function failureIn(entry) {
-  const under = (key) =>
-    propertiesOf(entry).find(({ name }) => name.getText() === key)?.initializer;
+  const under = (key) => propertyOf(withoutCasts(entry), key)?.initializer;
   const code = under('code');
   return { status: under('httpStatus')?.getText(), code: code?.text ?? code?.getText() };
 }
@@ -192,6 +193,10 @@ export default {
         hit(at ?? raise, `${status} ${code}, raised by ${raise.getText()} (${placeOf(raise)})`);
       }
     };
+    const guard = nodesUnder(source, ts.isDecorator).find((node) => GUARD.test(node.getText()));
+    if (guard && !text.includes('@ApiAuthProblemResponses(')) {
+      hit(guard, 'the 401 and 403 of its guard, which `@ApiAuthProblemResponses()` documents');
+    }
     report(raisedIn(source, facts.failures));
     for (const { message, handler } of sentBy(source, facts)) {
       report(raisedIn(handler, facts.failures), message);

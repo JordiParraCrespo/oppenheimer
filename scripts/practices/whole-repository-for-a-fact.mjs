@@ -12,7 +12,19 @@ import { moduleOf } from './support/tables.mjs';
 /** `bots/bot`, of a repository port and of the entity it stores alike. */
 const aggregateOf = (path) => `${moduleOf(path)}/${basename(path).split('.')[0]}`;
 
-/** The repository ports of other modules that a file takes, and what it calls on each. */
+/** What a file calls on a port it holds, and what it names in `Pick<BotRepositoryPort, 'findForTurn'>`. */
+function methodsTaken(port, text) {
+  const picked = text.match(new RegExp(`\\bPick<\\s*${port},([^>]*)>`))?.[1] ?? '';
+  return [...methodsCalledOn(port, text), ...(picked.match(/\w+/g) ?? [])];
+}
+
+/** The line that takes it, which is the one with `Pick<` where the formatter broke that. */
+function lineTaking(port, text) {
+  const at = text.search(new RegExp(`(: |\\bPick<\\s*)${port}\\b`));
+  return text.slice(0, at).split('\n').length;
+}
+
+/** The repository ports of other modules that a file takes, and what it takes them for. */
 function portsTaken(source) {
   return [...importedPaths(source)]
     .filter(([port]) => port.endsWith('RepositoryPort'))
@@ -20,7 +32,7 @@ function portsTaken(source) {
     .map(([port, path]) => ({
       port,
       aggregate: aggregateOf(path),
-      methods: methodsCalledOn(port, source.text),
+      methods: methodsTaken(port, source.text),
     }));
 }
 
@@ -41,7 +53,7 @@ function surveyAggregates(tree, { parse }) {
 
 export default {
   rule: 'apps/api/CONTRIBUTING.md#2. Dependencies between modules',
-  fix: 'Take a port that answers this and nothing else, from its owner: an interface in the owner’s `application/` and a token it exports, as `UserLookupPort` and `USER_LOOKUP` in `apps/api/src/users/`. Use the one that is there, or add it there.',
+  fix: 'Take a port that answers this and nothing else, from its owner: an interface in the owner’s `application/` and a token it exports, as `UserLookupPort` and `USER_LOOKUP` in `apps/api/src/users/`. Use the one that is there, or add it there. A `Pick` counts where the owner makes it and gives it a token, as `ArtifactCountReader` in `apps/api/src/artifacts/`.',
   reads: (path) => isApi(path) && isProduction(path),
   prepare: surveyAggregates,
   file(file) {
@@ -49,8 +61,8 @@ export default {
     for (const { port, aggregate, methods } of portsTaken(file.source)) {
       // With no entity beside it, as `bot-ledger` has none, a port is a reader already.
       if (!aggregates.has(aggregate) || written.has(writingOf(file.path, aggregate))) continue;
-      const line = file.lines.findIndex((text) => text.includes(`: ${port}`)) + 1;
-      if (methods.length > 0) file.hit(line, `all of \`${port}\`, to call \`${methods[0]}\``);
+      if (methods.length === 0) continue;
+      file.hit(lineTaking(port, file.text), `another module’s \`${port}\`, for \`${methods[0]}\``);
     }
   },
 };

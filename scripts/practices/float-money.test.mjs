@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findHits } from '../check-practices.mjs';
 import practice from './float-money.mjs';
-import { linesIn, memoryTree } from './support/harness.mjs';
+import { linesIn, saidIn } from './support/harness.mjs';
 
 const at = (text, path = 'apps/api/src/projects/domain/project-budget.policy.ts') =>
   linesIn(practice, path, text);
@@ -64,7 +63,7 @@ const width = (spentUsd / budgetUsd) * BAR_WIDTH_PX;`;
 test('a sum over several lines is quoted on one, and a long one is cut', () => {
   const saysOf = (sum) => {
     const path = 'apps/api/src/projects/domain/project-budget.policy.ts';
-    return findHits([practice], memoryTree({ [path]: `const leftUsd = ${sum};` }))[0].what;
+    return saidIn(practice, { [path]: `const leftUsd = ${sum};` })[0];
   };
   const says = (sum) => `money worked out as a float: \`${sum}\``;
   assert.equal(saysOf('budgetUsd -\n  spentUsd'), says('budgetUsd - spentUsd'));
