@@ -18,12 +18,14 @@ test('the pipeline, the lockfile and the workflow still force a full run', () =>
   }
 });
 
-test('a repo check the lint job runs, or its test, selects nothing', () => {
+test('a repo check the lint job runs, or its test, forces no full run', () => {
   const files = [
     'scripts/check-feature-flags.mjs',
     'scripts/check-feature-flags.test.mjs',
     'scripts/check-api-structure.mjs',
     'scripts/check-dependency-map.test.mjs',
+    'scripts/dependency-map.json',
+    'scripts/environment-coverage.test.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
 });
@@ -33,8 +35,11 @@ test("the frontend's checks and their helpers select nothing", () => {
     'scripts/check-frontend-structure.mjs',
     'scripts/check-frontend-structure.test.mjs',
     'scripts/check-react-compiler.mjs',
+    'scripts/frontend-structure-debt.mjs',
     'scripts/skeleton-slab-debt.mjs',
+    'scripts/list-reads.mjs',
     'scripts/query-state-slots.test.mjs',
+    'scripts/reading-hooks.mjs',
     'scripts/ui-catalog.mjs',
   ];
   assert.deepEqual(classify(files), { global: [], lintOnly: files, owners: [] });
@@ -81,6 +86,35 @@ test('the API client check selects the client it reads, not everything', () => {
       file,
     );
   }
+});
+
+const TYPED_PROMPTS =
+  'apps/runner/internal/sessions/adapters/transcript/testdata/typed-prompts.json';
+
+test('a file that tests outside its package read selects the packages of those tests', () => {
+  // Otherwise the branch that breaks such a test is green, and `main` is the first to fail.
+  for (const [file, owners] of [
+    ['apps/docs/docs/errors.md', ['@oppenheimer/api', '@oppenheimer/runner']],
+    ['apps/web/nginx.conf', ['@oppenheimer/api']],
+    ['deploy/dev/monitoring/prometheus/api.rules.yaml', ['@oppenheimer/api']],
+    [TYPED_PROMPTS, ['@oppenheimer/api']],
+    ['apps/mobile/global.css', ['@oppenheimer/frontend-mobile']],
+    ['apps/web-showcase/src/lib/toc.ts', ['@oppenheimer/design-system-web']],
+    ['packages/frontend/web/package.json', ['@oppenheimer/tsconfig']],
+    ['packages/shared/package.json', ['@oppenheimer/tsconfig']],
+    ['packages/backend/core/package.json', ['@oppenheimer/tsconfig']],
+    ['packages/backend/ddd/package.json', ['@oppenheimer/tsconfig']],
+    ['packages/shared/src/sessions/question-keys.ts', ['@oppenheimer/e2e']],
+  ]) {
+    assert.deepEqual(classify([file]), { global: [], lintOnly: [], owners }, file);
+  }
+  // The lint job runs this one, and a spec of the API's reads it.
+  const both = 'scripts/check-api-structure.test.mjs';
+  assert.deepEqual(classify([both]), {
+    global: [],
+    lintOnly: [both],
+    owners: ['@oppenheimer/api'],
+  });
 });
 
 test('a check the test job runs is not taken for a lint-only one', () => {

@@ -1,15 +1,15 @@
 /**
  * What a changed file means for a CI run, by path alone. `affected.mjs` asks
- * Turborepo about every file a package owns; these are the files no package
- * owns, sorted into three kinds:
+ * Turborepo about every file a package owns; these are the files that no package
+ * owns, or that count for more than the package they are in, of three kinds:
  *
  *   global     something every job relies on (the workflow, the lockfile,
  *              the Docker context, the CI scripts themselves): a full run
- *   lint-only  what only the lint job runs or reads (a repo check, a hook of an
- *              agent's session, an eval's fixtures): changing one selects no
- *              package
- *   owned      a root script that only one package's step runs: changing it
- *              selects that package, as an edit inside it would
+ *   lint-only  what the lint job runs or reads (a repo check, a hook of an
+ *              agent's session, an eval's fixtures): changing one forces no
+ *              full run, and selects no package that does not own it too
+ *   owned      what a package's steps run or read outside that package:
+ *              changing it selects each such package, as an edit inside it would
  *
  * A path in none of them is left to Turborepo, which ignores what it does not
  * attribute to a package.
@@ -60,47 +60,69 @@ export const isTool = (file) =>
   !RECORDS.test(file) && TOOL_PATHS.some((pattern) => pattern.test(file));
 
 /**
- * Read only by the lint job, which runs every time: the repo checks and their
- * tests, the tools above, and the evals' cases. A change here runs lint and
- * selects nothing else.
+ * Run or read by the lint job, which runs every time: the repo checks and their
+ * tests, the tools above, and the evals' cases. A change here forces no full run,
+ * and selects a package only where `OWNED_PATHS` has a row for it too.
  */
 export const LINT_ONLY_PATHS = [
   ...TOOL_PATHS,
   /^scripts\/check-(api-structure|feature-flags|product-sync|prompt-strings)(\.test)?\.mjs$/,
   /^scripts\/check-(dependency-map|frontend-structure|react-compiler|singletons)(\.test)?\.mjs$/,
-  /^scripts\/dependency-map\.json$/,
-  /^scripts\/(query-state-slots|skeleton-shape|skeleton-slab-debt|ui-catalog)(\.test)?\.mjs$/,
+  /^scripts\/(dependency-map\.json|environment-coverage\.test\.mjs)$/,
+  /^scripts\/(frontend-structure-debt|skeleton-slab-debt)\.mjs$/,
+  /^scripts\/(list-reads|query-state-slots|reading-hooks|skeleton-shape|ui-catalog)(\.test)?\.mjs$/,
   /^scripts\/evals\//,
 ];
 
-/** Root scripts that one package's step runs, and that package. */
+/**
+ * What a package's steps run or read outside that package, and each package that
+ * does. Without a row the branch that breaks such a step is green, and `main` is not.
+ * One has none: the type check of `e2e` reads the console's `terminal-runtime.ts`,
+ * and a row would start the API's whole e2e suite for it.
+ */
 export const OWNED_PATHS = [
   // `First-load budgets`, a step of the web app's.
   [/^scripts\/check-bundle-size\.mjs$/, '@oppenheimer/web'],
   // `API document and client are current`. The client's, not the API's: the
   // plan runs it for the API only when `apiSuites` holds, which this file never sets.
   [/^scripts\/check-api-client(\.test)?\.mjs$/, '@oppenheimer/api-client'],
+  // The API and the runner each have a test that looks up their error codes in this page.
+  [/^apps\/docs\/docs\/errors\.md$/, '@oppenheimer/api', '@oppenheimer/runner'],
+  // The API's spec on access logs runs each path that holds a secret through the map in this file.
+  [/^apps\/web\/nginx\.conf$/, '@oppenheimer/api'],
+  // Another spec of the API's holds that each metric which a dashboard or an alert names is there.
+  [/^deploy\/dev\/monitoring\/(grafana|prometheus)\//, '@oppenheimer/api'],
+  // The API reads what a person typed as the runner does, by the same cases.
+  [/^apps\/runner\/.*\/typed-prompts\.json$/, '@oppenheimer/api'],
+  // The kit's theme says in code what these classes say in CSS.
+  [/^apps\/mobile\/global\.css$/, '@oppenheimer/frontend-mobile'],
+  // The test of the web design system asks the gallery whether it shows each component.
+  [/^apps\/web-showcase\/src\//, '@oppenheimer/design-system-web'],
+  // The test of the packages' import rules puts these manifests around its fixtures.
+  [
+    /^packages\/(backend\/(core|ddd)|frontend\/[\w-]+|agents-sdk|shared)\/package\.json$/,
+    '@oppenheimer/tsconfig',
+  ],
+  // A spec of the API's asks this test whether it still tries a rule that has no case there.
+  [/^scripts\/check-api-structure\.test\.mjs$/, '@oppenheimer/api'],
+  // The type check of `e2e` reads it by its path, so nothing in its manifest says so.
+  [/^packages\/shared\/src\/sessions\/question-keys\.ts$/, '@oppenheimer/e2e'],
 ];
 
 /**
  * Sorts the changed files. `global` is the files that force a full run,
- * `owners` the packages the owned scripts select, `lintOnly` the files that
- * select nothing.
+ * `owners` the packages that the owned files select, `lintOnly` the files that
+ * the lint job reads and that force no full run.
  */
 export function classify(changed) {
   const global = [];
   const lintOnly = [];
   const owners = new Set();
   for (const file of changed) {
-    if (LINT_ONLY_PATHS.some((re) => re.test(file))) {
-      lintOnly.push(file);
-      continue;
-    }
-    const owned = OWNED_PATHS.find(([re]) => re.test(file));
-    if (owned) {
-      owners.add(owned[1]);
-      continue;
-    }
+    const [, ...readers] = OWNED_PATHS.find(([re]) => re.test(file)) ?? [];
+    for (const reader of readers) owners.add(reader);
+    if (LINT_ONLY_PATHS.some((re) => re.test(file))) lintOnly.push(file);
+    if (readers.length > 0 || lintOnly.includes(file)) continue;
     if (GLOBAL_PATHS.some((re) => re.test(file))) global.push(file);
   }
   return { global, lintOnly, owners: [...owners].sort() };

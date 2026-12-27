@@ -307,6 +307,7 @@ const isOurs = (file) => isTool(file) || /^scripts\/(ci|evals)\//.test(file);
 test('a change of the console runs those tests of our tools that read the repository, and no other', () => {
   const quick = new Set([
     '.agents/hooks/arch-check.packages.test.mjs',
+    '.agents/hooks/cloud-chat.copies.test.mjs',
     '.agents/hooks/rules-first.tables.test.mjs',
     'scripts/practices/ledgers.test.mjs',
     'scripts/practices/questions.test.mjs',
@@ -325,6 +326,12 @@ test('a change of the console runs those tests of our tools that read the reposi
       const run = [...testsIn(planFor(file, options))];
       assert.deepEqual(new Set(run.filter(isOurs)), quick, file);
     }
+});
+
+// Regression: the check of `.env.example` ran with the API's tests, so the branch that took out the last
+// read of a variable in the console was green, and `main` was not.
+test('a change of the console runs the check of `.env.example`', () => {
+  assert.ok(testsIn(planFor(COMPONENT)).has('scripts/environment-coverage.test.mjs'));
 });
 
 /** The tests that a branch of the console leaves out: they wait for a change of what they test. */

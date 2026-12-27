@@ -14,8 +14,9 @@ const EXTENDED = [
 
 /** Files that decide what passes. A feature does not edit them. */
 const GUARDS = [
-  /^scripts\/(check-|ci\/|.*budget|.*-debt|control-height|list-reads|query-state-slots|skeleton-shape|ui-catalog)/,
+  /^scripts\/(check-|ci\/|.*budget|.*-debt|control-height|list-reads|query-state-slots|reading-hooks|skeleton-shape|ui-catalog)/,
   /^scripts\/(practices\/(?!README)|practice-review|rules-held|stale-sentences|tests-prove)/,
+  /^scripts\/environment-coverage/,
   /(^|\/)\.dependency-cruiser\.cjs$/,
   /^biome(\.json|-plugins\/)/,
   /^\.agents\/hooks\//,

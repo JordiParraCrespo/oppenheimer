@@ -52,8 +52,9 @@ const STACK_UP = 'services/stack up';
 
 /**
  * @param {object} selection  `affected.mjs`'s outputs: scope, packages,
- *   filters, lintOnly (the changed files only the lint job reads), apiSuites
- *   (false when the API is affected only through copy it never reads)
+ *   filters, lintOnly (the changed files that the lint job reads and that force
+ *   no full run), apiSuites (false when nothing that the API's suites check has
+ *   changed)
  * @param {object} options  dirty: lint only, on uncommitted work; skip: jobs
  *   left out; env: the environment (`CI_EXTENSION_IN_DOCKER`, and
  *   `GITHUB_ACTIONS`, which caps the unit tests' concurrency and leaves out
@@ -117,7 +118,8 @@ export function plan(
   add('lint', 'Comment standard', 'pnpm', ['check:comments']);
   // The written rules a script can see (`scripts/practices/`), against ledgers of
   // the old breaches; and that every rule says what holds it (`rules-held.mjs`).
-  // With them, the tests of our tools that read the repository: any branch can break one.
+  // With them, the check of `.env.example` and the tests of our tools that read the
+  // repository: any branch can break one.
   add('lint', 'Practices', 'pnpm', ['check:practices']);
   if (toolsChanged) {
     // The practices one by one, the review step and the list of sentences that may be out of date.
