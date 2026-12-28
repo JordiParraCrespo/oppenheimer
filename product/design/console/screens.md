@@ -269,8 +269,9 @@
   composer keeps what was chosen for the last agent, but only the controls the picked
   agent has go into the request, so a blank terminal is created with no
   permission level at all rather than one carried over, and the API
-  records none. The option set is read off the catalog entry once
-  (`launchControlsFor`), not one predicate per control. Chips remember last choice. Every chip filters (a search row, an empty
+  records none. Whether an agent takes a level is read off its catalog
+  entry (`agentTakesPermission`, beside the catalog), never listed in a
+  screen. Chips remember last choice. Every chip filters (a search row, an empty
   line). The repository chip holds one repository in the MVP (`../foundations/scope.md`);
   picking another replaces it. **Changed 2026-10-26:** it holds up to five
   (`../foundations/scope.md`), and a sixth pick replaces the oldest. Every chip lists its current
