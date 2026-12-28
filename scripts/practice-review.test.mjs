@@ -470,7 +470,7 @@ describe('the repository’s questions', () => {
       'apps/api/src/mail/database/mail-send.repository.ts': "        status: 'scheduled',",
       'apps/api/src/projects/database/project.repository.ts': '      .addOrderBy(ORDER.id, "ASC")',
       'apps/runner/internal/host/adapters/system/prober.go': '\tdefer cancel()',
-      'apps/web/src/features/hosts/sections/host-list.tsx': '        disabled={isSaving}',
+      'apps/web/src/hosts/screens/hosts-settings/rename-host.tsx': '        disabled={isSaving}',
       'packages/shared/src/schemas/project.schema.ts': '  .max(PROJECT_NAME_MAX)',
       'deploy/dev/compose.yml': '    mem_limit: 512m',
     };
@@ -492,7 +492,7 @@ describe('the repository’s questions', () => {
     }
     for (const path of [
       'packages/frontend/consumer/src/modules/automations/trigger-words.ts',
-      'apps/web/src/features/automations/components/schedule-preview.tsx',
+      'apps/web/src/automations/dialogs/automation/schedule-step/schedule-preview.tsx',
     ]) {
       const asked = raised(path, ['  const next = new Date();']);
       assert.ok(asked.includes('one-instant-and-the-readers-day'), path);
@@ -516,7 +516,7 @@ describe('the repository’s questions', () => {
 
   // Regression: a field that is saved as one types had a pattern that no line of ours matched any more.
   it('ask what a late answer changes where a field is saved, sent or updated after a pause', () => {
-    const path = 'apps/web/src/features/projects/forms/rename-project-form.tsx';
+    const path = 'apps/web/src/projects/dialogs/rename-project/rename-project-form.tsx';
     for (const act of ['saveDraft()', 'rename.mutate(draft)', 'update(draft)']) {
       const line = `  const timer = setTimeout(() => ${act}, SAVE_AFTER_MS);`;
       assert.ok(raised(path, [line]).includes('older-answer-changes-nothing'), line);
@@ -555,7 +555,7 @@ describe('the repository’s questions', () => {
       ['scripts/check-frontend-structure.mjs', "    allow: ['public', 'hosts'],"],
       ['scripts/check-frontend-structure.mjs', "const GROUND_OWNERS = ['public', 'hosts'];"],
       ['scripts/control-height-debt.mjs', '      count: 2,'],
-      ['scripts/skeleton-slab-debt.mjs', "  ['apps/web/src/features/bots/bot-page.tsx', 1],"],
+      ['scripts/skeleton-slab-debt.mjs', "  ['apps/web/src/bots/screens/bot-page.tsx', 1],"],
       ...['web', 'mobile'].map((kit) => [
         `packages/frontend/design-system/${kit}/scripts/check-exports.mjs`,
         "const NOT_PUBLISHED = new Set(['old.tsx']);",
@@ -622,6 +622,8 @@ describe('the repository’s questions', () => {
       ['packages/frontend/design-system/mobile/oxlint.design.json', '    "no-raw-color": "off"'],
       ['scripts/practices/read-per-row.mjs', 'const READS = /^(find|get)/;'],
       ['scripts/practices/support/statements.mjs', '  /^(find|get)/,'],
+      ['scripts/react-effects.mjs', "const HOMES = ['packages/frontend/web/src/hooks.ts'];"],
+      ['scripts/module-layout.mjs', '  if (SHARED.includes(group)) return null;'],
     ]) {
       assert.deepEqual(raisedOnExcuses(path, [line]), ASKED, `${path} gains ${line}`);
       assert.deepEqual(raisedOnExcuses(path, [], [line]), ASKED, `${path} loses ${line}`);
@@ -648,21 +650,21 @@ describe('the repository’s questions', () => {
     }
   });
 
-  // Regression: a dialog and a section with an action were added to a screen that had its spec,
+  // Regression: a dialog and a pane with an action were added to a screen that had its spec,
   // and nobody asked for the steps that use them.
   it('ask for an end-to-end spec of a new part of a screen as of a new one', () => {
     const asksForOne = (path, line) =>
       raised(`apps/web/src/${path}`, [line]).includes('screen-has-a-spec-that-uses-it');
     const added = {
       'routes/_authenticated/bots.tsx': "export const Route = createFileRoute('/bots')({",
-      'features/bots/screens/bots-screen.tsx': 'export function BotsScreen() {',
-      'features/bots/sections/goal-section.tsx': 'export function GoalSection() {',
-      'features/bots/dialogs/pause-dialog.tsx': 'export function PauseDialog() {',
+      'bots/screens/bots.tsx': 'export function BotsScreen() {',
+      'bots/screens/bot-chat/bot-goal/bot-goal.tsx': 'export function BotGoal() {',
+      'bots/dialogs/pause-bot.tsx': 'export function PauseBotDialog() {',
+      'bots/tables/goals-table/goals-table.tsx': 'export function GoalsTable() {',
     };
     for (const [path, line] of Object.entries(added)) assert.ok(asksForOne(path, line), path);
-    const section = 'features/bots/sections/goal-section.tsx';
-    assert.ok(!asksForOne(section, '  <Button onClick={pause}>'));
-    assert.ok(!asksForOne(section, 'function GoalRow() {'));
-    assert.ok(!asksForOne('features/bots/components/bot-row.tsx', 'export function BotRow() {'));
+    const pane = 'bots/screens/bot-chat/bot-goal/bot-goal.tsx';
+    assert.ok(!asksForOne(pane, '  <Button onClick={pause}>'));
+    assert.ok(!asksForOne(pane, 'function GoalRow() {'));
   });
 });

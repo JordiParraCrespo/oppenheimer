@@ -51,7 +51,7 @@ describe('discoverPackages', () => {
   write('apps/api/package.json', '{"name":"@x/api"}');
   write(
     'apps/console/.dependency-cruiser.cjs',
-    "module.exports = require('@oppenheimer/tsconfig/depcruise/frontend-app.cjs')({})",
+    "module.exports = require('@oppenheimer/tsconfig/depcruise/frontend-app.cjs')({ units: require('./units.cjs') })",
   );
   write('node_modules/x/.dependency-cruiser.cjs', '');
   write('.gitignore', 'node_modules\n');
@@ -77,6 +77,7 @@ describe('discoverPackages', () => {
       'apps/console/src',
       'apps/console/.dependency-cruiser.cjs',
       'packages/tsconfig/depcruise',
+      'apps/console/units.cjs',
     ]);
     assert.equal(app.frontend, true);
   });

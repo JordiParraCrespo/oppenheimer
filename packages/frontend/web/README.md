@@ -6,14 +6,15 @@ layout, form plumbing, theming, i18n, analytics and browser glue. It is
 source-exported (`main` points at `src/index.ts`), so the app's Vite build
 compiles it and tree-shakes what it does not use.
 
-The kit is organised by concern, not by kind: `src/<concern>/<kind>/`, where a
-kind is `components/`, `dialogs/`, `hooks/` or `lib/`. A concern imports another only
-through that concern's `index.ts`, and the concerns are layered — `platform`,
-`theme`, `i18n`, `analytics`, `error-reporting`, `forms`, `markdown`, `dictation`, `chat`, `desktop`, `visual`,
-`stats` and `launch` are leaves, `layout` and
-`pairing` build on them, `shell` and `auth` sit on top. The kit imports the
+The kit is organised by concern, not by kind: `src/<concern>/<kind>/`, with only
+the kind directories it needs of `components/`, `dialogs/`, `hooks/` and `lib/`.
+A concern imports another only through that concern's `index.ts`, and the
+concerns are layered — `platform`, `theme`, `i18n`, `analytics`,
+`error-reporting`, `forms`, `markdown`, `dictation`, `chat`, `desktop`, `visual`,
+`stats` and `launch` are leaves, `layout` and `pairing` build on them, `shell`
+and `auth` sit on top. The kit imports the
 design system and `@oppenheimer/frontend-core`, never a product package: a
-component that needs a product hook is a feature in an app, not kit.
+component that needs a product hook belongs to a module of an app, not kit.
 
 ## What it exports
 
@@ -26,7 +27,7 @@ names the concern and what to reach for first.
 - **auth** — `AuthLayout`, the split screen around sign-in and onboarding.
 - **layout** — `QueryState`, the boundary of a Suspense read, its loading,
   failed and loaded states as composed slots (`QueryState.Pending`, `.Error`
-  with Try again, `.Data` around the section that reads); `ConfirmDialog`
+  with Try again, `.Data` around the component that reads); `ConfirmDialog`
   for the destructive confirm.
 - **forms** — `ErrorAlert` for an inline failure and `notifySuccess(key)` for
   a success toast (a `toasts.*` key, so its copy lives in one place; when to
@@ -62,7 +63,7 @@ i18next at import, and `src/markdown/lib/math.ts` loads KaTeX's stylesheet.
 
 ## How to use it
 
-`apps/web/src/features/auth/forms/login-form.tsx` builds its form out of the
+`apps/web/src/auth/screens/login/login-form.tsx` builds its form out of the
 kit:
 
 ```tsx

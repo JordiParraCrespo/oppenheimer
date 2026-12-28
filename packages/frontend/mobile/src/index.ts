@@ -8,7 +8,7 @@
  * Nothing here imports a product package.
  *
  * `auth` is the one concern on top: it is the chrome both apps' sign-in screens
- * share, and it reaches down into `theme`, `forms` and `i18n`.
+ * share, and it reaches down into `platform`, `theme`, `forms` and `layout`.
  *
  * Two modules run code at import time and are imported for that on their own:
  * `@oppenheimer/frontend-mobile/polyfills` (first thing in the entry file) and

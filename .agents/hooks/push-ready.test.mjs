@@ -55,7 +55,7 @@ describe('what a push waits for', () => {
   });
 
   it('fails with what each guard would say, but for one that is switched off', () => {
-    commit('apps/web/src/features/hosts/sections/host-list.tsx');
+    commit('apps/web/src/hosts/screens/hosts-settings/host-list.tsx');
     assert.deepEqual(asked(), [1, 'screenshots', 'checks']);
     assert.deepEqual(asked({ OPPENHEIMER_VERIFY_GUARD: 'off' }), [1, 'screenshots']);
     assert.deepEqual(asked({ OPPENHEIMER_SCREENSHOT_GUARD: 'off' }), [1, 'checks']);

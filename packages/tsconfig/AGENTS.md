@@ -31,7 +31,9 @@ the same way.
   than adding per-app overrides upstream.
 - A new rule in `depcruise/` needs a breach in the `leaky` fixture of its
   configuration and a line in `depcruise/package-rules.test.mjs`, which fails
-  without one.
+  without one. A rule for the console's modules (`moduleRules` in
+  `frontend-app.cjs`) has its case in `scripts/module-boundaries.test.mjs`
+  instead, which fails without one too.
 
 The dependency-cruiser factories in `depcruise/` are described in [`.agents/rules/frontend-architecture.md`](../../.agents/rules/frontend-architecture.md),
 except `backend-package.cjs`, which is [`.agents/rules/backend-packages.md`](../../.agents/rules/backend-packages.md) ("Imports"),

@@ -35,7 +35,7 @@ const isOnAField = ({ parent: { parent: element, properties } }) =>
 
 export default {
   rule: '.agents/rules/edge-cases.md#Keyboard input',
-  fix: 'Leave the key to the input method first: `if (event.nativeEvent.isComposing) return;`, as the note in `apps/web/src/features/sessions/components/chat-permission-card.tsx` does. The composer asks it in the condition (`packages/frontend/design-system/web/src/internal/composer-send.tsx`).',
+  fix: 'Leave the key to the input method first: `if (event.nativeEvent.isComposing) return;`, as the note in `apps/web/src/sessions/session-chat/session-chat-send/chat-permission-card.tsx` does. The composer asks it in the condition (`packages/frontend/design-system/web/src/internal/composer-send.tsx`).',
   reads: (path) => isClient(path) && isProduction(path),
   file({ source, hit }) {
     const names = namesIn(source);

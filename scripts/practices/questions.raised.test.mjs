@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { questionsIn, raisedBy } from '../../.agents/hooks/verification.mjs';
+import { isIn, questionsIn, raisedBy } from '../../.agents/hooks/verification.mjs';
 
 const QUESTIONS = questionsIn(fileURLToPath(new URL('../..', import.meta.url)));
 
@@ -22,6 +22,26 @@ const GUARD = `${HOSTS}/guards/host.guard.ts`;
 const MIGRATION = 'apps/api/src/database/migrations/1790000000000-host.ts';
 const SHARED = 'packages/shared/src/schemas/host.schema.ts';
 const RUNNER = 'apps/runner/internal';
+
+const CONSOLE = 'apps/web/src/hosts';
+const UNIT = `${CONSOLE}/screens/hosts-settings`;
+/** One file in each place where a module of the console draws: its units, what is private to one, what they share. */
+const DRAWN = [
+  `${CONSOLE}/screens/add-host.tsx`,
+  `${UNIT}/hosts-settings.tsx`,
+  `${UNIT}/host-row.tsx`,
+  `${UNIT}/host-problems/host-problems.tsx`,
+  `${CONSOLE}/tables/hosts-table/hosts-table.tsx`,
+  `${CONSOLE}/tables/host-cell.tsx`,
+  `${CONSOLE}/dialogs/rename-host.tsx`,
+  `${CONSOLE}/dialogs/rename-host/rename-host-form.tsx`,
+  `${CONSOLE}/host-pane/host-pane.tsx`,
+  `${CONSOLE}/components/host-name.tsx`,
+  `${CONSOLE}/forms/host-form.tsx`,
+];
+/** The same for its hooks, and for its plain functions: those of a unit, of one inside it, of the module. */
+const HOOKS = [UNIT, `${UNIT}/host-problems`, CONSOLE].map((at) => `${at}/hooks/use-host-name.ts`);
+const FUNCTIONS = [UNIT, `${UNIT}/host-problems`, CONSOLE].map((at) => `${at}/lib/host-order.ts`);
 
 /** A path or a line for each of these words. */
 const forEachOf = (words, said) => words.split(' ').map(said);
@@ -104,8 +124,11 @@ const ASKED_OF_ANY_CHANGE = {
     'apps/mcp/src/session-tools.ts',
   ],
   'each-piece-is-in-its-layer': [
+    ...DRAWN,
+    ...HOOKS,
+    ...FUNCTIONS,
     'apps/web/src/routes/_authenticated/hosts.tsx',
-    ...forEachOf('features lib providers', (folder) => `apps/web/src/${folder}/hosts/open-host.ts`),
+    ...forEachOf('lib providers', (folder) => `apps/web/src/${folder}/hosts/open-host.ts`),
     ...forEachOf('app features lib', (folder) => `apps/mobile/${folder}/hosts/host-list.tsx`),
     ...forEachOf(
       'core consumer web mobile design-system/web design-system/mobile',
@@ -113,10 +136,10 @@ const ASKED_OF_ANY_CHANGE = {
     ),
   ],
   'screen-is-true-in-every-state': [
-    ...forEachOf(
-      'features lib providers routes',
-      (folder) => `apps/web/src/${folder}/hosts/host-list.tsx`,
-    ),
+    ...DRAWN,
+    ...HOOKS,
+    ...FUNCTIONS,
+    ...forEachOf('lib providers routes', (folder) => `apps/web/src/${folder}/hosts/host-list.tsx`),
     ...forEachOf('app features', (folder) => `apps/mobile/${folder}/hosts/host-list.tsx`),
     ...forEachOf('core consumer', (kit) => `packages/frontend/${kit}/src/modules/hosts/order.ts`),
     ...forEachOf('core consumer', (kit) => `packages/frontend/${kit}/src/react/hosts/use-host.ts`),
@@ -250,10 +273,10 @@ const RAISES = {
         '    const { code, statusCode } = error;',
       ],
     ],
-    [
-      'apps/web/src/features/hosts/dialogs/rename-host.tsx',
+    ...[`${CONSOLE}/dialogs/rename-host.tsx`, ...HOOKS].map((path) => [
+      path,
       ['      if (error.status === 409) setTaken(true);'],
-    ],
+    ]),
   ],
   'two-creates-make-one': [
     [
@@ -360,6 +383,8 @@ const RAISES = {
     ['scripts/practices/count-then-insert.mjs', ['  /^(archive|cancel|create)(?![a-z])/;']],
     ['scripts/practices/support/paths.mjs', ["  !path.includes('/hosts/') &&"]],
     [`${RUNNER}/arch/arch_test.go`, ['var allowedUnderNet = []string{"net/http", "os/exec"}']],
+    ['scripts/react-effects.mjs', ['const COVERED = /^apps\\/web\\/src\\//;']],
+    ['scripts/module-layout.mjs', ["      if (name === 'hosts') continue;"]],
   ],
   'command-to-a-host-can-come-twice': [
     [`${RUNNER}/daemon/link_commands.go`, ['\t\tif subject.CommandID == "" {']],
@@ -419,10 +444,7 @@ const RAISES = {
   'excuse-is-true': [
     ['apps/api/src/app.module.ts', ["    consumer.apply(rawBody).forRoutes('/hooks');"]],
     [RESPONSE, ['  @ApiHideProperty()', '  @ApiExcludeEndpoint()']],
-    [
-      'apps/web/src/features/hosts/components/host-row.tsx',
-      ["  'use no forget';", "  'use no memo';"],
-    ],
+    [`${UNIT}/host-row.tsx`, ["  'use no forget';", "  'use no memo';"]],
   ],
   'exception-in-a-check-is-true': [
     [
@@ -450,24 +472,53 @@ const RAISES = {
     ],
     [
       'scripts/check-frontend-structure.mjs',
-      ["      src: ['features', 'routes', 'utils'],", "    keeps: { '.': ['app', 'utils.ts'] },"],
+      ["      src: ['lib', 'routes', 'utils'],", "    keeps: { '.': ['app', 'utils.ts'] },"],
     ],
   ],
   'state-has-one-home': [
     [
-      'apps/web/src/features/hosts/lib/open-host.ts',
+      `${CONSOLE}/lib/open-host.ts`,
       [
         'export let openHost: string | null = null;',
         'export const useOpenHost = createStore<OpenHost>(empty);',
       ],
     ],
   ],
-  'read-and-state-sit-where-they-are-drawn': [
-    ['apps/web/src/features/hosts/screens/hosts-screen.tsx', ['  useHostEvents(workspaceId);']],
+  'read-and-state-sit-where-they-are-drawn': [...DRAWN, ...HOOKS].map((path) => [
+    path,
+    ['  useHostEvents(workspaceId);'],
+  ]),
+  'file-is-in-its-records-feature': [
+    ...DRAWN.map((path) => [path, ['export function HostRow({ host }: { host: HostEntity }) {']]),
+    ...HOOKS.map((path) => [path, ['export function useHostName(host: HostEntity) {']]),
+    [
+      'apps/web/units.cjs',
+      ["    exposes: ['lib/host-order'],", '    reads: [', "      'host-row',"],
+    ],
+  ],
+  'shell-draws-the-frame': forEachOf('add-host hosts-settings/hosts-settings', (screen) => [
+    `${CONSOLE}/screens/${screen}.tsx`,
+    ["    <PageBar title={t('hosts.title')}>", '    <main className="overflow-auto">'],
+  ]),
+  'surface-is-the-one-the-design-names': DRAWN.map((path) => [
+    path,
+    ['export function HostsTable() {'],
+  ]),
+  'screen-has-a-spec-that-uses-it': [
+    ...DRAWN.map((path) => [path, ['export function HostsTable() {']]),
+    ...HOOKS.map((path) => [path, ['  const rename = useRenameHost({ onSuccess });']]),
   ],
   'effect-joins-something-outside-react': [
+    ...HOOKS.map((path) => [
+      path,
+      forEachOf(
+        'useElement useGlobalEvent useOncePer useOnUnmount useSubscription useTimeout',
+        (hook) => `  ${hook}(note.id, () => read(note));`,
+      ),
+    ]),
+    ['packages/frontend/core/src/react/use-note.ts', ['  useSubscription<Note>(note.id, open);']],
     [
-      'apps/web/src/features/hosts/hooks/use-note.ts',
+      'apps/mobile/features/hosts/hooks/use-note.ts',
       [
         '  }, [note]);',
         "    window.addEventListener('online', read);",
@@ -557,6 +608,21 @@ for (const [id, paths] of Object.entries(ASKED_OF_ANY_CHANGE)) {
   });
 }
 
+// Regression: a question named the folders of a module, and what was one folder deeper went by.
+test('a question on the console is asked in every place where a module can have such a file', () => {
+  const missed = QUESTIONS.flatMap(({ id, paths }) =>
+    [DRAWN, HOOKS, FUNCTIONS]
+      .filter((places) => places.some((path) => isIn(paths, path)))
+      .flatMap((places) => places.filter((path) => !isIn(paths, path)))
+      .map((path) => ({ id, path })),
+  );
+  // The frame around a page is drawn by its screen, and by nothing else in a module.
+  assert.deepEqual(
+    missed.filter(({ id }) => id !== 'shell-draws-the-frame'),
+    [],
+  );
+});
+
 /** Lines that a pattern leaves out on purpose: with them, a question would be raised by nearly every file. */
 const RAISES_NOTHING = {
   'two-creates-make-one': [
@@ -578,7 +644,7 @@ const RAISES_NOTHING = {
     ],
   ],
   'read-and-state-sit-where-they-are-drawn': [
-    'apps/web/src/features/hosts/sections/host-list.tsx',
+    `${UNIT}/host-row.tsx`,
     [
       '  useEffect(() => {',
       '  useLayoutEffect(() => {',

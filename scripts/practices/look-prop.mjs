@@ -40,7 +40,7 @@ function hitLooks({ members }, file) {
 
 export default {
   rule: ".agents/rules/frontend-ui.md#Compose, don't configure",
-  fix: 'Take the part drawn, its look with it, and drop this prop: the caller passes a component that decides both, the way `kind={<WhatsappStatus … />}` does in apps/web/src/features/whatsapp/sections/whatsapp-account-row.tsx.',
+  fix: 'Take the part drawn, its look with it, and drop this prop: the caller passes a component that decides both, the way `kind={<WhatsappStatus … />}` does in apps/web/src/whatsapp/whatsapp-account-row/whatsapp-account-row.tsx.',
   reads: (path) => isProduction(path) && MARKUP.test(path),
   on: { TypeLiteral: hitLooks, InterfaceDeclaration: hitLooks },
 };

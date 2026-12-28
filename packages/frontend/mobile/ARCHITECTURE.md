@@ -23,11 +23,12 @@ compiles it with the app.
 | `analytics` | `ScreenViewTracker` | leaf |
 | `i18n` | the i18next instance, `LOCALE_STORAGE_KEY`, `setLocale`, `LanguageSwitcher`, and — re-exported from `@oppenheimer/frontend-core` — `useLocale` and the date formatters; it reads `platform`'s MMKV store for the saved locale | middle |
 | `layout` | `ErrorBoundary` (it logs what it catches to the console), `AppErrorFallback`, `ScreenErrorFallback` (optional title, message and retrying state) | middle |
-| `auth` | the sign-in chrome: `AuthLayout`, `BrandLogo`, the `Auth*` primitives, `PasswordInput`, `PasswordRequirements`/`PasswordChecklist`, `SocialLoginButtons`, `SignOutButton` (owns `useLogout`), `DeviceAccountRow`, `useDeviceAccounts` and `useDeviceAccountMove`; `LoginForm`, `ForgotPasswordForm`, `ResetPasswordForm`; `ForgotPasswordScreen`, `ResetPasswordScreen` | top |
+| `auth` | the sign-in chrome: `AuthLayout`, the `Auth*` primitives, `PasswordInput`, the provider icons and `SocialLoginButtons`, `useSocialSignIn`, `DeviceAccountRow`, `useDeviceAccounts` and `useDeviceAccountMove`, `newPasswordSchema`; `LoginForm`, `ForgotPasswordForm`, `ResetPasswordForm`; `ForgotPasswordScreen`, `ResetPasswordScreen` | top |
 
 `auth` is the one concern on top, and it is on top because it is the one that
-composes: it frames a screen with the wordmark, the theme pill and the
-language switch, so it reaches `theme`, `forms` and `i18n` at once. It is the
+composes: its forms are built on `forms`, its buttons take their colours from
+`theme`, and the accounts signed in on the phone come from `platform` and are
+drawn with `layout`. It is the
 mobile half of `@oppenheimer/frontend-web`'s concern of the same name — same names,
 same type ramp, same rhythm — so a change to how sign-in looks is one decision
 made twice rather than two designs drifting apart.

@@ -12,5 +12,4 @@ export const STRUCTURE_DEBT = new Map([
     ['one-component-per-file', 'later-failure-is-said'],
   ],
   ['apps/mobile/features/bots/sections/bot-transcript.tsx', ['later-failure-is-said']],
-  ['apps/web/src/features/projects/components/project-dialog-shell.tsx', ['dialogs-in-dialogs']],
 ]);

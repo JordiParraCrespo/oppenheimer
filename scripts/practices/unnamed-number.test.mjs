@@ -80,7 +80,7 @@ test('how many rows are asked for is a hit, and how often a route may be called 
     [],
   );
   // `scripts/list-reads.mjs` asks why this one stays as small.
-  const inConsole = 'apps/web/src/features/bots/sections/bot-activity-panel.tsx';
+  const inConsole = 'apps/web/src/bots/bot-chat-body/bot-usage-card/bot-usage-card.tsx';
   assert.deepEqual(at("const WATCHED = { status: 'active', limit: 3 };", inConsole), []);
   assert.deepEqual(at('rows.limit(50);\ntake(rows, 50);', inConsole), [1, 2]);
 });

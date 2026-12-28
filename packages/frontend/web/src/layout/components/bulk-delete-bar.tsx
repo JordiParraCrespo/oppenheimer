@@ -7,7 +7,7 @@ import type { MultiSelection } from '../hooks/use-multi-selection';
  * The bar at the foot of a grid while cards are picked for a delete: how many,
  * Select all (or none), Delete and the way out. It draws only while anything
  * is picked. Projects and Artifacts share it, so every bulk delete reads and
- * answers the same; the feature names what is picked and opens its dialog.
+ * answers the same; the module names what is picked and opens its dialog.
  */
 export function BulkDeleteBar({
   selection,

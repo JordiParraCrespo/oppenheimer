@@ -45,16 +45,34 @@ describe('what a change is asked for', () => {
       '.agents/rules/testing-backend.md',
       READABLE,
     ],
-    'apps/web/src/features/bots/sections/bot-list.tsx': [
+    'apps/web/src/bots/screens/bots/bot-list.tsx': [
       'apps/web/ARCHITECTURE.md',
       '.agents/rules/frontend-ui.md',
       '.agents/rules/interface-design.md',
     ],
-    'apps/web/src/features/bots/hooks/use-bots.ts': [
+    'apps/web/src/bots/screens/bots/hooks/use-bots.ts': [
       'apps/web/ARCHITECTURE.md',
       '.agents/rules/client-state.md',
       '.agents/rules/frontend-architecture.md',
     ],
+    'apps/web/src/bots/dialogs/rename-bot/rename-bot-form.tsx': [
+      'apps/web/ARCHITECTURE.md',
+      '.agents/rules/forms.md',
+      '.agents/rules/frontend-ui.md',
+    ],
+    'apps/web/src/bots/__tests__/bot-list.spec.tsx': [
+      '.agents/rules/testing-frontend.md',
+      READABLE,
+    ],
+    'packages/frontend/consumer/src/react/__tests__/bots.spec.tsx': [
+      '.agents/rules/testing-frontend.md',
+      READABLE,
+    ],
+    'packages/frontend/web/src/desktop/hooks/use-fullscreen.spec.tsx': [
+      '.agents/rules/testing-frontend.md',
+      READABLE,
+    ],
+    'apps/web/units.cjs': ['.agents/rules/frontend-architecture.md'],
     'apps/runner/internal/sessions/app/start.go': [
       'apps/runner/ARCHITECTURE.md',
       '.agents/rules/go.md',
@@ -80,6 +98,22 @@ describe('what a change is asked for', () => {
   };
   for (const [file, documents] of Object.entries(asked))
     it(file, () => assert.deepEqual(documentsFor(file), documents));
+
+  it('the rules on forms for a form, a field or an editor in whichever unit has one', () => {
+    const unit = 'apps/web/src/bots/screens/bot-settings';
+    const asked = (file) => documentsFor(file).includes('.agents/rules/forms.md');
+    for (const file of [
+      'apps/web/src/bots/forms/connect-slack.tsx',
+      `${unit}/bot-persona-form.tsx`,
+      `${unit}/bot-form-fields.tsx`,
+      `${unit}/bot-name/bot-name-field.tsx`,
+      `${unit}/bot-editor/bot-editor.tsx`,
+      `${unit}/rename-bot.tsx`,
+      `${unit}/hooks/use-bot-persona-form.ts`,
+    ])
+      assert.ok(asked(file), file);
+    assert.ok(!asked(`${unit}/bot-row.tsx`));
+  });
 
   for (const file of [
     'pnpm-lock.yaml',

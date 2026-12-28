@@ -41,6 +41,7 @@ import {
   writeComparison,
 } from './compare.mjs';
 import {
+  consoleSuites,
   controlsOf,
   failures,
   isClean,
@@ -65,6 +66,14 @@ const MINUTE = 60_000;
 /** The grader's own marker in a prepared checkout; git-ignored paths survive a reset, commits do not. */
 const BASE_MESSAGE = 'chore: start of the ticket';
 const AGENT_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill', 'Bash'].join(',');
+const API_VITEST = ['--filter', '@oppenheimer/api', 'exec', 'vitest', 'run'];
+
+/** Where a run starts: what was asked for, else the commit a patch was made on, else today's. */
+const refOf = (args, task) =>
+  args.ref ??
+  (['reference', 'control', 'planted'].includes(args.mode)
+    ? (task.patchRef ?? SPEC.patchRef)
+    : 'HEAD');
 
 const log = (message) => process.stderr.write(`${message}\n`);
 
@@ -121,8 +130,6 @@ function parseArgs(argv) {
   if (args.mode === 'planted' && (argv.includes('--model') || !args.judge))
     throw new Error('--planted tries the judge: name it with --judge');
   if (!(args.trials >= 1)) throw new Error('--trials needs a number');
-  // The patches apply to the commit they were made on; an agent starts from today's.
-  args.ref ??= ['reference', 'control', 'planted'].includes(args.mode) ? SPEC.patchRef : 'HEAD';
   if (args.mode === 'verdict' && !args.report) throw new Error('--verdict needs --report');
   if (args.task && !SPEC.tasks.some((task) => task.id === args.task))
     throw new Error(`No task named ${args.task}`);
@@ -382,21 +389,24 @@ async function pipelineChecks(dir, change) {
 }
 
 async function runChecks(dir, change, task, checks) {
-  const api = '@oppenheimer/api';
+  const server = task.surfaces.includes('api');
   const web = task.surfaces.includes('web');
   const sources = change.files.filter(
     (file) => /\.([cm]?[jt]sx?|json|css)$/.test(file) && existsSync(join(dir, file)),
   );
-  const pnpm = (name, args, options) => run('pnpm', args, dir, options).then((r) => [name, r]);
+  const pnpm = (name, args) => run('pnpm', args, dir).then((r) => [name, r]);
   const lint = [
-    pnpm('API structure and module graph', ['check:api-structure']),
     pnpm('comment standard', ['check:comments']),
-    pnpm('prompt strings', ['check:prompt-strings']),
     pnpm('feature flags', ['check:flags']),
     pnpm('changesets are valid', ['check:changesets']),
   ];
   if (sources.length > 0)
     lint.push(pnpm('Biome on the changed files', ['exec', 'biome', 'check', ...sources]));
+  if (server)
+    lint.push(
+      pnpm('API structure and module graph', ['check:api-structure']),
+      pnpm('prompt strings', ['check:prompt-strings']),
+    );
   if (web) lint.push(pnpm('frontend structure', ['check:structure']));
   // A commit from before the practices has none to run.
   if (existsSync(join(dir, 'scripts/check-practices.mjs')))
@@ -409,8 +419,8 @@ async function runChecks(dir, change, task, checks) {
   // A change to the API or to a shared package can break every one of its clients.
   const packages = await run('pnpm', buildArgs('api^...', 'web^...', 'cli', 'mcp'), dir);
   checks.push(row('build', 'the packages build', packages));
-  const build = await run('pnpm', buildArgs('api'), dir);
-  checks.push(row('build', 'the API builds', build));
+  const api = server ? await run('pnpm', buildArgs('api'), dir) : null;
+  if (api) checks.push(row('build', 'the API builds', api));
   checks.push(row('build', 'the console builds', await run('pnpm', buildArgs('web'), dir)));
 
   // After the build, as in the pipeline: some of these read a package's `dist/`.
@@ -422,32 +432,32 @@ async function runChecks(dir, change, task, checks) {
   checks.push(row('lint', 'architecture boundaries', boundaries), ...steps);
 
   const modules = touchedModules(change.files);
-  const specs = ['src/__tests__', ...modules.map((name) => `src/${name}/`)];
-  const services = (await listening(5432)) && (await listening(6379));
-  const database = {
-    env: {
-      DB_HOST: '127.0.0.1',
-      DB_USERNAME: process.env.DB_USERNAME ?? 'oppenheimer',
-      DB_PASSWORD: process.env.DB_PASSWORD ?? 'oppenheimer',
-      REDIS_HOST: '127.0.0.1',
-    },
-  };
+  const suites = web ? consoleSuites(change.files) : [];
+  // The API's specs, and the console's where the ticket is about it, have rows of their own below.
+  // The runner's, and the console's for any other ticket, are not run: they take over a minute.
+  const apart = ['api', 'web', 'runner', 'go-*'].map((name) => `@oppenheimer/${name}`);
   const tests = [
-    pnpm('unit and repository-wide specs', ['--filter', api, 'exec', 'vitest', 'run', ...specs]),
-    // One suite at a time beside the API's. The console's and the runner's take over a minute each.
+    // One suite at a time beside the API's.
     pnpm('specs of the other packages touched', [
       ...touched,
-      ...(web ? ['--filter=@oppenheimer/frontend-consumer'] : []),
-      ...['api', 'web', 'runner', 'go-*'].map((name) => `--filter=!@oppenheimer/${name}`),
+      ...[...apart, ...suites].map((name) => `--filter=!${name}`),
       ...['--workspace-concurrency=1', 'run', '--if-present', 'test'],
     ]),
   ];
-  if (build.ok)
+  if (server) {
+    const specs = ['src/__tests__', ...modules.map((name) => `src/${name}/`)];
+    tests.push(pnpm('unit and repository-wide specs', [...API_VITEST, ...specs]));
+  }
+  // What does not build does not typecheck either, and has its row already.
+  if ((api ?? packages).ok)
     tests.push(
       pnpm('the packages touched and their specs typecheck', [
         ...touched,
         ...['run', '--if-present', 'typecheck'],
       ]),
+    );
+  if (api?.ok)
+    tests.push(
       run('node', ['scripts/check-api-client.mjs'], dir).then((r) => [
         'openapi.json and the client are current',
         r,
@@ -455,23 +465,29 @@ async function runChecks(dir, change, task, checks) {
     );
   for (const [name, result] of await Promise.all(tests)) checks.push(row('tests', name, result));
 
-  // After the unit specs: both suites at once starve each other on a small machine.
-  if (services) {
-    const config = ['--config', 'vitest.integration.config.ts'];
-    const integration = ['src/__tests__/schema', ...modules.map((name) => `src/${name}/`)];
-    const [name, result] = await pnpm(
-      'integration specs on a real Postgres',
-      ['--filter', api, 'exec', 'vitest', 'run', ...config, ...integration],
-      database,
-    );
+  // After the other specs: suites side by side starve each other on a small machine.
+  if (server) checks.push(await integrationSpecs(dir, modules));
+  // One at a time, beside nothing: a spec that waits on a clock fails next to another suite.
+  for (const suite of suites) {
+    const [name, result] = await pnpm(`specs of ${suite}`, ['--filter', suite, 'test']);
     checks.push(row('tests', name, result));
-  } else {
-    checks.push({
-      group: 'tests',
-      name: 'integration specs on a real Postgres',
-      skipped: 'Postgres or Redis is not listening on 127.0.0.1',
-    });
   }
+}
+
+async function integrationSpecs(dir, modules) {
+  const name = 'integration specs on a real Postgres';
+  const isUp = (await listening(5432)) && (await listening(6379));
+  if (!isUp)
+    return { group: 'tests', name, skipped: 'Postgres or Redis is not listening on 127.0.0.1' };
+  const env = {
+    DB_HOST: '127.0.0.1',
+    DB_USERNAME: process.env.DB_USERNAME ?? 'oppenheimer',
+    DB_PASSWORD: process.env.DB_PASSWORD ?? 'oppenheimer',
+    REDIS_HOST: '127.0.0.1',
+  };
+  const config = ['--config', 'vitest.integration.config.ts'];
+  const specs = ['src/__tests__/schema', ...modules.map((module) => `src/${module}/`)];
+  return row('tests', name, await run('pnpm', [...API_VITEST, ...config, ...specs], dir, { env }));
 }
 
 function resultOf(check) {
@@ -658,15 +674,21 @@ function runsOf(args) {
   );
 }
 
+/** One checkout for each commit the runs start from: the tasks' patches were not all made on one. */
 async function runAll(args, report) {
   const runs = runsOf(args);
   if (runs.length === 0) throw new Error(`Nothing to run for --${args.mode}`);
+  for (const [ref, group] of Map.groupBy(runs, ({ task }) => refOf(args, task)))
+    await runGroup(ref, group, args, report);
+}
+
+async function runGroup(ref, runs, args, report) {
   const scratch = mkdtempSync(join(tmpdir(), 'feature-practices-'));
   const dir = join(scratch, 'checkout');
   try {
-    await prepare(dir, args.ref);
+    await prepare(dir, ref);
     for (const { task, patches, variant, trial } of runs) {
-      const entry = { id: task.id, variant, trial };
+      const entry = { id: task.id, variant, trial, ref };
       log(`\n▶ ${[task.id, variant, trial && `trial ${trial}`].filter(Boolean).join(' · ')}`);
       report.tasks.push(entry);
       try {
@@ -712,13 +734,13 @@ function controlsHold(report) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  const named = SPEC.tasks.find(({ id }) => id === args.task);
   if (args.mode === 'verdict') return addVerdict(args);
   if (args.mode === 'compare') return compare(args);
   if (args.mode === 'compared') return compared(args);
   if (args.mode === 'prepare') {
-    await prepare(args.path, args.ref);
-    const task = SPEC.tasks.find(({ id }) => id === args.task);
-    process.stdout.write(`${ticketOf(task)}\n`);
+    await prepare(args.path, refOf(args, named));
+    process.stdout.write(`${ticketOf(named)}\n`);
     return;
   }
   const report = {
@@ -730,12 +752,11 @@ async function main() {
     tasks: [],
   };
   if (args.mode === 'grade') {
-    const task = SPEC.tasks.find(({ id }) => id === args.task);
-    const entry = { id: task.id };
+    const entry = { id: named.id };
     if (args.summary) entry.agent = { result: readFileSync(args.summary, 'utf8') };
     report.tasks.push(entry);
     const scratch = mkdtempSync(join(tmpdir(), 'feature-practices-'));
-    await grade(args.path, task, entry, scratch);
+    await grade(args.path, named, entry, scratch);
     writeFileSync(join(scratch, 'judge.md'), entry.brief);
     show(entry);
     log(`the judge's brief: ${join(scratch, 'judge.md')}`);

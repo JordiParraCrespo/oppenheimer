@@ -38,7 +38,7 @@ design-system module no Use column names, unless the module opens with
 | A failure inside a screen that still draws its chrome (a form, a section, a dialog) | the kit's `ErrorAlert`: `error` + `fallback` to resolve a raw failure, `message` for one a form already resolved, `onDismiss` or `action` for its one button | a hand-built destructive `Alert`, a styled `div`, a bare `<p class="text-destructive">` |
 | A failure that is the whole screen (the app cannot start, a route threw) | the kit's `ScreenFailure` | an `ErrorAlert` alone on an empty canvas, a hand-built `EmptyState` |
 | A refusal about one field (a name the server rejected) | `FieldError` under the field | an `ErrorAlert` above the form |
-| A section that draws a read's loading and failure — every such read in the console | the kit's `QueryState` around it: `Pending`, `Error`, and a `Data` whose child is the section that calls the product package's `useSuspense…` hook, whose `data` is never `undefined`; an empty answer is the section's own branch. A first failure lands on `Error`, with Try again (a function child takes `(error, retry)` and wires its own button to `retry`); a later one is the hook's `error`, drawn by the section as an `ErrorAlert` beside the data, with no retry (`pnpm check:structure` fails a Suspense read with no `ErrorAlert`, unless a `// A refetch that fails is not drawn here: <why>` comment says the failure changes nothing on screen — a form seeded once, facets beside a list that says it). The boundary sits in the parent that already renders the section, so no prop is threaded through a wrapper; two swapped by a URL view take a `key` each. A key the URL moves (a scope, a range, a filter, a page) is read through `useDeferredValue` (`useMemo` it in its `hooks/` file when it is an object), so the page on screen stays while the next one loads; several reads one section draws are one `useSuspenseQueries` hook in the product package, so they fetch side by side | a hand-written ternary ladder, `useQuery` with its own `isPending` branch, a `<Suspense>` or an `ErrorBoundary` of the feature's own, a second retry in the rows, two `useSuspense…` calls in one component (they fetch one after the other). A read that draws no loading or failure of its own (a count in a head, a name in a row, a snapshot read in a handler) and a picker chip's options (below) stay `useQuery` |
+| A read whose loading and failure are drawn — every such read in the console | the kit's `QueryState` around it: `Pending`, `Error`, and a `Data` whose child is the component that calls the product package's `useSuspense…` hook (a unit of its own, or a file its unit names under `reads` in `apps/web/units.cjs`), whose `data` is never `undefined`; an empty answer is that component's own branch. A first failure lands on `Error`, with Try again (a function child takes `(error, retry)` and wires its own button to `retry`); a later one is the hook's `error`, drawn by that component as an `ErrorAlert` beside the data, with no retry (`pnpm check:structure` fails a Suspense read with no `ErrorAlert`, unless a `// A refetch that fails is not drawn here: <why>` comment says the failure changes nothing on screen — a form seeded once, facets beside a list that says it). The boundary sits in the parent that already renders the component, so no prop is threaded through a wrapper; two swapped by a URL view take a `key` each. A key the URL moves (a scope, a range, a filter, a page) is read through `useDeferredValue` (`useMemo` it in its `hooks/` file when it is an object), so the page on screen stays while the next one loads; several reads one component draws are one `useSuspenseQueries` hook in the product package, so they fetch side by side | a hand-written ternary ladder, `useQuery` with its own `isPending` branch, a `<Suspense>` or an `ErrorBoundary` of the module's own, a second retry in the rows, two `useSuspense…` calls in one component (they fetch one after the other). A read that draws no loading or failure of its own (a count in a head, a name in a row, a snapshot read in a handler) and a picker chip's options (below) stay `useQuery` |
 | A picker chip whose loading and failure show inside its popup | its `loading` and `failure` props — the chip stays on screen in every state, so it is not a `QueryState` site | a skeleton in the chip's place |
 | "Are you sure?" before something that cannot be undone | the kit's `ConfirmDialog`, written the way its doc comment says (title, description, buttons, `ConfirmDialog.Option` for a choice) | a hand-built `Dialog` with its own Cancel, a `Checkbox` of the dialog's own |
 | A button whose request is in flight | `Button pending pendingLabel`; `pending` locks that button only, so a sibling that must wait (the other provider, Deny beside Allow) takes `disabled` | `disabled={isPending}` and a ternary label |
@@ -46,7 +46,7 @@ design-system module no Use column names, unless the module opens with
 | A list whose rows all show an age | one `useNow` in the list, `now` handed to the rows, the words from `formatAge` / `common.relative` — one tick per list, not one timer per row | a `RelativeTime` per row |
 | A success (when it earns one, below)  | the kit's `notifySuccess()`   | an `Alert`, an inline row, `toast.success()` directly |
 | Field validation                      | `Field` + `FieldError`        | either of the above                                   |
-| "Nothing here" / "still loading"      | `EmptyState`, in one of its three tiers (its doc comment): **illustrated** (`EmptyState.Art`) for a screen's or pane's main region empty the first time or through, **icon** (`EmptyState.Media variant="icon"`) for any other state of a pane or a Settings section, **inline** (`compact`, or the container's own empty row) in a sidebar, row, picker or panel; a placeholder in the shape of what loads (below) | a centred paragraph, a hand-drawn icon disc, an SVG of the feature's own, a drawing in Settings or a sidebar, a grey slab of a guessed height |
+| "Nothing here" / "still loading"      | `EmptyState`, in one of its three tiers (its doc comment): **illustrated** (`EmptyState.Art`) for a screen's or pane's main region empty the first time or through, **icon** (`EmptyState.Media variant="icon"`) for any other state of a pane or a Settings section, **inline** (`compact`, or the container's own empty row) in a sidebar, row, picker or panel; a placeholder in the shape of what loads (below) | a centred paragraph, a hand-drawn icon disc, an SVG of the module's own, a drawing in Settings or a sidebar, a grey slab of a guessed height |
 | Picking one value out of a list the workspace grows | `ChipSelect` (searchable) | a `<select>` over the first page of an endpoint |
 | Lifecycle state | `Badge` with `active` / `paused` / `ended` / `draft` | `secondary`, `outline`, `destructive` |
 | Quiet metadata chip                   | `Badge variant="neutral"`     | `secondary`                                           |
@@ -78,33 +78,34 @@ look, is the shape this rule forbids.
   `open`, `active`) is not a mode, and stays a prop.
 - **A function child hands down data the caller does not have.**
   `QueryState.Error` gets the failure and its retry, `RelativeTime` the
-  words, `DiffView`'s `renderAnnotation` the annotation.
-  A render prop with nothing to hand down is a slot, and a slot is a child.
-- **A read that can be switched off is a section rendered conditionally.**
+  words. A render prop with nothing to hand down is a slot, and a slot is a
+  child.
+- **A read that can be switched off is a component rendered conditionally.**
   A query waiting on an input that may not exist yet (`skipToken`, a caller's
-  `enabled`) is drawn by a section the parent renders only once the input
+  `enabled`) is drawn by a component the parent renders only once the input
   does: `{id ? <AutomationDetail id={id} /> : <PickOne />}`, with `id: string`
-  all the way down. A Suspense read cannot be switched off: its section is
+  all the way down. A Suspense read cannot be switched off: its component is
   the one the parent renders once the input exists.
 - **A compound's parts meet through the root's context**, never through props
   the caller threads from one part to the next. `QueryState`'s root decides
   the rung once and each slot reads it. In the kit and the design system the
   parts live in one file as `Root.Part` (`Object.assign`); an app keeps one
-  component per file, so a compound a feature needs is the kit's, and a
-  feature that grows one promotes it.
+  component per file, so a compound a module needs is the kit's, and a
+  module that grows one promotes it.
 - **Markup reads as what it draws.** What it needs is worked out above the
-  `return`, in the feature's `lib/` or in the domain package, and has a name: a
-  condition of three parts, two conditions that pick between two values, a list
-  filtered or searched, a line joined from chosen parts. A choice among three or
-  more looks is a small component with early returns, not a ternary in the JSX. A
-  state drawn in two places has one owner for its words and its look.
+  `return`, in a `lib/` of the unit or the module or in the product package, and
+  has a name: a condition of three parts, two conditions that pick between two
+  values, a list filtered or searched, a line joined from chosen parts. A choice
+  among three or more looks is a small component with early returns, not a
+  ternary in the JSX. A state drawn in two places has one owner for its words
+  and its look.
 
 Why: `QueryState` took its rungs as `pending`, `errorFallback`,
 `errorClassName`, `renderError` and `empty={{ when, show }}`, and each new
 need (a class on the failure, a failure said another way, a failure kept beside
 the data) was one more prop. The caller could not place a rung, and a reader had to
-learn each prop to read a section. As slots, a section reads as the states it
-draws, in the order it draws them. `/frontend-audit` reports a break as `U6`.
+learn each prop to read a component. As slots, a component reads as the states
+it draws, in the order it draws them. `/frontend-audit` reports a break as `U6`.
 
 ## A success toasts when the reader could miss it
 
@@ -154,15 +155,16 @@ card scroll instead; the two breakpoints are complements, leave them so.
 
 ## A list's query lives in the URL
 
-The runs list is the worked example (`features/automations/lib/runs-search.ts`,
-`hooks/use-runs-filters.ts`):
+The runs list is the worked example (`lib/runs-search.ts` and
+`hooks/use-runs-filters.ts` in `apps/web/src/automations/tables/runs-table/`):
 
 - Search, filters, sort and page live in the URL, as the route's search schema
   (the `/tanstack-routing` skill), never in `useState`; the list resets to page
   one when it narrows, and a default is no key.
 - **A list with Load more keeps its place out of the URL.** Its search, filters and
   sort go there; the cursor and how many pages were read stay in the query, and a
-  reload starts at the top. Copy `features/projects/sections/projects-list.tsx`.
+  reload starts at the top. Copy `projects.tsx` and `projects-list.tsx` in
+  `apps/web/src/projects/screens/projects/`.
 - **Search and facets are the server's job.** Send the query and the facet
   ids in the request; never filter one page in the browser to answer a
   search box. A search matches everything the row shows: widen the endpoint
@@ -181,7 +183,7 @@ The runs list is the worked example (`features/automations/lib/runs-search.ts`,
   one page of sessions, tasks or projects and the foot prints the API's
   total.
 
-Build those pieces in the feature that needs them and promote them to the kit
+Build those pieces in the module that needs them and promote them to the kit
 when a second list does.
 
 ## A gated nav row's permissions are the endpoint's own
@@ -197,9 +199,9 @@ to a 403.
 
 The route string lives in the app that mounts it, and another client may mount
 the same endpoints under different URLs, so there is no shared route list to
-look one up in — the nav row names the endpoint directly. Today both
-`apps/web` rows are ungated (`policies: []`), so the first gated row is still
-to be written.
+look one up in — the nav row names the endpoint directly. The one row of `NAV`,
+New session, is ungated (`policies: []`): the first gated row is still to be
+written.
 
 An org-less account goes to `/onboarding` from the `_authenticated` layout.
 
@@ -288,7 +290,7 @@ change.
 ## Where code goes
 
 Placement is [`frontend-architecture.md`](./frontend-architecture.md): a
-feature per module with kind directories, the platform kit for what sits below
+module of units per domain module, the platform kit for what sits below
 the routes, the design system for primitives. This file is about what the markup
 looks like once it is in the right place.
 
@@ -304,15 +306,17 @@ looks like once it is in the right place.
 ## Never ship a placeholder number
 
 If the real value is not available, render nothing (or, while its read is
-pending, a placeholder bar that keeps its width). A component names the
-total it wants and the shell resolves it from a query (`useNavCounts` in
-`app-sidebar.tsx`); an unresolved total is `undefined` and renders no badge.
+pending, a placeholder bar that keeps its width). A total in the chrome is a
+component that reads its own number (`HostCount` in
+`apps/web/src/hosts/host-count/host-count.tsx`); a total that has not been
+answered is `undefined` and renders nothing.
 
 ## A placeholder has the shape of what replaces it
 
 A `QueryState.Pending` draws the page that is coming, not a grey box: when
 the data lands, nothing on screen moves except the bars turning into words.
-GitHub analytics (`apps/web/src/features/pull-requests/components/*-skeleton.tsx`)
+GitHub analytics
+(`apps/web/src/pull-requests/screens/pull-request-analytics/*-skeleton.tsx`)
 is the reference.
 
 - **Draw inside the real container.** The placeholder renders the same
@@ -347,9 +351,10 @@ is the reference.
   draws is a design-system component, its placeholder sits beside it in the
   same file on the same frame (`HostCardSkeleton` shares `HostCard`'s
   `FRAME`; `FigureTableRowSkeleton` its row's grid), so the two cannot drift.
-- **Named and placed.** More than a bar or two is a `<View>Skeleton` in the
-  feature's `components/` (or a `sections/` one when it must read a cache to
-  pick its shape), one component per file.
+- **Named and placed.** More than a bar or two is a `<View>Skeleton` in
+  `<view>-skeleton.tsx` beside the view (listed under `reads` in
+  `apps/web/units.cjs` when it must read a cache to pick its shape), one
+  component per file. That name is what code outside the unit may import.
 
 `pnpm check:structure` fails a slab: a `Skeleton` 64px tall or more, or one
 that fills its frame with no height of its own, wherever it is drawn (a

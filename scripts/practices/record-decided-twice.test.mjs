@@ -4,8 +4,8 @@ import practice from './record-decided-twice.mjs';
 import { hitsIn } from './support/harness.mjs';
 
 const ENTITY = 'packages/frontend/consumer/src/modules/hosts/host.entity.ts';
-const PICKER = 'apps/web/src/features/sessions/lib/session-options.ts';
-const ROW = 'apps/web/src/features/hosts/sections/host-row.tsx';
+const PICKER = 'apps/web/src/sessions/lib/session-options.ts';
+const ROW = 'apps/web/src/hosts/screens/hosts-settings/host-row.tsx';
 
 const HOST = `export class HostEntity {
   constructor(readonly name: string, readonly online: boolean, readonly onHold: boolean) {}

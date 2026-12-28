@@ -1,21 +1,21 @@
-diff --git a/apps/web/src/features/sessions/sections/session-row.tsx b/apps/web/src/features/sessions/sections/session-row.tsx
-index 72e161eb..3ab1d660 100644
---- a/apps/web/src/features/sessions/sections/session-row.tsx
-+++ b/apps/web/src/features/sessions/sections/session-row.tsx
-@@ -6,7 +6,6 @@ import {
-   useProjectsSnapshot,
-   useRenameSession,
- } from '@oppenheimer/frontend-consumer/react';
+diff --git a/apps/web/src/sessions/sessions-sidebar/session-row/session-row.tsx b/apps/web/src/sessions/sessions-sidebar/session-row/session-row.tsx
+index 5992eb2d4..90d781e72 100644
+--- a/apps/web/src/sessions/sessions-sidebar/session-row/session-row.tsx
++++ b/apps/web/src/sessions/sessions-sidebar/session-row/session-row.tsx
+@@ -12,7 +12,6 @@ import {
+   SquareTerminal,
+ } from '@oppenheimer/design-system-web/icons';
+ import { type SessionEntity } from '@oppenheimer/frontend-consumer';
 -import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
- import { compactAge, notifySuccess } from '@oppenheimer/frontend-web';
+ import { compactAge } from '@oppenheimer/frontend-web';
  import { Link, useRouterState } from '@tanstack/react-router';
- import { type ComponentProps, useState } from 'react';
-@@ -88,7 +87,7 @@ export function SessionRow({
-   // another group, and the row that asked unmounts before the write settles.
-   // A renamed or moved row can land anywhere in a long, grouped list, so both
-   // say where it went.
--  const canRename = useFeatureFlag('session_rename');
-+  const canRename = true;
-   const rename = useRenameSession({
-     onSuccess: (renamed) => {
-       onWrite(null);
+ import type { TFunction } from 'i18next';
+@@ -120,7 +119,7 @@ export function SessionRow({
+   const muted = session.muted;
+   const writes = useSessionMenuWrites(onWrite);
+   const selection = useSessionSelected(session.id);
+-  const renameOffered = useFeatureFlag('session_rename');
++  const renameOffered = true;
+   const rename = useRowRename(session, onWrite);
+   const age = compactAge(session.createdAt, now);
+   const attention = foldedRowAttention(rowAttentionFor(session, unread.unread), childNeedsYou);

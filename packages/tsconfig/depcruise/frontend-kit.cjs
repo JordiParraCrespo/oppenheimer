@@ -88,7 +88,7 @@ module.exports = function frontendKit({ leaves, leavesImportNoLeaf = false, midd
       {
         name: 'kit-knows-no-product',
         comment:
-          'The kit sits below the apps of its platform and imports only the kernel, never a product package nor the API client. A component that needs a product hook is a feature, not kit.',
+          'The kit sits below the apps of its platform and imports only the kernel, never a product package nor the API client. A component that needs a product hook belongs to an app, not to the kit.',
         severity: 'error',
         from: {},
         to: { path: [frontendPackagePath('consumer|admin'), '(^|/)api-client(/|$)'] },

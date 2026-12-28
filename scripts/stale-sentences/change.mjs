@@ -103,7 +103,7 @@ function subjectOf(touched, own, rarityOf) {
   return new Map(weighed.map(([word, weight]) => [word, weight / first]));
 }
 
-/** `hosts/host-row` for `apps/web/src/features/hosts/host-row.tsx`: what a file is about, without its kind. */
+/** `hosts-settings/host-row` for `apps/web/src/hosts/screens/hosts-settings/host-row.tsx`: what a file is about, without its kind. */
 const nameOf = (path) => path.replace(/^.*?([^/]*\/)?([^/.]+)[^/]*$/, '$1$2');
 
 /** A sentence shorter than this says too little for one shared word to count in full. */

@@ -54,7 +54,7 @@ export interface SettingsNavItemConfig {
   labelKey: keyof Messages['settings']['nav'];
 }
 
-/** One eyebrow-labelled group of the Settings sidebar (Account, Workspace). */
+/** One eyebrow-labelled group of the Settings sidebar (Account, Workspace, App). */
 export interface SettingsNavGroupConfig {
   labelKey: keyof Messages['settings']['nav'];
   items: readonly SettingsNavItemConfig[];

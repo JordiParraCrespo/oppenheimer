@@ -1,11 +1,11 @@
 {
   "apps/mobile/features/tasks/sections/plan-board.tsx": 1,
   "apps/mobile/features/tasks/sections/task-detail.tsx": 1,
-  "apps/web/src/features/automations/sections/editor-where-step.tsx": 2,
-  "apps/web/src/features/bots/sections/bot-engine.tsx": 1,
-  "apps/web/src/features/bots/sections/bot-group-select.tsx": 1,
-  "apps/web/src/features/calendar/hooks/use-view-counts.ts": 4,
-  "apps/web/src/features/sessions/sections/new-session-agent.tsx": 1,
-  "apps/web/src/features/sessions/sections/side-session-picker.tsx": 1,
-  "apps/web/src/features/tasks/hooks/use-today-event-count.ts": 1
+  "apps/web/src/automations/dialogs/automation-editor-dialog/editor-where-step/hooks/use-runs-on.ts": 2,
+  "apps/web/src/bots/bot-chat-body/bot-engine.tsx": 1,
+  "apps/web/src/bots/screens/bot-profile/bot-profile-settings/bot-profile-card/bot-group-select.tsx": 1,
+  "apps/web/src/calendar/screens/calendar/hooks/use-view-counts.ts": 4,
+  "apps/web/src/sessions/screens/new-session/new-session-form/new-session-agent.tsx": 1,
+  "apps/web/src/sessions/session-pane/session-side-pane/side-session-picker.tsx": 1,
+  "apps/web/src/tasks/plan-sidebar/hooks/use-today-event-count.ts": 1
 }

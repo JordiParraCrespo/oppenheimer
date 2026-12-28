@@ -27,7 +27,7 @@ function namesBySize(css) {
 
 export default {
   rule: '.agents/rules/frontend-ui.md#Weight, motion and decoration',
-  fix: 'Write the size by its name in the theme (`packages/frontend/design-system/web/src/styles/globals.css`), and a line height of its own beside it: `text-xs leading-normal`, as `apps/web/src/features/hosts/screens/onboarding-host.tsx` does.',
+  fix: 'Write the size by its name in the theme (`packages/frontend/design-system/web/src/styles/globals.css`), and a line height of its own beside it: `text-xs leading-normal`, as `apps/web/src/hosts/screens/onboarding-host.tsx` does.',
   reads: (path) => CONSOLE.test(path) && isProduction(path),
   prepare: (tree) => namesBySize(tree.read(THEME) ?? ''),
   file({ lines, facts, hit }) {

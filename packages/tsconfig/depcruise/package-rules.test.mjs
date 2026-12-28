@@ -1,6 +1,8 @@
 // The configurations in this folder, run by dependency-cruiser itself on two
 // fixture packages each, under `__fixtures__/`: `clean` is how a package is
-// meant to sit, `leaky` breaks every rule of its configuration.
+// meant to sit, `leaky` breaks every rule of its configuration. The rules for
+// modules of units (`moduleRules` in frontend-app.cjs) are asked in
+// `scripts/module-boundaries.test.mjs`.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
@@ -22,6 +24,7 @@ import frontendDomain from './frontend-domain.cjs';
 import frontendKit from './frontend-kit.cjs';
 import portablePackage from './portable-package.cjs';
 import sharedPackage from './shared-package.cjs';
+import { silentRules } from './silent-rules.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPOSITORY = join(HERE, '../../..');
@@ -56,7 +59,10 @@ const HOISTED = [
   'zod',
 ];
 /** No manifest exports these, and a relative path reaches them all the same. */
-const REACHED_BY_PATH = ['apps/web/src/main.tsx', 'packages/frontend/web/src/shell/index.ts'];
+const REACHED_BY_PATH = [
+  'apps/web/src/main.tsx',
+  'packages/frontend/mobile/src/layout/components/tab-screen.tsx',
+];
 const TSCONFIG = { compilerOptions: { paths: { '@/*': ['./src/*'] } } };
 
 /**
@@ -66,9 +72,10 @@ const TSCONFIG = { compilerOptions: { paths: { '@/*': ['./src/*'] } } };
  * real manifests, a sibling has a file for whatever it exports and a link in
  * the package's `node_modules`, as pnpm makes them, and an npm package is at
  * the root. `admin` is no package of the repository, so an import of it stays
- * under its own name, like one of a sibling that is not built.
+ * under its own name, like one of a sibling that is not built. `folders` are
+ * the ones that the package's `arch` script reads.
  */
-function cruise({ rules, at, config }, fixture) {
+function cruise({ rules, at, folders = ['src'], config }, fixture) {
   const root = mkdtempSync(join(tmpdir(), 'depcruise-'));
   const write = (path, text = '') => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -97,7 +104,7 @@ function cruise({ rules, at, config }, fixture) {
     cpSync(join(HERE, '__fixtures__', rules, fixture), join(root, at), { recursive: true });
     const json = execFileSync(
       process.execPath,
-      [CLI, 'src', '--config', '.dependency-cruiser.cjs', '--output-type', 'json'],
+      [CLI, ...folders, '--config', '.dependency-cruiser.cjs', '--output-type', 'json'],
       { cwd: join(root, at), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
     );
     return JSON.parse(json).summary.violations.map((v) => ({
@@ -248,39 +255,42 @@ const PACKAGES = [
   },
   {
     rules: 'frontend-app',
-    at: 'apps/web',
+    at: 'apps/mobile',
+    folders: ['app', 'features', 'lib', 'providers'],
     config: frontendApp({
       product: 'consumer',
-      platform: 'web',
-      routes: 'src/routes',
-      features: 'src/features',
-      // The clean fixture's `lib/` has one file that routes, and this lets it be.
-      libThatReads: ['^src/features/hosts/lib/host-memory\\.ts$'],
+      platform: 'mobile',
+      routes: 'app',
+      features: 'features',
+      lib: 'lib',
+      providers: 'providers',
     }),
     breaches: {
       'app-lib-below-features': [
-        'src/features/sessions/lib/session.ts',
-        'src/providers/dialogs.ts',
-        'src/routes/hosts.ts',
+        'app/hosts.ts',
+        'features/sessions/lib/session.ts',
+        'providers/dialogs.ts',
       ],
-      'features-are-islands': ['src/features/sessions/lib/session.ts'],
-      'features-below-routes': ['src/providers/dialogs.ts', 'src/routes/hosts.ts'],
+      'features-are-islands': ['features/sessions/lib/session.ts'],
+      'features-below-routes': ['app/hosts.ts', 'providers/dialogs.ts'],
       'features-query-through-the-product': [
         '../../packages/frontend/api-client/src/index.ts',
         '@tanstack/react-query',
       ],
       'forms-and-components-stay-pure': [
         ...PORT_AND_ROUTER,
-        'src/features/hosts/screens/hosts.ts',
-        'src/features/hosts/sections/host-list.ts',
+        'features/hosts/screens/hosts.ts',
+        'features/hosts/sections/host-list.ts',
       ],
-      'kit-through-its-entry': ['../../packages/frontend/web/src/shell/index.ts'],
+      'kit-through-its-entry': [
+        '../../packages/frontend/mobile/src/layout/components/tab-screen.tsx',
+      ],
       'lib-has-no-jsx': ['react', 'react-dom'],
       'lib-stays-pure': PORT_AND_ROUTER,
-      'no-circular': ['src/features/hosts/lib/host.ts'],
+      'no-circular': ['features/hosts/lib/host.ts'],
       'one-product-per-app': ['@oppenheimer/frontend-admin/react'],
-      'providers-mount-dialogs': ['src/features/hosts/screens/hosts.ts'],
-      'routes-compose': ['src/features/hosts/components/host-row.ts'],
+      'providers-mount-dialogs': ['features/hosts/screens/hosts.ts'],
+      'routes-compose': ['features/hosts/components/host-row.ts'],
     },
   },
 ];
@@ -295,15 +305,6 @@ function breachesIn(violations) {
   return breaches;
 }
 
-/** The rules that no violation shows to fire, path by path where a rule has several. */
-const silentIn = ({ forbidden }, violations) =>
-  forbidden.flatMap(({ name, to }) =>
-    [to.path ?? '']
-      .flat()
-      .filter((path) => !violations.some((v) => v.rule === name && new RegExp(path).test(v.to)))
-      .map((path) => `${name} ${path}`),
-  );
-
 for (const subject of PACKAGES) {
   describe(`${subject.rules}.cjs in ${subject.at}`, () => {
     it('passes a package that keeps to it', () => {
@@ -313,7 +314,7 @@ for (const subject of PACKAGES) {
     it('fails each breach, and each rule has one', () => {
       const violations = cruise(subject, 'leaky');
       assert.deepEqual(breachesIn(violations), subject.breaches);
-      assert.deepEqual(silentIn(subject.config, violations), []);
+      assert.deepEqual(silentRules(subject.config.forbidden, violations), []);
     });
 
     // What breaks this: a rule of another severity, whose breaches `arch` prints and lets pass.

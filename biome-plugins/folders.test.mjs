@@ -1,6 +1,6 @@
 /**
- * Where biome.json refuses a manual memo. The fixtures say what a plugin
- * matches and nothing of where it runs: their own folder is on its list.
+ * Where biome.json refuses a manual memo and an effect. The fixtures say what a
+ * plugin matches and nothing of where it runs: their own folder is on its list.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -13,12 +13,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BIOME = join(ROOT, 'node_modules/.bin/biome');
 const BOTH_SPELLINGS = `import * as React from 'react';
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 export const Row = memo(() => null);
 export const Cell = React.memo(() => null);
+export const useRow = () => useEffect(() => {});
+export const useCell = () => React.useEffect(() => {});
 `;
 
-/** What refuses a memo in each of these files, linted under this repository's biome.json. */
+/** What refuses a line in each of these files, linted under this repository's biome.json. */
 function refusalsIn(files) {
   const root = mkdtempSync(join(tmpdir(), 'biome-'));
   try {
@@ -44,20 +46,25 @@ function refusalsIn(files) {
   }
 }
 
-test('a manual memo is refused in both spellings wherever a component is, and in no hooks/', () => {
-  const bothRefused = [
-    'apps/web/src/features/hosts/components/host-row.tsx',
-    'apps/mobile/app/hosts.tsx',
+test('a manual memo and an effect are refused in both spellings wherever a component is, and in no hooks/', () => {
+  const refused = [
+    'apps/web/src/hosts/components/host-row.tsx',
+    'apps/web/src/hosts/tables/hosts-table/hosts-table.tsx',
+    'apps/mobile/app/_layout.tsx',
     'apps/mobile/features/hosts/components/host-row.tsx',
     'apps/mobile/lib/nav.tsx',
     'packages/frontend/web/src/shell/components/rail.tsx',
   ];
-  const allowed = [
-    'apps/web/src/features/hosts/hooks/use-host.ts',
+  // An effect in one of the console's is refused by `scripts/react-effects.mjs`.
+  const left = [
+    'apps/web/src/hosts/hooks/use-host.ts',
+    'apps/web/src/hosts/tables/hosts-table/hooks/use-host-filters.ts',
+    'apps/mobile/features/hosts/hooks/use-host.ts',
     'packages/frontend/consumer/src/react/hosts.ts',
   ];
-  assert.deepEqual(refusalsIn([...bothRefused, ...allowed]), [
-    ...bothRefused.map((file) => [file, 'lint/style/noRestrictedImports', 'plugin']),
-    ...allowed.map((file) => [file]),
+  const byImport = 'lint/style/noRestrictedImports';
+  assert.deepEqual(refusalsIn([...refused, ...left]), [
+    ...refused.map((file) => [file, byImport, byImport, 'plugin', 'plugin']),
+    ...left.map((file) => [file]),
   ]);
 });

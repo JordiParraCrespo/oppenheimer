@@ -318,7 +318,7 @@ test('every test of a script, an eval or a hook runs on a full run', () => {
   );
 });
 
-const COMPONENT = 'apps/web/src/features/hosts/components/host-row.tsx';
+const COMPONENT = 'apps/web/src/hosts/screens/hosts-settings/host-row.tsx';
 /** Of what we work with and not of the product: a tool, an eval, this pipeline. */
 const isOurs = (file) => isTool(file) || /^scripts\/(ci|evals)\//.test(file);
 

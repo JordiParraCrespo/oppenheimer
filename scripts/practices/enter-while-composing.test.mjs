@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import practice from './enter-while-composing.mjs';
 import { linesIn } from './support/harness.mjs';
 
-const SCREEN = 'apps/web/src/features/tasks/sections/todo-add.tsx';
+const SCREEN = 'apps/web/src/tasks/screens/todo/todo-add.tsx';
 const linesOf = (text) => linesIn(practice, SCREEN, text);
 
 /** A field that hands its keys to this. */
@@ -96,6 +96,6 @@ test('the keys that an input method leaves alone are not, nor what takes no text
 test('the console and its kits are read, a spec and the API are not', () => {
   const at = (path) => linesIn(practice, path, field(ADDS)).length;
   assert.equal(at('packages/frontend/design-system/web/src/components/task-board.tsx'), 1);
-  assert.equal(at('apps/web/src/features/tasks/__tests__/todo-add.spec.tsx'), 0);
+  assert.equal(at('apps/web/src/tasks/__tests__/todo-add.spec.tsx'), 0);
   assert.equal(at('apps/api/src/mail/templates/field.tsx'), 0);
 });

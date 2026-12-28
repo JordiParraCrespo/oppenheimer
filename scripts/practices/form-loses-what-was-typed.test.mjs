@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import practice from './form-loses-what-was-typed.mjs';
 import { linesIn } from './support/harness.mjs';
 
-const FORM = 'apps/web/src/features/tasks/forms/milestone-form.tsx';
+const FORM = 'apps/web/src/tasks/dialogs/milestone/milestone-form.tsx';
 const at = (text, path = FORM) => linesIn(practice, path, text);
 
 test('`values` with nothing that keeps what was typed is a hit', () => {

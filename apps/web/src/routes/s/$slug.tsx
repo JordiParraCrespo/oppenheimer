@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SharedSessionScreen } from '@/features/sessions/screens/shared-session';
+import { SharedSessionScreen } from '@/sessions/screens/shared-session/shared-session';
 
 /**
  * A shared session, as a guest opens it: `/s/<slug>`. Outside both `_auth`

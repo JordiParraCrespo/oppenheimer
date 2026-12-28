@@ -29,10 +29,10 @@ From the root and from the matching subpath (`./analytics`, `./auth`,
   `LanguageSwitcher`.
 - **theme** — `THEME`, `NAV_THEME`.
 - **auth** — the sign-in chrome both apps wear, mirroring
-  `@oppenheimer/frontend-web`'s concern of the same name: `AuthLayout`, `BrandLogo`,
-  the `Auth*` primitives (title, subtitle, divider, note, form error, …),
-  `PasswordInput`, `PasswordRequirements`/`PasswordChecklist` and
-  `SocialLoginButtons`.
+  `@oppenheimer/frontend-web`'s concern of the same name: `AuthLayout`, the
+  `Auth*` primitives (title, subtitle, divider, note, form error, …),
+  `PasswordInput`, `SocialLoginButtons`, the sign-in and password forms, and the
+  accounts signed in on the phone.
 - **layout** — `ErrorBoundary`, `AppErrorFallback`, `ScreenErrorFallback`. The
   boundary logs what it catches to the console and reports it nowhere: neither
   Expo app gets error reporting from this package.

@@ -119,7 +119,7 @@ function hitDrawn(node, file) {
 
 export default {
   rule: ".agents/rules/frontend-ui.md#Compose, don't configure",
-  fix: "Work it out above the `return` and draw its name, the way `canPair` and `meta` are in apps/web/src/features/whatsapp/sections/whatsapp-account-row.tsx. What says something about the data rather than this screen goes in the feature's lib/ or the product package.",
+  fix: "Work it out above the `return` and draw its name, the way `canPair` and `meta` are in apps/web/src/whatsapp/whatsapp-account-row/whatsapp-account-row.tsx. What says something about the data rather than this screen goes in the unit's or the module's lib/, or in the product package.",
   reads: (path) => isProduction(path) && MARKUP.test(path),
   on: {
     JsxExpression: ({ expression }, file) => expression && hitWork(expression, file),

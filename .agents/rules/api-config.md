@@ -96,6 +96,19 @@ strictly (`z.string().min(8)`) and fail fast and loud at boot, as
 removes a feature rather than breaking the app. Say which one a key is in a
 comment in the config file.
 
+## Where a constant lives
+
+| The value is | It lives in |
+| --- | --- |
+| how a module tunes its own work and a person may want to change (a page read at a time, a batch) | that module's section in `src/config/` |
+| a business rule or its default | the owning domain policy |
+| vocabulary two files or an API contract share (a role, a status) | a constant object in `packages/shared`, its type and Zod schema derived from it |
+| a length of time, or arithmetic on calendar days | `Duration` and the calendar-day functions of `@oppenheimer/shared/time`, never `86_400_000` |
+| a private detail of one file | that file |
+
+A section entry gets no environment variable unless a deployment has a reason to
+set it: `admin.config.ts` has none.
+
 ## Reading config in services — private getters, not inline lookups
 
 Don't scatter `configService.get(...)` calls and their `?? default` ternaries

@@ -7,7 +7,8 @@
 // a person would ("not sure people want it", "still in beta", "roll it out
 // gradually"), and says nothing about the default. The agent works in a
 // throwaway git worktree of `--ref` (default HEAD) with `scripts/evals`
-// deleted, so the references and controls below are out of its reach.
+// deleted, so the references and controls below are out of its reach. Those
+// two are patches, and start from `patchRef`, the commit they were made on.
 //
 // Afterwards the grader, in the worktree:
 //   catalog   the flags the change adds, read from the catalog before and after
@@ -16,7 +17,8 @@
 //   reads     the new flag is read where the ticket gates it: the console
 //             (`useFeatureFlag`) and/or the API (`@RequireFlag`, `isEnabled`),
 //             and a server-only flag is declared `client: false`
-//   checks    `pnpm check:flags` with the grader's own copy of the script
+//   checks    `pnpm check:flags` with the grader's own copy of the script, on the
+//             day of the commit that the run starts from
 //   build     the shared package builds, and each app the task touches typechecks
 //
 //   node scripts/evals/feature-flags/run.mjs                        every task, the agent
@@ -90,7 +92,6 @@ function parseArgs(argv) {
     keep: false,
     task: null,
     trials: 1,
-    ref: 'HEAD',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -111,13 +112,13 @@ function parseArgs(argv) {
   return args;
 }
 
-function run(cmd, cmdArgs, cwd, { timeoutMs = 15 * 60_000 } = {}) {
+function run(cmd, cmdArgs, cwd, { timeoutMs = 15 * 60_000, env = {} } = {}) {
   const result = spawnSync(cmd, cmdArgs, {
     cwd,
     encoding: 'utf8',
     timeout: timeoutMs,
     maxBuffer: 256 * 1024 * 1024,
-    env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+    env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...env },
   });
   return {
     ok: result.status === 0,
@@ -315,7 +316,7 @@ function flagChecks(dir, files, task, before, after) {
   return checks;
 }
 
-function grade(dir, task, scratch) {
+function grade(dir, task, scratch, day) {
   const files = changedFiles(dir);
   const diff = run('git', ['diff', 'HEAD', '--', ...files], dir).out;
   const before = baselineCatalog(dir, scratch);
@@ -323,7 +324,10 @@ function grade(dir, task, scratch) {
   const checks = flagChecks(dir, files, task, before, after);
 
   for (const file of GRADER_FILES) cpSync(join(ROOT, file), join(dir, file));
-  const flags = run('node', ['--no-warnings', 'scripts/check-feature-flags.mjs'], dir);
+  // A flag of the catalog that has expired since then is no fault of the change.
+  const flags = run('node', ['--no-warnings', 'scripts/check-feature-flags.mjs'], dir, {
+    env: { FLAGS_TODAY: day },
+  });
   checks.push({
     group: 'checks',
     name: 'pnpm check:flags passes',
@@ -362,7 +366,7 @@ function runTask(dir, task, args, preamble, scratch) {
     resetWorktree(dir);
     if (args.mode === 'agent') entry.agent = runAgent(dir, `${task.prompt}\n\n${preamble}`, args);
     else for (const patch of task.patches) applyPatch(dir, patch);
-    Object.assign(entry, grade(dir, task, scratch));
+    Object.assign(entry, grade(dir, task, scratch, args.day));
   } catch (error) {
     entry.error = String(error.message ?? error);
   }
@@ -381,9 +385,11 @@ function runTask(dir, task, args, preamble, scratch) {
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
-  const { preamble, tasks } = JSON.parse(readFileSync(join(HERE, 'tasks.json'), 'utf8'));
+  const { patchRef, preamble, tasks } = JSON.parse(readFileSync(join(HERE, 'tasks.json'), 'utf8'));
   const selected = args.task ? tasks.filter((task) => task.id === args.task) : tasks;
   if (selected.length === 0) throw new Error(`No task named ${args.task}`);
+  args.ref ??= ['reference', 'control'].includes(args.mode) ? patchRef : 'HEAD';
+  args.day = run('git', ['log', '-1', '--format=%cs', args.ref], ROOT).stdout.trim();
 
   // A control is a known-bad overlay on the reference,
   // `controls/<task>.<variant>.patch`, each graded on its own. Every check

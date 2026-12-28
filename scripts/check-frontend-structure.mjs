@@ -3,13 +3,19 @@
  * The frontend layout contract, checked. Everything here is a rule that broke
  * in a project built from this starter once it was left to prose:
  *
- *  - a feature is named after a module of the kernel or of the app's product
- *    package (or is on the app's short allowlist), never after a screen
+ *  - a module of the console and a feature of the phone app are named after a
+ *    module of the kernel or of the app's product package (or are on the app's
+ *    short allowlist), never after a screen
+ *  - a module, directly under `apps/web/src`, holds units and what they share; a
+ *    folder is entered through the file with its name, and hooks, helpers,
+ *    dialogs and specs have a place each (`module-layout.mjs`)
  *  - a feature holds only the kind directories, and a kind directory holds
  *    files, never a sub-directory; so does a concern of a platform kit
  *  - a file is what its kind directory says: a hook's own name in `hooks/`, no
- *    markup in `lib/`, a spec in `__tests__/`, a dialog in `dialogs/`, and a
- *    form or a component that calls no hook which reads the API
+ *    markup in `lib/`, a spec in `__tests__/`, a dialog in `dialogs/`
+ *  - in both apps, what is handed what it shows calls no hook that reads
+ *    (`reading-hooks.mjs`)
+ *  - nothing in the console calls one of React's effects (`react-effects.mjs`)
  *  - a route file composes; past 120 lines it contains
  *  - the console's ground and page frame are the shell's: no screen paints
  *    the ground, draws `EditorPage` or rebuilds the frame by hand
@@ -21,11 +27,13 @@
  * Run: pnpm check:structure
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STRUCTURE_DEBT } from './frontend-structure-debt.mjs';
 import { listReadProblems } from './list-reads.mjs';
+import { moduleComponents, moduleLayoutProblems, modulesOfApp } from './module-layout.mjs';
 import { queryStateSlotProblems } from './query-state-slots.mjs';
+import { effectLines, effectsBanned } from './react-effects.mjs';
 import { readsThroughHook } from './reading-hooks.mjs';
 import { skeletonSlabProblems } from './skeleton-shape.mjs';
 import { SLAB_DEBT } from './skeleton-slab-debt.mjs';
@@ -57,15 +65,19 @@ const KINDS = [
 const PURE_KINDS = ['forms', 'components'];
 const ROUTE_LINE_CAP = 120;
 /**
- * What an app keeps beside its routes and features: configuration, nothing
+ * What an app keeps beside its routes and modules: configuration, nothing
  * else. `console.ts` names the console's dialogs and lists, which the kit's
- * generic dialog slot and every feature that opens one share.
+ * generic dialog slot and every module that opens one share. The console's
+ * query client is a provider, so `query.ts` is the phone app's alone.
  */
-const APP_CONFIG_FILES = ['oppenheimer.ts', 'auth-client.ts', 'nav.ts', 'query.ts', 'console.ts'];
+const APP_CONFIG_FILES = {
+  'apps/web': ['oppenheimer.ts', 'auth-client.ts', 'nav.ts', 'console.ts'],
+  'apps/mobile': ['oppenheimer.ts', 'auth-client.ts', 'query.ts'],
+};
 
 const modulesOf = (pkg) => {
   const dir = join(root, 'packages/frontend', pkg, 'src/modules');
-  // `core` is the kernel's own wiring (errors, storage), not something a feature renders.
+  // `core` is the kernel's own wiring (errors, storage), not something an app renders.
   return existsSync(dir)
     ? readdirSync(dir).filter((n) => n !== 'core' && statSync(join(dir, n)).isDirectory())
     : [];
@@ -77,8 +89,8 @@ const kernel = modulesOf('core');
  * names what has code in a folder of the app: the folders that the rules on the
  * layers read by name, `__tests__` with the app's own specs, the files that start
  * it, and those that a tool reads or writes there.
- * `laterFailure` is how a section there says that a refetch failed over the data
- * it has drawn: `said` finds it, and `unsaid` words what a section without it does.
+ * `laterFailure` is how a component there says that a refetch failed over the
+ * data it has drawn: `said` finds it, and `unsaid` words what one without it does.
  */
 const APPS = [
   {
@@ -86,19 +98,11 @@ const APPS = [
     folders: ['src'],
     keeps: {
       '.': ['src', 'vite.config.ts', 'vitest.config.ts', 'vitest.setup.ts'],
-      src: [
-        '__tests__',
-        'app.tsx',
-        'features',
-        'lib',
-        'main.tsx',
-        'providers',
-        'routeTree.gen.ts',
-        'routes',
-      ],
+      src: ['__tests__', 'app.tsx', 'lib', 'main.tsx', 'providers', 'routeTree.gen.ts', 'routes'],
     },
     routes: 'src/routes',
-    features: 'src/features',
+    // Its modules sit directly under src/, in the unit layout; the phone app keeps features/.
+    src: 'src',
     product: 'consumer',
     // `public`: pages that render no entity.
     allow: ['public'],
@@ -106,7 +110,7 @@ const APPS = [
     laterFailure: {
       said: /<ErrorAlert\b/,
       unsaid: 'draws no ErrorAlert',
-      example: 'apps/web/src/features/automations/sections/automations-table.tsx',
+      example: 'apps/web/src/automations/tables/automations-table/automations-table.tsx',
     },
   },
   {
@@ -175,6 +179,13 @@ const readCode = (file) => (existsSync(file) ? code(readFileSync(file, 'utf8')) 
 const sourcesOf = ({ app, folders }) =>
   folders.flatMap((folder) => sources(join(root, app, folder)));
 
+/** Fails a file that is handed what it shows and calls a hook that reads; `alias` is what its `@/` stands for. */
+function failIfItReads(file, alias) {
+  const packages = join(root, 'packages/frontend');
+  const problem = readsThroughHook(file, { alias, packages, read: readCode });
+  if (problem) fail(`${relative(root, file)}: ${problem}`);
+}
+
 const kitBasenames = (kit) => {
   const dir = join(root, 'packages/frontend', kit, 'src');
   const names = new Set();
@@ -236,6 +247,39 @@ function jsxUsages(source, name) {
   return tags;
 }
 
+/**
+ * An opening tag without its `initial…={…}` props. A child seeds its own state
+ * from one and never follows it, so the parent has to hold the query until the
+ * value is there.
+ */
+function withoutSeeds(tag) {
+  let rest = tag;
+  for (let seed = /\binitial[A-Z]\w*={/.exec(rest); seed; seed = /\binitial[A-Z]\w*={/.exec(rest)) {
+    let end = seed.index + seed[0].length;
+    for (let depth = 1; depth > 0 && end < rest.length; end += 1) {
+      if (rest[end] === '{') depth += 1;
+      else if (rest[end] === '}') depth -= 1;
+    }
+    rest = rest.slice(0, seed.index) + rest.slice(end);
+  }
+  return rest;
+}
+
+/**
+ * Whether the parent uses `binding` for itself, beside handing it to
+ * `<consumer>`: a control of its own waits on the value, as a button's
+ * `disabled={!email}` does, or it calls the mutation. Drawing the query's
+ * loading or its failure is not a use: the consumer that fetches draws those.
+ */
+function usedByParent(source, binding, consumer) {
+  let own = source;
+  for (const tag of jsxUsages(source, consumer)) own = own.replace(tag, '');
+  return (
+    new RegExp(`\\bdisabled={[^{}]*\\b${binding}\\b[^{}]*}`).test(own) ||
+    new RegExp(`\\b${binding}\\.mutate(?:Async)?\\b`).test(own)
+  );
+}
+
 /** The names a file imports from a product package's React entrypoint — its query and mutation hooks. */
 function queryHooksOf(source) {
   const names = new Set();
@@ -257,7 +301,7 @@ function queryHooksOf(source) {
 
 /**
  * The components a file imports from elsewhere in its own feature tree, each
- * with the kind directory it came from.
+ * with the kind directory it came from and whether that kind may fetch.
  *
  * The kind is what decides whether handing it a query result is a mistake:
  * `forms/` and `components/` are forbidden to fetch, so the section above them
@@ -276,7 +320,9 @@ function featureComponentsOf(source) {
         .split(/\s+as\s+/)
         .pop()
         ?.trim();
-      if (name && /^[A-Z]/.test(name)) byName.set(name, match[2]);
+      if (name && /^[A-Z]/.test(name)) {
+        byName.set(name, { path: `${match[2]}/`, reads: FETCHING_KINDS.has(match[2]) });
+      }
     }
     match = pattern.exec(source);
   }
@@ -321,42 +367,44 @@ const FETCHING_KINDS = new Set(['screens', 'sections', 'dialogs']);
 /**
  * A query result may not be handed down to its only consumer.
  *
- * Passing rows to the section that renders them is the intended flow, and so
+ * Passing rows to the component that renders them is the intended flow, and so
  * is handing a mutation's pending flag to a `forms/` child, which may not
  * fetch. What this catches is a screen that subscribes to a query so exactly
  * one sibling below it can render the result: every settle of that query then
  * re-renders the rest of the page. Two siblings genuinely sharing one result
  * pass.
  */
-function checkQueryStaysHome(source, label) {
+function checkQueryStaysHome(source, label, locals, readTag = (tag) => tag) {
   const hooks = queryHooksOf(source);
   if (hooks.size === 0) return;
-  const locals = featureComponentsOf(source);
   if (locals.size === 0) return;
   const bindings = queryBindingsOf(source, hooks);
   if (bindings.size === 0) return;
 
-  /** binding -> the components below that read it, by name. */
+  /** binding -> the components below that read it, by name, with where each lives. */
   const consumers = new Map();
-  for (const [component, kind] of locals) {
+  for (const [component, origin] of locals) {
     for (const tag of jsxUsages(source, component)) {
       for (const binding of bindings) {
-        const reads =
-          new RegExp(`\\b${binding}\\s*[.?]\\s*(?:${QUERY_FIELDS.join('|')})\\b`).test(tag) ||
-          new RegExp(`=\\s*{\\s*${binding}\\s*}`).test(tag);
-        if (!reads) continue;
+        const readIn = (text) =>
+          new RegExp(`\\b${binding}\\s*[.?]\\s*(?:${QUERY_FIELDS.join('|')})\\b`).test(text) ||
+          new RegExp(`=\\s*{\\s*${binding}\\s*}`).test(text);
+        if (!readIn(tag)) continue;
         if (!consumers.has(binding)) consumers.set(binding, new Map());
-        consumers.get(binding).set(component, kind);
+        // One that only seeds itself still shares the query with another.
+        const readers = consumers.get(binding);
+        const follows = readers.get(component)?.follows || readIn(readTag(tag));
+        readers.set(component, { ...origin, follows });
       }
     }
   }
 
   for (const [binding, readers] of consumers) {
     if (readers.size !== 1) continue;
-    const [component, kind] = [...readers][0];
-    if (!FETCHING_KINDS.has(kind)) continue;
+    const [component, { path, reads, follows }] = [...readers][0];
+    if (!reads || !follows || usedByParent(source, binding, component)) continue;
     fail(
-      `${label}: subscribes to \`${binding}\` only to hand it to <${component} /> (${kind}/), its one consumer. A ${kind.replace(/s$/, '')} may fetch — let it call the hook, so a settle of this query stops re-rendering everything beside it. See .agents/rules/frontend-architecture.md`,
+      `${label}: subscribes to \`${binding}\` only to hand it to <${component} /> (${path}), its one consumer. It may fetch — let it call the hook, so a settle of this query stops re-rendering everything beside it. See .agents/rules/frontend-architecture.md`,
     );
   }
 }
@@ -369,8 +417,9 @@ const KIND_SUFFIX = /^(?:screen|section|dialog|component|hook)$/;
 
 /**
  * What a file of a feature is not, by the kind directory it is in: the table
- * "The anatomy of a feature" of an app's ARCHITECTURE.md, row by row. A kit's
- * concern has the same kinds and is held to the rows marked `inKits`.
+ * "The anatomy of a feature" of the phone app's ARCHITECTURE.md, row by row. A
+ * kit's concern has the same kinds and is held to the rows marked `inKits`; what
+ * a module of the console holds is `module-layout.mjs`.
  */
 const MISPLACED = [
   {
@@ -392,21 +441,21 @@ const MISPLACED = [
     rule: 'specs-in-tests',
     is: ({ kind, name }) => kind !== '__tests__' && SPEC.test(name),
     message:
-      "a feature's specs are in its __tests__/ (apps/web/src/features/sessions/__tests__/agent-note.spec.ts)",
+      "a feature's specs are in its __tests__/ (apps/mobile/features/sessions/__tests__/session-filters.spec.ts)",
   },
   {
     rule: 'hooks-are-use',
     inKits: true,
     is: ({ kind, name }) => kind === 'hooks' && !SPEC.test(name) && !/^use-.*\.tsx?$/.test(name),
     message:
-      'a file in hooks/ is named after its hook, use-*.ts (apps/web/src/features/sessions/hooks/use-elapsed.ts); what calls no hook goes in lib/',
+      'a file in hooks/ is named after its hook, use-*.ts (apps/mobile/features/sessions/hooks/use-chat-state.ts); what calls no hook goes in lib/',
   },
   {
     rule: 'lib-has-no-markup',
     inKits: true,
     is: ({ kind, name }) => kind === 'lib' && !SPEC.test(name) && name.endsWith('.tsx'),
     message:
-      'lib/ holds types, mappers and constants in .ts files (apps/web/src/features/sessions/lib/session-groups.ts); markup is a component, in components/',
+      'lib/ holds types, mappers and constants in .ts files (apps/mobile/features/sessions/lib/session-filters.ts); markup is a component, in components/',
   },
   {
     // A placeholder draws the container of what it stands for, a dialog's too.
@@ -414,7 +463,7 @@ const MISPLACED = [
     is: ({ kind, name, source }) =>
       kind === 'components' && !name.endsWith('-skeleton.tsx') && DIALOG.test(code(source)),
     message:
-      'a dialog is a file of dialogs/, one each, and owns its mutation (apps/web/src/features/hosts/dialogs/add-host.tsx); components/ holds what is drawn inside it',
+      'a dialog is a file of dialogs/, one each, and owns its mutation (apps/web/src/hosts/dialogs/add-host.tsx); components/ holds what is drawn inside it',
   },
 ];
 
@@ -424,14 +473,15 @@ const LEFT_BY_A_TOOL = /^\.|^(node_modules|android|ios|dist|coverage)$/;
 /** Declarations, such as `vite-env.d.ts`, are no code of ours either. */
 const isOwnCode = (file) => /\.tsx?$/.test(file) && !file.endsWith('.d.ts');
 
-for (const { app, keeps, routes, features, product, allow, kit } of APPS) {
+for (const { app, keeps, routes, features, src, product, allow, kit } of APPS) {
   const appDir = join(root, app);
   if (!existsSync(appDir)) continue;
   const allowed = new Set([...kernel, ...modulesOf(product), ...allow]);
+  const home = `${features ?? src}/<module>`;
 
   // features: names, kinds, flatness
-  const featuresDir = join(appDir, features);
-  if (existsSync(featuresDir)) {
+  const featuresDir = features && join(appDir, features);
+  if (featuresDir && existsSync(featuresDir)) {
     for (const name of readdirSync(featuresDir)) {
       const featureDir = join(featuresDir, name);
       if (!statSync(featureDir).isDirectory()) {
@@ -469,15 +519,10 @@ for (const { app, keeps, routes, features, product, allow, kit } of APPS) {
           }
           const source = readFileSync(join(kindDir, entry.name), 'utf8');
           if (/\.tsx$/.test(entry.name) && !SPEC.test(entry.name)) {
-            checkQueryStaysHome(source, label);
+            checkQueryStaysHome(source, label, featureComponentsOf(source));
           }
           if (PURE_KINDS.includes(kind) && /\.tsx?$/.test(entry.name) && !SPEC.test(entry.name)) {
-            const problem = readsThroughHook(join(kindDir, entry.name), {
-              alias: dirname(featuresDir),
-              packages: join(root, 'packages/frontend'),
-              read: readCode,
-            });
-            if (problem) fail(`${label}: ${problem}`);
+            failIfItReads(join(kindDir, entry.name), appDir);
           }
           const file = { kind, name: entry.name, source };
           for (const { rule, message } of MISPLACED.filter(({ is }) => is(file))) {
@@ -485,6 +530,16 @@ for (const { app, keeps, routes, features, product, allow, kit } of APPS) {
           }
         }
       }
+    }
+  }
+
+  // modules: the unit layout
+  const moduleDirs = src ? modulesOfApp(appDir).names.map((name) => join(appDir, src, name)) : [];
+  if (src) {
+    for (const problem of moduleLayoutProblems(appDir, { app, allowed })) fail(problem);
+    for (const { file, source, locals, takesProps } of moduleComponents(appDir)) {
+      checkQueryStaysHome(source, relative(root, file), locals, withoutSeeds);
+      if (takesProps) failIfItReads(file, join(appDir, src));
     }
   }
 
@@ -496,7 +551,7 @@ for (const { app, keeps, routes, features, product, allow, kit } of APPS) {
       const lines = readFileSync(file, 'utf8').split('\n').length;
       if (lines > ROUTE_LINE_CAP) {
         fail(
-          `${relative(root, file)}: ${lines} lines; a route file composes (cap ${ROUTE_LINE_CAP}). Move the body into ${features}/<module>/screens/`,
+          `${relative(root, file)}: ${lines} lines; a route file composes (cap ${ROUTE_LINE_CAP}). Move the body into ${home}/screens/`,
         );
       }
     }
@@ -508,9 +563,9 @@ for (const { app, keeps, routes, features, product, allow, kit } of APPS) {
   if (existsSync(libDir)) {
     for (const file of walk(libDir)) {
       const base = file.split('/').pop();
-      if (!APP_CONFIG_FILES.includes(base)) {
+      if (!APP_CONFIG_FILES[app].includes(base)) {
         fail(
-          `${relative(root, file)}: an app's lib/ holds only ${APP_CONFIG_FILES.join(', ')}. A helper two screens use belongs in the platform kit; one screen's belongs in its feature's lib/`,
+          `${relative(root, file)}: this app's lib/ holds only ${APP_CONFIG_FILES[app].join(', ')}. A helper two modules use belongs in the platform kit; one module's belongs in a lib/ of ${home}/`,
         );
       }
     }
@@ -518,8 +573,12 @@ for (const { app, keeps, routes, features, product, allow, kit } of APPS) {
 
   // no second copy of something the kit ships
   const shipped = kitBasenames(kit);
-  for (const sub of [features, 'src/components', 'components']) {
-    const dir = join(appDir, sub);
+  const ownDirs = [
+    ...(featuresDir ? [featuresDir] : moduleDirs),
+    join(appDir, 'src/components'),
+    join(appDir, 'components'),
+  ];
+  for (const dir of ownDirs) {
     if (!existsSync(dir)) continue;
     for (const file of walk(dir)) {
       const base = file.split('/').pop();
@@ -531,16 +590,17 @@ for (const { app, keeps, routes, features, product, allow, kit } of APPS) {
     }
   }
 
-  // An app owns its routes, its features and what starts them. No rule on the layers reads the rest.
+  // An app owns its routes, its modules and what starts them. No rule on the layers reads the rest.
   for (const [folder, kept] of Object.entries(keeps)) {
     const dir = join(appDir, folder);
     for (const entry of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
-      if (kept.includes(entry.name) || LEFT_BY_A_TOOL.test(entry.name)) continue;
       const path = join(dir, entry.name);
+      const known = kept.includes(entry.name) || moduleDirs.includes(path);
+      if (known || LEFT_BY_A_TOOL.test(entry.name)) continue;
       const files = entry.isDirectory() ? [...walk(path)] : [path];
       if (files.some(isOwnCode)) {
         fail(
-          `${relative(root, path)}: the code of ${relative(root, dir)} is in ${kept.join(', ')} and nowhere else. What one feature uses is in ${features}/<module>/<kind>/, and what two use is in the platform kit. For the settings of a new tool, add the name of their file to \`keeps\` in scripts/check-frontend-structure.mjs`,
+          `${relative(root, path)}: the code of ${relative(root, dir)} is in ${home}/ and in ${kept.join(', ')}, and nowhere else. What two modules use is in the platform kit. For the settings of a new tool, add the name of their file to \`keeps\` in scripts/check-frontend-structure.mjs`,
         );
       }
     }
@@ -616,7 +676,7 @@ for (const file of APPS.flatMap(sourcesOf).filter((name) => name.endsWith('.tsx'
     failUnlessOwed(
       'one-component-per-file',
       relative(root, file),
-      `${names.length} components (${names.join(', ')}) — one component per file; give each its own file in the kind it belongs to`,
+      `${names.length} components (${names.join(', ')}) — one component per file; give each its own file`,
     );
   }
 }
@@ -697,7 +757,7 @@ function rebuiltFrame(source) {
 for (const file of sources(join(root, 'apps/web/src'))) {
   const name = relative(root, file);
   if (!name.endsWith('.tsx')) continue;
-  if (GROUND_OWNERS.some((owner) => name.startsWith(`apps/web/src/features/${owner}/`))) continue;
+  if (GROUND_OWNERS.some((owner) => name.startsWith(`apps/web/src/${owner}/`))) continue;
   const source = code(readFileSync(file, 'utf8'));
   const ground = source.match(GROUND);
   if (ground) {
@@ -749,19 +809,19 @@ const polling = [
 for (const file of polling) {
   if (/\brefetchInterval\b/.test(readFileSync(file, 'utf8'))) {
     fail(
-      `${relative(root, file)}: sets refetchInterval — polling is LIVE_POLL's (packages/frontend/consumer/src/react/live-poll.ts): a package hook spreads pollWhile(), and an app asks the package for the hook that polls`,
+      `${relative(root, file)}: sets refetchInterval — polling is LIVE_POLL's (packages/frontend/consumer/src/react/live-poll.ts): a package hook spreads usePollWhile(), and an app asks the package for the hook that polls`,
     );
   }
 }
 
 // A Suspense read throws only its first failure, to the boundary above it; a
 // refetch that fails over data already drawn is `error` on the read, and
-// nothing shows it unless the section does. So an app file that reads through
-// a product package's `useSuspense…` hook says it too, in the app's own way
-// (`laterFailure`). A tripwire on the file, not a proof that what is drawn is
-// that `error`.
+// nothing shows it unless the component that reads does. So an app file that
+// reads through a product package's `useSuspense…` hook says it too, in the
+// app's own way (`laterFailure`). A tripwire on the file, not a proof that what
+// is drawn is that `error`.
 const SUSPENSE_READ = /\buseSuspense[A-Z]\w*\(/;
-// A section where a refetch that fails changes nothing on screen (a form
+// A component where a refetch that fails changes nothing on screen (a form
 // seeded once, a filter row) says why on a comment of its own, instead of
 // drawing an alert the reader cannot act on. Read from the raw source: `code`
 // drops comments.
@@ -781,16 +841,18 @@ for (const app of APPS) {
   }
 }
 
-// A read's states are `QueryState`'s slots, and a slot left out draws
-// nothing; `query-state-slots.mjs` holds each use to the slots it needs.
-// The kit's own spec composes the slots conditionally, so specs are not read.
-const queryStateFiles = [
+/** The source files of the apps and of the frontend packages. */
+const frontendFiles = [
   ...APPS.flatMap(sourcesOf),
   ...readdirSync(join(root, 'packages/frontend')).flatMap((pkg) =>
     sources(join(root, 'packages/frontend', pkg, 'src')),
   ),
 ];
-for (const file of queryStateFiles) {
+
+// A read's states are `QueryState`'s slots, and a slot left out draws
+// nothing; `query-state-slots.mjs` holds each use to the slots it needs.
+// The kit's own spec composes the slots conditionally, so specs are not read.
+for (const file of frontendFiles) {
   for (const { line, message } of queryStateSlotProblems(readFileSync(file, 'utf8'))) {
     fail(`${relative(root, file)}:${line}: ${message}`);
   }
@@ -801,7 +863,7 @@ for (const file of queryStateFiles) {
 // holds the files that held slabs when the check landed, each to its count.
 // The design system's records own their placeholders, so its components are read too.
 const skeletonFiles = [
-  ...queryStateFiles,
+  ...frontendFiles,
   ...sources(join(root, 'packages/frontend/design-system/web/src')),
 ];
 for (const file of skeletonFiles) {
@@ -816,6 +878,19 @@ for (const file of skeletonFiles) {
   }
   if (slabs.length === allowed) continue;
   for (const { line, message } of slabs) fail(`${name}:${line}: ${message}`);
+}
+
+// Nothing in the console calls one of React's effects, nor do the packages it
+// is made of; `react-effects.mjs` says which files that is, and which few
+// shared hooks may.
+for (const file of frontendFiles) {
+  const name = relative(root, file);
+  const lines = effectsBanned(name) ? effectLines(readFileSync(file, 'utf8'), name) : [];
+  if (lines.length > 0) {
+    fail(
+      `${name}: a call to one of React's effects (line ${lines.join(', ')}) — derive it in render, do it in the event handler, or call a shared hook ("No effects" in .agents/rules/frontend-architecture.md)`,
+    );
+  }
 }
 
 // A list the workspace grows is paged by the API: `list-reads.mjs` fails a

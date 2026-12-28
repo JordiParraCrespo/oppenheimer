@@ -9,7 +9,7 @@ const KEEPS = /\bKEEP_TYPED\b|\bkeepDirtyValues: true\b/;
 
 export default {
   rule: '.agents/rules/forms.md#A form over a stored record',
-  fix: 'Give it `resetOptions: KEEP_TYPED`, as `apps/web/src/features/tasks/forms/milestone-form.tsx` does, or `useLiveValues` where one field limits another. A form that opens once on a copy takes it as `defaultValues`.',
+  fix: 'Give it `resetOptions: KEEP_TYPED`, as `apps/web/src/tasks/dialogs/milestone/milestone-form.tsx` does, or `useLiveValues` where one field limits another. A form that opens once on a copy takes it as `defaultValues`.',
   reads: (path) => isClient(path) && isProduction(path),
   on: {
     CallExpression(call, { source, hit }) {

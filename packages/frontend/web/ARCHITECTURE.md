@@ -78,8 +78,12 @@ what the shell shows — `apps/web/src/routes/_authenticated.tsx`:
 ```tsx
 <AppShell
   nav={NAV}
-  sidebar={<SessionsSidebar />}
-  brand={<Wordmark size={18} />}
+  userMenuLinks={USER_MENU}
+  rail={<ConsoleRail />}
+  menu={<ConsoleMenu />}
+  menuAction={<NewSessionPill />}
+  sidebar={<ConsoleSidebar list={list} />}
+  brand={<ConsoleBrand list={list} />}
   chrome={false}
 >
   <Outlet />
@@ -94,18 +98,19 @@ ability does not satisfy. A gated row takes those `policies` from
 route its screen reads (`ENDPOINT_POLICIES['GET /tokens']`), rather than writing the
 rules out — the API's own `endpoint-policies.spec.ts` pins its controllers to that
 same entry. The kit
-holds no route list: the URLs belong to each app, and the two Vite apps do not
-share them.
+holds no route list: the URLs belong to the app.
 
-The other four are slots, and the console is the app that uses them: `sidebar`
-replaces the nav list between the brand row and the account menu (its own is a
-feature, because it reads a product hook), `brand` replaces the workspace row
-at the top, `userMenuLinks` are account-menu rows above appearance and
-language, and `workspace` is what the sidebar header names when no `brand` is
-given. `chrome` is the one that takes things away: `false` drops the 56px bar,
-the ⌘K palette and the hairline above the account row, which is the console —
-its sidebar is its content, and the version-1 artboards draw none of the
-three.
+The others are optional, and the console is the app that uses them. `sidebar`
+replaces the nav list between the brand row and the account menu: the console
+draws the list of the address there, such as `sessions/sessions-sidebar`, which
+reads product hooks and so cannot live in the kit. `rail` is a strip to the left
+of the sidebar that switches between those lists. `menu` and `menuAction` are the
+head and the foot of the drawer on a phone. `brand` replaces the workspace row at
+the top, `userMenuLinks` are account-menu rows above appearance and language, and
+`workspace` is what the sidebar header names when no `brand` is given. `chrome`
+is the one that takes things away: `false` drops the 56px bar, the ⌘K palette and
+the hairline above the account row, which is the console — its sidebar is its
+content, and the version-1 artboards draw none of the three.
 
 A screen says how it wants to be framed with route `staticData.pane`, and
 `AppShell` frames it: the pane paints the ground, holds a bar slot
@@ -114,10 +119,10 @@ measure. `resolveContentPane` reads the innermost match that declares a
 pane, the same way `AuthLayout` reads its legal note. Every console page
 opens on a bar the shell draws, the sidebar toggle (`SidebarToggle`) alone.
 A route that declares `staticData.bar: 'own'` gets none from the shell and
-its screen fills the slot: `PageBar` (the toggle, then `leading`, `title`,
-`meta`, `status`, `tabs` and `actions`) for a bot's chat, or a toolbar of its
-own led by `SidebarToggle` for a pull request. The model is
-`.agents/rules/frontend-architecture.md`, "The page frame is the shell's".
+its screen fills the slot with `PageBar`: the toggle, then `leading`, `title`,
+`meta`, `status`, `tabs` and `actions`, as a session and a bot's chat do. The
+model is `.agents/rules/frontend-architecture.md`, "The page frame is the
+shell's".
 
 ## How an app configures the auth layout
 

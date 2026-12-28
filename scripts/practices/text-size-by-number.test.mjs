@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { hitsIn } from './support/harness.mjs';
 import practice from './text-size-by-number.mjs';
 
-const SECTION = 'apps/web/src/features/inbox/sections/answered-report.tsx';
+const ROW = 'apps/web/src/inbox/inbox-list-body/inbox-row.tsx';
 const THEME = `/* The names are mapped in \`@theme inline\`. */
 :root {
   --text-sm: 13px;      --leading-sm: 1.38;
@@ -20,7 +20,7 @@ const THEME = `/* The names are mapped in \`@theme inline\`. */
 }`;
 
 /** The lines hit where an element of each of these classes is drawn, one on a line. */
-function drawing(classes, path = SECTION) {
+function drawing(classes, path = ROW) {
   const text = classes.map((name) => `<p className="${name}">{t('inbox.answer')}</p>`).join('\n');
   const theme = 'packages/frontend/design-system/web/src/styles/globals.css';
   return hitsIn(practice, { [theme]: THEME, [path]: text }).map((hit) => Number(hit.split(':')[1]));

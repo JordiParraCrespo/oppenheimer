@@ -133,8 +133,8 @@ it is imported from. For forms this means:
 - Auth forms import from `@oppenheimer/shared/schemas/auth`, which pulls in nothing
   but Zod. Prefer the schema's own subpath over the root; it names the
   dependency.
-- `createApiTokenSchema` imports the scope catalog, so the API-token form
-  declares its value type locally and validates with React Hook Form's built-in
+- `createApiTokenSchema` imports the scope catalog, so a form over it would
+  declare its value type locally and validate with React Hook Form's built-in
   rules instead. Reach for the same escape hatch for any schema whose
   transitive imports do not belong in a browser bundle.
 - A new schema file `src/schemas/<area>.schema.ts` is reachable as

@@ -14,7 +14,8 @@ const EXTENDED = [
 
 /** Files that decide what passes. A feature does not edit them. */
 const GUARDS = [
-  /^scripts\/(check-|ci\/|.*budget|.*-debt|control-height|list-reads|query-state-slots|reading-hooks|skeleton-shape|ui-catalog)/,
+  /^scripts\/(check-|ci\/|.*budget|.*-debt|control-height|list-reads|query-state-slots|skeleton-shape|ui-catalog)/,
+  /^scripts\/(module-(boundaries|layout)|react-effects|reading-hooks)/,
   /^scripts\/(practices\/(?!README)|practice-review|rules-held|stale-sentences|tests-prove)/,
   /^scripts\/environment-coverage/,
   /(^|\/)\.dependency-cruiser\.cjs$/,
@@ -89,6 +90,24 @@ export function touchedModules(files) {
   return [...new Set(names)].sort();
 }
 
+/** Where a rule or a hook of the console may live besides its own two suites, which always run. */
+const SHARED_SUITES = [
+  ['packages/shared/', '@oppenheimer/shared'],
+  ['packages/frontend/core/', '@oppenheimer/frontend-core'],
+  ['packages/frontend/web/', '@oppenheimer/frontend-web'],
+];
+
+/** The suites a console change needs: the packages below the console that it edits, then the console's. */
+export function consoleSuites(files) {
+  return [
+    ...SHARED_SUITES.filter(([dir]) => files.some((file) => file.startsWith(dir))).map(
+      ([, name]) => name,
+    ),
+    '@oppenheimer/frontend-consumer',
+    '@oppenheimer/web',
+  ];
+}
+
 /** What a task of this kind cannot be done without, as files the change adds or edits. */
 const PRESENCE = {
   migration: {
@@ -110,6 +129,13 @@ const PRESENCE = {
   changeset: {
     name: 'a changeset describes the change',
     holds: ({ added }) => added.some((file) => /^\.changeset\/(?!README).+\.md$/.test(file)),
+  },
+  'console-spec': {
+    name: 'a spec of the console or of a frontend package is added or extended',
+    holds: ({ written }) =>
+      written.some((file) =>
+        /^(apps\/web|packages\/frontend\/[^/]+)\/src\/.+\.spec\.tsx?$/.test(file),
+      ),
   },
   translations: {
     name: 'new copy is in every language',

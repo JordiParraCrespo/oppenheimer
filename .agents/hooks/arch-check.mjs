@@ -7,8 +7,8 @@
 //
 // - The packages are found, not listed: every directory with a
 //   `.dependency-cruiser.cjs`. One is cruised when the folders that its `arch`
-//   script reads, its config, or the shared rules in `packages/tsconfig/depcruise`
-//   its config loads have uncommitted changes.
+//   script reads, its config or what its config loads (the `units.cjs` beside it,
+//   the shared rules in `packages/tsconfig/depcruise`) have uncommitted changes.
 // - depcruise runs directly, not through turbo, whose `^build` costs minutes
 //   on a checkout with nothing built. The rules need a workspace package's
 //   `dist/`, so that its imports resolve to `packages/<name>/`. When one that a
@@ -92,6 +92,7 @@ export function discoverPackages(root) {
       const { name, folders } = manifestOf(root, dir);
       const watch = [...folders.map((folder) => join(dir, folder)), path];
       if (config.includes('tsconfig/depcruise')) watch.push(SHARED_RULES);
+      if (config.includes('./units.cjs')) watch.push(join(dir, 'units.cjs'));
       return { dir, name, folders, watch, frontend: config.includes('depcruise/frontend-') };
     })
     .sort((a, b) => a.dir.localeCompare(b.dir));

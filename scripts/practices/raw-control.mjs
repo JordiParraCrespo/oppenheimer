@@ -59,7 +59,7 @@ function hitBare(node, file) {
 
 export default {
   rule: '.agents/rules/frontend-ui.md#Reach for the design system before writing markup',
-  fix: 'Draw it with the design system, whose exports are packages/frontend/design-system/web/src/index.ts. An action that reads as text is a `Link` made of a button, `<Link render={<button type="button" />} onClick={…}>`, as in apps/web/src/features/bots/components/bot-computer-file-row.tsx.',
+  fix: 'Draw it with the design system, whose exports are packages/frontend/design-system/web/src/index.ts. An action that reads as text is a `Link` made of a button, `<Link render={<button type="button" />} onClick={…}>`, as in apps/web/src/bots/screens/bot-computer/bot-computer-contents/bot-computer-file-row.tsx.',
   reads: (path) => isProduction(path) && CONSOLE.test(path),
   on: { JsxOpeningElement: hitBare, JsxSelfClosingElement: hitBare },
 };

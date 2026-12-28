@@ -65,7 +65,7 @@ function hitUntold(node, file) {
 
 export default {
   rule: '.agents/rules/interface-design.md#Keyboard and assistive technology are a way in, not an add-on',
-  fix: 'Give it a `title` with the words of its `aria-label`, the way apps/web/src/features/inbox/components/inbox-selection-bar.tsx does.',
+  fix: 'Give it a `title` with the words of its `aria-label`, the way apps/web/src/inbox/inbox-list-body/inbox-selection-bar.tsx does.',
   reads: (path) => isProduction(path) && WEB.test(path),
   on: { JsxOpeningElement: hitUntold, JsxSelfClosingElement: hitUntold },
 };

@@ -1,10 +1,10 @@
 {
   "apps/mobile/features/bots/sections/employees-list.tsx": 1,
   "apps/mobile/features/sessions/lib/session-filters.ts": 1,
-  "apps/web/src/features/automations/lib/automation-view.ts": 1,
-  "apps/web/src/features/automations/sections/editor-where-step.tsx": 1,
-  "apps/web/src/features/bots/hooks/use-bot-row-item.tsx": 1,
-  "apps/web/src/features/bots/sections/bot-activity-panel.tsx": 1,
-  "apps/web/src/features/sessions/lib/session-run-state.ts": 1,
-  "apps/web/src/features/tasks/sections/start-session-draft.tsx": 1
+  "apps/web/src/automations/dialogs/automation-editor-dialog/editor-where-step/lib/host-rows.ts": 1,
+  "apps/web/src/automations/lib/automation-view.ts": 1,
+  "apps/web/src/bots/hooks/use-bot-row-item.tsx": 1,
+  "apps/web/src/bots/screens/bot-chat/bot-chat-pane/bot-activity-panel/bot-activity-panel.tsx": 1,
+  "apps/web/src/sessions/lib/session-run-state.ts": 1,
+  "apps/web/src/tasks/dialogs/start-session/lib/host-options.ts": 1
 }

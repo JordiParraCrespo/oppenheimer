@@ -47,6 +47,8 @@ const TOOL_PATHS = [
   /^\.claude\/(hooks\/|settings\.json$)/,
   // A test of the hooks starts these two.
   /^scripts\/(check-dependency-map|evals\/record)\.mjs$/,
+  // A practice asks this one in which files no effect may be called.
+  /^scripts\/react-effects\.mjs$/,
   /^scripts\/(check-practices|rules-held)(\.test)?\.mjs$/,
   /^scripts\/(practice-review|practices|stale-sentences|tests-prove)[./]/,
 ];
@@ -70,6 +72,7 @@ export const LINT_ONLY_PATHS = [
   /^scripts\/check-(api-module-graph|changesets|comments|duplication)(\.test)?\.mjs$/,
   /^scripts\/(dependency-map\.json|environment-coverage\.test\.mjs)$/,
   /^scripts\/(frontend-structure-debt|skeleton-slab-debt)\.mjs$/,
+  /^scripts\/(module-boundaries|module-layout|react-effects)(\.test)?\.mjs$/,
   /^scripts\/(list-reads|query-state-slots|reading-hooks|skeleton-shape|ui-catalog)(\.test)?\.mjs$/,
   /^scripts\/(control-heights|control-height-debt)(\.test)?\.mjs$/,
   /^scripts\/duplication-budget\.json$/,
@@ -173,7 +176,7 @@ const AUDIT_PATHS = [
   /^scripts\/evals\/frontend-audit\//,
   /^scripts\/(check-frontend-structure|check-react-compiler)\.mjs$/,
   /^scripts\/(frontend-structure-debt|list-reads|query-state-slots|reading-hooks)\.mjs$/,
-  /^scripts\/(skeleton-shape|skeleton-slab-debt)\.mjs$/,
+  /^scripts\/(module-layout|react-effects|skeleton-shape|skeleton-slab-debt)\.mjs$/,
   /^apps\/web\/\.dependency-cruiser\.cjs$/,
   /^packages\/tsconfig\/depcruise\//,
   /^packages\/frontend\/design-system\/web\/oxlint\.design\.json$/,

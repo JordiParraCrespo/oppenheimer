@@ -58,7 +58,7 @@ test('a part of any type, cast to the whole of it, is a hit in every spec', () =
 });
 
 test('an object the compiler refused for a type, and that was cast to it all the same, is a hit', () => {
-  const spec = 'apps/web/src/features/tasks/__tests__/link-session-picker.spec.tsx';
+  const spec = 'apps/web/src/tasks/__tests__/link-session-picker.spec.tsx';
   const text = `const app = { container } as unknown as OppenheimerApp;
 const given = { id: 'task-1' };
 const task = given as unknown as TaskEntity;

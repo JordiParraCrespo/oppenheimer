@@ -5,7 +5,7 @@ import { hitsIn } from './support/harness.mjs';
 
 const HOSTS = 'packages/frontend/consumer/src/modules/hosts';
 const ENTITY = `${HOSTS}/host.entity.ts`;
-const ROW = 'apps/web/src/features/hosts/sections/host-row.tsx';
+const ROW = 'apps/web/src/hosts/screens/hosts-settings/host-row.tsx';
 
 const host = (member) => `export class HostEntity {\n  ${member}\n}`;
 const batteryLow = host('get batteryLow(): boolean { return this.charge < 20; }');

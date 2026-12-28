@@ -1,8 +1,9 @@
 // What a run does to a checkout that somebody works in: which folder `--prepare`
-// takes and what it makes there, and what `--grade` reads, takes and gives back,
-// however it ends. And which model a run asks to build, and which to judge. The
-// eval runs in a small repository of its own, where one command stands for every
-// check, and waits or fails when a test wants it to.
+// takes and what it makes there, and what `--grade` reads, runs, takes and gives
+// back, however it ends. Also which commit a run starts from, which model it asks
+// to build, and which to judge. The eval runs in a small repository of its own,
+// where one command stands for every check, and waits or fails when a test wants it
+// to.
 //   node --test scripts/evals/feature-practices/checkout.test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -21,30 +22,38 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { after, describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { plan } from '../../ci/plan.mjs';
+import { stepsFor } from './pipeline.mjs';
 import { setAside } from './set-aside.mjs';
 
 const EVAL = 'scripts/evals/feature-practices';
 const OURS = join(dirname(fileURLToPath(import.meta.url)), '../../..');
+const SPEC = JSON.parse(readFileSync(join(OURS, EVAL, 'tasks.json'), 'utf8'));
 const TASK = 'project-notes';
+/** One on the console and the API, and one on the console alone. */
+const BOTH = 'project-description';
+const CONSOLE = 'host-details';
 const SCRATCH = realpathSync(mkdtempSync(join(tmpdir(), 'checkout-test-')));
 after(() => rmSync(SCRATCH, { recursive: true, force: true }));
 
 /**
  * Stands for every check: it passes, unless a test names it as one that fails, and
  * not before a test lets it. After half a minute it lets itself, or a test that is
- * stopped would leave it waiting.
+ * stopped would leave it waiting. It writes down when it starts and when it ends.
  */
 const PNPM = `#!/bin/sh
 : > "$TMPDIR/started"
+echo "starts $*" >> "$TMPDIR/ran"
 naps=0
 while [ -e "$TMPDIR/held" ] && [ $naps -lt 600 ]; do
   sleep 0.05
   naps=$((naps + 1))
 done
 rm -f "$TMPDIR/held"
+echo "ends $*" >> "$TMPDIR/ran"
 [ "$1" != "$(cat "$TMPDIR/fails" 2>/dev/null)" ]
 `;
 
@@ -78,6 +87,13 @@ function write(dir, files) {
 const textAt = (dir, path) =>
   existsSync(join(dir, path)) ? readFileSync(join(dir, path), 'utf8') : null;
 
+/** What a ticket on the console may change, and what the pipeline calls each step for it. */
+const OF_THE_CONSOLE = { 'packages/translations/en/plan.json': '{}\n', 'apps/web/src/a.tsx': '' };
+const STEPS = stepsFor(Object.keys(OF_THE_CONSOLE), plan).map(({ id, job, name }) => ({
+  ...{ id, job, name },
+  ...{ command: 'pnpm', args: [name] },
+}));
+
 const NOTES = `${Array.from({ length: 12 }, (_, i) => `export const note${i} = ${i};`).join('\n')}\n`;
 
 /** The repository, whose first commit is older than the eval, as ours is. */
@@ -86,7 +102,7 @@ mkdirSync(REPO);
 git(REPO, 'init', '-q', '-b', 'main');
 write(REPO, {
   'biome.json': '{ "of": "the base" }\n',
-  'scripts/ci/plan.mjs': 'export const plan = () => [];\n',
+  'scripts/ci/plan.mjs': `export const plan = () => ${JSON.stringify(STEPS)};\n`,
   'scripts/practices/cast.mjs': '// of the base\n',
   'scripts/practices/cast.ledger.json': '{ "apps/api/src/notes.ts": 2 }\n',
   'scripts/practices/jobs/look-back.md': 'Of the base.\n',
@@ -108,9 +124,15 @@ new file mode 100644
 @@ -0,0 +1 @@
 +new
 `;
+/** Its patches were made on two commits, as ours were; both have a name here. */
+const TASKS = SPEC.tasks.map(({ patchRef, ...task }) =>
+  patchRef ? { ...task, patchRef: 'main~1' } : task,
+);
 write(REPO, {
   'scripts/check-practices.mjs': '',
+  [`${EVAL}/tasks.json`]: JSON.stringify({ ...SPEC, patchRef: 'main', tasks: TASKS }),
   [`${EVAL}/reference/${TASK}.patch`]: patchOf('reference.ts'),
+  [`${EVAL}/reference/${CONSOLE}.patch`]: patchOf('reference.ts'),
   [`${EVAL}/planted/${TASK}.patch`]: patchOf('planted.ts'),
 });
 git(REPO, 'add', '.');
@@ -162,8 +184,8 @@ function reportIn(said) {
 }
 
 /** How the one grade of a checkout went: its rows, and what a judge gets. */
-async function graded({ folder, dir }) {
-  const { code, said } = await start(folder, '--grade', dir, '--task', TASK).ended;
+async function graded({ folder, dir }, task = TASK) {
+  const { code, said } = await start(folder, '--grade', dir, '--task', task).ended;
   const report = reportIn(said);
   if (!report) return { code, said };
   const [entry] = report.tasks;
@@ -175,7 +197,11 @@ async function graded({ folder, dir }) {
     patch: entry.patch,
     guard: entry.checks.find(({ group }) => group === 'guards'),
     lint: entry.checks.filter(({ group }) => group === 'lint'),
-    diff: readFileSync(join(dirname(brief), `${TASK}.diff`), 'utf8'),
+    // All but the rows for what the ticket has to bring.
+    names: entry.checks
+      .filter(({ group }) => ['guards', 'lint', 'build', 'pipeline', 'tests'].includes(group))
+      .map(({ name }) => name),
+    diff: readFileSync(join(dirname(brief), `${task}.diff`), 'utf8'),
   };
 }
 
@@ -403,6 +429,88 @@ describe('a grade', { concurrency: true }, () => {
   });
 });
 
+describe('the checks of a ticket', () => {
+  const SUITES = ['@oppenheimer/frontend-consumer', '@oppenheimer/web'];
+  const TYPECHECK = 'the packages touched and their specs typecheck';
+  const CLIENT = 'openapi.json and the client are current';
+  const rows = {};
+  let ran;
+  before(async () => {
+    const work = await prepared();
+    write(work.dir, OF_THE_CONSOLE);
+    for (const task of [TASK, CONSOLE, BOTH]) rows[task] = (await graded(work, task)).names;
+    ran = textAt(work.folder, 'ran').trim().split('\n');
+  });
+  const onlyIn = (task, other) => rows[task].filter((name) => !rows[other].includes(name));
+
+  it('are the half for its surface, and both halves where it has both', () => {
+    assert.deepEqual(onlyIn(BOTH, CONSOLE), [
+      'API structure and module graph',
+      'prompt strings',
+      'the API builds',
+      'unit and repository-wide specs',
+      CLIENT,
+      'integration specs on a real Postgres',
+    ]);
+    assert.deepEqual(onlyIn(BOTH, TASK), [
+      'frontend structure',
+      ...SUITES.map((suite) => `specs of ${suite}`),
+    ]);
+    assert.deepEqual([...onlyIn(TASK, BOTH), ...onlyIn(CONSOLE, BOTH)], []);
+  });
+
+  it('end with the console’s suites, once each, one at a time and beside nothing', () => {
+    assert.deepEqual(
+      ran.slice(-4),
+      SUITES.flatMap((suite) => [`starts --filter ${suite} test`, `ends --filter ${suite} test`]),
+    );
+    const others = ran.findLast((line) => line.endsWith('--if-present test'));
+    for (const suite of SUITES) assert.ok(others.includes(` --filter=!${suite} `), others);
+  });
+
+  it('are fewer where the build fails: what cannot be compiled fails once', async () => {
+    const work = await prepared();
+    write(work.dir, OF_THE_CONSOLE);
+    write(work.folder, { fails: 'turbo' });
+    for (const [task, needBuild] of [
+      [TASK, [TYPECHECK, CLIENT]],
+      [CONSOLE, [TYPECHECK]],
+    ]) {
+      const { names } = await graded(work, task);
+      assert.deepEqual(
+        rows[task].filter((name) => !names.includes(name)),
+        needBuild,
+      );
+    }
+  });
+
+  // Regression: a control named a check by the words it had before, and only an hour of `--control` could tell.
+  it('have the names by which the controls ask for them', () => {
+    const bySurfaces = { api: rows[TASK], web: rows[CONSOLE], 'api,web': rows[BOTH] };
+    for (const [control, check] of Object.entries(SPEC.controls)) {
+      const { surfaces } = SPEC.tasks.find(({ id }) => control.startsWith(`${id}.`));
+      assert.ok(bySurfaces[surfaces].includes(check), `${control} names ${check}`);
+    }
+  });
+});
+
+describe('the patches', { concurrency: true }, () => {
+  for (const [what, args, checkouts, refs] of [
+    ['on the commit they were made on, in one checkout for each', [], 2, ['main', 'main~1']],
+    ['on the one that is asked for', ['--ref', 'main'], 1, ['main', 'main']],
+  ])
+    it(`are laid ${what}`, async () => {
+      const folder = mkdtempSync(join(SCRATCH, 'test-'));
+      const { said } = await start(folder, '--reference', ...args).ended;
+      assert.equal(said.match(/^checkout .+ at .+$/gm).length, checkouts);
+      const laid = reportIn(said).tasks.map(({ id, ref, files }) => [id, ref, files]);
+      assert.deepEqual(laid, [
+        [TASK, refs[0], ['reference.ts']],
+        [CONSOLE, refs[1], ['reference.ts']],
+      ]);
+    });
+});
+
 describe('a checkout for an agent', () => {
   // Regression: a second ticket was started over the first one's work, and in somebody's own clone.
   it('is made in no folder that holds something, and leaves that as it is', async () => {
@@ -432,8 +540,7 @@ describe('a checkout for an agent', () => {
 });
 
 describe('the models', { concurrency: true }, () => {
-  const run = (...args) =>
-    start(mkdtempSync(join(SCRATCH, 'test-')), '--task', TASK, '--ref', 'main', ...args);
+  const run = (...args) => start(mkdtempSync(join(SCRATCH, 'test-')), '--task', TASK, ...args);
 
   for (const [what, args, builder, judge] of [
     ['Sonnet builds, and Opus judges', [], 'claude-sonnet-5-6', 'claude-opus-5-6'],
@@ -454,6 +561,8 @@ describe('the models', { concurrency: true }, () => {
       assert.deepEqual([asked.acceptEdits ?? null, asked.dontAsk ?? null], [builder, judge], said);
       const report = reportIn(said);
       assert.deepEqual([report.model ?? null, report.judge ?? null], [builder, judge]);
+      // A builder starts from today's code, whatever commit the patches were made on.
+      assert.equal(report.tasks[0].ref, builder ? 'HEAD' : 'main');
     });
 
   it('a flag that a run of planted mistakes would leave unread is refused', async () => {

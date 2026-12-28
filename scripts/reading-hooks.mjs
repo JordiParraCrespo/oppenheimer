@@ -1,21 +1,34 @@
 /**
  * A form or a component that reads the API or the address through a hook.
- * `forms/` and `components/` are handed what they show. The cruiser refuses one
- * that imports the query port or the router (`forms-and-components-stay-pure`),
- * and cannot say so of one that calls a hook which does: its rule on what a file
- * reaches would refuse a component that takes only the hook's type too. So this
- * follows the hooks that a file calls, its feature's and the platform kit's, to
- * the first that reads.
+ * `forms/` and `components/` are handed what they show, and so are the parts
+ * that the tables of a console module share. The cruiser refuses one that
+ * imports the query port or the router (`module-components-stay-pure` in the
+ * console, `forms-and-components-stay-pure` on the phone), and cannot say so of
+ * one that calls a hook which does: its rule on what a file reaches would refuse
+ * a component that takes only the hook's type too. So this follows the hooks
+ * that a file calls, its module's and the platform kit's, to the first that
+ * reads.
  *
- * `check-frontend-structure.mjs` asks it of each form and component of an app.
- * The cases are `reading-hooks.test.mjs`.
+ * `check-frontend-structure.mjs` asks it of each such file of an app. The cases
+ * are `reading-hooks.test.mjs`.
  */
 import { basename, dirname, join } from 'node:path';
 
 const PORT_OR_ROUTER =
   /^@oppenheimer\/frontend-(?:core|consumer)\/react$|^@tanstack\/react-router$|^expo-router$/;
-/** Hooks of the kernel's port that read neither: the words of an error, a mark on what is typed. */
-const READ_NEITHER = ['useErrorMessage', 'useUnsavedInput'];
+/**
+ * Hooks of the kernel's port that read neither: the words of an error, a mark on
+ * what is typed, and the shared hooks that stand in for an effect.
+ */
+const READ_NEITHER = [
+  'useErrorMessage',
+  'useUnsavedInput',
+  'useLatest',
+  'useOncePer',
+  'useOnUnmount',
+  'useSubscription',
+  'useTimeout',
+];
 const KIT = /^@oppenheimer\/frontend-(web|mobile)(?:\/(.+))?$/;
 /** An import, or the line of an `index.ts` that hands names on. */
 const FROM = /^(?:import|export)\s+(?!type\b)([^;]*?)\s*\bfrom\s*'([^']+)'/gm;
@@ -81,5 +94,5 @@ export function readsThroughHook(file, places) {
   const hook = ofRoot ? undefined : readingHookOf(file, places);
   if (!ofRoot && !hook) return undefined;
   const named = ofRoot ? `a hook of ${ofRoot.from}` : basename(hook).replace(/\.tsx?$/, '');
-  return `calls ${named}, which reads the API or the address. forms/ and components/ are handed what they show: call it in the section, dialog or screen above and pass the result down, as apps/web/src/features/automations/sections/automations-table.tsx does`;
+  return `calls ${named}, which reads the API or the address. A form or a component that others share is handed what it shows: call it in the screen, table, section or dialog that draws this one and pass the result down, as apps/web/src/automations/tables/automations-table/automations-table.tsx does`;
 }

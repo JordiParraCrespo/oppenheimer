@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import practice from './forbidden-class.mjs';
 import { linesIn } from './support/harness.mjs';
 
-const ROW = 'apps/web/src/features/hosts/components/host-row.tsx';
+const ROW = 'apps/web/src/hosts/screens/hosts-settings/host-row.tsx';
 const KIT = 'packages/frontend/web/src/chat/components/chat-turn.tsx';
 const PART = 'packages/frontend/design-system/web/src/components/chip.tsx';
 const POPUP = 'apps/extension/src/popup/session-row.tsx';

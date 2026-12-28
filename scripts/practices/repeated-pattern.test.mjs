@@ -12,7 +12,7 @@ const PACKAGES = {
 };
 
 const API = 'apps/api/src/bots/domain/bot-day.policy.ts';
-const WEB = 'apps/web/src/features/stats/lib/day.ts';
+const WEB = 'apps/web/src/calendar/lib/day.ts';
 const SHARED = 'packages/shared/src/schemas/scalars.ts';
 
 const DAY = String.raw`/^\d{4}-\d{2}-\d{2}$/`;

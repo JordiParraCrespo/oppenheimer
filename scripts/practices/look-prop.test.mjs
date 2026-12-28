@@ -4,7 +4,7 @@ import practice from './look-prop.mjs';
 import { hitsIn } from './support/harness.mjs';
 
 const ROW = 'packages/frontend/design-system/web/src/components/routine-table.tsx';
-const CARD = 'apps/web/src/features/hosts/components/host-card.tsx';
+const CARD = 'apps/web/src/hosts/screens/hosts-settings/host-card.tsx';
 
 /** How many hits a component that takes these props has. */
 const hits = (props) =>

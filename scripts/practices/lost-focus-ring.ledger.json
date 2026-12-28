@@ -1,6 +1,6 @@
 {
-  "apps/web/src/features/sessions/components/device-frame.tsx": 1,
   "apps/web/src/routes/_authenticated/-console-brand.tsx": 1,
+  "apps/web/src/sessions/session-pane/session-side-pane/session-device/device-frame.tsx": 1,
   "packages/frontend/design-system/web/src/components/agenda-calendar.tsx": 2,
   "packages/frontend/design-system/web/src/components/agent-model-select.tsx": 1,
   "packages/frontend/design-system/web/src/components/artifact-card.tsx": 1,
@@ -31,7 +31,7 @@
   "packages/frontend/design-system/web/src/components/runs-list.tsx": 1,
   "packages/frontend/design-system/web/src/components/session-item.tsx": 1,
   "packages/frontend/design-system/web/src/components/settings-nav.tsx": 1,
-  "packages/frontend/design-system/web/src/components/sidebar.tsx": 3,
+  "packages/frontend/design-system/web/src/components/sidebar.tsx": 1,
   "packages/frontend/design-system/web/src/components/task-board.tsx": 3,
   "packages/frontend/design-system/web/src/components/time-grid.tsx": 1,
   "packages/frontend/design-system/web/src/components/todo-row.tsx": 2

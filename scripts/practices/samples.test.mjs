@@ -13,7 +13,7 @@ const SHOWN = {
   // In the heading over it: "## The adapter: `database/bookmark.repository.ts`".
   '.agents/skills/scaffold-module/references/templates.md': ({ heading }) =>
     heading.replace(/^.*`(\S+)`$/, 'apps/api/src/bookmarks/$1'),
-  // In its first line: "// apps/web/src/features/things/forms/thing.tsx: what it is".
+  // In its first line: "// apps/web/src/things/dialogs/rename-thing.tsx: what it is".
   '.agents/skills/scaffold-feature/references/templates.md': ({ code }) =>
     code.match(/^\/\/ ([^\s:]+)/)?.[1],
   'apps/api/ARCHITECTURE.md': ({ line }) =>

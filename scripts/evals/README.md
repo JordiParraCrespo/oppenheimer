@@ -51,7 +51,7 @@ green exit), and add a `pnpm eval:<name>` script and its row in the table below.
 | Closing the sessions a bot started once done (`sessions/wake.md`'s `ask-completed`, "Working with sessions"'s "Closing it"), `close_session` | `pnpm eval:bot-session-housekeeping` |
 | Following, searching and unblocking sessions | `pnpm eval:bot-session-follow`, `eval:bot-session-search`, `eval:bot-session-unblock` |
 | A stopped session brought back by the bot itself: `restart_session`, `send_to_session` on a stopped one | `pnpm eval:bot-session-restart` |
-| Babysitting a session: the day-with-nothing-new wake (`sessions/wake.quiet-a-day`), cloud sessions watch-only (`sessions/system-working-on-code`, `sessions/tools.cloud-watch-only`) | `pnpm eval:bot-session-babysit` |
+| Babysitting a session: the day-with-nothing-new wake (`sessions/wake.quiet-a-day`), cloud sessions watch-only (`sessions/system-working-with-sessions`, `sessions/tools.cloud-watch-only`) | `pnpm eval:bot-session-babysit` |
 | Which notice is urgent: `notify` and its `urgent` (`core/tools-notice.notify`, `.notify-urgent`) | `pnpm eval:bot-urgent-notice` |
 | Check-backs, loops, waiting on async work | `pnpm eval:bot-check-back` |
 | A routine's run meeting a blocker | `pnpm eval:bot-blocked-run` |

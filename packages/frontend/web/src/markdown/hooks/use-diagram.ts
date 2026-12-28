@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useState, useSyncExternalStore } from 'react';
+import { useElement } from '@oppenheimer/design-system-web';
+import { type RefCallback, useState, useSyncExternalStore } from 'react';
 import type { DrawnDiagram } from '../lib/diagram';
 import { type DiagramTheme, diagramTheme, themeKey } from '../lib/diagram-theme';
 
@@ -50,48 +51,53 @@ function subscribeTheme(onChange: () => void): () => void {
 }
 
 /**
- * `source` drawn as a diagram in the colours around `frame`, redrawn when
- * the theme changes; Mermaid is loaded on the first call. The picture on
- * screen stays while the next theme's is drawn, so a switch never blinks.
+ * `source` drawn as a diagram in the colours around the element `frame` is
+ * on, redrawn when the theme changes; Mermaid is loaded on the first call. The
+ * picture on screen stays while the next theme's is drawn, so a switch never
+ * blinks.
  */
-export function useDiagram(source: string, frame: RefObject<HTMLElement | null>): DiagramState {
+export function useDiagram(source: string): {
+  frame: RefCallback<HTMLElement>;
+  state: DiagramState;
+} {
   const epoch = useSyncExternalStore(
     subscribeTheme,
     () => themeEpoch,
     () => 0,
   );
-  const [state, setState] = useState<{ source: string; state: DiagramState }>(() => ({
+  const [shown, setShown] = useState<{ source: string; state: DiagramState }>(() => ({
     source,
     state: lastDrawn.get(source) ?? { status: 'pending' },
   }));
-  // Mermaid, an imperative library outside React, draws into a picture.
-  useEffect(() => {
-    const element = frame.current;
-    if (!element) return;
-    // The epoch is read so a theme change draws again.
-    void epoch;
-    let live = true;
-    const theme = diagramTheme(element);
-    const key = `${themeKey(theme)}\n${source}`;
-    let drawing = drawnUnder.get(key);
-    if (!drawing) {
-      drawing = drawLazily(source, theme);
-      remember(drawnUnder, key, drawing);
-    }
-    drawing.then(
-      (diagram) => {
-        const next: DiagramState = diagram ? { status: 'drawn', diagram } : { status: 'failed' };
-        remember(lastDrawn, source, next);
-        if (live) setState({ source, state: next });
-      },
-      () => {
-        drawnUnder.delete(key);
-        if (live) setState({ source, state: { status: 'failed' } });
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [source, frame, epoch]);
-  return state.source === source ? state.state : (lastDrawn.get(source) ?? { status: 'pending' });
+  // `epoch` is in the deps so a theme change draws again, in the colours now around the frame.
+  const frame = useElement<HTMLElement>(
+    (element) => {
+      let live = true;
+      const theme = diagramTheme(element);
+      const key = `${themeKey(theme)}\n${source}`;
+      let drawing = drawnUnder.get(key);
+      if (!drawing) {
+        drawing = drawLazily(source, theme);
+        remember(drawnUnder, key, drawing);
+      }
+      drawing.then(
+        (diagram) => {
+          const next: DiagramState = diagram ? { status: 'drawn', diagram } : { status: 'failed' };
+          remember(lastDrawn, source, next);
+          if (live) setShown({ source, state: next });
+        },
+        () => {
+          drawnUnder.delete(key);
+          if (live) setShown({ source, state: { status: 'failed' } });
+        },
+      );
+      return () => {
+        live = false;
+      };
+    },
+    [source, epoch],
+  );
+  const state =
+    shown.source === source ? shown.state : (lastDrawn.get(source) ?? { status: 'pending' });
+  return { frame, state };
 }

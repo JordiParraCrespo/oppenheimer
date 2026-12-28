@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { BotOpenTab } from '@/features/bots/sections/bot-open-tab';
-import { newSessionSearchSchema } from '@/features/sessions/lib/new-session-search';
-import { NewSessionScreen } from '@/features/sessions/screens/new-session';
-import { SessionTabs } from '@/features/sessions/sections/session-tabs';
+import { BotOpenTab } from '@/bots/bot-open-tab/bot-open-tab';
+import { newSessionSearchSchema } from '@/sessions/lib/new-session-search';
+import { NewSessionScreen } from '@/sessions/screens/new-session/new-session';
+import { SessionTabs } from '@/sessions/session-tabs/session-tabs';
 
 /**
  * New session: the composer at the pane's foot, at the `prompt` measure,
@@ -17,7 +17,7 @@ export const Route = createFileRoute('/_authenticated/sessions/new')({
   validateSearch: newSessionSearchSchema,
 });
 
-// The tabs are the sessions feature's and a bot's tab the bots feature's:
+// The tabs are the sessions module's and a bot's tab the bots module's:
 // the route composes them, so the tabs open elsewhere stay in view here.
 function NewSessionRoute() {
   return (

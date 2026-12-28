@@ -27,7 +27,8 @@ they disagree, fix the code or update both together. The tier-wide model is
       │                       ▼
       │                @oppenheimer/design-system-mobile  NativeWind + rn-primitives
       │
-      ├──────────────► @oppenheimer/frontend-consumer   api-tokens, organizations, profile
+      ├──────────────► @oppenheimer/frontend-consumer   sessions, bots, tasks, automations,
+      │                                  organizations, profile
       │                       │
       └──────────────► @oppenheimer/frontend-core       auth, users, user-settings,
                               │                   capabilities, analytics, OppenheimerApp
@@ -51,11 +52,14 @@ no sub-directory inside a kind.
 | `screens/` | the page body a route mounts | yes | yes | `auth/screens/login.tsx` |
 | `sections/` | a pane, a card group, a list | yes | yes | `automations/sections/automations-list.tsx` |
 | `dialogs/` | one sheet or modal per file, owning its mutation | yes | yes | — none yet in this app |
-| `forms/` | React Hook Form over a shared Zod schema; props in, `onSubmit` out | no | no | `auth/forms/login-form.tsx` |
+| `forms/` | React Hook Form over a shared Zod schema; props in, `onSubmit` out | no | no | `auth/forms/register-form.tsx` |
 | `components/` | entity UI: a row, a header, a pill | no | no | `sessions/components/session-row.tsx` |
 | `hooks/` | `use-*.ts` over queries and UI state; the only home of an effect | yes | yes | `automations/hooks/use-run-now.ts` |
 | `lib/` | types, mappers, constants; no JSX | no | no | `sessions/lib/session-filters.ts` |
 | `__tests__/` | Vitest specs | — | — | — |
+
+File names are kebab-case and do not repeat the kind: the directory says it
+(`pnpm check:structure`).
 
 `forms-and-components-stay-pure` and `lib-stays-pure` are the cruiser rules
 behind the two "no" columns: the screen or section above them fetches and passes
@@ -80,15 +84,16 @@ export default function LoginRoute() {
 ```
 
 `app/index.tsx` is the one route with logic: it reads `useAuthState()` and
-redirects to `(app)` or `(auth)/login`. `app/(app)/_layout.tsx` declares the
-tabs. `app/_layout.tsx` is the composition root — the providers, the theme
+redirects to `(app)` or `(auth)/welcome`. `app/(app)/_layout.tsx` declares the
+screens pushed over the tabs and the menu drawer, `app/(app)/(tabs)/_layout.tsx`
+the tabs. `app/_layout.tsx` is the composition root — the providers, the theme
 vars, the error boundaries, the `AuthGate`.
 
 ## Render rules
 
 - **State lives in the lowest component that reads it.** `LoginScreen` owns the
-  submit error it shows; `LoginForm` owns the field state; `AccountRow` owns
-  nothing but its props.
+  submit error it shows; the kit's `LoginForm` owns the field state; `SessionRow`
+  owns nothing but its props.
 - **Subscribe at the leaf.** A `useWatch` takes `control` and runs in the
   component that shows the value, never in the screen above it.
 - **An effect synchronises with something outside React, and says what.** Biome
@@ -102,20 +107,19 @@ vars, the error boundaries, the `AuthGate`.
 
 ## Add a feature
 
-```bash
-node scripts/scaffold-feature.mjs --app mobile --module organizations [--screen organizations]
-```
-
-It creates the kind directories with a note in each and a first screen.
-Then: write the screen, add a route under `app/` that mounts it, add it to the
-`Tabs` in `app/(app)/_layout.tsx` if it is a destination, and add the
+`scripts/scaffold-feature.mjs` writes modules of the console alone, so a feature
+here is made by hand. Copy the shape of `features/automations/`: a screen
+(`screens/automations.tsx`), the section it composes, which reads
+(`sections/automations-list.tsx`), and the row it draws
+(`components/automation-row.tsx`). Then add a route under `app/` that mounts the
+screen, a `Stack.Screen` in `app/(app)/_layout.tsx` for one pushed over the tabs
+or an entry of `SECTIONS` in `app/(app)/(tabs)/_layout.tsx` for a tab, and the
 translation keys.
 
-Module names this app may use: the kernel's `analytics`, `auth`,
-`capabilities`, `user-settings`, `users`; the consumer product's `api-tokens`,
-`organizations`, `profile`, `sessions`, `bots`, `pull-requests`, `automations` and
-the rest of `packages/frontend/consumer/src/modules`.
-Anything else has to become a module of `@oppenheimer/frontend-consumer` first.
+A feature takes the name of a module: a folder of
+`packages/frontend/core/src/modules` but `core`, or of
+`packages/frontend/consumer/src/modules`. Anything else has to become a module
+of `@oppenheimer/frontend-consumer` first.
 
 ## What the checkers enforce
 
@@ -163,8 +167,7 @@ Biome (`overrides` in `biome.json`) — no `useEffect` outside `hooks/`, no
 ## What is deliberately per-app
 
 `lib/` holds configuration, never helpers: `oppenheimer.ts`, `auth-client.ts`,
-`query.ts`. Any other file fails `check:structure`, but for `nav.ts` and
-`console.ts`, which the console has.
+`query.ts`. Any other file fails `check:structure`.
 
 - **`oppenheimer.ts`** — `OppenheimerApp.create({ modules: consumerModules })` with the
   kit's `ExpoSecureStoreService`, and the platform (`ios` or `android`) and

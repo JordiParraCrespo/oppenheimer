@@ -1,6 +1,6 @@
 ---
 name: scaffold-feature
-description: Build a feature in the Oppenheimer web console (apps/web) the way a senior frontend engineer on this codebase would. It starts from the domain module in packages/frontend (sessions, hosts, projects, installations, automations, organizations, profile, or the kernel's), writes down every query and mutation and which component draws each result, then places each piece in its kind directory, and it ends with the checks passing. Use it whenever the user asks for a new screen, page, section, dialog, form, list, settings page or UI flow in the console. Also use it when they describe something that needs UI ("show a host's activity", "let people pause an automation from its row"), when a new API endpoint needs a screen, or when they ask to review, fix or refactor a frontend feature, even if they never say "feature" or "scaffold".
+description: Build a feature in the Oppenheimer web console (apps/web) the way a senior frontend engineer on this codebase would. It starts from the domain module in packages/frontend (sessions, hosts, projects, installations, automations, organizations, profile, or the kernel's), writes down every query and mutation and which component draws each result, then places each piece in the unit that uses it, and it ends with the checks passing. Use it whenever the user asks for a new screen, page, section, dialog, form, list, settings page or UI flow in the console. Also use it when they describe something that needs UI ("show a host's activity", "let people pause an automation from its row"), when a new API endpoint needs a screen, or when they ask to review, fix or refactor a frontend feature, even if they never say "feature" or "scaffold".
 ---
 
 # Build a console feature
@@ -26,46 +26,49 @@ the design system's gallery, not a product surface: nothing here goes there.
 
 The reference features:
 
-- `apps/web/src/features/hosts`: Settings → Hosts. A screen that composes, a
-  list section that fetches (`sections/host-list.tsx`), a row that owns what
-  its menu opens (`sections/host-row.tsx`), a remove dialog that owns its
-  mutation, and a rename form that never fetches.
+- `apps/web/src/hosts`: Settings → Hosts. In
+  `screens/hosts-settings/`, a screen that composes, a list that draws the
+  read's states (`host-list.tsx`) over the rows that fetch
+  (`host-list-rows.tsx`), a row that owns what its menu opens
+  (`host-row.tsx`) and a rename form that never fetches; in `dialogs/`, a
+  remove dialog that owns its mutation.
 - `packages/frontend/consumer/src/modules/hosts` with
-  `react/hosts.queries.ts`: the domain module, its key ladder,
-  `shareEntities`, `select` and the `useHostsSnapshot()` read.
-- `apps/web/src/features/sessions/__tests__/sessions-sidebar-render.spec.tsx`:
+  `react/hosts.queries.ts`: the domain module, its key ladder, a narrowing
+  `select`, one poll for every reader and the `useHostsSnapshot()` read.
+- `apps/web/src/sessions/__tests__/sessions-sidebar-render.spec.tsx`:
   a render budget, one assertion per clock.
 
 Read the one closest to your task before writing.
 
 ## 1. Decide the size of the change
 
-Most requests are one or two files in a feature that already exists, not a
-new feature. Before creating anything, answer these:
+Most requests are one or two files in a module that already exists, not a
+new module. Before creating anything, answer these:
 
-- **Which module does the UI render?** A feature is named after a module of
-  `packages/frontend/core` (`auth`, `users`, `user-settings`, `capabilities`,
-  `analytics`, `feature-flags`) or of the product package
-  `packages/frontend/consumer` (`sessions`, `hosts`, `projects`,
-  `installations`, `automations`, `tasks`, `calendar`, `organizations`,
-  `profile`, `permissions`),
-  or is on the app's allowlist (`public`: pages that render no entity). Never
-  name it after a page (`settings`, `console`, `home`).
-  `ls packages/frontend/*/src/modules` shows what exists.
+- **Which module does the UI render?** `apps/web/src/<module>/` is named after
+  a module of the kernel, `packages/frontend/core` (`auth`, `users`,
+  `release` and others), or of the product package,
+  `packages/frontend/consumer` (`sessions`, `hosts`, `projects`, `tasks`,
+  `bots`, `inbox` and others), or is on the app's allowlist (`public`: pages
+  that render no entity). Never name it after a page (`settings`, `console`,
+  `home`). `ls packages/frontend/*/src/modules` shows what exists.
   - `sessions` are the agent sessions (a worktree and a tmux terminal on a
     host). The browsers signed in to an account are `profile`
-    (`useProfileSessions`), not `sessions`.
+    (`useSuspenseProfileSessions`), not `sessions`.
   - `installations` are the workspace's GitHub App installations and their
     repositories; `projects` group repositories and default a host and agent.
-- **Does the feature exist already?** Then add a file to the right kind
-  directory, and do not run the generator.
+- **Does `apps/web/src/<module>/` exist already?** Then add a unit to it, or a
+  file to the unit that uses it, and do not run the generator.
 - **Is it a screen this console has?** Settings is its own chrome beside the
   console (`routes/_authenticated/settings.tsx`); each settings page is a
-  child route and a `SettingsSidebar` item, not a `?section=` pane. Pages
-  that fill something in steps (New project, Add host) are `EditorPage`s under
-  the `_editor` layout. The console's sidebar *is* the session list. Workspaces
-  are personal: there is no roster, invitation or team UI to build, whatever
-  the API serves (`product/design/foundations/auth.md`).
+  child route and a `SettingsSidebar` item, not a `?section=` pane. Creating or
+  editing a project or an automation, and pairing a host from the console, are
+  dialogs over the page the reader is on, opened with `useConsoleDialog()`
+  (`lib/console.ts`), not routes. The rail switches the console between its
+  lists (sessions, bots, automations, tasks and others), and the sidebar shows
+  the list the page belongs to (`useConsoleList()`). Workspaces are personal:
+  there is no roster, invitation or team UI to build, whatever the API serves
+  (`product/design/foundations/auth.md`).
 - **Does the API serve it?** Look for the endpoint in `apps/api/openapi.json`
   and the generated client in `packages/frontend/api-client`. If it isn't
   there, the backend comes first (`/scaffold-module`, then
@@ -105,7 +108,8 @@ it. The steps are the "Add a module to a product package" cookbook in
 2. **Errors:** `THINGS_CLIENT_00n` fallbacks, used only when the API sent no
    problem document.
 3. **Repository:** each method is one `callApi(ThingsErrors.X, async (api)
-   => …)` from `@oppenheimer/frontend-core`, which calls `heyApiSdk` from
+   => …)` from `@oppenheimer/frontend-core/kernel` (a module never imports the
+   package's root, which brings React), which calls `heyApiSdk` from
    `@oppenheimer/api-client` through `api.body` / `api.result` (the SDK
    function is the API slice's name: `FindThingsHttpController` is
    `findThings`) and maps DTOs to entities. `api.body` fails an absent
@@ -119,23 +123,26 @@ it. The steps are the "Add a module to a product package" cookbook in
      resources under their detail as in `installations.keys.ts`), in
      `src/react/<module>.keys.ts` beside the hooks.
    - `skipToken` for a missing input, never `enabled` beside a `queryFn`.
-   - `useQuery` / `useQueries` come from `@oppenheimer/frontend-core/react`,
-     which share entities across refetches. A list hook takes a narrowing
-     `select`; a read that only happens in an event handler gets a
+   - `useQuery`, `useQueries` and their `useSuspense…` twins come from
+     `@oppenheimer/frontend-core/react`, which share entities across refetches;
+     `pnpm check:structure` refuses TanStack's own here. A list hook takes a
+     narrowing `select`; a read that only happens in an event handler gets a
      `use…Snapshot()` instead of a subscription.
-   - Mutation hooks take `options?: UseMutationOptions<…>` and write the cache
-     through `withCacheOnSuccess(options, update)`. Invalidate by the
-     narrowest prefix that covers what changed, and write the row the server
-     returned with `setQueryData` when you have it. Never a bare
-     `invalidateQueries()`.
+   - A mutation hook is `mutation({ run, invalidates, update })`
+     (`src/react/mutation.ts`), which does its cache work before the caller's
+     `onSuccess`. Invalidate by the narrowest prefix that covers what changed,
+     and write the row the server returned with `setQueryData` when you have
+     it. Never a bare `invalidateQueries()`. A write with an `onMutate` or
+     `onError` of its own is a `useMutation` with
+     `...withCacheOnSuccess(options, update)`.
    - The Biome plugins in `biome-plugins/*.grit` enforce the key-factory,
      `skipToken` and `withCacheOnSuccess` rules; the guide is
      `apps/docs/docs/architecture/query-keys.md`. The key factory stays in its
      file; the barrel exports the hooks the app imports (`pnpm check:unused`).
-   - A poll is `LIVE_POLL` (`src/react/live-poll.ts`): the hook spreads
-     `pollWhile(kind, stillMoving)` after its options, and a feature asks for
-     the hook that already polls (`useHostPresence`) rather than setting
-     `refetchInterval`.
+   - A poll is a kind of `LIVE_POLL` (`src/react/live-poll.ts`): the hook
+     spreads `usePollWhile(kind, queryKey, stillMoving)` after its options, and
+     the console calls the hook that already polls (`useHostPresence`) rather
+     than setting `refetchInterval`.
 6. Leave the persisted cache alone: nothing is stored unless its key prefix is in
    `CONSUMER_PERSISTED_FEATURES` (`src/react/persistence.ts`) or the read opts in
    with `meta: PERSIST_META`. Add one only for plain data that names nobody's
@@ -143,10 +150,10 @@ it. The steps are the "Add a module to a product package" cookbook in
 7. Unit-test the entity getters and the key factory (`__tests__/`,
    `react/__tests__/query-keys.spec.ts`).
 
-A flow that chains several calls (claim the workspace, then connect GitHub) is
-a hook in the product package, not a `useMutation` written in a screen.
-Screens call hooks; they don't orchestrate the API. A live stream (the
-session's terminal, `sessions.stream.ts`) is the product package's too.
+A flow that chains several calls (ask a host for its home folder, then start a
+session in it) is one hook in the product package, not a `useMutation` written
+in a screen. Screens call hooks; they don't orchestrate the API. A live stream
+(the session's terminal, `sessions.stream.ts`) is the product package's too.
 
 ## 3. Write the render plan
 
@@ -157,11 +164,14 @@ hook.
 
 | # | Hook | Drawn by | Updates on | Allowed when | Notes |
 | --- | --- | --- | --- | --- | --- |
-| R1 | `useThings()` | `sections/thing-list.tsx` | refetch, a create, a remove | `read Thing` | the create card must not re-render on it |
-| R2 | `useThingCatalog()` | `sections/create-thing-card.tsx` | once | — | the list does not need it |
-| W1 | `useCreateThing()` | `sections/create-thing-card.tsx` | submit | `create Thing` | the form below takes `onSubmit`, `pending` and `error` |
+| R1 | `useThings()` | `thing-list/thing-list.tsx` | refetch, a create, a remove | `read Thing` | the create card must not re-render on it |
+| R2 | `useThingCatalog()` | `create-thing/create-thing.tsx` | once | — | the list does not need it |
+| W1 | `useCreateThing()` | `create-thing/create-thing.tsx` | submit | `create Thing` | the form beside it takes `onSubmit`, `pending` and `error` |
 | W2 | `useRemoveThing()` | `dialogs/remove-thing.tsx` | confirm | `delete Thing`, row still active | the row owns *whether* it is open, since its menu unmounts |
-| C1 | `useNow(60_000)` | `components/thing-seen.tsx` | a minute | — | a clock is a leaf of its own |
+| C1 | `useNow(60_000)` | `thing-list/thing-seen.tsx` | a minute | — | a clock is a leaf of its own |
+
+The list, the create card and the ages are inside `screens/things-settings/`:
+each component that reads is the entry of a unit of its own there.
 
 "Allowed when" is the endpoint's `@CheckPolicies` rule plus any business rule
 from step 1.
@@ -173,13 +183,12 @@ from step 1.
   `useAbilityState()` (`shell/hooks/use-ability.ts`, what the nav filters
   with; export it from the shell barrel when the first screen needs it) and
   hides the action rather than letting it end in a 403.
-- **Nav rows:** a gated row in `apps/web/src/lib/nav.ts` or a
-  `SettingsSidebar` item takes `policies` from
+- **Nav rows:** a gated row in `apps/web/src/lib/nav.ts` takes `policies` from
   `ENDPOINT_POLICIES['<METHOD> <route>']` (`@oppenheimer/shared/permissions`),
-  never a literal rule list.
+  never a literal rule list. A `SettingsSidebar` item carries none.
 - **States:** every read renders four states:
   - loading: a placeholder in the shape of what replaces it, in
-    `QueryState.Pending` (a `<View>Skeleton` in `components/` drawn in the
+    `QueryState.Pending` (a `<view>-skeleton.tsx` beside the view, drawn in the
     data's own container, static labels written, a bar per line at the
     line's height, never a `0` for a count not given; frontend-ui.md "A
     placeholder has the shape of what replaces it"), or nothing until the
@@ -187,10 +196,10 @@ from step 1.
     fails a slot that is only a slab;
   - empty: `EmptyState`, in the tier its doc comment names for where it
     stands (illustrated, icon or inline);
-  - **failed:** an `Alert variant="destructive"` with the `useErrorMessage()`
-    sentence and a retry where one helps, rendered *instead of* the list.
-    Never the empty state: "no hosts yet" after a failed request tells the
-    reader something false;
+  - **failed:** `QueryState.Error` with a `fallback`, an alert with Try again
+    *instead of* the list. Never the empty state: "no hosts yet" after a failed
+    request tells the reader something false. A refetch that fails over a list
+    already drawn keeps it, with the kit's `ErrorAlert` above;
   - loaded.
 
 Then check the plan against the render rules:
@@ -199,8 +208,8 @@ Then check the plan against the render rules:
   doesn't. A screen that subscribes only to hand the result to one child
   fails `pnpm check:structure`.
 - **Two siblings share one result?** Fetching once above them is fine. Say
-  so in a comment (`SessionScreen` branches on the one session it reads).
-- **Forwarded props:** a `sections/` or `dialogs/` file that hands a data
+  so in a comment (`SessionPane` reads the one session its branches draw).
+- **Forwarded props:** a component that may read but hands a data
   prop straight on without reading it is the mistake the rule names; the
   structure check does not catch it yet, so the review in step 6 must.
 - **Clocks:** a keystroke, a poll, a tick and a refetch each update something
@@ -216,40 +225,51 @@ Then check the plan against the render rules:
 - **Subscribe at the leaf:** `useWatch`, `useController` and `useFormState`
   go in the component that shows the value, never at form or page level; a
   row subscribes to one entity by `select`. A form spread over several
-  sections is a store behind a context whose value never changes
+  components is a store behind a context whose value never changes
   (`use-new-session-form.ts`).
 
 ## 4. Place each piece
 
-| Piece | Directory | May fetch or use the router |
+In `apps/web/src/<module>/` a file sits with the view that owns it; "A module in
+the unit layout" in `apps/web/ARCHITECTURE.md` has the tree and an example of
+each.
+
+| Piece | Goes in | May fetch or use the router |
 | --- | --- | --- |
 | Page body a route mounts | `screens/` | yes |
-| A pane, a list, a card group, a row that owns a mutation | `sections/` | yes |
-| A dialog (one per file); it owns its mutation | `dialogs/` | yes |
-| A form: props in, `onSubmit` out | `forms/` | **no** |
-| Entity UI: a cell, a pill, a hero, an empty card, a menu | `components/` | **no** |
-| `use-*.ts`, the only place an effect may live | `hooks/` | yes |
-| Types, mappers, constants; no JSX | `lib/` | — |
+| A part of a screen that reads or owns a mutation: a list, a card | a unit inside the screen's folder, `screens/<screen>/<part>/<part>.tsx` | yes |
+| A table | `tables/<table>/<table>.tsx`, always a folder, its rows and facets beside it | the entry |
+| A dialog, owning its mutation, even with one opener | `dialogs/` | yes |
+| A pane or control a route or several units mount | `<unit>/<unit>.tsx` at the module's root, always a folder | the entry |
+| A form: props in, `onSubmit` out | the dialog or screen that uses it; `forms/` when several do | **no** |
+| Entity UI: a row, a cell, a pill, a menu, a `<view>-skeleton` | beside the entry that draws it; `components/` when several units do | **no** |
+| `use-*.ts`: one interaction's state and actions | the unit's `hooks/`, or the module's when several units use it | yes |
+| Types, mappers, constants; no JSX | the unit's `lib/`, or the module's when several units use it; a route's search schema in the module's | — |
 
+- **What a unit keeps private:** outside its folder, only its entry and its
+  skeleton are imported; inside it, only the entry and the hooks read. When a
+  private component must read (a suspended list under its `QueryState`, a row
+  that owns its rename), make it a unit inside this one or list it under
+  `reads` in `apps/web/units.cjs`; a file code outside needs goes under
+  `exposes`. A screen or dialog that is a single file needs neither.
 - **The route file composes:** its `Route`, `validateSearch`, `beforeLoad`,
   `staticData` and a component that renders one screen. Under 120 lines, with
-  no query in it that a screen or section could own. Anything that creates,
+  no query in it that a unit could own. Anything that creates,
   moves, renames or guards a route file, or touches `routeTree.gen.ts`, is
   the `/tanstack-routing` skill: a route file's name is its URL.
 - **Guards:** `_authenticated` already guards the console and sends an
   account with no workspace to `/onboarding`; a new screen under it inherits
   both. Other guards follow `/tanstack-routing`.
-- **Sharing:** features never import each other. What a second feature needs
+- **Sharing:** modules never import each other. What a second module needs
   moves to the platform kit (`packages/frontend/web`, under a concern) when
   the second consumer appears. Platform-free logic (formatting, slugs,
   permissions) goes to core or the product package, never the kit. Generic
   React hooks (`useNow`, `useDebouncedValue`, `useControlled`) are the
   design system's.
-- **Layout:** no sub-directories inside a kind, no `index.ts` in a feature,
-  one component per file, kebab-case names without a kind suffix. Import a
-  sibling as `@/features/<module>/<kind>/<file>`, as the generator does: the
-  structure check reads those imports to find a query handed down, and a
-  relative `../sections/…` import walks around it.
+- **Layout:** no loose file at the module's root, no folder inside a
+  `components/`, `hooks/` or `lib/`, no `index.ts`, one component per file,
+  kebab-case names. Import inside the module by relative path, and a module
+  from a route as `@/<module>/screens/<screen>/<screen>`.
 
 For the shapes that recur (a list with a row menu, a create card, an inline
 or dialog edit, a settings page, a detail screen, a gated screen, a stepped
@@ -257,34 +277,33 @@ editor page), read the matching entry in `references/patterns.md`.
 
 ## 5. Write the code
 
-Run the generator only for a **new** feature:
+Run the generator only for a **new** module:
 
 ```bash
 node scripts/scaffold-feature.mjs --app web --module <module> [--screen <name>]
 ```
 
-It creates the kind directories and a screen that composes one section, so
-the query starts one level down. Delete each `.gitkeep` once its kind has a
-file, and every kind directory still empty when you finish. Then write the
-pieces from your plan, following `references/templates.md`:
+It creates a screen and the panel it composes, a unit inside the screen's
+folder, so the query starts one level down. Every other folder comes with its
+first file. Then write the pieces from your plan, following `references/templates.md`:
 
 - **Design system and kit first.** Read
   `packages/frontend/design-system/web/src/index.ts` in full (its exports are
   multi-line) and `packages/frontend/web/src/index.ts` before writing markup.
-  - Kit: `ConfirmDialog`, `QueryState`, `ErrorAlert`, `RouteError` /
-    `RouteNotFound`, `useZodResolver`, `SidebarSearchField`, `useLocale` and
-    the date formatters, `SettingsSidebar`; `useErrorMessage` comes from the
-    kernel's React entry.
+  - Kit: `ConfirmDialog`, `QueryState`, `ErrorAlert`, `notifySuccess`,
+    `RouteError` / `RouteNotFound`, `useZodResolver`, `SidebarSearchField`,
+    `useLocale` and the date formatters, `SettingsSidebar`; `useErrorMessage`
+    comes from the kernel's React entry.
   - Design system: `SettingsTitle` / `SettingsGroup` / `SettingsRow` for a
-    settings page, `HostCard`, `EmptyState`, `Skeleton`, `Alert`, `Callout`,
+    settings page, `HostCard`, `EmptyState`, `Skeleton`, `Callout`,
     `Badge` (lifecycle `active` / `paused` / `ended` / `draft`, `neutral` for
-    metadata), `toast`, `Field*`, `DialogBody`, `EditorPage` and the
-    `PageHeader` parts, `ChipSelect`, `DropdownMenu*`. The table in
-    `frontend-ui.md` says which one answers which need.
+    metadata), `Button` with `pending` and `pendingLabel`, `Field*`,
+    `DialogBody`, the `PageHeader` parts, `ChipSelect`, `DropdownMenu*`. The
+    table in `frontend-ui.md` says which one answers which need.
   - There is no data table in the kit yet. A list that pages or filters keeps
     search, filters and page in the URL, as its routes' search schema, and
     sends them to the API (`frontend-ui.md`, "A list's query lives in the
-    URL"; the runs list is the example); build it in the feature and promote
+    URL"; the runs list is the example); build it in the module and promote
     it on the second.
 - **Colour:** the semantic tokens: `text-fg`, `text-fg-muted`,
   `text-fg-subtle`, `text-link`, `bg-canvas`, `bg-surface-*`, `bg-control-*`,
@@ -306,11 +325,12 @@ pieces from your plan, following `references/templates.md`:
   applies its own side effects (theme, language, navigation); whatever owns
   the mutation does that on success.
 - **Feedback:**
-  - Success is a `toast.success()` with its copy under `toasts.*`, or the row
-    visibly changing; never an inline "saved" row, and never both.
-  - A failure the reader must act on stays on screen: an `Alert` in the form
-    or dialog, with `resolveError(error, fallback).message` from
-    `useErrorMessage()`. Never a toast for a failure, never a raw
+  - Success is the kit's `notifySuccess('<key>', values)`, its copy under
+    `toasts.*`, or the row visibly changing; never an inline "saved" row, and
+    never both.
+  - A failure the reader must act on stays on screen: the kit's `ErrorAlert` in
+    the form or dialog, with the `error` and a `fallback`, or with the `message`
+    that `useErrorMessage()` resolved. Never a toast, never a raw
     `error.message`.
 - **Asking first:** anything destructive or irreversible (remove a host,
   stop a session, revoke a token, sign out a browser) goes through
@@ -330,8 +350,9 @@ pieces from your plan, following `references/templates.md`:
   `toLocaleDateString()` without a locale, never an `Intl` formatter built in
   render, and never read `i18n.language` directly.
 - **Effects and memo:**
-  - An effect goes in `hooks/`, with a one-line comment naming the external
-    system it syncs with.
+  - No effect anywhere, a `hooks/` file included. The table under "No effects"
+    in `.agents/rules/frontend-architecture.md` says what to write instead, and
+    which shared hook covers the few needs React cannot.
   - No `useMemo`, `useCallback` or `memo` outside `hooks/`; the React
     Compiler is on. `pnpm check:compiler` lists what it silently left
     uncompiled; a new entry on a fast clock is yours to fix.
@@ -357,7 +378,7 @@ change it next:
 - Is there any string, date or number that is not translated or formatted
   with the locale?
 - Is there a helper that already exists in the kit, core, the design system
-  or another feature? Promote it or import it; never write it a second time.
+  or another module? Promote it or import it; never write it a second time.
 - Does every destructive action ask first, and does every failure say
   something the reader can act on?
 - Does every success have exactly one confirmation?
@@ -375,14 +396,14 @@ node .agents/skills/scaffold-feature/scripts/verify-feature.mjs [--module <modul
 It runs the checks a contributor runs, in order, and stops at the first
 failure:
 
-- `pnpm check:structure` (placement, names, the query-stays-home scan and the
-  tests that pin it)
+- `pnpm check:structure` (placement, names, the query-stays-home scan, no
+  effect, and the tests that pin them)
 - dependency-cruiser for `apps/web` and every frontend package you changed
 - Biome over the app, the changed packages and the e2e suite (the
   query-key, `skipToken` and `withCacheOnSuccess` plugins included)
 - the practices (`pnpm check:practices`), on the files the branch changed
 - the typecheck, after building the workspace packages the app reads
-- the unit tests of the feature (or the app) and of the changed packages
+- the unit tests of the module (or the app) and of the changed packages
 - the design-system lint and the React Compiler bailouts, as reports
 
 A step whose tools are not installed is reported as skipped, never as passed.
@@ -393,6 +414,9 @@ Beyond that:
   into, anything on a tick) gets a `*-render.spec.tsx` asserting what one
   update renders, one assertion per clock. It runs in the `render-budget`
   project with the compiler off; see `sessions-sidebar-render.spec.tsx`.
+- **Every place the feature shows** has a rendered spec on the real unit
+  (`.agents/rules/testing-frontend.md`). Delete the line that mounts each one
+  and see its spec fail.
 - **A screen wired to the API** needs an e2e spec in the web suite
   (`references/templates.md` §9). If an existing spec drives UI you changed
   (labels, headings, URLs), update it in the same change. It needs the stack
@@ -409,7 +433,7 @@ you left alone and why.
 
 End with a short summary:
 
-- The files, grouped by kind, and the module they render.
+- The files, grouped by unit, and the module they render.
 - The render plan table, with where each hook ended up and what gates each
   action.
 - The checks and their results, and every check that did not run with the

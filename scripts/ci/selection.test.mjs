@@ -50,6 +50,9 @@ test("the frontend's checks and their helpers select nothing", () => {
     'scripts/check-frontend-structure.test.mjs',
     'scripts/check-react-compiler.mjs',
     'scripts/frontend-structure-debt.mjs',
+    'scripts/module-boundaries.test.mjs',
+    'scripts/module-layout.mjs',
+    'scripts/react-effects.mjs',
     'scripts/skeleton-slab-debt.mjs',
     'scripts/list-reads.mjs',
     'scripts/query-state-slots.test.mjs',
@@ -156,7 +159,8 @@ const READ_OUTSIDE = [
   ['packages/shared/package.json', 'packages/tsconfig', 'test'],
   ['scripts/check-api-structure.test.mjs', 'apps/api', 'test'],
   ['packages/shared/src/sessions/question-keys.ts', 'e2e', 'typecheck'],
-  ['apps/web/src/features/sessions/lib/terminal-runtime.ts', 'e2e', 'typecheck'],
+  ['apps/web/src/sessions/session-terminal/lib/terminal-runtime.ts', 'e2e', 'typecheck'],
+  ['apps/web/src/sessions/lib/session-files.ts', 'e2e', 'typecheck'],
   ['packages/frontend/api-client/src/index.ts', 'e2e', 'typecheck'],
   ['packages/frontend/consumer/src/index.ts', 'e2e', 'typecheck'],
   ['packages/frontend/core/src/kernel.ts', 'e2e', 'typecheck'],
@@ -183,6 +187,7 @@ test('a task whose result Turborepo saves has in its inputs what it reads outsid
   }
   const { globalDependencies } = readJson('turbo.json');
   for (const [file, folder, task] of READ_OUTSIDE) {
+    assert.ok(existsSync(new URL(file, ROOT)), `READ_OUTSIDE names ${file}, which is not there`);
     if (task === null) continue;
     const { cache = true, inputs = [OWN_FILES] } = settingsOf(folder, task);
     if (!cache) continue;
@@ -299,10 +304,10 @@ test('the frontend audit eval is needed when its cases or the checks it runs cha
 });
 
 test("only a change inside the console's own sources is followed to the tests it reaches", () => {
-  const reader = 'apps/web/src/features/sessions/__tests__/reads-css.spec.ts';
+  const reader = 'apps/web/src/sessions/__tests__/reads-css.spec.ts';
   const follow = (changed, packages = ['@oppenheimer/web'], exists = () => true) =>
     consoleFilesToFollow({ changed, packages, readers: [reader], exists });
-  const file = 'apps/web/src/features/hosts/components/host-row.tsx';
+  const file = 'apps/web/src/hosts/screens/hosts-settings/host-row.tsx';
 
   // The spec that reads from disk comes along: no import says what it needs.
   assert.deepEqual(follow([file, 'README.md']), [file, reader]);

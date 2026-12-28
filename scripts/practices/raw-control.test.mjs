@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import practice from './raw-control.mjs';
 import { linesIn } from './support/harness.mjs';
 
-const ROW = 'apps/web/src/features/hosts/components/host-row.tsx';
+const ROW = 'apps/web/src/hosts/screens/hosts-settings/host-row.tsx';
 
 /** How many hits a console component that draws this has. */
 const hits = (markup) => linesIn(practice, ROW, `export const Row = () => ${markup};`).length;

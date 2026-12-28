@@ -6,21 +6,24 @@
       "apps/mobile/{app,features,lib}/**/!(*.spec|*.spec-support).{ts,tsx}",
       "packages/frontend/{core,consumer,web,mobile}/src/**/!(*.spec|*.spec-support).{ts,tsx}",
       "packages/frontend/design-system/{web,mobile}/src/**/!(*.spec|*.spec-support).{ts,tsx}",
-      "apps/web/src/{features,lib,providers}/**/!(*.spec|*.spec-support).{ts,tsx}",
-      "apps/web/src/routes/**/!(*.spec|*.spec-support).tsx"
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}"
     ],
-    "ask": "Put the table's questions, in their order, to each new function, hook and component, and to each line that calls the API or decides (`const isLow = …`). Is each that decides something about a record of ours (which ones count, who may act, what a state means) in `core` or `consumer`, and not in a feature's `lib/` or `hooks/`, the kit or the design system? Is none a copy of what another feature has, which now belongs in the kit? Is a new folder of the kit a concern, named after what it does?"
+    "ask": "Put the table's questions, in their order, to each new function, hook and component, and to each line that calls the API or decides (`const isLow = …`). Is each that decides something about a record of ours (which ones count, who may act, what a state means) in `core` or `consumer`, and not in a `lib/` or `hooks/` of the app, the kit or the design system? Is none a copy of what another module or feature has, which now belongs in the kit? Is a new folder of the kit a concern, named after what it does?"
   },
   {
     "id": "file-is-in-its-records-feature",
-    "rule": ".agents/rules/frontend-architecture.md#A feature is named after a module",
+    "rule": ".agents/rules/frontend-architecture.md#A module is named after a domain module",
     "paths": [
-      "apps/web/src/features/*/{screens,sections,dialogs,forms,components,hooks}/!(*.spec).{ts,tsx}",
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "apps/web/units.cjs",
       "apps/mobile/features/*/{screens,sections,dialogs,forms,components,hooks}/!(*.spec).{ts,tsx}",
-      "apps/{web/src,mobile}/features/*/lib/!(*.spec).ts*"
+      "apps/mobile/features/*/lib/!(*.spec).ts*"
     ],
-    "adds": "^export (default )?function (use)?[A-Z]|<(Dialog|Sheet|Modal)\\b",
-    "ask": "Name the record that each new screen, section, dialog, form, row and hook mainly shows or changes. Is its file in the feature of that record's module, and not in that of the page it appears on or of the screen it was copied from? Is each in its kind's folder: a dialog or a sheet in `dialogs/`, a pane in `sections/`, none in `lib/`?"
+    "adds": [
+      "^export (default )?function (use)?[A-Z]|<(Dialog|Sheet|Modal)\\b",
+      "^ +(exposes|reads): \\[|^ {6}'[\\w/-]+',$"
+    ],
+    "ask": "Name the record that each new screen, table, dialog, pane, form, row and hook mainly shows or changes. Is its file in the module of that record (the phone's feature), and not of the page it appears on or was copied from? Is a dialog or a sheet in `dialogs/`, a pane of the phone in `sections/`, what one unit of the console uses inside that unit, and what several use in the module's shared folders? Is each new line of `units.cjs` needed? Has each interaction one hook, its state and acts together, with calculations in plain functions of `lib/`?"
   },
   {
     "id": "kit-piece-has-two-features",
@@ -33,7 +36,7 @@
       "^export (?!\\*|type |interface )|^function [A-Z]|^\\s+(readonly )?\\w+\\??: .*;$",
       "['\"]/[a-z][\\w-]*(/|['\"])"
     ],
-    "ask": "Name the features that use each new export of the kit: are there two at least, and has a new component its row in `.agents/reference/frontend-ui-catalog.md`? Does each new part or prop of the design system take words, figures and states as they are to be drawn, and know no record, route or read of ours? Does the kit hold no list of an app's routes?"
+    "ask": "Name the modules of the console, or the features of the phone, that use each new export of the kit: are there two at least, and has a new component its row in `.agents/reference/frontend-ui-catalog.md`? Does each new part or prop of the design system take words, figures and states as they are to be drawn, and know no record, route or read of ours? Does the kit hold no list of an app's routes?"
   },
   {
     "id": "module-has-the-recipes-pieces",
@@ -50,20 +53,20 @@
     "id": "surface-is-the-one-the-design-names",
     "rule": "apps/web/AGENTS.md#Patterns agents get wrong",
     "paths": [
-      "apps/web/src/routes/_authenticated/**/!(*.spec).tsx",
-      "apps/{web/src,mobile}/features/*/{screens,sections,dialogs}/!(*.spec).tsx"
+      "apps/web/src/**/!(*.spec|*.spec-support).tsx",
+      "apps/mobile/features/*/{screens,sections,dialogs}/!(*.spec).tsx"
     ],
     "adds": "createFileRoute\\(|^export function [A-Z]|<Dialog\\b|useConsoleDialog",
-    "ask": "Open the text that describes this area: a note in `product/`, or the `README.md`, `ARCHITECTURE.md` or `AGENTS.md` beside the code. Is each new surface the kind it names: a page, a pane, a dialog, a menu, or a dialog with an address of its own (`?task=`)? Is it the only one that does this job, with no second way beside the first? Is each dialog a file of `dialogs/` that runs its own mutation?"
+    "ask": "Open the text that describes this area: a note in `product/`, or the `README.md`, `ARCHITECTURE.md` or `AGENTS.md` beside the code. Is each new surface the kind it names: a page, a pane, a dialog, a menu, or a dialog with an address of its own (`?task=`)? Is it the only one that does this job, with no second way beside the first? Is each dialog in `dialogs/`, and does it run its own mutation?"
   },
   {
     "id": "address-and-guard-still-hold",
     "rule": ".agents/rules/frontend-architecture.md#Routing is its own skill",
     "paths": [
       "apps/web/src/routes/**/!(*.spec).tsx",
-      "apps/web/src/{features/auth,lib}/**/!(*.spec).{ts,tsx}",
+      "apps/web/src/{auth,lib}/**/!(*.spec).{ts,tsx}",
       "packages/frontend/web/src/auth/**/!(*.spec).{ts,tsx}",
-      "apps/web/src/features/*/lib/*-search.ts"
+      "apps/web/src/*/**/lib/*-search.ts"
     ],
     "ask": "Open each address that worked before, with its search, and each new one: signed in, signed out, and with no workspace. Does each land on its screen, and none on a 404 or in a loop? Is each file under the layout whose guard and frame it needs, and does every child of that layout want both? Does only `/register` pass the `sign-up` intent?"
   },
@@ -77,7 +80,8 @@
     "id": "shell-draws-the-frame",
     "rule": ".agents/rules/frontend-architecture.md#The page frame is the shell's",
     "paths": [
-      "apps/web/src/features/*/screens/!(*.spec).tsx",
+      "apps/web/src/*/screens/!(*.spec).tsx",
+      "apps/web/src/*/screens/*/!(*.spec).tsx",
       "apps/web/src/routes/{_auth,_authenticated}/**/!(*.spec).tsx"
     ],
     "adds": [
@@ -92,7 +96,7 @@
   {
     "id": "state-has-one-home",
     "rule": ".agents/rules/frontend-ui.md#A list's query lives in the URL",
-    "paths": ["apps/web/src/{features,routes,providers}/**/!(*.spec).{ts,tsx}"],
+    "paths": ["apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}"],
     "adds": [
       "\\buseState\\b(?!.*\\(\\(\\) =>)|\\buseReducer\\b|createContext|useStored|[sS]torage\\b",
       "validateSearch|useSearch\\b|[sS]earchSchema\\b|\\bsearch: ",
@@ -126,12 +130,13 @@
     ],
     "adds": [
       "\\buse(Layout|Insertion)?Effect\\(|useSyncExternalStore\\(|^\\s*\\}, \\[.*\\]\\);?$",
+      "\\buse(Element|GlobalEvent|OncePer|OnUnmount|Subscription|Timeout)[(<]",
       "\\breturn \\(\\) => |(add|remove)EventListener|\\bclear(Interval|Timeout)\\(|\\bref=\\{\\(",
       "^\\s*(//|/?\\*).*(outside React|[sS]ync(s|hronises)?\\b|[lL]istens to|listener|\\btimers?\\b)"
     ],
     "takesOut": true,
     "inComments": true,
-    "ask": "Name what each new or changed effect joins outside React (a listener, a timer, a socket, a library, the address) and the line that lets go of it. Does its comment name the same thing? In an app, is it in a `hooks/` file? Is there nothing in it that render could work out, a `key` could reset or the handler that caused it could do? Is a timer never there to ask the API again?"
+    "ask": "Name the need that each new or changed effect answers, and each `useSubscription`, `useElement`, `useGlobalEvent`, `useTimeout` and `useOncePer`, with the line that lets go of what it opens. Is it what the table of \"No effects\" names for that need, with no row above it enough: render, a `key`, the handler that caused it? Does it set no state from props, a query or other state, `useOncePer` above all? Is a timer never there to ask the API again? Does a bare effect's comment name what it joins outside React, and is one of an app in a `hooks/` file?"
   },
   {
     "id": "change-reaches-every-open-screen",
@@ -143,12 +148,11 @@
     "id": "screen-is-true-in-every-state",
     "rule": ".agents/rules/client-state.md#A failure never looks like an answer",
     "paths": [
-      "apps/web/src/features/**/!(*.spec|*.spec-support).{ts,tsx}",
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}",
       "apps/mobile/{app,features}/**/!(*.spec|*.spec-support).{ts,tsx}",
       "apps/extension/src/popup/**/!(*.spec|*.spec-support).tsx",
       "packages/frontend/{core,consumer}/src/modules/**/!(*.spec|*.spec-support).ts",
       "packages/frontend/{web,mobile}/src/**/!(*.spec|*.spec-support).tsx",
-      "apps/web/src/{lib,providers,routes}/**/!(*.spec|*.spec-support).{ts,tsx}",
       "apps/extension/src/**/!(*.spec|*.spec-support).ts",
       "packages/frontend/{core,consumer}/src/react/**/!(*.spec|*.spec-support).{ts,tsx}",
       "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec|*.spec-support).tsx"
@@ -164,7 +168,7 @@
       "apps/mobile/features/*/{screens,sections,dialogs,components}/!(*.spec).tsx",
       "packages/frontend/mobile/src/**/!(*.spec).tsx",
       "apps/extension/src/popup/**/!(*.spec).tsx",
-      "apps/web/src/features/*/{screens,sections,dialogs,components}/!(*.spec).tsx"
+      "apps/web/src/**/!(*.spec|*.spec-support).tsx"
     ],
     "adds": "^\\s*(return |\\{.*(\\?|&&) )?\\(?<[A-Za-z]|\\baria-busy\\b",
     "takesOut": true,
@@ -174,12 +178,11 @@
     "id": "layout-holds-long-many-and-narrow",
     "rule": ".agents/rules/interface-design.md#Design every state, not the screenshot",
     "paths": [
-      "apps/web/src/{features,routes}/**/!(*.spec).tsx",
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}",
       "apps/mobile/{app,features}/**/!(*.spec).tsx",
       "apps/extension/src/popup/**/!(*.spec).tsx",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
       "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
-      "apps/web/src/features/*/{lib,hooks}/!(*.spec).ts",
       "apps/mobile/features/*/{lib,hooks}/!(*.spec).ts",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).ts"
     ],
@@ -195,7 +198,7 @@
     "id": "nothing-matched-has-a-way-out",
     "rule": ".agents/rules/interface-design.md#Search and filters show what they are doing",
     "paths": [
-      "apps/web/src/features/*/{screens,sections,dialogs,components}/!(*.spec).tsx",
+      "apps/web/src/**/!(*.spec|*.spec-support).tsx",
       "apps/mobile/features/*/{screens,sections,dialogs,components}/!(*.spec).tsx",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
       "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
@@ -216,7 +219,7 @@
     "id": "refusal-says-why-and-what-next",
     "rule": "apps/web/AGENTS.md#Before you change what a person sees",
     "paths": [
-      "apps/web/src/features/*/*/!(*.spec).tsx",
+      "apps/web/src/**/!(*.spec|*.spec-support).tsx",
       "apps/mobile/features/*/*/!(*.spec).tsx",
       "apps/extension/src/popup/**/!(*.spec).tsx",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
@@ -239,9 +242,7 @@
       "apps/extension/src/popup/**/!(*.spec).tsx",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
       "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
-      "apps/web/src/{routes,providers}/**/!(*.spec).tsx",
-      "apps/web/src/features/*/*/!(*.spec|*.spec-support).{ts,tsx}",
-      "apps/web/src/{features/*,providers,routes}/**/!(*.spec).{ts,tsx}"
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}"
     ],
     "adds": [
       "\\bmutate(Async)?(\\(|: \\w)|\\.mutate(Async)?\\b(?!\\()|\\bmutationFn: |\\buse\\w*Mutation\\(",
@@ -275,8 +276,7 @@
       "apps/extension/src/**/!(*.spec).ts",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
       "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
-      "apps/web/src/{routes,providers}/**/!(*.spec).tsx",
-      "apps/web/src/features/*/*/!(*.spec|*.spec-support).{ts,tsx}"
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}"
     ],
     "adds": [
       "\\bset\\w*Draft\\(|\\b[dD]raft\\w*\\.\\w+\\(|<(Textarea|Composer\\w*)\\b",
@@ -295,12 +295,11 @@
     "rule": ".agents/rules/client-state.md#A late answer never wins",
     "paths": [
       "packages/frontend/{core,consumer}/src/react/**/!(*.spec).{ts,tsx}",
-      "apps/web/src/features/*/*/!(*.spec|*.spec-support).{ts,tsx}",
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}",
       "apps/mobile/features/*/*/!(*.spec).{ts,tsx}",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
       "apps/extension/src/**/!(*.spec).{ts,tsx}",
-      "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
-      "apps/web/src/{routes,providers}/**/!(*.spec).tsx"
+      "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx"
     ],
     "adds": [
       "\\bonMutate\\b|\\bonSettled\\b|setQuer(y|ies)Data|\\bcancelQueries\\(|\\bscope: \\{|[oO]ptimistic",
@@ -323,8 +322,7 @@
     "paths": [
       "apps/mobile/features/*/*/!(*.spec).{ts,tsx}",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
-      "apps/web/src/{routes,providers}/**/!(*.spec).tsx",
-      "apps/web/src/features/*/*/!(*.spec|*.spec-support).{ts,tsx}"
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}"
     ],
     "adds": [
       "\\buseForm\\b|\\buse\\w*Form\\(|<\\w+Form\\b|<Controller\\b|\\bregister\\(|\\bhandleSubmit\\(",
@@ -342,7 +340,7 @@
     "id": "bulk-action-takes-what-is-seen",
     "rule": ".agents/rules/client-state.md#Selection and visibility agree",
     "paths": [
-      "apps/web/src/features/**/!(*.spec).{ts,tsx}",
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
       "apps/mobile/features/**/!(*.spec).{ts,tsx}"
     ],
@@ -362,7 +360,7 @@
     "paths": [
       "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
       "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
-      "apps/web/src/features/*/{screens,sections,dialogs,forms,components}/!(*.spec).tsx"
+      "apps/web/src/**/!(*.spec|*.spec-support).tsx"
     ],
     "adds": [
       "^\\s+\\w+\\??: (boolean|(React\\.)?ReactNode|\\(.*=>|\\{ \\w+\\??: |'[\\w-]+'( \\| '[\\w-]+')*;)",
@@ -370,14 +368,14 @@
       "\\w+\\??: \\([^)]*\\) => (React\\.)?(ReactNode|JSX)\\b",
       "=== '[\\w-]+' \\? |\\? '[\\w-]+' : '[\\w-]+'|\\benabled: |\\bskipToken\\b"
     ],
-    "ask": "For each new boolean, node, object and function prop, write what the caller would to leave that part out, move it or draw it another way. Is a boolean only ever a state of the same thing, and never markup turned on or off? Where one state is drawn in two places, does one component or one table decide its words and its look for both? Is a read that waits for a value (`enabled`, `skipToken`) in a section that is drawn only once the value is there?"
+    "ask": "For each new boolean, node, object and function prop, write what the caller would to leave that part out, move it or draw it another way. Is a boolean only ever a state of the same thing, and never markup turned on or off? Where one state is drawn in two places, does one component or one table decide its words and its look for both? Is a read that waits for a value (`enabled`, `skipToken`) in a part that is drawn only once the value is there?"
   },
   {
     "id": "catalog-has-no-row-for-it",
     "rule": ".agents/rules/frontend-ui.md#Reach for the design system before writing markup",
     "paths": [
       "apps/extension/src/popup/**/!(*.spec).tsx",
-      "apps/web/src/features/*/*/!(*.spec).{ts,tsx}",
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}",
       "packages/frontend/web/src/**/!(*.spec).{ts,tsx}"
     ],
     "adds": [
@@ -400,12 +398,11 @@
     "id": "state-is-told-in-words",
     "rule": ".agents/rules/interface-design.md#Keyboard and assistive technology are a way in, not an add-on",
     "paths": [
-      "apps/web/src/features/*/*/!(*.spec).{ts,tsx}",
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}",
       "apps/mobile/features/*/*/!(*.spec).{ts,tsx}",
       "apps/extension/src/popup/**/!(*.spec).tsx",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
       "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
-      "apps/web/src/{lib,routes,providers}/**/!(*.spec).{ts,tsx}",
       "apps/mobile/{app,lib}/**/!(*.spec).{ts,tsx}",
       "packages/frontend/design-system/web/src/styles/globals.css",
       "apps/{web,extension}/src/**/*.css",
@@ -446,7 +443,7 @@
     "id": "keyboard-does-what-the-pointer-does",
     "rule": ".agents/rules/interface-design.md#Keyboard and assistive technology are a way in, not an add-on",
     "paths": [
-      "apps/web/src/features/*/*/!(*.spec).{ts,tsx}",
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
       "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
       "packages/frontend/design-system/web/src/internal/**/!(*.spec).{ts,tsx}",
@@ -470,7 +467,7 @@
       "apps/mobile/app/**/!(*.spec).tsx",
       "apps/extension/src/popup/**/!(*.spec).tsx",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
-      "apps/web/src/features/*/{screens,sections,dialogs,forms,components}/!(*.spec).tsx"
+      "apps/web/src/**/!(*.spec|*.spec-support).tsx"
     ],
     "adds": "^export (default )?function [A-Z]|<(Button|IconButton|Card|Panel|StatCard|SettingsGroup)\\b",
     "ask": "Name the screen of ours most like each new one and open both. Are the head, the rows, the save row and the empty state the same parts in the same places? Is there at most one primary `Button` in each state (one with no `variant` is primary), beside what it acts on, and no card inside a card?"
@@ -485,7 +482,7 @@
     "id": "last-record-is-found-by-typing",
     "rule": ".agents/rules/frontend-ui.md#A picker over a list the workspace grows is an autocomplete",
     "paths": [
-      "apps/web/src/features/**/!(*.spec).{ts,tsx}",
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}",
       "apps/mobile/features/**/!(*.spec).{ts,tsx}",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
       "packages/frontend/{core,consumer}/src/react/**/!(*.spec).{ts,tsx}",
@@ -504,8 +501,7 @@
       "packages/frontend/core/src/validation/!(*.spec).ts",
       "packages/shared/src/schemas/!(*.spec).ts",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
-      "apps/web/src/{routes,providers}/**/!(*.spec).tsx",
-      "apps/web/src/features/*/*/!(*.spec|*.spec-support).{ts,tsx}",
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}",
       "apps/mobile/features/*/*/!(*.spec).{ts,tsx}"
     ],
     "adds": [
@@ -606,7 +602,7 @@
     "paths": [
       "packages/frontend/design-system/{web,mobile}/src/components/**/!(*.spec).tsx",
       "packages/frontend/design-system/web/src/styles/globals.css",
-      "apps/web/src/features/*/*/!(*.spec).tsx",
+      "apps/web/src/**/!(*.spec|*.spec-support).tsx",
       "packages/frontend/design-system/web/src/internal/**/!(*.spec).tsx",
       "packages/frontend/{web,mobile}/src/**/!(*.spec).tsx",
       "apps/mobile/{app,features}/**/!(*.spec).tsx"
@@ -654,11 +650,7 @@
   {
     "id": "screen-has-a-spec-that-uses-it",
     "rule": ".agents/rules/frontend-ui.md#Every product surface gets an end-to-end spec",
-    "paths": [
-      "apps/web/src/routes/**/!(*.spec).tsx",
-      "apps/web/src/features/*/{screens,sections,dialogs}/!(*.spec).tsx",
-      "apps/web/src/features/*/hooks/!(*.spec).ts"
-    ],
+    "paths": ["apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}"],
     "adds": [
       "createFileRoute\\(|^export (default )?function [A-Z]",
       "= use(Add|Change|Create|Duplicate|Put|Rename|Replace|Save|Set|Update)[A-Z]",
@@ -668,7 +660,7 @@
       "= use(Connect|Disconnect|Forgot|Link|Login|Logout|Reset|Revert|Revoke|Trust|Unlink)[A-Z]",
       "= use(Export|Merge|Move|Paste|Refresh|Route|Share|Unshare|Upload)[A-Z]"
     ],
-    "ask": "Say what a person comes to do on each new route, and in each new part of a screen that was there: a dialog, a section with an action. Does a row, a link or a menu lead to each new route? Open the spec in `e2e/tests/web/` that does it, against the real API. Is there one for each, and would it fail if that stopped working?"
+    "ask": "Say what a person comes to do on each new route, and in each new part of a screen that was there: a dialog, a pane or a table with an action. Does a row, a link or a menu lead to each new route? Open the spec in `e2e/tests/web/` that does it, against the real API. Is there one for each, and would it fail if that stopped working?"
   },
   {
     "id": "phone-starts-and-signs-in",

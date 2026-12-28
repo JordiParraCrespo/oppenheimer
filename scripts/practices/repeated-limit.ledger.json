@@ -57,7 +57,7 @@
   "apps/api/src/whatsapp/infrastructure/ogg-opus-voice-note-decoder.adapter.ts": 1,
   "apps/mcp/src/tools/sessions.tools.ts": 1,
   "apps/mcp/src/tools/tasks.tools.ts": 1,
-  "apps/web/src/features/sessions/lib/device-gesture.ts": 1,
+  "apps/web/src/sessions/session-pane/session-side-pane/session-device/lib/device-gesture.ts": 1,
   "packages/shared/src/feature-flags/schema.ts": 11,
   "packages/shared/src/protocol/attach.ts": 13,
   "packages/shared/src/protocol/bot-turn.ts": 13,

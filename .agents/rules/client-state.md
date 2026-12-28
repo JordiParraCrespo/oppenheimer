@@ -22,8 +22,9 @@ makes the request fail, arrive late or arrive from elsewhere.
   (pending, error with retry, data) through its kit's `RecordState`, and a
   screen with a `status === 'error'` it never draws is the bug.
 - **A refresh that fails keeps the data on screen and says so beside it.**
-  `QueryState` catches a first failure only; a later one is the section's to draw
-  (`frontend-ui.md`, the `QueryState` row).
+  `QueryState` catches a first failure only; a later one is drawn by the
+  component that reads, above what is on screen (`frontend-ui.md`, the
+  `QueryState` row).
 - **A value this build does not know is said to be unknown**, never drawn as
   none, off or fine: the API can be newer than an open tab or an installed app.
 - **A write that fails keeps what the person typed.** A composer clears its

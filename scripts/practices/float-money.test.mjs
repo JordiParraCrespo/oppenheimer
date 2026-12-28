@@ -57,7 +57,7 @@ test('a weight or the width of a bar can say why it is a float', () => {
   const text = `// allow(float-money): the width of a bar in pixels, never read as an amount
 const width = (spentUsd / budgetUsd) * BAR_WIDTH_PX;`;
   const named = { ...practice, id: 'float-money' };
-  assert.deepEqual(linesIn(named, 'apps/web/src/features/projects/lib/bar.ts', text), []);
+  assert.deepEqual(linesIn(named, 'apps/web/src/projects/lib/bar.ts', text), []);
 });
 
 test('a sum over several lines is quoted on one, and a long one is cut', () => {

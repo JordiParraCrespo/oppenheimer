@@ -1,12 +1,12 @@
 /**
  * Which hooks a form or a component may call, asked of files held in memory:
- * the feature `things` of an app at `app/`, and the platform kits beside it.
+ * the module `things` of an app at `app/`, and the platform kits beside it.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readsThroughHook } from './reading-hooks.mjs';
 
-const THINGS = 'app/src/features/things';
+const THINGS = 'app/src/things';
 const KIT = 'packages/frontend';
 
 /** What is said of one file of `things`, with the files that its imports lead to. */
@@ -45,7 +45,7 @@ test('so is one whose hook reads through a second one, by any path, in a circle 
   const form = `import {
   type Tab,
   useTab as useThingTab,
-} from '@/features/things/hooks/use-tab';`;
+} from '@/things/hooks/use-tab';`;
   assert.match(said('forms/thing-form.tsx', form, files), /^calls use-linked, which reads/);
 });
 
@@ -81,8 +81,13 @@ test("a hook's type, an entity, and a hook with no read in it pass", () => {
     [`${THINGS}/hooks/use-open.ts`]: taking('useState', 'react') + taking('useShut', './use-shut'),
     [`${THINGS}/hooks/use-shut.ts`]:
       taking('type NavTo', '@tanstack/react-router') + taking('useOpen', './use-open'),
-    // What a lib file may import is the cruiser's (`lib-stays-pure`).
+    // What a lib file may import is the cruiser's (`module-lib-stays-pure`).
     [`${THINGS}/lib/start.ts`]: taking('THING_HOME', '@oppenheimer/frontend-consumer/react'),
+    // The hooks that stand in for an effect come from the port too.
+    [`${THINGS}/hooks/use-clock.ts`]: taking(
+      'useLatest, useOncePer, useOnUnmount, useSubscription, useTimeout',
+      '@oppenheimer/frontend-core/react',
+    ),
     [`${KIT}/web/src/index.ts`]: "export * from './chat';\n",
     [`${KIT}/web/src/chat/index.ts`]:
       "export { useDraft } from './hooks/use-draft';\nexport { usePage } from './hooks/use-page';\n",
@@ -96,6 +101,7 @@ test("a hook's type, an entity, and a hook with no read in it pass", () => {
     ['type ThingNames', '../hooks/use-things'],
     ['ThingEntity', '@oppenheimer/frontend-core'],
     ['useOpen', '../hooks/use-open'],
+    ['useClock', '../hooks/use-clock'],
     ['startThing', '../lib/start'],
     ['useDraft, type usePage', '@oppenheimer/frontend-web'],
   ]) {

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLatest, useOnUnmount } from '@oppenheimer/frontend-core/react';
+import { useRef, useState } from 'react';
 import { DictationMeter } from '../lib/dictation-meter';
 import { encodeWav, levelOf } from '../lib/wav';
 
@@ -53,9 +54,8 @@ const CHUNK = 4096;
  * as they arrive and encoded once, at the end. A recording that reaches
  * `maxSeconds` stops on its own and is handed over like any other.
  *
- * The effects synchronise with the microphone: the audio callback reads the
- * latest `onRecorded`, and whatever is open when the screen unmounts is
- * closed, so the browser's recording light goes out.
+ * The audio callback reads the latest `onRecorded`, and whatever is open when
+ * the screen unmounts is closed, so the browser's recording light goes out.
  */
 export function useRecorder({
   onRecorded,
@@ -75,10 +75,7 @@ export function useRecorder({
   const attempt = useRef(0);
   // The audio callback outlives the render that started it; it hands over
   // through this, which follows the latest `onRecorded`.
-  const deliver = useRef(onRecorded);
-  useEffect(() => {
-    deliver.current = onRecorded;
-  });
+  const deliver = useLatest(onRecorded);
 
   /** Whether a recording was handed over to `onRecorded`. */
   function finish(keep: boolean): boolean {
@@ -144,13 +141,10 @@ export function useRecorder({
     setState('recording');
   }
 
-  useEffect(
-    () => () => {
-      attempt.current += 1;
-      closeRecording(recording);
-    },
-    [],
-  );
+  useOnUnmount(() => {
+    attempt.current += 1;
+    closeRecording(recording);
+  });
 
   return {
     state,

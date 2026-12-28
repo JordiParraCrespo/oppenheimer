@@ -1,8 +1,8 @@
 /**
  * What a read draws while it loads and when it fails are the slots of the kit's
- * `QueryState`. A section that picks its own placeholder from what the read has
- * answered so far draws the ladder by hand, and a rung goes missing: a failed
- * read keeps its skeleton for ever, or draws nothing.
+ * `QueryState`. A component that picks its own placeholder from what the read
+ * has answered so far draws the ladder by hand, and a rung goes missing: a
+ * failed read keeps its skeleton for ever, or draws nothing.
  *
  * The rule leaves two reads to `useQuery`, and both pass: a value that keeps
  * its place with one bar (a count, a name), and the rows of a picker's popup.
@@ -12,10 +12,10 @@ import { inParentheses } from './support/casts.mjs';
 import { isProduction } from './support/paths.mjs';
 
 /** A placeholder's own file is not read: it may look in a cache to pick its shape. */
-const SECTION = /^apps\/web\/src\/features\/(?!.*-skeleton\.tsx$).*\.tsx$/;
+const CONSOLE = /^apps\/web\/src\/(?!.*-skeleton\.tsx$).*\.tsx$/;
 const PRODUCT_HOOKS = /^@oppenheimer\/frontend-(core|consumer)\/react$/;
-/** What a wait is called by whoever hands it over: a hook of the feature's, a prop, a state. */
-const WAITING = /^(is)?(loading|pending|fetching)$/i;
+/** What a wait is called by whoever hands it over: a hook of the unit's, a prop, a state. */
+const WAITING = /^(is)?(loading|pending|fetching|waiting)$/i;
 /** The kit's slot, and the picker that shows its options' states inside its popup. */
 const OWNS_ITS_STATES = ['QueryState.Pending', 'ChipSelectPopup'];
 
@@ -57,7 +57,7 @@ function productHooks(source) {
 
 /**
  * A test for the identifiers that say what a read has answered: its result, its
- * fields and what is worked out from them (`const waiting = !drawn && host.isPending`).
+ * fields and what is worked out from them (`const asking = !drawn && host.isPending`).
  * A write's result never does, nor does a Suspense read's, which has answered,
  * nor a flow's with states of its own, which hands down no `data`.
  */
@@ -86,7 +86,7 @@ function answersIn(source) {
   return isAnswer;
 }
 
-/** Whether a tag holds the place of a section: a named placeholder, or a box marked busy. */
+/** Whether a tag holds the place of what is to come: a named placeholder, or a box marked busy. */
 const isPlaceholder = (tag) =>
   /[a-z]Skeleton$|^LoadingStatus$/.test(textOf(tag.tagName)) ||
   tag.attributes.properties.some((attribute) => textOf(attribute) === 'aria-busy');
@@ -101,7 +101,7 @@ function onlyThingIn(branch) {
 const isSpinner = (node) =>
   ts.isJsxSelfClosingElement(node) && /<\w*Spinner\b|\banimate-spin\b/.test(textOf(node));
 
-/** Whether a branch holds the place of a section: more than the one bar of a value. */
+/** Whether a branch holds the place of what is to come: more than the one bar of a value. */
 function drawsPlaceholder(branch) {
   const only = onlyThingIn(branch);
   if (only && isSpinner(only)) return true;
@@ -134,7 +134,7 @@ function choiceAt(node) {
   return isAnd ? [node.left, node.right] : [];
 }
 
-/** A `<Suspense>` of the feature's own around a read; one around code loaded lazily is not. */
+/** A `<Suspense>` of the console's own around a read; one around code loaded lazily is not. */
 const isOwnBoundary = (node, file) =>
   ts.isJsxAttribute(node) &&
   textOf(node.name) === 'fallback' &&
@@ -143,8 +143,8 @@ const isOwnBoundary = (node, file) =>
 
 export default {
   rule: '.agents/rules/frontend-ui.md#Reach for the design system before writing markup',
-  fix: "Read in a section under `QueryState.Data`, through the product package's `useSuspense…` hook, with the placeholder in `QueryState.Pending` and the failure in `QueryState.Error`. Copy apps/web/src/features/hosts/sections/host-list.tsx.",
-  reads: (path) => isProduction(path) && SECTION.test(path),
+  fix: "Read in a component under `QueryState.Data`, through the product package's `useSuspense…` hook, with the placeholder in `QueryState.Pending` and the failure in `QueryState.Error`. Copy apps/web/src/hosts/screens/hosts-settings/host-list.tsx.",
+  reads: (path) => isProduction(path) && CONSOLE.test(path),
   file(file) {
     const isAnswer = answersIn(file.source);
     walk(file.source, (node) => {

@@ -163,7 +163,11 @@ const RULES = [
   [rule('backend-packages'), ['packages/backend/**/*.ts']],
   [
     rule('forms'),
-    ['apps/web/src/**/{forms/*,*-form}.tsx', 'packages/frontend/core/src/validation/**/*.ts'],
+    [
+      'apps/web/src/**/{forms/*,*-form,*-form-*,*-field,*-editor,rename-*}.tsx',
+      'apps/web/src/**/use-*-form.ts',
+      'packages/frontend/core/src/validation/**/*.ts',
+    ],
   ],
   [
     rule('client-state'),
@@ -175,7 +179,7 @@ const RULES = [
   [
     rule('frontend-architecture'),
     [
-      'apps/web/src/{routes/**/*.tsx,**/*.ts}',
+      'apps/web/{units.cjs,src/routes/**/*.tsx,src/**/*.ts}',
       'packages/frontend/{core,consumer,web,mobile}/src/**/*.ts',
     ],
   ],
@@ -202,6 +206,13 @@ const RULES = [
 /** What a spec is asked for instead: how a test is written, not what it tests. */
 const TEST_RULES = [
   [rule('testing-backend'), ['{apps/api,packages/backend}/**/*.ts']],
+  [
+    rule('testing-frontend'),
+    [
+      '{apps/web,packages/frontend}/**/__tests__/**/*.{ts,tsx}',
+      'packages/frontend/**/*.spec.{ts,tsx}',
+    ],
+  ],
   [rule('go'), ['{apps/runner,packages/go}/**/*.go']],
   ['e2e/README.md', ['e2e/**/*.ts']],
   [rule('readable-code'), ['{apps,packages}/**/*.{ts,tsx}', 'scripts/**/*.mjs']],

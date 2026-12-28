@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import practice from './icon-button-without-tooltip.mjs';
 import { linesIn } from './support/harness.mjs';
 
-const SECTION = 'apps/web/src/features/inbox/sections/answered-reader.tsx';
-const at = (markup, path = SECTION) =>
+const HEAD = 'apps/web/src/inbox/inbox-list-body/inbox-column-head.tsx';
+const at = (markup, path = HEAD) =>
   linesIn(practice, path, `export const A = () => (\n${markup}\n);`);
 
 test('a button that is only an icon is a hit without a tooltip, however it is made', () => {
@@ -38,7 +38,7 @@ test('so is a TooltipTrigger, handed the button there or by name', () => {
   const byName = `
 const button = <IconButton aria-label={label} />;
 const told = <Tooltip><TooltipTrigger render={button} /></Tooltip>;`;
-  assert.deepEqual(linesIn(practice, SECTION, byName), []);
+  assert.deepEqual(linesIn(practice, HEAD, byName), []);
 });
 
 test('a tooltip gives a screen reader no word for the button; a label, a title or hidden text does', () => {

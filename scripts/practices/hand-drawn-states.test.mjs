@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import practice from './hand-drawn-states.mjs';
 import { linesIn } from './support/harness.mjs';
 
-const SECTION = 'apps/web/src/features/hosts/sections/host-usage.tsx';
+const PART = 'apps/web/src/hosts/screens/host-detail/host-usage.tsx';
 const IMPORTS =
   "import { useHost, useHostLogin, useRemoveHost } from '@oppenheimer/frontend-consumer/react';";
 
 /** The lines hit in a component's body, counted from 1. */
-const at = (body, path = SECTION) =>
+const at = (body, path = PART) =>
   linesIn(
     practice,
     path,
@@ -46,11 +46,11 @@ test('early returns are the same ladder, whichever rung comes first', () => {
   );
 });
 
-test('a wait under another name counts: worked out, a prop, a hook of the feature', () => {
+test("a wait under another name counts: worked out, a prop, a hook of the unit's", () => {
   assert.deepEqual(
     at(`const host = useHost(id);
-  const waiting = id !== null && host.isPending;
-  return waiting ? <LoadingStatus /> : null;`),
+  const asking = id !== null && host.isPending;
+  return asking ? <LoadingStatus /> : null;`),
     [3],
   );
   assert.deepEqual(at('return <Card>{loading && <UsageSkeleton />}</Card>;'), [1]);
@@ -59,9 +59,19 @@ test('a wait under another name counts: worked out, a prop, a hook of the featur
   return isPending ? <UsageSkeleton /> : <Rows rows={rows} />;`),
     [2],
   );
+  assert.deepEqual(
+    at(`const { drawn, waiting } = useUsageGate(id);
+  if (waiting) return <UsageSkeleton />;
+  return drawn ? <Usage /> : null;`),
+    [2],
+  );
 });
 
-test('a spinner in the place of the section is its placeholder, and one beside a line is not', () => {
+test('a bot that waits on the reader is no read that loads', () => {
+  assert.deepEqual(at('return waiting ? <StatusDot state="waiting" /> : null;'), []);
+});
+
+test('a spinner in the place of the content is its placeholder, and one beside a line is not', () => {
   const spinner = '<LoaderCircle className="size-4 motion-safe:animate-spin" />';
   const read = 'const { data, isLoading } = useHost(id);';
   assert.deepEqual(
@@ -123,6 +133,19 @@ test("a write, a Suspense read and a flow's own states are not a read still load
 });
 
 test("a placeholder's own file may pick its shape", () => {
-  const path = 'apps/web/src/features/hosts/components/usage-skeleton.tsx';
+  const path = 'apps/web/src/hosts/screens/host-detail/host-usage-skeleton.tsx';
   assert.deepEqual(at('return loading ? <RowSkeleton /> : null;', path), []);
+});
+
+test('the console is read wherever a unit can stand', () => {
+  const picked = 'return loading ? <UsageSkeleton /> : null;';
+  for (const path of [
+    'apps/web/src/hosts/screens/hosts-settings.tsx',
+    'apps/web/src/hosts/dialogs/remove-host/remove-host.tsx',
+    'apps/web/src/hosts/tables/hosts/host-row.tsx',
+    'apps/web/src/hosts/host-pane/host-pane.tsx',
+    'apps/web/src/hosts/components/host-name.tsx',
+    'apps/web/src/routes/_authenticated/hosts.tsx',
+  ])
+    assert.deepEqual(at(picked, path), [1], path);
 });

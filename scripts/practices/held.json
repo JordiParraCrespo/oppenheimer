@@ -183,6 +183,11 @@
         "text-is-safe-where-it-lands"
       ],
       "in part": "a `userId` added by hand, and an event worth searching for that is logged with no typed builder"
+    },
+    "Where a constant lives": {
+      "check": ["scripts/practices/raw-time.mjs", "scripts/practices/repeated-set.mjs"],
+      "review": ["value-lives-with-its-owner"],
+      "in part": "an environment variable for an entry of a section that no deployment sets"
     }
   },
   ".agents/rules/backend-packages.md": {
@@ -241,6 +246,7 @@
     "Data other people change arrives without a reload": {
       "check": [
         "package.json#check:structure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#modules-query-through-the-product",
         "packages/tsconfig/depcruise/frontend-app.cjs#features-query-through-the-product",
         "biome-plugins/storage-through-the-account.grit"
       ],
@@ -433,7 +439,7 @@
   ".agents/rules/forms.md": {
     "Wiring a field": {
       "review": ["form-refuses-as-the-api-does"],
-      "in part": "a control of the feature’s own, in a file with no other line of a form, that passes no `aria-invalid` on"
+      "in part": "a control of the module’s own, in a file with no other line of a form, that passes no `aria-invalid` on"
     },
     "Adding a message": {
       "check": [
@@ -455,23 +461,31 @@
     }
   },
   ".agents/rules/frontend-architecture.md": {
-    "A feature holds kind directories, and nothing else": {
+    "A module holds units, and what they share": {
       "check": [
         "package.json#check:structure",
-        "packages/tsconfig/depcruise/frontend-app.cjs#lib-has-no-jsx",
-        "biome.json#noNestedComponentDefinitions",
-        "packages/tsconfig/depcruise/frontend-app.cjs#forms-and-components-stay-pure"
+        "packages/tsconfig/depcruise/frontend-app.cjs#private-to-",
+        "packages/tsconfig/depcruise/frontend-app.cjs#module-components-stay-pure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#module-lib-has-no-jsx",
+        "scripts/practices/nested-ternary.mjs"
       ],
-      "review": ["form-refuses-as-the-api-does"],
-      "in part": "a dialog that is handed its mutation, and a form or a component that mounts what reads by itself: a dialog, or a component of the platform kit"
+      "review": [
+        "file-is-in-its-records-feature",
+        "surface-is-the-one-the-design-names",
+        "form-refuses-as-the-api-does"
+      ],
+      "in part": "a table in one file that is handed its rows, a dialog that was there whose mutation moves up to what opens it, and a form or a component that mounts a part of the platform kit which reads by itself"
     },
     "Imports flow one way": {
       "check": [
-        "packages/tsconfig/depcruise/frontend-app.cjs#features-are-islands",
-        "packages/tsconfig/depcruise/frontend-app.cjs#routes-compose",
-        "packages/tsconfig/depcruise/frontend-app.cjs#forms-and-components-stay-pure",
-        "packages/tsconfig/depcruise/frontend-app.cjs#features-query-through-the-product",
-        "packages/tsconfig/depcruise/frontend-app.cjs#providers-mount-dialogs",
+        "packages/tsconfig/depcruise/frontend-app.cjs#modules-are-islands",
+        "packages/tsconfig/depcruise/frontend-app.cjs#private-to-",
+        "packages/tsconfig/depcruise/frontend-app.cjs#reads-in-",
+        "packages/tsconfig/depcruise/frontend-app.cjs#routes-mount-units",
+        "packages/tsconfig/depcruise/frontend-app.cjs#module-components-stay-pure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#module-lib-stays-pure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#modules-query-through-the-product",
+        "packages/tsconfig/depcruise/frontend-app.cjs#providers-mount-module-dialogs",
         "packages/tsconfig/depcruise/frontend-app.cjs#kit-through-its-entry",
         "packages/tsconfig/depcruise/frontend-domain.cjs#one-api-client",
         "packages/tsconfig/depcruise/frontend-domain.cjs#kernel-knows-no-product",
@@ -479,16 +493,17 @@
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product",
         "package.json#check:structure",
         "packages/tsconfig/depcruise/frontend-app.cjs#no-circular",
-        "packages/tsconfig/depcruise/frontend-app.cjs#features-below-routes",
-        "packages/tsconfig/depcruise/frontend-app.cjs#app-lib-below-features",
+        "packages/tsconfig/depcruise/frontend-app.cjs#modules-below-routes",
+        "packages/tsconfig/depcruise/frontend-app.cjs#app-lib-below-modules",
         "packages/tsconfig/depcruise/frontend-domain.cjs#repositories-call-the-api"
       ],
       "review": [
         "module-has-the-recipes-pieces",
         "each-piece-is-in-its-layer",
-        "kit-piece-has-two-features"
+        "kit-piece-has-two-features",
+        "file-is-in-its-records-feature"
       ],
-      "in part": "a query hook that `src/lib/query.ts` passes on to a feature"
+      "in part": "a query hook that a file of `src/lib/` passes on to a module"
     },
     "The kit is concerns, not kinds, at its top level": {
       "check": [
@@ -504,6 +519,7 @@
     "Render rules": {
       "check": [
         "biome.json#noRestrictedImports",
+        "biome.json#noNestedComponentDefinitions",
         "package.json#check:compiler",
         "package.json#check:structure",
         "scripts/practices/unnamed-number.mjs",
@@ -514,7 +530,7 @@
         "dates-and-money-follow-the-reader",
         "helper-was-searched-for"
       ],
-      "in part": "a list hook with no narrowing `select`, a wait kept as a constant of a feature, a costly component with no render budget that reads nothing itself, and the effects that the line of `apps/web/ARCHITECTURE.md` on its render rules names"
+      "in part": "a list hook with no narrowing `select`, a wait kept as a constant of a module, a costly component with no render budget that reads nothing itself, and what the line of `apps/web/ARCHITECTURE.md` on its render rules names"
     },
     "Nothing is kept for later": {
       "check": ["package.json#check:unused"],
@@ -531,21 +547,21 @@
       ],
       "in part": "a file split to satisfy a number"
     },
-    "A feature is named after a module": {
+    "A module is named after a domain module": {
       "check": ["package.json#check:structure"],
-      "in part": "a file of `lib/` in the feature of the page it was written for"
+      "in part": "a file of `lib/` in the module of the page it was written for"
     },
     "The page frame is the shell's": {
       "check": ["package.json#check:structure"],
       "review": ["catalog-has-no-row-for-it"],
-      "in part": "`pane: 'full'` on a page that is no pane, and a width or a padding of its own in a section"
+      "in part": "`pane: 'full'` on a page that is no pane, and a width or a padding of its own in a pane or a table"
     },
     "Placement: four questions, in order": {
       "check": [
         "packages/tsconfig/depcruise/frontend-domain.cjs#domain-knows-no-platform",
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product"
       ],
-      "in part": "a piece of the kit that only one feature uses once the other is gone"
+      "in part": "a piece of the kit that only one module uses once the other is gone"
     },
     "Routing is its own skill": {
       "in part": "a route that was changed without reading the skill"
@@ -601,7 +617,7 @@
     },
     "A placeholder has the shape of what replaces it": {
       "check": ["scripts/skeleton-shape.mjs"],
-      "in part": "more than two bars with no `<View>Skeleton` of their own, as many rows as a full page, and a placeholder outside a `QueryState.Pending` with no `<LoadingStatus />`"
+      "in part": "more than two bars with no `<View>Skeleton` of their own, a placeholder in a file of another name than `<view>-skeleton.tsx`, as many rows as a full page, and a placeholder outside a `QueryState.Pending` with no `<LoadingStatus />`"
     },
     "A list's query lives in the URL": {
       "check": ["scripts/list-reads.mjs"],
@@ -791,7 +807,7 @@
     },
     "Search and filters show what they are doing": {
       "review": ["layout-holds-long-many-and-narrow"],
-      "in part": "rows that a hook of the feature filters, filters ticked in a popover from a fixed list, and a path drawn by its last folder alone"
+      "in part": "rows that a hook of the module filters, filters ticked in a popover from a fixed list, and a path drawn by its last folder alone"
     },
     "Keyboard and assistive technology are a way in, not an add-on": {
       "check": ["biome.json#recommended", "scripts/practices/forbidden-class.mjs"],
@@ -1210,6 +1226,25 @@
       "in part": "the words of an error that the spec caught itself (`expect(error.message)`)"
     }
   },
+  ".agents/rules/testing-frontend.md": {
+    "Mount the real thing": {
+      "review": ["test-names-what-it-protects", "each-line-has-a-spec-that-needs-it"],
+      "in part": "a second place that shows the same thing with no assertion of its own, a fake API that answers once, `mockResolvedValueOnce`, a module mock that drops the rest of the module, and a route’s guard proved without its `beforeLoad`"
+    },
+    "Which spec holds what": {
+      "check": ["package.json#check:structure"],
+      "review": [
+        "test-names-what-it-protects",
+        "read-and-state-sit-where-they-are-drawn",
+        "screen-has-a-spec-that-uses-it"
+      ],
+      "in part": "a wait, a first failure with its retry, an empty answer or a refetch that fails, with no case"
+    },
+    "Prove the spec": {
+      "review": ["each-line-has-a-spec-that-needs-it"],
+      "in part": "a line that only mounts or wires a part, and a summary that does not say which lines were broken"
+    }
+  },
   ".agents/rules/typeorm.md": {
     "Union-typed columns need explicit `type`": {
       "check": [
@@ -1342,6 +1377,7 @@
         "apps/api/.dependency-cruiser.cjs#production-imports-no-tests",
         "apps/api/src/__tests__/module-boundary-rules.spec.ts#has a case for every rule, here or in a test of its own",
         "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
+        "scripts/module-boundaries.test.mjs#no rule is without a case, and each one fails the check",
         "scripts/check-practices.test.mjs#every practice has a fix, says what it reads, and has a spec",
         "package.json#check:comments"
       ],
@@ -1872,36 +1908,40 @@
   "apps/web/ARCHITECTURE.md": {
     "The layers": {
       "check": [
-        "packages/tsconfig/depcruise/frontend-app.cjs#features-are-islands",
-        "packages/tsconfig/depcruise/frontend-app.cjs#features-query-through-the-product",
+        "packages/tsconfig/depcruise/frontend-app.cjs#modules-are-islands",
+        "packages/tsconfig/depcruise/frontend-app.cjs#modules-query-through-the-product",
         "packages/tsconfig/depcruise/frontend-app.cjs#kit-through-its-entry",
         "packages/tsconfig/depcruise/frontend-app.cjs#one-product-per-app",
         "packages/tsconfig/depcruise/frontend-domain.cjs#kernel-knows-no-product",
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product",
-        "packages/tsconfig/depcruise/frontend-app.cjs#features-below-routes",
-        "packages/tsconfig/depcruise/frontend-app.cjs#app-lib-below-features"
+        "packages/tsconfig/depcruise/frontend-app.cjs#modules-below-routes",
+        "packages/tsconfig/depcruise/frontend-app.cjs#app-lib-below-modules"
       ],
       "in part": "a design system that imports the kit or the kernel"
     },
-    "The anatomy of a feature": {
+    "A module in the unit layout": {
       "check": [
         "package.json#check:structure",
-        "packages/tsconfig/depcruise/frontend-app.cjs#forms-and-components-stay-pure",
-        "packages/tsconfig/depcruise/frontend-app.cjs#lib-has-no-jsx",
-        "packages/tsconfig/depcruise/frontend-app.cjs#lib-stays-pure"
+        "packages/tsconfig/depcruise/frontend-app.cjs#private-to-",
+        "packages/tsconfig/depcruise/frontend-app.cjs#reads-in-",
+        "packages/tsconfig/depcruise/frontend-app.cjs#module-components-stay-pure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#module-lib-stays-pure",
+        "packages/tsconfig/depcruise/frontend-app.cjs#module-lib-has-no-jsx",
+        "packages/tsconfig/depcruise/frontend-app.cjs#modules-are-islands",
+        "packages/tsconfig/depcruise/frontend-app.cjs#providers-mount-module-dialogs"
       ],
       "review": [
-        "form-refuses-as-the-api-does",
+        "file-is-in-its-records-feature",
         "surface-is-the-one-the-design-names",
+        "form-refuses-as-the-api-does",
         "read-and-state-sit-where-they-are-drawn",
-        "effect-joins-something-outside-react",
-        "file-is-in-its-records-feature"
+        "effect-joins-something-outside-react"
       ],
-      "in part": "a dialog that is handed its mutation, and a form or a component that mounts what reads by itself: a dialog, or a component of the platform kit"
+      "in part": "a table in one file that is handed its rows, a private part of a unit that reads through a hook of the unit or of the module, a dialog that was there whose mutation moves up to what opens it, and a form or a component that mounts a part of the platform kit which reads by itself"
     },
     "A route file composes": {
       "check": [
-        "packages/tsconfig/depcruise/frontend-app.cjs#routes-compose",
+        "packages/tsconfig/depcruise/frontend-app.cjs#routes-mount-units",
         "package.json#check:structure"
       ],
       "review": [
@@ -1932,9 +1972,9 @@
         "excuse-is-true",
         "linter-asks-as-much-as-before"
       ],
-      "in part": "an effect that calls a function of its file, `void load()`, which sets state or fetches, or that reads through a repository, `hosts.list().then(setNames)`; state that an async function sets where it may not have waited, in the `else` of an `if` that waits or after it; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
+      "in part": "a function handed to `useOncePer` or `useSubscription` (an effect, in the phone app) that calls a function of its file, `void load()`, which sets state or fetches, that sets state beside another call, or that reads through a repository, `hosts.list().then(setNames)`; state that an async function sets where it may not have waited, in the `else` of an `if` that waits or after it; a `useMemo` that comes from React another way, `const { useMemo } = React` or `import R from 'react'`; a form followed with `form.subscribe` and a callback; and a component kept in an object or made inside `lazy()`"
     },
-    "Add a feature": {
+    "Add a module, or a unit to one": {
       "check": ["package.json#check:structure"],
       "review": [
         "file-is-in-its-records-feature",
@@ -1947,7 +1987,7 @@
     "What the checkers enforce": {
       "check": [
         "apps/web/package.json#arch",
-        "packages/tsconfig/depcruise/package-rules.test.mjs#fails each breach, and each rule has one",
+        "scripts/module-boundaries.test.mjs#no rule is without a case, and each one fails the check",
         "package.json#check:structure",
         "scripts/check-practices.mjs",
         "package.json#check:unused",
@@ -1958,7 +1998,7 @@
         "read-and-state-sit-where-they-are-drawn",
         "file-is-in-its-records-feature"
       ],
-      "in part": "a query hook that `src/lib/query.ts` passes on to a feature, and an unused export of the phone’s kit or of a design system, which knip does not read"
+      "in part": "a query hook that a file of `src/lib/` passes on to a module, and an unused export of the phone’s kit or of a design system, which knip does not read"
     },
     "What is deliberately per-app": {
       "check": [
@@ -1971,7 +2011,7 @@
         "address-and-guard-still-hold",
         "browser-keeps-only-what-is-safe"
       ],
-      "in part": "a query client made in `src/lib/query.ts`, which the script lets stand, and a `getSession` that no longer asks what `public/session-preload.js` asks"
+      "in part": "a query client made in one of the four files of `src/lib/`, and a `getSession` that no longer asks what `public/session-preload.js` asks"
     }
   },
   "apps/web/AGENTS.md": {
@@ -1994,8 +2034,8 @@
     "Where code goes": {
       "check": [
         "package.json#check:structure",
-        "packages/tsconfig/depcruise/frontend-app.cjs#routes-compose",
-        "packages/tsconfig/depcruise/frontend-app.cjs#forms-and-components-stay-pure"
+        "packages/tsconfig/depcruise/frontend-app.cjs#routes-mount-units",
+        "packages/tsconfig/depcruise/frontend-app.cjs#module-components-stay-pure"
       ],
       "review": [
         "each-piece-is-in-its-layer",
@@ -2036,7 +2076,7 @@
     "Sign-up": {
       "check": ["apps/api/src/auth/__tests__/auth.integration.spec.ts"],
       "review": ["address-and-guard-still-hold"],
-      "in part": "the `sign-up` intent passed from a feature other than `auth`"
+      "in part": "the `sign-up` intent passed from a module other than `auth`"
     },
     "Patterns agents get wrong": {
       "check": [
@@ -2163,7 +2203,7 @@
         "packages/tsconfig/depcruise/frontend-kit.cjs#kit-knows-no-product"
       ],
       "review": ["each-piece-is-in-its-layer", "kit-piece-has-two-features"],
-      "in part": "a piece of the kit that only one feature uses once the other is gone"
+      "in part": "a piece of the kit that only one module or feature uses once the other is gone"
     },
     "Dependency direction": {
       "check": [

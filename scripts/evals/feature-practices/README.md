@@ -10,15 +10,19 @@ change is graded twice:
    Biome, API structure and module graph, architecture boundaries,
    `check:practices`, the dependency map, flags, the build, the repository-wide
    specs and those of the modules and packages touched, the generated client,
-   and the integration specs on a real Postgres.
+   and the integration specs on a real Postgres. A task that touches the console
+   also has the console's structure checked, and runs the specs of the console, of
+   the product package and of each package below them that the change edits, one
+   suite at a time. A task on the console alone leaves out what is the API's.
    To these it adds the quick steps of the pipeline that this change calls for
    (`pipeline.mjs`), such as the assembled translations, the guide that bots
-   read, unused code and the runner's Go. What takes over a minute there is not
-   run: the specs of the console and of the runner, a browser, the whole stack.
+   read, unused code and the runner's Go. The specs of the runner, a browser and
+   the whole stack take too long, and are not run.
    It also looks for what the ticket has to bring (`expect` in `tasks.json`: a
    migration, a changeset, both languages), and fails a change that edits a
    check, its configuration or a budget. The few lists a feature adds its own
-   line to, such as the route scopes, are left to the judge.
+   line to, such as the route scopes and the console's `units.cjs`, are left to
+   the judge.
 2. **Practices.** A second fresh agent, which did not write the change, answers
    the task's questions true or false with a line of evidence. Each question
    cites the rule it comes from (`practices` in `tasks.json`). Of some of these
@@ -33,6 +37,9 @@ change is graded twice:
 | `github-status` | calling a system we do not run, caching, failure |
 | `restore-resumes` | one module reacting to another's event |
 | `project-description` | one field through the API, the client and the console |
+| `host-details` | a dialog of the console: a live read, a failure, what was not reported |
+| `run-keys` | keys over a list, a highlight that survives a poll, a remembered filter |
+| `milestone-health` | a rule in a package, drawn in two places of the console |
 | `exchange-rates` | two vendors behind one port, exact money |
 | `token-expiry-reminder` | recurring work that must happen once |
 | `project-budget` | exact money and time zones, in the console too |
@@ -49,7 +56,11 @@ change is graded twice:
 | `bot-calendar` | tools for a bot, a person's yes, a cap for each day, words for a model |
 | `session-time-limit` | a limit from `opp` and MCP to the runner, hosts that are away when it ends |
 
-Only the first four have a reference and planted mistakes: `--reference`,
+`host-details`, `run-keys` and `milestone-health` touch the console alone. They
+measure its structure: units, hooks, no effects, one job per component, logic in
+the packages.
+
+Only the first seven have a reference and planted mistakes: `--reference`,
 `--control` and `--planted` skip the others.
 
 ## Running it
@@ -122,19 +133,22 @@ give the same version first every time.
 
 ## What keeps the grader honest
 
-- `reference/<task>.patch` is a solution that passes every check.
+- `reference/<task>.patch` is a solution that passes every check. It is not a
+  model answer to every practice: the specs of `run-keys` and
+  `milestone-health` replace the query hooks, which `testing-frontend.md`
+  advises against.
 - `controls/<task>.<mistake>.patch`, laid over it, must fail the check that
   `controls` in `tasks.json` names for it.
 - `planted/<task>.patch`, laid over it, breaks the practices in the task's
   `planted` list while looking finished. The judge must find each one.
 
-The patches apply to `patchRef`, the commit they were made on, so they do not
-rot as the code moves. An agent starts from `HEAD`, or from `--ref`, in a
-repository of its own: no branch but `origin/main`, on a history that stops
-before this eval, so that `git log` does not show it the answers. It borrows our
-objects, so the id of one of our commits would still lead there. To change a
-practice's question, run `--planted` again: a judge that stops finding the
-mistake means the question got worse.
+The patches apply to `patchRef`, the commit they were made on (a task may name
+its own), so they do not rot as the code moves. An agent starts from `HEAD`, or
+from `--ref`, in a repository of its own: no branch but `origin/main`, on a
+history that stops before this eval, so that `git log` does not show it the
+answers. It borrows our objects, so the id of one of our commits would still lead
+there. To change a practice's question, run `--planted` again: a judge that stops
+finding the mistake means the question got worse.
 
 A judge also returns `unclear`: the rules it found ambiguous or out of date.
 Read it after every run. A practice agents break because the document is wrong

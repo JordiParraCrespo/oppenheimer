@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import practice from './failure-drawn-as-empty.mjs';
 import { linesIn } from './support/harness.mjs';
 
-const PATH = 'apps/web/src/features/projects/components/project-hosts.tsx';
+const PATH = 'apps/web/src/projects/screens/project/project-hosts.tsx';
 const at = (text) => linesIn({ ...practice, id: 'failure-drawn-as-empty' }, PATH, text);
 
 test('a read that is empty until it answers, and never asked whether it failed, is a hit', () => {

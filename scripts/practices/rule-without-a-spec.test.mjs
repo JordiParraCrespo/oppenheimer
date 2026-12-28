@@ -18,7 +18,7 @@ test('a rule no spec reaches is a hit, and one only an integration spec names', 
     [POLICY]: seenRefusalOf,
     [`${RUNS}/__tests__/automations.integration.spec.ts`]: 'expect(seenRefusalOf("queued"))',
     // The console's own function of that name says nothing of this one.
-    'apps/web/src/features/runs/__tests__/run-row.spec.tsx': 'seenRefusalOf(run)',
+    'apps/web/src/automations/__tests__/run-row.spec.tsx': 'seenRefusalOf(run)',
   };
   assert.deepEqual(hitsIn(practice, files), [`${POLICY}:1`]);
 });

@@ -1,0 +1,241 @@
+diff --git a/apps/web/src/tasks/__tests__/milestone-dialog-reads.spec.tsx b/apps/web/src/tasks/__tests__/milestone-dialog-reads.spec.tsx
+index ae19dce05..ccb9cbdd7 100644
+--- a/apps/web/src/tasks/__tests__/milestone-dialog-reads.spec.tsx
++++ b/apps/web/src/tasks/__tests__/milestone-dialog-reads.spec.tsx
+@@ -115,25 +115,6 @@ describe('Edit milestone when a read by id fails', () => {
+   });
+ });
+ 
+-/** A regression: Edit milestone said nothing of its health, or New milestone claimed one. */
+-describe('The health of the milestone in the dialog', () => {
+-  it('is said when one is edited, and follows its end day', () => {
+-    const dialog = () => (
+-      <MilestoneDialog milestoneId="m-1" onClose={vi.fn()} onDeleted={vi.fn()} />
+-    );
+-    const { rerender } = render(dialog());
+-    expect(screen.getByText('tasks.milestone.health.no_date')).toBeTruthy();
+-    state.targetDate = '2020-01-01';
+-    rerender(dialog());
+-    expect(screen.getByText('tasks.milestone.health.overdue')).toBeTruthy();
+-  });
+-
+-  it('is not said of one being made', () => {
+-    render(<MilestoneDialog onClose={vi.fn()} onDeleted={vi.fn()} />);
+-    expect(screen.queryByText(/^tasks\.milestone\.health\./)).toBeNull();
+-  });
+-});
+-
+ /**
+  * Regressions: a refetch reset the name being typed, and Save sent the whole
+  * form, which put the old end back over the one someone else had set.
+diff --git a/apps/web/src/tasks/__tests__/work-milestone-health.spec.tsx b/apps/web/src/tasks/__tests__/work-milestone-health.spec.tsx
+index 4ba42560f..bc3f48514 100644
+--- a/apps/web/src/tasks/__tests__/work-milestone-health.spec.tsx
++++ b/apps/web/src/tasks/__tests__/work-milestone-health.spec.tsx
+@@ -73,7 +73,7 @@ describe('The health beside each milestone on Work analytics', () => {
+     const [loading, unread] = list('Loading', 'Unread');
+     expect(loading?.queryByText('analytics.work.milestones.healthFailed')).toBeNull();
+     expect(unread?.getByText('analytics.work.milestones.healthFailed')).toBeTruthy();
+-    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
++    fireEvent.click(screen.getByRole('button'));
+     expect(refetch).toHaveBeenCalledOnce();
+   });
+ });
+diff --git a/apps/web/src/tasks/components/milestone-health-badge.tsx b/apps/web/src/tasks/components/milestone-health-badge.tsx
+index c299f51a6..3ddeafe6b 100644
+--- a/apps/web/src/tasks/components/milestone-health-badge.tsx
++++ b/apps/web/src/tasks/components/milestone-health-badge.tsx
+@@ -4,23 +4,21 @@ import {
+   type MilestoneHealth,
+   milestoneHealthOf,
+ } from '@oppenheimer/frontend-consumer';
+-import { viewerTimeZone } from '@oppenheimer/frontend-web';
+-import type { ComponentProps } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { useToday } from '../hooks/use-today';
+ 
+-const TONES: Record<MilestoneHealth, ComponentProps<typeof Badge>['variant']> = {
+-  done: 'active',
+-  no_date: 'neutral',
+-  overdue: 'ended',
+-  at_risk: 'paused',
+-  on_track: 'draft',
++const TONES: Record<MilestoneHealth, string> = {
++  done: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-200',
++  no_date: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
++  overdue: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-200',
++  at_risk: 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-200',
++  on_track: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200',
+ };
+ 
+ /** Whether the milestone will make its end day, in words, as of the reader's today. */
+ export function MilestoneHealthBadge({ milestone }: { milestone: MilestoneEntity }) {
+   const { t } = useTranslation();
+   const today = useToday();
+-  const health = milestoneHealthOf(milestone, { today, timeZone: viewerTimeZone() });
+-  return <Badge variant={TONES[health]}>{t(`tasks.milestone.health.${health}`)}</Badge>;
++  const health = milestoneHealthOf(milestone, today);
++  return <Badge className={TONES[health]}>{t(`tasks.milestone.health.${health}`)}</Badge>;
+ }
+diff --git a/apps/web/src/tasks/screens/work-analytics/work-milestones/work-milestone-health.tsx b/apps/web/src/tasks/screens/work-analytics/work-milestones/work-milestone-health.tsx
+index 5c6fd8934..39cf533df 100644
+--- a/apps/web/src/tasks/screens/work-analytics/work-milestones/work-milestone-health.tsx
++++ b/apps/web/src/tasks/screens/work-analytics/work-milestones/work-milestone-health.tsx
+@@ -1,4 +1,5 @@
+ import { Button } from '@oppenheimer/design-system-web';
++import { RotateCw } from '@oppenheimer/design-system-web/icons';
+ import { useMilestone } from '@oppenheimer/frontend-consumer/react';
+ import { useTranslation } from 'react-i18next';
+ import { MilestoneHealthBadge } from '../../../components/milestone-health-badge';
+@@ -16,8 +17,8 @@ export function WorkMilestoneHealth({ milestoneId }: { milestoneId: string }) {
+   return (
+     <span className="flex shrink-0 items-center gap-1 text-xs text-fg-muted">
+       {t('analytics.work.milestones.healthFailed')}
+-      <Button variant="ghost" size="xs" disabled={isFetching} onClick={() => void refetch()}>
+-        {t('common.retry')}
++      <Button variant="ghost" size="icon-xs" disabled={isFetching} onClick={() => void refetch()}>
++        <RotateCw />
+       </Button>
+     </span>
+   );
+diff --git a/packages/frontend/consumer/src/modules/tasks/__tests__/milestone-health.spec.ts b/packages/frontend/consumer/src/modules/tasks/__tests__/milestone-health.spec.ts
+index befd7a267..6cf6f0ccc 100644
+--- a/packages/frontend/consumer/src/modules/tasks/__tests__/milestone-health.spec.ts
++++ b/packages/frontend/consumer/src/modules/tasks/__tests__/milestone-health.spec.ts
+@@ -13,54 +13,52 @@ const milestone = (done: number, total: number, dates: Dates = {}) => {
+   const { start = '2026-03-01', end = '2026-03-21', createdAt = '2026-01-01T12:00:00Z' } = dates;
+   return new MilestoneEntity('m', 'p', 'M', start, end, done, total, new Date(createdAt));
+ };
+-const on = (today: string, timeZone = 'UTC') => ({ today, timeZone });
+ 
+ /**
+  * The web and the phone read a milestone's health here. Each case is a
+  * boundary a regression would move: the order the states win in, the end day,
+- * the quarter, the half, and the day it was made as its reader's calendar has it.
++ * the quarter, the half, and the day it was made.
+  */
+ describe('milestoneHealthOf', () => {
+   it('is done when every task is, past its end day or without one', () => {
+-    expect(milestoneHealthOf(milestone(4, 4), on('2026-04-01'))).toBe('done');
+-    expect(milestoneHealthOf(milestone(4, 4, { end: null }), on('2026-04-01'))).toBe('done');
++    expect(milestoneHealthOf(milestone(4, 4), '2026-04-01')).toBe('done');
++    expect(milestoneHealthOf(milestone(4, 4, { end: null }), '2026-04-01')).toBe('done');
+   });
+ 
+   it('has no date without an end day, whatever its start', () => {
+-    expect(milestoneHealthOf(milestone(1, 4, { end: null }), on('2026-04-01'))).toBe('no_date');
++    expect(milestoneHealthOf(milestone(1, 4, { end: null }), '2026-04-01')).toBe('no_date');
+   });
+ 
+   it('is overdue from the day after its end day, not on it', () => {
+-    expect(milestoneHealthOf(milestone(1, 4), on('2026-03-21'))).toBe('at_risk');
+-    expect(milestoneHealthOf(milestone(3, 4), on('2026-03-21'))).toBe('on_track');
+-    expect(milestoneHealthOf(milestone(3, 4), on('2026-03-22'))).toBe('overdue');
++    expect(milestoneHealthOf(milestone(1, 4), '2026-03-21')).toBe('at_risk');
++    expect(milestoneHealthOf(milestone(3, 4), '2026-03-21')).toBe('on_track');
++    expect(milestoneHealthOf(milestone(3, 4), '2026-03-22')).toBe('overdue');
+   });
+ 
+   it('is at risk only with less than a quarter of its days left', () => {
+-    expect(milestoneHealthOf(milestone(1, 4), on('2026-03-16'))).toBe('on_track');
+-    expect(milestoneHealthOf(milestone(1, 4), on('2026-03-17'))).toBe('at_risk');
++    expect(milestoneHealthOf(milestone(1, 4), '2026-03-16')).toBe('on_track');
++    expect(milestoneHealthOf(milestone(1, 4), '2026-03-17')).toBe('at_risk');
+   });
+ 
+   it('is at risk only with fewer than half of its tasks done', () => {
+-    expect(milestoneHealthOf(milestone(2, 5), on('2026-03-20'))).toBe('at_risk');
+-    expect(milestoneHealthOf(milestone(2, 4), on('2026-03-20'))).toBe('on_track');
++    expect(milestoneHealthOf(milestone(2, 5), '2026-03-20')).toBe('at_risk');
++    expect(milestoneHealthOf(milestone(2, 4), '2026-03-20')).toBe('on_track');
+   });
+ 
+   it('with no tasks is neither done nor at risk, and is overdue past its end', () => {
+-    expect(milestoneHealthOf(milestone(0, 0), on('2026-03-20'))).toBe('on_track');
+-    expect(milestoneHealthOf(milestone(0, 0), on('2026-03-22'))).toBe('overdue');
++    expect(milestoneHealthOf(milestone(0, 0), '2026-03-20')).toBe('on_track');
++    expect(milestoneHealthOf(milestone(0, 0), '2026-03-22')).toBe('overdue');
+   });
+ 
+   it('that starts and ends on one day has that whole day', () => {
+     const oneDay = milestone(0, 4, { start: '2026-03-21' });
+-    expect(milestoneHealthOf(oneDay, on('2026-03-21'))).toBe('on_track');
+-    expect(milestoneHealthOf(oneDay, on('2026-03-22'))).toBe('overdue');
++    expect(milestoneHealthOf(oneDay, '2026-03-21')).toBe('on_track');
++    expect(milestoneHealthOf(oneDay, '2026-03-22')).toBe('overdue');
+   });
+ 
+-  it('without a start counts from the day it was made, in the reader’s zone', () => {
+-    // Made on 03-01 in UTC and still 02-28 in Honolulu: 20 days or 21, with 5 left.
+-    const unstarted = milestone(1, 4, { start: null, createdAt: '2026-03-01T05:00:00Z' });
+-    expect(milestoneHealthOf(unstarted, on('2026-03-16'))).toBe('on_track');
+-    expect(milestoneHealthOf(unstarted, on('2026-03-16', 'Pacific/Honolulu'))).toBe('at_risk');
++  it('without a start counts from the day it was made', () => {
++    const unstarted = milestone(1, 4, { start: null, createdAt: '2026-03-01T12:00:00Z' });
++    expect(milestoneHealthOf(unstarted, '2026-03-16')).toBe('on_track');
++    expect(milestoneHealthOf(unstarted, '2026-03-17')).toBe('at_risk');
+   });
+ });
+diff --git a/packages/frontend/consumer/src/modules/tasks/milestone-health.ts b/packages/frontend/consumer/src/modules/tasks/milestone-health.ts
+index 44f9beb5c..edf388582 100644
+--- a/packages/frontend/consumer/src/modules/tasks/milestone-health.ts
++++ b/packages/frontend/consumer/src/modules/tasks/milestone-health.ts
+@@ -1,10 +1,15 @@
+-import { daysBetween } from '@oppenheimer/frontend-core/kernel';
+-import { calendarDayIn } from '@oppenheimer/shared/plan';
+ import type { MilestoneEntity } from './task.entity';
+ 
+ /** Whether a milestone will make its end day, the same on the web and the phone. */
+ export type MilestoneHealth = 'done' | 'no_date' | 'overdue' | 'at_risk' | 'on_track';
+ 
++const DAY_MS = 86_400_000;
++
++/** How many days there are from one calendar day to a later one. */
++function daysUntil(from: string, to: string): number {
++  return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
++}
++
+ /**
+  * A milestone's health, the first that holds:
+  *
+@@ -15,21 +20,21 @@ export type MilestoneHealth = 'done' | 'no_date' | 'overdue' | 'at_risk' | 'on_t
+  *   left and fewer than half of its tasks are done;
+  * - `on_track`: otherwise. A milestone with no tasks is behind on none.
+  *
+- * Every day is the reader's: `on.today` is theirs (`YYYY-MM-DD`), and one with
+- * no start counts from the day it was made in `on.timeZone`.
++ * `today` is the reader's (`YYYY-MM-DD`). One with no start counts from the day
++ * it was made.
+  */
+ export function milestoneHealthOf(
+   milestone: Pick<
+     MilestoneEntity,
+     'startDate' | 'targetDate' | 'createdAt' | 'doneCount' | 'totalCount' | 'isComplete'
+   >,
+-  on: { today: string; timeZone: string },
++  today: string,
+ ): MilestoneHealth {
+   const { startDate, targetDate, createdAt, doneCount, totalCount } = milestone;
+   if (milestone.isComplete) return 'done';
+   if (targetDate === null) return 'no_date';
+-  if (targetDate < on.today) return 'overdue';
+-  const start = startDate ?? calendarDayIn(createdAt, on.timeZone);
+-  const runningOut = daysBetween(on.today, targetDate) * 4 < daysBetween(start, targetDate);
++  if (targetDate < today) return 'overdue';
++  const start = startDate ?? createdAt.toISOString().slice(0, 10);
++  const runningOut = daysUntil(today, targetDate) * 4 < daysUntil(start, targetDate);
+   return runningOut && doneCount * 2 < totalCount ? 'at_risk' : 'on_track';
+ }
+diff --git a/product/design/plan/plan-milestones-stats-accounts.md b/product/design/plan/plan-milestones-stats-accounts.md
+index 694129a76..b0829cc05 100644
+--- a/product/design/plan/plan-milestones-stats-accounts.md
++++ b/product/design/plan/plan-milestones-stats-accounts.md
+@@ -82,7 +82,7 @@ keeps `milestone_retargeted` for the end alone, until a reader needs more.
+ **Overdue** (its end day is before the reader's today), **At risk** (less
+ than a quarter of the days from start to end are left, end minus today, and
+ fewer than half of its tasks are done), **On track**. Without a start day
+-the time starts on the day it was made, in the reader's zone. One pure
++the time starts on the day it was made. One pure
+ function, `milestoneHealthOf` in `@oppenheimer/frontend-consumer`, for the
+ console and the phone app; the API does not change. The console shows it in
+ Edit milestone and beside each milestone on Analytics' Work tab.

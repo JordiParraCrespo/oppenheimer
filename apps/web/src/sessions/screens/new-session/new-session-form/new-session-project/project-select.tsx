@@ -1,0 +1,65 @@
+import {
+  ChipSelect,
+  type ChipSelectOption,
+  type ChipSelectTriggerVariant,
+} from '@oppenheimer/design-system-web';
+import { Folder } from '@oppenheimer/design-system-web/icons';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+/**
+ * The project chip of New session: the body of work the session belongs to,
+ * over the composer because picking it prefills the rest.
+ *
+ * Props in, choice out: the caller reads the list, searching the API with what
+ * is typed (`search`). What this file owns is the chip's copy and its foot row,
+ * **New project…**, which opens the dialog that the caller holds: the chip only
+ * says "open it", and where the project it makes lands, the draft, is the
+ * caller's.
+ */
+export function ProjectSelect({
+  projects,
+  value,
+  onValueChange,
+  onNewProject,
+  loading,
+  failure,
+  search,
+  disabled,
+  variant,
+}: {
+  projects: ChipSelectOption[];
+  value: string | null;
+  onValueChange: (value: string) => void;
+  onNewProject: () => void;
+  loading?: boolean;
+  /** Why the list failed to load, and the way to try again, under its rows. */
+  failure?: ReactNode;
+  /** The API searches: the typed text goes here, and `more` says what the answer left out. */
+  search?: { onQueryChange: (query: string) => void; more?: ReactNode };
+  disabled?: boolean;
+  variant?: ChipSelectTriggerVariant;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <ChipSelect
+      value={value ?? ''}
+      onValueChange={onValueChange}
+      options={projects}
+      icon={<Folder />}
+      loading={loading}
+      loadingText={t('sessions.new.project.loading')}
+      disabled={disabled}
+      variant={variant}
+      aria-label={t('sessions.new.project.label')}
+      placeholder={t('sessions.new.project.placeholder')}
+      searchPlaceholder={t('sessions.new.project.search')}
+      emptyText={t('sessions.new.project.empty')}
+      onQueryChange={search?.onQueryChange}
+      more={search?.more}
+      failed={failure}
+      action={{ label: t('sessions.new.project.add'), onSelect: onNewProject }}
+    />
+  );
+}

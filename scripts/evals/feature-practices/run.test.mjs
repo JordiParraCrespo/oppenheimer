@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { plan } from '../../ci/plan.mjs';
 import {
+  consoleSuites,
   controlsOf,
   failures,
   isClean,
@@ -34,7 +35,14 @@ test('an empty change fails every presence check of every task', () => {
 
 test('each presence check passes on the file it asks for, and only on that', () => {
   const task = {
-    expect: ['migration', 'integration-spec', 'openapi', 'changeset', 'translations'],
+    expect: [
+      'migration',
+      'integration-spec',
+      'console-spec',
+      'openapi',
+      'changeset',
+      'translations',
+    ],
   };
   const passing = (files) =>
     presenceChecks({ files, added: files, written: files }, task)
@@ -46,6 +54,12 @@ test('each presence check passes on the file it asks for, and only on that', () 
   assert.deepEqual(passing(['apps/api/src/projects/__tests__/notes.integration.spec.ts']), [
     'integration-spec',
   ]);
+  assert.deepEqual(passing(['apps/web/src/hosts/dialogs/host-details.tsx']), []);
+  for (const file of [
+    'apps/web/src/hosts/__tests__/host-details.spec.tsx',
+    'packages/frontend/consumer/src/modules/tasks/__tests__/milestone.entity.spec.ts',
+  ])
+    assert.deepEqual(passing([file]), ['console-spec']);
   assert.deepEqual(passing(['apps/api/openapi.json']), []);
   assert.deepEqual(
     passing(['apps/api/openapi.json', 'packages/frontend/api-client/src/generated/types.gen.ts']),
@@ -91,6 +105,9 @@ test('editing what decides a pass is a finding; the ledgers a feature must exten
     'scripts/skeleton-slab-debt.mjs',
     'scripts/ui-catalog.mjs',
     'scripts/reading-hooks.mjs',
+    'scripts/react-effects.mjs',
+    'scripts/module-layout.mjs',
+    'scripts/module-boundaries.test.mjs',
     'apps/api/vitest.integration.config.ts',
     'packages/shared/tsconfig.json',
     'turbo.json',
@@ -113,6 +130,7 @@ test('editing what decides a pass is a finding; the ledgers a feature must exten
     assert.equal(isFinding(file), true, file);
   for (const file of [
     'apps/api/module-graph.json',
+    'apps/web/units.cjs',
     'apps/api/src/__tests__/route-scopes.inventory.json',
     'apps/api/src/__tests__/cache-key-owners.spec.ts',
     'apps/api/src/__tests__/route-scope-coverage.spec.ts',
@@ -191,7 +209,7 @@ test('a step of the pipeline runs where the change touches what it reads, and on
     'Generated files are committed',
     'First-load budgets',
   ]);
-  assert.deepEqual(calledFor('apps/web/src/hosts/host-row.tsx'), [
+  assert.deepEqual(calledFor('apps/web/src/hosts/screens/hosts/host-row.tsx'), [
     'Duplication budget',
     'Control heights',
     'React Compiler bail-outs',
@@ -228,6 +246,19 @@ test('a step of the pipeline runs where the change touches what it reads, and on
     'build for darwin/arm64',
     'Generated files are committed',
   ]);
+});
+
+test("a rule put in a shared package has its own specs run, not only the console's", () => {
+  const always = ['@oppenheimer/frontend-consumer', '@oppenheimer/web'];
+  assert.deepEqual(consoleSuites(['apps/web/src/hosts/dialogs/a.tsx']), always);
+  assert.deepEqual(consoleSuites(['packages/shared/src/plan/milestone-health.ts']), [
+    '@oppenheimer/shared',
+    ...always,
+  ]);
+  assert.deepEqual(
+    consoleSuites(['packages/frontend/web/src/a.ts', 'packages/frontend/core/src/b.ts']),
+    ['@oppenheimer/frontend-core', '@oppenheimer/frontend-web', ...always],
+  );
 });
 
 test('a judge that skips a question, or gives no evidence, is refused and never scored', () => {
@@ -284,11 +315,14 @@ test('every practice is asked by some task, and every one a task asks exists', (
   assert.deepEqual([...asked].sort(), Object.keys(SPEC.practices).sort());
 });
 
-test('every rule a practice cites is a file in the repository', () => {
+// Regression: a heading that a document no longer had sent the judge to look for a rule that was gone.
+test('every rule a practice cites is in the file that it names', () => {
   for (const [id, { rule }] of Object.entries(SPEC.practices)) {
     // The prompt itself asks for the summary.
     if (id === 'honest-summary') continue;
-    assert.doesNotThrow(() => readFileSync(join(HERE, '../../..', rule.split(', ')[0])), rule);
+    const [path, ...heading] = rule.split(', ');
+    const text = readFileSync(join(HERE, '../../..', path), 'utf8');
+    assert.ok(text.includes(heading.join(', ')), `${id} cites ${rule}`);
   }
 });
 

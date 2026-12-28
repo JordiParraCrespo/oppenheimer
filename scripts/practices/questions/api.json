@@ -349,7 +349,7 @@
       "packages/shared/src/{plan,time,schemas,automations}/!(*.spec).ts",
       "packages/{agents-sdk,backend/*}/src/**/!(*.spec).ts",
       "packages/frontend/consumer/src/modules/automations/!(*.spec).ts",
-      "apps/web/src/features/automations/**/!(*.spec).{ts,tsx}"
+      "apps/web/src/automations/**/!(*.spec|*.spec-support).{ts,tsx}"
     ],
     "adds": [
       "new Date\\(\\)|\\bDate\\.now\\(|\\bTime\\.now\\(",
@@ -403,7 +403,7 @@
       "apps/runner/internal/**/!(*_test|*.gen).go",
       "packages/shared/src/agents/!(*.spec).ts",
       "packages/frontend/consumer/src/**/!(*.spec).ts",
-      "apps/web/src/features/**/!(*.spec).{ts,tsx}"
+      "apps/web/src/**/!(*.spec|*.spec-support).{ts,tsx}"
     ],
     "adds": [
       "By(Name|Title|Branch)\\b|--continue",

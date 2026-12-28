@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import practice from './nested-ternary.mjs';
 import { linesIn } from './support/harness.mjs';
 
-const at = (text, path = 'apps/web/src/features/hosts/sections/a.tsx') =>
+const at = (text, path = 'apps/web/src/hosts/host-count/host-count.tsx') =>
   linesIn(practice, path, text);
 
 test('a ternary in either arm, or in the condition, of another is a hit, in a spec too', () => {
   const chain = "const a = x ? 'one' : y ? 'two' : 'three';";
   assert.deepEqual(at(chain), [1]);
-  assert.deepEqual(at(chain, 'apps/web/src/features/hosts/__tests__/a.spec.tsx'), [1]);
+  assert.deepEqual(at(chain, 'apps/web/src/hosts/__tests__/host-count.spec.tsx'), [1]);
   assert.deepEqual(at("const a = x ? (y ? 'two' : 'three') : 'one';"), [1]);
   assert.deepEqual(at('const a = (x ? y : z) ? 1 : 2;'), [1]);
 });

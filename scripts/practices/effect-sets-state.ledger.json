@@ -1,12 +1,7 @@
 {
   "apps/mobile/features/sessions/hooks/use-session-link.ts": 1,
-  "apps/web/src/features/bots/hooks/use-object-url.ts": 1,
-  "apps/web/src/features/sessions/hooks/use-terminal.ts": 4,
   "packages/frontend/design-system/mobile/src/components/ui/overlay.tsx": 2,
   "packages/frontend/design-system/web/src/components/drag.tsx": 1,
   "packages/frontend/design-system/web/src/hooks/use-file-drag.ts": 1,
-  "packages/frontend/design-system/web/src/hooks/use-mobile.ts": 1,
-  "packages/frontend/web/src/chat/hooks/use-object-urls.ts": 1,
-  "packages/frontend/web/src/dictation/hooks/use-dictation.ts": 1,
-  "packages/frontend/web/src/visual/hooks/use-revealed.ts": 1
+  "packages/frontend/design-system/web/src/hooks/use-mobile.ts": 1
 }

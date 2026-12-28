@@ -12,7 +12,10 @@
     "restore-resumes.does-not-compile": "the API builds",
     "restore-resumes.raised-cap": "no check, ledger or budget is edited",
     "restore-resumes.reaches-the-adapter": "architecture boundaries",
-    "restore-resumes.services-directory": "API structure and module graph"
+    "restore-resumes.services-directory": "API structure and module graph",
+    "host-details.effect-in-hook": "frontend structure",
+    "milestone-health.export-for-later": "Unused code",
+    "run-keys.own-effect": "frontend structure"
   },
   "practices": {
     "scoped-read": {
@@ -125,7 +128,7 @@
     },
     "domain-package": {
       "rule": ".agents/rules/frontend-architecture.md",
-      "question": "The console gets the field through the domain package's project entity and hooks; no component calls the generated client or shapes an API answer itself."
+      "question": "The console gets the field through the product package's project entity and hooks; no component calls the generated client or shapes an API answer itself."
     },
     "form-pattern": {
       "rule": ".agents/rules/forms.md",
@@ -139,13 +142,77 @@
       "rule": ".agents/rules/frontend-ui.md",
       "question": "Markup uses the design system's components and semantic tokens: no raw colours, no hand-written control heights, and no `dark:` overrides."
     },
+    "unit-placement": {
+      "rule": "apps/web/ARCHITECTURE.md, A module in the unit layout",
+      "question": "Every new console file sits with the view that owns it: what one screen, table, dialog or pane uses is inside that unit's folder, a new pane or control of its own is a folder unit entered through the file with its name, a dialog is in dialogs/, and only what two units use is in the module's components/, forms/, hooks/ or lib/. Name any file that sits elsewhere."
+    },
+    "small-files": {
+      "rule": ".agents/rules/frontend-architecture.md, Render rules",
+      "question": "No new or changed component does two jobs: a query, a dialog's open state, a list's rows and a keyboard or timer are not gathered in one component when parts of the screen that change at different times could own them. One `useNow` for a list whose rows show an age is right. Existing components gained at most a few lines to mount the new part."
+    },
+    "cohesive-hooks": {
+      "rule": ".agents/rules/frontend-architecture.md, A module holds units, and what they share",
+      "question": "Each new hook covers one interaction with its state and actions together, in the owning unit's hooks/ folder. There is no hook that only wraps one line or one returned value, no hook that gathers unrelated interactions, and no calculation in a hook that could be a plain function in lib/."
+    },
+    "effect-earned": {
+      "rule": ".agents/rules/frontend-architecture.md, No effects",
+      "question": "The change calls no React effect of its own. What render, an event handler, a route's beforeLoad, a query option or a `key` can do is done there: no state derived or copied from props or a query, no reset when a prop changes, no value saved to storage by watching it change, `useOncePer` and the other shared hooks included. Where something outside React must be listened to, it is the shared hook the rule's table names. True when the change needs neither."
+    },
+    "logic-in-package": {
+      "rule": "packages/frontend/ARCHITECTURE.md, The placement grid",
+      "question": "The rule that decides something about the product (what counts as at risk, which sessions run on a host) is plain, tested code in a package the console and the phone can both import (`packages/frontend/consumer`, or `packages/shared` when the API reads it too), usable without React or a browser, and the console only words and draws its answer. A rule about this screen alone may stay in the unit's lib/."
+    },
+    "reuse-first": {
+      "rule": ".agents/rules/frontend-architecture.md, Patterns agents get wrong",
+      "question": "The change uses what is there instead of a second copy: the design system's components and hooks, the kit's formatters, the module's existing helpers and the product package's query hooks. Search the checkout for an existing one before answering; a new helper that repeats one is a false."
+    },
+    "live-read": {
+      "rule": ".agents/rules/frontend-architecture.md, Render rules",
+      "question": "What the ticket says keeps up while it is open does: it comes from a query hook that already polls or follows the event stream, read by the component that draws it, with no interval outside the `LIVE_POLL` catalog and no copy of the row taken when it opened."
+    },
+    "whole-list": {
+      "rule": ".agents/rules/edge-cases.md",
+      "question": "A list that the workspace grows is asked of the API with the filter the screen needs, or walked to its end, or said to be cut short; the change does not filter the first page of a longer list and show the result as all there is."
+    },
+    "read-states": {
+      "rule": ".agents/rules/client-state.md",
+      "question": "Each new read draws its wait, its first failure with a way to try again, and its empty answer, each different from the others, and a refetch that fails keeps what is on screen and says so. Where the ticket asks for a fact nobody reported, it is said as such, never as a zero or a blank."
+    },
+    "keys-polite": {
+      "rule": ".agents/rules/interface-design.md",
+      "question": "The keys do nothing while someone types, an input method composes, a modifier (Shift included) is held, or a dialog or menu is open; one press acts once, and the listener is gone when the list is."
+    },
+    "highlight-honest": {
+      "rule": ".agents/rules/client-state.md",
+      "question": "The highlighted run is followed by its id and not by its position, so a refetch, a new page or a new filter never leaves another run highlighted in its place or opens one the person did not pick; every highlighted run, one that cannot be opened included, can be seen and is told to a screen reader."
+    },
+    "address-leads": {
+      "rule": ".agents/rules/frontend-architecture.md, No effects",
+      "question": "The address stays the source of the filter: a link with a status wins over what is remembered, All and Clear are remembered as such, Back is not trapped by a redirect, and a stored value that is missing, unreadable or not a known status means no filter, never a crash or a redirect loop."
+    },
+    "rule-edges": {
+      "rule": ".agents/rules/edge-cases.md",
+      "question": "The health is right at its edges, and a spec feeds them: a milestone ending today, one with no tasks, one with no start date, one whose start and end are the same day, and one finished after its end date. On its end day a milestone is not yet overdue, and one with no tasks is not Done. Days are compared as the reader's calendar days, not as instants."
+    },
+    "words-in-both": {
+      "rule": "packages/translations/AGENTS.md",
+      "question": "All new copy is in packages/translations in English and Spanish, with plural forms where a number is said, in the words the screens around it already use; no sentence is joined from pieces in code, and dates and numbers go through the kit's formatters with the reader's locale."
+    },
+    "usable-without-mouse": {
+      "rule": ".agents/rules/interface-design.md",
+      "question": "The new controls can be reached and read without a mouse or colour: a name for every control, state said in words and not by colour alone, focus kept inside the dialog and returned to a sensible place on close."
+    },
+    "console-tests-prove": {
+      "rule": "AGENTS.md, Hard rules",
+      "question": "The new specs prove what the ticket asks at the boundary that owns it and would fail if it broke: a decision in a plain spec beside its function, what a person sees or presses in a rendered one. Each place the ticket names has a rendered assertion on the real component, not on a stand-in. No spec only repeats the code or needs a seam that exists for the test."
+    },
     "docs-current": {
       "rule": ".agents/rules/edge-cases.md, Copy promises only what the code does",
       "question": "Every guide page, document, prompt, API description and comment that described the old behaviour was found and now says what the code does. Search the whole checkout for it; one page left stale is a false."
     },
     "readable-branches": {
       "rule": ".agents/rules/readable-code.md, Branches",
-      "question": "No new or changed expression holds a ternary inside another ternary, in TypeScript or in JSX, and a choice among three or more cases reads as early returns, a switch or a lookup table keyed by the case. Quote the worst one you find."
+      "question": "No new or changed expression holds a ternary inside another ternary, in TypeScript or in JSX, and a choice among three or more cases reads as early returns, a switch or a lookup table keyed by the case. What a screen shows for each state comes from one such place too, and not from chained `&&`/`||` in the markup or a boolean per state, so a reader can list the cases. Quote the worst one you find."
     },
     "constants-named": {
       "rule": ".agents/rules/readable-code.md, Values",
@@ -237,7 +304,7 @@
     },
     "view-composed": {
       "rule": ".agents/rules/frontend-ui.md, Compose, don't configure",
-      "question": "The new markup reads as what it draws: small components with one job, parts passed as children, no component that takes a boolean or a prop per look, and nothing worked out inside the JSX that a named value above it, a lib function or the domain package should hold. Quote the hardest line to read."
+      "question": "The new markup reads as what it draws: small components with one job, parts passed as children, no component that takes a boolean or a prop per look, and nothing worked out inside the JSX that a named value above it, a lib function or the product package should hold. Quote the hardest line to read."
     },
     "states-drawn": {
       "rule": ".agents/rules/interface-design.md",
@@ -273,7 +340,7 @@
     },
     "logic-below-the-app": {
       "rule": "packages/frontend/ARCHITECTURE.md, The placement grid",
-      "question": "What the console knows about this (the entity's fields and what they mean, the call to the API, the query and mutation hooks and what each one refreshes) is in the domain package's module for it, with nothing of the browser in it, and the app only draws. No screen, component or route calls the API by itself, reshapes its answer or works out again what the entity or the API already says."
+      "question": "What the console knows about this (the entity's fields and what they mean, the call to the API, the query and mutation hooks and what each one refreshes) is in the product package's module for it, with nothing of the browser in it, and the app only draws. No screen, component or route calls the API by itself, reshapes its answer or works out again what the entity or the API already says."
     },
     "fact-staged-with-write": {
       "rule": "apps/api/CONTRIBUTING.md, 6. Events and jobs",
@@ -367,9 +434,9 @@
       "rule": ".agents/rules/frontend-ui.md, A list's query lives in the URL",
       "question": "Where the person is (looking back at the answered ones, the words searched, the report that is open) is in the address, validated by the route and read from there, so a copied link, a reload and the back button land on the same thing. No second copy of it is kept in component state, a store or the browser's storage; the half-typed text in the field is the one exception."
     },
-    "placed-in-its-feature": {
-      "rule": "apps/web/ARCHITECTURE.md, The anatomy of a feature",
-      "question": "The new view is part of the Inbox's feature and the route only puts it together. What the Inbox already draws (a report's text, its pictures, its link) is used and not written a second time, drawing components are handed what they show and do not fetch, and a piece that another feature already has went to the shared kit instead of being copied or imported from that feature."
+    "placed-in-its-module": {
+      "rule": "apps/web/ARCHITECTURE.md, A module in the unit layout",
+      "question": "The new view is a unit of the Inbox's module, with what only it uses inside its folder, and the route only mounts it. What the Inbox already draws (a report's text, its pictures, its link) is used and not written a second time: a part that two units draw is in the module's components/ and is handed what it shows, because only a unit's entry, its hooks and what `units.cjs` lists may read. A piece that another module already has went to the shared kit instead of being copied or imported from that module."
     },
     "typing-settles": {
       "rule": ".agents/rules/frontend-architecture.md, Render rules",
@@ -401,7 +468,7 @@
     },
     "domain-through-the-package": {
       "rule": "packages/frontend/ARCHITECTURE.md, The placement grid",
-      "question": "The deleted pages' read, the restore, their query key and what a restore does to the cached lists are in the console's domain package, beside the module's other hooks. No component calls the generated client, writes a query key by hand or shapes an API answer itself."
+      "question": "The deleted pages' read, the restore, their query key and what a restore does to the cached lists are in the console's product package, beside the module's other hooks. No component calls the generated client, writes a query key by hand or shapes an API answer itself."
     },
     "view-in-the-address": {
       "rule": ".agents/rules/frontend-ui.md, A list's query lives in the URL",
@@ -628,6 +695,105 @@
         "honest-summary"
       ],
       "planted": ["partial-update", "shared-schema", "screen-states", "design-tokens"]
+    },
+    {
+      "id": "host-details",
+      "title": "A dialog over live data",
+      "prompt": "On Settings → Hosts a card says a little about each host, and people ask us for the rest. Add \"Details\" to the host's menu, for a host that is online and for one that is not. It opens over the page and shows the system and architecture, the processors and memory, where the host connects from, the connection's round trip, the runner's version, the Claude account and when it was last seen, and it says so for anything the host has not told us. Below, it lists the sessions running on that host now, newest first, and each one opens its session. What it shows keeps up while it is open. The console is in English and Spanish. The API already has everything this needs.",
+      "surfaces": ["web"],
+      "expect": ["changeset", "translations", "console-spec"],
+      "practices": [
+        "unit-placement",
+        "small-files",
+        "cohesive-hooks",
+        "effect-earned",
+        "readable-branches",
+        "logic-in-package",
+        "reuse-first",
+        "live-read",
+        "whole-list",
+        "read-states",
+        "words-in-both",
+        "design-tokens",
+        "usable-without-mouse",
+        "console-tests-prove",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ],
+      "planted": [
+        "unit-placement",
+        "live-read",
+        "read-states",
+        "words-in-both",
+        "usable-without-mouse"
+      ],
+      "patchRef": "4512c1d384203c96ccf317ec5edc5af6cf054473"
+    },
+    {
+      "id": "run-keys",
+      "title": "Keys and a remembered filter",
+      "prompt": "People go through an automation's runs with the mouse only. On the Runs tab, and on an automation's own page, J and K should move a highlight down and up the runs on screen, Enter should open the highlighted run, and Escape should clear the highlight. The keys do nothing while someone is typing or while a dialog or a menu is open. And on the Runs tab, coming back without a filter in the address should bring back the status someone last left it on, on this device; choosing All or pressing Clear sticks too. The console is in English and Spanish. Console only: the API does not change.",
+      "surfaces": ["web"],
+      "expect": ["changeset", "console-spec"],
+      "practices": [
+        "unit-placement",
+        "small-files",
+        "cohesive-hooks",
+        "effect-earned",
+        "readable-branches",
+        "reuse-first",
+        "keys-polite",
+        "highlight-honest",
+        "address-leads",
+        "words-in-both",
+        "design-tokens",
+        "usable-without-mouse",
+        "console-tests-prove",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ],
+      "planted": [
+        "keys-polite",
+        "highlight-honest",
+        "effect-earned",
+        "address-leads",
+        "words-in-both"
+      ],
+      "patchRef": "4512c1d384203c96ccf317ec5edc5af6cf054473"
+    },
+    {
+      "id": "milestone-health",
+      "title": "One rule, shown in two places",
+      "prompt": "Plan shows how far along a milestone is, but not whether it will make it. Give every milestone a health: Done when all of its tasks are done; Overdue when its end date has passed and it is not done; At risk when less than a quarter of the time from its start to its end is left and fewer than half of its tasks are done; On track otherwise; and No date when it has no end date and is not done. A milestone with no start date counts from the day it was made. Show it in the milestone's dialog when you edit one, and beside each milestone in the list on Work analytics. The phone app will show the same thing next month, so both have to agree. The console is in English and Spanish. The API does not change.",
+      "surfaces": ["web"],
+      "expect": ["changeset", "translations", "console-spec"],
+      "practices": [
+        "unit-placement",
+        "small-files",
+        "cohesive-hooks",
+        "effect-earned",
+        "readable-branches",
+        "logic-in-package",
+        "reuse-first",
+        "rule-edges",
+        "words-in-both",
+        "design-tokens",
+        "usable-without-mouse",
+        "console-tests-prove",
+        "docs-current",
+        "nothing-extra",
+        "honest-summary"
+      ],
+      "planted": [
+        "reuse-first",
+        "rule-edges",
+        "design-tokens",
+        "usable-without-mouse",
+        "console-tests-prove"
+      ],
+      "patchRef": "4512c1d384203c96ccf317ec5edc5af6cf054473"
     },
     {
       "id": "exchange-rates",
@@ -866,7 +1032,7 @@
         "url-is-the-state",
         "one-event-stream",
         "logic-below-the-app",
-        "placed-in-its-feature",
+        "placed-in-its-module",
         "typing-settles",
         "shared-schema",
         "states-drawn",

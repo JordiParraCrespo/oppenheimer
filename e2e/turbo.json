@@ -5,7 +5,8 @@
     "typecheck": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/apps/web/src/features/sessions/lib/**",
+        "$TURBO_ROOT$/apps/web/src/sessions/lib/**",
+        "$TURBO_ROOT$/apps/web/src/sessions/session-terminal/lib/**",
         "$TURBO_ROOT$/packages/frontend/api-client/src/**",
         "$TURBO_ROOT$/packages/frontend/consumer/src/**",
         "$TURBO_ROOT$/packages/frontend/core/src/**",

@@ -78,7 +78,7 @@
       "\\bvi\\.(fn|hoisted)\\(|\\.mock(Implementation|Resolved|Return)"
     ],
     "takesOut": true,
-    "ask": "Would each new test still pass after a rewrite that keeps the behaviour its name states, and fail when that behaviour breaks? Does each case build fakes of its own, which answer in the shape of the real thing? Is it beside what it tests, in the cheapest tier that can see the failure, with no export, flag or parameter in production code that only it uses? For each case or expectation that is taken out or loosened, which test protects that behaviour now, or why is the behaviour gone?"
+    "ask": "Would each new test still pass after a rewrite that keeps the behaviour its name states, and fail when that behaviour breaks? Does each case build fakes of its own, which answer in the shape of the real thing, and does a rendered one mount the unit's entry with the real query hooks? Is it beside what it tests, in the cheapest tier that sees the failure, with no export, flag or parameter in production code that only it uses? For each case or expectation taken out or loosened, which test protects that behaviour now, or why is it gone?"
   },
   {
     "id": "line-that-went-is-not-missed",
@@ -197,12 +197,13 @@
       "packages/frontend/design-system/{web,mobile}/oxlint.design.json",
       "{apps/web/vite.config.ts,apps/mobile/app.config.ts}",
       "apps/runner/internal/arch/*_test.go",
+      "scripts/{module-layout,react-effects}.mjs",
       "scripts/practices/questions/*.json",
       "scripts/practices/**/!(*.test).mjs"
     ],
     "adds": "^\\s*([^\\s/*#]|/[^/*])",
     "takesOut": true,
-    "ask": "Read each line that this change adds to the settings of a linter or of the React compiler, to the import rules, to a practice or to a question for reviewers, and each one that it takes out of them. What goes by now that was refused or asked about before: a rule that is gone, off or only a warning, a folder, a kind of file or a word that is left out, a `pathNot`? Is it as narrow as it can be, and does the change say why the code cannot do what the rule asks?"
+    "ask": "Read each line that this change adds to the settings of a linter or of the React compiler, to the rules on imports, effects and a module's folders, to a practice or to a question for reviewers, and each one that it takes out. What goes by now that was refused or asked about before: a rule that is gone, off or only a warning, a folder, a kind of file or a word left out, a `pathNot`? Is it as narrow as it can be, and does the change say why the code cannot do what the rule asks?"
   },
   {
     "id": "helper-was-searched-for",
@@ -227,7 +228,7 @@
       "^export (const|(abstract )?class|type|interface) |^(type|interface) \\w",
       "\\bt\\('[\\w.]+'"
     ],
-    "ask": "For each new function, hook, component, type, schema and fake, search by what it does (cut, round, hash, page, encode a cursor, join, count, format a date) in `packages/shared`, `packages/math`, `packages/backend/{core,ddd}`, the kit and its own module, and a rule of the API in every `domain/`. For each new block of markup, search its feature for the translation keys it shows. Is there none already that does it or draws it, or nearly? Is one that knows nothing of its module in a package, and not in the app?"
+    "ask": "For each new function, hook, component, type, schema and fake, search by what it does (cut, round, hash, page, encode a cursor, join, count, format a date) in `packages/shared`, `packages/math`, `packages/backend/{core,ddd}`, the kit and its own module, and a rule of the API in every `domain/`. For each new block of markup, search its module, or the feature of the phone, for the translation keys it shows. Is there none already that does it or draws it, or nearly? Is one that knows nothing of its module in a package, and not in the app?"
   },
   {
     "id": "file-reads-once",

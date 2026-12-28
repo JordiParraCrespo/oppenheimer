@@ -56,7 +56,7 @@ function fallbacksIn({ name, initializer }, scope) {
 
 export default {
   rule: '.agents/rules/client-state.md#A failure never looks like an answer',
-  fix: 'Draw the read through `QueryState` (`RecordState` on the phone), or take its `error` too and say that it could not be read, as apps/web/src/features/projects/sections/project-host-chips.tsx does with `ErrorAlert`. Where an answer that is missing changes nothing on the screen, the excuse says which part of the screen goes without it.',
+  fix: 'Draw the read through `QueryState` (`RecordState` on the phone), or take its `error` too and say that it could not be read, as apps/web/src/projects/dialogs/project/project-editor/project-host-chips.tsx does with `ErrorAlert`. Where an answer that is missing changes nothing on the screen, the excuse says which part of the screen goes without it.',
   excusable: true,
   reads: (path) => isProduction(path) && isClient(path),
   on: {
