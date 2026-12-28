@@ -348,8 +348,9 @@ function goesOn(
  */
 function askedCall(prompt: ChatPermissionPrompt, open: ChatToolCall[]): ChatToolCall | null {
   const [only] = open;
+  if (!only) return null;
   if (prompt.cut === 'top') {
-    if (only?.kind !== 'command' || open.length > 1) return null;
+    if (only.kind !== 'command' || open.length > 1) return null;
     const target = bare(only.target ?? '');
     return prompt.detail.every((line) => target.includes(bare(line))) ? only : null;
   }
