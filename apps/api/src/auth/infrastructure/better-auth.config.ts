@@ -33,6 +33,7 @@ import { buildInvitationUrl } from './invitation-url.util';
 import { mobileAppAuth } from './mobile-app-auth.util';
 import { grantOwnerLookups, grantStepOf, refuseUngrantable } from './oauth-grant-gate.util';
 import { sessionDeleteHooks } from './session-delete-hook.util';
+import { splitName } from './split-name.util';
 
 /**
  * Access-control roles for the admin plugin, derived from Better Auth's own
@@ -100,21 +101,6 @@ const adminUserIds = (process.env.BETTER_AUTH_ADMIN_USER_IDS ?? '')
   .split(',')
   .map((id) => id.trim())
   .filter(Boolean);
-
-/**
- * Splits a provider-supplied display name into first/last name parts so that
- * OAuth sign-ups populate the same `firstName` / `lastName` fields used by the
- * email/password flow and the rest of the app.
- */
-function splitName(name?: string | null): {
-  firstName: string;
-  lastName: string;
-} {
-  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return { firstName: 'User', lastName: '' };
-  const [firstName, ...rest] = parts;
-  return { firstName, lastName: rest.join(' ') };
-}
 
 const sessionDeletion = sessionDeleteHooks({
   tokensOf: async (userId) =>

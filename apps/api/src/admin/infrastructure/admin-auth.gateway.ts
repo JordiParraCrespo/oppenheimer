@@ -11,6 +11,7 @@ import { DELEGATED_SESSION } from '../../auth/auth.di-tokens';
 import { auth } from '../../auth/infrastructure/better-auth.config';
 import { asRecord, betterAuthHeaders } from '../../auth/infrastructure/better-auth.util';
 import type { DelegatedSessionPort } from '../../auth/infrastructure/delegated-session.port';
+import { splitName } from '../../auth/infrastructure/split-name.util';
 import { AdminUserMapper } from '../admin-user.mapper';
 import type {
   AdminSessionResponseDto,
@@ -74,6 +75,7 @@ export class AdminAuthGateway implements AdminAuthPort {
           name: input.name,
           password: input.password,
           role: input.role,
+          data: splitName(input.name),
         },
         headers: betterAuthHeaders(headers),
       }),
