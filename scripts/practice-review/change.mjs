@@ -94,10 +94,10 @@ function whyUnknown(name, branch) {
   if (isThere) {
     return `\`${branch}\` is on the remote and could not be fetched. \`git fetch origin ${branch}\` says why. Then run this again`;
   }
-  const missing = `there is no branch or commit \`${name}\``;
+  const missing = `there is no branch or commit \`${name}\` here, and the remote`;
   return isThere === false
-    ? `${missing}, here or on the remote. If it was merged into \`main\` and is gone: git merge origin/main, and leave --base out`
-    : `${missing} here, and the remote does not answer. Once it does, \`git fetch origin\`, and run this again`;
+    ? `${missing} has no branch of that name. A commit that only the remote has is named by its full id. If it was a branch, and is merged into \`main\`: git merge origin/main, and leave --base out`
+    : `${missing} does not answer. Once it does, \`git fetch origin\`, and run this again`;
 }
 
 /** What `--base` names: a branch `below` this one, also one that only the server has, or a `commit`. */

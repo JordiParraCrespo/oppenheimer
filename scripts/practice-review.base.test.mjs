@@ -47,8 +47,17 @@ describe('the base of a review', () => {
     for (const base of ['lowr', 'origin/lowr', '0123456'])
       assert.deepEqual(startedFrom(base), {
         status: 2,
-        said: `practice-review: there is no branch or commit \`${base}\`, here or on the remote. If it was merged into \`main\` and is gone: git merge origin/main, and leave --base out\n`,
+        said: `practice-review: there is no branch or commit \`${base}\` here, and the remote has no branch of that name. A commit that only the remote has is named by its full id. If it was a branch, and is merged into \`main\`: git merge origin/main, and leave --base out\n`,
       });
+  });
+
+  // Regression: the refusal said of a short id that no server has the commit, and to leave --base out.
+  it('is a commit that the server alone has, by its full id', () => {
+    const onServer = (...args) => git('--git-dir', '.git/server.git', ...args).trim();
+    const id = onServer('commit-tree', '-p', 'lower', '-m', 'of somebody else', 'lower^{tree}');
+    onServer('update-ref', 'refs/heads/theirs', id);
+    assert.match(startedFrom(id.slice(0, 7)).said, / is named by its full id\. /);
+    assert.match(startedFrom(id).said, /^1 file and 50 added lines since /);
   });
 
   // Regression: the refusal said that the remote has no such branch, and nobody had been able to ask it.
