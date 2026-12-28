@@ -1,3 +1,5 @@
+import { mergeProps } from '@base-ui/react/merge-props';
+import { useRender } from '@base-ui/react/use-render';
 import type * as React from 'react';
 
 import { cn } from '../lib/utils';
@@ -107,7 +109,8 @@ function SettingsHeading({ className, ...props }: React.ComponentProps<'h2'>) {
  * word in their place ("Current"). `muted` is a record the bot can read but
  * not change (a fact shared from another bot). An edit in place passes the
  * field as `children` instead of the text. A row that is only its text (the
- * card's empty row, "No skills yet.") centres it in the row's height.
+ * card's empty row, "No skills yet.") centres it in the row's height. A record
+ * that opens takes a `SettingsListRowOpen` as its text.
  */
 function SettingsListRow({
   lead,
@@ -135,6 +138,7 @@ function SettingsListRow({
       data-muted={muted || undefined}
       className={cn(
         'flex min-h-13 flex-wrap gap-x-3 gap-y-2 border-t border-border-subtle py-3 pr-3 pl-5 first:border-t-0',
+        'has-data-[slot=settings-list-row-open]:relative has-data-[slot=settings-list-row-open]:hover:bg-hover-surface',
         align === 'center' || textOnly ? 'items-center' : 'items-start',
         className,
       )}
@@ -158,9 +162,33 @@ function SettingsListRow({
           </span>
         ) : null}
       </span>
-      {actions ? <span className="flex shrink-0 items-center gap-1 self-center text-[12.5px] text-fg-subtle">{actions}</span> : null}
+      {actions ? <span className="flex shrink-0 items-center gap-1 self-center text-[12.5px] text-fg-subtle has-[a,button,[role=switch]]:relative">{actions}</span> : null}
     </div>
   );
+}
+
+/**
+ * SettingsListRowOpen — the text of a `SettingsListRow` that opens its record:
+ * a button stretched over the whole row, which takes the hover wash and, on
+ * the keyboard, a ring. The row's `actions` stay above it and press on their
+ * own; a row with none ends in a `ChevronRight`. `render` swaps the button
+ * for the router's link when the record is a page.
+ */
+function SettingsListRowOpen({ className, render, ...props }: useRender.ComponentProps<'button'>) {
+  return useRender({
+    defaultTagName: 'button',
+    render: render ?? <button type="button" />,
+    props: mergeProps<'button'>(
+      {
+        className: cn(
+          'cursor-pointer text-left text-inherit outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset',
+          className,
+        ),
+      },
+      props,
+    ),
+    state: { slot: 'settings-list-row-open' },
+  });
 }
 
 const SKELETON_TITLES = ['w-36', 'w-28', 'w-44'] as const;
@@ -269,6 +297,7 @@ export {
   SettingsGroup,
   SettingsHeading,
   SettingsListRow,
+  SettingsListRowOpen,
   SettingsListRowSkeleton,
   SettingsRow,
   SettingsSaveRow,

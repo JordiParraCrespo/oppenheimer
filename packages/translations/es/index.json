@@ -1536,7 +1536,6 @@
       "inviteSubmit": "Invitar",
       "inviting": "Invitando…",
       "inviteNarrows": "Invitar a alguien limita el enlace a las personas que invites.",
-      "live": "Compartida",
       "generalAccess": "Acceso general",
       "audiencesShort": {
         "people": "Solo invitados",
@@ -2837,7 +2836,6 @@
           "count_many": "Integradas · {{count}}",
           "hint": "Oppenheimer se las da a todos los bots. Puedes leerlas, pero no cambiarlas ni borrarlas.",
           "meta": "Integrada en Oppenheimer",
-          "view": "Ver {{name}}",
           "readOnly": "Integrada en Oppenheimer, solo lectura"
         },
         "dialog": {
@@ -3212,7 +3210,6 @@
         "jobFailedWith": "Falló, código {{code}}",
         "jobStarted": "Empezó hace {{age}}",
         "jobStartedNow": "Empezó hace un momento",
-        "openLog": "Abrir registro",
         "homeFolder": "Casa",
         "truncated": "Se muestran los primeros 2.000 archivos y carpetas.",
         "fileOf": "Leyendo el archivo en el host del bot…",
@@ -5871,7 +5868,6 @@
       "chats": {
         "title": "Chats",
         "linkMeta": "Elige qué bot responde a cada grupo y persona en este número, o ninguno.",
-        "manage": "Gestionar chats",
         "manageLabel": "Gestionar los chats de {{label}}",
         "pageTitle": "Número de WhatsApp",
         "goneTitle": "Este número ya no está vinculado.",

@@ -91,7 +91,7 @@ This page lives outside `.agents/rules/` on purpose: a file there without a
 | A file edited in place (a bot's SOUL.md, INSTRUCTIONS.md) | `Textarea variant="code"`; `PillTab mono` to switch files | a `Textarea` restyled to mono |
 | What a bot is doing and what happened under the hood, beside its chat, and the list one of its rows opens | `ActivityPanel` + `ActivityPanelSection` + `ActivityPanelRow` (`ActivityPanelText` for a recap); the list an `ActivityFeed` of `ActivityFeedRow`s, what came of each a compact `StatusDot` | a `Card` of `div`s, a `TranscriptDivider` per event in the chat |
 | A bot's own routine | `RoutineCard` | a `RoutineItem`, a `Card` of `div`s |
-| Records in a settings card (revisions, facts, connectors) and adding one | `SettingsListRow` + `SettingsAddRow` | a `SettingsRow` per record, an `Input` and a `Button` |
+| Records in a settings card (revisions, facts, connectors) and adding one | `SettingsListRow` + `SettingsAddRow`; a record that opens takes `SettingsListRowOpen` as its text | a `SettingsRow` per record, an `Input` and a `Button` |
 | The bar over one thing's own settings | `SettingsTopBar` | a `PageHeader`, a hand-built header |
 | The agent chat's transcript | `ChatTranscript` with `ChatUserMessage`, `TurnHeader`, `ChatReply`, `MessageTrail` | a `Card` per message, `Prose` alone |
 | The `/command` a message starts with, sent or being written | `ChatCommandText` (the `ChatCommand` mark) in the bubble, `ChatComposer`'s `command` in the field | a coloured `span`, a `ChatMention` (its padding moves the field's text) |
