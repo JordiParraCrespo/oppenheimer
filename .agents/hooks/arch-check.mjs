@@ -14,7 +14,7 @@
 //   `dist/`, so that its imports resolve to `packages/<name>/`. When one that a
 //   package reaches has never been built, turbo builds what the package needs,
 //   and it is cruised after that. A `dist/` older than a new file is not built
-//   again here: the rule `resolves` names that cause.
+//   again here: where the rules of a package have `resolves`, it names that cause.
 // - A package that passed, or that failed in this session, is not cruised again
 //   until its changes do: the fingerprint is HEAD, the diff, and the path and
 //   content of every untracked file, since the rules are about where a file

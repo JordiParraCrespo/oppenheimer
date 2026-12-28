@@ -2,9 +2,9 @@
 
 The mobile kit is what `apps/mobile` shares below
 their routes. Its top level is **concerns**, not kinds: `src/<concern>/<kind>/`,
-where the kinds are the ones a feature has (`components/`, `hooks/`, `lib/`,
-and in `auth` also `forms/` and `screens/`: the sign-in, forgot-password and
-reset-password forms and the two screens both mobile apps mount). Most of what
+where a kind is `components/`, `hooks/` or `lib/`, and in `auth` also `forms/`
+or `screens/` (the sign-in, forgot-password and reset-password forms and the
+two screens both mobile apps mount). Most of what
 is here is glue — native modules, storage, a bundler-level bootstrap — so
 `lib/` is the largest kind, and there is no `dialogs/`.
 

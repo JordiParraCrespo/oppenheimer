@@ -6,8 +6,8 @@ layout, form plumbing, theming, i18n, analytics and browser glue. It is
 source-exported (`main` points at `src/index.ts`), so the app's Vite build
 compiles it and tree-shakes what it does not use.
 
-The kit is organised by concern, not by kind: `src/<concern>/<kind>/`, with
-the same kind directories a feature has. A concern imports another only
+The kit is organised by concern, not by kind: `src/<concern>/<kind>/`, where a
+kind is `components/`, `dialogs/`, `hooks/` or `lib/`. A concern imports another only
 through that concern's `index.ts`, and the concerns are layered — `platform`,
 `theme`, `i18n`, `analytics`, `error-reporting`, `forms`, `markdown`, `dictation`, `chat`, `desktop`, `visual`,
 `stats` and `launch` are leaves, `layout` and

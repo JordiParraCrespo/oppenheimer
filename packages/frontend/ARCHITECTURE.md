@@ -27,7 +27,8 @@ imports it.
 i18n bootstrap belong to a platform kit. `web` is the web kit (`shell`,
 `auth`, `layout`, `forms`, `theme`, `chat` and the others its `src/index.ts`
 lists) and `mobile` the Expo one, held to the same rules. A kit is organised by concern, each concern with the kind
-directories a feature has.
+directories that its kit has: `components/`, `hooks/` and `lib/`, in the web kit also `dialogs/`, and in the phone's
+`auth` also `forms/` and `screens/`.
 
 The split by product keeps logic free of the DOM and testable without one;
 the split by platform keeps UI out of the packages that hold the domain.

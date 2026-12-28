@@ -50,9 +50,10 @@ what is described here. When they disagree, fix the code or update both together
 - **Interface adapters** (controllers) only translate HTTP ↔ command/query bus.
   They call no handler and inject no port.
 
-`.dependency-cruiser.cjs` is the enforced statement of this, but for one thing that
-no import shows: that a use case runs no statement is held by the practice
-`statement-in-a-use-case`.
+`.dependency-cruiser.cjs` is the enforced statement of this, but for two things that
+no import shows, and a practice holds each: that a use case runs no statement
+(`statement-in-a-use-case`), and that a controller is handed the buses and its mapper,
+and no class of `application/` (`controller-skips-the-bus`).
 
 ## The module contract
 

@@ -2,9 +2,9 @@ const frontendPackagePath = require('./frontend-package-path.cjs');
 
 /**
  * Dependency-cruiser rules for a platform kit (`packages/frontend/web`,
- * `/mobile`). A kit is organised by concern; each concern has the kind
- * directories a feature has. The concerns are layered, and the layering is what
- * keeps `shell` from becoming everything's dependency.
+ * `/mobile`). A kit is organised by concern; which kind directories one may have
+ * is `KITS` in `scripts/check-frontend-structure.mjs`. The concerns are layered,
+ * and the layering is what keeps `shell` from becoming everything's dependency.
  *
  * @param {object} options
  * @param {string[]} options.leaves concerns that import the design system, the kernel and each other

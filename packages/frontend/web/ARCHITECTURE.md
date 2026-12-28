@@ -1,10 +1,10 @@
 # @oppenheimer/frontend-web — concerns, layered
 
 The web kit is what `apps/web` builds on below its routes.
-Its top level is **concerns**, not kinds: `src/<concern>/<kind>/`, where the
-kinds are the ones a feature has (`components/`, `dialogs/`, `hooks/`,
-`lib/`). A concern is a subject of the app's UI — the shell, the auth
-chrome, the forms — and everything that subject needs sits in one directory.
+Its top level is **concerns**, not kinds: `src/<concern>/<kind>/`, where a
+kind is `components/`, `dialogs/`, `hooks/` or `lib/`. A concern is a subject
+of the app's UI — the shell, the auth chrome, the forms — and everything that
+subject needs sits in one directory.
 
 The package is source-exported: `main` and `exports` point at
 `src/index.ts`, so each app's Vite build compiles it and tree-shakes it.
