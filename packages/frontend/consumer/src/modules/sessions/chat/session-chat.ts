@@ -18,8 +18,7 @@ import {
   type ChatAnswer,
   PERMISSION_KEY_GAP_MS,
   permissionChoiceKeys,
-  QUESTION_KEY_GAP_MS,
-  questionKeys,
+  questionPickerOf,
 } from '@oppenheimer/shared/sessions';
 import { type ChatActivity, sameActivity } from './agent-activity';
 import {
@@ -614,14 +613,20 @@ export class SessionChat {
 
   /**
    * Answers the questions the agent is waiting on (`AskUserQuestion`), with
-   * the keys its picker takes (`questionKeys`), one at a time. False when
-   * nothing is connected to type them, so the answers were not sent.
+   * the keys its picker takes, one at a time. `dialog` is the agent whose
+   * picker it is (`ChatToolCall.dialog`). False when nothing is connected to
+   * type them, so the answers were not sent.
    */
-  answer(questions: readonly ChatQuestion[], answers: readonly ChatAnswer[]): boolean {
+  answer(
+    questions: readonly ChatQuestion[],
+    answers: readonly ChatAnswer[],
+    dialog: string | null,
+  ): boolean {
     const type = this.type;
     if (!type) return false;
-    questionKeys(questions, answers).forEach((key, index) => {
-      setTimeout(() => type(key), index * QUESTION_KEY_GAP_MS);
+    const { keys, gapMs } = questionPickerOf(dialog);
+    keys(questions, answers).forEach((key, index) => {
+      setTimeout(() => type(key), index * gapMs);
     });
     return true;
   }
