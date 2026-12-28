@@ -13,7 +13,7 @@ export class UserEntity {
   ) {}
 
   get fullName(): string {
-    return `${this.firstName} ${this.lastName}`;
+    return `${this.firstName} ${this.lastName}`.trim();
   }
 
   get isAdmin(): boolean {

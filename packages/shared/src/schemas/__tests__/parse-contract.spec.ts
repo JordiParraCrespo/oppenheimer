@@ -56,8 +56,11 @@ describe('a PATCH body', () => {
 describe('a profile’s names', () => {
   it('are never spaces alone, and lose the ones around them', () => {
     expect(updateProfileSchema.safeParse({ firstName: '   ' }).success).toBe(false);
-    expect(updateProfileSchema.safeParse({ lastName: '   ' }).success).toBe(false);
     expect(updateProfileSchema.parse({ firstName: ' Ada ' })).toEqual({ firstName: 'Ada' });
+  });
+
+  it('may have no last name, as an account signed up under one word has none', () => {
+    expect(updateProfileSchema.parse({ lastName: '   ' })).toEqual({ lastName: '' });
   });
 });
 
