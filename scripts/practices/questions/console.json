@@ -8,12 +8,14 @@
       "packages/frontend/design-system/{web,mobile}/src/**/!(*.spec).{ts,tsx}",
       "packages/frontend/*/src/**/!(*.spec).tsx",
       "packages/frontend/core/src/{modules,react}/**/!(*.spec).ts",
-      "apps/web/src/{features,lib,providers}/**/!(*.spec).{ts,tsx}"
+      "apps/web/src/{features,lib,providers}/**/!(*.spec).{ts,tsx}",
+      "apps/web/src/routes/**/!(*.spec).tsx"
     ],
     "adds": [
       "\\bfunction \\w+|\\bclass \\w+|\\bconst \\w+ = (async )?\\([^)]*\\)[^=]*=>",
       "\\bconst (is|has|can|should|may|must|needs)[A-Z]\\w* = |\\b(status|state|kind|phase)\\b [=!]== '",
-      "\\bconst \\w+ = .*(\\.(filter|some|every|reduce)\\(|[=!]== '| ([<>]=?|[=!]==) [a-z\\d]| && )",
+      "\\bconst \\w+ = .*(\\.(filter|find|some|every|reduce|sort|toSorted)\\(|[=!]== ['a-z\\d]| && )",
+      " [<>]=? [\\w(]|\\bconst \\w+ = .*(Math\\.\\w|\\w\\)? / \\(?[a-z])",
       "^\\s*\\.(filter|some|every|reduce)\\((?!Boolean)",
       "\\bfetch\\(|heyApiSdk"
     ],
@@ -103,7 +105,8 @@
     "paths": ["apps/web/src/{features,routes,providers}/**/!(*.spec).{ts,tsx}"],
     "adds": [
       "\\buseState\\b(?!.*\\(\\(\\) =>)|\\buseReducer\\b|createContext|useStored|[sS]torage\\b",
-      "validateSearch|useSearch\\b|[sS]earchSchema\\b|\\bsearch: "
+      "validateSearch|useSearch\\b|[sS]earchSchema\\b|\\bsearch: ",
+      "^(export )?let \\w|\\bcreate(Store)?[<(]"
     ],
     "ask": "Set each new control, then reload, press Back, and send the link to someone. Is what should still be there (the open record, the tab, the search, the filters, the sort, the page of a numbered list, never a cursor) in the route's search, declared by every route that shows it, with page one again when the list narrows? Is nothing the API answers copied into `useState`, a context or storage?"
   },
@@ -116,7 +119,7 @@
       "apps/mobile/{app,features,lib}/**/!(*.spec).{ts,tsx}"
     ],
     "adds": [
-      "= use(?!Ref|Id|Translation|Locale|Theme)[A-Z]\\w*[(<]|createContext",
+      "(?<!function )\\buse(?!Ref|Id|Translation|Locale|Theme|(Layout|Insertion)?Effect|ZodResolver)[A-Z]\\w*[(<]|createContext",
       "\\bformState\\b|(\\.|= )watch\\(|setInterval|onScroll|onPointerMove",
       "^\\s+\\w+\\??: (\\w+Entity|\\w+\\[\\]|readonly )|: \\{.*\\w+\\??: (\\w+Entity|\\w+\\[\\])|Map<"
     ],
@@ -132,10 +135,12 @@
       "apps/{web,extension}/src/**/!(*.spec).{ts,tsx}"
     ],
     "adds": [
-      "\\buse(Layout|Insertion)?Effect\\(|useSyncExternalStore\\(",
-      "\\breturn \\(\\) => |removeEventListener|\\bclear(Interval|Timeout)\\("
+      "\\buse(Layout|Insertion)?Effect\\(|useSyncExternalStore\\(|^\\s*\\}, \\[.*\\]\\);?$",
+      "\\breturn \\(\\) => |(add|remove)EventListener|\\bclear(Interval|Timeout)\\(|\\bref=\\{\\(",
+      "^\\s*(//|/?\\*).*(outside React|[sS]ync(s|hronises)?\\b|[lL]istens to|listener|\\btimers?\\b)"
     ],
     "takesOut": true,
+    "inComments": true,
     "ask": "Name what each new or changed effect joins outside React (a listener, a timer, a socket, a library, the address) and the line that lets go of it. Does its comment name the same thing? In an app, is it in a `hooks/` file? Is there nothing in it that render could work out, a `key` could reset or the handler that caused it could do? Is a timer never there to ask the API again?"
   },
   {

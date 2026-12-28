@@ -54,7 +54,8 @@
     "rule": ".agents/rules/nestjs-architecture.md#Writing an existing aggregate: versioned by default",
     "paths": [
       "apps/api/src/**/*.{repository,command-handler}.ts",
-      "apps/api/src/*/application/**/*.{domain-event-handler,resolver,policy}.ts",
+      "apps/api/src/*/application/**/*.{domain-event-handler,resolver,policy,factory}.ts",
+      "apps/api/src/*/guards/*.guard.ts",
       "apps/api/src/*/infrastructure/**/*.{processor,adapter,gateway}.ts",
       "packages/backend/*/src/**/*.repository.ts"
     ],
@@ -62,7 +63,9 @@
       "DO UPDATE|(?<!(FOR|KEY) )UPDATE [\"a-z$]|stageEvents\\(|saveIf|writeVersioned",
       "(?<!H(ash|mac)\\(.*|cipher)\\.(update|upsert|save|edit)(?!JobScheduler)\\w*\\(",
       "await this\\.(?!cache|files|outbox)\\w+\\.(put|replace|write|set)\\w*\\(",
-      "^\\s+await this\\.(?!cache|files|outbox|\\w+Bus)\\w+\\.(?!assert|upsertJob)\\w+\\("
+      "^\\s+await this\\.(?!cache|files|outbox|\\w+Bus)\\w+\\.(?!assert|upsertJob)\\w+\\(",
+      "this\\.\\w+\\.(pause|resume|finish|expire|retire|spend|revoke|cancel|settle|archive)\\w*\\(",
+      "manager\\.delete\\(|^\\s+OR (\"|NOT |\\()"
     ],
     "ask": "Take each write this change makes to a row that exists. Does the rule it was checked against still hold when it lands? Two requests load it, change different fields and save: are both changes there, and does an integration spec show it? Two make the same change of state: does one win, with one event, and the other write nothing and stop? Does a late report, or the clearing of what failed, leave a newer one alone? Is a stale version from a client refused, and never retried? Is the aggregate told after the commit (`markVersionWritten`, `markPersisted`, `clearEvents`)?"
   },
@@ -100,23 +103,25 @@
     "paths": [
       "apps/api/src/bots-chat/application/**/*tool*.factory.ts",
       "apps/api/src/**/*-cursor.policy.ts",
+      "packages/shared/src/schemas/!(*.spec).ts",
       "apps/{mcp,cli}/src/**/!(*.spec).ts",
-      "apps/api/src/**/*.{repository,query-handler,resolver,http.controller,response.dto,adapter,gateway}.ts",
+      "apps/api/src/**/*.{repository,query-handler,resolver,http.controller,request.dto,response.dto,adapter,gateway}.ts",
       "apps/api/src/*/*.mapper.ts",
-      "packages/frontend/{core,consumer}/src/modules/**/{*.repository,read-every}.ts"
+      "packages/frontend/{core,consumer}/src/modules/**/{*.repository,read-every}.ts",
+      "packages/frontend/consumer/src/react/**/!(*.spec).ts"
     ],
     "adds": [
       "\\bLIMIT (?!1\\b)|\\.limit\\(|\\btake(\\(|: )|\\blimit: |_PAGE\\b|\\.slice\\(0, [A-Za-z]",
       "\\bORDER BY\\b|[oO]rderBy\\(|\\border: \\{",
       "\\.find(AndCount)?\\((\\{|\\w+OrmEntity)|\\.findBy\\(|manager\\.find\\(|getMany",
-      "\\.find\\(\\(?\\w+\\)? => .*\\.(id|name|title|label)\\b",
+      "\\.find\\(\\(?(\\w+|\\{[^}]*\\})\\)? => .*\\b(id|name|title|label)\\b",
       "Bounded:|Promise<\\w+ResponseDto\\[\\]>|\\bisArray: true|\\btype: (\\(\\) => )?\\[",
-      "walkPages|while \\(\\w*([cC]ursor|[tT]oken|next)\\b|[cC]ursorOf\\(",
-      "\\bmeta: |base64url|\\b(de|en)code\\w*Cursor\\(|toISOString\\(\\)\\}.?\\$\\{",
-      "type: 'array'|getRaw(Many|AndEntities)|query(<[^(]*>)?\\(['\"`]SELECT (?!1\\b)"
+      "walkPages|while \\(\\w*([cC]ursor|[tT]oken|next)\\b|[cC]ursorOf\\(|\\.nextCursor\\b",
+      "\\bmeta\\b|base64url|\\b(de|en)code\\w*Cursor\\(|toISOString\\(\\)\\}.?\\$\\{",
+      "type: 'array'|additionalProperties: \\{|getRaw(Many|AndEntities)|query(<[^(]*>)?\\(['\"`]SELECT (?!1\\b)"
     ],
     "inComments": true,
-    "ask": "Name each list this change reads or answers, and its size after a year. Does a next page reach the row after the last one (its cursor from `listCursorOf` or `keysetCursorOf`, its instant checked by `isPrintedTimestamptz`, its `meta` from `toPageMeta`), or which line refuses to add that row? Has each read with a limit an order without ties? Where a route answers a whole list, does `// Bounded:` or its `description` name the bound? Is nothing looked up by id or name in a list that stops? When a later page fails, is what was read kept and called partial?"
+    "ask": "Name each list or map of rows this change reads or answers, and its size after a year. Does a next page reach the row after the last (cursor from `listCursorOf` or `keysetCursorOf`, instant checked by `isPrintedTimestamptz`, `meta` from `toPageMeta`, `limit` up to `PAGINATION.MAX_LIMIT`), or what refuses that row? Has each limited read an order without ties? Where a route answers all, does `// Bounded:` or its `description` name the bound? Is nothing looked up by id or name in a list that stops? Is a client's walk `walkPages`, what it read kept and called partial when a page fails?"
   },
   {
     "id": "reads-of-the-same-rows-agree",
@@ -156,6 +161,7 @@
     ],
     "adds": [
       "@Column|ADD (COLUMN\\b|\")|CREATE TABLE",
+      "@Check\\(|\\bCHECK \\(",
       "^\\s+(readonly )?\\w+\\??: (number|string|Date|boolean)( \\| null)?;",
       "this\\.props\\.\\w+ = |Object\\.assign\\(this\\.props",
       "\\bget \\w+\\(\\): (?!readonly |Readonly)[\\w<>]+(\\[\\]|>)"
@@ -260,10 +266,10 @@
     "paths": [
       "apps/api/src/bots-chat/application/**/*tool*.factory.ts",
       "apps/mcp/src/tools/!(*.spec).ts",
-      "apps/api/src/**/*.{http.controller,probe.controller,dto}.ts",
+      "apps/api/src/**/*.{http.controller,probe.controller,dto,decorator}.ts",
       "packages/backend/core/src/{decorators,dtos,responses}/*.ts"
     ],
-    "adds": "description:|summary:|@ApiProperty|^\\s+['\"`]",
+    "adds": "description:|summary:|@ApiProperty|\\w+ResponseDto extends createZodDto|^\\s+['\"`]",
     "ask": "Read each new or changed summary and description beside the code it describes. Is it true in every case: what the route or the tool does and refuses, what a value is and in which unit, why a field is null, what it holds after a second call? Does a write say what it leaves as it was? Is there one on each new field whose name does not say its unit or meaning, and none that only repeats the name? May every caller of the route read the field?"
   },
   {
@@ -331,6 +337,7 @@
       "\\.substring\\(|\\.slice\\(0, [A-Za-z]|[tT]runcate|storable(Text|Json)",
       "\\bz\\.string\\(\\)|type: '(text|jsonb)'",
       "[eE]scape\\w*\\(|\\bhtml\\b|HTML|[mM]arkdown|[mM]rkdwn|[tT]ranscript",
+      "<\\w[^`>]*>\\$\\{|\\$\\{[^}]+\\}</",
       "[lL]og(ger)?\\??\\.(log|info|warn|error|fatal|debug|verbose)\\(|\\blabelNames: "
     ],
     "ask": "Follow each text that a person, a model, a file or another system wrote to each place this change puts it. Does a cut split no character and count as its limit counts? Is the text passed through `storableText` before it is stored unless the request pipe did that, and escaped where it becomes HTML, Markdown or another service's markup? Is none of it in a log line, whatever the field is called, and no id in a metric's label? Does a change over Markdown leave the code in it alone?"
@@ -374,16 +381,19 @@
     "paths": [
       "apps/api/src/**/!(*.spec|*.spec-support|*.repository).ts",
       "packages/backend/*/src/**/!(*.spec|*.spec-support).ts",
-      "apps/{cli,mcp}/src/**/!(*.spec).ts"
+      "apps/{cli,mcp}/src/**/!(*.spec).ts",
+      "packages/shared/src/schemas/!(*.spec).ts"
     ],
     "adds": [
       "JSON\\.parse|[sS]afeParse|[sS]chema\\.parse\\(|\\.json\\(\\)",
-      "\\w: unknown[,)]|Record<string, (unknown|any)>|\\bz\\.unknown\\(",
-      "@(Body|Query|Headers)\\((?!\\) .*: \\w*Request(Dto)?\\b)|@Param\\('\\w+'\\)|@Req\\(",
+      "\\w: unknown[,)]|Record<string, (unknown|any)>",
+      "\\bz\\.(any|unknown|looseObject|custom)\\b|\\.(loose|passthrough)\\(\\)",
+      "@(Body|Query|Headers)\\((?!\\) .*: \\w*Request(Dto)?\\b)|@Param\\('\\w+'\\)|@Req(uest)?\\(",
+      "(?<![-\\w])req(uest)?\\.(query|params|body|rawBody|headers|cookies)\\b|\\bgetRequest\\b",
       "import type .*\\.request\\.dto'|\\bclass \\w+Request(Dto)? \\{",
       "[\\w)\\]] as (\\(typeof |keyof |[A-Z]\\w+)"
     ],
-    "ask": "Name each value that comes in untyped: a vendor's answer, a webhook, a header, a route parameter with no pipe, a body or a query whose request DTO is missing, a plain class or imported as a type, `JSON.parse`, stored JSON, a model's tool call. Is it parsed in one place, by a schema or a mapper, into a type that is written down, with something said for the row or the field that does not fit? Does a check just above prove each cast?"
+    "ask": "Name each value that comes in untyped: a vendor's answer, a webhook, a header, a route parameter with no pipe, a body or a query whose request DTO is missing, a plain class or imported as a type, `JSON.parse`, stored JSON, a model's tool call. Is it parsed in one place, by a mapper or a schema that names its fields, into a type that is written down, with something said for the row or the field that does not fit? Does a check just above prove each cast?"
   },
   {
     "id": "matched-by-id",
@@ -402,9 +412,10 @@
       "\\b(name|title|label|branch)\"? = [:$]\\w|\\bwhere: \\{[^}]*\\b(name|title|label|branch)\\b",
       "\\.([nN]ame|[tT]itle|[lL]abel|[bB]ranch) == [a-z]\\w*\\b",
       "\\b([eE]rror|cause|reason|failure|refusal)\\.message( [=!]==|\\.(includes|startsWith|match|test)\\()",
-      "getStatus\\(\\) [=!]==|\\.name [=!]== '(?!Abort|Timeout|Type|Syntax|Zod)\\w+Error'"
+      "getStatus\\(\\) [=!]==|\\.name [=!]== '(?!Abort|Timeout|Type|Syntax|Zod)\\w+Error'",
+      "\\b([eE]rr(or)?|cause|reason|failure|refusal)\\??\\.name\\b"
     ],
-    "ask": "Give two rows the same name, label, branch and text. Does every lookup, match, resume and log line of this change still mean the right one, by its id? Is a refusal of ours told by its `code`, and never by its status or its words?"
+    "ask": "Give two rows the same name, label, branch and text. Does every lookup, match, resume and log line of this change still mean the right one, by its id? Is a refusal of ours told by its class or its `code`, and never by its name, its status or its words?"
   },
   {
     "id": "guess-fails-safe",

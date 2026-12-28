@@ -153,7 +153,8 @@
     ],
     "adds": [
       "\\ballow\\([a-z-]+\\)|Bounded:|biome-ignore|(es|ox)lint-disable|@ts-expect-error|nolint|#nosec",
-      "'use no memo'|@public\\b|@(NoPolicy|ApiExclude\\w+)\\(|\\bgetHttpAdapter\\(|\\bapp\\.use\\(['`]",
+      "'use no (memo|forget)'|@public\\b|@(NoPolicy|Api(Exclude|Hide)\\w+)\\(|\\bgetHttpAdapter\\(",
+      "\\.forRoutes\\(|\\bapp\\.use\\(['`]",
       "\\.[sS]kip(If|f|Now)?\\("
     ],
     "inComments": true,
@@ -163,7 +164,7 @@
     "id": "exception-in-a-check-is-true",
     "rule": "apps/api/CONTRIBUTING.md#18. What is enforced, and what is not",
     "paths": [
-      "apps/api/src/__tests__/{access-log-redaction,event-listener-retry,route-auth-coverage,route-scope-coverage}.spec.ts",
+      "apps/api/src/__tests__/{access-log-redaction,event-listener-retry,module-boundary-rules,named-errors,route-auth-coverage,route-scope-coverage}.spec.ts",
       "apps/api/src/__tests__/{schema-rules.ts,schema.inventory.json}",
       "apps/api/src/auth/__tests__/closed-auth-paths.spec.ts",
       "apps/api/module-graph.json",
@@ -177,7 +178,7 @@
     "adds": [
       "\\b(reason|why):( |$)|\\bcount: \\d|_CAP = \\d|^ +\\w+: \\d+,",
       "^\\s*'[^']+':( ['\"{\\[A-Z]|$)|^( {6}|  [A-Z]+_)\\w+: (['\"][^'\"]* |[A-Z_]+,$)",
-      "^\\s*\\[?'[@/\\w][\\w@./*-]+',|^\\s*/.*/,$",
+      "^\\s*\\[?'[@/\\w][\\w@./*-]+( [\\w.]+)?',|^\\s*/.*/,$",
       "^const [A-Z_]+ = (new Set\\()?\\['|^var \\w+ = \\[\\]string\\{\"|\\ballow: \\['",
       "\"[\\w-]+\"(,|\\]|$)|^\\s*\".+\"(: +(\\d+|\\{.*\\}))?,?$"
     ],
@@ -218,10 +219,11 @@
     ],
     "adds": [
       "\\bfunction \\w+|\\bfunc (\\([^)]*\\) )?\\w+|\\bconst \\w+ = (async )?\\([^)]*\\)[^=]*=>",
+      "^\\s+(static )?get \\w+\\(\\): boolean",
       "^export (const|(abstract )?class|type|interface) |^(type|interface) \\w",
       "\\bt\\('[\\w.]+'"
     ],
-    "ask": "For each new function, hook, component, type, schema and fake, search by what it does (cut, round, hash, page, encode a cursor, join, count, format a date) in `packages/shared`, `packages/math`, `packages/backend/{core,ddd}`, the kit and its own module. For each new block of markup, search its feature for the translation keys it shows. Is there none already that does it or draws it, or nearly? Is one that knows nothing of its module in a package, and not in the app?"
+    "ask": "For each new function, hook, component, type, schema and fake, search by what it does (cut, round, hash, page, encode a cursor, join, count, format a date) in `packages/shared`, `packages/math`, `packages/backend/{core,ddd}`, the kit and its own module, and a rule of the API in every `domain/`. For each new block of markup, search its feature for the translation keys it shows. Is there none already that does it or draws it, or nearly? Is one that knows nothing of its module in a package, and not in the app?"
   },
   {
     "id": "file-reads-once",

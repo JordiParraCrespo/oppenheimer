@@ -63,15 +63,33 @@
     "paths": [
       "apps/api/src/*/application/**/*.policy.ts",
       "apps/api/src/config/*.ts",
+      "apps/api/src/**/*.{command,query,request.dto,response.dto,orm-entity,port,registry}.ts",
       "apps/api/src/**/*.{command-handler,query-handler,domain-event-handler,processor,resolver,factory,repository,adapter,gateway,mapper,util,guard,interceptor,decorator,http.controller}.ts"
     ],
     "adds": [
-      "\\bif \\(|\\? |\\b(case|CASE) ['\\w]|[!=]== ['A-Z\\d]|(?<!=)[<>]=? [A-Z\\d]",
-      "\\.(filter|some|every|sort|toSorted)\\(",
-      "WHERE|HAVING|ORDER BY|\\bAND \\w|\\.(where|andWhere)\\(|[oO]rderBy\\(|\\b(In|Not|Raw)\\(|[bB]y\\(\\[",
-      "\\bwhere\\b(: | = |: .* = )\\["
+      "\\bif \\(|\\? |\\b(case|CASE) ['\\w]|[!=]== | [<>]=?( |$)| (&&|\\|\\|)( |$)",
+      "\\.(filter|find|some|every|includes|has|at|reduce|sort|toSorted)\\(|^\\s+const \\[\\w+\\] = ",
+      "Math\\.\\w|\\w\\)? / \\(?[a-z]|\\bround\\(|\\bRecord<[A-Z]\\w+, ",
+      "WHERE|HAVING|ORDER BY|\\b(AND|OR) [\"(\\w]|\\.(where|andWhere|having)\\(|[oO]rderBy\\(|\\border: \\{",
+      "\\b(In|Not|Raw|IsNull|LessThan(OrEqual)?|MoreThan(OrEqual)?|Between)\\(|[bB]y\\(\\[",
+      "\\bwhere\\b(: | = |: .* = )\\[",
+      "^\\s+readonly \\w+: [\\w<>| ]+ = "
     ],
-    "ask": "Name each branch outside `domain/` that settles something the product could want otherwise: what counts, who may, which state it is, how soon, how much is enough, what comes first. A table keyed by a state is a branch, and so are the `WHERE`, `HAVING`, `CASE` and `ORDER BY` of the SQL. Does an entity or a `*.policy.ts` give each answer, once, and does the SQL take its dates and limits from there?"
+    "ask": "Name each branch and each default outside `domain/` that settles something the product could want otherwise: what counts, who may, which state it is, how soon, how much is enough, what comes first. A table keyed by a state is a branch, and so are the `WHERE`, `HAVING`, `CASE` and `ORDER BY` of the SQL. Does an entity or a `*.policy.ts` give each answer, once, and does the SQL take its dates and limits from there?"
+  },
+  {
+    "id": "runner-rule-is-in-its-domain",
+    "rule": "AGENTS.md#Before you call it done",
+    "paths": [
+      "apps/runner/internal/*/{app,adapters}/**/!(*_test|*.gen).go",
+      "apps/runner/internal/{cli,link,direct}/!(*_test|*.gen).go"
+    ],
+    "adds": [
+      " [!=]= (?!nil\\b|\"\")[\\w\"]|\\bcase \\w+\\.[A-Z]\\w+",
+      " [<>]=? |\\.(Sub|Since|Before|After|Compare)\\(",
+      "\\btime\\.(Second|Minute|Hour)\\b|\\bsort\\.|\\bslices\\.(Sort|Max|Min)"
+    ],
+    "ask": "Name each line outside `domain/` that settles something the product could want otherwise: which states count, when something is over, how much is enough, who may, what comes first, what it is called. Is each a function of that context's `domain/`, handed what it needs and the instant, that the use case or the adapter only asks? Where the control plane settles the same thing in `apps/api/src/*/domain/`, do the two answer alike?"
   },
   {
     "id": "file-does-what-its-suffix-says",
@@ -265,7 +283,9 @@
       "apps/runner/internal/config/!(*_test).go",
       "apps/web/src/types/vite-env.d.ts",
       "apps/mobile/types/env.d.ts",
-      "apps/api/src/config/{*.config,sealing-key,env,cli-data-source}.ts",
+      "apps/api/src/config/!(*.spec|list-page*).ts",
+      "apps/api/src/main.ts",
+      "docker/docker-compose.prod.yml",
       "apps/api/src/{auth,hosts}/infrastructure/*.config.ts",
       "apps/{cli/src/lib,mcp/src}/config.ts"
     ],
@@ -300,7 +320,7 @@
     "adds": [
       "\\b(const|readonly) [A-Z][A-Z0-9_]{2,}\\b[^=]*= .*(\\d|Duration)|^\\s*[A-Z][A-Z0-9_]{2,}: .*\\d",
       "\\b\\w*([aA]ttempts|[rR]etries|[cC]oncurrency|[tT]imeout|Ms|Seconds|Minutes|Hours|Days|Bytes): [1-9]",
-      "\\binterval '\\d|/[^/]*\\{\\d+(,\\d*)?\\}"
+      "\\binterval '\\d|/[^/]*\\{\\d+(,\\d*)?\\}|\\.default\\(\\d"
     ],
     "ask": "For each new limit, lifetime, lead or threshold, the ones among the options of a call or inside a regular expression or SQL included: who would change it? Is it named, in config if a deployment tunes it, in `packages/shared` if a client has to know it, in a domain policy if it is a rule of the product, and beside its reader only when it has a single one? Is one that follows from another worked out from it?"
   },
@@ -321,19 +341,31 @@
   {
     "id": "shared-is-read-on-both-sides",
     "rule": "packages/shared/AGENTS.md#What does not live here",
-    "paths": ["packages/shared/src/!(guide|protocol)/**/!(*.spec|*.gen).ts"],
-    "adds": "^export (const|function|type|interface|class) |\\bz\\.(uuid|url|iso)\\b|\\.(uuid|datetime|url)\\(\\)",
-    "ask": "For each new export of `packages/shared`, name the file of the API or the runner and the file of a client that read it, tests left out. Does each export have both? Is the type of a body the `z.infer` of its schema, and not typed again beside it?"
+    "paths": [
+      "packages/shared/src/!(guide|protocol)/**/!(*.spec|*.gen).ts",
+      "apps/api/src/**/*.request.dto.ts"
+    ],
+    "adds": [
+      "^export (const|function|type|interface) |^export class (?!\\w+ extends createZodDto)",
+      "\\bz\\.(uuid|url|iso)\\b|\\.(uuid|datetime|url)\\(\\)|from 'zod'"
+    ],
+    "ask": "For each new export of `packages/shared`, name the file of the API or the runner and the file of a client that read it, tests left out. Does each export have both? Is the type of a body the `z.infer` of its schema, and not typed again beside it? Where a request types its schema in the API, does no client of ours send it?"
   },
   {
     "id": "every-client-gets-the-same-answer",
     "rule": "packages/shared/AGENTS.md#What does not live here",
     "paths": [
       "packages/frontend/{consumer,core}/src/modules/**/!(*.spec).ts",
-      "packages/shared/src/!(protocol|schemas|guide|feature-flags)/**/!(*.spec|*.gen).ts"
+      "packages/shared/src/!(protocol|guide|feature-flags)/**/!(*.spec|*.gen).ts",
+      "apps/cli/src/lib/!(*.spec).ts",
+      "apps/mcp/src/!(*.spec).ts"
     ],
-    "adds": "Math\\.|\\.reduce\\(|\\bif \\(|\\bswitch \\(|\\w (<|>|<=|>=) \\w|[=!]== '",
-    "ask": "For each state, sum, limit or verdict this change shows a person: does the API answer it as a field, so that the phone app, `opp`, the MCP server and a bot say the same without working it out again?"
+    "adds": [
+      "\\bif \\(|\\bswitch \\(|\\? |[!=]== | [<>]=?( |$)| (&&|\\|\\|)( |$)",
+      "\\.(filter|find|some|every|includes|has|reduce|sort|toSorted)\\(|getTime\\(\\) - ",
+      "Math\\.\\w|\\w\\)? / \\(?[a-z]|\\.default\\("
+    ],
+    "ask": "For each state, sum, limit, order or verdict this change shows a person: does the API answer it as a field, so that the phone app, `opp`, the MCP server and a bot say the same without working it out again?"
   },
   {
     "id": "open-screens-hear-of-it",
