@@ -3,39 +3,185 @@
     "legalNavigation": "Información legal",
     "operator": "Operado por el propietario del espacio de trabajo."
   },
-  "home": {
-    "cta": "Entrar al espacio de trabajo",
-    "description": "Invita a compañeros, define roles y permisos y conecta las herramientas que usáis, todo desde un espacio de trabajo seguro.",
-    "eyebrow": "Espacio de trabajo para equipos",
-    "featuresTitle": "Lo que el espacio de trabajo aporta a tu equipo",
-    "google": {
-      "body": "Cuando inicias sesión con Google, usamos tu información básica de perfil para autenticarte y crear o vincular tu cuenta.",
-      "eyebrow": "Uso claro de los datos de Google",
-      "scope": "El inicio de sesión con Google solo solicita tu nombre, dirección de correo y foto de perfil. No lee Gmail, Google Drive ni ningún otro dato de Google. Las integraciones opcionales con Google requieren una autorización separada y explícita.",
-      "title": "El acceso con Google solo sirve para tu cuenta."
+  "landing": {
+    "hero": {
+      "title": "Ejecuta agentes de código en tus máquinas.",
+      "titleRest": "Manéjalos desde cualquier sitio.",
+      "body": "Oppenheimer da a Claude Code, Codex, OpenCode y otros un lugar donde trabajar: una sesión con su propio worktree de git y su terminal, en un Mac o un Linux tuyo. Ábrela desde cualquier navegador; sigue en marcha cuando te vas.",
+      "source": "Ver el código en GitHub"
     },
-    "privacyCta": "Cómo protegemos los datos",
-    "title": "Un espacio de trabajo para tu equipo, con el acceso adecuado para cada persona.",
-    "features": {
-      "team": {
-        "title": "Gestión del equipo",
-        "body": "Invita a miembros, ve quién está activo y mantén la plantilla en un solo sitio."
+    "agents": {
+      "title": "Usa los agentes que ya conoces.",
+      "titleRest": "Cada uno en su propia rama.",
+      "list": "Agentes que puede ejecutar una sesión",
+      "parallel": {
+        "title": "Muchos agentes, un repositorio",
+        "body": "Cada sesión trabaja en su propio worktree de git, así que ningún agente toca los archivos de otro. La lista muestra cuáles están trabajando y cuáles te esperan."
       },
-      "access": {
-        "title": "Roles y permisos",
-        "body": "Da a cada rol exactamente lo que necesita y cámbialo sin desplegar nada."
+      "pick": {
+        "title": "El agente adecuado para cada tarea",
+        "body": "Elige el agente, el modelo y la máquina al empezar una sesión. El agente usa la cuenta con la que ya inició sesión en esa máquina."
+      }
+    },
+    "workflow": {
+      "title": "Empieza con una tarea.",
+      "titleRest": "Termina con una pull request.",
+      "plan": {
+        "title": "Empieza una sesión desde el tablero",
+        "body": "Escribe la tarea en Plan y empieza una sesión desde su tarjeta. La tarjeta muestra si el agente trabaja o te necesita."
       },
-      "api": {
-        "title": "Acceso por API",
-        "body": "Crea claves de API con permisos acotados para que tus herramientas y automatizaciones trabajen junto al equipo."
+      "preview": {
+        "title": "Abre la app mientras cambia",
+        "body": "La pestaña Navegador de la sesión muestra su servidor de desarrollo a través del runner de tu máquina. El agente abre la pull request, y la Bandeja te avisa cuando se puede fusionar."
+      }
+    },
+    "anywhere": {
+      "title": "Cierra el portátil.",
+      "titleRest": "El host sigue trabajando.",
+      "approve": {
+        "title": "Responde desde el móvil",
+        "body": "Abre la consola en el navegador del móvil, lee lo que pregunta el agente y respóndele ahí."
+      },
+      "inbox": {
+        "title": "Mira qué te necesita",
+        "body": "Las sesiones en espera, las aprobaciones de los bots, las pull requests y las ejecuciones fallidas llegan a una sola Bandeja."
+      },
+      "bots": {
+        "title": "Deja el trabajo rutinario a los bots",
+        "body": "Los bots te responden en la consola o en Slack, trabajan con horario y empiezan sesiones en tus máquinas cuando hace falta código."
+      },
+      "cli": {
+        "title": "Empieza trabajo desde un script",
+        "body": "La línea de comandos opp y el servidor MCP usan las mismas sesiones que la consola. Un agente en una máquina puede pasar un trabajo a un agente en otra y esperar la respuesta.",
+        "guide": "Leer la guía de la CLI y el MCP"
+      }
+    },
+    "privacy": {
+      "title": "Tu código se queda en tus máquinas.",
+      "items": {
+        "checkout": {
+          "title": "Los archivos viven en el host",
+          "body": "Los worktrees y las transcripciones de los agentes se quedan en la máquina que ejecuta la sesión. Oppenheimer guarda el registro de la sesión: sus tareas, prompts y estados."
+        },
+        "ports": {
+          "title": "Ningún puerto que abrir",
+          "body": "El runner mantiene una única conexión saliente con Oppenheimer. Nada de tu máquina es accesible desde internet."
+        },
+        "logins": {
+          "title": "Cada agente guarda su cuenta",
+          "body": "Inicias sesión en cada agente en tu máquina, y sus credenciales se quedan en la configuración del propio agente."
+        },
+        "tokens": {
+          "title": "Acceso a GitHub que caduca",
+          "body": "Una sesión recibe un token de una hora solo para sus repositorios. Git lo recibe cuando lo necesita y nunca se escribe en el disco."
+        }
+      },
+      "policy": "Leer la política de privacidad",
+      "source": "Leer el código"
+    },
+    "questions": {
+      "title": "Preguntas",
+      "items": {
+        "machines": {
+          "question": "¿Qué máquinas puedo conectar?",
+          "answer": "Máquinas tuyas con macOS, Debian o Ubuntu. Las máquinas virtuales y los contenedores todavía no pueden ser hosts."
+        },
+        "subscription": {
+          "question": "¿Necesito otra suscripción para los agentes?",
+          "answer": "No. Cada agente usa la cuenta con la que iniciaste sesión en esa máquina. Los bots van aparte: usan un proveedor de modelos que conectas en Ajustes."
+        },
+        "offline": {
+          "question": "¿Qué pasa si mi máquina se desconecta o se reinicia?",
+          "answer": "Si solo pierde la conexión, las sesiones siguen en marcha y la terminal se reconecta sola. Tras un reinicio, las sesiones vuelven detenidas con sus archivos intactos, y Reiniciar abre el agente donde lo dejó."
+        },
+        "team": {
+          "question": "¿Puede mi equipo compartir un espacio de trabajo?",
+          "answer": "Todavía no. Un espacio de trabajo es de una persona. Puedes compartir una sesión concreta para que otros la vean o, durante un máximo de 24 horas, escriban en ella."
+        },
+        "selfHost": {
+          "question": "¿Puedo ejecutar Oppenheimer en mi propio servidor?",
+          "answer": "Sí. La API, la consola y el runner están en el repositorio, con una guía para desplegarlos."
+        },
+        "google": {
+          "question": "¿Qué comparte el inicio de sesión con Google?",
+          "answer": "Tu nombre, dirección de correo y foto de perfil, para iniciar tu sesión y crear o vincular tu cuenta. No lee Gmail, Google Drive ni ningún otro dato de Google. Las integraciones opcionales con Google piden su propio permiso."
+        },
+        "ready": {
+          "question": "¿Está terminado?",
+          "answer": "No. Oppenheimer es una versión preliminar y cambia a menudo. La hoja de ruta del repositorio dice qué viene después."
+        }
+      }
+    },
+    "closing": {
+      "title": "Conecta tu primera máquina",
+      "body": "Crea una cuenta, ejecuta un comando en la máquina y empieza una sesión."
+    },
+    "example": {
+      "sessions": {
+        "export": "Exportar facturas a CSV",
+        "auth": "Arreglar el test de auth",
+        "webhooks": "Limitar los webhooks",
+        "settings": "Modo oscuro en ajustes"
+      },
+      "status": {
+        "working": "Trabajando",
+        "needsYou": "Te necesita",
+        "done": "Hecho"
+      },
+      "tabs": {
+        "browser": "Navegador"
+      },
+      "invoices": {
+        "title": "Facturas",
+        "export": "Exportar CSV"
+      },
+      "picker": {
+        "title": "Agente",
+        "host": "Host"
+      },
+      "board": {
+        "doing": "En curso",
+        "project": "Facturación"
+      },
+      "approval": {
+        "title": "¿Ejecutar este comando?",
+        "yes": "Sí",
+        "always": "Sí, y no volver a preguntar",
+        "no": "No"
+      },
+      "inbox": {
+        "title": "Bandeja",
+        "session": "Arreglar el test de auth",
+        "sessionAsk": "¿Qué reloj debe congelar el test?",
+        "pull": "Pull request 218",
+        "pullAsk": "Lista para fusionar",
+        "run": "Revisión nocturna de dependencias",
+        "runAsk": "La ejecución ha fallado"
+      },
+      "bots": {
+        "release": "Notas de versión",
+        "triage": "Triaje de issues",
+        "support": "Correo de soporte"
       }
     }
   },
   "navigation": {
+    "agents": "Agentes",
+    "anywhere": "Desde donde sea",
+    "createAccount": "Crear cuenta",
+    "guide": "Guía de uso",
     "home": "Inicio",
+    "learn": "Aprender",
     "privacy": "Política de privacidad",
+    "product": "Producto",
+    "questions": "Preguntas",
+    "roadmap": "Hoja de ruta",
+    "sections": "En esta página",
     "signIn": "Iniciar sesión",
-    "terms": "Términos del servicio"
+    "source": "Código en GitHub",
+    "terms": "Términos del servicio",
+    "workflow": "Flujo de trabajo",
+    "yourCode": "Tu código"
   },
   "privacy": {
     "changes": {

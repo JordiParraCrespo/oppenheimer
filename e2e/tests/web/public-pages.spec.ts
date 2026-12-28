@@ -1,7 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
+import { provisionedUser, signInAs } from '../../support/web';
 
 /**
- * The public site: `/about`, `/privacy` and `/terms`, read by someone who is not
+ * The public site: `/`, `/about`, `/privacy` and `/terms`, read by someone who is not
  * signed in — a reviewer checking the OAuth consent screen's links, a person
  * deciding whether to register. None of them may bounce a visitor to `/login`,
  * and each has to be reachable from the others and from the sign-in screen,
@@ -18,30 +19,45 @@ function legalNavigation(page: Page) {
 }
 
 test.describe('Public pages, signed out', () => {
-  test('about introduces the product and leads to sign-in and the privacy policy', async ({
-    page,
-  }) => {
-    await page.goto('/about');
+  test('the front door says what the product is and leads to an account', async ({ page }) => {
+    await page.goto('/');
 
-    await expect(page).toHaveURL(/\/about$/);
+    await expect(page).toHaveURL(/\/$/);
     await expect(
-      page.getByRole('heading', {
-        level: 1,
-        name: 'One workspace for your team, with the right access for everyone.',
-      }),
+      page.getByRole('heading', { level: 1, name: /Run coding agents on your machines/ }),
     ).toBeVisible();
     await expect(
-      page.getByRole('heading', { level: 2, name: 'What the workspace gives your team' }),
+      page.getByRole('list', { name: 'Agents a session can run' }).getByText('Claude Code'),
     ).toBeVisible();
-    await expect(page.getByRole('article')).toHaveCount(3);
 
-    await page.getByRole('link', { name: 'Sign in to the workspace' }).click();
-    await expect(page).toHaveURL(/\/login/);
+    // What Google's verification reviewer looks for on the home page.
+    await page.getByRole('button', { name: 'What does signing in with Google share?' }).click();
+    await expect(page.getByText(/It does not read Gmail/)).toBeVisible();
 
-    await page.goto('/about');
-    await page.getByRole('link', { name: 'How we protect data' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Create account' }).first().click();
+    await expect(page).toHaveURL(/\/register/);
+
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Read the privacy policy' }).click();
     await expect(page).toHaveURL(/\/privacy$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
+  });
+
+  test('the header reaches a section, and the examples take no focus', async ({ page }) => {
+    await page.goto('/');
+
+    await page
+      .getByRole('navigation', { name: 'On this page' })
+      .getByRole('link', { name: 'Questions' })
+      .click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Questions' })).toBeInViewport();
+
+    // The pictures of the console hold real buttons; none of them may be reachable.
+    for (const name of ['New session', 'Export CSV']) {
+      const example = page.getByRole('main').getByRole('button', { name }).first();
+      await expect(example).toBeAttached();
+      await example.focus();
+      await expect(example).not.toBeFocused();
+    }
   });
 
   test('privacy lists what is processed and why, and is dated', async ({ page }) => {
@@ -81,11 +97,11 @@ test.describe('Public pages, signed out', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Home' }).click();
-    await expect(page).toHaveURL(/\/about$/);
+    await expect(page).toHaveURL(/\/$/);
 
     // And the header's Sign in, from a legal page.
     await page.goto('/terms');
-    await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+    await page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
   });
 
@@ -102,4 +118,20 @@ test.describe('Public pages, signed out', () => {
     await expect(page).toHaveURL(/\/privacy$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
   });
+});
+
+test('signed in, `/about` still shows the landing page and `/` opens the console', async ({
+  page,
+}) => {
+  const owner = await provisionedUser('landing');
+  await signInAs(page, owner.user);
+
+  await page.goto('/about');
+  await expect(
+    page.getByRole('heading', { level: 1, name: /Run coding agents on your machines/ }),
+  ).toBeVisible();
+
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/inbox/);
+  await owner.api.dispose();
 });
