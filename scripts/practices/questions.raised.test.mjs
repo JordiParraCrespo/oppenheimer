@@ -361,6 +361,12 @@ const RAISES = {
     ['scripts/practices/support/paths.mjs', ["  !path.includes('/hosts/') &&"]],
     [`${RUNNER}/arch/arch_test.go`, ['var allowedUnderNet = []string{"net/http", "os/exec"}']],
   ],
+  'command-to-a-host-can-come-twice': [
+    [`${RUNNER}/daemon/link_commands.go`, ['\t\tif subject.CommandID == "" {']],
+  ],
+  'terminal-bytes-stay-whole': [
+    [`${RUNNER}/sessions/adapters/terminal/attach.go`, ['\t\t\t\tatt.flow.Credit(n)']],
+  ],
   'next-vendor-is-one-class': [
     [
       HANDLER,

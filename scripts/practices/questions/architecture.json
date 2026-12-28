@@ -141,7 +141,7 @@
       "packages/shared/src/protocol/!(*.spec|samples|json-schema|compatibility).ts",
       "apps/api/src/{relay,links}/**/!(*.spec|*.spec-support|*.gen).ts",
       "apps/api/src/**/relay-*.adapter.ts",
-      "apps/runner/internal/{link,direct}/!(*_test|*.gen).go",
+      "apps/runner/internal/{daemon,direct,link}/!(*_test|*.gen).go",
       "apps/runner/internal/**/linkhandler/**/!(*_test).go"
     ],
     "adds": "commandId|CommandID|\\btype: '|\\bcase |[dD]ispatch|\\.[sS]end\\(",
@@ -152,7 +152,7 @@
     "rule": "packages/shared/AGENTS.md#What the link promises",
     "paths": [
       "apps/api/src/{relay,links}/**/!(*.spec|*.spec-support|*.gen).ts",
-      "apps/runner/internal/{link,direct}/!(*_test|*.gen).go",
+      "apps/runner/internal/{link,direct,sessions/adapters/terminal}/!(*_test|*.gen).go",
       "packages/go/ws/!(*_test).go"
     ],
     "adds": [
