@@ -3,8 +3,8 @@
 The Go counterpart of `packages/backend/*`: modules that a second Go
 service could use. The only service today, `apps/runner`, builds on all of
 them. One `go.work` at the repo root ties them together; each module also
-carries relative `replace` directives so it stays buildable and tidy-able on
-its own.
+carries a relative `replace` for every sibling it imports, so it stays
+buildable and tidy-able on its own.
 
 | Module       | npm name           | Purpose                                                                          |
 | ------------ | ------------------ | -------------------------------------------------------------------------------- |
