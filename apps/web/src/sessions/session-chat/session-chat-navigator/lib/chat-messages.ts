@@ -1,5 +1,4 @@
-import type { ChatTurn } from '@oppenheimer/frontend-consumer';
-import { answerTextOf, blocksOf } from '../../../lib/chat-blocks';
+import { answerTextOf, blocksOf, type ChatTurn } from '@oppenheimer/frontend-consumer';
 
 /** The preview draws three lines, so a long reply is cut well past them before its markdown is read. */
 const PREVIEW_CHARS = 600;
