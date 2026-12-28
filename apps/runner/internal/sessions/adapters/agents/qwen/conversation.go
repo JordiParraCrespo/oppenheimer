@@ -200,6 +200,9 @@ type record struct {
 	ToolCallResult struct {
 		CallID string `json:"callId"`
 		Status string `json:"status"`
+		// Display is what Qwen draws for the result, by tool: a text for
+		// most, the answers for a question.
+		Display json.RawMessage `json:"resultDisplay"`
 	} `json:"toolCallResult"`
 	SystemPayload struct {
 		SourceType  string  `json:"sourceType"`
@@ -305,6 +308,9 @@ func entry(raw []byte, max int) ([]byte, bool) {
 				continue
 			}
 			text, failed := response(part.FunctionResponse.Response)
+			if said, ok := answers(r.ToolCallResult.Display); ok && !failed {
+				text = said
+			}
 			cut, truncated := chat.Truncate(text, chat.ToolResultMax)
 			id := part.FunctionResponse.ID
 			if id == "" {
@@ -340,6 +346,30 @@ func response(raw json.RawMessage) (string, bool) {
 	return string(raw), false
 }
 
+// answers is what the person answered a question with, as the console reads an
+// AskUserQuestion's answers off its result: `{"answers":{"<question>":
+// "<answer>"}}`. The text Qwen gives the model names each by its short header,
+// which two questions may share; the display names it by the question
+// (0.28.4, 0.33.1).
+func answers(display json.RawMessage) (string, bool) {
+	var shown struct {
+		Type    string `json:"type"`
+		Answers []struct {
+			Question string `json:"question"`
+			Answer   string `json:"answer"`
+		} `json:"answers"`
+	}
+	if json.Unmarshal(display, &shown) != nil || shown.Type != "ask_user_question_answers" {
+		return "", false
+	}
+	given := map[string]string{}
+	for _, one := range shown.Answers {
+		given[one.Question] = one.Answer
+	}
+	said, err := json.Marshal(map[string]any{"answers": given})
+	return string(said), err == nil
+}
+
 // tool is a call as the chat knows it, by Qwen's tool names
 // (`ToolNames`), whose arguments are already Claude Code's for the files
 // (`file_path`, `old_string`, `new_string`); any other keeps its own name.
@@ -371,6 +401,10 @@ func tool(name string, args map[string]any) (string, map[string]any) {
 	case "web_search":
 		return "WebSearch", args
 	case "ask_user_question":
+		// The console answers a question in the agent's terminal, and types the
+		// keys of the dialog named here (`questionPickerOf`): Claude Code's
+		// unless one is.
+		args["dialog"] = "qwen"
 		return "AskUserQuestion", args
 	case "exit_plan_mode":
 		return "ExitPlanMode", args

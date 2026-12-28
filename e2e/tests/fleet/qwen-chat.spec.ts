@@ -162,3 +162,128 @@ test('a Qwen Code session starts qwen with its task, reads as the chat, live, an
   );
   await restarted.close();
 });
+
+// What breaks this: Qwen's question answered from the chat with Claude Code's
+// keys (they left a several-answer question open and put the second answer on
+// the first question), or an answered question that says it has no answer.
+test('a Qwen Code question is answered from the chat with the keys its own dialog takes, and keeps the answers', async ({
+  page,
+  request,
+}) => {
+  const up = await request.get(WEB_URL).then(
+    (response) => response.ok(),
+    () => false,
+  );
+  test.skip(!up, `the console is not running on ${WEB_URL}`);
+
+  const { api, user } = await signedUpContext('fleetqwenask');
+  await turnOnForEveryone(api, 'session_chat_view');
+  const installationId = await connectInstallation(api);
+  const [box] = await pairedHosts(api, 1, 'qwenask');
+  const sessionId = await createSession(api, box.id, installationId, {
+    agent: 'qwen',
+    launch: { model: 'qwen3.8-max', permission: 'ask' },
+    prompt: 'fix the empty wallet',
+  });
+  const terminal = await attach(api, sessionId);
+  await terminal.waitFor('QWEN-SHIM argv=', 120_000);
+
+  // "None", then Unit and Lint: `questionPickerOf('qwen')` types "2"; "1",
+  // Space, "3", Space, Enter; then Enter on the review. The shim's shell reads
+  // them raw, as the dialog does, and prints them back in hex.
+  const expected = '32' + '312033200d' + '0d';
+  terminal.send(
+    `stty raw -echo; printf 'READING\\n'; head -c ${expected.length / 2} > /tmp/qwen-keys-$$; stty sane; printf 'GOT:'; od -An -tx1 /tmp/qwen-keys-$$ | tr -d ' \\n'; echo\r`,
+  );
+  await terminal.waitFor('READING\n');
+
+  const total = 'Which total should an empty wallet have?';
+  const checks = 'Which checks should run?';
+  appendQwen(box.host, sessionId, [
+    {
+      type: 'assistant',
+      provenance: 'assistant_output',
+      model: 'qwen3.8-max',
+      message: {
+        role: 'model',
+        parts: [
+          {
+            functionCall: {
+              id: 'call_ask',
+              name: 'ask_user_question',
+              args: {
+                questions: [
+                  {
+                    question: total,
+                    header: 'Total',
+                    multiSelect: false,
+                    options: [
+                      { label: 'Zero', description: 'Adds up to 0' },
+                      { label: 'None', description: 'Shows a dash' },
+                    ],
+                  },
+                  {
+                    question: checks,
+                    header: 'Checks',
+                    multiSelect: true,
+                    options: [{ label: 'Unit' }, { label: 'Types' }, { label: 'Lint' }],
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      },
+    },
+  ]);
+
+  await signInAs(page, user);
+  await page.goto(`/sessions/${sessionId}`);
+  const toggle = page.getByRole('group', { name: 'How to read this session' });
+  await expect(toggle).toBeVisible({ timeout: 120_000 });
+  await toggle.getByRole('button', { name: 'Chat' }).click();
+  const picker = page.locator('[data-slot="question-panel"]');
+  await expect(picker).toContainText(total, { timeout: 15_000 });
+  await picker.getByRole('button', { name: 'None' }).click();
+  await expect(picker).toContainText(checks);
+  await picker.getByRole('button', { name: 'Unit' }).click();
+  await picker.getByRole('button', { name: 'Lint' }).click();
+  await picker.getByRole('button', { name: 'Submit answers' }).click();
+  await terminal.waitFor(`GOT:${expected}`);
+  await terminal.close();
+
+  appendQwen(box.host, sessionId, [
+    {
+      type: 'tool_result',
+      provenance: 'tool_result',
+      message: {
+        role: 'user',
+        parts: [
+          {
+            functionResponse: {
+              id: 'call_ask',
+              name: 'ask_user_question',
+              response: {
+                output:
+                  'User has provided the following answers:\n\n**Total**: None\n**Checks**: Unit, Lint',
+              },
+            },
+          },
+        ],
+      },
+      toolCallResult: {
+        callId: 'call_ask',
+        status: 'success',
+        resultDisplay: {
+          type: 'ask_user_question_answers',
+          answers: [
+            { question: total, answer: 'None' },
+            { question: checks, answer: 'Unit, Lint' },
+          ],
+        },
+      },
+    },
+  ]);
+  await expect(page.getByText('Unit, Lint')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('No answer read')).toHaveCount(0);
+});
