@@ -135,6 +135,7 @@ func (m *Manager) Status(ctx context.Context) (domain.Status, error) {
 	status.Detail = state
 	if status.Installed && m.user != "" {
 		if lingering, _ := m.commands.Run(ctx, "loginctl", "show-user", m.user, "--property=Linger"); !strings.Contains(lingering, "Linger=yes") {
+			status.StopsAtLogout = true
 			status.Detail = strings.TrimSpace(state + "; lingering is off, so the runner stops when you log out — run: loginctl enable-linger " + m.user)
 		}
 	}

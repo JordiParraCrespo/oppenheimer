@@ -6,10 +6,10 @@
 // layer that the table below allows; the bounded contexts live under
 // internal/ and may never import each other.
 //
-//   - `<ctx>/domain` imports only core/problem, auth/scope, the pure helpers
-//     core/wiretext and core/batch, and the scope catalog.
-//   - `<ctx>/app` adds auth (the Principal) and core — never an adapter,
-//     never another context.
+//   - `<ctx>/domain` imports only core/problem and the pure helpers
+//     core/wiretext and core/batch.
+//   - `<ctx>/app` adds the rest of core — never an adapter, never another
+//     context.
 //   - `<ctx>/adapters/*` import their own context's app and domain, the wire
 //     packages and any packages/go module — never another context, never the
 //     composition root.
@@ -19,13 +19,17 @@
 //   - A coding agent's folder, `sessions/adapters/agents/<agent>`, imports the
 //     contracts it is written to (agentContracts) and never another agent;
 //     the adapters that ask the agents (agentReaders) import their folders.
-//   - `<ctx>/module.go` wires only its own context.
+//   - `<ctx>/module.go` wires only its own context, and hands its link adapter
+//     out as a wire package's Route.
 //   - A test is held to its package's rules, except that it may import
 //     anything in its own context (the fakes, the adapters it drives) and any
 //     shared module.
-//   - `server` and `config` (the composition root) may import anything, and
-//     so may `cli`, which is the composition root of the subcommands.
-//   - `command` is the command line: it imports the composition roots and a
+//   - `cli` is the composition root and may import anything.
+//   - `daemon` is `runner run`: it is handed the contexts, so it imports their
+//     modules and services and never the composition root. `cli` builds it.
+//   - `layout` (where the runner keeps things) and `localapi` (what is said on
+//     its local socket) sit under both, and import neither.
+//   - `command` is the command line: it imports the composition root and a
 //     context's domain types, never an app or an adapter, and only
 //     `cmd/runner` imports it.
 package arch
@@ -49,7 +53,7 @@ const (
 // wire are the transport packages a context's link adapter speaks through.
 var wire = []string{"link", "direct"}
 
-var contexts = []string{"apikeys", "desktop", "devices", "host", "pairing", "ports", "service", "sessions", "telegram", "updates", "whatsapp"}
+var contexts = []string{"desktop", "devices", "host", "pairing", "ports", "service", "sessions", "telegram", "updates", "whatsapp"}
 
 const (
 	// agentFolders holds one package per coding agent.
@@ -58,7 +62,10 @@ const (
 
 // agentContracts are what an agent's folder is written to, each asked for by
 // the shared adapter it sits under.
-var agentContracts = []string{"sessions/adapters/agenttrust/trust", "sessions/adapters/transcript/chat"}
+var agentContracts = []string{
+	"sessions/adapters/agentmodel/setting", "sessions/adapters/agenttrust/trust",
+	"sessions/adapters/transcript/chat", "sessions/adapters/transcript/parts",
+}
 
 // agentReaders are the shared adapters that ask the coding agents.
 var agentReaders = []string{
@@ -69,14 +76,14 @@ var agentReaders = []string{
 // confined lists third-party modules only the named packages may import:
 // the adapters that own the systems they speak to. whatsmeow is an unofficial
 // WhatsApp client, and keeping it (and the SQLite driver its store needs) in
-// one adapter is what keeps replacing it one package's work. The transcript
-// adapter reads ZCode's and Hermes' conversations out of their SQLite databases.
+// one adapter is what keeps replacing it one package's work. Antigravity's,
+// Hermes' and ZCode's conversations are read out of their SQLite databases.
 // purego calls macOS frameworks from a binary built without cgo; only the
 // CoreGraphics pointer reader needs one.
 var confined = map[string][]string{
 	"github.com/ebitengine/purego": {"desktop/adapters/coregraphics"},
 	"go.mau.fi/":                   {"whatsapp/adapters/whatsmeow"},
-	"modernc.org/sqlite":           {"whatsapp/adapters/whatsmeow", "sessions/adapters/transcript"},
+	"modernc.org/sqlite":           {"whatsapp/adapters/whatsmeow", "sessions/adapters/agents/antigravity", "sessions/adapters/agents/hermes", "sessions/adapters/agents/zcode"},
 }
 
 func TestImportBoundaries(t *testing.T) {
@@ -141,15 +148,15 @@ func violatesShared(from, to string) string {
 	_, layer := split(from)
 	switch layer {
 	case "domain":
-		if to == "core/problem" || to == "auth/scope" || to == "core/wiretext" || to == "core/batch" {
+		if to == "core/problem" || to == "core/wiretext" || to == "core/batch" {
 			return ""
 		}
-		return "domain may only use core/problem, auth/scope, core/wiretext and core/batch from the shared toolkit"
+		return "domain may only use core/problem, core/wiretext and core/batch from the shared toolkit"
 	case "app":
-		if to == "auth" || to == "auth/scope" || strings.HasPrefix(to, "core/") {
+		if strings.HasPrefix(to, "core/") {
 			return ""
 		}
-		return "app may only use auth and core from the shared toolkit"
+		return "app may only use core from the shared toolkit"
 	}
 	return ""
 }
@@ -164,31 +171,43 @@ func violatesInternal(from, to string) string {
 		return "only cmd/runner may import the command line"
 
 	case from == "command":
-		if to == "command" || to == "cli" || to == "server" || to == "config" || (toCtx != "" && toLayer == "domain") {
+		if to == "command" || to == "cli" || to == "daemon" || (toCtx != "" && toLayer == "domain") {
 			return ""
 		}
-		return "the command line may only import the composition roots and a context's domain"
+		return "the command line may only import the composition root and a context's domain"
+
+	case from == "daemon" && to == "cli":
+		return "the daemon is handed what it runs on, and never imports the composition root"
+
+	case from == "doctor":
+		if to == "layout" || (toCtx != "" && (toLayer == "domain" || toLayer == "app")) {
+			return ""
+		}
+		return "the doctor reads the contexts through their use cases, and is run by whoever wires it"
+
+	case from == "layout" || from == "localapi":
+		if toCtx != "" && (toLayer == "domain" || toLayer == "app") {
+			return ""
+		}
+		return "layout and localapi sit under the composition root and the daemon, and import neither"
+
+	case fromCtx != "" && slices.Contains([]string{"cli", "daemon", "doctor", "layout", "localapi"}, to):
+		return "a context is handed what it needs by whoever wires it"
 
 	case isWire(from):
-		if isWire(to) || to == "scopes" || (toCtx != "" && toLayer == "domain") {
+		if isWire(to) || (toCtx != "" && toLayer == "domain") {
 			return ""
 		}
 		return "a wire package may only import another wire package and a context's domain"
 
 	case fromLayer == "domain":
-		if to == "scopes" {
-			return ""
-		}
 		return "domain must stay free of infrastructure"
 
 	case fromLayer == "app":
 		if toCtx == fromCtx && strings.HasSuffix(to, "/domain") {
 			return ""
 		}
-		if to == "scopes" {
-			return ""
-		}
-		return "app may only import its domain and the scope catalog"
+		return "app may only import its domain"
 
 	case strings.HasPrefix(fromLayer, "adapters/"):
 		if toCtx == fromCtx && !strings.Contains(strings.TrimPrefix(to, fromCtx+"/"), "adapters/") {
@@ -203,18 +222,11 @@ func violatesInternal(from, to string) string {
 		if strings.HasPrefix(to, agentFolders) && slices.Contains(agentReaders, from) {
 			return ""
 		}
-		if toCtx == fromCtx && strings.HasPrefix(to, fromCtx+"/adapters/ws") && strings.HasPrefix(from, fromCtx+"/adapters/http") {
-			// The REST adapter reuses the wire struct so both surfaces match.
-			return ""
-		}
-		if to == "scopes" {
-			return ""
-		}
 		return "adapters may only import their own context and the shared toolkit"
 
 	case fromLayer == "" && fromCtx != "":
 		// module.go: the context's own wiring.
-		if toCtx == fromCtx || to == "scopes" {
+		if toCtx == fromCtx || isWire(to) {
 			return ""
 		}
 		return "a module wires only its own context"
@@ -222,7 +234,7 @@ func violatesInternal(from, to string) string {
 	return ""
 }
 
-// split turns `apikeys/adapters/http` into ("apikeys", "adapters/http") and a
+// split turns `sessions/adapters/git` into ("sessions", "adapters/git") and a
 // non-context package into ("", "").
 func split(pkg string) (ctx, layer string) {
 	parts := strings.SplitN(pkg, "/", 2)

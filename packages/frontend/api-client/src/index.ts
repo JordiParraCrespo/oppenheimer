@@ -244,6 +244,8 @@ export type {
   GoogleCalendarConnectStartResponseDto,
   GoogleCalendarEventResponseDto,
   GoogleCalendarEventsResponseDto,
+  HostDiagnosisResponseDto,
+  HostFindingResponseDto,
   HostFolderEntryResponseDto,
   HostFolderSearchResponseDto,
   HostFoldersResponseDto,

@@ -1,0 +1,40 @@
+
+     + Thought: 180ms
+
+     Let me look.
+
+     ✓ Explore Task — Find the total
+       ↳ 576ms
+
+     ctrl+x down view subagents
+
+     Done with that.
+
+     ▣  Build · Claude Opus 5.6 · 1.9s
+
+  ┃
+  ┃  ask me
+  ┃
+
+     + Thought: 179ms
+
+     Let me look.
+
+  ┃
+  ┃  # Questions
+  ┃
+  ┃  Which total should an empty wallet have?
+  ┃  Zero
+  ┃
+
+     Done with that.
+
+     ▣  Build · Claude Opus 5.6 · 4.1s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · Claude Opus 5.6 Stand-in
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   /tmp/oc/app                                                                    8.4K (4%)  ctrl+p commands
+

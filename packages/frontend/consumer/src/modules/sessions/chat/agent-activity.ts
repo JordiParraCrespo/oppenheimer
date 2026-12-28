@@ -44,7 +44,7 @@ const HINT = /\s*·?\s*esc to interrupt\s*·?\s*/i;
 /**
  * Claude Code leaves its last spinner frame on screen when it stops to ask
  * (a permission, an edit, a numbered Yes / No). The same phrases the runner's
- * manifest reads as `blocked` (`manifests/claude.json`, `question`) say the
+ * manifest reads as `blocked` (`agents/claude/screen.json`, `question`) say the
  * line above them is not work in progress.
  */
 const ASKING = [

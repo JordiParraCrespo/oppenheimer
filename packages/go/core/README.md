@@ -30,6 +30,16 @@ only the standard library.
 
 - `New(w, Options)` — JSON or text handler at the given level, stamped with
   `service` and `version`.
+- `Rotating(stream, path, Rotation)` (darwin, linux): `stream` as a writer
+  that keeps `path` under a size and a few older files beside it, for a
+  process whose service manager appends to a file and never rotates it. A
+  stream that is not that file is left as it is.
+
+`crash/crash.go`
+
+- `Record(dir)` has the Go runtime write a crash of this process to `dir`,
+  and returns the one that ended the last process, once. `Kept(dir)` lists the
+  five kept. A process killed from outside leaves nothing.
 
 `filelock/filelock.go` (darwin, linux)
 
@@ -51,7 +61,9 @@ only the standard library.
 - `Write(path, data, mode)` replaces a file whole: a temporary file beside
   it, flushed to disk, then renamed over it. A power cut leaves the old
   content or the new one. `WriteUnflushed` skips the flush, only for a live
-  status that is rewritten within seconds and worth nothing after a reboot.
+  status that is rewritten within seconds and worth nothing after a reboot, or
+  a copy that is made again from files that are flushed. `SetAside(path)` moves
+  a file that could not be read to `<path>.damaged-<time>`.
 
 `retry/retry.go`
 
@@ -76,18 +88,18 @@ only the standard library.
 ## How to use it
 
 A bounded context declares its errors once and returns them with detail; the
-router renders them (from `apps/runner/internal/apikeys/domain/errors.go` and
-the composition root):
+router renders them (from `apps/runner/internal/updates/domain/errors.go` and
+the local socket):
 
 ```go
-var ErrScopeEscalation = problem.New("APIKEY_003", http.StatusForbidden, "Cannot grant scopes you do not hold")
+var ErrBlocked = problem.New("UPD_004", http.StatusConflict, "This host will not take that update")
 
-return ErrScopeEscalation.WithDetail("key holds %v", granted)
+return ErrBlocked.WithDetail("pinned to %s", pin)
 ```
 
 ```go
-problems := &problem.Writer{TypeBaseURL: cfg.ErrorTypeBaseURL, Logger: logger}
-logger := logging.New(os.Stdout, logging.Options{Level: cfg.LogLevel, Format: cfg.LogFormat, Service: "runner", Version: cfg.Version})
+logger := logging.New(out, logging.Options{Level: "info", Format: "text", Service: "runner", Version: version})
+problems := &problem.Writer{TypeBaseURL: errorTypeBaseURL, Logger: logger}
 ```
 
 ## How to run it

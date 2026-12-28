@@ -85,9 +85,8 @@ describe('loadEnv', () => {
     expect(result.applied).not.toContain('OPPENHEIMER_ENV_TEST_C');
   });
 
-  // The Go loader (`packages/go/config`) is held to the same file, so a parser
-  // upgrade that reads a value differently fails here before the two disagree.
-  it.each(dotenvCases)('reads as the Go loader does: $name', ({ file, values }) => {
+  // A parser upgrade that reads a value of an existing `.env` differently fails here.
+  it.each(dotenvCases)('reads a value as written: $name', ({ file, values }) => {
     write('.env', file, Object.keys(values));
 
     loadEnv({ cwd: root });

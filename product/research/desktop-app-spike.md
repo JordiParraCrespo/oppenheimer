@@ -18,7 +18,7 @@ console).
 - **The runner's local socket carries the terminal.** The runner already
   listens on `~/.oppenheimer/run/runner.sock`, 0600 in a 0700 directory, for
   the credential helper. The spike adds `GET /v1/sessions/{id}/attach`
-  there (`apps/runner/internal/cli/local_attach.go`): a WebSocket, binary
+  there (`apps/runner/internal/daemon/local_attach.go`): a WebSocket, binary
   frames PTY bytes both ways, text frames a resize. Only this account can
   dial it, which is the whole of its authorization.
 - **The console picks local first.** `LocalFirstSessionStream`

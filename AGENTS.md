@@ -7,9 +7,9 @@ you own (later: a VM), get sessions on it, each a git worktree with a tmux
 terminal running Claude Code or Codex, streamed to the browser through a
 control plane. The codebase is a Turborepo + pnpm monorepo started from the
 Flama full-stack starter. The MVP is `apps/api` (control plane), `apps/web`
-(the console), `apps/runner` (the host agent), `apps/docs` and `e2e`; that is
-what `pnpm dev:mvp` starts. Beyond the MVP are `apps/web-showcase`, the
-gallery of the web design system, `apps/extension`, a Chrome extension
+(the console), `apps/runner` (the host agent), `apps/docs` and `e2e`;
+`pnpm dev:mvp` starts the API and the console. Beyond the MVP are
+`apps/web-showcase`, the gallery of the web design system, `apps/extension`, a Chrome extension
 that tracks your Claude Code cloud sessions and tells you which need you,
 `apps/mobile`, the Expo app for 0.5 (a shell so far: sign-in and the tabs), and
 `apps/cli` and `apps/mcp`: `opp` and the MCP server, through which people,
@@ -61,7 +61,7 @@ packages/    agents-sdk (one turn of an agent, in a browser or Node; depends on 
              frontend/ core (kernel) · consumer (the console's domain) · web (platform kit) · mobile (Expo kit)
                        api-client (generated) · design-system/web (shadcn/ui + Base UI + Tailwind v4)
                        design-system/mobile (NativeWind + rn-primitives)
-             go/       core config httpx auth health ws postgres selfupdate execx
+             go/       core httpx ws selfupdate execx
 deploy/dev/  the dev deployment (README is the runbook) · docker/ Compose · .github/
 ```
 
@@ -73,7 +73,7 @@ agents-sdk → backend/agents · backend/* → api (ddd depends on nothing; agen
 translations → web, frontend/web, api (email copy via backend/i18n)
 design-system/web → web, web-showcase, frontend/web
 api-client → frontend/core, frontend/consumer · frontend/core → every frontend package, web
-frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → every go module · go/* → runner
+frontend/consumer, frontend/web → web · frontend/mobile, design-system/mobile → mobile · go/core → go/httpx · go/* → runner
 http-client → cli, mcp
 ```
 
@@ -192,7 +192,7 @@ rule with a cited line:
 ## Commands
 
 ```bash
-pnpm dev | pnpm dev:mvp   # Start all apps | the MVP
+pnpm dev | pnpm dev:mvp   # Start all apps | the API and the console
 pnpm build                # Build everything
 pnpm test                 # Unit tests
 pnpm test:integration     # Integration tests (needs Docker)

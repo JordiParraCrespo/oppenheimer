@@ -3,8 +3,14 @@ package transcript
 import (
 	"log/slog"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/antigravity"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/claude"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/codex"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/grok"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/hermes"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/opencode"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/qwen"
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/adapters/agents/zcode"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -48,30 +54,29 @@ type Options struct {
 // list of them. A new agent with a chat is a folder under `adapters/agents`
 // and a line here.
 func agentReaders(opts Options) map[domain.Agent]any {
-	agents := map[domain.Agent]any{domain.AgentOpenCode: openCodeAgent{owners: newOpenCodeOwners()}}
+	agents := map[domain.Agent]any{domain.AgentOpenCode: opencode.New()}
 	if opts.ClaudeProjects != "" {
-		agents[domain.AgentClaude] = claudeAgent{
-			claudeReader: claudeReader{projects: opts.ClaudeProjects, statusDir: opts.StatusDir, paths: newClaudePaths()},
-			questions:    &claudeQuestions{watches: map[string]*questionWatch{}},
-		}
+		agents[domain.AgentClaude] = claude.New(opts.ClaudeProjects, func(session string) string {
+			return ReportedConversation(opts.StatusDir, session)
+		})
 	}
 	if opts.CodexSessions != "" {
 		agents[domain.AgentCodex] = codex.New(opts.CodexSessions)
 	}
 	if opts.GrokSessions != "" {
-		agents[domain.AgentGrok] = grokSource{sessions: opts.GrokSessions}
+		agents[domain.AgentGrok] = grok.Conversations{Sessions: opts.GrokSessions}
 	}
 	if opts.QwenProjects != "" {
 		agents[domain.AgentQwen] = qwen.Conversations{Projects: opts.QwenProjects}
 	}
 	if opts.AntigravityHome != "" {
-		agents[domain.AgentAntigravity] = antigravitySource{home: opts.AntigravityHome}
+		agents[domain.AgentAntigravity] = antigravity.Conversations{Home: opts.AntigravityHome}
 	}
 	if opts.ZCodeDatabase != "" {
-		agents[domain.AgentZCode] = zcodeAgent{database: opts.ZCodeDatabase}
+		agents[domain.AgentZCode] = zcode.Conversations{Database: opts.ZCodeDatabase}
 	}
 	if opts.HermesState != "" {
-		agents[domain.AgentHermes] = hermesSource{db: opts.HermesState}
+		agents[domain.AgentHermes] = hermes.Conversations{State: opts.HermesState}
 	}
 	return agents
 }

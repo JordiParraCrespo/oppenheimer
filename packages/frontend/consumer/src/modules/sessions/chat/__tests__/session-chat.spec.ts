@@ -11,7 +11,7 @@ import type { ChatStep } from '../session-chat-types';
  * The chat view's reading of a Claude Code transcript: prompts open turns,
  * tool calls are classified and paired with their results, the CLI's own
  * lines stay out, and a reset starts over. The entries are the runner's
- * compacted lines (`claude_chat.go`), in Claude Code's own names.
+ * compacted lines (`agents/claude/entries.go`), in Claude Code's own names.
  */
 
 const user = (uuid: string, content: unknown, extra: Record<string, unknown> = {}) => ({
