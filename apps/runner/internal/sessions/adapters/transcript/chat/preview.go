@@ -63,7 +63,7 @@ func PreviewImage(raw json.RawMessage, budget int) *ImageSource {
 }
 
 // PreviewBytes is PreviewImage over an image's own bytes: a file an agent
-// shares (`shared.go`) is read off the disk, not out of a transcript.
+// shares (`transcript/shared.go`) is read off the disk, not out of a transcript.
 func PreviewBytes(data []byte, budget int) *ImageSource {
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || config.Width <= 0 || config.Height <= 0 || config.Width*config.Height > previewDecodeMax {

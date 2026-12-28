@@ -141,7 +141,7 @@ func (a *App) Unpair(ctx context.Context, in io.Reader, out io.Writer, account s
 }
 
 // channelOwnedBy reports whether a channel folder an older runner kept is
-// account's (LegacyChannelOwner).
+// account's (daemon.LegacyChannelOwner).
 func (a *App) channelOwnedBy(shared, account string) bool {
 	owner, _, ok := daemon.LegacyChannelOwner(a.Identities, shared)
 	return ok && owner == account

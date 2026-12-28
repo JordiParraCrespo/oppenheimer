@@ -57,7 +57,7 @@ type App struct {
 	Pairing *pairapp.Service
 	Service *svcapp.Service
 	// Preferences are the host's settings chosen from the console, as saved
-	// in config.json when New ran (preferences.go); setting reads them.
+	// in config.json when New ran (layout/preferences.go); setting reads them.
 	Preferences map[string]string
 	// Sessions is the worktree-plus-tmux lifecycle.
 	Sessions *sessionsapp.Service
@@ -69,7 +69,8 @@ type App struct {
 	// Updates is nil on a host that is not paired: the release URL and the
 	// channel come from the identity, so there is nothing to build from.
 	Updates *updapp.Service
-	// Recovery rolls a failed update back, paired or not (noteBoot).
+	// Recovery rolls a failed update back, paired or not
+	// (daemon/update_loop.go).
 	Recovery *updapp.Service
 	// Binaries is the versioned layout, exposed for `status`.
 	Binaries *updates.Binaries
@@ -79,7 +80,7 @@ type App struct {
 	// it makes after a create (CreateSession).
 	Worktrees *sessions.Worktrees
 	// ClaudeCloud starts a task in Claude Code's cloud with an account's own
-	// `claude` (link_cloud.go).
+	// `claude` (daemon/link_cloud.go).
 	ClaudeCloud func(account string, env []string) sessions.ClaudeCloud
 	// WorkFolder is the work folder's own bookkeeping: its layout file and
 	// the markers of the folders the runner makes there.

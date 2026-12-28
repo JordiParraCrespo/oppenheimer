@@ -1,10 +1,10 @@
 # packages/go — shared Go modules
 
-The Go counterpart of `packages/backend/*`: reusable modules every Go
-service in the monorepo builds on, each an interface plus implementations
-plus a constructor the service selects by config. One `go.work` at the repo
-root ties them together; each module also carries relative `replace`
-directives so it stays buildable and tidy-able on its own.
+The Go counterpart of `packages/backend/*`: modules that a second Go
+service could use. The only service today, `apps/runner`, builds on all of
+them. One `go.work` at the repo root ties them together; each module also
+carries relative `replace` directives so it stays buildable and tidy-able on
+its own.
 
 | Module       | npm name           | Purpose                                                                          |
 | ------------ | ------------------ | -------------------------------------------------------------------------------- |

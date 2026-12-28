@@ -50,8 +50,8 @@ var ErrUnpaired = errors.New("this host was unpaired by the control plane")
 // 410 says no more than "unpaired".
 var ErrWipe = errors.New("the control plane asked for this host to be cleaned up")
 
-// Handler is what the composition root supplies: what each control-plane
-// message does, and what happens when the link comes and goes.
+// Handler is what the daemon supplies: what each control-plane message does,
+// and what happens when the link comes and goes.
 type Handler interface {
 	// Hello builds the first frame's body for a fresh dial: host facts and the
 	// snapshot of what this runner holds.
@@ -89,7 +89,7 @@ type Options struct {
 	// Ping overrides the ping interval, for tests; the timeout is twice it.
 	Ping time.Duration
 	// OnUnpaired runs once, just before Run returns ErrUnpaired, so the
-	// composition root can record it where `runner status` will read it.
+	// daemon can record it where `runner status` will read it.
 	// wipe is the close's ErrWipe.
 	OnUnpaired func(wipe bool)
 }

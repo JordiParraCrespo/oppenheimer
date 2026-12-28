@@ -98,8 +98,11 @@ examples under `testdata/`. The reader is written to the contract in
 `sessions/adapters/transcript/chat`, one small interface per thing an agent can
 do, and trust to the one in `sessions/adapters/agenttrust/trust`. The shared
 adapters ask for those interfaces and name no agent, but for the one list each
-keeps in its `agents.go`. The agents move there one at a time: `internal/arch/agents_test.go` counts every
-place outside the folders that still names one, and a count can only go down.
+keeps in its `agents.go`. Every agent has its folder, and
+`internal/arch/agents_test.go` counts every place outside the folders that
+names an agent: a new one raises at most two of the counts, its tool's in
+`host/domain/facts.go` and its home's in `cli/agent_homes.go`, and no other
+goes up.
 
 ## The wire: the link and the direct path
 

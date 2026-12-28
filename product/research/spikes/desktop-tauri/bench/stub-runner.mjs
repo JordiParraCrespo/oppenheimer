@@ -1,4 +1,4 @@
-// A stand-in for the runner's local socket (`apps/runner/internal/cli/local_attach.go`),
+// A stand-in for the runner's local socket (`apps/runner/internal/daemon/local_attach.go`),
 // the same routes on a 0600 Unix socket, so both shells' bridges are measured
 // against the same peer with no tmux in the way: `GET /v1/sessions/{id}` and
 // `GET /v1/sessions/{id}/attach` (binary frames both ways, text frames a resize).
