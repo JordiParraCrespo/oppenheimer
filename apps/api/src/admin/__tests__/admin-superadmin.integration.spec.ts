@@ -127,6 +127,30 @@ describe('A superadmin’s account (integration)', () => {
     expect(await stateOf(superadmin.id)).toEqual(before);
   });
 
+  it('keeps its rights when an admin edits the roles it holds', async () => {
+    const roles: { id: string; permissions: object[] }[] = await api.dataSource.query(
+      `SELECT "id", "permissions" FROM "role"
+        WHERE "organizationId" IS NULL AND "name" IN ('superadmin', 'user', 'owner')`,
+    );
+    expect(roles).toHaveLength(3);
+
+    for (const { id, permissions } of roles) {
+      const body = {
+        permissions: [...permissions, { action: 'manage', subject: 'all', inverted: true }],
+      };
+      for (const [method, path] of [
+        ['PUT', `/api/v1/roles/${id}/permissions`],
+        ['PATCH', `/api/v1/roles/${id}`],
+      ]) {
+        expect(await call(path, { method, token: admin.sessionToken, body })).toMatchObject({
+          status: 403,
+          body: { code: 'ROLE_009' },
+        });
+      }
+    }
+    expect((await call('/api/v1/users', { token: superadmin.sessionToken })).status).toBe(200);
+  });
+
   it('can still be changed by another superadmin, and an admin can still change others', async () => {
     const other = await withRole('second-superadmin@example.com', 'superadmin');
     const person = await signUp('a-person@example.com');

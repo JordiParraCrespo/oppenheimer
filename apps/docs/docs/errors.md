@@ -173,6 +173,7 @@ the link expires after an hour, and the console's alert for this code offers
 | `ROLE_006` <a id="role_006" /> | A role belonging to another organization cannot be modified                 | 403  |
 | `ROLE_007` <a id="role_007" /> | A system role this deployment needs is not installed                        | 500  |
 | `ROLE_008` <a id="role_008" /> | A role is created inside an organization                                    | 400  |
+| `ROLE_009` <a id="role_009" /> | Only a superadmin can change what a superadmin may do                       | 403  |
 
 ## Authorization
 
