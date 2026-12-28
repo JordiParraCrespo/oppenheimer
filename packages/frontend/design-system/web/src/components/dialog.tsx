@@ -50,6 +50,14 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   );
 }
 
+type DialogSize = 'md' | 'form' | 'lg';
+
+const DIALOG_WIDTH: Record<DialogSize, string> = {
+  md: 'max-w-110',
+  form: 'max-w-135',
+  lg: 'max-w-160',
+};
+
 function DialogContent({
   className,
   children,
@@ -58,7 +66,7 @@ function DialogContent({
   closeLabel = 'Close',
   ...props
 }: DialogPrimitive.Popup.Props & {
-  size?: 'md' | 'form' | 'lg';
+  size?: DialogSize;
   showCloseButton?: boolean;
   closeLabel?: string;
 }) {
@@ -70,7 +78,7 @@ function DialogContent({
         data-size={size}
         className={cn(
           'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100svh-3rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-popover text-fg shadow-modal outline-none transition-[opacity,transform] duration-base ease-out data-starting-style:translate-y-[calc(-50%+4px)] data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:translate-y-[calc(-50%+4px)] data-ending-style:scale-[0.98] data-ending-style:opacity-0',
-          size === 'lg' ? 'max-w-160' : size === 'form' ? 'max-w-135' : 'max-w-110',
+          DIALOG_WIDTH[size],
           className,
         )}
         {...props}

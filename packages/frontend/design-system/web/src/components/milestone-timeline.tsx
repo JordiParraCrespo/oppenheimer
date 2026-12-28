@@ -182,6 +182,11 @@ function layout(rows: TimelineRow[], today: IsoDate, locale: string) {
   return { spans, weeks, months, todayX: xOf(now), width: xOf(end) + 40, xOf };
 }
 
+function diamondTone(lit: boolean, complete: boolean): string {
+  if (lit) return 'scale-120 border-fg bg-fg';
+  return complete ? 'border-fg-muted bg-fg-muted' : 'border-fg-muted bg-card';
+}
+
 /**
  * One milestone on its track: with a start, a band from its start day to its
  * due day (muted, in ink while lit); the diamond at its due day (open on the card,
@@ -248,7 +253,7 @@ function MilestoneMarker({
         <span
           className={cn(
             'size-2.5 rotate-45 border-[1.5px] transition-transform duration-instant ease-standard',
-            lit ? 'scale-120 border-fg bg-fg' : complete ? 'border-fg-muted bg-fg-muted' : 'border-fg-muted bg-card',
+            diamondTone(lit, complete),
           )}
         />
       </button>
@@ -450,7 +455,12 @@ function MilestoneTimeline({
                   tasksLabel={tasksLabel}
                   editLabel={onOpenMilestone ? (labels?.edit ?? 'Click to edit') : undefined}
                   onOpen={() => onOpenMilestone?.(m.id)}
-                  onHover={(on) => setHover((h) => (on ? m.id : h === m.id ? null : h))}
+                  onHover={(on) =>
+                    setHover((h) => {
+                      if (on) return m.id;
+                      return h === m.id ? null : h;
+                    })
+                  }
                 />
               ))}
             </div>
