@@ -51,6 +51,7 @@ func TestAChangeThatIsNotHeldIsSeen(t *testing.T) {
 		"cli/list.go": `package cli
 			func (a *App) listed() { a.changeHere(func() error { a.Sessions.RefreshAll(ctx); return nil }) }
 			func (a *App) ListSessions() { a.Sessions.RefreshAll(ctx) }`,
+		"cli/mcp.go": `package cli; var tools = []tool{{run: func(a *App) { a.Sessions.Stop(ctx, id) }}}`,
 		"cli/restart.go": `package cli
 			func wipe(view *sessionsapp.AccountSessions) { view.WipeAll(ctx) }
 			func restart(sessions *sessionsapp.Service) {
@@ -68,6 +69,7 @@ func TestAChangeThatIsNotHeldIsSeen(t *testing.T) {
 	want := []string{
 		"cli/accounts.go calls EndAll",
 		"cli/list.go calls RefreshAll",
+		"cli/mcp.go calls Stop",
 		"cli/restart.go calls WipeAll",
 		"cli/restart.go calls Restart",
 		"cli/stop.go calls Stop",
