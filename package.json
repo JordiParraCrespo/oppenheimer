@@ -16,7 +16,7 @@
     "check": "biome check --write --unsafe .",
     "check:biome-plugins": "biome lint --error-on-warnings biome-plugins/fixtures",
     "check:bundle": "node scripts/check-bundle-size.mjs",
-    "check:ci": "node --test scripts/ci/selection.test.mjs scripts/ci/plan.test.mjs scripts/ci/run.test.mjs",
+    "check:ci": "node --test scripts/ci/selection.test.mjs scripts/ci/plan.test.mjs scripts/ci/run.test.mjs scripts/ci/report-main.test.mjs",
     "check:api-structure": "node scripts/check-api-structure.mjs && node scripts/check-api-module-graph.mjs && node --test scripts/check-api-structure.test.mjs scripts/check-api-module-graph.test.mjs",
     "check:prompt-strings": "node scripts/check-prompt-strings.mjs && node --test scripts/check-prompt-strings.test.mjs",
     "check:comments": "node scripts/check-comments.mjs && node --test scripts/check-comments.test.mjs",
