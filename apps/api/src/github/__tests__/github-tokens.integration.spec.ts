@@ -133,7 +133,7 @@ describe('GitHub tokens schema (integration)', () => {
     if (saved === 'label_taken') throw new Error('label taken');
     expect((await tokens.findOneOwn(ANA, saved.id))?.stoppedShort).toBe(true);
 
-    await tokens.recordCheck(ANA, saved.id, token(ANA, 'x'));
+    await tokens.recordCheck(ANA, saved.id, token(ANA, 'cut'));
 
     expect((await tokens.findOneOwn(ANA, saved.id))?.stoppedShort).toBe(false);
   });
