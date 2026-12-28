@@ -104,7 +104,7 @@ export function betterAuthFields(failure: (cause: Error) => Error) {
 export interface BetterAuthFailure {
   /** Better Auth's own `SCREAMING_SNAKE_CASE` code, when it set one. */
   upstreamCode?: string;
-  /** Better Auth's English explanation, used as the problem `detail`. */
+  /** Better Auth's English explanation, kept for the log and never sent to the client. */
   message?: string;
   status: number;
 }
@@ -148,7 +148,7 @@ export function upstreamCodeOf(err: APIError): string | undefined {
  * documented `code`, like any `AppError`. A bare `HttpException` would not do:
  * `AllExceptionsFilter` reads no `code` off one, leaving a client nothing to
  * branch on. Better Auth's code becomes the `upstreamCode` extension member and
- * its message the problem `detail`.
+ * its English sentence stays out of the document, in `cause` and `upstreamMessage`.
  *
  * ```ts
  * const { raise } = namedCatalogErrors('Organization', OrganizationErrors);
@@ -167,7 +167,7 @@ export function betterAuthInvoker(
       if (err instanceof APIError) {
         const failure = readApiError(err);
         throw raise(mapper(failure), {
-          detail: failure.message,
+          upstreamMessage: failure.message,
           extensions: failure.upstreamCode ? { upstreamCode: failure.upstreamCode } : undefined,
           cause: err,
         });

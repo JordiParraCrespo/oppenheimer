@@ -190,7 +190,8 @@ export class GithubHttp {
         options.onStatus?.[status] ??
         (status === 401 ? options.unauthorized : GithubErrors.UPSTREAM_FAILED);
       throw githubErrorOf(named, {
-        detail: messageOf(errorBody) ?? 'GitHub answered this request with an error.',
+        detail: 'GitHub answered this request with an error.',
+        upstreamMessage: messageOf(errorBody),
         extensions: { upstreamStatus: status },
       });
     }

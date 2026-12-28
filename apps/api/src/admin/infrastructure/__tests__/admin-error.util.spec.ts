@@ -146,7 +146,8 @@ describe('invokeAdminApi', () => {
     expect(error.code).toBe(definition.code);
     expect(error.getStatus()).toBe(definition.httpStatus);
     expect(error.title).toBe(definition.message);
-    expect(error.detail).toBe(`Better Auth says ${code}`);
+    expect(error.detail).toBeUndefined();
+    expect(error.upstreamMessage).toBe(`Better Auth says ${code}`);
     expect(error.extensions).toEqual({ upstreamCode: code });
     expect(error.cause).toBe(upstream);
   });
@@ -181,7 +182,6 @@ describe('invokeAdminApi', () => {
       const plain = new AppError(
         mapAdminError({ upstreamCode: code, status: upstream.statusCode }),
         {
-          detail: `Better Auth says ${code}`,
           extensions: { upstreamCode: code },
           cause: upstream,
         },

@@ -10,6 +10,12 @@ export interface AppErrorOptions {
    * anything else that varies between occurrences here.
    */
   detail?: string;
+  /**
+   * The words of a system we do not run, when it refused the call. Never
+   * serialised to the client, whose `detail` is our own sentence: they are for
+   * a caller that works with that system and can act on them (a bot's tool).
+   */
+  upstreamMessage?: string;
   /** Extra members merged into the problem document (RFC 7807 §3.2). */
   extensions?: Record<string, unknown>;
   /** The underlying error, kept for logs — never serialised to the client. */
@@ -34,6 +40,8 @@ export class AppError extends HttpException {
   /** Stable summary of the problem type — the catalog message. */
   public readonly title: string;
   public readonly detail?: string;
+  /** What the system we called said, never serialised to the client. */
+  public readonly upstreamMessage?: string;
   /** Explicit problem type URI, when the catalog entry overrides the default. */
   public readonly type?: string;
   public readonly extensions: Record<string, unknown>;
@@ -53,6 +61,7 @@ export class AppError extends HttpException {
     this.code = error.code;
     this.title = error.message;
     this.detail = options.detail;
+    this.upstreamMessage = options.upstreamMessage;
     this.type = error.type;
     this.extensions = options.extensions ?? {};
     this.retryAfterSeconds = options.retryAfterSeconds;

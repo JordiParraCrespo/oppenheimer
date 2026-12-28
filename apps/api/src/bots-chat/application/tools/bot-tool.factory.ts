@@ -836,14 +836,16 @@ function failureOf(error: unknown): BotToolResult {
 /**
  * A failure in words the model can act on: a refusal's words, a system's
  * rate limit as a wait with its time (never the provider's own text, which
- * can name our cloud project), or our catalog's code, title and detail.
+ * can name our cloud project), or our catalog's code and title with what
+ * the system said, or else our detail.
  */
 export function describeToolFailure(error: unknown, now: Date = new Date()): string {
   if (error instanceof BotToolRefusal || error instanceof BotToolUnconfirmed) return error.message;
   const rateLimit = upstreamRateLimitOf(error);
   if (rateLimit && error instanceof AppError) return rateLimitedLine(error.code, rateLimit, now);
   if (error instanceof AppError) {
-    return `${error.code}: ${error.title}.${error.detail ? ` ${error.detail}` : ''}`;
+    const said = error.upstreamMessage ?? error.detail;
+    return `${error.code}: ${error.title}.${said ? ` ${said}` : ''}`;
   }
   if (error instanceof ExceptionBase) return `${error.code}: ${error.message}`;
   return promptText('core/tools-toolbox.describe-tool-failure');
