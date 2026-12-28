@@ -22,8 +22,12 @@ export interface ChatPermissionPrompt extends KeyedPermission {
   head: string | null;
   /** The lines between that and the question: the command, the file, the URL. */
   detail: string[];
-  /** The dialog is taller than the screen, so its first lines are not in `detail`. */
-  cut?: boolean;
+  /**
+   * Which lines of what it asks may be missing from `detail`: the first, of a
+   * dialog taller than the screen, or the last, of one the agent draws no
+   * taller than this. Null when it is all there.
+   */
+  cut?: 'top' | 'bottom' | null;
   options: PermissionOption[];
   /** A choice in the dialog before opened it, so it asks about that choice and not about the call. */
   step?: boolean;
@@ -167,17 +171,17 @@ export function readPermissionPrompt(
 
   const said: string[] = [];
   let over: string | null = null;
-  let cut = spec.detailAt === 'above';
+  let cut: 'top' | null = spec.detailAt === 'above' ? 'top' : null;
   if (spec.detailAt === 'below') {
     for (const raw of rows.slice(titleEnd + 1, first)) said.push(clean(raw));
   } else {
     for (let at = titleAt - 1; at >= 0; at--) {
       const raw = rows[at] ?? '';
       const above = rows[at - 1] ?? '';
-      // A banner too long for its row goes on at the edge, under an indented one.
-      if (DIALOG_TOP.test(raw) && !(spec.headOverRule && /^(?:\s|$)/u.test(above))) {
+      // A banner too long for its row goes on at the edge too, but not under a head.
+      if (DIALOG_TOP.test(raw) && (!spec.headOverRule || /^\p{L}/u.test(above))) {
         over = clean(above) || null;
-        cut = false;
+        cut = null;
         break;
       }
       if (!DOTTED.test(raw)) said.unshift(clean(raw));
@@ -260,7 +264,7 @@ const asksCommand = ({ title, head, detail }: ChatPermissionPrompt) =>
 
 /** What a dialog about a file or a page calls it. One about a tool is neither's, whatever its arguments name. */
 const FILE = /\b(?:file|files|edits?|write|create|changes)\b/iu;
-const LOOK = /\b(?:file|read|fetch|url|web|search|access)\b/iu;
+const LOOK = /\b(?:file|read|(?:web)?fetch|url|web|search|access)\b/iu;
 const TOOL = /\btools?\b/iu;
 
 /** Whether the dialog, by what it calls itself, can be about a call of this kind. */
@@ -319,6 +323,22 @@ function asksAbout(prompt: ChatPermissionPrompt, call: ChatToolCall): boolean {
   return bare([prompt.title, prompt.head ?? '', ...prompt.detail].join(' ')).includes(bare(target));
 }
 
+/** Whether the dialog draws the start of this command, and stops. */
+function goesOn(
+  prompt: ChatPermissionPrompt,
+  { kind, target, description }: ChatToolCall,
+): boolean {
+  const said = commandOf(prompt, description);
+  const command = bare(target ?? '');
+  return (
+    kind === 'command' &&
+    prompt.across === true &&
+    said !== '' &&
+    command !== said &&
+    command.startsWith(said)
+  );
+}
+
 /**
  * Which open call the dialog asks about, by its own words: an agent that
  * makes several calls at once asks about them one after another, in any
@@ -328,14 +348,14 @@ function asksAbout(prompt: ChatPermissionPrompt, call: ChatToolCall): boolean {
  */
 function askedCall(prompt: ChatPermissionPrompt, open: ChatToolCall[]): ChatToolCall | null {
   const [only] = open;
-  if (prompt.cut) {
+  if (prompt.cut === 'top') {
     if (only?.kind !== 'command' || open.length > 1) return null;
     const target = bare(only.target ?? '');
     return prompt.detail.every((line) => target.includes(bare(line))) ? only : null;
   }
   const calls = open.filter((call) => canBeAbout(prompt, call));
   if (prompt.detail.length === 0) return open.length === 1 ? (calls[0] ?? null) : null;
-  const named = calls.filter((call) => asksAbout(prompt, call));
+  const named = calls.filter((call) => asksAbout(prompt, call) || goesOn(prompt, call));
   const [first] = named;
   if (!first) return null;
   const same = named.every((call) => call.kind === 'command' && call.target === first.target);

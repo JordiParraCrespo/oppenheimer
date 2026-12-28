@@ -71,13 +71,17 @@ const endsWith = (rows: readonly Row[], hint: RegExp) =>
   rows.some((row) => hint.test(row.text)) &&
   rows.every((row) => row.text === '' || hint.test(row.text));
 
+/** The first row of the dialog `under` is in, whose bar runs down it without a break. */
+const topOver = (rows: readonly Row[], under: number) =>
+  lowest(rows.slice(0, under), (row) => row.raw === '') + 1;
+
 /**
  * The row its question is on: the first of the dialog's own, which its bar
  * runs down without a break, so a line of the command that reads like the
  * question hides nothing over it.
  */
 function titleOver(rows: readonly Row[], under: number, titles: readonly RegExp[]): number {
-  const top = lowest(rows.slice(0, under), (row) => row.raw === '') + 1;
+  const top = topOver(rows, under);
   const at = rows
     .slice(top, under)
     .findIndex((row) => titles.some((title) => title.test(row.text)));
@@ -160,6 +164,7 @@ export function readPermissionRow(
     })),
   );
   if (cursor < 0) return null;
+  const tall = rows.slice(topOver(rows, optionsAt)).filter(({ raw }) => raw !== '').length;
   const titled = rows[titleAt]?.text ?? '';
   const title = words(titled);
   const detail = rows
@@ -171,6 +176,7 @@ export function readPermissionRow(
     title,
     head: null,
     detail,
+    cut: tall >= spec.across.rows ? 'bottom' : null,
     options: found.map(({ column: _column, ...option }) => option),
     cursor,
     amendKey: null,

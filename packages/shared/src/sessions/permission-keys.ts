@@ -63,6 +63,8 @@ export interface PermissionPromptSpec {
     hint: RegExp;
     /** A line of the column the agent draws beside its dialog on a wide screen, which is cut off. */
     beside: RegExp;
+    /** The rows it is drawn in at most, its own blank ones too: one that tall may leave out its last lines. */
+    rows: number;
   };
   /** The titles of a dialog that a choice in the one before opened: it asks about that choice. */
   steps?: readonly RegExp[];
@@ -176,6 +178,9 @@ const ANTIGRAVITY: PermissionPromptSpec = {
  * `Allow always`, `Reject`, the cursor told only by its colour; the arrows go
  * round it and Enter takes the one under it. Escape refuses from anywhere.
  *
+ * It is 15 rows at most, on any screen, and says nothing of the lines of a
+ * command it leaves out.
+ *
  * Two choices open a dialog of their own. `Allow always` asks to confirm the
  * patterns it would allow until OpenCode is restarted, where Escape goes back.
  * Refusing a subagent's call opens a field, "Tell OpenCode what to do
@@ -193,7 +198,7 @@ const OPENCODE: PermissionPromptSpec = {
   ],
   amend: null,
   detailAt: 'below',
-  across: { hint: /⇆ select/, beside: /• OpenCode \d/ },
+  across: { hint: /⇆ select/, beside: /• OpenCode \d/, rows: 15 },
   steps: [/^△ Always allow$/, /^△ Reject permission$/],
   pastesNote: true,
   noteStep: { title: /^△ Reject permission$/, hint: /^enter confirm\s+esc cancel$/ },

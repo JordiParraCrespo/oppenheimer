@@ -682,6 +682,53 @@ describe('pendingPermission', () => {
     expect(askedOf([file], prompt)?.call).toBeNull();
   });
 
+  // What breaks this: OpenCode stops drawing a command at its dialog's last
+  // row, and the lines it left out are allowed unseen.
+  it('is the whole of a command OpenCode draws the start of', () => {
+    const lines = ['echo start', ...Array.from({ length: 6 }, (_, n) => `echo step ${n}`)];
+    const screen = [
+      '     ▣  Build · m',
+      '',
+      '  ┃',
+      '  ┃  △ Permission required',
+      '  ┃    # Shell command',
+      '  ┃',
+      ...lines.map((line, at) => (at === 0 ? `  ┃  $ ${line}` : `  ┃  ${line}`)),
+      '  ┃',
+      '  ┃',
+      '  ┃   Allow once   Allow always   Reject     ctrl+f fullscreen  ⇆ select  enter confirm',
+      '  ┃',
+      '',
+    ];
+    const prompt = readPermissionPrompt(openCode, screen, lit(screen, 'Allow once'));
+    const whole = run('t1', [...lines, 'rm -rf ~/work'].join('\n'));
+    const shown = run('t2', lines.join('\n'));
+    expect(prompt?.cut).toBe('bottom');
+    expect(askedOf([whole], prompt)?.call?.id).toBe('t1');
+    expect(askedOf([shown], prompt)?.call?.id).toBe('t2');
+    expect(askedOf([whole, shown], prompt)?.call).toBeNull();
+  });
+
+  // What breaks this: a banner wrapped on a phone ends the dialog there.
+  it('is the whole of a command whose banner wraps on a narrow screen', () => {
+    const banner = '─'.repeat(100);
+    const prompt = readPermissionPrompt(antigravity, [
+      'Command',
+      '─'.repeat(44),
+      'Requesting permission for:',
+      '   rm -rf ~/work',
+      `   # ${banner.slice(0, 39)}`,
+      banner.slice(0, 44),
+      banner.slice(0, 17),
+      '   git status',
+      'Run this command?',
+      '> 1. Yes, run command',
+      '  2. No, cancel',
+    ]);
+    const calls = [run('t1', `rm -rf ~/work\n# ${banner}\ngit status`), run('t2', 'git status')];
+    expect(askedOf(calls, prompt)?.call?.id).toBe('t1');
+  });
+
   // What breaks this: a script Antigravity folds is shown folded on the card
   // too, though the transcript has all of it.
   it('is the whole of a command whose dialog folds its last lines', () => {
@@ -702,7 +749,7 @@ describe('pendingPermission', () => {
       '> 1. Yes, run command',
       '  2. No, cancel',
     ]);
-    expect(cut).toMatchObject({ cut: true, detail: ['echo two', 'ls'] });
+    expect(cut).toMatchObject({ cut: 'top', detail: ['echo two', 'ls'] });
     const long = run('t1', 'rm -rf ~/work\necho two\nls');
     expect(askedOf([long, run('t2', 'ls')], cut)?.call).toBeNull();
     expect(askedOf([long], cut)?.call?.id).toBe('t1');
