@@ -485,7 +485,7 @@ func violatesInternal(from, to string) string {
 		if toCtx != "" && toLayer == "domain" {
 			return ""
 		}
-		return "config reads the variables that it is named, as Shell does, and imports no more than a context's domain"
+		return "config is handed the names of the variables to read, as Shell is, and imports no more than a context's domain"
 
 	case fromCtx != "" && slices.Contains([]string{"cli", "daemon", "doctor", "layout", "localapi"}, to):
 		return "a context is handed what it needs by whoever wires it"
