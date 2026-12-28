@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { Component, type ReactNode, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResizeObserverStub } from '@/__tests__/support/resize-observer';
@@ -12,7 +12,8 @@ import { ChatScroll, useSentGlide } from '../hooks/use-sent-glide';
  * the place of one drawn on send gliding it again, and a second send made
  * while the first is answering not gliding at all. Also: the scroll held only
  * once the browser drew the send, so the pane follows the growth first; and the
- * room sized from a drawn message that its stored one has replaced.
+ * room sized from a drawn message that its stored one has replaced, and the
+ * empty room still under the last line once the reader has scrolled past it.
  */
 
 let held = false;
@@ -81,8 +82,8 @@ function Harness({ sent }: { sent: string[] }) {
   );
 }
 
-/** A scroller 1000px tall inside a 300px window, read where the reader left it. */
-function measure(box: HTMLElement) {
+/** A scroller, 1000px tall unless told, inside a 300px window, read where the reader left it. */
+function measure(box: HTMLElement, height = () => 1000) {
   let top = 0;
   Object.defineProperty(box, 'scrollTop', {
     configurable: true,
@@ -91,7 +92,7 @@ function measure(box: HTMLElement) {
       top = value;
     },
   });
-  Object.defineProperty(box, 'scrollHeight', { configurable: true, get: () => 1000 });
+  Object.defineProperty(box, 'scrollHeight', { configurable: true, get: height });
   Object.defineProperty(box, 'clientHeight', { configurable: true, get: () => 300 });
 }
 
@@ -189,6 +190,37 @@ describe('useSentGlide', () => {
     expect(room.style.height).toBe('300px');
     view.rerender(<Harness sent={['m1', 'm2']} />);
     resize?.();
+    expect(room.style.height).toBe('300px');
+  });
+
+  it('gives the room back as the reader scrolls up, and keeps it for the glide itself', () => {
+    const view = render(<Harness sent={['m1']} />);
+    const box = view.getByTestId('scroller');
+    const room = view.getByTestId('room');
+    measure(box, () => 700 + (Number.parseFloat(room.style.height) || 0));
+    const scrollTo = (top: number) => {
+      box.scrollTop = top;
+      fireEvent.scroll(box);
+    };
+
+    view.rerender(<Harness sent={['m1', 'm2']} />);
+    fireEvent.scroll(box);
+    act(() => vi.advanceTimersByTime(400));
+    scrollTo(700);
+    expect(room.style.height).toBe('300px');
+
+    scrollTo(600);
+    expect(room.style.height).toBe('200px');
+    resize?.();
+    expect(room.style.height).toBe('200px');
+
+    scrollTo(300);
+    expect(room.style.height).toBe('0px');
+    scrollTo(400);
+    resize?.();
+    expect(room.style.height).toBe('0px');
+
+    view.rerender(<Harness sent={['m1', 'm2', 'm3']} />);
     expect(room.style.height).toBe('300px');
   });
 });
