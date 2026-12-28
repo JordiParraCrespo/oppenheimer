@@ -254,6 +254,7 @@ test('a file of a feature is what its kind directory says', () => {
     'features/things/lib/thing-order.test.ts': "test('orders', () => {});\n",
     'features/things/sections/index.tsx': "export { ThingList } from './thing-list';\n",
     'features/things/sections/ThingRows.tsx': 'export function ThingRows() {}\n',
+    'features/things/sections/thing_row.tsx': 'export function ThingRow() {}\n',
     'features/things/dialogs/edit-thing-dialog.tsx': 'export function EditThingDialog() {}\n',
     'features/things/screens/things-screen.tsx': 'export function ThingsScreen() {}\n',
     'features/things/sections/thing-section.tsx': 'export function ThingSection() {}\n',
@@ -284,6 +285,7 @@ test('a file of a feature is what its kind directory says', () => {
   says('lib/thing-order.test.ts', "a feature's specs are in its __tests__/");
   says('sections/index.tsx', 'no barrels inside a feature');
   says('sections/ThingRows.tsx', 'a file name is kebab-case');
+  says('sections/thing_row.tsx', 'a file name is kebab-case');
   for (const file of [
     'dialogs/edit-thing-dialog.tsx',
     'screens/things-screen.tsx',
@@ -530,6 +532,7 @@ test("a module's files are named in kebab-case, and its specs are in its __tests
   const { report } = check({
     ...THINGS_TABLE,
     'src/things/components/ThingRow.tsx': 'export function ThingRow() {}\n',
+    'src/things/components/thing_row.tsx': 'export function ThingRow() {}\n',
     'src/things/__tests__/thingRow.spec.tsx': "test('draws', () => {});\n",
     'src/things/__tests__/things-table.spec.tsx': "test('lists', () => {});\n",
     'src/things/components/thing-row.spec.tsx': "test('draws', () => {});\n",
@@ -540,9 +543,10 @@ test("a module's files are named in kebab-case, and its specs are in its __tests
     '__tests__/thingRow.spec.tsx: a file name is kebab-case',
     'components/ThingRow.tsx: a file name is kebab-case',
     "components/thing-row.spec.tsx: a module's specs are in its __tests__/",
+    'components/thing_row.tsx: a file name is kebab-case',
     "tables/things-table/lib/things-search.test.ts: a module's specs are in its __tests__/",
   ]);
-  assert.match(report, /: 4 problems/, report);
+  assert.match(report, /: 5 problems/, report);
 });
 
 test('units.cjs may name only a unit and files that are there', () => {
@@ -738,17 +742,26 @@ test("an app's lib/ holds that app's configuration only", () => {
   assert.match(report, /: 5 problems/, report);
 });
 
-test('an app file the kit already ships is reported', () => {
+test('an app file the kit already ships is reported, in both apps', () => {
   const { report } = check(
     { 'src/things/components/page-head.tsx': 'export function PageHead() {}\n' },
     {
+      ...onThePhone({
+        'features/things/components/tab-screen.tsx': 'export function TabScreen() {}\n',
+      }),
       'packages/frontend/web/src/layout/components/page-head.tsx':
         'export function PageHead() {}\n',
+      'packages/frontend/mobile/src/layout/components/tab-screen.tsx':
+        'export function TabScreen() {}\n',
     },
   );
   assert.match(
     report,
     /src\/things\/components\/page-head\.tsx: @oppenheimer\/frontend-web already ships page-head\.tsx/,
+  );
+  assert.match(
+    report,
+    /features\/things\/components\/tab-screen\.tsx: @oppenheimer\/frontend-mobile already ships tab-screen\.tsx/,
   );
 });
 
