@@ -46,7 +46,8 @@ import { requestFailedLog } from './request-failed.log';
  * only says how it completed. It is also reported (`ErrorReporter`): one we did
  * not foresee as an error, a curated one (an `AppError`, a framework 503) as a
  * warning grouped by its code, since its cause is usually a dependency rather
- * than our code.
+ * than our code. A 4xx is logged only when a system we do not run refused the
+ * call: its words are left out of the answer, so this line is where they are.
  */
 @Injectable()
 @Catch()
@@ -73,12 +74,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
       correlationId: RequestContextService.getCorrelationId(),
     });
 
+    const said = exception instanceof AppError ? exception.upstreamMessage : undefined;
     if (problem.status >= HttpStatus.INTERNAL_SERVER_ERROR) {
-      this.logger.error(requestFailedLog(problem, request), stackOf(exception));
+      this.logger.error(requestFailedLog(problem, request, said), stackOf(exception));
       recordFailureLogged(response);
       if (this.reporter?.enabled) {
         this.reporter.capture(exception, errorReportOf(exception, problem, request));
       }
+    } else if (said) {
+      this.logger.warn(requestFailedLog(problem, request, said));
     }
 
     recordErrorCode(response, problem.code);

@@ -1,14 +1,14 @@
-import type { TaskEntity } from '@oppenheimer/frontend-consumer';
+import {
+  type StartRepository,
+  type StartSessionValues,
+  type TaskEntity,
+  toStartSession,
+} from '@oppenheimer/frontend-consumer';
 import { useStartTaskSession } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { notifySuccess } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  type StartRepository,
-  type StartSessionValues,
-  toStartSession,
-} from '../../../lib/start-session';
 
 /**
  * Starting the session the form describes: a start closes the dialog and says

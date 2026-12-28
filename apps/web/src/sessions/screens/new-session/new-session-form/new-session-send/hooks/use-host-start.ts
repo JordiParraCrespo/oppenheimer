@@ -1,9 +1,9 @@
+import { toCreateInput } from '@oppenheimer/frontend-consumer';
 import {
   useCreateSession,
   useProjectGoneSnapshot,
   useUploadSessionAttachment,
 } from '@oppenheimer/frontend-consumer/react';
-import { toCreateInput } from '../../../../../lib/session-options';
 import { useNewSessionDraft } from '../../hooks/use-new-session-form';
 import type { useSendAttempt } from './use-send-attempt';
 

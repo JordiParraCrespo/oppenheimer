@@ -35,7 +35,10 @@ describe('takeMeterReports', () => {
     ]);
     expect(rest.map((e) => e.idempotencyKey)).toEqual(['k1']);
     expect(reports).toEqual([
-      { idempotencyKey: 'k2', payload: { tokens: [bucket(1, 5)], tools: [], limits: [] } },
+      {
+        idempotencyKey: 'k2',
+        payload: { counting: 1, tokens: [bucket(1, 5)], tools: [], limits: [] },
+      },
       { idempotencyKey: 'k3', refused: 'not a usage report' },
     ]);
   });
@@ -58,7 +61,12 @@ describe('takeMeterReports', () => {
     expect(reports).toEqual([
       {
         idempotencyKey: 'k1',
-        payload: { tokens: [bucket(2, 9)], tools: [{ ...tool, calls: 3, errors: 1 }], limits: [] },
+        payload: {
+          counting: 1,
+          tokens: [bucket(2, 9)],
+          tools: [{ ...tool, calls: 3, errors: 1 }],
+          limits: [],
+        },
       },
     ]);
   });

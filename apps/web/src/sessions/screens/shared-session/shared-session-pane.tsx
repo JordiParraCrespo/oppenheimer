@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSessionChat } from '../../hooks/use-session-chat';
-import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../../lib/chat-blocks';
+import { DEFAULT_SESSION_VIEW, type PaneReading, type SessionView } from '../../lib/chat-view';
 import { shareRefusalOf } from '../../lib/share-session';
 import { SessionChat } from '../../session-chat/session-chat';
 import { SharedEndsIn } from './shared-ends-in';

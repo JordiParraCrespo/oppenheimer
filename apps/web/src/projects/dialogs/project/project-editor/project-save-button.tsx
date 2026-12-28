@@ -1,7 +1,7 @@
 import { Button } from '@oppenheimer/design-system-web';
+import { type ProjectFormValues, projectBlock } from '@oppenheimer/frontend-consumer';
 import { type Control, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { type ProjectFormValues, projectBlock } from './lib/project-draft';
 
 /**
  * The project dialog's Save: off until the project is whole — a name, and a

@@ -1,5 +1,6 @@
+import { agentTakesTask } from '@oppenheimer/shared/agents';
 import { describe, expect, it } from 'vitest';
-import { takesTask, toAgentOptions } from '../lib/agent-options';
+import { toAgentOptions } from '../dialogs/start-session/lib/agent-options';
 
 /**
  * Start session's whole point is the task: an agent that takes none at launch
@@ -13,6 +14,6 @@ describe('the agents a task can start', () => {
     expect(ids).not.toContain('zcode');
     expect(ids).toContain('claude-code');
     expect(ids).toContain('shell');
-    expect(takesTask('muse')).toBe(false);
+    expect(agentTakesTask('muse')).toBe(false);
   });
 });

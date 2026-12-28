@@ -46,7 +46,7 @@ export const LINT_ONLY_PATHS = [
   /^scripts\/check-(api-module-graph|changesets|comments|duplication)(\.test)?\.mjs$/,
   /^scripts\/(module-layout|nested-ternaries|query-state-slots|react-effects|skeleton-shape|skeleton-slab-debt|ui-catalog)(\.test)?\.mjs$/,
   /^scripts\/(control-heights|control-height-debt|list-reads)(\.test)?\.mjs$/,
-  /^scripts\/(duplication-budget|nested-ternary-debt)\.json$/,
+  /^scripts\/duplication-budget\.json$/,
   /^knip\.backend\.json$/,
   /^scripts\/evals\//,
 ];
@@ -150,7 +150,6 @@ const AUDIT_PATHS = [
   /^scripts\/(check-frontend-structure|check-react-compiler)\.mjs$/,
   /^scripts\/(list-reads|query-state-slots|skeleton-shape|skeleton-slab-debt)\.mjs$/,
   /^scripts\/(module-layout|nested-ternaries|react-effects)\.mjs$/,
-  /^scripts\/nested-ternary-debt\.json$/,
   /^apps\/web\/\.dependency-cruiser\.cjs$/,
   /^packages\/tsconfig\/depcruise\//,
   /^packages\/frontend\/design-system\/web\/oxlint\.design\.json$/,

@@ -1,3 +1,4 @@
+import type { GithubListRead } from '../../../github/infrastructure/github-app.port';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { cut } from '../../domain/tools/bot-tool-text.policy';
 import { describeToolFailure } from '../tools/bot-tool.factory';
@@ -174,25 +175,31 @@ function describeFailingChecks(failing: PullRequestDetailView['checkCounts']['fa
   return [`Failing checks (${UNTRUSTED_NOTE}):`, untrusted(rows.join('\n'))];
 }
 
-export function describeFiles(files: PromiseSettledResult<PullRequestFileView[]>): string[] {
+export function describeFiles(
+  files: PromiseSettledResult<GithubListRead<PullRequestFileView>>,
+): string[] {
   if (files.status === 'rejected') {
     return [`Files: could not be read. ${describeToolFailure(files.reason)}`];
   }
-  if (files.value.length === 0) return ['Files: none changed.'];
-  const shown = files.value.slice(0, FILES_SHOWN).map((file) => {
+  const { items, stoppedShort } = files.value;
+  if (items.length === 0) return ['Files: none changed.'];
+  const shown = items.slice(0, FILES_SHOWN).map((file) => {
     const renamed = file.previousPath ? ` (from ${file.previousPath})` : '';
     return `- ${file.status} ${file.path}${renamed} +${file.additions} -${file.deletions}`;
   });
   const more =
-    files.value.length > FILES_SHOWN
+    items.length > FILES_SHOWN
       ? [
           promptText('github/tools.describe-files', {
             filesShown: String(FILES_SHOWN),
-            valueCount: String(files.value.length),
+            valueCount: String(items.length),
           }),
         ]
       : [];
-  return [`Files (${files.value.length}):`, ...shown, ...more];
+  const unread = stoppedShort
+    ? [promptText('github/tools.files-cut-short', { read: String(items.length) })]
+    : [];
+  return [`Files (${items.length}):`, ...shown, ...more, ...unread];
 }
 
 export function formatWait(seconds: number): string {

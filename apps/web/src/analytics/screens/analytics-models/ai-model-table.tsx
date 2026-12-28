@@ -1,9 +1,8 @@
 import { BarList, Panel } from '@oppenheimer/design-system-web';
-import type { Analytics } from '@oppenheimer/frontend-consumer';
-import { formatPoints, formatTokens, formatUsd } from '@oppenheimer/frontend-web';
+import { type Analytics, cacheHitRate } from '@oppenheimer/frontend-consumer';
+import { formatPoints, formatTokens, formatUsd, shareOf } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { cacheHitRate, percentOf } from '../../lib/ai-figures';
-import { shareOf } from '../../lib/analytics-view';
+import { percentOf } from '../../lib/ai-figures';
 import { agentLabelOf } from '../../lib/sessions-view';
 
 /**

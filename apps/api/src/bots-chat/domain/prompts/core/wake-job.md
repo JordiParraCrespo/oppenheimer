@@ -1,4 +1,4 @@
-<!-- A job the bot started on its host (`opp job start`, bot-homes.md §4.3) ended. The line that opens the turn it wakes the bot with is `opening`; then the turn is asked `ask-succeeded` or `ask-failed`. {{state}} is the runner's word (succeeded, failed, cancelled, timed_out, lost); {{exit}} is the `exit` fragment or empty; {{published}} is the `published` or `published-none` fragment; {{log}} is the end of its log, as it printed it. -->
+<!-- A job the bot started on its host (`opp job start`) ended. The line that opens the turn it wakes the bot with is `opening`; then the turn is asked `ask-succeeded` or `ask-failed`. {{state}} is the runner's word (succeeded, failed, cancelled, timed_out, lost); {{exit}} is the `exit` fragment or empty; {{published}} is the `published` or `published-none` fragment; {{log}} is the end of its log, as it printed it. -->
 
 <!-- fragment: opening -->
 

@@ -43,6 +43,7 @@ import { CalendarModule } from './calendar/calendar.module';
 import { CapabilitiesModule } from './capabilities/capabilities.module';
 import { CloudAgentsModule } from './cloud-agents/cloud-agents.module';
 import {
+  adminConfig,
   appConfig,
   automationsConfig,
   botsConfig,
@@ -109,6 +110,7 @@ import { WorkspaceEventsModule } from './workspace-events/workspace-events.modul
     ConfigModule.forRoot({
       isGlobal: true,
       load: [
+        adminConfig,
         appConfig,
         databaseConfig,
         redisConfig,

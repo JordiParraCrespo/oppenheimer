@@ -2,8 +2,10 @@ package qwen_test
 
 import (
 	"encoding/json"
+	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -248,5 +250,25 @@ func TestAQwenSessionFollowsTheConversationItMovedTo(t *testing.T) {
 		Created: created, Launch: domain.Launch{Conversation: conversation}}
 	if got := reader.CurrentConversation(folder); got != conversation {
 		t.Fatalf("in a shared folder, conversation = %q, want only the named one", got)
+	}
+}
+
+// An image sent to Qwen, which it keeps inline in the message, reaches the
+// chat as a picture; one it kept by address stays counted. Regression: "1
+// file attached" in place of the image.
+func TestAnImageSentToQwenReachesTheChatAsAPreview(t *testing.T) {
+	projects := t.TempDir()
+	line := `{"uuid":"u1","type":"user","provenance":"real_user","message":{"role":"user","parts":[{"text":"Match this"},` +
+		`{"inlineData":{"mimeType":"image/png","data":"` + chattest.Picture(t, 40, 10) + `"}},` +
+		`{"fileData":{"mimeType":"image/png","fileUri":"https://example.com/a.png"}}]}}`
+	writeConversation(t, projects, conversation, line+"\n", time.Now())
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{QwenProjects: projects}),
+		domain.Session{Agent: domain.AgentQwen, Place: domain.PlaceFolder, Folder: "/home/dev/src/app",
+			Launch: domain.Launch{Conversation: conversation}}, sink)
+
+	chattest.Eventually(t, "the message", func() bool { return len(sink.Entries()) == 1 })
+	if previews := chattest.Previews(t, sink.Entries()[0]); !slices.Equal(previews, []image.Point{{X: 40, Y: 10}, {}}) {
+		t.Fatalf("previews = %v, want the inline image's and none for the other", previews)
 	}
 }

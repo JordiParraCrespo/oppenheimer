@@ -1,9 +1,13 @@
 import { type StatusState, TASK_STATUS_STATE } from '@oppenheimer/design-system-web';
-import type { TaskEntity } from '@oppenheimer/frontend-consumer';
-import { type TaskSession, type TaskSessionState } from '@oppenheimer/frontend-consumer';
+import type {
+  TaskEntity,
+  TaskSession,
+  TaskSessionState,
+  TodoMark,
+  TodoPlace,
+} from '@oppenheimer/frontend-consumer';
 import type { TaskStatus } from '@oppenheimer/shared/schemas/task';
 import { SESSION_STATUS } from '../../../../lib/session-state';
-import type { TodoMark, TodoPlace } from '../../../../lib/todo';
 
 // Apart from `todo.ts`: the sidebar's count reads that file, and the design
 // system's dots would put the board's drag layer in the first load.

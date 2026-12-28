@@ -40,6 +40,11 @@ export class DeleteOwnAccountHttpController {
     description: 'The confirmation is not the account’s email',
     code: 'USER_003',
   })
+  @ApiProblemResponse({
+    status: 409,
+    description: 'A workspace that stays still has sessions or a GitHub connection of theirs',
+    code: 'USER_004',
+  })
   @ApiProblemResponse({ status: 429, description: 'Rate limit reached', code: 'RATE_001' })
   async deleteOwnAccount(
     @CurrentUser('id') userId: string,

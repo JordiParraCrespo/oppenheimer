@@ -1,8 +1,8 @@
 import { accountStorage, activeAccountStore } from '@oppenheimer/frontend-core';
 import { rememberFolder } from '@oppenheimer/frontend-web';
+import { defaultModelFor } from '@oppenheimer/shared/agents';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initialDraft, onlyFields, openDraft, rememberDraft } from '../lib/new-session-draft';
-import { defaultModelFor } from '../lib/session-options';
 
 // Device-local state is the tab's account's, kept under `<user id>:<key>`.
 activeAccountStore.setState({ accountId: 'account-1' });

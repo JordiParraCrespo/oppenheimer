@@ -10,6 +10,17 @@ const PLAN_LIMIT_RETENTION_BATCH = 500;
 
 const seconds = (unix: number) => new Date(unix * 1000).toISOString();
 
+/** The buckets a report says are empty, and the usage table they are in. */
+interface EmptiedBuckets {
+  table: 'session_token_usage' | 'session_tool_usage';
+  /** The key's last column: what `name` is matched on. */
+  nameColumn: 'model' | 'tool';
+  organizationId: string;
+  sessionId: string;
+  counting: number;
+  emptied: { source: string; hour: number; name: string }[];
+}
+
 @Injectable()
 export class SessionMeterRepository implements SessionMeterRepositoryPort {
   constructor(private readonly dataSource: DataSource) {}
@@ -21,38 +32,54 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
         [sessionId, hostId],
       );
       if (!session) return false;
-      await this.writeTokens(manager, session.organizationId, sessionId, report.tokens);
-      await this.writeTools(manager, session.organizationId, sessionId, report.tools);
+      await this.writeTokens(manager, session.organizationId, sessionId, report);
+      await this.writeTools(manager, session.organizationId, sessionId, report);
       await this.writeLimits(manager, hostId, session, report.limits);
       return true;
     });
   }
 
-  /** Q1 on PK_session_token_usage; a row moves only when a total grew. */
+  /**
+   * Q1 on PK_session_token_usage. Counted the same way, a row moves only when
+   * a total grew; counted a newer way, it is replaced, or removed by a zero.
+   */
   private async writeTokens(
     manager: EntityManager,
     organizationId: string,
     sessionId: string,
-    tokens: UsageReportedPayload['tokens'],
+    { counting, tokens: buckets }: UsageReportedPayload,
   ): Promise<void> {
+    await this.removeEmptied(manager, {
+      table: 'session_token_usage',
+      nameColumn: 'model',
+      organizationId,
+      sessionId,
+      counting,
+      emptied: buckets
+        .filter((b) => b.messages === 0)
+        .map((b) => ({ source: b.source, hour: b.hour, name: b.model })),
+    });
+    const tokens = buckets.filter((b) => b.messages > 0);
     if (tokens.length === 0) return;
     await manager.query(
       `INSERT INTO "session_token_usage" AS t
          ("organizationId", "sessionId", "source", "hourStart", "model",
-          "messages", "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens")
-       SELECT $1, $2, b.* FROM unnest(
+          "messages", "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens", "counting")
+       SELECT $1, $2, b.*, $11::smallint FROM unnest(
          $3::varchar[], $4::timestamptz[], $5::varchar[],
          $6::integer[], $7::bigint[], $8::bigint[], $9::bigint[], $10::bigint[]) AS b
        ON CONFLICT ON CONSTRAINT "PK_session_token_usage" DO UPDATE SET
-         "messages" = GREATEST(t."messages", EXCLUDED."messages"),
-         "inputTokens" = GREATEST(t."inputTokens", EXCLUDED."inputTokens"),
-         "outputTokens" = GREATEST(t."outputTokens", EXCLUDED."outputTokens"),
-         "cacheReadTokens" = GREATEST(t."cacheReadTokens", EXCLUDED."cacheReadTokens"),
-         "cacheWriteTokens" = GREATEST(t."cacheWriteTokens", EXCLUDED."cacheWriteTokens"),
+         "messages" = CASE WHEN EXCLUDED."counting" > t."counting" THEN EXCLUDED."messages" ELSE GREATEST(t."messages", EXCLUDED."messages") END,
+         "inputTokens" = CASE WHEN EXCLUDED."counting" > t."counting" THEN EXCLUDED."inputTokens" ELSE GREATEST(t."inputTokens", EXCLUDED."inputTokens") END,
+         "outputTokens" = CASE WHEN EXCLUDED."counting" > t."counting" THEN EXCLUDED."outputTokens" ELSE GREATEST(t."outputTokens", EXCLUDED."outputTokens") END,
+         "cacheReadTokens" = CASE WHEN EXCLUDED."counting" > t."counting" THEN EXCLUDED."cacheReadTokens" ELSE GREATEST(t."cacheReadTokens", EXCLUDED."cacheReadTokens") END,
+         "cacheWriteTokens" = CASE WHEN EXCLUDED."counting" > t."counting" THEN EXCLUDED."cacheWriteTokens" ELSE GREATEST(t."cacheWriteTokens", EXCLUDED."cacheWriteTokens") END,
+         "counting" = EXCLUDED."counting",
          "updatedAt" = now()
-       WHERE EXCLUDED."messages" > t."messages" OR EXCLUDED."inputTokens" > t."inputTokens"
+       WHERE EXCLUDED."counting" > t."counting" OR EXCLUDED."counting" = t."counting" AND (
+          EXCLUDED."messages" > t."messages" OR EXCLUDED."inputTokens" > t."inputTokens"
           OR EXCLUDED."outputTokens" > t."outputTokens" OR EXCLUDED."cacheReadTokens" > t."cacheReadTokens"
-          OR EXCLUDED."cacheWriteTokens" > t."cacheWriteTokens"`,
+          OR EXCLUDED."cacheWriteTokens" > t."cacheWriteTokens")`,
       [
         organizationId,
         sessionId,
@@ -64,32 +91,45 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
         tokens.map((b) => b.outputTokens),
         tokens.map((b) => b.cacheReadTokens),
         tokens.map((b) => b.cacheWriteTokens),
+        counting,
       ],
     );
   }
 
   /**
-   * Q1 on PK_session_tool_usage. `GREATEST` skips a null, so a report that
-   * does not say which calls failed never clears a count one did.
+   * Q1 on PK_session_tool_usage, as `writeTokens`. `GREATEST` skips a null, so
+   * a report that does not say which calls failed never clears a count one did.
    */
   private async writeTools(
     manager: EntityManager,
     organizationId: string,
     sessionId: string,
-    tools: UsageReportedPayload['tools'],
+    { counting, tools: buckets }: UsageReportedPayload,
   ): Promise<void> {
+    await this.removeEmptied(manager, {
+      table: 'session_tool_usage',
+      nameColumn: 'tool',
+      organizationId,
+      sessionId,
+      counting,
+      emptied: buckets
+        .filter((b) => b.calls === 0)
+        .map((b) => ({ source: b.source, hour: b.hour, name: b.tool })),
+    });
+    const tools = buckets.filter((b) => b.calls > 0);
     if (tools.length === 0) return;
     await manager.query(
       `INSERT INTO "session_tool_usage" AS t
-         ("organizationId", "sessionId", "source", "hourStart", "tool", "calls", "errors")
-       SELECT $1, $2, b.* FROM unnest(
+         ("organizationId", "sessionId", "source", "hourStart", "tool", "calls", "errors", "counting")
+       SELECT $1, $2, b.*, $8::smallint FROM unnest(
          $3::varchar[], $4::timestamptz[], $5::varchar[], $6::integer[], $7::integer[]) AS b
        ON CONFLICT ON CONSTRAINT "PK_session_tool_usage" DO UPDATE SET
-         "calls" = GREATEST(t."calls", EXCLUDED."calls"),
-         "errors" = GREATEST(t."errors", EXCLUDED."errors"),
+         "calls" = CASE WHEN EXCLUDED."counting" > t."counting" THEN EXCLUDED."calls" ELSE GREATEST(t."calls", EXCLUDED."calls") END,
+         "errors" = CASE WHEN EXCLUDED."counting" > t."counting" THEN EXCLUDED."errors" ELSE GREATEST(t."errors", EXCLUDED."errors") END,
+         "counting" = EXCLUDED."counting",
          "updatedAt" = now()
-       WHERE EXCLUDED."calls" > t."calls"
-          OR EXCLUDED."errors" > COALESCE(t."errors", -1)`,
+       WHERE EXCLUDED."counting" > t."counting" OR EXCLUDED."counting" = t."counting" AND (
+          EXCLUDED."calls" > t."calls" OR EXCLUDED."errors" > COALESCE(t."errors", -1))`,
       [
         organizationId,
         sessionId,
@@ -98,6 +138,32 @@ export class SessionMeterRepository implements SessionMeterRepositoryPort {
         tools.map((b) => b.tool),
         tools.map((b) => b.calls),
         tools.map((b) => b.errors ?? null),
+        counting,
+      ],
+    );
+  }
+
+  /**
+   * The stored buckets a newer way of counting found empty, by the usage
+   * table's primary key. One counted the same way or a newer one stays.
+   */
+  private async removeEmptied(
+    manager: EntityManager,
+    { table, nameColumn, organizationId, sessionId, counting, emptied }: EmptiedBuckets,
+  ): Promise<void> {
+    if (emptied.length === 0) return;
+    await manager.query(
+      `DELETE FROM "${table}" t
+        USING unnest($3::varchar[], $4::timestamptz[], $5::varchar[]) AS b("source", "hourStart", "name")
+        WHERE t."organizationId" = $1 AND t."sessionId" = $2 AND t."source" = b."source"
+          AND t."hourStart" = b."hourStart" AND t."${nameColumn}" = b."name" AND t."counting" < $6`,
+      [
+        organizationId,
+        sessionId,
+        emptied.map((b) => b.source),
+        emptied.map((b) => seconds(b.hour)),
+        emptied.map((b) => b.name),
+        counting,
       ],
     );
   }

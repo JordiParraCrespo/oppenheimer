@@ -77,7 +77,7 @@ function ArtifactCard({
         type: 'button',
         className: cn(
           FRAME,
-          'w-full text-left text-fg no-underline outline-none transition-colors duration-fast ease-standard hover:bg-card-hover hover:no-underline focus-visible:outline-2 focus-visible:outline-ring',
+          'w-full text-left text-fg no-underline transition-colors duration-fast ease-standard hover:bg-card-hover hover:no-underline focus-visible:outline-2 focus-visible:outline-ring',
           selected && 'border-primary bg-selected-surface hover:bg-selected-surface',
           className,
         ),

@@ -1,14 +1,9 @@
-import {
-  AgentMark,
-  ChatComposer,
-  ComposerFile,
-  ComposerStack,
-  FieldError,
-} from '@oppenheimer/design-system-web';
+import { AgentMark, ChatComposer, ComposerStack, FieldError } from '@oppenheimer/design-system-web';
 import {
   type ChatLimit,
   type ChatQueued,
   type ChatTodo,
+  openTasks,
   type SessionAgent,
   sessionAgentLabel,
 } from '@oppenheimer/frontend-consumer';
@@ -31,10 +26,10 @@ import type { HeldFile } from '../../hooks/use-held-files';
 import type { FileHandOff } from '../../lib/file-hand-off';
 import { refusalText } from '../../lib/session-files';
 import { ChatFilePicker } from './chat-file-picker';
+import { ChatHeldFiles } from './chat-held-files';
 import { ChatTasks } from './chat-tasks';
 import { type ChatSendResult, useChatMessage } from './hooks/use-chat-message';
 import { useSessionSlash } from './hooks/use-session-slash';
-import { openTasks } from './lib/chat-tasks';
 import { composerPlaceholder } from './lib/composer-placeholder';
 import { takesSuggestion } from './lib/suggestion-key';
 import { SessionSlashMenu } from './session-slash-menu';
@@ -59,8 +54,8 @@ import { SessionSlashMenu } from './session-slash-menu';
  * after the model, opening to the context in tokens (with Compact) and the
  * plan's usage limits (`ChatUsage`).
  *
- * **Files**, when the pane hands them in (`files`), wait as chips over the
- * field and go with the message (`useChatMessage`). A refused one is said
+ * **Files**, when the pane hands them in (`files`), wait over the
+ * field (`ChatHeldFiles`) and go with the message (`useChatMessage`). A refused one is said
  * under the field. A message may be files alone, except to an agent that sends
  * a file only with words (`filesNeedTextOf`, which `SessionChatSend` refuses
  * with the reason).
@@ -195,16 +190,13 @@ export function SessionChatComposer({
           onAttach={handOff ? () => picker.current?.click() : undefined}
           emoji={<ComposerEmojiButton draft={draft} setDraft={setDraft} />}
           attachments={
-            files.length > 0
-              ? files.map(({ id, file }) => (
-                  <ComposerFile
-                    key={id}
-                    name={file.name}
-                    removeLabel={t('sessions.chat.composer.removeAttachment', { name: file.name })}
-                    onRemove={() => message.release([id])}
-                  />
-                ))
-              : undefined
+            files.length > 0 ? (
+              <ChatHeldFiles
+                files={files}
+                sending={sending}
+                onRemove={(id) => message.release([id])}
+              />
+            ) : undefined
           }
           tools={
             agent ? (

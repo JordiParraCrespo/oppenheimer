@@ -7,8 +7,8 @@ import {
   PanelGrid,
 } from '@oppenheimer/design-system-web';
 import type { BotAnalytics } from '@oppenheimer/frontend-consumer';
+import { shareOf } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { shareOf } from '../../lib/analytics-view';
 import { calendarBars } from '../../lib/calendar-bars';
 
 /** The tones the origins take in the order they are drawn; past five they repeat. */

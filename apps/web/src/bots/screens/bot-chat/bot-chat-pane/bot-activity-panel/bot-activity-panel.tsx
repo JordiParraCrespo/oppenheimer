@@ -20,6 +20,12 @@ import {
   Terminal,
 } from '@oppenheimer/design-system-web/icons';
 import {
+  type WakeSummary,
+  wakeActivityOf,
+  wakeSummaryOf,
+  wakesNow,
+} from '@oppenheimer/frontend-consumer';
+import {
   useBotConversation,
   useBotFollowUps,
   useBotNextRoutines,
@@ -28,7 +34,7 @@ import { dateFormatter, ErrorAlert, useLocale } from '@oppenheimer/frontend-web'
 import { Duration } from '@oppenheimer/shared/time';
 import type * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { nowOf, shortWhen, summaryOf, type WakeSummary, wakeActivityOf } from './lib/wake-activity';
+import { shortWhen } from './lib/short-when';
 
 const MINUTE = Duration.minutes(1).toMilliseconds();
 
@@ -66,8 +72,8 @@ const SUMMARY_ROWS = 3;
 const WATCHED = { status: 'active', limit: 3 } as const;
 
 /**
- * What the bot is doing and what happened under the hood, beside its chat
- * (`product/design/bots/quiet-wakes.md`): Now (a wake running, or waiting
+ * What the bot is doing and what happened under the hood, beside its chat:
+ * Now (a wake running, or waiting
  * behind your conversation), Activity (the last day summed up, opening the
  * feed), Watching (what it promised to check back on) and Routines (the two
  * that run next, and how many more). Each section is left out when it has nothing to say. It reads
@@ -87,8 +93,8 @@ export function BotActivityPanel({ botId, onOpenFeed }: { botId: string; onOpenF
   const landed = conversation && followUpsRead.data && routinesRead.data;
 
   const items = conversation ? wakeActivityOf(conversation) : [];
-  const live = nowOf(items);
-  const summary = summaryOf(items, now);
+  const live = wakesNow(items);
+  const summary = wakeSummaryOf(items, now);
   const kinds = SUMMARY_ORDER.filter((key) => summary[key] > 0);
   const shown = kinds.length > SUMMARY_ROWS ? kinds.slice(0, SUMMARY_ROWS - 1) : kinds;
   const rest = kinds.slice(shown.length).reduce((sum, key) => sum + summary[key], 0);

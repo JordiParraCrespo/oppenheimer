@@ -114,6 +114,13 @@ function ApprovalActions({ className, ...props }: React.ComponentProps<typeof Vi
   return <View className={cn('flex-row items-center gap-2', className)} {...props} />;
 }
 
+const OUTCOME_TONE: Record<ApprovalStatus, string> = {
+  pending: 'text-ink-400',
+  approved: 'text-status-active',
+  rejected: 'text-status-ended',
+  expired: 'text-ink-400',
+};
+
 /**
  * What became of it, once it is no longer pending. Coloured from the root's
  * status so the two can never disagree.
@@ -125,11 +132,7 @@ function ApprovalOutcome({ className, ...props }: React.ComponentProps<typeof Te
     <Text
       className={cn(
         'text-sm',
-        status === 'approved'
-          ? 'text-status-active'
-          : status === 'rejected'
-            ? 'text-status-ended'
-            : 'text-ink-400',
+        OUTCOME_TONE[status],
         className,
       )}
       {...props}

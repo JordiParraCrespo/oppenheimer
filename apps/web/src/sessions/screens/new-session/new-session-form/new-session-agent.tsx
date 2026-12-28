@@ -1,3 +1,4 @@
+import { isHostCloud } from '@oppenheimer/frontend-consumer';
 import { useCloudAgentModels, useCloudAgentStatus } from '@oppenheimer/frontend-consumer/react';
 import {
   AgentSelect,
@@ -5,7 +6,7 @@ import {
   useModelFavourites,
   useStoredList,
 } from '@oppenheimer/frontend-web';
-import { isCodingAgentId } from '@oppenheimer/shared/agents';
+import { defaultModelFor, isCodingAgentId } from '@oppenheimer/shared/agents';
 import { CLOUD_AGENT_PROVIDERS } from '@oppenheimer/shared/schemas/cloud-agent';
 import { useNavigate } from '@tanstack/react-router';
 import { useController, useWatch } from 'react-hook-form';
@@ -13,8 +14,6 @@ import { useTranslation } from 'react-i18next';
 import { AGENT_CHOICES_KEY, withoutHidden } from '../../../lib/agent-choices';
 import {
   CLOUD_DEFAULT_MODEL,
-  defaultModelFor,
-  isHostCloud,
   toCloudAgentOption,
   toEngineAgents,
 } from '../../../lib/session-options';

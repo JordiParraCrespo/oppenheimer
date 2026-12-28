@@ -7,7 +7,12 @@ import {
   StatusDot,
   useDebouncedValue,
 } from '@oppenheimer/design-system-web';
-import { type ProjectEntity, sessionSearchOf } from '@oppenheimer/frontend-consumer';
+import {
+  type ProjectEntity,
+  projectStatusOf,
+  projectsWithOpenSessions,
+  sessionSearchOf,
+} from '@oppenheimer/frontend-consumer';
 import { useSessions, useSuspenseProjectFeed } from '@oppenheimer/frontend-consumer/react';
 import { CORE_CONFIG } from '@oppenheimer/frontend-core/config';
 import { BulkDeleteBar, ErrorAlert, LoadMore, useMultiSelection } from '@oppenheimer/frontend-web';
@@ -15,11 +20,7 @@ import { Link } from '@tanstack/react-router';
 import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeleteProjectsDialog } from '../../dialogs/delete-projects';
-import {
-  projectRepositoriesLine,
-  projectStatusOf,
-  projectsWithOpenSessions,
-} from '../../lib/project-list';
+import { projectRepositoriesLine } from '../../lib/project-list';
 
 const STATUS_KEY = {
   'needs-input': 'projects.list.status.needsInput',

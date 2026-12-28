@@ -12,6 +12,7 @@ import (
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
+	"github.com/jordiparracrespo/oppenheimer/packages/go/core/crash"
 )
 
 // attach opens a PTY for the id epoch's link allocated. Opening it runs tmux
@@ -48,10 +49,21 @@ func (h *Handler) attach(ctx context.Context, m link.SessionAttach, epoch uint64
 	if previous != nil {
 		previous.Stop()
 	}
-	go h.pump(readCtx, att)
-	go h.inputPump(readCtx, att)
-	go h.chat(readCtx, att)
-	go h.history(readCtx, att)
+	h.run(readCtx, att, "sending a terminal's output", h.pump)
+	h.run(readCtx, att, "typing into a terminal", h.inputPump)
+	h.run(readCtx, att, "following a session's chat", h.chat)
+	h.run(readCtx, att, "reading a terminal's history", h.history)
+}
+
+// run starts one of an attachment's loops. A bug in one closes the
+// attachment, and the browser attaches afresh: the others alone would leave a
+// terminal that shows but does not type, or the other way round.
+func (h *Handler) run(ctx context.Context, att *attachment, doing string, loop func(context.Context, *attachment)) {
+	crash.GoOr(doing, func() { loop(ctx, att) }, func(error) {
+		if h.release(att) {
+			h.closeAttachment(att, "the runner failed "+doing)
+		}
+	})
 }
 
 // historyWait bounds one scrollback read: tmux answers in milliseconds, and

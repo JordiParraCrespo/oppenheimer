@@ -91,6 +91,18 @@ function ComposerStackAction({
 
 type ComposerTask = { id: string; label: React.ReactNode; state: 'done' | 'running' | 'todo' };
 
+const TASK_MARK_TONE: Record<ComposerTask['state'], string> = {
+  done: 'text-success',
+  running: 'text-fg',
+  todo: 'text-fg-subtle',
+};
+
+const TASK_LABEL_TONE: Record<ComposerTask['state'], string> = {
+  done: 'text-fg-subtle line-through',
+  running: 'text-fg',
+  todo: 'text-fg-muted',
+};
+
 function ComposerTaskList({
   tasks,
   foot,
@@ -109,7 +121,7 @@ function ComposerTaskList({
             <span
               className={cn(
                 'flex items-center gap-1.5 pt-0.5',
-                task.state === 'done' ? 'text-success' : task.state === 'running' ? 'text-fg' : 'text-fg-subtle',
+                TASK_MARK_TONE[task.state],
               )}
             >
               <span aria-hidden className="flex w-3.5 justify-center">
@@ -122,7 +134,7 @@ function ComposerTaskList({
             <span
               className={cn(
                 'flex-1 leading-[1.45]',
-                task.state === 'done' ? 'text-fg-subtle line-through' : task.state === 'running' ? 'text-fg' : 'text-fg-muted',
+                TASK_LABEL_TONE[task.state],
               )}
             >
               {task.label}

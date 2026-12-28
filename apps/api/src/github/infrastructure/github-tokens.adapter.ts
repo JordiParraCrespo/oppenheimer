@@ -59,6 +59,7 @@ export class GithubTokensAdapter implements GithubTokensPort {
       scopes: headers.get('x-oauth-scopes'),
       expiresAt: expiryOf(headers.get('github-authentication-token-expiration')),
       repositories: repositories.items.slice(0, MAX_TOKEN_REPOSITORIES).map(toRepository),
+      stoppedShort: repositories.stoppedShort,
     };
   }
 }

@@ -164,6 +164,16 @@ export interface WorkSessionRepositoryPort {
   findUnresolvedForHostForMachine(hostId: string): Promise<HostSessionRow[]>;
 
   /**
+   * The host's unresolved sessions with a stop still owed (`stopOwedSince`),
+   * and those that read stopped among the ones it says it runs, unscoped for
+   * the same reason. Read on every heartbeat, and nearly always empty.
+   */
+  findStoppedToSettleForMachine(
+    hostId: string,
+    heldSessionIds: readonly string[],
+  ): Promise<WorkSessionEntity[]>;
+
+  /**
    * The sessions on a host whose agent is up — neither resolved nor stopped —
    * unscoped, because the caller is the host's own lifecycle rather than a
    * person: removing a machine stops whatever runs on it, whichever workspace
@@ -222,6 +232,12 @@ export interface WorkSessionRepositoryPort {
   eraseWorkspace(organizationId: string): Promise<void>;
 
   /**
+   * Whether a session names `userId` as who started it, or ran on a host of
+   * theirs, whoever started it, in any workspace but `organizationIds`. Unscoped: it is asked for deleting the account.
+   */
+  namesUserOutside(userId: string, organizationIds: readonly string[]): Promise<boolean>;
+
+  /**
    * Insert the session, its checkouts and its first log entries in one transaction,
    * unless the caller's `Idempotency-Key` already created it or its project or host
    * went out from under it. `created: false, refused: null` is the retry after a
@@ -270,6 +286,18 @@ export interface WorkSessionRepositoryPort {
     events: NewSessionEvent[],
     holds: (fold: SessionFold, latestTurn: SessionTurnFold | null) => boolean,
   ): Promise<SessionAppendOutcome | null>;
+
+  /**
+   * Runs `send` under the session's lock, only while the stop owed since `since`
+   * still is, and says whether it was sent. A restart takes the owed stop's place under the
+   * same lock before it is sent to the host, so the stop it replaced never follows it
+   * there. `send` queues on the host's link and must not touch the session's row.
+   */
+  whileStopOwed(
+    session: WorkSessionEntity,
+    since: Date,
+    send: () => Promise<boolean>,
+  ): Promise<boolean>;
 
   /**
    * Records a title from the conversation, only while, under the session's

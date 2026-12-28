@@ -175,7 +175,7 @@ type Event = {
     usage?: {
       input_tokens?: number;
       output_tokens?: number;
-      input_tokens_details?: { cached_tokens?: number };
+      input_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number };
     };
     incomplete_details?: { reason?: string } | null;
     error?: WireError | null;
@@ -268,4 +268,5 @@ function addUsage(builder: MessageBuilder, usage: NonNullable<Event['response']>
   builder.usage.inputTokens = usage.input_tokens ?? 0;
   builder.usage.outputTokens = usage.output_tokens ?? 0;
   builder.usage.cacheReadTokens = usage.input_tokens_details?.cached_tokens ?? 0;
+  builder.usage.cacheWriteTokens = usage.input_tokens_details?.cache_write_tokens ?? 0;
 }

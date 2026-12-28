@@ -82,7 +82,7 @@ function CalendarMiniMonth({
                 aria-label={longDay.format(new Date(`${day.iso}T00:00`))}
                 aria-current={isToday ? 'date' : undefined}
                 onClick={() => onPickDay?.(day.iso)}
-                className="group/day relative rounded-pill outline-none focus-visible:outline-2 focus-visible:outline-ring"
+                className="group/day relative rounded-pill focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <DayNumber
                   day={day}
@@ -99,7 +99,7 @@ function CalendarMiniMonth({
                     aria-hidden
                     className={cn(
                       'absolute bottom-[3px] left-1/2 size-[3px] -translate-x-1/2 rounded-pill',
-                      isToday ? 'bg-primary-foreground' : day.inMonth ? 'bg-fg-muted' : 'bg-fg-subtle',
+                      markTone(isToday, day.inMonth),
                     )}
                   />
                 ) : null}
@@ -112,13 +112,20 @@ function CalendarMiniMonth({
   );
 }
 
+/** The ink of the dot under a day with something on it, against the ground the day sits on. */
+function markTone(isToday: boolean, inMonth: boolean): string {
+  if (isToday) return 'bg-primary-foreground';
+  if (inMonth) return 'bg-fg-muted';
+  return 'bg-fg-subtle';
+}
+
 function MonthStep({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="flex size-(--control-h-sm) items-center justify-center rounded-pill text-fg-muted outline-none transition-colors duration-instant ease-standard hover:bg-hover-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex size-(--control-h-sm) items-center justify-center rounded-pill text-fg-muted transition-colors duration-instant ease-standard hover:bg-hover-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
     >
       {children}
     </button>
@@ -168,7 +175,7 @@ function CalendarUpNext({
                 type="button"
                 onClick={() => onOpen?.(entry.id)}
                 className={cn(
-                  'relative flex w-full min-w-0 flex-col gap-0.5 overflow-hidden rounded-lg border border-border-subtle bg-card py-3 pr-3 pl-5 text-left outline-none transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring',
+                  'relative flex w-full min-w-0 flex-col gap-0.5 overflow-hidden rounded-lg border border-border-subtle bg-card py-3 pr-3 pl-5 text-left transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-ring',
                   toneClass(entry),
                 )}
               >

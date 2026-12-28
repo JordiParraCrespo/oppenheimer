@@ -1,6 +1,7 @@
 /** The translate function the product package's word helpers take, so it need not install i18next itself. */
 export type { TFunction } from 'i18next';
 export { daysBetween, nearDay, todayIn } from './calendar-day';
+export { changedFields } from './changed-fields';
 export type { CoreModuleConfig } from './core.module';
 export { assignProps } from './entity-props';
 export {

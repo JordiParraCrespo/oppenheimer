@@ -56,3 +56,26 @@ describe('opp sessions restart', () => {
     expect(error.message).toContain('the restart did not reach it');
   });
 });
+
+/** A stop that missed its host used to print the same line as one that landed. */
+describe('opp sessions stop', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    [['host_offline'], true],
+    [[], false],
+  ])('says whether the host was there to hear it (hints %j)', async (hints, away) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(restarted(hints)));
+    const said: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => said.push(String(chunk)) > 0);
+    vi.spyOn(console, 'log').mockImplementation((...line) => void said.push(line.join(' ')));
+
+    await run('sessions', 'stop', SESSION_ID);
+
+    expect(said.join('')).toContain('Stopped Fix login');
+    expect(said.join('').includes('host is offline')).toBe(away);
+  });
+});

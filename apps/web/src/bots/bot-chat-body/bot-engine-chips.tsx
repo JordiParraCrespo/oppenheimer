@@ -1,15 +1,10 @@
 import { AgentModelSelect } from '@oppenheimer/design-system-web';
+import { botEffort } from '@oppenheimer/frontend-consumer';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type { BotProvider } from '@oppenheimer/shared/schemas/bot';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  botEffort,
-  botEngineValue,
-  botProviderOptions,
-  effortStops,
-  providerOfMark,
-} from '../lib/bot-engine';
+import { botEngineValue, botProviderOptions, effortStops, providerOfMark } from '../lib/bot-engine';
 
 /**
  * The composer's engine, for a bot: the models of the providers the

@@ -50,7 +50,7 @@ export class CreateSessionHttpController {
   @ApiOperation({
     summary: 'Start a session',
     description:
-      'A new worktree: repositories, each with the branch its checkout is created from; the agent is launched in the first unless `cwdGithubRepoId` says otherwise. There is no branch field: the control plane names the working branch (`sessionBranchName`) and each checkout on the response carries it. Or a folder already on the host (`folder`, an absolute path, never with `checkouts`), where nothing is cloned or written (`product/design/sessions/session-places.md`). Without a `projectId` the session lands in the workspace’s Unassigned project (`product/design/foundations/control-plane.md`). With `teleport`, a Claude Code cloud session’s id, the agent continues that cloud session in the new worktree (`claude --teleport`) instead of starting a conversation; it takes one checkout and no `prompt`.',
+      'A new worktree: repositories, each with the branch its checkout is created from; the agent is launched in the first unless `cwdGithubRepoId` says otherwise. There is no branch field: the control plane names the working branch (`sessionBranchName`) and each checkout on the response carries it. Or a folder already on the host (`folder`, an absolute path, never with `checkouts`), where nothing is cloned or written. Without a `projectId` the session lands in the workspace’s Unassigned project. With `teleport`, a Claude Code cloud session’s id, the agent continues that cloud session in the new worktree (`claude --teleport`) instead of starting a conversation; it takes one checkout and no `prompt`.',
   })
   @ApiHeader({
     name: 'Idempotency-Key',
@@ -65,11 +65,7 @@ export class CreateSessionHttpController {
     description: 'That repository is not one this GitHub installation covers',
     code: 'GITHUB_010',
   })
-  @ApiProblemResponse({
-    status: 409,
-    description: 'That project is archived',
-    code: 'SESSIONS_006',
-  })
+  @ApiProblemResponse({ status: 409, description: 'The project is archived', code: 'SESSIONS_006' })
   @ApiProblemResponse({
     status: 409,
     description: "The host's runner predates the agent or a launch option it asks for",
@@ -82,6 +78,7 @@ export class CreateSessionHttpController {
     code: 'SESSIONS_017',
   })
   @ApiProblemResponse({ status: 410, description: 'Attachment gone', code: 'SESSIONS_019' })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'SESSIONS_002' })
   @ApiProblemResponse({ status: 429, description: 'Rate limit', code: ['RATE_001', 'GITHUB_015'] })
   async create(
     @CurrentAccessScope() scope: AccessScope,

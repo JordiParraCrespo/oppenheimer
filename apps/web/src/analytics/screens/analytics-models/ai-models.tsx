@@ -9,6 +9,7 @@ import {
   PanelGrid,
 } from '@oppenheimer/design-system-web';
 import { Cpu } from '@oppenheimer/design-system-web/icons';
+import { cacheHitRate } from '@oppenheimer/frontend-consumer';
 import { useSuspenseAnalytics } from '@oppenheimer/frontend-consumer/react';
 import {
   ErrorAlert,
@@ -19,6 +20,7 @@ import {
   modelSeriesOf,
   niceTicks,
   peakOf,
+  shareOf,
   useLocale,
   weeklyPoints,
 } from '@oppenheimer/frontend-web';
@@ -27,8 +29,7 @@ import { useTranslation } from 'react-i18next';
 import { AiPageMeta } from '../../ai-page-meta/ai-page-meta';
 import { AnalyticsTile } from '../../components/analytics-tile';
 import { useAnalyticsQuery } from '../../hooks/use-analytics-query';
-import { cacheHitRate, gapPoints, percentOf } from '../../lib/ai-figures';
-import { shareOf } from '../../lib/analytics-view';
+import { gapPoints, percentOf } from '../../lib/ai-figures';
 import { MODEL_FIGURES as FIGURES } from '../../lib/kpi-figures';
 import { AiModelTable } from './ai-model-table';
 

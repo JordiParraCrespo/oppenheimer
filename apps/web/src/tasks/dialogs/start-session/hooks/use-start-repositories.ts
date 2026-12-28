@@ -1,4 +1,8 @@
-import { type ProjectEntity, parseRepositoryKey } from '@oppenheimer/frontend-consumer';
+import {
+  type ProjectEntity,
+  parseRepositoryKey,
+  startRepositories,
+} from '@oppenheimer/frontend-consumer';
 import {
   useInstallationRepositoriesFor,
   useInstallations,
@@ -7,7 +11,7 @@ import {
 } from '@oppenheimer/frontend-consumer/react';
 import { useManageRepositoryAccess } from '@oppenheimer/frontend-web';
 import { useState } from 'react';
-import { repositoriesStatusOf, startRepositories } from '../../../lib/start-session';
+import { repositoriesStatusOf } from '../lib/start-session';
 
 /**
  * The repositories a session can start from, as the chip takes them: the

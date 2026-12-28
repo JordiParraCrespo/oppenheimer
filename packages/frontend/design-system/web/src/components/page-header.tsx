@@ -28,6 +28,19 @@ function PageHeader({ className, ...props }: React.ComponentProps<'header'>) {
   );
 }
 
+type PageHeaderSize = 'md' | 'lg' | 'display';
+
+const HEADING_TYPE: Record<PageHeaderSize, string> = {
+  display: 'text-[34px] leading-[1.1] tracking-[-0.022em]',
+  lg: 'text-[28px] leading-[1.15] tracking-[-0.019em]',
+  md: 'text-[24px] leading-[1.25] tracking-[-0.018em]',
+};
+
+function headingFit(size: PageHeaderSize, hasMeta: boolean): string {
+  if (hasMeta) return 'min-w-0';
+  return size === 'display' ? 'min-w-0 flex-auto' : 'wrap-lead';
+}
+
 function PageHeaderRow({
   icon,
   title,
@@ -43,19 +56,15 @@ function PageHeaderRow({
   actions?: React.ReactNode;
   /** A `PageHeaderMeta` under the title, the actions aligned with its line. */
   meta?: React.ReactNode;
-  size?: 'md' | 'lg' | 'display';
+  size?: PageHeaderSize;
 }) {
   const heading =
     typeof title === 'string' ? (
       <h1
         className={cn(
           'm-0 truncate font-semibold text-fg',
-          meta ? 'min-w-0' : size === 'display' ? 'min-w-0 flex-auto' : 'wrap-lead',
-          size === 'display'
-            ? 'text-[34px] leading-[1.1] tracking-[-0.022em]'
-            : size === 'lg'
-              ? 'text-[28px] leading-[1.15] tracking-[-0.019em]'
-              : 'text-[24px] leading-[1.25] tracking-[-0.018em]',
+          headingFit(size, Boolean(meta)),
+          HEADING_TYPE[size],
         )}
       >
         {title}

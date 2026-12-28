@@ -83,7 +83,7 @@ function ProjectMilestoneRow({
     props: mergeProps<'div'>(
       {
         className: cn(
-          '-mx-2 flex flex-col gap-2 rounded-sm px-2 py-2 text-fg no-underline outline-none transition-colors duration-fast ease-standard hover:no-underline focus-visible:outline-2 focus-visible:outline-ring [a&]:hover:bg-hover-surface',
+          '-mx-2 flex flex-col gap-2 rounded-sm px-2 py-2 text-fg no-underline transition-colors duration-fast ease-standard hover:no-underline focus-visible:outline-2 focus-visible:outline-ring [a&]:hover:bg-hover-surface',
           className,
         ),
         children: (
@@ -153,7 +153,7 @@ function ProjectTaskRow({
     props: mergeProps<'div'>(
       {
         className: cn(
-          '-mx-2 flex min-h-8 flex-col justify-center gap-1 rounded-sm px-2 py-1.5 text-fg no-underline outline-none transition-colors duration-fast ease-standard hover:no-underline focus-visible:outline-2 focus-visible:outline-ring [a&]:hover:bg-hover-surface',
+          '-mx-2 flex min-h-8 flex-col justify-center gap-1 rounded-sm px-2 py-1.5 text-fg no-underline transition-colors duration-fast ease-standard hover:no-underline focus-visible:outline-2 focus-visible:outline-ring [a&]:hover:bg-hover-surface',
           className,
         ),
         children: (

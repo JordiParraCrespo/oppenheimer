@@ -7,6 +7,8 @@ import {
   DEFAULT_OAUTH_SCOPES,
   DEVICE_ACCOUNTS_MAX,
   PASSWORD_MIN_LENGTH,
+  PLATFORM_ADMIN_ROLES,
+  PLATFORM_ROLES,
   SCOPES,
 } from '@oppenheimer/shared';
 import { betterAuth } from 'better-auth';
@@ -24,8 +26,14 @@ import { authIpAddressOptions } from './auth-client-ip.util';
 import { dispatchFromAuthHook, dispatchFromAuthHookOrFail } from './auth-command-bus.util';
 import { authFaultLog } from './auth-log.util';
 import { authRateLimit } from './auth-rate-limit.util';
+import { splitName } from './better-auth.util';
 import { betterAuthSecondaryStorage, sessionStore } from './better-auth-secondary-storage.adapter';
-import { CLOSED_MULTI_SESSION_PATHS, CLOSED_ORGANIZATION_PATHS } from './closed-auth-paths.util';
+import { refuseBlankName } from './blank-name-gate.util';
+import {
+  CLOSED_ADMIN_PATHS,
+  CLOSED_MULTI_SESSION_PATHS,
+  CLOSED_ORGANIZATION_PATHS,
+} from './closed-auth-paths.util';
 import { emailQueue, enqueueEmailBestEffort } from './email-queue.util';
 import { buildInvitationUrl } from './invitation-url.util';
 import { mobileAppAuth } from './mobile-app-auth.util';
@@ -99,21 +107,6 @@ const adminUserIds = (process.env.BETTER_AUTH_ADMIN_USER_IDS ?? '')
   .map((id) => id.trim())
   .filter(Boolean);
 
-/**
- * Splits a provider-supplied display name into first/last name parts so that
- * OAuth sign-ups populate the same `firstName` / `lastName` fields used by the
- * email/password flow and the rest of the app.
- */
-function splitName(name?: string | null): {
-  firstName: string;
-  lastName: string;
-} {
-  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return { firstName: 'User', lastName: '' };
-  const [firstName, ...rest] = parts;
-  return { firstName, lastName: rest.join(' ') };
-}
-
 const sessionDeletion = sessionDeleteHooks({
   tokensOf: async (userId) =>
     (
@@ -131,8 +124,13 @@ export const auth = betterAuth({
   // the one door, so the roster never changes without the application role
   // that goes with it (`closed-auth-paths.util.ts`). `multiSession`'s routes
   // too: they hand session tokens to the page, and the device's accounts are
-  // the auth façade's (`/v1/auth/device-accounts`). `auth.api.*` is unaffected.
-  disabledPaths: [...CLOSED_ORGANIZATION_PATHS, ...CLOSED_MULTI_SESSION_PATHS],
+  // the auth façade's (`/v1/auth/device-accounts`). And the admin plugin's
+  // account delete. `auth.api.*` is unaffected.
+  disabledPaths: [
+    ...CLOSED_ORGANIZATION_PATHS,
+    ...CLOSED_MULTI_SESSION_PATHS,
+    ...CLOSED_ADMIN_PATHS,
+  ],
   secret: process.env.BETTER_AUTH_SECRET,
   database: pool,
   // Sessions are cached in Redis in front of the `session` table, so an
@@ -361,8 +359,10 @@ export const auth = betterAuth({
     // and a code or refresh token is never exchanged when its sign-in predates
     // the account's last password reset (`credential_cutoff`). Reads only: the
     // session, the code or refresh token, the user row and the cutoff, fresh
-    // rather than from the session cache.
+    // rather than from the session cache. A blank name is refused first
+    // (`blank-name-gate.util.ts`).
     before: createAuthMiddleware(async (ctx) => {
+      refuseBlankName(ctx.path, ctx.body);
       const step = grantStepOf(ctx.path, ctx.body);
       if (!step) return;
       await refuseUngrantable(step, grantOwnerLookups(ctx, pool), { emailDelivery });
@@ -495,9 +495,13 @@ export const auth = betterAuth({
       // (list/ban/impersonate/...; set-role is a superadmin's alone). CASL
       // still governs the app's own REST routes; this only gates
       // `/api/auth/admin/*`.
-      roles: { superadmin: superadminAc, admin: adminRoleAc, user: userAc },
-      adminRoles: ['superadmin', 'admin'],
-      defaultRole: 'user',
+      roles: {
+        [PLATFORM_ROLES.SUPERADMIN]: superadminAc,
+        [PLATFORM_ROLES.ADMIN]: adminRoleAc,
+        [PLATFORM_ROLES.USER]: userAc,
+      },
+      adminRoles: [...PLATFORM_ADMIN_ROLES],
+      defaultRole: PLATFORM_ROLES.USER,
       adminUserIds,
       // Impersonation sessions last 1 hour by default; make it explicit.
       impersonationSessionDuration: Duration.hours(1).toSeconds(),

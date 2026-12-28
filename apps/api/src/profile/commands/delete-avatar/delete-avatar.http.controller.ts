@@ -31,7 +31,11 @@ export class DeleteAvatarHttpController {
   @NoPolicy('clears the caller’s own avatar')
   @Version('1')
   @RequireScopes('profile:write')
-  @ApiOperation({ summary: 'Remove the current user’s avatar' })
+  @ApiOperation({
+    summary: 'Remove the current user’s avatar',
+    description:
+      'The console falls back to the person’s initials. Removing a picture that is not there succeeds.',
+  })
   @ApiResponse({ status: 200, type: ProfileResponseDto })
   @ApiProblemResponse({
     status: 404,

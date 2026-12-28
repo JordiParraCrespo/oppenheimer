@@ -1,4 +1,5 @@
 import { wallTimeAt, zonedWallTimeToInstant } from '@oppenheimer/shared/automations';
+import { addCalendarDays } from '@oppenheimer/shared/time';
 
 /**
  * The history chart's days (the frames' "Run history · Last 30 days"): one
@@ -24,9 +25,7 @@ function midnightOf(date: string, timezone: string): Date {
 }
 
 function dayAfter(date: string): string {
-  const [year, month, day] = date.split('-').map(Number);
-  const next = new Date(Date.UTC(year, month - 1, day) + 86_400_000);
-  return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
+  return addCalendarDays(date, 1);
 }
 
 /**
@@ -51,11 +50,8 @@ export function pickedHistoryWindow(from: string, to: string, timezone: string):
 
 export function historyWindow(now: Date, days: number, timezone: string): HistoryWindow {
   const today = wallTimeAt(now.getTime(), timezone);
-  const list: string[] = [];
-  for (let offset = days - 1; offset >= 0; offset -= 1) {
-    const day = new Date(Date.UTC(today.year, today.month - 1, today.day) - offset * 86_400_000);
-    list.push(`${day.getUTCFullYear()}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())}`);
-  }
+  const last = `${today.year}-${pad(today.month)}-${pad(today.day)}`;
+  const list = Array.from({ length: days }, (_, index) => addCalendarDays(last, index + 1 - days));
   return { days: list, since: midnightOf(list[0], timezone) };
 }
 

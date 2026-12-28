@@ -1,11 +1,3 @@
-import type { HostFinding } from '@oppenheimer/frontend-consumer';
-
-/** What is wrong among a host's findings: what stops it first, then what will. */
-export function problemsOf(findings: HostFinding[]): HostFinding[] {
-  const of = (status: HostFinding['status']) => findings.filter((f) => f.status === status);
-  return [...of('fail'), ...of('warn')];
-}
-
 /** The runner's words, which begin in lower case as a log's do, as a sentence. */
 export function asSentence(says: string): string {
   return says.charAt(0).toUpperCase() + says.slice(1);

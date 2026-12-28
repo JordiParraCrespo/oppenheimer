@@ -52,6 +52,7 @@ export class ConnectGmailHttpController {
     description: 'Five accounts already connected',
     code: 'MAIL_003',
   })
+  @ApiProblemResponse({ status: 400, description: 'No active workspace', code: 'TENANT_001' })
   @ApiProblemResponse({ status: 503, description: 'Not configured', code: 'MAIL_004' })
   async connect(
     @CurrentAccessScope() scope: AccessScope,

@@ -1,6 +1,14 @@
 import { Button, ChatMarker, ChatTranscript } from '@oppenheimer/design-system-web';
 import { LoaderCircle } from '@oppenheimer/design-system-web/icons';
 import {
+  chatTurns,
+  greets,
+  markersBefore,
+  newestSentId,
+  runningApprovedCalls,
+  visibleTurns,
+} from '@oppenheimer/frontend-consumer';
+import {
   useBotLive,
   useReactToBotMessage,
   useSuspenseBotConversation,
@@ -11,8 +19,6 @@ import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSentGlide } from '../hooks/use-sent-glide';
 import { useToolCallsShownInChat } from '../hooks/use-tool-calls-shown';
-import { runningApprovedCalls } from '../lib/approval-event';
-import { chatTurns, greets, markersBefore, newestSentId, visibleTurns } from '../lib/chat-turns';
 import { leadingCommand } from '../lib/slash-menu';
 import { ApprovalEventLine } from './approval-event-line';
 import { ApprovedCallLive } from './approved-call-live';

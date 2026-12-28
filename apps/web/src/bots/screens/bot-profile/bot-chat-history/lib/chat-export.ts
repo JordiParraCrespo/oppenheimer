@@ -1,8 +1,12 @@
-import type { BotMessageEntity, BotToolStep } from '@oppenheimer/frontend-consumer';
+import {
+  type BotMessageEntity,
+  type BotToolStep,
+  type ToolAction,
+  toolAction,
+} from '@oppenheimer/frontend-consumer';
 import type { TFunction } from 'i18next';
 import { approvalLineKey } from '../../../../lib/approval-event';
 import { routineEventText } from '../../../../lib/routine-event';
-import { type ToolAction, toolAction } from '../../../../lib/tool-activity';
 import { formEventText } from './form-event';
 import { questionEventText } from './question-event';
 

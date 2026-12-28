@@ -8,7 +8,7 @@ because it owns the developer's hosts and agent sessions, and is judged
 by the owner's rule: algorithmic first, an agent only where a rule cannot
 read.
 
-It builds on [`../design/pull-requests/pull-requests.md`](../design/pull-requests/pull-requests.md)
+It builds on [`../design/pull-requests/pull-requests.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/pull-requests/pull-requests.md)
 (the queue, triage, analytics, Jev) and does not repeat it.
 
 ## 1. What the evidence says

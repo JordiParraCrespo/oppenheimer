@@ -7,6 +7,7 @@ import {
   type RepositoryRowValue,
   Skeleton,
 } from '@oppenheimer/design-system-web';
+import type { ProjectFormValues } from '@oppenheimer/frontend-consumer';
 import {
   useRefreshInstallations,
   useStartInstallation,
@@ -15,7 +16,6 @@ import { ErrorAlert, LoadingStatus, useManageRepositoryAccess } from '@oppenheim
 import { type Control, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useProjectRepositoryOptions } from './hooks/use-project-repository-options';
-import type { ProjectFormValues } from './lib/project-draft';
 
 /**
  * Repositories, in the project dialog: a field that adds one at a time from

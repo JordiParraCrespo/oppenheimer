@@ -48,7 +48,8 @@
     "@oppenheimer/api-client": "workspace:*",
     "@oppenheimer/frontend-core": "workspace:*",
     "@oppenheimer/shared": "workspace:*",
-    "inversify": "^8.2.3"
+    "inversify": "^8.2.3",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@oppenheimer/tsconfig": "workspace:^",

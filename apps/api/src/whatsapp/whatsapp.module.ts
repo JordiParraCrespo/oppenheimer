@@ -49,6 +49,7 @@ import { WhatsappKnownChatOrmEntity } from './database/whatsapp-known-chat.orm-e
 import { WhatsappKnownChatRepository } from './database/whatsapp-known-chat.repository';
 import { WhatsappMessageOrmEntity } from './database/whatsapp-message.orm-entity';
 import { WhatsappMessageRepository } from './database/whatsapp-message.repository';
+import { WhatsappSendClaimOrmEntity } from './database/whatsapp-send-claim.orm-entity';
 import { OggOpusVoiceNoteDecoderAdapter } from './infrastructure/ogg-opus-voice-note-decoder.adapter';
 import { RelayWhatsappDeviceAdapter } from './infrastructure/relay-whatsapp-device.adapter';
 import { FindWhatsappAccountsHttpController } from './queries/find-whatsapp-accounts/find-whatsapp-accounts.http.controller';
@@ -155,6 +156,7 @@ const queryHandlers: Provider[] = [
     TypeOrmModule.forFeature([
       WhatsappAccountOrmEntity,
       WhatsappMessageOrmEntity,
+      WhatsappSendClaimOrmEntity,
       WhatsappChatGrantOrmEntity,
       WhatsappKnownChatOrmEntity,
     ]),

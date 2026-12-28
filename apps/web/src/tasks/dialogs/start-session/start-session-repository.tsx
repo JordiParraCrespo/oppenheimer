@@ -1,15 +1,10 @@
 import { ChipSelect } from '@oppenheimer/design-system-web';
 import { Folder } from '@oppenheimer/design-system-web/icons';
+import type { StartRepository, StartSessionValues } from '@oppenheimer/frontend-consumer';
 import { useState } from 'react';
 import { type Control, type UseFormSetValue, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import {
-  NO_REPOSITORY,
-  type RepositoriesStatus,
-  repositoryChipOptions,
-  type StartRepository,
-  type StartSessionValues,
-} from '../../lib/start-session';
+import { NO_REPOSITORY, type RepositoriesStatus, repositoryChipOptions } from './lib/start-session';
 
 /** The repositories the chip offers, and what it asks of whoever reads them. */
 export interface RepositoryChoices {

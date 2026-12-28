@@ -33,7 +33,11 @@ export class IssueSharedAttachTicketHttpController {
   @ApiResponse({ status: 201, type: AttachTicketResponseDto })
   @ApiProblemResponse({ status: 404, description: 'Not shared', code: 'SESSIONS_021' })
   @ApiProblemResponse({ status: 401, description: 'Sign in to open it', code: 'SESSIONS_022' })
-  @ApiProblemResponse({ status: 403, description: 'Not shared with you', code: 'SESSIONS_023' })
+  @ApiProblemResponse({
+    status: 403,
+    description: 'Not shared with you, or the credential’s scopes do not allow it',
+    code: ['SESSIONS_023', 'TOKEN_005'],
+  })
   @ApiProblemResponse({
     status: 503,
     description: 'A terminal ticket could not be issued',

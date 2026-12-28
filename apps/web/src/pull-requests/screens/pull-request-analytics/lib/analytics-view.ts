@@ -93,7 +93,3 @@ export function rangeLabel(analytics: PullRequestAnalytics, locale: string): str
   const to = format(analytics.to);
   return from === to ? from : `${from} – ${to}`;
 }
-
-export function shareOf(value: number, total: number): number {
-  return total ? Math.round((value / total) * 100) : 0;
-}

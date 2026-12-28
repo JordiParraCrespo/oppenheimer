@@ -1,5 +1,10 @@
 import type { BotTurnStatus } from '@oppenheimer/shared/schemas/bot';
-import type { ChatItem, ChatItemTurn, ChatTurnStatus } from '@oppenheimer/shared/schemas/chat-item';
+import type {
+  ChatItem,
+  ChatItemStatus,
+  ChatItemTurn,
+  ChatTurnStatus,
+} from '@oppenheimer/shared/schemas/chat-item';
 import { isoOf, toolItem } from '../chat/chat-items';
 import { classifyTool, todosOf } from '../chat/chat-tools';
 import type {
@@ -75,22 +80,19 @@ function itemsOf(message: BotMessageEntity, turn: BotTurnEntity | undefined): Ch
  * A call is under way until its output is in; one with no output in a turn
  * that has ended never finished, and reads as failed rather than running.
  */
-function callOf(step: BotToolStep, startedAt: Date, turn: BotTurnEntity | undefined): ChatItem {
+function callStatusOf(step: BotToolStep, turn: BotTurnEntity | undefined): ChatItemStatus {
+  if (step.output !== null) return step.isError ? 'failed' : 'completed';
   const ended = turn !== undefined && !turn.isActive;
-  const status =
-    step.output === null
-      ? ended
-        ? 'failed'
-        : 'in_progress'
-      : step.isError
-        ? 'failed'
-        : 'completed';
+  return ended ? 'failed' : 'in_progress';
+}
+
+function callOf(step: BotToolStep, startedAt: Date, turn: BotTurnEntity | undefined): ChatItem {
   return toolItem(
     classifyTool(step.name, step.input, 'bot'),
     {
       id: step.callId,
       tool: step.name,
-      status,
+      status: callStatusOf(step, turn),
       startedAt,
       completedAt: null,
       output: step.output,

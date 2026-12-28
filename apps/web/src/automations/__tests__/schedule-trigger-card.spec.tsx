@@ -1,13 +1,13 @@
+import {
+  automationCreateInput,
+  emptyAutomationDraft,
+  type ScheduleCard,
+  scheduleCard,
+} from '@oppenheimer/frontend-consumer';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScheduleTriggerCard } from '../dialogs/automation-editor-dialog/editor-trigger-step/schedule-trigger-card';
-import {
-  emptyDraft,
-  type ScheduleCard,
-  scheduleCard,
-  toCreateInput,
-} from '../dialogs/automation-editor-dialog/lib/automation-draft';
 
 /**
  * A one-time schedule's date, as the card shows it and as it is submitted.
@@ -51,8 +51,9 @@ async function switchTo(from: string, to: string) {
 }
 
 function submitted() {
-  const draft = { ...emptyDraft([], [], undefined), projectId: 'p-1', hostId: 'h-1' };
-  return toCreateInput({ ...draft, triggers: [current] }, { name: 'n', prompt: 'p' })?.triggers[0];
+  const draft = { ...emptyAutomationDraft([], [], undefined), projectId: 'p-1', hostId: 'h-1' };
+  return automationCreateInput({ ...draft, triggers: [current] }, { name: 'n', prompt: 'p' })
+    ?.triggers[0];
 }
 
 beforeEach(() => {

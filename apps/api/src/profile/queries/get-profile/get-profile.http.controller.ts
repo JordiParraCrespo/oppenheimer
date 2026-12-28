@@ -29,7 +29,10 @@ export class GetProfileHttpController {
   @NoPolicy('reads the caller’s own account')
   @Version('1')
   @RequireScopes('profile:read')
-  @ApiOperation({ summary: 'Get the current user’s profile' })
+  @ApiOperation({
+    summary: 'Get the current user’s profile',
+    description: 'The caller’s own account: name, username, phone, job title and picture.',
+  })
   @ApiResponse({ status: 200, type: ProfileResponseDto })
   @ApiProblemResponse({
     status: 404,

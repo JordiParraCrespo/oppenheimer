@@ -28,6 +28,9 @@ export function workSessionRepositoryFake(
     findUnresolvedForHostForMachine: vi.fn(
       answers.findUnresolvedForHostForMachine ?? fake.unexpected('findUnresolvedForHostForMachine'),
     ),
+    findStoppedToSettleForMachine: vi.fn(
+      answers.findStoppedToSettleForMachine ?? fake.unexpected('findStoppedToSettleForMachine'),
+    ),
     findRunningOnHostForSystem: vi.fn(
       answers.findRunningOnHostForSystem ?? fake.unexpected('findRunningOnHostForSystem'),
     ),
@@ -44,11 +47,13 @@ export function workSessionRepositoryFake(
     countRunningChildrenForMachine: vi.fn(
       answers.countRunningChildrenForMachine ?? fake.unexpected('countRunningChildrenForMachine'),
     ),
+    namesUserOutside: vi.fn(answers.namesUserOutside ?? fake.unexpected('namesUserOutside')),
     eraseWorkspace: vi.fn(answers.eraseWorkspace ?? fake.unexpected('eraseWorkspace')),
     createIfUnclaimed: vi.fn(answers.createIfUnclaimed ?? fake.unexpected('createIfUnclaimed')),
     saveCloudRunIf: vi.fn(answers.saveCloudRunIf ?? fake.unexpected('saveCloudRunIf')),
     appendEvents: vi.fn(answers.appendEvents ?? fake.unexpected('appendEvents')),
     appendEventsIf: vi.fn(answers.appendEventsIf ?? fake.unexpected('appendEventsIf')),
+    whileStopOwed: vi.fn(answers.whileStopOwed ?? fake.unexpected('whileStopOwed')),
     appendConversationName: vi.fn(
       answers.appendConversationName ?? fake.unexpected('appendConversationName'),
     ),

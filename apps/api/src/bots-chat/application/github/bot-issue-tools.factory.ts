@@ -177,11 +177,9 @@ export class BotIssueToolsFactory implements BotToolArea {
         const address = issueAddressOf(input);
         const [read, comments] = await Promise.allSettled([
           this.issue(context, input),
-          this.queryBus
-            .execute<FindIssueCommentsQuery, { items: IssueCommentView[] }>(
-              new FindIssueCommentsQuery({ scope: context.owner, address }),
-            )
-            .then((read) => read.items),
+          this.queryBus.execute<FindIssueCommentsQuery, GithubListRead<IssueCommentView>>(
+            new FindIssueCommentsQuery({ scope: context.owner, address }),
+          ),
         ]);
         if (read.status === 'rejected') throw read.reason;
         return [

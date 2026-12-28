@@ -99,6 +99,15 @@ func (r *Reader) OpenQuestion(agent domain.Agent, conversation string) (domain.D
 	return reader.OpenQuestion(conversation)
 }
 
+// OpenCommands implements app.Transcripts (chat.CommandReader).
+func (r *Reader) OpenCommands(agent domain.Agent, conversation string) []string {
+	reader, ok := r.agents[agent].(chat.CommandReader)
+	if !ok || !chat.ConversationPattern.MatchString(conversation) {
+		return nil
+	}
+	return reader.OpenCommands(conversation)
+}
+
 // FirstPrompt implements app.Transcripts (chat.PromptReader).
 func (r *Reader) FirstPrompt(agent domain.Agent, conversation string) string {
 	reader, ok := r.agents[agent].(chat.PromptReader)

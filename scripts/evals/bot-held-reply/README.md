@@ -15,7 +15,6 @@ owner's own chat:
 - its delivery sends the held answer first, as it was, unless it was
   replaced, then its own (`releasedHeldReplies`), the mark off.
 
-The design is `product/design/channels/answering-on-telegram-and-whatsapp.md` §4.
 The unit specs (`deliver-channel-reply.command-handler.spec.ts`) and the
 integration cases in `bot-whatsapp-wake.integration.spec.ts` prove the
 plumbing: which answer is held, for which turn, and what the phone gets for

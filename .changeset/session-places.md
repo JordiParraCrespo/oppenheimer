@@ -9,8 +9,7 @@
 "@oppenheimer/translations": minor
 ---
 
-A session runs in a new worktree or in a folder already on the host
-(`product/design/sessions/session-places.md`).
+A session runs in a new worktree or in a folder already on the host.
 
 - `@oppenheimer/runner`: the work folder is `~/oppenheimer/<account>/<workspace>/{repos,
   agents, sessions}`, with bare stores and a `.oppenheimer/` marker in every

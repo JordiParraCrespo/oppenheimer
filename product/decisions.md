@@ -1,19 +1,21 @@
 # Decisions that changed
 
 Every decision that replaced an earlier one, so nobody is misled by an
-older note. When a decision changes, update the note that made it, add a
-dated line here, and keep [`brief.html`](brief.html) in sync;
-`scripts/check-product-sync.mjs` fails a branch whose notes moved without
-both. An edit that changes no decision says so in a commit trailer,
+older note. When a decision changes, add a dated line here and keep
+[`brief.html`](brief.html) in sync; `scripts/check-product-sync.mjs` fails a
+branch whose roadmap or archive moved without both. An edit that changes no decision says so in a commit trailer,
 `Product-Sync: <why>`. Lines are never rewritten: a later decision gets a
 line of its own.
+
+Lines cite the design notes as `design/…`. Those notes were removed on
+2026-12-28; read them in git history at `5c71d9427`, under `product/design/`.
 
 There are three logs, kept as they were written. A new line goes in the
 one its decision belongs to:
 
 - [Across the product](#across-the-product): what one part of the notes
   changed about another (the planning notes, the design, the stack).
-- [The design](#the-design): decisions inside `design/`, started as the
+- [The design](#the-design): decisions about how the product works, started as the
   MVP decision log; "the MVP decision log" in older lines means this one.
 - [The roadmap](#the-roadmap): what comes next and in what order.
 
@@ -2967,14 +2969,14 @@ one its decision belongs to:
   templates and no built-in bots yet, and no photos of people as avatars.
 - 2026-10-15: **A bot's loop moved into Oppenheimer** on its provider's
   agent SDK, with owner-set tool permissions and bots that edit
-  themselves; see [`bots.md`](design/bots/bots.md) "Decided".
+  themselves; see [`bots.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/bots/bots.md) "Decided".
 - 2026-10-22: **a bot follows a session it delegated with a subscription** (`design/bots/bot-subscriptions.md`, issue #445): a `bot_subscription` row whose wakes are queued turns keyed once per task and state, re-reading the session as the owner. It changes `design/bots/bot-routines.md`'s "no watch table" for a bot's own sessions; `design/bots/bot-routines.md` §5's trigger stays for automations.
 - 2026-10-25: **the Inbox starts minimal** (`design/console/inbox.md`): only what the system already knows, composed in the console from existing reads, nothing stored; agents posting into it, the message box to a general bot and Claude Code questions in the Inbox come later.
 - 2026-10-26: **the Inbox stores your marks** (`design/console/inbox.md`): the 2026-10-26 export adds Mark as done, Deprioritize, Snooze and Delete on every row, so an `inbox_mark` row per item occurrence is kept, keyed so a new wait comes back; the items themselves are still not stored. Each item carries its project for the frame's project filter.
 - 2026-10-26: **the Inbox is built in the console** (`design/console/inbox.md`, "As built"): a failed or stuck session is keyed by its lifecycle's change count rather than `observedSince`, which only a blocked agent has; the API reports both and a pull request row's head commit.
 - 2026-10-29: **the Inbox moves into Plan and reads like mail** (`design/console/inbox.md`, "As built: the Inbox in Plan"): Plan's first section at `/plan/inbox`, no rail item, the console still lands on it; a list column with search and unread rows beside a reading pane with a toolbar; the visit's log and the greeting are gone.
 - 2026-11-09: **the Inbox takes reports with pictures, and answers them** (`design/console/inbox.md`, "Reports"): a stored `inbox_report` that anything with an `inbox-reports:write` token posts, with up to four images; the owner answers in the card under `inbox:write`, and the sender reads the answer by asking. The first Inbox item that is stored.
-- 2026-10-26: **a bot's chat queues what you write while it works and shows the room it has left** ([`bots.md`](design/bots/bots.md) §2): waiting messages over the composer with Remove, Edit and Send now, and the context meter with a ChatGPT sign-in's plan windows; the meter is no longer "not built yet".
+- 2026-10-26: **a bot's chat queues what you write while it works and shows the room it has left** ([`bots.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/bots/bots.md) §2): waiting messages over the composer with Remove, Edit and Send now, and the context meter with a ChatGPT sign-in's plan windows; the meter is no longer "not built yet".
 - 2026-10-26: **bots show in the console's sections** (`design/bots/bots-in-sections.md`): a set of sections on the bot, chosen by its owner, the section's plus or the bot itself, lists it under a Bots heading in Sessions, Automations, Plan and Pull requests; Pull requests opens its chat in place. Not derived from permissions, which are not built yet.
 - 2026-10-26: **a session checks out several repositories again, up to
   five** (`design/foundations/scope.md`). 2026-09-23's one repository per session (#56) is lifted:
@@ -3034,7 +3036,7 @@ one its decision belongs to:
   Linear's "past week" display option. Nothing is archived: the header
   counts every done task, and archiving stays a later step.
 - 2026-11-27: **the browser extension carries a cloud session's chat**
-  ([Cloud agents](design/sessions/cloud-agents.md), "The chat through the
+  ([Cloud agents](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/sessions/cloud-agents.md), "The chat through the
   extension"). The chat was kept only for the sessions the console launched,
   from the transcript their hook sends, with replies waiting for the turn to
   end (2026-11-07). The extension now carries every cloud session's chat
@@ -3076,6 +3078,7 @@ one its decision belongs to:
 - 2026-12-24: **Sentry gets no error message from the API** (`design/automations/sentry.md`, Loop 1): a message can quote a prompt, a provider's answer or a key, and no pattern tells those from other text, so an exception's, its causes', the event's and a breadcrumb's are withheld, with free text in extras. The type, the stack, the tags and the correlation id still go. Before, only fields with a secret's name were scrubbed.
 - 2026-12-24: **A start that was asked to stop is not a failed update, and a rolled-back release waits for a person or a newer one** (`design/runner/runner-install-and-update.md` §5): every boot inside the health gate counted, so one restart in the first five minutes undid a good release, and now that a rolled-back release is skipped it would have stayed undone. A process ended by a signal takes its count back; a crash still counts. A person asking (`runner update --force`, Update runner) may try the release again. An update the control plane requires skips a pin as well as the quiet moment, but not a rollback.
 - 2026-12-26: **The Inbox is permanent, with no flag to switch it off** (`design/console/inbox.md`, Decided 5): the owner asked for it to be made stable. The `inbox` release flag, on by default since 2026-10-26 and due on 2026-12-31, is removed: the rail always shows the item, `/inbox` always opens it, and the `/v1/inbox` routes ask only for their scopes. Targeting stored for the key is ignored, so a workspace that had switched the Inbox off sees it again.
+- 2026-12-28: **The design notes are removed** (`product/design/`, 76 files): at the owner's word. How the product works is read from the code and from the `README.md`, `ARCHITECTURE.md` and `AGENTS.md` beside it, and a decision is a line here; a second description of the same behaviour had to be kept in step with every change. The notes stay in git history at `5c71d9427`, where the roadmap's links read them, those not built yet included. A new design is written in the pull request that builds it. Two rules only the notes stated moved to the deployment docs: the API runs as one replica (`apps/docs/docs/deployment/tier-1-cheap.md`), and the installer and releases belong on another origin than the control plane (`deploy/dev/README.md`).
 
 ## The roadmap
 
@@ -3138,7 +3141,7 @@ one its decision belongs to:
 - 2026-10-29: channels start with email, an address of the bot's own.
 - 2026-10-29: mail added ahead of channels: bots work your own Gmail, drafts included, every send approved.
 - 2026-10-26: Cursor's cloud agents landed ahead of a version, as a rail
-  item of their own on the person's Cursor key ([Cloud agents](design/sessions/cloud-agents.md),
+  item of their own on the person's Cursor key ([Cloud agents](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/sessions/cloud-agents.md),
   "What landed"); Claude and Codex cloud keep their place in its order.
 - 2026-10-27: Claude cloud built ahead of Cursor, at the owner's request: a
   `cloud` place started by the host's runner with `claude --cloud`, and its
@@ -3147,9 +3150,9 @@ one its decision belongs to:
 - 2026-10-28: both clouds kept, at the owner's request: Claude Code's
   (started by a host) and Cursor's (launched by the control plane, no host)
   are two kinds of the one `cloud` place; Grok's comes after them
-  ([Cloud agents](design/sessions/cloud-agents.md), "Two kinds of cloud session").
+  ([Cloud agents](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/sessions/cloud-agents.md), "Two kinds of cloud session").
 - 2026-10-31: 0.7 gains a second document, [the chat's model and
-  protocol](design/sessions/chat-protocol.md), with six slices drawn from a read of
+  protocol](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/sessions/chat-protocol.md), with six slices drawn from a read of
   Codex and Grok.
 - 2026-11-02: agent tools added (`design/sessions/agent-tools.md`), from the tools Claude
   Code has in its own cloud sessions: send a file, notify, wake on a pull
@@ -3318,6 +3321,8 @@ one its decision belongs to:
 - 2026-12-22: **Sonnet 5.6 takes Sonnet 5.5's place in Claude Code's models** (`design/console/screens.md`, "What each agent offers"): the owner asked for Sonnet 5.6 in sessions and in bots, the same day as Opus 5.6. Sonnet 5.5 moves to the head of "More models", as Fable 5.1 did, since nothing defaults to it; what was saved on it still runs on it. "sonnet" said to a bot now means 5.6. It needs no 30-day data retention, unlike Opus 5.6. OpenCode offers both the same way; Pi and Oh My Pi list current models only, so there Sonnet 5.6 replaces 5.5, and what was saved on 5.5 keeps its model but falls back to the CLI's own effort. Antigravity does not list it yet.
 - 2026-12-23: **The bots' loop is a general-purpose SDK that runs in a browser and in Node, not a backend package** (`design/bots/engine.md` §1): at the owner's word, the engine and the bot turn over it moved to `packages/agents-sdk` (`@oppenheimer/agents-sdk`), which depends on nothing, Node included, and can be packed and versioned alone. A page runs a turn on a model gateway its host hands in, so no provider key is in browser code. `@oppenheimer/backend-engine` and `@oppenheimer/backend-agents/sdk` stay as re-exports. What a turn does in the API is unchanged, and nothing is published yet.
 - 2026-12-23: **Opus 5.6 is the default, and Opus 5.5 moves under "More models"** (`design/console/screens.md`, "What each agent offers"): the owner no longer needs Opus 5.5 in the picker's first list, for sessions or bots, and chose Opus 5.6 as the default in its place. Replaces 2026-12-22's "Opus 5.5 stays the default". It holds for Claude Code, bots on Anthropic, OpenCode, Pi and Oh My Pi. A session, bot or automation saved on Opus 5.5 still runs on it; a bot that picked no model moves to 5.6. An account on zero data retention is refused Opus 5.6 and has to pick another model. Pi and Oh My Pi get a "More models" of their own (Opus 5.5, Sonnet 5.5, Fable 5.1) instead of dropping earlier generations, so what was saved on those keeps its effort. Antigravity keeps Opus 5.5 and Sonnet 5.5, the newest Claude models it lists.
+- 2026-12-23: **A forked Codex conversation counts only its own work, and a better count can replace a stored one**: the owner asked for analytics they can trust. A fork or a subagent given its parent's history starts from the parent's running total, and its file may open with the parent's lines, so the parent's tokens, tool calls and plan reading were counted again; and tokens Codex wrote to the cache were counted as plain input. The runner now leaves both out, and its report says how it was counted (`counting`), so a corrected, lower total replaces the stored one instead of losing to "keep the greatest". Sessions closed before the runner updates keep their old figures, since nothing reads their files again.
+- 2026-12-23: **The price table covers every model the bots, Codex and Antigravity offer**: the owner asked that Analytics price every model, Gemini 4 Neon included. Each row is written by hand from the provider's own pricing page with its date, not generated from a third-party list; a model with no published price stays "no price". DeepSeek is priced off-peak, and Gemini 3.8 Flash at the price that starts on 2027-01-01, since the table holds one price per model. Antigravity sessions report no tokens yet, so its models show a cost only for bots until its transcript is metered. A bot on OpenAI also records its cache writes now, which GPT-5.6 and later charge at 1.25 times input; turns from before that keep them as plain input.
 - 2026-12-24: **The chat sends Claude Code every message as a paste, one line too** (`design/sessions/terminal-and-chat.md`, "Typing in the chat"): a long line typed as keys stayed in its prompt, unsent, whenever the network delivered the words and the Enter together (seen on 2.1.358 at 300 characters and up; the same line as a paste was sent every time, and slash commands still run). As Codex and Antigravity already had it.
 - 2026-12-24: **In a session's chat, work reads at the reply's size and edge, with no glyph** (`design/sessions/terminal-and-chat.md`, "Work and words are one column"): the owner's comparison of the chat today and as it should be found the small indented lines with glyphs harder to read than the terminal. Replaces 2026-10-21's "a group wears the glyph its calls share"; the calls inside an open run keep theirs. The same comparison set the interface in Inter on every platform, with bold inside a reply at 550 and inline code in its own ink with no fill (the design system's `AGENTS.md`).
 - 2026-12-24: **A session being created is saved, so a runner restart does not lose it** (`design/runner/runner.md` §8 and §12): it used to be held in memory only, so a runner killed or updated mid-create left a terminal nobody owned and lost the first task. The record is still never listed or reported to the control plane; Restart, or the create sent again, finishes it. A create that failed on its own is still forgotten whole.
@@ -3333,3 +3338,7 @@ one its decision belongs to:
 - 2026-12-27: **`runner doctor` says what is wrong with a host** (`design/runner/runner.md` §2 and §10): named findings with a code, since when, and what to do, from the running daemon or, with none, from the command itself. `runner status` stays the inventory and keeps its exit code; the doctor exits 1 when something keeps the host from being used. Its report file is written on the host and sent by nobody but the person: it names folders, accounts and sessions.
 - 2026-12-27: **A host's card says what is wrong with it** (`design/console/screens.md`, Settings → Hosts; `design/foundations/protocol.md`, `host.diagnose`): the checks of `runner doctor` are asked over the link when the page is opened, and only problems are drawn, so a card with nothing on it is a host that is well. The answer is not stored: what was true of a disk an hour ago would be read as true now. The runner's words come with a code, which the console words in the person's language; a code newer than the console shows in the runner's own.
 - 2026-12-28: **The runner has no HTTP service of its own** (`design/runner/runner.md` §2 and §3): the owner chose to remove `runner serve`, the template's API on a TCP port, with its API keys, service tokens, Postgres store and container image, and the `runner` service of the production compose file. Nothing called it: a host's runner holds its outbound link and answers its own commands on a Unix socket. The Go modules only it used (`auth`, `config`, `health`, `postgres`, and the hub in `ws`) went with it. `pnpm dev:mvp` starts the API and the console; a runner is paired as on any host.
+- 2026-12-28: **A stop is owed until the host carries it out** (`design/foundations/control-plane.md`, "A stop is a decision the host still has to carry out"): replaces "the control plane will not dispatch a stopped session again, so stopping is the fact". A stop its host missed is sent again at the next hello or heartbeat, a session stopped before its host started it stays stopped until someone presses Restart, and one that reads stopped while its host runs it, with no stop owed, is recorded running.
+- 2026-12-28: **A bot written to from WhatsApp, Telegram, Slack or MCP uses its owner's time zone** (`design/bots/bots.md`, "The system prompt does not change from turn to turn"): the zone of the last message they sent any bot from the console or `opp`. Replaces "UTC when none comes", which saved "every day at 9" at 9 UTC; UTC is now only for someone who never sent one. The card that approves a schedule names the zone. Routines already saved in UTC keep it.
+- 2026-12-28: **An update is healthy once the runner reaches the control plane, not once it has been up five minutes** (`design/runner/runner-install-and-update.md` §5): a version the control plane does not take was closed as healthy with its host offline. After the five minutes, a link that lasted a minute closes the update, and five tries in a row that the version fails itself (refused by the control plane, or by a bug) go back to the one before. A control plane that cannot be reached says nothing about the version, so the update stays open, without counting reboots against it and without holding back the next release.
+- 2026-12-28: **A runner that is stuck ends itself, and a bug in a background job ends only that job** (`design/runner/runner.md` §12): the service manager restarts a runner that ended and knows nothing of one that hangs, so a start or a link that stands still for five minutes is ended as a crash is, with every goroutine's stack kept. A panic outside a command ended the process and cut every terminal on the host; now it closes the terminal, tunnel or link it was serving, and a loop is started again, later each time.

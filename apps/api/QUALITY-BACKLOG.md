@@ -23,15 +23,6 @@ violations in its ledger, all kept on purpose ([holds](#compatibility-holds)).
 
 ### From the audit
 
-**A-19 · Contract documentation has holes.** P3. *Measured.* Of 408 operations, 53
-have no description, down from 81: most in `admin`, `organizations`, `users` and
-`profile`. Nothing compares `@ApiProblemResponse` with what a route raises. Four
-routes with an id in the path document no 4xx but 401 and 403
-(`releaseCloudReply`, `confirmCloudReply` and the two Google connection removals);
-each says in its description or its answer that an unknown id does nothing.
-*Accept:* a check with a passing and a failing fixture holds what a route
-documents. Describe a property only when its name does not say enough.
-
 **A-20 · Large files.** P3, open by choice. *Measured.*
 `sessions/database/work-session.repository.ts` (1,112 lines),
 `bots-chat/database/bot-turn.repository.ts` (1,029) and
@@ -45,34 +36,21 @@ the 300 cap.
 *Accept:* moves alone, in their own pull request, with the same exports, provider
 graph and OpenAPI document. Line count is a reason to look, not a target.
 
-**A-21 · Three risky commands have no spec.** P3. *Measured* by name:
-`sign-out-device-account`, `sign-out-all-device-accounts` and
-`delete-model-provider-credential`. About a third of all use cases are named in no
-spec; most only forward, and need none.
-*Accept:* each of the three has a test that names the behavior it protects.
-
-**A-25 · Nothing holds the clock convention.** P3. *Measured.* The six files that
-worked out a lifetime or an elapsed time by hand are changed (#1512, #1545). The 20
-files that still call `Date.now()` may keep it: they read one instant at the edge
-and hand it on, compare an expiry, keep a time in memory, or need the seconds a
-protocol asks for. No check rejects new arithmetic on it, and `Clock` is bound
-nowhere in the API: passing `now` as an argument is the way today.
-*Accept:* a check, with a passing and a failing fixture, rejects new arithmetic on
-`Date.now()` and lists the legitimate uses with their reason.
-
 ### Found since
 
 | Id | What is wrong | Where | Priority, how sure |
 | --- | --- | --- | --- |
-| B-01 | A vendor's own error text reaches the public `detail` of a 4xx | `packages/backend/core/src/upstream/upstream-limiter.ts`, `github/infrastructure/github-http.adapter.ts`, `auth/infrastructure/better-auth.util.ts` | P3, read |
-| B-02 | The daily send limit counts first and records after, so parallel sends can pass it | `whatsapp/commands/send-whatsapp-message`, `telegram/commands/send-telegram-message` | P2, read |
-| B-03 | A name made only of spaces is accepted at sign-up and on the user and admin routes | `packages/shared/src/schemas/{auth,user,admin}.schema.ts` | P3, read |
-| B-04 | Two saves at once of the automation limits, the voice settings or the utility model can lose one: each writes the whole row. The automation limits are the worse case, because a request that names one limit also writes back the others as it read them | `automations/commands/update-automation-settings`, `voice/database/voice-settings.repository.ts`, `bots/database/utility-model-settings.repository.ts` | P2 for the automation limits, P3 for the others; read |
-| B-05 | Filing a task into a milestone while it is moved or deleted answers a 500 | `tasks` | P3, reported |
-| B-06 | A bot patching a skill's text can replace a change made to the same text at the same moment | `bots`, `bots-chat` | P3, reported |
-| B-07 | Changing only a task's time, or an event's hours, can undo a move made seconds earlier | `tasks`, `calendar`, the console's forms | P3, reported |
-| B-08 | A bot is not told when a pull request's files, comments or activity were cut short, and the note for a cut-short repository list does not name the 10,000 limit, so some replies blame permissions | `bots-chat/application/github` | P3, reported |
-| B-09 | A GitHub token's scope stops at 1,000 repositories and cannot say so without a new column | `github` | P3, reported |
+| B-09 | A repository past the thousand a GitHub token's check keeps is still treated as one the token does not open: its stored pull requests are cleared. The API now says the list was cut short; asking GitHub for that one repository, as an installation's listing does, is what is left | `github/application/pull-requests/pull-request-directory.resolver.ts` | P3, read |
+| B-11 | Deleting an organization that holds sessions is refused after the provider has deleted its members and invitations, with no transaction | `organizations/commands/delete-organization/delete-organization.command-handler.ts` | P1, read |
+| B-12 | A new organization gets two workspaces: the provider's own, because `teams.defaultTeam` is not switched off, and then General | `auth/infrastructure/better-auth.config.ts` | P3, run |
+| B-13 | The unpaged list of an organization's invitations reads 100 of any status and then keeps the pending ones, so some can go missing | `organizations/infrastructure/invitation-auth.gateway.ts` | P2, read |
+| B-14 | `GET /admin/users` takes any `limit`: `listUsersQuerySchema` and its maximum of 100 are not applied | `admin/queries/list-users/list-users.http.controller.ts` | P3, run |
+| B-15 | Banning without an end an account whose ban is timed keeps the old end | `admin/infrastructure/admin-auth.gateway.ts` | P2, run |
+| B-16 | Nothing over HTTP deactivates an account: `updateUserSchema` has no `isActive`, so `PATCH /users/{id}` answers 200 and drops it, and the code that ends a deactivated account's sessions is never reached | `users/commands/update-user/update-user.http.controller.ts` | P2, run |
+| B-17 | A plain member cannot leave an organization: the route asks for `read Member`, which that role does not hold | `organizations/commands/leave-organization/leave-organization.http.controller.ts` | P3, run |
+| B-18 | An account cannot be deleted (`USER_004`, nothing erased) while a workspace somebody else owns has a session they started or that ran on a host of theirs, or a GitHub installation they connected: nothing hands those rows to the owner who stays, and short of deleting that workspace no route removes them | `users/application/account-erasure.port.ts` | P3, run |
+| B-19 | An owner whose member role is stored as a list (`owner,admin`) is not counted as one by `ownedBy` or `ownedOnlyBy`, so deleting their account leaves the workspace with no members, or is refused with `USER_004` when it has a session of theirs | `organizations/database/workspace-lookup.repository.ts` | P3, run |
+| B-20 | A platform `admin` may delete, ban or set the password of a `superadmin`: the admin plugin checks what the caller may do, never whom to, so setting that password and signing in with it gains the `set-role` that `adminRoleAc` withholds. Who may act on whom is a product decision | `auth/infrastructure/better-auth.config.ts` | P1, read |
 
 ## Closed
 
@@ -101,6 +79,8 @@ nowhere in the API: passing `now` as an argument is the way today.
 | Text between `<` and `>` was deleted, and a NUL answered a 500 | #1561 |
 | A preview hung when its host went away | #1560 |
 | A one-time schedule took days that do not exist | #1563 |
+| A-19 · Routes with no description, or an error they do not document | `route-documentation.spec.ts` |
+| A-25 · Nothing held the clock convention | `check:api-structure` (`clock-arithmetic`, `clock-read-unlisted`) |
 
 ## Tracked elsewhere
 
@@ -145,9 +125,6 @@ someone approved.
   move [above](#tracked-elsewhere), readers first (D6).
 - **Published names.** Error codes, operation ids, schema names, scopes, queue
   names, job names and payloads already in Redis, and stored event class names.
-- **Impersonating an administrator answers `SELF_TARGET_FORBIDDEN`**
-  (`admin/infrastructure/admin-error.util.ts`). The code is wrong and it is public:
-  changing it needs a decision.
 - **Exports with no caller**, kept by REF-074.
 
 ## How to measure again
@@ -158,7 +135,4 @@ From the repository root:
 node scripts/check-api-structure.mjs                 # modules, and the 22 holds
 pnpm --filter @oppenheimer/api arch                  # boundaries
 node scripts/check-duplication.mjs --list            # copied code, largest first
-grep -rn "Date\.now()" apps/api/src --include='*.ts' | grep -vE '__tests__|/migrations/|\.spec\.ts'   # A-25
-# A-19: operations with no description
-node -p "Object.values(require('./apps/api/openapi.json').paths).flatMap(Object.values).filter((o) => o.responses && !o.description).length"
 ```

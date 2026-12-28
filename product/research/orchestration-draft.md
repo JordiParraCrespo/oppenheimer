@@ -4,11 +4,11 @@
 > #43, which was closed on 2026-10-10 without merging. It was drafted as
 > `versions/mvp/17-orchestration.md`; that number is now Plan. Its
 > "What it proposed" list was never adopted: the control plane today is
-> [`design/foundations/control-plane.md`](../design/foundations/control-plane.md)
+> [`design/foundations/control-plane.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/foundations/control-plane.md)
 > and
-> [`../design/foundations/api-modules-and-data-model.md`](../design/foundations/api-modules-and-data-model.md),
+> [`../design/foundations/api-modules-and-data-model.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/foundations/api-modules-and-data-model.md),
 > and the runner is
-> [`design/runner/runner.md`](../design/runner/runner.md). Its
+> [`design/runner/runner.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/runner/runner.md). Its
 > cross-references (`design/runner/runner.md` §14, `design/foundations/control-plane.md` §Cloud hosts and the like) point at
 > sections that pull request proposed and that the current notes do not
 > have. Paths in backticks are relative to `product/`.

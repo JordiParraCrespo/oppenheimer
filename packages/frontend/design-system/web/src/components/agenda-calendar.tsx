@@ -144,6 +144,12 @@ function useEntryDrag(entry: AgendaEntryData, onOpen?: (id: string) => void) {
   };
 }
 
+/** An automation fires at a time; anything else runs from one to another. */
+function timeLabel(kind: AgendaEntryData['kind'], start: number, end: number): string {
+  if (kind === 'automation') return timeOf(start);
+  return `${timeOf(start)}–${timeOf(end)}`;
+}
+
 /**
  * Where a placed block sits and how it reads: its box on the hours, short
  * (a row) under 40px, the surface and ink its kind takes, whether its time
@@ -177,12 +183,7 @@ function blockLook(placed: Placed, hourHeight: number, compact: boolean, over: b
       free || entry.done || entry.kind === 'automation' ? 'font-normal text-fg-muted' : 'font-medium text-fg',
       entry.done && 'line-through',
     ),
-    time:
-      short && compact
-        ? null
-        : entry.kind === 'automation'
-          ? timeOf(start)
-          : `${timeOf(start)}–${timeOf(end)}`,
+    time: short && compact ? null : timeLabel(entry.kind, start, end),
   };
 }
 
@@ -218,7 +219,7 @@ function AgendaBlock({
       title={entry.tip ?? entry.title}
       style={look.box}
       className={cn(
-        'absolute flex touch-none overflow-hidden rounded-xs border text-left outline-none transition-[background-color] duration-instant ease-standard focus-visible:outline-2 focus-visible:outline-ring data-dragging:opacity-40',
+        'absolute flex touch-none overflow-hidden rounded-xs border text-left transition-[background-color] duration-instant ease-standard focus-visible:outline-2 focus-visible:outline-ring data-dragging:opacity-40',
         look.className,
       )}
     >
@@ -371,7 +372,7 @@ function AgendaCalendar({
               aria-current={isToday ? 'date' : undefined}
               onClick={() => onOpenDay?.(date)}
               className={cn(
-                'flex min-w-0 items-center justify-center gap-2 border-l border-border-subtle px-2.5 py-2.5 outline-none transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                'flex min-w-0 items-center justify-center gap-2 border-l border-border-subtle px-2.5 py-2.5 transition-colors duration-instant ease-standard hover:bg-hover-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                 isWeekend(date) && WEEKEND_GROUND,
               )}
             >

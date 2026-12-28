@@ -17,7 +17,7 @@ how do they organise the code behind it?
 
 The note decides nothing. Its observations are not a closed list of
 proposals; the six slices drawn from them are
-[`design/sessions/chat-protocol.md`](../design/sessions/chat-protocol.md).
+[`design/sessions/chat-protocol.md`](https://github.com/JordiParraCrespo/oppenheimer/blob/5c71d94278d8ab969658b916f98a94995b22c899/product/design/sessions/chat-protocol.md).
 
 ## 1. The one fact worth the read
 

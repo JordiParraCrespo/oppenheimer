@@ -13,8 +13,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalendarView } from '../../hooks/use-calendar-view';
 import { addMinutes } from '../../lib/calendar-view';
-import { eventChangesOf, eventValues } from '../../lib/event-changes';
 import { EventForm, type EventFormValues } from './event-form';
+import { eventChangesOf, eventValues } from './lib/event-changes';
 
 const calendar = getRouteApi('/_authenticated/plan/calendar');
 

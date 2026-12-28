@@ -7,23 +7,25 @@ import {
   Textarea,
 } from '@oppenheimer/design-system-web';
 import {
+  type StartRepository,
+  type StartSessionValues,
+  startReadiness,
+} from '@oppenheimer/frontend-consumer';
+import {
   DictationField,
   dictateIntoField,
   ErrorAlert,
   PermissionSelect,
   type ResolvedErrorMessage,
+  useLiveValues,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
+import { agentTakesPermission } from '@oppenheimer/shared/agents';
 import { AUTOMATION_PLACE_RULES } from '@oppenheimer/shared/automations';
 import type { BaseSyntheticEvent, ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import {
-  type StartRepository,
-  type StartSessionValues,
-  startReadiness,
-  takesPermission,
-} from '../../lib/start-session';
+import { startHolds } from './lib/start-session';
 import { StartSessionEngine } from './start-session-engine';
 import { type RepositoryChoices, StartSessionRepository } from './start-session-repository';
 import { StartSessionWhere } from './start-session-where';
@@ -39,6 +41,7 @@ import { StartSessionWhere } from './start-session-where';
  * a task; in Claude Code's cloud each host names the claude.ai account it would run on,
  * and the picked one is said under the chips. ⌘↩ starts. `offline` is the note for a host
  * that is away, and the button then reads Queue session. The prompt can be dictated.
+ * Defaults that change while it is open are followed until something is edited (`startHolds`).
  *
  * The choices are New session's foot row, one line under the box (`ComposerChoices`):
  * on the left the host and where on it (`StartSessionWhere`), the repository
@@ -106,8 +109,11 @@ export function StartSessionForm({
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const form = useForm<StartSessionValues>({ values });
+  const form = useForm<StartSessionValues>({ defaultValues: values });
   const { register, control, handleSubmit, getValues, setValue } = form;
+  useLiveValues(form, values, startHolds);
+  // Marked as the person's, as a registered field's is, so a new default does not take it back.
+  const pick: typeof setValue = (name, value) => setValue(name, value, { shouldDirty: true });
   const hostId = useWatch({ control, name: 'hostId' });
   const place = useWatch({ control, name: 'place' });
   const promptEmpty = useWatch({ control, name: 'prompt', compute: (prompt) => !prompt.trim() });
@@ -149,7 +155,7 @@ export function StartSessionForm({
       {/* New session's foot row, which wraps here rather than cutting a label short. */}
       <div className="-mx-0.5 flex flex-wrap items-center gap-0.5">
         <StartSessionWhere
-          form={form}
+          form={{ getValues, setValue: pick }}
           place={place}
           hostId={hostId}
           places={places}
@@ -158,7 +164,7 @@ export function StartSessionForm({
         />
         <StartSessionRepository
           control={control}
-          setValue={setValue}
+          setValue={pick}
           hostRuns={rule.host === 'runs'}
           repositories={repositories}
           {...repositoryChoices}
@@ -177,7 +183,7 @@ export function StartSessionForm({
             render={({ field }) => <>{branch(picked, field.value, field.onChange)}</>}
           />
         ) : null}
-        {rule.host === 'runs' && takesPermission(agent) ? (
+        {rule.host === 'runs' && agentTakesPermission(agent) ? (
           <Controller
             control={control}
             name="permission"

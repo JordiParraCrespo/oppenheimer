@@ -114,17 +114,20 @@ func (s *Service) reportDecision(session domain.Session, body string) {
 
 // pendingDecision is the decision a blocked agent waits on, or nil when it
 // cannot be read: the transcript's open question first, since its picker is
-// also a numbered list, then Claude Code's permission dialog.
+// also a numbered list, then Claude Code's permission dialog, its command as
+// the transcript has it.
 func (s *Service) pendingDecision(session domain.Session, body string) *domain.Decision {
+	var commands []string
 	if reader := s.readersOf(session).Transcripts; reader != nil && session.Launch.Conversation != "" {
 		if decision, ok := reader.OpenQuestion(session.Agent, session.Launch.Conversation); ok {
 			return &decision
 		}
+		commands = reader.OpenCommands(session.Agent, session.Launch.Conversation)
 	}
 	if session.Agent != domain.AgentClaude {
 		return nil
 	}
-	if decision, ok := domain.PermissionDecision(body); ok {
+	if decision, ok := domain.PermissionDecision(body, commands...); ok {
 		return &decision
 	}
 	return nil

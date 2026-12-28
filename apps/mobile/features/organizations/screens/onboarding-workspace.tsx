@@ -18,7 +18,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { useAddressCheck } from '../hooks/use-address-check';
+import { type AddressStatus, useAddressCheck } from '../hooks/use-address-check';
 
 /**
  * Name the workspace and pick its permanent address, which follows the name
@@ -123,29 +123,12 @@ export function OnboardingWorkspaceScreen({ webHost }: { webHost: string }) {
               edit({ address: slugify(value) });
             }}
           />
-          {claimedAddress ? (
-            <Text variant="caption">
-              {t('onboarding.flow.workspace.permanent', { address: full })}
-            </Text>
-          ) : checkError ? (
-            // A check that failed is not a verdict: say so rather than leave
-            // the field checking forever.
-            <Text variant="caption" tone="destructive">
-              {t('onboarding.flow.workspace.checkFailed')}
-            </Text>
-          ) : status === 'ok' ? (
-            <Text variant="caption" tone="success">
-              {t('onboarding.flow.workspace.available', { address: full })}
-            </Text>
-          ) : status === 'taken' ? (
-            <Text variant="caption" tone="destructive">
-              {t('onboarding.flow.workspace.taken', { address: full })}
-            </Text>
-          ) : status === 'checking' ? (
-            <Text variant="caption">{t('onboarding.flow.workspace.checking')}</Text>
-          ) : (
-            <Text variant="caption">{t('onboarding.flow.workspace.hint')}</Text>
-          )}
+          <AddressNote
+            claimed={Boolean(claimedAddress)}
+            checkFailed={checkError !== null}
+            status={status}
+            full={full}
+          />
         </FormField>
       </View>
 
@@ -173,4 +156,51 @@ export function OnboardingWorkspaceScreen({ webHost }: { webHost: string }) {
       </Button>
     </AuthLayout>
   );
+}
+
+/** The line under the address: permanent once claimed, else what its check says. */
+function AddressNote({
+  claimed,
+  checkFailed,
+  status,
+  full,
+}: {
+  claimed: boolean;
+  checkFailed: boolean;
+  status: AddressStatus;
+  full: string;
+}) {
+  const { t } = useTranslation();
+  if (claimed) {
+    return (
+      <Text variant="caption">{t('onboarding.flow.workspace.permanent', { address: full })}</Text>
+    );
+  }
+  if (checkFailed) {
+    // A check that failed is not a verdict: say so rather than leave the
+    // field checking forever.
+    return (
+      <Text variant="caption" tone="destructive">
+        {t('onboarding.flow.workspace.checkFailed')}
+      </Text>
+    );
+  }
+  switch (status) {
+    case 'ok':
+      return (
+        <Text variant="caption" tone="success">
+          {t('onboarding.flow.workspace.available', { address: full })}
+        </Text>
+      );
+    case 'taken':
+      return (
+        <Text variant="caption" tone="destructive">
+          {t('onboarding.flow.workspace.taken', { address: full })}
+        </Text>
+      );
+    case 'checking':
+      return <Text variant="caption">{t('onboarding.flow.workspace.checking')}</Text>;
+    case 'idle':
+      return <Text variant="caption">{t('onboarding.flow.workspace.hint')}</Text>;
+  }
 }

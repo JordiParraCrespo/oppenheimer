@@ -104,13 +104,7 @@ export function PairingToken({
   return (
     <div className="flex flex-wrap items-baseline gap-2.5 text-[11.5px] group-data-[layout=step]/pairing:text-xs">
       <span className="figures whitespace-nowrap text-fg-subtle">
-        {/* An expired token can pair nothing, so the line says so rather
-              than counting down through zero. */}
-        {expired ? (
-          t('hosts.pairing.tokenExpired')
-        ) : expiresAt ? (
-          <TokenCountdown expiresAt={expiresAt} />
-        ) : null}
+        <TokenClock expiresAt={expiresAt} expired={expired} />
       </span>
       <TextLink
         className="whitespace-nowrap"
@@ -120,6 +114,17 @@ export function PairingToken({
       </TextLink>
     </div>
   );
+}
+
+/**
+ * An expired token can pair nothing, so the line says so rather than counting
+ * down through zero.
+ */
+function TokenClock({ expiresAt, expired }: { expiresAt: Date | null; expired: boolean }) {
+  const { t } = useTranslation();
+  if (expired) return t('hosts.pairing.tokenExpired');
+  if (expiresAt) return <TokenCountdown expiresAt={expiresAt} />;
+  return null;
 }
 
 /**
