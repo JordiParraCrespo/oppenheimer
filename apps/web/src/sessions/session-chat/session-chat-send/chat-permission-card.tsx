@@ -42,7 +42,9 @@ export function ChatPermissionCard({
   const refusal = choices.find((choice) => choice.kind === 'deny') ?? null;
   const dismissal = refusal ?? choices.find((choice) => choice.kind === 'back');
   const answered = picked !== null;
-  const caution = call?.kind === 'command' && call.target ? riskyCommand(call.target) : false;
+  // With no call to read it off, each line the dialog says, past its `$`.
+  const commands = call ? [call.kind === 'command' ? call.target : null] : prompt.detail;
+  const caution = commands.some((said) => riskyCommand(said?.replace(/^\$\s/, '') ?? ''));
 
   function choose(choice: PermissionChoice | undefined, words: string | null = null) {
     if (!choice || answered) return;

@@ -71,9 +71,32 @@ const endsWith = (rows: readonly Row[], hint: RegExp) =>
   rows.some((row) => hint.test(row.text)) &&
   rows.every((row) => row.text === '' || hint.test(row.text));
 
-/** The row its question is on, the nearest over `under`. */
-const titleOver = (rows: readonly Row[], under: number, titles: readonly RegExp[]) =>
-  lowest(rows.slice(0, under), (row) => titles.some((title) => title.test(row.text)));
+/**
+ * The row its question is on: the first of the dialog's own, which its bar
+ * runs down without a break, so a line of the command that reads like the
+ * question hides nothing over it.
+ */
+function titleOver(rows: readonly Row[], under: number, titles: readonly RegExp[]): number {
+  const top = lowest(rows.slice(0, under), (row) => row.raw === '') + 1;
+  const at = rows
+    .slice(top, under)
+    .findIndex((row) => titles.some((title) => title.test(row.text)));
+  return at < 0 ? -1 : top + at;
+}
+
+/**
+ * The option under the cursor, told only by the colour behind it: the one
+ * unlike the gap past it, or, in a theme that paints every option, the one
+ * unlike the others. -1 when neither tells one, and nothing is answered: an
+ * arrow walked from the wrong option takes another.
+ */
+function cursorOf(shades: ReadonlyArray<{ on: unknown; past: unknown }>): number {
+  const lone = (is: (shade: { on: unknown; past: unknown }) => boolean) =>
+    shades.filter(is).length === 1 ? shades.findIndex(is) : -1;
+  const raised = lone(({ on, past }) => on !== past);
+  if (raised >= 0 || shades.length < 3) return raised;
+  return lone(({ on }) => shades.filter((other) => other.on === on).length === 1);
+}
 
 const words = (title: string) => title.replace(/^\P{L}+/u, '');
 
@@ -130,11 +153,13 @@ export function readPermissionRow(
   const refuses = kinds.includes('deny') || kinds.includes('back');
   if (!allows || !refuses) return null;
 
-  // The option under the cursor has a colour behind it that the gap past its
-  // padding has not.
-  const cursor = found.findIndex(
-    ({ column, label }) => shade(row.at, column) !== shade(row.at, column + label.length + 1),
+  const cursor = cursorOf(
+    found.map(({ column, label }) => ({
+      on: shade(row.at, column),
+      past: shade(row.at, column + label.length + 1),
+    })),
   );
+  if (cursor < 0) return null;
   const titled = rows[titleAt]?.text ?? '';
   const title = words(titled);
   const detail = rows
@@ -147,7 +172,7 @@ export function readPermissionRow(
     head: null,
     detail,
     options: found.map(({ column: _column, ...option }) => option),
-    cursor: Math.max(0, cursor),
+    cursor,
     amendKey: null,
     across: true,
     step: spec.steps?.some((step) => step.test(titled)) === true,

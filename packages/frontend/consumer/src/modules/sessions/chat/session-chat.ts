@@ -608,7 +608,8 @@ export class SessionChat {
    * Answers the questions the agent is waiting on (`AskUserQuestion`), with
    * the keys its picker takes, one at a time. `dialog` is the agent whose
    * picker it is (`ChatToolCall.dialog`). False when nothing is connected to
-   * type them, so the answers were not sent.
+   * type them, or a permission dialog is on screen, which would take the keys
+   * for its own: the answers were not sent.
    */
   answer(
     questions: readonly ChatQuestion[],
@@ -616,7 +617,7 @@ export class SessionChat {
     dialog: string | null,
   ): boolean {
     const type = this.type;
-    if (!type) return false;
+    if (!type || this.state.permission) return false;
     const { keys, gapMs } = questionPickerOf(dialog);
     keys(questions, answers).forEach((key, index) => {
       setTimeout(() => type(key), index * gapMs);

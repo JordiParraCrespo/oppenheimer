@@ -215,41 +215,90 @@ export function samePermissionPrompt(
 export interface ChatPendingPermission {
   prompt: ChatPermissionPrompt;
   /**
-   * The call the dialog asks about: the last one in the turn with no result
-   * yet, inside the subagent that made it when one did; none while the
-   * transcript has not caught up with the screen, and for a dialog that asks
-   * about the choice before it (`ChatPermissionPrompt.step`).
+   * The call the dialog asks about (`askedCall`); none while the transcript
+   * has not caught up with the screen, for a dialog that asks about the
+   * choice before it (`ChatPermissionPrompt.step`), and where the dialog's
+   * words are no open call's: the card then shows the words.
    */
   call: ChatToolCall | null;
 }
 
-/** The last call with no result among `steps`, followed into a subagent still at work. */
-function openCall(steps: ChatTurn['steps']): ChatToolCall | null {
-  for (let i = steps.length - 1; i >= 0; i--) {
-    const step = steps[i];
-    if (step?.kind !== 'tool' || step.call.status !== 'running') continue;
-    const inner = step.call.subagent ? openCall(step.call.subagent.steps) : null;
-    return inner ?? step.call;
+/** The calls with no result among `steps`, each followed into a subagent still at work. */
+function openCalls(steps: ChatTurn['steps']): ChatToolCall[] {
+  return steps.flatMap((step) => {
+    if (step.kind !== 'tool' || step.call.status !== 'running') return [];
+    const inner = step.call.subagent ? openCalls(step.call.subagent.steps) : [];
+    if (inner.length > 0) return inner;
+    return step.call.kind === 'question' ? [] : [step.call];
+  });
+}
+
+/** Words without the spaces a dialog wraps and indents them with, nor the prompt it draws a command after. */
+const bare = (text: string) => text.replace(/^\s*\$\s/u, '').replace(/\s+/gu, '');
+
+/** Whether some of the dialog's lines, one after another, are the command and nothing else. */
+function saysCommand(lines: readonly string[], command: string): boolean {
+  return lines.some((_, from) => {
+    let said = '';
+    for (const line of lines.slice(from)) {
+      said += line;
+      if (said === command) return true;
+      if (!command.startsWith(said)) return false;
+    }
+    return false;
+  });
+}
+
+/** Whether a dialog that names something says it of this call. */
+function asksAbout(prompt: ChatPermissionPrompt, call: ChatToolCall): boolean {
+  const target = bare(call.target ?? '');
+  if (target === '') return false;
+  if (call.kind === 'command') return saysCommand(prompt.detail.map(bare), target);
+  const said = bare([prompt.title, prompt.head ?? '', ...prompt.detail].join(' '));
+  if (said.includes(target)) return true;
+  // A dialog may name a file from its own folder.
+  const name = target.split('/').at(-1) ?? '';
+  return (call.kind === 'edit' || call.kind === 'write') && name !== '' && said.includes(name);
+}
+
+/**
+ * Which open call the dialog asks about, by its own words: an agent that
+ * makes several calls at once asks about them one after another, the first
+ * first, with every one of them open. Two it could be are none, unless they
+ * are the same command. A lone call is it too where the dialog says nothing of
+ * its own, or only part of the command, cut to fit the screen.
+ */
+function askedCall(prompt: ChatPermissionPrompt, calls: ChatToolCall[]): ChatToolCall | null {
+  const named = calls.filter((call) => asksAbout(prompt, call));
+  const [first] = named;
+  if (first) {
+    const same = named.every((call) => call.kind === 'command' && call.target === first.target);
+    return named.length === 1 || same ? first : null;
   }
-  return null;
+  const [only] = calls;
+  if (!only || calls.length > 1) return null;
+  if (prompt.detail.length === 0) return only;
+  const target = bare(only.target ?? '');
+  const lines = prompt.detail.filter((line) => line !== only.description).map(bare);
+  const part = lines.length > 0 && lines.every((line) => target.includes(line));
+  return only.kind === 'command' && part ? only : null;
 }
 
 /**
  * Whether the agent waits on the person's permission, and for what: the
- * dialog on its screen (`readPermissionPrompt`), with the last call of the
- * turn that has no result, which is what the dialog is about. A question the
- * agent asks (`AskUserQuestion`) is its own picker, never this. None when no
- * dialog is drawn: the turn goes on, or the agent's dialog is not one the
- * console reads.
+ * dialog on its screen (`readPermissionPrompt`), with the call of the turn it
+ * asks about. A dialog on screen comes before a question the agent asked in
+ * the same breath (`AskUserQuestion`), whose picker it draws after. None when
+ * no dialog is drawn: the turn goes on, or the agent's dialog is not one the
+ * console reads; a question's picker never reads as one.
  */
 export function pendingPermission(
   turn: ChatTurn | undefined,
   prompt: ChatPermissionPrompt | null,
 ): ChatPendingPermission | null {
   if (!prompt) return null;
-  const call = turn ? openCall(turn.steps) : null;
-  if (call?.kind === 'question') return null;
-  return { prompt, call: prompt.step ? null : call };
+  const calls = turn && !prompt.step ? openCalls(turn.steps) : [];
+  return { prompt, call: askedCall(prompt, calls) };
 }
 
 /** One command of a line, between the operators that join several. */

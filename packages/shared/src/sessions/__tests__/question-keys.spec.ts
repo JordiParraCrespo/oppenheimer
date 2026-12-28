@@ -33,6 +33,14 @@ const platforms: SessionDecisionQuestion = {
   ],
 };
 
+const dozen: SessionDecisionQuestion = {
+  header: 'Letter',
+  question: 'Which letter?',
+  multiSelect: false,
+  options: [...'ABCDEFGHIJKL'].map((label) => ({ label, description: null })),
+};
+const down = (times: number) => Array<string>(times).fill(DOWN);
+
 describe('questionKeys', () => {
   it('answers a lone choice with its number, which sends it', () => {
     expect(questionKeys([scope], [{ picks: [2], other: null }])).toEqual(['3']);
@@ -197,6 +205,23 @@ describe("OpenCode's question picker", () => {
     ]);
     expect(keys([platforms], [pick(1)])).toEqual(['2', '\t', '\r']);
   });
+
+  // What breaks this: a row past the ninth typed as two digits, the first of
+  // which picks another option.
+  it('walks to a row that has no number', () => {
+    expect(keys([dozen], [pick(10)])).toEqual([...down(10), '\r']);
+    expect(keys([{ ...dozen, multiSelect: true }], [{ picks: [10, 1], other: 'TV' }])).toEqual([
+      '2',
+      ...down(9),
+      '\r',
+      ...down(2),
+      '\r',
+      paste('TV'),
+      '\r',
+      '\t',
+      '\r',
+    ]);
+  });
 });
 
 describe("Antigravity's question picker", () => {
@@ -216,6 +241,18 @@ describe("Antigravity's question picker", () => {
   it('sends the ticks with one Enter, the words’ own when there are some', () => {
     expect(keys([platforms], [pick(0, 2)])).toEqual(['1', '3', '\r']);
     expect(keys([platforms], [{ picks: [0], other: 'TV' }])).toEqual(['1', '4', paste('TV'), '\r']);
+  });
+
+  // What breaks this: a row past the ninth typed as two digits, the first of
+  // which picks another option.
+  it('walks to a row that has no number', () => {
+    expect(keys([dozen], [word('TV')])).toEqual([...down(12), '\r', paste('TV'), '\r']);
+    expect(keys([{ ...dozen, multiSelect: true }], [pick(10, 1)])).toEqual([
+      '2',
+      ...down(9),
+      ' ',
+      '\r',
+    ]);
   });
 });
 

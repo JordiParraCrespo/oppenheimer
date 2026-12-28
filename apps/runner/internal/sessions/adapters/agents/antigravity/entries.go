@@ -204,7 +204,10 @@ func (c *reading) plannerResponse(id string, step record, max int) [][]byte {
 		callID := id + ":" + strconv.Itoa(i)
 		name, input := toolUse(tc.Name, tc.Args)
 		if tc.Name == questionTool {
-			c.asked = map[string][]chat.Question{callID: questionsOf(tc.Args)}
+			if c.asked == nil {
+				c.asked = map[string][]chat.Question{}
+			}
+			c.asked[callID] = questionsOf(tc.Args)
 		}
 		compact, cut := chat.CompactValue(input, chat.ToolInputMax)
 		blocks = append(blocks, chat.Block{

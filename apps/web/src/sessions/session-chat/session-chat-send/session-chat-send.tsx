@@ -96,10 +96,11 @@ export function SessionChatSend({
   const [failure, setFailure] = useState<Error | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const last = state.turns.at(-1);
-  const question = pendingQuestion(last);
-  const live = question || !agent ? null : pendingPermission(last, state.permission);
+  const live = agent ? pendingPermission(last, state.permission) : null;
   const answer = usePermissionAnswer(last, live);
-  const permission = question || !agent ? null : answer.permission;
+  const permission = agent ? answer.permission : null;
+  // The dialog on screen first: it would take the keys that answer the question.
+  const question = permission ? null : pendingQuestion(last);
   const blocked = question !== null || permission !== null;
 
   function deliver(text: string, files: number): ChatSendResult {

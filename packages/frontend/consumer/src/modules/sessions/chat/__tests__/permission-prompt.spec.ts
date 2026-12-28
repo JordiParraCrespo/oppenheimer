@@ -369,7 +369,7 @@ describe('readPermissionPrompt', () => {
   });
 
   it("reads OpenCode's row of options, without the column beside it", () => {
-    const prompt = readPermissionPrompt(openCode, OPENCODE_WIDE);
+    const prompt = readPermissionPrompt(openCode, OPENCODE_WIDE, lit(OPENCODE_WIDE, 'Allow once'));
     expect(prompt).toMatchObject({
       title: 'Permission required',
       detail: ['# Shell command', '$ touch oc-probe'],
@@ -392,8 +392,39 @@ describe('readPermissionPrompt', () => {
     expect([at('Allow once'), at('Allow always'), at('Reject')]).toEqual([0, 1, 2]);
   });
 
+  // What breaks this: a theme that paints every option reads as the first one
+  // under the cursor, and Allow once refuses, or lets the wrong one through.
+  it('finds it in a theme that paints every option, and answers nothing where it cannot', () => {
+    const columns = ['Allow once', 'Allow always', 'Reject'].map((label) => {
+      const from = OPENCODE_WIDE.find((row) => row.includes(label))?.indexOf(label) ?? -1;
+      return { label, from, to: from + label.length };
+    });
+    const painted = (cursor: string | null) => (_row: number, column: number) => {
+      const option = columns.find(({ from, to }) => column >= from && column < to);
+      if (!option) return 234;
+      return option.label === cursor ? 215 : 236;
+    };
+    expect(readPermissionPrompt(openCode, OPENCODE_WIDE, painted('Reject'))?.cursor).toBe(2);
+    expect(readPermissionPrompt(openCode, OPENCODE_WIDE, painted(null))).toBeNull();
+    expect(readPermissionPrompt(openCode, OPENCODE_WIDE)).toBeNull();
+  });
+
+  // What breaks this: a command that quotes the dialog's title hides its own
+  // first lines from the card.
+  it("keeps the whole of a command that says the dialog's title", () => {
+    const quoting = OPENCODE_WIDE.flatMap((row) =>
+      row.includes('┃  $ touch')
+        ? [wide('  ┃  $ rm -rf ~/work'), wide('  ┃  △ Permission required'), wide('  ┃  $ ls')]
+        : [row],
+    );
+    const prompt = readPermissionPrompt(openCode, quoting, lit(quoting, 'Allow once'));
+    expect(prompt?.detail).toContain('$ rm -rf ~/work');
+  });
+
   it('reads the dialogs a choice in OpenCode opens as steps of their own', () => {
-    expect(readPermissionPrompt(openCode, OPENCODE_ALWAYS)).toMatchObject({
+    expect(
+      readPermissionPrompt(openCode, OPENCODE_ALWAYS, lit(OPENCODE_ALWAYS, 'Confirm')),
+    ).toMatchObject({
       title: 'Always allow',
       detail: [
         'This will allow the following',
@@ -420,7 +451,8 @@ describe('readPermissionPrompt', () => {
   it('is nothing for an OpenCode dialog with the prompt under it', () => {
     const composer = ['', '  ┃', '  ┃  Build · m fake', '  ╹▀▀▀▀▀▀▀▀', '   /tmp  ctrl+p commands'];
     for (const screen of [OPENCODE_WIDE, OPENCODE_ALWAYS, OPENCODE_REJECT]) {
-      expect(readPermissionPrompt(openCode, [...screen, ...composer])).toBeNull();
+      const quoted = [...screen, ...composer];
+      expect(readPermissionPrompt(openCode, quoted, lit(quoted, 'Allow once'))).toBeNull();
     }
   });
 
@@ -507,7 +539,7 @@ describe('pendingPermission', () => {
   // person never sees that it allows every `touch`.
   it('asks about the choice before it, not the call, for a step', () => {
     const chat = chatWith([user('u1', 'Make the folder'), assistant('a1', [bash])]);
-    const prompt = readPermissionPrompt(openCode, OPENCODE_ALWAYS);
+    const prompt = readPermissionPrompt(openCode, OPENCODE_ALWAYS, lit(OPENCODE_ALWAYS, 'Confirm'));
     expect(pendingPermission(chat.snapshot().turns.at(-1), prompt)).toEqual({ prompt, call: null });
   });
 
@@ -524,23 +556,84 @@ describe('pendingPermission', () => {
     expect(pending?.call).toBeNull();
   });
 
-  // What breaks this: the permission card drawn over the question picker,
-  // so a digit meant for the question answers a dialog that is not there.
-  it('is never a question the agent asks, which has its own picker', () => {
-    const chat = chatWith([
-      user('u1', 'Ask me'),
-      assistant('a1', [
-        {
-          type: 'tool_use',
-          id: 'toolu_q',
-          name: 'AskUserQuestion',
-          input: { questions: [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }] },
-        },
-      ]),
+  const run = (id: string, command: string) => ({
+    type: 'tool_use',
+    id,
+    name: 'Bash',
+    input: { command },
+  });
+  const asked = {
+    type: 'tool_use',
+    id: 'toolu_q',
+    name: 'AskUserQuestion',
+    input: { questions: [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }] },
+  };
+  /** Antigravity's dialog for a command, as 1.6.4 draws it. */
+  const agyAsks = (...command: string[]) =>
+    readPermissionPrompt(antigravity, [
+      'Command',
+      RULE,
+      'Requesting permission for:',
+      ...command.map((line) => `   ${line}`),
+      '',
+      'Run this command?',
+      '> 1. Yes, run command',
+      '  2. No, cancel',
     ]);
-    expect(
-      pendingPermission(chat.snapshot().turns.at(-1), readPermissionPrompt(claude, BASH)),
-    ).toBeNull();
+  const askedOf = (calls: unknown[], prompt: ReturnType<typeof agyAsks>) =>
+    pendingPermission(
+      chatWith([user('u1', 'Go'), assistant('a1', calls)])
+        .snapshot()
+        .turns.at(-1),
+      prompt,
+    );
+
+  // What breaks this: two commands asked for at once, where the card shows
+  // the last and Allow once runs the first, which nobody was shown.
+  it('is the call the dialog names among several open at once', () => {
+    const both = [run('t1', 'rm -rf ~/work'), run('t2', 'ls')];
+    expect(askedOf(both, agyAsks('rm -rf ~/work'))?.call?.id).toBe('t1');
+    expect(askedOf(both, agyAsks('ls'))?.call?.id).toBe('t2');
+    const wrapped = [run('t1', 'pnpm test --filter web'), run('t2', 'pnpm test')];
+    expect(askedOf(wrapped, agyAsks('pnpm test --filter', 'web'))?.call?.id).toBe('t1');
+  });
+
+  // What breaks this: the command that runs drawn on the card of the next
+  // one, whose call the transcript has not brought yet.
+  it('is none where the dialog names no open call, which leaves its own words to the card', () => {
+    const pending = askedOf([run('t1', 'pnpm test')], agyAsks('rm -rf ~/work'));
+    expect(pending?.call).toBeNull();
+    expect(pending?.prompt.detail).toEqual(['rm -rf ~/work']);
+    const both = [run('t1', 'rm -rf ~/work'), run('t2', 'ls')];
+    expect(askedOf(both, agyAsks('git push'))?.call).toBeNull();
+  });
+
+  // What breaks this: the answer to a question asked with a command typed
+  // into the command's dialog, which it allows.
+  it('comes before a question asked with the call', () => {
+    const calls = [run('t1', 'rm -rf ~/work'), asked];
+    expect(askedOf(calls, agyAsks('rm -rf ~/work'))?.call?.id).toBe('t1');
+    expect(askedOf([asked], agyAsks('rm -rf ~/work'))).toMatchObject({ call: null });
+  });
+});
+
+describe('SessionChat.answer', () => {
+  // What breaks this: a digit meant for a question allows the command whose
+  // dialog came up in its place.
+  it('types nothing while a permission dialog is on screen', () => {
+    vi.useFakeTimers();
+    const chat = new SessionChat();
+    const typed: string[] = [];
+    chat.connect((data) => typed.push(data));
+    const question = [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }];
+    const answers = [{ picks: [0], other: '' }];
+    chat.setPermission(readPermissionPrompt(claude, BASH));
+    expect(chat.answer(question as never, answers, null)).toBe(false);
+    vi.runAllTimers();
+    expect(typed).toEqual([]);
+    chat.setPermission(null);
+    expect(chat.answer(question as never, answers, null)).toBe(true);
+    vi.useRealTimers();
   });
 });
 

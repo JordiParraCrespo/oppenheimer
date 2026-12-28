@@ -1677,6 +1677,35 @@ describe('permissions the agent waits on', () => {
     expect(typed).toEqual(['2']);
   });
 
+  // What breaks this: the question's card hides the dialog that is up, and its
+  // answer allows a command the person was never shown.
+  it('comes before a question asked in the same breath, which follows it', () => {
+    const { chat } = waiting();
+    const question = entry({
+      type: 'assistant',
+      uuid: 'a2',
+      message: {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool_use',
+            id: 't2',
+            name: 'AskUserQuestion',
+            input: {
+              questions: [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }],
+            },
+          },
+        ],
+      },
+    });
+    act(() => chat.apply({ entries: [question] }));
+    expect(screen.getByRole('button', { name: /allowOnce/ })).toBeTruthy();
+    expect(screen.queryByText('common.chat.question.submit')).toBeNull();
+    act(() => chat.setPermission(null));
+    expect(screen.queryByRole('button', { name: /allowOnce/ })).toBeNull();
+    expect(screen.getByText('common.chat.question.submit')).toBeTruthy();
+  });
+
   it('denies with Escape, the option the agent numbers last', () => {
     const { typed } = waiting();
     fireEvent.keyDown(screen.getByRole('button', { name: /allowOnce/ }), { key: 'Escape' });

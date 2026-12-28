@@ -166,6 +166,26 @@ function codexQuestionKeys(
 }
 
 /**
+ * The keys that press `press` on a row of a dialog, whose number does the
+ * same: only the first nine have one, so a later row is walked to from
+ * `cursor`, the row the last key left it on.
+ */
+const rowKeys = (row: number, cursor: number, press: string): string[] =>
+  row < 9 ? [String(row + 1)] : [...Array<string>(row - cursor).fill(DOWN), press];
+
+/** The keys that tick several rows, from the first down, and then the own answer's row. */
+function tickKeys(picks: readonly number[], own: number | null, press: string): string[] {
+  let cursor = 0;
+  const rows = [...picks].sort((a, b) => a - b).map((row) => ({ row, with: press }));
+  if (own !== null) rows.push({ row: own, with: ENTER });
+  return rows.flatMap(({ row, with: key }) => {
+    const keys = rowKeys(row, cursor, key);
+    cursor = row;
+    return keys;
+  });
+}
+
+/**
  * The keys that answer OpenCode's `question`, one write each. Played into
  * 1.19.6 in tmux:
  *
@@ -175,6 +195,8 @@ function codexQuestionKeys(
  *   the same way, ticked as Enter saves them. Tab moves on;
  * - then the review ("Confirm"), where Enter sends, unless the only question
  *   was one choice, which the pick already sent.
+ *
+ * A row past the ninth has no number: Down to it, then Enter.
  */
 function openCodeQuestionKeys(
   questions: readonly KeyedQuestion[],
@@ -183,9 +205,10 @@ function openCodeQuestionKeys(
   const keys = questions.flatMap((question, index) => {
     const answer = answers[index] ?? UNANSWERED;
     const other = ownWords(answer);
-    const own = other ? [String(question.options.length + 1), pasted(other), ENTER] : [];
-    if (question.multiSelect) return [...answer.picks.map((pick) => String(pick + 1)), ...own, TAB];
-    return other ? own : [String((answer.picks[0] ?? 0) + 1)];
+    const row = other ? question.options.length : null;
+    const words = other ? [pasted(other), ENTER] : [];
+    if (question.multiSelect) return [...tickKeys(answer.picks, row, ENTER), ...words, TAB];
+    return [...rowKeys(row ?? answer.picks[0] ?? 0, 0, ENTER), ...words];
   });
   const reviewed = questions.length > 1 || questions[0]?.multiSelect === true;
   return reviewed ? [...keys, ENTER] : keys;
@@ -196,7 +219,8 @@ function openCodeQuestionKeys(
  * into 1.6.4 in tmux: one choice is answered by its number, which moves on;
  * several are ticked by their numbers, and Enter moves on. The row after the
  * options ("Write-in...") takes the person's words in both, its number, the
- * words, Enter, which moves on too. The last question sends: no review.
+ * words, Enter, which moves on too. The last question sends: no review. A row
+ * past the ninth has no number: Down to it, then Space to tick it, or Enter.
  */
 function antigravityQuestionKeys(
   questions: readonly KeyedQuestion[],
@@ -205,11 +229,12 @@ function antigravityQuestionKeys(
   return questions.flatMap((question, index) => {
     const answer = answers[index] ?? UNANSWERED;
     const other = ownWords(answer);
-    const own = other ? [String(question.options.length + 1), pasted(other), ENTER] : null;
+    const row = other ? question.options.length : null;
+    const words = other ? [pasted(other), ENTER] : [];
     if (question.multiSelect) {
-      return [...answer.picks.map((pick) => String(pick + 1)), ...(own ?? [ENTER])];
+      return [...tickKeys(answer.picks, row, SPACE), ...(other ? words : [ENTER])];
     }
-    return own ?? [String((answer.picks[0] ?? 0) + 1)];
+    return [...rowKeys(row ?? answer.picks[0] ?? 0, 0, ENTER), ...words];
   });
 }
 
