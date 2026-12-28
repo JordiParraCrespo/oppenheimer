@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -37,7 +38,7 @@ func (c *Client) endLeftover(ctx context.Context, path string) {
 	if err != nil {
 		return
 	}
-	for _, group := range markedGroups(res.Out, c.binary, checkoutMark(path)) {
+	for _, group := range markedGroups(res.Out, checkoutMark(path)) {
 		// Asked first: git takes its lock files with it.
 		_ = syscall.Kill(-group, syscall.SIGTERM)
 		if !groupGone(group, endGrace) {
@@ -49,9 +50,8 @@ func (c *Client) endLeftover(ctx context.Context, path string) {
 
 // markedGroups reads from ps the process groups led by a git that carries
 // mark: an agent asked about one carries the words too. The runner starts each
-// git as the leader of its own (KillGroup), as binary, whose path may have
-// spaces that ps does not quote.
-func markedGroups(table, binary, mark string) []int {
+// git as the leader of its own (KillGroup).
+func markedGroups(table, mark string) []int {
 	var groups []int
 	for _, line := range strings.Split(table, "\n") {
 		if !strings.Contains(line, mark) {
@@ -60,11 +60,25 @@ func markedGroups(table, binary, mark string) []int {
 		fields := strings.Fields(line)
 		pid, err := strconv.Atoi(fields[0])
 		if err == nil && pid > 1 && len(fields) > 2 && fields[1] == fields[0] &&
-			(filepath.Base(fields[2]) == "git" || strings.Contains(line, " "+fields[1]+" "+binary+" ")) {
+			(filepath.Base(fields[2]) == "git" || spacedGit(line)) {
 			groups = append(groups, pid)
 		}
 	}
 	return groups
+}
+
+// spacedGit reports whether a line of ps runs a git whose path has spaces, as
+// one inside an app does once a wrapper or Apple's own git started it. ps does
+// not quote them, so what stands before the first setting must be a file:
+// `/usr/bin/agent why does /usr/bin/git` is none.
+func spacedGit(line string) bool {
+	command, _, _ := strings.Cut(line, " -c ")
+	from := strings.Index(command, "/")
+	if from < 0 || filepath.Base(command) != "git" || strings.Trim(command[:from], " 0123456789") != "" {
+		return false
+	}
+	info, err := os.Stat(command[from:])
+	return err == nil && info.Mode().IsRegular()
 }
 
 // groupGone reports whether a process group ended within limit.
