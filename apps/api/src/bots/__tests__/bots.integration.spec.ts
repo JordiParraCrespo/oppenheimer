@@ -6,7 +6,6 @@ import { DataSource } from 'typeorm';
 import { useTestDatabase } from '../../__tests__/integration-services';
 import { BotPermissionCopyRepository } from '../../bots-chat/database/bot-permission-copy.repository';
 import { BotCopyRegistry } from '../application/bot-copy.registry';
-import { BotProviderNotFoundError } from '../application/bot-errors.factory';
 import { BotLookupResolver } from '../application/bot-lookup.resolver';
 import { ModelProviderResolver } from '../application/model-provider.resolver';
 import { NewBotProviderResolver } from '../application/new-bot-provider.resolver';
@@ -1338,7 +1337,7 @@ describe('bots (integration)', () => {
 
     await removing('glm');
     await removing('glm');
-    await expect(removing('nobody')).rejects.toBeInstanceOf(BotProviderNotFoundError);
+    await expect(removing('nobody')).rejects.toMatchObject({ code: 'BOTS_012' });
 
     expect((await credentials.findAll(scope())).map((key) => key.provider)).toEqual(['openai']);
   });
