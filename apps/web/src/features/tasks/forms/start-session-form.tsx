@@ -14,6 +14,7 @@ import {
   ErrorAlert,
   PermissionSelect,
   type ResolvedErrorMessage,
+  useLiveValues,
   type VoiceInput,
 } from '@oppenheimer/frontend-web';
 import { AUTOMATION_PLACE_RULES, isVendorPlace } from '@oppenheimer/shared/automations';
@@ -29,6 +30,7 @@ import {
   repositoryChipOptions,
   type StartRepository,
   type StartSessionValues,
+  startHolds,
   startReadiness,
   takesPermission,
   whereChipOptions,
@@ -47,6 +49,7 @@ import { StartSessionEngine } from './start-session-engine';
  * a task; in Claude Code's cloud each host names the claude.ai account it would run on,
  * and the picked one is said under the chips. ⌘↩ starts. `offline` is the note for a host
  * that is away, and the button then reads Queue session. The prompt can be dictated.
+ * Defaults that change while it is open are followed until something is edited (`startHolds`).
  *
  * The choices are New session's foot row, one line under the box (`ComposerChoices`):
  * on the left the host and where on it as one chip (`whereChipOptions`), the repository,
@@ -130,9 +133,11 @@ export function StartSessionForm({
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const { register, control, handleSubmit, getValues, setValue } = useForm<StartSessionValues>({
-    values,
-  });
+  const form = useForm<StartSessionValues>({ defaultValues: values });
+  const { register, control, handleSubmit, getValues, setValue } = form;
+  useLiveValues(form, values, startHolds);
+  // Marked as the person's, as a registered field's is, so a new default does not take it back.
+  const pick: typeof setValue = (name, value) => setValue(name, value, { shouldDirty: true });
   const hostId = useWatch({ control, name: 'hostId' });
   const place = useWatch({ control, name: 'place' });
   const promptEmpty = useWatch({ control, name: 'prompt', compute: (prompt) => !prompt.trim() });
@@ -188,18 +193,18 @@ export function StartSessionForm({
             const next = parseWhere(value);
             if (!next) return;
             const leftVendor = isVendorPlace(place);
-            setValue('place', next.place);
+            pick('place', next.place);
             if (next.hostId && next.hostId !== hostId) {
-              setValue('hostId', next.hostId);
+              pick('hostId', next.hostId);
               // A folder belongs to one host.
-              setValue('folder', null);
+              pick('folder', null);
             }
             const agent = agentFor(next.place, getValues('agent'));
             // A model of another agent, or of the vendor's, does not carry over.
-            if (isVendorPlace(next.place)) setValue('model', null);
+            if (isVendorPlace(next.place)) pick('model', null);
             else if (agent !== getValues('agent') || leftVendor) {
-              setValue('agent', agent);
-              setValue('model', defaultModelFor(agent));
+              pick('agent', agent);
+              pick('model', defaultModelFor(agent));
             }
           }}
           options={whereOptions}
@@ -221,7 +226,7 @@ export function StartSessionForm({
                 field.onChange(value === NO_REPOSITORY ? null : value);
                 onRepositoryPicked?.(value === NO_REPOSITORY ? null : value);
                 // A branch belongs to one repository.
-                setValue('branch', null);
+                pick('branch', null);
               }}
               options={repositoryOptions}
               onQueryChange={(query) => {
