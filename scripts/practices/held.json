@@ -984,7 +984,8 @@
       "check": [
         "apps/api/src/__tests__/event-listener-retry.spec.ts",
         "scripts/practices/row-stops-the-rest.mjs",
-        "scripts/check-api-module-graph.mjs"
+        "scripts/check-api-module-graph.mjs",
+        "packages/shared/src/workspace-events/index.ts#Changed"
       ],
       "review": [
         "listener-runs-twice-and-late",
@@ -992,7 +993,7 @@
         "half-done-work-is-finished",
         "old-data-and-jobs-still-load"
       ],
-      "in part": "a getter or a method on an event’s class, which the payload that a listener gets does not have, and a row that an adapter writes itself, of which no open screen hears"
+      "in part": "a getter or a method on an event’s class, which the payload that a listener gets does not have, a row that an adapter writes itself, of which no open screen hears, and a workspace event that carries the row by a spread, through a variable, or in a variant written without `Changed`"
     },
     "Cross-cutting concerns": {
       "check": [

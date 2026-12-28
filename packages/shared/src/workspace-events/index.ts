@@ -48,22 +48,28 @@ export const WORKSPACE_EVENT_TYPES = [
 
 export type WorkspaceEventType = (typeof WORKSPACE_EVENT_TYPES)[number];
 
+/** One change: its type, and ids alone. A field that says what the row now is does not compile. */
+type Changed<
+  Type extends WorkspaceEventType,
+  Ids extends 'id' | 'itemKey' | `${string}Id` = 'id',
+> = { type: Type } & Record<Ids, string>;
+
 export type WorkspaceEvent =
-  | { type: 'session.changed'; id: string }
-  | { type: 'host.changed'; id: string }
-  | { type: 'pairing.spent'; id: string; hostId: string }
-  | { type: 'automationRun.changed'; id: string; automationId: string }
-  | { type: 'task.changed'; id: string }
-  | { type: 'milestone.changed'; id: string }
-  | { type: 'project.changed'; id: string }
-  | { type: 'botApproval.changed'; id: string; botId: string }
-  | { type: 'botNotice.changed'; id: string; botId: string }
-  | { type: 'botTurn.changed'; id: string; botId: string }
-  | { type: 'inboxMark.changed'; itemKey: string }
-  | { type: 'inboxReport.changed'; id: string }
-  | { type: 'artifact.changed'; id: string }
-  | { type: 'whatsappAccount.changed'; id: string }
-  | { type: 'gmailConnection.changed'; id: string };
+  | Changed<'session.changed'>
+  | Changed<'host.changed'>
+  | Changed<'pairing.spent', 'id' | 'hostId'>
+  | Changed<'automationRun.changed', 'id' | 'automationId'>
+  | Changed<'task.changed'>
+  | Changed<'milestone.changed'>
+  | Changed<'project.changed'>
+  | Changed<'botApproval.changed', 'id' | 'botId'>
+  | Changed<'botNotice.changed', 'id' | 'botId'>
+  | Changed<'botTurn.changed', 'id' | 'botId'>
+  | Changed<'inboxMark.changed', 'itemKey'>
+  | Changed<'inboxReport.changed'>
+  | Changed<'artifact.changed'>
+  | Changed<'whatsappAccount.changed'>
+  | Changed<'gmailConnection.changed'>;
 
 /**
  * The SSE `event:` name of the frame the API sends once a stream is
