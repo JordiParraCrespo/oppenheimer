@@ -1,6 +1,6 @@
 # What holds each rule
 
-A rule of this repository is held by a **check** that fails when it is broken, by a **question** that a fresh reviewer answers about each change it touches, or by its **text** alone. A check is worth most, because nobody has to remember it; the text alone is what agents forget. `held.json` says which of them holds each heading of the rule documents, and `scripts/rules-held.test.mjs` fails when a heading has none, or when nobody said how much of it is held.
+A rule of this repository is held by a **check** that fails when it is broken, by a **question** that a fresh reviewer answers about each change it touches, or by its **text** alone. A check is worth most, because nobody has to remember it; the text alone is what agents forget. `scripts/rules-held.mjs` says which of them holds each heading of the rule documents, and `scripts/rules-held.test.mjs` fails when a heading has none, or when nobody said how much of it is held.
 
 ```bash
 node scripts/rules-held.mjs          # how each document is held
@@ -48,7 +48,7 @@ A question about a decision that any words can make has no pattern: which layer 
 A question without a pattern is asked about any change to its files, that of a comment and a line that goes too. For one that has a pattern, these lines count:
 
 - One with nothing but a comment on it counts only with `"inComments": true`, for a question about comments, such as the one on excuses.
-- What a line that goes was there for is asked of every change, by `line-that-went-is-not-missed`. Another question needs a `takesOut` where its own rule is broken by deleting and it asks for something else then, as with a test or an import rule. `"takesOut": true` holds the line that goes against the patterns of `adds`. After a review a line that has another place or indent by now counts too, since in a linter's settings those can change what it says.
+- What a line that goes was there for is asked of every change to code, by `line-that-went-is-not-missed`. Another question needs a `takesOut` where its own rule is broken by deleting and it asks for something else then, as with a test or an import rule. `"takesOut": true` holds the line that goes against the patterns of `adds`. After a review a line that has another place or indent by now counts too, since in a linter's settings those can change what it says.
 - A ledger or a budget (`-budget.json`) counts as gaining one when it lets more through than it did: a lower number, or an entry that moved with its file, raises nothing. Any other file that a tool wrote raises no question, since no reviewer is shown it.
 
 `ask` names what to find and what to compare it with, so that nobody can say yes without looking. It has at most a hundred words, because a sentence for each hole that was ever found makes a list that nobody works through. Do not ask what a check answers. A reviewer with fifteen questions looks and one with forty ticks, so join two that lead to the same lines.
