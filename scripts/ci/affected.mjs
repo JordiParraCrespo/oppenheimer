@@ -37,7 +37,6 @@ const IMAGES = {
   api: '@oppenheimer/api',
   web: '@oppenheimer/web',
   docs: '@oppenheimer/docs',
-  runner: '@oppenheimer/runner',
 };
 
 function git(...args) {

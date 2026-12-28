@@ -72,5 +72,5 @@ packages/frontend/api-client  → frontend/core, frontend/consumer
 packages/frontend/core        → every frontend package and app
 packages/frontend/consumer    → web, mobile
 packages/frontend/web         → web
-packages/go/core              → packages/go auth, health, httpx and ws, and runner
+packages/go/core              → packages/go/httpx, runner
 ```

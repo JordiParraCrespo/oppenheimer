@@ -14,11 +14,8 @@ packages/go/                  shared toolkit, one Go module each (see its README
   core/wiretext core/batch    text cut as a JS schema counts it, frame-sized batches
   core/atomicfile core/retry  whole-file replacement flushed to disk, backoff between tries
   core/lifecycle              a process's long-lived parts, started in order and stopped in reverse
-  config/                     root .env loader, typed env accessors
   httpx/                      router, middleware, JSON, server lifecycle
-  auth/ auth/scope            Principal, bearer middleware, scope grammar + guard, JWT
-  health/                     /healthz /readyz /health/capabilities
-  ws/                         hub, connection, envelope, upgrade handler, the one writer pump
+  ws/                         the one writer of a WebSocket: frames in order, pings beside them
   selfupdate/                 signed manifests, verified downloads, atomic binary swaps
   execx/                      every run-and-collect subprocess: timeout, output, group kill
 
@@ -26,22 +23,13 @@ apps/runner/
 cmd/runner/main.go            signals and the build stamp, then command.Main
 internal/
   command/                    the command line: one file per command, with its flags, help and action
-  cli/                        composition root of the host agent's subcommands
+  cli/                        composition root: every subcommand, and what `runner run` is handed
   daemon/                     `runner run`: the loops, the links, the local socket
   layout/                     where the runner keeps things on a host, and its settings
   localapi/                   what the commands and the daemon say on the local socket
-  server/                     composition root of `runner serve`
   host/ pairing/ service/ sessions/ telegram/ updates/ whatsapp/   the host-agent contexts
   link/ direct/               the wire: the control-plane link and the direct path
-  config/                     the variables this service reads → Config
-  scopes/                     this service's scope catalog on auth/scope
-  apikeys/                    bounded context: credentials
-    domain/                   aggregate, invariants, error catalog
-    app/                      use cases + ports (Repository, TokenIssuer)
-    adapters/http             REST
-    adapters/memory           in-process Repository
-    adapters/postgres         pgx Repository + migrations
-    module.go                 the context's front door: Deps, New, Module
+  config/                     what the runner reads from the shell it was started in
   arch/                       import-boundary, exception-list and error-catalog tests
 ```
 
@@ -156,21 +144,16 @@ table hands it the relay's frames and credit.
 
 `credentials` is still to come (the per-session GitHub token the helper hands
 git — the helper's own half is built, and answers "I have none" until the
-link can mint one). `apikeys` is the template's inbound credential surface
-and goes once `link` makes it redundant.
+link can mint one).
 
 Two contexts never import each other. Where one needs another — `updates`
 restarting the service, `link` reading the host's facts — the consumer
-declares a port in its `app` and a composition root supplies the other
+declares a port in its `app` and the composition root supplies the other
 context's service as the implementation.
 
-There are **two composition roots**, because the binary has two jobs:
-
-- `internal/server` builds the HTTP service `runner serve` runs (REST,
-  WebSocket, api keys) — the template, unchanged.
-- `internal/cli` builds the host agent: it resolves `~/.oppenheimer`, picks
-  launchd or systemd by GOOS, wires the contexts, and implements every
-  subcommand. `internal/command` parses the flags and calls it.
+The **composition root** is `internal/cli`: it resolves `~/.oppenheimer`, picks
+launchd or systemd by GOOS, wires the contexts, and implements every
+subcommand. `internal/command` parses the flags and calls it.
 
 What `runner run` keeps going is `internal/daemon`, which is not a root: `cli`
 hands it the contexts it wired (`daemon.Deps`) and it never imports `cli`. It
@@ -243,51 +226,16 @@ somebody's client.
 | Command / query handlers            | Methods on the context's `app.Service` (split into two types when it grows) |
 | Repository port + DI token          | An interface in `app/ports.go`; the adapter asserts `var _ app.Repository = (*Repository)(nil)` |
 | `AppError` + `AllExceptionsFilter`  | `*problem.Error` returned from handlers; the router writes the document |
-| `@UseGuards(AuthGuard)`             | `auth.Authenticate` on the router group                               |
-| `@RequireScopes`                    | `auth.RequireScopes` on a sub-group                                   |
-| Domain events + outbox              | `app.Publisher` port; the ws adapter fans out. Add an outbox adapter when durability matters |
-| Swagger decorators                  | `api/openapi.yaml` (hand-written; see "Next steps")                   |
 
 ## Request lifecycle
 
-```
-RealIP → RequestID → Recover → Logger → SecurityHeaders → MaxBytes
-   └─ /healthz /readyz /health/capabilities            (public)
-   └─ Authenticate(JWT, api keys)                      (everything under /v1)
-        ├─ RequireScopes(keys:read)  GET /v1/api-keys…
-        ├─ RequireScopes(keys:write) POST/DELETE /v1/api-keys, POST /v1/service-tokens
-        └─ GET /v1/ws → per-topic authorizer (events:read)
-```
+The runner's only HTTP is its Unix socket (`daemon/socket.go`), which its own
+commands and git's credential helper call: `RequestID → Recover → MaxBytes`,
+then the handler. Who may call it is the socket file's mode, 0600.
 
 Handlers are `func(w, r) error`. A returned `*problem.Error` becomes its
 document; any other error becomes an opaque 500 whose cause is logged with
 the correlation id. Handlers therefore never write error bodies.
-
-## Authentication
-
-`auth.Verifier` is the port; the middleware picks the first verifier whose
-`Accepts` matches the token's shape. Two implementations exist:
-
-- `auth.JWT` (platform) — HS256 service tokens. Verifies `exp`, `iss`, `aud`,
-  and the space-separated `scope` claim.
-- `apikeys/app.Service` (context) — minted keys by their `opr_` prefix and
-  the bootstrap key by constant-time hash comparison. Verifying touches
-  `LastUsedAt`.
-
-Both produce an `auth.Principal` on the context; use cases read it with
-`auth.FromContext` when they need the caller (audit fields, scope subset
-checks when minting).
-
-## WebSocket
-
-`ws.Hub` is one shared fan-out: connections subscribe to topics, contexts
-publish to topics. Every connection has a bounded send queue and a dedicated
-writer goroutine; a client that cannot keep up is closed rather than allowed
-to stall a publisher. The hub is domain-agnostic — a context supplies a
-`ws.Authorizer` for the topics it owns, and the composition root chains them
-into the upgrade handler (`server.authorizeEvents` is the placeholder until
-the first context owns a topic). Shutdown closes every
-socket with `1001 Going Away` before the HTTP drain.
 
 ## What the daemon runs
 
@@ -351,7 +299,6 @@ Each module, as the code stands, and whose it is:
 | `host` (inventory, policies for exec, computer, browser and remote control) | gathered and kept once | host-level, reported on every link | the switches are files of the machine, set by its one owner (answers.md, 2026-11-24) whichever account's console turns them |
 | `updates`, `service`, `config`, `arch` | one | host-level, one for the machine | one binary, one service unit, one update channel |
 | `daemon`'s local socket and single-instance lock | one | one for the machine; each request is keyed by the account of the session that calls it (`OPPENHEIMER_SESSION`) | a session's own commands act for its account; `runner sessions new --account` names one for a session the host's CLI makes |
-| `scopes`, `apikeys`, `server` | `runner serve`'s template surface, not used by the host agent | unchanged | the host agent opens no TCP port and mints no keys |
 
 ## Adding a bounded context
 
@@ -361,30 +308,13 @@ Each module, as the code stands, and whose it is:
    the docs site's error reference.
 2. `internal/<name>/app/ports.go` — the interfaces the use cases need.
    `service.go` — the use cases; map sentinel domain errors to problems here.
-3. `internal/<name>/adapters/<kind>/` — one package per technology. The REST
-   adapter mounts its own scope groups; the memory adapter is the default
-   repository so tests need nothing external.
+3. `internal/<name>/adapters/<kind>/` — one package per technology. Tests
+   use in-memory fakes, so they need nothing external.
 4. `internal/<name>/module.go` — `Deps`, `New(Deps)` and `Module`, whose
    exported fields are what the context offers; its zero value is a host that
-   offers none. A REST context adds `Module.Mount`. A context the control plane
+   offers none. A context the control plane
    drives over the link adds `adapters/linkhandler` and `Module.Route`, which
    returns its `link.Route` and, when something must run for it, its
    `lifecycle.Part`. The root never imports the context's adapters.
-5. Add the context name to `contexts` in `internal/arch/arch_test.go` and
-   its scopes to `internal/scopes` (the grammar is `packages/go/auth/scope`).
-6. Wire it in `internal/server/server.go`.
-
-## Next steps this template leaves open
-
-- **Persistence**: done for Postgres — `internal/apikeys/adapters/postgres`
-  implements the `Repository` port on `pgx` behind `RUNNER_DATABASE_URL`,
-  with the shared pool and migrator in `packages/go/postgres`; the memory
-  adapter remains the default and the reference behaviour. Embedded SQLite
-  (`modernc.org/sqlite`) is the same pattern if a zero-dependency store is
-  ever wanted, which a host agent installed as the user's account will.
-- **OpenAPI**: write `api/openapi.yaml` by hand or generate it with
-  `oapi-codegen`, then point `pnpm generate:api-client` at it so the NestJS
-  side talks through a typed client.
-- **Metrics/tracing**: add a `/metrics` handler and an OpenTelemetry
-  middleware in `platform`; nothing else changes.
-- **Rate limiting**: a per-principal token bucket as one more `httpx.Middleware`.
+5. Add the context name to `contexts` in `internal/arch/arch_test.go`.
+6. Wire it in `internal/cli/app.go`.

@@ -1480,8 +1480,7 @@ Neither reaches a person. `INBOUND_002` is a webhook delivery without GitHub's
 
 The Go runner (`apps/runner`) emits the same document shape with its own
 catalog. `RUNNER_*` codes are the generic layer shared by every route; the
-others belong to one bounded context each — `APIKEY_*` to credentials,
-`HOST_*` to the host inventory (`FS_*` to its folder listing), `PAIR_*` to pairing, `SVC_*` to the service
+others belong to one bounded context each — `HOST_*` to the host inventory (`FS_*` to its folder listing), `PAIR_*` to pairing, `SVC_*` to the service
 unit, `UPD_*` to self-update, `WHATSAPP_*` to the host's WhatsApp linked device, and `SESS_*`, `TMUX_*` and `GIT_*` to sessions. The host-agent codes also reach a person
 through the runner's own CLI, where they set the exit code: 3 for a 401, 4 for a 403, 5
 for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything else.
@@ -1489,16 +1488,10 @@ for a 404 or 428, 6 for a 502, 503 or 504, 7 for `PAIR_009`, and 1 for anything 
 | Code                                   | Title                                        | HTTP |
 | -------------------------------------- | -------------------------------------------- | ---- |
 | `RUNNER_001` <a id="runner_001" />     | Validation failed                            | 400  |
-| `RUNNER_002` <a id="runner_002" />     | Authentication required                      | 401  |
-| `RUNNER_003` <a id="runner_003" />     | Insufficient scope                           | 403  |
 | `RUNNER_004` <a id="runner_004" />     | Resource not found                           | 404  |
 | `RUNNER_005` <a id="runner_005" />     | Conflict                                     | 409  |
 | `RUNNER_006` <a id="runner_006" />     | Payload too large                            | 413  |
 | `RUNNER_500` <a id="runner_500" />     | Internal server error                        | 500  |
-| `APIKEY_001` <a id="apikey_001" />     | API key not found                            | 404  |
-| `APIKEY_002` <a id="apikey_002" />     | API key already revoked                      | 409  |
-| `APIKEY_003` <a id="apikey_003" />     | Cannot grant scopes you do not hold          | 403  |
-| `APIKEY_004` <a id="apikey_004" />     | Service tokens are not enabled               | 501  |
 | `HOST_001` <a id="host_001" />         | Host platform is not supported               | 400  |
 | `HOST_002` <a id="host_002" />         | The runner must not run as root              | 400  |
 | `HOST_003` <a id="host_003" />         | A tool the runner needs is missing           | 424  |

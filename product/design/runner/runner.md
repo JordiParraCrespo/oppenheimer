@@ -20,10 +20,9 @@ Installing it and keeping it current are their own document:
 - **The only local listener is a Unix socket**, `~/.oppenheimer/run/runner.sock`,
   mode 0600, owned by the user. It answers the git credential helper and
   the read-only queries `status` uses.
-- It is **its own small router**, not the template's API bound to a
-  socket. `httpx` and `problem` are reused for the middleware and the
-  error documents; `apikeys`, the scope guards, the bearer middleware
-  and `/v1/ws` are not mounted on it and must never be. A host agent
+- It is **its own small router**, not an API bound to a
+  socket. `httpx` and `problem` give it the middleware and the
+  error documents; it mints no keys and has no scopes. A host agent
   that exposes nothing should not carry a copy of the control plane's
   inbound surface, and the way to keep that true is to keep the route
   list short enough to read: health, host facts, sessions, updates, and
@@ -55,7 +54,6 @@ user-facing diagnostics are the same artifact and the same version.
 | Subcommand | Role |
 |---|---|
 | `run` | the daemon: link, sessions, tmux, worktrees, credential socket. What the service unit starts |
-| `serve` | the control-plane-facing HTTP service on a TCP port, which is what the container image runs. The host agent is `run`, which opens no port |
 | `register` | redeem a registration token: generate the keypair, send the public key and host facts, receive the host id and the control plane's key fingerprint, write `config.json`. The token comes from `--token-file`, `OPPENHEIMER_REGISTRATION_TOKEN` or `--token`; `--workspaces` chooses where sessions live; `--keep-existing` keeps a pairing to the same control plane instead of spending the token again; a machine that looks temporary is refused unless `--allow-container` (`runner-install-and-update.md` §3) |
 | `install` / `uninstall` | write, load and remove the launchd or systemd user unit; `uninstall` also revokes the host key, and refuses while the runner's sessions run unless `--force`, which ends them (`runner-install-and-update.md` §4) |
 | `workspaces` | where sessions' checkouts live and why (`config`, `env` or `default`); `--set` moves it for new sessions, refused while any session has a checkout in the old one |
@@ -83,15 +81,14 @@ tmux server — and the contexts follow the aggregates, not the surfaces.
 apps/runner/
 cmd/runner/main.go          signals, flags, subcommand dispatch — no wiring
 internal/
-  cli/                      composition root of the subcommands (the host agent)
-  server/                   composition root of `serve`, the template's HTTP service
+  cli/                      composition root of the subcommands
   pairing/                  identity: registration token, host keypair, boot JWT
   sessions/                 the aggregate: worktree + tmux session + windows
     adapters/tmux git manifest state
   host/                     the inventory a preflight and a heartbeat report
   service/                  the launchd agent and the systemd user unit
   updates/                  channel, safe window, staging, health gate, rollback
-  config/ scopes/           as today
+  config/                   what the runner reads from the shell it was started in
 packages/go/
   selfupdate/               verify a signed manifest, swap a binary atomically
 ```
@@ -109,9 +106,9 @@ before disk — and an error catalog the installer, the CLI and the console
 all render. It is a small one, and it should stay small: everything else
 about a host is heartbeat payload.
 
-`apikeys` is the template's inbound credential surface. It goes when the
-link lands: what dies with it is the TCP listener, the `opr_` keys and
-HS256 as the host's identity.
+The starter template's own HTTP service (`serve`, its `apikeys` context, its
+Postgres store and its container image) was removed on 2026-12-28: nothing
+called it, and the runner opens no port.
 
 One error catalog per context, in `<ctx>/domain/errors.go`, and adapters
 map their failures onto it: `TMUX_*` and `GIT_*` are how the tmux and git
@@ -894,7 +891,7 @@ offline. Logs never contain PTY bytes or tokens.
 
 The daemon reads `~/.oppenheimer/config.json` (written by `register`) for
 everything that identifies the host, and the repo's root `.env` only in
-development, through `internal/config` as today. Where sessions live is the
+development, Where sessions live is the
 one path a user chooses: `config.json` holds it, so every process — the
 service, `status`, `sessions` — resolves the same directory, and
 `RUNNER_WORKSPACES` still overrides it for development. The service unit

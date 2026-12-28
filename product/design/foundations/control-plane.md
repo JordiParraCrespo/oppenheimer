@@ -54,8 +54,7 @@ version `1`), so the paths below carry that prefix and the runner's
 - **Host JWT verification.** Boot tokens are EdDSA over the host's
   Ed25519 public key, five minutes, `aud` the control plane's URL, with
   a `jti` worth replay-checking. That is a second verifier next to the
-  starter's session cookies and `packages/go/auth`'s HS256 service
-  tokens, and it is this module's to own.
+  starter's session cookies, and it is this module's to own.
 - **The link's server half**: hello with a protocol range, the 15 s
   heartbeat, the hint vocabulary (`update_available`, `update_required`,
   `blocked`), and refusing a runner below `min_supported` *with* the
