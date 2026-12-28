@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sync"
 	"syscall"
 	"time"
 
@@ -36,7 +37,13 @@ type Options struct {
 
 // Reports is the session service's view of the wrapper: the words that put
 // a session's agent under it, and what the agent has reported since.
-type Reports struct{ opts Options }
+type Reports struct {
+	opts Options
+
+	mu sync.Mutex
+	// written is when Moved last saw a report written.
+	written time.Time
+}
 
 // New builds it.
 func New(opts Options) *Reports { return &Reports{opts: opts} }
@@ -70,6 +77,22 @@ func (r *Reports) Read(sessionID string) (domain.ProgramReport, bool) {
 		return domain.ProgramReport{}, false
 	}
 	return file.Report, file.Report.Reported
+}
+
+// Moved reports whether a report was written since the last call. Each is
+// renamed into the folder, which dates it.
+func (r *Reports) Moved() bool {
+	info, err := os.Stat(r.opts.Dir)
+	if err != nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if info.ModTime().Equal(r.written) {
+		return false
+	}
+	r.written = info.ModTime()
+	return true
 }
 
 // Forget removes a session's report file, for a session that ended.

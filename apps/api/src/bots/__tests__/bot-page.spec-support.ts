@@ -1,6 +1,6 @@
 import type { SoleBotsByName } from '../database/bot.repository.port';
-import type { BotGroupEntity } from '../domain/bot-group.entity';
 import { comparableBotName } from '../domain/bot-list.policy';
+import type { BotGroupEntity } from '../domain/sidebar/bot-group.entity';
 import type { FindBotGroupsQuery } from '../queries/find-bot-groups/find-bot-groups.query';
 import type { FindBotsQuery } from '../queries/find-bots/find-bots.query';
 import type { FindSoleBotsByNameQuery } from '../queries/find-sole-bots-by-name/find-sole-bots-by-name.query';

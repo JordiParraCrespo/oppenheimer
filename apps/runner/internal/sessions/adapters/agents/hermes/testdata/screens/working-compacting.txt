@@ -1,0 +1,40 @@
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word word word
+word word word word word
+────────────────────────────────────────
+
+⚠ Approval: rm -rf build → denied
+
+✗ $ rm -rf build  0.7s [You denied this command — it did not run.]
+─ 6.6s · 1:46 AM
+
+⚙️   /statusbar
+  Status bar visible
+
+
+────────────────────────────────────────
+❯ hello
+────────────────────────────────────────
+
+────────────────────────────────────────
+☤ Hermes
+Hello from the stand-in model.
+────────────────────────────────────────
+
+⚙️   /compress
+⏳ Compressing context...
+🗜️  Compacting context — summarizing earlier conversation so I can continue...
+🗜️   Compressing 122 messages...
+  ⠼ command in progress · input stays active; Enter queues
+── ⠼ Compressing context... ────────────────────────────────────────────────────────────── Fix the wallet #3 ─
+⠼ ❯ ⠼ Compressing context...
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☤ hermes-stand-in · 24.6K/200K pinned · [█░░░░░░░░░] 12% · ◷ 3.0s · ↑ 13 t/s · 6m · ⏲ 0s · ✓ 5s

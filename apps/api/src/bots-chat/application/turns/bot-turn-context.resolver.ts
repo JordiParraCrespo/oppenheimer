@@ -14,7 +14,7 @@ import {
   botTakesImages,
   isChannelOrigin,
 } from '@oppenheimer/shared';
-import type { TurnCredential } from '../../../bots/application/turn-credentials.port';
+import type { TurnCredential } from '../../../bots/application/model-access/turn-credentials.port';
 import {
   BOT_DOCUMENT_REPOSITORY,
   BOT_MEMORY_FACT_REPOSITORY,

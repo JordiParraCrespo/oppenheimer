@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { requireOnHost, SessionLoaderResolver } from '../../application/session-loader.resolver';
-import type { SessionSharedFilesPort } from '../../application/session-shared-files.port';
+import type { SessionSharedFilesPort } from '../../application/transcript/session-shared-files.port';
 import { SESSION_SHARED_FILES } from '../../sessions.di-tokens';
 import {
   FindSessionSharedPreviewQuery,

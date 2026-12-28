@@ -1,0 +1,40 @@
+𝒇x v0.0.21 · Run /help for commands
+
+┃ Watch
+
+  Watching it.
+
+● Running tail -f README.md
+
+  Running (2s) (↑2 ↓17)
+
+┃
+
+ask · stand-in
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

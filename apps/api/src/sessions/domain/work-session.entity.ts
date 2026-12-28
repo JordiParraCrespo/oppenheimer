@@ -17,6 +17,13 @@ import type {
   SessionWatchedPull,
 } from '@oppenheimer/shared';
 import { agentNotifiedPayloadSchema, wakeRequestedPayloadSchema } from '@oppenheimer/shared';
+import {
+  type SessionUnattended,
+  sessionQuietPeriod,
+  sessionUnattended,
+} from './activity/session-unattended.policy';
+import type { SessionCheckoutEntity } from './checkouts/session-checkout.entity';
+import type { SessionCloudRunEntity } from './cloud/session-cloud-run.entity';
 import { SessionAgentNotifiedDomainEvent } from './events/session-agent-notified.domain-event';
 import { SessionCreatedDomainEvent } from './events/session-created.domain-event';
 import { SessionIdleCheckScheduledDomainEvent } from './events/session-idle-check-scheduled.domain-event';
@@ -25,10 +32,8 @@ import { SessionTerminalMatchedDomainEvent } from './events/session-terminal-mat
 import { SessionTurnChangedDomainEvent } from './events/session-turn-changed.domain-event';
 import { SessionUpdatedDomainEvent } from './events/session-updated.domain-event';
 import { SessionWakeRequestedDomainEvent } from './events/session-wake-requested.domain-event';
-import type { SessionCheckoutEntity } from './session-checkout.entity';
-import type { SessionCloudRunEntity } from './session-cloud-run.entity';
+import { SESSION_SLUG_PATTERN } from './naming/session-slug.policy';
 import { sessionGroup } from './session-group.policy';
-import { SESSION_SLUG_PATTERN } from './session-slug.policy';
 import {
   type AgentObservedState,
   foldSessionEvent,
@@ -43,18 +48,13 @@ import {
   type SessionLogEntry,
   type SessionNameSource,
 } from './session-state.policy';
+import { SessionErrors } from './sessions.errors';
 import {
   foldTurnEvent,
   type SessionOrigin,
   type SessionTurnFold,
   sameTurn,
-} from './session-turn.policy';
-import {
-  type SessionUnattended,
-  sessionQuietPeriod,
-  sessionUnattended,
-} from './session-unattended.policy';
-import { SessionErrors } from './sessions.errors';
+} from './transcript/session-turn.policy';
 import type { WorkSessionEventEntity } from './work-session-event.entity';
 
 export interface WorkSessionProps extends SessionFold {

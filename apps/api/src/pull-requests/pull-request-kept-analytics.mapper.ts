@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { WorkspaceRepository } from '../github/application/pull-request-access.port';
+import type { WorkspaceRepository } from '../github/application/pull-requests/pull-request-access.port';
 import { installationIdOf } from '../github/domain/repository-address.policy';
 import type { ReviewSessionStart } from './database/review-session.repository.port';
 import type { CiFindingEntity } from './domain/ci-finding.entity';

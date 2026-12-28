@@ -1267,6 +1267,37 @@ export type HostTimelinePageResponseDto = {
     next?: string | null;
 };
 
+export type HostFindingResponseDto = {
+    /**
+     * What was looked at, in a word or two.
+     */
+    check: string;
+    /**
+     * `fail` keeps the host from being used or loses something; `warn` does not yet.
+     */
+    status: 'ok' | 'warn' | 'fail';
+    /**
+     * Names the problem for good, whatever its words; null when the check is `ok`.
+     */
+    code: string | null;
+    /**
+     * One sentence, in the runner’s English.
+     */
+    says: string;
+    /**
+     * What to do about it.
+     */
+    fix: string | null;
+    /**
+     * When it began or happened, where the runner knows.
+     */
+    since: string | null;
+};
+
+export type HostDiagnosisResponseDto = {
+    findings: Array<HostFindingResponseDto>;
+};
+
 export type RenameHostRequest = {
     name: string;
 };
@@ -7125,6 +7156,10 @@ export type GmailConnectionResponseDto = {
      */
     status: 'active' | 'revoked';
     /**
+     * When Google dropped the grant. Null while the account is active.
+     */
+    disconnectedAt: string | null;
+    /**
      * When it was first connected.
      */
     connectedAt: string;
@@ -7224,6 +7259,10 @@ export type WhatsappAccountResponseDto = {
      * Why the device is logged out or unlinked, in the host’s words.
      */
     statusReason: string | null;
+    /**
+     * When the paired number was lost (logged out, or unlinked on its host). Null while it is linked, and for a number never paired.
+     */
+    disconnectedAt: string | null;
     /**
      * The caller’s Oppenheimer bot that answers them on this number by default; null while none does. "Name: …" in the chat switches to another of their bots.
      */
@@ -12204,6 +12243,48 @@ export type FindHostTimelineResponses = {
 };
 
 export type FindHostTimelineResponse = FindHostTimelineResponses[keyof FindHostTimelineResponses];
+
+export type FindHostDiagnosisData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/hosts/{id}/diagnosis';
+};
+
+export type FindHostDiagnosisErrors = {
+    /**
+     * AUTH_001 / TOKEN_003 — No credential was presented, or it is invalid or expired
+     */
+    401: ProblemDetailsDto;
+    /**
+     * AUTH_002 / TOKEN_004 / TOKEN_005 / TOKEN_006 / TOKEN_007 — The caller's roles, or their credential's scopes, do not permit this
+     */
+    403: ProblemDetailsDto;
+    /**
+     * HOSTS_001 — Host not found
+     */
+    404: ProblemDetailsDto;
+    /**
+     * HOSTS_011 — Runner too old
+     *
+     * HOSTS_008 — The host is not connected
+     */
+    409: ProblemDetailsDto;
+    /**
+     * HOSTS_012 — No answer
+     */
+    504: ProblemDetailsDto;
+};
+
+export type FindHostDiagnosisError = FindHostDiagnosisErrors[keyof FindHostDiagnosisErrors];
+
+export type FindHostDiagnosisResponses = {
+    200: HostDiagnosisResponseDto;
+};
+
+export type FindHostDiagnosisResponse = FindHostDiagnosisResponses[keyof FindHostDiagnosisResponses];
 
 export type IssueDesktopTicketData = {
     body?: never;

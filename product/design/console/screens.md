@@ -463,6 +463,11 @@
   agent prompt are the pairing page's; the preflight result (git, tmux,
   claude) comes with the slice that needs it. Accounts arrive with the
   accounts slice.
+- An online host's card shows what its runner finds wrong with it, the checks
+  of `runner doctor`: what stops it first, each with what the runner saw, since
+  when and what to do, and **Check again**. A host that is well shows nothing;
+  one that could not be checked, or whose runner is too old, says so. An offline host shows none,
+  since nothing there can answer.
 - A host row also carries what the update story needs to be operable on
   a fleet of one: the running **version**, the **channel**, whether it
   is **pinned** (and to what), and the **last update outcome** —

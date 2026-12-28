@@ -358,7 +358,7 @@ is the order of work.
       that cannot build the image; the link-loss and hostname tests are the
       container's alone. Its git server is anonymous, so `credentials.grant` is not
       covered there yet: the runner builds `https://github.com/<full name>`
-      itself (`internal/cli/link_sessions.go`) and the fleet rewrites it with
+      itself (`internal/daemon/link_sessions.go`) and the fleet rewrites it with
       `url.insteadOf`, a URL the helper refuses to answer for.
 - [ ] Multi-window in the console (the runner handles
       `session.window.open|close`; no route yet).

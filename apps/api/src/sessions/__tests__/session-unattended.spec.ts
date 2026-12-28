@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import {
+  sessionIdleCheckAt,
+  sessionUnattended,
+} from '../domain/activity/session-unattended.policy';
 import { SessionIdleCheckScheduledDomainEvent } from '../domain/events/session-idle-check-scheduled.domain-event';
 import {
   foldSessionLog,
@@ -6,7 +10,6 @@ import {
   type SessionFold,
   type SessionLogEntry,
 } from '../domain/session-state.policy';
-import { sessionIdleCheckAt, sessionUnattended } from '../domain/session-unattended.policy';
 import { WorkSessionEntity } from '../domain/work-session.entity';
 import { WorkSessionMapper } from '../work-session.mapper';
 

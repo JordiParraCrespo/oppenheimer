@@ -1,8 +1,11 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
-import type { HostBrowserOutcome, HostBrowserPort } from '../../application/host-browser.port';
+import type {
+  HostBrowserOutcome,
+  HostBrowserPort,
+} from '../../application/hosts/host-browser.port';
 import { HOST_BROWSER } from '../../sessions.di-tokens';
 import { UseHostBrowserCommand } from './use-host-browser.command';
 

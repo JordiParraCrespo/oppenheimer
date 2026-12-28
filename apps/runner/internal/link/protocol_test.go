@@ -326,6 +326,8 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		"maxFrameBytes":                   link.MaxFrameBytes,
 		"maxEventPayloadBytes":            link.MaxEventPayloadBytes,
 		"chatEntryMaxBytes":               link.ChatEntryMaxBytes,
+		"hostDiagnosisMaxFindings":        link.HostDiagnosisMaxFindings,
+		"hostFindingMaxText":              link.HostFindingMaxText,
 		"chatBatchMaxEntries":             link.ChatBatchMaxEntries,
 		"chatCommandsMax":                 link.ChatCommandsMax,
 		"execOutputMaxBytes":              link.ExecOutputMaxBytes,
@@ -434,6 +436,7 @@ func TestConstantsMatchTheSchema(t *testing.T) {
 		link.CapabilityHostSettings,
 		link.CapabilityHostPreferences,
 		link.CapabilityHostRemoteControl,
+		link.CapabilityHostDiagnose,
 	}) {
 		t.Errorf("capabilities: the schema says %v", constants.Capabilities)
 	}

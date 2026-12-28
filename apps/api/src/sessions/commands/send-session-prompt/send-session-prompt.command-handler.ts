@@ -1,5 +1,5 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { CloudFollowUpResolver } from '../../application/cloud-follow-up.resolver';
+import { CloudFollowUpResolver } from '../../application/cloud/cloud-follow-up.resolver';
 import {
   SessionAgentNotAtPromptError,
   SessionAlreadyResolvedError,
@@ -11,8 +11,8 @@ import { requireOnHost, SessionLoaderResolver } from '../../application/session-
 import {
   SessionPromptTyperResolver,
   type TypedPrompt,
-} from '../../application/session-prompt-typer.resolver';
-import type { SessionCloudRunEntity } from '../../domain/session-cloud-run.entity';
+} from '../../application/terminal/session-prompt-typer.resolver';
+import type { SessionCloudRunEntity } from '../../domain/cloud/session-cloud-run.entity';
 import type { SessionCommandResult } from '../../domain/session-command.types';
 import type { WorkSessionEntity } from '../../domain/work-session.entity';
 import { SendSessionPromptCommand } from './send-session-prompt.command';

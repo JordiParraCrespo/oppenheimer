@@ -1,8 +1,8 @@
 import { fitsPromptBound } from '@oppenheimer/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { WorkSessionEntity } from '../../domain/work-session.entity';
-import type { CloudFilesPort } from '../cloud-files.port';
-import { CloudTaskFactory } from '../cloud-task.factory';
+import type { CloudFilesPort } from '../cloud/cloud-files.port';
+import { CloudTaskFactory } from '../cloud/cloud-task.factory';
 
 /**
  * What a create measures and what a launch sends are one string: the task

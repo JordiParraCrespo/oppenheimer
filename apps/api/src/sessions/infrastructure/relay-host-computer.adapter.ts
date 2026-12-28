@@ -9,7 +9,7 @@ import type {
   HostComputerOutcome,
   HostComputerPort,
   HostComputerRequest,
-} from '../application/host-computer.port';
+} from '../application/hosts/host-computer.port';
 
 /**
  * How long past an action's own wait its screen may take to come back: the

@@ -6,6 +6,7 @@ import {
 } from '@oppenheimer/backend-ddd/domain';
 import { WHATSAPP_LABEL_MAX, type WhatsappAccountStatus } from '@oppenheimer/shared';
 import { Duration, Time } from '@oppenheimer/shared/time';
+import { WhatsappConnectionChangedDomainEvent } from './events/whatsapp-connection-changed.domain-event';
 import { sameWhatsappNumber } from './whatsapp-number.policy';
 import {
   generateWhatsappOwnerCode,
@@ -33,6 +34,11 @@ export interface WhatsappAccountProps {
   qrExpiresAt: Date | null;
   /** Why it is logged out or unlinked, in the runner's words. */
   statusReason: string | null;
+  /**
+   * When the paired number was lost (logged out, or its host no longer holds
+   * its keys); null while it is linked, and for a number never paired.
+   */
+  disconnectedAt: Date | null;
   /**
    * The Oppenheimer bot that answers the owner here by default; null while
    * none does. A switch by name ("Shop: …") overrides it per chat.
@@ -103,6 +109,7 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
         qr: null,
         qrExpiresAt: null,
         statusReason: null,
+        disconnectedAt: null,
         answeringBotId: null,
         ownerPhone: null,
         ownerPendingPhone: null,
@@ -145,6 +152,9 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
   }
   get statusReason(): string | null {
     return this.props.statusReason;
+  }
+  get disconnectedAt(): Date | null {
+    return this.props.disconnectedAt;
   }
   get isConnected(): boolean {
     return this.props.status === 'connected';
@@ -320,7 +330,26 @@ export class WhatsappAccountEntity extends AggregateRoot<WhatsappAccountProps> {
     if (report.phone) this.props.phone = report.phone;
     if (report.name) this.props.displayName = report.name;
     this.props.statusReason = report.reason ?? null;
+    this.trackLoss(new Date());
     this.setUpdatedAt(new Date());
+  }
+
+  /**
+   * One loss from the first report of it until the number is linked again: a
+   * host that repeats itself, or a code nobody scanned, is still the same one,
+   * so what the owner did about it in the Inbox holds. A number never paired
+   * has nothing to lose.
+   */
+  private trackLoss(now: Date): void {
+    const { status, phone, disconnectedAt } = this.props;
+    const lost = status === 'logged_out' || status === 'unlinked';
+    const linked = status === 'connecting' || status === 'connected';
+    if (lost && phone && !disconnectedAt) this.props.disconnectedAt = now;
+    else if (linked && disconnectedAt) this.props.disconnectedAt = null;
+    else return;
+    this.addEvent(
+      new WhatsappConnectionChangedDomainEvent({ aggregateId: this.id, userId: this.userId }),
+    );
   }
 
   public validate(): void {

@@ -45,7 +45,7 @@ test('a worktree session lives in the work folder under its ids, and leaves with
   expect(session.folderPath).toBeNull();
 
   const workspace = `~/oppenheimer/${me.id}/${session.organizationId}`;
-  const sessionDir = `${workspace}/sessions/${session.slug}`;
+  const sessionDir = `${workspace}/sessions.noindex/${session.slug}`;
   const checkout = `${sessionDir}/${session.checkouts[0].directoryName}`;
   // The checkout is made after the pane opens: wait for it rather than race it.
   await expect
@@ -58,7 +58,7 @@ test('a worktree session lives in the work folder under its ids, and leaves with
     )
     .toContain('yes');
 
-  expect(JSON.parse(box.host.exec('cat ~/oppenheimer/layout.json'))).toEqual({ version: 2 });
+  expect(JSON.parse(box.host.exec('cat ~/oppenheimer/layout.json'))).toEqual({ version: 3 });
   const marker = JSON.parse(box.host.exec(`cat ${sessionDir}/.oppenheimer/meta.json`)) as {
     kind: string;
     id: string;
@@ -66,16 +66,21 @@ test('a worktree session lives in the work folder under its ids, and leaves with
   expect(marker).toMatchObject({ kind: 'session', id: sessionId });
   // The store is bare and beside the sessions, never a checkout of its own.
   expect(
-    box.host.exec(`git -C ${workspace}/repos/*--xrp-mobile.git rev-parse --is-bare-repository`),
+    box.host.exec(
+      `git -C ${workspace}/repos.noindex/*--xrp-mobile.git rev-parse --is-bare-repository`,
+    ),
   ).toBe('true');
   expect(
-    box.host.exec(`git -C ${workspace}/repos/*--xrp-mobile.git config oppenheimer.repo-id`),
+    box.host.exec(`git -C ${workspace}/repos.noindex/*--xrp-mobile.git config oppenheimer.repo-id`),
   ).toBe('821374923');
 
   // The agent's working directory is the checkout.
   const terminal = await attach(api, sessionId, { credit: true });
   terminal.send('pwd\n');
-  await terminal.waitFor(`sessions/${session.slug}/${session.checkouts[0].directoryName}`, 30_000);
+  await terminal.waitFor(
+    `sessions.noindex/${session.slug}/${session.checkouts[0].directoryName}`,
+    30_000,
+  );
   await terminal.close();
 
   const closed = await api.delete(`/api/v1/sessions/${sessionId}?acceptUnpushedWork=true`, {
@@ -85,9 +90,9 @@ test('a worktree session lives in the work folder under its ids, and leaves with
   await waitForLifecycle(api, sessionId, 'resolved', 60_000);
   expect(box.host.exec(`test -e ${sessionDir} && echo present || echo gone`)).toBe('gone');
   // The store stays: it is a cache of GitHub, kept for the next session.
-  expect(box.host.exec(`ls -d ${workspace}/repos/*--xrp-mobile.git >/dev/null && echo kept`)).toBe(
-    'kept',
-  );
+  expect(
+    box.host.exec(`ls -d ${workspace}/repos.noindex/*--xrp-mobile.git >/dev/null && echo kept`),
+  ).toBe('kept');
 });
 
 test('a folder session runs in a folder on the host and leaves it exactly as it was', async () => {
@@ -155,7 +160,7 @@ test('a folder session runs in a folder on the host and leaves it exactly as it 
   expect(box.host.exec(`test -e ${folder}/.oppenheimer && echo marked || echo clean`)).toBe(
     'clean',
   );
-  expect(box.host.exec(`ls ~/oppenheimer/*/*/sessions 2>/dev/null | wc -l`)).toBe('0');
+  expect(box.host.exec(`ls ~/oppenheimer/*/*/sessions.noindex 2>/dev/null | wc -l`)).toBe('0');
 
   // It is a recent folder on that host now.
   const again = (await (await api.get(`/api/v1/hosts/${box.id}/folders`)).json()) as FolderListing;

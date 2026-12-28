@@ -7,7 +7,7 @@ import {
   type SessionTurnFold,
   sameTurn,
   TURN_EVENT_KINDS,
-} from '../domain/session-turn.policy';
+} from '../domain/transcript/session-turn.policy';
 import { SessionTurnMapper } from '../session-turn.mapper';
 
 let seq = 0;

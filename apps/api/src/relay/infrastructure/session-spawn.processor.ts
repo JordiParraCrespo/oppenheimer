@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AppError, loggedStack } from '@oppenheimer/backend-core';
 import type { SessionSpawnMessage } from '@oppenheimer/shared/protocol';
 import type { RunnerLink } from '../../links/application/link-registry.port';
-import type { SessionSpawnPort } from '../../sessions/application/session-spawn.port';
+import type { SessionSpawnPort } from '../../sessions/application/launch/session-spawn.port';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { SESSION_SPAWN } from '../../sessions/sessions.di-tokens';
 import { childNotStartedLog } from './session-spawn-log.util';

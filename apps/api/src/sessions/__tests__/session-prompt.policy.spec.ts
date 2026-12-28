@@ -6,7 +6,7 @@ import {
   PROMPT_SUBMIT_GAP_MS,
   promptRefusal,
   promptTyping,
-} from '../domain/session-prompt.policy';
+} from '../domain/terminal/session-prompt.policy';
 
 /**
  * When a bot's follow-up prompt may be typed: only into an open session whose

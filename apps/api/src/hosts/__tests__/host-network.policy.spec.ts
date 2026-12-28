@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { HostNetwork } from '../domain/host-metadata.types';
-import { networkMoveIsNotable } from '../domain/host-network.policy';
+import type { HostNetwork } from '../domain/inventory/host-metadata.types';
+import { networkMoveIsNotable } from '../domain/presence/host-network.policy';
 import { isPrivate } from '../infrastructure/dbip-geolocation.adapter';
 
 function network(overrides: Partial<HostNetwork>): HostNetwork {

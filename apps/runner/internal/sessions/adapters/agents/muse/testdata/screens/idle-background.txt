@@ -1,0 +1,16 @@
+  (↓ to view terminals)
+
+◆ Backgrounded sleep 301 · 2.1s · ctrl+o
+
+◆ Backgrounded sleep 302 · 2.1s · ctrl+o
+
+◆ Started.
+
+── ctrl+o to expand ──────────────────────────────────────────────────────────────────────────────────────────
+❯
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+main · ↓ to select
+├ ◈ sleep 300  running                                                                                     44s
+├ ◈ sleep 301  running                                                                                     40s
+└ ◈ sleep 302  running                                                                                     38s
+  muse-spark-1.3 · high · /tmp/vfmu/work/app · Auto-review

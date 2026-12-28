@@ -1,13 +1,13 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { describe, expect, it, vi } from 'vitest';
 import { repositoryAccessFake } from '../../../../github/__tests__/github-ports.spec-support';
-import type { RepositoryAccessPort } from '../../../../github/application/repository-access.port';
+import type { RepositoryAccessPort } from '../../../../github/application/repositories/repository-access.port';
 import { hostKeyFake } from '../../../../hosts/__tests__/hosts-ports.spec-support';
-import type { HostAccessPort } from '../../../../hosts/application/host-access.port';
-import type { HostKeyPort } from '../../../../hosts/application/host-key.port';
+import type { HostAccessPort } from '../../../../hosts/application/access/host-access.port';
+import type { HostKeyPort } from '../../../../hosts/application/credentials/host-key.port';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
-import { RepositoryTokenFactory } from '../../../application/repository-token.factory';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
+import { RepositoryTokenFactory } from '../../../application/launch/repository-token.factory';
+import type { SessionDispatchPort } from '../../../application/launch/session-dispatch.port';
 import { PrepareSessionCommand } from '../prepare-session.command';
 import { PrepareSessionCommandHandler } from '../prepare-session.command-handler';
 

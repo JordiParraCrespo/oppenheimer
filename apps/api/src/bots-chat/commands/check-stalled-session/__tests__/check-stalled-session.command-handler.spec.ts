@@ -13,8 +13,11 @@ import type { SessionPlace } from '@oppenheimer/shared';
 import { queryBusFake } from '../../../../__tests__/nest-fakes.spec-support';
 import { watchUnexpectedCalls } from '../../../../__tests__/port-fake.spec-support';
 import { storedBot } from '../../../../bots/__tests__/stored-bot.spec-support';
-import type { SessionTurnFold, TurnState } from '../../../../sessions/domain/session-turn.policy';
 import { SessionErrors } from '../../../../sessions/domain/sessions.errors';
+import type {
+  SessionTurnFold,
+  TurnState,
+} from '../../../../sessions/domain/transcript/session-turn.policy';
 import type { WorkSessionEntity } from '../../../../sessions/domain/work-session.entity';
 import {
   botStreamFake,

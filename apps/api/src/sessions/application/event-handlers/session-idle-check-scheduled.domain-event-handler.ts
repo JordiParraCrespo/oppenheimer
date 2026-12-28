@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { idleCheckDueAt } from '../../domain/activity/session-unattended.policy';
 import { SessionIdleCheckScheduledDomainEvent } from '../../domain/events/session-idle-check-scheduled.domain-event';
-import { idleCheckDueAt } from '../../domain/session-unattended.policy';
 import { SESSION_IDLE_CHECKS, SESSION_UNATTENDED_AFTER_MINUTES } from '../../sessions.di-tokens';
-import type { SessionIdleChecksPort } from '../session-idle-checks.port';
+import type { SessionIdleChecksPort } from '../activity/session-idle-checks.port';
 
 /**
  * Stages a durable unattended check whenever a live session enters or

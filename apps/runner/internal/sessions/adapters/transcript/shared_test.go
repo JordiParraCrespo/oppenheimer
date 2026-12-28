@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -217,4 +218,15 @@ func TestSharedFilesGoInBatchesTheLinkTakes(t *testing.T) {
 			t.Fatalf("a batch of %d bytes", size)
 		}
 	}
+}
+
+// acpLine is one line of Grok's `updates.jsonl`: an ACP session update, in
+// the notification that carries it.
+func acpLine(update map[string]any) string {
+	line, _ := json.Marshal(map[string]any{"sessionId": conversation, "update": update})
+	return string(line)
+}
+
+func chunk(kind, text string) string {
+	return acpLine(map[string]any{"sessionUpdate": kind, "content": map[string]any{"type": "text", "text": text}})
 }

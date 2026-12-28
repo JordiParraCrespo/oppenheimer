@@ -2,7 +2,7 @@ import { None, Some } from 'oxide.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { workSessionRepositoryFake } from '../../__tests__/session-repository.spec-support';
 import { sessionShareRepositoryFake } from '../../__tests__/sessions-ports.spec-support';
-import { SessionShareEntity } from '../../domain/session-share.entity';
+import { SessionShareEntity } from '../../domain/sharing/session-share.entity';
 import { SessionLookupResolver } from '../session-lookup.resolver';
 
 /**

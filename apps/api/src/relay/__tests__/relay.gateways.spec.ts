@@ -30,11 +30,11 @@ import { credentialOwnerFake } from '../../auth/__tests__/auth-ports.spec-suppor
 import type { AbilityPort } from '../../auth/application/ability.port';
 import type { CredentialOwnerPort } from '../../auth/application/credential-owner.port';
 import type { FlagEvaluatorPort } from '../../feature-flags/application/flag-evaluator.port';
-import type { DesktopTicket } from '../../hosts/application/desktop-ticket.port';
-import type { HostAccessPort } from '../../hosts/application/host-access.port';
-import type { HostAssertionPort } from '../../hosts/application/host-assertion.port';
-import type { HostPresencePort } from '../../hosts/application/host-presence.port';
-import type { HostRemoteControlPort } from '../../hosts/application/host-remote-control.port';
+import type { HostAccessPort } from '../../hosts/application/access/host-access.port';
+import type { HostAssertionPort } from '../../hosts/application/credentials/host-assertion.port';
+import type { DesktopTicket } from '../../hosts/application/desktop/desktop-ticket.port';
+import type { HostPresencePort } from '../../hosts/application/presence/host-presence.port';
+import type { HostRemoteControlPort } from '../../hosts/application/settings/host-remote-control.port';
 import { HostErrors } from '../../hosts/domain/hosts.errors';
 import { InProcessLinkReplies } from '../../links/infrastructure/in-process-link-replies.adapter';
 import { InProcessLinkStreams } from '../../links/infrastructure/in-process-link-streams.adapter';
@@ -43,12 +43,12 @@ import type { WorkspaceLookupPort } from '../../organizations/application/worksp
 import type {
   RecordSessionEventsPort,
   RunnerEventBatch,
-} from '../../sessions/application/record-session-events.port';
+} from '../../sessions/application/runner-events/record-session-events.port';
+import type { SessionReconciliationPort } from '../../sessions/application/runner-events/session-reconciliation.port';
 import type {
   AttachTicket,
   SessionLookupPort,
 } from '../../sessions/application/session-lookup.port';
-import type { SessionReconciliationPort } from '../../sessions/application/session-reconciliation.port';
 import { SessionErrors } from '../../sessions/domain/sessions.errors';
 import { BotHomeLinkProcessor } from '../infrastructure/bot-home-link.processor';
 import {

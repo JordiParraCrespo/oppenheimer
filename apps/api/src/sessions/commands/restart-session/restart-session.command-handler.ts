@@ -1,12 +1,12 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { HostAccessPort } from '../../../hosts/application/host-access.port';
+import type { HostAccessPort } from '../../../hosts/application/access/host-access.port';
 import { HOST_ACCESS } from '../../../hosts/hosts.di-tokens';
 import type { ProjectLookupPort } from '../../../projects/application/project-lookup.port';
 import { PROJECT_LOOKUP } from '../../../projects/projects.di-tokens';
-import { requireActiveProject } from '../../application/require-active-project.policy';
-import type { SessionDispatchPort } from '../../application/session-dispatch.port';
-import { SessionLaunchSpecFactory } from '../../application/session-launch.factory';
+import { requireActiveProject } from '../../application/launch/require-active-project.policy';
+import type { SessionDispatchPort } from '../../application/launch/session-dispatch.port';
+import { SessionLaunchSpecFactory } from '../../application/launch/session-launch.factory';
 import { SessionLoaderResolver } from '../../application/session-loader.resolver';
 import type { WorkSessionRepositoryPort } from '../../database/work-session.repository.port';
 import type { SessionCommandResult } from '../../domain/session-command.types';

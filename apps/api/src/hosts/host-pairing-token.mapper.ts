@@ -4,7 +4,7 @@ import type { ListPage } from '../config/list-page';
 import { toListPageResponse } from '../config/list-page.dto';
 import { pairingTokenCursor } from './application/host-list-cursor.policy';
 import { HostPairingTokenOrmEntity } from './database/host-pairing-token.orm-entity';
-import { HostPairingTokenEntity } from './domain/host-pairing-token.entity';
+import { HostPairingTokenEntity } from './domain/pairing/host-pairing-token.entity';
 import type { PairingTokenPageResponseDto } from './dtos/pairing-token.response.dto';
 import { PairingTokenResponseDto } from './dtos/pairing-token.response.dto';
 

@@ -13,7 +13,7 @@ import { CreateBotSkillCommand } from '../../../bots/commands/create-bot-skill/c
 import { DeleteBotSkillCommand } from '../../../bots/commands/delete-bot-skill/delete-bot-skill.command';
 import { UpdateBotSkillCommand } from '../../../bots/commands/update-bot-skill/update-bot-skill.command';
 import type { BotSkillRepositoryPort } from '../../../bots/database/bot-skill.repository.port';
-import type { BotSkillEntity } from '../../../bots/domain/bot-skill.entity';
+import type { BotSkillEntity } from '../../../bots/domain/skills/bot-skill.entity';
 import { FindBotSkillQuery } from '../../../bots/queries/find-bot-skill/find-bot-skill.query';
 import { FindBotSkillsQuery } from '../../../bots/queries/find-bot-skills/find-bot-skills.query';
 import {

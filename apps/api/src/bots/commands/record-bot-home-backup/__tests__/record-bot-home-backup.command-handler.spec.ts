@@ -8,7 +8,7 @@ import {
 import type { BotRepositoryPort } from '../../../database/bot.repository.port';
 import type { BotDocumentRepositoryPort } from '../../../database/bot-document.repository.port';
 import { BotEntity } from '../../../domain/bot.entity';
-import { BotDocumentEntity } from '../../../domain/bot-document.entity';
+import { BotDocumentEntity } from '../../../domain/documents/bot-document.entity';
 import { RecordBotHomeBackupCommand } from '../record-bot-home-backup.command';
 import { RecordBotHomeBackupCommandHandler } from '../record-bot-home-backup.command-handler';
 
