@@ -58,7 +58,7 @@ nowhere in the API: passing `now` as an argument is the way today.
 
 | Id | What is wrong | Where | Priority, how sure |
 | --- | --- | --- | --- |
-| B-09 | A GitHub token's scope stops at 1,000 repositories and cannot say so without a new column | `github` | P3, reported |
+| B-09 | A repository past the thousand a GitHub token's check keeps is still treated as one the token does not open: its stored pull requests are cleared. The API now says the list was cut short; asking GitHub for that one repository, as an installation's listing does, is what is left | `github/application/pull-requests/pull-request-directory.resolver.ts` | P3, read |
 
 ## Closed
 
