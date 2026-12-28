@@ -221,6 +221,14 @@ configuration](#changing-the-configuration)).
 
 ## Runner releases
 
+> **Outside development, serve `install.sh` and the releases from a different
+> origin than the control plane.** The installer carries the public keys that
+> releases are checked against, so whoever controls the origin that serves both
+> can replace the keys and the signature together, and a first install would not
+> notice. This deployment serves everything from `DEV_HOSTNAME` and accepts
+> that. What still limits it is the installer's digest on the Add host screen,
+> which comes from the same control plane.
+
 Hosts install and update the runner from this server: the `releases` container
 serves `/srv/oppenheimer/public` read-only, and the tunnel sends
 `/releases/…` and `/install.sh` there instead of to the console. Until a
