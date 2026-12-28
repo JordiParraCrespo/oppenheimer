@@ -4,9 +4,10 @@
  * the mapper does not see it.
  */
 import ts from 'typescript';
+import { answersOf, classSaid } from './support/decorators.mjs';
 import { importedPaths } from './support/imports.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
-import { nodesUnder } from './support/statements.mjs';
+import { functionAround, nodesUnder } from './support/statements.mjs';
 
 /** One field alone wraps an answer, `{ accounts }`, and copies nothing. */
 const FIELDS_MIN = 2;
@@ -17,29 +18,45 @@ const MAY_BUILD = /\.mapper\.ts$|\.dto\.ts$|\/probes\//;
 const isPassedOn = (node) =>
   ts.isParenthesizedExpression(node) ||
   ts.isConditionalExpression(node) ||
-  ts.isBinaryExpression(node);
-
-/**
- * The type declared for what an expression becomes: a variable's, or that of the
- * function that answers it. A callback with none answers for the call it is
- * given to: `return rows.map((row) => ({ … }))`.
- */
-function declaredTypeOf(node) {
-  const { parent } = node;
-  if (ts.isVariableDeclaration(parent)) return parent.type;
-  if (isPassedOn(parent)) return declaredTypeOf(parent);
-  if (!ts.isReturnStatement(parent) && !ts.isArrowFunction(parent)) return undefined;
-  const answering = ts.findAncestor(parent, ts.isFunctionLike);
-  if (answering.type || !ts.isCallExpression(answering.parent)) return answering.type;
-  return declaredTypeOf(answering.parent);
-}
+  ts.isBinaryExpression(node) ||
+  ts.isAsExpression(node) ||
+  ts.isSatisfiesExpression(node);
 
 /** `RunResponseDto`, from `Promise<RunResponseDto[] | null>`. */
 const nameOf = (type) =>
   type
-    ?.getText()
+    .getText()
     .replace(/\b(Promise<|Option<|readonly )/g, '')
     .match(/^\w+/)?.[0];
+
+/** What a function answers: the type it declares, or else, for a route, the one it is described with. */
+const answerOf = (answering) =>
+  answering.type ? nameOf(answering.type) : answersOf(answering).map(classSaid).find(Boolean);
+
+/** Whether a function answers a constant by its name: `const page = { … }; return page;`. */
+const returnsIt = (answering, { name }) =>
+  nodesUnder(answering, ts.isReturnStatement).some(
+    ({ expression }) => expression?.getText() === name.getText(),
+  );
+
+/**
+ * The class declared for what an expression becomes: a variable's, or that of the
+ * function that answers it. A callback with none answers for the call it is
+ * given to: `return rows.map((row) => ({ … }))`.
+ */
+function declaredFor(node) {
+  const { parent } = node;
+  if (ts.isVariableDeclaration(parent)) {
+    if (parent.type) return nameOf(parent.type);
+    const around = functionAround(parent);
+    return around && returnsIt(around, parent) ? answerOf(around) : undefined;
+  }
+  if (isPassedOn(parent)) return declaredFor(parent);
+  if (!ts.isReturnStatement(parent) && !ts.isArrowFunction(parent)) return undefined;
+  const answering = ts.findAncestor(parent, ts.isFunctionLike);
+  const isCallback = !answering.type && ts.isCallExpression(answering.parent);
+  return isCallback ? declaredFor(answering.parent) : answerOf(answering);
+}
 
 export default {
   rule: 'apps/api/CONTRIBUTING.md#7. DTOs and mappers',
@@ -48,7 +65,7 @@ export default {
   file(file) {
     const imported = importedPaths(file.source);
     for (const literal of nodesUnder(file.source, ts.isObjectLiteralExpression)) {
-      const name = literal.properties.length >= FIELDS_MIN && nameOf(declaredTypeOf(literal));
+      const name = literal.properties.length >= FIELDS_MIN && declaredFor(literal);
       if (imported.get(name)?.includes('/dtos/')) file.hit(literal, `\`${name}\` written out here`);
     }
   },

@@ -79,6 +79,10 @@ export function ownMethod(chain) {
   return owner?.members.find((m) => m.body && m.name?.getText() === calledName(first));
 }
 
+/** The names in a declaration's own: `rows`, or `total` and `id` of `{ total, rows: [{ id }] }`. */
+const namesGiven = (name) =>
+  name?.elements?.flatMap((element) => namesGiven(element.name)) ?? [name?.getText()];
+
 /**
  * What each name in a file stands for: where it is declared, and the calls that
  * add to it later (`where.push(…)`, `query.andWhere(…)`).
@@ -89,10 +93,7 @@ export function namesIn(source) {
     names.set(name, [...(names.get(name) ?? []), { node, within: functionAround(node) }]);
   };
   (function walk(node) {
-    if (isDeclaration(node)) {
-      const declared = node.name?.elements ?? [node];
-      for (const { name } of declared) add(name?.getText(), node);
-    }
+    if (isDeclaration(node)) for (const name of namesGiven(node.name)) add(name, node);
     if (ts.isCallExpression(node) && ADDS.test(calledName(node))) {
       const { expression: receiver } = node.expression;
       if (receiver && ts.isIdentifier(receiver)) add(receiver.text, wholeChain(node));

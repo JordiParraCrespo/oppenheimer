@@ -2,7 +2,7 @@
  * The generated client expects the status and the class that a route's `@ApiResponse` describes,
  * and nothing compares the two with what the route sends: the client is wrong, and compiles.
  */
-import { ANSWER, decoratorCalls, decoratorsOf, optionOf } from './support/decorators.mjs';
+import { ANSWER, answersOf, classSaid, decoratorsOf, optionOf } from './support/decorators.mjs';
 import { isApi, isProduction } from './support/paths.mjs';
 import { calledName } from './support/statements.mjs';
 import { STATUSES } from './support/statuses.mjs';
@@ -28,9 +28,8 @@ function statusSent(decorators) {
 
 /** The class an answer is described with, if it names one: `ProjectResponseDto[]` for a list. */
 function shapeSaid(answer) {
-  const type = optionOf(answer, 'type');
-  const isList = type?.includes('[') || optionOf(answer, 'isArray') === 'true';
-  const name = type?.match(/\w+(?=\]?$)/)?.[0];
+  const name = classSaid(answer);
+  const isList = optionOf(answer, 'type')?.includes('[') || optionOf(answer, 'isArray') === 'true';
   return name && isList ? `${name}[]` : name;
 }
 
@@ -70,9 +69,7 @@ export default {
   reads: (path) => isApi(path) && isProduction(path),
   on: {
     MethodDeclaration(node, file) {
-      const answers = decoratorCalls(node)
-        .filter((call) => ANSWER.test(calledName(call)))
-        .filter((answer) => statusOf(answer) < 300);
+      const answers = answersOf(node).filter((answer) => statusOf(answer) < 300);
       if (answers.length === 0) return;
       const untrue = [
         untrueStatus(answers, statusSent(decoratorsOf(node))),

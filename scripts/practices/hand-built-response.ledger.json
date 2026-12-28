@@ -21,6 +21,7 @@
   "apps/api/src/pull-requests/queries/find-pull-request-analytics/find-pull-request-analytics.query-handler.ts": 1,
   "apps/api/src/pull-requests/queries/find-pull-request/find-pull-request.query-handler.ts": 1,
   "apps/api/src/pull-requests/queries/find-watched-repositories/find-watched-repositories.http.controller.ts": 1,
+  "apps/api/src/roles/queries/find-roles/find-roles.http.controller.ts": 1,
   "apps/api/src/sessions/commands/send-session-prompt/send-session-prompt.http.controller.ts": 1,
   "apps/api/src/sessions/queries/find-session-events/find-session-events.http.controller.ts": 1,
   "apps/api/src/sessions/queries/find-sessions/find-sessions.http.controller.ts": 1,

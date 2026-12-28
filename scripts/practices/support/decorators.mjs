@@ -2,7 +2,7 @@
 import ts from 'typescript';
 import { calledName, propertyOf } from './statements.mjs';
 
-/** `ApiResponse`, `ApiOkResponse`: what a route answers when it works. */
+/** `ApiResponse`, `ApiOkResponse`: what describes an answer of a route, and no refusal in our own shape. */
 export const ANSWER = /^Api(?!Problem)(\w*)Response$/;
 
 export const decoratorCalls = (node) =>
@@ -15,3 +15,10 @@ export const decoratorsOf = (node) =>
 /** What one option of `@ApiOperation({ … })` is set to, as written. */
 export const optionOf = (decorator, name) =>
   propertyOf(decorator.arguments[0], name)?.initializer?.getText();
+
+/** What describes the answers of a route: each `@ApiResponse({ … })` of its method. */
+export const answersOf = (route) =>
+  decoratorCalls(route).filter((call) => ANSWER.test(calledName(call)));
+
+/** The class that one names: `ProjectResponseDto`, of `type: [ProjectResponseDto]` too. */
+export const classSaid = (answer) => optionOf(answer, 'type')?.match(/\w+(?=\]?$)/)?.[0];

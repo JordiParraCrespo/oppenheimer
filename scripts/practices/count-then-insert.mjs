@@ -55,12 +55,12 @@ function capsAsked(expression, policies) {
   return [...compared, ...asked].filter(([, cap]) => cap);
 }
 
+/** A node in words. `{ total: held } = await …`: under a name of its own, the declaration still says what it is. */
+const declaredAs = (node) => (ts.isVariableDeclaration(node.parent) ? node.parent : node).getText();
+
 /** The port whose rows are counted: by its `count…`, or as the `length`, the `total` or the `count` of what it found. */
 function portCounted(node, names) {
-  const said = spelledOut(node, names)
-    // `{ total: held } = await …`: under a name of its own, the declaration still says what it is.
-    .map((part) => (ts.isVariableDeclaration(part.parent) ? part.parent : part).getText())
-    .join('\n');
+  const said = spelledOut(node, names).map(declaredAs).join('\n');
   const counted = said.match(/this\.(\w+)\.count\w*\(/);
   const isCounted = /\b(length|total|count)\b/.test(said);
   const found = isCounted ? said.match(/this\.(\w+)\.find\w*\(/) : null;
@@ -90,12 +90,42 @@ function countsBeforeTheWrite({ source, facts }) {
   });
 }
 
-/** In a repository: a cap that a method which inserts compares with, and takes no lock. */
+/** An expression, what its names were declared as, and what the names in that were. */
+function ledTo(node, names, seen = new Set()) {
+  if (seen.has(node)) return [];
+  seen.add(node);
+  const [, ...declared] = spelledOut(node, names);
+  return [node, ...declared.flatMap((next) => ledTo(next, names, seen))];
+}
+
+/** A field of something, `job.attempts`, or the same taken out of it: `{ attempts } = job`. */
+function isField(node) {
+  const { name } = node.parent;
+  return ts.isPropertyAccessExpression(node) || Boolean(name && ts.isObjectBindingPattern(name));
+}
+
+/**
+ * Whether a comparison holds a number of rows to its cap: what says that it is a count, how many were
+ * read, or what a call answered. How often a job was tried and how full a batch is have a cap too.
+ */
+function countsRows({ left, right }, names) {
+  const parts = ledTo(capIn(left) ? right : left, names);
+  const said = parts.map(declaredAs).join('\n');
+  if (/\bcount\w*\(|\b(count|total)\b/i.test(said)) return true;
+  const isLength = /\b(length|size)\b/.test(said);
+  return /\bawait\b/.test(said) && (isLength || !parts.some(isField));
+}
+
+/** In a repository: a cap that a method which inserts holds the rows to, and takes no lock. */
 function countsWithoutLock({ source }) {
-  return nodesUnder(source, isFunction)
+  const names = namesIn(source);
+  const compared = nodesUnder(source, isFunction)
     .filter((method) => INSERTS.test(method.getText()) && !takesLock(method))
-    .flatMap((method) => nodesUnder(method, compares))
-    .filter((node) => ts.isIfStatement(node.parent) && capIn(node))
+    .flatMap((method) => nodesUnder(method, ts.isIfStatement))
+    .flatMap(({ expression }) => spelledOut(expression, names))
+    .flatMap((said) => nodesUnder(said, compares));
+  return [...new Set(compared)]
+    .filter((node) => capIn(node) && countsRows(node, names))
     .map((node) => [node, capIn(node)]);
 }
 

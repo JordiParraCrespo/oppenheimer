@@ -125,4 +125,89 @@ test('the repository counts under a lock', () => {
   assert.deepEqual(inRepository([page]), []);
   for (const without of ['max === undefined', 'limit !== null'])
     assert.deepEqual(inRepository([`if (${without}) return 'no cap';`, insert]), [], without);
+  const full = `if (held >= max) return 'full';`;
+  for (const [held, read] of [
+    ['held', 'await notes.count({ where })'],
+    ['held', 'await query.getCount()'],
+    ['held', '(await notes.find({ where })).length'],
+    ['{ length: held }', "await manager.query('SELECT 1 FROM note')"],
+    ['[{ held }]', "await manager.query('SELECT count(*) AS held FROM note')"],
+    ['[held]', 'await Promise.all([sentSince(manager, dayAgo), reload()])'],
+    ['held', 'await sentSince(manager, dayAgo)'],
+    ['held', 'Number(row.count)'],
+    ['{ total: held }', 'row'],
+  ]) {
+    assert.deepEqual(inRepository([`const ${held} = ${read};`, full, insert]), [2], read);
+  }
+});
+
+test('names between the read and the cap do not hide what is counted', () => {
+  const inRepository = (statements) =>
+    linesOf(
+      [...statements, 'await notes.insert(note);'],
+      'apps/api/src/notes/database/note.repository.ts',
+    );
+  const read = 'const mine = await notes.find({ where });';
+  const refuse = `if (held >= max) return 'full';`;
+  assert.deepEqual(inRepository([read, 'const held = mine.length;', refuse]), [3]);
+  assert.deepEqual(
+    inRepository([
+      "const [row] = await manager.query('SELECT count(*) AS held FROM note');",
+      'const held = Number(row.held);',
+      refuse,
+    ]),
+    [3],
+  );
+  assert.deepEqual(
+    inRepository([read, 'const isFull = mine.length >= NOTES_MAX;', `if (isFull) return 'full';`]),
+    [2],
+  );
+  assert.deepEqual(inRepository([read, `if (max && mine.length >= max) return 'full';`]), [2]);
+  assert.deepEqual(inRepository([read, `if (NOTES_MAX <= mine.length) return 'full';`]), [2]);
+  assert.deepEqual(
+    inRepository([
+      'const authors = new Set((await notes.find({ where })).map(({ author }) => author));',
+      `if (authors.size >= AUTHORS_MAX) return 'full';`,
+    ]),
+    [2],
+  );
+  const asked = [
+    'const isFull = mine.length >= NOTES_MAX;',
+    'if (isFull) warn();',
+    'if (isFull) return;',
+  ];
+  assert.deepEqual(inRepository([read, ...asked]), [2], 'one count is one hit');
+});
+
+test('a cap on tries, or on the size of a batch, needs no lock', () => {
+  const inRepository = (statements) =>
+    linesOf(statements, 'apps/api/src/notes/database/note.repository.ts');
+  const triedAgain = [
+    'for (let attempt = 1; ; attempt += 1) {',
+    '  try { return await notes.insert(note); }',
+    '  catch (error) { if (attempt === MAX_ATTEMPTS) throw error; }',
+    '}',
+  ];
+  const inBatches = [
+    'const batch = [];',
+    'for (const note of await notes.find({ where })) {',
+    '  batch.push(note);',
+    '  if (batch.length === MAX_ROWS_PER_INSERT) await notes.insert(batch.splice(0));',
+    '}',
+  ];
+  const give = 'if (attempts >= MAX_ATTEMPTS) return null;';
+  const insert = 'await notes.insert(note);';
+  for (const statements of [
+    triedAgain,
+    inBatches,
+    [
+      'const job = await notes.findOneBy({ id });',
+      give.replace('attempts', 'job.attempts'),
+      insert,
+    ],
+    ['const { attempts } = await notes.findOneByOrFail({ id });', give, insert],
+    ['const max = await this.triesOf(scope);', 'if (attempt >= max) return null;', insert],
+  ]) {
+    assert.deepEqual(inRepository(statements), [], statements[0]);
+  }
 });

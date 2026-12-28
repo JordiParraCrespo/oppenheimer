@@ -170,7 +170,7 @@ What each one left behind:
 
 | Assignment | Pull request | Left behind |
 | --- | --- | --- |
-| REF-061 response DTOs | #1462 | nothing in the structure check's ledger; 28 responses written out as literals, in the ledger of `hand-built-response` |
+| REF-061 response DTOs | #1462 | nothing in the structure check's ledger; 29 responses written out as literals, in the ledger of `hand-built-response` |
 | REF-062 list pages, nullable enums in the client | #1472 | the 22 arrays; the page of a token's repositories bounds its answer, not its read |
 | REF-063 bot SDK | #1463 | [the live eval](#required-before-main) passed; no product outside the API uses the SDK yet. It is `packages/agents-sdk` now, and its specs, its browser suite and a packed consumer do |
 | REF-064 this guide | #1467 | what this page lists |
