@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import type { PullRequestDirectoryPort } from '../../../github/application/pull-request-directory.port';
-import type { PullRequestListingPort } from '../../../github/application/pull-request-listing.port';
+import type { PullRequestDirectoryPort } from '../../../github/application/pull-requests/pull-request-directory.port';
+import type { PullRequestListingPort } from '../../../github/application/pull-requests/pull-request-listing.port';
 import { PULL_REQUEST_DIRECTORY, PULL_REQUEST_LISTINGS } from '../../../github/github.di-tokens';
 import { KeptAnalyticsResolver } from '../../application/kept-analytics.resolver';
 import { ProjectRepositoriesResolver } from '../../application/project-repositories.resolver';

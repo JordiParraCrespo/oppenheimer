@@ -1,10 +1,10 @@
 import { Inject } from '@nestjs/common';
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireTenant } from '@oppenheimer/backend-authz';
-import { ModelProviderResolver } from '../../application/model-provider.resolver';
+import { ModelProviderResolver } from '../../application/model-access/model-provider.resolver';
 import { CHATGPT_AUTH, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
 import { ChatgptSignInMapper } from '../../chatgpt-sign-in.mapper';
-import { chatgptLoginExpiry } from '../../domain/chatgpt-login.policy';
+import { chatgptLoginExpiry } from '../../domain/model-access/chatgpt-login.policy';
 import type { ChatgptLoginResponseDto } from '../../dtos/chatgpt-login.response.dto';
 import type { ChatgptAuthPort } from '../../infrastructure/chatgpt-auth.port';
 import type { ProviderKeySealerPort } from '../../infrastructure/provider-key-sealer.port';

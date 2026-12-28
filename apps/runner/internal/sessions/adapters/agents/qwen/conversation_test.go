@@ -111,6 +111,49 @@ func TestAQwenConversationReadsAsTheChatsTranscript(t *testing.T) {
 	}
 }
 
+// A question reaches the chat as the one its picker is drawn for, naming the
+// dialog whose keys answer it, and its answers by question, off the display Qwen 0.28.4 and 0.33.1 store beside the
+// text it gives the model (watched), whose names are the short headers.
+// Regression: a question answered with Claude Code's keys, or an answered one
+// that reads as one with no answer.
+func TestAQwenQuestionKeepsWhatThePersonAnswered(t *testing.T) {
+	projects := t.TempDir()
+	asked := `{"uuid":"q1","type":"assistant","message":{"role":"model","parts":[{"functionCall":{"id":"call_1","name":"ask_user_question",` +
+		`"args":{"questions":[{"question":"Which total should an empty wallet have?","header":"Total","multiSelect":false,` +
+		`"options":[{"label":"Zero","description":"Adds up to 0"}]}]}}}]}}`
+	answered := `{"uuid":"q2","type":"tool_result","message":{"role":"user","parts":[{"functionResponse":{"id":"call_1","name":"ask_user_question",` +
+		`"response":{"output":"User has provided the following answers:\n\n**Total**: Say \"none\""}}}]},"toolCallResult":{"callId":"call_1","status":"success",` +
+		`"resultDisplay":{"type":"ask_user_question_answers","text":"User has provided the following answers:\n\n**Total**: Say \"none\"",` +
+		`"answers":[{"question":"Which total should an empty wallet have?","answer":"Say \"none\""}]},"executionStatus":"success"}}`
+	dismissed := `{"uuid":"q3","type":"tool_result","message":{"role":"user","parts":[{"functionResponse":{"id":"call_1","name":"ask_user_question",` +
+		`"response":{"error":"[Operation Cancelled] Reason: User did not allow tool call"}}}]},"toolCallResult":{"callId":"call_1","status":"cancelled","executionStatus":"not_started"}}`
+	writeConversation(t, projects, conversation, asked+"\n"+answered+"\n"+dismissed+"\n", time.Now())
+	sink := &chattest.Recorder{}
+	chattest.Follow(t, transcript.New(transcript.Options{QwenProjects: projects}),
+		domain.Session{Agent: domain.AgentQwen, Place: domain.PlaceFolder, Folder: "/home/dev/src/app",
+			Launch: domain.Launch{Conversation: conversation}}, sink)
+
+	chattest.Eventually(t, "the question", func() bool { return len(sink.Entries()) == 3 })
+	got := sink.Entries()
+	call := chattest.Block(got[0])
+	if input, _ := call["input"].(map[string]any); call["name"] != "AskUserQuestion" || input["dialog"] != "qwen" {
+		t.Fatalf("question = %v, want the call the picker is drawn for, naming Qwen's dialog", call)
+	}
+	var said struct {
+		Answers map[string]string `json:"answers"`
+	}
+	result := chattest.Block(got[1])
+	if err := json.Unmarshal([]byte(result["content"].(string)), &said); err != nil {
+		t.Fatalf("answers = %v: %v", result["content"], err)
+	}
+	if answer := said.Answers["Which total should an empty wallet have?"]; answer != `Say "none"` {
+		t.Fatalf("answers = %v, want the person's by question", said.Answers)
+	}
+	if result := chattest.Block(got[2]); result["is_error"] != true {
+		t.Fatalf("dismissed = %v, want an error", result)
+	}
+}
+
 // A message with an `@file` is stored with the file's contents after what
 // the person typed, and one with a hook's context with that context: the
 // chat shows what they typed, or the text Qwen kept to show, as Qwen's own

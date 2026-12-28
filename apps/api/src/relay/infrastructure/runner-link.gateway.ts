@@ -15,7 +15,7 @@ import {
   welcomeSchema,
 } from '@oppenheimer/shared/protocol';
 import { type WebSocket, WebSocketServer } from 'ws';
-import type { HostAssertionPort } from '../../hosts/application/host-assertion.port';
+import type { HostAssertionPort } from '../../hosts/application/credentials/host-assertion.port';
 import { HOST_ASSERTION } from '../../hosts/hosts.di-tokens';
 import type { LinkRegistryPort } from '../../links/application/link-registry.port';
 import type { LinkRepliesPort } from '../../links/application/link-replies.port';
@@ -445,6 +445,7 @@ export class RunnerLinkGateway {
       case 'telegram.sent':
       case 'shared.preview':
       case 'transcript.page':
+      case 'host.diagnosis':
       case 'host.exec.result':
       case 'host.settings':
       case 'bot.home.written':

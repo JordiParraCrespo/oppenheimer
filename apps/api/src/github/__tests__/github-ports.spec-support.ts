@@ -1,10 +1,10 @@
 import { vi } from 'vitest';
 import { fakeOf, type PortFake } from '../../__tests__/port-fake.spec-support';
-import type { PullRequestDirectoryPort } from '../application/pull-request-directory.port';
-import type { PullRequestListingPort } from '../application/pull-request-listing.port';
-import type { PullRequestReadPort } from '../application/pull-request-read.port';
-import type { PullRequestWritePort } from '../application/pull-request-write.port';
-import type { RepositoryAccessPort } from '../application/repository-access.port';
+import type { PullRequestDirectoryPort } from '../application/pull-requests/pull-request-directory.port';
+import type { PullRequestListingPort } from '../application/pull-requests/pull-request-listing.port';
+import type { PullRequestReadPort } from '../application/pull-requests/pull-request-read.port';
+import type { PullRequestWritePort } from '../application/pull-requests/pull-request-write.port';
+import type { RepositoryAccessPort } from '../application/repositories/repository-access.port';
 import type { GithubInstallationRepositoryPort } from '../database/github-installation.repository.port';
 import type { GithubTokenRepositoryPort } from '../database/github-token.repository.port';
 import type { GithubUserGrantRepositoryPort } from '../database/github-user-grant.repository.port';

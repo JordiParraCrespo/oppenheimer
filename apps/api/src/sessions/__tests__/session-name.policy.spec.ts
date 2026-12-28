@@ -12,7 +12,7 @@ import {
   sessionTitleRequest,
   titleFromPrompt,
   typedText,
-} from '../domain/session-name.policy';
+} from '../domain/naming/session-name.policy';
 
 /**
  * The fallback title: what a session is called when no model answered in time.
@@ -150,7 +150,7 @@ describe('typedText', () => {
     readFileSync(
       join(
         __dirname,
-        '../../../../runner/internal/sessions/adapters/transcript/testdata/typed-prompts.json',
+        '../../../../runner/internal/sessions/adapters/agents/claude/testdata/typed-prompts.json',
       ),
       'utf8',
     ),

@@ -1,0 +1,40 @@
+
+  Muse Code 1.5.5
+
+  Terminal background not detected, so colors assume a dark background. If text is hard to read, open /theme and set
+  Terminal background to light.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  muse-spark-1.3 Linux sandbox helper `/tmp/muse-bin-1.5.5-R11585.1` is under unprotected writable ProxyOnly sandbox ro…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

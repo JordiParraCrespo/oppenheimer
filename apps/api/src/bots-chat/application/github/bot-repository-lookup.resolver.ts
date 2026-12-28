@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { AppError } from '@oppenheimer/backend-core';
-import type { RepositoryAccessPort } from '../../../github/application/repository-access.port';
+import type { RepositoryAccessPort } from '../../../github/application/repositories/repository-access.port';
 import { GithubErrors } from '../../../github/domain/github.errors';
 import { REPOSITORY_ACCESS } from '../../../github/github.di-tokens';
 import type { GithubListRead } from '../../../github/infrastructure/github-app.port';

@@ -15,7 +15,7 @@ import type {
   BotHomeFileOutcome,
   BotHomeFilesPort,
   BotHomeFileWrite,
-} from '../application/bot-home-files.port';
+} from '../application/home/bot-home-files.port';
 
 /**
  * How long the runner has to answer a write: it waits up to two minutes for

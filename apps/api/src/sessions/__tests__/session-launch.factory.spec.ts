@@ -10,8 +10,8 @@ import { userRepositoryFake } from '../../users/__tests__/users-ports.spec-suppo
 import type { UserRepositoryPort } from '../../users/database/user.repository.port';
 import { UserEntity } from '../../users/domain/user.entity';
 import { Email } from '../../users/domain/value-objects/email.value-object';
-import { CloudTaskFactory } from '../application/cloud-task.factory';
-import { SessionLaunchSpecFactory } from '../application/session-launch.factory';
+import { CloudTaskFactory } from '../application/cloud/cloud-task.factory';
+import { SessionLaunchSpecFactory } from '../application/launch/session-launch.factory';
 import { storedSession } from './session-rows.spec-support';
 import { sessionLaunchCredentialsFake } from './sessions-collaborators.spec-support';
 import { cloudFilesFake } from './sessions-ports.spec-support';

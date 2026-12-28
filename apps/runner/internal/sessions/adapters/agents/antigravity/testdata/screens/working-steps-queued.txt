@@ -1,0 +1,40 @@
+
+      ▄▀▀▄        Antigravity CLI 1.6.4
+     ▀▀▀▀▀▀       Gemini API key
+    ▀▀▀▀▀▀▀▀      Gemini 4 Neon (High)
+   ▄▀▀    ▀▀▄     /tmp/vfag/work/app
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Stepsthink
+⣷ 0/9 steps · Thinking of steps.... 5s
+  ⎿  ● Step number 0 of the plan
+     ○ Step number 1 of the plan
+     ○ Step number 2 of the plan
+     ○ Step number 3 of the plan
+     ○ Step number 4 of the plan
+     ○ Step number 5 of the plan
+     ⋮ 3 more
+▸ and one more thing (alt+m to send immediately)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Press up to edit queued messages                                                        Gemini 4 Neon · high
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -51,9 +51,10 @@ func TestACodexSubagentsRolloutIsFollowedAsTheSessionsSubagent(t *testing.T) {
 	sink := &chattest.Recorder{}
 	chattest.Follow(t, transcript.New(transcript.Options{CodexSessions: sessions}),
 		domain.Session{Agent: domain.AgentCodex, Worktree: worktree, Created: created}, sink)
-	chattest.Eventually(t, "the subagent", func() bool {
+	chattest.Eventually(t, "the subagent, and its own", func() bool {
 		metas, lines := chattest.Subagents(sink)
-		return metas["thr-child"]["tokens"] == float64(31000) && len(lines["thr-child"]) == 1
+		_, grandchild := metas["thr-grandchild"]
+		return grandchild && metas["thr-child"]["tokens"] == float64(31000) && len(lines["thr-child"]) == 1
 	})
 	if prompt := chattest.Block(sink.Entries()[0]); prompt["text"] != "Review the wallet" {
 		t.Fatalf("the session's chat starts with %v, want its own prompt", prompt)
@@ -65,9 +66,6 @@ func TestACodexSubagentsRolloutIsFollowedAsTheSessionsSubagent(t *testing.T) {
 	}
 	if status := lines["thr-child"][0]; chattest.Block(status)["name"] != "Bash" {
 		t.Fatalf("the subagent's line = %v, want its command (and never its status)", status)
-	}
-	if _, ok := metas["thr-grandchild"]; !ok {
-		t.Fatal("a subagent's own subagent was not followed")
 	}
 	if _, ok := metas["thr-stranger"]; ok {
 		t.Fatal("another conversation's subagent was followed")

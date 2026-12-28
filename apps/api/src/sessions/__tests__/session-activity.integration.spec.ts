@@ -4,7 +4,7 @@ import { useTestDatabase } from '../../__tests__/integration-services';
 import { SessionAnalyticsRepository } from '../database/session-analytics.repository';
 import type { SessionAnalyticsRange } from '../database/session-analytics.repository.port';
 import { SessionTokenUsageOrmEntity } from '../database/session-token-usage.orm-entity';
-import { sessionActivityReport } from '../domain/session-activity.policy';
+import { sessionActivityReport } from '../domain/activity/session-activity.policy';
 
 /**
  * The Sessions tab's read of the logs against the schema the migrations

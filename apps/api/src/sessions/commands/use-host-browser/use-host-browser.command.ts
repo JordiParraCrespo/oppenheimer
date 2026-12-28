@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { HostBrowserRequest } from '../../application/host-browser.port';
+import type { HostBrowserRequest } from '../../application/hosts/host-browser.port';
 
 /** Do one action in a bot's browser on a host and wait for the page. */
 export class UseHostBrowserCommand extends CommandBase {

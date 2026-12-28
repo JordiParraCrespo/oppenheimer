@@ -8,7 +8,7 @@ import {
   transcriptPageStatus,
   transcriptReasonStatus,
   transcriptRefusalReason,
-} from '../domain/session-transcript.policy';
+} from '../domain/transcript/session-transcript.policy';
 
 /**
  * What a transcript page owes its reader before it leaves the API: no secret

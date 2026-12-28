@@ -27,8 +27,8 @@ import {
 } from '@oppenheimer/shared';
 import type { SessionEffort } from '@oppenheimer/shared/agents';
 import type { Placement } from './bot.types';
-import { BOT_DEFAULT_PERMISSION } from './bot-creation.policy';
 import { resolveBotEngine } from './bot-launch.policy';
+import { BOT_DEFAULT_PERMISSION } from './creation/bot-creation.policy';
 
 export interface BotProps {
   organizationId: string;

@@ -14,7 +14,6 @@ import {
   useSessions,
   useTaskCounts,
 } from '@oppenheimer/frontend-consumer/react';
-import { useFeatureFlag } from '@oppenheimer/frontend-core/react';
 import { todayIn, useDragLabels } from '@oppenheimer/frontend-web';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -22,7 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { type ConsoleList, useConsoleList } from '@/lib/console';
 import { RAIL_GROUP, useRailOrder } from '../hooks/use-rail-order';
 import type { RailItemId } from '../lib/rail-landing';
-import { PHONE_TABS, type RailEntry, railEntry, railItemShown } from '../lib/rail-order';
+import { PHONE_TABS, type RailEntry, railEntry } from '../lib/rail-order';
 
 /**
  * The console's rail, switching the sidebar between its lists. The current
@@ -30,7 +29,7 @@ import { PHONE_TABS, type RailEntry, railEntry, railItemShown } from '../lib/rai
  * A section rather than kit because the counts are product reads: the
  * sessions the sidebar already subscribes to, Plan's open tasks, the board's
  * own read, and the Inbox's, what needs you, with the dot while anything
- * does. The Inbox is left out while its flag is off.
+ * does.
  *
  * The reader drags the items into their own order, as the design's rail
  * does; a press still opens the list, and the order is kept on this device
@@ -40,8 +39,7 @@ import { PHONE_TABS, type RailEntry, railEntry, railItemShown } from '../lib/rai
  * On a phone the rail is the floating tab bar, and it holds four, always in
  * the same place: Inbox, Plan, Sessions, Employees (`PHONE_TABS`). Nothing
  * drags there; the rest are the menu at the head of the sidebar drawer
- * (`ConsoleMenu`). Both bars draw an item from the same props (`itemProps`)
- * and show it by the same rule (`railItemShown`).
+ * (`ConsoleMenu`). Both bars draw an item from the same props (`itemProps`).
  */
 export function ConsoleRail() {
   const { t } = useTranslation();
@@ -56,7 +54,6 @@ export function ConsoleRail() {
   const list = useConsoleList();
   const dragLabels = useDragLabels();
   const { order, handlers } = useRailOrder();
-  const inboxOn = useFeatureFlag('inbox');
   const needsYou = useInboxCount(now);
   const counts: Partial<Record<RailItemId, ReactNode>> = {
     inbox: needsYou,
@@ -68,7 +65,6 @@ export function ConsoleRail() {
     bots: botsNeedYou,
   };
   const phone = useIsMobile();
-  const flags = { inboxOn };
   const itemProps = (entry: RailEntry) => {
     const lists: readonly ConsoleList[] = entry.lists;
     return {
@@ -85,9 +81,9 @@ export function ConsoleRail() {
   if (phone) {
     return (
       <Rail aria-label={t('nav.primaryNavigation')}>
-        {PHONE_TABS.map((entry) =>
-          railItemShown(entry.id, flags) ? <RailItem key={entry.id} {...itemProps(entry)} /> : null,
-        )}
+        {PHONE_TABS.map((entry) => (
+          <RailItem key={entry.id} {...itemProps(entry)} />
+        ))}
       </Rail>
     );
   }
@@ -118,7 +114,7 @@ export function ConsoleRail() {
           <div className="flex h-full min-w-0 flex-1 gap-0.5 md:h-auto md:flex-none md:flex-col md:gap-1.5">
             {order.map((id) => {
               const entry = railEntry(id);
-              if (!entry || !railItemShown(id, flags)) return null;
+              if (!entry) return null;
               return <SortableRailItem key={id} id={id} {...itemProps(entry)} />;
             })}
           </div>

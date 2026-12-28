@@ -8,8 +8,8 @@ import { CheckSlackChannelsQuery } from '../../../slack/queries/check-slack-chan
 import { AUTOMATION_REPOSITORY } from '../../automations.di-tokens';
 import type { AutomationRepositoryPort } from '../../database/automation.repository.port';
 import type { AutomationEntity } from '../../domain/automation.entity';
-import { watchesLostSlackAccess } from '../../domain/fire-guard.policy';
-import { slackChannelsOf } from '../../domain/trigger-config.policy';
+import { watchesLostSlackAccess } from '../../domain/runs/fire-guard.policy';
+import { slackChannelsOf } from '../../domain/triggers/trigger-config.policy';
 
 type SlackAccessLost = Pick<
   SlackAccessLostDomainEvent,

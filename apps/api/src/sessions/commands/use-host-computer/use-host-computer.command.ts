@@ -1,6 +1,6 @@
 import type { AccessScope } from '@oppenheimer/backend-authz';
 import { CommandBase, type CommandProps } from '@oppenheimer/backend-ddd';
-import type { HostComputerRequest } from '../../application/host-computer.port';
+import type { HostComputerRequest } from '../../application/hosts/host-computer.port';
 
 /** Do one action on a host's screen, for a bot, and wait for what it shows. */
 export class UseHostComputerCommand extends CommandBase {

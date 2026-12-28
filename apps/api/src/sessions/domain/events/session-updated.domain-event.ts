@@ -1,5 +1,5 @@
 import { DomainEvent, type DomainEventProps } from '@oppenheimer/backend-ddd/domain';
-import type { SessionOrigin } from '../session-turn.policy';
+import type { SessionOrigin } from '../transcript/session-turn.policy';
 
 /**
  * Raised once per committed write that landed log entries: the row a reader

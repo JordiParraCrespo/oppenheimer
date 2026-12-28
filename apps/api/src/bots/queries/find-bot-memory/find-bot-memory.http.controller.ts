@@ -18,7 +18,7 @@ import { PoliciesGuard } from '../../../auth/guards/policies.guard';
 import { CurrentAccessScope } from '../../../authz/decorators/current-access-scope.decorator';
 import { AccessScopeInterceptor } from '../../../authz/interceptors/access-scope.interceptor';
 import { BotMemoryFactMapper } from '../../bot-memory-fact.mapper';
-import type { BotMemoryFactEntity } from '../../domain/bot-memory-fact.entity';
+import type { BotMemoryFactEntity } from '../../domain/memory/bot-memory-fact.entity';
 import { BotMemoryFactResponseDto } from '../../dtos/bot-memory-fact.response.dto';
 import { FindBotMemoryQuery } from './find-bot-memory.query';
 

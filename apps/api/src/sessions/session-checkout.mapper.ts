@@ -1,5 +1,5 @@
 import { SessionCheckoutOrmEntity } from './database/session-checkout.orm-entity';
-import { SessionCheckoutEntity } from './domain/session-checkout.entity';
+import { SessionCheckoutEntity } from './domain/checkouts/session-checkout.entity';
 import { SessionCheckoutResponseDto } from './dtos/session.response.dto';
 
 /**

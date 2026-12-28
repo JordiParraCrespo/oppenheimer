@@ -1,6 +1,6 @@
 ---
 title: Inbox
-description: The Inbox, the console's first rail item, what lands there (waiting or failed sessions, bot approvals, review requests, mergeable pull requests, failed automation runs, notices from sessions and bots, reports with pictures from any agent, tasks an agent made), what you can do with each item, filters, unread, snooze and done, and how agents and bots post to it.
+description: The Inbox, the console's first rail item, what lands there (waiting or failed sessions, bot approvals, review requests, mergeable pull requests, failed automation runs, notices from sessions and bots, reports with pictures from any agent, tasks an agent made, WhatsApp numbers and Gmail accounts that disconnected), what you can do with each item, filters, unread, snooze and done, and how agents and bots post to it.
 sidebar_position: 8
 ---
 
@@ -40,6 +40,10 @@ Items are not stored, with one exception: an item is there while its source says
 | A bot's notice | a bot | the bot used its `notify` tool | **Open chat**; **Done** once read |
 | A report | any agent with a token | it posted a problem, with up to four pictures | Write an answer and **Send answer**; the agent reads it. **Done** hides it without answering |
 | A task an agent made | a bot, or an agent with a token (MCP, CLI) | it added a task to your board, and you have not taken it up | **Put on today**, **Start session**; **Done** keeps it on the board as it is |
+| A WhatsApp number that disconnected | Settings → WhatsApp | a paired number was logged out or unlinked | **Pair again in Settings** (its host must be online) |
+| A Gmail account that disconnected | Settings → Mail | Google stopped accepting its sign-in | **Reconnect**, **Open mail settings** |
+
+A disconnected number or account leaves by itself once it is back. An offline host alone is not listed. Gmail's refusal is noticed only when a bot uses the account or a routine watches its mail.
 
 Pull requests are off by default: agents open theirs under your GitHub account, so every one would wait here as yours to merge. Turn on **Show pull requests** in the filter menu to list review requests and ready merges; the choice is kept in this browser.
 
@@ -66,7 +70,7 @@ A mark applies to one occurrence: if the same session blocks again later, or new
 
 **Unread** is kept per item in this browser: an item is read once shown on the deck. It does not sync between devices.
 
-**Filters**, in the list's filter menu: Type (All, Pull requests while they are shown, Bots, Sessions, Automations, Reports, Tasks), Project, Show done and Show pull requests; and a search over sender, subject, body and source.
+**Filters**, in the list's filter menu: Type (All, Pull requests while they are shown, Bots, Sessions, Automations, Reports, Tasks, Connections), Project, Show done and Show pull requests; and a search over sender, subject, body and source.
 
 When nothing needs you, the deck says so and counts the sessions still running.
 

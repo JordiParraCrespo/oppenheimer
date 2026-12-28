@@ -1,4 +1,4 @@
-import type { SessionActivityRow } from '../../sessions/domain/session-activity.policy';
+import type { SessionActivityRow } from '../../sessions/domain/activity/session-activity.policy';
 import { breakdownPage } from '../domain/analytics-breakdown.policy';
 import type { AnalyticsSessionRow } from '../domain/analytics-report.policy';
 import {

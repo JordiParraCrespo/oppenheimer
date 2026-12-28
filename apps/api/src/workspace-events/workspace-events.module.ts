@@ -6,6 +6,7 @@ import { AutomationRunChangesDomainEventHandler } from './application/event-hand
 import { BotApprovalChangesDomainEventHandler } from './application/event-handlers/bot-approval-changes.domain-event-handler';
 import { BotNoticeChangesDomainEventHandler } from './application/event-handlers/bot-notice-changes.domain-event-handler';
 import { BotTurnChangesDomainEventHandler } from './application/event-handlers/bot-turn-changes.domain-event-handler';
+import { ChannelChangesDomainEventHandler } from './application/event-handlers/channel-changes.domain-event-handler';
 import { HostChangesDomainEventHandler } from './application/event-handlers/host-changes.domain-event-handler';
 import { InboxMarkChangesDomainEventHandler } from './application/event-handlers/inbox-mark-changes.domain-event-handler';
 import { InboxReportChangesDomainEventHandler } from './application/event-handlers/inbox-report-changes.domain-event-handler';
@@ -20,7 +21,7 @@ import { WORKSPACE_EVENT_BUS } from './workspace-events.di-tokens';
 /**
  * The console's change feed. The modules that own sessions, runs, hosts, Plan,
  * projects,
- * bots' approvals and notices, and the Inbox
+ * bots' approvals and notices, the WhatsApp and Gmail accounts, and the Inbox
  * raise domain events as they always do; this module's handlers, run by the
  * outbox after the commit, publish them to the workspace's (or the person's)
  * channel, and `GET /v1/events` streams them to the console tabs listening.
@@ -45,6 +46,7 @@ import { WORKSPACE_EVENT_BUS } from './workspace-events.di-tokens';
     InboxMarkChangesDomainEventHandler,
     InboxReportChangesDomainEventHandler,
     ArtifactChangesDomainEventHandler,
+    ChannelChangesDomainEventHandler,
   ],
 })
 export class WorkspaceEventsModule {}

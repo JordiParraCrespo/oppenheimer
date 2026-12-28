@@ -1,6 +1,6 @@
 import { CLOUD_AGENT_STATUSES } from '@oppenheimer/shared';
 import { describe, expect, it } from 'vitest';
-import { cloudRunLogEntries } from '../domain/cloud-session-sync.policy';
+import { cloudRunLogEntries } from '../domain/cloud/cloud-session-sync.policy';
 import { sessionGroup } from '../domain/session-group.policy';
 import { foldSessionEvent, INITIAL_SESSION_FOLD } from '../domain/session-state.policy';
 

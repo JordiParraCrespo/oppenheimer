@@ -8,9 +8,9 @@ import {
   githubInstallationRepositoryFake,
   listed,
 } from '../../../__tests__/github-ports.spec-support';
-import type { GithubUserGrantResolver } from '../../../application/github-user-grant.resolver';
-import { InstallStateResolver } from '../../../application/install-state.resolver';
-import { InstallationClaimResolver } from '../../../application/installation-claim.resolver';
+import type { GithubUserGrantResolver } from '../../../application/credentials/github-user-grant.resolver';
+import { InstallStateResolver } from '../../../application/installations/install-state.resolver';
+import { InstallationClaimResolver } from '../../../application/installations/installation-claim.resolver';
 import type { GithubInstallationRepositoryPort } from '../../../database/github-installation.repository.port';
 import { GithubErrors } from '../../../domain/github.errors';
 import { GithubInstallationEntity } from '../../../domain/github-installation.entity';

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
 )
 
@@ -193,8 +195,8 @@ func (s *Service) makeRoom(in CreateInput, session domain.Session) (string, erro
 
 // checkout runs the stages only a worktree session has: its stores cloned
 // or fetched, then its worktrees added. A folder session has neither. A
-// session over several repositories still walks each stage once, every
-// repository in turn inside it, so the console's stepper reads the same
+// session over several repositories still walks each stage once, its
+// repositories side by side inside it, so the console's stepper reads the same
 // `clone, worktree` whatever the count.
 func (s *Service) checkout(ctx context.Context, in CreateInput, session domain.Session, run stageRunner) error {
 	if session.Place != domain.PlaceWorktree {
@@ -208,24 +210,29 @@ func (s *Service) checkout(ctx context.Context, in CreateInput, session domain.S
 		download = download || !s.worktrees.Has(session.RepositoryOf(checkout))
 	}
 	if err := run(domain.StageEvent{Stage: domain.StageClone, Download: download}, func() error {
-		for i, checkout := range checkouts {
-			if err := s.worktrees.Ensure(ctx, session.RepositoryOf(checkout), inputs[i].Remote, in.fetchRef(inputs[i])); err != nil {
-				return err
-			}
-		}
-		return nil
+		return each(ctx, checkouts, func(ctx context.Context, i int, checkout domain.Checkout) error {
+			return s.worktrees.Ensure(ctx, session.RepositoryOf(checkout), inputs[i].Remote, in.fetchRef(inputs[i]))
+		})
 	}); err != nil {
 		return err
 	}
 	return run(domain.StageEvent{Stage: domain.StageWorktree}, func() error {
-		for i, checkout := range checkouts {
-			if err := s.worktrees.Add(ctx, session.RepositoryOf(checkout), checkout.Worktree,
-				session.Branch, checkout.BaseBranch, inputs[i].StartCommit, !in.Existing); err != nil {
-				return err
-			}
-		}
-		return nil
+		return each(ctx, checkouts, func(ctx context.Context, i int, checkout domain.Checkout) error {
+			return s.worktrees.Add(ctx, session.RepositoryOf(checkout), checkout.Worktree,
+				session.Branch, checkout.BaseBranch, inputs[i].StartCommit, !in.Existing)
+		})
 	})
+}
+
+// each runs do for every checkout side by side: a session over several
+// repositories waits for the slowest, not for their sum. The first that fails
+// ends the others and is the error answered.
+func each(ctx context.Context, checkouts []domain.Checkout, do func(context.Context, int, domain.Checkout) error) error {
+	group, ctx := errgroup.WithContext(ctx)
+	for i, checkout := range checkouts {
+		group.Go(func() error { return do(ctx, i, checkout) })
+	}
+	return group.Wait()
 }
 
 // closePlace is the rest of a Close once the terminal is gone. A folder
@@ -268,8 +275,9 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 			}
 		}
 	}
+	left := func(cur *domain.Session) { cur.Dirty, cur.Unpushed = session.Dirty, pushErr != nil }
 	if session.Dirty && !in.Force {
-		session = s.decide(session, domain.StateStopped, "")
+		session = s.decide(session, domain.StateStopped, "", left)
 		return session, domain.ErrPushRejected.WithDetail("%s", keptDetail(len(checkouts), pushErr != nil, reasons, kept)).
 			WithCause(pushErr)
 	}
@@ -279,7 +287,7 @@ func (s *Service) closePlace(ctx context.Context, session domain.Session, in Clo
 		}
 	}
 	s.removeDir(session)
-	return s.decide(session, domain.StateClosed, ""), nil
+	return s.decide(session, domain.StateClosed, "", left), nil
 }
 
 // keptDetail says why a close kept a session's worktrees and where they are.
@@ -343,18 +351,76 @@ func (s *Service) placeGone(ctx context.Context, session domain.Session) (_ doma
 
 // removeUnfinished removes what a create cut short had made of session's
 // place. A checkout it never got to is nothing to remove, whatever git says.
-func (s *Service) removeUnfinished(ctx context.Context, session domain.Session) error {
+// Unless forced, one with work in it is treated as closePlace would: pushed if
+// asked, and kept, with the session's folder, when that does not save it all.
+func (s *Service) removeUnfinished(ctx context.Context, session domain.Session, in CloseInput) error {
 	if session.Place != domain.PlaceWorktree {
 		return nil
 	}
-	for _, checkout := range session.Checkouts() {
-		err := s.worktrees.Remove(ctx, session.RepositoryOf(checkout), checkout.Worktree, true)
-		if err != nil && s.worktrees.Exists(checkout.Worktree) {
+	var work []domain.Checkout
+	var errs []error
+	for i, checkout := range session.Checkouts() {
+		repo, from := session.RepositoryOf(checkout), ""
+		if i < len(session.Unfinished.Sources) {
+			from = session.Unfinished.Sources[i].StartCommit
+		}
+		var err error
+		if in.Force {
+			err = s.worktrees.Remove(ctx, repo, checkout.Worktree, true)
+		} else {
+			err = s.worktrees.RemoveUnfinished(ctx, repo, checkout.Worktree, session.Branch, from)
+		}
+		switch {
+		case errors.Is(err, domain.ErrHasWork):
+			work = append(work, checkout)
+		case err != nil && s.worktrees.Exists(checkout.Worktree):
+			errs = append(errs, err)
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+	if err := s.saveWork(ctx, session, work, in.Push); err != nil {
+		return err
+	}
+	// The branch is on origin now, so what still counts is what it lacks: a
+	// commit made on another branch, or on none.
+	for _, checkout := range work {
+		err := s.worktrees.RemoveUnfinished(ctx, session.RepositoryOf(checkout), checkout.Worktree,
+			session.Branch, "refs/heads/"+session.Branch)
+		if errors.Is(err, domain.ErrHasWork) {
+			return domain.ErrPushRejected.WithDetail(
+				"%s has commits that are not on %s, so it was kept", checkout.Worktree, session.Branch)
+		}
+		if err != nil {
 			return err
 		}
 	}
 	s.removeDir(session)
 	return nil
+}
+
+// saveWork pushes the checkouts with work in them, or refuses, naming them,
+// when a push would not save it all or was not asked for.
+func (s *Service) saveWork(ctx context.Context, session domain.Session, work []domain.Checkout, push bool) error {
+	var reasons, kept []string
+	var pushErr error
+	for _, checkout := range work {
+		kept = append(kept, checkout.Worktree)
+		if dirty, err := s.worktrees.Dirty(ctx, checkout.Worktree); err != nil || dirty {
+			reasons = append(reasons, checkout.Worktree+" has uncommitted changes")
+		} else if !push {
+			reasons = append(reasons, checkout.Worktree+" has commits that were not pushed")
+		} else if _, err := s.worktrees.Push(ctx, checkout.Worktree, session.Branch); err != nil {
+			pushErr = errors.Join(pushErr, err)
+			reasons = append(reasons, "the branch could not be pushed from "+checkout.Worktree)
+		}
+	}
+	if len(reasons) == 0 {
+		return nil
+	}
+	return domain.ErrPushRejected.WithDetail("%s, so it was kept: %s", strings.Join(reasons, "; "), strings.Join(kept, ", ")).
+		WithCause(pushErr)
 }
 
 // folderGone reports a folder session's folder no longer there to run in.

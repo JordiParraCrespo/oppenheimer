@@ -96,7 +96,9 @@ function runAs(record: Pick<LocalRecord, 'user' | 'home'>, argv: string[]): stri
  * address, F5) rather than failing on it. Every local host registers from this
  * machine's one address, so a suite with more than five pairings in a minute
  * reaches the limit here, where container hosts each have an address of their
- * own. The same token is good again: a 429 never reaches its redemption.
+ * own. It asks every 5 seconds, for two minutes, as `withoutTripping` does in
+ * sessions.ts: a slower caller loses each minute's five to the other workers.
+ * The same token is good again: a 429 never reaches its redemption.
  */
 function register(
   record: Pick<LocalRecord, 'user' | 'home'>,
@@ -104,7 +106,8 @@ function register(
   enter: string[],
 ): void {
   const [command, args] = behind(enter, asHost(record, argv));
-  for (let attempt = 1; ; attempt += 1) {
+  const deadline = Date.now() + 130_000;
+  for (;;) {
     try {
       execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
       return;
@@ -112,11 +115,11 @@ function register(
       const stderr = String((error as { stderr?: string }).stderr ?? '');
       // The runner prints the problem's code, not the HTTP status.
       const throttled = stderr.includes('PAIR_007');
-      if (!throttled || attempt === 4) {
+      if (!throttled || Date.now() >= deadline) {
         process.stderr.write(stderr);
         throw error;
       }
-      execFileSync('sleep', ['20']);
+      execFileSync('sleep', ['5']);
     }
   }
 }

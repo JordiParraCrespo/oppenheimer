@@ -6,7 +6,7 @@ import {
   HOST_SWITCH_STATES,
 } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
-import type { HostSettingsOutcome } from '../../../hosts/application/host-settings.port';
+import type { HostSettingsOutcome } from '../../../hosts/application/settings/host-settings.port';
 import { SetHostSettingsCommand } from '../../../sessions/commands/set-host-settings/set-host-settings.command';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import {

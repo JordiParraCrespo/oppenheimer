@@ -5,8 +5,8 @@ import {
   GithubInstallationAlreadyConnectedError,
   GithubInstallationNotFoundError,
 } from '../../application/github-errors.factory';
-import { InstallStateResolver } from '../../application/install-state.resolver';
-import { InstallationClaimResolver } from '../../application/installation-claim.resolver';
+import { InstallStateResolver } from '../../application/installations/install-state.resolver';
+import { InstallationClaimResolver } from '../../application/installations/installation-claim.resolver';
 import type { GithubInstallationRepositoryPort } from '../../database/github-installation.repository.port';
 import { GithubInstallationEntity } from '../../domain/github-installation.entity';
 import { GITHUB_INSTALLATION_REPOSITORY } from '../../github.di-tokens';

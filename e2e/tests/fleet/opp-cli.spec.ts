@@ -88,9 +88,11 @@ test('an agent on one host starts, prompts, waits on and closes a session on ano
   if (!child) throw new Error('no session started on the second host');
   expect(child.hostId).toBe(there.id);
 
-  // A follow-up prompt reaches the other host's agent: its shell runs it.
+  // A follow-up prompt reaches the other host's agent: its shell runs it. A prompt
+  // arrives as a paste, and the shim's `sh` reads the paste's marks as text, so the
+  // command sits between a word that takes the first mark and a comment that takes the last.
   const terminal = await attach(api, child.id, { credit: true });
-  opp('sessions', 'send', child.id, 'echo sent-$((6*7))');
+  opp('sessions', 'send', child.id, 'true; echo sent-$((6*7)) #');
   await terminal.waitFor('sent-42', 30_000);
   await terminal.close();
 

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { BotMemoryFactMapper } from './bot-memory-fact.mapper';
 import { PersonMemoryOrmEntity } from './database/person-memory.orm-entity';
 import type { PersonAbout } from './domain/bot.types';
-import { encodePersonFactCursor } from './domain/person-fact-cursor.policy';
+import { encodePersonFactCursor } from './domain/memory/person-fact-cursor.policy';
 import {
   PersonAboutResponseDto,
   type PersonFactPageResponseDto,

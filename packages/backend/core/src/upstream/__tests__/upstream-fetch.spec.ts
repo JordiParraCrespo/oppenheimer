@@ -192,6 +192,8 @@ describe('fetchUpstream when fetch has let go of its signal', () => {
       name: 'TimeoutError',
     });
     expect(gone).toBe(false);
+    // A loop held past the deadline lets it fire before the server has taken the request.
+    await vi.waitFor(() => expect(late).toBeDefined());
     late?.write('{');
     await vi.waitFor(() => expect(gone).toBe(true));
   });

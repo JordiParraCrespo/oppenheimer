@@ -7,7 +7,6 @@ import { INBOX_REPORT_IMAGE_MAX_BYTES } from '@oppenheimer/shared';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiAuthGuard } from '../../../../auth/guards/api-auth.guard';
-import { FeatureFlagGuard } from '../../../../feature-flags/guards/feature-flag.guard';
 import { InboxReportEntity } from '../../../domain/inbox-report.entity';
 import { InboxReportMapper } from '../../../inbox-report.mapper';
 import { PostInboxReportCommand } from '../post-inbox-report.command';
@@ -54,8 +53,6 @@ describe('POST /v1/inbox/reports', () => {
           return true;
         },
       })
-      .overrideGuard(FeatureFlagGuard)
-      .useValue({ canActivate: () => true })
       .compile();
 
     app = moduleRef.createNestApplication();

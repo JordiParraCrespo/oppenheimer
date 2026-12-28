@@ -175,7 +175,7 @@ func (s *Service) created(ctx context.Context, id string) (domain.Session, error
 			return session, nil
 		}
 		s.mu.Lock()
-		_, creating := s.creating[id]
+		creating := s.creationLocked(id) != nil
 		s.mu.Unlock()
 		limit := driveUnknownWait
 		if creating {

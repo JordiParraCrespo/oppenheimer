@@ -139,10 +139,6 @@ jobs:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
           push: ${{ github.ref == 'refs/heads/main' }}
-          # Consumed by the Go runner image (embedded as the reported
-          # version); the Node images ignore it.
-          build-args: |
-            VERSION=${{ github.sha }}
           tags: |
             ghcr.io/${{ env.REPO_LC }}/oppenheimer-${{ matrix.app }}:latest
             ghcr.io/${{ env.REPO_LC }}/oppenheimer-${{ matrix.app }}:${{ github.sha }}

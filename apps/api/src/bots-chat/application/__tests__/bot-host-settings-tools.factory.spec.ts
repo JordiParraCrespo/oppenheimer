@@ -3,7 +3,7 @@
  * instead of telling them to type `runner browser on`. Proves what the card
  * says, that only the fields given reach the runner, and that an empty call
  * raises no card. The runner's side (the files written) is
- * `apps/runner/internal/cli/link_settings_test.go`.
+ * `apps/runner/internal/daemon/link_settings_test.go`.
  */
 
 import { emptyScope } from '@oppenheimer/backend-authz';

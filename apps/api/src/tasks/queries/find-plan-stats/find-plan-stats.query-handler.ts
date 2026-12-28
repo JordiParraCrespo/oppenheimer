@@ -5,7 +5,7 @@ import { SafeMath } from '@oppenheimer/math';
 import { planStatsWeeks, previousPlanStatsPeriod } from '@oppenheimer/shared';
 import { CostTally } from '@oppenheimer/shared/pricing';
 import type { SessionUsageReader } from '../../../sessions/database/session-usage.repository.port';
-import { sumCosts } from '../../../sessions/domain/session-cost.policy';
+import { sumCosts } from '../../../sessions/domain/usage/session-cost.policy';
 import { SESSION_USAGE_READER } from '../../../sessions/sessions.di-tokens';
 import type {
   PlanEventRangeInput,

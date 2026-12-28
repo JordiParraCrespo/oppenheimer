@@ -4,8 +4,8 @@ import type { CacheService } from '@oppenheimer/backend-cache';
 import { memoryCacheFake } from '../../../../__tests__/cache-fake.spec-support';
 import { chatgptCredentialResolverFake } from '../../../__tests__/bots-collaborators.spec-support';
 import { chatgptAuthFake } from '../../../__tests__/bots-ports.spec-support';
-import type { ChatgptCredentialResolver } from '../../../application/chatgpt-credential.resolver';
-import { ModelProviderResolver } from '../../../application/model-provider.resolver';
+import type { ChatgptCredentialResolver } from '../../../application/model-access/chatgpt-credential.resolver';
+import { ModelProviderResolver } from '../../../application/model-access/model-provider.resolver';
 import { ChatgptSignInMapper } from '../../../chatgpt-sign-in.mapper';
 import type {
   ChatgptAuthPort,

@@ -7,7 +7,7 @@ import {
   HOST_EXEC_MAX_ARGS,
 } from '@oppenheimer/shared/protocol';
 import { z } from 'zod';
-import type { HostExecOutcome } from '../../../sessions/application/host-exec.port';
+import type { HostExecOutcome } from '../../../sessions/application/hosts/host-exec.port';
 import { RunHostCommandCommand } from '../../../sessions/commands/run-host-command/run-host-command.command';
 import { promptText } from '../../domain/tools/bot-prompt-text.policy';
 import { type BotToolArea, type BotToolDefinition, defineBotTool } from '../tools/bot-tool.factory';

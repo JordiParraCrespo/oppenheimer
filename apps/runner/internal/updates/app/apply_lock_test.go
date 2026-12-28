@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/app"
@@ -90,62 +91,66 @@ func newLockedService(b *heldStage) *app.Service {
 // never stage into the same files at once. The second runs after the first,
 // and since the first failed, it tries again.
 func TestApplyNeverRunsTwiceAtOnce(t *testing.T) {
-	stage := newHeldStage()
-	svc := newLockedService(stage)
+	synctest.Test(t, func(t *testing.T) {
+		stage := newHeldStage()
+		svc := newLockedService(stage)
 
-	errs := make(chan error, 2)
-	for i := 0; i < 2; i++ {
-		go func() {
-			_, err := svc.Apply(context.Background(), app.ApplyOptions{Force: true})
-			errs <- err
-		}()
-	}
-	<-stage.entered
-	select {
-	case <-stage.entered:
-		t.Fatal("a second Apply entered Stage while the first was still in it")
-	case <-time.After(50 * time.Millisecond):
-	}
-	stage.release <- struct{}{}
-	if err := <-errs; !errors.Is(err, errStageFailed) {
-		t.Fatalf("first apply: %v", err)
-	}
-	// The second goes in only now that the first has returned.
-	<-stage.entered
-	stage.release <- struct{}{}
-	if err := <-errs; !errors.Is(err, errStageFailed) {
-		t.Fatalf("second apply: %v", err)
-	}
-	if most := stage.most.Load(); most != 1 {
-		t.Fatalf("%d stages ran at once, want 1", most)
-	}
-	if n := stage.stages.Load(); n != 2 {
-		t.Fatalf("%d stages ran, want the second apply to try again after the first failed", n)
-	}
+		errs := make(chan error, 2)
+		for i := 0; i < 2; i++ {
+			go func() {
+				_, err := svc.Apply(context.Background(), app.ApplyOptions{Force: true})
+				errs <- err
+			}()
+		}
+		<-stage.entered
+		select {
+		case <-stage.entered:
+			t.Fatal("a second Apply entered Stage while the first was still in it")
+		case <-time.After(50 * time.Millisecond):
+		}
+		stage.release <- struct{}{}
+		if err := <-errs; !errors.Is(err, errStageFailed) {
+			t.Fatalf("first apply: %v", err)
+		}
+		// The second goes in only now that the first has returned.
+		<-stage.entered
+		stage.release <- struct{}{}
+		if err := <-errs; !errors.Is(err, errStageFailed) {
+			t.Fatalf("second apply: %v", err)
+		}
+		if most := stage.most.Load(); most != 1 {
+			t.Fatalf("%d stages ran at once, want 1", most)
+		}
+		if n := stage.stages.Load(); n != 2 {
+			t.Fatalf("%d stages ran, want the second apply to try again after the first failed", n)
+		}
+	})
 }
 
 func TestApplyWaitingForTheLockHonoursItsContext(t *testing.T) {
-	stage := newHeldStage()
-	svc := newLockedService(stage)
-	first := make(chan error, 1)
-	go func() {
-		_, err := svc.Apply(context.Background(), app.ApplyOptions{Force: true})
-		first <- err
-	}()
-	<-stage.entered
+	synctest.Test(t, func(t *testing.T) {
+		stage := newHeldStage()
+		svc := newLockedService(stage)
+		first := make(chan error, 1)
+		go func() {
+			_, err := svc.Apply(context.Background(), app.ApplyOptions{Force: true})
+			first <- err
+		}()
+		<-stage.entered
 
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
-	if _, err := svc.Apply(ctx, app.ApplyOptions{Force: true}); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("waiting apply: %v, want its context's error", err)
-	}
-	if err := svc.Rollback(ctx); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("waiting rollback: %v, want its context's error", err)
-	}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+		defer cancel()
+		if _, err := svc.Apply(ctx, app.ApplyOptions{Force: true}); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("waiting apply: %v, want its context's error", err)
+		}
+		if err := svc.Rollback(ctx); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("waiting rollback: %v, want its context's error", err)
+		}
 
-	stage.release <- struct{}{}
-	<-first
-	if n := stage.stages.Load(); n != 1 {
-		t.Fatalf("%d stages ran; the apply that gave up must not have staged", n)
-	}
+		stage.release <- struct{}{}
+		<-first
+		if n := stage.stages.Load(); n != 1 {
+			t.Fatalf("%d stages ran; the apply that gave up must not have staged", n)
+		}
+	})
 }

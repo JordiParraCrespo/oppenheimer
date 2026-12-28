@@ -7,7 +7,7 @@ import type {
   RunPage,
   RunReadModel,
 } from '../domain/automation-read.types';
-import type { AutomationRunEntity } from '../domain/automation-run.entity';
+import type { AutomationRunEntity } from '../domain/runs/automation-run.entity';
 
 export interface RunFilters {
   automationId?: string;

@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Formatter } from './formatter';
 import { I18N_OPTIONS, type I18nModuleOptions } from './i18n.options';
 import { Translator } from './translator';
-import type { DayBucket, FormatOptions, TranslationVars, ValueFormat } from './types';
+import type { FormatOptions, TranslationVars, ValueFormat } from './types';
 
 /**
  * A translator bound to one locale and timezone.
@@ -35,25 +35,6 @@ export class LocalizedFormatter {
       now: this.now(),
       ...options,
     });
-  }
-
-  /** The compact list-column stamp: `12m`, `2h`, `1d`. */
-  relativeShort(value: Date): string {
-    const { unit, count } = this.formatter.relativeParts(value, this.now());
-    return this.t(`common.relative.${unit}`, { count });
-  }
-
-  /** The long form used inside body copy: "2 hours ago". */
-  relativeLong(value: Date): string {
-    return this.formatter.relative(this.locale, value, this.now());
-  }
-
-  dayBucket(value: Date): DayBucket {
-    return this.formatter.dayBucket(value, this.now(), this.timeZone);
-  }
-
-  isoDay(value: Date): string {
-    return this.formatter.isoDay(value, this.timeZone);
   }
 }
 

@@ -5,8 +5,12 @@ import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cach
 import { Duration } from '@oppenheimer/backend-core';
 import { StorageService } from '@oppenheimer/backend-storage';
 import type { SessionFileMediaType } from '@oppenheimer/shared/protocol';
-import type { CloudFile, CloudFileOwner, CloudFilesPort } from '../application/cloud-files.port';
-import type { SessionLaunchFile } from '../domain/session-launch-file.types';
+import type {
+  CloudFile,
+  CloudFileOwner,
+  CloudFilesPort,
+} from '../application/cloud/cloud-files.port';
+import type { SessionLaunchFile } from '../domain/launch/session-launch-file.types';
 
 /**
  * A day: the cloud's agent downloads its files when it starts, within

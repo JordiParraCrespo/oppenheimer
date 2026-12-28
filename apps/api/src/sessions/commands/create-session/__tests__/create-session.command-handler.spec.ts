@@ -28,15 +28,15 @@ import {
   sessionPlanFactoryFake,
 } from '../../../__tests__/sessions-collaborators.spec-support';
 import { sessionDispatchFake } from '../../../__tests__/sessions-ports.spec-support';
-import { CloudAttachmentsResolver } from '../../../application/cloud-attachments.resolver';
-import type { CloudFilesPort } from '../../../application/cloud-files.port';
-import { CloudTaskFactory } from '../../../application/cloud-task.factory';
-import { SessionAttachmentsResolver } from '../../../application/session-attachments.resolver';
-import type { SessionDispatchPort } from '../../../application/session-dispatch.port';
-import { SessionLaunchSpecFactory } from '../../../application/session-launch.factory';
-import type { SessionNameProposal } from '../../../application/session-naming.resolver';
-import { SessionPlanFactory } from '../../../application/session-plan.factory';
-import { SessionCheckoutEntity } from '../../../domain/session-checkout.entity';
+import { CloudAttachmentsResolver } from '../../../application/cloud/cloud-attachments.resolver';
+import type { CloudFilesPort } from '../../../application/cloud/cloud-files.port';
+import { CloudTaskFactory } from '../../../application/cloud/cloud-task.factory';
+import { SessionAttachmentsResolver } from '../../../application/launch/session-attachments.resolver';
+import type { SessionDispatchPort } from '../../../application/launch/session-dispatch.port';
+import { SessionLaunchSpecFactory } from '../../../application/launch/session-launch.factory';
+import { SessionPlanFactory } from '../../../application/launch/session-plan.factory';
+import type { SessionNameProposal } from '../../../application/naming/session-naming.resolver';
+import { SessionCheckoutEntity } from '../../../domain/checkouts/session-checkout.entity';
 import { WorkSessionEntity } from '../../../domain/work-session.entity';
 import { CreateSessionCommand } from '../create-session.command';
 import { CreateSessionCommandHandler } from '../create-session.command-handler';

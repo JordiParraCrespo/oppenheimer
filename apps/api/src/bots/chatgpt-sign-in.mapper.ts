@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ChatgptLoginFlow } from './domain/chatgpt-login.policy';
+import type { ChatgptLoginFlow } from './domain/model-access/chatgpt-login.policy';
 import {
   ChatgptLoginResponseDto,
   ChatgptLoginStatusResponseDto,

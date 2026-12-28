@@ -4,11 +4,14 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { requireOrganization } from '@oppenheimer/backend-authz';
 import { type CacheKey, CacheService, cacheKey } from '@oppenheimer/backend-cache';
 import { BotChatgptLoginExpiredError } from '../../application/bot-errors.factory';
-import { ChatgptCredentialResolver } from '../../application/chatgpt-credential.resolver';
-import { ModelProviderResolver } from '../../application/model-provider.resolver';
+import { ChatgptCredentialResolver } from '../../application/model-access/chatgpt-credential.resolver';
+import { ModelProviderResolver } from '../../application/model-access/model-provider.resolver';
 import { CHATGPT_AUTH, PROVIDER_KEY_SEALER } from '../../bots.di-tokens';
 import { ChatgptSignInMapper } from '../../chatgpt-sign-in.mapper';
-import { type ChatgptLoginFlow, isChatgptLoginOpen } from '../../domain/chatgpt-login.policy';
+import {
+  type ChatgptLoginFlow,
+  isChatgptLoginOpen,
+} from '../../domain/model-access/chatgpt-login.policy';
 import {
   type ChatgptAuthPort,
   ChatgptAuthRefusedError,
