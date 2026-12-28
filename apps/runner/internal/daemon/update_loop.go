@@ -55,8 +55,8 @@ type hostActivity struct {
 		List() []sessionsdomain.Session
 	}
 	clients sessionsapp.TerminalClients
-	// commands counts what shells on this host asked for and is not done yet:
-	// a close that is pushing a branch, say.
+	// commands counts what shells on this host and the consoles asked for and
+	// is not done yet: a close that is pushing a branch, say.
 	commands func() int
 }
 
@@ -82,8 +82,48 @@ func (h hostActivity) Snapshot(ctx context.Context) upddomain.Activity {
 	return activity
 }
 
+// commandsUnderWay counts what the host was asked to do and is still at,
+// from its own shells and from every account's console.
+func (d *Daemon) commandsUnderWay() int { return d.commands.underWay() + d.links.commandsUnderWay() }
+
+// passHealthGate settles an update still pending once this process has been up
+// for upddomain.HealthGate, and reports whether nothing is left to settle.
+//
+// Up is not enough: a version the control plane does not take leaves the host
+// offline however long it runs. A link that came up closes the update, and
+// refusals with no link undo it. A control plane that cannot be reached says
+// nothing about the version, so the update waits, and so does one the control
+// plane calls too old, which the next check replaces.
+func (d *Daemon) passHealthGate(ctx context.Context, logger *slog.Logger) bool {
+	if !d.Updates.Pending() {
+		return true
+	}
+	reached, refused := d.links.reached()
+	switch {
+	case reached:
+		if err := d.Updates.MarkHealthy(); err != nil {
+			logger.Error("could not close the pending update", slog.Any("error", err))
+			return false
+		}
+		return true
+	case refused:
+		logger.Error("the control plane refuses this version; going back to the one before", slog.String("version", d.Version))
+		if err := d.Updates.RollBackUnlinked(ctx); err != nil {
+			logger.Error("could not go back to the version before", slog.Any("error", err))
+			return false
+		}
+		return true
+	}
+	if err := d.Updates.NoteStayedUp(); err != nil {
+		logger.Warn("could not record that the new version stayed up", slog.Any("error", err))
+	}
+	return false
+}
+
 // updateLoop keeps the host current: the health gate first, then a check at
-// boot and every CheckInterval. It looks again sooner while an update waits
+// boot and every CheckInterval. An update that has not passed the gate does
+// not hold the checks up: a newer release may be what gets the host back. It
+// looks again sooner while an update waits
 // for a quiet moment, and when the control plane refuses this version. A check
 // that fails is logged and retried at the next tick — an unreachable release
 // server is not an incident.
@@ -94,10 +134,13 @@ func (d *Daemon) updateLoop(ctx context.Context, logger *slog.Logger) {
 	case <-ctx.Done():
 		return
 	case <-gate.C:
-		if err := d.Updates.MarkHealthy(); err != nil {
-			logger.Error("could not close the pending update", slog.Any("error", err))
+	}
+	settle := func() {
+		if !d.passHealthGate(ctx, logger) {
+			gate.Reset(upddomain.UnlinkedInterval)
 		}
 	}
+	settle()
 
 	next := time.NewTimer(0)
 	defer next.Stop()
@@ -108,6 +151,9 @@ func (d *Daemon) updateLoop(ctx context.Context, logger *slog.Logger) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-gate.C:
+			settle()
+			continue
 		case <-d.Updates.Refused():
 			refused = true
 			next.Reset(time.Until(checked.Add(upddomain.RefusedInterval)))

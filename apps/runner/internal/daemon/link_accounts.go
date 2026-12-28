@@ -2,10 +2,14 @@ package daemon
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 
+	"github.com/jordiparracrespo/oppenheimer/apps/runner/internal/link"
 	sessionsapp "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/app"
 	sessionsdomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/sessions/domain"
+	upddomain "github.com/jordiparracrespo/oppenheimer/apps/runner/internal/updates/domain"
 )
 
 // accountLinks is the daemon's links, one per paired account, and the
@@ -56,6 +60,50 @@ func (l *accountLinks) get(account string) *linkHandler {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.links[account]
+}
+
+// all is every account's link.
+func (l *accountLinks) all() []*linkHandler {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Collect(maps.Values(l.links))
+}
+
+// commandsUnderWay counts the lanes at work on every link. The runner's own
+// update is left out: it would wait for itself.
+func (l *accountLinks) commandsUnderWay() int {
+	n := 0
+	for _, h := range l.all() {
+		if h.lanes != nil {
+			n += h.lanes.busy(laneHostUpdate)
+		}
+	}
+	return n
+}
+
+// reached reports whether any account's link has come up in this process, or
+// there is none to come up; and otherwise whether the control plane keeps
+// refusing every one of them.
+func (l *accountLinks) reached() (reached, refused bool) {
+	links := l.all()
+	refused = len(links) > 0
+	for _, h := range links {
+		client, ok := h.client.(interface {
+			State() link.State
+			Epoch() uint64
+		})
+		if !ok {
+			continue
+		}
+		if client.Epoch() > 0 {
+			return true, false
+		}
+		refused = refused && client.State().Refused >= upddomain.MaxRefusals
+	}
+	return len(links) == 0, refused
 }
 
 // of is the link of the account session belongs to.

@@ -116,7 +116,23 @@ type State struct {
 	// Err is how the last try or link ended, nil while it is up and before
 	// the first try ended.
 	Err error
+	// Refused is how many hellos the control plane refused since a link was
+	// last up (ErrHelloRefused). A try that never reached it does not count.
+	Refused int
 }
+
+// The kinds of Hint that refuse a hello.
+const (
+	// HintUpdateRequired asks a runner too old for the control plane to update.
+	HintUpdateRequired = "update_required"
+	// HintBlocked tells one too new for the control plane to wait.
+	HintBlocked = "blocked"
+)
+
+// ErrHelloRefused is a control plane that was reached and does not take what
+// this version says: a hello it cannot read, or a protocol newer than its own.
+// One that asks for an update instead (HintUpdateRequired) is not this error.
+var ErrHelloRefused = errors.New("the control plane refused this runner's hello")
 
 // New builds a client; Run dials.
 func New(opts Options) (*Client, error) {
@@ -141,7 +157,7 @@ func New(opts Options) (*Client, error) {
 	if _, err := dialURL(opts.ControlPlaneURL); err != nil {
 		return nil, err
 	}
-	return &Client{opts: opts, logger: opts.Logger, state: State{Up: false, Since: time.Now(), Err: nil}}, nil
+	return &Client{opts: opts, logger: opts.Logger, state: State{Up: false, Since: time.Now(), Err: nil, Refused: 0}}, nil
 }
 
 // dialURL turns the paired origin into the link's WebSocket URL.
@@ -184,6 +200,12 @@ func (c *Client) note(up bool, err error) {
 		c.state.Up, c.state.Since = up, time.Now()
 	}
 	c.state.Err = err
+	switch {
+	case up:
+		c.state.Refused = 0
+	case errors.Is(err, ErrHelloRefused):
+		c.state.Refused++
+	}
 }
 
 // Live reports whether a link is up right now.
@@ -344,6 +366,9 @@ func (c *Client) readWelcome(ctx context.Context, conn *websocket.Conn) (Welcome
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	kind, data, err := conn.Read(ctx)
+	if websocket.CloseStatus(err) == CloseHelloExpected {
+		return Welcome{}, fmt.Errorf("%w: %w", ErrHelloRefused, err)
+	}
 	if err != nil {
 		return Welcome{}, fmt.Errorf("read welcome: %w", err)
 	}
@@ -367,7 +392,11 @@ func (c *Client) readWelcome(ctx context.Context, conn *websocket.Conn) (Welcome
 		c.opts.Handler.Message(ctx, Message{Type: env.Type, Raw: data})
 		var hint Hint
 		_ = json.Unmarshal(data, &hint)
-		return Welcome{}, fmt.Errorf("refused at hello: %s %s", hint.Kind, hint.Detail)
+		err := fmt.Errorf("refused at hello: %s %s", hint.Kind, hint.Detail)
+		if hint.Kind == HintBlocked {
+			err = fmt.Errorf("%w: %w", ErrHelloRefused, err)
+		}
+		return Welcome{}, err
 	default:
 		return Welcome{}, fmt.Errorf("welcome expected, got %q", env.Type)
 	}

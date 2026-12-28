@@ -34,8 +34,17 @@ const (
 	UrgentDelay = 15 * time.Minute
 	// BootDeadline is how long the new binary has to come up.
 	BootDeadline = 60 * time.Second
-	// HealthGate is how long it must stay up before the update counts.
+	// HealthGate is how long it must stay up before the update counts. It
+	// must have reached the control plane as well: a host nobody can reach is
+	// not a healthy one, however long its process lives.
 	HealthGate = 5 * time.Minute
+	// UnlinkedInterval is how often a new binary that stayed up but has not
+	// reached the control plane looks again.
+	UnlinkedInterval = time.Minute
+	// MaxRefusals is how many times in a row the control plane may refuse a
+	// new binary that never reached it before the runner goes back to the
+	// version before.
+	MaxRefusals = 5
 	// MaxAttempts is how many times a pending update may boot, without being
 	// asked to stop, before the runner decides the new version is the problem
 	// and rolls back.

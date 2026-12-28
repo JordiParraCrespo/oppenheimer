@@ -142,7 +142,7 @@ func (d *Daemon) parts(logger *slog.Logger, opts RunOptions) []lifecycle.Part {
 		logger.Info("agent updates are off", slog.String("by", layout.EnvAgentUpdates))
 	}
 	if d.Updates != nil {
-		d.Updates.WaitFor(hostActivity{sessions: d.Sessions, clients: d.Clients, commands: d.commands.underWay})
+		d.Updates.WaitFor(hostActivity{sessions: d.Sessions, clients: d.Clients, commands: d.commandsUnderWay})
 		parts = append(parts, lifecycle.Part{Name: "updates", Run: loop(d.updateLoop)})
 	}
 	var listener net.Listener

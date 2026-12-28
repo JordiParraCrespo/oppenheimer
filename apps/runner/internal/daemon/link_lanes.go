@@ -64,6 +64,17 @@ func (l *lanes) runOr(key string, run, dropped func()) {
 	go l.drain(key, job)
 }
 
+// busy counts the lanes at work, leaving out the one named.
+func (l *lanes) busy(except string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := len(l.queues)
+	if _, there := l.queues[except]; there {
+		n--
+	}
+	return n
+}
+
 func (j laneJob) drop() {
 	if j.dropped != nil {
 		j.dropped()

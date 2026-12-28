@@ -30,10 +30,12 @@ type controlPlane struct {
 	// strangerGone answers a bare 410, as a proxy in front of the control
 	// plane might: not the control plane's verdict.
 	strangerGone bool
-	mu           sync.Mutex
-	bearers      []string
-	conns        chan *websocket.Conn
-	hellos       chan link.Hello
+	// unreadable refuses every hello as one it cannot read.
+	unreadable bool
+	mu         sync.Mutex
+	bearers    []string
+	conns      chan *websocket.Conn
+	hellos     chan link.Hello
 }
 
 func newControlPlane(t *testing.T) *controlPlane {
@@ -73,7 +75,7 @@ func newControlPlane(t *testing.T) *controlPlane {
 			return
 		}
 		var hello link.Hello
-		if err := json.Unmarshal(data, &hello); err != nil || hello.Type != "hello" {
+		if err := json.Unmarshal(data, &hello); err != nil || hello.Type != "hello" || cp.unreadable {
 			conn.Close(4400, "hello expected")
 			return
 		}
@@ -293,7 +295,7 @@ func TestRefusesAControlPlaneWithAnotherKey(t *testing.T) {
 
 func TestSurfacesAnUpdateRequiredHintAtHello(t *testing.T) {
 	cp := newControlPlane(t)
-	cp.refuse = &link.Hint{Type: "hint", Kind: "update_required", Detail: "below min_supported"}
+	cp.refuse = &link.Hint{Type: "hint", Kind: link.HintUpdateRequired, Detail: "below min_supported"}
 	rec := &recorder{}
 	c := client(t, cp, rec, "token")
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
@@ -303,6 +305,34 @@ func TestSurfacesAnUpdateRequiredHintAtHello(t *testing.T) {
 	defer rec.mu.Unlock()
 	if len(rec.messages) == 0 || rec.messages[0].Type != "hint" {
 		t.Fatalf("hint not surfaced: %+v", rec.messages)
+	}
+}
+
+// The update loop goes back a version on these, so only a control plane that
+// does not take what this one says may count: not one that cannot be reached,
+// and not one that asks for a newer version.
+func TestCountsTheHellosTheControlPlaneRefuses(t *testing.T) {
+	for name, tc := range map[string]struct {
+		set     func(*controlPlane)
+		refused bool
+	}{
+		"a hello it cannot read":   {func(cp *controlPlane) { cp.unreadable = true }, true},
+		"a protocol too new":       {func(cp *controlPlane) { cp.refuse = &link.Hint{Type: "hint", Kind: link.HintBlocked} }, true},
+		"a protocol too old":       {func(cp *controlPlane) { cp.refuse = &link.Hint{Type: "hint", Kind: link.HintUpdateRequired} }, false},
+		"a proxy with nobody home": {func(cp *controlPlane) { cp.strangerGone = true }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cp := newControlPlane(t)
+			tc.set(cp)
+			c := client(t, cp, &recorder{}, "token")
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			go c.Run(ctx)
+			eventually(t, "three tries", func() bool { return cp.bearerCount() > 3 })
+			if n := c.State().Refused; tc.refused != (n >= 2) || !tc.refused && n != 0 {
+				t.Fatalf("%d refusals counted", n)
+			}
+		})
 	}
 }
 
