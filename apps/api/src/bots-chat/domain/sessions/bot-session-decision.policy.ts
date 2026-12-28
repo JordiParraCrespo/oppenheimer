@@ -39,7 +39,11 @@ const OPTIONS = String.raw`(?:\s+-(?!m\b)\S+(?:\s+[^\s;&|<-]\S*)?)*?`;
 const SHELL = String.raw`\b(?:ba|z|da|k|a|fi)?sh\b`;
 const INTERPRETER = String.raw`(?:python[\d.]*|node|bun|deno|perl|ruby|php)`;
 /** The end of a command, a lone `-` (read the script from stdin) before it or not. */
-const END = String.raw`(?:\s+-)?\s*(?:$|[\n;&|)])`;
+const END = String.raw`(?:\s+-)?\s*(?:$|[\n;&|)}])`;
+/** An interpreter given no script: options alone, or `-`, read the code off stdin. Not `-m <module>`. */
+const FROM_STDIN = String.raw`(?:\s+-(?!m\b)\S+)*(?:${END}|\s+-\s)`;
+/** What may stand before a command and still run it: `env FOO=1`, `timeout 60`, `(`, `/usr/bin/`. */
+const WRAPPED = String.raw`[\s({!]*(?:(?:\S*/)?(?:env|exec|command|nohup|time|timeout|nice|stdbuf|xargs)\s${ARGS}?)?(?:\w+=\S*\s+)*(?:\S*/)?`;
 const DESTRUCTIVE: readonly RegExp[] = [
   new RegExp(String.raw`\brm\b${ARGS}\s(?:-[a-z]*r[a-z]*\b|--recursive\b)`, 'i'),
   /\b(?:rimraf|shred|mkfs(?:\.\w+)?|wipefs)\b/i,
@@ -68,24 +72,31 @@ const DESTRUCTIVE: readonly RegExp[] = [
     String.raw`${GIT}checkout\b${ARGS}\s(?:--(?:\s|$)|-[a-z]*f[a-z]*\b|--force\b|\.{1,2}(?:[\s/]|$)|[^\s-]\S*\.[a-z]\w*(?:\s|$))`,
     'i',
   ),
+  // The same with a commit before the paths, or a directory; and `-B`, which moves a branch.
+  new RegExp(
+    String.raw`${GIT}checkout\b(?!${ARGS}\s(?:-b|-t|--track|--orphan)\b)${ARGS}?\s(?:[^\s;&|<>-][^\s;&|<>]*\s+[^\s;&|<>-][^\s;&|<>]*(?=[\s;&|]|$)|[^\s;&|<>-][^\s;&|<>]*/(?=[\s;&|]|$))`,
+  ),
+  new RegExp(String.raw`${GIT}checkout\b${ARGS}\s-[a-zA-Z]*B`),
+  new RegExp(String.raw`${GIT}rm\b${ARGS}\s(?:-[a-z]*f[a-z]*\b|--force\b)`, 'i'),
   new RegExp(
     String.raw`${GIT}switch\b${ARGS}\s(?:-[a-zA-Z]*[fC][a-zA-Z]*\b|--force\b|--discard-changes\b)`,
   ),
   new RegExp(String.raw`${GIT}stash\s+(?:drop|clear)\b`, 'i'),
   new RegExp(String.raw`${GIT}worktree\s+remove\b${ARGS}\s(?:-f+|--force)\b`, 'i'),
-  new RegExp(
-    String.raw`\b(?:find\b${ARGS}\s-(?:exec|ok)(?:dir)?|xargs\b${ARGS})\s(?:\S*/)?rm\b`,
-    'i',
-  ),
+  new RegExp(String.raw`\b(?:find\b${ARGS}\s-(?:exec|ok)(?:dir)?|xargs)\b${ARGS}[\s/]rm\b`, 'i'),
   // Code on an interpreter's command line, or fed to it, whatever it says it does.
   new RegExp(String.raw`\bpython[\d.]*${OPTIONS}\s+-[bBdEhiIOPqRsSuvVx]*c`),
-  new RegExp(String.raw`\b(?:node|bun)${OPTIONS}\s+(?:-(?:e|p|pe)\b|--eval\b|--print\b)`),
+  new RegExp(
+    String.raw`\b(?:node|bun|tsx|ts-node)${OPTIONS}\s+(?:-(?:e|p|pe)\b|--eval\b|--print\b)`,
+  ),
   /\bdeno\s+eval\b/,
   new RegExp(String.raw`\b(?:perl|ruby)${OPTIONS}\s+-\w*[eE]`),
   new RegExp(String.raw`\bphp${OPTIONS}\s+-r`),
   new RegExp(String.raw`\b${INTERPRETER}\b${ARGS}<[<(]`),
+  new RegExp(String.raw`\|&?${WRAPPED}(?:${SHELL}|${INTERPRETER}${FROM_STDIN})`),
+  // A download, then something run: what it runs may be what it just fetched.
   new RegExp(
-    String.raw`\|&?\s*(?:(?:\S*/)?(?:env|exec|command|nohup)\s+)?(?:\w+=\S*\s+)*(?:\S*/)?(?:${SHELL}|${INTERPRETER}${END})`,
+    String.raw`\b(?:curl|wget)\b[\s\S]*(?:[;\n]|&&|\|\|)${WRAPPED}(?:${SHELL}|${INTERPRETER}\s|source\s|chmod\s|\.{1,2}/|\.\s)`,
   ),
   // A shell given what another command prints.
   new RegExp(
@@ -117,14 +128,27 @@ function commandText(decision: { title: string; detail: string | null }): string
     .replace(/["'`]/g, '');
 }
 
+/** The dialog's own heading over what it asks about: "Bash command", "Fetch". */
+const DIALOG_HEADING = /^[A-Z][\w ()-]{0,60}$/;
+
+/** The runner keeps the 12 lines over the question, and drops a blank one at the top. */
+const DETAIL_LINES_KEPT = 11;
+
 /**
- * A command the runner cut to fit (`…` at its end) and so not all read: what
- * it ends in could be anything. An edit's long diff is cut too, and what it
- * does is in its title.
+ * A command not all of which was read, so what is missing could be anything:
+ * cut to fit (`…` at its end), or its top scrolled past the lines the runner
+ * keeps, which leaves the dialog's heading out or fills them. An edit's long
+ * diff is cut too, and what it does is in its title.
  */
 function isCutCommand(decision: { title: string; detail: string | null }): boolean {
   if (/\b(?:edit|create|write|overwrite)\b/i.test(decision.title)) return false;
-  return decision.detail?.trimEnd().endsWith('…') ?? false;
+  const lines = decision.detail?.trim().split('\n') ?? [];
+  if (lines.length === 0) return false;
+  return (
+    lines.length >= DETAIL_LINES_KEPT ||
+    !DIALOG_HEADING.test(lines[0].trim()) ||
+    lines[lines.length - 1].endsWith('…')
+  );
 }
 
 /** Whether a dialog asks to let something destructive run, or something that cannot be read. */
