@@ -1,5 +1,6 @@
 import { EmptyState, PanelGrid } from '@oppenheimer/design-system-web';
 import { Gauge } from '@oppenheimer/design-system-web/icons';
+import { tightestPace } from '@oppenheimer/frontend-consumer';
 import { useSuspenseHosts, useSuspenseLimitAnalytics } from '@oppenheimer/frontend-consumer/react';
 import { ErrorAlert, useLocale } from '@oppenheimer/frontend-web';
 import { useDeferredValue } from 'react';
@@ -8,7 +9,6 @@ import { AiPageMeta } from '../../ai-page-meta/ai-page-meta';
 import { useAnalyticsProject } from '../../hooks/use-analytics-project';
 import { useAnalyticsRange } from '../../hooks/use-analytics-view';
 import { useLimitAnalyticsQuery } from '../../hooks/use-tool-analytics-query';
-import { tightestPace } from '../../lib/ai-figures';
 import { agentLabelOf } from '../../lib/sessions-view';
 import { AiLimitTiles } from './ai-limit-tiles';
 import { AiLimitWindow } from './ai-limit-window';

@@ -169,7 +169,7 @@ const PIXEL_PNG = Buffer.from(
   'base64',
 );
 
-test('a chat message carries files: they wait as chips, then reach the prompt ahead of the words', async ({
+test('a chat message carries files: an image waits as its picture, then reach the prompt ahead of the words', async ({
   page,
 }) => {
   const up = await fetch(WEB_URL).then(
@@ -196,14 +196,16 @@ test('a chat message carries files: they wait as chips, then reach the prompt ah
   await page
     .locator('input[type="file"][aria-label="Attach files"]')
     .setInputFiles({ name: 'wallet-error.png', mimeType: 'image/png', buffer: PIXEL_PNG });
-  const chip = page.locator('[data-slot="composer-file"]', { hasText: 'wallet-error.png' });
-  await expect(chip).toBeVisible();
+  const waiting = page
+    .locator('[data-slot="chat-composer-attachments"]')
+    .getByRole('img', { name: 'wallet-error.png' });
+  await expect(waiting).toBeVisible();
 
   // The shim's shell is the agent here: the host pastes the file's path into
   // its prompt, then the words follow on the same line and Enter runs it.
   await composer.fill('; echo files-$((6*7))');
   await page.keyboard.press('Enter');
-  await expect(chip).toHaveCount(0, { timeout: 15_000 });
+  await expect(waiting).toHaveCount(0, { timeout: 15_000 });
   await expect(composer).toHaveValue('');
   await toggle.getByRole('button', { name: 'Terminal' }).click();
   await expect.poll(() => screenText(page), { timeout: 15_000 }).toMatch(/\.png/);

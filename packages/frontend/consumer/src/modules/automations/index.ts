@@ -31,6 +31,26 @@ export {
   type UpdateAutomationInput,
 } from './automation.entity';
 export {
+  AUTOMATION_AGENTS,
+  type AutomationDraft,
+  automationCreateInput,
+  automationDraftOf,
+  automationUpdateInput,
+  defaultTriggerFilter,
+  draftRepoIds,
+  duplicateCard,
+  emptyAutomationDraft,
+  fitCards,
+  type GithubCard,
+  githubCard,
+  isAutomationAgent,
+  placePatch,
+  type ScheduleCard,
+  scheduleCard,
+  type TriggerCard,
+  withFrequency,
+} from './automation-draft';
+export {
   type AutomationRunTone,
   automationAgentText,
   nextInstantText,
@@ -40,6 +60,7 @@ export {
 } from './automation-words';
 export { AutomationsModule } from './automations.module';
 export { type AutomationsFilter, AutomationsRepository } from './automations.repository';
+export { localDate } from './local-date';
 export {
   calendarDate,
   daysText,

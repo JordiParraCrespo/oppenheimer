@@ -1,11 +1,11 @@
 import { Button } from '@oppenheimer/design-system-web';
+import { automationCreateInput, emptyAutomationDraft } from '@oppenheimer/frontend-consumer';
 import { useProject, useSuspenseNewAutomation } from '@oppenheimer/frontend-consumer/react';
 import { useErrorMessage } from '@oppenheimer/frontend-core/react';
 import { ErrorAlert, LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 import { AutomationEditor } from './automation-editor';
 import { useAutomationSave } from './hooks/use-automation-save';
-import { emptyDraft, toCreateInput } from './lib/automation-draft';
 
 /**
  * New automation, in `AutomationEditorDialog`'s `QueryState.Data`: the
@@ -49,7 +49,7 @@ export function NewAutomation({
 
   return (
     <AutomationEditor
-      initialDraft={emptyDraft(
+      initialDraft={emptyAutomationDraft(
         opener.data ? [...projects, opener.data] : projects,
         hosts,
         projectId,
@@ -60,7 +60,7 @@ export function NewAutomation({
       failure={failure ? resolveError(failure, t('automations.editor.saveFailed')) : null}
       onCancel={onClose}
       onSubmit={(draft, task) => {
-        const input = toCreateInput(draft, task);
+        const input = automationCreateInput(draft, task);
         if (input) create.mutate(input);
       }}
     />

@@ -1,11 +1,5 @@
-import type { BotTurnEntity } from '@oppenheimer/frontend-consumer';
 import type { BotJobEvent, BotMessageEvent } from '@oppenheimer/shared/schemas/bot';
 import { describe, expect, it } from 'vitest';
-import {
-  nowOf,
-  summaryOf,
-  wakeActivityOf,
-} from '../screens/bot-chat/bot-chat-pane/bot-activity-panel/lib/wake-activity';
 import {
   botMessage,
   botTurn,
@@ -14,7 +8,9 @@ import {
   dreamEvent,
   pullRequestEvent,
   sessionEvent,
-} from './bot-entities.spec-support';
+} from '../../../../testing';
+import type { BotTurnEntity } from '../../bot-conversation.entity';
+import { wakeActivityOf, wakeSummaryOf, wakesNow } from '../wake-activity';
 
 /**
  * What the activity panel says came of each wake. What breaks this: a wake
@@ -66,7 +62,7 @@ describe('wakeActivityOf', () => {
   });
 
   it('counts what waits behind your conversation', () => {
-    expect(nowOf(wakeActivityOf(chat))).toEqual({ waiting: 1, working: false });
+    expect(wakesNow(wakeActivityOf(chat))).toEqual({ waiting: 1, working: false });
   });
 });
 
@@ -88,7 +84,7 @@ describe('a line outside any turn', () => {
   });
 });
 
-describe('summaryOf', () => {
+describe('wakeSummaryOf', () => {
   it('sums the last day by kind and leaves older wakes out', () => {
     const chat = conversation(
       [
@@ -98,7 +94,7 @@ describe('summaryOf', () => {
       ],
       [turn('t1', 'completed'), turn('t2', 'completed'), turn('t3', 'completed')],
     );
-    expect(summaryOf(wakeActivityOf(chat), NOW)).toMatchObject({
+    expect(wakeSummaryOf(wakeActivityOf(chat), NOW)).toMatchObject({
       merged: 1,
       sessionsNeedInput: 1,
       sessionsDone: 0,
@@ -126,7 +122,7 @@ describe('a job that ended', () => {
       ],
       [turn('t1', 'completed'), turn('t2', 'completed'), turn('t3', 'completed')],
     );
-    expect(summaryOf(wakeActivityOf(chat), NOW)).toMatchObject({
+    expect(wakeSummaryOf(wakeActivityOf(chat), NOW)).toMatchObject({
       jobsDone: 1,
       jobsFailed: 2,
       other: 0,
@@ -140,7 +136,7 @@ describe('a session that asked for input', () => {
       [event('e1', 't1', sessionEvent({ state: 'requires_action' }))],
       [turn('t1', 'cancelled')],
     );
-    expect(summaryOf(wakeActivityOf(chat), NOW).sessionsNeedInput).toBe(0);
+    expect(wakeSummaryOf(wakeActivityOf(chat), NOW).sessionsNeedInput).toBe(0);
   });
 });
 
@@ -156,7 +152,7 @@ describe('a session that asked for input and then finished', () => {
       ],
       [turn('t1', 'completed'), turn('t2', 'completed')],
     );
-    expect(summaryOf(wakeActivityOf(chat), NOW)).toMatchObject({
+    expect(wakeSummaryOf(wakeActivityOf(chat), NOW)).toMatchObject({
       sessionsNeedInput: 0,
       sessionsDone: 1,
     });

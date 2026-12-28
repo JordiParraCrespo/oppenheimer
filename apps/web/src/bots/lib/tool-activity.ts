@@ -1,55 +1,16 @@
 import {
-  type BotMessageEntity,
   type BotToolStep,
-  classifyTool,
-  toolLine,
+  looksAround,
+  sharedKind,
+  type ToolAction,
+  toolAction,
 } from '@oppenheimer/frontend-consumer';
 import type { BotSubagentProgress } from '@oppenheimer/shared/schemas/bot';
-import { looksAround } from './explored-steps';
 
 /**
- * How the chat words a bot's tool calls: a line per call in plain verbs
- * ("Searched the web for “bun vs node”", "Updated its plan"), never the
- * tools' own names, and, while one runs, what it is doing now ("Searching
- * the web for …"). The words are the caller's (`t()`); this says which kind
- * of call each is and what it was pointed at.
+ * How the chat words a bot's tool calls (`toolAction`): in plain verbs, and,
+ * while one runs, what it is doing now ("Searching the web for …").
  */
-
-/** What one call did, as the chat says it. */
-export type ToolAction =
-  /** A web search, run by the provider; `query` is what it searched for. */
-  | { kind: 'search'; query: string | undefined }
-  /** The bot's to-do list, written again. */
-  | { kind: 'plan' }
-  /** Subagents run in parallel (`delegate`); `tasks` is how many it handed out. */
-  | { kind: 'delegate'; tasks: number }
-  /** Any other tool, by its name in words ("Read document") and what it was given. */
-  | { kind: 'tool'; label: string; target: string | undefined };
-
-/**
- * What a call did, read from the shared classification of its tool
- * (`classifyTool`, the one the session chat reads Claude Code's tools with):
- * a provider-run web search, the to-do list, `delegate`, or any other tool by
- * its name in words and the first text it was given.
- */
-export function toolAction(step: Pick<BotToolStep, 'name' | 'input'>): ToolAction {
-  const call = classifyTool(step.name, step.input, 'bot');
-  if (call.kind === 'web' && !call.opensPage) {
-    return { kind: 'search', query: call.target === null ? undefined : toolLine(call.target) };
-  }
-  if (call.kind === 'todo') return { kind: 'plan' };
-  if (call.kind === 'agent') {
-    return {
-      kind: 'delegate',
-      tasks: Array.isArray(step.input.tasks) ? step.input.tasks.length : 0,
-    };
-  }
-  return {
-    kind: 'tool',
-    label: call.label,
-    target: call.target === null ? undefined : toolLine(call.target),
-  };
-}
 
 /**
  * The words over calls made together, by kind: a run of one kind says what
@@ -59,12 +20,6 @@ export function toolAction(step: Pick<BotToolStep, 'name' | 'input'>): ToolActio
 const GROUP_SUMMARY = {
   search: 'bots.chat.activity.groupSearched',
 } as const satisfies Partial<Record<ToolAction['kind'], string>>;
-
-/** The one kind every call in a group shares; nothing for a mix or no calls. */
-export function sharedKind(actions: readonly ToolAction[]): ToolAction['kind'] | undefined {
-  const kinds = new Set(actions.map((action) => action.kind));
-  return kinds.size === 1 ? [...kinds][0] : undefined;
-}
 
 /** The translation key for a group of calls' folded line; its `count` is the number of calls. */
 export function groupSummary(
@@ -170,12 +125,6 @@ export function liveOrb(step: BotToolStep | undefined): 'searching' | 'solving' 
   return step && looksAround(step) ? 'searching' : 'solving';
 }
 
-/** The call still running in a turn's work, if one is: the last with no output yet. */
-export function runningStep(answer: readonly BotMessageEntity[]): BotToolStep | undefined {
-  const steps = answer.flatMap((message) => (message.role === 'activity' ? message.steps : []));
-  return [...steps].reverse().find((step) => step.output === null);
-}
-
 /** A call's output for reading: JSON indented, anything else as it came. */
 export function readableOutput(output: string): string {
   const text = output.trim();
@@ -185,9 +134,4 @@ export function readableOutput(output: string): string {
   } catch {
     return output;
   }
-}
-
-/** The sessions these calls started or pointed at, each once, in the order the calls ran. */
-export function sessionsOf(steps: readonly Pick<BotToolStep, 'sessionId'>[]): string[] {
-  return [...new Set(steps.flatMap((step) => step.sessionId ?? []))];
 }

@@ -1,8 +1,7 @@
-import type { BotToolStep } from '@oppenheimer/frontend-consumer';
+import { type BotToolStep, sessionsOf } from '@oppenheimer/frontend-consumer';
 import { VisualCard } from '@oppenheimer/frontend-web';
 import { OpenSessionButton } from '../../components/open-session-button';
 import { useToolCallsShownInChat } from '../../hooks/use-tool-calls-shown';
-import { sessionsOf } from '../../lib/tool-activity';
 import { BotMailDraftCard } from './bot-mail-draft-card';
 import { BotTrace } from './bot-trace';
 

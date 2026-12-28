@@ -1,12 +1,13 @@
-import { type SessionEntity, TaskEntity } from '@oppenheimer/frontend-consumer';
-import { sessionEntity, taskEntity } from '@oppenheimer/frontend-consumer/testing';
 import { describe, expect, it } from 'vitest';
+import { sessionEntity, taskEntity } from '../../../testing';
+import type { SessionEntity } from '../../sessions/session.entity';
+import type { TaskEntity } from '../../tasks/task.entity';
 import {
   projectNeedsInputRows,
   projectStatusOf,
   projectTaskGroups,
   projectWaitingSessions,
-} from '../lib/project-list';
+} from '../project-work';
 
 /**
  * A project card's dot and a project page's panels read only that project's

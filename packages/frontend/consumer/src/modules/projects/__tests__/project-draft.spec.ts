@@ -1,10 +1,6 @@
-import { repositoryKey } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import {
-  projectBlock,
-  projectChangesOf,
-  projectInputOf,
-} from '../dialogs/project/project-editor/lib/project-draft';
+import { repositoryKey } from '../../installations/repository-key';
+import { projectBlock, projectChangesOf, projectInputOf } from '../project-draft';
 
 const row = (id: string, isDefault: boolean) => ({ id, isDefault, branch: 'main' });
 
