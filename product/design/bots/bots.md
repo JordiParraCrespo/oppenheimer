@@ -288,7 +288,10 @@ worker runs it and streams what happens back to the chat.
   prompt cache keeps them (2026-10-15). The moment goes in a
   `<turn_context>` block at the start of the turn's message: the time in
   the sender's time zone (the console sends the browser's with each
-  message; UTC when none comes), the bot's home host and the owner's
+  message; from WhatsApp, Telegram, Slack and MCP, which send none, the
+  zone of the last message the owner sent any bot with one, and UTC only
+  when there never was one, since 2026-12-28; a contact is told no zone of
+  the owner's), the bot's home host and the owner's
   hosts, each online or not. Since 2026-11-06 it also carries the bot's
   newest log entries and how many older facts it keeps (§4.1), which change
   with every save. A log entry is the bot's own note, often copied from

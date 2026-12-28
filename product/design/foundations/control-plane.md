@@ -342,6 +342,19 @@ branches and will not remove a dirty worktree unless the caller accepted the
 loss — so the API records the request and `session.restarted` / `session.closed`
 come back from the host.
 
+**A stop is a decision the host still has to carry out** (changed
+2026-12-28). The session reads stopped at once and is never started again
+by itself, but the fold keeps the stop as owed (`stopOwedSince`) until the
+host's process is seen to be gone: `session.stopped` from the host, a hello or a
+heartbeat that no longer lists the session (`session.stop_confirmed`), or
+the host refusing it. While it is owed the hello sends it again, and so
+does a heartbeat that still lists the session 30 seconds on. A session
+stopped before its host ever started it is not launched when the host
+comes back; its Restart button starts it, with its first prompt. Before
+this a stop sent while the link was down, or queued on a link that dropped,
+was lost: the console said Stopped while the agent worked, or a session
+stopped while its host was offline started when the host returned.
+
 **A close is owed until the host answers it** (changed 2026-10-18). The fold
 keeps the latest `session.close_requested` as the row's `closeRequestedAt` and
 `closeAcceptsUnpushedWork` until a `session.closed` resolves it, the host's
