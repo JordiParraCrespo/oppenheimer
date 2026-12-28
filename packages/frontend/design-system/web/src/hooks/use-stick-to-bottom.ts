@@ -87,7 +87,9 @@ function follow(pinned: { current: boolean }, box: HTMLElement, on: boolean): vo
  * `hold(false)` something else owns the scroll (an animation of the chat's
  * own) and this hook does not follow. `leave` stops following, as the
  * reader scrolling up would, for a move up the chat makes itself (a find
- * landing on an earlier match). The first layout opens at the bottom.
+ * landing on an earlier match). `jump` is such a move, to a place the chat
+ * names: it lands there and stops following, or, that near the end, goes to
+ * the latest and follows it. The first layout opens at the bottom.
  *
  * While it follows, the scroller has no scroll anchoring: what leaves the top
  * of a chat that keeps a window of its latest lines would otherwise move the
@@ -99,6 +101,7 @@ export function useStickToBottom({ repin }: { repin?: (content: HTMLElement) => 
   content: RefObject<HTMLDivElement | null>;
   hold: (owning: boolean) => void;
   leave: () => void;
+  jump: (top: number) => void;
   atLatest: boolean;
   toLatest: () => void;
 } {
@@ -165,5 +168,16 @@ export function useStickToBottom({ repin }: { repin?: (content: HTMLElement) => 
     box.scrollTo({ top: box.scrollHeight, behavior: instant ? 'auto' : 'smooth' });
   };
 
-  return { scroller, content, hold, leave, atLatest, toLatest };
+  const jump = (top: number) => {
+    const box = scroller.current;
+    if (!box) return;
+    if (box.scrollHeight - top - box.clientHeight < NEAR_BOTTOM_PX) {
+      toLatest();
+      return;
+    }
+    leave();
+    box.scrollTop = top;
+  };
+
+  return { scroller, content, hold, leave, jump, atLatest, toLatest };
 }
