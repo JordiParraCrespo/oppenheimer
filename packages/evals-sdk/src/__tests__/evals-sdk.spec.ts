@@ -167,4 +167,12 @@ describe('judges', () => {
     expect((await proveJudge(judge, [{ input: 'down', want: 'NO' }])).proven).toBe(false);
     expect((await proveJudge(judge, [])).proven).toBe(false);
   });
+
+  it.each([0, -1, 1.5, Number.NaN])(
+    'proves nothing when told to read %s at once',
+    async (parallel) => {
+      const examples = [{ input: 'YES', want: 'NO' as const }];
+      await expect(proveJudge(judge, examples, { parallel })).rejects.toThrow('at once');
+    },
+  );
 });
