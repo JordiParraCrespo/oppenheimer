@@ -1,4 +1,4 @@
-import type { DomainEvent } from '@oppenheimer/backend-ddd';
+import type { DomainEvent, SendClaim } from '@oppenheimer/backend-ddd';
 import type {
   WhatsappChat,
   WhatsappChatPlace,
@@ -12,11 +12,6 @@ export interface WhatsappAccountRef {
   organizationId: string;
   accountId: string;
 }
-
-/** What came of claiming a send's place in the day's share. */
-export type WhatsappSendClaim =
-  | { outcome: 'claimed'; claimId: string }
-  | { outcome: 'over_cap'; sentInWindow: number };
 
 /**
  * What new messages owe: the owner's are placed in their chat (which only the
@@ -109,7 +104,7 @@ export interface WhatsappMessageRepositoryPort {
    * Claims on one account are made one at a time, so two sends at once never
    * both take the last place.
    */
-  claimBotSend(account: WhatsappAccountRef, since: Date, cap: number): Promise<WhatsappSendClaim>;
+  claimBotSend(account: WhatsappAccountRef, since: Date, cap: number): Promise<SendClaim>;
   /** Gives back the place of a send that did not go. */
   releaseBotSend(account: WhatsappAccountRef, claimId: string): Promise<void>;
 }

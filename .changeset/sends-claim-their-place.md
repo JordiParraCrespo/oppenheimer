@@ -1,6 +1,7 @@
 ---
 '@oppenheimer/api': patch
 '@oppenheimer/shared': patch
+'@oppenheimer/backend-ddd': patch
 ---
 
 Messages a bot sends at the same moment on WhatsApp or Telegram can no longer
