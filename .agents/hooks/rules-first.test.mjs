@@ -36,6 +36,11 @@ describe('what a change is asked for', () => {
       '.agents/rules/database-design.md',
       '.agents/rules/typeorm.md',
     ],
+    'apps/api/src/relay/infrastructure/browser-attach.gateway.ts': [
+      GUIDE,
+      'apps/api/ARCHITECTURE.md',
+      '.agents/rules/integrations.md',
+    ],
     'apps/api/src/bots/domain/__tests__/bot.entity.spec.ts': [
       '.agents/rules/testing-backend.md',
       READABLE,
@@ -54,6 +59,12 @@ describe('what a change is asked for', () => {
       'apps/runner/ARCHITECTURE.md',
       '.agents/rules/go.md',
     ],
+    'apps/runner/internal/link/client.go': [
+      'apps/runner/ARCHITECTURE.md',
+      'packages/shared/AGENTS.md',
+      GO,
+    ],
+    'packages/shared/src/protocol/messages.ts': ['packages/shared/AGENTS.md', READABLE],
     [GO_SPEC]: [GO],
     'apps/cli/src/commands/hosts.ts': ['apps/cli/AGENTS.md', READABLE],
     'apps/mcp/src/tools/hosts.tools.ts': ['apps/mcp/AGENTS.md', READABLE],

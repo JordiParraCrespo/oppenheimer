@@ -86,7 +86,10 @@ const rule = (name) => `${RULE_FILES}/${name}.md`;
 /** The main document of an area: where a piece goes there and what to copy. */
 const GUIDES = [
   ['apps/api/CONTRIBUTING.md', ['apps/api/src/**/*.ts']],
-  ['apps/api/ARCHITECTURE.md', ['apps/api/src/**/*.{module,entity}.ts']],
+  [
+    'apps/api/ARCHITECTURE.md',
+    ['apps/api/src/**/*.{module,entity}.ts', 'apps/api/src/{relay,links}/**/*.ts'],
+  ],
   ['apps/web/ARCHITECTURE.md', ['apps/web/src/**/*.{ts,tsx}']],
   ['apps/mobile/ARCHITECTURE.md', ['apps/mobile/**/*.{ts,tsx}']],
   ['packages/frontend/ARCHITECTURE.md', ['packages/frontend/{core,consumer}/src/**/*.{ts,tsx}']],
@@ -95,15 +98,14 @@ const GUIDES = [
   ['packages/frontend/design-system/AGENTS.md', ['packages/frontend/design-system/**/*.{tsx,css}']],
   ['apps/runner/ARCHITECTURE.md', ['apps/runner/**/*.go']],
   ['packages/go/README.md', ['packages/go/**/*.go']],
-  ['packages/shared/AGENTS.md', ['packages/shared/src/**/*.ts']],
+  [
+    'packages/shared/AGENTS.md',
+    ['packages/shared/src/**/*.ts', 'apps/runner/internal/link/**/*.go'],
+  ],
   ['packages/agents-sdk/AGENTS.md', ['packages/agents-sdk/**/*.{ts,mjs}']],
   ['apps/cli/AGENTS.md', ['apps/cli/src/**/*.ts']],
   ['apps/mcp/AGENTS.md', ['apps/mcp/src/**/*.ts']],
   ['apps/extension/AGENTS.md', ['apps/extension/**/*.{ts,tsx}']],
-  [
-    'product/design/foundations/protocol.md',
-    ['packages/shared/src/protocol/**/*.ts', 'apps/runner/internal/link/**/*.go'],
-  ],
   [rule('interface-design'), ['packages/translations/**/*.json']],
 ];
 

@@ -20,7 +20,7 @@ You look for one thing: sentences that were true before a change, are false or i
 - A table or a list that names all of a kind: guards, events, the fields of a row, states, what answers an error code, what raises an event, who reads a hook, the parts of a package.
 - The description of a route and of a field of an answer; the entry in `packages/shared/src/scopes/catalog.ts` of each permission that a new or changed route asks for; the tools and prompts of the bots, `apps/mcp`, and the help of `opp`.
 - The other pages of the guide (`apps/docs/docs/guide`), the FAQ and `errors.md`: a promise about the old behaviour, in a page on something else.
-- Each note in `product/design/` that speaks of the thing.
+- Each note in `product/` that speaks of the thing.
 
 ## What counts
 
