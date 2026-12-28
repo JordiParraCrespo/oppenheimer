@@ -1,9 +1,11 @@
 import { ApprovalCommand, ApprovalFile, DiffView } from '@oppenheimer/design-system-web';
-import type { ChatPendingPermission } from '@oppenheimer/frontend-consumer';
+import {
+  type ChatPendingPermission,
+  patchOfEdits,
+  pathParts,
+} from '@oppenheimer/frontend-consumer';
 import { HighlightedCode, useTheme } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
-import { pathParts } from '../../lib/chat-blocks';
-import { patchOfEdits } from '../../lib/file-patch';
 
 /**
  * What a permission asks about, the hero of its card. A command is the

@@ -7,8 +7,8 @@ import {
   RepositorySelect,
 } from '@oppenheimer/design-system-web';
 import { ArrowUpRight, Folder } from '@oppenheimer/design-system-web/icons';
+import { capRepositories } from '@oppenheimer/frontend-consumer';
 import { useTranslation } from 'react-i18next';
-import { capRepositories } from '../../../../lib/session-options';
 
 /**
  * The repository chip, and the branch pane off each selected row. A session

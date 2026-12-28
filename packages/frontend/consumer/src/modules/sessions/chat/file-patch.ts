@@ -1,4 +1,4 @@
-import type { ChatFileEdit } from '@oppenheimer/frontend-consumer';
+import type { ChatFileEdit } from './session-chat-types';
 
 const linesOf = (text: string): string[] => (text ? text.replace(/\n$/, '').split('\n') : []);
 

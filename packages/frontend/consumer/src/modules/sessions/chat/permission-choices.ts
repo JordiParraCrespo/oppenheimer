@@ -1,5 +1,5 @@
-import type { ChatPermissionPrompt } from '@oppenheimer/frontend-consumer';
 import type { PermissionChoiceKind } from '@oppenheimer/shared/sessions';
+import type { ChatPermissionPrompt } from './permission-prompt';
 
 /** One row of the permission card: the dialog's option it picks, and how the card words it. */
 export interface PermissionChoice {

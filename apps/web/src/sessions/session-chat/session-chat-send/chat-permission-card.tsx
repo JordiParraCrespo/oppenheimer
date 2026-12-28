@@ -1,9 +1,13 @@
 import { ApprovalPanel, Button, Textarea } from '@oppenheimer/design-system-web';
-import { type ChatPendingPermission, riskyCommand } from '@oppenheimer/frontend-consumer';
+import {
+  type ChatPendingPermission,
+  type PermissionChoice,
+  permissionChoices,
+  riskyCommand,
+} from '@oppenheimer/frontend-consumer';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChatPermissionDetail } from './chat-permission-detail';
-import { type PermissionChoice, permissionChoices } from './lib/permission-choices';
 import { permissionRow, permissionStatus, permissionTitle } from './lib/permission-copy';
 
 /**

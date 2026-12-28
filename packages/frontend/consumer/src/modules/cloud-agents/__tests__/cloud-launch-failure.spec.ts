@@ -1,6 +1,6 @@
-import { AppError } from '@oppenheimer/frontend-core';
+import { AppError } from '@oppenheimer/frontend-core/kernel';
 import { describe, expect, it } from 'vitest';
-import { cloudLaunchFailure } from '../screens/new-session/new-session-form/new-session-send/lib/cloud-launch-failure';
+import { cloudLaunchFailure } from '../cloud-launch-failure';
 
 /**
  * A cloud launch's failure decides the alert's one action: a refused key

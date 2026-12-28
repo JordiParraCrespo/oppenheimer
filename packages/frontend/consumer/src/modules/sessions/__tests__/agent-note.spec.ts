@@ -1,7 +1,7 @@
-import { SessionEntity } from '@oppenheimer/frontend-consumer';
 import type { SessionAgentReport } from '@oppenheimer/shared/schemas/session-agent-report';
 import { describe, expect, it } from 'vitest';
-import { agentNoteFor } from '../lib/session-run-state';
+import { SessionEntity } from '../session.entity';
+import { agentNoteFor } from '../session-needs';
 
 function session(
   agentReport: SessionAgentReport | null,

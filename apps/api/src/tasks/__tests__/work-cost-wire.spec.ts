@@ -94,8 +94,8 @@ describe('GET /plan/analytics/work, its costs on the wire', () => {
           spent('s1', 'web', 'claude-opus-4-5', { inputTokens: 10_000 }),
           spent('s2', 'web', 'claude-opus-4-5', { inputTokens: 10_000 }),
           spent('s3', 'web', 'claude-opus-4-5', { inputTokens: 1_000 }),
-          spent('s3', 'web', 'gpt-5.3-codex', { outputTokens: 5 }),
-          spent('s4', 'docs', 'gpt-5.3-codex', { inputTokens: 100 }),
+          spent('s3', 'web', 'gpt-5.3-codex-spark', { outputTokens: 5 }),
+          spent('s4', 'docs', 'gpt-5.3-codex-spark', { inputTokens: 100 }),
           // $0.00000001.
           spent('s5', 'tiny', 'claude-haiku-5-5', { cacheReadTokens: 1 }),
         ],
@@ -139,7 +139,7 @@ describe('GET /plan/analytics/work, its costs on the wire', () => {
     expect(
       respond({
         events: [completed('task-1', 'docs')],
-        tokens: [spent('s1', 'docs', 'gpt-5.3-codex', { inputTokens: 100 })],
+        tokens: [spent('s1', 'docs', 'gpt-5.3-codex-spark', { inputTokens: 100 })],
         links: [{ taskId: 'task-1', sessionId: 's1', milestoneId: null }],
       }),
     ).toMatchInlineSnapshot(`
