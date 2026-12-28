@@ -291,6 +291,8 @@ const CASES: { rule: string; refused: Imports; allowed: Imports }[] = [
         type: 'src/mail/infrastructure/mail-cache.adapter.ts',
       },
       'src/mail/database/mail.repository.port.ts': 'src/mail/infrastructure/gmail.gateway.ts',
+      'src/mail/mail.resource.ts': 'src/mail/database/mail.repository.ts',
+      'src/mail/dtos/mail.response.dto.ts': 'src/mail/database/mail.repository.ts',
     },
     allowed: {
       'src/slack/slack.di-tokens.ts': { type: 'src/slack/database/account.repository.port.ts' },

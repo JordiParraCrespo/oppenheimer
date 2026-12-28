@@ -150,6 +150,14 @@ describe('named errors', () => {
       ['RunErrors.GONE', 'HostErrors.GONE'],
     ],
     ['new AppError(HostErrors.GONE)', ['HostErrors.GONE']],
+    [
+      'uploadInterceptor({ tooLarge: HostErrors.TOO_LARGE, missing: NO_FILE })',
+      ['HostErrors.TOO_LARGE', 'NO_FILE'],
+    ],
+    [
+      'const missing = HostErrors.NO_FILE;\nuploadInterceptor({ tooLarge: HostTooLargeError, missing })',
+      ['HostErrors.NO_FILE'],
+    ],
     ['requireFound(row, HostGoneError)', []],
     ['const missing = isRun ? RunGoneError : HostGoneError;\nrequireFound(row, missing)', []],
   ])('finds the entries that %s raises plainly', (text, raised) => {
@@ -186,6 +194,9 @@ function plainRaisesIn(text: string): string[] {
 function plainlyRaised(node: ts.Node): string[] {
   if (ts.isPropertyAssignment(node) && UPLOAD_REFUSALS.has(node.name.getText())) {
     return entriesIn(node.initializer);
+  }
+  if (ts.isShorthandPropertyAssignment(node) && UPLOAD_REFUSALS.has(node.name.text)) {
+    return entriesIn(node.name);
   }
   if (!ts.isNewExpression(node) && !ts.isCallExpression(node)) return [];
   const raiser = node.expression.getText();

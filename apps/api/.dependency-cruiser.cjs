@@ -61,6 +61,9 @@ const CROSS_MODULE_PUBLIC_SURFACE = [
   '^src/auth/infrastructure/better-auth\\.config\\.ts$',
 ];
 
+/** Files that another module may import, and that would hand on to it whatever they pass on themselves. */
+const HANDED_TO_OTHERS = ['\\.(port|di-tokens|command|query|resource)\\.ts$', '^src/[^/]+/dtos/'];
+
 /** What may name Better Auth. */
 const BETTER_AUTH_ADAPTERS = [
   '^src/[^/]+/infrastructure/',
@@ -202,7 +205,7 @@ module.exports = {
       comment:
         'A port, a token, a message, a resource and a DTO are what another module may import. An error class handed on through one lets that module raise or match an error of a catalog that is not its own: it tells it by its `code`, or raises the entry itself.',
       severity: 'error',
-      from: { path: ['\\.(port|di-tokens|command|query|resource)\\.ts$', '^src/[^/]+/dtos/'] },
+      from: { path: HANDED_TO_OTHERS },
       // The factories of the catalogs, and the three façades of Better Auth, which make theirs
       // beside the invoker.
       to: {
@@ -236,9 +239,9 @@ module.exports = {
     {
       name: 'published-files-hand-out-no-adapter',
       comment:
-        'A port or a file of tokens that names a concrete adapter (*.repository.ts, *.adapter.ts, *.gateway.ts) hands it on, to a handler that then imports no adapter itself.',
+        'A port, a token, a message, a resource or a DTO that names a concrete adapter (*.repository.ts, *.adapter.ts, *.gateway.ts) hands it on, to a handler that then imports no adapter itself.',
       severity: 'error',
-      from: { path: '\\.(di-tokens|port)\\.ts$' },
+      from: { path: HANDED_TO_OTHERS },
       to: { path: ADAPTERS },
     },
     {
@@ -385,8 +388,9 @@ module.exports = {
         path: '^src/',
         pathNot: [
           ...BETTER_AUTH_ADAPTERS,
-          // Accepted: these three read what Better Auth answers or throws, with the toolkit's
-          // readers. They get no further: the rule above refuses them the instance.
+          // Accepted: two mappers narrow what Better Auth answers with the toolkit's readers, and
+          // the profile makes its invoker beside its error classes, where admin and organizations
+          // make theirs in `infrastructure/`. The rule above refuses all three the instance.
           '^src/(admin/admin-user|organizations/organization|profile/profile-error)\\.mapper\\.ts$',
         ],
       },
