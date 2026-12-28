@@ -102,7 +102,8 @@ const GUIDES = [
     'packages/shared/AGENTS.md',
     [
       'packages/shared/src/**/*.ts',
-      'apps/runner/internal/{link/**/*,daemon/link*,**/linkhandler/**/*}.go',
+      'apps/runner/internal/{link/**/*,direct/**/*,daemon/link*,**/linkhandler/**/*}.go',
+      'apps/runner/internal/sessions/adapters/terminal/**/*.go',
     ],
   ],
   ['packages/agents-sdk/AGENTS.md', ['packages/agents-sdk/**/*.{ts,mjs}']],

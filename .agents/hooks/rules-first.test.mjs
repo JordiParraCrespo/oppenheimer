@@ -102,6 +102,16 @@ describe('what a change is asked for', () => {
       'packages/shared/AGENTS.md',
       GO,
     ],
+    'apps/runner/internal/sessions/adapters/terminal/attach.go': [
+      'apps/runner/ARCHITECTURE.md',
+      'packages/shared/AGENTS.md',
+      GO,
+    ],
+    'apps/runner/internal/direct/direct.go': [
+      'apps/runner/ARCHITECTURE.md',
+      'packages/shared/AGENTS.md',
+      GO,
+    ],
     'packages/shared/src/protocol/messages.ts': ['packages/shared/AGENTS.md', READABLE],
     [GO_SPEC]: [GO],
     'apps/cli/src/commands/hosts.ts': ['apps/cli/AGENTS.md', READABLE],
