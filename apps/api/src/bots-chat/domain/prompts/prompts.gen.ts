@@ -621,13 +621,17 @@ export type PromptId =
   | "github/tools.pull-request-checks"
   | "github/tools.describe-ci-findings"
   | "github/tools.describe-files"
+  | "github/tools.files-cut-short"
   | "github/tools.conversation-unread"
   | "github/tools.conversation-latest-shown"
+  | "github/tools.conversation-cut-short"
   | "github/tools.line-comments-unread"
   | "github/tools.line-comments-latest-shown"
+  | "github/tools.line-comments-cut-short"
   | "github/tools.conversation-and-line-comments"
   | "github/tools.conversation-empty"
   | "github/tools.issue-comments-unread"
+  | "github/tools.issue-comments-cut-short"
   | "github/tools.issue-comments-latest-shown"
   | "github/wake-ask.headline-mention"
   | "github/wake-ask.headline-label"
@@ -1945,12 +1949,16 @@ export interface PromptSlots {
   "github/tools.pull-request-checks": { state: string; passed: string; failed: string; pending: string; total: string };
   "github/tools.describe-ci-findings": { untrustedNote: string };
   "github/tools.describe-files": { filesShown: string; valueCount: string };
+  "github/tools.files-cut-short": { read: string };
   "github/tools.conversation-unread": { describeToolFailure: string };
   "github/tools.conversation-latest-shown": { latestCount: string; valueCount: string };
+  "github/tools.conversation-cut-short": { read: string };
   "github/tools.line-comments-unread": { describeToolFailure: string };
   "github/tools.line-comments-latest-shown": { latestCount: string; valueCount: string };
+  "github/tools.line-comments-cut-short": { read: string };
   "github/tools.conversation-and-line-comments": { untrustedNote: string; untrusted: string };
   "github/tools.issue-comments-unread": { describeToolFailure: string };
+  "github/tools.issue-comments-cut-short": { read: string };
   "github/tools.issue-comments-latest-shown": { latestCount: string; valueCount: string };
   "github/wake-ask.headline-mention": { actor: string; target: string; number: string; repository: string };
   "github/wake-ask.headline-label": { actor: string; label: string; target: string; number: string; repository: string };
@@ -2972,7 +2980,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "github/tools-pull-request-watch.assert-room": "You already follow {{subscriptionsPerBot}} sessions and pull requests, the most at once. Unwatch one you no longer need first (list_watches shows them), then call again.",
   "github/tools-pull-request-watch.github-not-connected": "GitHub is not connected to this workspace, or its installations are suspended, so there is no pull request you can follow. The person connects GitHub in Settings in the console.",
   "github/tools-pull-request-watch.installations-unlisted": "({{unlisted}} installation{{suffix}} could not be listed just now; try again later)",
-  "github/tools-pull-request-watch.repository-past-listing": "Repository {{handle}} was not among the repositories that could be read{{why}}, but the workspace's GitHub installations cover more than that, so it may still be there. Call again with its github_repo_id, which list_pull_requests shows for a repository the person watches. Do not say the repository does not exist.",
+  "github/tools-pull-request-watch.repository-past-listing": "Repository {{handle}} was not among the repositories that could be read{{why}}, but the workspace's GitHub installations cover more than one read takes, so it may still be there. That is a limit of the read, not a missing permission. Call again with its github_repo_id, which list_pull_requests shows for a repository the person watches. Do not say the repository does not exist.",
   "github/tools-pull-request-watch.repository-not-readable": "Repository {{handle}} is not one the workspace's GitHub installations let its owner read{{why}}. list_repositories shows the ones you can follow; use one of those.",
   "github/tools-pull-request.address-installation-id": "The installation id, from list_pull_requests.",
   "github/tools-pull-request.address-github-repo-id": "The repository id, from list_pull_requests or list_repositories.",
@@ -3026,7 +3034,7 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "github/tools.repositories-no-such-installation": "No connected installation has id {{installationId}}. Leave installation_id out to read every installation.",
   "github/tools.repositories-installation-suspended": "Installation {{id}} ({{accountLogin}}) is suspended or uninstalled, so its repositories are not listed. The person reconnects GitHub in Settings in the console.",
   "github/tools.repositories-installation-unlisted": "Installation {{id}} ({{accountLogin}}) could not be listed: {{describeToolFailure}} Try again later, and tell the person if it keeps failing. Its repositories are missing from this list.",
-  "github/tools.repositories-installation-cut-short": "Installation {{id}} ({{accountLogin}}) covers more repositories than could be read: only {{read}} of them were looked through. This list is partial, so a repository missing from it may still exist. Say that rather than that there is no such repository.",
+  "github/tools.repositories-installation-cut-short": "Installation {{id}} ({{accountLogin}}) covers more repositories than one read takes: only the first {{read}} were looked through. That is a limit of this read, not a missing permission. This list is partial, so a repository missing from it may still exist. Say that rather than that there is no such repository, and do not send the person to change access.",
   "github/tools.repositories-none-match": "No repository's name contains \"{{nameContains}}\". Try a shorter part of the name, or leave name_contains out.",
   "github/tools.list-repositories-hint": "Narrow with name_contains or installation_id, or raise limit.",
   "github/tools.list-pull-requests": "Lists open pull requests in one of the person's queues, longest wait first.\n\nEach row has the pull request's three ids, its lane (how much reading it needs: quick, medium or deep), its checks and what holds it from merging. The queues: mine (the person's own and their sessions'), requested (the ones asking for the person's review), watching (everyone else's), all (the three together). Every queue reads only the repositories the person watches in the console's Pull requests screen. For one pull request's description, files and conversation, use get_pull_request.\n\nLimits: at most {{pullRequestsLimitMax}} pull requests per call.",
@@ -3052,13 +3060,17 @@ export const PROMPT_TEXT: Readonly<Record<PromptId, string>> = {
   "github/tools.pull-request-checks": "- checks: {{state}} ({{passed}} passed, {{failed}} failed, {{pending}} pending of {{total}})",
   "github/tools.describe-ci-findings": "Findings already recorded on this head ({{untrustedNote}}):",
   "github/tools.describe-files": "({{filesShown}} of {{valueCount}} files shown; the rest are on GitHub.)",
+  "github/tools.files-cut-short": "(GitHub gave only the first {{read}} files: this pull request can change more, and those are not counted here. Do not say it leaves a file alone because it is missing above.)",
   "github/tools.conversation-unread": "Conversation: could not be read. {{describeToolFailure}}",
   "github/tools.conversation-latest-shown": "(Latest {{latestCount}} of {{valueCount}} conversation entries shown.)",
+  "github/tools.conversation-cut-short": "(Only the oldest {{read}} conversation entries could be read, and the last of those are shown: newer ones are missing. Say that when asked what was said last, and point to the pull request on GitHub.)",
   "github/tools.line-comments-unread": "Line comments: could not be read. {{describeToolFailure}}",
   "github/tools.line-comments-latest-shown": "(Latest {{latestCount}} of {{valueCount}} line comments shown.)",
+  "github/tools.line-comments-cut-short": "(Only the oldest {{read}} line comments could be read, and the last of those are shown: newer ones are missing.)",
   "github/tools.conversation-and-line-comments": "Conversation and line comments ({{untrustedNote}}):\n{{untrusted}}",
   "github/tools.conversation-empty": "Conversation: no comments, reviews or events yet.",
   "github/tools.issue-comments-unread": "Comments: could not be read. {{describeToolFailure}}",
+  "github/tools.issue-comments-cut-short": "(Only the oldest {{read}} comments could be read, and the last of those are shown: newer ones are missing. Say that when asked what was said last, and point to the issue on GitHub.)",
   "github/tools.issue-comments-latest-shown": "(Latest {{latestCount}} of {{valueCount}} comments shown.)",
   "github/wake-ask.headline-mention": "You were asked on GitHub: {{actor}} mentioned you on {{target}} #{{number}} of {{repository}}.",
   "github/wake-ask.headline-label": "You were asked on GitHub: {{actor}} added the label {{label}} to {{target}} #{{number}} of {{repository}}.",
