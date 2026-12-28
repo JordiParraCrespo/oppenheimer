@@ -60,22 +60,44 @@ const DOCUMENTS = [
   'packages/translations/AGENTS.md',
 ];
 
+/** The marks and the title of a heading. */
+const HEADING = /^(#+) (.+?)\s*$/;
+
 /** A row of the decisions table, `| D1 | …`, is read as the heading `D1`. */
 const DECISION = /^\| (D\d+) \|/;
+
+/** The lines of a document that are in no code block. */
+function linesOutsideCode(text) {
+  let isCode = false;
+  return text.split('\n').filter((line) => {
+    const isFence = /^\s*```/.test(line);
+    if (isFence) isCode = !isCode;
+    return !isFence && !isCode;
+  });
+}
 
 /** The headings of a document with their depth, code blocks left out. */
 export function headingsIn(text) {
   const headings = [];
-  let isCode = false;
-  for (const line of text.split('\n')) {
-    if (/^\s*```/.test(line)) isCode = !isCode;
-    if (isCode) continue;
-    const [, marks, title] = line.match(/^(#+) (.+?)\s*$/) ?? [];
+  for (const line of linesOutsideCode(text)) {
+    const [, marks, title] = line.match(HEADING) ?? [];
     if (title) headings.push({ title, depth: marks.length });
     const decision = line.match(DECISION);
     if (decision) headings.push({ title: decision[1], depth: 2 });
   }
   return headings;
+}
+
+/** How many words stand directly under a title, `#`; code blocks and tables are left out. */
+function wordsUnderTitle(text) {
+  let depth = 0;
+  let words = 0;
+  for (const line of linesOutsideCode(text)) {
+    const [, marks] = line.match(HEADING) ?? [];
+    if (marks) depth = marks.length;
+    else if (depth === 1 && !line.startsWith('|')) words += line.match(/\S+/g)?.length ?? 0;
+  }
+  return words;
 }
 
 /** `file#Heading` in its two parts; a heading may have a `#` of its own. */
@@ -121,7 +143,8 @@ function flawOf(check, read) {
 /**
  * Every heading at `##` or deeper of the documents, with what holds it. A rule
  * is written at either depth, and each heading answers for the lines directly
- * under it. A title introduces its document.
+ * under it. A title has no line: `problemsOfTitle` keeps what stands under one to
+ * the length of an introduction.
  */
 export function mapOf({ documents, practices, questions, held, read }) {
   const naming = (list, rule) => list.filter((one) => one.rule === rule).map(({ id }) => id);
@@ -236,6 +259,18 @@ function problemsOfHeading(heading) {
   ];
 }
 
+/** In words. A text that is longer has rules in it, and they need a heading. */
+const LONGEST_INTRODUCTION = 300;
+
+/** That a document says more under its title than an introduction does, where the map has no line. */
+function problemsOfTitle(file, read) {
+  const words = wordsUnderTitle(read(file) ?? '');
+  if (words <= LONGEST_INTRODUCTION) return [];
+  return [
+    `${file} has ${words} words under its title, and nothing says what holds the rules in them. Put them under headings (\`##\`) of their own, each with its line in ${HELD}, and leave an introduction of at most ${LONGEST_INTRODUCTION} words.`,
+  ];
+}
+
 /** What is wrong with the map, a sentence each that says what to do about it. */
 export function problemsIn(world) {
   const lines = Object.entries(world.held).flatMap(([file, titles]) =>
@@ -244,6 +279,7 @@ export function problemsIn(world) {
   return [
     ...lostRules(world),
     ...lines.flatMap(([rule, line]) => problemsOfLine(rule, line, world)),
+    ...world.documents.flatMap((file) => problemsOfTitle(file, world.read)),
     ...mapOf(world).flatMap((heading) => problemsOfHeading(heading)),
   ];
 }

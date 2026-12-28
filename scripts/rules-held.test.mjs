@@ -85,6 +85,25 @@ test('a heading that nothing holds fails, also when its line only says what is l
   assert.match(problemOf({ read, lines: { New: { 'no hole known': true } } }), /held by nothing/);
 });
 
+// Regression: the runner's decisions on sessions, agents and the wire stood under the title of its
+// ARCHITECTURE.md. The map has a line for each heading, so nobody saw that nothing held them.
+test('a text under a title that is longer than an introduction fails', () => {
+  const words = (count) => 'word '.repeat(count);
+  const saying = (text) => ({
+    read: (path) => (path === 'rules.md' ? text : (FILES[path] ?? null)),
+  });
+  const introducedBy = (text) => saying(RULES.replace('\n', `\n${text}\n`));
+  const tooLong = /rules\.md has 301 words under its title.* Put them under headings/;
+  assert.match(problemOf(introducedBy(words(301))), tooLong);
+  assert.match(problemOf(saying(`${RULES}# Later\n${words(301)}`)), tooLong);
+  const code = `\`\`\`\n${words(301)}\n\`\`\``;
+  const table = `| ${words(301)} |`;
+  const introduced = introducedBy(`${words(300)}\n${code}\n${table}`);
+  assert.deepEqual(problemsIn(world(introduced)), []);
+  const aboveAndBelow = saying(`---\n${words(301)}\n---\n${RULES}${words(301)}`);
+  assert.deepEqual(problemsIn(world(aboveAndBelow)), []);
+});
+
 test('a heading that a check or a question holds says how much of it, once', () => {
   const { Checked, ...others } = world().held['rules.md'];
   const nobodySays =
@@ -123,6 +142,8 @@ test('a practice, a question or a line that names a heading that is gone fails',
   assert.match(problemOf({ lines: { Renamed: { background: true } } }), /names rules\.md#Renamed/);
   const held = { ...world().held, 'other.md': { Checked: { background: true } } };
   assert.match(problemOf({ held }), /names other\.md#Checked/);
+  const documents = ['rules.md', 'other.md'];
+  assert.match(problemOf({ held, documents }), /names other\.md#Checked/);
 });
 
 test('a check that is not there fails: its file, its name, or its step in the plan', () => {
