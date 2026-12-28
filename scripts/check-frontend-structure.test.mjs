@@ -43,7 +43,7 @@ function check(files, extra = {}) {
   ]) {
     copyFileSync(new URL(`./${script}`, import.meta.url), join(root, 'scripts', script));
   }
-  // The nested-ternary count reads the source with TypeScript.
+  // The nested-ternary check reads the source with TypeScript.
   mkdirSync(join(root, 'node_modules'));
   symlinkSync(
     fileURLToPath(new URL('../node_modules/typescript', import.meta.url)),
@@ -63,7 +63,6 @@ function check(files, extra = {}) {
     'apps/web/ARCHITECTURE.md': '# web\n',
     'apps/mobile/ARCHITECTURE.md': '# mobile\n',
     'packages/frontend/ARCHITECTURE.md': '# frontend\n',
-    'scripts/nested-ternary-debt.json': '{}\n',
   };
   const all = {
     ...docs,
@@ -686,25 +685,6 @@ test("a ternary in a branch's own markup or in a call's argument stands alone", 
 `,
   });
   assert.doesNotMatch(report, /ternary/);
-});
-
-test('a file with nested ternaries from before the rule is held to its count, and the count only falls', () => {
-  const debt = (count, name = `apps/web/${TERNARIES}`) => ({
-    'scripts/nested-ternary-debt.json': JSON.stringify({ [name]: count }),
-  });
-  assert.doesNotMatch(check({ [TERNARIES]: NESTED }, debt(1)).report, /ternar/);
-  assert.match(
-    check({ [TERNARIES]: NESTED + NESTED.replace('wordsOf', 'more') }, debt(1)).report,
-    /a ternary inside another \(line 1, 2; the file may hold 1/,
-  );
-  assert.match(
-    check({ [TERNARIES]: 'export const words = 1;\n' }, debt(1)).report,
-    /holds 0 nested ternaries, .* says 1 — lower its count/,
-  );
-  assert.match(
-    check({}, debt(1, 'apps/web/src/gone.ts')).report,
-    /gone\.ts is not a frontend file/,
-  );
 });
 
 test('a dialog drawn outside dialogs/ is reported; one opened by name from there passes', () => {

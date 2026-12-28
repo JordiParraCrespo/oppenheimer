@@ -1,5 +1,4 @@
-import { ProjectEntity, RepositoryEntity } from '@oppenheimer/frontend-consumer';
-import { HOST_HOME } from '@oppenheimer/frontend-consumer/react';
+import { HOST_HOME, ProjectEntity, RepositoryEntity } from '@oppenheimer/frontend-consumer';
 import { DEFAULT_SESSION_PERMISSION } from '@oppenheimer/shared/agents';
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,7 +10,7 @@ import {
   toStartSession,
   whereChipOptions,
   whereValue,
-} from '../lib/start-session';
+} from '../dialogs/start-session/lib/start-session';
 
 /**
  * What Start session sends for each place: New session's body on a host, the

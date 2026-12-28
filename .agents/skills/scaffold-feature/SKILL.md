@@ -49,8 +49,8 @@ new module. Before creating anything, answer these:
   `packages/frontend/core` (`auth`, `users`, `user-settings`, `capabilities`,
   `analytics`, `feature-flags`) or of the product package
   `packages/frontend/consumer` (`sessions`, `hosts`, `projects`,
-  `installations`, `automations`, `tasks`, `calendar`, `organizations`,
-  `profile`, `permissions`),
+  `installations`, `automations`, `tasks`, `bots`, `organizations` and the
+  others its `src/modules/` holds),
   or is on the app's allowlist (`public`: pages that render no entity). Never
   name it after a page (`settings`, `console`, `home`).
   `ls packages/frontend/*/src/modules` shows what exists.
@@ -135,7 +135,7 @@ it. The steps are the "Add a module to a product package" cookbook in
      `apps/docs/docs/architecture/query-keys.md`. The key factory stays in its
      file; the barrel exports the hooks the app imports (`pnpm check:unused`).
    - A poll is `LIVE_POLL` (`src/react/live-poll.ts`): the hook spreads
-     `pollWhile(kind, stillMoving)` after its options, and a feature asks for
+     `usePollWhile(kind, queryKey, active)` after its options, and a feature asks for
      the hook that already polls (`useHostPresence`) rather than setting
      `refetchInterval`.
 6. Leave the persisted cache alone: nothing is stored unless its key prefix is in
@@ -227,8 +227,8 @@ Then check the plan against the render rules:
 ## 4. Place each piece
 
 In `apps/web/src/<module>/` a file sits with the view that owns it; "A module in
-the unit layout" in `apps/web/ARCHITECTURE.md` has the tree and an example of
-each.
+the unit layout" in `apps/web/ARCHITECTURE.md` has the tree, "Where a new file
+goes" settles a doubt, and "One screen, file by file" explains the hosts page.
 
 | Piece | Goes in | May fetch or use the router |
 | --- | --- | --- |

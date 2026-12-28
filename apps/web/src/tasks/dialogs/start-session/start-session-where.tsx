@@ -3,7 +3,7 @@ import { Cloud, Cpu } from '@oppenheimer/design-system-web/icons';
 import { AUTOMATION_PLACE_RULES, isVendorPlace } from '@oppenheimer/shared/automations';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { defaultModelFor } from '../../lib/agent-options';
+import { defaultModelFor } from './lib/agent-options';
 import {
   agentFor,
   parseWhere,
@@ -11,7 +11,7 @@ import {
   type StartSessionValues,
   whereChipOptions,
   whereValue,
-} from '../../lib/start-session';
+} from './lib/start-session';
 
 /**
  * Where the session runs, bound to the form: the host and where on it as one

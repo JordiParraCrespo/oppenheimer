@@ -103,6 +103,15 @@ function DecisionCard({
   );
 }
 
+type ChoiceTone = 'default' | 'primary' | 'danger';
+
+function choiceNumberTone(selected: boolean, tone: ChoiceTone): string {
+  if (selected) return 'border-fg bg-fg text-canvas';
+  if (tone === 'primary') return 'border-primary text-primary';
+  if (tone === 'danger') return 'border-danger text-danger';
+  return 'border-border text-fg-muted';
+}
+
 function ChoiceRow({
   n,
   label,
@@ -115,7 +124,7 @@ function ChoiceRow({
   n: number;
   label: React.ReactNode;
   description?: React.ReactNode;
-  tone?: 'default' | 'primary' | 'danger';
+  tone?: ChoiceTone;
   selected?: boolean;
 }) {
   return (
@@ -134,13 +143,7 @@ function ChoiceRow({
         aria-hidden
         className={cn(
           'figures flex size-4.5 shrink-0 items-center justify-center rounded-pill border font-mono text-[11px]',
-          selected
-            ? 'border-fg bg-fg text-canvas'
-            : tone === 'primary'
-              ? 'border-primary text-primary'
-              : tone === 'danger'
-                ? 'border-danger text-danger'
-                : 'border-border text-fg-muted',
+          choiceNumberTone(selected, tone),
         )}
       >
         {n}
@@ -154,7 +157,7 @@ function ChoiceRow({
   );
 }
 
-type Choice = { label: React.ReactNode; description?: React.ReactNode; tone?: 'default' | 'primary' | 'danger' };
+type Choice = { label: React.ReactNode; description?: React.ReactNode; tone?: ChoiceTone };
 
 type ApprovalProps = {
   /** "Run this command?" */

@@ -67,6 +67,11 @@ function entryOrder(entry: CalendarEntryData): number {
   return (h ?? 0) * 60 + (m ?? 0);
 }
 
+function washOf(entry: CalendarEntryData, free: boolean): string {
+  if (free) return TONE_WASH.free;
+  return entry.allDay ? TONE_WASH.strong : TONE_WASH.soft;
+}
+
 /**
  * One entry, as the calendar draws it: a chip washed in its colour
  * (`internal/calendar-tone`) with a bar of it down the left edge, a check
@@ -97,7 +102,7 @@ function CalendarEntry({
       className={cn(
         'relative flex h-6 w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-xs pr-1.5 pl-2.5 text-left text-xs text-fg outline-none transition-[background-color] duration-instant ease-standard focus-visible:outline-2 focus-visible:outline-ring',
         toneClass(entry),
-        free ? TONE_WASH.free : entry.allDay ? TONE_WASH.strong : TONE_WASH.soft,
+        washOf(entry, free),
         entry.done && 'opacity-60',
         full && 'h-[26px] pr-2',
         lifted && 'w-44 shadow-popover',

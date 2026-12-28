@@ -2,6 +2,7 @@
 
 import {
   type Announcements,
+  type ClientRect,
   type CollisionDetection,
   closestCorners,
   DndContext,
@@ -189,6 +190,18 @@ const acceptingCollisions: CollisionDetection = (args) => {
   return under.length > 0 ? under : closestCorners(scoped);
 };
 
+/** Whether the pointer is past an item's middle along its group; a grid reads by row, then across. */
+function isPastMiddle(
+  pointer: { x: number; y: number },
+  rect: ClientRect,
+  orientation: SortableOrientation | undefined,
+): boolean {
+  const pastX = pointer.x > rect.left + rect.width / 2;
+  if (orientation === 'horizontal') return pastX;
+  if (orientation === 'grid') return pointer.y > rect.bottom || (pointer.y >= rect.top && pastX);
+  return pointer.y > rect.top + rect.height / 2;
+}
+
 /**
  * A `live` provider's answer: not the target under the item but its slot,
  * named by what it goes before — an item, or the group itself for its end.
@@ -241,16 +254,8 @@ const slotCollisions: CollisionDetection = (args) => {
   }
   const rect = hit ? scoped.droppableRects.get(hit.id) : undefined;
   if (!hit || !rect) return answer(hit);
-  const orientation = containerOf(sortedOf(hit)?.containerId)?.data.current?.orientation as SortableOrientation;
-  const pastX = pointer.x > rect.left + rect.width / 2;
-  const pastY = pointer.y > rect.top + rect.height / 2;
-  const after =
-    orientation === 'horizontal'
-      ? pastX
-      : orientation === 'grid'
-        ? pointer.y > rect.bottom || (pointer.y >= rect.top && pastX)
-        : pastY;
-  return slot(hit, after);
+  const orientation = containerOf(sortedOf(hit)?.containerId)?.data.current?.orientation as SortableOrientation | undefined;
+  return slot(hit, isPastMiddle(pointer, rect, orientation));
 };
 
 /** Settles the lift while the copy glides home, so it lands flat. */

@@ -201,6 +201,12 @@ function TaskColumnDivider({ className, ...props }: React.ComponentProps<'div'>)
 
 type TaskDueTone = 'default' | 'soon' | 'overdue';
 
+const DUE_INK: Record<TaskDueTone, string> = {
+  overdue: 'text-danger',
+  soon: 'text-fg',
+  default: 'text-fg-muted',
+};
+
 type TaskPriority = 'urgent' | 'high' | 'medium' | 'low';
 
 const LIT_BARS: Record<Exclude<TaskPriority, 'urgent'>, number> = { high: 3, medium: 2, low: 1 };
@@ -212,6 +218,29 @@ const PRIORITY_INK: Record<TaskPriority, string> = {
 };
 const BAR_X = [1.5, 6.5, 11.5] as const;
 const BAR_TOP = [9, 5.5, 2] as const;
+
+function PriorityShape({ priority }: { priority: TaskPriority | null }) {
+  if (priority === 'urgent') {
+    return (
+      <path
+        fillRule="evenodd"
+        d="M4 1h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3ZM7 4h2v5.5H7Zm0 6.75h2v2H7Z"
+      />
+    );
+  }
+  if (!priority) return BAR_X.map((x) => <rect key={x} x={x} y={7.25} width={3} height={1.5} rx={0.75} />);
+  return BAR_X.map((x, index) => (
+    <rect
+      key={x}
+      x={x}
+      y={BAR_TOP[index]}
+      width={3}
+      height={14 - BAR_TOP[index]}
+      rx={1}
+      opacity={index < LIT_BARS[priority] ? 1 : 0.3}
+    />
+  ));
+}
 
 /**
  * A task's priority, 16 by 16 on its own grid and sized by the caller
@@ -240,26 +269,7 @@ function TaskPriorityIcon({
       {...props}
     >
       {label ? <title>{label}</title> : null}
-      {priority === 'urgent' ? (
-        <path
-          fillRule="evenodd"
-          d="M4 1h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3ZM7 4h2v5.5H7Zm0 6.75h2v2H7Z"
-        />
-      ) : priority ? (
-        BAR_X.map((x, index) => (
-          <rect
-            key={x}
-            x={x}
-            y={BAR_TOP[index]}
-            width={3}
-            height={14 - BAR_TOP[index]}
-            rx={1}
-            opacity={index < LIT_BARS[priority] ? 1 : 0.3}
-          />
-        ))
-      ) : (
-        BAR_X.map((x) => <rect key={x} x={x} y={7.25} width={3} height={1.5} rx={0.75} />)
-      )}
+      <PriorityShape priority={priority} />
     </svg>
   );
 }
@@ -360,7 +370,7 @@ function TaskCard({
                 data-tone={dueTone}
                 className={cn(
                   'figures shrink-0 text-micro',
-                  dueTone === 'overdue' ? 'text-danger' : dueTone === 'soon' ? 'text-fg' : 'text-fg-muted',
+                  DUE_INK[dueTone],
                 )}
               >
                 {due}
