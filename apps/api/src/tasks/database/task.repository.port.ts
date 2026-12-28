@@ -102,11 +102,17 @@ export type TaskPlaceOutcome = 'placed' | 'stale-position';
 
 /**
  * A create that answers the task an earlier request with the same idempotency
- * key made, instead of making a second one.
+ * key made, instead of making a second one. `milestone-changed` when the
+ * milestone it is filed in left that project or was deleted meanwhile; nothing
+ * was made.
  */
-export type TaskInsertOutcome = TaskPlaceOutcome | { existingId: string };
+export type TaskInsertOutcome = TaskPlaceOutcome | 'milestone-changed' | { existingId: string };
 
-/** `version-conflict` when the row no longer holds the version the write needs; nothing changed. */
+/**
+ * `version-conflict` when the row no longer holds the version the write needs,
+ * or the milestone it is filed in left the project or was deleted meanwhile;
+ * nothing changed.
+ */
 export type TaskWriteOutcome = 'saved' | 'version-conflict';
 export type TaskMoveOutcome = TaskPlaceOutcome | 'version-conflict';
 

@@ -31,6 +31,8 @@ import type {
 import { narrowToTaskList } from './task-list.repository';
 import { TaskSessionOrmEntity } from './task-session.orm-entity';
 
+/** A task's milestone, held to the task's project: refused once the milestone moved or went. */
+const MILESTONE_CONSTRAINT = 'FK_task_milestone';
 const RANK_CONSTRAINT = 'UQ_task_rank';
 const IDEMPOTENCY_CONSTRAINT = 'UQ_task_idempotency_key';
 const SESSION_KEY = 'FK_task_session_session';
@@ -218,6 +220,7 @@ export class TaskRepository
       });
       return outcome === 'version-conflict' ? 'placed' : outcome;
     } catch (error) {
+      if (foreignKeyViolationOf(error) === MILESTONE_CONSTRAINT) return 'milestone-changed';
       if (!task.idempotencyKey || uniqueViolationOf(error) !== IDEMPOTENCY_CONSTRAINT) {
         throw error;
       }
@@ -355,6 +358,7 @@ export class TaskRepository
       return 'saved';
     } catch (error) {
       if (error instanceof VersionConflict) return 'version-conflict';
+      if (foreignKeyViolationOf(error) === MILESTONE_CONSTRAINT) return 'version-conflict';
       throw error;
     } finally {
       task.clearEvents();

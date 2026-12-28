@@ -244,6 +244,29 @@ describe('BotSkillToolsFactory', () => {
       });
     });
 
+    // What breaks this: a fix written over an edit the person saved while it was made.
+    it('makes the fix again on the text saved meanwhile, and keeps that text', async () => {
+      const own = skill('triage', {}, 'bot');
+      const { call, commandBus } = setup([own]);
+      commandBus.execute.mockImplementationOnce(async () => {
+        own.edit({ body: 'Steps for triage. Then tell Ana.' }, { kind: 'bot' });
+        throw new AppError(BotErrors.SKILL_NOT_FOUND);
+      });
+      const result = await call('patch_skill', {
+        name: 'triage',
+        old_text: 'Steps',
+        new_text: 'Three steps',
+      });
+      expect(result).toMatchObject({ isError: false });
+      expect(commandBus.execute.mock.calls.map(([command]) => command)).toMatchObject([
+        { expected: { body: 'Steps for triage.', source: 'bot' } },
+        {
+          expected: { body: 'Steps for triage. Then tell Ana.', source: 'bot' },
+          change: { body: 'Three steps for triage. Then tell Ana.' },
+        },
+      ]);
+    });
+
     it('refuses to change a skill the person wrote unless they asked, and changes nothing', async () => {
       const { call, commandBus } = setup([skill('triage')]);
       const result = await call('patch_skill', {
