@@ -4,6 +4,7 @@
  * that `questions.raised.test.mjs` tries are not here again.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { questionsIn, raisedBy } from '../../.agents/hooks/verification.mjs';
@@ -12,8 +13,6 @@ const QUESTIONS = questionsIn(fileURLToPath(new URL('../..', import.meta.url)));
 
 const API = 'apps/api/src';
 const HOSTS = `${API}/hosts`;
-const REPOSITORY = `${HOSTS}/database/host.repository.ts`;
-const CONTROLLER = `${HOSTS}/commands/rename-host/rename-host.http.controller.ts`;
 const MIGRATION = `${API}/database/migrations/1790000000000-host.ts`;
 const BOT_TOOLS = `${API}/bots-chat/application/channels/bot-telegram-tools.factory.ts`;
 const RELAY_ADAPTER = `${API}/telegram/infrastructure/relay-telegram-device.adapter.ts`;
@@ -21,18 +20,44 @@ const RUNNER = 'apps/runner/internal';
 const LINK_HANDLER = `${RUNNER}/ports/adapters/linkhandler/linkhandler.go`;
 const FLAGS = 'packages/shared/src/feature-flags/catalog.ts';
 
+/** Where a module of the API keeps a file of each kind. */
+const FOLDERS = {
+  adapter: 'infrastructure',
+  'command-handler': 'commands/rename-host',
+  'domain-event': 'domain/events',
+  'domain-event-handler': 'application/event-handlers',
+  entity: 'domain',
+  errors: 'domain',
+  'http.controller': 'commands/rename-host',
+  'orm-entity': 'database',
+  policy: 'domain',
+  processor: 'infrastructure',
+  'query-handler': 'queries/find-host',
+  registry: 'application',
+  repository: 'database',
+  'request.dto': 'commands/rename-host',
+  resolver: 'application',
+  'response.dto': 'dtos',
+};
+
 /** A path for each of these words. */
 const forEachOf = (words, path) => words.split(' ').map(path);
-const kindsOf = (kinds) => forEachOf(kinds, (kind) => `${HOSTS}/application/host-usage.${kind}.ts`);
+const kindsOf = (kinds) => forEachOf(kinds, (kind) => `${HOSTS}/${FOLDERS[kind]}/host.${kind}.ts`);
 const modulesOf = (modules) => forEachOf(modules, (name) => `${API}/${name}/application/open.ts`);
-const eitherOf = (paths) => paths.flatMap((path) => [`${path}.ts`, `${path}.tsx`]);
+
+/** What a client draws is a `.tsx`. */
+const DRAWN = [
+  'apps/web/src/hosts/components/host-name.tsx',
+  'apps/mobile/features/hosts/components/host-name.tsx',
+  'packages/frontend/web/src/layout/host-name.tsx',
+];
 
 /** A question without a pattern is asked about each change of its files, whatever the line says. */
 const ANY = '';
 
 /** Each question with a line that raises it, and the files that have it asked. */
 const ASKED = {
-  'owner-answers-about-its-rows': ['        INNER JOIN "project" ON true', [REPOSITORY]],
+  'owner-answers-about-its-rows': ['        INNER JOIN "project" ON true', kindsOf('repository')],
   'module-knows-what-it-needs': [ANY, ['apps/api/module-graph.json']],
   'empty-registry-refuses': [ANY, kindsOf('registry')],
   'answer-is-asked-fact-is-told': [
@@ -43,7 +68,7 @@ const ASKED = {
     '    await this.hosts.save(host);',
     kindsOf('command-handler domain-event-handler processor resolver policy repository adapter'),
   ],
-  'file-does-what-its-suffix-says': [ANY, [`${HOSTS}/infrastructure/host-facts.adapter.ts`]],
+  'file-does-what-its-suffix-says': [ANY, kindsOf('adapter')],
   'new-module-owns-something': ['export class HostsModule {}', [`${HOSTS}/hosts.module.ts`]],
   'new-table-has-an-owner': ['      CREATE TABLE "host" (', [MIGRATION]],
   'old-data-and-jobs-still-load': [
@@ -81,8 +106,7 @@ const ASKED = {
     ANY,
     [
       'packages/shared/src/schemas/host.schema.ts',
-      CONTROLLER,
-      ...kindsOf('response.dto request.dto errors'),
+      ...kindsOf('response.dto request.dto http.controller errors'),
       `${HOSTS}/application/host-list-cursor.policy.ts`,
     ],
   ],
@@ -93,7 +117,7 @@ const ASKED = {
   'scope-names-all-it-gives': [
     "  scopes: ['hosts:read'],",
     [
-      CONTROLLER,
+      ...kindsOf('http.controller'),
       BOT_TOOLS,
       'apps/mcp/src/tools/hosts.tools.ts',
       'packages/shared/src/scopes/catalog.ts',
@@ -124,8 +148,9 @@ const ASKED = {
     "    type: 'boolean',",
     [
       FLAGS,
-      ...eitherOf(forEachOf('api/src web/src mobile/lib', (app) => `apps/${app}/hosts/open`)),
-      ...eitherOf(['packages/frontend/web/src/shell/open']),
+      ...forEachOf('api/src web/src mobile/lib', (app) => `apps/${app}/hosts/open-host.ts`),
+      'packages/frontend/web/src/shell/lib/nav.ts',
+      ...DRAWN,
     ],
   ],
   'value-lives-with-its-owner': [
@@ -134,11 +159,12 @@ const ASKED = {
   ],
   'set-is-typed-once': [
     "export const STATES = ['open', 'closed'] as const;",
-    eitherOf([
-      ...forEachOf('api web cli mcp extension', (app) => `apps/${app}/src/hosts/states`),
-      ...forEachOf('app features lib', (folder) => `apps/mobile/${folder}/hosts/states`),
-      'packages/frontend/consumer/src/modules/hosts/states',
-    ]),
+    [
+      ...forEachOf('api web cli mcp extension', (app) => `apps/${app}/src/hosts/states.ts`),
+      ...forEachOf('app features lib', (folder) => `apps/mobile/${folder}/hosts/states.ts`),
+      'packages/shared/src/schemas/host.schema.ts',
+      ...DRAWN,
+    ],
   ],
   'shared-is-read-on-both-sides': [
     'export const hostSchema = z.object({ name });',
@@ -175,10 +201,9 @@ const ASKED = {
     "  if (agent === 'codex') return null;",
     [
       ...modulesOf('sessions'),
-      ...eitherOf([
-        ...forEachOf('web/src mobile/lib cli/src mcp/src', (app) => `apps/${app}/sessions/open`),
-        ...forEachOf('shared frontend/consumer', (name) => `packages/${name}/src/sessions/open`),
-      ]),
+      ...forEachOf('web/src mobile/lib cli/src mcp/src', (app) => `apps/${app}/sessions/open.ts`),
+      ...forEachOf('shared frontend/consumer', (name) => `packages/${name}/src/sessions/open.ts`),
+      ...DRAWN,
       `${RUNNER}/sessions/app/launch.go`,
     ],
   ],
@@ -190,6 +215,25 @@ const ASKED = {
     ],
   ],
 };
+
+/** The questions on architecture that `questions.raised.test.mjs` tries in full. */
+const TRIED_THERE = [
+  'account-sees-only-its-own',
+  'guest-gets-only-their-own',
+  'link-message-is-handled-in-its-context',
+  'membership-and-role-are-one-write',
+  'port-holds-one-job',
+  'rule-is-in-the-domain-once',
+  'runner-rule-is-in-its-domain',
+  'session-is-changed-in-its-turn',
+  'shared-go-knows-no-product',
+];
+
+test('every question on architecture has a file of each kind that it names, here or there', () => {
+  const path = new URL('./questions/architecture.json', import.meta.url);
+  const ids = JSON.parse(readFileSync(path, 'utf8')).map(({ id }) => id);
+  assert.deepEqual(ids.toSorted(), [...Object.keys(ASKED), ...TRIED_THERE].toSorted());
+});
 
 for (const [id, [line, paths]] of Object.entries(ASKED)) {
   test(`${id} is asked about every kind of file that it names`, () => {
