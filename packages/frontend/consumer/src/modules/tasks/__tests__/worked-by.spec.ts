@@ -1,7 +1,7 @@
-// @vitest-environment node
-import type { BotEntity, TaskEntity } from '@oppenheimer/frontend-consumer';
 import { describe, expect, it } from 'vitest';
-import { botsWorking } from '../dialogs/task/lib/worked-by';
+import type { BotEntity } from '../../bots/bot.entity';
+import type { TaskEntity } from '../task.entity';
+import { botsWorking } from '../worked-by';
 
 const bohr = { id: 'bot-bohr', name: 'Bohr' } as BotEntity;
 const curie = { id: 'bot-curie', name: 'Curie' } as BotEntity;

@@ -1,4 +1,4 @@
-import type { InboxItem } from '@oppenheimer/frontend-consumer';
+import { type InboxItem, waitsOnAnswer } from '@oppenheimer/frontend-consumer';
 import {
   useDeleteInboxMark,
   usePutInboxMark,
@@ -7,7 +7,6 @@ import {
 } from '@oppenheimer/frontend-consumer/react';
 import { notifyNotice } from '@oppenheimer/frontend-web';
 import { INBOX_MARK_ACTIONS, type InboxMarkActionName } from '../lib/inbox-mark-actions';
-import { waitsOnAnswer } from '../lib/inbox-pending';
 
 /** A refused write is the mutation's `error`, which the Inbox draws. */
 const noop = () => {};

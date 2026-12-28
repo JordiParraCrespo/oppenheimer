@@ -5,9 +5,9 @@ import {
   FieldLabel,
   Input,
 } from '@oppenheimer/design-system-web';
+import type { ProjectFormValues } from '@oppenheimer/frontend-consumer';
 import { type UseFormReturn, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { ProjectFormValues } from './lib/project-draft';
 
 /**
  * The project's name. Unassigned's is the product's, shown and not edited.

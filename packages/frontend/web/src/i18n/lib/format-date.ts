@@ -1,10 +1,4 @@
-import {
-  clock,
-  dateFormatter,
-  dayOffset,
-  viewerTimeZone,
-  wallClock,
-} from '@oppenheimer/frontend-core';
+import { clock, dateFormatter, viewerTimeZone, wallClock } from '@oppenheimer/frontend-core';
 import type { TFunction } from 'i18next';
 import { formatShortDuration } from './format-duration';
 
@@ -134,4 +128,4 @@ export function formatDateTime(date: Date, locale: string): string {
   }).format(date);
 }
 
-export { clock, dateFormatter, dayOffset, viewerTimeZone, wallClock };
+export { clock, dateFormatter, viewerTimeZone, wallClock };
