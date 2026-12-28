@@ -251,6 +251,23 @@ const asksCommand = ({ title, head, detail }: ChatPermissionPrompt) =>
     COMMAND.test(said),
   ) || detail.some((line) => PROMPT.test(line));
 
+/** What Antigravity puts for the rest of a command too long to draw. */
+const HIDDEN = /^⋯ \((\d+) lines? hidden\)$/u;
+
+/** Whether a dialog that hides lines of its command shows this one's others, and hides as many as it has. */
+function hidesRestOf({ detail }: ChatPermissionPrompt, command: string): boolean {
+  const at = detail.findIndex((line) => HIDDEN.test(line));
+  if (at < 0) return false;
+  const lines = command.split('\n').filter((line) => line.trim() !== '');
+  const after = detail.length - at - 1;
+  const shown = [...lines.slice(0, at), ...(after > 0 ? lines.slice(-after) : [])];
+  const said = detail.filter((_, index) => index !== at);
+  return (
+    lines.length === said.length + Number(HIDDEN.exec(detail[at] ?? '')?.[1]) &&
+    shown.every((line, index) => bare(line) === bare(said[index] ?? ''))
+  );
+}
+
 /** The command a dialog asks about, spaces aside: all it says but why it runs. */
 function commandOf({ detail }: ChatPermissionPrompt, description: string | null): string {
   const from = detail.findIndex((line) => PROMPT.test(line));
@@ -274,7 +291,9 @@ function namesFile({ title, head, detail }: ChatPermissionPrompt, path: string):
 function asksAbout(prompt: ChatPermissionPrompt, call: ChatToolCall): boolean {
   const { kind, target } = call;
   if (!target) return false;
-  if (kind === 'command') return commandOf(prompt, call.description) === bare(target);
+  if (kind === 'command') {
+    return commandOf(prompt, call.description) === bare(target) || hidesRestOf(prompt, target);
+  }
   if (kind === 'edit' || kind === 'write') return namesFile(prompt, target);
   return bare([prompt.title, prompt.head ?? '', ...prompt.detail].join(' ')).includes(bare(target));
 }

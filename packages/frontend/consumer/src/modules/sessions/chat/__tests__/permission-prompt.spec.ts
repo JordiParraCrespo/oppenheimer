@@ -628,6 +628,15 @@ describe('pendingPermission', () => {
     expect(askedOf([write], dialog)?.prompt.detail[0]).toBe('rm -rf ~/work');
   });
 
+  // What breaks this: a script Antigravity folds is shown folded on the card
+  // too, though the transcript has all of it.
+  it('is the whole of a command whose dialog folds its last lines', () => {
+    const folded = agyAsks('echo a', 'echo b', '⋯ (2 lines hidden)');
+    const all = run('t1', 'echo a\necho b\nrm -rf ~/work\nls');
+    expect(askedOf([run('t2', 'echo a\necho b\nls'), all], folded)?.call?.id).toBe('t1');
+    expect(askedOf([run('t2', 'echo a\necho b\nls')], folded)?.call).toBeNull();
+  });
+
   // What breaks this: a dialog taller than the screen, its first lines gone,
   // taken for the whole of what it asks.
   it('says a dialog is cut where its top is off the screen, and names no call of several', () => {
