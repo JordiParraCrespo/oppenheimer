@@ -103,7 +103,7 @@ module.exports = function frontendApp({
           'features/*/lib/ holds types, mappers and constants. Rendering belongs in a component.',
         severity: 'error',
         from: { path: `^${features}/[^/]+/lib/` },
-        to: { path: 'node_modules/react/', dependencyTypesNot: ['type-only'] },
+        to: { path: 'node_modules/react(-dom)?/', dependencyTypesNot: ['type-only'] },
       },
       {
         name: 'providers-mount-dialogs',

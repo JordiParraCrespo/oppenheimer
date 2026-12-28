@@ -92,7 +92,9 @@ vars, the error boundaries, the `AuthGate`.
 - **Subscribe at the leaf.** A `useWatch` takes `control` and runs in the
   component that shows the value, never in the screen above it.
 - **An effect synchronises with something outside React, and says what.** Biome
-  forbids `useEffect` outside `hooks/`, the root layout included.
+  forbids `useEffect` outside `hooks/`, the root layout included, and
+  `effect-sets-state` (`pnpm check:practices`) refuses what one sets or fetches
+  as it runs.
 - **The React Compiler is on** (`experiments: { reactCompiler: true }` in
   `app.config.ts`). No `useMemo`, `useCallback` or `memo` outside `hooks/`;
   Biome forbids the import.
@@ -128,7 +130,7 @@ Anything else has to become a module of `@oppenheimer/frontend-consumer` first.
 - `forms-and-components-stay-pure` — neither touches the query port or
   `expo-router`, nor imports a section or a screen.
 - `lib-stays-pure` — neither does a feature's `lib/`, types excepted.
-- `lib-has-no-jsx` — a feature's `lib/` imports `react` for types only.
+- `lib-has-no-jsx` — a feature's `lib/` imports `react` and `react-dom` for types only.
 - `features-query-through-the-product` — a feature never imports
   `@tanstack/react-query` or `@oppenheimer/api-client` outside its tests; it
   reads and writes through the product package's hooks.

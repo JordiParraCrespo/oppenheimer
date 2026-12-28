@@ -264,9 +264,10 @@ in `packages/tsconfig/depcruise/`.
 - `concern-has-a-layer` — a concern is in one of the kit's three lists.
 - `concerns-meet-at-their-index` — a concern imports another only through
   that concern's `index.ts`, never through the kit's own root.
-- `lib-has-no-jsx` — a concern's `lib/` imports `react` for types only.
+- `lib-has-no-jsx` — a concern's `lib/` imports `react` and `react-dom` for types only.
 - `kit-knows-no-product` — nothing imports a product package or the API client.
 - `kit-knows-no-app` — nothing imports `apps/`.
+- `resolves` — every import leads to a file, so none goes by an app's alias.
 
 `frontend-app.cjs` (`apps/web`, `apps/mobile`): `no-circular`, `features-are-islands`,
 `features-below-routes`, `routes-compose`, `forms-and-components-stay-pure`,
@@ -279,8 +280,8 @@ in `packages/tsconfig/depcruise/`.
 shapes the cruiser cannot: feature names against the module lists, the kind
 directories of a feature and of a kit's concern, what a file of a kind is (a
 `use-*` name in `hooks/`, no markup in `lib/`, a feature's specs in
-`__tests__/` and its dialogs in `dialogs/`), the `index.ts` of a concern, the
-route line cap, app files the kit already ships, a query a
+`__tests__/` and its dialogs in `dialogs/`), the `index.ts` of a concern with no
+other file beside it, the route line cap, app files the kit already ships, a query a
 screen holds for one child, a form or a component that calls a hook which
 reads, two components in one app file, a section that
 never says its Suspense read failed later, TanStack's own

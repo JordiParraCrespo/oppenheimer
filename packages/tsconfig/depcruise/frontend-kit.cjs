@@ -24,6 +24,14 @@ module.exports = function frontendKit({ leaves, leavesImportNoLeaf = false, midd
         to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
       },
       {
+        name: 'resolves',
+        comment:
+          'An import that resolves to nothing goes past every rule here: an app’s alias (`@/…`), or a file the package does not export.',
+        severity: 'error',
+        from: {},
+        to: { couldNotResolve: true },
+      },
+      {
         name: 'concern-has-a-layer',
         comment:
           'A concern is in one of `leaves`, `middle` and `top` of the kit’s .dependency-cruiser.cjs, or no rule says what it may import. Put this one in the lowest that its imports allow.',
@@ -75,7 +83,7 @@ module.exports = function frontendKit({ leaves, leavesImportNoLeaf = false, midd
         comment: 'A concern’s lib/ holds helpers; rendering belongs in components/.',
         severity: 'error',
         from: { path: '^src/[^/]+/lib/' },
-        to: { path: 'node_modules/react/', dependencyTypesNot: ['type-only'] },
+        to: { path: 'node_modules/react(-dom)?/', dependencyTypesNot: ['type-only'] },
       },
       {
         name: 'kit-knows-no-product',

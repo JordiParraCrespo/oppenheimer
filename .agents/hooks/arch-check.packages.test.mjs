@@ -24,12 +24,16 @@ describe('the `arch` script of a package', () => {
     );
   });
 
-  it('prints the long report, which says what to do instead', () => {
+  // What breaks this: `|| true`, an option that leaves files out or takes them as known, a few folders
+  // of `src/` in its place, or the short report, which does not say what to do instead.
+  it('is written in this form and no other, over all of `src/` where there is one', () => {
     const scriptOf = ({ dir }) =>
       JSON.parse(readFileSync(join(ROOT, dir, 'package.json'), 'utf8')).scripts.arch;
-    const short = packages.filter((pkg) => !scriptOf(pkg)?.includes('--output-type err-long'));
+    const formOf = ({ dir, folders }) =>
+      FORM.replace('<folders>', existsSync(join(ROOT, dir, 'src')) ? 'src' : folders.join(' '));
+    const others = packages.filter((pkg) => scriptOf(pkg) !== formOf(pkg));
     assert.deepEqual(
-      short.map(({ dir }) => dir),
+      others.map(({ dir }) => dir),
       [],
       `write it as: ${FORM}`,
     );

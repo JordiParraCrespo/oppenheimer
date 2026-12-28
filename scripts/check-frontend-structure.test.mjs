@@ -388,6 +388,7 @@ test("a kit's concern holds flat kind directories and an index.ts; a folder of d
       'packages/frontend/web/src/things/lib/label.spec.tsx': "test('labels', () => {});\n",
       'packages/frontend/web/src/things/__tests__/fixtures/rows.ts': 'export const rows = [];\n',
       'packages/frontend/web/src/types/i18next.d.ts': "declare module 'i18next' {}\n",
+      'packages/frontend/web/src/test-kernel.spec-support.ts': 'export const kernel = [];\n',
       // The phone's kit mounts whole sign-in screens; the console's holds none.
       'packages/frontend/mobile/ARCHITECTURE.md': '# mobile kit\n',
       'packages/frontend/mobile/src/auth/index.ts': 'export const auth = [];\n',
@@ -408,8 +409,11 @@ test("a kit's concern holds flat kind directories and an index.ts; a folder of d
         'export const label = () => <b>thing</b>;\n',
       'packages/frontend/web/src/things/hooks/thing-names.ts':
         'export const useNames = () => [];\n',
+      'packages/frontend/web/src/constants.ts': 'export const PAGE = 20;\n',
+      'packages/frontend/web/src/things/types.ts': 'export type Thing = string;\n',
       'packages/frontend/mobile/src/haptics/lib/tap.ts': 'export const tap = () => {};\n',
       'packages/frontend/mobile/src/haptics/sections/tap-list.tsx': 'export function Taps() {}\n',
+      'packages/frontend/mobile/src/haptics/dialogs/tap-dialog.tsx': 'export function Tap() {}\n',
     },
   );
   assert.match(report, /frontend\/web\/src\/things\/panels: not a kind directory of this kit/);
@@ -419,6 +423,9 @@ test("a kit's concern holds flat kind directories and an index.ts; a folder of d
   assert.match(report, /frontend\/web\/src\/things\/hooks\/thing-names\.ts: a file in hooks\//);
   assert.match(report, /frontend\/mobile\/src\/haptics: a concern has an index\.ts/);
   assert.match(report, /frontend\/mobile\/src\/haptics\/sections: not a kind directory/);
+  assert.match(report, /frontend\/mobile\/src\/haptics\/dialogs: not a kind directory/);
+  assert.match(report, /frontend\/web\/src\/constants\.ts: a file in no concern/);
+  assert.match(report, /frontend\/web\/src\/things\/types\.ts: a file in no kind directory/);
 });
 
 test('a route file past 120 lines is reported, and one at the cap passes', () => {
@@ -616,6 +623,10 @@ const ThingFoot = function () {
 class ThingBoundary extends Component<Props> {}
 class ThingError extends Error {}
 `,
+    'src/features/things/sections/called.tsx': `export const ThingList: FC<{ onOpen: () => void }> = ({ onOpen }) => null;
+const ThingRow = ({ name, at = new Date() }: { name: string; at?: Date }) => null;
+const COMPARE: (a: string, b: string) => number = COLLATOR.compare;
+`,
     'src/routes/things.tsx': `const ThingCount = () => null;
 
 export default function () {
@@ -635,6 +646,7 @@ export function ThingCount() {
     report,
     /sections\/generic\.tsx: 5 components \(ThingList, ThingRow, ThingCell, ThingFoot, ThingBoundary\)/,
   );
+  assert.match(report, /sections\/called\.tsx: 2 components \(ThingList, ThingRow\)/);
   assert.match(report, /routes\/things\.tsx: 2 components \(ThingCount, function\)/);
   assert.doesNotMatch(report, /sections\/one\.tsx/);
 });

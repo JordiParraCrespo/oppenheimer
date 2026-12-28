@@ -113,8 +113,12 @@ const APPS = [
 /** The platform kits, documented like the apps they serve, and the kind directories of a concern there. */
 const KITS = [
   { kit: 'packages/frontend/web', kinds: ['dialogs', 'components', 'hooks', 'lib', '__tests__'] },
-  // Its `auth` holds the forms and the screens that a phone app mounts.
-  { kit: 'packages/frontend/mobile', kinds: KINDS.filter((kind) => kind !== 'sections') },
+  {
+    kit: 'packages/frontend/mobile',
+    kinds: ['components', 'hooks', 'lib', '__tests__'],
+    // The forms and the screens that a phone app mounts.
+    also: { auth: ['forms', 'screens'] },
+  },
 ];
 
 function* walk(dir) {
@@ -505,13 +509,18 @@ for (const { app, routes, features, product, allow, kit } of APPS) {
 // A kit's concern is laid out like a feature: kind directories of files, and
 // the `index.ts` that other concerns meet it at. A folder of declarations alone
 // (`types/`, which types another library) is no concern.
-for (const { kit, kinds } of KITS) {
+for (const { kit, kinds: shared, also } of KITS) {
   const src = join(root, kit, 'src');
   if (!existsSync(src)) continue;
   for (const concern of readdirSync(src)) {
     const concernDir = join(src, concern);
     const label = `${kit}/src/${concern}`;
-    if (!statSync(concernDir).isDirectory()) continue;
+    if (!statSync(concernDir).isDirectory()) {
+      if (concern !== 'index.ts' && !concern.endsWith('.spec-support.ts'))
+        fail(`${label}: a file in no concern, so no import rule reads it; move it into one`);
+      continue;
+    }
+    const kinds = [...shared, ...(also?.[concern] ?? [])];
     if ([...walk(concernDir)].every((file) => file.endsWith('.d.ts'))) continue;
     if (!existsSync(join(concernDir, 'index.ts'))) {
       fail(
@@ -519,7 +528,11 @@ for (const { kit, kinds } of KITS) {
       );
     }
     for (const kind of readdirSync(concernDir, { withFileTypes: true })) {
-      if (!kind.isDirectory()) continue;
+      if (!kind.isDirectory()) {
+        if (kind.name !== 'index.ts')
+          fail(`${label}/${kind.name}: a file in no kind directory (${kinds.join(', ')})`);
+        continue;
+      }
       if (!kinds.includes(kind.name)) {
         fail(
           `${label}/${kind.name}: not a kind directory of this kit (${kinds.join(', ')}); a second subject is a concern of its own, beside ${concern}/`,
@@ -552,7 +565,7 @@ for (const { kit, kinds } of KITS) {
 // primitives file there exports a family meant to be read together
 // (`AuthLink`, `AuthBackLink`, …).
 const TOP_LEVEL_COMPONENT =
-  /^(?:export\s+)?(?:default\s+)?(?:function\s+([A-Z]\w*)|class\s+([A-Z]\w*)\s+extends\s+(?:React\.)?(?:Pure)?Component\b|(function)\s*\(|const\s+([A-Z]\w*)\s*(?::[^=]+)?=\s*(?:(?:<[^=]*>\s*)?\([^)]*\)\s*(?::[^=]*)?=>|\w+\s*=>|function\b|(?:React\.)?(?:memo|forwardRef)\s*[<(]))/gm;
+  /^(?:export\s+)?(?:default\s+)?(?:function\s+([A-Z]\w*)|class\s+([A-Z]\w*)\s+extends\s+(?:React\.)?(?:Pure)?Component\b|(function)\s*\(|const\s+([A-Z]\w*)\s*(?::(?:[^=]|=>)+)?=\s*(?:(?:<[^=]*>\s*)?\((?:[^()]|\([^()]*\))*\)\s*(?::[^=]*)?=>|\w+\s*=>|function\b|(?:React\.)?(?:memo|forwardRef)\s*[<(]))/gm;
 for (const file of APPS.flatMap(sourcesOf).filter((name) => name.endsWith('.tsx'))) {
   const names = [...readFileSync(file, 'utf8').matchAll(TOP_LEVEL_COMPONENT)].map((match) =>
     match.slice(1).find(Boolean),

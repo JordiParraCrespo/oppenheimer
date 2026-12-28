@@ -129,10 +129,14 @@ errors for an app, so neither Expo app inherits a reporter from this package.
 - `concerns-meet-at-their-index` — a concern reaches another only through
   that concern's `index.ts`, never through `src/index.ts`.
 - `lib-has-no-jsx` — a concern's `lib/` may name React types but not import
-  React for values.
+  React, nor `react-dom`, for values.
 - `kit-knows-no-product` — nothing here imports `@oppenheimer/frontend-consumer`,
   `@oppenheimer/frontend-admin` or `@oppenheimer/api-client`.
 - `kit-knows-no-app` — nothing here imports `apps/`.
+- `resolves` — every import leads to a file, so none goes by an app's alias
+  (`@/…`) or to what a package does not export.
 
 `pnpm check:structure` holds the rest of a concern's shape: its kind
-directories, its `index.ts`, a `use-*` name in `hooks/` and no `.tsx` in `lib/`.
+directories, its `index.ts` with no other file beside it, a `use-*` name in
+`hooks/` and no `.tsx` in `lib/`. It refuses a file beside `src/index.ts`,
+which no rule above reads.

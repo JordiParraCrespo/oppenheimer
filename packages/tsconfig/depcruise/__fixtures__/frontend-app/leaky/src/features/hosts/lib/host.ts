@@ -5,4 +5,5 @@ export * from '@tanstack/react-query';
 export * from '@tanstack/react-router';
 export * from 'expo-router';
 export { createElement } from 'react';
+export { createPortal } from 'react-dom';
 export * from '../components/host-row';

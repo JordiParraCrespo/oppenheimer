@@ -134,7 +134,8 @@ innermost match.
   dialog around it. A dialog-level `useWatch` is the thing this replaced.
 - **An effect synchronises with something outside React, and says what.** It
   lives in a `hooks/` file with a comment naming the system; Biome forbids
-  `useEffect` anywhere else in the app.
+  `useEffect` anywhere else in the app, and `effect-sets-state`
+  (`pnpm check:practices`) refuses what one sets or fetches as it runs.
 - **The React Compiler is on** (`compiler: true` in `vite.config.ts`). No
   `useMemo`, `useCallback` or `memo` outside `hooks/`; Biome forbids the import.
 - **One component per file.** Biome's `noNestedComponentDefinitions` is on.
@@ -174,7 +175,7 @@ makes a new feature name legal. Anything else has to become a module of
   nor imports a section or a screen.
 - `lib-stays-pure` — neither does a feature's `lib/`, types excepted. The three
   files from before are in `.dependency-cruiser.cjs`, each with its reason.
-- `lib-has-no-jsx` — a feature's `lib/` imports `react` for types only.
+- `lib-has-no-jsx` — a feature's `lib/` imports `react` and `react-dom` for types only.
 - `providers-mount-dialogs` — `src/providers/` imports a feature's `dialogs/`
   and nothing else of a feature.
 - `features-query-through-the-product` — a feature never imports
