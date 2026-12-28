@@ -6,7 +6,13 @@
  */
 import ts from 'typescript';
 import { isApi, isProduction } from './support/paths.mjs';
-import { calledName, callsOf, isWholeChain, nodesUnder } from './support/statements.mjs';
+import {
+  calledName,
+  callsOf,
+  isWholeChain,
+  managersAround,
+  nodesUnder,
+} from './support/statements.mjs';
 
 /** What runs its statements on a connection of its own. */
 const CONNECTION = /^(Repository<|DataSource$|EntityManager$)/;
@@ -20,27 +26,6 @@ const BUILDS = /^(createQueryBuilder|scopedQuery|unscopedQuery)$/;
 const RUNS_WHAT_IS_BUILT = /^(execute|stream|get(One|Many|Raw|Count|Exists)\w*)$/;
 const RUNS_NOTHING = /^(getRepository|getMetadata|create|merge)$/;
 const ABOUT_THE_TABLE = /^this\.\w+\.(target|metadata)\b/;
-
-const OPENS_TRANSACTION = /^(transaction|writeWithEvents)$/;
-
-/** The name a function knows its transaction's manager by: '' for a callback that takes none, undefined outside one. */
-function managerOf({ parameters, parent }) {
-  const handed = parameters.find(
-    ({ name, type, questionToken, initializer }) =>
-      (name.getText() === 'manager' || type?.getText() === 'EntityManager') &&
-      !(questionToken || initializer),
-  );
-  if (handed) return handed.name.getText();
-  const isCallback = ts.isCallExpression(parent) && OPENS_TRANSACTION.test(calledName(parent));
-  return isCallback ? (parameters[0]?.name.getText() ?? '') : undefined;
-}
-
-/** The managers of the functions around a node. */
-function managersAround({ parent }) {
-  if (!parent) return [];
-  const own = ts.isFunctionLike(parent) ? managerOf(parent) : undefined;
-  return own === undefined ? managersAround(parent) : [own, ...managersAround(parent)];
-}
 
 /**
  * `manager.query(…)`, `this.write(manager, row)` and `this.write({ manager, row })`; not

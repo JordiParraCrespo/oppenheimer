@@ -111,6 +111,27 @@ export function meaningsOf(name, usedAt, names) {
   return [...local, ...shared].map(({ node }) => node);
 }
 
+const OPENS_TRANSACTION = /^(transaction|writeWithEvents)$/;
+
+/** The name a function knows its transaction's manager by: '' for a callback that takes none, undefined outside one. */
+function managerOf({ parameters, parent }) {
+  const handed = parameters.find(
+    ({ name, type, questionToken, initializer }) =>
+      (name.getText() === 'manager' || type?.getText() === 'EntityManager') &&
+      !(questionToken || initializer),
+  );
+  if (handed) return handed.name.getText();
+  const isCallback = ts.isCallExpression(parent) && OPENS_TRANSACTION.test(calledName(parent));
+  return isCallback ? (parameters[0]?.name.getText() ?? '') : undefined;
+}
+
+/** The managers of the functions around a node. */
+export function managersAround({ parent }) {
+  if (!parent) return [];
+  const own = ts.isFunctionLike(parent) ? managerOf(parent) : undefined;
+  return own === undefined ? managersAround(parent) : [own, ...managersAround(parent)];
+}
+
 /** An expression, and what the names in it were declared as: `isFull`, and `rows.length >= max`. */
 export function spelledOut(node, names) {
   const declared = nodesUnder(node, ts.isIdentifier).flatMap(({ text }) =>
