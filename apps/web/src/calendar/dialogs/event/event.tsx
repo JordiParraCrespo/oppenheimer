@@ -11,5 +11,11 @@ const calendar = getRouteApi('/_authenticated/plan/calendar');
  */
 export function EventDialog() {
   const { event: open } = calendar.useSearch();
-  return open ? <OpenEventDialog key={open} open={open} /> : null;
+  const navigate = calendar.useNavigate();
+  const close = () =>
+    navigate({
+      search: (previous) => ({ ...previous, event: undefined, day: undefined, at: undefined }),
+    });
+  if (!open) return null;
+  return <OpenEventDialog key={open} open={open} onClose={close} />;
 }

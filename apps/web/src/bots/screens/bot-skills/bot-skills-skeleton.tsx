@@ -4,6 +4,7 @@ import {
   SettingsListRowSkeleton,
   Skeleton,
 } from '@oppenheimer/design-system-web';
+import { ChevronRight } from '@oppenheimer/design-system-web/icons';
 import { LoadingStatus } from '@oppenheimer/frontend-web';
 import { useTranslation } from 'react-i18next';
 
@@ -12,7 +13,7 @@ import { useTranslation } from 'react-i18next';
  * bar and Add skill as it reads, then the card with two skills on the row's
  * own frame (the command and description, the meta line, edit and delete);
  * under it the built-in group, its count a bar and its hint as it reads,
- * over two rows with the one view button each.
+ * over two rows that open.
  */
 export function BotSkillsSkeleton() {
   const { t } = useTranslation();
@@ -57,7 +58,7 @@ export function BotSkillsSkeleton() {
             <SettingsListRowSkeleton
               key={index}
               index={index}
-              actions={<Skeleton shape="pill" className="size-7" />}
+              actions={<ChevronRight className="size-4 text-fg-subtle" />}
             />
           ))}
         </SettingsGroup>
